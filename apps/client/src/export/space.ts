@@ -50,6 +50,7 @@ import { openLifetime } from "../ui/lifetime";
 import { showContextMenu } from "../ui/menu";
 import { notify } from "../ui/notify";
 import { promptText } from "../ui/dialogs";
+import { promptForm } from "../ui/form-dialog";
 import { createBand, type Band } from "./band";
 import { attachBlockActions, BlockExclusions, type ExportNote } from "./block-actions";
 import { inertComments } from "./content/comments";
@@ -67,9 +68,12 @@ import { PrintFonts, type VaultFontSource } from "./sections/fonts";
 import { displayPath, longDate } from "./sections/header-footer";
 import { SECTIONS, type ExportSection, type SectionContext } from "./sections/index";
 import { pageMarksOf } from "./sections/page";
+import { bookmarksOf as bookmarkList, pageListOf } from "./page-list";
+import type { measureSheets } from "./probe";
+import type { PdfToWrite } from "./save";
 import { numberHeadings } from "./themes";
 import { createToolbar, profileMenuItems, type ExportView, type Toolbar } from "./toolbar";
-import { DiagramMemory, diagramLookKey, diagramPrintLook, overrideFor, preparePrintVectors, type DiagramPrintLook } from "./vectors";
+import { DiagramMemory, diagramLookKey, diagramPrintLook, overrideFor, preparePrintVectors, vectorOf, type DiagramPrintLook } from "./vectors";
 import { composingKey } from "../kit/ime";
 
 /// Come si disegna un diagramma della resa montata: per la sua posizione fra
@@ -99,6 +103,9 @@ export interface ExportSpaceOptions {
   readonly backLabel?: string;
   readonly render: PrintRenderer;
   readonly mount?: ExportMount;
+  /// «Interruzioni di riga rigorose» spente: un a capo singolo resta
+  /// un'interruzione, come in Lettura.
+  readonly keepLineBreaks?: boolean;
   /// Gli stili dati a un diagramma solo, per la sua posizione nella nota.
   readonly diagramStyles?: ReadonlyMap<number, string>;
   /// Dove sta lo spazio: di serie `#app`, sotto la barra del titolo.
@@ -111,10 +118,15 @@ export interface ExportSpaceOptions {
   readonly follow?: (changed: (event: "changed" | "saved") => void) => () => void;
   /// Salva la nota, prima di rifare la resa.
   readonly save?: () => Promise<void>;
-  /// Scrive il PDF (T77a). Finché non c'è, «Esporta» passa alla stampa del
-  /// sistema le stesse pagine. `fontFaces`: le regole `@font-face` dei
-  /// caratteri del vault caricati, per la sonda (`ProbeOptions.fontFaces`).
-  readonly exportPdf?: (profile: ExportProfile, extra: { readonly fontFaces: readonly string[] }) => Promise<void>;
+  /// Scrive il PDF nel vault (`export/save.ts`): chiede dove, poi chiama
+  /// `build` per le pagine misurate, con in più le regole `@font-face` che lo
+  /// spazio non conosce (quelle del tema). Risponde `false` se lo scrittore
+  /// non c'è: allora «Esporta» passa dalla stampa del sistema, e lo dice prima
+  /// di aprirla.
+  readonly savePdf?: (build: (fontFaces: readonly string[]) => Promise<PdfToWrite | null>) => Promise<boolean>;
+  /// La sonda che misura i fogli per lo scrittore; le prove la sostituiscono,
+  /// perché jsdom non disegna.
+  readonly measureSheets?: typeof measureSheets;
   /// I caratteri del vault per la sezione «Caratteri» (T72). Senza, ci sono
   /// solo quelli di Fub.
   readonly vaultFonts?: VaultFontSource;
@@ -423,7 +435,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     section.classList.add("is-flash");
     const run = flashRun(section);
     if (!run) return;
-    run.currentTime = performance.now() - mine.since;
+    run.currentTime = Math.max(0, Date.now() - mine.since);
     run.finished.then(
       () => {
         if (flash === mine) flash = null;
@@ -434,7 +446,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   }
 
   function flashRun(section: HTMLElement): Animation | undefined {
-    return section.getAnimations?.().find((run) => run instanceof CSSAnimation && run.animationName.startsWith("export-flash"));
+    return section.getAnimations?.().find((run) => typeof CSSAnimation === "function" && run instanceof CSSAnimation && run.animationName.startsWith("export-flash"));
   }
 
   function toggleSection(id: string): void {
@@ -555,6 +567,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     },
     mount,
     prepare: (page) => preparePrintVectors(page, diagramMemory),
+    keepLineBreaks: options.keepLineBreaks,
     settings,
     onUpdate,
     onError,
@@ -721,16 +734,56 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
     }
   }
 
+  /// Le pagine dello spazio per lo scrittore del PDF: i fogli che la stampa
+  /// manderebbe, misurati come il browser li ha disegnati. I fogli si montano
+  /// a grandezza vera dentro le pagine (ne prendono caratteri e colori), si
+  /// misurano e si tolgono nello stesso giro: lo schermo non li mostra mai.
+  async function pdfToWrite(themeFaces: readonly string[]): Promise<PdfToWrite | null> {
+    const result = await whenFinal();
+    if (closed) return null;
+    const { decor, headings } = sheetsDecorOf({ result, host: paginator.host, profile, layout: settings.layout, cover, measureToc });
+    const sheets = pages.printable();
+    if (sheets.length === 0 || result.pagination.pages.length === 0) {
+      notify(t("errors.print.no_pages"), "guasto");
+      return null;
+    }
+    // Con un intervallo di pagine i fogli non sono più tutti: un segnalibro
+    // punterebbe alla pagina sbagliata, e si lasciano fuori.
+    const whole = sheets.length === decor.front + result.pagination.pages.length;
+    const bookmarks = profile.frontespizio.segnalibri && whole ? bookmarkList(result, headings, decor.front, settings.layout.page.margin.top) : [];
+    const holder = document.createElement("div");
+    holder.append(...sheets);
+    pages.element.append(holder);
+    try {
+      const list = pageListOf(sheets, settings.layout.page, { title: options.title, bookmarks }, {
+        vectorOf: (image) => vectorOf(image, diagramMemory),
+        fontFaces: [...themeFaces, ...fonts.fontFaces()],
+      }, options.measureSheets);
+      const { uscita } = profile;
+      return { pages: list, images: uscita.immagini === "alleggerite" ? "light" : "full", accessible: uscita.accessibile, pdfa: uscita.pdfa };
+    } finally {
+      holder.remove();
+    }
+  }
+
   async function exportNow(): Promise<void> {
-    if (options.exportPdf) {
+    if (options.savePdf) {
       try {
-        await options.exportPdf(profile, { fontFaces: fonts.fontFaces() });
+        if (await options.savePdf((faces) => pdfToWrite(faces))) return;
       } catch (error) {
         notify(t("pdf_export.failed", { reason: errorText(error) }), "guasto");
+        return;
       }
-      return;
     }
-    if (await printNow()) notify(t("pdf_export.via_print"), "info");
+    // Senza lo scrittore del PDF il file lo fa la stampa del sistema: lo si
+    // dice prima di aprirla, non dopo, e si può rinunciare.
+    const go = await promptForm({
+      title: t("pdf_export.print_first.title"),
+      message: t("pdf_export.print_first.message"),
+      fields: [],
+      okLabel: t("pdf_export.print_first.ok"),
+    });
+    if (go !== null && !closed) await printNow();
   }
 
   // La nota cambiata altrove: una quiete, poi salva e rifà la resa.
@@ -874,7 +927,7 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       // Come il prototipo (`pxOpenSec`): la sezione sale in cima scorrendo e
       // lampeggia per 900 ms, il tempo del suo `export-flash`.
       window.clearTimeout(flashTimer);
-      const mine = { id, since: performance.now() };
+      const mine = { id, since: Date.now() };
       flash = mine;
       renderSide();
       const section = sectionNode(id);

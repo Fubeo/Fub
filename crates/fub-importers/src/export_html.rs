@@ -36,6 +36,7 @@ use std::fmt::Write as _;
 use fub_abi::model::{DocId, LinkTarget};
 use fub_abi::render::RenderedDocument;
 use fub_abi::rules::path::strip_ext;
+use fub_abi::text::Arg;
 use fub_abi::traits::{IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     artifact_key, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
@@ -44,6 +45,57 @@ use fub_abi::transfer::{
 use fub_abi::PluginError;
 
 use crate::common::bad_args;
+use crate::notes;
+
+/// Una nota che non si rende in HTML: `{reason}` è il perché.
+const NOT_RENDERED: &str = "transfer.export_html.not_rendered";
+/// Le parti interattive di una nota, che solo Fub disegna: `{kinds}` elenca specie e conti.
+const INTERACTIVE_PARTS: &str = "transfer.export_html.interactive_parts";
+/// Le immagini remote di una nota, che restano un collegamento: `{count}` è il loro numero.
+const REMOTE_IMAGES: &str = "transfer.export_html.remote_images";
+/// Un riferimento che non si trova nel vault: `{name}` è il suo nome.
+const NOT_IN_VAULT: &str = "transfer.export_html.not_in_vault";
+/// Un'immagine oltre il tetto delle immagini del file: `{name}` è il suo nome.
+const IMAGE_TOO_BIG: &str = "transfer.export_html.image_too_big";
+/// Una nota incorporata oltre il quarto livello: `{name}` è il suo nome.
+const EMBED_TOO_DEEP: &str = "transfer.export_html.embed_too_deep";
+/// Una nota che si incorpora in un giro: `{name}` è il suo nome.
+const EMBED_CYCLE: &str = "transfer.export_html.embed_cycle";
+
+/// Le frasi del rapporto di questo esportatore (chiave, italiano, inglese).
+pub(crate) const PHRASES: &[notes::Phrase] = &[
+    (NOT_RENDERED, "Non si rende: {reason}", "could not render: {reason}"),
+    (
+        INTERACTIVE_PARTS,
+        "Le parti interattive ({kinds}) le disegna soltanto Fub: nel file resta un riquadro col loro nome",
+        "interactive parts ({kinds}) are drawn only by Fub: the file keeps a box with their name",
+    ),
+    (
+        REMOTE_IMAGES,
+        "{count} immagini remote restano un collegamento: il file non carica niente da fuori",
+        "{count} remote images stay a link: the file loads nothing from outside",
+    ),
+    (
+        NOT_IN_VAULT,
+        "«{name}» non si trova nel vault",
+        "`{name}` is not in the vault",
+    ),
+    (
+        IMAGE_TOO_BIG,
+        "«{name}» è oltre il tetto delle immagini del file",
+        "`{name}` is over the image limit of the file",
+    ),
+    (
+        EMBED_TOO_DEEP,
+        "«{name}» è incorporata oltre il quarto livello: resta il suo nome",
+        "`{name}` is embedded beyond the fourth level: its name stays",
+    ),
+    (
+        EMBED_CYCLE,
+        "«{name}» si incorpora in un giro: la seconda volta resta il suo nome",
+        "`{name}` embeds itself in a loop: the second time its name stays",
+    ),
+];
 
 pub const TARGET_HTML: &str = "importers.html";
 /// L'opzione `{"comments": true}` della richiesta: i messaggi dei commenti
@@ -121,6 +173,7 @@ impl ExportProvider for HtmlExport {
         }
         let with_comments = request.flag(OPTION_COMMENTS, false);
         let mut report = ExportReport::default();
+        let mut first_refused: Option<String> = None;
         for (doc, name) in docs.iter().zip(html_names(&docs)) {
             let rendered = match host.query_index(IndexQuery::RenderPrint { doc: doc.clone() }) {
                 Ok(IndexResult::RenderPrint(rendered)) => rendered,
@@ -131,9 +184,10 @@ impl ExportProvider for HtmlExport {
                 }
                 Err(error) => {
                     report.log.push(
-                        TransferNote::warning(format!("non si rende: {error}"))
+                        notes::warning(NOT_RENDERED, vec![notes::reason(&error)])
                             .about(doc.to_string()),
                     );
+                    first_refused.get_or_insert_with(|| error.to_string());
                     continue;
                 }
             };
@@ -145,10 +199,8 @@ impl ExportProvider for HtmlExport {
         if report.artifacts.is_empty() {
             // La ragione della prima che non si è resa: con una nota sola è
             // l'unica, e un «non si rende» senza perché non aiuta nessuno.
-            let why = report
-                .log
-                .first()
-                .map(|note| format!(": {}", note.message))
+            let why = first_refused
+                .map(|error| format!(": {error}"))
                 .unwrap_or_default();
             return Err(bad_args(format!(
                 "nessuna delle note scelte si rende in HTML{why}"
@@ -200,7 +252,7 @@ struct Lost {
 
 impl Lost {
     fn into_notes(self, doc: &DocId, report: &mut ExportReport) {
-        let about = |message: String| TransferNote::warning(message).about(doc.to_string());
+        let about = |note: TransferNote| note.about(doc.to_string());
         if !self.parts.is_empty() {
             let kinds = self
                 .parts
@@ -208,30 +260,28 @@ impl Lost {
                 .map(|(kind, n)| format!("{kind} ×{n}"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            report.log.push(about(format!(
-                "le parti interattive ({kinds}) le disegna soltanto Fub: nel file resta un riquadro col loro nome"
+            report.log.push(about(notes::warning(
+                INTERACTIVE_PARTS,
+                vec![Arg::text("kinds", kinds)],
             )));
         }
         if self.remote > 0 {
-            report.log.push(about(format!(
-                "{} immagini remote restano un collegamento: il file non carica niente da fuori",
-                self.remote
+            report.log.push(about(notes::warning(
+                REMOTE_IMAGES,
+                vec![notes::count("count", self.remote)],
             )));
         }
-        for (set, what) in [
-            (&self.unresolved, "non si trova nel vault"),
-            (&self.too_big, "è oltre il tetto delle immagini del file"),
-            (
-                &self.too_deep,
-                "è incorporata oltre il quarto livello: resta il suo nome",
-            ),
-            (
-                &self.cycles,
-                "si incorpora in un giro: la seconda volta resta il suo nome",
-            ),
+        for (set, key) in [
+            (&self.unresolved, NOT_IN_VAULT),
+            (&self.too_big, IMAGE_TOO_BIG),
+            (&self.too_deep, EMBED_TOO_DEEP),
+            (&self.cycles, EMBED_CYCLE),
         ] {
             for name in set {
-                report.log.push(about(format!("`{name}` {what}")));
+                report.log.push(about(notes::warning(
+                    key,
+                    vec![Arg::text("name", name.as_str())],
+                )));
             }
         }
     }

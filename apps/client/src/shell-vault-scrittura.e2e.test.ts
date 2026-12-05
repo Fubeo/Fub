@@ -387,12 +387,13 @@ describe("i confini del buffer", () => {
     );
 
     expect(host.files()["Benvenuto.md"]).not.toContain("testo rifiutato dal disco");
+    // La nota è a schermo: lo dice il foglio, una volta sola (UX-039), e
+    // l'avviso resta finché il guasto non è riparato, con «Riprova» a portata
+    // di mano. Un toast lo ripeterebbe.
     expect(
       recentNotices().some((notice) => notice.text.includes("non è stato salvato")),
-      "il fallimento della scrittura non è visibile",
-    ).toBe(true);
-    // Anche dentro il foglio, non solo nel toast che passa: l'avviso resta
-    // finché il guasto non è riparato, con «Riprova» a portata di mano.
+      "un toast ripete la riga del foglio",
+    ).toBe(false);
     const notice = document.querySelector<HTMLElement>('.sheet-notice[data-notice="save_failed"]');
     expect(notice, "l'errore di salvataggio non è nel foglio").not.toBeNull();
     expect(notice!.getAttribute("role")).toBe("alert");
@@ -414,8 +415,8 @@ describe("i confini del buffer", () => {
       message: "il file è in sola lettura: Benvenuto.md",
     });
     const { recentNotices } = await import("./ui/notify");
-    const readOnly = () =>
-      recentNotices().filter((notice) => notice.text.includes("è in sola lettura: Fub non lo sovrascrive"));
+    const line = () =>
+      document.querySelector<HTMLElement>('.sheet-notice[data-notice="save_failed"] .sheet-notice-text')?.textContent ?? "";
 
     typeInEditor("testo su un file in sola lettura");
     await waitFor("la scrittura rifiutata parte", () => host.atGate("writeDocument").length === 1);
@@ -424,14 +425,15 @@ describe("i confini del buffer", () => {
       () => document.getElementById("save-state")?.dataset.state === "fallito",
     );
     expect(host.files()["Benvenuto.md"]).not.toContain("testo su un file in sola lettura");
-    expect(readOnly(), "l'avviso dice sola lettura, non un errore di I/O").toHaveLength(1);
-    expect(readOnly()[0]!.times).toBe(1);
+    await waitFor("la riga del foglio", () => line() !== "");
+    expect(line(), "l'avviso dice il permesso, non un errore di I/O").toContain("non permettono di scrivere");
     expect(
-      recentNotices().some((notice) => notice.text.includes("non è stato salvato")),
-      "non è il messaggio del guasto generico",
+      recentNotices().some((notice) => notice.text.includes("Benvenuto")),
+      "a schermo il foglio basta: nessun toast",
     ).toBe(false);
 
-    // Un'altra battuta: il salvataggio automatico ci riprova, l'avviso no.
+    // Un'altra battuta: il salvataggio automatico ci riprova, e non si dice
+    // niente di nuovo.
     typeInEditor(" ancora");
     await waitFor("la seconda scrittura rifiutata parte", () => host.atGate("writeDocument").length === 2);
     await waitFor(
@@ -439,7 +441,8 @@ describe("i confini del buffer", () => {
       () => document.getElementById("save-state")?.dataset.state === "fallito",
     );
     await settle();
-    expect(readOnly()[0]!.times, "l'avviso non si ripete a ogni battuta").toBe(1);
+    expect(recentNotices().some((notice) => notice.text.includes("Benvenuto")), "l'avviso non si ripete a ogni battuta").toBe(false);
+    expect(document.querySelectorAll('.sheet-notice[data-notice="save_failed"]')).toHaveLength(1);
     expect(host.files()["Benvenuto.md"]).not.toContain("testo su un file in sola lettura");
 
     // Il file torna scrivibile: «Riprova» salva quello che era rimasto.

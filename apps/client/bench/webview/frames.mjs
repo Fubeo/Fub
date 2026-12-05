@@ -78,6 +78,44 @@ if (!window.__fubRec) {
 }
 return true;`;
 
+/// Sotto questa soglia un buco del registratore fine è la risoluzione di
+/// `performance.now()` (1 ms in WebKit), non thread principale bloccato.
+export const FINE_GAP_MS = 1;
+
+/// Il registratore fine del thread principale (S11). In WebKitGTK il
+/// `setTimeout(0)` annidato di `RECORDER_SCRIPT` gira ogni 8 ms circa anche
+/// a pagina ferma (misura del 29 novembre 2026, #525): un gesto che blocca
+/// meno di così vi risulta sempre 8–9 ms, sopra un periodo di uno schermo a
+/// 180 Hz. Un anello di `MessageChannel` non ha l'attesa minima dei timer:
+/// un buco oltre `FINE_GAP_MS` è tempo in cui il thread non ha potuto
+/// eseguire niente. `start()`, `mark()` e `stop()` come `__fubRec`; gira
+/// accanto a lui, non al suo posto.
+export const FINE_RECORDER_SCRIPT = `
+if (!window.__fubFine) {
+  const fine = { on: false, gaps: [], marks: [] };
+  const channel = new MessageChannel();
+  let prev = 0;
+  // Un messaggio in volo alla volta: uno \`start()\` subito dopo \`stop()\`
+  // riprende l'anello che c'è invece di aprirne un secondo.
+  let looping = false;
+  channel.port1.onmessage = () => {
+    if (!fine.on) { looping = false; return; }
+    const now = performance.now();
+    if (now - prev > ${FINE_GAP_MS}) fine.gaps.push([now, now - prev]);
+    prev = now;
+    channel.port2.postMessage(0);
+  };
+  fine.start = () => {
+    fine.on = true; fine.gaps = []; fine.marks = [];
+    prev = performance.now();
+    if (!looping) { looping = true; channel.port2.postMessage(0); }
+  };
+  fine.mark = () => { fine.marks.push(performance.now()); };
+  fine.stop = () => { fine.on = false; return { gaps: fine.gaps, marks: fine.marks, stopped: performance.now() }; };
+  window.__fubFine = fine;
+}
+return true;`;
+
 /// Il renderer della WebView visto da WebGL, il più vicino a ciò che disegna
 /// la pagina.
 export const RENDERER_SCRIPT = `

@@ -277,6 +277,39 @@ fn tipo_that_names_no_type_is_a_property_of_the_person() {
     }
 }
 
+/// UX-1801: `tipo` scritto come testo semplice, come la proprietà Tipo di
+/// Notion o di un CSV importato (`tipo: fornitore`), è una proprietà
+/// qualunque se nessun tipo porta quel nome: nessun avviso. Lo stesso un
+/// numero o un elenco di testi. Un link nella cartella dei tipi che non c'è
+/// lo dice, anche scritto senza virgolette.
+#[test]
+fn plain_text_tipo_without_a_type_is_an_ordinary_property() {
+    let host = vault(&[
+        ("Tipi/Libro.md", LIBRO),
+        ("Acme.md", "---\ntipo: fornitore\n---\n"),
+        ("Beta.md", "---\ntipo: \"fornitore\"\n---\n"),
+        ("Gamma.md", "---\ntipo: [cliente, fornitore]\n---\n"),
+        ("Delta.md", "---\ntipo: 3\n---\n"),
+        ("Rinominato.md", "---\ntipo: \"[[Tipi/Romanzo]]\"\n---\n"),
+        ("Nudo.md", "---\ntipo: [[Tipi/Romanzo]]\n---\n"),
+        ("Dune.md", "---\ntipo: libro\n---\n"),
+    ]);
+    for doc in ["Acme.md", "Beta.md", "Gamma.md", "Delta.md"] {
+        assert_eq!(state(&host, doc), TypeState::Untyped, "{doc}");
+        assert!(state_text(&state(&host, doc)).is_none(), "{doc}");
+    }
+    for doc in ["Rinominato.md", "Nudo.md"] {
+        assert_eq!(
+            state(&host, doc),
+            TypeState::Missing {
+                wanted: "Tipi/Romanzo".into()
+            },
+            "{doc}"
+        );
+    }
+    assert!(matches!(state(&host, "Dune.md"), TypeState::Typed(_)));
+}
+
 #[test]
 fn the_types_folder_follows_the_setting() {
     let docs = [

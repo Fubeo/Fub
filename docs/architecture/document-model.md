@@ -237,7 +237,10 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
 - **Una linguetta o un riquadro che si chiude.** Il controller passa da
   `dismissIfUnwatched`: davanti a `unsaved` chiede con il dialogo
   `document.close_unsaved` se scartare le modifiche o tenere la nota, e senza
-  una risposta esplicita la nota torna aperta dov'era. Un fatto nuovo ritira
+  una risposta esplicita la nota torna aperta dov'era. Mentre chiede, la
+  linguetta torna al suo posto, attiva e segnata come non salvata
+  (`restoreClosedDoc` in `state/layout.ts`): chi legge vede di che nota si
+  parla. «Tienila aperta» la lascia lì com'era, «Scarta» la chiude. Un fatto nuovo ritira
   la domanda (il segnale di ritiro di `platform/confirm`) col suo motivo: un
   cambio da fuori la chiude come «Tienila aperta», e il salvataggio tentato
   subito trova il disco cambiato e mostra la barra del conflitto (se non
@@ -256,6 +259,13 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   viva e sporca nella finestra principale, la nota riaperta mostra il testo e
   la bozza riparte alla prossima occasione. La chiusura dell'app la salva o
   la mette in bozza come ogni altra sessione, e si rifiuta se non ci riesce.
+- **Una scelta nella barra del conflitto.** «Usa la versione su disco» toglie
+  la bozza come una scrittura autorevole, **prima** di scartare il buffer: se
+  lo scarto della bozza fallisce non si scarta niente, il conflitto resta
+  aperto col testo della persona e un avviso lo dice; un tasto premuto intanto
+  lascia il conflitto aperto con una bozza nuova. «Mantieni il mio testo»
+  scrive il file, e la bozza se ne va col salvataggio riuscito. Nessuna delle
+  due scelte torna alla riapertura.
 - **Un ripristino di versione.** `version.restore` riscrive il file sotto al
   buffer: per la sessione è un cambio da fuori come un altro. Il testo della
   persona resta, la nota dice che il file è cambiato sul disco, e il

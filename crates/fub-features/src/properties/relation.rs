@@ -9,6 +9,11 @@
 //! una per ogni chiave che il registro dichiara Relazione o Persone: costa i
 //! link che arrivano alla nota, non il vault. Niente si scrive nelle altre
 //! note.
+//!
+//! La riga «Collegata da» della testata ha una gemella nel client
+//! (`apps/client/src/state/relation-linkers.ts`: `relationKeys`,
+//! `readRelationLinkers`), che fa le stesse domande da `query_index`: chi
+//! cambia la regola qui la cambia anche là, e ognuna ha i suoi test.
 
 use fub_abi::query::PropertyLinkPredicate;
 

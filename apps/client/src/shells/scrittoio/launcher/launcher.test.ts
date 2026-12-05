@@ -2408,12 +2408,12 @@ describe("l'anteprima secondo la specie della riga", () => {
   const card = (): HTMLElement => document.querySelector(".launcher-preview-card") as HTMLElement;
   const cardTitle = (): string => card().querySelector(".launcher-preview-title")?.textContent ?? "";
 
-  it("un comando dice che cosa fa e la sua scorciatoia, senza il foglio", () => {
-    world.answer = () => listed([{ kind: "command", key: "c:1", entry: command("shell.note.new", "Mod-N") }]);
+  it("un comando dice che cosa fa, coi segni veri e non i loro apici (UX-024), e la sua scorciatoia, senza il foglio", () => {
+    world.answer = () => listed([{ kind: "command", key: "c:1", entry: { ...command("shell.note.new", "Mod-N"), description: "Crea **una** nota in `Inbox`." } }]);
     launcher.open("commands");
-    expect(card().hidden).toBe(false);
-    expect(cardTitle()).toBe("Titolo shell.note.new");
-    expect(card().querySelector(".launcher-preview-text")!.textContent).toBe("Descrizione shell.note.new");
+    expect([card().hidden, cardTitle()]).toEqual([false, "Titolo shell.note.new"]);
+    const text = card().querySelector(".launcher-preview-text")!;
+    expect([text.textContent, text.querySelector("strong")?.textContent, text.querySelector("code")?.textContent]).toEqual(["Crea una nota in Inbox.", "una", "Inbox"]);
     expect(document.querySelector(".launcher-preview-card + .launcher-preview-meta .launcher-preview-key")!.textContent).toBe("Ctrl N");
     expect(document.querySelector(".launcher-preview-sheet")!.hasAttribute("data-empty")).toBe(true);
   });

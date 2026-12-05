@@ -602,33 +602,77 @@ export const S_SCRITTURA = [
       // Il grafico ha il suo disegno e la scheda persa il suo avviso. Se uno
       // dei due non arriva, l'errore dice quale e com'erano le schede (#505).
       await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-sheet-chart img', "il disegno del grafico «Vendite»");
-      // La scheda persa sta sotto il grafico, che coi margini del prototipo è
-      // alto quanto mezza finestra: CodeMirror non la disegna finché resta
-      // fuori dalla prima schermata. Si scende fin sotto il grafico, la si
-      // aspetta, e si torna in cima.
-      await page.evaluate(() => {
-        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
-        const chart = document.querySelector('.pane.focus .pane-editor .live-card[data-card-kind="sheet"]');
-        if (scroller && chart) scroller.scrollTop += chart.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+      // Prima di scorrere assesta caratteri, caricamento e decodifica del
+      // grafico e due fotogrammi perché CodeMirror completi `#fitChart()`.
+      await page.waitForFunction(() => {
+        const imgs = [...document.querySelectorAll('.pane.focus .pane-editor .canvas-card-sheet-chart img')];
+        return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
       });
-      await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-lost', "l'avviso della scheda persa");
-      await page.evaluate(() => {
-        const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
-        if (scroller) scroller.scrollTop = 0;
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        for (const img of document.querySelectorAll('.pane.focus .pane-editor .canvas-card-sheet-chart img')) {
+          await img.decode().catch(() => null);
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
-      if (scroll === "table") {
-        // La torta si disegna quando entra in vista.
-        await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
-        await page.waitForFunction(() => {
-          const all = [...document.querySelectorAll(".pane.focus .pane-editor .mermaid-diagram")];
-          return all.length > 0 && all.every((figure) => figure.dataset.state !== "loading");
-        });
-        await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
-      }
       if (scroll === "lost") {
-        await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .canvas-card-lost")?.closest(".live-card")?.scrollIntoView({ block: "end" }));
+        // Disegna l'intera nota prima di scorrere (`drawWholeLive`): senza,
+        // lo scorrimento intermedio può far uscire `# Le spese della casa` dal
+        // viewport di CodeMirror introducendo un `.cm-gap` e cambiando di +1 px
+        // l'allineamento dei testi rispetto alla baseline storica.
+        await drawWholeLive(page);
+        await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-lost', "l'avviso della scheda persa");
+        await page.evaluate(async () => {
+          const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+          const lost = document.querySelector(".pane.focus .pane-editor .canvas-card-lost");
+          const card = lost?.closest(".live-card");
+          if (!scroller || !lost || !card) return;
+          card.scrollIntoView({ block: "end" });
+          scroller.scrollTop = Math.round(scroller.scrollTop);
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          for (let tries = 0; tries < 10; tries += 1) {
+            const beforeTop = scroller.scrollTop;
+            const beforeRect = lost.getBoundingClientRect();
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            const afterTop = scroller.scrollTop;
+            const afterRect = lost.getBoundingClientRect();
+            if (
+              afterTop === beforeTop
+              && Number.isInteger(afterTop)
+              && Math.abs(afterRect.top - beforeRect.top) < 0.01
+              && Math.abs(afterRect.bottom - beforeRect.bottom) < 0.01
+            ) {
+              return;
+            }
+          }
+          throw new Error("lo scorrimento su .canvas-card-lost non si assesta");
+        });
+      } else {
+        // La scheda persa sta sotto il grafico, che coi margini del prototipo è
+        // alto quanto mezza finestra: CodeMirror non la disegna finché resta
+        // fuori dalla prima schermata. Si scende fin sotto il grafico, la si
+        // aspetta, e si torna in cima.
+        await page.evaluate(() => {
+          const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+          const chart = document.querySelector('.pane.focus .pane-editor .live-card[data-card-kind="sheet"]');
+          if (scroller && chart) scroller.scrollTop += chart.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+        });
+        await waitForCardPart(page, '.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-lost', "l'avviso della scheda persa");
+        await page.evaluate(() => {
+          const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+          if (scroller) scroller.scrollTop = 0;
+        });
+        if (scroll === "table") {
+          // La torta si disegna quando entra in vista.
+          await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
+          await page.waitForFunction(() => {
+            const all = [...document.querySelectorAll(".pane.focus .pane-editor .mermaid-diagram")];
+            return all.length > 0 && all.every((figure) => figure.dataset.state !== "loading");
+          });
+          await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
+        }
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       }
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (menu) {
         await page.click('.pane.focus .pane-editor .tb-grid [data-row="1"][data-col="0"]', { button: "right" });
         await page.waitForSelector("#context-menu [role=menuitem]");

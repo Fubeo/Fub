@@ -273,11 +273,36 @@ describe("trascinare nell'albero e da e verso gli altri programmi", () => {
     const folder = sized(row("note")!);
     folder.dispatchEvent(dragEvent("dragover"));
     folder.dispatchEvent(dragEvent("drop"));
-    await waitFor("entrambe sono nella cartella", () => !!host.module && commands(host, "note.rename").length === 2);
-    expect(commands(host, "note.rename")).toEqual([
-      expect.objectContaining({ doc: "Benvenuto.md", to: "note/Benvenuto.md" }),
-      expect.objectContaining({ doc: "Altro.md", to: "note/Altro.md" }),
-    ]);
+    await waitFor("entrambe sono nella cartella", () => "note/Benvenuto.md" in host.files() && "note/Altro.md" in host.files());
+    // Un comando solo per tutte (IMP-3804), non una rinomina per nota.
+    expect(commands(host, "note.rename")).toEqual([]);
+    expect(commands(host, "note.move")).toEqual([{ docs: ["Benvenuto.md", "Altro.md"], folder: "note" }]);
+  });
+
+  it("una nota trascinata in una cartella lo dice con Annulla, come una cartella, e Annulla la riporta (UX-045)", async () => {
+    const host = await start({ ...VAULT, "Altro.md": "y" });
+    // Aperta in una linguetta, con le modifiche ancora da salvare.
+    row("Benvenuto.md")!.click();
+    await waitFor("la nota è a schermo", () => editorTexts().join("").includes("Il primo documento"));
+    typeInEditor(" Aggiunta.");
+    row("Benvenuto.md")!.dispatchEvent(dragEvent("dragstart"));
+    const folder = sized(row("note")!);
+    folder.dispatchEvent(dragEvent("dragover"));
+    folder.dispatchEvent(dragEvent("drop"));
+    const undo = () => [...document.querySelectorAll<HTMLButtonElement>(".toast-action")].find((b) => /annulla/i.test(b.textContent ?? ""));
+    await waitFor("l'avviso dello spostamento ha Annulla", () => !!undo());
+    expect(document.querySelector(".toast-text")?.textContent).toContain("è diventata «note/Benvenuto.md»");
+    // La battuta non salvata segue la nota nel posto nuovo.
+    await waitFor("la battuta segue la nota", () => host.files()["note/Benvenuto.md"]?.includes("Aggiunta.") === true);
+    undo()!.click();
+    // Annulla è l'annullamento del kernel (`vault.undo`), che rifà lo spostamento all'indietro.
+    await waitFor("la nota è tornata dov'era", () => host.files()["Benvenuto.md"] !== undefined);
+    expect(commands(host, "vault.undo")).toHaveLength(1);
+    expect(host.files()["Benvenuto.md"]).toBe("Il primo documento di questo vault.\n Aggiunta.");
+    expect(host.files()["note/Benvenuto.md"]).toBeUndefined();
+    // La linguetta aperta segue la nota, col testo non perso.
+    await waitFor("la linguetta segue la nota", () => document.querySelector<HTMLElement>('.tab[aria-selected="true"]')?.dataset.key?.includes('"Benvenuto.md"') === true);
+    expect(editorTexts()).toEqual(["Il primo documento di questo vault.\n Aggiunta."]);
   });
 
   it("una nota trascinata fuori porta il file vero: uri-list, path e DownloadURL", async () => {

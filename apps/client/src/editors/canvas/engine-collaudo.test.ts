@@ -11,6 +11,7 @@ import { CanvasEngine, type CanvasChange } from "./engine";
 import { DEFAULT_PREFERENCES, type CanvasPreferences } from "./preferences";
 import { canvasCoreReady } from "./wasm/core";
 import { setReducedMotionPreference } from "../../theme/reduced-motion";
+import { t } from "../../i18n/strings";
 import structure from "../../theme/scrittoio/structure.css?raw";
 
 const watched = vi.hoisted(() => ({ appliers: [] as Array<(preferences: CanvasPreferences) => void> }));
@@ -272,6 +273,62 @@ describe("il doppio clic su una porta non crea niente (IMP-053)", () => {
   });
 });
 
+describe("il doppio clic a ogni zoom, e le lettere che non trovano un campo (IMP-714)", () => {
+  const zoomOut = (engine: CanvasEngine, below: number, host: HTMLElement): void => {
+    const command = engine.commands().find((one) => one.id === "canvas.zoom_out")!;
+    for (let step = 0; step < 40 && cameraOf(host).zoom >= below; step++) command.run();
+    expect(cameraOf(host).zoom).toBeLessThan(below);
+  };
+
+  for (const [level, below] of [["da lontano", 0.3], ["a blocchi", 0.14]] as const) {
+    it(`${level} il doppio clic nel vuoto apre la scheda nuova com'è da vicino, col fuoco nel campo`, () => {
+      const { engine, host } = mounted(BOARD);
+      zoomOut(engine, below, host);
+      // Le schede di adesso sono da lontano: il corpo è nascosto.
+      expect(cardOf(host, "a").dataset.cardDetail).toBeDefined();
+      const empty = screenOf(host, 0, 600);
+      viewportOf(host).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: empty.clientX, clientY: empty.clientY }));
+      const [born] = bornAfter(engine, ["a", "b"]);
+      expect(born).toBeDefined();
+      const article = cardOf(host, born!.id);
+      // La scheda che si scrive non ha il livello di lontano, e il suo corpo
+      // non è nascosto dalla struttura: il fuoco è nel campo, non sulla vista.
+      expect(article.dataset.cardDetail).toBeUndefined();
+      expect(hiddenByStructure(bodyOf(host, born!.id))).toBe(false);
+      expect(article.contains(document.activeElement)).toBe(true);
+      // Le lettere vanno nel campo: lo strumento resta la Selezione.
+      key(document.activeElement, { key: "c" });
+      expect(viewportOf(host).dataset.tool).toBe("select");
+      // Chiuso il campo, la scheda torna come le altre.
+      key(document.activeElement, { key: "Escape" });
+      engine.destroy();
+    });
+  }
+
+  it("dopo un doppio clic su un filo le lettere non cambiano strumento e la barra lo dice; un clic nuovo le rende tasti", () => {
+    const { engine, host } = mounted(LINKED);
+    const on = screenOf(host, 300, 50);
+    for (const pointerId of [1, 2]) {
+      pointer(host.querySelector<SVGElement>(".canvas-edge-hit")!, "pointerdown", { pointerId, button: 0, buttons: 1, ...on });
+      pointer(viewportOf(host), "pointerup", { pointerId, button: 0, buttons: 0, ...on });
+    }
+    host.querySelector<SVGElement>(".canvas-edge-hit")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: on.clientX, clientY: on.clientY }));
+    for (const letter of ["c", "i", "a", "o", "e"]) key(viewportOf(host), { key: letter });
+    expect(viewportOf(host).dataset.tool).toBe("select");
+    expect(host.querySelector(".canvas-intake-error")?.textContent).toBe(t("canvas.typed_nowhere"));
+    // Canc non è una lettera: toglie il filo scelto, come sempre.
+    key(viewportOf(host), { key: "Delete" });
+    expect(JSON.parse(engine.getDoc()).edges).toEqual([]);
+    // Un clic nuovo nel vuoto: «c» torna a scegliere Collega.
+    const empty = screenOf(host, 600, 400);
+    pointer(viewportOf(host), "pointerdown", { pointerId: 3, button: 0, buttons: 1, ...empty });
+    pointer(viewportOf(host), "pointerup", { pointerId: 3, button: 0, buttons: 0, ...empty });
+    key(viewportOf(host), { key: "c" });
+    expect(viewportOf(host).dataset.tool).toBe("connect");
+    engine.destroy();
+  });
+});
+
 describe("lo spostamento dal corpo di una scheda (IMP-041)", () => {
   it("trascinare dal corpo di una scheda di testo la sposta, in un passo, e il clic che segue non entra a scrivere", () => {
     const { engine, host, changes } = mounted(BOARD);
@@ -455,9 +512,111 @@ describe("la scheda del doppio clic non copre quelle accanto (IMP-3808)", () => 
     }
     const born = bornAfter(engine, ["c"]);
     expect(born).toHaveLength(2);
-    // La prima dove dice il clic, nel vuoto; la seconda accanto.
-    expect(born[0]).toMatchObject({ x: 1000, y: 1000 });
+    // La prima attorno al punto del clic, nel vuoto (UX-616); la seconda accanto.
+    expect(born[0]).toMatchObject({ x: 840, y: 920 });
     expect(overlaps(born[0]!, born[1]!)).toBe(false);
+    engine.destroy();
+  });
+});
+
+describe("il doppio clic nel vuoto mette la scheda attorno al punto, come Obsidian (UX-616)", () => {
+  /** Il doppio clic del mouse nel vuoto, nel punto `x`, `y` della lavagna. */
+  function doubleClickAt(host: HTMLElement, x: number, y: number): void {
+    const at = screenOf(host, x, y);
+    viewportOf(host).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: at.clientX, clientY: at.clientY }));
+  }
+
+  it("la scheda nuova ha il centro nel punto del clic, già in scrittura", () => {
+    const { engine, host } = mounted(ONE);
+    doubleClickAt(host, 1000, 1000);
+    const born = bornAfter(engine, ["c"]);
+    expect(born).toHaveLength(1);
+    expect(born[0]).toMatchObject({ width: 320, height: 160 });
+    expect(born[0]!.x + born[0]!.width / 2).toBe(1000);
+    expect(born[0]!.y + born[0]!.height / 2).toBe(1000);
+    expect(document.activeElement).toBe(host.querySelector(".canvas-text-editor"));
+    engine.destroy();
+  });
+
+  it("i passi del collaudo: il punto del doppio clic dopo, più in basso a destra, resta vuoto e fa un'altra scheda", () => {
+    const { engine, host } = mounted(ONE);
+    // Le distanze della sonda del collaudo, fra il primo e il secondo doppio clic.
+    const first = { x: 1000, y: 1000 };
+    const next = { x: first.x + 220, y: first.y + 140 };
+    doubleClickAt(host, first.x, first.y);
+    const field = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    field.value = "Newsletter 47";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    key(field, { key: "Escape" });
+    const card = bornAfter(engine, ["c"])[0]!;
+    const covers = (point: { x: number; y: number }) =>
+      point.x >= card.x && point.x <= card.x + card.width && point.y >= card.y && point.y <= card.y + card.height;
+    // Con l'angolo nel punto del clic la scheda copriva il punto dopo, e il
+    // secondo testo finiva nella prima scheda.
+    expect(covers(first)).toBe(true);
+    expect(covers(next)).toBe(false);
+    doubleClickAt(host, next.x, next.y);
+    const second = host.querySelector<HTMLTextAreaElement>(".canvas-text-editor")!;
+    second.value = "Newsletter 48";
+    second.dispatchEvent(new Event("input", { bubbles: true }));
+    key(second, { key: "Escape" });
+    const born = bornAfter(engine, ["c"]);
+    expect(born.map((node) => node.text)).toEqual(["Newsletter 47", "Newsletter 48"]);
+    expect(overlaps(born[0]!, born[1]!)).toBe(false);
+    engine.destroy();
+  });
+
+  it("vicino al bordo della vista la scheda rientra tutta, invece di uscire a metà", () => {
+    const { engine, host } = mounted(ONE);
+    viewportOf(host).getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 }) as DOMRect;
+    // L'angolo in alto a sinistra della vista, in unità della lavagna.
+    const camera = cameraOf(host);
+    const corner = { x: -camera.x / camera.zoom, y: -camera.y / camera.zoom };
+    // Col centro nel punto, metà scheda finirebbe a sinistra e sopra la vista.
+    doubleClickAt(host, corner.x + 20, corner.y + 20);
+    const born = bornAfter(engine, ["c"]);
+    expect(born).toHaveLength(1);
+    expect(born[0]!.x).toBeGreaterThanOrEqual(corner.x + 16);
+    expect(born[0]!.y).toBeGreaterThanOrEqual(corner.y + 16);
+    expect(born[0]!.x + born[0]!.width).toBeLessThanOrEqual(corner.x + 800 / camera.zoom);
+    engine.destroy();
+  });
+});
+
+describe("«Aggiungi gruppo» abbraccia le schede scelte (UX-6302)", () => {
+  /** I gruppi della lavagna, come stanno nel documento. */
+  function groupsOf(engine: CanvasEngine) {
+    return (JSON.parse(engine.getDoc()).nodes as Array<{ id: string; type: string; x: number; y: number; width: number; height: number }>)
+      .filter((node) => node.type === "group");
+  }
+
+  it("con una scheda scelta il gruppo le sta attorno con 24 di margine, non copre la vicina, ed è scelto lui", () => {
+    const { engine, host } = mounted(BOARD);
+    pointer(handleOf(host, "a"), "pointerdown", { pointerId: 1, button: 0, buttons: 1, ...screenOf(host, 20, 10) });
+    pointer(viewportOf(host), "pointerup", { pointerId: 1, button: 0, buttons: 0, ...screenOf(host, 20, 10) });
+    expect(engine.selection().nodes).toEqual(["a"]);
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-group"]')!.click();
+    const groups = groupsOf(engine);
+    expect(groups).toHaveLength(1);
+    // 24 per lato attorno a 200×100, con l'altezza agganciata alla griglia di 8.
+    expect(groups[0]).toMatchObject({ x: -24, y: -24, width: 248, height: 152 });
+    expect(overlaps(groups[0]!, nodeOf(engine, "b")!)).toBe(false);
+    expect(engine.selection().nodes).toEqual([groups[0]!.id]);
+    // Un passo solo: un annulla toglie il gruppo.
+    engine.undo();
+    expect(groupsOf(engine)).toEqual([]);
+    engine.destroy();
+  });
+
+  it("senza scelta il gruppo vuoto nasce in un posto libero, non sopra la scheda al centro della vista", () => {
+    const { engine, host } = mounted(ONE);
+    expect(engine.selection().nodes).toEqual([]);
+    host.querySelector<HTMLButtonElement>('[data-canvas-action="add-group"]')!.click();
+    const groups = groupsOf(engine);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ width: 480, height: 320 });
+    expect(overlaps(groups[0]!, nodeOf(engine, "c")!)).toBe(false);
     engine.destroy();
   });
 });

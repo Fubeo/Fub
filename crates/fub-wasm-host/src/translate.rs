@@ -227,6 +227,8 @@ fn from_setting_spec(s: w_settings::SettingSpec) -> fub_abi::settings::SettingSp
         label: from_text(s.label),
         description: from_text(s.description),
         group: from_text(s.group),
+        // Il WIT non porta sottogruppi: un componente dichiara righe sciolte nel gruppo.
+        subgroup: fub_abi::text::Text::default(),
         scope: match s.scope {
             w_settings::SettingScope::Vault => fub_abi::settings::SettingScope::Vault,
             w_settings::SettingScope::Machine => fub_abi::settings::SettingScope::Machine,
@@ -682,6 +684,7 @@ fn from_param_spec(p: w_command::ParamSpec) -> fub_abi::command::ParamSpec {
         description: from_text(p.description),
         kind: from_param_kind(p.kind),
         required: p.required,
+        shape: None, // la WIT non porta la forma: un componente dichiara testo
     }
 }
 

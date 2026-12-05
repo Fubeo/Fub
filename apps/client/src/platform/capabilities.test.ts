@@ -24,6 +24,7 @@ describe("capacità delle shell", () => {
   it("descrivono capacità di piattaforma, non funzioni del prodotto", () => {
     expect(keys(DESKTOP_CAPABILITIES)).toEqual([
       "fileDrop",
+      "fileManager",
       "finePointer",
       "hover",
       "multipleWindows",

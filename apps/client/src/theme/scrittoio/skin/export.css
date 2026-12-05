@@ -1431,12 +1431,12 @@
   right: 0;
 }
 
-/* La provenienza di una nota riportata, sotto il suo testo. */
+/* La provenienza di una nota riportata, sotto il suo testo (`.ptx-s`). */
 :is(.export-measure, .export-page) .export-source {
   display: block;
   margin-top: 0.35em;
   color: var(--muted);
-  font: 0.76em/1.4 var(--print-font-headings, var(--font-ui));
+  font: 0.76em var(--print-font-headings, var(--font-ui));
 }
 :is(.export-measure, .export-page) .embed[data-print-told]::after {
   content: none;

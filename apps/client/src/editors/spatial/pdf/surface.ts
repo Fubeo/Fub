@@ -479,9 +479,17 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     return p;
   };
 
-  /// Il fuoco nella parte che si vede: il foglio, un pulsante dell'avviso, o
-  /// l'elenco.
+  /// Il fuoco nel contenuto che si vede: il foglio, o la superficie intera
+  /// (l'elenco). Mai un pulsante dell'avviso: chi arriva alla scheda con
+  /// Ctrl+1 o Ctrl+PagGiù e preme Invio non cambia il file (UX-6200).
   const focusShown = (): void => {
+    if (!drawHost.hidden && editor !== null) editor.focus();
+    else root.focus({ preventScroll: true });
+  };
+
+  /// Il fuoco era su un nodo che si è nascosto: il foglio, se c'è; se no il
+  /// gesto dell'avviso (l'adozione annullata riporta a «Modifica»).
+  const focusAfterHide = (): void => {
     if (!drawHost.hidden && editor !== null) editor.focus();
     else if (!adoptButton.hidden) adoptButton.focus();
     else root.focus({ preventScroll: true });
@@ -547,11 +555,17 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     confirmButton.textContent = t("pdf.confirm");
     confirmButton.hidden = !canConfirm;
     drawHost.hidden = editor === null;
+    const listWasHidden = list.hidden;
     list.hidden = mode !== "read" || current === null;
     editor?.setReadOnly(readOnly || mode === "read" || !known);
     if (!list.hidden) showList();
     showBar();
-    if (hadFocus && !root.contains(document.activeElement)) focusShown();
+    // L'elenco che compare o se ne va cambia lo spazio del foglio, e in
+    // Lettura anche la colonna degli strumenti se ne va: la pagina si
+    // reinquadra nello spazio di adesso. Con la vista di prima restava dov'era
+    // e la sua metà destra finiva fuori dal foglio, dietro l'elenco (UX-6300).
+    if (list.hidden !== listWasHidden && editor !== null && !drawHost.hidden) editor.fit();
+    if (hadFocus && !root.contains(document.activeElement)) focusAfterHide();
   };
 
   life.listen(adoptButton, "click", () => {

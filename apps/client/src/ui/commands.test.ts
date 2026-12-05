@@ -11,6 +11,7 @@ import {
   findByChord,
   conflictMessage,
   commandOfKeybindingKey,
+  shortcutCommands,
   ariaBinding,
   displayBinding,
   modifierName,
@@ -547,6 +548,23 @@ describe("l'arbitrato tra strati", () => {
     });
     expect(allCommands()).toEqual([]);
   });
+
+  it("la scheda delle scorciatoie lo elenca lo stesso, col suo titolo (UX-026)", () => {
+    // La lettura senza un documento aperto non va, ma la sua scorciatoia si
+    // configura: senza questa lista finiva fra le righe sciolte col suo id.
+    registerShellCommand({
+      id: "shell.mode.live",
+      title: "commands.mode.live",
+      description: "commands.mode.live.desc",
+      layer: "profile",
+      available: () => false,
+      run: () => {},
+    });
+    expect(allCommands()).toEqual([]);
+    const listed = shortcutCommands();
+    expect(listed.map((entry) => entry.id)).toEqual(["shell.mode.live"]);
+    expect(listed[0]!.title).not.toBe("commands.mode.live");
+  });
 });
 
 describe("riconoscere un accordo", () => {
@@ -905,7 +923,7 @@ describe("una scorciatoia come si annuncia", () => {
 });
 
 describe("il menu «Nuovo»", () => {
-  const ALL = ["document.create", "sheet.create", "drawing.create", "canvas.create", "note.from_template"];
+  const ALL = ["document.create", "sheet.create", "drawing.create", "canvas.create", "base.create", "note.from_template"];
   const made: string[] = [];
   let removeHost: () => void = () => {};
 
@@ -951,6 +969,7 @@ describe("il menu «Nuovo»", () => {
       "Foglio (.xlsx)",
       "Disegno (.svg)",
       "Lavagna (.canvas)",
+      "Base (.base)",
       "Nota da un modello…",
       "Cartella",
     ]);
@@ -969,6 +988,9 @@ describe("il menu «Nuovo»", () => {
     off.add("editors/canvas");
     state.commandSpecs = ALL.map((id) => spec({ id }));
     off.add("editors/grid");
+    // La Base non ha un editor da spegnere: c'è finché c'è `base.create`.
+    expect(newKinds()).toEqual(["note", "drawing", "base", "folder"]);
+    state.commandSpecs = ALL.filter((id) => id !== "base.create").map((id) => spec({ id }));
     expect(newKinds()).toEqual(["note", "drawing", "folder"]);
   });
 
@@ -992,6 +1014,7 @@ describe("il menu «Nuovo»", () => {
       { id: "sheet.create", prefill: { folder: "Scienze" } },
       { id: "drawing.create", prefill: { folder: "Scienze" } },
       { id: "canvas.create", prefill: { folder: "Scienze" } },
+      { id: "base.create", prefill: { folder: "Scienze" } },
     ]);
     started.length = 0;
     newEntries("").find((entry) => entry.kind === "sheet")!.run();

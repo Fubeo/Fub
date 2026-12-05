@@ -132,6 +132,49 @@ fn every_template_command_is_offered_in_the_slash_menu() {
     }
 }
 
+/// Ogni campo che nomina un modello lo dichiara (UX-311): la shell propone le
+/// note della cartella dei modelli per nome invece di farne scrivere il
+/// percorso. La forma nomina un'impostazione che questo componente dichiara
+/// davvero, se no la shell cercherebbe una cartella che nessuno tiene.
+#[test]
+fn every_template_field_offers_the_vault_templates() {
+    let folder = TemplateCommands::settings()
+        .into_iter()
+        .find(|s| s.key == TEMPLATES_FOLDER_KEY)
+        .expect("la cartella dei modelli è un'impostazione di questo componente");
+    assert_eq!(folder.key, TEMPLATES_FOLDER_KEY);
+    let mut shaped = Vec::new();
+    for spec in TemplateCommands::specs() {
+        for param in spec.params.iter().filter(|p| p.name == TEMPLATE) {
+            assert_eq!(
+                param.kind,
+                ParamKind::Text,
+                "{}: resta un testo libero",
+                spec.id
+            );
+            assert_eq!(
+                param.shape,
+                Some(ParamShape::note_in_folder(
+                    TEMPLATE_ID,
+                    TEMPLATES_FOLDER_KEY
+                )),
+                "{}",
+                spec.id
+            );
+            shaped.push(spec.id.clone());
+        }
+    }
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_INSERT_TEMPLATE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+        NOTES_EXTRACT,
+    ] {
+        assert!(shaped.iter().any(|s| s == id), "{id} non propone i modelli");
+    }
+}
+
 fn ctx_for(date: &str) -> Ctx {
     Ctx {
         date: date.into(),
@@ -463,6 +506,31 @@ fn every_command_declares_what_it_does_and_how_far_it_reaches() {
     }
 }
 
+/// IMP-4805: chi crea una nota sola ha il raggio di `note.create`, così la
+/// palette la esegue in un passo; chi cambia note che ci sono già resta oltre
+/// il documento, e la palette mostra prima il piano.
+#[test]
+fn creating_one_note_reaches_one_document_and_changing_others_reaches_further() {
+    let reach = |id: &str| {
+        let spec = TemplateCommands::specs()
+            .into_iter()
+            .find(|spec| spec.id == id)
+            .unwrap_or_else(|| panic!("`{id}` manca"));
+        assert!(spec.scope.writes && spec.scope.reversible, "`{id}`");
+        spec.scope.reach
+    };
+    for id in [
+        NOTES_FROM_TEMPLATE,
+        NOTES_FROM_TYPE,
+        NOTES_DAILY,
+        NOTES_UNIQUE,
+    ] {
+        assert_eq!(reach(id), CommandReach::Document, "`{id}`");
+    }
+    assert_eq!(reach(NOTES_EXTRACT), CommandReach::Vault);
+    assert_eq!(reach(NOTES_MERGE), CommandReach::Documents);
+}
+
 // ---------------------------------------------------------------------------
 // Una nota da un tipo di nota (E5)
 // ---------------------------------------------------------------------------
@@ -665,4 +733,96 @@ mod from_a_type {
             "---\ntipo: \"[[Modelli/Film]]\"\nregista:\n---\n"
         );
     }
+}
+
+/// UX-4801: la cartella e il nome della giornaliera si sommano, e le due
+/// voci lo dicono, in italiano come in inglese: ognuna nomina l'altra, e la
+/// cartella si trova cercando la parola del nome («giornaliera», «daily note»).
+#[test]
+fn the_daily_folder_and_name_say_that_they_add_up() {
+    let catalogs = vec![catalog_it(), catalog_en()];
+    for (language, word) in [("it", "giornaliera"), ("en", "daily note")] {
+        let locale = Locale {
+            language: language.into(),
+            ..Locale::default()
+        };
+        let strings = Strings::new(&catalogs, "en", &locale);
+        let say = |key: &str| strings.render(&Text::key(key));
+        let (folder, name) = (say(S_DAILY_FOLDER), say(S_DAILY_FORMAT));
+        let folder_desc = say(S_DAILY_FOLDER_DESC);
+        let name_desc = say(S_DAILY_FORMAT_DESC);
+        assert!(
+            folder_desc.contains(&format!("«{name}»")),
+            "{language}: {folder_desc}"
+        );
+        assert!(
+            name_desc.contains(&format!("«{folder}»")),
+            "{language}: {name_desc}"
+        );
+        assert!(
+            format!("{folder} {folder_desc}")
+                .to_lowercase()
+                .contains(word),
+            "{language}: cercando «{word}» la cartella non si trova"
+        );
+    }
+}
+
+/// Il segno di modello: un testo che è il segno diventa vuoto, un elenco
+/// perde solo le voci che lo sono, il resto non si tocca. Maiuscole, spazi e
+/// il `#` dei tag non contano; un valore che contiene la parola senza esserla
+/// non è un segno.
+#[test]
+fn the_template_mark_is_only_the_value_that_says_template() {
+    let host = MemoryHost::new();
+    let marks = marks::marks(&host);
+    assert_eq!(marks, vec!["modello".to_string(), "template".to_string()]);
+    let json = |raw: &str| serde_json::from_str::<serde_json::Value>(raw).unwrap();
+    assert_eq!(
+        marks::unmarked(&json(r#""modello""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r#"" Modello ""#), &marks),
+        Some(json(r#""""#))
+    );
+    assert_eq!(
+        marks::unmarked(&json(r##"["#template", "riunione"]"##), &marks),
+        Some(json(r#"["riunione"]"#))
+    );
+    for untouched in [
+        r#""riunione""#,
+        r#""modello di lettera""#,
+        r#"["riunione"]"#,
+        "3",
+        "true",
+        "null",
+        r#"{"tipo": "modello"}"#,
+    ] {
+        assert_eq!(
+            marks::unmarked(&json(untouched), &marks),
+            None,
+            "{untouched}"
+        );
+    }
+}
+
+/// Nell'inserimento al cursore una proprietà che era soltanto il segno non
+/// arriva; un elenco porta le voci che restano.
+#[test]
+fn inserted_properties_leave_the_template_mark_behind() {
+    let host = MemoryHost::new();
+    let props = vec![
+        ("categoria".to_string(), r#""modello""#.to_string()),
+        ("tags".to_string(), r#"["template","riunione"]"#.to_string()),
+        ("solo".to_string(), r#"["template"]"#.to_string()),
+        ("stato".to_string(), r#""da fare""#.to_string()),
+    ];
+    assert_eq!(
+        marks::unmarked_properties(&host, props),
+        vec![
+            ("tags".to_string(), r#"["riunione"]"#.to_string()),
+            ("stato".to_string(), r#""da fare""#.to_string()),
+        ]
+    );
 }

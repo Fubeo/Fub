@@ -63,14 +63,89 @@ export function buildPrintDocument(options: PrintOptions): HTMLElement {
 /// `data-state="loading"`, i media del vault `data-vault-media="pending"`.
 const PENDING = '[data-state="loading"], [data-vault-media="pending"]';
 
+function normalizeFontFamily(raw: string): string {
+  return raw.trim().replace(/^["']|["']$/gu, "");
+}
+
+function addFontFamilies(target: Set<string>, value: string | null | undefined): void {
+  if (!value) return;
+  for (const part of value.match(/"[^"]*"|'[^']*'|[^,]+/gu) ?? []) {
+    const family = normalizeFontFamily(part);
+    if (family) target.add(family);
+  }
+}
+
+function usedFontFamilies(container: HTMLElement): Set<string> {
+  const families = new Set<string>();
+  const samples: Element[] = [container];
+  const page = container.closest(".print-page");
+  if (page) {
+    samples.push(page);
+    const title = page.querySelector(":scope > h1");
+    if (title) samples.push(title);
+  }
+  const host = container.closest(".export-measure, .print-host");
+  if (host) samples.push(host);
+  for (const selector of ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "code", "blockquote", "table", "th", "td", "li", ".katex"]) {
+    const match = container.querySelector(selector);
+    if (match) samples.push(match);
+  }
+  for (const styled of container.querySelectorAll("[style]")) samples.push(styled);
+  if (typeof getComputedStyle === "function") {
+    for (const element of samples) {
+      addFontFamilies(families, getComputedStyle(element).fontFamily);
+    }
+  }
+  for (const element of [host, page, container]) {
+    if (!(element instanceof HTMLElement)) continue;
+    addFontFamilies(families, element.style.fontFamily);
+    for (const variable of ["--doc-font-family", "--print-font-headings", "--doc-font-headings"]) {
+      addFontFamilies(families, element.style.getPropertyValue(variable));
+    }
+  }
+  return families;
+}
+
+function fontFacesOf(fonts: FontFaceSet): FontFace[] {
+  if (typeof (fonts as Iterable<FontFace>)[Symbol.iterator] === "function") {
+    return [...(fonts as Iterable<FontFace>)];
+  }
+  if (typeof fonts.forEach === "function") {
+    const faces: FontFace[] = [];
+    fonts.forEach((face) => faces.push(face));
+    return faces;
+  }
+  return [];
+}
+
+async function loadNeededPrintFonts(container: HTMLElement, isTimedOut: () => boolean): Promise<void> {
+  const fonts = document.fonts;
+  if (!fonts || isTimedOut()) return;
+  const all = fontFacesOf(fonts);
+  if (all.length === 0) return;
+  const hasKatex = container.matches(".katex") || container.querySelector(".katex") !== null;
+  const families = usedFontFamilies(container);
+  const unloaded = all.filter((face) => {
+    if (face.status !== "unloaded" || typeof face.load !== "function") return false;
+    const family = normalizeFontFamily(face.family);
+    return (hasKatex && family.startsWith("KaTeX_")) || families.has(family);
+  });
+  if (unloaded.length === 0) return;
+  await Promise.all(unloaded.map((face) => Promise.resolve().then(() => face.load()).catch(() => undefined)));
+}
+
 /// Aspetta che la resa montata sia completa: arrivati embed e media, niente
 /// più segnaposti in caricamento, ogni immagine decodificata, i font pronti.
 /// Mai oltre `limit`.
 export async function settlePrint(container: HTMLElement, ready: Promise<void>, limit = PRINT_WAIT_MS): Promise<void> {
   let timer: number | undefined;
   let observer: MutationObserver | undefined;
+  let timedOut = false;
   const expired = new Promise<void>((resolve) => {
-    timer = window.setTimeout(resolve, limit);
+    timer = window.setTimeout(() => {
+      timedOut = true;
+      resolve();
+    }, limit);
   });
   const quiet = () => new Promise<void>((resolve) => {
     if (!container.querySelector(PENDING)) {
@@ -90,12 +165,26 @@ export async function settlePrint(container: HTMLElement, ready: Promise<void>, 
   const complete = async () => {
     await ready;
     await quiet();
+    if (timedOut) return;
     // Fuori dallo schermo un'immagine pigra non partirebbe mai.
     const images = Array.from(container.querySelectorAll("img"));
     for (const image of images) image.loading = "eager";
     // Un'immagine rotta non ferma la stampa: stampa il suo segnaposto.
     await Promise.all(images.map((image) => Promise.resolve().then(() => image.decode()).catch(() => undefined)));
-    await document.fonts?.ready;
+    if (timedOut) return;
+    // Quando `katex.min.css` arriva dinamicamente, le `@font-face` `KaTeX_*`
+    // partono `"unloaded"` mentre `document.fonts.status` resta `"loaded"`:
+    // dentro un contenitore fuori vista Chromium non le scarica prima della
+    // misura (`fitToColumn`), quindi si caricano qui in modo esplicito.
+    await loadNeededPrintFonts(container, () => timedOut);
+    if (timedOut) return;
+    // In Chromium le @font-face pigre (KaTeX) partono solo dopo il layout sui
+    // nodi montati; finché ne resta una in caricamento si ri-attende `ready`.
+    void container.getBoundingClientRect();
+    while (!timedOut && document.fonts) {
+      await document.fonts.ready;
+      if (document.fonts.status !== "loading") break;
+    }
   };
   try {
     await Promise.race([complete(), expired]);

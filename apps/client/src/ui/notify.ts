@@ -203,17 +203,35 @@ function notifyText(key: P8Key, args: Record<string, string | number> = {}): str
   }
 }
 
+/// Come dire un avviso, oltre al testo, al tono e ai gesti.
+export interface NotifyOptions {
+  /// **Il posto di una lettura**: lo zoom dell'interfaccia, la dimensione del
+  /// testo. Un valore che il gesto successivo cambia non è un fatto da
+  /// rileggere, è lo stato di adesso: l'avviso con lo stesso posto ancora a
+  /// galla si riscrive sul posto, col tempo che riparte, invece di aprirne un
+  /// altro (UX-6202). Non entra nello storico e non conta fra i non letti:
+  /// sei passi di zoom sono un valore, non sei notizie. Il lettore di schermo
+  /// lo annuncia lo stesso, a ogni passo.
+  readonly slot?: string;
+}
+
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
 /// riga: chi chiama non sa che esistono uno storico e un raggruppamento.
 export function notify(
   message: NoticeMessage,
   tone: Tone = "info",
   action?: NoticeAction | readonly NoticeAction[],
+  options: NotifyOptions = {},
 ): NoticeHandle {
-  history = collect(history, { ...noticeText(message), tone, when: Date.now(), times: 1 });
-  if (!open) unreadCount += 1;
-  announce(history[0]!);
-  const toast = show(history[0]!, action === undefined ? [] : "label" in action ? [action] : action);
+  const fresh: Notice = { ...noticeText(message), tone, when: Date.now(), times: 1 };
+  let said = fresh;
+  if (options.slot === undefined) {
+    history = collect(history, fresh);
+    if (!open) unreadCount += 1;
+    said = history[0]!;
+  }
+  announce(said);
+  const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot);
   redraw();
   if (!toast) return { withdraw: () => {}, rewrite: () => {} };
   holders.set(toast, (holders.get(toast) ?? 0) + 1);
@@ -401,6 +419,18 @@ export function openHistory(isOpen = !open, from: HTMLElement | null = null): vo
   }
 }
 
+/// Chiuso perché si apre l'altro centro: il fuoco torna al bottone solo se
+/// stava dentro questo pannello, altrimenti resta dove l'ha messo chi apre.
+function closeQuietly(panel: HTMLElement): void {
+  if (!open) return;
+  const held = panel.contains(document.activeElement);
+  const back = opener;
+  open = false;
+  opener = null;
+  redraw();
+  if (held && back?.isConnected) back.focus();
+}
+
 /// Segnala che il vault non ha il rilevamento delle modifiche esterne (U66).
 ///
 /// Indicazione **persistente** nel centro finché il segnale resta: nessun
@@ -465,11 +495,36 @@ export const TOAST_STACK_LIMIT = 3;
 /// occupano lo stesso angolo e dicono la stessa cosa: a pannello aperto la riga
 /// nuova compare in cima da sé, e un rettangolo sopra la lista coprirebbe
 /// proprio ciò che l'utente è andato a leggere.
-function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | null {
+///
+/// Un avviso con un **posto** (`slot`, vedi [`NotifyOptions`]) riscrive il
+/// toast che tiene già quel posto, dov'è nella pila: testo, tono e gesti
+/// nuovi, tempo che riparte, nessuna entrata in scena.
+function show(notice: Notice, actions: readonly NoticeAction[], slot?: string): HTMLElement | null {
   if (open || !hasDom()) return null;
   const stack = toastStack();
+  if (slot !== undefined) {
+    const held = [...stack.querySelectorAll<HTMLElement>(".toast")].find((toast) => toast.dataset["slot"] === slot);
+    if (held) {
+      held.dataset.tone = notice.tone;
+      held.dataset["text"] = notice.text;
+      const text = held.querySelector<HTMLElement>(".toast-text");
+      if (text) drawText(text, notice);
+      for (const old of held.querySelectorAll(".toast-action")) old.remove();
+      const close = held.querySelector(".toast-close");
+      for (const action of actions) held.insertBefore(actionButton(held, action), close);
+      armToast(held, notice);
+      return held;
+    }
+  }
   const newest = stack.querySelector<HTMLElement>(".toast:last-of-type");
-  if (newest && actions.length === 0 && newest.dataset["text"] === notice.text && newest.dataset.tone === notice.tone) {
+  if (
+    slot === undefined &&
+    newest &&
+    newest.dataset["slot"] === undefined &&
+    actions.length === 0 &&
+    newest.dataset["text"] === notice.text &&
+    newest.dataset.tone === notice.tone
+  ) {
     const text = newest.querySelector<HTMLElement>(".toast-text");
     if (text) drawText(text, notice);
     armToast(newest, notice);
@@ -477,6 +532,7 @@ function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | n
   }
   const toast = document.createElement("div");
   toast.className = "toast";
+  if (slot !== undefined) toast.dataset["slot"] = slot;
   // Gli annunci passano dalla regione viva persistente (`announce`): una
   // regione inserita nel DOM insieme al suo testo molti lettori non la
   // leggono. Qui c'è ciò che si vede e i gesti.
@@ -494,21 +550,7 @@ function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | n
   // un pezzo tipizzato, scritto anche lui come testo (`drawText`).
   drawText(text, notice);
   toast.append(text);
-  for (const action of actions) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "toast-action";
-    button.textContent = action.label;
-    if (action.hint) {
-      setTooltip(button, action.hint);
-      button.setAttribute("aria-label", `${action.label}: ${action.hint}`);
-    }
-    button.addEventListener("click", () => {
-      dismissToast(toast);
-      void Promise.resolve(action.run()).catch((error: unknown) => notify(errorText(error), "guasto"));
-    });
-    toast.append(button);
-  }
+  for (const action of actions) toast.append(actionButton(toast, action));
   const close = document.createElement("button");
   close.type = "button";
   close.className = "toast-close";
@@ -529,6 +571,24 @@ function show(notice: Notice, actions: readonly NoticeAction[]): HTMLElement | n
   armToast(toast, notice);
   drawMore(stack);
   return toast;
+}
+
+/// Il pulsante di un gesto del toast: chiude il toast e fa il gesto; se il
+/// gesto fallisce, lo dice con un avviso nuovo.
+function actionButton(toast: HTMLElement, action: NoticeAction): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "toast-action";
+  button.textContent = action.label;
+  if (action.hint) {
+    setTooltip(button, action.hint);
+    button.setAttribute("aria-label", `${action.label}: ${action.hint}`);
+  }
+  button.addEventListener("click", () => {
+    dismissToast(toast);
+    void Promise.resolve(action.run()).catch((error: unknown) => notify(errorText(error), "guasto"));
+  });
+  return button;
 }
 
 /// Il contenitore della pila, creato alla prima necessità e tolto quando si
@@ -733,6 +793,8 @@ export function mountNotifications(lifetime: Lifetime): void {
   const close = document.getElementById("notify-close");
   if (close) lifetime.listen(close, "click", () => openHistory(false));
   const panel = document.getElementById("notify-panel");
+  if (panel) lifetime.add(registerDock(panel, () => closeQuietly(panel)));
+  lifetime.listen(window, "resize", anchorOpenDocks);
   if (panel)
     lifetime.listen(panel, "keydown", (e: KeyboardEvent) => {
       // C03/C04 come il centro attività: Escape chiude e riporta al trigger,
@@ -750,11 +812,43 @@ export function mountNotifications(lifetime: Lifetime): void {
   redraw();
 }
 
+/// Come si chiude ciascun centro, passando dallo stato di chi lo possiede: chi
+/// ne apre uno chiude l'altro (UX-002), che altrimenti, ancorato al suo bottone
+/// accanto, gli starebbe sotto.
+const docks = new Map<HTMLElement, () => void>();
+
+/// Registra come chiudere un centro senza spostare il fuoco altrove; il
+/// disposer lo toglie.
+export function registerDock(panel: HTMLElement, close: () => void): () => void {
+  docks.set(panel, close);
+  return () => {
+    if (docks.get(panel) === close) docks.delete(panel);
+  };
+}
+
+/// Allinea il bordo destro del centro a quello del bottone che lo apre
+/// (`aria-controls`), come un menu sotto il suo pulsante; il CSS lo tiene
+/// dentro la finestra (`skin/centres.css`).
+function anchorDock(panel: HTMLElement): void {
+  if (!panel.id) return;
+  const button = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(panel.id)}"]`);
+  if (!button) return;
+  const right = Math.max(0, Math.round(window.innerWidth - button.getBoundingClientRect().right));
+  panel.style.setProperty("--dock-right", `${right}px`);
+}
+
+/// Riancora i centri aperti: la finestra che cambia larghezza sposta i bottoni.
+function anchorOpenDocks(): void {
+  for (const panel of docks.keys()) if (!panel.hidden) anchorDock(panel);
+}
+
 /// Apre o chiude un centro, con il suo moto se cambia: `redraw` passa di qui
 /// a ogni avviso, e un centro già aperto non rientra.
 export function showPanel(panel: HTMLElement, open: boolean): void {
   if (open === !panel.hidden) return;
   if (open) {
+    for (const [other, close] of docks) if (other !== panel && !other.hidden) close();
+    anchorDock(panel);
     panel.hidden = false;
     enterSurface(panel);
   } else {

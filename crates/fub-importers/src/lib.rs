@@ -46,6 +46,7 @@
 pub mod apple;
 pub mod archive;
 pub mod clipper;
+pub mod command_strings;
 pub mod common;
 pub mod connectors;
 pub mod csv;
@@ -57,7 +58,10 @@ pub mod html;
 pub mod json_import;
 pub mod migration;
 pub mod normalize;
+pub mod notes;
 pub mod notion;
+mod notion_api_properties;
+mod notion_dates;
 mod notion_export;
 pub mod onenote;
 pub mod pipeline;
@@ -128,8 +132,8 @@ pub fn manifest() -> PluginManifest {
         provides: Vec::new(),
         requires: Vec::new(),
         settings: Vec::new(),
-        strings: Vec::new(),
-        default_locale: String::new(),
+        strings: command_strings::catalog(),
+        default_locale: notes::DEFAULT_LOCALE.to_string(),
         timers: Vec::new(),
         uses: Vec::new(),
         kind: Default::default(),

@@ -353,7 +353,7 @@ export const toolsMethods = {
       });
     }
     mk("add-link", t("canvas.add_link"), () => this._addNode("link"));
-    mk("add-group", t("canvas.add_group"), () => this._addNode("group"));
+    mk("add-group", t("canvas.add_group"), () => this._addGroup());
     const hasSelection = this._selection.length > 0 || this._edgeSelection.length > 0;
     mk("duplicate", t("canvas.duplicate"), () => this._duplicateSelection(), !hasSelection);
     mk("delete", t("canvas.delete"), () => this._deleteSelection(), !hasSelection);
@@ -378,10 +378,12 @@ export const toolsMethods = {
         this._selection = [];
         this._options.onSelectionChange();
         this._displaySelection();
-        // Il campo del nome, se si vede; se è finito in «…», il fuoco va lì.
-        const label = this._toolbar.querySelector<HTMLInputElement>('[data-canvas-field="edge-label"]');
+        // Il campo del nome, nella riga delle opzioni (IMP-715), se si vede;
+        // se è finito in «…», il fuoco va lì.
+        const options = this._canvasOptions.element;
+        const label = options.querySelector<HTMLInputElement>('[data-canvas-field="edge-label"]');
         if (label && !label.closest("[hidden]")) label.focus();
-        else this._toolbar.querySelector<HTMLElement>(".kit-options-more:not([hidden])")?.focus();
+        else options.querySelector<HTMLElement>(".kit-options-more:not([hidden])")?.focus();
       });
       bar.append(picker);
     }

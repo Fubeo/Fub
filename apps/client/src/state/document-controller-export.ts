@@ -14,8 +14,8 @@ import { api } from "../host/ipc";
 import { renderPrint, resolvedReference } from "../host/query";
 import { drawingFonts } from "./drawing-fonts";
 import type { VaultFontList, VaultFontSource } from "../export/sections/fonts";
-import { state } from "./store";
-import { noteProperties, syntaxForms } from "../host/query";
+import { openVaultRoot, state, vaultArg } from "./store";
+import { noteProperties, settings, syntaxForms } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { RenderedDocument } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
@@ -28,13 +28,70 @@ import { Pane, panes } from "./document-controller-state";
 import { mediaTransport } from "./document-controller-ports";
 import { docTitle } from "./document-controller-draw";
 import { reveal } from "./document-controller-modes";
+import { handToSystem } from "./vault";
+import { themeSeries } from "../theme/theme";
+import { vaultFolders } from "../host/query";
+import type { PdfToWrite } from "../export/save";
+import { WRITE_COMMAND } from "../export/headless";
 import { deniedSaves, heldWhy } from "./document-controller-save";
 
 const exportSpacePart = lazyPart(() => import("../export/space"));
 const exportProfilePart = lazyPart(() => import("../export/profile"));
+const savePart = lazyPart(() => Promise.all([import("../export/save"), import("../export/save-dialog"), import("../ui/form-dialog")]));
+
+/// L'ultima cartella in cui si è salvato un PDF, per vault: la volta dopo il
+/// dialogo propone quella. Vale per la sessione.
+const lastPdfFolder = new Map<string, string>();
+
+/// Quante cartelle del vault il dialogo «Salva il PDF» elenca.
+const PDF_FOLDER_LIMIT = 2000;
+
+/// «Esporta» dello spazio su una nota: chiede dove e scrive il PDF nel vault
+/// col comando del core. `false` se il core non ha lo scrittore del PDF (un
+/// core senza la funzione disegno): lo spazio passa allora dalla stampa.
+async function savePdfOf(doc: string, build: (fontFaces: readonly string[]) => Promise<PdfToWrite | null>): Promise<boolean> {
+  if (!state.commandSpecs.some((spec) => spec.id === WRITE_COMMAND)) return false;
+  const vault = openVaultRoot();
+  const [{ savePdf }, { askPdfTarget }, { promptForm }] = await savePart.load();
+  await savePdf(() => build([themeSeries().fonts]), {
+    doc,
+    title: pageName(doc),
+    folders: async () => {
+      const page = await vaultFolders({ offset: 0, limit: PDF_FOLDER_LIMIT });
+      return { items: page.items.map((folder) => folder.path), more: Math.max(0, page.total - page.offset - page.items.length) };
+    },
+    ask: askPdfTarget,
+    confirmReplace: async (path) =>
+      (await promptForm({
+        title: t("pdf_export.save.replace_title"),
+        message: t("pdf_export.save.replace_message", { path }),
+        fields: [],
+        okLabel: t("pdf_export.save.replace_ok"),
+      })) !== null,
+    // Il vault di quando si è chiesto: se intanto ne è aperto un altro, il
+    // core rifiuta invece di scrivere nel vault sbagliato.
+    invoke: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
+    notify: (message, tone, actions) => notify(message, tone, actions),
+    follow: (id, name, tell) => nameJob(id, name, tell),
+    reveal: (path, open) => void handToSystem(path, open),
+    lastFolder: {
+      get: () => lastPdfFolder.get(vault ?? "") ?? null,
+      set: (folder) => lastPdfFolder.set(vault ?? "", folder),
+    },
+  });
+  return true;
+}
 /// L'esportazione chiesta da fuori (T79): fuori dal pacchetto dell'avvio,
 /// come lo spazio; la presenza comincia quando arriva.
 export const headlessExportPart = lazyPart(() => import("../export/headless"));
+
+/// «Interruzioni di riga rigorose» (`editor.strict-line-breaks`) spente: il
+/// PDF tiene gli a capo singoli come la Lettura, che la stessa impostazione
+/// governa (`surface.ts`). Senza le impostazioni, il valore di serie: acceso.
+export async function printKeepsLineBreaks(): Promise<boolean> {
+  const entries = await settings().catch(() => null);
+  return entries?.find((entry) => entry.spec.key === "editor.strict-line-breaks")?.value === false;
+}
 
 /// Chi monta la resa per la stampa di una nota, per lo spazio e per
 /// l'esportazione fuori dallo schermo: le forme che la nota dichiara si
@@ -109,6 +166,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
       },
       () => ({}),
     );
+    const keepLineBreaks = await printKeepsLineBreaks();
     if (r.shown?.k !== "doc" || r.shown.doc !== doc) return;
     openBook?.();
     openExport?.close();
@@ -121,6 +179,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
     const space = openExportSpace({
       doc,
       title: pageName(doc),
+      keepLineBreaks,
       render: async (target) => {
         const text = documentSessions.isDirty(doc) ? null : (documentSessions.text(doc) ?? null);
         const rendered = await renderPrint(target);
@@ -156,6 +215,7 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
         await documentSessions.flush(doc);
       },
       vaultFonts: printVaultFonts,
+      savePdf: (build) => savePdfOf(doc, build),
       // Il frontmatter dall'indice: icona, autore e proprietà del frontespizio.
       properties: () => noteProperties(doc),
       // Se `tipo` è un tipo di Fub o una proprietà della persona: lo dice il core.
@@ -197,6 +257,7 @@ export async function presentBookExport(paths: readonly string[], name: string):
       await Promise.all(notes.map((doc) => documentSessions.flush(doc)));
     };
     await saveAll();
+    const keepLineBreaks = await printKeepsLineBreaks();
     // Le note del libro sono tutte Markdown: le forme dichiarate sono quelle.
     const declared = await syntaxForms(notes[0]!).then(
       (forms) => new Set(declaredFences(forms).map((info) => info.toLowerCase())),
@@ -219,6 +280,7 @@ export async function presentBookExport(paths: readonly string[], name: string):
       render: book.render,
       mount: book.mount,
       measure: book.measure,
+      keepLineBreaks,
       // Caratteri e pagina sono del profilo, comuni a tutti i capitoli.
       vaultFonts: printVaultFonts,
       follow: (changed) => {
@@ -263,25 +325,66 @@ export function exportWindow(r: Pane | undefined): SurfaceExportWindow | null {
   return own !== undefined && offeredExports(r).length > 0 && own.available() ? own : null;
 }
 
-/// «Esporta…»: la finestra della superficie, se ne ha una; se no l'export che
-/// la superficie offre, o quello che si sceglie fra i suoi.
-export async function chooseExport(paneId: string): Promise<void> {
+/// Una voce della scelta di «Esporta…»: lo spazio «Esporta in PDF» o un
+/// export della superficie.
+type ExportChoice = { readonly kind: "pdf" } | { readonly kind: "export"; readonly item: SurfaceExport };
+
+/// L'id con cui si ricorda una voce: il target dell'export, o quello dello
+/// spazio del PDF.
+function choiceKey(choice: ExportChoice): string {
+  return choice.kind === "pdf" ? "pdf.space" : choice.item.target;
+}
+
+/// Il formato scelto l'ultima volta da «Esporta…», in questa sessione: la
+/// scelta successiva parte da lì (UX-617). Come l'ultima cartella del PDF,
+/// non si scrive su disco.
+let lastExportChoice: string | null = null;
+
+/// Ciò che chiede «Esporta…». `withPdf`: la scelta offre anche il PDF, che
+/// apre lo spazio «Esporta in PDF». La palette lo vuole, perché «Esporta…»
+/// mostri gli stessi formati del menu ⋯; il menu no, dove il PDF ha già la
+/// sua voce accanto (UX-210).
+export interface ChooseExportOptions {
+  readonly withPdf?: boolean;
+}
+
+/// «Esporta…»: la finestra della superficie, se ne ha una; se no la scelta
+/// del formato, anche quando ce n'è uno solo, con l'ultimo scelto già
+/// selezionato. I puntini promettono una domanda: un comando che esporta
+/// subito in HTML non la fa (UX-617).
+export async function chooseExport(paneId: string, options: ChooseExportOptions = {}): Promise<void> {
   const r = panes.get(paneId);
-  const offered = offeredExports(r);
-  if (r?.shown?.k !== "doc" || offered.length === 0) return;
+  if (r?.shown?.k !== "doc") return;
   const doc = r.shown.doc;
+  const offered = offeredExports(r);
+  const pdf = options.withPdf === true && exportableNote(r.surface);
+  if (offered.length === 0 && !pdf) return;
   const own = exportWindow(r);
-  let chosen: SurfaceExport | null | undefined;
-  if (own !== null) chosen = await own.open();
-  else if (offered.length === 1) chosen = offered[0]!;
-  else {
-    chosen = await pickFromList({
-      title: t("document.export.title", { doc: pageName(doc) }),
-      placeholder: t("document.export.placeholder"),
-      items: offered.map((item) => ({ label: item.label(), detail: item.detail(), value: item })),
-    });
+  if (own !== null) {
+    const chosen = await own.open();
+    if (chosen) await runExport(doc, chosen);
+    return;
   }
-  if (chosen) await runExport(doc, chosen);
+  const items: { label: string; detail: string; value: ExportChoice }[] = [
+    ...(pdf ? [{ label: t("document.export.pdf"), detail: t("document.export.pdf.desc"), value: { kind: "pdf" } as const }] : []),
+    ...offered.map((item) => ({ label: item.label(), detail: item.detail(), value: { kind: "export", item } as const })),
+  ];
+  const chosen = await pickFromList({
+    title: t("document.export.title", { doc: pageName(doc) }),
+    placeholder: t("document.export.placeholder"),
+    items,
+    current: items.find((entry) => choiceKey(entry.value) === lastExportChoice)?.value,
+  });
+  if (!chosen) return;
+  lastExportChoice = choiceKey(chosen);
+  if (chosen.kind === "export") {
+    await runExport(doc, chosen.item);
+    return;
+  }
+  // Lo spazio si apre sul riquadro che mostra ancora la nota: chiuso o
+  // passato a un altro documento mentre si sceglieva, non si apre altrove.
+  const now = panes.get(paneId);
+  if (now === r && now.shown?.k === "doc" && now.shown.doc === doc) await presentExport(now, doc);
 }
 
 /// Esporta `doc`. L'host legge il documento dal vault, quindi prima si svuota

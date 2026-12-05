@@ -125,6 +125,7 @@ const NEW_ICONS: Readonly<Record<NewKind, string>> = {
   sheet: "format-sheet",
   drawing: "format-drawing",
   canvas: "layout-dashboard",
+  base: "collection",
   template: "template",
   folder: "folder",
 };

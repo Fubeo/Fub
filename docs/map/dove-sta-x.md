@@ -65,6 +65,7 @@
 | `PluginManifest` (`provides`, `requires`) | `crates/fub-abi/src/traits/plugin.rs` |
 | `plugins.disabled` (spegnere per vault) | `crates/fub-host/src/settings/specs.rs` |
 | `SettingSpec` e i livelli delle impostazioni | `crates/fub-abi/src/settings.rs` |
+| i titoli dentro i gruppi lunghi delle Impostazioni (`SettingSpec.subgroup`) | per Aspetto, Editor e File la tabella `crates/fub-host/src/settings/subgroups.rs`; li disegna `apps/client/src/panels/settings-subgroups.ts` |
 | `perf.probe` (la sonda N0) | `crates/fub-host/src/settings/specs.rs`, montata da `apps/client/src/perf/` |
 | `developer.mode` (la modalità sviluppatore) | `crates/fub-host/src/settings/specs.rs`; la applicano `Host::check_theme_folder` e `Host::install_theme_from_folder`, i bottoni stanno in `apps/client/src/panels/theme-folder.ts` («Installa da cartella…», «Collega una cartella…») e in `apps/client/src/panels/settings.ts` («Tutti i componenti») |
 | Il tema collegato (`developer.theme-folder`) | `crates/fub-host/src/theme/linked.rs` (lettura con le porte), `crates/fub-host/src/theme_watch.rs` (l'osservatore), `Host::link_theme_folder`; il rimontaggio in `apps/client/src/theme/theme.ts`, il blocco «Cartella collegata» in `apps/client/src/panels/theme-folder.ts` |
@@ -108,11 +109,15 @@
 | `apps/client/src/i18n/catalog-{it,en}-tipi.ts` (i nomi dei tipi di proprietà) | `UPDATE_MIRROR=1 cargo test -p fub-features --test ts_property_kinds` |
 | `apps/client/src/rules/syntax.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-abi --test rules_mirror` |
 | `apps/client/src/editors/rich/paper.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test ts_projection` |
+| `apps/client/src/ui/transfer-notes.generated.json` (le frasi del rapporto d'import) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes` |
+| `apps/client/src/host/import-commands.generated.json` (le frasi dei comandi d'importazione, per l'host finto) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_import_commands` |
 | le fixture dei mirror (in `src/__fixtures__/`) | lo stesso giro di `UPDATE_MIRROR=1` del test che le cita |
+| `apps/client/src/__fixtures__/export-pages-print.json` (la resa per la stampa della scena `esporta-pdf-pagine` del banco) | `UPDATE_MIRROR=1 cargo test -p fub-format-markdown --test ts_bench_print` |
 | `apps/client/src/__fixtures__/live-decorations.json` (l'impronta delle decorazioni della Live) | `UPDATE_MIRROR=1 npx vitest run src/editors/text/profiles/markdown/livepreview-identica.test.ts` da `apps/client/`, soltanto per un cambio voluto di ciò che la Live disegna |
 | la pelle e la struttura del tema di serie (`skin.css` dai pezzi di `skin/`, `structure.css` da quelli di `structure/`) | `npm run theme:generate` da `apps/client/` |
 | `apps/client/src/editors/text/profiles/markdown/html-entities.generated.ts` | `npm run entities:generate` da `apps/client/` (verifica: `npm run entities:verify`, e `npm test`) |
 | il catalogo dei comandi serviti dei fogli | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --lib catalogo_servito` |
+| `apps/client/src/editors/grid/funzioni.generated.json` (le funzioni del motore dei fogli e i loro nomi italiani, per il suggerimento accanto a `#NAME?`) | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --test ts_funzioni` |
 | il corpus dei documenti ricchi | `cargo run -p fub-format-rich --example genera_corpus` |
 | le baseline visuali | solo dal runner Linux: `npm run bench:update` |
 | `apps/client/bench/conformita/<prototipo>.json` (gli stili attesi del prototipo) | `git fetch`, poi `node bench/conformita/estrai.mjs <prototipo>` da `apps/client/`; la chiave `_intestazione` nomina ramo, commit e file del prototipo |

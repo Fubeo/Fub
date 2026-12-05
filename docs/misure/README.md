@@ -39,6 +39,7 @@ resta **non provato**.
 | 2026-11-20 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54.0 | [La doppia attesa di EGL su NVIDIA](2026-11-20-linux-egl-doppia-attesa.md) |
 | 2026-11-20 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [La pagina del PDF disegnata in un worker](2026-11-20-linux-pdf-pagina-worker.md) |
 | 2026-11-27 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [I Blocchi con la GPU vera](2026-11-27-s7-blocchi-gpu-vera.md) |
+| 2026-11-29 | Debian 13, niri su Wayland, schermo a 180 Hz, RTX 4070 | WebKitGTK 2.54 | [La pagina del PDF consegnata al compositor](2026-11-29-linux-pdf-pagina-consegna.md) |
 | 2026-11-17 | Linux 7.0 (Azure), X11 sotto Xvfb | WebKitGTK, Safari 605.1.15 | [Runner della CI: il tasto di S1 e la lavagna piccola](2026-11-17-banco-webview-s1-l1-runner.md) |
 
 ## I motori
@@ -174,6 +175,15 @@ pezzi copre la mappa, quante differenze restano e quanto si vedono.
 |---|---|---|---|
 | 2026-11-21 | `PLAN-ui/editor.html` (`piano/editor-completo`) | `25299965f` | [La conformità dell'editor al prototipo](2026-11-21-conformita-editor.md), con [le differenze area per area](2026-11-21-conformita-editor-aree.md) |
 | 2026-11-29 | `PLAN-ui/editor.html` (`piano/editor-completo`, `9a4cf1e94`) | ramo `integra/editor-cornice-1` | [L'editor come la cornice nuova: il referto per giri](2026-11-29-editor-come-cornice.md) |
+
+## Il foglio nella nota
+
+Quanto costa ciò che il foglio incorporato in una nota aggiunge a ogni
+cella, sul banco.
+
+| Data | Foglio | Macchina | Pagina |
+|---|---|---|---|
+| 2026-11-29 | 3000 righe per 20 colonne, Chromium del banco | Intel Core i5-13600KF, condivisa e carica | [Il costo dei ruoli delle celle](2026-11-29-foglio-nota-ruoli.md) |
 
 ## I gesti dell'editor
 

@@ -381,7 +381,8 @@ static OFFICIALS: &[OfficialFeature] = &[
         syntax: Some(tasks::syntax_rules),
         renderers: Some(tasks::renderers),
         exports: None,
-        settings: None,
+        // Se l'elenco all'avvio ripete i promemoria già suonati a schermo.
+        settings: Some(tasks::reminders::settings),
         provides: &[],
         requires: &[],
         // Le notifiche dei promemoria: un permesso che chi usa Fub può
@@ -413,7 +414,7 @@ static OFFICIALS: &[OfficialFeature] = &[
     #[cfg(feature = "template")]
     OfficialFeature {
         id: TEMPLATE_ID,
-        name: "Template",
+        name: "Templates",
         catalog: template::catalog,
         view: Some(|| Box::new(TemplateView)),
         commands: Some(|| Box::new(TemplateCommands)),

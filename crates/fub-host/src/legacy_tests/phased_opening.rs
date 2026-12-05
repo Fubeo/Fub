@@ -234,3 +234,75 @@ fn opening_in_phases_collects_the_space_of_those_no_longer_present() {
          not collect it ({orphan})"
     );
 }
+
+/// La ricerca dei `terms`, con l'esito com'è: un errore resta un errore, non
+/// diventa una lista vuota.
+fn search(host: &Host, terms: &str) -> Result<usize, String> {
+    use fub_abi::query::{QueryExpr, QueryPredicate, TextQuery};
+    use fub_abi::traits::{Excerpts, Page, PropertySelect};
+    let ws = host.debug_workspace(None).expect("a vault is open");
+    let ws = ws.read().unwrap();
+    match ws.query_index(IndexQuery::Documents {
+        matching: QueryExpr::of(QueryPredicate::Text(TextQuery::terms(terms))),
+        sort: None,
+        select: PropertySelect::None,
+        page: Some(Page::first(500)),
+        excerpts: Excerpts::Omit,
+    }) {
+        Ok(IndexResult::Documents(hits)) => Ok(hits.items.len()),
+        Ok(other) => Err(format!("atteso un elenco di documenti, trovato {other:?}")),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// **Chiudere a metà indicizzazione e riaprire subito** dà un vault intero:
+/// il job della sessione chiusa non scrive nella nuova, e la nuova indicizza
+/// tutto da sé. È il gesto di chi apre il vault sbagliato e torna indietro.
+#[test]
+fn reopening_at_once_after_closing_mid_indexing_gives_a_whole_index() {
+    let v = Vault::with(400);
+    let host = Host::new().with_watcher(Box::new(NoWatcher));
+    host.open(&v.root).expect("the vault opens");
+    let root = host.vaults().into_iter().next().expect("an open vault");
+    host.close_vault(&root).expect("the vault closes");
+
+    host.open(&v.root).expect("the vault opens again at once");
+    host.wait_indexed(None).expect("waits");
+    assert_eq!(state(&host), IndexingState::Ready);
+    assert_eq!(
+        search(&host, "corpo"),
+        Ok(400),
+        "the reopened vault finds every note"
+    );
+}
+
+/// **Una cartella dell'indice che non si scrive non ferma l'apertura**: il
+/// vault si apre, l'indicizzazione arriva in fondo, e la ricerca non finge un
+/// vault vuoto.
+#[cfg(unix)]
+#[test]
+fn an_index_folder_that_cannot_be_written_does_not_block_the_opening() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let v = Vault::with(20);
+    let folder = fub_kernel::data_root(&v.root)
+        .join("plugins")
+        .join(fub_features::SEARCH_ID);
+    std::fs::create_dir_all(&folder).expect("folders");
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o500)).expect("chmod");
+    // Chi gira i test da root scrive comunque: la prova non direbbe niente.
+    if std::fs::write(folder.join("prova"), b"x").is_ok() {
+        return;
+    }
+
+    let host = Host::new().with_watcher(Box::new(NoWatcher));
+    let opened = host.open(&v.root);
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+    opened.expect("the vault opens without its search index");
+    host.wait_indexed(None).expect("indexing reaches its end");
+    assert_ne!(
+        search(&host, "corpo"),
+        Ok(0),
+        "without an index the search says so, it does not answer «nothing»"
+    );
+}

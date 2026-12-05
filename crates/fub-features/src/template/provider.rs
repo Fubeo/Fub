@@ -11,14 +11,21 @@ impl TemplateCommands {
     ///
     /// Tutte si offrono anche nel menu `/` dell'editor: sono gesti di chi sta
     /// scrivendo, e i parametri che il contesto non riempie li chiede il menu.
+    ///
+    /// Le quattro che creano una nota (da un modello, da un tipo, la
+    /// giornaliera, l'univoca) toccano un documento solo, quello che nasce, e
+    /// il cestino le rende reversibili: lo stesso raggio di `note.create`,
+    /// quindi la palette le esegue con un passo solo, senza il piano
+    /// (IMP-4805). Il piano resta per chi cambia note che ci sono già
+    /// (`note.extract` riscrive la sorgente, `note.merge` più note).
     pub fn specs() -> Vec<CommandSpec> {
         vec![
             command(NOTES_FROM_TEMPLATE)
                 .offered_in(CommandSurface::Slash)
-                .with_param(parameter(NOTES_FROM_TEMPLATE, TEMPLATE, ParamKind::Text).required())
+                .with_param(template_param(NOTES_FROM_TEMPLATE).required())
                 .with_param(parameter(NOTES_FROM_TEMPLATE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_FROM_TEMPLATE, FOLDER, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_FROM_TYPE)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_FROM_TYPE, TYPE, ParamKind::Text).required())
@@ -29,19 +36,19 @@ impl TemplateCommands {
                     EXPECTED_REVISION,
                     ParamKind::Text,
                 ))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_DAILY)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_DAILY, DATE, ParamKind::Text))
                 .with_param(parameter(NOTES_DAILY, FOLDER, ParamKind::Text))
-                .with_param(parameter(NOTES_DAILY, TEMPLATE, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_param(template_param(NOTES_DAILY))
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_UNIQUE)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_UNIQUE, NAME, ParamKind::Text))
                 .with_param(parameter(NOTES_UNIQUE, RANDOM, ParamKind::Bool))
-                .with_param(parameter(NOTES_UNIQUE, TEMPLATE, ParamKind::Text))
-                .with_scope(CommandScope::writing(CommandReach::Vault)),
+                .with_param(template_param(NOTES_UNIQUE))
+                .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_RANDOM)
                 .offered_in(CommandSurface::Slash)
                 .with_scope(CommandScope::read_only()),
@@ -64,7 +71,7 @@ impl TemplateCommands {
                 .with_scope(CommandScope::writing(CommandReach::Document)),
             command(NOTES_INSERT_TEMPLATE)
                 .offered_in(CommandSurface::Slash)
-                .with_param(parameter(NOTES_INSERT_TEMPLATE, TEMPLATE, ParamKind::Text).required())
+                .with_param(template_param(NOTES_INSERT_TEMPLATE).required())
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, DOC, ParamKind::Document))
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, AT, ParamKind::Numbers))
                 .with_param(parameter(NOTES_INSERT_TEMPLATE, MERGE, ParamKind::Bool))
@@ -72,7 +79,7 @@ impl TemplateCommands {
             command(NOTES_EXTRACT)
                 .offered_in(CommandSurface::Slash)
                 .with_param(parameter(NOTES_EXTRACT, NAME, ParamKind::Text))
-                .with_param(parameter(NOTES_EXTRACT, TEMPLATE, ParamKind::Text))
+                .with_param(template_param(NOTES_EXTRACT))
                 .with_param(parameter(
                     NOTES_EXTRACT,
                     REPLACE,
@@ -119,10 +126,20 @@ impl TemplateCommands {
             .grouped(Text::key(S_GROUP))
             .program_writable(),
             SettingSpec::new(
+                TEMPLATES_FOLDER_KEY,
+                Text::key(S_FOLDER),
+                SettingKind::Text {
+                    default: TEMPLATES_FOLDER_DEFAULT.into(),
+                },
+            )
+            .describing(Text::key(S_FOLDER_DESC))
+            .grouped(Text::key(S_GROUP))
+            .program_writable(),
+            SettingSpec::new(
                 DAILY_TEMPLATE_KEY,
                 Text::key(S_DAILY_TEMPLATE),
                 SettingKind::Text {
-                    default: DAILY_TEMPLATE.into(),
+                    default: String::new(),
                 },
             )
             .describing(Text::key(S_DAILY_TEMPLATE_DESC))
@@ -168,6 +185,16 @@ impl TemplateCommands {
             .describing(Text::key(S_UNIQUE_PREFIX_DESC))
             .grouped(Text::key(S_GROUP))
             .program_writable(),
+            SettingSpec::new(
+                MARKS_KEY,
+                Text::key(S_MARKS),
+                SettingKind::Text {
+                    default: MARKS_DEFAULT.into(),
+                },
+            )
+            .describing(Text::key(S_MARKS_DESC))
+            .grouped(Text::key(S_GROUP))
+            .program_writable(),
         ]
     }
 }
@@ -203,6 +230,16 @@ impl CommandProvider for TemplateCommands {
 fn command(id: &str) -> CommandSpec {
     CommandSpec::new(id, Text::key(format!("{id}.title")))
         .describing(Text::key(format!("{id}.desc")))
+}
+
+/// Il parametro che nomina un modello: un testo che la shell propone fra le
+/// note della cartella dei modelli (`template.folder`), per nome. Resta un
+/// testo: un modello fuori dalla cartella si scrive per intero.
+fn template_param(command: &str) -> ParamSpec {
+    parameter(command, TEMPLATE, ParamKind::Text).shaped(ParamShape::note_in_folder(
+        TEMPLATE_ID,
+        TEMPLATES_FOLDER_KEY,
+    ))
 }
 
 fn parameter(command: &str, name: &str, kind: ParamKind) -> ParamSpec {

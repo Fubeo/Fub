@@ -100,6 +100,34 @@ describe("la pila dei toast", () => {
     expect(toasts()[0]!.querySelector(".toast-text")?.textContent).toBe("Salvataggio non riuscito ×2");
   });
 
+  it("sei avvisi con lo stesso posto sono un toast solo, riscritto sul posto, fuori dallo storico e dai non letti (UX-6202)", () => {
+    const bell = document.createElement("button");
+    bell.id = "notify-button";
+    document.body.append(bell);
+    notify("Prima", "info");
+    const first = toasts()[0];
+    let held: HTMLElement | undefined;
+    for (const percent of [110, 125, 150, 175, 200, 175]) {
+      notify(`Zoom: ${percent}%`, "info", undefined, { slot: "zoom" });
+      held ??= toasts()[1];
+    }
+    expect(toasts()).toEqual([first, held]);
+    expect(held!.querySelector(".toast-text")?.textContent).toBe("Zoom: 175%");
+    expect(document.querySelector("#toasts > .toast-more")).toBeNull();
+    expect(recentNotices().map((notice) => notice.text)).toEqual(["Prima"]);
+    // Il numero sulla campanella conta «Prima» e basta.
+    expect(bell.querySelector(".titlebar-badge")?.textContent).toBe("1");
+  });
+
+  it("un posto non si fonde con un avviso uguale senza posto, e chiuso si riapre nuovo", () => {
+    notify("Zoom: 110%", "info");
+    notify("Zoom: 110%", "info", undefined, { slot: "zoom" });
+    expect(toasts()).toHaveLength(2);
+    toasts()[1]!.querySelector<HTMLButtonElement>(".toast-close")!.click();
+    notify("Zoom: 125%", "info", undefined, { slot: "zoom" });
+    expect(toasts().map((toast) => toast.querySelector(".toast-text")?.textContent)).toEqual(["Zoom: 110%", "Zoom: 125%"]);
+  });
+
   it("oltre il limite esce il più vecchio e un «+N altri» lo conta", () => {
     for (let i = 0; i <= TOAST_STACK_LIMIT; i += 1) notify(`Avviso ${i}`, "guasto");
     expect(toasts()).toHaveLength(TOAST_STACK_LIMIT);

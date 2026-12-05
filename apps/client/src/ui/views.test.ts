@@ -341,15 +341,23 @@ describe("l'inspector a tab", () => {
 
     const right = document.getElementById("views-right")!;
     const follows = right.querySelector<HTMLElement>(".inspector-follows")!;
-    expect(follows.hidden).toBe(false);
-    expect(follows.dataset.state).toBe("none");
-    expect(follows.textContent).toBe("Nessuna nota in primo piano");
-    // Con una nota davanti la riga dice «Segue la nota», a voce bassa: il nome
+    // Senza una nota la scheda della nota non si vede (UX-008): resta quella
+    // del vault, che non segue niente e non ne parla.
+    const outlineTab = right.querySelector<HTMLButtonElement>('.inspector-tab[data-view-id="outline"]')!;
+    expect(outlineTab.hidden).toBe(true);
+    expect(right.querySelector('.inspector-tab[aria-selected="true"]')?.getAttribute("data-view-id")).toBe("tags");
+    expect(follows.hidden).toBe(true);
+    // Con una nota davanti la scheda della nota torna e si accende: nessuna
+    // scelta di chi guarda la tiene chiusa, ed è la prima che nasce aperta.
+    // La riga dice «Segue la nota», a voce bassa: il nome
     // della nota sta nel suggerimento, così un nome lungo non spinge il titolo.
     const layout = await import("../state/layout");
     const store = await import("../state/store");
     layout.openIn(layout.layout.focus, "Cartella/Una nota dal nome lungo.md");
     store.emit("active-doc", "Cartella/Una nota dal nome lungo.md");
+    expect(outlineTab.hidden).toBe(false);
+    expect(outlineTab.getAttribute("aria-selected")).toBe("true");
+    expect(follows.hidden).toBe(false);
     expect(follows.dataset.state).toBe("doc");
     expect(follows.textContent).toBe("Segue la nota");
     follows.dispatchEvent(new FocusEvent("focus"));
@@ -359,6 +367,21 @@ describe("l'inspector a tab", () => {
     // Una view che non dipende dal documento non ne parla.
     right.querySelectorAll<HTMLButtonElement>(".inspector-tab")[1]!.click();
     expect(follows.hidden).toBe(true);
+  });
+
+  it("se tutte le schede seguono la nota, senza nota restano e dicono che non c'è", async () => {
+    focusedDoc = null;
+    listViews.mockResolvedValueOnce([{ ...spec("outline", "right_sidebar"), follows: ["document"] }]);
+    const views = await loadViews();
+    await views.mountDeclaredViews();
+
+    const right = document.getElementById("views-right")!;
+    const follows = right.querySelector<HTMLElement>(".inspector-follows")!;
+    expect(right.querySelector<HTMLButtonElement>(".inspector-tab")!.hidden).toBe(false);
+    expect(follows.hidden).toBe(false);
+    expect(follows.dataset.state).toBe("none");
+    expect(follows.textContent).toBe("Nessuna nota in primo piano");
+    focusedDoc = undefined;
   });
 
   /// #518: le sette view dell'ispettore ricevono un invito a ogni salvataggio
@@ -606,7 +629,9 @@ describe("le schede del documento nell'ispettore", () => {
   }
 
   it("stanno dopo le view, anche rimontate, e la scheda scelta torna col documento", async () => {
-    listViews.mockResolvedValue([spec("outline", "right_sidebar")]);
+    // Come nell'app, la Struttura segue la nota: sta nel gruppo della nota,
+    // prima delle schede del documento.
+    listViews.mockResolvedValue([{ ...spec("outline", "right_sidebar"), follows: ["document"] }]);
     const views = await loadViews();
     await views.mountDeclaredViews();
     const right = document.getElementById("views-right")!;
@@ -634,7 +659,10 @@ describe("le schede del documento nell'ispettore", () => {
   });
 
   it("le view che il documento lascia fuori non hanno scheda finché è a fuoco, e tornano dopo", async () => {
-    listViews.mockResolvedValue([spec("outline", "right_sidebar"), spec("backlinks", "right_sidebar")]);
+    listViews.mockResolvedValue([
+      { ...spec("outline", "right_sidebar"), follows: ["document"] },
+      { ...spec("backlinks", "right_sidebar"), follows: ["document"] },
+    ]);
     const views = await loadViews();
     await views.mountDeclaredViews();
     const right = document.getElementById("views-right")!;

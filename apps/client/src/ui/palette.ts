@@ -24,23 +24,27 @@ import type {
   ParamKind,
   ParamSpec,
 } from "../host/contract";
-import { pageName } from "../rules/organizer";
 import { errorText } from "../host/errors";
-import { identifier, stableIdentifier, trapFocus } from "./a11y";
+import { stableIdentifier, trapFocus } from "./a11y";
 import type { NoticeAction, Tone } from "./notify";
 import type { SelectionBox } from "../editors/core/editor-actions";
 import { type Key, t } from "../i18n/strings";
-import { allCommands, hasCommandForm, readBinding, loadKeyOverrides, openCommandForm, type CommandEntry } from "./commands";
+import { allCommands, hasCommandForm, listedCommands, loadKeyOverrides, openCommandForm, paletteCommands, readBinding, type CommandEntry } from "./commands";
+import { confirmLabel, needsPlan, planApplies, planList } from "./palette-plan";
+export { confirmLabel, needsPlan, planApplies, planLines, planList } from "./palette-plan";
 import { enterSurface, exitSurface } from "./motion";
+import { placeActions } from "../kit/dialog-order";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { openSidePanelView, opensWithoutParams, primaryViews, sidePanelViews } from "./primary-views";
 import { withPathPicker } from "./path-fields";
+import { shapedField, type FolderNotes, type NoteInFolder, type ShapedField } from "./palette-shapes";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
 import { fuzzyScore } from "./fuzzy";
+import { proseNodes } from "./prose";
 
 /// Ciò che la palette chiede alla shell: executere gli intenti, dire qualcosa
 /// all'utente, e mettere in salvo i buffer prima di un comando che scrive. Il
@@ -60,6 +64,11 @@ export interface PaletteHost {
   // l'anagrafe intera: in un vault da migliaia di file è il ponte che si
   // riempie a ogni apertura del modulo (#237 R06).
   listDocuments(text?: string): Promise<string[]>;
+  // Le note da proporre in un campo che ne nomina una di una cartella (la
+  // forma `note_in_folder`, i modelli: `palette-shapes.ts`): a mani vuote le
+  // prime della cartella, con del testo quelle il cui nome combacia,
+  // sottocartelle comprese. Assente, il campo resta testo.
+  listFolderNotes?(shape: NoteInFolder, text: string): Promise<FolderNotes>;
   // **Flush-before-patch** (M3): salva i documenti ancora sporchi e dice
   // quali non ce l'hanno fatta. È la stessa porta che l'esploratore usa per
   // `ensureSaved` — la palette la chiede alla shell invece di importare il
@@ -119,29 +128,6 @@ export function filterCommands(entries: CommandEntry[], query: string): CommandE
 
 /// Questo comando va **mostrato prima di essere fatto**?
 ///
-/// La regola sta qui e non nel kernel perché è una politica di chi invoca, e
-/// una shell diversa (o una CLI in uno script) può averne un'altra. Il dato su
-/// cui si decide invece è del contratto: il raggio dichiarato.
-export function needsPlan(spec: CommandSpec): boolean {
-  if (!spec.scope.writes) return false;
-  // Ciò da cui non si torna indietro si guarda sempre prima, anche su una nota
-  // sola.
-  if (!spec.scope.reversible) return true;
-  return spec.scope.reach !== "document";
-}
-
-/// Il piano si può applicare?
-///
-/// Per un comando che tocca note, un piano senza note è «niente da fare»: una
-/// sostituzione senza occorrenze non merita un pulsante. Per chi agisce sul
-/// vault, sulle impostazioni o sulla sessione — una cartella nuova, un
-/// collegamento esterno, un valore di configurazione — l'elenco delle note è
-/// vuoto per natura, e ciò che si approva è il sommario.
-export function planApplies(spec: CommandSpec, plan: CommandPlan): boolean {
-  if (plan.docs.length > 0) return true;
-  return spec.scope.reach !== "document" && spec.scope.reach !== "documents";
-}
-
 /// Il raggio dichiarato, come **chiave** e non come parola.
 ///
 /// Una tabella di stringhe a livello di modulo si sarebbe risolta all'import,
@@ -253,48 +239,6 @@ function readParameter(
 // qui perché la palette era l'unico posto che sapesse cos'è una scorciatoia, e
 // non lo è più.
 
-/// Il piano in righe leggibili: il riassunto, poi una riga per nota.
-///
-/// Una riga dice il nome della pagina. Quando due note del piano hanno lo
-/// stesso nome — «Progetti.md» che diventa «Progetti/_index.md», due «Idee» in
-/// due cartelle — il nome non le distingue più, e ogni riga dice il percorso
-/// nel vault (UX-711).
-export function planLines(plan: CommandPlan): string[] {
-  const changes = new Map<string, number>();
-  for (const p of plan.edits) {
-    changes.set(p.doc, (changes.get(p.doc) ?? 0) + p.edit.edits.length);
-  }
-  const names = plan.docs.map((doc) => pageName(doc));
-  const ambiguous = new Set(names).size < names.length;
-  return plan.docs.map((doc, i) => {
-    const n = changes.get(doc);
-    const name = ambiguous ? doc : names[i]!;
-    if (n === undefined) return name;
-    return t("palette.plan_edits", { doc: name, count: n });
-  });
-}
-
-/// L'elenco del piano con la sua didascalia, o niente per un piano senza note
-/// (una copia, una cartella nuova): il sommario basta, e un riquadro vuoto
-/// sotto non direbbe niente. La didascalia dice che cosa sono quei nomi, e
-/// dà il nome all'elenco per chi legge con lo screen reader.
-export function planList(plan: CommandPlan): HTMLElement[] {
-  const lines = planLines(plan);
-  if (lines.length === 0) return [];
-  const caption = document.createElement("div");
-  caption.className = "palette-plan-caption";
-  caption.id = identifier("palette-plan-caption");
-  caption.textContent = t("palette.plan_caption");
-  const list = document.createElement("ul");
-  list.className = "plain-list palette-plan";
-  list.setAttribute("aria-labelledby", caption.id);
-  for (const line of lines) {
-    const row = document.createElement("li");
-    row.textContent = line;
-    list.append(row);
-  }
-  return [caption, list];
-}
 // --- recenti e preferiti (P06/F16), puri e senza DOM -------------------------
 //
 // La palette ricorda ciò che si è lanciato — non ciò che si è digitato — e
@@ -517,7 +461,7 @@ export async function openCommandPalette(host: PaletteHost) {
   const first = await Promise.race([loaded, waited]);
   window.clearTimeout(waitTimer);
   if (generation !== paletteGeneration) return;
-  const entries = (): CommandEntry[] => [...allCommands(), ...viewEntries(host)];
+  const entries = (): CommandEntry[] => listedCommands([...paletteCommands(), ...viewEntries(host)]);
   const refresh = chooseSpecs(orderCommands(entries(), paletteHistory), openOverlay(), host);
   // `openOverlay` chiude la palette di prima, e chiudere fa avanzare la
   // generazione: quella che vale adesso è quella di questa palette aperta.
@@ -673,7 +617,7 @@ export async function openSlashPalette(
         cancel.textContent = t("app.cancel");
         cancel.addEventListener("click", returnToList);
         apply.addEventListener("click", () => void run(entry, args, true));
-        actions.append(apply, cancel);
+        placeActions(actions, [apply, cancel]);
         box.replaceChildren(heading, summary, ...planList(plan), actions);
         box.hidden = false;
         // Il piano si legge dall'inizio: «Applica» sta in fondo, e il fuoco
@@ -724,12 +668,12 @@ export async function openSlashPalette(
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.className = "primary";
-    submit.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+    submit.textContent = confirmLabel(spec);
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = t("app.cancel");
     cancel.addEventListener("click", returnToList);
-    actions.append(submit, cancel);
+    placeActions(actions, [submit, cancel]);
     form.append(actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -996,7 +940,7 @@ function chooseSpecs(
 
       const desc = document.createElement("div");
       desc.className = "palette-desc";
-      desc.textContent = spec.description;
+      desc.replaceChildren(...proseNodes(spec.description));
       // Un comando spento resta nell'elenco col suo motivo al posto della
       // descrizione: si trova, e si sa perché adesso non va.
       if (spec.unavailable) {
@@ -1117,7 +1061,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   title.textContent = spec.title;
   const desc = document.createElement("div");
   desc.className = "palette-desc";
-  desc.textContent = spec.description;
+  desc.replaceChildren(...proseNodes(spec.description));
   const form = document.createElement("form");
   form.className = "palette-form";
   box.append(title, desc, form);
@@ -1132,58 +1076,51 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   // battuta: una risposta vecchia non riscrive i suggerimenti di una nuova.
   // La domanda per nome parte `DOCUMENT_ASK_DELAY_MS` dopo l'ultima battuta,
   // come nel lanciatore: chi scrive un nome non manda una domanda per lettera.
-  const datalist = document.createElement("datalist");
-  datalist.id = "palette-docs";
+  //
+  // I parametri con una forma (`palette-shapes.ts`: un modello, delle
+  // proprietà) hanno il loro campo; gli altri quello della loro specie.
   const opened = paletteGeneration;
-  let asked = 0;
-  let askTimer: number | undefined;
   stopDocumentAsk?.();
+  const docs = suggester("palette-docs", opened, (text) => host.listDocuments(text));
+  const shaped = new Map<string, ShapedField>();
   stopDocumentAsk = () => {
-    window.clearTimeout(askTimer);
-    askTimer = undefined;
-    // Una risposta già in volo non trova più il suo giro.
-    asked += 1;
+    docs.stop();
+    for (const field of shaped.values()) field.stop();
   };
-  const suggestLater = (text: string) => {
-    window.clearTimeout(askTimer);
-    askTimer = window.setTimeout(() => {
-      askTimer = undefined;
-      if (opened !== paletteGeneration || !datalist.isConnected) return;
-      suggest(text);
-    }, DOCUMENT_ASK_DELAY_MS);
-  };
-  const suggest = (text: string, first = false) => {
-    const mine = ++asked;
-    void host.listDocuments(text).then((docs) => {
-      if (mine !== asked || opened !== paletteGeneration || !datalist.isConnected) return;
-      datalist.replaceChildren(...docs.map((doc) => {
-        const opt = document.createElement("option");
-        opt.value = doc;
-        return opt;
-      }));
-      if (first) {
-        const hint = document.createElement("p");
-        hint.className = "palette-desc";
-        hint.textContent = t("palette.docs_limited", { count: docs.length });
-        form.appendChild(hint);
-      }
-    });
+  const shapeHost = {
+    listFolderNotes: host.listFolderNotes?.bind(host),
+    current: () => opened === paletteGeneration,
+    delayMs: DOCUMENT_ASK_DELAY_MS,
   };
   if (spec.params.some((p) => p.kind.kind === "document" || p.kind.kind === "documents")) {
-    form.appendChild(datalist);
-    suggest("", true);
+    form.appendChild(docs.datalist);
+    void docs.suggest("").then((count) => {
+      if (count === null) return;
+      const hint = document.createElement("p");
+      hint.className = "palette-desc";
+      hint.textContent = t("palette.docs_limited", { count });
+      form.appendChild(hint);
+    });
   }
-
   const fields = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
   for (const param of spec.params) {
+    const title = param.required ? t("palette.required", { title: param.title }) : param.title;
+    const special = shapedField(param, title, shapeHost);
+    if (special) {
+      shaped.set(param.name, special);
+      const known = prefill[param.name];
+      if (known !== undefined) special.fill(known);
+      form.appendChild(special.element);
+      continue;
+    }
     const label = document.createElement("label");
     const name = document.createElement("span");
     name.className = "palette-label";
-    name.textContent = param.required ? t("palette.required", { title: param.title }) : param.title;
+    name.textContent = title;
     label.appendChild(name);
-    const field = fieldFor(param, datalist.id);
+    const field = fieldFor(param, docs.datalist.id);
     // Il listener vive col campo, che se ne va con la palette.
-    if (param.kind.kind === "document") field.addEventListener("input", () => suggestLater(field.value));
+    if (param.kind.kind === "document") field.addEventListener("input", () => docs.suggestLater(field.value));
     // Ciò che chi ha aperto il modulo sa già: i campi di testo e le scelte lo
     // prendono se è un loro valore.
     const known = prefill[param.name];
@@ -1193,7 +1130,7 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
     if (param.description) {
       const help = document.createElement("span");
       help.className = "palette-help";
-      help.textContent = param.description;
+      help.replaceChildren(...proseNodes(param.description));
       label.appendChild(help);
     }
     form.appendChild(label);
@@ -1204,12 +1141,12 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   const confirm = document.createElement("button");
   confirm.type = "submit";
   confirm.className = "primary";
-  confirm.textContent = t(needsPlan(spec) ? "palette.preview" : "app.run");
+  confirm.textContent = confirmLabel(spec);
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(confirm, cancel);
+  placeActions(actions, [confirm, cancel]);
   form.appendChild(actions);
 
   form.addEventListener("submit", (e) => {
@@ -1221,6 +1158,11 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
           ? field.checked
           : field.value;
     }
+    for (const [name, field] of shaped) {
+      const read = field.read();
+      if ("error" in read) return failed(new Error(read.error), box, host);
+      raw[name] = read.value;
+    }
     void execute(spec, argsFromForm(spec, raw), box, host);
   });
   form.addEventListener("keydown", (e) => {
@@ -1228,6 +1170,63 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   });
 
   (form.querySelector("input, select, textarea") as HTMLElement | null)?.focus();
+}
+
+/// I suggerimenti di un campo, da una fonte: un `<datalist>` che si riempie
+/// con le risposte di `ask`. A campo vuoto la domanda parte subito; mentre si
+/// scrive parte `DOCUMENT_ASK_DELAY_MS` dopo l'ultima battuta, e vince
+/// l'ultima: una risposta vecchia non riscrive i suggerimenti di una nuova.
+/// `label` dà a ogni proposta il nome che si legge accanto al valore.
+interface Suggester {
+  readonly datalist: HTMLDataListElement;
+  /// Chiede subito; risponde quante proposte ha messo, `null` se la risposta
+  /// è arrivata tardi (la palette è cambiata o c'è una domanda più nuova).
+  suggest(text: string): Promise<number | null>;
+  suggestLater(text: string): void;
+  /// Ferma la domanda in attesa; una già in volo non trova più il suo giro.
+  stop(): void;
+}
+
+function suggester(
+  id: string,
+  opened: number,
+  ask: (text: string) => Promise<string[]>,
+  label?: (value: string) => string,
+): Suggester {
+  const datalist = document.createElement("datalist");
+  datalist.id = id;
+  let asked = 0;
+  let timer: number | undefined;
+  const suggest = (text: string): Promise<number | null> => {
+    const mine = ++asked;
+    return ask(text).then((values) => {
+      if (mine !== asked || opened !== paletteGeneration || !datalist.isConnected) return null;
+      datalist.replaceChildren(...values.map((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        if (label) option.label = label(value);
+        return option;
+      }));
+      return values.length;
+    }, () => null);
+  };
+  return {
+    datalist,
+    suggest,
+    suggestLater(text) {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        if (opened !== paletteGeneration || !datalist.isConnected) return;
+        void suggest(text);
+      }, DOCUMENT_ASK_DELAY_MS);
+    },
+    stop() {
+      window.clearTimeout(timer);
+      timer = undefined;
+      asked += 1;
+    },
+  };
 }
 
 function fieldFor(
@@ -1365,12 +1364,16 @@ function showLayer(
       await deliverOutcome(outcome, host, spec.id);
     } catch (e) {
       failed(e, box, host);
+      // Il rifiuto lascia la palette aperta con la frase che dice cosa fare
+      // (il modello che non c'è più, UX-6204): rimesso a posto il vault,
+      // «Applica» si ripreme da qui, senza rifare il modulo.
+      apply.disabled = !planApplies(spec, plan);
     }
   });
   const cancel = document.createElement("button");
   cancel.textContent = t("app.cancel");
   cancel.addEventListener("click", closeCommandPalette);
-  actions.append(apply, cancel);
+  placeActions(actions, [apply, cancel]);
   box.appendChild(actions);
   // Dall'inizio, come il dialogo del kit: il fuoco va su «Applica», in fondo,
   // senza far scorrere il piano; e la scatola non resta scorsa dall'elenco.

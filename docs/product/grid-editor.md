@@ -10,6 +10,42 @@ virtualizzata. Supporta tastiera, schede dei fogli, formula bar e copia TSV
 le celle visibili; raggiunti i due estremi, lasciano la griglia e proseguono
 verso gli altri controlli della shell. Nessuna battuta attraversa IPC.
 
+Inserire o eliminare righe e colonne intere (dal menu delle intestazioni o
+dalla barra) lascia la griglia dov'era, e così il loro annulla: la selezione
+diventa la riga o la colonna intera che il motore restituisce, ma la vista non
+corre all'altro capo (fino a `XFD` o all'ultima riga). Una riga intera fuori
+vista si porta in vista solo in verticale, una colonna solo in orizzontale
+(`_adoptSelection` in `apps/client/src/editors/grid/engine-commands.ts`).
+
+La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
+come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
+intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La
+regola è quella di «Vai a» (Ctrl+G, F5): il riferimento lo risolve il comando
+`edit.goTo` del provider, e casella e finestra leggono il testo allo stesso
+modo (`apps/client/src/editors/grid/go-to.ts`). Riuscito, il fuoco torna alla
+griglia sulla selezione nuova. Un riferimento che la cartella non conosce si
+dice sotto la casella, e il fuoco resta lì per correggerlo; Esc rimette il nome
+della cella attiva e torna alla griglia senza cambiare niente
+(`apps/client/src/editors/grid/name-box.ts`). La larghezza della casella resta
+quella del nome della cella (4.25rem): il testo lungo scorre dentro mentre si
+scrive, e la formula accanto non perde spazio nelle finestre strette.
+
+Casella e finestra dicono anche **perché** un riferimento non porta a una
+cella, con la stessa frase: il testo non si legge come un riferimento, il
+foglio davanti al «!» non c'è, il nome definito o la tabella non c'è, la cella
+è fuori dal foglio (oltre `XFD1048576`), il nome c'è ma non indica celle, o il
+foglio protetto non lascia sceglierle. GridCraft dice tutti questi rifiuti con
+una frase inglese sola («Reference isn't valid.») e il vendor non si cambia:
+il provider rilegge il riferimento sulla cartella con le regole della facciata
+e porta il perché come codice chiuso in un `bad_args`
+(`grid.reference.*`, `crates/fub-format-xlsx/src/rifiuti.rs`). Allo stesso
+modo Trova senza risultati (`grid.find.nothing_found`) e «Vai a formato
+speciale» senza celle (`grid.special.no_cells`). La shell confronta il codice
+intero con il suo elenco e lo dice nella lingua di chi guarda
+(`apps/client/src/editors/grid/refusals.ts`, chiavi `grid.refusal.*`); un
+messaggio che non è nell'elenco resta quello che era, e la finestra di «Vai a»
+non mostra mai la frase inglese del motore.
+
 Una cartella di Excel si apre con i valori salvati nel file e si modifica a
 comandi; la forma è descritta nel [modello del
 documento](../architecture/document-model.md).
@@ -26,7 +62,10 @@ Le formule si ricalcolano come in Excel, con il motore di GridCraft
 - **all'apertura** una formula che un altro programma ha salvato senza valore
   si calcola e si mostra; il file non cambia finché non lo si modifica, e la
   prima modifica salva anche quei valori. Una data corrente o un numero casuale
-  (`NOW`, `RAND`) resta quello del file fino alla prima cella cambiata;
+  (`NOW`, `RAND`) resta quello del file fino alla prima cella cambiata. Lo
+  stesso calcolo dà i valori alla [stampa in
+  PDF](import-and-export.md#stampare-una-cartella-di-excel) della cartella
+  salvata;
 - **una formula che il motore non sa calcolare** (una funzione che non
   conosce o di una macro, un riferimento a un'altra cartella, una formula
   matrice o che versa in altre celle, un riferimento circolare) tiene il
@@ -52,10 +91,22 @@ copia di recupero, e si scrive quando la si conferma (o quando si chiude il
 foglio). Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.
 
-Le formule si scrivono con i nomi inglesi delle funzioni (`SUM`, `AVERAGE`),
-come stanno nel file e come li elenca «Inserisci funzione»; i numeri si
-scrivono col separatore decimale della lingua. I nomi italiani (`SOMMA`,
-`MEDIA`) non sono ancora riconosciuti: la cella mostra `#NAME?`.
+Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
+come stanno nel file e come le elenca «Inserisci funzione», o col nome
+italiano di Excel (`SOMMA`, `MEDIA`, `SE`, `CONTA.SE`, `VERO`); fra gli
+argomenti va bene anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la
+formula entra, i nomi italiani diventano quelli inglesi e il punto e virgola
+diventa la virgola: il file resta quello che Excel e LibreOffice leggono, e la
+barra della formula mostra la forma del file. Un nome definito nella cartella,
+o un nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se
+la formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani
+è `crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
+separatore decimale della lingua.
+
+Un nome che non è una funzione (`=MEDIAA(B2:B9)`) entra com'è scritto, e la
+cella mostra `#NAME?`; la riga degli avvisi sopra il foglio dice quale nome
+non esiste e, se ce n'è uno vicino, quello giusto («forse volevi scrivere
+MEDIA?»).
 
 Due preferenze dell'editor dicono come si muovono i
 segni della griglia, e una scelta vale dal gesto dopo, in tutte le griglie

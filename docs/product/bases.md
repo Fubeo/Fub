@@ -13,10 +13,9 @@ flowchart LR
     COMANDO["comando base.view.*"] --> FILE
 ```
 
-Le proprietà delle note restano nelle note. Il file `.base` dice soltanto quali
-note vedere e come mostrarle. Una Base non elenca mai i file `.base`, il suo
-compreso, né le annotazioni di un PDF (`.fubann`), qualunque sia il filtro
-(`derive`, in `crates/fub-features/src/base.rs`).
+Le proprietà restano nelle note; il file `.base` dice quali note vedere e come
+mostrarle, escludendo sempre i `.base`, i `.fubann` dei PDF e la nota che la
+incorpora (`derive`, `crates/fub-features/src/base.rs`).
 
 ## Che cosa contiene un file
 
@@ -35,8 +34,7 @@ Le chiavi che Fub non conosce restano nel file e non vengono interpretate.
 Ogni voce di `views` ha una chiave `name` (obbligatoria, unica nel file) e una
 chiave `type`, che è una fra `table`, `cards`, `list`, `kanban`, `map`,
 `calendar` e `timeline`. Un `type` che Fub non conosce rende il file illeggibile
-come Base. La Base le disegna tutte e sette. Le altre chiavi sono
-facoltative:
+come Base. La Base le disegna tutte e sette. Le altre chiavi sono facoltative:
 
 | Chiave | A che serve |
 |---|---|
@@ -175,11 +173,12 @@ Il modello ha dei limiti fissi. Oltre, il file non si legge come Base.
 
 ## Come si scrive il file
 
-I comandi cambiano una chiave di una vista, aggiungono una vista o ne tolgono
-una. Sono comandi del registro dei comandi di Fub, come gli altri.
+I comandi creano una Base, cambiano una chiave di una vista, aggiungono una
+vista o ne tolgono una. Sono comandi del registro, come gli altri.
 
 | Comando | Che cosa fa | Parametri |
 |---|---|---|
+| `base.create` | «Nuova Base»: fa nascere un `.base` con una vista Tabella sulle note della sua cartella (nella radice, su tutto il vault) e lo apre; senza `folder` nasce nella cartella delle note nuove, senza `name` col primo nome libero fra «Base», «Base 1», …; un nome preso è un conflitto, mai una sovrascrittura; si annulla col cestino. Sta nella palette e nei menu «Nuovo» (l'albero, il menu File, una cartella, dove nasce lì), e il «/» di una nota passa da qui, con la cartella della nota ([Una Base dal «/»](editor-menus.md#una-base-dal-)) | `name`, `folder`, `view` |
 | `base.view.set` | scrive una chiave di una vista; senza `value`, o con `null`, la toglie | `doc`, `view`, `key`, `value` (JSON), `base` |
 | `base.view.add` | aggiunge in fondo la vista con nome e tipo; `type` è `table` se manca; `calendar` e `timeline` nascono nella forma di ripiego | `doc`, `name`, `type`, `base` |
 | `base.view.remove` | toglie una vista con tutte le sue chiavi | `doc`, `view`, `base` |
@@ -263,7 +262,7 @@ della scelta, e «+»; sotto gli attrezzi e «Nuova». Subito dopo le linguette,
 | Proprietà | quali colonne mostrare e in che ordine: si trascinano, o Alt+↑ e Alt+↓ dalla tastiera. In cima c'è sempre la colonna della nota, spuntata e fissa («sempre la prima»): non si sposta e non si nasconde, e un `file.name` scritto in `order` resta al suo posto. Sotto, le colonne della vista e poi le proprietà delle note non mostrate; se le note non hanno proprietà, il pannello lo dice | `order` |
 | Cerca | filtra le righe mentre scrivi | niente |
 | «…» | copia ed esporta le righe come CSV | niente |
-| Nuova | crea una nota con le proprietà iniziali della vista, nella cartella che il filtro chiede a ogni riga (`in_folder` su `file.path`) o, senza, nella cartella della Base (del `.base`, o della nota che ha il blocco); la freccia accanto la crea da un modello della cartella `Templates`, nella stessa cartella | la nota nuova |
+| Nuova | crea una nota con le proprietà iniziali della vista, nella cartella che il filtro chiede a ogni riga (`in_folder` su `file.path`) o, senza, nella cartella della Base (del `.base`, o della nota che ha il blocco); la freccia accanto la crea da un modello della cartella dei modelli (`template.folder`, di serie `Templates`), nella stessa cartella | la nota nuova |
 
 Sotto la barra il filtro e l'ordinamento della vista si vedono come etichette;
 la × di un'etichetta toglie quella condizione o quella chiave. Ogni gesto
@@ -381,7 +380,7 @@ scelto dal menu è uno per colonna, senza nome e senza formula; quello di una
 Relazione è un `rollup` ([Le Relazioni](../reference/property-types.md#il-riepilogo-in-una-base))
 nell'`expression`, col nome («Somma di pagine»): spento se la chiave ha spazi.
 Gli altri scritti a mano restano. La colonna della nota ha solo Ordina e
-Copia; le colonne `file.*`, `container.*` e le formule non si rinominano e non hanno un tipo.
+Copia; le colonne `file.*`, `container.*`, `linked_from.*` e le formule non si rinominano e non hanno un tipo.
 In sola lettura e in una Base dentro una nota le voci che scrivono il `.base`
 sono spente col perché; in una Base dentro una nota anche Rinomina e Tipo (il
 blocco resterebbe sulla chiave vecchia): la voce dice di farlo dal `.base`.
@@ -406,8 +405,8 @@ filo divide le colonne. Le date si leggono come giorno e mese («2 mar», con
 l'anno se non è questo) e i numeri col separatore delle migliaia («2.600»):
 è solo da guardare, perché il campo di una cella col fuoco torna al valore
 com'è, e la ricerca, il CSV e le copie usano il valore. Le colonne `file.*`,
-`container.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
-«Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è.
+`container.*`, `linked_from.*` e le formule sono di sola lettura: la loro cella è testo. La cella di una Selezione o di uno Stato è la pastiglia dell'opzione, e il clic apre il menu delle opzioni ([Nella tabella di una Base](../reference/property-types.md#nella-tabella-di-una-base)). In fondo alle righe
+«Nuova nota» fa quello che fa «Nuova» nella barra; in sola lettura non c'è. La colonna `linked_from.<chiave>` mostra le note che legano la riga: [la colonna «Collegata da»](bases-linked-from.md).
 Una modifica chiesta (cella, colonna della bacheca, nota spostata nel calendario o nella linea del tempo, gesto della barra) passa anche se il vault cambia o la Base si chiude; se la nota o il file è cambiato o la Base è in sola lettura no, e lo dice la riga di stato o, a Base chiusa, un avviso, che per un gesto rimasto a metà dice che cosa manca. Il testo di una cella non ancora confermato e la nota cambiata da fuori: [la cella in modifica](bases-cell-edit.md).
 
 Ogni valore sta su una riga sola e le colonne prendono la misura del loro

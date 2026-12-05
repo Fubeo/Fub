@@ -30,6 +30,34 @@ import {
 } from "./gesti-scrittura.mjs";
 import { EXPORT_NARROW, FAILURES, NOTE_NARROW, SEARCH } from "./misure.mjs";
 
+/// Apre una scheda dell'ispettore anche quando non ci sta nella barra e sta
+/// nel menu «Altre schede» (`ui/inspector-tabs.ts`).
+async function openInspectorTab(page, viewId) {
+  const tab = page.locator(`#right-pane .inspector-tab[data-view-id="${viewId}"]`);
+  if (await tab.isVisible()) return tab.click();
+  const name = await tab.getAttribute("aria-label");
+  await page.click("#right-pane .inspector-more");
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+/// La garanzia della barra, non solo la foto: nessuna scheda in vista sotto i
+/// 24 px del bersaglio minimo, e niente che esca dal pozzetto.
+async function checkInspectorBar(page) {
+  const faults = await page.evaluate(() => {
+    const tray = document.querySelector("#right-pane .inspector-tabs");
+    const edge = tray.getBoundingClientRect();
+    const found = [];
+    for (const el of tray.querySelectorAll(".inspector-tab:not([hidden]), .inspector-more:not([hidden])")) {
+      const box = el.getBoundingClientRect();
+      const name = el.dataset.viewId ?? "altre";
+      if (box.width < 24 || box.height < 24) found.push(`${name}: ${box.width}×${box.height}`);
+      if (box.right > edge.right + 0.5) found.push(`${name} esce dal pozzetto`);
+    }
+    return found;
+  });
+  if (faults.length > 0) throw new Error(`la barra dell'ispettore: ${faults.join("; ")}`);
+}
+
 export const S_CORNICE = [
   {
     id: "startup",
@@ -424,6 +452,69 @@ export const S_CORNICE = [
       );
     },
   },
+  // **La barra dell'ispettore piena** (UX-008, UX-009), su `?ispettore=pieno`:
+  // le dodici schede dell'app vera nella colonna più stretta. Prima quelle
+  // della nota, una riga, poi quelle del vault; quelle che non ci stanno nel
+  // menu «Altre schede», aperto nella seconda scena; senza una nota, nella
+  // terza, restano solo quelle del vault.
+  ...[
+    ["ispettore-schede-piene", "L'ispettore: dodici schede nella colonna più stretta, in due gruppi", "piene"],
+    ["ispettore-schede-altre", "L'ispettore: il menu delle schede che non ci stanno", "altre"],
+    ["ispettore-schede-senza-nota", "L'ispettore senza una nota aperta: solo le schede del vault", "senza-nota"],
+  ].map(([id, title, state]) => ({
+    id,
+    title,
+    query: "ispettore=pieno",
+    prepare: async (page) => {
+      await page.evaluate(() => document.documentElement.style.setProperty("--inspector-w", "248px"));
+      if (state === "senza-nota") {
+        const close = page.locator(".pane.focus .tab-close");
+        while ((await close.count()) > 0) await close.first().click();
+        await page.waitForSelector('#right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
+      }
+      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden])");
+      await checkInspectorBar(page);
+      if (state === "altre") {
+        await page.click("#right-pane .inspector-more");
+        await page.waitForSelector("#context-menu [role=menuitem]");
+      }
+    },
+  })),
+  // **Il calendario delle giornaliere nell'ispettore** (UX-1804), su
+  // `?calendario=1`: novembre 2026 dalla domenica, oggi il 19, il fuoco da
+  // tastiera sull'11. Le sette colonne dei giorni stanno nella colonna destra
+  // alla sua larghezza minima e alla massima, senza scorrere di lato.
+  ...[
+    ["ispettore-calendario", "L'ispettore: il calendario delle giornaliere nella colonna più stretta", "248px"],
+    ["ispettore-calendario-largo", "L'ispettore: il calendario delle giornaliere nella colonna più larga", "440px"],
+  ].map(([id, title, width]) => ({
+    id,
+    title,
+    query: "calendario=1",
+    prepare: async (page) => {
+      await page.evaluate((w) => document.documentElement.style.setProperty("--inspector-w", w), width);
+      await openInspectorTab(page, "calendar");
+      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) .ui-table button");
+      await page.focus('#right-pane .ui-table button[data-key="2026-11-11"]');
+      await page.keyboard.press("Shift");
+      // La garanzia, non solo la foto: nessun contenitore della colonna
+      // scorre di lato e il sabato finisce dentro la colonna.
+      const overflow = await page.evaluate(() => {
+        const pane = document.querySelector("#right-pane");
+        const table = pane.querySelector(".declared-view-panel:not([hidden]) .ui-table");
+        const right = pane.getBoundingClientRect().right;
+        const found = [];
+        for (let el = table.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
+          const scrolls = getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth;
+          if (scrolls) found.push(`${el.tagName.toLowerCase()}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
+        }
+        const last = table.querySelector("thead th:last-child").getBoundingClientRect().right;
+        if (last > right + 0.5) found.push(`sabato a ${last}, colonna fino a ${right}`);
+        return found;
+      });
+      if (overflow.length > 0) throw new Error(`il calendario esce dalla colonna: ${overflow.join("; ")}`);
+    },
+  })),
   {
     id: "graph",
     title: "Il grafo dei collegamenti",
@@ -614,6 +705,29 @@ export const S_CORNICE = [
       await openExportBlockMenu(page, text);
     },
   })),
+  // **Le pagine coi blocchi rari** (controllo della conformità del
+  // 2026-11-29): la nota ha un ripiegabile aperto, una figura con la
+  // didascalia, una formula in blocco, una trasclusione con la provenienza e
+  // una citazione, nella resa vera del provider (`live-fixture.ts`,
+  // «esporta-pagine»). Le misura la conformità delle pagine stampate.
+  {
+    id: "esporta-pdf-pagine",
+    title: "Le pagine dell'esportazione con ripiegabile, figura, formula, trasclusione e citazione",
+    query: "live=esporta-pagine",
+    prepare: async (page) => {
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.waitForFunction(() => !document.querySelector("#layout")?.classList.contains("layout-compact"));
+      await openLive(page, [], "top");
+      if (size) await page.setViewportSize(size);
+      await openExportSpace(page);
+      // Sulle pagine la trasclusione riempita, con la provenienza, la formula
+      // composta e l'immagine caricata (ogni blocco sta nella sua fascia).
+      await page.waitForFunction(() =>
+        [".embed[data-embed-page] .export-source", ".math-block .katex", "figure img"]
+          .every((part) => document.querySelector(`.export-slot .print-body ${part}`) !== null), null, { timeout: 15_000 });
+    },
+  },
   // **Le due voci di oggi** (T80, poi il menu ⋯ del prototipo della
   // cornice): nel menu «⋯» di una nota Markdown, «Esporta in PDF…» apre lo
   // spazio «Esporta in PDF» (il vecchio PDF di solo testo non c'è più) ed

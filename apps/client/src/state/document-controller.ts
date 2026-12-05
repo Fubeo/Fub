@@ -37,6 +37,7 @@ import { vaultImageSource } from "../editors/text/profiles/markdown/media";
 import { renderMarkdown } from "../editors/text/profiles/markdown/render";
 import { mountMarkdown } from "../editors/text/profiles/markdown/mount";
 import { openWebPage } from "../ui/web-viewer";
+import { droppedFiles } from "../ui/vault-transfer";
 import { invalidateDocumentCaches, renameInDocumentCaches } from "./document-caches";
 import { newSubpage, renamePage } from "./page-rename";
 import { moveBlock, moveHeadings, moveNotes } from "./move-block";
@@ -142,12 +143,11 @@ import {
   attachmentDeposit,
   excludedFolders,
   importRemoteImage,
-  droppedFiles,
   noteHeadings,
   noteBlocks,
   vaultHeadings,
 } from "./document-controller-ports";
-import { headlessExportPart, exportMountOf, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
+import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
 import { synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
@@ -361,6 +361,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       },
       properties: (doc) => noteProperties(doc),
       namesNoteType,
+      keepLineBreaks: printKeepsLineBreaks,
       title: pageName,
       invoke: (command, args, mode) => api.invokeCommand(command, args, mode),
       listen: (handler) => onEvent("custom", (event) => handler(event.topic, event.payload)),

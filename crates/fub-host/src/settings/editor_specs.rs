@@ -160,6 +160,12 @@ pub(super) fn editor_settings() -> Vec<SettingSpec> {
                 C_EDITOR_PREVIEW_MODIFIER_DESC,
                 false,
             ),
+            (
+                EDITOR_RICH_COMMENT_MARGIN,
+                C_EDITOR_RICH_COMMENT_MARGIN,
+                C_EDITOR_RICH_COMMENT_MARGIN_DESC,
+                true,
+            ),
         ]
         .into_iter()
         .map(|(key, label, description, default)| {

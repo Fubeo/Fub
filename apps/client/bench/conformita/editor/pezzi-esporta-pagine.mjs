@@ -6,8 +6,13 @@
 // mostra di primavera (`.ph1`, `.pp`, `.pcall`, …, righe 1077-1131), l'app la
 // nota della scena, «Sintassi di Fub», con la marcatura del documento
 // (`.print-page`, `.print-body.markdown-rendered`). Si confrontano gli
-// stessi tipi di blocco, il primo di ogni tipo nella prima pagina; i tipi che
-// una delle due note non ha stanno in `da-coprire-parte-2.mjs`.
+// stessi tipi di blocco, il primo di ogni tipo nella prima pagina.
+//
+// I tipi che «Sintassi di Fub» non ha (ripiegabile, figura, formula, nota
+// riportata, scheda, citazione) si leggono nella vista `esporta-pdf-pagine`,
+// dove l'app stampa una nota fatta per loro con la resa vera del provider
+// (`crates/fub-format-markdown/tests/ts_bench_print.rs`). In quella vista il
+// selettore dell'app prende il primo blocco di ogni tipo in tutte le pagine.
 
 export const PEZZI_ESPORTA_PAGINE = [
   {
@@ -104,5 +109,67 @@ export const PEZZI_ESPORTA_PAGINE = [
     prototipo: ".px-slot .pt-table .ptab td",
     app: ".export-slot .print-body table td",
     proprieta: ["padding", "border-bottom", "color"],
+  },
+  // ── i blocchi della nota di `esporta-pdf-pagine` ─────────────────────────
+  // Il ripiegabile aperto: il titolo a 650 dove comincia il testo; il corpo
+  // rientrato col filo. Il prototipo ha un involucro (`.ptog-b`), l'app i
+  // blocchi dopo il titolo: si legge il primo.
+  {
+    id: "esporta.pagina-ripiegabile",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .ptog-h",
+    app: ".export-slot .print-body details.fub-details > summary",
+    proprieta: ["font", "color", "margin-left", "padding-left"],
+  },
+  {
+    id: "esporta.pagina-ripiegabile-corpo",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .ptog-b",
+    app: ".export-slot .print-body details.fub-details > summary + *",
+    proprieta: ["padding-left", "border-left", "margin-top", "color"],
+  },
+  {
+    id: "esporta.pagina-didascalia",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .pimg figcaption",
+    app: ".export-slot .print-body figure:not(.mermaid-diagram) > figcaption",
+    proprieta: ["font", "color", "text-align", "padding-top"],
+  },
+  {
+    id: "esporta.pagina-formula",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .pmath",
+    app: ".export-slot .print-body .math-block",
+    proprieta: ["text-align", "padding-top", "padding-bottom", "font-size"],
+  },
+  {
+    id: "esporta.pagina-trasclusione",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .ptx",
+    app: ".export-slot .print-body .embed[data-embed-page]:has(> .export-source)",
+    proprieta: ["padding-left", "border-left", "font-size"],
+  },
+  {
+    id: "esporta.pagina-trasclusione-fonte",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .ptx-s",
+    app: ".export-slot .print-body .export-source",
+    proprieta: ["font", "color", "margin-top"],
+  },
+  {
+    id: "esporta.pagina-citazione",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .pq",
+    app: ".export-slot .print-body blockquote",
+    proprieta: ["padding", "border-left", "color", "font-style"],
+  },
+  // La scheda di una nota: il prototipo la stampa col riquadro (icona, nome,
+  // descrizione), l'app col solo collegamento (`eccezioni-editor.json`).
+  {
+    id: "esporta.pagina-scheda",
+    vista: "esporta-pdf-pagine",
+    prototipo: ".px-slot .pcard",
+    app: ".export-slot .print-body p:has(> a.wikilink:only-child)",
+    proprieta: ["border", "border-radius", "padding"],
   },
 ];

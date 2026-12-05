@@ -1,0 +1,202 @@
+// Il contratto di `DocumentSession`: le porte verso l'host e verso le
+// superfici, e gli esiti che la sessione e la collezione restituiscono. Solo
+// tipi; `document-session.ts` li riesporta per chi li importa da lì.
+import type { CommandOutcome, DocumentSource, WriteBase } from "../host/contract";
+import type { SourceKind } from "../host/enums.generated";
+import type { Outcome, SaveState } from "./saving";
+import type { TextOperation } from "../editors/core/text-operation";
+
+/// La porta con cui una superficie si sottoscrive a una sessione. Soltanto
+/// dati: niente DOM, niente editor, niente cursore, selezione o history —
+/// ciò che la superficie fa del dato ricevuto resta tutto suo.
+export interface DocumentSurface {
+  /// Identità stabile e opaca della registrazione. Due registrazioni con la
+  /// stessa identità sono la stessa superficie rimontata, non due superfici.
+  readonly id: string;
+  /// Il dato autorevole da applicare. Sincrono: la sessione non aspetta
+  /// niente da chi lo riceve.
+  sync(update: DocumentSurfaceUpdate): void;
+  /// La sessione si è chiusa per sempre e la superficie è già staccata: per
+  /// chi vive oltre un riquadro, come una sessione live.
+  closed?(): void;
+  /// Il testo intero con dentro ciò che la superficie tiene ancora per sé (una
+  /// scheda della lavagna prima della sua pausa); `null` se non tiene niente.
+  /// Lo legge soltanto la bozza.
+  pendingText?(): string | null;
+  /// Registra adesso il testo tenuto per sé: diventa una modifica della
+  /// sessione, come alla fine della pausa. Se la registrazione passa da un
+  /// passo asincrono (la cella di un foglio, confermata dal suo provider) la
+  /// superficie ne dà la promessa, e la sessione la aspetta prima di
+  /// salvare, leggere il disco o chiudersi (`settled`).
+  commitPending?(): void | Promise<void>;
+  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
+  /// L'avviso non chiama il nucleo; il disposer lo ferma.
+  watchPending?(listener: (pending: boolean) => void): () => void;
+}
+
+/// Ciò che la sessione diffonde alle superfici: o l'operazione tipizzata
+/// appena accettata (ai **pari** della sorgente), o il testo autorevole per
+/// intero (una sostituzione esterna: ricarica pulita, conflitto, bozza).
+export type DocumentSurfaceUpdate =
+  | { kind: "operation"; text: string; operation: TextOperation }
+  | { kind: "text"; text: string };
+
+/// Una modifica dell'editor ridotta ai soli dati che la sessione valida.
+export interface SurfaceEdit {
+  readonly text: string;
+  readonly operation: TextOperation;
+}
+
+/// Esito di una modifica portata da una superficie: accettata (e diffusa ai
+/// pari), oppure respinta col testo autorevole a cui la sorgente si
+/// riallinea, senza che la sessione abbia mutato nulla.
+export type SurfaceChangeResult =
+  | { kind: "accepted" }
+  | { kind: "realigned"; text: string }
+  | { kind: "untracked" };
+
+/// Ogni porta accetta in coda il **vault** a cui rivolgersi (FUB-001). La
+/// sessione lo fissa quando nasce e lo ripete a ogni chiamata: «il vault
+/// corrente» dell'host cambia quando se ne apre un altro, e un salvataggio o
+/// una bozza partiti dopo non devono finire in quello nuovo. Assente: l'host
+/// risponde con il corrente, come prima.
+///
+/// Leggere non apre. Una sessione apre il suo documento sotto la sua **chiave
+/// di apertura** (`open`), e la chiude quando esce per sempre: con
+/// `openDocument` legge, con `writeDocument(…, open)` scrive, con
+/// `documentClosed(open)` chiude. Quali documenti l'host tiene sotto la chiave
+/// lo decide l'host: la sessione la passa per ogni formato. `readDocument` è
+/// la lettura semplice, che non tiene niente.
+export interface DocumentSessionApi {
+  readDocument(id: string, vault?: string | null): Promise<DocumentSource>;
+  openDocument(id: string, open: string, vault?: string | null): Promise<DocumentSource>;
+  writeDocument(id: string, text: string, base: WriteBase, vault?: string | null, open?: string): Promise<string>;
+  /// I byte di un file che nessun formato serve — un `.svg`, un `.txt`. Il
+  /// kernel rifiuta `writeDocument` su quei file, perché non c'è un modello
+  /// da riparsare, e accetta i byte con la stessa guardia: `expected` è la
+  /// revisione attesa sul disco (CAS), `null` una creazione esclusiva.
+  resourceWrite(
+    id: string,
+    bytes: Uint8Array,
+    expected: string | null,
+    vault?: string | null,
+  ): Promise<{ readonly revision: string }>;
+  /// `saving`: la revisione che il salvataggio in volo produrrà, se la bozza
+  /// parte durante un salvataggio (IMP-1801); assente quando non ce n'è uno.
+  saveDraft(id: string, text: string, base: string | null, vault?: string | null, saving?: string): Promise<void>;
+  discardDraft(id: string, vault?: string | null): Promise<void>;
+  /// La sessione con la chiave `open` è uscita: l'host lascia andare ciò che
+  /// teneva sotto la chiave. Chiudere una chiave sconosciuta o già chiusa non
+  /// costa niente.
+  documentClosed(open: string, vault?: string | null): Promise<void>;
+}
+
+/// Le porte che una `DocumentSession` vede: quelle della collezione, già
+/// legate al vault e alla chiave della sessione.
+export interface SessionPort {
+  readDocument(id: string): Promise<DocumentSource>;
+  writeDocument(id: string, text: string, base: WriteBase): Promise<string>;
+  saveDraft(id: string, text: string, base: string | null, saving?: string): Promise<void>;
+  discardDraft(id: string): Promise<void>;
+}
+
+export interface DocumentSurfaceDescriptor {
+  readonly formatId: string | null;
+  readonly sourceKind: SourceKind;
+  readonly revision?: string;
+}
+
+export interface DocumentSurfaceSource extends DocumentSurfaceDescriptor {
+  readonly text: string;
+}
+
+export interface DocumentSessionSnapshot {
+  readonly id: string;
+  readonly text: string;
+  readonly base: WriteBase;
+  readonly dirty: boolean;
+  readonly result: Outcome;
+  readonly saveState: SaveState | null;
+  readonly echoes: number;
+  readonly suspended: boolean;
+  readonly pendingDeletion: boolean;
+  readonly lifecycle: "open" | "closed";
+}
+
+export type ExternalChangeResult =
+  | { kind: "untracked" }
+  | { kind: "echo" }
+  | { kind: "warning"; cause: "altra_app" | "riscrittura" }
+  /// `quiet`: la scrittura era quella che un comando aveva annunciato
+  /// (`expectWrite`), e la ricarica non si dice.
+  | { kind: "reloaded"; text: string; changed: boolean; quiet?: true }
+  | { kind: "stale" }
+  | { kind: "unavailable" };
+
+export type ReloadResult =
+  | { kind: "missing" }
+  | { kind: "dirty" }
+  | { kind: "reloaded"; text: string; changed: boolean }
+  | { kind: "stale" }
+  | { kind: "unavailable" };
+export type DiskReloadResult = Exclude<ReloadResult, { kind: "missing" } | { kind: "dirty" }>;
+
+export type ConflictResolutionResult =
+  | { kind: "none" }
+  | { kind: "kept" }
+  // `kept`: il testo dell'utente (quello che c'era alla scelta) è nella
+  // Cronologia, conservato adesso o da un «Usa disco» di prima sullo stesso
+  // testo. Con la rilettura mancata è ciò che dice all'utente che il testo è
+  // salvo anche se il conflitto resta aperto.
+  | { kind: "discarded"; reload: ReloadResult; kept: boolean }
+  // Il testo dell'utente non si è potuto mettere in salvo: niente è stato
+  // scartato, il conflitto resta aperto e la scelta si può ripetere.
+  | { kind: "keep-failed"; error: unknown }
+  // «Usa disco» non ha potuto togliere la bozza: niente è stato scartato, il
+  // conflitto resta aperto col testo dell'utente e la scelta si può ripetere.
+  // Scartare il buffer lasciando la bozza la farebbe tornare alla prossima
+  // apertura, come un conflitto già risolto (IMP-1801). `kept` come sopra.
+  | { kind: "draft-failed"; error: unknown; kept: boolean };
+
+/// Mette in salvo il testo che «Usa disco» sta per scartare (la shell lo
+/// conserva nella cronologia con `version.keep`). Una promessa rifiutata
+/// ferma lo scarto.
+export type KeepDiscarded = (text: string) => Promise<void>;
+
+/// Com'è andata una rinomina, per le sessioni. `command` è l'esito del comando
+/// del kernel quando la rinomina è passata da lì (`renameKeepingBuffer`): la
+/// frase e l'annullamento, che chi ha fatto il gesto mostra (UX-045). `links`
+/// sono i link aggiornati, se l'host li ha contati.
+export type RenameResult =
+  | { kind: "renamed"; from: string; to: string; command?: CommandOutcome; links?: number }
+  | { kind: "already-renamed"; from: string; to: string; command?: CommandOutcome; links?: number }
+  | { kind: "missing"; from: string; to: string; command?: CommandOutcome; links?: number }
+  | { kind: "collision"; from: string; to: string };
+
+export type DeletionResult =
+  | { kind: "deleted"; dirty: boolean }
+  | { kind: "ignored" };
+/// `unsaved`: il buffer è rimasto sporco dopo il flush — il salvataggio è
+/// fallito o c'è un conflitto — e la sessione **resta aperta**. Chiudere una
+/// sessione così butterebbe l'unica copia del lavoro; la decisione è di chi ha
+/// chiuso la linguetta, non di questa collezione.
+export type CloseResult =
+  | { kind: "closed"; dirty: boolean }
+  | { kind: "unsaved" }
+  | { kind: "active" }
+  | { kind: "missing" };
+
+/// `text` c'è quando il buffer era sporco: il lavoro non salvato, messo in
+/// bozza e restituito a chi può offrire di ricreare la nota.
+export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string };
+
+export type ConflictChoice = "mine" | "theirs";
+export type DocumentSessionEvent =
+  | { kind: "changed"; id: string }
+  | { kind: "saved"; id: string }
+  | { kind: "save-failed"; id: string; error: unknown; outcome: "conflitto" | "fallito" }
+  | { kind: "draft-blind"; id: string }
+  /// Dopo un `draft-blind`, la prima bozza che torna a scriversi: la rete
+  /// sotto il testo non salvato c'è di nuovo (`id` è la nota di quella bozza).
+  | { kind: "draft-restored"; id: string }
+  | { kind: "deletion-changed"; id: string; pending: boolean };

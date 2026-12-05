@@ -3,7 +3,7 @@
 // finora da cui l'elenco parte, e le miniature.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openFrame, pickFromList, type PickItem } from "./dialogs";
+import { openFrame, pickFromList, promptText, type PickItem } from "./dialogs";
 import type { Lifetime } from "./lifetime";
 
 const ITEMS: readonly PickItem<string>[] = [
@@ -47,6 +47,17 @@ describe("il clic fuori", () => {
     expect(events[1]!.defaultPrevented).toBe(true);
     expect(frame.overlay.isConnected).toBe(true);
     frame.close();
+  });
+});
+
+describe("l'ordine dei pulsanti", () => {
+  it("Annulla a sinistra e la conferma a destra, come in ogni finestra (UX-038)", async () => {
+    const answer = promptText({ title: "Salva ricerca", label: "Nome", okLabel: "OK" });
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".shell-dialog .palette-actions button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Annulla", "OK"]);
+    expect(buttons[1]!.type).toBe("submit");
+    buttons[0]!.click();
+    await expect(answer).resolves.toBeNull();
   });
 });
 

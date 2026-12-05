@@ -16,7 +16,8 @@ vi.mock("../host/query", () => ({ vaultFolders: () => Promise.resolve({ items: [
 const { zip } = await import("../__fixtures__/zip");
 const { forwardNotice } = await import("../state/kernel");
 const { state } = await import("../state/store");
-const { airtableBase, newJobId, notionId, openNoteImport, planOf, queuedJob, savedTokens, sourceJson, tally } = await import("./note-import");
+const { airtableBase, droppedSource, newJobId, notionId, openNoteImport, planOf, queuedJob, savedTokens, sourceJson, tally } = await import("./note-import");
+const { readDirectory } = await import("./zip-parts");
 
 const settle = async () => {
   for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -155,6 +156,40 @@ describe("la finestra «Importa note»", () => {
     expect(undo.hidden).toBe(true);
   });
 
+  it("un avviso dell'importatore arriva come chiave con i suoi argomenti e si legge in italiano", async () => {
+    openNoteImport({}, host(), { file: new File(["x"], "Diario.md") });
+    const form = document.querySelector<HTMLFormElement>(".note-import-form")!;
+    fake.invokeCommand.mockResolvedValueOnce(queued("1"));
+    form.requestSubmit();
+    await settle();
+    // Il rapporto com'è oggi in Rust: la frase come chiave, l'inglese come ripiego.
+    const warning = {
+      level: "warning",
+      message: "stopped after 10000 notes; 2 rows of this database stay only in its CSV",
+      entry: "Diario.zip:Spese.csv",
+      text: {
+        key: "transfer.archive.database_rows_left_out",
+        args: [
+          { name: "limit", value: { kind: "int", value: 10000 } },
+          { name: "rows", value: { kind: "int", value: 2 } },
+        ],
+      },
+    };
+    // Una chiave che il catalogo non conosce mostra il ripiego, non la chiave.
+    const unknown = { level: "warning", message: "a third-party note", entry: null, text: { key: "terzi.nota" } };
+    done("1", { Ok: { preview: { mode: "preview", documents: [], log: [warning, unknown] }, losses: [] } });
+    await settle();
+    const losses = [...document.querySelectorAll(".note-import-loss")].map((item) => item.textContent);
+    expect(losses).toEqual([
+      "Diario.zip:Spese.csv: L'importazione si è fermata a 10000 note: 2 righe di questo database restano soltanto nel suo CSV",
+      "a third-party note",
+    ]);
+    // Chiude la finestra: la sorgente depositata non resta al test dopo.
+    fake.invokeCommand.mockResolvedValue({ notify: null, effect: { kind: "done" }, undo: null, partial: null } as CommandOutcome);
+    form.querySelector<HTMLButtonElement>(".palette-actions button[type=button]:not([hidden])")!.click();
+    await settle();
+  });
+
   it("chiudere dopo l'anteprima toglie la sorgente depositata", async () => {
     openNoteImport({}, host(), { file: new File(["x"], "x.md") });
     const form = document.querySelector<HTMLFormElement>(".note-import-form")!;
@@ -270,5 +305,92 @@ describe("la finestra «Importa note»", () => {
     for (let i = 0; i < 20; i++) await settle();
     const rollbacks = fake.invokeCommand.mock.calls.filter(([command]) => command === "import.rollback").map(([, args]) => args!.job);
     expect(rollbacks).toEqual([...jobs].reverse());
+  });
+});
+
+/// Un rilascio di file come lo dà il browser: `types` con "Files", e le voci
+/// del `DataTransfer` (una cartella è una voce coi suoi figli).
+type Dropping = File | { readonly folder: string; readonly children: readonly Dropping[] };
+function entryOf(node: Dropping): FileSystemEntry {
+  if (node instanceof File) {
+    return { name: node.name, isFile: true, isDirectory: false, file: (ok: (file: File) => void) => ok(node) } as unknown as FileSystemEntry;
+  }
+  const children = node.children.map(entryOf);
+  return {
+    name: node.folder,
+    isFile: false,
+    isDirectory: true,
+    createReader: () => {
+      let given = false;
+      return {
+        readEntries: (ok: (entries: FileSystemEntry[]) => void) => {
+          ok(given ? [] : children);
+          given = true;
+        },
+      };
+    },
+  } as unknown as FileSystemEntry;
+}
+function transfer(nodes: readonly Dropping[]): DataTransfer {
+  return {
+    types: ["Files"],
+    dropEffect: "none",
+    files: nodes.filter((node): node is File => node instanceof File),
+    items: nodes.map((node) => ({ kind: "file", webkitGetAsEntry: () => entryOf(node) })),
+  } as unknown as DataTransfer;
+}
+function drag(target: Element, type: string, data: DataTransfer): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", { value: data });
+  target.dispatchEvent(event);
+  return event;
+}
+
+describe("trascinare nella finestra «Importa note» (UX-314)", () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+    fake.invokeCommand.mockReset();
+  });
+
+  it("un file sopra la finestra la accende come gli altri punti di rilascio, e al rilascio diventa la sorgente", async () => {
+    openNoteImport({}, host());
+    const box = document.querySelector<HTMLElement>(".note-import")!;
+    const data = transfer([new File(["# Kant\n"], "Kant.md")]);
+    expect(drag(box, "dragover", data).defaultPrevented).toBe(true);
+    expect(box.dataset.dropHot).toBe("true");
+    drag(box, "dragleave", data);
+    expect(box.dataset.dropHot).toBeUndefined();
+
+    drag(box, "dragover", data);
+    expect(drag(box, "drop", data).defaultPrevented).toBe(true);
+    expect(box.dataset.dropHot).toBeUndefined();
+    await settle();
+    expect(document.querySelector(".note-import-file-name")!.textContent).toContain("Kant.md");
+
+    fake.invokeCommand.mockResolvedValueOnce(queued("1"));
+    document.querySelector<HTMLFormElement>(".note-import-form")!.requestSubmit();
+    await settle();
+    expect(JSON.parse(String(fake.invokeCommand.mock.calls[0]![1]!.source_json)).name).toBe("Kant.md");
+  });
+
+  it("una cartella diventa uno ZIP col suo nome, senza i file nascosti; una vuota lo dice", async () => {
+    const source = await droppedSource({
+      files: [
+        { path: "Export/b.md", file: new File(["b"], "b.md") },
+        { path: "Export/.DS_Store", file: new File(["x"], ".DS_Store") },
+        { path: "Export/__MACOSX/a.md", file: new File(["x"], "a.md") },
+        { path: "Export/a.md", file: new File(["a"], "a.md") },
+      ],
+      folders: ["Export", "Export/__MACOSX"],
+    });
+    expect(source.name).toBe("Export.zip");
+    expect((await readDirectory(source)).map((entry) => entry.name)).toEqual(["Export/a.md", "Export/b.md"]);
+
+    openNoteImport({}, host());
+    const box = document.querySelector<HTMLElement>(".note-import")!;
+    drag(box, "drop", transfer([{ folder: "Vuota", children: [new File(["x"], ".nascosto")] }]));
+    await settle();
+    expect(document.querySelector(".note-import-alert")!.textContent).toBe("Nella cartella trascinata non c'è nessun file da importare.");
+    expect(document.querySelector(".note-import-file-name")!.textContent).toContain("trascinarne");
   });
 });

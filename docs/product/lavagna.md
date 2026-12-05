@@ -57,7 +57,7 @@ La specie della scheda viene dall'estensione del file
 | file Craft (`.vectorcraft`, `.figcraft`, `.pcraft`) | l'anteprima, con «Apri» e «Apri con…» ([la scheda dei file Craft](../reference/canvas-craft.md)) |
 | pagina web | l'indirizzo e il dominio; titolo, descrizione e icona solo dopo «Mostra l'anteprima» |
 | altro file (CSV, audio, video, ZIP…) | il percorso, che si apre con un clic |
-| gruppo | il nome, una volta sola, dentro la cornice in alto a sinistra, e lo sfondo, sotto le schede che contiene; da lontano il nome grande |
+| gruppo | il nome, una volta sola, dentro la cornice in alto a sinistra, e lo sfondo, sotto le schede che contiene; da lontano il nome grande. Il doppio clic sul nome o sul bordo, F2 o «Rinomina il gruppo» del menu aprono il campo del nome al suo posto, sopra le schede |
 
 La scheda di una pagina web non va mai in rete da sé: ogni richiesta è un
 clic su «Mostra l'anteprima». Un renderer legge e basta: sfogliare un PDF o
@@ -72,6 +72,13 @@ Obsidian. Accanto al titolo due numeri
   pulsante: al passaggio, o col fuoco, tutte le copie si illuminano, anche
   fuori dalla vista, e la banda di stato le conta; un clic sulla voce della
   banda le inquadra.
+
+Una nota o un altro file che si apre in un riquadro ha anche **«Apri»** nella
+testata, prima di →, che si vede col puntatore sopra o con la scheda scelta: il
+clic apre il file intero nel riquadro, Ctrl+clic (Cmd+clic) a lato, come
+Ctrl+Invio e «Apri il file» del menu. Un estratto ha ↗ al suo posto,
+un'immagine il doppio clic. Una scheda di testo non ripete la prima riga nella
+testata: il testo si legge una volta, nel corpo.
 
 Quando un file non c'è più, la scheda dice «File mancante» con **Ritrova…**
 (sceglie un altro file del vault, gli omonimi per primi) e **Togli dalla
@@ -146,8 +153,16 @@ disco ([scrivere dentro una scheda](../reference/canvas-cards.md#scrivere-dentro
   delle note: solo il testo, senza il titolo, le proprietà, l'icona e la
   copertina di una pagina. Il doppio clic sul testo mette il cursore lì, come
   in ogni editor; fuori dal testo, e con Invio, il cursore va in fondo. Il
-  doppio clic nel vuoto fa nascere una scheda di testo lì, o al posto libero
-  più vicino se coprirebbe un'altra scheda. Il testo resta nel `.canvas`. La scheda cresce col testo fino a
+  doppio clic nel vuoto fa nascere una scheda di testo lì, col centro sotto
+  il puntatore come in Obsidian (vicino al bordo rientra tutta nella vista),
+  o al posto libero più vicino se coprirebbe un'altra scheda, a ogni zoom:
+  anche da lontano la scheda nuova si apre com'è da vicino, col cursore
+  dentro, e un doppio clic poco più in là fa un'altra scheda, non scrive in
+  quella appena nata. Le lettere scritte subito dopo un doppio clic che non
+  apre niente (su un filo, su un controllo, a lavagna di sola lettura) non
+  diventano tasti degli strumenti: la barra dice che non sono finite in nessuna
+  scheda; il clic seguente le rende di nuovo tasti. Il testo resta nel
+  `.canvas`. La scheda cresce col testo fino a
   480 px di larghezza, poi va a capo; Ctrl+Invio apre una scheda nuova sotto,
   Ctrl+Maiusc+Invio a destra con un filo. «Aggiungi testo» (la riga delle
   opzioni, il menu, o cercato per nome con Ctrl+/) apre la scheda già in scrittura in un posto libero
@@ -183,7 +198,13 @@ stesso punto: «Apri a lato su B3», «Apri a lato alla pagina 3», «Apri a lat
 - **Dall'albero:** si trascinano i file del vault. Nasce una scheda per
   file, senza copie.
 - **Dal computer:** si trascinano file sulla lavagna, o «Aggiungi file…»
-  della lavagna vuota. I file passano dal deposito (sotto).
+  della lavagna vuota. I file passano dal deposito (sotto). Si leggono come
+  nell'albero (`readDropped`): un file senza percorso su disco entra coi suoi
+  byte; uno che non si legge ferma il gesto, prima di scrivere, con una frase
+  che dice che cosa fare.
+- **Dal vault, con «Aggiungi file»** della barra o del menu: la scheda nasce
+  al centro della vista o al posto libero più vicino, come «Aggiungi testo»,
+  così più file aggiunti di fila non si coprono.
 - **Dagli appunti:** Ctrl+V incolla schede copiate da una lavagna di Fub, file,
   immagini o testo. Le celle copiate da un foglio diventano una scheda di
   testo con una tabella Markdown.
@@ -230,11 +251,16 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   «Il dito scrive». Con la finestra fino a 700 px va sotto la lavagna
   ([la colonna](../reference/canvas-input.md#la-colonna-degli-strumenti)).
 - **La riga delle opzioni**, in alto: il menu della penna, il colore e la
-  misura del testo delle schede scelte, le punte del filo, la Vista; mentre
+  misura del testo delle schede scelte, le punte del filo, la Vista; con un
+  filo scelto lo dice, e ha la sua etichetta da scrivere e «Inverti la
+  direzione», anche a finestra stretta; mentre
   si scrive in una scheda, la barra di chi scrive
   ([la riga delle opzioni](../reference/canvas-input.md#la-riga-delle-opzioni)).
 - **La barra della selezione**, sopra le schede scelte: Colore, Collega…,
-  Raggruppa, «Allinea e distribuisci», Apri, Togli dalla lavagna. Sparisce
+  Raggruppa, «Allinea e distribuisci», Apri, Togli dalla lavagna. Raggruppa,
+  e «Aggiungi gruppo» della riga con delle schede scelte, fanno un gruppo
+  stretto attorno a loro, con un margine piccolo e uguale su ogni lato;
+  senza scelta «Aggiungi gruppo» mette un gruppo vuoto in un posto libero. Sparisce
   mentre si spostano o si ridimensionano le schede e torna a fine gesto;
   durante lo zoom segue le schede.
 - **Il navigatore**, in basso a destra: la mappa della lavagna col riquadro di
@@ -363,11 +389,17 @@ scrive. L'elenco completo sta in [comandi e tasti](../reference/canvas-input.md#
 | annulla, ripeti | `Ctrl+Z`; `Ctrl+Maiusc+Z`, `Ctrl+Y` |
 | scegli tutto, duplica, raggruppa | `Ctrl+A`, `Ctrl+D`, `Ctrl+G` |
 | entra o scrivi, esci | `Invio`, `Esc` |
+| scrivi il testo, rinomina il gruppo | `F2` |
+| apri il file della scheda | `Ctrl+Invio` |
 | togli dalla lavagna | `Canc`, `Backspace` |
 | sposta di 8, 32, 1 | frecce, `Maiusc`+frecce, `Alt+Maiusc`+frecce |
 | porta davanti, porta dietro | `Ctrl+]`, `Ctrl+[` |
 | mostra tutto, la selezione | `Maiusc+1` o `Ctrl+0`, `Maiusc+2` |
 | ingrandisci, riduci, 100% | `+` o `Ctrl+=`, `-` o `Ctrl+-`, `0` |
+
+«Ingrandisci» e «Riduci» sono lo zoom della lavagna; il pulsante della
+finestra che la allarga a tutto schermo si chiama «Massimizza», così un
+lettore di schermo non sente due comandi con lo stesso nome.
 | griglia, interfaccia | `Ctrl+'`, `Ctrl+.` |
 | indietro, avanti fra i salti | `Alt+←`, `Alt+→` |
 | scheda dopo, prima; la più vicina | `Tab`, `Maiusc+Tab`; `Alt`+frecce |

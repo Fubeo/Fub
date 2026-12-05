@@ -523,10 +523,11 @@ export function moveTab(id: string, from: number, to: number, l: Layout = layout
 }
 
 /// Sposta una tab da un riquadro a un altro (drag fra gruppi, P06/F21): la
-/// toglie dalla sorgente e la mette in coda alla destinazione, rendendola
-/// attiva. Le appuntate non si spostano per sbaglio: restano dov'erano.
-/// Torna `false` se la tab è appuntata o gli id non reggono.
-export function moveTabToPane(from: string, index: number, to: string, l: Layout = layout): boolean {
+/// toglie dalla sorgente e la mette alla posizione `at` della destinazione
+/// (in coda se manca o non regge), rendendola attiva. Le appuntate non si
+/// spostano per sbaglio: restano dov'erano. Torna `false` se la tab è
+/// appuntata o gli id non reggono.
+export function moveTabToPane(from: string, index: number, to: string, l: Layout = layout, at?: number): boolean {
   const src = l.panes[from];
   const dst = l.panes[to];
   if (!src || !dst || from === to) return false;
@@ -534,8 +535,9 @@ export function moveTabToPane(from: string, index: number, to: string, l: Layout
   const tab = src.tabs[index]!;
   if (tab.pinned) return false;
   if (!removeTab(from, index, l)) return false;
-  dst.tabs.push(tab);
-  dst.active = dst.tabs.length - 1;
+  const slot = at !== undefined && at >= 0 && at <= dst.tabs.length ? at : dst.tabs.length;
+  dst.tabs.splice(slot, 0, tab);
+  dst.active = slot;
   l.focus = to;
   changed();
   return true;
@@ -657,6 +659,26 @@ function rememberClosed(id: string, index: number, l: Layout): void {
 export function reopenClosedTab(l: Layout = layout): boolean {
   const closed = closedTabs.pop();
   if (!closed) return false;
+  return reinsertClosed(closed, l);
+}
+
+/// Rimette al suo posto l'ultima linguetta chiusa del documento `doc`, come
+/// `reopenClosedTab`, e la toglie da quelle da riaprire. Serve a chi ha chiuso
+/// una nota che non si è potuta salvare: la linguetta resta in vista finché la
+/// persona non sceglie (`keepOrDiscardUnsaved`). Rende il riquadro dove l'ha
+/// rimessa, o `null` se fra le chiuse non c'è.
+export function restoreClosedDoc(doc: string, l: Layout = layout): string | null {
+  for (let at = closedTabs.length - 1; at >= 0; at--) {
+    const closed = closedTabs[at]!;
+    if (closed.tab.k !== "doc" || closed.tab.doc !== doc) continue;
+    closedTabs.splice(at, 1);
+    const id = l.panes[closed.pane] ? closed.pane : l.focus;
+    return reinsertClosed(closed, l) ? id : null;
+  }
+  return null;
+}
+
+function reinsertClosed(closed: { pane: string; index: number; tab: Tab }, l: Layout): boolean {
   const id = l.panes[closed.pane] ? closed.pane : l.focus;
   const p = l.panes[id];
   if (!p) return false;

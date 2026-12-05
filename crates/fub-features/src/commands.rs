@@ -45,8 +45,8 @@ use std::collections::{HashMap, HashSet};
 
 use fub_abi::command::{
     Args, CommandEffect, CommandOutcome, CommandPlan, CommandReach, CommandScope, CommandSpec,
-    CommandSurface, Failure, InvokeMode, ParamKind, ParamSpec, Partial, PlannedEdit, Undo,
-    UndoStep,
+    CommandSurface, Failure, InvokeMode, ParamKind, ParamShape, ParamSpec, Partial, PlannedEdit,
+    Undo, UndoStep,
 };
 use fub_abi::edit::{EditRequest, Revision, TextEdit};
 use fub_abi::error::PluginError;
@@ -75,6 +75,9 @@ pub const NOTES_CREATE: &str = "note.create";
 pub const NOTES_DUPLICATE: &str = "note.duplicate";
 /// Rinomina/sposta una nota (e i wikilink che la nominano).
 pub const NOTES_RENAME: &str = "note.rename";
+/// Sposta più note nella stessa cartella con un comando solo: chi non si
+/// sposta finisce nell'esito parziale, e le altre vanno lo stesso.
+pub const NOTES_MOVE: &str = "note.move";
 /// Sposta una nota nel cestino.
 pub const NOTES_TRASH: &str = "note.trash";
 /// Ripristina una voce del cestino.
@@ -291,6 +294,9 @@ const D_REPLACE_PARTIAL: &str = "done.replace_partial";
 const D_CREATE: &str = "done.create";
 const D_RENAME: &str = "done.rename";
 const D_RENAME_RELINK: &str = "done.rename_relink";
+/// Una rinomina che cambia soltanto la cartella: si dice come lo spostamento
+/// di una cartella (UX-045).
+const D_MOVE: &str = "done.move";
 const D_TRASH: &str = "done.trash";
 const D_RESTORE: &str = "done.restore";
 const D_EMPTY_TRASH: &str = "done.empty_trash";
@@ -326,6 +332,7 @@ const U_WIKILINK_MANY: &str = "undo.wikilink.many";
 const U_REPLACE: &str = "undo.replace";
 const U_CREATE: &str = "undo.create";
 const U_RENAME: &str = "undo.rename";
+const U_MOVE: &str = "undo.move";
 const U_TRASH: &str = "undo.trash";
 const U_RESTORE: &str = "undo.restore";
 const U_ARCHIVE: &str = "undo.archive";
@@ -364,6 +371,7 @@ const A_DONE: &str = "done";
 mod catalog;
 mod folders;
 mod move_block;
+mod move_notes;
 mod notes;
 mod provider;
 mod relink;
@@ -376,6 +384,7 @@ mod tasks;
 pub use catalog::catalog;
 use folders::{folder_rename, folder_trash};
 use move_block::notes_block_move;
+use move_notes::notes_move;
 use notes::{
     notes_create, notes_duplicate, notes_folder_page, notes_rename, notes_subpage, notes_trash,
     plan, skipped_key, trash_empty, trash_restore, vault_undo, why,

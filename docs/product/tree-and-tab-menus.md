@@ -1,7 +1,7 @@
 # Menu dell'albero, delle schede e del riquadro
 
-I menu fuori dal testo: l'esploratore, la barra delle schede e il «⋯» del
-riquadro. Hanno l'anatomia dei menu degli editor
+I menu fuori dal testo: l'esploratore, la barra delle schede, il «⋯» del
+riquadro e le schede dell'ispettore. Hanno l'anatomia dei menu degli editor
 ([Tasto destro, mini-barra e «/»](editor-menus.md#lanatomia-del-menu)).
 
 ## Le voci
@@ -30,15 +30,32 @@ Cartella. Il «+» è un interruttore: il secondo clic chiude il menu (come
 «Ordina» accanto). Lo stesso elenco è «Nuovo ▸» nel menu di una cartella, nel
 menu del titolo dell'albero e nel menu File dell'app; la ricerca del menu
 dell'app trova le sue voci come «Nuovo › Cartella», ma non «Nuovo › Nota», che
-è «Nuova nota».
+è «Nuova nota». Il «+» si chiama come il suo menu, «Nuovo…» (nome e
+suggerimento): una sola parola per creare, la stessa del menu.
+
+Nella palette dei comandi «Nuova nota» è una voce sola, quella della shell, con
+Ctrl+N e la cartella scelta nell'albero: il comando del kernel con lo stesso
+nome resta per la tastiera e le impostazioni, ma la voce della shell lo copre
+(`covers` in `ui/commands.ts`, letto da `paletteCommands()`).
 
 Dal menu di una cartella ogni file, la nota da un modello compresa, nasce in
 quella cartella: «Nota da un modello…» apre allora il modulo di
-`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal menu File la nota nasce dove la fa
-nascere Ctrl+N (con `files.new-note-folder` a `./`, accanto alla nota aperta),
-la cartella e gli altri file nella radice di ciò che si vede (lo spazio
-attivo, o il vault) e la nota da un modello nella radice del vault, dal
-comando «Nuova nota da un modello» della cornice. «Cartella»
+`note.from_template` con la cartella già scritta. Dal «+», dal titolo e dal
+menu File ogni file nasce dove nasce un file nuovo, con una regola sola per
+ogni porta, Ctrl+N e «Nuova cartella» della palette compresi
+(`apps/client/src/state/new-place.ts`):
+
+1. la cartella scelta nell'albero: l'ultima cliccata, segnata a sinistra
+   della riga ([la cartella scelta](explorer-and-folders.md#la-cartella-scelta));
+2. per una nota, la cartella delle nuove note (di serie accanto alla nota
+   aperta: `files.new-note-folder` vale `./`);
+3. la radice di ciò che si vede: lo spazio attivo, o il vault. Senza una
+   cartella scelta la nota da un modello parte dal comando «Nuova nota da un
+   modello» della cornice, che ha il titolo e la frase del comando del nucleo
+   che lancia e negli elenchi dei comandi è una riga sola con lui (`mirrors` in
+   `apps/client/src/ui/commands.ts`), nella radice del vault.
+
+«Cartella»
 mostra l'albero, se il pannello era chiuso o su Cerca, e ci apre il campo del
 nome.
 
@@ -60,6 +77,91 @@ apri e chiudi la sorgente nel riquadro. «Mostra le note che lo usano» apre il
 file e la scheda dei collegamenti dell'ispettore. Il tasto destro su una nota
 della scelta multipla apre il menu della scelta; fuori dalla scelta vale il
 menu della nota.
+
+## La barra dell'ispettore e «Altre schede»
+
+In cima all'ispettore le schede della nota vengono prima (le view che seguono
+il documento, `follows` `document`, e le schede del documento a fuoco, come i
+commenti), poi una riga sottile e le schede del vault (compiti, query,
+calendario, tag…). Senza una nota aperta le schede della nota non si vedono,
+se ce n'è almeno una del vault: la scheda accesa che esce dal contesto lascia
+il posto alla prima che resta, senza che il cambio si ricordi, e la scelta
+della persona torna con la nota. Se tutte le schede seguono la nota, restano e
+dicono che non c'è.
+
+Una scheda non scende sotto 24 px: quelle che non ci stanno vanno nel menu
+«Altre schede» (il «⋯» in fondo alla barra), coi gruppi nominati «Di questa
+nota» e «Del vault» quando ci sono entrambi, e la scheda accesa resta sempre in
+vista. Le frecce passano per tutte le schede che il contesto ammette, anche
+quelle del menu. Il `tablist` porta solo le schede (`display: contents` dentro
+il pozzetto): la riga è decorativa e «Altre schede» è un bottone fratello. La
+barra sta in `apps/client/src/ui/inspector-tabs.ts`; quale scheda è accesa lo
+decide `ui/views.ts`.
+
+## Note da un modello
+
+Fub riconosce un modello dalla cartella dei modelli, sottocartelle comprese:
+l'impostazione del vault `template.folder` («Cartella dei modelli»), di serie
+`Templates`. Spazi e barre ai capi non contano; vuota vale `Templates`, perché
+la radice farebbe di ogni nota un modello. Una cartella che non c'è non è un
+errore: non ci sono modelli, la palette non ne propone e la vista «Modelli» lo
+dice nominando la cartella. Chi viene da Obsidian la prende dal plugin
+«Template» con «Importa le impostazioni di Obsidian»
+([import-and-export.md](import-and-export.md)). La giornaliera senza un
+modello scelto (`daily.template` vuoto) usa `Daily` della cartella dei
+modelli. La regola è `templates_folder` in
+`crates/fub-features/src/template/names.rs`; il client legge la stessa
+impostazione per le sue proposte (`settingFolder` in
+`apps/client/src/state/palette-host.ts`).
+
+Nella palette, il campo «Modello» di «Nuova nota da un modello», della
+giornaliera, della nota univoca, dell'estrazione e di «Inserisci un modello al
+cursore» mostra sotto di sé l'elenco dei modelli della cartella, col nome e la
+sottocartella. Si sceglie col clic, o con le frecce e Invio; scrivendo parte
+del nome l'elenco si stringe, e un modello in `<cartella dei modelli>/Libri/`
+si trova scrivendo «scheda» senza la cartella. Una cartella vuota lo dice
+nominandola. Il campo resta libero: un modello fuori dalla cartella si scrive
+per intero, e lo risolve il nucleo. A dire che il campo nomina un modello è
+il comando stesso, con la forma `note_in_folder` del parametro (vedi
+[param-shapes.md](../reference/param-shapes.md)); il campo è in
+`apps/client/src/ui/palette-shapes.ts`, la domanda in
+`apps/client/src/state/palette-host.ts` (`listFolderNotes`). Se le
+impostazioni non si leggono, il campo non propone niente e resta libero.
+
+«Nuova nota» chiede le proprietà iniziali a righe, un nome e un valore per
+riga, con il bottone secondario «Aggiungi una proprietà» (la velatura e la
+misura delle azioni secondarie del dialogo). Il testo JSON resta, chiuso, sotto
+«Scrivile come testo (avanzato)», per chi vuole un numero o un elenco; righe e
+testo insieme, un valore senza nome o un nome ripetuto si dicono sotto i campi
+senza creare la nota.
+
+Un modello che non c'è si dice già all'«Anteprima…», non dopo «Applica»: la
+nota da un modello, l'inserimento al cursore, l'estrazione e la nota univoca
+leggono il modello anche per il piano. Il rifiuto è un `NotFound` con la
+frase «Il modello «Modelli/Riunione.md» non c'è nel vault: controlla il nome o
+scegline uno fra quelli proposti.», col nome nel vault e mai col percorso sul
+disco (`read_template` in `crates/fub-features/src/template/create.rs`). La
+palette resta aperta con la frase sotto i campi: corretto il nome, si ripreme
+«Anteprima…»; un «Applica» rifiutato (il modello tolto fra l'anteprima e il
+sì) torna premibile. Nell'interfaccia italiana un template è sempre un
+«modello»: lo controllano `italian_calls_a_template_modello`
+(`crates/fub-host/tests/catalogs.rs`) sui testi del nucleo e il glossario
+`apps/client/src/i18n/gergo.ts` su quelli della finestra.
+
+Una nota che nasce da un modello non è un modello. Molti vault segnano i
+modelli anche nelle proprietà, perché una Base o una ricerca li separi
+(`categoria: modello`, `tags: [template]`): la nota nuova perde **solo quel
+valore**. Un testo che è il segno diventa vuoto e la proprietà resta (chi usa
+`categoria` per i modelli la usa anche per le note, e trova il posto dove
+scrivere la sua); un elenco perde solo le voci che lo sono; le altre
+proprietà arrivano intatte, e un valore come `categoria: riunione` si copia.
+Inserito al cursore, il modello non porta nella nota una proprietà che era
+soltanto il segno. I valori che segnano un modello sono l'impostazione del
+vault `template.marks` («Valori che segnano un modello», di serie
+`modello, template`; maiuscole, spazi e il `#` dei tag non contano; vuota,
+si copia tutto). Le proprietà si riscrivono col comando delle proprietà,
+dopo la creazione; un segno che non si toglie lo dice l'esito, e la nota
+resta. La regola è in `crates/fub-features/src/template/marks.rs`.
 
 ## Apri con un'altra app
 
@@ -87,4 +189,6 @@ presta all'app ([Il prestito](craft-files.md#il-prestito)).
   `document.ts`: i menu dell'albero, della scelta, delle schede e del
   riquadro;
 - `apps/client/src/ui/commands.ts` (`newEntries`): l'elenco del menu «Nuovo»;
+- `apps/client/src/ui/inspector-tabs.ts`: i gruppi, il contesto e «Altre
+  schede» dell'ispettore;
 - `apps/client/src/ui/menu.ts`: il menu, il fuoco, la tastiera e il moto.

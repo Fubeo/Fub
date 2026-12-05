@@ -115,6 +115,31 @@ describe("le voci coi tasti della persona", () => {
     );
     expect(parts.map((part) => part.keys)).toEqual([["↑", "↓"], ["Esc"], ["Ctrl"], ["Maiusc ↑"], ["@"]]);
   });
+
+  // UX-005: il lanciatore scriveva «Enter apre · Ctrl+Enter a lato» in
+  // un'interfaccia italiana. I tasti si leggono coi nomi della lingua, separati
+  // da uno spazio come nel prototipo; in inglese restano i nomi inglesi.
+  it("Invio, Canc, Spazio e le pagine si leggono nella lingua dell'interfaccia", () => {
+    const items = [
+      { keys: ["Enter"], say: "apre" },
+      { keys: ["Mod-Enter"], say: "a lato" },
+      { keys: ["Alt-Enter"], say: "sbircia" },
+      { keys: ["Delete"], say: "elimina" },
+      { keys: [" "], say: "ingrandisce" },
+      { keys: ["PageDown"], say: "pagina" },
+    ];
+    const keys = () => resolveHints(items, [], "other").map((part) => part.keys[0]);
+    // Senza una scelta salvata, la lingua è quella del sistema.
+    const system = vi.spyOn(navigator, "language", "get");
+    try {
+      system.mockReturnValue("it-IT");
+      expect(keys()).toEqual(["Invio", "Ctrl Invio", "Alt Invio", "Canc", "Spazio", "PgGiù"]);
+      system.mockReturnValue("en-US");
+      expect(keys()).toEqual(["Enter", "Ctrl Enter", "Alt Enter", "Del", "Space", "PgDn"]);
+    } finally {
+      system.mockRestore();
+    }
+  });
 });
 
 describe("la riga nella banda", () => {

@@ -89,6 +89,7 @@ vi.mock("../ui/commands", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../ui/commands")>();
   return {
     allCommands: () => [],
+    shortcutCommands: () => [],
     keybindingKey: (id: string) => id,
     newKinds: () => ["note"],
     newKindLabel: () => "Nota",
@@ -300,6 +301,23 @@ describe("inventario dei componenti installati", () => {
     expect(permission?.checked).toBe(true);
     expect(permission?.disabled).toBe(false);
     expect(document.querySelector(`[data-bundle-permissions="${plugin.id}"]`)).toBeNull();
+  });
+
+  it("un componente di Fub ha il nome della lingua del vault, e l'identificativo solo dentro i permessi (UX-103)", async () => {
+    const bundle = bundled({ id: "fub.trash", name: "Trash", permissions: { "fub:read-vault": true } });
+    box.host = createFakeHost({ bundles: [bundle] });
+    await openComponents();
+
+    const card = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-bundle-permissions="fub.trash"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const text = card.querySelector<HTMLElement>(".setting-text")!;
+    expect(text.querySelector(".setting-label")!.textContent).toBe("Cestino");
+    expect(text.textContent).not.toContain("fub.trash");
+    expect(text.textContent).not.toContain("Trash");
+    expect(card.querySelector(".settings-details-body")!.textContent).toContain("Identificativo del componente: fub.trash");
   });
 
   it("un riquadro dei permessi aperto resta aperto dopo la scrittura del suo interruttore", async () => {

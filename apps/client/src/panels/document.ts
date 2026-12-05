@@ -10,8 +10,9 @@
 //
 // Chi importava da qui continua a farlo: ciò che è passato al controller è
 // riesportato sotto, con gli stessi nomi.
-import { pageName } from "../rules/mirrored";
+import { isFolderPage, pageName } from "../rules/mirrored";
 import { promptText } from "../ui/dialogs";
+import { saveFailedLine } from "./document-save-notice";
 import { openCompare } from "../ui/compare";
 import { pageIcon } from "../state/page-icons";
 import { readPageMark } from "../ui/page-mark";
@@ -64,6 +65,7 @@ import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { textButton } from "../kit/button";
 import { setTooltip } from "../ui/tooltip";
 import { distinctiveTails } from "./tab-names";
+import { wireTabDrag } from "./tab-drag";
 import { tabIndexForKey } from "../ui/tab-keys";
 import { createFormatBar, currentToolbarForm, registerFormatIcons, type FormatBar } from "./format-bar";
 import { createSelectionBubble, type SelectionBubble } from "./selection-bubble";
@@ -902,7 +904,7 @@ function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
     }
   });
   item.append(tab, close);
-  wireTabDrag(r, item, index, target);
+  wireTabDrag(r.id, item, index, target, () => void synchronize());
   return item;
 }
 
@@ -1035,42 +1037,6 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
   ], {
     header: { icon: "notes", kind: t("tabmenu.head"), name: describeTab(target).label },
     searchable: [...moves, ...(stacks.length > 0 ? [] : stackItems.slice(-1))],
-  });
-}
-
-/// Il drag di una tab (P06/F21): riordino dentro il riquadro, spostamento fra
-/// riquadri. Le appuntate non si trascinano via: restano dov'erano. Il gesto
-/// col mouse ha gli stessi comandi del contestuale e della tastiera, che è la
-/// regola del §18.2 — un gesto che vive solo in un listener non compare da
-/// nessuna parte.
-function wireTabDrag(r: PaneFrame, item: HTMLElement, index: number, target: Tab): void {
-  if (target.pinned) return;
-  item.draggable = true;
-  item.addEventListener("dragstart", (e) => {
-    e.dataTransfer!.effectAllowed = "move";
-    e.dataTransfer!.setData("text/plain", JSON.stringify({ pane: r.id, index }));
-    // Si solleva la linguetta d'origine; il fantasma resta quello del sistema.
-    item.dataset.lifted = "";
-  });
-  item.addEventListener("dragend", () => item.removeAttribute("data-lifted"));
-  item.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    e.dataTransfer!.dropEffect = "move";
-  });
-  item.addEventListener("drop", (e) => {
-    e.preventDefault();
-    let payload: { pane: string; index: number } | null = null;
-    try {
-      payload = JSON.parse(e.dataTransfer?.getData("text/plain") ?? "") as { pane: string; index: number };
-    } catch {
-      payload = null;
-    }
-    if (!payload || typeof payload.pane !== "string" || typeof payload.index !== "number") return;
-    if (payload.pane === r.id) {
-      if (moveTab(r.id, payload.index, index)) void synchronize();
-    } else if (moveTabToPane(payload.pane, payload.index, r.id)) {
-      void synchronize();
-    }
   });
 }
 
@@ -1230,14 +1196,17 @@ function drawCrumbs(crumbs: HTMLElement, path: string, doc: boolean): void {
     root.textContent = vault;
     pieces.push(root, separator());
   }
-  const parts = path.split("/");
+  // La pagina di una cartella (`X/_index.md`) è la cartella stessa: il
+  // percorso finisce sulla cartella, senza il nome interno del file.
+  const page = isFolderPage(path);
+  const parts = (page ? path.slice(0, path.lastIndexOf("/")) : path).split("/");
   parts.forEach((part, i) => {
     if (i === parts.length - 1) {
       const name = document.createElement("span");
       name.className = "crumb-name";
       // La nota è la casa e si chiama senza «.md», come nella sua linguetta;
       // ogni altro file tiene l'estensione, che dice il formato.
-      name.textContent = formatKindOf(path) === "note" ? docTitle(part) : part;
+      name.textContent = page || formatKindOf(path) !== "note" ? part : docTitle(part);
       pieces.push(name);
       return;
     }
@@ -1712,15 +1681,7 @@ function noticeLinesOf(doc: string): SheetLine[] {
   const lines: SheetLine[] = [];
   const saveState = documentSessions.saveState(doc);
   if (saveState === "fallito") {
-    lines.push({
-      id: "save_failed",
-      tone: "danger",
-      text: t("notice.save_failed", { doc: name }),
-      actions: [{
-        label: t("app.retry"),
-        run: () => void allCommands().find((entry) => entry.id === "shell.doc.save")?.run?.(),
-      }],
-    });
+    lines.push(saveFailedLine(doc, () => void allCommands().find((entry) => entry.id === "shell.doc.save")?.run?.()));
   }
   if (documentSessions.isDeletionPending(doc)) {
     lines.push({ id: "read_only", tone: "warning", text: t("notice.read_only", { doc: name }) });
@@ -1868,7 +1829,7 @@ function redrawCardNotices(doc: string): void {
 function fillNotices(box: HTMLElement, lines: readonly SheetLine[]): void {
   // Stessa firma = stesso disegno: un ridisegno dello stato non deve rifare i
   // nodi sotto un fuoco che sta sul pulsante di un avviso.
-  const signature = lines.map((line) => `${line.id}:${line.text}`).join("\n");
+  const signature = lines.map((line) => `${line.id}:${line.text}:${line.actions?.length ?? 0}`).join("\n");
   if (box.dataset.signature === signature) return;
   box.dataset.signature = signature;
   box.replaceChildren();

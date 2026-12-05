@@ -849,7 +849,8 @@ describe("la riga dei suggerimenti (T14)", () => {
     // Con la somma: una voce intera, senza il punto rimasto in fondo.
     expect(row.querySelectorAll(".status-hints-item")).toHaveLength(1);
     expect(row.querySelector(".status-hints-dot")).toBeNull();
-    expect(row.textContent).toBe("↵ modifica");
+    // Invio si legge col nome del catalogo, qui la chiave di `t` finta.
+    expect(row.textContent).toBe("context.key.enter modifica");
   });
 });
 

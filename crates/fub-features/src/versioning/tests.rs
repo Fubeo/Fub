@@ -12,5 +12,6 @@ fn id(s: &str) -> DocId {
 
 mod history;
 mod kept;
+mod panel;
 mod recovery;
 mod retention;

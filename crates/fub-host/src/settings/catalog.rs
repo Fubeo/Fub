@@ -102,13 +102,13 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.capture.title", "Cattura in una nota")
         .with("host.capture.desc", "Scrive una cattura (clipper, condivisione, CLI) in una nota del vault: nuova, del giorno, o in coda o in testa a una esistente.")
         .with("host.param.capture_payload", "Cattura (JSON v1)")
-        .with("host.param.template", "Template")
+        .with("host.param.template", "Modello")
         .with("host.capture.payload", "La cattura non è un payload v1 leggibile: {why}")
         .with("host.capture.plan", "Cattura «{title}» in «{doc}»")
         .with("host.capture.done", "Cattura salvata in «{doc}»")
         .with("host.capture.not_prose", "«{doc}» non è una nota di testo: la cattura non ci scrive.")
         .with("host.capture.no_properties", "Il formato di «{doc}» non ha proprietà: la cattura con proprietà non ci scrive.")
-        .with("host.capture.template_mode", "Un template vale solo per una cattura che crea una nota.")
+        .with("host.capture.template_mode", "Un modello vale solo per una cattura che crea una nota.")
         .with("host.capture.moved", "«{doc}» è cambiata durante la cattura: riprova.")
         .with("host.vault.moved", "«{doc}» è cambiata dopo aver letto la sua revisione: riprova.")
         .with("host.open_key.malformed", "La chiave di apertura del documento non è valida: da 1 a 64 lettere, cifre, «-» o «_».")
@@ -186,7 +186,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.export.empty.vault", "Nel vault non c'è niente che questo formato sappia esportare.")
         .with("host.export.empty.folder", "La cartella «{folder}» non c'è, o non contiene niente che questo formato sappia esportare.")
         .with("host.obsidian_import.title", "Importa le impostazioni di Obsidian")
-        .with("host.obsidian_import.desc", "Legge .obsidian/ nella radice del vault (impostazioni, aspetto, giornaliera, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro) e scrive le scelte che Fub sa esprimere: allegati, note nuove, link, editor, cestino, cartelle escluse, luce, giornaliera, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro. I file di Obsidian non cambiano; ciò che non si importa si dice per nome.")
+        .with("host.obsidian_import.desc", "Legge .obsidian/ nella radice del vault (impostazioni, aspetto, giornaliera, modelli, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro) e scrive le scelte che Fub sa esprimere: allegati, note nuove, cartella dei modelli, link, editor, cestino, cartelle escluse, luce, giornaliera, scorciatoie, segnalibri, frammenti CSS, spazi di lavoro. I file di Obsidian non cambiano; ciò che non si importa si dice per nome.")
         .with("host.obsidian_import.none", "In questo vault non c'è una cartella .obsidian con impostazioni da importare.")
         .with("host.obsidian_import.unreadable", "«{file}» non si legge: {why}")
         .with("host.obsidian_import.plan", "Cambia {count} impostazioni: {list}. Porta {bookmarks} segnalibri, {snippets} frammenti CSS e {workspaces} spazi di lavoro. Non si importano: {lost}.")
@@ -359,7 +359,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "Cartella delle nuove note")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "La cartella del vault per le note create senza un path esplicito; vuota indica la radice. Con `./` davanti segue la nota aperta: `./` è la sua cartella, `./Bozze` una sua sottocartella.",
+            "La cartella del vault per le note create senza un path esplicito. Di serie `./`: la cartella della nota aperta, o la radice se nessuna nota è aperta. `./Bozze` è una sua sottocartella; vuota indica sempre la radice; un altro nome è una cartella fissa del vault.",
         )
         .with(C_NEW_NOTE_EXTENSION, "Estensione delle nuove note")
         .with(
@@ -537,6 +537,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPEWRITER_DESC, "La riga del cursore resta a metà altezza del foglio e il testo le scorre sotto, come il foglio in una macchina da scrivere. In cima a una nota corta il testo non scende oltre l'inizio.")
         .with(C_EDITOR_PREVIEW_MODIFIER, "Anteprima dei link solo con Ctrl")
         .with(C_EDITOR_PREVIEW_MODIFIER_DESC, "Passando sopra un link, l'anteprima della nota si apre solo tenendo premuto Ctrl (Cmd sul Mac), anche in Lettura. Mentre si scrive serve sempre.")
+        .with(C_EDITOR_RICH_COMMENT_MARGIN, "Commenti a margine nei documenti")
+        .with(C_EDITOR_RICH_COMMENT_MARGIN_DESC, "Nei documenti Word i commenti del file si vedono a destra della pagina, accanto al testo che commentano; in una finestra stretta diventano un segno da toccare. Spenti, si leggono nella scheda Commenti del pannello.")
         .with(C_EDITOR_PASTE_HTML, "Converti l'HTML incollato")
         .with(C_EDITOR_PASTE_HTML_DESC, "Incollando testo formattato da un'altra app, lo trasforma in Markdown. Spento, incolla il testo semplice.")
         .with(C_EDITOR_LINE_WRAP, "A capo automatico")
@@ -741,8 +743,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_CONTENT_LOOK_AUTO, "Automatico")
         .with(C_CONTENT_LOOK_FILE, "Pagina")
         .with(C_CONTENT_LOOK_ADAPTED, "Pagina adattata")
-        .with(C_CSS_SNIPPETS, "Frammenti CSS locali")
-        .with(C_CSS_SNIPPETS_DESC, "Frammenti attivabili, locali e limitati agli hook visivi; nessuna rete o importazione CSS.")
+        .with(C_CSS_SNIPPETS, "Frammenti di stile")
+        .with(C_CSS_SNIPPETS_DESC, "Piccoli fogli CSS scritti da te, da accendere uno per uno. Restano su questo computer, cambiano solo le parti dell'aspetto che il tema lascia aperte e non scaricano niente dalla rete.")
         .with(C_GROUP_SYNC, "Sincronizzazione")
         .with(C_SYNC_SERVER_URL, "Server di sincronizzazione")
         .with(
@@ -767,7 +769,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(
             C_REJECTED_TIMEZONE,
-            "«{name}» non è un fuso orario conosciuto. Scrivi un nome IANA come Europe/Rome, \
+            "«{name}» non è un fuso orario conosciuto. Scrivi il nome di un fuso come Europe/Rome, \
              oppure lascia vuoto per usare quello del sistema.",
         )
         .with(
@@ -839,6 +841,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
     it = super::catalog_math::editor_math_it(it);
+    it = super::catalog_tree::tree_it(it);
+    it = super::subgroups::subgroups_it(it);
     for level in fub_kernel::log::Level::ALL {
         it = it.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),
@@ -962,7 +966,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.export.empty.vault", "The vault holds nothing this format can export.")
         .with("host.export.empty.folder", "The folder “{folder}” does not exist, or holds nothing this format can export.")
         .with("host.obsidian_import.title", "Import Obsidian settings")
-        .with("host.obsidian_import.desc", "Reads .obsidian/ at the vault root (settings, appearance, daily note, hotkeys, bookmarks, CSS snippets, workspaces) and writes the choices Fub can express: attachments, new notes, links, editor, trash, excluded folders, light, daily note, hotkeys, bookmarks, CSS snippets, workspaces. Obsidian's files do not change; whatever is not imported is named.")
+        .with("host.obsidian_import.desc", "Reads .obsidian/ at the vault root (settings, appearance, daily note, templates, hotkeys, bookmarks, CSS snippets, workspaces) and writes the choices Fub can express: attachments, new notes, templates folder, links, editor, trash, excluded folders, light, daily note, hotkeys, bookmarks, CSS snippets, workspaces. Obsidian's files do not change; whatever is not imported is named.")
         .with("host.obsidian_import.none", "This vault has no .obsidian folder with settings to import.")
         .with("host.obsidian_import.unreadable", "“{file}” cannot be read: {why}")
         .with("host.obsidian_import.plan", "Changes {count} settings: {list}. Brings {bookmarks} bookmarks, {snippets} CSS snippets and {workspaces} workspaces. Not imported: {lost}.")
@@ -1158,7 +1162,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_NEW_NOTE_FOLDER, "New note folder")
         .with(
             C_NEW_NOTE_FOLDER_DESC,
-            "The vault folder for notes created without an explicit path; empty means the vault root. A leading `./` follows the open note: `./` is its folder, `./Drafts` a subfolder of it.",
+            "The vault folder for notes created without an explicit path. Default `./`: the folder of the open note, or the vault root when no note is open. `./Drafts` is a subfolder of it; empty always means the vault root; any other name is a fixed vault folder.",
         )
         .with(C_NEW_NOTE_EXTENSION, "New note extension")
         .with(
@@ -1310,6 +1314,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_EDITOR_TYPEWRITER_DESC, "The cursor line stays at half the height of the sheet and the text scrolls under it, like paper in a typewriter. At the top of a short note the text does not move past the start.")
         .with(C_EDITOR_PREVIEW_MODIFIER, "Link preview only with Ctrl")
         .with(C_EDITOR_PREVIEW_MODIFIER_DESC, "Hovering a link opens the note preview only while Ctrl (Cmd on Mac) is held, in Reading too. While writing it is always needed.")
+        .with(C_EDITOR_RICH_COMMENT_MARGIN, "Comments in the document margin")
+        .with(C_EDITOR_RICH_COMMENT_MARGIN_DESC, "In Word documents the file's comments show on the right of the page, next to the text they comment on; in a narrow window they become a mark to tap. Off, they are read in the Comments tab of the panel.")
         .with(C_EDITOR_PASTE_HTML, "Convert pasted HTML")
         .with(C_EDITOR_PASTE_HTML_DESC, "Pasting formatted text from another app turns it into Markdown. Off, it pastes plain text.")
         .with(C_EDITOR_LINE_WRAP, "Wrap lines")
@@ -1508,8 +1514,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with(C_CONTENT_LOOK_AUTO, "Automatic")
         .with(C_CONTENT_LOOK_FILE, "Page")
         .with(C_CONTENT_LOOK_ADAPTED, "Adapted page")
-        .with(C_CSS_SNIPPETS, "Local CSS snippets")
-        .with(C_CSS_SNIPPETS_DESC, "Toggleable, local, paint-only snippets scoped to visual hooks; no network or CSS imports.")
+        .with(C_CSS_SNIPPETS, "Style snippets")
+        .with(C_CSS_SNIPPETS_DESC, "Small CSS sheets you write, turned on one by one. They stay on this computer, change only the parts of the look the theme leaves open, and fetch nothing from the network.")
         .with(C_GROUP_SYNC, "Synchronization")
         .with(C_SYNC_SERVER_URL, "Synchronization server")
         .with(
@@ -1534,7 +1540,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         )
         .with(
             C_REJECTED_TIMEZONE,
-            "“{name}” is not a known time zone. Write an IANA name such as Europe/Rome, \
+            "“{name}” is not a known time zone. Write a time zone name such as Europe/Rome, \
              or leave it empty to use the system one.",
         )
         .with(
@@ -1606,6 +1612,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
     en = super::catalog_math::editor_math_en(en);
+    en = super::catalog_tree::tree_en(en);
+    en = super::subgroups::subgroups_en(en);
     for level in fub_kernel::log::Level::ALL {
         en = en.with(
             format!("{C_LOG_LEVEL}{}", level.as_str()),

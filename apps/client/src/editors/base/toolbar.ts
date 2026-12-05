@@ -30,6 +30,7 @@ import { errorText } from "../../host/errors";
 import { moveColumn, sameColumns, sameKey, sortValue, toggleColumn, withoutSort } from "./sort";
 import { sortMenuItems } from "./sort-menu";
 import { composingKey } from "../../kit/ime";
+import { LINKED_FROM, linkedFromKey, linkedFromLabel } from "./linked-from";
 
 /// Perché il file `.base` non si riscrive da qui: la superficie è in sola
 /// lettura, o la Base è scritta dentro una nota (un blocco ```base```), che i
@@ -53,6 +54,9 @@ export interface BaseToolbarModel {
   /// La specie di una proprietà nelle righe: una data o un numero si scrivono
   /// nel filtro come tali.
   readonly kinds: (key: string) => ValueKind;
+  /// Le chiavi dichiarate Relazione nel registro dei tipi: «Proprietà» offre
+  /// per ognuna la colonna «Collegata da» (`linked_from.<chiave>`).
+  readonly relationKeys: () => readonly string[];
   /// Il separatore dei decimali della lingua dell'interfaccia.
   readonly decimal: "," | ".";
   /// Per una Base scritta dentro una nota: la nota che la contiene, da aprire
@@ -108,8 +112,10 @@ const FOLDER = "\u0000folder";
 /// La colonna `file.name` del file: nella tabella è la colonna della nota.
 const NOTE_NAME = "file.name";
 const plain = (key: string): string => key.replace(/^prop\./, "");
-const labelOf = (plan: BasePlan, key: string): string =>
-  plan.columnLabels[key] ?? plan.columnLabels[`prop.${plain(key)}`] ?? plain(key);
+const labelOf = (plan: BasePlan, key: string): string => {
+  const linked = linkedFromKey(key);
+  return plan.columnLabels[key] ?? (linked === null ? plan.columnLabels[`prop.${plain(key)}`] ?? plain(key) : linkedFromLabel(linked));
+};
 const opLabel = (op: VisualOp): string => t(`base.filter.op.${op}`);
 
 function icon(name: string): SVGElement | Text {
@@ -224,7 +230,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   const writtenLines = element("pre", "base-written-lines");
   written.append(writtenSummary, writtenLines);
 
-  let model: BaseToolbarModel = { views: [], active: null, plan: null, lock: null, canCreate: false, busy: false, properties: [], suggestions: () => [], kinds: () => "other", decimal: ".", containerFile: null };
+  let model: BaseToolbarModel = { views: [], active: null, plan: null, lock: null, canCreate: false, busy: false, properties: [], suggestions: () => [], kinds: () => "other", relationKeys: () => [], decimal: ".", containerFile: null };
   const typing = (): ValueTyping => ({ kind: model.kinds, decimal: model.decimal });
   let popover: PopoverHandle | null = null;
   let refreshPopover: (() => void) | null = null;
@@ -252,14 +258,15 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
   };
 
   // ---- Filtro -------------------------------------------------------------
-  // `forFilter`: il filtro non offre `container.*`, la cartella della Base, che
-  // non è una proprietà della nota. «Proprietà» la tiene fra le nascoste, e la
-  // condizione che la nomina già resta nel suo menu (`extra`).
+  // `forFilter`: il filtro non offre `container.*`, la cartella della Base, né
+  // `linked_from.*`, le note che legano la riga: non sono proprietà della nota.
+  // «Proprietà» le tiene fra le nascoste, e la condizione che ne nomina una
+  // già resta nel suo menu (`extra`).
   const subjects = (plan: BasePlan, extra: readonly (string | null)[], forFilter = false): string[] => {
     const keys: string[] = [];
     const add = (key: string, kept = false) => {
       const name = plain(key);
-      if (name && !name.startsWith("file.") && !name.startsWith("formula.") && (kept || !forFilter || !name.startsWith("container.")) && !keys.includes(name)) keys.push(name);
+      if (name && !name.startsWith("file.") && !name.startsWith("formula.") && (kept || !forFilter || !(name.startsWith("container.") || name.startsWith(LINKED_FROM))) && !keys.includes(name)) keys.push(name);
     };
     for (const column of plan.columns) add(column);
     for (const key of [...model.properties].sort((a, b) => a.localeCompare(b))) add(key);
@@ -518,7 +525,10 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     const written = plan.order.length ? plan.order : plan.columns;
     const noteAt = written.indexOf(NOTE_NAME);
     const shown = written.filter((column) => column !== NOTE_NAME);
-    const hidden = subjects(plan, []).filter((key) => !shown.some((column) => sameKey(column, key)));
+    // Fra le nascoste anche una colonna «Collegata da» per ogni Relazione
+    // dichiarata: spuntarla la scrive in `order`, come ogni colonna.
+    const offered = [...subjects(plan, []), ...model.relationKeys().map((key) => `${LINKED_FROM}${key}`)];
+    const hidden = offered.filter((key, at) => offered.indexOf(key) === at && !shown.some((column) => sameKey(column, key)));
     const list = element("ul", "base-column-list");
     const write = (moved: string[]) => {
       const next = noteAt < 0 ? moved : [...moved.slice(0, noteAt), NOTE_NAME, ...moved.slice(noteAt)];

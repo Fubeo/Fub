@@ -6,9 +6,9 @@
 # davvero non si può senza danno si aggiunge (o si alza) la sua riga a mano,
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2896 apps/client/bench/grid-gestures.mjs
-2223 apps/client/bench/webview/run.mjs
+2164 apps/client/bench/webview/run.mjs
 1547 apps/client/src/desktop-shell.ts
-2617 apps/client/src/editors/base/surface.ts
+2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
 1543 apps/client/src/editors/canvas/parity.test.ts
@@ -34,7 +34,6 @@
 1853 apps/client/src/kit/ribbon/ribbon.ts
 1647 apps/client/src/panels/document.test.ts
 1934 apps/client/src/panels/document.ts
-1600 apps/client/src/panels/explorer.ts
 1686 apps/client/src/panels/settings.ts
 2444 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2293 apps/client/src/state/document-session.ts
@@ -50,7 +49,6 @@
 2168 apps/client/src/ui/node.ts
 1886 crates/fub-abi/src/command.rs
 1928 crates/fub-abi/src/grid_bytes.rs
-2452 crates/fub-abi/tests/a_named_rule_is_declared/regole.rs # una tabella sola (l'allowlist delle regole di un nome): divisa si leggerebbe peggio
 1603 crates/fub-abi/tests/dependency_invariant.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
@@ -69,7 +67,7 @@
 1553 crates/fub-disegno/src/gesti/strumento.rs
 1513 crates/fub-disegno/src/profilo/unione.rs
 1928 crates/fub-features/src/backlinks.rs
-2054 crates/fub-features/src/base.rs
+1978 crates/fub-features/src/base.rs
 1680 crates/fub-features/src/draw/create.rs
 2039 crates/fub-features/src/draw/interop.rs
 1641 crates/fub-features/src/graph.rs

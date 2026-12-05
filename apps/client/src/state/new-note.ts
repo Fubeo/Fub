@@ -16,8 +16,8 @@ import { focusEditor, openDocument, showNewNoteMode } from "./document-controlle
 import { markFreshTitle } from "./fresh-title";
 import { preferredPaneMode } from "./pane-mode";
 import { createFromType, listNoteTypes, NO_TYPES, type NoteType, type NoteTypeList } from "./note-types";
-import { state } from "./store";
-import { createNote, folderOfOpenNote, refreshDocuments } from "./vault";
+import { newNotePlace } from "./new-place";
+import { createNote, refreshDocuments } from "./vault";
 
 /// Chi sa chiedere il tipo: il menu della shell, o un finto nei test.
 export type TypeChooser = (list: NoteTypeList, anchor: PopoverAnchor) => Promise<NoteType | null | undefined>;
@@ -27,7 +27,7 @@ export interface NewNoteOptions {
   /// nota» del cassetto, se si vede; se no la cima della finestra.
   readonly anchor?: PopoverAnchor;
   /// La cartella della nota semplice e di quella di un tipo che non ne dice
-  /// una. Di serie quella della nota aperta (`./`) o lo spazio attivo.
+  /// una. Di serie quella di `newNotePlace` (`state/new-place.ts`).
   readonly folder?: string | null;
   readonly choose?: TypeChooser;
   /// Appena la nota è nata, prima di aprirla (l'albero apre la sua cartella).
@@ -36,11 +36,9 @@ export interface NewNoteOptions {
 
 export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promise<void> {
   try {
-    // Una cartella delle nuove note con `./` segue la nota aperta, e vince
-    // sullo spazio: è la scelta esplicita di chi lavora per progetto.
-    const folder = options.folder !== undefined
-      ? options.folder ?? undefined
-      : (await folderOfOpenNote()) ?? state.activeSpace ?? undefined;
+    // Senza una cartella detta, la regola di `new-place.ts`: la cartella
+    // scelta nell'albero, poi quella della nota aperta, poi lo spazio.
+    const folder = options.folder !== undefined ? options.folder ?? undefined : await newNotePlace();
     // I tipi non si leggono? La nota semplice nasce lo stesso: la domanda è
     // un aiuto, non un cancello.
     const list = await listNoteTypes().catch(() => NO_TYPES);

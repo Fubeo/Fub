@@ -485,6 +485,40 @@ fn esportare_in_pdf_accoda_l_export_e_la_cartella_resta() {
     assert_eq!(vault.on_disk("Conti.xlsx"), before);
 }
 
+/// Una formula salvata senza valore si stampa con il valore del motore, e la
+/// cartella sul disco resta uguale byte per byte: la stampa legge soltanto.
+#[test]
+fn il_pdf_calcola_le_formule_senza_valore_e_la_cartella_resta() {
+    let senza_valore = xlsx(
+        r#"<row r="1"><c r="A1"><v>800</v></c><c r="B1"><f>A1*12</f></c></row><row r="2"><c r="A2"><f>FUNZIONEINVENTATA(1)</f></c></row>"#,
+    );
+    let vault = Vault::with(&[("Calcoli.xlsx", &senza_valore)]);
+    let before = vault.on_disk("Calcoli.xlsx");
+    let events = vault.host.subscribe(None).unwrap();
+    vault
+        .host
+        .invoke_user_command(
+            None,
+            "xlsx.export-pdf",
+            serde_json::json!({"doc": "Calcoli.xlsx"}),
+            fub_abi::InvokeMode::Apply,
+        )
+        .expect("the command queues the export");
+    let report: fub_abi::transfer::ExportReport =
+        serde_json::from_value(transfer_done(&events).expect("the export runs")).unwrap();
+    let pdf = report.artifacts[0].as_bytes().unwrap();
+    let needle = b"(9600) Tj";
+    assert!(pdf.windows(needle.len()).any(|w| w == needle));
+    let said = |text: &str| report.log.iter().any(|note| note.message.contains(text));
+    assert!(said(
+        "1 formula senza un valore salvato nel file si stampa con il valore calcolato"
+    ));
+    assert!(said(
+        "si stampa vuota: usa una funzione o un nome che Fub non conosce"
+    ));
+    assert_eq!(vault.on_disk("Calcoli.xlsx"), before);
+}
+
 /// «Anteprima…» del modulo mostra ciò che il modulo promette, cioè che cosa
 /// la stampa non porta, e non accoda niente: prima diceva soltanto
 /// «export.run: would queue import.transfer».

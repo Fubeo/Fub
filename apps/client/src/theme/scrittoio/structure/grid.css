@@ -11,6 +11,7 @@
 }
 
 .grid-formula-bar {
+  position: relative;
   display: flex;
   flex: 0 0 2.25rem;
   min-width: 0;
@@ -21,6 +22,35 @@
   flex: 0 0 4.25rem;
   align-items: center;
   justify-content: center;
+}
+
+/* Nella griglia la casella del nome è un campo (`name-box.ts`): largo
+   quanto il nome che era, alto quanto la barra, il nome al centro.
+   Mentre ci si scrive il testo parte da sinistra, come in ogni campo, e un
+   riferimento lungo scorre dentro. */
+.grid-name-box {
+  box-sizing: border-box;
+  width: 4.25rem;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  text-align: center;
+}
+
+.grid-name-box:focus {
+  text-align: start;
+}
+
+/* Il perché di un riferimento rifiutato sta sotto la casella, sopra la
+   griglia, senza spostare niente. */
+.grid-cell-name-error {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  box-sizing: border-box;
+  max-width: min(22rem, 100%);
+  margin: 0;
 }
 
 .grid-formula-editor {

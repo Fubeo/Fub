@@ -43,7 +43,7 @@
 // (`shell-keys.generated.ts`) e questo modulo non distingue più i due registri
 // se non per chi esegue.
 import { IMPORT_ACCEPT, sourceOf } from "../editors/core/drawing-sources";
-import type { CommandSpec, SettingEntry } from "../host/contract";
+import { COMMANDS, type CommandSpec, type SettingEntry } from "../host/contract";
 import { settings } from "../host/query";
 import { type Key, t } from "../i18n/strings";
 import { onEvent } from "../state/kernel";
@@ -51,6 +51,7 @@ import { components } from "../state/components";
 import { UI_CANVAS, UI_GRID, UI_RICH, UI_SPATIAL } from "../editors/core/component-surfaces";
 import { errorText } from "../host/errors";
 import { state } from "../state/store";
+import { chosenFolder, newEntryPlace } from "../state/new-place";
 import type { Lifetime } from "./lifetime";
 import { notify } from "./notify";
 import { SHELL_KEYS, type ShellCommandId } from "./shell-keys.generated";
@@ -98,6 +99,19 @@ export interface ShellCommand {
   layer: CommandLayer;
   available?: () => boolean;
   run: () => void | Promise<void>;
+  /// Il comando del kernel che questo **presenta** nella palette: lo stesso
+  /// gesto detto dalla shell, con la sua scorciatoia e il suo contesto (la
+  /// cartella scelta, lo spazio attivo). Finché questo si può dare, la palette
+  /// e il lanciatore mostrano una voce sola, questa; il comando del kernel
+  /// resta per la tastiera, le impostazioni delle scorciatoie e i pannelli.
+  covers?: string;
+  /// Il comando del kernel che questo lancia e basta (lo Scrittoio dichiara
+  /// «Nuova nota da un modello» per il menu «Nuovo», e lancia
+  /// `note.from_template` col suo modulo). Quando il kernel lo dichiara, titolo
+  /// e frase sono i suoi, presi dalla sua spec, e negli elenchi dei comandi
+  /// c'è una riga sola ([`listedCommands`]); `title` e `description` restano
+  /// per il vault che non ce l'ha.
+  mirrors?: string;
 }
 
 /// Un comando **come lo vedono la palette e la tastiera**, da qualunque parte
@@ -125,6 +139,9 @@ export interface CommandEntry {
   group?: string;
   /// Perché adesso non si può dare: la palette lo mostra e non lo esegue.
   unavailable?: string | null;
+  /// Il comando del kernel che questo comando di shell lancia e basta
+  /// ([`ShellCommand.mirrors`]).
+  mirrors?: string;
 }
 
 /// I comandi di shell dichiarati finora. Una mappa e non un array perché
@@ -269,11 +286,12 @@ export function canCreateDrawing(): boolean {
 // c'è soltanto se si può fare, come «Nuovo disegno…»: la nota e la cartella
 // sempre (il testo e l'albero sono del nucleo); un documento, un foglio, un
 // disegno e una lavagna se il kernel dichiara il loro comando e il loro editor
-// è acceso (K2); «da un modello» se c'è il lanciatore dei modelli e il kernel
+// è acceso (K2); una Base se il kernel dichiara `base.create` (UX-046: è la
+// stessa Base che nasce dal «/» in una nota); «da un modello» se c'è il lanciatore dei modelli e il kernel
 // sa fare una nota da un modello. Chi apre un menu rilegge l'elenco.
 
 /// Che cosa si crea dai menu «Nuovo».
-export type NewKind = "note" | "document" | "sheet" | "drawing" | "canvas" | "template" | "folder";
+export type NewKind = "note" | "document" | "sheet" | "drawing" | "canvas" | "base" | "template" | "folder";
 
 /// Il comando del kernel che fa una nota da un modello: senza, il lanciatore
 /// dei modelli non ha niente da fare.
@@ -303,6 +321,8 @@ const NEW_KINDS: readonly NewKindSpec[] = [
   { kind: "sheet", label: "new.kind.sheet", command: "sheet.create", ui: UI_GRID },
   { kind: "drawing", label: "new.kind.drawing", command: NEW_DRAWING, ui: UI_SPATIAL },
   { kind: "canvas", label: "new.kind.canvas", command: "canvas.create", ui: UI_CANVAS },
+  // La Base si apre col visore delle Base, che è del nucleo: basta il comando.
+  { kind: "base", label: "new.kind.base", command: "base.create" },
   { kind: "template", label: "new.kind.template", separator: true },
   { kind: "folder", label: "new.kind.folder" },
 ];
@@ -310,6 +330,20 @@ const NEW_KINDS: readonly NewKindSpec[] = [
 /// Il nome di un tipo come lo dice il menu.
 export function newKindLabel(kind: NewKind): string {
   return t(NEW_KINDS.find((each) => each.kind === kind)!.label);
+}
+
+/// Il comando `id` fa nascere un file o una cartella? Sono quelli del menu
+/// «Nuovo», la nota da un modello e i comandi di creazione dell'esploratore: il
+/// loro modulo conferma con «Crea», come le altre finestre di creazione, e
+/// non con «Esegui». La spec di un comando non porta il verbo del suo pulsante
+/// (il record `command-spec` del contratto 0.2.0 non cresce), e chi sa che un
+/// comando crea è questa tabella della shell.
+export function createsSomething(id: string): boolean {
+  return id === COMMANDS.create
+    || id === COMMANDS.createFolder
+    || id === COMMANDS.subpage
+    || id === NOTE_FROM_TEMPLATE
+    || NEW_KINDS.some((each) => each.command === id);
 }
 
 /// Il lanciatore dei modelli, se la cornice ne ha uno che adesso si apre.
@@ -337,10 +371,9 @@ export function newKinds(): NewKind[] {
 
 /// Chi fa nascere una nota e una cartella: l'esploratore, che ha il campo del
 /// nome della cartella e apre la cartella dove la nota nasce. `folder` è la
-/// cartella scelta ("" è la radice del vault); `undefined` vuol dire «dove la
-/// fa nascere Ctrl+N» per la nota (anche accanto alla nota aperta, con
-/// `files.new-note-folder` a `./`) e la radice di ciò che si vede per la
-/// cartella.
+/// cartella scelta ("" è la radice del vault); `undefined` vuol dire «dove
+/// nasce un file nuovo» (`state/new-place.ts`: la cartella scelta
+/// nell'albero, poi per la nota quella della nota aperta, poi lo spazio).
 export interface NewKindHost {
   note(folder: string | undefined): void;
   folder(folder: string | undefined): void;
@@ -408,11 +441,12 @@ function startNew(each: NewKindSpec, folder: string | undefined): NewOutcome {
     return "started";
   }
   if (each.kind === "template") {
-    // Da una cartella, la nota nasce lì: il modulo di `note.from_template`
-    // con la cartella già scritta. Altrimenti il comando «Nuova nota da un
-    // modello» della cornice, come dalla palette.
-    if (folder !== undefined && folder !== "") {
-      return launchCommand(NOTE_FROM_TEMPLATE, { folder }) ? "started" : "unreachable";
+    // Da una cartella (detta, o scelta nell'albero), la nota nasce lì: il
+    // modulo di `note.from_template` con la cartella già scritta. Altrimenti
+    // il comando «Nuova nota da un modello» della cornice, come dalla palette.
+    const there = folder ?? chosenFolder() ?? "";
+    if (there !== "") {
+      return launchCommand(NOTE_FROM_TEMPLATE, { folder: there }) ? "started" : "unreachable";
     }
     const launch = templatesLauncher();
     if (launch === null) return "unreachable";
@@ -421,7 +455,7 @@ function startNew(each: NewKindSpec, folder: string | undefined): NewOutcome {
       .catch((error: unknown) => notify(t("new.kind.failed", { kind: t(each.label), reason: errorText(error) }), "guasto"));
     return "started";
   }
-  const place = folder ?? state.activeSpace ?? "";
+  const place = folder ?? newEntryPlace();
   return launchCommand(each.command!, place === "" ? {} : { folder: place }) ? "started" : "unreachable";
 }
 
@@ -653,6 +687,19 @@ export function chordMap(entries: SettingEntry[]): Map<string, string> {
 /// superficie, profilo, documento, riquadro, globale. L'ordine entro uno
 /// strato resta quello dichiarato.
 export function allCommands(): CommandEntry[] {
+  return commandEntries(false);
+}
+
+/// Tutti i comandi che hanno una scorciatoia da configurare, anche quelli della
+/// shell che adesso non vanno (la lettura senza un documento aperto, UX-026):
+/// la scheda «Scorciatoie» li elenca col loro titolo, e la configurazione non
+/// li mostra più come chiavi nude. La tastiera e la palette restano su
+/// `allCommands`, che premere un comando spento non deve far niente.
+export function shortcutCommands(): CommandEntry[] {
+  return commandEntries(true);
+}
+
+function commandEntries(withUnavailable: boolean): CommandEntry[] {
   const fromKernel: CommandEntry[] = state.commandSpecs.map((spec) => ({
     id: spec.id,
     title: spec.title,
@@ -664,22 +711,50 @@ export function allCommands(): CommandEntry[] {
     run: null,
   }));
   const fromShell: CommandEntry[] = [...shell.values()]
-    .filter((command) => command.available?.() ?? true)
-    .map((command) => ({
-      id: command.id,
-      title: t(command.title),
-      description: t(typeof command.description === "function" ? command.description() : command.description),
-      layer: command.layer,
-      // La stessa riga dei comandi del kernel, e da questa voce lo è per davvero
-      // (§16.3): l'accordo riconfigurato se c'è, il dichiarato se no.
-      binding: emptyToNull(overrides.get(keybindingKey(command.id)) ?? SHELL_KEYS[command.id]),
-      declared: SHELL_KEYS[command.id] ?? null,
-      spec: null,
-      run: command.run,
-    }));
+    .filter((command) => withUnavailable || (command.available?.() ?? true))
+    .map((command) => {
+      // Chi lancia un comando del kernel ne dice il titolo e la frase: una
+      // fonte sola, e il lanciatore non descrive in un modo ciò che la palette
+      // descrive in un altro.
+      const twin = command.mirrors ? state.commandSpecs.find((spec) => spec.id === command.mirrors) : undefined;
+      return {
+        id: command.id,
+        title: twin?.title ?? t(command.title),
+        description: twin?.description ?? t(typeof command.description === "function" ? command.description() : command.description),
+        layer: command.layer,
+        // La stessa riga dei comandi del kernel, e da questa voce lo è per davvero
+        // (§16.3): l'accordo riconfigurato se c'è, il dichiarato se no.
+        binding: emptyToNull(overrides.get(keybindingKey(command.id)) ?? SHELL_KEYS[command.id]),
+        declared: SHELL_KEYS[command.id] ?? null,
+        spec: null,
+        run: command.run,
+        ...(command.mirrors ? { mirrors: command.mirrors } : {}),
+      };
+    });
   return [...fromKernel, ...fromShell].sort(
     (left, right) => LAYER_ORDER[left.layer] - LAYER_ORDER[right.layer],
   );
+}
+
+/// I comandi come li elenca la palette: quelli di `allCommands`, meno i
+/// comandi del kernel che un comando di shell disponibile presenta (`covers`).
+/// Due «Nuova nota» nello stesso elenco sono due nomi per un gesto solo.
+export function paletteCommands(): CommandEntry[] {
+  const covered = new Set(
+    [...shell.values()]
+      .filter((command) => command.covers !== undefined && (command.available?.() ?? true))
+      .map((command) => command.covers!),
+  );
+  return allCommands().filter((entry) => entry.spec === null || !covered.has(entry.id));
+}
+
+/// I comandi da mostrare in un elenco (la palette, il modo «Comandi» del
+/// lanciatore): senza il comando di shell che lancia soltanto un comando del
+/// kernel già in elenco, che sarebbe la stessa riga due volte. Senza il suo
+/// gemello resta, ed è lui a dire che cosa manca.
+export function listedCommands(entries: readonly CommandEntry[]): CommandEntry[] {
+  const ids = new Set(entries.map((entry) => entry.id));
+  return entries.filter((entry) => !entry.mirrors || !ids.has(entry.mirrors));
 }
 
 function emptyToNull(binding: string | null | undefined): string | null {

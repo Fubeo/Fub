@@ -425,6 +425,24 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  // Una funzione che non c'è mostra `#NAME?`: la riga degli avvisi dice
+  // quale nome e quello giusto, se è vicino.
+  it("una cella con #NAME? per una funzione sbagliata suggerisce il nome giusto", async () => {
+    const grid = workbookHost({
+      window: (window) => {
+        if (window.sheet !== "s1") return;
+        const affitto = window.cells.find((cell) => cell.key.row === "r1" && cell.key.column === "c0")!;
+        affitto.input = "=MEDIAA(B1:B3)";
+        affitto.value = { kind: "error", value: "#NAME?" };
+        affitto.display = "#NAME?";
+      },
+    });
+    const { engine, host } = await workbookMounted(grid);
+    expect(host.querySelector<HTMLElement>(".grid-notice")!.textContent)
+      .toContain(t("grid.workbook.function_suggestion", { name: "MEDIAA", suggestion: "MEDIA" }));
+    engine.destroy();
+  });
+
   it("il piano a strati: le fasce ferme stanno ferme da sé, e i segni si tagliano per zona", async () => {
     const grid = workbookHost({
       window: (window) => {

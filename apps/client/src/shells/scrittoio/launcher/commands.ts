@@ -32,7 +32,7 @@ export interface LauncherOpener {
 
 /// `mode` è il modo che il comando apre; `null` per il comando che lancia il
 /// kernel (la nota da modello).
-type Declared = Pick<ShellCommand, "title" | "description"> & { id: ShellCommandId; mode: Mode | null };
+type Declared = Pick<ShellCommand, "title" | "description" | "mirrors"> & { id: ShellCommandId; mode: Mode | null };
 
 /// I due della shell comune che il lanciatore copre, coi loro titoli.
 export const REDECLARED: readonly Declared[] = [
@@ -46,7 +46,9 @@ export const OWN: readonly Declared[] = [
   { id: "shell.launcher.headings", title: "launcher.command.headings", description: "launcher.command.headings.desc", mode: "all" },
   { id: "shell.launcher.tags", title: "launcher.command.tags", description: "launcher.command.tags.desc", mode: "tags" },
   { id: "shell.launcher.line", title: "launcher.command.line", description: "launcher.command.line.desc", mode: "line" },
-  { id: "shell.launcher.templates", title: "launcher.command.templates", description: "launcher.command.templates.desc", mode: null },
+  // Titolo e frase sono quelli del comando del kernel che lancia, quando c'è:
+  // le chiavi sue valgono solo per il vault senza modelli.
+  { id: "shell.launcher.templates", title: "launcher.command.templates", description: "launcher.command.templates.desc", mode: null, mirrors: TEMPLATE_COMMAND },
 ];
 
 /// Lancia «Nuova nota da un modello» come la palette: col suo modulo. Senza il
@@ -64,6 +66,7 @@ export function declareLauncherCommands(lifetime: Lifetime, launcher: LauncherOp
     description: each.description,
     layer: "global",
     run: () => (each.mode === null ? newFromTemplate(launcher) : launcher.open(each.mode)),
+    ...(each.mirrors ? { mirrors: each.mirrors } : {}),
   });
 
   for (const each of OWN) {

@@ -22,6 +22,38 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
 }
+/* Il campo della casella del nome ha l'aspetto del nome che era: niente
+   cornice né fondo. Scrivendoci diventa carta col testo pieno e l'anello
+   dentro il suo bordo, come il riquadro della griglia: fuori lo taglierebbe
+   la barra. */
+.grid-name-box {
+  padding: 0 var(--space-3);
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+}
+.grid-name-box:focus {
+  background: var(--sheet);
+  color: var(--text);
+}
+.grid-name-box:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+.grid-name-box[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--danger);
+}
+.grid-cell-name-error {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
 /* La formula sta al centro della sua barra, con un margine dal nome. È una
    riga sola: evidenziarla come «riga attiva» la tingerebbe sempre tutta. */
 .grid-formula-editor .cm-editor .cm-content {

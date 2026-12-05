@@ -1316,12 +1316,11 @@ impl Vault {
         read: impl FnOnce(&dyn VaultStorage, &Utf8Path) -> std::io::Result<T>,
     ) -> Result<T> {
         let path = self.path_for(id)?;
-        // Windows può restituire `InvalidInput` per un nome illegale che
-        // semplicemente non esiste (`?`, `*`, newline). Prima di tentare la
-        // lettura, chiediamo al supporto se il file c'è davvero: un importato
-        // esistente resta leggibile, mentre un path assente prende la faccia
-        // contrattuale `NotFound` senza trasformare l'assenza in I/O.
-        if path_policy::check(id.as_str(), Naming::New).is_err() {
+        // Un file assente è `NotFound` col suo id, mai I/O col percorso del disco
+        // (arriverebbe a chi usa Fub). Windows dà `InvalidInput` per un nome
+        // illegale assente (`?`, `*`): prima si chiede al supporto se c'è.
+        let illegal = path_policy::check(id.as_str(), Naming::New).is_err();
+        if illegal {
             if let Err(and) = self.storage.stat(&path) {
                 if is_absent_path_error(&and) {
                     return Err(KernelError::NotFound(id.to_string()));
@@ -1329,7 +1328,8 @@ impl Vault {
             }
         }
         read(self.storage.as_ref(), &path).map_err(|and| {
-            if path_policy::check(id.as_str(), Naming::New).is_err() && is_absent_path_error(&and) {
+            if and.kind() == std::io::ErrorKind::NotFound || (illegal && is_absent_path_error(&and))
+            {
                 KernelError::NotFound(id.to_string())
             } else {
                 KernelError::Io { path, source: and }

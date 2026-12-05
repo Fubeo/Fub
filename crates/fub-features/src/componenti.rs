@@ -696,7 +696,7 @@ const NOMI: &[(&str, &str, &str)] = &[
     ("component.tags.name", "Tag", "Tags"),
     ("component.tasks.name", "Compiti", "Tasks"),
     ("component.properties.name", "Proprietà", "Properties"),
-    ("component.template.name", "Template", "Template"),
+    ("component.template.name", "Modelli", "Templates"),
     (
         "component.queries.name",
         "Ricerche salvate",

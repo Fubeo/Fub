@@ -61,7 +61,11 @@ export function gridContextMenu(host: GridMenuHost, at: { x: number; y: number }
         }
       : undefined,
     tail,
-    miniBar: cells && engine.commandable(),
+    // La mini-barra formatta ciò che si è scelto con un clic sulle celle. Il
+    // menu di un'intestazione (riga, colonna, angolo) agisce sulle righe e
+    // sulle colonne intere: la mini-barra sopra copriva le intestazioni e si
+    // apriva insieme al menu, che è il solo che lì deve restare aperto.
+    miniBar: kind === "cell" && engine.commandable(),
   };
 }
 

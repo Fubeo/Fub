@@ -733,7 +733,11 @@ export const dragMethods = {
 
   _dblclick(this: CanvasEngine, event: MouseEvent): void {
     const target = this._targetOf(event);
-    if (this._readOnly || this._nodeAt(target)) return;
+    if (this._nodeAt(target)) return;
+    if (this._readOnly) {
+      this._armLostTyping(event.timeStamp);
+      return;
+    }
     // Su una maniglia della cornice della scelta: tutte le schede scelte
     // prendono la misura del loro contenuto (T66). Con la cattura del
     // puntatore il doppio clic su una maniglia arriva qui.
@@ -751,9 +755,16 @@ export const dragMethods = {
     // una porta) il `dblclick` arriva alla vista, ma la porta è lì sotto.
     const under = this._elementAt(event.clientX, event.clientY);
     const at = under !== null && this._viewport.contains(under) ? under : target;
-    if (!(at instanceof Element) || !this._emptyTarget(at)) return;
-    // Nel punto del clic, già in scrittura, come il doppio tocco (T63, T100).
-    this._placeText(event.clientX, event.clientY);
+    // Le lettere che seguono un doppio clic che non apre un campo non
+    // diventano strumenti (IMP-714).
+    if (!(at instanceof Element) || !this._emptyTarget(at)) {
+      this._armLostTyping(event.timeStamp);
+      return;
+    }
+    // Attorno al punto del clic, già in scrittura, come il doppio tocco (T63,
+    // T100) e come Obsidian (UX-616).
+    this._placeText(event.clientX, event.clientY, undefined, false, true);
+    if (this._editor === null) this._armLostTyping(event.timeStamp);
   },
 };
 export type DragMethods = typeof dragMethods;

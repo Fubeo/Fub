@@ -251,12 +251,20 @@ export const textMethods = {
     input.className = node.type === "text" ? "canvas-text-editor" : "canvas-field-editor";
     input.value = node[field] ?? "";
     input.setAttribute("aria-label", t("canvas.edit_text", { card: cardTitle(node) }));
+    // Il nome di un gruppo si scrive dove sta l'etichetta, su una riga sopra le
+    // schede (UX-716): vuoto, dice che cosa ci va.
+    if (node.type === "group") input.placeholder = t("canvas.group_name");
     const lifetime = new AbortController();
     const editor: CardEditor = {
       id: node.id, field, input, place: input, live: null, article, lifetime, composing: false, recordOnInput: false,
       born, grown: null, point,
     };
     this._editor = editor;
+    // Da lontano (sotto 0,35) il corpo della scheda è nascosto e c'è il titolo
+    // grande: la scheda col campo aperto torna come da vicino prima che il
+    // campo prenda il fuoco, o il fuoco resta sulla vista e le lettere
+    // diventano tasti degli strumenti (IMP-714).
+    this._refreshDetail(this._camera.zoom);
     // Mentre si scrive nella scheda la barra della selezione non c'è (T51).
     this._syncSelectionBar();
     // Il campo semplice ha i suoi ascolti: smettono quando l'editor delle note

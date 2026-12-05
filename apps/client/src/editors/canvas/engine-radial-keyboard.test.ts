@@ -369,9 +369,9 @@ describe("CanvasEngine: il menu radiale e i gesti (T63)", () => {
       expect(nodes).toHaveLength(5);
       const fresh = nodes[4]!;
       expect(fresh.type).toBe("text");
-      // L'angolo in alto a sinistra sotto il dito, sulla griglia.
-      expect(Math.abs(fresh.x - (900 - cam.x) / cam.zoom)).toBeLessThan(24);
-      expect(Math.abs(fresh.y - (700 - cam.y) / cam.zoom)).toBeLessThan(24);
+      // Il centro della scheda sotto il dito, sulla griglia (UX-616).
+      expect(Math.abs(fresh.x + fresh.width / 2 - (900 - cam.x) / cam.zoom)).toBeLessThan(24);
+      expect(Math.abs(fresh.y + fresh.height / 2 - (700 - cam.y) / cam.zoom)).toBeLessThan(24);
       expect(writingCard(host)).toBe(fresh.id);
       // Lo strumento resta com'era.
       expect(engine.tool).toBe("select");
@@ -393,8 +393,8 @@ describe("CanvasEngine: il menu radiale e i gesti (T63)", () => {
       expect(nodes).toHaveLength(5);
       const fresh = nodes[4]!;
       expect(fresh.type).toBe("text");
-      expect(Math.abs(fresh.x - (900 - cam.x) / cam.zoom)).toBeLessThan(24);
-      expect(Math.abs(fresh.y - (700 - cam.y) / cam.zoom)).toBeLessThan(24);
+      expect(Math.abs(fresh.x + fresh.width / 2 - (900 - cam.x) / cam.zoom)).toBeLessThan(24);
+      expect(Math.abs(fresh.y + fresh.height / 2 - (700 - cam.y) / cam.zoom)).toBeLessThan(24);
       expect(writingCard(host)).toBe(fresh.id);
       expect(engine.tool).toBe("select");
       engine.destroy();

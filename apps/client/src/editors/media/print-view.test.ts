@@ -54,6 +54,171 @@ describe("l'attesa prima della stampa", () => {
     await settlePrint(container, Promise.resolve(), 30);
     expect(Date.now() - started).toBeGreaterThanOrEqual(25);
   });
+
+  it("forza il layout prima di document.fonts.ready e ri-attende finché i font caricano", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = "<p>Formula</p>";
+    document.body.append(container);
+    const events: string[] = [];
+    const rect = vi.spyOn(container, "getBoundingClientRect").mockImplementation(() => {
+      events.push("layout");
+      return new DOMRect();
+    });
+    const previousFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    let status: FontFaceSetLoadStatus = "loading";
+    let readyReads = 0;
+    let releaseSecond!: () => void;
+    const secondReady = new Promise<void>((resolve) => { releaseSecond = resolve; });
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        get status() {
+          return status;
+        },
+        get ready() {
+          readyReads++;
+          events.push(`fonts.ready:${readyReads}`);
+          return readyReads === 1 ? Promise.resolve() : secondReady;
+        },
+      },
+    });
+    try {
+      let settled = false;
+      const done = settlePrint(container, Promise.resolve(), 5_000).then(() => { settled = true; });
+      await tick();
+      expect(settled).toBe(false);
+      expect(rect).toHaveBeenCalledOnce();
+      expect(events).toEqual(["layout", "fonts.ready:1", "fonts.ready:2"]);
+
+      status = "loaded";
+      releaseSecond();
+      await done;
+      expect(settled).toBe(true);
+    } finally {
+      if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
+      else Reflect.deleteProperty(document, "fonts");
+      container.remove();
+    }
+  });
+
+  it("carica esplicitamente con .load() le font face KaTeX_* ancora unloaded prima che settlePrint si risolva", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = '<div class="math-block"><span class="katex">x</span></div><p style="font-family: \'NotaTest\', serif">Testo</p>';
+    document.body.append(container);
+    const previousFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    const deferred = () => {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => { resolve = r; });
+      return { promise, resolve };
+    };
+    const mainWait = deferred();
+    const sansWait = deferred();
+    const notaWait = deferred();
+    const faces = [
+      {
+        family: "KaTeX_Main",
+        status: "unloaded" as FontFaceLoadStatus,
+        load: vi.fn(async function (this: { status: FontFaceLoadStatus }) {
+          await mainWait.promise;
+          this.status = "loaded";
+          return this;
+        }),
+      },
+      {
+        family: '"KaTeX_SansSerif"',
+        status: "unloaded" as FontFaceLoadStatus,
+        load: vi.fn(async function (this: { status: FontFaceLoadStatus }) {
+          await sansWait.promise;
+          this.status = "loaded";
+          return this;
+        }),
+      },
+      {
+        family: "KaTeX_Math",
+        status: "loaded" as FontFaceLoadStatus,
+        load: vi.fn(async () => undefined),
+      },
+      {
+        family: "NotaTest",
+        status: "unloaded" as FontFaceLoadStatus,
+        load: vi.fn(async function (this: { status: FontFaceLoadStatus }) {
+          await notaWait.promise;
+          this.status = "loaded";
+          return this;
+        }),
+      },
+      {
+        family: "AltroFontNonUsato",
+        status: "unloaded" as FontFaceLoadStatus,
+        load: vi.fn(async () => undefined),
+      },
+    ];
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        status: "loaded" as FontFaceSetLoadStatus,
+        ready: Promise.resolve(),
+        [Symbol.iterator]: () => faces.values(),
+      },
+    });
+    try {
+      let settled = false;
+      const done = settlePrint(container, Promise.resolve(), 5_000).then(() => { settled = true; });
+      await tick();
+      expect(settled).toBe(false);
+      expect(faces[0]!.load).toHaveBeenCalledOnce();
+      expect(faces[1]!.load).toHaveBeenCalledOnce();
+      expect(faces[2]!.load).not.toHaveBeenCalled();
+      expect(faces[3]!.load).toHaveBeenCalledOnce();
+      expect(faces[4]!.load).not.toHaveBeenCalled();
+
+      mainWait.resolve();
+      sansWait.resolve();
+      await tick();
+      expect(settled).toBe(false);
+
+      notaWait.resolve();
+      await done;
+      expect(settled).toBe(true);
+      expect(faces[0]!.status).toBe("loaded");
+      expect(faces[1]!.status).toBe("loaded");
+      expect(faces[3]!.status).toBe("loaded");
+    } finally {
+      if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
+      else Reflect.deleteProperty(document, "fonts");
+      container.remove();
+    }
+  });
+
+  it("un FontFace.load() che non risponde non supera il limite di settlePrint", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = '<div class="math-block"><span class="katex">x</span></div>';
+    document.body.append(container);
+    const previousFonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    const stuck = {
+      family: "KaTeX_Main",
+      status: "unloaded" as FontFaceLoadStatus,
+      load: vi.fn(() => new Promise<never>(() => {})),
+    };
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        status: "loaded" as FontFaceSetLoadStatus,
+        ready: Promise.resolve(),
+        [Symbol.iterator]: () => [stuck].values(),
+      },
+    });
+    try {
+      const started = Date.now();
+      await settlePrint(container, Promise.resolve(), 30);
+      expect(stuck.load).toHaveBeenCalledOnce();
+      expect(Date.now() - started).toBeGreaterThanOrEqual(25);
+    } finally {
+      if (previousFonts) Object.defineProperty(document, "fonts", previousFonts);
+      else Reflect.deleteProperty(document, "fonts");
+      container.remove();
+    }
+  });
 });
 
 describe("la stampa di una resa montata", () => {

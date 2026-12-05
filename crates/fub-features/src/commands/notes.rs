@@ -260,19 +260,25 @@ pub(super) fn notes_rename(
     // un «Annullato: la rinomina di «Nuova.md» in «Vecchia.md»» che nomina il
     // rimedio invece del male — come tutte le altre `undo.*`, questa nomina ciò
     // che è successo.
+    //
+    // Una rinomina che lascia il nome e cambia soltanto la cartella è uno
+    // spostamento, e si dice come lo spostamento di una cartella (UX-045).
+    let (done, undone) = if moved_only(&doc, &to) {
+        (D_MOVE, U_MOVE)
+    } else {
+        (D_RENAME, U_RENAME)
+    };
     let undo = Undo::by_command(
-        two(U_RENAME, doc.as_str(), to.as_str()),
+        two(undone, doc.as_str(), to.as_str()),
         NOTES_RENAME,
         serde_json::json!({ "doc": to.as_str(), "to": doc.as_str() }),
     );
     // Nessun `Navigate`: chi guardava quella nota la segue attraverso
     // `document-renamed`, e chi ne guardava un'altra non deve essere spostato.
     if failures.is_empty() {
-        return Ok(
-            CommandOutcome::notify(two(D_RENAME, doc.as_str(), to.as_str()))
-                .undoable(undo)
-                .with_effect(renamed),
-        );
+        return Ok(CommandOutcome::notify(two(done, doc.as_str(), to.as_str()))
+            .undoable(undo)
+            .with_effect(renamed));
     }
     // La rinomina è fatta, e l'annullamento la disfa; le note i cui
     // collegamenti nelle proprietà sono rimasti vecchi si dicono per nome.
@@ -315,6 +321,17 @@ fn renamed_effect(
         ns: RENAMED_EFFECT.into(),
         payload,
     }
+}
+
+/// `to` ha lo stesso nome di `doc` in un'altra cartella: la rinomina è uno
+/// spostamento.
+fn moved_only(doc: &DocId, to: &DocId) -> bool {
+    fn split(id: &DocId) -> (&str, &str) {
+        let path = id.as_str();
+        path.rsplit_once('/').unwrap_or(("", path))
+    }
+    let ((from_folder, from_name), (to_folder, to_name)) = (split(doc), split(to));
+    from_name == to_name && from_folder != to_folder
 }
 
 /// `note.folder_page`: la nota diventa `X/_index.<ext>` con la rinomina di

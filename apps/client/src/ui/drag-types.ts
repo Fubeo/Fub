@@ -12,6 +12,9 @@ export const NOTE_DRAG_TYPE = "application/x-fub-note";
 /// collegamento, un file un rimando all'allegato.
 export const ENTRIES_DRAG_TYPE = "application/x-fub-entries";
 
+/// Un'icona della rail trascinata per riordinarla: il valore è il suo id.
+export const RAIL_DRAG_TYPE = "application/x-fub-rail";
+
 export interface DraggedEntry {
   readonly id: string;
   readonly note: boolean;

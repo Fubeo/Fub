@@ -31,6 +31,12 @@ export function sidePanelViews(): ViewSpec[] {
   return showSidePanel ? [...sidePanels.values()] : [];
 }
 
+/// La spec di una view della barra sinistra, anche prima che qualcuno sappia
+/// mostrarla: la rail ne legge l'ordine per farne il gruppo.
+export function sidePanelView(id: string): ViewSpec | undefined {
+  return sidePanels.get(id);
+}
+
 /// Chi mostra un pannello della barra: lo dichiara la sidebar, che ne
 /// possiede la regola.
 export function setSidePanelOpener(open: ((id: string) => void) | null): void {

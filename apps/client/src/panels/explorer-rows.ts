@@ -16,6 +16,7 @@ import {
   sortContent,
 } from "../rules/organizer";
 import { FORMAT_ICON, formatKindOf } from "../ui/format-kind";
+import { extensionOf } from "./explorer-hiding";
 import { iconEl } from "../ui/icons";
 import {
   closeContextMenu,
@@ -49,6 +50,7 @@ import {
 } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { openCurrentInNewWindow } from "../state/document-windows";
+import { platformSupports } from "../platform/capabilities";
 import { contextMenuItems, hasContextMenuViews, type ContextTarget } from "../ui/context-views";
 import { trashWithConfirm } from "./trash";
 import { errorText } from "../host/errors";
@@ -99,6 +101,7 @@ import {
   togglePin,
 } from "./explorer-spaces";
 import { moveNotesInto, pickImport } from "./explorer-drag";
+import { chooseFolder, clearChosenFolder } from "./explorer-chosen";
 
 /// Le note Markdown che il cassetto mostra adesso, come bersagli per un
 /// blocco della nota `document`: soltanto se è del vault aperto (FUB-001),
@@ -129,7 +132,9 @@ export function noteOffers(document: SurfaceDropDocument): SurfaceDropOffer[] {
 
 /// La riga di una nota, usata sia nell'albero sia tra le appuntate (dove il
 /// drag non ha senso: l'ordine delle appuntate è l'ordine in cui si appunta).
-export function noteRow(id: string, opts: { draggable: boolean }): HTMLElement {
+/// `extension` aggiunge al nome l'estensione, smorzata, quando accanto c'è una
+/// voce col suo stesso nome (`namesWithExtension`).
+export function noteRow(id: string, opts: { draggable: boolean; extension?: boolean }): HTMLElement {
   const row = document.createElement("div");
   row.className = "tree-row note";
   row.dataset.path = id;
@@ -153,6 +158,12 @@ export function noteRow(id: string, opts: { draggable: boolean }): HTMLElement {
   const name = document.createElement("span");
   name.className = "row-name";
   name.textContent = pageName(id);
+  if (opts.extension) {
+    const extension = document.createElement("span");
+    extension.className = "row-ext";
+    extension.textContent = extensionOf(id);
+    name.appendChild(extension);
+  }
   row.appendChild(name);
 
   row.addEventListener("click", () => openChosen(id));
@@ -169,6 +180,7 @@ export function noteRow(id: string, opts: { draggable: boolean }): HTMLElement {
 /// fogli, la scelta lo chiude subito: il documento si apre dove si vede, e il
 /// fuoco va a lui e non al foglio coperto dal velo (`desktop-shell.ts`).
 function openChosen(id: string): void {
+  clearChosenFolder();
   dismissSidePanel("sidebar");
   void openDocument(id, { gesture: true });
 }
@@ -273,7 +285,11 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
   const reorder = reorderItems(id);
   showMenuFor(at, [
     { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
-    { label: t("explorer.open_window"), run: () => void openCurrentInNewWindow(id) },
+    // Una finestra in più c'è solo dove la shell ne apre: sul telefono la
+    // voce non si offre, come nel menu della scheda.
+    ...(platformSupports("multipleWindows")
+      ? [{ label: t("explorer.open_window"), run: () => void openCurrentInNewWindow(id) }]
+      : []),
     { separator: true, label: t("explorer.rename"), hint: "F2", run: () => renameEntry(id, row) },
     { label: t("explorer.move"), run: () => void pickMoveFolder(id) },
     { label: t("explorer.duplicate"), run: () => void duplicateEntry(id) },
@@ -287,12 +303,19 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
         { label: t("explorer.to_folder"), run: () => void convertToFolder(id) },
         ...folderPageAction(id),
         ...reorder,
-        { separator: true, label: t("explorer.reveal_system"), run: () => void handToSystem(id, false) },
-        openWithEntry(id, { system: () => void handToSystem(id, true) }),
+        ...revealItem(id, true),
+        { ...openWithEntry(id, { system: () => void handToSystem(id, true) }), separator: !platformSupports("fileManager") },
       ],
     },
     { separator: true, label: t("explorer.trash"), hint: displayBinding("Delete"), danger: true, run: () => void trashWithConfirm(id) },
   ], { kind: "note", id }, { header: { icon: "notes", kind: t("explorer.menu.note"), name: pageName(id) } });
+}
+
+/// «Mostra nel file manager», dove la shell ne ha uno: sul telefono non c'è
+/// un file manager da aprire su una voce, e la voce non si offre.
+function revealItem(id: string, separator = false): MenuItem[] {
+  if (!platformSupports("fileManager")) return [];
+  return [{ separator, label: t("explorer.reveal_system"), run: () => void handToSystem(id, false) }];
 }
 
 /// Le voci del contestuale di un **allegato**: un file che non è una nota. Si
@@ -578,6 +601,9 @@ export function folderRow(folder: VaultFolder): HTMLElement {
   }
   if (folderNoteId) row.classList.add("has-note");
   row.addEventListener("click", () => {
+    // La cartella cliccata è dove nasce il prossimo file nuovo
+    // (`explorer-chosen.ts`), che abbia una pagina o no.
+    chooseFolder(folder.path, folderNoteId);
     if (folderNoteId) {
       void openDocument(folderNoteId);
       if (!state.expanded.has(folder.path) && !empty(folder)) toggleFolder(folder.path);
@@ -645,7 +671,7 @@ function folderMenu(at: MouseEvent, path: string): void {
           ...(hasKernelCommand(VAULT_EXPORT)
             ? [{ label: t("explorer.export_folder"), run: () => void launchCommand(VAULT_EXPORT, { folder: path }) }]
             : []),
-          { label: t("explorer.reveal_system"), run: () => void handToSystem(path, false) },
+          ...revealItem(path),
         ],
       },
       { separator: true, label: t("explorer.trash"), hint: displayBinding("Delete"), danger: true, run: () => void trashFolderWithConfirm(path) },

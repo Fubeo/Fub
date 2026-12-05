@@ -24,6 +24,7 @@ vi.mock("../state/kernel", () => ({ onEvent: vi.fn() }));
 vi.mock("../ui/commands", async (original) => ({
   ...(await original<typeof import("../ui/commands")>()),
   allCommands: () => [],
+  shortcutCommands: () => [],
   registerComponentRow: () => () => {},
 }));
 vi.mock("../ui/permissions", () => ({ TRUST_LABELS: {}, isPermissionKey: () => false, rows: () => [] }));

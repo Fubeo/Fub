@@ -96,6 +96,22 @@ describe("la forma", () => {
     expect(buttons.every((button) => button.type === "button")).toBe(true);
   });
 
+  it("mette la via d'uscita a sinistra e l'azione a destra, in qualunque ordine le dia chi chiama (UX-038)", () => {
+    const actions: DialogAction<Answer>[] = [
+      { id: "yes", label: "Scarta", kind: "danger", value: "yes" },
+      { id: "no", label: "Tienila aperta", value: "no" },
+    ];
+    const dialog = open({ actions });
+    const buttons = [...dialog.element.querySelectorAll<HTMLButtonElement>(".kit-dialog-actions button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Tienila aperta", "Scarta"]);
+    // Il fuoco resta sulla via d'uscita, a sinistra.
+    expect(document.activeElement).toBe(buttons[0]);
+    dialog.close("dismissed");
+    const primaryFirst = open({ actions: [YES_NO[1]!, YES_NO[0]!] });
+    expect([...primaryFirst.element.querySelectorAll(".kit-dialog-actions button")].map((b) => b.textContent))
+      .toEqual(["Annulla", "Conferma"]);
+  });
+
   it("supera il controllo di accessibilità della shell", () => {
     open({ description: "Le modifiche andranno perse." });
     expect(formatIssues(checkAccessibility(document.body))).toBe("");
@@ -399,7 +415,7 @@ describe("lo smontaggio", () => {
 });
 
 describe("il movimento", () => {
-  it("entra con la molla ampia sul dialogo e una dissolvenza sul velo", () => {
+  it("entra con la corsa della modale del prototipo, la stessa della `.modale` della shell (UX-043)", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     const dialog = open();
@@ -407,15 +423,18 @@ describe("il movimento", () => {
     const veil = byElement.get(scrim())!;
     expect(veil.keyframes[0].opacity).toBe(0);
     expect(veil.keyframes[0].transform).toBeUndefined();
-    expect(veil.timing.duration).toBe(220);
+    expect(veil.timing.duration).toBe(140);
+    expect(veil.timing.easing).toBe("cubic-bezier(0, 0, 0.58, 1)");
     const box = byElement.get(dialog.element)!;
-    expect(String(box.keyframes[0].transform)).toContain("scale(0.94");
-    expect(String(box.keyframes[0].transform)).toContain("translate(0px, 16px)");
+    expect(box.timing.duration).toBe(220);
+    expect(box.timing.easing).toBe("cubic-bezier(0.2, 0.8, 0.2, 1)");
+    expect(String(box.keyframes[0].transform)).toContain("scale(0.975");
+    expect(String(box.keyframes[0].transform)).toContain("translate(0px, -6px)");
     expect(activeMotions()).toBe(2);
     // A metà strada il dialogo è ancora in viaggio; poi non resta niente.
     driver.advance(100);
     expect(activeMotions()).toBeGreaterThan(0);
-    driver.advance(3000);
+    driver.advance(300);
     expect(activeMotions()).toBe(0);
     expect(dialog.element.style.transform).toBe("");
   });
@@ -430,13 +449,12 @@ describe("il movimento", () => {
     await dialog.result;
   });
 
-  it("nel livello ridotto resta la dissolvenza del velo e il dialogo non si muove", () => {
+  it("nel livello ridotto né il velo né il dialogo si muovono, come ogni superficie", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("reduced");
     const dialog = open();
-    expect(driver.plays.map((play) => play.el)).toEqual([scrim()]);
-    expect(driver.plays[0].keyframes.every((frame) => frame.transform === undefined)).toBe(true);
+    expect(driver.plays).toEqual([]);
     driver.advance(1000);
     expect(activeMotions()).toBe(0);
     dialog.close("no");

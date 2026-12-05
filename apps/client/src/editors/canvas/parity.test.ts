@@ -491,10 +491,12 @@ function worldCenter(host: HTMLElement): { x: number; y: number } {
 }
 
 /** Il posto di una scheda nata dal menu: centrata sul centro della vista, agganciata a 8. */
-function bornAtCenter(host: HTMLElement, width: number, height: number) {
+function bornAtCenter(host: HTMLElement, width: number, height: number, engine?: CanvasEngine) {
   const center = worldCenter(host);
   const snap = (value: number) => Math.round(value / 8) * 8;
-  return { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+  const box = { x: snap(center.x - 160), y: snap(center.y - 80), width, height };
+  // Con `engine`, al posto libero più vicino come la GUI (IMP-042, IMP-722).
+  return engine ? nearFreeSpot((JSON.parse(engine.getDoc()) as { nodes: SpotObstacle[] }).nodes, box) : box;
 }
 
 function buttonOf(root: ParentNode, action: string): HTMLElement {
@@ -793,11 +795,7 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
     {
       ...runCommand("canvas.add.text"),
       // Al centro della vista, o al posto libero più vicino (IMP-042).
-      ops: ({ engine, host }) => [{
-        op: "add_card",
-        text: "",
-        ...nearFreeSpot((JSON.parse(engine.getDoc()) as { nodes: SpotObstacle[] }).nodes, bornAtCenter(host, 320, 160)),
-      }],
+      ops: ({ engine, host }) => [{ op: "add_card", text: "", ...bornAtCenter(host, 320, 160, engine) }],
       why: "la scheda nasce vuota al centro della vista, o al posto libero più vicino, con la misura di sempre della GUI; il testo si scrive dopo",
     },
     {
@@ -808,8 +806,8 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
         typeInField(host, "Idea");
         engine.commitPending();
       },
-      ops: () => [{ op: "add_card", text: "Idea", x: 1400, y: 1000, width: 320, height: 160 }],
-      why: "la scheda nasce con l'angolo nel punto del doppio clic, agganciato a 8, con la misura di sempre della GUI, e ci si scrive",
+      ops: () => [{ op: "add_card", text: "Idea", x: 1240, y: 920, width: 320, height: 160 }],
+      why: "la scheda nasce col centro nel punto del doppio clic, come in Obsidian (UX-616), agganciata a 8, con la misura di sempre della GUI, e ci si scrive",
       // La scheda nasce vuota (un passo), poi ci si scrive (un altro).
       undos: 2,
     },
@@ -821,19 +819,19 @@ const SETUP: Readonly<Record<string, R8Setup>> = {
       run(engine, "canvas.add.file");
       await settle();
     },
-    ops: ({ host }) => [{ op: "add_card", file: "Corsi/appunti.md", ...bornAtCenter(host, 320, 160) }],
-    why: "al centro della vista e 320×160 per ogni specie, come prima di T23",
+    ops: ({ engine, host }) => [{ op: "add_card", file: "Corsi/appunti.md", ...bornAtCenter(host, 320, 160, engine) }],
+    why: "al centro della vista, o al posto libero più vicino, e 320×160 per ogni specie, come prima di T23",
   },
   "main.card.add_link": {
     ...runCommand("canvas.add.link"),
-    ops: ({ host }) => [{ op: "add_card", url: "https://", ...bornAtCenter(host, 320, 120) }],
-    why: "il collegamento nasce con «https://» da completare, al centro della vista",
+    ops: ({ engine, host }) => [{ op: "add_card", url: "https://", ...bornAtCenter(host, 320, 120, engine) }],
+    why: "il collegamento nasce con «https://» da completare, al centro della vista o al posto libero più vicino",
   },
   "main.card.add_group": {
     via: "add-group",
     act: ({ host }) => buttonOf(host, "add-group").click(),
-    ops: ({ host }) => [{ op: "add_card", label: "", ...bornAtCenter(host, 480, 320) }],
-    why: "il gruppo nasce senza nome al centro della vista",
+    ops: ({ engine, host }) => [{ op: "add_card", label: "", ...bornAtCenter(host, 480, 320, engine) }],
+    why: "senza scelta il gruppo nasce senza nome al centro della vista, o al posto libero più vicino, così non taglia le schede accanto (UX-6302)",
   },
   "main.card.edit": [
     {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dailyFolderOf,
   folderForNote,
   folderContains,
   maskWants,
@@ -99,6 +100,7 @@ const HANDLERS: Record<string, (c: Record<string, never>) => unknown> = {
   topic_matches: (c) => topicMatches(c.prefix, c.topic),
   folder_contains: (c) => folderContains(c.folder, c.id),
   folder_for_note: (c) => folderForNote(c.declared, c.source),
+  daily_folder: (c) => dailyFolderOf(c.written, c.language, (folder: string) => (c.existing as string[]).includes(folder)),
   mask_wants: (c) => maskWants(c.mask, c.event),
   // La sintassi della barra di ricerca (P04): una riga, la stessa `QueryExpr`.
   search_syntax: (c) => parseSearch(c.input, c.typing),

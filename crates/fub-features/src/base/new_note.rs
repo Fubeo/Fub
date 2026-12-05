@@ -17,7 +17,11 @@ fn defaults_for(filter: &FilterDef) -> BTreeMap<String, Value> {
             op: FilterOp::Is,
             value,
             ..
-        } if !value.is_null() && !key.starts_with("file.") && !key.starts_with("formula.") => {
+        } if !value.is_null()
+            && !key.starts_with("file.")
+            && !key.starts_with("formula.")
+            && !key.starts_with(super::LINKED_FROM) =>
+        {
             BTreeMap::from([(
                 key.strip_prefix("prop.").unwrap_or(key).to_string(),
                 value.clone(),

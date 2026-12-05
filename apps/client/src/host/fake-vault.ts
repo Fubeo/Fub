@@ -1,5 +1,6 @@
 // Gli aiuti dell'host finto sul vault: link, organizzazione delle note, rinomina.
 import { childName, parentOf } from "../rules/organizer";
+import { mimeOfId } from "../editors/media/media-types";
 import type { Organization, LiveLeaveReason } from "./contract";
 
 /// Lo scrittore uscito per questi motivi può riprendere, se la sessione vive.
@@ -32,14 +33,22 @@ export function resolveAgainst(from: string, raw: string): string | null {
 }
 
 /// Il documento che la pagina di un wikilink nomina, fra `ids`: una nota per
-/// nome, poi un file per nome (`![[foto.png]]`). È la risoluzione del finto,
-/// più povera di quella del kernel: niente omonimi in ordine, niente path
-/// relativi.
+/// nome, poi un file per nome (`![[foto.png]]`), poi, come il kernel
+/// (UX-2801), un allegato col nome senza estensione (`[[guida]]` →
+/// `guida.pdf`) quando la pagina non scrive già un'estensione d'allegato. È la
+/// risoluzione del finto, più povera di quella del kernel: niente omonimi in
+/// ordine, niente path relativi.
 export function wikiPageDoc(ids: Iterable<string>, page: string): string | undefined {
   const all = [...ids];
   const expected = `${page}.md`;
-  return all.find((id) => id === expected || id.endsWith(`/${expected}`))
+  const named = all.find((id) => id === expected || id.endsWith(`/${expected}`))
     ?? all.find((id) => id === page || id.endsWith(`/${page}`));
+  if (named !== undefined || page === "" || mimeOfId(page) !== null) return named;
+  return all.find((id) => {
+    if (id.endsWith(".md") || mimeOfId(id) === null) return false;
+    const stem = id.slice(0, id.lastIndexOf("."));
+    return stem === page || stem.endsWith(`/${page}`);
+  });
 }
 
 /// Un wikilink (anche incorporato, `![[…]]`): la pagina, poi il frammento e

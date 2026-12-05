@@ -30,35 +30,87 @@ export interface Dropped {
   readonly files: readonly DroppedFile[];
   /// Le cartelle trascinate, anche vuote, coi path relativi.
   readonly folders: readonly string[];
+  /// Le voci che il rilascio nomina ma di cui la webview non dà i byte, coi
+  /// path relativi: si dicono a chi ha trascinato, non si perdono in silenzio.
+  readonly unreadable?: readonly string[];
 }
 
 /// Ciò che il rilascio porta, cartelle comprese. Le voci si leggono **prima**
 /// di ogni attesa: dopo, il `DataTransfer` del rilascio non vale più.
+///
+/// Ogni voce ha due strade per i suoi byte: la voce del file system
+/// (`webkitGetAsEntry`, l'unica che apre una cartella) e il `File` stesso
+/// (`getAsFile`). Un file senza percorso su disco (arrivato da un altro
+/// programma, dalla rete, o da un rilascio sintetico) ha la voce ma non il
+/// percorso: WebKitGTK rifiuta `entry.file()` con «NotFoundError: Path does
+/// not exist», mentre il `File` ha i byte (IMP-411). Una voce in cima ripiega
+/// quindi sul suo `File`; ciò che non si legge per nessuna strada torna in
+/// `unreadable`. Non rifiuta mai: un errore della webview non è una frase per
+/// chi legge.
 export async function readDropped(data: DataTransfer): Promise<Dropped> {
-  const entries = Array.from(data.items ?? [], (item) => item.kind === "file" ? item.webkitGetAsEntry?.() ?? null : null)
-    .filter((entry): entry is FileSystemEntry => entry !== null);
-  if (!entries.length) {
-    return { files: Array.from(data.files ?? [], (file) => ({ path: file.name, file })), folders: [] };
+  const picked = Array.from(data.items ?? [], (item) => item.kind === "file"
+    ? { entry: safely(() => item.webkitGetAsEntry?.() ?? null), file: safely(() => item.getAsFile()) }
+    : null)
+    .filter((one): one is { entry: FileSystemEntry | null; file: File | null } => one !== null);
+  if (!picked.some((one) => one.entry !== null)) {
+    const loose = picked.length ? picked.flatMap((one) => one.file ?? []) : Array.from(data.files ?? []);
+    return { files: loose.map((file) => ({ path: file.name, file })), folders: [] };
   }
   const files: DroppedFile[] = [];
   const folders: string[] = [];
-  async function visit(entry: FileSystemEntry, at: string): Promise<void> {
+  const unreadable: string[] = [];
+  async function visit(entry: FileSystemEntry, at: string, fallback: File | null): Promise<void> {
     const path = at ? `${at}/${entry.name}` : entry.name;
     if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
-      files.push({ path, file });
+      try {
+        files.push({ path, file: await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)) });
+      } catch {
+        if (fallback) files.push({ path, file: fallback });
+        else unreadable.push(path);
+      }
       return;
     }
     folders.push(path);
     const reader = (entry as FileSystemDirectoryEntry).createReader();
     for (;;) {
-      const children = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      let children: FileSystemEntry[];
+      try {
+        children = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+      } catch {
+        unreadable.push(path);
+        return;
+      }
       if (!children.length) break;
-      for (const child of children) await visit(child, path);
+      for (const child of children) await visit(child, path, null);
     }
   }
-  for (const entry of entries) await visit(entry, "");
-  return { files, folders };
+  for (const { entry, file } of picked) {
+    if (entry) await visit(entry, "", file);
+    else if (file) files.push({ path: file.name, file });
+  }
+  return unreadable.length ? { files, folders, unreadable } : { files, folders };
+}
+
+/// I file lasciati cadere sulla lavagna, cartelle aperte, letti prima del
+/// primo deposito con la stessa strada dell'albero (`readDropped`): un file
+/// senza percorso su disco entra coi byte del rilascio (IMP-721). Ciò che non
+/// si legge ferma il gesto, prima di scrivere qualcosa, con una frase che dice
+/// che cosa fare: niente schede a metà, niente errore della webview.
+export async function droppedFiles(data: DataTransfer): Promise<readonly File[]> {
+  const dropped = await readDropped(data);
+  if (dropped.unreadable?.length) {
+    throw new Error(t("errors.transfer.unreadable_canvas", { names: dropped.unreadable.map((path) => `«${path}»`).join(", ") }));
+  }
+  return dropped.files.map(({ file }) => file);
+}
+
+/// Una lettura del `DataTransfer` che la webview può rifiutare: `null`.
+function safely<T>(read: () => T | null): T | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
 }
 
 /// I file scelti col selettore del sistema (`<input type=file>`, anche con
@@ -143,16 +195,26 @@ export async function importDropped(
     }
     if (id === null) continue;
     if (file.size > MAX_IMPORT_BYTES) {
-      skipped.push({ name: path, reason: describe(new Error(`${file.size} > ${MAX_IMPORT_BYTES} byte`)) });
+      skipped.push({ name: path, reason: t("errors.transfer.too_large") });
+      continue;
+    }
+    // Un `File` che non si legge più (spostato, cancellato, o un rilascio che
+    // la webview ha già chiuso) rifiuta con un `DOMException` in inglese: chi
+    // legge riceve la frase sua, non quella della webview.
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      skipped.push({ name: path, reason: t("errors.transfer.read_failed") });
       continue;
     }
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
       imported.push((await writeFree(ports, id, bytes)).id);
     } catch (error) {
       skipped.push({ name: path, reason: describe(error) });
     }
   }
+  for (const path of dropped.unreadable ?? []) skipped.push({ name: path, reason: t("errors.transfer.unreadable") });
   // Le cartelle che nessun file ha fatto nascere: vuote nel sistema, vuote qui.
   const made = new Set(imported.flatMap((id) => ancestors(id)));
   for (const relative of dropped.folders) {

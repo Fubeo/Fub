@@ -33,6 +33,7 @@ import { foldedHeading } from "./title";
 import { titleEntry } from "./title-source";
 import { featuredProperties, propertiesElement, samePageProperties, type PageProperties } from "./featured";
 import type { NoteType, NoteTypeList, NoteTypeState } from "../../../../../state/note-types";
+import type { RelationLinkers } from "../../../../../state/relation-linkers";
 import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
@@ -91,6 +92,10 @@ export interface PageOptions {
   readonly openType?: (doc: string) => void;
   /// «In evidenza» in una nota con un tipo: scrive nel tipo, con l'annulla.
   readonly featureInType?: (type: NoteType, key: string, on: boolean) => void;
+  /// «Collegata da»: le note che legano questa con una Relazione, se si
+  /// sanno già (`page/linkers.ts`); `null` finché non si sanno. Chi risponde
+  /// rifà la testata quando arrivano.
+  readonly relationLinkers?: () => RelationLinkers | null;
 }
 
 /// Ciò che la testata mostra, letto dallo stato e dalle opzioni.
@@ -173,6 +178,7 @@ export function pageData(
       open,
       types: options.propertyTypes?.() ?? NO_TYPES,
       type: typed,
+      linkers: options.relationLinkers?.() ?? [],
     },
     noteType: noteType?.state === "untyped" ? null : noteType,
   };

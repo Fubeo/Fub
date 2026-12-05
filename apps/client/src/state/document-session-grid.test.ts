@@ -412,6 +412,54 @@ describe("annulla di un foglio mentre si salva", () => {
     pane.engine.destroy();
   });
 
+  // IMP-6400 nell'ordine della prova del tester: l'ordine è già sul disco
+  // quando arriva Ctrl+Z, e il salvataggio dopo deve riportare il file
+  // com'era, per Ordina dalla A alla Z e dalla Z alla A.
+  for (const sort of ["data.sortAscending", "data.sortDescending"]) {
+    it(`${sort} salvato, poi annullato e salvato, riporta il file com'era (IMP-6400)`, async () => {
+      const grid = workbookHost();
+      const disk = diskApi(grid);
+      const sessions = new DocumentSessionCollection(disk.api);
+      const pane = await openGrid(sessions, grid);
+      pane.typeWithoutEnter(8, 6, "=1+2");
+      pane.engine.commitPending();
+      await settle();
+      await saved(sessions, Promise.resolve(true));
+      pane.cell(8, 6)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      expect(pane.engine.command(sort, "{}")).toBe(true);
+      await settle();
+      await saved(sessions, Promise.resolve(true));
+      expect(grid.diskStyles()).toEqual([`${sort}@G9`]);
+
+      expect(pane.engine.undo()).toBe(true);
+      await settle();
+      expect(sessions.inspect(DOC)!.dirty).toBe(true);
+      await saved(sessions, Promise.resolve(true));
+
+      expect(grid.diskStyles()).toEqual([]);
+      expect(grid.disk("s1", "r8", "c6")).toBe("=1+2");
+      expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
+
+      // Ctrl+Y dopo l'annulla salvato rimette l'ordine sul disco, e un altro
+      // Ctrl+Z lo toglie di nuovo.
+      expect(pane.engine.redo()).toBe(true);
+      await settle();
+      expect(sessions.inspect(DOC)!.dirty).toBe(true);
+      await saved(sessions, Promise.resolve(true));
+      expect(grid.diskStyles()).toEqual([`${sort}@G9`]);
+      expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
+
+      expect(pane.engine.undo()).toBe(true);
+      await settle();
+      await saved(sessions, Promise.resolve(true));
+      expect(grid.diskStyles()).toEqual([]);
+      expect(grid.disk("s1", "r8", "c6")).toBe("=1+2");
+      expect(sessions.inspect(DOC)).toMatchObject({ result: "ok", dirty: false });
+      pane.detach();
+      pane.engine.destroy();
+    });
+  }
+
   it("un comando annullato mentre si salva resta annullato sullo schermo e sul disco (IMP-6400)", async () => {
     const { grid, disk, sessions, pane, saving } = await savingCommand((pane) => {
       pane.typeWithoutEnter(9, 6, "=5");

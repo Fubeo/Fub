@@ -20,6 +20,9 @@ type Registration = {
 const registrations = new WeakMap<HTMLElement, Registration>();
 let current: { target: HTMLElement; registration: Registration; element: HTMLElement } | null = null;
 let serial = 0;
+/// Chi guarda, finché un suggerimento si vede, che il suo bersaglio resti nel
+/// documento (`watchTarget`).
+let watcher: MutationObserver | null = null;
 /// Dove il puntatore ha premuto l'ultima volta un controllo con suggerimento.
 ///
 /// Un clic chiude il suggerimento, e il suggerimento non torna finché il
@@ -102,12 +105,14 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
     target.setAttribute("aria-describedby", element.id);
     position(element, target);
     current = { target, registration, element };
+    watchTarget(ownerWindow, target);
   };
   registration.hide = () => {
     if (current?.target !== target) return;
     current.element.hidden = true;
     target.removeAttribute("aria-describedby");
     current = null;
+    unwatch();
   };
   registration.update = (next: string) => {
     registration.text = next;
@@ -143,6 +148,27 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
   target.addEventListener("keydown", escape);
   registrations.set(target, registration);
   return registration.dispose;
+}
+
+/// Un suggerimento non sopravvive al suo bersaglio. Un ridisegno che toglie la
+/// riga sotto il puntatore (l'albero dopo una rinomina) non le manda
+/// `mouseleave`: senza questo il riquadro restava acceso a dire il percorso di
+/// una riga che non c'è più, sopra quella nuova. L'osservatore vive solo
+/// mentre un suggerimento si vede, e a ogni giro guarda una cosa sola.
+function watchTarget(ownerWindow: Window, target: HTMLElement): void {
+  unwatch();
+  const Observer = (ownerWindow as Window & { MutationObserver?: typeof MutationObserver }).MutationObserver;
+  const root = target.ownerDocument.body;
+  if (!Observer || !root) return;
+  watcher = new Observer(() => {
+    if (current && !current.target.isConnected) current.registration.dispose();
+  });
+  watcher.observe(root, { childList: true, subtree: true });
+}
+
+function unwatch(): void {
+  watcher?.disconnect();
+  watcher = null;
 }
 
 /** Aggiorna o crea il suggerimento di un elemento già montato. */
@@ -221,6 +247,7 @@ export function closeTooltip(): void {
 /** Solo per i banchi: rende unico l'id in un documento che ricrea il body. */
 export function resetTooltips(): void {
   current?.registration.hide();
+  unwatch();
   document.getElementById(TOOLTIP_ID)?.remove();
   current = null;
   pressedAt = null;

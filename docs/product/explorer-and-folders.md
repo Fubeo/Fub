@@ -21,6 +21,12 @@ chiaro e uno scuro; la barra dice formato, misure in pixel e peso del file. Un
 SVG, anche con prologo XML, commenti o `<!DOCTYPE>` prima di `<svg>`, si mostra
 come immagine inerte. HEIC e TIFF, che la webview non decodifica, mostrano un
 messaggio al posto dell'immagine e lasciano il file intatto.
+Un nome che non ci sta finisce coi puntini, e il suggerimento della riga dice
+il percorso intero. Fratelli lunghi che cominciano allo stesso modo (almeno
+dodici caratteri, come le pagine di un export di Notion) si tagliano invece
+**nell'inizio in comune**, a un confine di parola: resta in vista la parte che
+li distingue, «Riunione del consiglio… 3 marzo» accanto a «Riunione del
+consiglio… 17 aprile» (`panels/tree-names.ts`).
 La finestra di duecento voci per livello vale per note e file insieme.
 Aprire una cartella rifà soltanto le sue righe, e si muove solo ciò che si
 vede: le voci visibili entrano una dopo l'altra e le righe sotto scivolano.
@@ -31,10 +37,22 @@ finché il puntatore resta fermo: non copre le voci appena aperte. Righe e
 appuntate rispondono soltanto al tasto sinistro: il centrale non apre né chiude
 una cartella e non apre una nota. Ctrl-clic (Cmd-clic sul Mac) aggiunge o
 toglie una nota dalla scelta, Maiusc-clic sceglie le note fra l'ultima toccata
-e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. La barra della scelta sta
+e questa, Ctrl-Spazio fa il Ctrl-clic da tastiera. Come in un gestore di file,
+la nota aperta con un clic semplice (o con Invio sulla sua riga) è già la
+scelta di una nota, finché resta la nota aperta: un Ctrl-clic su un'altra ne
+sceglie due (un clic e cinque Ctrl-clic fanno «6 scelte»), un Maiusc-clic parte
+da lei, e un Ctrl-clic su lei stessa la sceglie da sola. Tolta dalla scelta col
+Ctrl-clic, non ci rientra. Una nota aperta da altrove (la nota d'avvio, la
+ricerca, una scheda) o che l'albero non mostra (in una cartella chiusa) non
+entra da sola nella scelta, perché un gesto sul gruppo non sposti una nota mai
+toccata nell'albero. La barra della scelta sta
 sotto l'albero, ferma in fondo alla colonna, così comparendo non sposta le
 righe sotto il puntatore: dice quante note sono scelte e offre «Sposta in…»,
 «In una cartella nuova», «Sposta nel cestino» e «Deseleziona»; Esc la azzera.
+Il conto dice tutte le note col segno a sinistra, la aperta compresa. La barra
+non compare per la sola nota aperta: aprire una nota è il gesto di ogni
+momento, e i gesti su una nota sola stanno nel menu della sua riga («Sposta
+in…», «Rinomina», «Sposta nel cestino»).
 Un clic semplice su una riga azzera la scelta e apre la nota. Un gesto della
 barra, o del menu del gruppo, prende le note scelte nel momento in cui parte:
 la scelta si svuota subito e resta vuota a gesto finito, così le note spostate
@@ -47,15 +65,42 @@ crea la cartella dove stanno le note scelte se sono tutte nella stessa
 cartella, altrimenti nella radice visibile (il vault o lo spazio attivo), e il
 dialogo del nome lo dice prima («Nuova cartella in Progetti», «Nuova cartella
 nella radice»).
+Una nota trascinata in una cartella lo dice con l'avviso di una cartella
+spostata, con «Annulla»: Annulla la riporta dov'era, anche aperta in una
+linguetta con modifiche non ancora salvate, che la seguono.
 Più note spostate insieme (dalla barra, dal trascinamento o in una cartella
-nuova) vanno una alla volta: un avviso dice a che punto sono («Sposto 60 note
-in Clienti: 12 di 60…»), e alla fine uno solo dice quante sono arrivate. Una
+nuova) sono un comando solo del kernel, `note.move`: un lotto, con i link
+riscritti, l'albero ridisegnato una volta alla fine e un annullamento che le
+riporta tutte indietro. Mentre va, un avviso lo dice («Sposto 60 note in
+Clienti…»); le note aperte restano ferme finché il comando non torna, poi
+seguono il path nuovo. Alla fine un avviso solo dice quante sono arrivate. Una
 nota che non si può spostare (la destinazione ha già una nota con quel nome,
-per esempio) resta dov'era, intera, e ha il suo avviso col nome e il motivo;
-il riepilogo dice quante restano indietro.
+per esempio) resta dov'era, intera, e non ferma le altre: lo stesso avviso la
+nomina col motivo («59 note su 60 spostate in Clienti. Restano dove sono:
+Cliente 07.md: esiste già qualcosa con lo stesso nome»).
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.
+
+Le annotazioni di un PDF (`X.pdf.fubann`, [Annotazioni dei
+PDF](pdf-annotations.md)) non sono una voce a sé: quando `X.pdf` sta nello
+stesso livello l'albero non le disegna, e si aprono dal PDF. L'impostazione
+di vault `files.tree-show-annotations` («Mostra le annotazioni dei PDF
+nell'albero», spenta di serie) le mostra. Un `.fubann` senza il suo PDF
+accanto (il PDF rinominato, spostato o cestinato) si vede sempre, così non si
+perde; la ricerca e il selettore rapido le trovano comunque. Lo stesso fanno
+gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
+`hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
+
+Un documento che non è una nota dice il suo formato con l'icona: un Word, un
+foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando il
+nome senza estensione di un documento è anche quello di un'altra voce dello
+stesso livello (`Indice letture.md` e `Indice letture.base`, una cartella o un
+file accanto) o della cartella che lo contiene (`Progetti/Progetti.base` sotto
+«Progetti»), il documento che non è una nota Markdown mostra anche
+l'estensione, in grigio: «Indice letture.base», «Progetti.base». L'estensione
+entra anche nel nome che legge il lettore di schermo. Una nota Markdown resta
+col nome solo (`namesWithExtension`, nello stesso file).
 «Mostra la cartella degli allegati», dalla palette, apre nell'albero la
 cartella di `files.attachment-folder`, dove finiscono gli allegati incollati o
 trascinati nelle note (i file portati sulla lavagna vanno dove dice
@@ -69,8 +114,8 @@ primo allegato. Una cartella che comincia con `./` segue la nota, come in
 Obsidian: con `./` l'allegato va accanto alla nota, con `./allegati` in una sua
 sottocartella, e un `![[foto.png]]` nudo si cerca prima lì. Il comando apre
 allora quella della nota aperta. Lo stesso vale per `files.new-note-folder`:
-con `./` una nota nuova nasce accanto a quella aperta, e vince sullo spazio
-attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
+con `./`, il valore di serie, una nota nuova nasce accanto a quella aperta, e
+vince sullo spazio attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
 tutto, e senza una nota aperta si parte dalla radice. La regola è
 `fub_abi::rules::folders::for_note`, con la gemella `folderForNote` nella shell.
 Il titolo del cassetto dice «Note», o il nome dello spazio attivo, e porta due
@@ -114,7 +159,16 @@ si rinomina col doppio clic o con F2; col fuoco sul nome, scrivere apre il
 campo con la prima lettera già dentro. Il nome scritto, lì e con F2
 nell'explorer, segue la stessa regola del titolo (`placedTitle`): un nome
 semplice resta nella cartella, uno «/» in testa o un percorso che comincia con
-la cartella stessa partono dalla radice. Una nota rinominata o spostata, da Fub o
+la cartella stessa partono dalla radice. L'estensione del file non si scrive:
+la rinomina la tiene, e il campo dell'albero la mostra fissa accanto,
+attenuata («.docx»). Chi la scrive lo stesso, anche in maiuscole, non la
+ritrova doppia: `Bilancio.docx` su un `.docx` dà `Bilancio.docx`, con le
+lettere dell'estensione di prima. Conta l'ultima estensione (`dati.tar.gz`
+tiene `.gz`, e il campo mostra `dati.tar`); un file senza estensione resta
+senza, e un'altra estensione scritta (`Bilancio.txt` su un `.docx`) è parte
+del nome. Dopo la rinomina il suggerimento della riga dice il percorso nuovo:
+un suggerimento si chiude quando un ridisegno toglie la riga che lo mostrava
+(`apps/client/src/ui/tooltip.ts`). Una nota rinominata o spostata, da Fub o
 da un'altra app, resta appuntata col percorso nuovo e tiene la sua icona: la
 scrivania e l'explorer mostrano la stessa appuntata.
 
@@ -130,12 +184,29 @@ path è già occupato da una cartella o da un file, l'esito è un conflitto e il
 disco resta invariato. La prova a vuoto esegue lo stesso controllo senza
 scrivere. La creazione non è annullabile dal registro dei comandi.
 
+## La cartella scelta
+
+Un clic su una cartella (o Invio, o Spazio, sulla sua voce) la sceglie: la
+riga prende il segno a sinistra, e un file nuovo che non dice dove nascere ci
+nasce: la nota e ogni file del menu «Nuovo» del «+», Ctrl+N e il campo di
+«Nuova cartella» della palette, che compare sotto la sua riga. Con una pagina
+la cartella si apre anche, e resta scelta. La scelta cade quando si apre una
+nota che non è la sua pagina (dall'albero, dal selettore rapido, da un link),
+con un clic nel vuoto dell'albero, quando la cartella non si vede più (chiusa
+dentro un'altra, rinominata, cestinata) e al cambio di vault: un file non nasce
+in un posto che non si vede segnato. La regola è `newEntryPlace` e
+`newNotePlace` in `apps/client/src/state/new-place.ts`; la scelta è
+`apps/client/src/panels/explorer-chosen.ts`.
+
 ## La pagina della cartella
 
 La pagina di una cartella `X` è la nota `X/_index.<ext>`
 ([0229](../decisions/0229-pagina-della-cartella.md)). Cliccare la cartella la
 apre, e la lista dei figli non la mostra. Il suo nome è quello della cartella in
-schede, ricerca, grafo e wikilink: `[[Viaggio]]` porta a `Viaggio/_index.md`, e
+schede, percorso sopra la pagina, titolo della finestra, segnalibri, selettore
+rapido, ricerca, grafo e wikilink, mai «_index»: il percorso finisce sulla
+cartella, e due schede di cartelle omonime dicono la cartella che le contiene.
+`[[Viaggio]]` porta a `Viaggio/_index.md`, e
 quando la cartella cambia nome i link seguono. Alla radice del vault
 `_index.md` è una nota normale. `X/X.md` e `X/index.md` sono note come le
 altre, e Fub non rinomina niente da solo. L'opzione del vault
@@ -182,6 +253,12 @@ della cartella e poi toglie le cartelle rimaste vuote. Se una voce non entra
 nel cestino, le altre vengono ripristinate. L'annullamento ripristina ogni voce
 al suo path; le sottocartelle vuote non tornano.
 
+Il raggio dei due comandi è il vault, non le note: anche una cartella vuota si
+rinomina, si sposta e si cestina. La sua prova a vuoto non ha note da elencare,
+e nella palette «Applica» approva il sommario. Il cestino di una cartella senza
+voci non offre «Annulla»: non c'è niente da ripristinare, e Ctrl+Z dopo di lui
+disfa il gesto di prima.
+
 Nell'explorer il menu contestuale di una cartella offre «Rinomina» (F2), «Sposta
 in…» e «Sposta nel cestino» (Canc), che chiede conferma finché l'impostazione del
 vault `files.confirm-trash` non è spenta; l'esito offre «Annulla». Una cartella
@@ -191,14 +268,15 @@ espanse e lo spazio attivo seguono il path nuovo, e l'esito offre «Annulla».
 
 Il menu di una voce dell'albero, cartella, nota o allegato, è lo stesso dalla
 sua riga e dalla voce intera: tasto destro, tasto Menu o Maiusc+F10 sulla voce
-a fuoco. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
+a fuoco. Da tastiera il fuoco va sulla prima voce del menu: per una cartella è
+«Nuova nota qui», e Invio crea lì la nota. Solo il titolo del pannello e lo spazio sotto l'ultima voce aprono
 il menu della radice, che crea nello spazio attivo.
 
 ## Trascinare
 
 Dentro l'albero una nota, un file o una cartella lasciati su una cartella ci
-entrano: è la stessa rinomina del menu «Sposta in…», con i link riscritti e
-l'annullamento. Lasciati fra due fratelli dello stesso tipo cambiano l'ordine
+entrano: è lo stesso spostamento del menu «Sposta in…», con i link riscritti
+e l'annullamento. Lasciati fra due fratelli dello stesso tipo cambiano l'ordine
 manuale. Una cartella non entra in sé stessa né in una sua figlia. Le voci
 della scelta multipla (Ctrl-clic, Maiusc-clic) si trascinano insieme. Una
 cartella chiusa sotto il cursore si apre dopo una breve sosta.
@@ -225,7 +303,12 @@ Da e verso gli altri programmi:
   creazione»: un nome preso, anche soltanto per maiuscole, diventa il primo
   libero (`foto 1.png`, `Viaggio 1/`) e niente si sovrascrive. Un file oltre
   64 MiB, un nome inservibile o una scrittura rifiutata restano fuori e
-  l'esito li elenca uno per uno col perché;
+  l'esito li elenca uno per uno col perché. Un file senza percorso su disco
+  (da un altro programma o dalla rete) entra coi byte del rilascio:
+  WebKitGTK ne rifiuta la voce del file system («Path does not exist»), e
+  `readDropped` (`ui/vault-transfer.ts`) ripiega sul `File`. Ciò che non si
+  legge per nessuna strada resta fuori con una frase che dice di trascinarlo
+  dalla cartella del computer o di usare Importa ▸ File…;
 - «Importa file…» e «Importa una cartella…», nel menu di una cartella e del
   titolo, fanno lo stesso con il selettore del sistema, senza trascinare;
 - una voce trascinata fuori offre il file vero sul disco: `text/uri-list` con

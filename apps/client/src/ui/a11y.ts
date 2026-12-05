@@ -160,6 +160,12 @@ export function keepFocusWhereItIs(owns: (root: HTMLElement) => boolean): void {
   }
 }
 
+/// Il fuoco non sta da nessuna parte: l'elemento che lo aveva è stato tolto.
+export function focusLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active === document.documentElement;
+}
+
 /// Una finestra modale è aperta: una superficie che intrappola il fuoco e si
 /// dichiara modale (`aria-modal="true"`), in cima o sotto un menu aperto da
 /// lei. Mentre c'è, il fondo non si tocca: è la regola delle scorciatoie

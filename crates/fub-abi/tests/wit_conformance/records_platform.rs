@@ -214,11 +214,17 @@ pub(super) fn records_platform(contract: &mut Wit) {
         ],
     );
 
+    // `subgroup` è il solo campo che il record WIT non ha, e apposta: un campo
+    // nuovo in un record WIT rompe ogni componente già compilato, mentre il
+    // sottogruppo serve al form della shell e oggi lo dichiarano solo il core e
+    // le feature ufficiali. Un componente WASM ne esce vuoto (le conversioni di
+    // `fub-wasm-host`), che è «in testa al gruppo, senza titolo».
     let SettingSpec {
         key,
         label,
         description,
         group,
+        subgroup: _,
         scope,
         kind,
         program_writable,
@@ -335,10 +341,15 @@ pub(super) fn records_platform(contract: &mut Wit) {
 
     // Import/export. Nessun campo porta un percorso di filesystem: la sorgente
     // è `bytes` e l'esito è `bytes`, e chi apre e chi posa è l'host.
+    // `text` resta dell'host: il record è pubblicato in `0.2.0` e non cresce
+    // (ADR 0235), e un provider WASM consegna le sue note con la sola frase
+    // (`TransferNote` in `fub_abi::transfer`). È nominato qui apposta, e non
+    // coperto da un `..`: un campo nuovo deve ancora fermare la compilazione.
     let TransferNote {
         level,
         message,
         entry,
+        text: _,
     } = TransferNote::info("");
     contract.record(
         "transfer-note",

@@ -41,6 +41,7 @@ import { MARKDOWN_SYNTAX } from "../src/rules/syntax.generated";
 import { pageName } from "../src/rules/mirrored";
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
 import type {
+  CommandSpec,
   DocumentMatch,
   GridBytesSession,
   GridBytesWindow,
@@ -73,6 +74,7 @@ import {
 } from "./craft-fixture";
 import { rawSceneCraft, rawScenePreview, rawSceneResources } from "./raw-fixture";
 import { BASE_DOC, baseFixture } from "./base-fixture";
+import { calendarTree } from "./calendar-fixture";
 import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../src/host/craft";
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
@@ -110,6 +112,11 @@ import {
   LARGE_WINDOWS,
   RESULT_CASE,
   BENCH_OUTCOMES,
+  SHEET_PARTS,
+  SHEET_PARTS_LIVE,
+  sheetPartOutcome,
+  sheetSelection,
+  withChart,
 } from "./fake-ipc-griglia";
 import {
   RICH_DOC,
@@ -121,6 +128,9 @@ import {
   PDF_PROFILES,
   TREE_SCENE,
   TRASH_FULL,
+  HISTORY_EMPTY,
+  VERSIONING_SWITCH,
+  historyRow,
   trashEmptyNode,
   trashWithThree,
   LIVE_DRAWS,
@@ -141,6 +151,9 @@ import {
   command,
   BENCH_COMMANDS,
   NEW_FILE_COMMANDS,
+  IMPORT_COMMANDS,
+  EXPORT_COMMAND_SPEC,
+  keybindingSettings,
   ON_MOBILE,
   FORMAT_COMMANDS,
   SLASH_COMMANDS,
@@ -155,6 +168,9 @@ import {
   CRAFT_SETTINGS,
   WORKBOOK_CHROME,
   DAY_FOLDER,
+  DAILY_SETTINGS,
+  TEMPLATE_FOLDER,
+  TEMPLATE_NOTES,
   PROPERTIES_DISPLAY,
   MATH_SETTINGS,
   GRID_PREFERENCES,
@@ -162,9 +178,12 @@ import {
   MAP_TILE_SETTING,
   PROOF_QUERIES,
   PROOF_SETTINGS,
+  withSubgroups,
   benchTile,
   PROPERTY_TYPES_SETTING,
 } from "./fake-ipc-impostazioni";
+import { IMPORTS } from "./fake-ipc-importazioni";
+import { OUTLINE_INCOMING } from "./fake-ipc-entrata";
 import {
   BUNDLE,
   KNOWN_VAULTS,
@@ -233,7 +252,7 @@ const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResu
   // stessa resa della lettura, come la darebbe il kernel per la carta.
   render_print: (q) => {
     const doc = (q as { doc: string }).doc;
-    const html = printComments(doc, OUTPUT[doc] ?? (doc === LIVE_DOC && LIVE !== null ? plainHtml(LIVE.text, true, true) : plainHtml(CORPUS[doc] ?? "")));
+    const html = printComments(doc, OUTPUT[doc] ?? (doc === LIVE_DOC && LIVE !== null ? (LIVE.print ?? plainHtml(LIVE.text, true, true)) : plainHtml(CORPUS[doc] ?? "")));
     return { kind: "render_print", value: { html, parts: [] } };
   },
   render_embed: (q) => {
@@ -335,15 +354,6 @@ let frontDoc: string | null = null;
 /// contato l'ultima volta, per dirsi vecchie quando è cambiato.
 let frontContext: ViewContext | null = null;
 let statsCounted: string | false | null = null;
-
-/// Chi punta a una nota, nella scenografia: le righe di «In entrata» sotto la
-/// Struttura. Il provider le legge dai backlink dell'indice; il finto non li
-/// tiene, e le dichiara qui per le note che le foto mostrano (per Sintassi di
-/// Fub le stesse dei Collegamenti).
-const OUTLINE_INCOMING: Readonly<Record<string, readonly string[]>> = {
-  "Benvenuto.md": ["Guida/Sintassi di Fub.md", "Progetti/Il banco che vede.md", "Diario/2026-08-19.md"],
-  "Guida/Sintassi di Fub.md": ["Benvenuto.md", "Progetti/Il banco che vede.md"],
-};
 
 type TreeItem = Extract<UiNode, { node: "tree_item" }>;
 
@@ -480,9 +490,27 @@ const TREES: Record<string, UiNode> = {
     ],
   },
   // Le forme sono quelle del provider `history` (fub-features): righe
-  // leggere, e i gesti nell'anteprima della versione scelta, che parte dal
-  // confronto con la nota attuale.
-  history: {
+  // leggere che si aprono (`fub.disclosure`), e i gesti nell'anteprima della
+  // versione scelta, che parte dal confronto con la nota attuale.
+  history: HISTORY_EMPTY === "vuota" ? {
+    node: "empty_state",
+    title: "Nessuna versione.",
+    detail: "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
+    action: null,
+  } : HISTORY_EMPTY === "spenta" ? {
+    node: "stack",
+    dir: "column",
+    gap: 2,
+    children: [
+      {
+        node: "empty_state",
+        title: "Il versioning è spento.",
+        detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
+        action: null,
+      },
+      { node: "button", key: "open_settings", label: "Apri le Impostazioni", intent: "neutral", action: { action: "open_settings", payload: null } },
+    ],
+  } : {
     node: "stack",
     dir: "column",
     gap: 1,
@@ -491,14 +519,14 @@ const TREES: Record<string, UiNode> = {
       {
         node: "list",
         items: [
-          { node: "list_item", key: "0", title: "19 agosto 2026, 09:12", subtitle: "Versione attuale", action: { action: "preview", payload: 0 }, selected: false },
-          { node: "list_item", key: "1", title: "18 agosto 2026, 17:40", subtitle: "+22 byte", action: { action: "preview", payload: 1 }, selected: true },
-          { node: "list_item", key: "2", title: "18 agosto 2026, 11:02", subtitle: "+1.139 byte", action: { action: "preview", payload: 2 }, selected: false },
-          { node: "list_item", key: "3", title: "12 agosto 2026, 11:05", subtitle: "Prima versione · 2.251 byte", action: { action: "preview", payload: 3 }, selected: false },
+          historyRow("0", "19/08/2026 09:12", "Versione attuale", false),
+          historyRow("1", "18/08/2026 17:40", "+22 byte", true),
+          historyRow("2", "18/08/2026 11:02", "+1.139 byte", false),
+          historyRow("3", "12/08/2026 11:05", "Prima versione · 2.251 byte", false),
         ],
       },
       {
-        node: "section", title: "Versione del 18 agosto 2026, 17:40", collapsed: false, key: "preview:1", children: [
+        node: "section", title: "Versione del 18/08/2026 17:40", collapsed: false, key: "preview:1", children: [
           { node: "stack", dir: "row", gap: 4, children: [
             { node: "button", label: "Ripristina", intent: "primary", action: { action: "restore", payload: 1 } },
             { node: "button", label: "Mostra il testo", intent: "neutral", action: { action: "show_text", payload: 1 } },
@@ -518,14 +546,30 @@ const TREES: Record<string, UiNode> = {
       },
     ],
   },
+  // La forma di `fub_features::tags` (`list_body`): ogni riga è la voce e la
+  // sua spunta per la scelta multipla, col nome «Seleziona #tag».
   tags: {
     node: "list",
     items: TAG.map((t) => ({
-      node: "list_item" as const,
-      title: `#${t.name}`,
-      subtitle: `${t.count} note`,
-      action: { action: "filter", payload: t.name },
-      selected: t.name === "tema",
+      node: "stack" as const,
+      dir: "row" as const,
+      gap: 1,
+      children: [
+        {
+          node: "list_item" as const,
+          title: `#${t.name}`,
+          subtitle: `${t.count} note`,
+          action: { action: "filter", payload: t.name },
+          selected: t.name === "tema",
+        },
+        {
+          node: "checkbox" as const,
+          field: `select:${t.name}`,
+          label: `Seleziona #${t.name}`,
+          value: t.name === "tema",
+          action: { action: "select", payload: { tag: t.name } },
+        },
+      ],
     })),
   },
   trash: TRASH_FULL ? trashWithThree() : {
@@ -619,6 +663,27 @@ const TREES: Record<string, UiNode> = {
 // La porta.
 // ---------------------------------------------------------------------------
 
+/// I comandi che il kernel finto dichiara.
+const BENCH_DECLARED: CommandSpec[] = [
+  // Con `?formatbar=1&slash=1` ci sono tutti e due, come nell'host vero
+  // (il giro sul banco, `bench/giro/scrivere.mjs`, e «+ Inserisci» della
+  // barra): le voci della barra restano nel loro ordine, ma una che c'è
+  // anche nel «/» è quella del «/», che porta anche la superficie `slash`;
+  // le altre voci del «/» vengono dopo, senza ripetere gli id. Da soli,
+  // ognuno dà ciò che dava.
+  ...BENCH_COMMANDS,
+  ...NEW_FILE_COMMANDS,
+  ...IMPORT_COMMANDS,
+  ...(ON_MOBILE ? FORMAT_COMMANDS.map((format) => SLASH_COMMANDS.find((slash) => slash.id === format.id) ?? format) : []),
+  ...(ON_MOBILE ? SLASH_COMMANDS.filter((slash) => !FORMAT_COMMANDS.some((format) => format.id === slash.id)) : SLASH_COMMANDS),
+  // Il PDF annotato ha «Annota», il comando della feature `draw`.
+  ...(PDF_SCENE === "annotato" ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
+  // Con le Basi accese c'è `base.view.add`, e il «/» offre «Base».
+  ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
+  // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
+  ...(EXPORT_MENU ? [EXPORT_COMMAND_SPEC] : []),
+];
+
 const options: Options = {
   file: TREE !== null ? TREE.files : NEW_VAULT ? {} : {
     ...CORPUS,
@@ -634,6 +699,7 @@ const options: Options = {
     ...(PDF_SCENE === null ? {} : pdfSceneFiles(PDF_SCENE)),
     ...(TREE_SCENE === null ? {} : treeSceneFiles()),
     ...(BASE === null ? {} : BASE.files),
+    ...TEMPLATE_NOTES,
   },
   resources: TREE !== null || NEW_VAULT ? {} : {
     ...RESOURCES,
@@ -646,25 +712,8 @@ const options: Options = {
   },
   root: ROOT,
   view: VIEWS,
-  commands: [
-    // Con `?formatbar=1&slash=1` ci sono tutti e due, come nell'host vero
-    // (il giro sul banco, `bench/giro/scrivere.mjs`, e «+ Inserisci» della
-    // barra): le voci della barra restano nel loro ordine, ma una che c'è
-    // anche nel «/» è quella del «/», che porta anche la superficie `slash`;
-    // le altre voci del «/» vengono dopo, senza ripetere gli id. Da soli,
-    // ognuno dà ciò che dava.
-    ...BENCH_COMMANDS,
-    ...NEW_FILE_COMMANDS,
-    ...(ON_MOBILE ? FORMAT_COMMANDS.map((format) => SLASH_COMMANDS.find((slash) => slash.id === format.id) ?? format) : []),
-    ...(ON_MOBILE ? SLASH_COMMANDS.filter((slash) => !FORMAT_COMMANDS.some((format) => format.id === slash.id)) : SLASH_COMMANDS),
-    // Il PDF annotato ha «Annota», il comando della feature `draw`.
-    ...(PDF_SCENE === "annotato" ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
-    // Con le Basi accese c'è `base.view.add`, e il «/» offre «Base».
-    ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
-    // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
-    ...(EXPORT_MENU ? [command("export.run", "Export documents", "Run a registered export target", null)] : []),
-  ],
-  settings: [...SETTINGS, ...DAY_FOLDER, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS],
+  commands: BENCH_DECLARED,
+  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -710,6 +759,7 @@ const options: Options = {
   // dall'host vero (vault di prova con «Studio»), le stesse dei test. Una
   // scelta che lo scenario non ha la porta la rifiuta, come nei test.
   // `?componenti=solo-note` parte da un altro stato registrato.
+  ...(IMPORTS.length === 0 ? {} : { imports: IMPORTS }),
   components: COMPONENTS_START === "motore-spento" ? COMPONENT_SCENARIO_MOTORE_SPENTO : COMPONENT_SCENARIO,
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),
@@ -1045,6 +1095,8 @@ function treeOf(view: string): UiNode | undefined {
     if (tree.node !== "stack") return inShellLanguage(tree);
     return { ...tree, children: tree.children.map((child) => (child.node === "tree" ? child : inShellLanguage(child))) };
   }
+  // La view del calendario esiste solo nelle scene che la chiedono (`calendario=1`, `ispettore=pieno`).
+  if (view === "calendar") return calendarTree();
   const tree = TREES[view];
   return tree && inShellLanguage(tree);
 }
@@ -1120,69 +1172,6 @@ async function timedQuery(q: IndexQuery, answer: () => Promise<IndexResult>): Pr
   return result;
 }
 
-/// Il grafico della cartella del banco nelle scene dei grafici (T54,
-/// `live=grafici`): la cartella generata non ne ha, e il finto lo aggiunge
-/// alle finestre che toccano le sue celle. Il disegno è quello che
-/// `fub-format-xlsx` dà per l'istogramma «Vendite» di
-/// `tests/objects.rs` (GridCraft, `chart_svg`), copiato com'è.
-const CHART_ID = 1;
-const CHART_RANGE = "A1:E14";
-const CHART_SCENE = params.get("live") === "grafici";
-const CHART_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="280" viewBox="0 0 320 280" font-family="Helvetica,Arial,sans-serif" style=""><rect x="0" y="0" width="320" height="280" fill="#ffffff" stroke="#d9d9d9" stroke-width="1"/><text x="160" y="20.92" font-size="14" text-anchor="middle" fill="#595959">Vendite</text><text x="17" y="256.55" font-size="9" text-anchor="end" fill="#595959">0</text><text x="17" y="220.73" font-size="9" text-anchor="end" fill="#595959">1</text><text x="17" y="184.92" font-size="9" text-anchor="end" fill="#595959">2</text><text x="17" y="149.1" font-size="9" text-anchor="end" fill="#595959">3</text><text x="17" y="113.28" font-size="9" text-anchor="end" fill="#595959">4</text><text x="17" y="77.47" font-size="9" text-anchor="end" fill="#595959">5</text><text x="17" y="41.65" font-size="9" text-anchor="end" fill="#595959">6</text><polyline points="21,253.4 306,253.4" fill="none" stroke="#bfbfbf" stroke-width="0.75"/><text x="68.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">1</text><text x="163.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">2</text><text x="258.5" y="263.42" font-size="9" text-anchor="middle" fill="#595959">3</text><rect x="49.5" y="145.95" width="38" height="107.45" fill="#156082"/><rect x="144.5" y="74.32" width="38" height="179.08" fill="#156082"/><rect x="239.5" y="181.77" width="38" height="71.63" fill="#156082"/></svg>';
-/// La finestra col grafico, se tocca le sue celle (A1:E14: il finto dà solo
-/// le finestre che partono da A1, e il grafico sta lì).
-function withChart<W extends { sheet: string; row_start: number; column_start: number; rows: unknown[]; columns: unknown[]; objects: unknown[] }>(window: W): W {
-  if (!CHART_SCENE || window.sheet !== "s1") return window;
-  const touches = window.row_start <= 13 && window.rows.length > 0
-    && window.column_start <= 4 && window.columns.length > 0;
-  if (!touches) return window;
-  const chart = {
-    kind: "chart", id: CHART_ID, row: 0, column: 0, dx: 0, dy: 0, width: 320, height: 280,
-    alt: "Vendite", svg: CHART_SVG, media: null, shape: null, missing: null,
-  };
-  return { ...window, objects: [...window.objects, chart] };
-}
-
-/// Le parti che le schede di foglio della nota chiedono (`fub.part`, T43),
-/// solo nella Live delle schede vive (`live=schede-vive`) e nella battuta con
-/// le schede (`live=battuta-schede-<n>`), e le celle dei valori nel testo (T53,
-/// `live=valori-cella` e `live=battuta-valori-100`) e negli estratti (T49,
-/// `live=estratti`): la risposta che
-/// `fub-format-xlsx/src/parts.rs` darebbe per la cartella del banco, che non
-/// ricalcola e non scrive. Una parte sconosciuta è persa, con le parti che la
-/// cartella ha.
-const SHEET_PARTS_CASES = new Set(["schede-vive", "valori-cella", "battuta-valori-100", "grafici", "estratti"]);
-const SHEET_PARTS_LIVE = params.get("live") ?? "";
-const SHEET_PARTS: Readonly<Record<string, unknown>> | null = SHEET_PARTS_CASES.has(SHEET_PARTS_LIVE) || SHEET_PARTS_LIVE.startsWith("battuta-schede-")
-  ? {
-      "": { found: true, kind: "active", sheet: "s1", range: "A1:F6" },
-      "Conti!A1:C4": { found: true, kind: "range", sheet: "s1", range: "A1:C4" },
-      // L'estratto che «Estrai» scrive dalle celle scelte (T49, `live=estratti`).
-      // (Il finto dà solo le finestre che partono da A1: l'estratto ci parte.)
-      "Conti!A1:B2": { found: true, kind: "range", sheet: "s1", range: "A1:B2" },
-      // Le celle dei valori nel testo: 800, -120, 680, 50.00%, la cella
-      // vuota D2 e l'errore #DIV/0! di C4.
-      ...Object.fromEntries(["B2", "B3", "B4", "C2", "D2", "C4"]
-        .map((cell) => [`Conti!${cell}`, { found: true, kind: "range", sheet: "s1", range: cell }])),
-      // Il grafico «Vendite» (T54, `live=grafici`): le celle che copre e il
-      // suo id nel file.
-      Vendite: { found: true, kind: "chart", sheet: "s1", range: CHART_RANGE, chart: CHART_ID },
-    }
-  : null;
-const SHEET_PARTS_LOST = {
-  found: false,
-  parts: XLSX_GRID.session.sheets.map((sheet) => ({ kind: "sheet", name: sheet.name })),
-};
-/// `selection.set` della griglia che si apre scrivendo (la scheda porta la
-/// selezione alla prima cella della parte): il provider la sposta e basta.
-function sheetSelection(params: string): { sheet: string; selection: string; active: string } {
-  const { range = "A1" } = JSON.parse(params || "{}") as { range?: string };
-  const bang = range.lastIndexOf("!");
-  const name = bang < 0 ? null : range.slice(0, bang).replace(/^'|'$/g, "").replaceAll("''", "'");
-  const sheet = BENCH_SESSION.sheets.find((each) => each.name === name)?.id ?? BENCH_SESSION.active;
-  const at = range.slice(bang + 1);
-  return { sheet, selection: at, active: at.split(":")[0]! };
-}
 /// Il finto dà a ogni apertura la stessa sessione (`i1`): con più schede
 /// della stessa cartella, quella che chiude (la parte persa) chiuderebbe
 /// anche le altre. Come l'host, qui ogni apertura ha la sua istanza; sotto,
@@ -1192,22 +1181,6 @@ const sheetOpenCount = new Map<string, number>();
 let sheetOpens = 0;
 function sheetInstance(instance: string): string {
   return sheetInstances.get(instance) ?? instance;
-}
-function sheetPartOutcome(text: string | null, selection = { sheet: BENCH_SESSION.active, selection: "A1", active: "A1" }) {
-  return {
-    commit: {
-      revision: BENCH_SESSION.revision,
-      edit: { from: 0, to: 0, deleted: "", inserted: "" },
-      invalidation: { kind: "cells", cells: [] },
-    },
-    sheets: BENCH_SESSION.sheets,
-    hidden: BENCH_SESSION.hidden,
-    selection,
-    result: text === null ? null : JSON.stringify(SHEET_PARTS?.[text] ?? SHEET_PARTS_LOST),
-    dialog: null,
-    commands: BENCH_SESSION.commands,
-    book: BENCH_SESSION.book,
-  };
 }
 
 /// La cartella delle schede vive (`live=schede-vive`) tiene le celle scritte
@@ -1464,6 +1437,11 @@ export const api: typeof host.module.api = {
     // distrugge le sue tre voci, che le foto conoscono.
     if (view === "trash" && TRASH_FULL && (action === "empty" || action === "cancel" || action === "empty_confirm")) {
       return { kind: "replace" as const, root: trashWithThree(action === "empty") };
+    }
+    // «Apri le Impostazioni» della Cronologia spenta: lo stesso intento del
+    // provider `history`.
+    if (view === "history" && action === "open_settings") {
+      return { kind: "custom" as const, ns: "fub.settings.open", payload: { key: "versioning.enabled" } };
     }
     const tree = treeOf(view);
     if (!tree) return behind.viewAction(view, instance, params, action, payload, fields);

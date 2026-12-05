@@ -11,8 +11,8 @@
 // disegnato su ogni foglio (`pageListOf`) e lo manda a `pdf.write_pages`, che
 // accoda il lavoro del core.
 //
-// `pageListOf` è la strada che lo spazio potrà usare per «Esporta»: dai fogli
-// impaginati all'elenco delle pagine del core.
+// `pageListOf` (`page-list.ts`) è la stessa strada che usa «Esporta» dello
+// spazio (`save.ts`): dai fogli impaginati all'elenco delle pagine del core.
 //
 // Il modulo si carica all'avvio, per la presenza: l'impaginazione e i suoi
 // pezzi (la resa per la stampa, i fogli, i diagrammi) si caricano solo alla
@@ -77,6 +77,9 @@ export interface HeadlessDeps {
   readonly properties?: (doc: string) => Promise<readonly { readonly key: string; readonly value: unknown }[]>;
   /// Se il valore di `tipo` nomina un tipo di Fub, come allo spazio.
   readonly namesNoteType?: NamesNoteType;
+  /// Se un a capo singolo resta un'interruzione («Interruzioni di riga
+  /// rigorose» spente), letto a ogni richiesta come allo spazio.
+  readonly keepLineBreaks?: () => Promise<boolean>;
   readonly title: (doc: string) => string;
   readonly invoke: (command: string, args: Record<string, unknown>, mode: InvokeMode) => Promise<CommandOutcome>;
   /// Si iscrive agli eventi `custom` del core; torna lo smontaggio.

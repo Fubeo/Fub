@@ -53,6 +53,7 @@ import {
 } from "./craft";
 import COMPONENTS_SCENARIO from "../__fixtures__/components-scenario.json";
 import type { ThemeFolderFake } from "./fake-themes";
+import type { FakeImportJob } from "./fake-import";
 
 /// Le risposte dell'host vero per la pagina «Componenti», registrate da
 /// `crates/fub-app/tests/ts_mirror_app.rs` (`UPDATE_MIRROR=1`) su un vault
@@ -309,6 +310,9 @@ export interface Options {
   /// accetta i target `draw.*`. Spenta come nel kernel di default: un `.svg`
   /// resta un file senza formato, testo con l'anteprima accanto.
   draw?: boolean;
+  /// Le importazioni del pacchetto degli importer (`fake-import.ts`): date,
+  /// ci sono i comandi `import.*` con le forme dell'host vero; senza, no.
+  imports?: readonly FakeImportJob[];
   /** Explicit OS save simulation. Unconfigured fake cannot create files. */
   saveArtifact?: (suggestedName: string, mediaType: string, bytes: readonly number[]) => Promise<SaveArtifactOutcome>;
   /// Chi serve le tessere della vista Mappa da un sito che la riga

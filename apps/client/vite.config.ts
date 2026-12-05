@@ -57,8 +57,9 @@ const NOT_AT_STARTUP: readonly { readonly what: string; readonly chunk?: RegExp;
 /// I chunk che la resa delle note (`markdown-render`) e il renderer delle
 /// viste (`ui-views`) possono importare: i runtime e le grammatiche sotto di
 /// loro, i chunk condivisi che Rollup nomina da un loro modulo (`icons`,
-/// `strings`, `menu`; `pop-enter` è quello del moto, delle figure e dei
-/// suggerimenti, che prende il nome dall'entrata dei pannelli) e loro due.
+/// `strings`; `pop-enter` è quello del moto, delle figure e dei
+/// suggerimenti, che prende il nome dall'entrata dei pannelli), i menu (`menu`,
+/// con la sua regola) e loro due.
 const UNDER_THE_RENDER: ReadonlySet<string> = new Set([
   "editor-runtime",
   "markdown-grammar",
@@ -374,11 +375,19 @@ export default defineConfig({
           // Il sanificatore del CSS dei temi, con PostCSS: lo usano il caricatore
           // dei temi e gli snippet, non l'editor dei documenti. Cambia col
           // vocabolario della pelle, e da solo non pesa sul chunk dei documenti.
+          // Le frasi con le parti in codice (`ui/prose.ts`), senza import:
+          // le usano le Impostazioni, la palette, il lanciatore e la
+          // ricerca. In un chunk suo, chiuso verso il basso, non lega le
+          // Impostazioni alla ricerca in un ciclo (`build/chunk-cycles.mjs`).
+          if (/\/src\/ui\/prose\.ts$/.test(id)) return "prose";
           if (/\/src\/ui\/sanitize-css\.ts$|\/node_modules\/(postcss|nanoid|picocolors|source-map-js)\//.test(id)) return "css-sanitizer";
           // Il foglio di calcolo: il motore della griglia, la cartella, la
           // pittura delle celle e i suoi oggetti. Cambia col foglio, non con
           // la shell; la barra multifunzione e le finestre restano differite.
-          if (/\/src\/editors\/grid\/[^/]+\.ts$/.test(id)) return "grid-editor";
+          // L'elenco delle funzioni conosciute lo legge solo `funzioni.ts`:
+          // sta con lui, altrimenti dà il nome al chunk della barra e il
+          // ciclo noto «formula ↔ grid-editor» torna con un nome nuovo.
+          if (/\/src\/editors\/grid\/([^/]+\.ts|funzioni\.generated\.json)$/.test(id)) return "grid-editor";
           // La Tabella: tasti, selezione, comandi, appunti, cornice e moto
           // delle tabelle, comuni alle note, ai documenti e ai fogli. Cambia
           // coi gesti delle tabelle, non con l'editor che la monta, e da sola
@@ -392,6 +401,13 @@ export default defineConfig({
           // pagina del motore: senza la regola finivano nel chunk condiviso
           // della shell, oltre la soglia.
           if (/\/src\/panels\/((settings[^/]*|components-page|about|vault-rename)\.ts|settings-motore\.generated\.json)$/.test(id)) return "settings-panel";
+          // I campi dei moduli del kit (`kit/form.ts` con il campo di testo, il
+          // campo numerico e le quantità che legge): li usano le impostazioni
+          // del motore, le finestre dei disegni e i dialoghi. Nel chunk
+          // condiviso della shell legavano le impostazioni a quel chunk, che
+          // le importa, in un ciclo. Chiusi verso il basso: importano solo
+          // l'accessibilità, le icone, la vita degli ascoltatori e l'IME.
+          if (/\/src\/kit\/(form|field|number-field|quantity)\.ts$/.test(id)) return "form-kit";
           // Scrittura, il nucleo del testo ricco, con ProseMirror: la usano
           // i documenti e il testo dei disegni, che la carica dopo il
           // montaggio. Da sola non pesa sul primo disegno e resta in cache
@@ -554,12 +570,21 @@ export default defineConfig({
           }
           // Il renderer delle viste dichiarative (`UiNode`) con il suo
           // riconciliatore, i `ns` che sa disegnare e i piccoli aiuti che
-          // importa: la specie di un file, i tipi dei trascinamenti, i tasti
+          // importa: la specie di un file, le caselle delle scelte
+          // (`node-tick`), i tipi dei trascinamenti, i tasti
           // delle linguette, le icone delle pagine, il confronto dei payload
           // (`kit/json-equal`, che usa anche l'editor ricco). Lo montano la
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
           // viste, non con l'editor. Chiuso verso il basso come la resa.
-          if (/\/src\/ui\/(node|format-kind|drag-types|custom|tab-keys|date-field)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
+          // I menu (`ui/menu.ts` con la sua entrata, le note, le voci tenute,
+          // il segno della pagina e le righe, i riquadri e le etichette del
+          // kit che dispone): li aprono la shell, i pannelli e le viste. Senza
+          // regola Rollup li metteva in un chunk condiviso che nominava dal
+          // primo modulo, e il nome cambiava quando ci finiva altro (le modalità
+          // dell'editor di testo, la voce che si apre): la guardia delle viste
+          // e della resa, che lo ammette per nome, non lo riconosceva più.
+          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
+          if (/\/src\/ui\/(node|node-tick|format-kind|drag-types|custom|tab-keys|date-field|disclosure)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
           // Lo montano la shell e la Live; cambia coi diagrammi, non con
@@ -603,6 +628,13 @@ export default defineConfig({
           // chunk condiviso della shell (`search`) sotto il budget. Chiuso
           // verso il basso: nessuno dei moduli che importa sta in `search`.
           if (/\/src\/editors\/text\/profiles\/markdown\/blocks\/motion\.ts$/.test(id)) return "block-motion";
+          // Le frasi dei rapporti d'importazione e d'esportazione, nelle due
+          // lingue (`ui/transfer-notes.ts` col catalogo generato): le leggono
+          // solo il pannello delle attività e i dialoghi dei trasferimenti.
+          // Cambiano coi rapporti di Rust, non con la shell, e da sole tengono
+          // il chunk condiviso sotto il budget. Chiuse verso il basso: leggono
+          // solo le parole dell'interfaccia (`strings`).
+          if (/\/src\/ui\/transfer-notes(\.ts|\.generated\.json)$/.test(id)) return "transfer-notes";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi
           // dei componenti, le preferenze della lavagna, la conferma col suo

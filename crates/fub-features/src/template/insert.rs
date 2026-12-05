@@ -174,7 +174,7 @@ pub(super) fn insert_template(
     let tpl = DocId::new(with_extension(host, template)?);
     let (doc, at) = insert_target(args, host)?;
     let merge_props = args.flag(MERGE, true);
-    let grezzo = host.read_document(&tpl)?;
+    let grezzo = read_template(host, &tpl)?;
     let ctx = context(host)?;
     let expanded = expand_full(&grezzo, &file_name(&doc), &ctx, host)?;
     // Il frontmatter si separa solo se il formato del template lo legge:
@@ -184,6 +184,9 @@ pub(super) fn insert_template(
     } else {
         (Vec::new(), expanded)
     };
+    // Il segno di modello resta nel modello: nella nota che lo riceve non
+    // arriva (vedi `marks`).
+    let props = unmarked_properties(host, props);
     let missing = if merge_props && !props.is_empty() {
         missing_properties(host, &doc, &props)?
     } else {

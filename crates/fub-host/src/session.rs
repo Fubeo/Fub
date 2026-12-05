@@ -843,6 +843,9 @@ fn linked_folder(machine: &MachineSettings) -> Option<camino::Utf8PathBuf> {
 mod opening_publication_tests;
 
 #[cfg(test)]
+mod recent_open_tests;
+
+#[cfg(test)]
 mod side_data_lock_tests;
 
 #[cfg(test)]

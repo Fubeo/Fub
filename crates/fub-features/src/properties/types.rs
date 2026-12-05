@@ -609,6 +609,9 @@ mod tests {
         assert_eq!(typed["type"]["revision"], revision);
         assert_eq!(get(&mut host, "libro")["state"], "typed");
         assert_eq!(get(&mut host, "")["state"], "untyped");
+        // UX-1801: un testo che non nomina nessun tipo è una proprietà
+        // qualunque, non un tipo che manca.
+        assert_eq!(get(&mut host, "fornitore")["state"], "untyped");
         let missing = get(&mut host, "[[Tipi/Quadro]]");
         assert_eq!(
             missing,

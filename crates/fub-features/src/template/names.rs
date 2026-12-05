@@ -10,16 +10,38 @@ pub(super) fn folder_arg(raw: Option<&str>) -> Result<Option<String>, PluginErro
         .transpose()
 }
 
-/// La cartella delle giornaliere decisa nelle impostazioni, o il default. Una
-/// parola illeggibile nel file vale il default — come `date_formats` del
-/// kernel — invece di rendere il vault illeggibile.
+/// La cartella delle giornaliere decisa nelle impostazioni, o quella di serie
+/// ([`fub_abi::rules::folders::daily`]): il diario che il vault ha già, se no
+/// il nome nella lingua di chi legge. Una parola illeggibile nel file vale il
+/// di serie — come `date_formats` del kernel — invece di rendere il vault
+/// illeggibile.
 pub(super) fn daily_folder(host: &dyn ReadApi) -> String {
-    match host.setting(DAILY_FOLDER_KEY) {
-        Ok(fub_abi::settings::SettingValue::Text(s)) => {
-            valid_folder(&s).unwrap_or_else(|_| FOLDER_DAILY.into())
-        }
-        _ => FOLDER_DAILY.into(),
-    }
+    let written = match host.setting(DAILY_FOLDER_KEY) {
+        Ok(fub_abi::settings::SettingValue::Text(s)) => valid_folder(&s).unwrap_or_default(),
+        _ => String::new(),
+    };
+    let locale = host.user_locale();
+    fub_abi::rules::folders::daily(&written, locale.language_base(), |folder| {
+        has_notes(host, folder)
+    })
+}
+
+/// La cartella contiene almeno una nota, a qualunque profondità? Lo dice
+/// l'anagrafe del vault (ciò che c'è sul disco, anche prima dell'indice), con
+/// una pagina di una voce sola. Una domanda che fallisce vale «no»: il di
+/// serie ricade sul nome nella lingua.
+fn has_notes(host: &dyn ReadApi, folder: &str) -> bool {
+    matches!(
+        host.query_index(IndexQuery::Entries {
+            of_kind: Some(fub_abi::traits::EntryKind::Document),
+            within: Some(fub_abi::traits::FolderScope {
+                path: folder.to_string(),
+                descendants: true,
+            }),
+            page: Some(fub_abi::traits::Page::new(0, 1)),
+        }),
+        Ok(IndexResult::Entries(found)) if !found.items.is_empty()
+    )
 }
 
 pub(super) fn daily_format(host: &dyn ReadApi) -> String {
@@ -31,17 +53,32 @@ pub(super) fn daily_format(host: &dyn ReadApi) -> String {
     }
 }
 
+/// Il modello della giornaliera: quello scelto, o `Daily` nella cartella dei
+/// modelli. Vuoto vuol dire «quello della cartella dei modelli», così chi
+/// sposta la cartella dei modelli non deve ricordarsi di spostare anche questo.
 pub(super) fn daily_template(host: &dyn HostApi) -> String {
     match host.setting(DAILY_TEMPLATE_KEY) {
+        Ok(fub_abi::settings::SettingValue::Text(s)) if !s.trim().is_empty() => {
+            s.trim().to_string()
+        }
+        _ => format!("{}/{DAILY_TEMPLATE_NAME}", templates_folder(host)),
+    }
+}
+
+/// La cartella dei modelli decisa nelle impostazioni, nella forma della regola
+/// comune delle cartelle (`rules::folders::normalized`: gli slash ai capi non
+/// contano). Vuota o illeggibile vale quella di serie: la radice come cartella
+/// dei modelli farebbe di ogni nota un modello. Una cartella che non c'è non è
+/// un errore: non ha modelli, e il campo del modello resta libero.
+pub(super) fn templates_folder(host: &dyn ReadApi) -> String {
+    match host.setting(TEMPLATES_FOLDER_KEY) {
         Ok(fub_abi::settings::SettingValue::Text(s)) => {
-            let s = s.trim();
-            if s.is_empty() {
-                DAILY_TEMPLATE.into()
-            } else {
-                s.to_string()
+            match fub_abi::rules::folders::normalized(s.trim()).trim() {
+                "" => TEMPLATES_FOLDER_DEFAULT.into(),
+                folder => folder.to_string(),
             }
         }
-        _ => DAILY_TEMPLATE.into(),
+        _ => TEMPLATES_FOLDER_DEFAULT.into(),
     }
 }
 
@@ -69,6 +106,15 @@ pub(super) fn unique(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string);
+    // Il modello si legge anche per l'anteprima: uno che manca si dice prima
+    // di «Applica».
+    let grezzo = match &template {
+        Some(tpl) => Some(read_template(
+            host,
+            &DocId::new(with_extension(host, tpl)?),
+        )?),
+        None => None,
+    };
     if mode.is_dry_run() {
         let id = unique_name(args, host)?;
         return Ok(plan(
@@ -77,20 +123,25 @@ pub(super) fn unique(
         ));
     }
     let id = unique_name(args, host)?;
-    let body = match template {
-        Some(tpl) => {
-            let grezzo = host.read_document(&DocId::new(with_extension(host, &tpl)?))?;
+    let body = match grezzo {
+        Some(grezzo) => {
             let ctx = context(host)?;
             expand_full(&grezzo, &file_name(&id), &ctx, host)?
         }
         None => String::new(),
     };
     host.create_document(&id, &body)?;
+    let failed = if template.is_some() {
+        strip_marks(host, &id)
+    } else {
+        Vec::new()
+    };
     Ok(created(
         Text::message(D_UNIQUE, vec![Arg::text(A_DOC, id.as_str())]),
         Text::message(U_UNIQUE, vec![Arg::text(A_DOC, id.as_str())]),
         id,
-    ))
+    )
+    .partially(super::create::unmark_partial(failed)))
 }
 
 /// La chiave del nome di una nota unica senza nome né prefisso, nella lingua

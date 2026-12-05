@@ -1,7 +1,7 @@
 // L'esploratore: copiare, incollare, creare, rinominare, spostare e cestinare note e cartelle.
 import { revealSidePanel } from "../ui/side-panels";
 import { settings } from "../host/query";
-import { COMMANDS } from "../host/contract";
+import { COMMANDS, type CommandOutcome } from "../host/contract";
 import { saveActiveSpace, saveExpanded, state } from "../state/store";
 import {
   createFolder,
@@ -20,17 +20,19 @@ import { writeClipboardText } from "../platform/clipboard";
 import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
-import { addBookmark, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
+import { newEntryPlace } from "../state/new-place";
+import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
 import {
   flushPendingSave,
   renameKeepingBuffer,
   type RenameResult,
 } from "../state/document-session";
-import { placedTitle, renamedPath as renamedPagePath } from "../state/page-rename";
+import { keptExtension, placedTitle, renamedPath as renamedPagePath } from "../state/page-rename";
 import { errorText } from "../host/errors";
 import { FOLDER_PAGE_STEM, isFolderPage, nameFault, normalizedName } from "../rules/mirrored";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
+import { setTooltip } from "../ui/tooltip";
 import { nameFaultText } from "../ui/name-fault";
 import { composingKey } from "../kit/ime";
 import {
@@ -55,6 +57,15 @@ export let copied: { vault: string | undefined; id: string }[] = [];
 export function pickedOr(id: string): string[] {
   const picked = selection?.paths() ?? [];
   return picked.includes(id) ? picked : [id];
+}
+
+/// Il modulo di «Nuova cartella» della palette (`folder.create`): il campo
+/// dell'albero, nella cartella dove nasce un file nuovo
+/// (`state/new-place.ts`). Un `path` già scritto dice cartella e nome.
+export function folderForm(prefill: Readonly<Record<string, string>>): void {
+  const path = (prefill.path ?? "").split("/").filter((part) => part.trim() !== "").join("/");
+  if (path === "") startNewFolder(newEntryPlace());
+  else startNewFolder(parentPath(path), path.slice(path.lastIndexOf("/") + 1));
 }
 
 export function parentPath(path: string): string {
@@ -100,7 +111,7 @@ export async function duplicateEntry(id: string): Promise<void> {
 /// l'aggiunta non parte da una memoria vuota.
 export async function bookmarkEntry(target: BookmarkTarget, path: string): Promise<void> {
   await loadBookmarks();
-  const title = path.split("/").filter(Boolean).pop() ?? path;
+  const title = bookmarkTitle(path);
   if (addBookmark(title, target)) notify(t("bookmarks.saved"), "info");
   else notify(t("bookmarks.save_failed"), "guasto");
 }
@@ -142,7 +153,12 @@ export async function newNote(folder: string | null = state.activeSpace): Promis
 /// recinto, nomi riservati e collisioni hanno un giudice solo, e il rifiuto
 /// arriva come errore tipizzato da mostrare. Il campo resta finché il comando
 /// non risponde, così un secondo Invio non parte due volte.
-export function startNewFolder(parent: string): void {
+///
+/// È anche il modulo di `folder.create` per la palette (`folderForm`): un
+/// nome in un campo è un passo solo, senza l'anteprima di un comando che
+/// tocca il vault, perché una cartella vuota nuova non cambia niente che ci
+/// sia già.
+export function startNewFolder(parent: string, name = ""): void {
   // Il campo vive nell'albero: con il pannello chiuso, o su Cerca, finirebbe
   // in una lista nascosta e resterebbe appeso (il menu File lo apre da ovunque).
   revealSidePanel("sidebar");
@@ -151,6 +167,7 @@ export function startNewFolder(parent: string): void {
   field.className = "new-folder";
   field.setAttribute("aria-label", t("explorer.new_folder"));
   field.placeholder = t("explorer.new_folder");
+  field.value = name;
   const holder = parent ? entry(parent)?.querySelector(":scope > .tree-row") : null;
   // La voce dell'albero da cui è partito il gesto, se il fuoco era lì.
   const active = document.activeElement;
@@ -245,6 +262,29 @@ export function renamedPath(from: string, newName: string, folder = false): stri
   return renamedPagePath(from, newName);
 }
 
+let extensionCount = 0;
+
+/// L'estensione non si scrive nel campo della rinomina: la rinomina la tiene
+/// (`renamedPath`), e il campo lo dice con un suffisso fisso accanto, fuori dal
+/// testo (UX-3804). Una cartella e la pagina di una cartella, che rinomina la
+/// cartella, non ne hanno. Torna l'id del suffisso, che descrive il campo, o
+/// `null` se non c'è.
+export function showKeptExtension(input: HTMLInputElement, id: string, folder: boolean): string | null {
+  const ext = folder || isFolderPage(id) ? "" : keptExtension(id);
+  if (ext === "") return null;
+  const suffix = document.createElement("span");
+  suffix.className = "tree-rename-ext";
+  suffix.id = `rinomina-estensione-${++extensionCount}`;
+  suffix.textContent = ext;
+  const hint = t("explorer.rename_extension", { ext });
+  // Il suggerimento della shell, non un `title` nativo (`native-title.test.ts`).
+  setTooltip(suffix, hint);
+  suffix.setAttribute("aria-label", hint);
+  input.after(suffix);
+  input.setAttribute("aria-describedby", suffix.id);
+  return suffix.id;
+}
+
 /// Il campo del nome sulla riga di una cartella (F2, contestuale): `false` se la
 /// riga non c'è.
 export function renameFolderRow(path: string): boolean {
@@ -288,7 +328,7 @@ async function moveFolder(from: string, to: string): Promise<string | null> {
   try {
     const outcome = await renameFolder(from, to);
     followFolder(from, to);
-    notify(outcome.notify ?? t("explorer.folder_moved", { folder: from, to }), "info", undoGesture(outcome.undo !== null));
+    notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }));
   } catch (e) {
     return t("explorer.folder_move_failed", { folder: from, to, reason: errorText(e) });
   } finally {
@@ -328,13 +368,25 @@ function followFolder(from: string, to: string): void {
   }
 }
 
-/// Il gesto «Annulla» accanto all'esito di un'operazione sulle cartelle.
-function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
+/// L'esito di uno spostamento nell'albero, di una nota come di una cartella:
+/// la frase del kernel (o `fallback`, se non ne ha una) e «Annulla» quando il
+/// kernel sa disfarlo. Un percorso solo, perché lo stesso gesto risponda allo
+/// stesso modo qualunque cosa si sposti (UX-045).
+export function notifyMoved(outcome: CommandOutcome | undefined, fallback: string): void {
+  notify(outcome?.notify ?? fallback, "info", undoGesture(outcome !== undefined && outcome.undo !== null));
+}
+
+/// Il gesto «Annulla» accanto all'esito di un'operazione sulle note, sulle
+/// cartelle o su molte note. Come ogni gesto che sposta file, mette prima in
+/// salvo il testo scritto nel frattempo: il kernel, rimettendo a posto,
+/// riscrive i link entranti, e un buffer sporco li ricoprirebbe (`ensureSaved`).
+export function undoGesture(undoable: boolean): { label: string; run: () => void } | undefined {
   if (!undoable) return undefined;
   return {
     label: t("app.undo"),
-    run: () => void undoLastOperation().catch((error: unknown) =>
-      notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
+    run: () => void ensureSaved()
+      .then((blocked) => blocked ? undefined : undoLastOperation())
+      .catch((error: unknown) => notify(t("trash.undo_failed", { reason: errorText(error) }), "guasto")),
   };
 }
 

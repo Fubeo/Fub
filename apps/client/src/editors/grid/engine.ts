@@ -85,6 +85,8 @@ import {
   WrittenCell,
 } from "./engine-parts";
 import { mixMethods } from "../core/mix-methods";
+import { NameBox } from "./name-box";
+import { GO_TO_COMMAND } from "./go-to";
 import { objectsMethods, type ObjectsMethods } from "./engine-objects";
 import { sheetsMethods, type SheetsMethods } from "./engine-sheets";
 import { sessionMethods, type SessionMethods } from "./engine-session";
@@ -179,6 +181,8 @@ export class GridEngine {
   /// L'altezza del testo andato a capo, letta per la larghezza `width`.
   _editorHeight: { readonly width: number; readonly height: number } | null = null;
   readonly _notice: HTMLElement;
+  /// La casella del nome della cella attiva, a sinistra della formula.
+  readonly _nameBox: NameBox;
   readonly _ribbonHost: HTMLElement;
   readonly _sheetBar: HTMLElement;
   readonly _formulaEditor: TextEngine;
@@ -424,12 +428,15 @@ export class GridEngine {
 
     const formula = document.createElement("div");
     formula.className = "grid-formula-bar";
-    const name = document.createElement("span");
-    name.className = "grid-cell-name";
-    name.setAttribute("aria-hidden", "true");
+    // La casella del nome: mostra la cella attiva, e ci si scrive per andare
+    // altrove con la regola di Ctrl+G (`name-box.ts`).
+    this._nameBox = new NameBox({
+      go: (params) => this.run(GO_TO_COMMAND, params),
+      back: () => this.focus(),
+    }, this._abort.signal);
     this._formulaHost = document.createElement("div");
     this._formulaHost.className = "grid-formula-editor";
-    formula.append(name, this._formulaHost);
+    formula.append(this._nameBox.input, this._nameBox.error, this._formulaHost);
 
     this._viewport = document.createElement("div");
     this._viewport.className = "grid-viewport";
@@ -500,6 +507,7 @@ export class GridEngine {
     this._stopLanguage = onLanguage(() => {
       this._cellEpoch += 1;
       this._viewport.setAttribute("aria-label", t("grid.surface"));
+      this._nameBox.relabel();
       this._decimal = decimalSeparator(resolvedLanguage());
       this._showNotice();
       this._sheetBar.querySelector(".kit-tabs")?.setAttribute("aria-label", t("grid.workbook.sheets"));

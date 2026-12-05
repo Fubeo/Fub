@@ -2,17 +2,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { markdownUnder } from "./doc-files.mjs";
 
-export function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : [full];
-  });
-}
-
+/// I documenti di `docs/`, contati come le guardie li leggono: senza le
+/// cartelle nascoste, come i dati di un vault in `docs/.fub/` (P-35, #509).
 export function countMarkdown(dir = path.join(process.cwd(), "docs")) {
-  return walk(dir).filter((file) => file.endsWith(".md")).length;
+  return markdownUnder(dir).length;
 }
 
 export function countWorkspaceCrates(cargo = path.join(process.cwd(), "Cargo.toml")) {

@@ -6,6 +6,7 @@ import type { DocumentUpdate } from "../core/text-operation";
 import type { SurfaceMode, SurfaceMountContext } from "../core/registry";
 import { parseFilter, type FilterDef } from "./filter";
 import { parseOrder, parseSort, propertyName, readOnlyColumn, type SortEntry } from "./sort";
+import { linkedFromKey, linkedFromLabel } from "./linked-from";
 // Il registro dei tipi del vault (`properties.types`) si legge come lo legge
 // la testata delle note: una regola sola per tipi, opzioni e gruppi.
 import { declaredType, OPTION_GROUPS, optionsOf, type PropertyOption, type PropertyTypes } from "../text/profiles/markdown/page/properties/kind";
@@ -228,6 +229,16 @@ export async function listBaseViews(deps: BaseSurfaceDeps, source: string): Prom
     : names.map(() => null);
   return { names, types };
 }
+/// Il nome delle colonne «Collegata da» (`linked_from.<chiave>`) che il file
+/// non nomina: un nome scritto nel file vince. È un getter, così segue la
+/// lingua dell'interfaccia senza rileggere il piano.
+function withLinkedFromLabels(labels: Record<string, string>, keys: readonly string[]): Record<string, string> {
+  for (const column of keys) {
+    const key = linkedFromKey(column);
+    if (key !== null && !(column in labels)) Object.defineProperty(labels, column, { enumerable: true, get: () => linkedFromLabel(key) });
+  }
+  return labels;
+}
 export async function planBaseView(deps: BaseSurfaceDeps, source: string, view: string | null): Promise<BasePlan> {
   const raw = await baseQuery(deps, { version: 1, op: "plan", source, view });
   if (typeof raw.view !== "string") throw new Error("base: piano senza vista");
@@ -262,12 +273,13 @@ export async function planBaseView(deps: BaseSurfaceDeps, source: string, view: 
     map = { lat_key: m.lat_key, lon_key: m.lon_key, label_key: m.label_key as string | null, color_key: m.color_key as string | null, provider, raw: { ...m } };
   }
   if (raw.view_type === "map" && !map) throw new Error("base: vista mappa senza coordinate");
+  const sort = parseSort(raw.sort), order = parseOrder(raw.order), group = optionalKey("group");
   return {
-    view: raw.view, viewType: raw.view_type as BaseViewKind, columns, columnLabels: columnLabels as Record<string, string>, requiredProps,
-    allProperties: raw.all_properties, group: optionalKey("group"), limit: limit as number | null, map, createDefaults,
+    view: raw.view, viewType: raw.view_type as BaseViewKind, columns, columnLabels: withLinkedFromLabels(columnLabels as Record<string, string>, [...columns, ...order, ...sort.map((entry) => entry.key), ...(group === null ? [] : [group])]), requiredProps,
+    allProperties: raw.all_properties, group, limit: limit as number | null, map, createDefaults,
     // Un host che non la dice (prima di IMP-717) vale come un filtro senza cartella.
     createFolder: raw.create_folder === undefined ? null : optionalKey("create_folder"),
-    filters: parseFilter(raw.filters), sort: parseSort(raw.sort), order: parseOrder(raw.order), summaries: parseSummaries(raw.summaries),
+    filters: parseFilter(raw.filters), sort, order, summaries: parseSummaries(raw.summaries),
     // Un host che non le dice (prima di T16) vale come una vista senza.
     dateKey: raw.date_key === undefined ? null : optionalKey("date_key"),
     startKey: raw.start_key === undefined ? null : optionalKey("start_key"),
@@ -342,7 +354,8 @@ export function newNoteFolder(plan: BasePlan | null, documentId: string): string
 /// portare a due note. Le domande si raggruppano per (cartella della riga,
 /// pagina), che dà la stessa risposta, e le note trovate si leggono in una
 /// domanda sola, con le proprietà che il piano chiede. Un link rotto non si
-/// manda. Niente da fare se la vista non ha riepiloghi di Relazione.
+/// manda. Niente da fare se la vista non ha riepiloghi di Relazione né
+/// colonne «Collegata da» (`linked_from.<chiave>`).
 export async function linkedNotes(deps: BaseSurfaceDeps, plan: Pick<BasePlan, "relations" | "linkedProps">, rows: readonly BaseRowInput[], signal?: AbortSignal): Promise<BaseLinkedNote[]> {
   if (plan.relations.length === 0) return [];
   const pages = new Map<string, { key: string; folder: string; target: LinkTarget; from: string }>();

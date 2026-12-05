@@ -35,6 +35,13 @@ pub(super) const SCOPE_TOO_LARGE: &str = "scope_too_large";
 /// da rileggere, e il testo letto in tutto (vedi `exact`).
 pub(super) const SCAN_TOO_MANY: &str = "scan_too_many";
 pub(super) const SCAN_TOO_LARGE: &str = "scan_too_large";
+/// I due tetti di lunghezza della domanda, che diventa un'espressione regolare:
+/// il testo con le maiuscole esatte e l'espressione scritta (256 byte). La
+/// terza chiave è l'espressione che non si compila: `{reason}` è la frase della
+/// libreria, come per i fallimenti di libreria.
+pub(super) const EXACT_TOO_LONG: &str = "exact_too_long";
+pub(super) const REGEX_TOO_LONG: &str = "regex_too_long";
+pub(super) const REGEX_INVALID: &str = "regex_invalid";
 /// Il predicato di `comment:` non porta un `TextQuery`.
 pub(super) const COMMENT_QUERY_SHAPE: &str = "comment_query_shape";
 /// I nomi degli argomenti.
@@ -214,6 +221,20 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Le maiuscole esatte e le espressioni regolari leggono al \
                  massimo 8 MiB di testo: cerca anche una parola intera più rara.",
             )
+            .with(
+                EXACT_TOO_LONG,
+                "Il testo è troppo lungo per le maiuscole esatte (al massimo \
+                 256 byte): accorcialo o togli le maiuscole esatte.",
+            )
+            .with(
+                REGEX_TOO_LONG,
+                "L'espressione regolare è troppo lunga (al massimo 256 byte): \
+                 accorciala.",
+            )
+            .with(
+                REGEX_INVALID,
+                "L'espressione regolare non è valida: {reason}",
+            )
             .with(S_GROUP, "Ricerca")
             .with(S_NAME, "Peso del nome della nota")
             .with(
@@ -294,6 +315,20 @@ pub fn catalog() -> Vec<StringCatalog> {
                 SCAN_TOO_MANY,
                 "Exact case and regular expressions reread 2048 notes at most, \
                  and here there would be more: also look for a rarer whole word.",
+            )
+            .with(
+                EXACT_TOO_LONG,
+                "The text is too long for exact case (256 bytes at most): \
+                 shorten it or turn exact case off.",
+            )
+            .with(
+                REGEX_TOO_LONG,
+                "The regular expression is too long (256 bytes at most): \
+                 shorten it.",
+            )
+            .with(
+                REGEX_INVALID,
+                "The regular expression is not valid: {reason}",
             )
             .with(
                 SCAN_TOO_LARGE,

@@ -20,7 +20,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(REMOVE_LABEL, "Rimuovi")
             .with(E_EMPTY_KEY, "Manca il nome della proprietà.")
             .with(AND_NO_NOTES, "Nessuna nota su cui scrivere la proprietà.")
-            .with(E_YAML, "Non ho potuto scrivere le proprietà: {reason}")
+            .with(E_YAML, "Non ho potuto scrivere le proprietà della nota: {reason}")
             .with(P_SET, "Proprietà «{key}» in {doc}")
             .with(P_REMOVE, "Tolta «{key}» da {doc}")
             .with(P_REMOVE_MISSING, "«{key}» non c'era in {doc}")
@@ -41,7 +41,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.set.title", "Imposta proprietà")
             .with(
                 "note.property.set.desc",
-                "Scrive una proprietà della nota.",
+                "Scrive una proprietà della nota, aggiungendola se non c'è.",
             )
             .with("note.property.set.doc.title", "Nota")
             .with(
@@ -247,7 +247,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(REMOVE_LABEL, "Remove")
             .with(E_EMPTY_KEY, "The property needs a name.")
             .with(AND_NO_NOTES, "No note to write the property on.")
-            .with(E_YAML, "Could not write the frontmatter: {reason}")
+            .with(E_YAML, "Could not write the note's properties: {reason}")
             .with(P_SET, "Property «{key}» in {doc}")
             .with(P_REMOVE, "Removed «{key}» from {doc}")
             .with(P_REMOVE_MISSING, "«{key}» was not in {doc}")
@@ -268,7 +268,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.set.title", "Set property")
             .with(
                 "note.property.set.desc",
-                "Writes a frontmatter key of the note.",
+                "Writes a property of the note, adding it if missing.",
             )
             .with("note.property.set.doc.title", "Note")
             .with(
@@ -285,7 +285,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.remove.title", "Remove property")
             .with(
                 "note.property.remove.desc",
-                "Removes a key from the note's frontmatter.",
+                "Removes a property from the note.",
             )
             .with("note.property.remove.doc.title", "Note")
             .with(
@@ -402,7 +402,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.properties.clear.title", "Clear note properties")
             .with(
                 "note.properties.clear.desc",
-                "Remove the note's whole frontmatter, with a preview and undo.",
+                "Removes all the note's properties, with a preview and undo.",
             )
             .with("note.properties.clear.doc.title", "Note")
             .with(
@@ -429,7 +429,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.type.set.type.title", "Type")
             .with(
                 "note.type.set.type.desc",
-                "The type: a link like [[Tipi/Libro]], a path or a name.",
+                "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
             )
             .with("note.type.set.expected_revision.title", "Note revision")
             .with(
@@ -449,7 +449,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.type.get.type.title", "Type")
             .with(
                 "note.type.get.type.desc",
-                "The type: a link like [[Tipi/Libro]], a path or a name.",
+                "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
             ),
     ]));
     // I nomi dei tipi, e l'esito del comando che ne dichiara uno: l'argomento

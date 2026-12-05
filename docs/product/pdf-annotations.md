@@ -47,6 +47,13 @@ WebView che non sa disegnare nel worker lo scopre una volta: fino al riavvio
 gli altri PDF non aprono il worker. Chiuso il PDF, il worker si chiude subito,
 anche a metà apertura, e una pagina arrivata tardi si butta.
 
+Del cambio di pagina, nel thread principale resta la consegna dell'immagine
+pronta al compositor di WebKit, qualche millisecondo per una pagina grande.
+Le altre strade provate in WebKitGTK 2.54 non costano meno: il canvas dato
+al worker con `transferControlToOffscreen` (che c'è), `drawImage` su un
+canvas 2d, la pagina a strisce una per fotogramma o un'immagine più piccola
+([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md)).
+
 Il worker costa memoria: tiene una sua copia dei byte e un secondo pdf.js che
 li analizza, da due a due volte e mezza il file in più (126 MB diventano 451
 MB invece di 180). Per questo un PDF oltre 64 MiB non apre il worker e si
@@ -95,7 +102,11 @@ Con la feature `draw` dell'host il visore dei PDF ha il pulsante «Annota»,
 in fondo alla sua barra; la palette offre lo stesso comando, «Annota il PDF»
 (`pdf.annotate`). La prima volta il comando crea `X.pdf.fubann` accanto a
 `X.pdf` e lo apre; dopo lo apre soltanto. Il PDF non si scrive mai: le
-annotazioni stanno nel loro file, che segue il PDF quando cambia nome. Senza
+annotazioni stanno nel loro file. Rinominare o spostare il PDF dall'app
+riscrive il `fub:annotates` del file, che continua a nominarlo; il file non
+cambia nome, e il visore del PDF col nome nuovo cerca `Nuovo.pdf.fubann`.
+Cestinare il PDF lascia il file com'è. Nell'albero il file sta dietro il suo
+PDF ([Explorer e cartelle](explorer-and-folders.md#albero-dei-file)). Senza
 la feature il pulsante non c'è. Il pulsante segue l'elenco dei comandi anche
 dopo che il visore si è aperto: una scheda ripristinata all'avvio, montata
 prima che l'elenco arrivi, lo prende appena arriva, con l'interruttore delle
@@ -183,7 +194,13 @@ l'etichetta e il corpo, e il conto degli altri segni. Le note che stanno fuori
 dalle pagine hanno una sezione a parte. Senza annotazioni l'elenco dice
 «Ancora nessuna annotazione.».
 
-Su uno schermo stretto l'elenco va sotto la pagina.
+L'elenco occupa al più un terzo del foglio (fra 14 e 22 rem) e la pagina
+prende il resto: quando l'elenco compare o se ne va, la pagina si reinquadra
+nello spazio che le resta, così si vede tutta. In un foglio stretto, sotto i
+40 rem (conta il foglio, non la finestra: due fogli affiancati sono stretti
+anche in una finestra larga), accanto non c'è posto per tutti e due e la
+pagina non si leggerebbe più: l'elenco va sotto la pagina, alto al più due
+quinti, e la pagina tiene tutta la larghezza.
 
 ## Quando il PDF cambia o manca
 

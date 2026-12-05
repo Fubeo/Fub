@@ -34,7 +34,7 @@ volta. Lo decide la tela (`engine.ts`); il renderer risponde con `enter`,
   fuori da un link aggiunge la scheda alla scelta, o la toglie, come
   Maiuscolo; Ctrl con uno spostamento sposta la lavagna, come prima. Un
   pulsante della vista («Apri») risponde a un clic anche fuori. Il clic che sceglie, o che cade su un filo o nel vuoto, riporta il fuoco sulla lavagna quando era fuori (un pulsante della colonna o della riga): Canc e Ctrl+Z valgono subito (IMP-040). Col fuoco rimasto su un pulsante fuori dalla vista (la colonna, la riga, la barra della scelta, il navigatore) `canvas.undo` e `canvas.redo` valgono lo stesso; un campo di testo (un `input` che scrive, un `textarea`, un testo modificabile) tiene il suo Ctrl+Z (IMP-6300). Una scheda tolta col fuoco lo lascia alla vista.
-- **Spostare.** Dalla testata sempre; dal corpo finché la scheda non è attiva né in scrittura e il gesto non parte da un controllo del contenuto; un gruppo anche dall'etichetta. Il clic che segue il rilascio non entra (IMP-041). Il corpo prende il puntatore solo oltre 3 px: un clic fermo, o il suo doppio clic, arriva alla scheda, e il doppio clic su una scheda di testo la apre per scrivere (IMP-053), col cursore sotto il punto del clic se cade sul testo dell'editor, se no in fondo (IMP-3808: `CardTextEditor.focusAtPoint`, che la porta fa con `caretAt` della superficie). L'aggancio vale al rilascio ([La griglia e le guide](canvas-view.md#la-griglia-e-le-guide)).
+- **Spostare.** Dalla testata sempre; dal corpo finché la scheda non è attiva né in scrittura e il gesto non parte da un controllo del contenuto; un gruppo anche dall'etichetta. Il clic che segue il rilascio non entra (IMP-041). Il corpo prende il puntatore solo oltre 3 px: un clic fermo, o il suo doppio clic, arriva alla scheda, e il doppio clic su una scheda di testo la apre per scrivere (IMP-053), col cursore sotto il punto del clic se cade sul testo dell'editor, se no in fondo (IMP-3808: `CardTextEditor.focusAtPoint`, che la porta fa con `caretAt` della superficie). Il doppio clic nel vuoto fa nascere una scheda di testo in scrittura a ogni zoom: `_beginCardEdit` rifà il livello di dettaglio prima del fuoco, così la scheda col campo aperto non è mai da lontano né a blocchi (IMP-714). Dopo un doppio clic che non apre un campo (un filo, un controllo, la sola lettura) le lettere senza Ctrl, Alt o Meta non sono tasti degli strumenti per 1,5 s dall'ultima (`LOST_TYPING_MS`): non fanno niente e la barra mostra `canvas.typed_nowhere`; il pointerdown seguente toglie la finestra, e Canc, Esc e le frecce restano tasti. L'aggancio vale al rilascio ([La griglia e le guide](canvas-view.md#la-griglia-e-le-guide)).
 - **Entrare.** Un clic dentro una scheda che era già la sola scelta, Invio
   con una scheda scelta che non è di testo, o il doppio clic su una nota, un
   documento o un foglio chiamano `enter()`. Una scheda ferma prima si
@@ -144,16 +144,14 @@ tela chiede alla vista `edit()` prima di `enter()`; la nota
 
 ## Scrivere in una scheda di testo
 
-- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480
-  px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da
-  sola. Ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
+- **Cresce**, nel Live e nel campo semplice: si allarga col testo fino a 480 px, poi va a capo e cresce in altezza (griglia di 8 px); non si restringe da sola. Ridimensionata a mano da quando la lavagna è aperta, solo in altezza.
 - **Esc** (se non chiude dei suggerimenti) registra e chiude, e la scheda resta
   scelta; un secondo Esc toglie la scelta.
-- **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga
-  uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra
-  scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.
+- **Ctrl+Invio** registra, chiude e apre in scrittura una scheda di testo larga uguale 24 px sotto (**Ctrl+Maiusc+Invio**: a destra, con un filo); su un'altra scheda, gruppi esclusi, scende sotto di lei al più 20 volte, poi resta sopra.
 - **Una scheda nuova lasciata vuota** (dal Testo, da Ctrl+Invio, da «Aggiungi testo») se ne va uscendo, anche con Esc, coi suoi passi d'annulla; una che c'era già resta.
-- **«Aggiungi testo»** (`canvas.add.text`: la riga delle opzioni, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano).
+- **«Aggiungi testo»** (`canvas.add.text`: la riga delle opzioni, il menu, Ctrl+/) apre la scheda già in scrittura, col fuoco nel testo: dal menu nel punto del clic, se no nel primo posto libero vicino al centro della vista (`free-spot.ts`: anelli di 40 unità, 16 di margine, i gruppi non contano). Lo stesso posto libero lo prendono «Aggiungi file» (`canvas.add.file`) e «Aggiungi collegamento» senza un punto dato (`_addOps`), così più schede aggiunte di fila non si coprono (IMP-722).
+- **Il doppio clic nel vuoto** (e il doppio tocco del dito) fa nascere una scheda di testo di 320×160 col centro nel punto, come in Obsidian, già in scrittura; vicino al bordo rientra tutta nella vista, a 16 px dal bordo; se coprirebbe un'altra scheda va al posto libero più vicino, con la regola di «Aggiungi testo». Con l'angolo nel punto la scheda si allargava tutta in basso a destra e copriva il punto del doppio clic seguente, che allora scriveva in lei (UX-616). Lo strumento Testo e «Aggiungi testo» del menu mettono invece l'angolo in alto a sinistra nel punto.
+- **«Aggiungi gruppo»** (`canvas.add.group`: la riga delle opzioni, Ctrl+/) con delle schede scelte fa ciò che fa Raggruppa: un gruppo attorno a loro, 24 unità di margine per lato, scelto lui, in un passo d'annulla (UX-6302). Senza scelta nasce un gruppo vuoto di 480×320 al posto libero più vicino al centro della vista, così non taglia le schede accanto; dal menu, nel punto del clic.
 - **Solo il testo, e il «/».** Il Live di una scheda si monta `pageless`: niente titolo della pagina, proprietà, icona, copertina né sottopagina (IMP-044). Nel Live di una scheda (di testo o di nota) il «/» apre il menu dei blocchi dell'editor: la superficie si monta `hosted`, il menu offre solo le azioni dell'editor (niente comandi del vault, niente palette con Ctrl+/: agirebbero sulla lavagna, il documento del riquadro) e il pannello galleggia sopra la finestra, posato dal cursore, fuori dalla scheda che lo zoom trasforma e che taglia ai bordi. Esc chiude prima il menu, poi esce dalla scheda.
 - **I tasti della shell.** Un tasto con Ctrl (Cmd) che l'editor non usa sale alla shell, e la tela non ne fa un suo comando: Ctrl+W chiude la linguetta. Restano al campo Invio, Esc e Ctrl+A, C, V, X, Y, Z.
 
@@ -242,10 +240,11 @@ Un comando che scrive ha `op`, le sue [operazioni d'intento](canvas-code.md#le-o
 | `canvas.enter` (col fuoco sulla tela o su una scheda), `canvas.delete` («Togli dalla lavagna») | `Invio`; `Canc`, `Backspace` |
 | `canvas.nudge.<lato>`, `.far`, `.fine` (questo solo col fuoco sulla tela o su una scheda) | frecce; `Maiusc`+frecce; `Alt+Maiusc`+frecce |
 | `canvas.group` (Raggruppa), `canvas.bring_front`, `canvas.send_back` | `Ctrl+G`; `Ctrl+]`, `Ctrl+[` |
+| `canvas.edit` (scrivi il testo; su un gruppo «Rinomina il gruppo», UX-716), `canvas.open` (apre il file della scheda, UX-718); col fuoco sulla tela o su una scheda | `F2`; `Ctrl+Invio` |
 | `canvas.fit`, `canvas.fit_selection` | `Maiusc+1`, `Ctrl+0`; `Maiusc+2` |
 | `canvas.zoom_in`, `canvas.zoom_out`, `canvas.zoom_reset` | `+`, `Ctrl+=`; `-`, `Ctrl+-`; `0` |
 | `canvas.grid_toggle` (la griglia di questa lavagna), `canvas.bare` (l'interfaccia, [lo spazio di lavoro](canvas-view.md#lo-spazio-di-lavoro)): le mostrano e le nascondono | `Ctrl+'`; `Ctrl+.` |
-| `canvas.add.*`, `canvas.edit`, `canvas.open`, `canvas.open_url`, `canvas.edge.reverse`, `canvas.color.*`, `canvas.align.*`, `canvas.distribute_*`, `canvas.layout.*`, `canvas.copy_code`, `canvas.paste_code` ([la lavagna come codice](canvas-check.md#nella-lavagna)) | nessuno |
+| `canvas.add.*`, `canvas.open_url`, `canvas.edge.reverse`, `canvas.color.*`, `canvas.align.*`, `canvas.distribute_*`, `canvas.layout.*`, `canvas.copy_code`, `canvas.paste_code` ([la lavagna come codice](canvas-check.md#nella-lavagna)) | nessuno |
 | `canvas.open_beside`, `canvas.open_viewer`, `canvas.crop`, `canvas.web_preview`, `canvas.spread_pages` (solo su un PDF), `canvas.connect`, `canvas.trash_file`, `canvas.extract_note`, `canvas.copy_note_text`, `canvas.replace_file` ([convertire](canvas-convert.md)) (il menu della scheda); `canvas.open_beside_here` ([la vista](canvas-view.md#apri-a-lato-per-questo)); `canvas.finger_writes` («Il dito scrive» della colonna, anche in sola lettura) | nessuno (`canvas.connect` anche con `C`, vedi sotto) |
 | `canvas.pen_menu`, `canvas.color_menu`, `canvas.align_menu`, `canvas.tips.none`, `.start`, `.end`, `canvas.text_size.s`, `.m`, `.l`, `.xl`, `canvas.text_align.start`, `.center`, `.end` (la riga delle opzioni) | nessuno |
 
@@ -257,13 +256,12 @@ dello Scrittoio, fuori da una scheda a fuoco); prima vince il segno scritto, poi
 `Ctrl+0`, `CANVAS_DECLARED_SHELL_KEYS`), com'era già. Restano com'erano e
 diversi dalla tabella: `Ctrl+0` mostra tutto, le frecce spostano di 8
 (`Maiusc` 32, `Alt+Maiusc` 1); Tab e `Alt`+frecce muovono il fuoco ([la vista](canvas-view.md#da-tastiera-e-col-lettore-di-schermo)). Come nel disegno, i tasti della lavagna non si cambiano ancora.
-Sulla tastiera italiana le quadre non hanno un tasto loro: `Ctrl+[` si preme
-con `Ctrl+è`, dal posto del tasto; `Ctrl+]` non c'è, perché al suo posto sta
+Sulla tastiera italiana le quadre non hanno un tasto loro: `Ctrl+[` si preme con `Ctrl+è`, dal posto del tasto; `Ctrl+]` non c'è, perché al suo posto sta
 `+` e `Ctrl++` resta lo zoom. Porta davanti si fa dal menu o da `Ctrl+/`. I tasti dello zoom (`+`, `-`, `0`, «Mostra tutto») valgono anche col fuoco su un pulsante della riga, della colonna o del navigatore; in un campo che scrive o in una casella a discesa valgono solo con Ctrl (IMP-040).
 
 ### Il menu della scheda
 
-Il tasto destro su una scheda (non un gruppo, che tiene il suo menu) apre
+Il tasto destro su una scheda (non un gruppo, che tiene il suo menu con «Rinomina il gruppo» in testa) apre
 «Scheda della lavagna»: la testata dice «Scheda di {specie}» col nome (il file,
 l'host della pagina, la prima riga del testo), o «{n} schede». Le voci, tutte
 comandi del catalogo col loro nome e il loro tasto:
@@ -466,16 +464,13 @@ schede scelte:
   nome, «Colori diversi» se non sono uguali, che apre i colori
   `canvas.color.*`), [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni) e Disponi: davanti, dietro, «Allinea e distribuisci» (`canvas.align_menu`, spento con meno di due schede).
 - **Testo:** [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni).
-- **Selezione o Lazo senza schede, Collega:** una riga sul gesto; Collega ha le
+- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
+- **Selezione o Lazo senza schede né fili, Collega:** una riga sul gesto; Collega ha le
   punte del filo (`canvas.tips.*`: nessuna, all'inizio, alla fine, quella di
   serie, `toEnd: "arrow"`), che valgono finché la lavagna resta aperta.
 - **In ogni riga** la Vista (riduci, ingrandisci, mostra tutto); prima, con una scheda attiva, [«Apri a lato» sul punto](canvas-view.md#apri-a-lato-per-questo).
 
-Ogni controllo è un comando del catalogo: il nome e il tasto vengono da lì,
-uno spento si vede col perché (`aria-disabled`) e il clic non fa niente.
-Cambiando riga si chiudono il menu della penna e i menu che la riga ha
-aperto. Quando non c'è posto i controlli vanno in «…», prima la Vista. La
-riga è una `toolbar` con un solo punto di tabulazione e le frecce.
+Ogni controllo, salvo l'etichetta del filo, è un comando del catalogo: il nome e il tasto vengono da lì, uno spento si vede col perché (`aria-disabled`) e il clic non fa niente. Cambiando riga si chiudono il menu della penna e i menu che la riga ha aperto. Quando non c'è posto i controlli vanno in «…», prima la Vista. La riga è una `toolbar` con un solo punto di tabulazione e le frecce.
 
 Mentre si scrive dentro una scheda, chi scrive dà la sua barra con
 `CanvasEngine.setCardOptions(items)` e la riga la mostra al posto delle
@@ -483,8 +478,8 @@ opzioni dello strumento; con `null` torna allo strumento. È il posto della
 barra di formato della nota (T41) e della formula della cella (T42).
 
 La barra di sotto, quella di N4, tiene ciò che non è ancora passato altrove:
-«Scrivi col mouse», aggiungi, duplica, togli, inquadra la selezione, i fili e
-il colore (`#rrggbb`). È la fila del kit: ciò che non ci sta va in «…»
+«Scrivi col mouse», aggiungi, duplica, togli, inquadra la selezione, la scelta
+del filo, le sue estremità, i lati e le punte. È la fila del kit: ciò che non ci sta va in «…»
 («Altri comandi»), gli avvisi per ultimi; un Tab, le frecce, Esc torna su «…».
 
 ## La barra della selezione

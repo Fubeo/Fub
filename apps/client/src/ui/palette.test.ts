@@ -3,6 +3,7 @@ import type { CommandEffect, CommandPlan, CommandSpec, ParamKind, ParamSpec, Vie
 import { t } from "../i18n/strings";
 import {
   argsFromForm,
+  confirmLabel,
   filterCommands,
   fuzzyScore,
   needsPlan,
@@ -97,6 +98,22 @@ describe("scelta del comando", () => {
     // «Grafo» batte «Gestione della ricerca».
     expect(fuzzyScore("grafo", "gr")).toBeLessThan(fuzzyScore("gestione ricerca", "gr")!);
     expect(fuzzyScore("cerca", "zz")).toBeNull();
+  });
+});
+
+describe("il pulsante del modulo di un comando", () => {
+  const local = { writes: true, reach: "document", reversible: true } as const;
+
+  it("dice «Crea» per un comando che fa nascere un file o una cartella", () => {
+    for (const id of ["canvas.create", "document.create", "sheet.create", "drawing.create", "note.create", "folder.create", "note.subpage", "note.from_template"]) {
+      expect(confirmLabel(spec({ id, scope: local })), id).toBe(t("app.create"));
+    }
+    expect(t("app.create")).toBe("Crea");
+  });
+
+  it("dice «Esegui» solo come ripiego, e «Anteprima…» quando il piano va guardato prima", () => {
+    expect(confirmLabel(spec({ scope: local }))).toBe(t("app.run"));
+    expect(confirmLabel(spec({ id: "note.create", scope: { writes: true, reach: "vault", reversible: true } }))).toBe(t("palette.preview"));
   });
 });
 

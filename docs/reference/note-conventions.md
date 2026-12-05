@@ -167,13 +167,15 @@ generi: []
   le relazioni verso un tipo (`Tipi/<Nome>`). Legge anche un link senza
   cartella o il nome in testo semplice (`tipo: Libro`), senza distinguere
   maiuscole e minuscole.
-- `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente`, come in
-  Obsidian). Un valore che non porta a nessun tipo e non nomina la cartella
-  dei tipi (`cliente`, `[[Cliente]]`, un numero, un elenco) è una proprietà
-  come le altre: la nota è senza tipo, nessun avviso, il file resta com'è.
-  Solo un nome col percorso dei tipi (`[[Tipi/Quadro]]`, `Tipi/Quadro`) che
-  non c'è più è un tipo perso, e la nota lo dice. Con i tipi spenti nessuna
-  nota ha un tipo.
+- `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente` in Obsidian,
+  `tipo: fornitore` nell'import da Notion o da un CSV). Un valore che non porta
+  a nessun tipo e non nomina la cartella dei tipi (`cliente`, `[[Cliente]]`, un
+  numero, un elenco) è una proprietà come le altre: la nota è senza tipo,
+  nessun avviso, il file resta com'è. Solo un nome col percorso dei tipi
+  (`"[[Tipi/Quadro]]"`, anche senza virgolette, o `Tipi/Quadro`) che non c'è
+  più è un tipo perso, e la nota lo dice (`note_types::state_of`, in
+  `crates/fub-features/src/note_types.rs`). Con i tipi spenti nessuna nota ha
+  un tipo.
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà
@@ -188,8 +190,9 @@ generi: []
   campo della forma sbagliata) lascia la nota com'è: il pannello delle
   proprietà dice che cosa non va, e i due comandi non scrivono niente.
 - Rinominare o spostare un tipo non aggiorna i `tipo` delle note: i link
-  del frontmatter non sono nel grafo dei link, e la nota dice che il tipo non
-  c'è finché `tipo` non lo nomina di nuovo.
+  del frontmatter non sono nel grafo dei link, e la nota scritta col link
+  dice che il tipo non c'è finché `tipo` non lo nomina di nuovo; quella
+  scritta in testo semplice torna una nota senza tipo.
 
 ## Il promemoria di un compito
 

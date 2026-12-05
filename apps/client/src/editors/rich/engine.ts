@@ -53,7 +53,8 @@ import { richProof } from "./proof";
 import { acrossCells, cellSelectionPlugin } from "./cell-selection";
 import { SHAPE_FREE, tableShapeGuard } from "./table-structure";
 import { GO_TO, lineBoxes, RichMotion, type Rect } from "./rich-motion";
-import { commentPlugin, commentsOf } from "./comments";
+import { commentPlugin, commentsOf, goToComment } from "./comments";
+import { CommentMargin, commentMarginPlugin } from "./margin";
 import { notePlugin } from "./notes";
 import { sectionPlugin } from "./breaks";
 import { setTint, tintPlugin } from "./tints";
@@ -70,6 +71,7 @@ export { mountRichRibbon } from "./ribbon";
 export { mountRichSide } from "./side";
 export { richStatus } from "./status";
 export { richStanding } from "./standing";
+export { followCommentMargin } from "./margin";
 
 export interface RichEngineOptions {
   readonly onChange: (change: EditorChange) => void;
@@ -230,6 +232,9 @@ export class RichEngine {
   /// Ciò che è già sulla pagina ma non ancora nel documento (i tratti della
   /// sessione dell'inchiostro): un passo della storia lo fa entrare prima.
   readonly #pendingEdits = new Set<RichPendingEdit>();
+  /// I commenti a margine della pagina: spenti finché la superficie non li
+  /// accende (`setCommentMargin`).
+  readonly #margin: CommentMargin;
 
   constructor(parent: HTMLElement, options: RichEngineOptions) {
     this.#options = options;
@@ -252,6 +257,7 @@ export class RichEngine {
     });
     parent.append(this.#desk);
     this.#sheets = new SheetDesk(this.#desk, sheets);
+    this.#margin = new CommentMargin({ desk: this.#desk, goTo: (id) => void this.browse(goToComment(id)) });
     this.#view = new EditorView(this.#desk, {
       state: this.#state(richSchema.nodes.doc.create(null, richSchema.nodes.para.create())),
       editable: () => this.editable(),
@@ -334,7 +340,10 @@ export class RichEngine {
       layer: sheets,
       content: () => this.#view.dom,
       scale: () => Number.parseFloat(this.#desk.style.zoom) || 1,
-      measure: () => void this.#sheets.measure(),
+      measure: () => {
+        this.#sheets.measure();
+        this.#margin.draw();
+      },
     });
     this.#sheets.onRedraw((previous) => this.#motion.redraw(previous));
     this.#stopPage = () => {
@@ -353,6 +362,7 @@ export class RichEngine {
       findPlugin,
       revisionPlugin,
       commentPlugin,
+      commentMarginPlugin(this.#margin),
       notePlugin,
       sectionPlugin,
       sheetsPlugin(this.#sheets, (zone) => this.#openRunning(zone.kind, zone.sheet)),
@@ -934,6 +944,12 @@ export class RichEngine {
     if (this.#destroyed) return;
     this.#view.dom.parentElement?.setAttribute("aria-label", this.#options.label());
     this.#view.setProps({});
+    this.#margin.refresh();
+  }
+
+  /// Mostra o nasconde i commenti del file a margine della pagina.
+  setCommentMargin(on: boolean): void {
+    if (!this.#destroyed) this.#margin.setEnabled(on);
   }
 
   focus(): void {
@@ -1133,6 +1149,7 @@ export class RichEngine {
     this.#stopTabFocus();
     this.#motion.destroy();
     this.#sheets.destroy();
+    this.#margin.destroy();
     this.#listeners.clear();
     this.#asks.clear();
     this.#view.destroy();

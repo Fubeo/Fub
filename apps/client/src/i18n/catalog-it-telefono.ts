@@ -75,6 +75,8 @@ export const IT_TELEFONO = {
 "document.print_unavailable": "Stampa non disponibile: {reason}",
 "document.export.title": "Esporta «{doc}»",
 "document.export.placeholder": "Formato",
+"document.export.pdf": "PDF",
+"document.export.pdf.desc": "Le pagine come usciranno, nello spazio «Esporta in PDF»: tema, colori e carta si regolano dal vivo.",
 "document.export.started": "«{doc}» come {what}: quando il file è pronto lo salvi dal centro attività.",
 "document.export.unsaved": "«{doc}» non si è salvato, e l'esportazione userebbe il testo di prima. Riprova quando è salvato.",
 "document.export.failed": "Esportazione non riuscita: {reason}",
@@ -454,7 +456,7 @@ export const IT_TELEFONO = {
 "commands.doc.source.close": "Chiudi la vista sorgente",
 "commands.doc.source.close.desc": "Riporta questa scheda alla superficie del documento, sullo stesso testo.",
 "commands.doc.export": "Esporta…",
-"commands.doc.export.desc": "Esporta il documento in uno dei formati che la sua superficie offre; quando il file è pronto lo salvi dal centro attività, dove scegli.",
+"commands.doc.export.desc": "Chiede il formato, partendo dall'ultimo scelto: il PDF apre lo spazio con le pagine, gli altri file li salvi dal centro attività quando sono pronti.",
 "commands.doc.export_pdf": "Esporta in PDF…",
 "commands.doc.export_pdf.desc": "Apre lo spazio «Esporta in PDF»: le pagine come usciranno, con le regolazioni accanto.",
 "commands.doc.copy_anchor_link": "Copia il link a questo punto",
@@ -735,6 +737,12 @@ export const IT_TELEFONO = {
   "Il tuo testo su {doc} è nella Cronologia, ma il file non si è riletto dal disco: il conflitto resta aperto. Riprova «Usa la versione su disco»: il testo non si salva una seconda volta.",
 "document.conflict.keep_failed":
   "Il tuo testo su {doc} non è entrato nella Cronologia, quindi non è stato scartato: {reason}. Riprova, oppure tieni il tuo testo.",
+// «Usa la versione su disco» toglie anche la bozza: se non si
+// toglie, il testo non si scarta, o alla prossima apertura tornerebbe.
+"document.conflict.draft_failed":
+  "La bozza di {doc} non si è tolta, quindi il tuo testo non è stato scartato: {reason}. Riprova «Usa la versione su disco», oppure tieni il tuo testo.",
+"document.conflict.stale":
+  "Hai scritto in {doc} mentre la scelta si applicava: il conflitto resta aperto con il testo nuovo. Scegli di nuovo.",
 "panes.redraw_failed": "I riquadri non si sono ridisegnati: {reason}",
 "file_only.mode": "Solo come file",
 "file_only.title": "Solo come file",
@@ -766,7 +774,7 @@ export const IT_TELEFONO = {
 "commands.panel.search.desc": "Porta i risultati della ricerca nella barra laterale.",
 "commands.vault.open": "Apri un vault…",
 "commands.vault.open.desc": "Sceglie una cartella e la apre come vault.",
-"commands.palette": "Apri la palette dei comandi",
+"commands.palette": "Esegui un comando",
 "commands.palette.desc": "Cerca fra tutti i comandi e lanciane uno.",
 "palette.empty": "Nessun comando",
 "palette.unavailable": "I comandi del vault non rispondono ({reason}): la palette mostra quelli già noti.",
@@ -794,9 +802,30 @@ export const IT_TELEFONO = {
 "palette.plan_edits": "{doc} — Modifiche: {count}",
 "palette.plan_caption": "Note coinvolte",
 "palette.docs_limited": "Sono i primi {count} documenti: scrivi il nome per cercarne altri nel vault",
+"palette.pick.empty": "Nella cartella «{folder}» non c'è ancora niente: scrivi il nome di una nota che sta altrove.",
+"palette.pick.none": "Nessuna nota di «{folder}» con questo nome: puoi scrivere anche il percorso di una nota che sta altrove.",
+"palette.props.add": "Aggiungi una proprietà",
+"palette.props.name": "nome",
+"palette.props.name_of": "Nome della proprietà",
+"palette.props.value": "valore",
+"palette.props.value_of": "Valore della proprietà",
+"palette.props.remove": "Togli questa proprietà",
+"palette.props.raw": "Scrivile come testo (avanzato)",
+"palette.props.raw_help": "Un oggetto JSON, per esempio {example}. Solo qui un valore può essere un numero o un elenco.",
+"palette.props.example_name": "stato",
+"palette.props.example_value": "da fare",
+"palette.props.no_name": "Il valore «{value}» non ha un nome: scrivi il nome della proprietà, o togli la riga.",
+"palette.props.twice": "La proprietà «{name}» c'è due volte: tienine una.",
+"palette.props.both": "Le proprietà sono sia nelle righe sia nel testo: usa le une o l'altro, non tutti e due.",
 // --- ciò che si dice quando un pezzo non risponde ----------------------
 "panel.render_failed": "Il pannello «{panel}» non si è ridisegnato: {reason}",
-"notice.save_failed": "Non riesco a salvare «{doc}»: quello che hai scritto è ancora qui, ma non è su disco.",
+// Il guasto del salvataggio dice che cosa è successo e che cosa fare
+// (UX-039); il messaggio del sistema sta dietro «Dettagli».
+"notice.save_failed": "Non riesco a salvare «{doc}»: quello che hai scritto è ancora qui, ma non è su disco. Controlla che il disco sia collegato e abbia spazio, poi premi Riprova.",
+"notice.save_denied": "Non posso salvare «{doc}»: il file o la sua cartella non permettono di scrivere. Quello che hai scritto è ancora qui; dai il permesso di scrittura, poi premi Riprova.",
+"notice.save_details": "Dettagli",
+"notice.save_details_title": "Perché «{doc}» non si salva",
+"dialog.details_reason": "In breve: {reason}. Qui sotto c'è il messaggio intero, da copiare se chiedi aiuto.",
 "notice.read_only": "«{doc}» è in sola lettura: aspetta la tua risposta sulla cancellazione.",
 "notice.recovered": "Bozza ritrovata. {detail}",
 "notice.changed_on_disk": "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
@@ -818,7 +847,7 @@ export const IT_TELEFONO = {
 // Il file non ha il permesso di scrittura (PA T59): Fub non lo sovrascrive.
 // Non è un guasto del disco, e la frase dice che cosa fare.
 "document.save_read_only":
-  "«{doc}» è in sola lettura: Fub non lo sovrascrive. Quello che hai scritto resta qui; quando il file si potrà di nuovo scrivere, premi Riprova.",
+  "«{doc}» non è stato salvato: il file o la sua cartella non permettono di scrivere, e Fub non li forza. Quello che hai scritto resta qui; quando si potrà di nuovo scrivere, premi Riprova.",
 // Dice **perché il gesto non è partito**, e nomina il documento appeso: chi
 // legge ha appena chiesto di spostare una nota e deve capire che il rifiuto
 // riguarda un salvataggio, non la rinomina.

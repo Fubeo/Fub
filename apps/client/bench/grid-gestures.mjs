@@ -47,6 +47,7 @@ import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 import { GESTURE_SCENE, SCENE, sceneUrl } from "./scene.mjs";
 import { openStage, openPage, prepareScene, OUTPUT } from "./stage.mjs";
+import { patchesSince, SCRITTURA_INTERA } from "./grid-gestures-scrittura.mjs";
 
 /// I cantieri chiusi: i loro controlli decidono l'esito del banco.
 const ACCESI = new Set(["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10", "Q11", "Q12", "Q13", "Q14", "Q15", "G1", "G2", "G3", "G4", "G5", "G6", "G7"]);
@@ -124,7 +125,7 @@ function readState(page) {
     // lei quale cella è (griglia T4).
     const editorCell = host && !host.hidden && host.dataset.row !== undefined ? host : null;
     return {
-      name: grid?.querySelector(".grid-cell-name")?.textContent ?? null,
+      name: grid?.querySelector(".grid-cell-name")?.value ?? null,
       activeCell: activeCell ? { row: Number(activeCell.dataset.row), column: Number(activeCell.dataset.column) } : null,
       editorOpen: host ? !host.hidden : false,
       editorCell: editorCell ? { row: Number(editorCell.dataset.row), column: Number(editorCell.dataset.column) } : null,
@@ -150,14 +151,6 @@ function countGates(calls) {
   const counts = {};
   for (const call of calls) counts[call.gate] = (counts[call.gate] ?? 0) + 1;
   return counts;
-}
-
-/// Le celle scritte all'host dopo l'indice `from`, come «riga,colonna=after».
-async function patchesSince(page, from) {
-  return page.evaluate((start) => window.bench.calls.slice(start)
-    .filter((call) => call.gate === "applyGridBytes")
-    .flatMap((call) => call.args[1]?.patches ?? [])
-    .map((patch) => `${patch.cell.row.slice(1)},${patch.cell.column.slice(1)}=${patch.after}`), from);
 }
 
 /// Un incolla con gli appunti dati, come lo manda il browser dopo Ctrl+V.
@@ -222,7 +215,7 @@ async function gridSteady(page) {
 async function pick(page, a1) {
   const { x, y } = await centerOf(page, cellSelector(a1));
   await page.mouse.click(x, y);
-  await page.waitForFunction((name) => document.querySelector(".pane.focus .grid-cell-name")?.textContent === name, a1, { timeout: 5_000 })
+  await page.waitForFunction((name) => document.querySelector(".pane.focus .grid-cell-name")?.value === name, a1, { timeout: 5_000 })
     .catch(() => {
       throw new Error(`il clic su ${a1} non l'ha scelta`);
     });
@@ -1912,7 +1905,7 @@ function selectionLook(page) {
     const columns = chosen.map((cell) => Number(cell.dataset.column));
     const a1 = (row, column) => `${String.fromCharCode(65 + column)}${row + 1}`;
     return {
-      name: document.querySelector(".pane.focus .grid-cell-name")?.textContent ?? null,
+      name: document.querySelector(".pane.focus .grid-cell-name")?.value ?? null,
       cells: new Set(chosen).size,
       range: chosen.length ? `${a1(Math.min(...rows), Math.min(...columns))}:${a1(Math.max(...rows), Math.max(...columns))}` : "niente",
       scrollTop: viewport.scrollTop,
@@ -2853,7 +2846,7 @@ async function main() {
     if (!scene) throw new Error(`la scena ${id} non c'è in scene.mjs`);
     return scene;
   };
-  const controls = CONTROLS.filter((c) => !only || only.some((prefix) => c.id.startsWith(prefix)));
+  const controls = [...CONTROLS, ...SCRITTURA_INTERA].filter((c) => !only || only.some((prefix) => c.id.startsWith(prefix)));
   if (controls.length === 0) throw new Error(`nessun controllo per --only=${only?.join(",")}`);
   for (const control of controls) sceneOf(control);
   await rm(SHOTS, { recursive: true, force: true });

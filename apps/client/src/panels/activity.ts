@@ -32,8 +32,8 @@ import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNoti
 import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
 import { onAnyEvent } from "../state/kernel";
 import { $ } from "../ui/dom";
-import { notify, showPanel } from "../ui/notify";
-import type { Tone } from "../ui/notify";
+import { notify, registerDock, showPanel } from "../ui/notify";
+import type { NoticeAction, Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
 import { onLanguage, t } from "../i18n/strings";
 import type { Lifetime } from "../ui/lifetime";
@@ -41,6 +41,7 @@ import { setTooltip } from "../ui/tooltip";
 import { exactTime, relativeTime } from "../ui/when";
 import { drawCountButton } from "../ui/icons";
 import { focusableElements, focusBeforePress } from "../ui/a11y";
+import { transferNoteText } from "../ui/transfer-notes";
 
 /// Una riga del centro attività. È `JobStatus` senza i campi che una riga non
 /// disegna: chi arriva da un evento non conosce né il plugin né l'istante, e
@@ -142,11 +143,77 @@ export function queuedJob(outcome: CommandOutcome): string | null {
 /// L'id arriva con la risposta del comando, e un lavoro veloce può essere già
 /// finito: allora il nome va all'esito che il centro ricorda, che lo diceva
 /// col nome generico. L'avviso già mostrato resta com'era.
-export function nameJob(id: string, name: () => string): void {
+///
+/// `tell`, se c'è, dice la fine del lavoro al posto dell'avviso generico, con
+/// le parole e i gesti di chi l'ha chiesto («PDF salvato in …», «Mostra nella
+/// cartella»).
+export function nameJob(id: string, name: () => string, tell?: JobTeller): void {
   const done = past.some((item) => item.id === id);
   if (done) past = past.map((item) => (item.id === id && item.retell ? { ...item, text: item.retell(name()) } : item));
   else named.set(id, name);
+  if (tell) {
+    // Un lavoro veloce può essere finito prima che chi l'ha accodato ne sapesse
+    // l'id: l'avviso generico è già uscito, quello di chi l'ha chiesto esce
+    // adesso, coi suoi gesti.
+    const ended = done ? endings.get(id) : undefined;
+    const told = ended ? tell(ended) : null;
+    if (told) {
+      past = past.map((item) => (item.id === id ? { text: told.text, tone: told.tone, when: item.when, id } : item));
+      notify(told.text, told.tone, told.actions ?? []);
+    } else if (!done) tellers.set(id, tell);
+  }
   redraw();
+}
+
+/// La fine di un lavoro, come la legge chi l'ha chiesto: riuscito o no, il
+/// motivo in una riga (vuoto se è riuscito) e ciò che il lavoro ha reso.
+export interface JobEnd {
+  readonly ok: boolean;
+  /// Fermato perché lo si è chiesto: né riuscito né fallito.
+  readonly cancelled: boolean;
+  readonly reason: string;
+  readonly value: unknown;
+}
+
+/// L'avviso con cui chi ha chiesto un lavoro ne dice la fine: una frase sua
+/// («PDF salvato in …») e i gesti che servono dopo («Mostra nella cartella»).
+export interface JobNotice {
+  readonly text: string;
+  readonly tone: Tone;
+  readonly actions?: readonly NoticeAction[];
+}
+
+/// Chi dice la fine di un lavoro al posto dell'avviso generico; `null` lascia
+/// quello generico (per esempio un lavoro annullato).
+export type JobTeller = (end: JobEnd) => JobNotice | null;
+
+/// Chi dice la fine dei lavori della shell, per id; si consuma alla fine.
+const tellers = new Map<string, JobTeller>();
+/// Le fini degli ultimi lavori, per chi ne dà il nome dopo (vedi `nameJob`).
+const endings = new Map<string, JobEnd>();
+const ENDINGS_LIMIT = 16;
+
+/// La fine di un lavoro dall'evento `job_done`, o `null` per gli altri eventi.
+export function jobEndOf(notice: KernelNotice): JobEnd | null {
+  if (notice.event.type !== "job_done") return null;
+  const result = notice.event.result as { Ok?: unknown; Err?: unknown } | null;
+  const error = result?.Err;
+  if (error === undefined) return { ok: true, cancelled: false, reason: "", value: result?.Ok ?? null };
+  const cancelled = asPluginError(error)?.kind === "cancelled";
+  return { ok: false, cancelled, reason: cancelled ? "" : describeOutcome(error), value: null };
+}
+
+/// L'avviso di chi ha chiesto il lavoro, se c'è e se dice qualcosa: lo
+/// consuma, e ricorda la fine per chi ne dà il nome dopo.
+function toldOf(notice: KernelNotice): JobNotice | null {
+  const end = jobEndOf(notice);
+  if (!end || notice.event.type !== "job_done") return null;
+  const { id } = notice.event;
+  endings.set(id, end);
+  if (endings.size > ENDINGS_LIMIT) endings.delete(endings.keys().next().value!);
+  const tell = tellers.get(id);
+  tellers.delete(id);
+  return tell ? tell(end) : null;
 }
 
 /// Cosa dire all'utente quando un lavoro finisce, o `null` se non c'è niente da
@@ -358,6 +425,8 @@ export function mountActivity(lifetime: Lifetime): void {
     finished = [];
     past = [];
     named.clear();
+    tellers.clear();
+    endings.clear();
     open = false;
   });
   const activityButton = $("#activity-button");
@@ -383,6 +452,19 @@ export function mountActivity(lifetime: Lifetime): void {
   }
   const panel = document.getElementById("activity-panel");
   if (panel) {
+    // Chi apre le notifiche chiude questo (UX-002): il fuoco torna al bottone
+    // solo se stava qui dentro.
+    lifetime.add(
+      registerDock(panel, () => {
+        if (!open) return;
+        const held = panel.contains(document.activeElement);
+        const back = opener;
+        open = false;
+        opener = null;
+        redraw();
+        if (held && back?.isConnected) back.focus();
+      }),
+    );
     lifetime.listen(panel, "keydown", (e: KeyboardEvent) => {
       // C03: Escape chiude il pannello; nessun trap parallelo — il pannello è un
       // drawer non modale, quindi non intrappola il tab (trapFocus resta alle
@@ -407,10 +489,18 @@ export function mountActivity(lifetime: Lifetime): void {
         finished = [];
         past = [];
       }
-      if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") named.clear();
+      if (eventNotice.event.type === "vault_opened" || eventNotice.event.type === "vault_closed") {
+        named.clear();
+        tellers.clear();
+        endings.clear();
+      }
+      const told = toldOf(eventNotice);
       const resultNotice = noticeOf(eventNotice, jobs);
       if (resultNotice && eventNotice.event.type === "job_done") {
-        past = remember(past, { ...resultNotice, when: Date.now(), id: eventNotice.event.id });
+        // L'esito che chi ha chiesto il lavoro ha detto a parole sue resta così
+        // anche nella memoria del centro: un nome che arriva dopo non lo rifà.
+        const item = told ? { text: told.text, tone: told.tone } : resultNotice;
+        past = remember(past, { ...item, when: Date.now(), id: eventNotice.event.id });
       }
       const result = apply(jobs, eventNotice);
       jobs = result.jobs;
@@ -447,7 +537,8 @@ export function mountActivity(lifetime: Lifetime): void {
       }
       // L'esito di un lavoro lungo è l'unico dei tre eventi del ciclo che l'utente
       // deve **leggere**: gli altri due li racconta la riga.
-      if (resultNotice) notify(resultNotice.text, resultNotice.tone);
+      if (told) notify(told.text, told.tone, told.actions ?? []);
+      else if (resultNotice) notify(resultNotice.text, resultNotice.tone);
     }),
   );
   // La lingua che cambia rifà il pulsante e le righe: il pulsante porta un
@@ -594,7 +685,8 @@ function redraw(): void {
     for (const note of report.notes) {
       const item = document.createElement("li");
       item.className = note.level === "info" ? "muted" : "activity-row";
-      item.textContent = note.level === "info" ? note.message : t(`activity.note.${note.level}`, { message: note.message });
+      const message = transferNoteText(note);
+      item.textContent = note.level === "info" ? message : t(`activity.note.${note.level}`, { message });
       list.append(item);
     }
   }

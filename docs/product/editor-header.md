@@ -129,6 +129,16 @@ cssclasses: [wide, sans]
   La data si legge per esteso nella lingua
   dell'interfaccia; le persone hanno il tondo delle iniziali, le voci di un
   elenco e le etichette sono pastiglie.
+- **«Collegata da».** In fondo alle proprietà, dopo le voci del file, una
+  riga per ogni Relazione con cui altre note legano questa: «Collegata da ·
+  libri» e i nomi di quelle note, fino a venti, poi «e altre N». È di sola
+  lettura anche in Scrittura (niente menu né editor, il file non cambia); il
+  clic su un nome apre la nota. Non conta in «Altre N proprietà»; in
+  `hidden` sta dietro a quel pulsante, in `source` non c'è. Una nota senza
+  proprietà ma legata mostra la sezione. Le righe si aggiornano poco dopo il
+  salvataggio di un'altra nota che cambia le sue Relazioni; finché l'indice
+  non è pronto non ci sono, e tornano quando lo è. La regola è in
+  [I tipi delle proprietà](../reference/property-types.md#collegata-da).
 - **`editor.properties`** decide quanto se ne vede: `visible` (il default) le
   mostra come sopra, `hidden` le mette tutte dietro «Altre N», `source` lascia
   lo YAML sotto il titolo, senza righe. In Lettura vale lo stesso, all'apertura.
@@ -292,7 +302,12 @@ Le scene `testata-*` e `mobile-testata` del banco la fotografano.
   (`setProperty`, `renamePropertyKey`, `moveEntryBefore`), `blocks/page.ts`
   le scrive con un passo d'annullamento e controlla l'impronta
   (`writePropertyChecked`), `surface.ts` legge il registro e cabla «Tipo» e la
-  ricerca delle persone;
+  ricerca delle persone; `page/relation-port.ts` dà alle righe la ricerca, la
+  creazione e l'apertura delle note di una Relazione;
+- «Collegata da»: `apps/client/src/state/relation-linkers.ts` legge e segue
+  le note che legano questa (foglia `fub:property-link`), `page/linkers.ts`
+  tiene l'ultima risposta per la testata, `linkerRow` in
+  `page/properties/row.ts` disegna la riga;
 - `apps/client/src/editors/text/profiles/markdown/page/title-source.ts`:
   quando `title:` dà il titolo (`titleEntry`); `blocks/page.ts` lo scrive
   (`writeTitleInNote`);

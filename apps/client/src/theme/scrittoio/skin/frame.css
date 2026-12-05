@@ -541,10 +541,48 @@
   cursor: default;
 }
 
+/* Il filo fra due gruppi di icone (`panels/rail.ts`): lo stesso filetto dei
+   separatori dei menu (`.m-sep` del prototipo), corto quanto un'icona e con
+   un po' d'aria sopra e sotto, così i gruppi si leggono senza pesare. */
+.rail-sep {
+  flex: none;
+  width: var(--rail-icon);
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+
 .rail-btn-manage {
   font-family: var(--font-ui);
   font-size: var(--text-lg);
   line-height: 1;
+}
+
+/* Dove cadrà l'icona trascinata (UX-047): lo stesso tratto dell'albero —
+   accento, 2 px, dritto da un bordo all'altro (senza raggio, finché dura).
+   Sul pannello scelto il tratto si aggiunge al rilievo del foglietto. */
+.rail-btn.drop-before,
+.rail-btn.drop-after {
+  border-radius: 0;
+}
+.rail-btn.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail-btn.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.rail-btn.drop-before:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 2px 0 var(--accent), var(--shadow-1);
+}
+.rail-btn.drop-after:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 -2px 0 var(--accent), var(--shadow-1);
+}
+/* A cassetto chiuso lo scelto torna a riposo (sotto): il tratto resta. */
+.rail[data-drawer="closed"] .rail-btn.drop-before[aria-pressed="true"] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.rail[data-drawer="closed"] .rail-btn.drop-after[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 /* La tacca del pannello aperto scivola ancora da un'icona all'altra, ma non
@@ -568,6 +606,15 @@
 
   .rail[data-drawer="closed"] .rail-btn[aria-pressed="true"] {
     outline: none;
+  }
+
+  /* Il segno dove cade un'icona era un'ombra: diventa un bordo. */
+  .rail-btn.drop-before {
+    border-top: 2px solid Highlight;
+  }
+
+  .rail-btn.drop-after {
+    border-bottom: 2px solid Highlight;
   }
 }
 
@@ -640,7 +687,8 @@
   background: var(--bg-hover);
 }
 
-.inspector-tab {
+.inspector-tab,
+.inspector-more {
   display: inline-flex;
   min-width: 24px;
   align-items: center;
@@ -655,7 +703,29 @@
   cursor: pointer;
 }
 
-.inspector-tab:hover {
+/* Una scheda non scende sotto il bersaglio minimo (WCAG 2.5.8): quelle che
+   non ci stanno vanno nel menu «altre» (`ui/inspector-tabs.ts`), che è largo
+   quanto una scheda stretta. */
+.inspector-tab {
+  min-width: 24px;
+}
+.inspector-more {
+  flex: none;
+  width: 24px;
+}
+
+/* La riga fra le schede della nota e quelle del vault: un filo nel pozzetto. */
+.inspector-tabs-sep {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-1) 1px;
+  background: var(--border);
+}
+
+.inspector-tab:hover,
+.inspector-more:hover,
+.inspector-more[aria-expanded="true"] {
   background: var(--overlay-hover);
   color: var(--text);
 }

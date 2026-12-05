@@ -7,7 +7,8 @@
 // cui un pannello nuovo non poteva averle senza copiarle.
 
 import { t } from "../i18n/strings";
-import { focusReturnsInto, keepFocusWhereItIs, trapFocus } from "./a11y";
+import { focusReturnsInto, trapFocus } from "./a11y";
+import { dismissOnOutside } from "./menu-dismiss";
 import { icon, iconEl } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { figureLabel, figureValue, PAGE_FIGURES } from "./page-mark";
@@ -239,12 +240,10 @@ const SEARCH_LIMIT = 9;
 /// Il confronto della ricerca: minuscole e senza accenti.
 const fold = (text: string): string => text.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-/// La scorciatoia di una voce come la scrive il menu: la stessa forma della
-/// riga dei suggerimenti e della palette (`readKeys`, «Ctrl Maiusc ↑»,
-/// «Canc»), perché un menu e una palette che scrivono diversa la stessa
-/// scorciatoia sembrano due cose (UX-023).
+/// La scorciatoia di una voce come la scrive il menu: i tasti separati da uno
+/// spazio, coi nomi della lingua («Ctrl Maiusc ↑», «Canc») e Invio col suo
+/// segno (`readKeys`, da `ui/spoken-keys.ts`).
 export const menuKeys = readKeys;
-
 /// Una voce trovata scrivendo e il sottomenu da cui viene.
 interface Row {
   readonly item: MenuItem;
@@ -468,13 +467,6 @@ export function showContextMenu(
   const strip = options.strip ? mountStrip(menu, options, lifetime) : null;
   if (anchor === null) enterAtPoint(menu, root.parts(), entry);
   else enterSurface(menu);
-  // Il primo click fuori chiude, e il ritardo evita che sia questo stesso click
-  // ad attivarlo. Il `once` **non** bastava: se il menu si chiudeva prima —
-  // Escape, o una voce scelta da tastiera — l'ascoltatore non era ancora
-  // registrato, e si registrava un istante dopo su un menu che non c'era più.
-  // Restava lì fino al prossimo click qualunque, che chiudeva un menu inesistente
-  // e, se nel frattempo se n'era aperto un altro, chiudeva quello. Su una vita
-  // già chiusa `ascolta` non fa niente, e il caso non è da ricordarsi: non c'è.
   if (strip !== null) stripTabs(menu, strip, () => root.focusActive(), lifetime);
   // `trapFocus` ripristina il fuoco precedente; quello del menu è una voce sola
   // (roving tabindex), messa qui sotto una volta (ogni `focus()` costa uno
@@ -488,24 +480,12 @@ export function showContextMenu(
     root.field.focus({ preventScroll: true });
   } else if (pointer) root.menu.focus({ preventScroll: true });
   else root.focusActive();
-  // Un click nella barra o in un menu, invece, è un gesto dentro la superficie:
-  // la barra lavora coi suoi controlli, una voce chiude da sé quando agisce, e
-  // quella di un sottomenu lo apre.
-  const outside = (e: MouseEvent): void => {
-    const target = e.target as Element | null;
-    if (target instanceof Element && target.closest(SURFACE)) return;
-    // Il clic che ha dato il fuoco a qualcosa fuori (il testo della nota, un
-    // campo, un altro pulsante) glielo lascia: il menu e i suoi sottomenu non
-    // lo riportano al pulsante che li aveva aperti. Un clic su ciò che non
-    // prende il fuoco lo lascia al `body`, e allora torna al pulsante, come
-    // con Escape o una voce scelta da tastiera.
-    const taker = document.activeElement;
-    if (taker instanceof HTMLElement && taker !== document.body && !taker.closest(SURFACE)) {
-      keepFocusWhereItIs((root) => root.classList.contains("context-menu"));
-    }
-    closeContextMenu();
-  };
-  setTimeout(() => lifetime.listen(document, "click", outside), 0);
+  // Il primo clic fuori chiude (`ui/menu-dismiss.ts`). Un clic nella barra o
+  // in un menu, invece, è un gesto dentro la superficie: la barra lavora coi
+  // suoi controlli, una voce chiude da sé quando agisce, e quella di un
+  // sottomenu lo apre. Gli ascoltatori vivono quanto il menu: su una vita già
+  // chiusa (Escape prima del giro dopo) non si attaccano.
+  dismissOnOutside(lifetime, at instanceof HTMLElement ? at : null, closeContextMenu);
   return {
     update: (next) => {
       if (lifetime.closed) return;
@@ -1621,10 +1601,6 @@ function besideBox(
   ];
   return places.find((place) => place.left >= margin && place.left <= maxLeft && place.top >= margin && place.top <= maxTop) ?? null;
 }
-
-/// Ciò che conta come dentro il menu per un clic: il menu e i suoi sottomenu,
-/// la barra che gli sta accanto, e chi si dichiara suo (`data-menu-keep`).
-const SURFACE = ".context-menu, .context-strip, [data-menu-keep]";
 
 /// Quanto un menu sta staccato dal pulsante che lo apre.
 const ANCHOR_GAP = 4;

@@ -738,15 +738,19 @@ impl Host {
     /// Le bozze non toccano lo stato del workspace, quindi se ne prende la porta
     /// con un prestito condiviso e la si usa dopo averlo lasciato; l'ordine fra
     /// le bozze di un documento lo tiene la coda delle bozze della shell.
+    ///
+    /// `saving` è la revisione che il salvataggio in volo produrrà, quando la
+    /// bozza parte durante un salvataggio (`Draft::saving` del kernel).
     pub fn save_draft(
         &self,
         vault: Option<&str>,
         id: &DocId,
         text: &str,
         base: Option<Revision>,
+        saving: Option<Revision>,
     ) -> Result<(), PluginError> {
         self.draft_port(vault)?
-            .save(id, text, base)
+            .save(id, text, base, saving)
             .map_err(|error| PluginError::Internal(format!("draft not written: {error}").into()))
     }
 

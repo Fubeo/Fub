@@ -178,6 +178,9 @@ sola lettura la pastiglia si vede e non apre il menu. Una colonna che il
 registro non dichiara, o un valore che non è un testo, resta un campo. Il
 codice è `apps/client/src/editors/base/choice-cell.ts`.
 
+Le note che legano la riga con una Relazione sono la colonna di sola lettura
+`linked_from.<chiave>` ([La colonna «Collegata da»](../product/bases-linked-from.md)).
+
 ## Le Relazioni
 
 Una Relazione lega una nota ad altre: il valore è una lista di link,
@@ -246,8 +249,9 @@ Base, Persone sta subito prima della Relazione. Rinominare una persona
 riscrive i suoi link nella proprietà come per ogni Relazione (sotto), e
 «Collegata da» della persona mostra le note che la nominano.
 
-Rinominare o spostare una nota legata (`note.rename`, `folder.rename` per
-le voci di una cartella, e `vault.archive` che la sposta nell'archivio)
+Rinominare o spostare una nota legata (`note.rename`, `note.move` per più
+note in una cartella, `folder.rename` per le voci di una cartella, e
+`vault.archive` che la sposta nell'archivio)
 riscrive anche i link delle proprietà che la
 nominano: un link solo, una lista di link, o un testo che è soltanto un
 `[[…]]`, in qualunque chiave. I link del frontmatter non sono link del
@@ -276,6 +280,24 @@ La relazione inversa di una nota sono le note che la legano con una
 Relazione (`fub_features::properties::linked_from`), e non scrive niente in
 nessuna nota. Contano solo le chiavi dichiarate `relation` o `people`; un link rotto
 non lega; una nota che lega sé stessa compare fra chi la lega.
+
+La testata della nota la mostra in fondo alle proprietà, una riga per
+chiave nell'ordine del registro: «Collegata da · libri» e i nomi delle note,
+al più 20 nell'ordine dell'indice (per id), poi «e altre N» come testo. La
+riga è di sola lettura anche in Scrittura; il clic su un nome apre la nota.
+Non entra in «Altre N proprietà», e nella sezione nascosta (`hidden`) si
+vede quando la si apre. Si chiedono al più 32 chiavi Relazione; le altre
+restano nel pannello Collegamenti. La legge la gemella client
+`apps/client/src/state/relation-linkers.ts` (`relationKeys`,
+`readRelationLinkers`), che fa le stesse domande da `query_index` perché i
+dati passano da lì e non da un comando; le due regole si nominano nei
+commenti e hanno ognuna i suoi test. Si rilegge al segnale `documents`, a
+un `document_changed` di qualunque nota che tocca i link o una chiave
+Relazione (o senza `changes`), a un lotto chiuso e a una nota tolta o
+rinominata, raccolti in 150 ms: mai per battuta, perché quegli eventi
+seguono un salvataggio. Senza indice (all'apertura, durante una scansione)
+la domanda risponde `unserved`: il gruppo resta vuoto, la riga non c'è e
+torna al segnale `documents`.
 
 ### I link nelle proprietà, all'indice
 
@@ -311,7 +333,12 @@ stessa compare, un link rotto no, un payload diverso è `bad_args`. Il costo
 cresce coi link che arrivano ai bersagli, non col vault. È custom e non un
 caso nuovo di `query-predicate` perché da `0.2.0` la WIT non prende casi
 nuovi (ADR 0238), e così la foglia arriva anche ai plugin già compilati.
-«Collegata da» è questa foglia, una domanda per ogni Relazione dichiarata.
+«Collegata da» è questa foglia, una domanda per ogni Relazione dichiarata,
+sia in `fub_features::properties::linked_from` sia nella riga della testata
+(`state/relation-linkers.ts`). La colonna `linked_from.<chiave>` di una Base
+dà la stessa risposta senza la foglia: `derive` rovescia le note legate che
+riceve per i riepiloghi (`fub_features::base::linked`), fra le righe della
+Base; un test confronta le due strade.
 Il pannello Collegamenti la mostra nella sezione «Dalle proprietà»
 (`fub_features::backlinks::property_links`): ogni nota che nomina quella
 aperta in una proprietà, di qualunque chiave, con le chiavi accanto.
@@ -342,7 +369,7 @@ loro formule o i loro riepiloghi: un giro di relazioni si ferma al primo
 livello.
 
 Il calcolo è nel core (`fub.base`). Il `plan` dice in `relations` le
-Relazioni da risolvere e in `linked_props` le proprietà delle note legate da
+Relazioni da risolvere (anche le chiavi delle colonne `linked_from.<chiave>`) e in `linked_props` le proprietà delle note legate da
 chiedere; il `derive` riceve le note legate in `linked`, una per pagina di
 link risolta, `{target, folder, doc, props}`. Un link si risolve dal punto di
 vista della riga che lo scrive: lo stesso `[[Indice]]` o `./nota.md` in due

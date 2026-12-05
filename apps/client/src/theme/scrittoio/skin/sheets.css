@@ -139,6 +139,32 @@
 .tab-entry:has(> .tab[aria-selected="true"])::after {
   opacity: 0;
 }
+/* Dove cadrà la linguetta trascinata (UX-044): lo stesso tratto dell'albero,
+   in piedi — accento, 2 px, dritto da cima a fondo, senza raggio. Lo disegna
+   lo strato del passaggio (`::after`), che sta sopra la sagoma dell'attiva:
+   un'ombra interna sulla voce finirebbe sotto la sagoma, e sull'attiva non si
+   vedrebbe. `.pane-tabs` pesa quanto la regola che spegne lo strato
+   sull'attiva, e viene dopo. */
+.pane-tabs .tab-entry.drop-before::after,
+.pane-tabs .tab-entry.drop-after::after {
+  inset: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--accent), var(--accent)) left top / 2px 100% no-repeat;
+  opacity: 1;
+  transition: none;
+}
+.pane-tabs .tab-entry.drop-after::after {
+  background-position: right top;
+}
+@media (forced-colors: active) {
+  /* Il tratto era uno sfondo: diventa un bordo. */
+  .tab-entry.drop-before {
+    border-left: 2px solid Highlight;
+  }
+  .tab-entry.drop-after {
+    border-right: 2px solid Highlight;
+  }
+}
 
 .tab {
   display: inline-flex;
@@ -366,7 +392,7 @@
 .pane-tabs[data-scrolled="end"] > .tab-new,
 .pane-tabs[data-scrolled="both"] > .tab-new {
   background: var(--bg);
-  box-shadow: calc(-1 * var(--space-4)) 0 var(--space-4) var(--bg), var(--space-2) 0 0 var(--bg);
+  box-shadow: calc(-1 * var(--space-8)) 0 var(--space-8) var(--bg), var(--space-2) 0 0 var(--bg);
 }
 .pane-tabs[data-scrolled="end"] > .tab-new:hover,
 .pane-tabs[data-scrolled="both"] > .tab-new:hover {

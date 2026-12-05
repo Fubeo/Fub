@@ -705,9 +705,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Linguaggio",
-            "Il linguaggio del blocco, come `python` o `rust`.",
+            "Il linguaggio del blocco, come python o rust.",
             "Language",
-            "The language of the block, such as `python` or `rust`.",
+            "The language of the block, such as python or rust.",
         ],
     ),
     (
@@ -716,9 +716,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Tipo",
-            "Il tipo del riquadro, come `tip` o `warning`.",
+            "Il tipo del riquadro, come tip (consiglio) o warning (attenzione).",
             "Type",
-            "The callout type, such as `tip` or `warning`.",
+            "The callout type, such as tip or warning.",
         ],
     ),
     (
@@ -727,9 +727,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Nota",
-            "La nota da collegare, con `#` e una sezione se serve.",
+            "La nota da collegare. Per puntare a una sua sezione, aggiungi # e il titolo della sezione.",
             "Note",
-            "The note to link, with `#` and a section if needed.",
+            "The note to link. To point at one of its sections, add # and the section heading.",
         ],
     ),
     (
@@ -738,9 +738,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Nota",
-            "La nota da incorporare, con `#` e una sezione se serve.",
+            "La nota da incorporare. Per mostrare solo una sua sezione, aggiungi # e il titolo della sezione.",
             "Note",
-            "The note to embed, with `#` and a section if needed.",
+            "The note to embed. To show only one of its sections, add # and the section heading.",
         ],
     ),
     (
@@ -749,9 +749,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Modello",
-            "Il modello Mermaid da cui partire, come `flowchart` o `gantt`.",
+            "Il modello di diagramma da cui partire, come flowchart (flusso) o gantt (calendario dei lavori).",
             "Template",
-            "The Mermaid template to start from, such as `flowchart` or `gantt`.",
+            "The diagram template to start from, such as flowchart or gantt.",
         ],
     ),
     (
@@ -760,9 +760,9 @@ const PARAMS: &[(&str, &str, Kind, [&str; 4])] = &[
         Kind::Text,
         [
             "Giorno",
-            "Il giorno, come `2026-10-30`: il link va alla sua giornaliera.",
+            "Il giorno, scritto come 2026-10-30: il link porta alla sua nota giornaliera.",
             "Day",
-            "The day, such as `2026-10-30`: the link goes to its daily note.",
+            "The day, written like 2026-10-30: the link goes to its daily note.",
         ],
     ),
 ];

@@ -11,8 +11,7 @@
 // Nessun CSS importato qui: la struttura è dell'ingresso che sceglie la shell
 // (`main.ts`, `entrypoints/mobile-main.ts`), perché un altro ingresso ne porta
 // un'altra. Foglio e pelle del tema di serie li monta il caricatore
-// (`theme/loader.ts`) da `mountTheme`, qui sotto — e sono sostituiti, non
-// accatastati.
+// (`theme/loader.ts`) da `mountTheme`, qui sotto: sostituiti, non accatastati.
 import { pickVaultLocation } from "./platform/vault-picker";
 import { api, window as nativeWindow } from "./host/ipc";
 import { resolvedReference, settings } from "./host/query";
@@ -1086,6 +1085,7 @@ async function init(): Promise<Teardown> {
     layer: "global",
     available: () => state.vaultRoot !== "",
     run: () => void newNoteInActiveSpace(),
+    covers: "note.create", // lo stesso gesto del kernel: nella palette resta questo
   });
   registerShellCommand({
     id: "shell.draw.import",

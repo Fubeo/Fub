@@ -60,11 +60,13 @@
 import type { ActionRef, FieldValue, UiKind, UiNode, UiOption, UiValue } from "../host/contract";
 import { customRenderer, NO_RENDER_CONTEXT, type CustomRenderContext } from "./custom";
 import { setSanitizedHtml } from "./sanitize";
-import { activatable, identifier, notActivatable } from "./a11y";
+import { activatable, focusLost, identifier, notActivatable } from "./a11y";
+import { DISCLOSURE_NS, markDisclosure } from "./disclosure";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { errorText } from "../host/errors";
 import { notify } from "./notify";
 import { setTooltip } from "./tooltip";
+import { markItemTicks } from "./node-tick";
 import { tabIndexForKey } from "./tab-keys";
 import { iconEl, iconsRevision } from "./icons";
 import { offerNote } from "./drag-types";
@@ -437,12 +439,6 @@ function cancelButton(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/// Il fuoco non sta da nessuna parte: l'elemento che lo aveva è stato tolto.
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || active === document.documentElement;
-}
-
 function wireConfirm(el: HTMLElement, payload: unknown, onAction: Port): void {
   el.classList.add("ui-confirm");
   confirmCancels.set(el, confirmCancel(payload));
@@ -621,9 +617,8 @@ function update(
         text.textContent = next.label;
         connect(row, next.action, onAction);
       }
-      // Gli stati ARIA seguono il nodo anche quando l'elemento è reuseto: una
-      // cartella che si apre e resta `aria-expanded="false"` è una cartella
-      // che, per chi la legge, non si è aperta.
+      // Gli stati ARIA seguono il nodo anche nel riuso: una cartella aperta che
+      // resta `aria-expanded="false"`, per chi la legge, non si è aperta.
       if (next.selected) el.setAttribute("aria-selected", "true");
       else el.removeAttribute("aria-selected");
       // Anche il gruppo, come nel disegno: una foglia che diventa ramo (l'indice
@@ -639,6 +634,7 @@ function update(
       }
       group.hidden = !next.expanded;
       children(group, next.children, onAction);
+      markItemTicks(el);
       return true;
     }
     case "tab":
@@ -700,8 +696,10 @@ function update(
         return jsonEqual(prev.payload, next.payload)
           && drawnIn.get(el)?.container === contextOf(onAction).container;
       }
+      const hadFocus = el.contains(document.activeElement);
       asDateTime(next.ns, () => children(el, next.fallback, onAction));
       if (next.ns === CONFIRM_NS) confirmCancels.set(el, confirmCancel(next.payload));
+      if (next.ns === DISCLOSURE_NS) markDisclosure(el, next.payload, hadFocus);
       return true;
     }
     // **I campi non hanno un elenco da riallineare qui.** Ce l'avevano — il
@@ -1070,6 +1068,7 @@ function markListItems(list: HTMLElement): void {
     if (!(child instanceof HTMLElement) || child.classList.contains("ui-list-item")) continue;
     if (child.classList.contains(LIST_MORE)) continue;
     child.setAttribute("role", "listitem");
+    markItemTicks(child);
     for (const inner of child.querySelectorAll<HTMLElement>('.ui-list-item[role="listitem"]')) {
       if (inner.parentElement?.closest('[role="list"]') !== list) continue;
       if (inner.hasAttribute("tabindex")) inner.setAttribute("role", "button");
@@ -1104,9 +1103,8 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
     }
     case "list": {
       const el = div("ui-list");
-      // Un `div` pieno di `div` non è una lista per nessuno tranne che per chi
-      // la guarda: il ruolo è ciò che permette a un lettore di schermo di dire
-      // «lista, sei elementi» e di saltarla, invece di leggerla tutta.
+      // Il ruolo fa dire a un lettore di schermo «lista, sei elementi» e la fa
+      // saltare: un `div` pieno di `div` è una lista solo per chi guarda.
       el.setAttribute("role", "list");
       drawListItems(el, node.items, onAction, true);
       markListItems(el);
@@ -1276,6 +1274,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
       }
       for (const child of node.children) children.appendChild(renderUiNode(child, onAction));
       el.appendChild(children);
+      markItemTicks(el);
       return el;
     }
     case "tabs": {
@@ -1437,6 +1436,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
       } else {
         asDateTime(node.ns, () => node.fallback.forEach((child) => el.appendChild(renderUiNode(child, onAction))));
         if (node.ns === CONFIRM_NS) wireConfirm(el, node.payload, onAction);
+        if (node.ns === DISCLOSURE_NS) markDisclosure(el, node.payload);
       }
       return el;
     }
@@ -1786,10 +1786,8 @@ function label(el: HTMLElement, label: string | null): void {
     existing.textContent = label;
     return;
   }
-  // Un `<div>` accanto a un `<input>` è testo che *sembra* un'etichetta e non
-  // lo è per nessuno tranne che per chi guarda: un lettore di schermo su quel
-  // campo annuncia «casella di testo», e il nome lo ha letto un attimo prima
-  // come frase sciolta, senza modo di connectrlo.
+  // Un `<div>` accanto a un `<input>` *sembra* un'etichetta solo a chi guarda:
+  // un lettore di schermo annuncia «casella di testo» senza il suo nome.
   const text = document.createElement("label");
   text.className = "ui-field-label";
   text.textContent = label;

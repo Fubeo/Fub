@@ -1059,3 +1059,164 @@ fn con_il_calcolo_manuale_le_formule_restano_segnate() {
     assert!(b2.stale);
     assert_eq!(b2.value, GridValue::Number(1.0));
 }
+
+/// Il foglio del file del tester di IMP-617 («Costi ricetta.xlsx», creato in
+/// Fub): testi in linea, numeri, nessuna formula.
+const COSTI: &str = r#"<dimension ref="A1:F3"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Cipolla bianca</t></is></c><c r="B1" t="inlineStr"><is><t>Quantità per 4</t></is></c><c r="C1" t="inlineStr"><is><t>Prezzo al kg o al l</t></is></c><c r="D1" t="inlineStr"><is><t>Costo per 4</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Carota</t></is></c><c r="B2"><v>0.5</v></c><c r="C2"><v>18</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Sedano</t></is></c><c r="B3"><v>0.15</v></c><c r="C3"><v>1.8</v></c></row></sheetData><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="portrait"/>"#;
+/// Il calcolo del file del tester: la richiesta di ricalcolo che Fub scrive.
+const COSTI_CALC: &str = r#"<calcPr fullCalcOnLoad="1" calcId="191029"/>"#;
+
+#[test]
+fn una_formula_con_un_intervallo_si_salva_nel_file_che_chiede_di_ricalcolare() {
+    // IMP-617, sul file del tester: `=SUM(D1:D1)` in G1 era rifiutata
+    // perché la riscrittura perdeva `<calcPr fullCalcOnLoad="1"/>`. Ora la
+    // formula entra, il file salvato la porta e chiede ancora di ricalcolare.
+    let bytes = Package {
+        sheets: vec![sheet("Foglio1", COSTI)],
+        workbook_tail: COSTI_CALC,
+        ..Package::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let commit = apply(
+        &mut provider,
+        &session,
+        &session.revision,
+        vec![
+            patch("G1", "=SUM(D1:D1)"),
+            patch("D2", "=B2*C2"),
+            patch("D3", "=SUM(D2:D2)"),
+        ],
+    )
+    .unwrap();
+    let saved = provider
+        .bytes_to_write(&session.instance, commit.revision.clone())
+        .unwrap();
+    for (a1, formula, number) in [
+        ("G1", "SUM(D1:D1)", 0.0),
+        ("D2", "B2*C2", 9.0),
+        ("D3", "SUM(D2:D2)", 9.0),
+    ] {
+        assert_eq!(
+            stored(&saved, 0, a1),
+            (Value::Number(number), Some(formula.into())),
+            "{a1}"
+        );
+    }
+    let workbook = workbook_xml(&saved);
+    assert!(workbook.contains("fullCalcOnLoad=\"1\""), "{workbook}");
+    assert!(workbook.contains("calcId=\"191029\""), "{workbook}");
+    // Il file salvato si riscrive ancora senza perdite: una formula dopo
+    // entra anche lei.
+    let (mut provider, session) = open(&saved, &GridJournal::new());
+    let commit = apply(
+        &mut provider,
+        &session,
+        &session.revision,
+        vec![patch("E2", "=SUM(D2:D3)")],
+    )
+    .unwrap();
+    let again = provider
+        .bytes_to_write(&session.instance, commit.revision.clone())
+        .unwrap();
+    assert_eq!(
+        stored(&again, 0, "E2"),
+        (Value::Number(18.0), Some("SUM(D2:D3)".into()))
+    );
+    assert!(workbook_xml(&again).contains("fullCalcOnLoad=\"1\""));
+}
+
+#[test]
+fn una_formula_si_rifiuta_ancora_quando_la_riscrittura_perde_qualcosa() {
+    // La guardia contro le perdite resta: con una parte che il codec non
+    // scrive (le celle osservate), la formula si rifiuta col perché, e il
+    // file resta i suoi byte.
+    let body = COSTI.replace(
+        r#"<pageSetup orientation="portrait"/>"#,
+        r#"<pageSetup orientation="portrait"/><cellWatches><cellWatch r="B2"/></cellWatches>"#,
+    );
+    let bytes = Package {
+        sheets: vec![sheet("Foglio1", &body)],
+        workbook_tail: COSTI_CALC,
+        ..Package::default()
+    }
+    .bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let refused = apply(
+        &mut provider,
+        &session,
+        &session.revision,
+        vec![patch("G1", "=SUM(D1:D1)")],
+    );
+    match refused {
+        Err(PluginError::BadArgs(why)) => {
+            let why = why.to_string();
+            assert!(why.contains("would lose"), "{why}");
+            assert!(why.contains("cellWatch"), "{why}");
+            assert!(!why.contains("calcPr"), "{why}");
+        }
+        other => panic!("la formula doveva essere rifiutata: {other:?}"),
+    }
+    assert_eq!(
+        provider
+            .bytes_to_write(&session.instance, session.revision.clone())
+            .unwrap(),
+        bytes
+    );
+}
+
+const ESPERIMENTI: &str = r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Prova</t></is></c></row><row r="2"><c r="D2"><v>0.223</v></c></row><row r="3"><c r="D3"><v>0.366</v></c></row></sheetData>"#;
+
+/// IMP-423: una formula scritta con i nomi italiani delle funzioni (e con il
+/// punto e virgola fra gli argomenti) si calcola, e il file la salva con i
+/// nomi canonici, che Excel e LibreOffice leggono, insieme al suo valore. Un
+/// nome che non esiste resta `#NAME?`, e il file tiene la formula scritta.
+#[test]
+fn le_formule_coi_nomi_italiani_si_calcolano_e_si_salvano_canoniche() {
+    let bytes = one_sheet(ESPERIMENTI);
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let commit = apply(
+        &mut provider,
+        &session,
+        &session.revision,
+        vec![
+            patch("E2", "=MEDIA(D2:D3)"),
+            patch("E3", "=AVERAGE(D2:D3)"),
+            patch("E4", "=se(somma(D2:D3)>0.5;\"sopra\";\"sotto\")"),
+            patch("E5", "=MEDIAA(D2:D3)"),
+        ],
+    )
+    .unwrap();
+    let cells = sheet_window(&mut provider, &session, &commit.revision, "s1");
+    let average = (0.223 + 0.366) / 2.0;
+    for a1 in ["E2", "E3"] {
+        let cell = find_in(&cells, "s1", a1);
+        assert!((number_of(&cell.value) - average).abs() < 1e-12, "{a1}");
+        assert_eq!(cell.input, "=AVERAGE(D2:D3)", "{a1}");
+    }
+    assert_eq!(
+        find_in(&cells, "s1", "E4").value,
+        GridValue::Text("sopra".into())
+    );
+    assert_eq!(
+        find_in(&cells, "s1", "E5").value,
+        GridValue::Error("#NAME?".into())
+    );
+
+    let saved = provider
+        .bytes_to_write(&session.instance, commit.revision.clone())
+        .unwrap();
+    assert_eq!(
+        stored(&saved, 0, "E2"),
+        (Value::Number(average), Some("AVERAGE(D2:D3)".into()))
+    );
+    assert_eq!(
+        stored(&saved, 0, "E4"),
+        (
+            Value::text("sopra"),
+            Some("IF(SUM(D2:D3)>0.5,\"sopra\",\"sotto\")".into())
+        )
+    );
+    assert_eq!(stored(&saved, 0, "E5").1.as_deref(), Some("MEDIAA(D2:D3)"));
+    assert_eq!(stored(&saved, 0, "D2").0, Value::Number(0.223));
+}

@@ -332,7 +332,7 @@ fn una_bozza_di_uno_schema_futuro_non_si_salva_e_resta() {
     let draft = draft.to_string();
     vault
         .host
-        .save_draft(None, &lettera(), &draft, Some(revision.clone()))
+        .save_draft(None, &lettera(), &draft, Some(revision.clone()), None)
         .unwrap();
 
     let result =
@@ -642,8 +642,16 @@ fn esportare_una_copia_accoda_l_export_e_il_documento_resta() {
             fub_abi::InvokeMode::Apply,
         )
         .expect("the command queues the export");
+    // L'avviso è una frase in italiano col nome del formato; l'id del job
+    // viaggia nell'effetto.
+    assert_eq!(
+        outcome.notify.as_ref().map(ToString::to_string).as_deref(),
+        Some("Esportazione in «Testo semplice» avviata: la segui nel centro attività."),
+        "{outcome:?}"
+    );
     assert!(
-        format!("{:?}", outcome.notify).contains("export.run queued"),
+        matches!(&outcome.effect, fub_abi::command::CommandEffect::Custom { ns, .. }
+            if ns == "fub.transfer.queued"),
         "{outcome:?}"
     );
     let report: fub_abi::transfer::ExportReport =
@@ -1042,6 +1050,57 @@ fn un_documento_nuovo_nasce_vuoto_si_apre_e_si_salva() {
     );
     assert_eq!(placed, DocId::new("Scuola/Relazione.docx"));
     assert!(vault.root.join("Scuola/Relazione.docx").is_file());
+}
+
+/// La lingua dichiarata dal documento creato con questi argomenti.
+fn born_language(vault: &Vault, name: &str) -> String {
+    use fub_abi::command::InvokeMode;
+    let doc = navigated(
+        &create_document(
+            vault,
+            serde_json::json!({ "name": name }),
+            InvokeMode::Apply,
+        )
+        .unwrap(),
+    );
+    let (text, _, _) = vault.host.read_document_with_format(None, &doc).unwrap();
+    Projection::from_json(&text)
+        .unwrap()
+        .lang
+        .unwrap_or_default()
+}
+
+/// UX-4804: un documento nuovo nasce nella lingua di Fub, in italiano come in
+/// inglese, e nella lingua del correttore se l'utente ne ha scelta una: le
+/// parole che vi scrive non risultano sbagliate solo perché il file dice
+/// «inglese americano».
+#[test]
+fn un_documento_nuovo_nasce_nella_lingua_di_fub_o_del_correttore() {
+    use fub_abi::settings::SettingValue;
+    use fub_abi::Locale;
+
+    for (fub, other) in [("it-IT", "en"), ("en-GB", "it")] {
+        let vault = Vault::with_docx(&[]);
+        vault.host.publish_locale(Locale {
+            language: fub.to_string(),
+            ..Locale::default()
+        });
+        assert_eq!(born_language(&vault, "Fub"), fub, "la lingua di Fub");
+
+        // La lingua scelta per il correttore viene prima.
+        vault
+            .host
+            .set_setting_for_user(None, "proof.language", SettingValue::Text(other.into()))
+            .unwrap();
+        assert_eq!(born_language(&vault, "Correttore"), other, "il correttore");
+
+        // «Come l'interfaccia» torna alla lingua di Fub.
+        vault
+            .host
+            .set_setting_for_user(None, "proof.language", SettingValue::Text("auto".into()))
+            .unwrap();
+        assert_eq!(born_language(&vault, "Di nuovo"), fub, "come l'interfaccia");
+    }
 }
 
 #[test]

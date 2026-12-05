@@ -631,6 +631,23 @@ impl UiNode {
         )
     }
 
+    /// Una **voce che si apre** ([`DISCLOSURE_NS`]): `item` è la voce,
+    /// quasi sempre un [`UiKind::ListItem`] con l'azione che apre o chiude ciò
+    /// che mostra, ed `expanded` dice se adesso è aperta. La chiave della voce
+    /// passa al nodo, che è ciò che il riconciliatore vede fra i fratelli.
+    pub fn disclosure(expanded: bool, mut item: UiNode) -> Self {
+        let key = item.key.take();
+        let node = UiNode::new(UiKind::Custom {
+            ns: DISCLOSURE_NS.to_string(),
+            payload: serde_json::json!({ "expanded": expanded }),
+            fallback: vec![item],
+        });
+        match key {
+            Some(key) => node.with_key(key),
+            None => node,
+        }
+    }
+
     /// I figli di questo nodo, qualunque sia la specie.
     ///
     /// Esiste per chi deve **attraversare** l'albero senza conoscerlo — la
@@ -935,6 +952,14 @@ pub const WEB_OPEN_NS: &str = "fub.web.open";
 /// cambia soltanto quale scheda si guarda, e una shell senza quella scheda lo
 /// dice e non fa altro.
 pub const INSPECTOR_TAB_NS: &str = "fub.inspector.tab";
+/// Il `ns` con cui una vista chiede alla shell di aprire le Impostazioni sulla
+/// sezione che contiene una riga: il payload è `{ "key": "<chiave>" }`, la
+/// chiave di una [`SettingSpec`](crate::settings::SettingSpec). La usa la
+/// Cronologia vuota col versioning spento, per portare a «Versioning». Non è
+/// privilegiato: apre una finestra che chi guarda può aprire da sé, e non
+/// cambia nessun valore; una shell senza Impostazioni, o senza quella riga,
+/// le apre e basta o non fa niente.
+pub const SETTINGS_OPEN_NS: &str = "fub.settings.open";
 
 /// Il `ns` di un **nodo** [`UiKind::Custom`] (non di un intento) che racchiude
 /// una domanda prima di un gesto distruttivo: «Riportare la nota a questa
@@ -968,6 +993,21 @@ pub const CONFIRM_NS: &str = "fub.confirm";
 /// l'etichetta e l'azione stanno solo nel `fallback`: il nodo non aggiunge un
 /// secondo posto dove scriverli. Non è privilegiato.
 pub const DATE_TIME_NS: &str = "fub.date_time";
+
+/// Il `ns` di un **nodo** [`UiKind::Custom`] che dice che la voce che
+/// racchiude **si apre**: una riga della Cronologia che, scelta, mostra la
+/// sua versione. Lo costruisce [`UiNode::disclosure`].
+///
+/// Il `fallback` è la voce stessa, e una shell che non conosce questo `ns` la
+/// disegna così com'è: cliccabile, senza il segno. Il `payload` è
+/// `{ "expanded": bool }`. La shell che lo conosce disegna lo stesso
+/// `fallback` e aggiunge ciò che una voce d'elenco non sa dire (UX-032): il
+/// triangolo delle sezioni, girato quando è aperta, e lo stato
+/// `aria-expanded` sulla voce, che da tastiera si apre come col clic.
+///
+/// Non è privilegiato e non dà niente in più del `fallback`: aprire e
+/// chiudere restano l'azione che il provider ha messo sulla voce.
+pub const DISCLOSURE_NS: &str = "fub.disclosure";
 
 /// Un intento `Custom` che la shell esegue con un privilegio del processo —
 /// scrivere negli appunti, ricaricare la finestra o modificare il testo aperto —

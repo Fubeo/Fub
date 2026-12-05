@@ -183,6 +183,7 @@ parte (`IndexQuery::VaultStatus`). Chi non può proseguire con una risposta
 parziale aspetta la fine dell'apertura con `Host::wait_indexed`, o con
 `Host::wait_indexed_for` per un'attesa che si può interrompere. `fub-cli` lo fa
 a ogni apertura, perché un comando secco apre il vault, domanda ed esce.
+Due `fsync` stanno fuori dall'apertura: i recenti ([`vaults.json`](../reference/on-disk-layout.md#configurazione-della-macchina)) si scrivono dopo, e un `journal.jsonl` assente non si pota (non crea `.fub/`). Fuori sta anche la pulizia delle cartelle lasciate dalle anteprime di `fub.craft`, che legge tutta la cartella temporanea (centinaia di migliaia di voci su una macchina usata a lungo): un thread suo, una volta per processo. Le fasi hanno span `tracing` di target `fub.apertura` (`mount`, `workspace_on`, `bundle`, `ricerca_apertura`, `watcher`, `scan_vault`, …), misurate da `cargo run -p fub-host --example open_30k` (`FUB_APERTURA_N` note).
 
 ## Custodia e lock
 
@@ -241,9 +242,8 @@ durare 300 ms ogni scrittura.
   prestito, prima della raccolta degli spazi orfani, e i `DocumentRenamed`
   escono dopo, con `Workspace::finish_rejoin`.
 - **Il registro dei vault** (`vaults.rs`, `mutate`): lock del file compagno,
-  rilettura e scrittura atomica girano sotto il turno della custodia, e
-  l'elenco fuso entra in memoria in un prestito breve solo se la scrittura è
-  riuscita.
+  rilettura e scrittura atomica sotto il turno del disco; l'elenco fuso, più le
+  aperture in coda, entra in un prestito breve solo a scrittura riuscita.
 
 ### Bozze e salvataggio
 
@@ -262,13 +262,13 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   è quello appena scritto, e lo scarto si accoda dietro le bozze già partite.
   Se nel frattempo è arrivato testo nuovo la bozza resta, e la cadenza la
   riscrive sulla revisione nuova.
-- **Bozza già sul disco.** Un'app chiusa con un salvataggio in volo può
-  lasciare il file col testo nuovo e la bozza con la revisione di prima. Al
-  recupero la shell legge il file di ogni bozza rimasta su una nota che c'è
-  (`DocumentSessionCollection.withoutSuperseded`): se il testo è uguale byte
-  per byte, la bozza si scarta e non diventa un conflitto. Una lettura
-  fallita, un testo diverso anche di un a capo o una sessione già aperta
-  tengono la bozza.
+- **Bozza già sul disco.** Un'app chiusa con un salvataggio in volo lascia
+  il file nuovo e una bozza di prima, che non deve sembrare un conflitto. La
+  bozza scritta durante il salvataggio porta la revisione che produrrà
+  (`saving`, SHA-256 come `Revision::of`), base se il file ce l'ha
+  (`Drafts::base_on_disk`); una bozza con un altro testo si riscrive prima del
+  file. Al recupero `withoutSuperseded` scarta la bozza uguale al file byte
+  per byte (non con una lettura fallita o una sessione aperta).
 - **Bozza di un documento non aperto.** La sessione che nasce da una bozza
   sa che file salva prima del primo salvataggio: `rejoin` la descrive con la
   sorgente che `withoutSuperseded` ha già letto, e se manca la legge il

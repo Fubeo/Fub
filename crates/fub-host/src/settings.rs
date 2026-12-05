@@ -16,10 +16,10 @@
 //!
 //! # Due interruttori, e non è un doppione
 //!
-//! - [`VERSIONING_ENABLED`] spegne il versioning **montato**. La feature non
-//!   sa di poter essere spenta: la chiave la dichiara l'host, e la leggono a
-//!   ogni scrittura il campionatore e il gancio che l'host le monta attorno
-//!   (`crate::mount`). Spento, il versioning *si monta lo stesso e non
+//! - [`VERSIONING_ENABLED`] spegne il versioning **montato**. La chiave la
+//!   dichiara l'host, e la leggono a ogni scrittura il campionatore e il gancio
+//!   che l'host le monta attorno (`crate::mount`); la feature la legge solo per
+//!   dire, in una Cronologia vuota, che il versioning è spento (UX-033). Spento, il versioning *si monta lo stesso e non
 //!   fotografa niente* (D7). La storia resta leggibile, il ripristino rifiuta
 //!   finché non si riaccende, e riaccenderlo non chiede di riaprire il vault.
 //! - [`PLUGINS_DISABLED`] decide **che cosa si monta**, e lo legge chi monta:
@@ -44,6 +44,7 @@ mod catalog;
 pub use catalog::*;
 mod catalog_keys;
 mod catalog_math;
+mod catalog_tree;
 use catalog_keys::*;
 mod editor_specs;
 use editor_specs::*;
@@ -51,6 +52,7 @@ mod keys;
 pub use keys::*;
 mod specs;
 pub use specs::*;
+mod subgroups;
 
 /// Le impostazioni del bundle del versioning.
 pub fn versioning_settings() -> Vec<SettingSpec> {
@@ -131,7 +133,7 @@ pub fn versioning_settings_catalog() -> Vec<StringCatalog> {
     vec![
         StringCatalog::new("it")
             .with(V_GROUP, "Vault")
-            .with(V_ENABLED, "Versioning")
+            .with(V_ENABLED, "Versioni")
             .with(
                 V_ENABLED_DESC,
                 "Tiene uno storico delle modifiche di ogni nota, con ripristino. \
@@ -140,8 +142,8 @@ pub fn versioning_settings_catalog() -> Vec<StringCatalog> {
             )
             .with(
                 VERSIONING_OFF_RESTORE,
-                "Il versioning è spento: la storia si legge, ma per ripristinare una \
-                 versione va riacceso.",
+                "Le versioni sono spente: la storia si legge, ma per ripristinarne \
+                 una vanno riaccese.",
             ),
         StringCatalog::new("en")
             .with(V_GROUP, "Vault")

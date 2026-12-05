@@ -9,7 +9,7 @@
 // nome di una riga o di un titolo per chi ascolta più di quanto serva.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "../host/fake";
-import type { SettingEntry } from "../host/contract";
+import type { CommandSpec, SettingEntry } from "../host/contract";
 import { waiter } from "../test-wait";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -80,6 +80,7 @@ interface Start {
   file?: Record<string, string>;
   resources?: Record<string, typeof BYTES>;
   settings?: SettingEntry[];
+  commands?: CommandSpec[];
 }
 
 async function start(options: Start = {}): Promise<FakeHost> {
@@ -88,6 +89,7 @@ async function start(options: Start = {}): Promise<FakeHost> {
     file: options.file ?? FILES,
     resources: options.resources ?? RESOURCES,
     settings: options.settings ?? [],
+    ...(options.commands ? { commands: options.commands } : {}),
   });
   box.host = host;
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(rawHtml);
@@ -152,6 +154,21 @@ describe("i conti delle cartelle", () => {
     await start({ resources: many });
     expect(countOf("Molte")?.textContent).toBe("1000");
     expect(allCount().textContent).toBe(String(1000 + Object.keys(FILES).length));
+  });
+});
+
+describe("un documento col nome della sua cartella (UX-1809)", () => {
+  it("la Base «Progetti» dentro la cartella «Progetti» si legge con l'estensione, la cartella no", async () => {
+    await start({ file: { ...FILES, "Progetti/Progetti.base": "views:\n  - type: table\n    name: Tabella\n" } });
+    row("Progetti")!.click();
+    await waitFor("Progetti aperta", () => row("Progetti/Progetti.base") !== null);
+    const base = row("Progetti/Progetti.base")!;
+    expect(base.querySelector(".row-name")!.textContent, "il testo della riga").toBe("Progetti.base");
+    expect(base.querySelector(".row-ext")!.textContent).toBe(".base");
+    expect(treeitemName("Progetti/Progetti.base"), "il nome accessibile").toBe("Progetti.base");
+    expect(treeitemName("Progetti"), "la cartella resta col suo nome").toBe("Progetti");
+    // Una nota accanto, senza omonimi, resta col nome nudo.
+    expect(treeitemName("Progetti/Banco.md")).toBe("Banco");
   });
 });
 
@@ -280,6 +297,25 @@ describe("il contestuale di una voce dell'albero", () => {
     expect(createdIn(host)).toEqual(["Guida"]);
   });
 
+  // UX-1803: tutto da tastiera. Shift+F10 sulla cartella a fuoco apre il suo
+  // menu col fuoco sulla prima voce, «Nuova nota qui», e Invio (il pulsante
+  // a fuoco) la sceglie.
+  it("da tastiera: Shift+F10 sulla cartella mette a fuoco «Nuova nota qui»", async () => {
+    const host = await start();
+    const folder = item("Guida");
+    folder.focus();
+    folder.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    await quiet();
+    const focused = document.activeElement as HTMLElement | null;
+    expect(focused?.closest("#context-menu")).not.toBeNull();
+    expect(focused?.querySelector(".menu-label")?.textContent).toBe("Nuova nota qui");
+    // È un <button> vero: Invio lo attiva nel browser, che happy-dom non imita.
+    expect(focused?.tagName).toBe("BUTTON");
+    focused!.click();
+    await waitFor("la nota nuova si chiede", () => createdIn(host).length === 1);
+    expect(createdIn(host)).toEqual(["Guida"]);
+  });
+
   it("sulla riga di una cartella, come col puntatore, la nota nasce nella cartella", async () => {
     const host = await start();
     contextOn(row("Progetti")!.querySelector(".row-name")!);
@@ -296,6 +332,60 @@ describe("il contestuale di una voce dell'albero", () => {
     expect(labels()).toContain("Sposta in…");
     expect(labels()).toContain("Rinomina");
     expect(labels()).not.toContain("Comprimi tutto");
+  });
+
+  /// Le etichette del sottomenu «Organizza» del menu già aperto.
+  const organize = async (): Promise<string[]> => {
+    choose("Organizza");
+    await quiet();
+    return [...document.querySelectorAll<HTMLElement>(".context-submenu [role=\"menuitem\"]")]
+      .map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
+  };
+
+  // Una voce che sul telefono non può fare niente non si offre: la finestra
+  // in più e il file manager ci sono solo sul desktop.
+  it("sul desktop la nota offre la finestra nuova e la cartella del sistema", async () => {
+    await start();
+    contextOn(item("Benvenuto.md"));
+    await quiet();
+    expect(labels()).toContain("Apri in una nuova finestra");
+    expect(await organize()).toContain("Mostra nella cartella del sistema");
+  });
+
+  it("sul telefono la nota non offre né la finestra nuova né la cartella del sistema", async () => {
+    await start();
+    const { activeShell, declareShell } = await import("../platform/capabilities");
+    const { MOBILE_SHELL } = await import("../shells/mobile");
+    const desktop = activeShell();
+    declareShell(MOBILE_SHELL);
+    try {
+      contextOn(item("Benvenuto.md"));
+      await quiet();
+      expect(labels()).toContain("Apri a lato");
+      expect(labels()).not.toContain("Apri in una nuova finestra");
+      const inside = await organize();
+      expect(inside).toContain("Apri con un'altra app");
+      expect(inside).not.toContain("Mostra nella cartella del sistema");
+    } finally {
+      declareShell(desktop);
+    }
+  });
+
+  it("sul telefono la cartella non offre la cartella del sistema", async () => {
+    await start();
+    const { activeShell, declareShell } = await import("../platform/capabilities");
+    const { MOBILE_SHELL } = await import("../shells/mobile");
+    const desktop = activeShell();
+    declareShell(MOBILE_SHELL);
+    try {
+      contextOn(item("Guida"));
+      await quiet();
+      const inside = await organize();
+      expect(inside).toContain("Copia il percorso");
+      expect(inside).not.toContain("Mostra nella cartella del sistema");
+    } finally {
+      declareShell(desktop);
+    }
   });
 
   it("sotto l'ultima voce resta il menu della radice", async () => {
@@ -342,7 +432,9 @@ describe("le azioni del titolo", () => {
     const button = document.getElementById("new-note")!;
     expect(button.classList.contains("icon-button")).toBe(true);
     expect(button.querySelector("svg")).not.toBeNull();
-    expect(button.getAttribute("aria-label")).toBe("Crea un file nuovo");
+    // Il menu si chiama «Nuovo», e dentro la nota è «Nota»: il «+» non dice
+    // «file», che nessun'altra porta dice (UX-007).
+    expect(button.getAttribute("aria-label")).toBe("Nuovo…");
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
     expect(button.textContent?.trim()).toBe("");
   });
@@ -532,9 +624,9 @@ describe("le azioni del titolo", () => {
 });
 
 describe("«Sposta in…» con molte note scelte", () => {
-  /// Più schede di quante ne arrivavano (14 su 60, IMP-3804) alla radice, e la
-  /// cartella che le aspetta.
-  const NAMES = Array.from({ length: 24 }, (_, i) => `Cliente ${String(i + 1).padStart(2, "0")}.md`);
+  /// Le sessanta schede della tester (ne arrivavano 14, IMP-3804) alla radice,
+  /// e la cartella che le aspetta.
+  const NAMES = Array.from({ length: 60 }, (_, i) => `Cliente ${String(i + 1).padStart(2, "0")}.md`);
   const many = (): Record<string, string> => {
     const files: Record<string, string> = { "Clienti/Indice.md": "# Indice\n" };
     for (const name of NAMES) files[name] = `# ${name}\n`;
@@ -552,7 +644,7 @@ describe("«Sposta in…» con molte note scelte", () => {
   async function moveAllInto(folder: string): Promise<void> {
     for (const name of NAMES) ctrlClick(name);
     await quiet();
-    expect(document.querySelector(".tree-selection-count")!.textContent).toContain("24");
+    expect(document.querySelector(".tree-selection-count")!.textContent).toContain("60");
     document.querySelector<HTMLElement>(".tree-selection-move")!.click();
     await waitFor("il selettore della cartella", () => picker() !== null);
     picker()!.value = folder;
@@ -560,15 +652,24 @@ describe("«Sposta in…» con molte note scelte", () => {
     picker()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   }
 
-  it("le sposta tutte, e alla fine lo dice una volta", async () => {
+  /// Le invocazioni di un comando, con i loro argomenti.
+  const invoked = (host: FakeHost, id: string) =>
+    host.calls.filter((call) => call.gate === "invokeCommand" && call.args[0] === id).map((call) => call.args[1]);
+
+  it("le sposta tutte con un comando solo, e alla fine lo dice una volta", async () => {
     const host = await start({ file: many(), resources: {} });
     await moveAllInto("Clienti");
-    await waitFor("il racconto finale", () => document.body.textContent!.includes("24 note spostate in Clienti"), 15_000);
+    await waitFor("il racconto finale", () => document.body.textContent!.includes("60 note spostate in Clienti"), 15_000);
     expect(NAMES.filter((name) => !(`Clienti/${name}` in host.files()))).toEqual([]);
     expect(Object.keys(host.files()).filter((path) => !path.includes("/"))).toEqual([]);
+    // Un lotto solo, non sessanta rinomine che si rincorrono.
+    expect(invoked(host, "note.rename")).toEqual([]);
+    expect(invoked(host, "note.move")).toEqual([{ docs: NAMES, folder: "Clienti" }]);
     const said = await notices();
-    expect(said.filter((text) => text.startsWith("Sposto 24 note"))).toHaveLength(1);
-    expect(said.filter((text) => text.includes("note spostate"))).toEqual(["24 note spostate in Clienti"]);
+    expect(said.filter((text) => text.startsWith("Sposto 60 note"))).toHaveLength(1);
+    expect(said.filter((text) => text.includes("note spostate"))).toEqual(["60 note spostate in Clienti"]);
+    await quiet();
+    expect(document.querySelector<HTMLElement>(".tree-selection")!.hidden, "la scelta non resta sui percorsi vecchi").toBe(true);
   });
 
   it("una nota che non si sposta resta dov'è, intera, e si dice col suo nome", async () => {
@@ -577,13 +678,14 @@ describe("«Sposta in…» con molte note scelte", () => {
     files["Clienti/Cliente 07.md"] = "# Un'altra scheda\n";
     const host = await start({ file: files, resources: {} });
     await moveAllInto("Clienti");
-    await waitFor("il racconto finale", () => document.body.textContent!.includes("23 note su 24 spostate in Clienti"), 15_000);
+    await waitFor("il racconto finale", () => document.body.textContent!.includes("59 note su 60 spostate in Clienti"), 15_000);
     expect(host.files()["Cliente 07.md"]).toBe("# Cliente 07.md\n");
     expect(host.files()["Clienti/Cliente 07.md"]).toBe("# Un'altra scheda\n");
     expect(NAMES.filter((name) => name !== "Cliente 07.md" && !(`Clienti/${name}` in host.files()))).toEqual([]);
+    // Un avviso solo, che dice quante, quale e perché.
     const said = await notices();
-    expect(said.filter((text) => text.startsWith("Non riesco a spostare"))).toEqual([
-      expect.stringContaining("Non riesco a spostare Cliente 07.md in Clienti:"),
+    expect(said.filter((text) => text.includes("spostate in Clienti"))).toEqual([
+      "59 note su 60 spostate in Clienti. Restano dove sono: Cliente 07.md: esiste già qualcosa con lo stesso nome",
     ]);
   });
 });
@@ -631,6 +733,20 @@ describe("la scelta dopo uno spostamento (IMP-1803)", () => {
     clickRow(path, { ctrlKey: true });
     await quiet();
   }
+
+  it("il primo clic sceglie la nota che apre: Ctrl-clic su un'altra ne sceglie due (UX-1807)", async () => {
+    const host = await start({ file: vault(), resources: {} });
+    const [first, second] = PROJECTS as [string, string];
+    clickRow(first);
+    await waitFor("la nota aperta", () => row(first)!.closest("li")!.getAttribute("aria-selected") === "true");
+    expect(bar().hidden, "aprire una nota non mostra la barra").toBe(true);
+    clickRow(second, { ctrlKey: true });
+    await quiet();
+    expect(bar().hidden).toBe(false);
+    expect(count().textContent).toBe("2 scelte");
+    await moveVia("Progetti");
+    await waitFor("le due note in Progetti", () => `Progetti/${first}` in host.files() && `Progetti/${second}` in host.files());
+  });
 
   it("dopo «Sposta in…» la cartella nuova nasce accanto alla nota scelta e prende solo lei", async () => {
     const host = await start({ file: vault(), resources: {} });
@@ -739,6 +855,47 @@ describe("F2 mette il nome dove lo mette il titolo (IMP-2800)", () => {
     expect(Object.keys(host.files()).filter((path) => path.startsWith("Guida/Guida/"))).toEqual([]);
   });
 
+  it("il campo mostra l'estensione fissa, e scriverla non la raddoppia (UX-3804)", async () => {
+    const host = await start();
+    await open("Guida");
+    const li = document.querySelector<HTMLElement>('#file-list li[data-path="Guida/Sintassi.md"]')!;
+    li.focus();
+    li.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true, cancelable: true }));
+    const input = row("Guida/Sintassi.md")!.querySelector<HTMLInputElement>("input")!;
+    expect(input.value, "il campo ha il nome senza estensione").toBe("Sintassi");
+    const suffix = input.nextElementSibling as HTMLElement;
+    expect(suffix.className).toBe("tree-rename-ext");
+    expect(suffix.textContent).toBe(".md");
+    expect(input.getAttribute("aria-describedby")).toBe(suffix.id);
+    input.value = "Regole.MD";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
+    expect(Object.keys(host.files()).filter((path) => path.includes(".md.") || path.endsWith(".MD"))).toEqual([]);
+  });
+
+  it("dopo la rinomina il suggerimento della riga dice il percorso nuovo", async () => {
+    const host = await start();
+    await open("Guida");
+    const tip = () => document.getElementById("fub-tooltip");
+    const hover = async (target: HTMLElement, at: number) => {
+      target.dispatchEvent(new MouseEvent("mouseenter", { clientX: at, clientY: at }));
+      await new Promise((r) => setTimeout(r, 600));
+    };
+    // Il puntatore sulla riga mostra il percorso di prima, e ci resta durante la rinomina.
+    await hover(row("Guida/Sintassi.md")!, 5);
+    expect(tip()?.hidden, "il suggerimento di prima si vede").toBe(false);
+    expect(tip()?.textContent).toBe("Guida/Sintassi.md");
+    await renameWithF2("Guida/Sintassi.md", "Regole");
+    await waitFor("la nota rinominata in Guida", () => "Guida/Regole.md" in host.files());
+    await waitFor("la riga nuova", () => row("Guida/Regole.md") !== null);
+    await quiet();
+    // La riga vecchia non c'è più: il suo suggerimento non resta a dire un percorso sparito.
+    expect(tip()?.hidden ?? true, "nessun suggerimento del percorso vecchio").toBe(true);
+    await hover(row("Guida/Regole.md")!, 9);
+    expect(tip()?.hidden).toBe(false);
+    expect(tip()?.textContent).toBe("Guida/Regole.md");
+  });
+
   it("uno «/» in testa parte dalla radice", async () => {
     const host = await start();
     await open("Progetti");
@@ -788,5 +945,149 @@ describe("Invio durante la composizione (IME) non conferma i campi dell'albero",
 
     enter(input);
     await waitFor("la nota rinominata", () => "日本語.md" in host.files());
+  });
+});
+
+describe("dove nasce un file nuovo: la cartella scelta nell'albero", () => {
+  /// Gli argomenti dei comandi `id` chiesti al kernel.
+  const asked = (host: FakeHost, id: string): Record<string, string>[] =>
+    host.calls
+      .filter((call) => call.gate === "invokeCommand" && call.args[0] === id)
+      .map((call) => (call.args[1] ?? {}) as Record<string, string>);
+  const pick = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('#context-menu [role="menuitem"]')].find((item) => item.querySelector(".menu-label")?.textContent === label)!;
+  const li = (path: string) => document.querySelector<HTMLElement>(`#file-list li[data-path="${CSS.escape(path)}"]`)!;
+  const confirmField = (name: string): void => {
+    const field = document.querySelector<HTMLInputElement>("#file-list input.new-folder")!;
+    field.value = name;
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  };
+
+  it("«Nota» e «Cartella» del «+» nascono nella cartella cliccata, e Ctrl+N anche", async () => {
+    const host = await start();
+    row("Progetti")!.click();
+    await quiet();
+    expect(li("Progetti").hasAttribute("data-chosen")).toBe(true);
+
+    document.getElementById("new-note")!.click();
+    pick("Nota").click();
+    await waitFor("la nota nuova si chiede", () => asked(host, "note.create").length === 1);
+    expect(asked(host, "note.create")[0]!.folder).toBe("Progetti");
+    // La nota appena nata si apre: la scelta cade, e il prossimo file non
+    // nasce più nella cartella di prima senza che si veda.
+    await quiet();
+    expect(document.querySelector("#file-list li[data-chosen]")).toBeNull();
+
+    row("Progetti")!.click();
+    await quiet();
+    const registry = await import("../ui/commands");
+    void registry.allCommands().find((entry) => entry.id === "shell.note.new")!.run!();
+    await waitFor("la nota di Ctrl+N si chiede", () => asked(host, "note.create").length === 2);
+    expect(asked(host, "note.create")[1]!.folder).toBe("Progetti");
+
+    row("Progetti")!.click();
+    await quiet();
+    document.getElementById("new-note")!.click();
+    pick("Cartella").click();
+    await quiet();
+    // Il campo del nome sta sotto la riga della cartella, non in cima.
+    expect(document.querySelector("#file-list input.new-folder")!.previousElementSibling).toBe(row("Progetti"));
+    confirmField("Nuova");
+    await waitFor("la cartella nata in Progetti", () =>
+      asked(host, "folder.create").some((args) => args.path === "Progetti/Nuova"));
+  });
+
+  it("aprire una nota toglie la scelta; aprire la pagina della cartella no", async () => {
+    const host = await start({ file: { ...FILES, "Guida/_index.md": "# Guida\n" } });
+    const { state } = await import("../state/store");
+    row("Guida")!.click();
+    await waitFor("la pagina della cartella aperta", () => state.currentDoc === "Guida/_index.md");
+    await quiet();
+    expect(li("Guida").hasAttribute("data-chosen")).toBe(true);
+
+    row("Benvenuto.md")!.click();
+    await waitFor("la nota aperta", () => state.currentDoc === "Benvenuto.md");
+    await quiet();
+    expect(document.querySelector("#file-list li[data-chosen]")).toBeNull();
+    document.getElementById("new-note")!.click();
+    pick("Nota").click();
+    await waitFor("la nota nuova si chiede", () => asked(host, "note.create").length === 1);
+    expect(asked(host, "note.create")[0]!.folder).not.toBe("Guida");
+  });
+
+  /// Le forme dei due comandi come le dichiarano il kernel (`folder_create_spec`
+  /// di `fub-host`) e le funzioni del core (`note.create` di `fub-features`).
+  const text = (name: string, required = false) => ({ name, title: name, description: "", kind: { kind: "text" as const }, required });
+  const KERNEL: CommandSpec[] = [
+    {
+      id: "folder.create", title: "Nuova cartella", description: "", keybinding: null, params: [text("path", true)],
+      scope: { writes: true, reach: "vault", reversible: true }, surfaces: [],
+    },
+    {
+      id: "note.create", title: "Nuova nota", description: "", keybinding: null,
+      params: [text("name"), text("properties"), text("folder")],
+      scope: { writes: true, reach: "document", reversible: true }, surfaces: [],
+    },
+  ];
+  const submitOf = (): string =>
+    document.querySelector<HTMLButtonElement>("#command-palette form button[type=submit], #command-palette form button.primary")?.textContent ?? "";
+
+  it("«Nuova cartella» della palette è il campo dell'albero, senza anteprima; «Nuova nota» parte in un passo", async () => {
+    const host = await start({ commands: KERNEL });
+    const registry = await import("../ui/commands");
+    const { startCommand, closeCommandPalette } = await import("../ui/palette");
+    const paletteHost = { notify: () => {} } as never;
+    const entryOf = (id: string) => registry.allCommands().find((each) => each.id === id)!;
+
+    // «Nuova nota»: il modulo della palette, con «Esegui» e non «Anteprima…».
+    startCommand(entryOf("note.create"), paletteHost);
+    await quiet();
+    expect(document.querySelector("#command-palette form")).not.toBeNull();
+    expect(submitOf()).not.toMatch(/Anteprima/);
+    closeCommandPalette();
+    await quiet();
+
+    row("Progetti")!.click();
+    await quiet();
+    startCommand(entryOf("folder.create"), paletteHost);
+    await quiet();
+    // Nessun modulo della palette e nessun «Anteprima…»: il nome si scrive
+    // dove la cartella nascerà, e Invio la crea.
+    expect(document.querySelector("#command-palette form")).toBeNull();
+    expect([...document.querySelectorAll("#command-palette button")].some((button) => button.textContent?.includes("Anteprima"))).toBe(false);
+    const field = document.querySelector<HTMLInputElement>("#file-list input.new-folder")!;
+    expect(document.activeElement).toBe(field);
+    expect(field.previousElementSibling).toBe(row("Progetti"));
+    confirmField("Bozze");
+    await waitFor("la cartella creata in un passo", () =>
+      asked(host, "folder.create").some((args) => args.path === "Progetti/Bozze"));
+  });
+});
+
+describe("la pagina di una cartella si chiama come la cartella, mai «_index»", () => {
+  it("linguetta, briciole e albero dicono il nome della cartella", async () => {
+    await start({ file: { ...FILES, "Progetti/_index.md": "# Progetti\n", "Ricordi/Progetti/_index.md": "# Vecchi\n" } });
+    const { openDocument } = await import("./document");
+    const tabOf = (doc: string) => [...document.querySelectorAll<HTMLElement>(".pane .tab")].find((tab) => tab.dataset.key?.includes(`"${doc}"`))!;
+    const crumbs = () => document.querySelector<HTMLElement>(".pane .pane-toolbar > .muted")!;
+    const folders = () => [...crumbs().querySelectorAll<HTMLElement>("[data-folder]")].map((f) => f.dataset.folder);
+    await openDocument("Progetti/_index.md");
+    await quiet();
+    expect(tabOf("Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti");
+    expect(tabOf("Progetti/_index.md").querySelector(".tab-name")!.textContent).toBe("Progetti");
+    // Le briciole finiscono sulla cartella: il vault, poi il suo nome.
+    expect(folders()).toEqual([""]);
+    expect(crumbs().lastElementChild!.className).toBe("crumb-name");
+    expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    expect(treeitemName("Progetti")).toBe("Progetti");
+    // Due cartelle omonime: la linguetta dice la cartella che contiene la
+    // pagina, non quella che la pagina è.
+    await openDocument("Ricordi/Progetti/_index.md");
+    await quiet();
+    expect(tabOf("Ricordi/Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti · Ricordi");
+    expect(tabOf("Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti · /");
+    expect(folders()).toEqual(["", "Ricordi"]);
+    expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    expect(document.querySelector(".pane")!.textContent).not.toContain("_index");
   });
 });
