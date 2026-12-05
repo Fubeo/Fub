@@ -20,6 +20,7 @@ Prototipo: `PLAN-ui/fub-simulatore.html`, il simulatore «Fub, la cornice nuova�
 
 ## Modifiche
 
+- 2026-12-05 · Sostituita la tabella condizionale `## Domande e task` (riferita a `DOMANDE.md` eliminato) con `## Decisioni approvate` (D1–D4 del 2026-12-01); normalizzata la riga `Casi limite:` in `T1`; aggiunte firme esplicite in `T8` (`FakeHistoryModel`) e `T11` (`DeltaCache` / `compute_retroactive_deltas`) rimuovendo la riga condizionale in `T11`, e marcati `(nuovo, generati)` i 3 file JSON di conformità in `T10`. · Perché: chiusura completa dei rilievi dell'audit del 2026-12-05.
 - 2026-12-01 · chiuse tutte le 4 scelte consigliate in `DECISIONS.md` (punte rami tenute fino al limite giorni, stati non disegnati con i componenti esistenti, bottone Copia tenuto, delta retroattivo calcolato al volo in memoria).
 
 ## Come si legge questo piano
@@ -164,14 +165,14 @@ I nomi interni restano quelli del prototipo: `.day`, `.lbl`, `.p`, `.m`, `time`,
 
 `.hnote` (la nota di spiegazione sotto le righe) non si porta: nel simulatore spiega il prototipo a chi lo guarda, non è un pezzo dell'app.
 
-## Domande e task
+## Decisioni approvate (2026-12-01, `DECISIONS.md`)
 
-| Domanda in `DOMANDE.md` | Consigliata (il piano la segue) | Task che cambiano con un'altra risposta |
+| Decisione | Scelta approvata dall'utente | Task interessati |
 |---|---|---|
-| 1. Le punte dei rami e la pulizia | «Resta fino al limite di giorni» | T3: «Si dirada come le altre» toglie la protezione delle punte; «Resta per sempre» le tratta come i testi conservati |
-| 2. Gli stati che il prototipo non disegna | «Con i pezzi che ci sono già» | T5, T7: «Prima li disegno nel prototipo» ferma T7 sugli stati `binary` e `too_large` e sul testo non nota finché il prototipo non li ha |
-| 3. «Copia» | «Resta, come bottone della banda» | T5, T6, T7: «Si toglie» toglie `copy` dal payload, la stringa e il bottone; «Prima lo disegno» lascia fuori il bottone fino al prototipo |
-| 4. Il conto delle parole sulle versioni vecchie | «Le conta quando le mostra» | T11: con «Le lascia senza conto» T11 non si fa |
+| D1 · Le punte dei rami e la pulizia | «Resta fino al limite di giorni» (non si diradano nelle fasce orarie/giornaliere, rispettano il tetto massimo di giorni configurato) | T3 |
+| D2 · Gli stati non disegnati dal prototipo | «Con i pezzi che ci sono già» (nessuna versione, file testo non nota, binario, versione > 4 MB riusano i componenti e la banda esistenti) | T5, T7 |
+| D3 · «Copia il testo» | «Resta, come bottone della banda» subito prima della chiusura | T5, T6, T7 |
+| D4 · Il conto delle parole sulle versioni vecchie | «Le conta quando le mostra» al volo in memoria senza riscrivere i `meta.json` schema 1 su disco | T11 |
 
 ## T1 · Il formato: genitore, testa, migrazione
 
@@ -199,7 +200,8 @@ Cosa fare:
 - La migrazione dell'indice della sezione «La migrazione», dentro `open`.
 - `contract.ts`: i due campi facoltativi nel mirror di `VersionRef`. `ts_mirror.rs` mostra un esempio con `parent` e `delta` presenti e uno senza (stessa riga, stesso numero di righe); rigenerare la fixture; `mirror.test.ts` lo controlla.
 - `docs/reference/versioning-store.md`: schema 2, normalizzazione, regole della testa, migrazione, compatibilità, scrittura fallita, strada per CAS. `docs/reference/on-disk-layout.md`: i campi nuovi di `meta.json` e lo schema 2 di `versions.json`.
-Casi limite (ognuno una prova in `tests/tree.rs`):
+Casi limite:
+(ognuno è una prova in `tests/tree.rs`)
 - un `meta.json` 1 resta byte per byte com'è dopo `open` e dopo una lettura; alla prima modifica diventa 2; andata e ritorno dello schema 2 senza perdite;
 - scrittura del `meta.json` negata in `move_head`, nella regola 2 e nella regola 3: testa ed elenco invariati in memoria e sul disco; scrittura dell'indice negata: memoria invariata, la riapertura legge il `meta.json`;
 - indice 1 con `registered: false`: prima la registrazione delle impronte, poi la ricostruzione, poi l'indice 2;
@@ -401,8 +403,8 @@ Tocca:
 Non toccare: `src/host/fake.ts`; le altre view finte.
 Dipende da: T5
 Cosa fare:
-- `fake-ipc-history.ts`: un modello vivo con le stesse versioni del prototipo (`seedLive` in `history.js`: due rami, un testo conservato), che risponde con il payload `fub:history-tree` della fixture di T5 e con la sua riserva.
-- Le azioni `preview`, `close_preview`, `compare`, `show_text`, `restore_now`, `copy`, `undo_restore` cambiano il modello come `commit` e `restoreVersion` del prototipo.
+- `fake-ipc-history.ts`: esporta `createFakeHistoryModel(): FakeHistoryModel` (`render(docId): CustomViewPayload`, `action(docId, actionId, params): CustomViewPayload`), un modello vivo con le stesse versioni del prototipo (`seedLive` in `history.js`: due rami, un testo conservato), che risponde con il payload `fub:history-tree` conforme alla fixture di T5 e con la sua forma di riserva.
+- Le azioni tipate (`preview`, `close_preview`, `compare`, `show_text`, `restore_now`, `copy`, `undo_restore`) aggiornano testa, rami, stato anteprima e `undo` esattamente come `commit` e `restoreVersion` del prototipo.
 - `fake-ipc.ts`: due righe in `renderView` e due in `viewAction`, come quelle di `DESK`.
 Casi limite: un'azione su un `ts` che non c'è; due ripristini di fila; «Annulla» dopo una modifica.
 Fatto quando: `npm run typecheck` verde; `fake-ipc.ts` più corto di prima; `npx vitest run bench/fake-ipc-history.test.ts` verde: il payload passa `acceptsHistoryTree`, e dopo `restore_now` su una versione di un ramo la testa è quella versione.
@@ -411,7 +413,7 @@ Stato: [ ] da fare
 
 ## T11 · Il conto sulle versioni vecchie
 
-Perché: le versioni salvate prima di T3 non hanno il conto, e la risposta consigliata alla domanda 4 lo calcola quando servono.
+Perché: le versioni salvate prima di T3 (schema 1) non hanno il conto parole, e per scelta D4 approvata il 2026-12-01 (`DECISIONS.md`) lo si calcola al volo in memoria alla prima apertura senza riscrivere i file su disco.
 Tocca:
 - `crates/fub-features/src/versioning/view_tree.rs`
 - `crates/fub-features/tests/history_tree_e2e.rs`
@@ -419,9 +421,9 @@ Tocca:
 Non toccare: `store.rs`, `persist.rs` (niente si scrive sul disco).
 Dipende da: T5
 Cosa fare:
-- Nella view, una memoria `Mutex<HashMap<(String, u64), (u32, u32)>>` per `(cartella, ts)`.
-- A ogni disegno, per le versioni senza `delta` (dalla più recente), si calcola `word_delta` dai blob di versione e genitore, al più 64 per disegno. Le versioni oltre 4 MiB si saltano. Il risultato va in `add`/`del` del payload e nella memoria.
-- Con la risposta «Le lascia senza conto» questo task non si fa.
+- In `view_tree.rs` introdurre una cache in memoria `type DeltaCache = Mutex<HashMap<(String, u64), Option<WordDelta>>>` indicizzata per `(cartella, ts)` e la funzione pura `compute_retroactive_deltas(versions, cache, read_blob, budget_per_render: usize = 64)`:
+  - A ogni disegno, per le versioni prive di `delta` (dalla più recente alla più vecchia), calcola `crate::words::word_delta(&parent_text, &version_text)` fino al budget massimo di `64` versioni per disegno (le versioni > `4 MiB` o non UTF-8/binarie vengono memorizzate come `None` così non vengono rilette).
+  - Inserisce i risultati in `add`/`del` del payload `fub:history-tree` lasciando intatto `meta.json` sul disco.
 Casi limite: mille versioni vecchie (al più 64 per volta, le altre ai disegni dopo); un blob che non si legge (resta senza conto, nessun errore); una versione binaria.
 Fatto quando: una prova in `history_tree_e2e.rs`: un `meta.json` 1 dà righe con `add`/`del` al primo disegno, e il `meta.json` resta byte per byte com'era.
 Prova: scripts/check.sh --rapido
@@ -459,9 +461,9 @@ Tocca:
 - `apps/client/bench/scene/shell-cronologia.mjs` (nuovo)
 - `apps/client/bench/scene.mjs` (l'import e la voce in `SCENE`)
 - `apps/client/bench/conformita/mappa-cronologia.mjs` (nuovo) e `apps/client/bench/conformita/mappa-cronologia-anteprima.mjs` (nuovo)
-- `apps/client/bench/conformita/cronologia.json`, `cronologia-anteprima.json` (generati con `node bench/conformita/estrai.mjs <nome>`)
-- `apps/client/bench/conformita/eccezioni-cronologia.json`, `eccezioni-cronologia-anteprima.json` (nuovi)
-- `apps/client/bench/conformita/cronologia-animazioni.json`, `eccezioni-cronologia-anteprima-animazioni.json` (con `node bench/conformita/animazioni.mjs --estrai <nome>`)
+- `apps/client/bench/conformita/cronologia.json` (nuovo, generato con `node bench/conformita/estrai.mjs cronologia`), `apps/client/bench/conformita/cronologia-anteprima.json` (nuovo, generato con `node bench/conformita/estrai.mjs cronologia-anteprima`)
+- `apps/client/bench/conformita/eccezioni-cronologia.json` (nuovo), `apps/client/bench/conformita/eccezioni-cronologia-anteprima.json` (nuovo)
+- `apps/client/bench/conformita/cronologia-animazioni.json` (nuovo, generato con `node bench/conformita/animazioni.mjs --estrai cronologia`), `apps/client/bench/conformita/eccezioni-cronologia-anteprima-animazioni.json` (nuovo)
 - `docs/development/visual-bench.md`
 Non toccare: `mappa-editor.mjs`, `mappa-disegno-completo.mjs`; `confronto.mjs`, `estrai.mjs`, `verifica.mjs`.
 Dipende da: T8, T9
