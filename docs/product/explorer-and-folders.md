@@ -7,7 +7,14 @@
 ## Albero dei file
 
 L'explorer chiede un livello per volta all'anagrafe del kernel, che contiene
-ogni voce del disco e non solo i documenti. Dopo sottocartelle e note mostra
+ogni voce del disco e non solo i documenti. Passando col puntatore (o col
+fuoco) su una cartella aperta, un **velo** tenue (`i.tree-veil`, in
+`panels/explorer-veil.ts`) raccoglie la cartella e i suoi figli visibili,
+allungandosi e stringendosi con la molla quando ci si sposta tra cartella
+madre e figlia (col moto ridotto appare senza movimento). Accanto al nome dei
+file aperti compare un **puntino** (`.row-open`): tenue per un file aperto ma
+non in vista, d'accento per quello visibile in un riquadro. La riga scelta è
+evidenziata dalla pastiglia `.sel-glide` che scorre dietro le righe. Dopo sottocartelle e note mostra
 quindi anche allegati e file che nessun provider riconosce. Immagini, audio,
 video e PDF si aprono nel visualizzatore in sola lettura. Un SVG si apre invece
 come testo modificabile con l'anteprima accanto, e si salva a byte (vedi

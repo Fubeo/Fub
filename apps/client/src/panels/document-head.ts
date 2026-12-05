@@ -4,9 +4,11 @@
 import { isFolderPage } from "../rules/mirrored";
 import { modeIcon, openModeMenu } from "../state/mode-menu";
 import type { SurfaceMode } from "../editors/core/registry";
-import { formatKindOf } from "../ui/format-kind";
-import { iconEl } from "../ui/icons";
+import { formatKindOf, formatTagOf } from "../ui/format-kind";
+import { iconEl, registerIcon } from "../ui/icons";
 import { emit, state } from "../state/store";
+import { documentSessions } from "../state/document-session";
+import { canSplit } from "../state/layout-limits";
 import {
   activeDoc,
   focusPane,
@@ -122,8 +124,282 @@ function drawPaneMenuGlyph(menu: HTMLElement): void {
   else if (menu.textContent !== "…") menu.textContent = "…";
 }
 
+let splitRegistered = false;
+function ensureSplitIcon(): void {
+  if (splitRegistered) return;
+  splitRegistered = true;
+  try {
+    registerIcon("split", [
+      "M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z",
+      "M12 4.5v15",
+    ]);
+  } catch {
+    // Già registrata o modulo delle icone sostituito in un test.
+  }
+}
+
+/// Sigla e attributo `data-f` del chip di formato nella testata nuova
+/// (`PLAN-ui/src/panes.js` 76–77). Per formati sconosciuti il chip resta grigio.
+function formatChipOf(path: string): { label: string; key: string } | null {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".excalidraw.md")) return { label: "EX", key: "ex" };
+  const base = path.split("#")[0]!.split("/").pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+  if (ext === "md" || ext === "markdown") return { label: "MD", key: "md" };
+  if (ext === "pdf") return { label: "PDF", key: "pdf" };
+  if (ext === "svg") return { label: "SVG", key: "svg" };
+  if (ext === "docx") return { label: "DOCX", key: "docx" };
+  if (ext === "xlsx") return { label: "XLSX", key: "xlsx" };
+  if (ext === "base") return { label: "BASE", key: "base" };
+  if (ext === "canvas") return { label: "CANVAS", key: "canvas" };
+  if (ext === "jpg" || ext === "jpeg") return { label: "JPG", key: "jpg" };
+  if (ext === "png") return { label: "PNG", key: "png" };
+  if (ext === "heic") return { label: "HEIC", key: "heic" };
+  const tag = formatTagOf(path);
+  if (tag) return { label: tag, key: ext || tag.toLowerCase() };
+  if (ext) return { label: ext.toUpperCase(), key: ext };
+  return null;
+}
+
+function drawButtonGlyph(button: HTMLElement, name: string, fallback: string): void {
+  if (button.querySelector(":scope > svg")) return;
+  const glyph = iconEl(name);
+  if (glyph) button.replaceChildren(glyph);
+  else if (button.textContent !== fallback) button.textContent = fallback;
+}
+
+function runShellCommand(paneId: string, commandId: string): void {
+  focusPane(paneId);
+  void allCommands().find((entry) => entry.id === commandId)?.run?.();
+}
+
+/// La testata a riga unica sul computer (`PLAN-ui/src/panes.js` 13, 82):
+/// formato, cartella, nome, numerino, spazio di presa e comandi del riquadro.
+function drawPaneHead(r: Pane, bar: HTMLElement): void {
+  ensureSplitIcon();
+  if (!bar.firstElementChild) {
+    const left = document.createElement("div");
+    left.className = "ph-l";
+    const docBox = document.createElement("div");
+    docBox.className = "ph-doc";
+    docBox.dataset.act = "switch";
+    const fmt = document.createElement("span");
+    fmt.className = "ph-fmt";
+    const dir = document.createElement("span");
+    dir.className = "ph-dir";
+    dir.addEventListener("click", (event) => {
+      if (event.detail === 0 || dir.dataset.folder === undefined) return;
+      emit("reveal-folder", dir.dataset.folder);
+    });
+    const name = document.createElement("span");
+    name.className = "ph-name";
+    const dirty = document.createElement("i");
+    dirty.className = "ph-dirty";
+    dirty.setAttribute("aria-hidden", "true");
+    docBox.append(fmt, dir, name, dirty);
+
+    const count = document.createElement("button");
+    count.type = "button";
+    count.className = "ph-count";
+    count.dataset.act = "pills";
+    count.setAttribute("aria-expanded", "false");
+
+    const tabs = document.createElement("div");
+    tabs.className = "ph-tabs";
+    tabs.setAttribute("role", "tablist");
+
+    left.append(docBox, frameOf(r).standing.element, count, tabs);
+
+    const grab = document.createElement("span");
+    grab.className = "grow ph-grab";
+
+    const right = document.createElement("div");
+    right.className = "ph-r";
+
+    const status = document.createElement("span");
+    status.className = "pane-status-slot";
+
+    const group = document.createElement("span");
+    group.className = "segmented";
+    group.setAttribute("role", "group");
+    group.hidden = true;
+
+    const modeBtn = document.createElement("button");
+    modeBtn.type = "button";
+    modeBtn.className = "titlebar-btn mode-btn";
+    modeBtn.dataset.act = "mode";
+    modeBtn.setAttribute("aria-haspopup", "menu");
+    modeBtn.setAttribute("aria-expanded", "false");
+    modeBtn.hidden = true;
+    modeBtn.addEventListener("click", () => openModeMenu(modeBtn, r.id));
+
+    const splitBtn = document.createElement("button");
+    splitBtn.type = "button";
+    splitBtn.className = "titlebar-btn";
+    splitBtn.dataset.act = "split";
+    splitBtn.addEventListener("click", (event) => {
+      runShellCommand(r.id, event.shiftKey ? "shell.pane.split.down" : "shell.pane.split.right");
+    });
+
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "titlebar-btn";
+    menuBtn.dataset.act = "pane-menu";
+    menuBtn.dataset.paneMenu = "";
+    menuBtn.setAttribute("aria-haspopup", "menu");
+    menuBtn.addEventListener("click", (event) => openPaneMenu(r, event));
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "titlebar-btn";
+    closeBtn.dataset.act = "pane-close";
+    closeBtn.addEventListener("click", () => {
+      const many = Object.keys(layout.panes).length > 1;
+      runShellCommand(r.id, many ? "shell.pane.close" : "shell.tab.close");
+    });
+
+    right.append(status, group, modeBtn, splitBtn, menuBtn, closeBtn);
+    bar.append(left, grab, right);
+  }
+
+  const docBox = bar.querySelector<HTMLElement>(".ph-doc")!;
+  const fmtEl = bar.querySelector<HTMLElement>(".ph-fmt")!;
+  const dirEl = bar.querySelector<HTMLElement>(".ph-dir")!;
+  const nameEl = bar.querySelector<HTMLElement>(".ph-name")!;
+  const countBtn = bar.querySelector<HTMLButtonElement>(".ph-count")!;
+  const tabsEl = bar.querySelector<HTMLElement>(".ph-tabs")!;
+  const status = bar.querySelector<HTMLElement>(".pane-status-slot")!;
+  const group = bar.querySelector<HTMLElement>(".segmented")!;
+  const modeBtn = bar.querySelector<HTMLButtonElement>(".mode-btn")!;
+  const splitBtn = bar.querySelector<HTMLButtonElement>('[data-act="split"]')!;
+  const menuBtn = bar.querySelector<HTMLButtonElement>("[data-pane-menu]")!;
+  const closeBtn = bar.querySelector<HTMLButtonElement>('[data-act="pane-close"]')!;
+
+  if (r.id === layout.focus) hostPaneStatus(status);
+  const tab = activeTab(r.id);
+  status.hidden = tab?.k !== "doc";
+
+  if (tab?.k === "doc") {
+    const path = tab.doc;
+    const chip = formatChipOf(path);
+    if (chip) {
+      const existing = fmtEl.querySelector<HTMLElement>(".ph-chip");
+      if (existing && existing.dataset.f === chip.key && existing.textContent === chip.label) {
+        // invariato
+      } else {
+        const i = document.createElement("i");
+        i.className = "ph-chip";
+        i.dataset.f = chip.key;
+        i.textContent = chip.label;
+        fmtEl.replaceChildren(i);
+      }
+    } else {
+      fmtEl.replaceChildren();
+    }
+    const page = isFolderPage(path);
+    const parts = (page ? path.slice(0, path.lastIndexOf("/")) : path).split("/");
+    const base = parts[parts.length - 1] ?? "";
+    const parent = parts.length > 1 ? parts[parts.length - 2] ?? "" : "";
+    const parentPath = parts.length > 1 ? parts.slice(0, -1).join("/") : "";
+    const title = page || formatKindOf(path) !== "note" ? base : docTitle(base);
+    if (dirEl.textContent !== parent) dirEl.textContent = parent;
+    if (parent) dirEl.dataset.folder = parentPath;
+    else delete dirEl.dataset.folder;
+    if (nameEl.textContent !== title) nameEl.textContent = title;
+    nameEl.dataset.path = path;
+    setTooltip(docBox, path);
+    bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
+  } else if (tab?.k === "view") {
+    fmtEl.replaceChildren();
+    dirEl.textContent = "";
+    delete dirEl.dataset.folder;
+    const title = nameTab(tab);
+    if (nameEl.textContent !== title) nameEl.textContent = title;
+    delete nameEl.dataset.path;
+    setTooltip(docBox, title);
+    bar.removeAttribute("data-dirty");
+  } else {
+    fmtEl.replaceChildren();
+    dirEl.textContent = "";
+    delete dirEl.dataset.folder;
+    nameEl.textContent = "";
+    delete nameEl.dataset.path;
+    setTooltip(docBox, "");
+    bar.removeAttribute("data-dirty");
+  }
+
+  const count = paneState(r.id)?.tabs.length ?? 0;
+  countBtn.textContent = String(count);
+  countBtn.hidden = count === 0;
+  countBtn.setAttribute("aria-label", t("finestra.head.count_label", { count: String(count) }));
+  tabsEl.setAttribute("aria-label", t("finestra.head.tabs_label"));
+
+  frameOf(r).standing.follow(tab?.k === "doc" ? r.surface?.standing ?? null : null);
+
+  const modes = r.surface && r.surface.modes.length > 1 ? r.surface.modes : [];
+  const active = selectedMode(r);
+  group.setAttribute("aria-label", t("document.toolbar.modes"));
+  group.hidden = true;
+  while (group.children.length > modes.length) group.lastElementChild!.remove();
+  modes.forEach((mode, index) => {
+    let button = group.children[index] as HTMLButtonElement | undefined;
+    if (!button) {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "segmented-option";
+      control.addEventListener("click", () => {
+        focusPane(r.id);
+        void setMode(control.dataset.mode!);
+      });
+      group.append(control);
+      button = control;
+    }
+    button.dataset.mode = mode.id;
+    button.textContent = mode.label();
+    button.setAttribute("aria-pressed", String(active?.id === mode.id));
+  });
+  modeBtn.hidden = modes.length <= 1;
+  frameOf(r).modeCurrent.hidden = modes.length <= 1;
+  drawModeCurrent(frameOf(r).modeCurrent, active);
+  if (active) {
+    const figure = modeIcon(active);
+    if (modeBtn.dataset.icon !== figure) {
+      const glyph = figure ? iconEl(figure) : null;
+      modeBtn.replaceChildren(...(glyph ? [glyph] : []));
+      modeBtn.dataset.icon = figure;
+    }
+    const modeLabel = active.label();
+    modeBtn.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: modeLabel }));
+    setTooltip(modeBtn, modeLabel);
+  }
+
+  drawButtonGlyph(splitBtn, "split", "⊞");
+  splitBtn.disabled = !canSplit(layout);
+  splitBtn.setAttribute("aria-label", t("finestra.head.split"));
+  setTooltip(splitBtn, t("finestra.head.split_tip"));
+
+  drawPaneMenuGlyph(menuBtn);
+  menuBtn.setAttribute("aria-label", t("finestra.head.menu"));
+  setTooltip(menuBtn, t("finestra.head.menu"));
+
+  const many = Object.keys(layout.panes).length > 1;
+  drawButtonGlyph(closeBtn, "close", "×");
+  closeBtn.disabled = !many && !tab;
+  const closeLabel = t(many ? "finestra.head.close_pane" : "finestra.head.close_file");
+  closeBtn.setAttribute("aria-label", closeLabel);
+  setTooltip(closeBtn, closeLabel);
+
+  frameOf(r).formatBar.update(state.commandSpecs);
+  frameOf(r).selectionBubble.update(state.commandSpecs);
+}
+
 export function drawToolbar(r: Pane): void {
   const bar = frameOf(r).toolbarEl;
+  if (bar.classList.contains("pane-head")) {
+    drawPaneHead(r, bar);
+    return;
+  }
   if (!bar.firstElementChild) {
     // Indietro e avanti nella cronologia del riquadro: i comandi ci sono, qui
     // diventano visibili.

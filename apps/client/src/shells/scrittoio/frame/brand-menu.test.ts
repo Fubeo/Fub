@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { createManualDriver, setMotionDriver, setMotionPreference, type ManualDriver } from "../../../moto";
-import { BRAND_HIDDEN_QUERY, COVERS_PILL, mountBrandMenu } from "./brand-menu";
+import { mountAppMenu } from "../../../ui/app-menu";
+import { closeContextMenu } from "../../../ui/menu";
+import { BRAND_HIDDEN_QUERY, COVERS_PILL, brandMenuItems, mountBrandMenu } from "./brand-menu";
 
 /// Gli osservatori consegnano a fine giro.
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -261,12 +263,32 @@ describe("il markup che manca", () => {
     expect(isOpen()).toBe(true);
   });
 
-  it("senza la striscia il marchio resta com'è scritto, e premerlo non lancia", () => {
+  it("senza la striscia orizzontale (computer) il marchio apre il menu di Fub con i cinque sottomenu e Alt lo apre da tastiera", () => {
     menu().remove();
-    brand().setAttribute("aria-expanded", "com'era");
-    mountBrandMenu(lifetime);
-    expect(() => brand().click()).not.toThrow();
-    expect(expanded()).toBe("com'era");
+    const teardown = mountAppMenu({ run: () => {}, has: () => true });
+    try {
+      mountBrandMenu(lifetime);
+      const labels = brandMenuItems().map((item) => item.label);
+      expect(labels).toContain("File");
+      expect(labels).toContain("Modifica");
+      expect(labels).toContain("Vista");
+      expect(labels).toContain("Vai");
+      expect(labels).toContain("Strumenti");
+
+      brand().click();
+      expect(expanded()).toBe("true");
+      expect(document.getElementById("context-menu")).not.toBeNull();
+      closeContextMenu();
+      expect(expanded()).toBe("false");
+
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
+      expect(expanded()).toBe("true");
+      expect(document.getElementById("context-menu")).not.toBeNull();
+      closeContextMenu();
+    } finally {
+      teardown();
+    }
   });
 });
 

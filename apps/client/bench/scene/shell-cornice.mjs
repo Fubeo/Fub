@@ -88,7 +88,7 @@ export const S_CORNICE = [
     title: "Il menu dell'applicazione, aperto dal marchio",
     prepare: async (page) => {
       await page.click("#brand-menu");
-      await page.click("#app-menu > button >> nth=2");
+      await page.waitForSelector("#context-menu:not([hidden])");
       await page.waitForSelector("#context-menu:not([hidden])");
     },
   },

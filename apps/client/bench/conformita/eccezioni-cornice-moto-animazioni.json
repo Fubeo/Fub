@@ -1,0 +1,37 @@
+[
+  {
+    "pezzo": "moto.levitazione.foglio",
+    "proprieta": "da.geometria.x",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La scala 0,974 dal centro del bordo alto (transform-origin: 50% 0) sposta il bordo sinistro in proporzione alla larghezza del foglio: nel simulatore (con entrambi i cassetti aperti) il foglio è largo 528 px (scarto 6,864 px), nella scena startup dell'app (ispettore chiuso) è più largo. La scala (0,974 → 1) e lo spostamento verticale (+11 px → 0) coincidono.",
+    "riferimento": "piano/cornice-finestra T14"
+  },
+  {
+    "pezzo": "moto.levitazione.foglio",
+    "proprieta": "campioni.geometria.x",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "Lo stesso scarto orizzontale proporzionale alla larghezza del foglio (vedi da.geometria.x): al t = 30 ms il campione normalizzato cade fuori dalla fascia del prototipo.",
+    "riferimento": "piano/cornice-finestra T14"
+  },
+  {
+    "pezzo": "moto.levitazione.foglio",
+    "proprieta": "durata.geometria",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "Il motore dell'app (`src/moto` SPRINGS.snap, stiffness 560 damping 38) si ferma a ~352–360 ms invece dei 383,3 ms campionati dal simulatore con soglia di quiete fissa a 60 Hz.",
+    "riferimento": "piano/cornice-finestra T14"
+  },
+  {
+    "pezzo": "moto.levitazione.foglio",
+    "proprieta": "campioni.geometria.altezza",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La molla `SPRINGS.snap` di `src/moto` (stiffness 560, damping 38) è smorzata diversamente dalla molla `snap` del simulatore: a metà corsa (t = 221,7 ms) l'altezza scalata è a 0,96 invece di 0,994–1,01; punto di partenza (0,974), ritardo (30 ms) e arrivo (1) coincidono.",
+    "riferimento": "piano/cornice-finestra T14"
+  },
+  {
+    "pezzo": "moto.levitazione.foglio",
+    "proprieta": "ridotto.corse",
+    "stati": ["chiaro-1100/ridotto", "scuro-1100/ridotto"],
+    "motivo": "PLAN.md T14 richiede esplicitamente una sfumatura breve (`--duration-state`, 90 ms) col moto ridotto al cambio di file, mentre il simulatore salta completamente la corsa.",
+    "riferimento": "piano/cornice-finestra T14"
+  }
+]

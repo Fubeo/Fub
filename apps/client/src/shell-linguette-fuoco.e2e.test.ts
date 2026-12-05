@@ -118,7 +118,7 @@ describe("chiudere linguette e superfici", () => {
     }));
     await settle();
     expect(document.activeElement).toBe(
-      document.querySelector('.pane-toolbar button[aria-haspopup="menu"]'),
+      document.querySelector(".pane-head [data-pane-menu]"),
     );
   });
 

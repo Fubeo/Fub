@@ -216,30 +216,6 @@ export const DA_COPRIRE = [
   // docs/misure/2026-11-21-conformita-editor.md: nessun lavoro le ha ancora
   // corrette; quando una torna uguale al prototipo la voce diventa rossa.
   {
-    id: "cornice.barra",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["height", "padding", "gap", "color"],
-    perche: "controllo del 2026-11-21: barra del titolo alta 40 invece di 44, senza margini e spazi propri",
-  },
-  {
-    id: "cornice.pillola",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["padding", "margin", "border-radius", "box-shadow", "font-size", "line-height", "background-color", "height"],
-    perche: "controllo del 2026-11-21: pillola alta 28, a 14 px, senza filo, su un altro fondo",
-  },
-  {
-    id: "cornice.pillola-testo",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["font-size", "line-height"],
-    perche: "controllo del 2026-11-21: il titolo nella pillola a 14 px invece di 13",
-  },
-  {
-    id: "cornice.vault",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["padding", "border-radius"],
-    perche: "controllo del 2026-11-21: angoli e margine sinistro del nome del vault",
-  },
-  {
     id: "ispettore.superficie",
     escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "padding", "background-color"],

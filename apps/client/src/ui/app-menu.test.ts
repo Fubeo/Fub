@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountAppMenu, type MenuHost } from "./app-menu";
+import { appSubmenus, mountAppMenu, type MenuHost } from "./app-menu";
 import { closeContextMenu } from "./menu";
 import type { ShellCommandId } from "./shell-keys.generated";
 
@@ -479,5 +479,18 @@ describe("il menu Vista e le scelte", () => {
     expect(items.filter((item) => item.getAttribute("aria-checked") === "true").map((item) => item.querySelector(".menu-label")?.textContent))
       .toEqual(["Modalità Lettura"]);
     teardown();
+  });
+
+  it("senza #app-menu (sul computer) non lancia ed esporta i cinque sottomenu con appSubmenus", () => {
+    document.body.replaceChildren();
+    const teardown = mountAppMenu({ run: () => {}, has: () => true });
+    try {
+      const subs = appSubmenus();
+      expect(subs.map((item) => item.label)).toEqual(["File", "Modifica", "Vista", "Vai", "Strumenti"]);
+      expect(subs.every((item) => Array.isArray(item.items) && item.items.length > 0)).toBe(true);
+    } finally {
+      teardown();
+    }
+    expect(appSubmenus()).toEqual([]);
   });
 });

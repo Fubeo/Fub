@@ -166,7 +166,7 @@ export function drawTab(
     const control = onClose
       ? replacement?.parentElement?.querySelector<HTMLElement>(".tab-close")
       : replacement;
-    (control ?? r.toolbarEl.querySelector<HTMLElement>(":scope > [data-pane-menu]"))
+    (control ?? r.toolbarEl.querySelector<HTMLElement>("[data-pane-menu]"))
       ?.focus({ preventScroll: true });
   }
   drawTabOverflow(r, tabs, active);

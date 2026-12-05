@@ -29,6 +29,7 @@ export const ORDER = [
   "tree",
   "search",
   "sheets",
+  "pane-head",
   "document",
   "document-page",
   "document-icon",

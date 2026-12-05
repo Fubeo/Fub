@@ -26,8 +26,11 @@ export const TREE: PartAnatomy = {
         "tree-thumb",
         "no-icon",
         "leaf",
+        "folder",
         "chevron",
         "troncata",
+        "tree-veil",
+        "row-open",
       ],
     },
     // Il nome che si scrive dentro l'albero: rinomina e cartella nuova.

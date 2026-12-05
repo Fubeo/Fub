@@ -1,0 +1,873 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai cornice-moto` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+ "prototipo": "cornice-moto",
+ "ramo": "piano/cornice-finestra",
+ "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "moto.levitazione": {
+   "chiaro-1100": {
+    "pieno": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pane-sheet .sheet-view:not(.lev-out):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": [
+       {
+        "tipo": "Animation",
+        "nome": "lev",
+        "proprieta": [
+         "box-shadow",
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 30,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 548,
+     "finestre": {
+      "foglio": [
+       30,
+       125.833,
+       221.667,
+       317.5,
+       413.333
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      30,
+      46.667,
+      109.166,
+      125.833,
+      142.5,
+      205,
+      221.667,
+      238.334,
+      300.833,
+      317.5,
+      334.167,
+      396.666,
+      413.333,
+      430,
+      548
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.369140625,
+          323.06634521484375,
+          515.26171875,
+          766.0613403320312
+         ],
+         "valori": {
+          "opacity": "0.158606"
+         }
+        }
+       }
+      },
+      {
+       "t": 109.166,
+       "letture": {
+        "foglio": {
+         "rect": [
+          406.43798828125,
+          316.76641845703125,
+          523.1240234375,
+          777.7506713867188
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 125.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          405.6519470214844,
+          315.5067138671875,
+          524.696044921875,
+          780.0880126953125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 142.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          405.05218505859375,
+          314.5455627441406,
+          525.8956298828125,
+          781.871337890625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 205,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404.0415344238281,
+          312.9259338378906,
+          527.9169921875,
+          784.8765869140625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 221.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9686279296875,
+          312.80908203125,
+          528.062744140625,
+          785.09326171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 238.334,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9346008300781,
+          312.75457763671875,
+          528.130859375,
+          785.1943969726562
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 300.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9479675292969,
+          312.7760009765625,
+          528.10400390625,
+          785.1546630859375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 317.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.96044921875,
+          312.7959899902344,
+          528.0791015625,
+          785.1175537109375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 334.167,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9715576171875,
+          312.8137512207031,
+          528.056884765625,
+          785.084716796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 396.666,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9954833984375,
+          312.85211181640625,
+          528.009033203125,
+          785.0134887695312
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 413.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 430,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 548,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pane-sheet .sheet-view:not(.lev-out):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": []
+     },
+     "fine": 0,
+     "finestre": {
+      "foglio": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1100": {
+    "pieno": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pane-sheet .sheet-view:not(.lev-out):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": [
+       {
+        "tipo": "Animation",
+        "nome": "lev",
+        "proprieta": [
+         "box-shadow",
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 30,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 548,
+     "finestre": {
+      "foglio": [
+       30,
+       125.833,
+       221.667,
+       317.5,
+       413.333
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      30,
+      46.667,
+      109.166,
+      125.833,
+      142.5,
+      205,
+      221.667,
+      238.334,
+      300.833,
+      317.5,
+      334.167,
+      396.666,
+      413.333,
+      430,
+      548
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.864013671875,
+          323.859375,
+          514.27197265625,
+          764.5899658203125
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          410.369140625,
+          323.06634521484375,
+          515.26171875,
+          766.0613403320312
+         ],
+         "valori": {
+          "opacity": "0.158606"
+         }
+        }
+       }
+      },
+      {
+       "t": 109.166,
+       "letture": {
+        "foglio": {
+         "rect": [
+          406.43798828125,
+          316.76641845703125,
+          523.1240234375,
+          777.7506713867188
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 125.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          405.6519470214844,
+          315.5067138671875,
+          524.696044921875,
+          780.0880126953125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 142.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          405.05218505859375,
+          314.5455627441406,
+          525.8956298828125,
+          781.871337890625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 205,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404.0415344238281,
+          312.9259338378906,
+          527.9169921875,
+          784.8765869140625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 221.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9686279296875,
+          312.80908203125,
+          528.062744140625,
+          785.09326171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 238.334,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9346008300781,
+          312.75457763671875,
+          528.130859375,
+          785.1943969726562
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 300.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9479675292969,
+          312.7760009765625,
+          528.10400390625,
+          785.1546630859375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 317.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.96044921875,
+          312.7959899902344,
+          528.0791015625,
+          785.1175537109375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 334.167,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9715576171875,
+          312.8137512207031,
+          528.056884765625,
+          785.084716796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 396.666,
+       "letture": {
+        "foglio": {
+         "rect": [
+          403.9954833984375,
+          312.85211181640625,
+          528.009033203125,
+          785.0134887695312
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 413.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 430,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 548,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pane-sheet .sheet-view:not(.lev-out):not([hidden])",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": []
+     },
+     "fine": 0,
+     "finestre": {
+      "foglio": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          404,
+          312.859375,
+          528,
+          785
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}

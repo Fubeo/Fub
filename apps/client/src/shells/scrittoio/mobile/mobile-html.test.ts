@@ -11,6 +11,9 @@ const mobile = (await import("../../../../mobile.html?raw")).default;
 
 /// I controlli finestra: mobile non ne ha (`nativeWindowControls`).
 const DESKTOP_ONLY = ["window-controls", "win-min", "win-max", "win-close"];
+/// La pillola centrale e la menubar orizzontale restano solo sul telefono:
+/// sul computer il menu di Fub sta nel binario e il lanciatore si apre da tastiera (T7).
+const MOBILE_ONLY = ["app-menu", "pill", "pill-icon", "pill-key", "pill-path", "pill-title", "titlebar-center"];
 
 function ids(html: string): string[] {
   const doc = new DOMParser().parseFromString(html, "text/html");
@@ -18,9 +21,12 @@ function ids(html: string): string[] {
 }
 
 describe("mobile.html", () => {
-  it("ha gli stessi id di index.html, meno i controlli finestra", () => {
+  it("ha gli stessi id di index.html, salvo i controlli finestra e la cornice mobile", () => {
     expect(ids(desktop)).toEqual(expect.arrayContaining(DESKTOP_ONLY));
-    expect(ids(mobile)).toEqual(ids(desktop).filter((id) => !DESKTOP_ONLY.includes(id)));
+    expect(ids(mobile)).toEqual(expect.arrayContaining(MOBILE_ONLY));
+    expect(ids(mobile).filter((id) => !MOBILE_ONLY.includes(id))).toEqual(
+      ids(desktop).filter((id) => !DESKTOP_ONLY.includes(id)),
+    );
   });
 
   it("carica i due script dello strato d'avvio e l'ingresso mobile, e nessun altro", () => {

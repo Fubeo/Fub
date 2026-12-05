@@ -10,7 +10,7 @@ import {
   type RecordedPlay,
 } from "../../moto";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import { mountStageMotion } from "./stage-motion";
+import { LEV, levitateSheet, mountStageMotion } from "./stage-motion";
 
 interface Rect {
   left: number;
@@ -314,5 +314,94 @@ describe("la cornice", () => {
     await delivered();
     expect(playsOn(a, "::before")).toHaveLength(1);
     expect(playsOn(a)).toHaveLength(0);
+  });
+});
+
+describe("la levitazione al cambio di file", () => {
+  const WHOLE: Rect = { left: 316, top: 40, width: 956, height: 726 };
+
+  function paneWithEditor(focused = true): { pane: HTMLElement; body: HTMLElement; editor: HTMLElement } {
+    const pane = sheet("p1", WHOLE);
+    if (focused) pane.classList.add("focus");
+    const body = document.createElement("div");
+    body.className = "pane-body";
+    const editor = document.createElement("div");
+    editor.className = "pane-editor";
+    editor.textContent = "Contenuto nuovo";
+    body.append(editor);
+    pane.append(body);
+    desk([pane]);
+    return { pane, body, editor };
+  }
+
+  it("al cambio di file il foglio vecchio cala e il nuovo sale con i tempi di LEV", async () => {
+    const { pane, editor } = paneWithEditor(true);
+    const ghost = document.createElement("div");
+    ghost.id = "vecchio-id";
+    ghost.textContent = "Contenuto vecchio";
+
+    levitateSheet(pane, editor, { lifetime, ghost });
+    expect(pane.hasAttribute("data-lev")).toBe(true);
+    expect(editor.classList.contains("lev-in")).toBe(true);
+    expect(ghost.classList.contains("lev-out")).toBe(true);
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    expect(ghost.hasAttribute("id")).toBe(true);
+
+    const outPlays = playsOn(ghost);
+    const inPlays = playsOn(editor);
+    expect(outPlays).toHaveLength(1);
+    expect(outPlays[0]!.timing.duration).toBe(LEV.out);
+    expect(inPlays).toHaveLength(1);
+    expect(inPlays[0]!.timing.delay).toBe(LEV.wait);
+
+    driver.advance(1000);
+    await delivered();
+    expect(pane.hasAttribute("data-lev")).toBe(false);
+    expect(editor.classList.contains("lev-in")).toBe(false);
+    expect(ghost.isConnected).toBe(false);
+  });
+
+  it("tre cambi rapidi interrompono subito il precedente senza lasciare copie", async () => {
+    const { pane, body, editor } = paneWithEditor(true);
+    const g1 = document.createElement("div");
+    const g2 = document.createElement("div");
+    const g3 = document.createElement("div");
+
+    levitateSheet(pane, editor, { lifetime, ghost: g1 });
+    driver.advance(20);
+    levitateSheet(pane, editor, { lifetime, ghost: g2 });
+    expect(g1.isConnected).toBe(false);
+    expect(g2.isConnected).toBe(true);
+
+    driver.advance(20);
+    levitateSheet(pane, editor, { lifetime, ghost: g3 });
+    expect(g2.isConnected).toBe(false);
+    expect(body.querySelectorAll(".lev-ghost")).toHaveLength(1);
+
+    driver.advance(1000);
+    await delivered();
+    expect(body.querySelectorAll(".lev-ghost")).toHaveLength(0);
+    expect(pane.hasAttribute("data-lev")).toBe(false);
+  });
+
+  it("col moto ridotto fa solo una sfumatura breve senza copia né data-lev", async () => {
+    setMotionPreference("reduced");
+    const { pane, editor } = paneWithEditor(true);
+    const ghost = document.createElement("div");
+
+    levitateSheet(pane, editor, { lifetime, ghost });
+    expect(pane.hasAttribute("data-lev")).toBe(false);
+    expect(ghost.isConnected).toBe(false);
+    expect(playsOn(editor)).toHaveLength(1);
+    expect(playsOn(editor)[0]!.timing.duration).toBe(90);
+  });
+
+  it("su un riquadro non a fuoco non parte nessuna levitazione", () => {
+    const { pane, editor } = paneWithEditor(false);
+    const ghost = document.createElement("div");
+
+    levitateSheet(pane, editor, { lifetime, ghost });
+    expect(pane.hasAttribute("data-lev")).toBe(false);
+    expect(playsOn(editor)).toHaveLength(0);
   });
 });

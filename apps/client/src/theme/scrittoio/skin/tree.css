@@ -5,9 +5,13 @@
    per primo. */
 .plain-list,
 .tree-children {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.files-panel > .plain-list {
+  padding-bottom: 12px;
 }
 /* Appuntate e albero sono due liste una sotto l'altra senza un'etichetta in
    mezzo: le stacca un respiro. */
@@ -40,10 +44,12 @@
    il puntatore vanno da un bordo all'altro, come un evidenziatore. */
 .tree-row {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px;
   min-height: var(--row-h);
+  height: var(--row-h);
   padding: 0 var(--space-4);
   border-radius: var(--radius-control);
   color: var(--text);
@@ -52,12 +58,17 @@
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
+  outline-offset: -2px;
+  transition: background var(--duration-state) var(--ease), opacity 140ms var(--ease);
 }
 .tree-row:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
 }
 .tree-row:active {
-  background: var(--bg-active);
+  background: var(--overlay-active);
+}
+.tree-row.folder > .row-name {
+  font-weight: var(--weight-medium);
 }
 /* La riga presa per trascinarla si solleva dal suo posto: di poco, con
    l'ombra, sopra le vicine. Il fantasma che segue il puntatore è quello del
@@ -103,19 +114,52 @@
   padding-left: var(--tree-indent);
 }
 
-/* **La nota aperta.** Lo stato si legge da dove è annunciato: nell'albero è il
-   `treeitem` a essere selezionato. È un foglietto sollevato dal cassetto:
-   l'icona prende il blu, il nome resta inchiostro e sale di peso. È l'unica
-   riga del cassetto che parla del foglio aperto: fra le appuntate la puntina
-   tiene la colonna dell'icona, e la stessa nota non ha un segno suo. */
-[role="treeitem"][aria-selected="true"] > .tree-row {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
+/* **La nota aperta.** La pastiglia `.sel-glide` sta dietro alla riga scelta:
+   la riga stessa non dipinge un fondo suo (`PLAN-ui/src/tree.css` riga 16).
+   L'icona prende l'accento, il nome resta inchiostro. */
+[role="treeitem"][aria-selected="true"] > .tree-row,
 [role="treeitem"][aria-selected="true"] > .tree-row:hover {
-  background: var(--bg-elev);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+/* Il velo della cartella (`explorer-veil.ts`, `PLAN-ui/src/tree.css` 45–46):
+   un solo riquadro tinto di `--block` sotto la cartella aperta e i suoi figli. */
+.tree-veil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--radius-control);
+  background: var(--block);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease);
+}
+.tree-veil[data-on] {
+  opacity: 1;
+  transition-duration: 140ms;
+}
+
+/* I file aperti nell'albero (`PLAN-ui/src/tree.css` 89–91): un puntino tenue
+   per un file aperto ma non in vista, d'accento per uno visibile. */
+.row-open {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+}
+.row-open > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.row-open[data-vis] > i {
+  background: var(--accent);
 }
 
 /* Il fuoco da tastiera sta sul `treeitem`, che contiene anche il sottoalbero:
@@ -262,8 +306,9 @@
   margin-left: -2px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
+  border-bottom-right-radius: 1.5px;
   transform: rotate(-45deg);
-  transition: transform var(--duration-fast) var(--ease);
+  transition: transform 140ms var(--ease), border-color var(--duration-state) var(--ease);
 }
 .chevron[aria-expanded="true"]::before {
   margin-top: -3px;

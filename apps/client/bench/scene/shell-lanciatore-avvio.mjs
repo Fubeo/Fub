@@ -307,7 +307,7 @@ export const S_LANCIATORE = [
     id: "title-rename",
     title: "Il titolo in modifica, con un nome che non si può dare",
     prepare: async (page) => {
-      await page.focus(".pane.focus .pane-toolbar > .sheet-title");
+      await page.focus(".pane.focus :is(.pane-head, .pane-toolbar) .sheet-title");
       await page.keyboard.press("F2");
       await page.waitForSelector(".sheet-title-edit input:focus");
       await page.keyboard.type("Che: cosa?");

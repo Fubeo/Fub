@@ -71,13 +71,9 @@ const tabOf = (doc) => `.pane.focus .tab[aria-selected="true"][data-key*="${doc}
 const INTERACTIONS = [
   {
     id: "menu",
-    title: "Aprire un menu dell'applicazione",
+    title: "Aprire il menu di Fub",
     scene: "startup",
-    // La barra dei menu si apre dal marchio, se non è già aperta.
-    setup: async (page) => {
-      if (!(await page.evaluate(() => document.querySelector("#app-menu.open") !== null))) await click(page, "#brand-menu");
-    },
-    act: (page) => click(page, "#app-menu > button >> nth=2"),
+    act: (page) => click(page, "#brand-menu"),
     shown: "#context-menu:not([hidden])",
     undo: async (page) => page.keyboard.press("Escape"),
     gone: "#context-menu",

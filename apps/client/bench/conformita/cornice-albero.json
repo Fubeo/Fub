@@ -1,0 +1,222 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-albero` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-albero",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "albero.riga": {
+      "chiaro-1100": {
+        "prototipo": "#rows .tree-row:not([aria-selected=\"true\"])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-right": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "font-size": "14px",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#rows .tree-row:not([aria-selected=\"true\"])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-right": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "font-size": "14px",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "albero.cartella-nome": {
+      "chiaro-1100": {
+        "prototipo": "#rows .tree-row.is-dir > .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-weight": "500"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#rows .tree-row.is-dir > .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-weight": "500"
+        },
+        "fub": {}
+      }
+    },
+    "albero.pastiglia": {
+      "chiaro-1100": {
+        "prototipo": "#tree-glide",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#tree-glide",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      }
+    },
+    "albero.velo": {
+      "chiaro-1100": {
+        "prototipo": "#tree-veil",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(0, 110, 70, 0.043)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#tree-veil",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(83, 196, 142, 0.06)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      }
+    },
+    "albero.aperto-visibile": {
+      "chiaro-1100": {
+        "prototipo": "#rows .row-open[data-vis] > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "5px",
+          "height": "5px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(0, 110, 70)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#rows .row-open[data-vis] > i",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "5px",
+          "height": "5px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "albero.freccia": {
+      "chiaro-1100": {
+        "prototipo": "#rows .twist",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#rows .twist",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px"
+        },
+        "fub": {}
+      }
+    },
+    "albero.sezione": {
+      "chiaro-1100": {
+        "prototipo": "#rows .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11px",
+          "letter-spacing": "0.66px",
+          "text-transform": "uppercase"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": "#rows .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11px",
+          "letter-spacing": "0.66px",
+          "text-transform": "uppercase"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

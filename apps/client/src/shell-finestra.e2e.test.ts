@@ -79,13 +79,13 @@ vi.mock("./host/dialog", () => ({
 
 useShellHarness(box);
 
-describe("la menubar applicativa", () => {
-  it("apre File, seleziona una voce, si chiude e si rimonta senza errori", async () => {
+describe("il menu di Fub", () => {
+  it("apre dal marchio, entra in File, seleziona una voce, si chiude e si rimonta senza errori", async () => {
     const first = await mount({});
     const stopFirst = await first.startup;
     await settle();
-    const file = document.querySelector<HTMLButtonElement>("#app-menu > button");
-    if (!file) throw new Error("il menu File non è stato montato");
+    const brand = document.querySelector<HTMLButtonElement>("#brand-menu");
+    if (!brand) throw new Error("il marchio di Fub non è stato montato");
 
     const errors: unknown[] = [];
     const rejections: unknown[] = [];
@@ -101,32 +101,37 @@ describe("la menubar applicativa", () => {
     window.addEventListener("unhandledrejection", onRejection);
     let stopSecond: (() => void) | undefined;
     try {
-      file.click();
+      brand.click();
       const menu = document.getElementById("context-menu");
-      if (!menu) throw new Error("il menu File non si è aperto");
-      menu.querySelector<HTMLButtonElement>("[role=menuitem]")!.click();
+      if (!menu) throw new Error("il menu di Fub non si è aperto");
+      const fileSub = [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+        .find((b) => b.querySelector(".menu-label")?.textContent === "File");
+      if (!fileSub) throw new Error("il sottomenu File manca dal menu di Fub");
+      fileSub.click();
+      await settle();
+      document.querySelector<HTMLButtonElement>(".context-submenu [role=menuitem]")!.click();
       await settle();
       expect(first.host.atGate("openVault").length).toBeGreaterThan(0);
 
-      file.click();
-      expect(file.getAttribute("aria-expanded")).toBe("true");
-      file.click();
-      expect(file.getAttribute("aria-expanded")).toBe("false");
-      file.click();
+      brand.click();
+      expect(brand.getAttribute("aria-expanded")).toBe("true");
+      brand.click();
+      expect(brand.getAttribute("aria-expanded")).toBe("false");
+      brand.click();
       const openMenu = document.getElementById("context-menu");
       expect(openMenu).not.toBeNull();
 
       stopFirst();
       openMenu?.dispatchEvent(new Event("animationend"));
-      file.click();
+      brand.click();
       expect(document.getElementById("context-menu")).toBeNull();
 
       const second = await mount({});
       stopSecond = await second.startup;
       await settle();
-      const secondFile = document.querySelector<HTMLButtonElement>("#app-menu > button");
-      if (!secondFile) throw new Error("il menu File non è stato rimontato");
-      secondFile.click();
+      const secondBrand = document.querySelector<HTMLButtonElement>("#brand-menu");
+      if (!secondBrand) throw new Error("il marchio di Fub non è stato rimontato");
+      secondBrand.click();
       expect(document.getElementById("context-menu")).not.toBeNull();
     } finally {
       const secondMenu = document.getElementById("context-menu");

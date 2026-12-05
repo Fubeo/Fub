@@ -36,12 +36,27 @@ export const IT_FINESTRA = {
   // fine T6
 
   // T7 · Barra in alto e menu di Fub
+  "finestra.brand.search": "Cerca o esegui…",
+  "finestra.brand.help": "Aiuto e scorciatoie",
+  "finestra.brand.new_drawing": "Nuovo disegno",
+  "finestra.brand.graph": "Apri il grafo",
   // fine T7
 
   // T8 · Cassetto albero e velo
+  "finestra.tree.open_hidden": "Aperto, non in vista",
+  "finestra.tree.open_visible": "Aperto: è quello che vedi",
   // fine T8
 
   // T9 · Testata del riquadro
+  "finestra.head.switch_tip": "Passa a un altro file aperto",
+  "finestra.head.switch_label": "{name}. Passa a un altro file aperto",
+  "finestra.head.tabs_label": "File aperti in questo riquadro",
+  "finestra.head.count_label": "{count} file aperti in questo riquadro",
+  "finestra.head.split": "Dividi a destra",
+  "finestra.head.split_tip": "Dividi a destra · con Maiusc: in basso",
+  "finestra.head.menu": "Riquadro e pagina",
+  "finestra.head.close_pane": "Chiudi il riquadro",
+  "finestra.head.close_file": "Chiudi il file",
   // fine T9
 
   // T10 · Pillole e linguette

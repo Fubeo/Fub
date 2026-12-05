@@ -1,0 +1,729 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai cornice-albero` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+ "prototipo": "cornice-albero",
+ "ramo": "piano/cornice-finestra",
+ "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "albero.velo": {
+   "chiaro-1100": {
+    "pieno": {
+     "elementi": {
+      "velo": {
+       "prototipo": "#tree-veil",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "velo": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.126237"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.147909"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.635983"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.654473"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.897674"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.904973"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.990048"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.991841"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "velo": {
+       "prototipo": "#tree-veil",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": []
+     },
+     "fine": 0,
+     "finestre": {
+      "velo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1100": {
+    "pieno": {
+     "elementi": {
+      "velo": {
+       "prototipo": "#tree-veil",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "velo": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.126237"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.147909"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.635983"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.654473"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.897674"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.904973"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.990048"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "0.991841"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "velo": {
+       "prototipo": "#tree-veil",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "velo": []
+     },
+     "fine": 0,
+     "finestre": {
+      "velo": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "velo": {
+         "rect": [
+          160,
+          484.859375,
+          232,
+          252
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "velo": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "velo": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}

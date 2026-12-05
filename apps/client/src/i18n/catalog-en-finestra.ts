@@ -38,12 +38,27 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T6
 
   // T7 · Barra in alto e menu di Fub
+  "finestra.brand.search": "Search or run…",
+  "finestra.brand.help": "Help and shortcuts",
+  "finestra.brand.new_drawing": "New drawing",
+  "finestra.brand.graph": "Open graph",
   // fine T7
 
   // T8 · Cassetto albero e velo
+  "finestra.tree.open_hidden": "Open, not in view",
+  "finestra.tree.open_visible": "Open: currently in view",
   // fine T8
 
   // T9 · Testata del riquadro
+  "finestra.head.switch_tip": "Switch to another open file",
+  "finestra.head.switch_label": "{name}. Switch to another open file",
+  "finestra.head.tabs_label": "Open files in this pane",
+  "finestra.head.count_label": "{count} open files in this pane",
+  "finestra.head.split": "Split right",
+  "finestra.head.split_tip": "Split right · with Shift: down",
+  "finestra.head.menu": "Pane and page",
+  "finestra.head.close_pane": "Close pane",
+  "finestra.head.close_file": "Close file",
   // fine T9
 
   // T10 · Pillole e linguette
