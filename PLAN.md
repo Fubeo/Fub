@@ -715,7 +715,7 @@ Fatto quando:
 - `rail.test.ts` copre la pastiglia e il menu «Altre»;
 - `npm run bench:conformita -- --prototipo=cornice-binario` e `npm run bench:animazioni -- --prototipo=cornice-binario` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 7827d6a1c
 
 ## T13 · La campanella
 
@@ -890,7 +890,7 @@ Fatto quando: un test di `shell-tabs.test.ts`
 - mostra che la disposizione salvata non ha la linguetta della shell e che una disposizione vecchia si legge uguale;
 - mostra che un id sconosciuto dà lo stato vuoto e si chiude.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 50150a371
+Stato: [x] fatto · 7827d6a1c
 
 ## T16 · Il commutatore dei file aperti
 
