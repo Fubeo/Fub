@@ -78,6 +78,7 @@ export const IT_FINESTRA = {
   // fine T11
 
   // T12 · Binario
+  "finestra.rail.more": "Altre viste",
   // fine T12
 
   // T13 · Campanella e avvisi

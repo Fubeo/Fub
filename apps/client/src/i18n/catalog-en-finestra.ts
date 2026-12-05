@@ -80,6 +80,7 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T11
 
   // T12 · Binario
+  "finestra.rail.more": "More views",
   // fine T12
 
   // T13 · Campanella e avvisi
