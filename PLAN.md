@@ -544,7 +544,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-albero` e `npm run bench:animazioni -- --prototipo=cornice-albero` sono verdi;
 - i test e-2-e dell'albero passano senza cambiare.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base e7e6f759f
+Stato: [x] fatto · 1afa008f8
 
 ## T9 · La testata del riquadro
 
@@ -796,7 +796,7 @@ Fatto quando:
 - `stage-motion.test.ts` copre il cambio interrotto e il moto ridotto;
 - `npm run bench:animazioni -- --prototipo=cornice-moto` è verde col moto pieno e ridotto.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 1afa008f8
 
 ## T15 · Apri accanto e posa dei riquadri
 
