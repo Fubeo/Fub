@@ -507,7 +507,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-finestra` è verde;
 - la mappa dell'editor è verde senza `cornice.*`.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base eb43e9f05
 
 ## T8 · Albero e cassetto
 
@@ -796,7 +796,7 @@ Fatto quando:
 - `stage-motion.test.ts` copre il cambio interrotto e il moto ridotto;
 - `npm run bench:animazioni -- --prototipo=cornice-moto` è verde col moto pieno e ridotto.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 1afa008f8
+Stato: [x] fatto · eb43e9f05
 
 ## T15 · Apri accanto e posa dei riquadri
 
