@@ -2788,7 +2788,11 @@
     "onboarding-extra",
     "onboarding-trouble",
     "cm-cursorLayer",
-    "sheet-ghost"
+    "sheet-ghost",
+    "pane-body",
+    "lev-in",
+    "lev-out",
+    "lev-ghost"
   ],
   "layers": {
     "app": "cornice",
@@ -5422,7 +5426,11 @@
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
     "cm-cursorLayer": "segno",
-    "sheet-ghost": "cornice"
+    "sheet-ghost": "cornice",
+    "pane-body": "cornice",
+    "lev-in": "cornice",
+    "lev-out": "cornice",
+    "lev-ghost": "cornice"
   },
   "content_gate": {
     "hooks": [
@@ -12749,6 +12757,20 @@
       "states": [
         "rest"
       ]
+    },
+    {
+      "name": "sheet-levitation",
+      "part": "motion",
+      "hooks": [
+        "pane",
+        "pane-body",
+        "lev-in",
+        "lev-out",
+        "lev-ghost"
+      ],
+      "states": [
+        "rest"
+      ]
     }
   ],
   "contrast_pairs": [
@@ -14149,10 +14171,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2632,
+    "hooks": 2636,
     "state_names": 7,
-    "assigned_states": 1259,
-    "components": 376,
+    "assigned_states": 1260,
+    "components": 377,
     "preference_tokens": 224
   }
 }

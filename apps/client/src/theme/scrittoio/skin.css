@@ -35025,6 +35025,33 @@ h6.ui-heading {
    `ui/motion.ts`: qui non ci sono fotogrammi chiave. Restano le origini da cui
    una superficie cresce o scende. */
 
+.pane[data-lev]::before {
+  visibility: hidden;
+}
+.pane[data-lev] > .pane-body {
+  overflow: visible;
+}
+.lev-in,
+.lev-out,
+.lev-ghost {
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+  transform-origin: 50% 0;
+}
+.lev-in {
+  position: relative;
+  z-index: 2;
+}
+.lev-out,
+.lev-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .palette-box {
   transform-origin: top center;
 }
