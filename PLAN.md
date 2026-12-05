@@ -10,7 +10,7 @@ Prototipo: `PLAN-ui/pdf.html` (il simulatore «Fub, la cornice nuova», versione
 
 ## Modifiche
 
-nessuna
+- 2026-12-05 · Potenziati i task più sintetici (`T4`, `T6`, `T9`, `T10`, `T14`, `T24`, `T25`, `T44`) con firme TypeScript/Rust esplicite, contratti DOM/eventi e casi di prova completi; chiarito il percorso `apps/client/src/editors/pdf/surface.test.ts` (nuovo) in `T5`; riallineati i numeri di riga verificati su `origin/main` (`0a19baa09`) in `T5` (`bootstrap.ts` `pdfAnnotationsPort` righe 1006–1040), `T19` (`editors/spatial/preferences.ts` righe 415–448) e `T24` (`state/document-controller.ts` righe 560 e 649–661). · Perché: l'audit del 2026-12-05 ha individuato 8 task più magri degli altri e numeri di riga spostati dopo i merge recenti su `main`.
 
 ## Come leggere il piano
 
@@ -216,28 +216,51 @@ Stato: [ ] da fare
 ## T4 · La colonna delle pagine e le tessere, come calcolo
 
 Perché: Dove sta ogni pagina e quali tessere servono si calcola senza DOM: così si prova con dei numeri, e la vista resta sottile.
-Tocca: `apps/client/src/editors/pdf/layout.ts` (nuovo), `layout.test.ts` (nuovo), `apps/client/src/editors/pdf/tiles.ts` (nuovo), `tiles.test.ts` (nuovo)
+Tocca: `apps/client/src/editors/pdf/layout.ts` (nuovo), `apps/client/src/editors/pdf/layout.test.ts` (nuovo), `apps/client/src/editors/pdf/tiles.ts` (nuovo), `apps/client/src/editors/pdf/tiles.test.ts` (nuovo)
 Non toccare: tutto il resto (anche `doc.ts`: lo importa soltanto).
 Dipende da: T2
 Cosa fare:
-- `layout.ts` da `PLAN-ui/src/pdf-view.js`: le costanti `PDV` (riga 11: `GAP 12`, `TOP 14`, `BOTTOM 72`, `SIDE 20`, `MIN 0.25 * PDF_PT`, `MAX 6 * PDF_PT`, `BASE 5e6`, `TILE 1024`, `BUDGET 40e6`, `THUMB 104`, `HITS 2000`, `OVER 1.5`, col commento di `OVER`; `PDF_PT` da `doc.ts`), `PDV_STEPS` (riga 12) e `PDV_FAM` (riga 13) uguali; `pdvZ` (riga 139: lo zoom vero da quello chiesto e dall'adattamento), `pdvLay` (riga 154: le cime e le altezze di ogni pagina, la larghezza della colonna) e `pdvSized` come funzioni pure: `layoutPages(sizes, zoom, width): PdfLayout`, `pageAt(layout, y)` (come `pdvAt`, riga 148), `pageX` (come `pdvX`, riga 146), `anchorAt` e `layoutAround` (come `pdvAnchor`, riga 150, e l'ancora di `pdvLay`: lo zoom tiene fermo il punto sotto il puntatore), `visibleRange(layout, top, height, over)`.
-- `tiles.ts`: `pdvRec` (riga 201), `pdvWant` (riga 235), `pdvSync` (riga 220), `pdvTrim`, `pdvPark`, `pdvFree`, `pdvPut`, `pdvTilesClean` come calcolo: dato il layout, la finestra e la scala del dispositivo, quali tessere servono (con la priorità: si vede o vicina), quali si possono tenere, quali si liberano per stare sotto `BUDGET` pixel. Le tessere sono `TILE` pixel di lato; sotto `BASE` pixel per pagina, una tessera sola (la pagina intera).
-- Niente DOM, niente `window`: si prova tutto in Node.
+- `layout.ts` da `PLAN-ui/src/pdf-view.js` (righe 11–14, 139–178), esportando costanti e firme esatte:
+  ```ts
+  export type PdfZoomFit = "none" | "width" | "page" | "auto";
+  export interface PdfPageSize { readonly w: number; readonly h: number; } // in punti PDF
+  export interface PdfPageBox { readonly index: number; readonly top: number; readonly width: number; readonly height: number; }
+  export interface PdfLayout { readonly zoom: number; readonly pages: readonly PdfPageBox[]; readonly totalHeight: number; readonly maxPageWidth: number; readonly columnWidth: number; }
+  export interface PdfAnchor { readonly page: number; readonly rx: number; readonly ry: number; }
+  export function resolveZoom(sizes: readonly PdfPageSize[], requested: number, fit: PdfZoomFit, viewportW: number, viewportH: number): number; // pdvZ
+  export function layoutPages(sizes: readonly PdfPageSize[], zoom: number, viewportW: number): PdfLayout; // pdvLay + pdvSized
+  export function pageX(layout: PdfLayout, pageIndex: number, viewportW: number): number; // pdvX
+  export function pageAt(layout: PdfLayout, y: number): number; // pdvAt
+  export function anchorAt(layout: PdfLayout, scrollLeft: number, scrollTop: number, sx: number, sy: number, viewportW: number): PdfAnchor; // pdvAnchor
+  export function layoutAround(next: PdfLayout, anchor: PdfAnchor, sx: number, sy: number, viewportW: number): { scrollLeft: number; scrollTop: number };
+  export function visibleRange(layout: PdfLayout, scrollTop: number, viewportH: number, over?: number): { first: number; last: number };
+  ```
+  Costanti `PDV` (`GAP: 12`, `TOP: 14`, `BOTTOM: 72`, `SIDE: 20`, `MIN: 0.25 * PDF_PT`, `MAX: 6 * PDF_PT`, `BASE: 5e6`, `TILE: 1024`, `BUDGET: 40e6`, `THUMB: 104`, `HITS: 2000`, `OVER: 1.5`, col commento di `OVER`; `PDF_PT` da `doc.ts`), `PDV_STEPS` (riga 12) e `PDV_FAM` (riga 13) uguali al prototipo.
+- `tiles.ts` (righe 201–275): calcolo puro senza DOM con firme esatte:
+  ```ts
+  export interface TileKey { readonly page: number; readonly col: number; readonly row: number; readonly scaleKey: string; readonly toneKey: string; }
+  export interface TilePlan { readonly needed: readonly { key: TileKey; priority: 0 | 1; rect: { x: number; y: number; w: number; h: number } }[]; readonly keepKeys: ReadonlySet<string>; readonly evictKeys: readonly string[]; }
+  export function isSingleTilePage(pageW: number, pageH: number, dpr: number): boolean; // pageW * pageH * dpr * dpr <= PDV.BASE
+  export function planTiles(layout: PdfLayout, viewport: { left: number; top: number; width: number; height: number }, dpr: number, toneKey: string, cached: ReadonlyMap<string, { pixels: number; distance: number }>): TilePlan;
+  export function trimBudget(cached: ReadonlyMap<string, { pixels: number; distance: number }>, protectedKeys: ReadonlySet<string>, budget?: number): readonly string[];
+  ```
+  Le tessere sono `PDV.TILE` (1024) pixel di lato; sotto `PDV.BASE` pixel per pagina si produce una tessera sola (la pagina intera); `trimBudget` libera sempre prima le tessere più lontane (`distance` maggiore) fuori da `protectedKeys` finché il totale resta `<= PDV.BUDGET` (40e6 pixel).
+- Niente DOM, niente `window`: tutto testato in Node puro.
 Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 11–14, 139–178, 201–275.
-Casi limite: una pagina di 0 punti (si salta e non divide per zero); 240 pagine con misure miste (le cime crescono senza buchi, `GAP` fra le pagine); lo zoom a 0,25 e a 6; una pagina larghissima (la colonna più larga della finestra: c'è la barra orizzontale); il dispositivo a 2× (le tessere in pixel del dispositivo); la memoria piena (si liberano prima le più lontane).
-Fatto quando: i test provano su 240 pagine del PDF lungo (le misure di T1 scritte nel test come numeri) che le cime tornano coi numeri del prototipo (calcolati a mano dalle stesse formule, scritti nel test), che `visibleRange` dà le pagine giuste, che le tessere chieste a zoom 4 su una A4 sono quelle che si vedono più `OVER`, e che il totale resta sotto `BUDGET`.
+Casi limite: una pagina di 0×0 punti (si salta senza `NaN`/divisione per zero); 240 pagine con misure miste A4/A4-orizzontale/A5 (cime strettamente crescenti con `GAP` esatto); zoom clampato a `PDV.MIN` (0,25) e `PDV.MAX` (6); pagina larghissima (`maxPageWidth > viewportW`: `columnWidth` abilita lo scorrimento orizzontale); dispositivo a `dpr = 2` (tessere calcolate in pixel fisici); cache oltre `PDV.BUDGET` (si liberano prima le più lontane senza toccare le visibili).
+Fatto quando: `npx vitest run src/editors/pdf/layout.test.ts src/editors/pdf/tiles.test.ts` prova sulle 240 pagine del PDF lungo (misure di T1 scritte come numeri) l'uguaglianza delle cime coi valori del prototipo, la stabilità del punto d'ancora `anchorAt -> layoutAround` sotto zoom, `visibleRange` con overscan `OVER`, le tessere a zoom 4 su A4 e il tetto `<= PDV.BUDGET`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
 ## T5 · La vista nuova: pagine che scorrono, stati, modalità (dietro l'interruttore)
 
 Perché: È il cuore della vista: la colonna delle pagine con le tessere, gli stati (attesa, errore, password), le due modalità. Gli altri task della vista ci appendono una parte ciascuno.
-Tocca: `apps/client/src/editors/pdf/` (nuovi): `switch.ts`, `surface.ts`, `view.ts`, `state.ts`, `pages.ts`, `marks.ts`, `measure.ts`, `status.ts`, `password.ts`, `annotations-port.ts`, e i file vuoti con la loro firma `bar.ts`, `zoom.ts`, `paper.ts`, `thumbs.ts`, `find.ts`, `text.ts`, `outline.ts`, `astuccio.ts`; i loro test (`view.dom.test.ts`, `surface.test.ts`, `pages.test.ts`); `apps/client/src/editors/core/bootstrap.ts` (solo la strada e lo spostamento della porta, sotto); `apps/client/bench/conformita/pdf/pezzi-vista.mjs` (solo togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
+Tocca: `apps/client/src/editors/pdf/` (nuovi): `switch.ts`, `surface.ts`, `view.ts`, `state.ts`, `pages.ts`, `marks.ts`, `measure.ts`, `status.ts`, `password.ts`, `annotations-port.ts`, e i file vuoti con la loro firma `bar.ts`, `zoom.ts`, `paper.ts`, `thumbs.ts`, `find.ts`, `text.ts`, `outline.ts`, `astuccio.ts`; `apps/client/src/editors/pdf/view.dom.test.ts` (nuovo), `apps/client/src/editors/pdf/surface.test.ts` (nuovo), `apps/client/src/editors/pdf/pages.test.ts` (nuovo); `apps/client/src/editors/core/bootstrap.ts` (solo la strada e lo spostamento della porta, sotto); `apps/client/bench/conformita/pdf/pezzi-vista.mjs` (solo togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
 Non toccare: `editors/media/` (il lettore vecchio resta com'è, è quello che `main` mostra); `theme/`; i cataloghi; `registry.ts`.
 Dipende da: T1, T2, T3, T4, T17
 Cosa fare:
 - **L'interruttore** `switch.ts`: `export const PDF_FRAME = import.meta.env.DEV && new URLSearchParams(location.search).get("pdf-cornice") === "1";` e `export const PDF_PEN = import.meta.env.DEV && new URLSearchParams(location.search).get("pdf-astuccio") === "1";` (il secondo lo usa T19). In produzione sono `false` e Vite toglie il ramo.
-- **La strada** in `bootstrap.ts`: in `mountViewer`, con `profile === MEDIA_PDF_PROFILE && PDF_FRAME`, si monta `mountPdfSurface(context, deps)` di `editors/pdf/surface.ts` invece di `mountMediaSurface`. Per fare posto (il file è a 1489 righe), `pdfAnnotationsPort` (righe 1003–1037) va com'è in `editors/pdf/annotations-port.ts` e `bootstrap.ts` lo importa: il file deve finire più corto di prima.
+- **La strada** in `bootstrap.ts`: in `mountViewer` (riga 982 su `origin/main`), con `profile === MEDIA_PDF_PROFILE && PDF_FRAME`, si monta `mountPdfSurface(context, deps)` di `editors/pdf/surface.ts` invece di `mountMediaSurface`. Per fare posto (il file è a 1489 righe su `origin/main`), `pdfAnnotationsPort` (righe 1006–1040) va com'è in `editors/pdf/annotations-port.ts` e `bootstrap.ts` lo importa: il file deve finire più corto di prima.
 - **`surface.ts`** dà l'`EditorSurface` come `media-surface.ts` (leggilo tutto: righe 116–408): legge i byte con la `transport`, apre il documento con `openPdfDoc` (T2), carica `view.ts` con `lazyPart` (la vista arriva col primo PDF, come oggi), `showPage(n)` e la pagina del frammento (`pdfPageFromFragment`), `focus()`, `setTheme()`, `destroy()` con `life.close()`, `contextMenu` per ora `mediaMenu` di oggi (lo sostituisce T12), `status` da `status.ts`, `scrollLink` (`SurfaceScrollLink`, `editors/core/registry.ts` riga 822) e il contratto delle pagine lette (`SurfacePages` — pagina più lontana in vista e numero totale di pagine, per ripresa, catena e barra di lettura di `piano/cornice-margine` T9/T14/T18), `find()` che chiama `findFocus(state)` di `find.ts` (il file vuoto lo esporta e dà `false`; lo riempie T10). **Le modalità** `PDF_MODES`: `{ id: "view", label: () => t("pdf.mode.view"), presentation: "surface", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("pdf.mode.view.desc") }` ed `{ id: "edit", …, contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("pdf.mode.edit.desc") }`; `edit` c'è solo con `PDF_PEN` acceso (fino a T25); `setMode` mette `.pdv[data-mode]` a `visualizzazione` o `modifica` e chiama `astuccio.ts` (vuoto fino a T19). `view` è l'id di oggi: un foglio salvato si riapre senza migrazione.
 - **`view.ts`**: `pdvMake`, `pdfMount`, `pdvOn`, `pdvOff`, `pdvHear` di `PLAN-ui/src/pdf-view.js` (righe 54–127) con lo stesso albero e le stesse classi (vassoio `.gbar.pdv-bar` coi suoi pulsanti, `.pdv-body`, `.pdv-thumbs`, `.pdv-stage`, `.pdv-scroll`, `.pdv-space`, `.pdv-live`, `.pdv-hbar`, `.pdv-state`), costruito con `createElement` e con le scritte del catalogo di T3. Le ascolte del prototipo (scorrimento con `requestAnimationFrame`, `wheel` con Ctrl, `ResizeObserver`, il riposo a 120 ms) tutte nella `Lifetime`. Il vassoio si costruisce ma i suoi pulsanti non fanno niente finché T6, T7, T9, T10 non li collegano: `view.ts` chiama `wireBar(state)`, `wireZoom(state)`, `wireThumbs(state)`, `wireFind(state)`, `wireText(state)`, `wirePaper(state)`, `wireAstuccio(state)`, `wireOutline(state)` dei file vuoti, ognuno con la firma `(state: PdfViewState, life: Lifetime) => void` e il corpo vuoto. Così i task dopo cambiano solo il loro file.
 - **`state.ts`**: `PdfViewState` coi campi di `v` del prototipo (righe 66–71) che servono alla colonna (doc, elementi, modalità, zoom chiesto e vero, layout di T4, misure della finestra, scala del dispositivo, pagina corrente, pagine vive e parcheggiate) più `tone` (la carta di adesso, `{ night: null, key: "g" }` di partenza: la cambia T8), e un piccolo bus di eventi sincrono (`on(evento, ascolta)` che rende lo smontaggio, `emit('page' | 'zoom' | 'layout' | 'tone' | 'mode' | 'ann' | 'zoompop')`; `zoompop` porta l'elemento della finestrella dello zoom appena riempita) con cui le parti si parlano senza importarsi. Così due task della stessa ondata (T7 e T8, T8 e T9) non dipendono l'uno dal file dell'altro.
@@ -258,15 +281,28 @@ Stato: [ ] da fare
 ## T6 · Il vassoio: pagina, scorrimento orizzontale, la banda
 
 Perché: Dal vassoio si va a una pagina e si vede dove si è; quando la pagina è più larga del foglio compare la barretta orizzontale.
-Tocca: `apps/client/src/editors/pdf/bar.ts`, `bar.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-vassoio.mjs` (solo togliere `attende`); `eccezioni-pdf.json` (se serve)
+Tocca: `apps/client/src/editors/pdf/bar.ts`, `apps/client/src/editors/pdf/bar.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-vassoio.mjs` (solo togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
 Non toccare: `view.ts`, `state.ts` (T5); gli altri file di `editors/pdf/`.
 Dipende da: T5
 Cosa fare:
-- `wireBar(state, life)`: `pdvCur` (righe 276–290: la pagina corrente al 40 % dell'altezza, il campo della pagina, `state.emit('page')`, senza la parte del sommario del margine, che è di T15), `pdvGo` (righe 291–295: lo scorrimento morbido sotto tre schermate e senza moto ridotto, altrimenti un salto), il campo `.pdv-pg input` (fuoco seleziona, Invio va, Esc torna alle pagine, all'uscita rimette il numero), `pdvHbar` e `pdvHbarDrag` (righe 296–310, con `setPointerCapture` e lo smontaggio delle ascolte a `pointerup`/`pointercancel`), la larghezza del campo con `style.setProperty("width", …)`.
-- Le query del contenitore del vassoio (righe 49–51 del CSS, già nel tema da T3) devono far sparire i pezzi giusti a 600, 470 e 360 px: la conformità a `*-700` e `*-390` lo controlla.
-Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 276–310, 514–524 (la parte `data-pdv-go`); `PLAN-ui/src/pdf.css` righe 11–20, 49–51, 102–105.
-Casi limite: un numero fuori dal documento (0, 999, «abc»: si va alla prima o all'ultima, o non si va); il campo col fuoco mentre si scorre (non si sovrascrive); la barretta trascinata oltre i bordi; il foglio che diventa più largo della pagina (la barretta sparisce).
-Fatto quando: scrivere 120 e Invio porta alla pagina 120 e il campo dice 120; con zoom 400 % su una pagina A4 compare la barretta e trascinarla sposta la pagina; la conformità di `pezzi-vassoio` è verde in tutti gli stati; `bar.dom.test.ts` verde.
+- Esportare in `apps/client/src/editors/pdf/bar.ts` la firma e gli helper puri:
+  ```ts
+  export interface PdfBarHandle {
+    syncPage(): void;
+    goToPage(page: number, opts?: { smooth?: boolean }): void;
+    syncHbar(): void;
+  }
+  export function parsePageInput(raw: string, totalPages: number): number | null; // clamp 1..totalPages, null se non numerico
+  export function wireBar(state: PdfViewState, life: Lifetime): PdfBarHandle;
+  ```
+- `wireBar(state, life)`: porta `pdvCur` (`PLAN-ui/src/pdf-view.js` righe 276–290: calcola la pagina corrente al `40 %` dell'altezza dello stage tramite `pageAt(layout, scrollTop + viewportH * 0.4)`, aggiorna il campo `.pdv-pg input` solo quando non ha il fuoco, ridimensiona la larghezza del campo in `ch` tramite `input.style.setProperty("width", ...)` senza attributi `style=""`, aggiorna i pulsanti `data-pdv-go="prev|next"` e lancia `state.emit("page")` solo se la pagina è cambiata — senza la sincronia del sommario del margine, che è di T15).
+- `goToPage` (`pdvGo`, righe 291–295): scorrimento morbido (`behavior: "smooth"`) solo quando la distanza verticale è inferiore a 3 schermate e `motionLevel() !== "reduced"`, altrimenti salto istantaneo; aggiorna subito la pagina corrente e il campo.
+- Campo `.pdv-pg input`: `focus` seleziona il testo; `Enter` chiama `parsePageInput` + `goToPage` e rende il fuoco alle pagine; `Escape` annulla ripristinando `state.page` e rende il fuoco alle pagine; `blur` riallinea il campo a `state.page`.
+- Barretta orizzontale `.pdv-hbar` (`pdvHbar` e `pdvHbarDrag`, righe 296–310): visibile solo quando `scrollWidth > clientWidth + 1`, thumb posizionato tramite CSSOM (`style.setProperty("--hbar-left", ...)` / `width`), trascinamento con `setPointerCapture` e rimozione garantita degli ascoltatori su `pointerup`, `pointercancel` e `life.close()`.
+- Container queries del vassoio (`pdf.css` righe 49–51, già nel tema da T3): a 600, 470 e 360 px spariscono esattamente i pezzi del prototipo; togliere `attende` in `pezzi-vassoio.mjs` e verificare in tutti gli stati (anche `*-700` e `*-390`).
+Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 276–310, 514–524 (`data-pdv-go`); `PLAN-ui/src/pdf.css` righe 11–20, 49–51, 102–105.
+Casi limite: numero fuori intervallo (`0`, `-3`, `999`, `"abc"`: `0`/`-3` → pagina `1`, `999` → ultima pagina, `"abc"` → ripristina pagina corrente senza errori); campo `.pdv-pg input` col fuoco mentre l'utente scorre con rotella (il testo digitato non viene sovrascritto); barretta trascinata oltre i bordi sinistro/destro (clamp `[0, maxScrollLeft]`); `pointercancel` durante drag barretta (rilascio pulito); foglio che si allarga oltre la pagina (barretta nascosta subito); moto ridotto (nessun `behavior: "smooth"`).
+Fatto quando: `npx vitest run src/editors/pdf/bar.dom.test.ts` prova `parsePageInput`, `Enter`/`Escape`/`blur` sul campo pagina, guardia focus durante scroll, soglia 3 schermate + moto ridotto, comparsa/scomparsa e drag clampato della barretta `.pdv-hbar` + teardown `life.close()`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-vassoio` in tutti gli stati; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
@@ -308,31 +344,64 @@ Stato: [ ] da fare
 ## T9 · Le miniature
 
 Perché: Su un PDF lungo le miniature sono il modo più veloce di trovare una pagina a occhio.
-Tocca: `apps/client/src/editors/pdf/thumbs.ts`, `thumbs.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-miniature.mjs` (solo togliere `attende`); `eccezioni-pdf.json` (se serve)
+Tocca: `apps/client/src/editors/pdf/thumbs.ts`, `apps/client/src/editors/pdf/thumbs.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-miniature.mjs` (solo togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
 Non toccare: `view.ts`, `state.ts`, `paper.ts` (T8, stessa ondata), `pages.ts`.
 Dipende da: T5
 Cosa fare:
-- `wireThumbs(state, life)`: `pdvThumbs`, `pdvThFree`, `pdvThLay`, `pdvThSync`, `pdvThCur` (righe 412–452): la colonna virtuale (solo le miniature vicine nel DOM, 200 px sopra e sotto), alta `THUMB` con il tetto 1,6 del rapporto, le rese con priorità 2 nella coda di `doc.ts` (dopo le pagine), col tono della carta (`state.tone`; all'evento `tone` le miniature si buttano e si rifanno, come `pdvRetone`); la miniatura della pagina corrente `aria-current`, e la colonna la segue (morbido senza moto ridotto). Il pulsante `[data-pdv="thumbs"]` del vassoio e `aria-pressed`. L'entrata con `fadeIn` → `moto`.
-- Aperte o chiuse si ricorda per foglio (`api.setViewState("pdf.miniature", …)`).
+- Esportare in `apps/client/src/editors/pdf/thumbs.ts` costanti e contratto:
+  ```ts
+  export const THUMB_OVERSCAN_PX = 200;
+  export const THUMB_MAX_RATIO = 1.6;
+  export const THUMB_PRIORITY = 2; // dopo le pagine visibili (0) e vicine (1) in doc.ts
+  export const THUMB_STATE_KEY = "pdf.miniature";
+  export interface PdfThumbsHandle {
+    isOpen(): boolean;
+    setOpen(open: boolean, persist?: boolean): void;
+    syncCurrent(): void;
+  }
+  export function computeThumbSlots(sizes: readonly PdfPageSize[], thumbWidth?: number): readonly { index: number; top: number; height: number }[];
+  export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle;
+  ```
+- Implementare `pdvThumbs`, `pdvThFree`, `pdvThLay`, `pdvThSync`, `pdvThCur` (`PLAN-ui/src/pdf-view.js` righe 412–452):
+  - colonna virtuale dentro `.pdv-thumbs`: crea/monta nel DOM solo gli slot `.pdv-th` nell'intervallo `[scrollTop - 200, scrollTop + clientHeight + 200]` e smonta gli altri rilasciando subito i canvas/bitmap (`pdvThFree`);
+  - ogni miniatura è alta `Math.min(Math.round(THUMB * ratio), Math.round(THUMB * 1.6))` (tetto `THUMB_MAX_RATIO = 1.6`), resa con priorità `THUMB_PRIORITY` (`2`) nella coda di `doc.ts` e con il tono carta attivo (`state.tone.night` / `state.tone.key`);
+  - all'evento `tone` del bus (`state.on("tone", ...)`): ritira le rese miniature pendenti, svuota le immagini esistenti e rilancia solo la finestra visibile (parte miniature di `pdvRetone`);
+  - la miniatura della pagina corrente porta `aria-current="page"`, e la colonna la tiene in vista (`scrollIntoView` morbido solo senza moto ridotto); il pulsante `[data-pdv="thumbs"]` riflette `aria-pressed`; l'entrata usa `enter()` di `moto/`;
+  - apertura/chiusura ricordata per foglio tramite `api.setViewState(THUMB_STATE_KEY, open)` (idratazione all'apertura del documento).
+- Togliere `attende` da `pezzi-miniature.mjs`.
 Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 412–452; `PLAN-ui/src/pdf.css` righe 118–128, 50 (la query a 470 px); scena `pdfmini`.
-Casi limite: 240 pagine (al più una ventina di miniature nel DOM); il clic su una miniatura lontana (salto, non scorrimento); la carta che cambia con le miniature aperte (si rifanno: il test cambia `state.tone` ed emette `tone`); il foglio stretto (a 470 px le miniature si nascondono, come nel CSS); chiudere le miniature con delle rese in coda (si ritirano).
-Fatto quando: aprire le miniature sul PDF lungo e scorrerle fino in fondo tiene al più 30 elementi `.pdv-th` nel DOM; il clic sulla 200 porta alla pagina 200; la conformità di `pezzi-miniature` è verde; `thumbs.dom.test.ts` verde.
+Casi limite: 240 pagine (al più ~20–30 `.pdv-th` vivi nel DOM scorrendo dalla 1 alla 240); pagina molto alta/stretta (altezza clampata a `THUMB * 1.6`); clic sulla miniatura 200 dalla pagina 1 (salto diretto, non animazione lunga); cambio carta `state.tone` con miniature aperte (tutte le miniature visibili rifatte col nuovo tono); foglio stretto `<= 470 px` (miniature nascoste da `@container`); chiusura colonna o smontaggio foglio con rese in coda (tutte le richieste annullate tramite `AbortController`/token, zero scritture post-chiusura).
+Fatto quando: `npx vitest run src/editors/pdf/thumbs.dom.test.ts` prova `computeThumbSlots` con tetto 1,6, finestra virtuale `<= 30` `.pdv-th` su 240 pagine, priorità 2 e ritiro alla chiusura, rinnovo su evento `tone`, `aria-current`/`aria-pressed`, persistenza `pdf.miniature` e salto alla pagina 200; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-miniature`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
 ## T10 · La ricerca nel documento
 
 Perché: Cercare una parola in un PDF di 240 pagine deve dare il primo risultato subito e contare gli altri mentre li trova.
-Tocca: `apps/client/src/editors/pdf/find.ts`, `find.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-ricerca.mjs` (solo togliere `attende`); `eccezioni-pdf.json` (se serve)
+Tocca: `apps/client/src/editors/pdf/find.ts`, `apps/client/src/editors/pdf/find.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-ricerca.mjs` (solo togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
 Non toccare: `text.ts` (T11), `view.ts`, `state.ts`, `measure.ts`, `surface.ts` (il suo `find()` chiama già `findFocus` di questo file: T5 lo ha lasciato pronto).
 Dipende da: T5
 Cosa fare:
-- `wireFind(state, life)` e `findFocus(state)`: `pdvHits`, `pdvFind`, `pdvFindUi`, `pdvMarks`, `pdvMarksAll`, `pdvFindGo`, `pdfFindFocus` e `pdvSpanRects` (righe 353–410): la ricerca parte dalla pagina corrente, legge una pagina per volta con `doc.text(i)` (l'indice della pagina, `low` e `st`, in una `WeakMap` per documento), cede al filo principale ogni 12 pagine, si ferma a `HITS` (2000, «2000+»), il primo risultato porta alla pagina; i segni in percentuale della pagina in `.pdv-marks` (il risultato corrente `.on`); il contatore «3 di 41», «cerco…», «nessuno» (`data-none`); precedente e successivo (Invio, Maiusc Invio); Esc svuota, un secondo Esc torna alle pagine; la ricerca nuova annulla la vecchia (`run`).
-- Ctrl F dalla cornice arriva a `find()` della superficie (T5) che chiama `findFocus`: il fuoco va nel campo e il testo si seleziona.
-- `pdvSpanRects` misura col canvas condiviso `pdvMeas()` di `measure.ts` (T5).
+- Esportare in `apps/client/src/editors/pdf/find.ts` costanti e contratto tipato:
+  ```ts
+  export const FIND_YIELD_EVERY = 12; // cede al main thread ogni 12 pagine
+  export const FIND_MAX_HITS = PDV.HITS; // 2000 («2000+»)
+  export interface PdfFindMatch { readonly page: number; readonly start: number; readonly length: number; readonly rects: readonly { leftPct: number; topPct: number; widthPct: number; heightPct: number }[]; }
+  export interface PdfFindHandle { focus(): boolean; clear(): void; next(): void; prev(): void; }
+  export function findFocus(state: PdfViewState): boolean;
+  export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle;
+  ```
+- Portare `pdvHits`, `pdvFind`, `pdvFindUi`, `pdvMarks`, `pdvMarksAll`, `pdvFindGo`, `pdfFindFocus` e `pdvSpanRects` (`PLAN-ui/src/pdf-view.js` righe 353–410, 532–535):
+  - l'indice testuale per pagina (`{ low: string; spans: PageTextSpan[] }`) vive in una `WeakMap<PdfDoc, (PageTextIndex | undefined)[]>` (nessuna perdita di memoria alla chiusura del documento);
+  - la scansione parte dalla pagina corrente e fa il giro completo (`(start + offset) % count`), cede al filo principale ogni `FIND_YIELD_EVERY` (12) pagine e si arresta a `FIND_MAX_HITS` (2000, mostrando «2000+»);
+  - ogni nuova query incrementa un contatore di generazione `run`: la scansione precedente si interrompe al prossimo controllo senza scrivere risultati obsoleti; lo stesso al `life.close()`;
+  - il primo risultato trovato porta subito alla sua pagina (`goToPage`); i rettangoli percentuali in `.pdv-marks` (calcolati con `pdvSpanRects` usando il canvas condiviso `pdvMeas()` di `measure.ts`) marcano `.on` sul risultato corrente;
+  - etichette contatore (dal catalogo T3): «N di M», «2000+», «cerco…», «nessuno» (`data-none="true"`);
+  - tastiera nel campo: `Enter` (successivo), `Shift+Enter` (precedente), primo `Escape` svuota la query e toglie i segni, secondo `Escape` restituisce il fuoco alle pagine; `Ctrl+F` dalla cornice entra in `surface.find()` → `findFocus(state)` che mette il fuoco sul campo e seleziona il testo.
+- Togliere `attende` da `pezzi-ricerca.mjs`.
 Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 353–410, 532–535; `PLAN-ui/src/pdf.css` righe 17–20, 62–64; scena `pdfcerca`.
-Casi limite: una parola che non c'è; una parola in 241 posti di una pagina (la pagina ne tiene fino al tetto); cercare mentre il PDF si apre (aspetta `ready`); il foglio chiuso a metà ricerca (si ferma, nessuna promessa scrive dopo); il testo con lettere accentate e maiuscole (si confronta in minuscolo, come il prototipo); un PDF senza testo (scansione: «nessuno», senza errori).
-Fatto quando: cercare «pagina» nel PDF lungo porta subito alla prima e il contatore cresce fino al totale; Invio va al successivo e il segno `.on` si sposta; la conformità di `pezzi-ricerca` è verde; `find.dom.test.ts` verde.
+Casi limite: parola assente («nessuno» con `data-none="true"`, pulsanti prev/next disabilitati); oltre 2000 occorrenze (arresto pulito a 2000 con «2000+»); ricerca avviata mentre il PDF è ancora in `loading` (attende `ready` senza eccezioni); nuova lettera digitata a metà scansione di 240 pagine (token `run` annulla la scansione vecchia); foglio chiuso a metà scansione (`life.closed` impedisce ogni scrittura DOM); maiuscole/accenti (confronto case-insensitive come il prototipo); PDF scansionato senza strato testo («nessuno», zero errori).
+Fatto quando: `npx vitest run src/editors/pdf/find.dom.test.ts` prova ricerca progressiva su 240 pagine, primo salto immediato, spostamento `.on` con `Enter`/`Shift+Enter`, cap `2000+`, annullamento per nuova query/chiusura foglio, 2-step `Escape` e `findFocus`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-ricerca`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
@@ -403,16 +472,21 @@ Stato: [ ] da fare
 ## T14 · La riga di stato conta le annotazioni
 
 Perché: Il prototipo dice nella riga di stato quante annotazioni ha il PDF («pagina 3 di 240 · 12 annotazioni»): chi annota vede subito se c'è qualcosa da ritrovare.
-Tocca: `apps/client/src/editors/pdf/status.ts`, `status.test.ts` (nuovo)
+Tocca: `apps/client/src/editors/pdf/status.ts`, `apps/client/src/editors/pdf/status.test.ts` (nuovo)
 Non toccare: tutto il resto (lo store di T17 si usa, non si cambia).
 Dipende da: T5, T17
 Cosa fare:
-- `status.ts` prende il numero dallo store (`AnnotationStore.count()` di T17) e scrive «pagina N di M · K annotazioni» con la chiave di T3 (il plurale: «1 annotazione», «12 annotazioni»; con 0 solo «pagina N di M»), come `pdfAnnCount` e la riga 561 di `PLAN-ui/src/pdf-view.js`.
-- Si aggiorna all'evento `ann` del bus (ogni aggiunta, tolta, annulla, ripeti, cambio sul disco) e al cambio di pagina; un solo avviso a `subscribe` per evento.
-- Il numero resta anche quando le annotazioni sono nascoste con «Mostra le annotazioni» (T12): nasconderle non le toglie.
+- Estendere in `apps/client/src/editors/pdf/status.ts` il formato puro e il costruttore della riga di stato:
+  ```ts
+  export function formatPdfStatusText(page: number, totalPages: number, annotationCount: number): string;
+  export function createPdfStatus(state: PdfViewState, store: Pick<AnnotationStore, "count">, life: Lifetime): SurfaceStatus;
+  ```
+- `formatPdfStatusText` compone la stringa tramite le chiavi i18n di T3 (`0` → «pagina N di M», `1` → «pagina N di M · 1 annotazione», `>= 2` → «pagina N di M · K annotazioni»), identica a `pdfAnnCount` (`PLAN-ui/src/pdf-doc.js:107`) e `PLAN-ui/src/pdf-view.js:561`.
+- `createPdfStatus` ascolta `state.on("page", ...)` e `state.on("ann", ...)` (aggiunta, rimozione, annulla, ripeti, cambio del `.fubann` su disco) dentro `life`, emettendo **al più una notifica** verso `subscribe` quando il testo risultante cambia davvero (deduplicazione su ultima stringa prodotta).
+- Il conteggio legge `store.count()` (O(1) tenuto dallo store, mai scansione di tutte le pagine) e **resta visibile anche quando «Mostra le annotazioni» (T12) è spento**: nascondere i segni non li cancella.
 Dal prototipo: `PLAN-ui/src/pdf-view.js` riga 561; `pdfAnnCount` di `PLAN-ui/src/pdf-doc.js` riga 107.
-Casi limite: il `.fubann` che cambia sul disco (il numero segue); il `.fubann` illeggibile (0, nessun errore nella riga); un PDF senza annotazioni; 1000 annotazioni (il conteggio non scorre tutte le pagine a ogni evento: lo store tiene il totale).
-Fatto quando: `status.test.ts` prova 0, 1 e molte annotazioni, l'aggiornamento all'evento `ann` e il numero che resta con le annotazioni nascoste.
+Casi limite: `.fubann` aggiornato sul disco da un altro riquadro (emette `ann` e il conteggio si aggiorna); `.fubann` illeggibile (`store.count()` torna `0`, nessun errore nella riga di stato); PDF senza annotazioni (`0` non stampa `· 0 annotazioni`); 1000 annotazioni (O(1), nessuna iterazione sulle pagine); doppio evento `ann` con lo stesso totale (nessuna notifica duplicata ai sottoscrittori); cambio lingua live (`formatPdfStatusText` riletto su richiesta).
+Fatto quando: `npx vitest run src/editors/pdf/status.test.ts` prova `0`, `1` e `12` annotazioni, la deduplicazione degli avvisi a `subscribe`, l'aggiornamento su `page` e `ann`, la permanenza con annotazioni nascoste e la pulizia dei listener a `life.close()`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
@@ -502,13 +576,13 @@ Stato: [ ] da fare
 ## T19 · L'astuccio: la barra, le famiglie, le finestrelle, i tasti (dietro l'interruttore)
 
 Perché: In Modifica compare l'astuccio. È il pezzo che chi annota tocca sempre: deve essere quello del prototipo, flottante, spostabile su tre lati, con le famiglie che si aprono tenendo premuto.
-Tocca: `apps/client/src/kit/pen-case/` (nuovo: `pen-case.ts`, `pen-case.dom.test.ts`, `index.ts`; non `icons.ts`, di T18); `apps/client/src/ui/astuccio-testi.ts` (nuovo); `apps/client/src/state/saved-pens.ts` (nuovo) e `saved-pens.test.ts`; `apps/client/src/editors/spatial/preferences.ts` (righe 74 e 410–443: le funzioni escono, la vecchia posizione le riesporta); `apps/client/src/editors/pdf/astuccio.ts` (il file vuoto di T5), `apps/client/src/editors/pdf/hand.ts` (nuovo), `apps/client/src/editors/pdf/tools/context.ts` (nuovo), i file vuoti con la loro firma `tools/ink.ts`, `tools/eraser.ts`, `tools/shapes.ts`, `tools/cover.ts`, `tools/lasso.ts`, `notes.ts`; `apps/client/src/editors/pdf/marks.ts` (solo esportare l'accesso agli strati, sotto); `astuccio.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-astuccio.mjs` (togliere `attende`); `eccezioni-pdf.json` (se serve)
+Tocca: `apps/client/src/kit/pen-case/` (nuovo: `pen-case.ts`, `pen-case.dom.test.ts`, `index.ts`; non `icons.ts`, di T18); `apps/client/src/ui/astuccio-testi.ts` (nuovo); `apps/client/src/state/saved-pens.ts` (nuovo) e `apps/client/src/state/saved-pens.test.ts` (nuovo); `apps/client/src/editors/spatial/preferences.ts` (righe 74 e 415–448 su `origin/main`: le funzioni escono, la vecchia posizione le riesporta); `apps/client/src/editors/pdf/astuccio.ts` (il file vuoto di T5), `apps/client/src/editors/pdf/hand.ts` (nuovo), `apps/client/src/editors/pdf/tools/context.ts` (nuovo), i file vuoti con la loro firma `tools/ink.ts`, `tools/eraser.ts`, `tools/shapes.ts`, `tools/cover.ts`, `tools/lasso.ts`, `notes.ts`; `apps/client/src/editors/pdf/marks.ts` (solo esportare l'accesso agli strati, sotto); `apps/client/src/editors/pdf/astuccio.dom.test.ts` (nuovo); `apps/client/bench/conformita/pdf/pezzi-astuccio.mjs` (togliere `attende`); `apps/client/bench/conformita/eccezioni-pdf.json` (se serve)
 Non toccare: `view.ts`, `state.ts`, `surface.ts` (la modalità `edit` col suo interruttore c'è già da T5); `status.ts` (T14, stessa ondata); i cataloghi (T18 li ha fatti); `kit/tool-rail.ts` (si importa la costante, non si cambia).
 Dipende da: T5, T7, T17, T18
 Cosa fare:
 - **Il pezzo del kit** `kit/pen-case/`: la barra `.pdk` di `pdkMake` e `pdkPaint` (`PLAN-ui/src/pdf-tools.js` righe 60–96, leggi tutto il file prima), coi gruppi e le caselle di `PDK_SLOTS`, le famiglie di `PDK_FAMILY` (`pdkFamilyMenu`, `pdkDockClick`, righe 103–119), le finestrelle di colore e spessore `.pdk-pop` (`pdkPopFill`, `pdkKinds`, `pdkSaved`, `pdkTake`, `pdkPlace`, `pdkPop`, `pdkPopOff`, righe 120–191), i tre lati con la maniglia (`pdkSideSet`, `pdkSide`, `pdkGrip`, righe 200–213, `PDK_SIDES`, `PDK_FOLD`). Il kit non ha testi né PDF dentro: riceve gli strumenti, le scritte (`ui/astuccio-testi.ts`, che le prende dal catalogo di T18) e gli eventi da chi lo monta, come `kit/tool-rail.ts`. La pressione lunga che apre una famiglia usa `FLYOUT_HOLD_MS` di `kit/tool-rail.ts` (300 ms, uguale a `PDK_HOLD`), anche il tasto destro la apre. Le entrate passano da `enter()` e `POP_ENTER` coi valori del prototipo. **Allineamento con `piano/cornice-barra-fluttuante`**: la barra fluttuante adotta l'aspetto arrotondato unificato, la `Libreria` bianca in chiaro (non grigia), la pastiglia del lato (`sinistra`/`destra`/`basso`) e le regole zero-compenetrazioni di quel piano senza cambiare `AnnotationStore` né i contratti di motore/worker.
 - **La mano** `editors/pdf/hand.ts`: `PDF_HAND` del prototipo (riga 16): lo strumento, la famiglia scelta (`nav`, `shape`), il lato, e il colore e lo spessore di ogni strumento. Una sola mano per tutti i fogli dei PDF (due fogli vedono lo stesso astuccio, come nel prototipo), ricordata nello stato di vista `pdf.hand` come le penne salvate (`api.setViewState`); se non si legge, i valori del prototipo. La penna scelta e le penne salvate vengono da `src/ink/pens.ts` e da `state/saved-pens.ts`.
-- **Le penne salvate** escono da `editors/spatial/preferences.ts` (righe 410–443: `currentSavedPens`, `readSavedPens`, `saveSavedPens`, e `PENS_KEY` della riga 74) verso `state/saved-pens.ts`; `preferences.ts` le riesporta, così il disegno non cambia. La chiave resta `draw.pens`: chi ha penne salvate le ritrova.
+- **Le penne salvate** escono da `editors/spatial/preferences.ts` (righe 415–448 su `origin/main`: `currentSavedPens`, `readSavedPens`, `saveSavedPens`, e `PENS_KEY` della riga 74) verso `state/saved-pens.ts`; `preferences.ts` le riesporta, così il disegno non cambia. La chiave resta `draw.pens`: chi ha penne salvate le ritrova.
 - **Gli strumenti** in `editors/pdf/tools/context.ts`: `ToolContext` (la vista, lo store, il canvas vivo `.pdv-live`, la `Lifetime`), `pageAt(e)` (`pdkAt`), `topAt` (`pdkTop`), `frame(i)` (`pdkFrame`) e `drag(e, move, end, opts)` (`pdkDrag`, righe 410–433: la cattura del puntatore, Esc che annulla, lo scorrimento a metà gesto). `pdkDown` (riga 433) sceglie lo strumento: ogni strumento è un file con `down(ctx, e, at)`. I file degli strumenti nascono qui vuoti con la loro firma (lo strumento non fa niente finché il suo task non lo riempie): `tools/ink.ts` (penna ed evidenziatore, T20), `tools/eraser.ts` (T20), `tools/shapes.ts` (forme, T21; esporta anche `fromShape(shape, pen, style): Item | null`, che qui dà `null`), `tools/cover.ts` (T21), `tools/lasso.ts` (selezione e lazo, T22), `notes.ts` (T23). La mano (`pdkPan`, riga 449) e lo zoom (un clic avvicina, Alt allontana, con `zoomTo` di T7) li fa questo task.
 - **`marks.ts`** (T5) esporta `markLayer(state, page, hi)` e `findMark(state, page, id)` (`pdkLayer`, `pdkFind`), che gli strumenti usano; il disegno degli strati non cambia.
 - **`astuccio.ts`**: `wireAstuccio(state, life)` monta `kit/pen-case` nella vista quando la modalità è `modifica` e lo toglie in `visualizzazione` (`pdkMode`, riga 632: l'uscita in 110 ms); la vista che si spegne non lascia gesti a metà (`pdkQuiet`); i tasti di `pdkKey` (riga 618: Ctrl Z, Ctrl Maiusc Z, Ctrl Y sullo store; Esc a strati; Canc; le lettere degli strumenti) chiamano `preventDefault()` quando li prende. L'annulla e il ripeti vanno a vedere la pagina cambiata (`pdkHist`). Con lo store in sola lettura (`writable()` falso, T17) l'astuccio si mostra con gli strumenti di disegno spenti e un suggerimento che dice perché.
@@ -595,32 +669,44 @@ Stato: [ ] da fare
 ## T24 · «Annota» porta in Modifica
 
 Perché: Oggi «Annota» apre il `.fubann` nella lavagna, un'altra superficie. Con l'astuccio si annota sul PDF stesso: «Annota» deve portare in Modifica, non altrove.
-Tocca: `apps/client/src/editors/pdf/menu.ts` e `menu.test.ts` (la voce «Annota»); `apps/client/src/editors/media/media-surface.ts` (solo `MediaSurfaceDeps.annotate`, se la firma cambia); `apps/client/src/state/document-controller.ts` (righe 648–660); `docs/product/pdf-annotations.md` («Annota»)
+Tocca: `apps/client/src/editors/pdf/menu.ts`, `apps/client/src/editors/pdf/menu.test.ts` (la voce «Annota» e «Apri nella lavagna»); `apps/client/src/editors/media/media-surface.ts` (solo `MediaSurfaceDeps.annotate`, se la firma aggiunge `enterEditMode`); `apps/client/src/state/document-controller.ts` (righe 560 e 649–661 su `origin/main`); `docs/product/pdf-annotations.md` («Annota»)
 Non toccare: il comando del kernel `pdf.annotate` (resta com'è: la palette lo usa ancora, e lo store lo usa per creare il file, T17); `surface.ts`; la lavagna.
 Dipende da: T25 (scelta D2 approvata il 2026-12-01 in `DECISIONS.md`)
 Cosa fare:
-- Per scelta D2 approvata il 2026-12-01 (`DECISIONS.md`): la voce «Annota» del menu del tasto destro (T12) chiama `requestMode(paneId, "edit")` (`document-controller.ts` righe 559–562) invece di `deps.annotate.run(id)`: il foglio passa in Modifica e compare l'astuccio. Il file nasce al primo gesto (T17), non al clic. La voce c'è se lo store può scrivere (`writable()`, T17).
-- «Apri nella lavagna» resta per chi la vuole: una voce in più, sotto «Annota», che fa quello che «Annota» fa oggi (`deps.annotate.run(id)`), solo se c'è già un `.fubann`.
-- `pdf-annotations.md`: «Annota» porta in Modifica; la lavagna si apre con «Apri nella lavagna».
+- Per scelta D2 approvata il 2026-12-01 (`DECISIONS.md`), aggiornare il contratto di `PdfMenuContext` in `apps/client/src/editors/pdf/menu.ts`:
+  ```ts
+  export interface PdfAnnotateActions {
+    readonly canEdit: boolean;            // feature draw attiva && store.writable() && !certifiedLocked
+    readonly hasSidecar: boolean;         // true se esiste già un .fubann sul disco
+    enterEditMode(): void;                // chiama requestMode(paneId, "edit")
+    openInCanvas(): Promise<void>;        // chiama deps.annotate.run(id)
+  }
+  ```
+- In `document-controller.ts` (righe 560 `requestMode` e 649–661 `annotate` su `origin/main`): passare alla superficie PDF l'azione `enterEditMode: () => requestMode(paneId, "edit")` mantenendo intatto `annotate.run(id)` (che invoca `api.invokeCommand("pdf.annotate", { pdf }, "apply")`) per «Apri nella lavagna» e per la palette.
+- In `menu.ts`:
+  - la voce «Annota» compare quando `canEdit === true` e chiama `enterEditMode()` portando il foglio in modalità Modifica (l'astuccio si apre e il `.fubann` nasce solo al primo gesto, T17);
+  - subito sotto, quando `hasSidecar === true`, compare «Apri nella lavagna» che esegue `openInCanvas()`.
+- Aggiornare `docs/product/pdf-annotations.md` descrivendo i due comportamenti distinti («Annota» in vista vs «Apri nella lavagna»).
 Dal prototipo: nessun pezzo (il prototipo non ha «Annota»: si entra in Modifica dal commutatore).
-Casi limite: «Annota» con il vault senza la feature `draw` (la voce non c'è, come oggi); «Annota» su un PDF firmato e certificato (T44: la voce non c'è); «Annota» dalla palette (il comando del kernel, invariato).
-Fatto quando: «Annota» porta il foglio in Modifica senza aprire la lavagna; «Apri nella lavagna» apre il `.fubann` come oggi; `menu.test.ts` lo prova.
+Casi limite: vault senza feature `draw` (nessuna delle due voci compare, come oggi); PDF in sola lettura o certificato DocMDP livello 1/2 (T44: `canEdit === false`, «Annota» nascosta; «Apri nella lavagna» presente solo se esiste già un `.fubann`); comando `pdf.annotate` invocato dalla palette comandi (invariato); PDF già in modalità `edit` («Annota» non duplica nulla o è disabilitata/spenta).
+Fatto quando: `npx vitest run src/editors/pdf/menu.test.ts` verifica i 4 casi (`canEdit` vero/falso × `hasSidecar` vero/falso), la chiamata a `requestMode(paneId, "edit")` senza aprire la lavagna, «Apri nella lavagna» verso `pdf.annotate` e il caso certificato/sola lettura; `docs/product/pdf-annotations.md` aggiornata e dentro il tetto righe; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
 ## T25 · L'astuccio per tutti
 
 Perché: Finché l'astuccio vive dietro `PDF_PEN`, chi usa Fub non può annotare nella vista nuova. Questo task lo accende per tutti e chiude il percorso B.
-Tocca: `apps/client/src/editors/pdf/switch.ts` (tolto) e chi lo importa (`surface.ts`, `astuccio.ts`, i test); `apps/client/src/i18n/catalog-it-astuccio.ts`, `catalog-en-astuccio.ts` (le chiavi del registro); il codice che usava la chiave vicina; `apps/client/bench/scene/shell-pdf.mjs` (l'indirizzo perde `&pdf-astuccio=1`, se c'è); `apps/client/bench/webview/run.mjs` (solo se S11 tocca la Modifica); `docs/product/pdf-annotations.md` (l'astuccio); `docs/map/repo.md`
-Non toccare: lo store, gli strumenti (salvo gli import della chiave vera); il menu (T24).
+Tocca: `apps/client/src/editors/pdf/switch.ts` (tolto), `apps/client/src/editors/pdf/surface.ts`, `apps/client/src/editors/pdf/astuccio.ts`, `apps/client/src/editors/pdf/surface.test.ts`, `apps/client/src/editors/pdf/astuccio.dom.test.ts`, `apps/client/src/i18n/catalog-it-astuccio.ts`, `apps/client/src/i18n/catalog-en-astuccio.ts`, `apps/client/bench/scene/shell-pdf.mjs` (rimozione di `&pdf-astuccio=1`), `apps/client/bench/webview/run.mjs` (solo se S11 tocca la Modifica), `docs/product/pdf-annotations.md`, `docs/map/repo.md`
+Non toccare: lo store, gli strumenti (salvo gli import delle chiavi i18n definitive); il menu (T24).
 Dipende da: T13, T19, T20, T21, T22, T23
 Cosa fare:
-- `PDF_PEN` se ne va, e con lui `switch.ts` (che dopo T12 tiene solo lui): la modalità `edit` c'è sempre in `PDF_MODES`, salvo con lo store in sola lettura, dove c'è ma con l'astuccio spento (T19).
-- **Le scritte**: le chiavi dell'astuccio scritte nel registro di `DECISIONS.md` (T19–T23) entrano in `catalog-it-astuccio.ts` e `catalog-en-astuccio.ts`, e il codice passa dalla chiave vicina a quella vera.
-- `pdf-annotations.md`: l'astuccio, gli strumenti, i tasti, dove si salvano i segni (il `.fubann`, un annulla per foglio); `repo.md` la cartella `kit/pen-case/`.
+- Eliminare `apps/client/src/editors/pdf/switch.ts` (che dopo T12 esportava solo `PDF_PEN`) e ogni sua importazione o query `&pdf-astuccio=1` in `surface.ts`, `astuccio.ts`, test e `bench/scene/shell-pdf.mjs`.
+- In `surface.ts`, rendere `PDF_MODES` sempre completo (`view` e `edit` senza guardia `PDF_PEN`): `edit` resta presente anche su vault di sola lettura (ma in quel caso `astuccio.ts` mostra gli strumenti di disegno disabilitati col motivo accessibile di T19).
+- **Chiusura delle chiavi temporanee dell'astuccio**: raccogliere tutte le eventuali chiavi provvisorie annotate nel `Registro` di `DECISIONS.md` durante T19–T23, inserirle definitivamente in `catalog-it-astuccio.ts` e `catalog-en-astuccio.ts` (`IT_PEN_CASE` / `EN_PEN_CASE`), e aggiornare i file chiamanti dalla chiave provvisoria a quella definitiva.
+- Aggiornare `docs/product/pdf-annotations.md` (l'astuccio, gli strumenti, le scorciatoie, il `.fubann` e l'annulla per foglio) e `docs/map/repo.md` (aggiunta di `apps/client/src/kit/pen-case/`).
 Dal prototipo: nessuno.
-Casi limite: un foglio salvato in modalità `edit` mentre l'astuccio era dietro l'interruttore (si riapre in `edit`, che ora c'è sempre); il vault di sola lettura (Modifica c'è, l'astuccio è spento e lo dice).
-Fatto quando: un PDF si apre, `Mod-e` o il commutatore porta in Modifica e l'astuccio c'è, senza parametri nell'indirizzo; `git grep -n -e PDF_PEN -e pdf-astuccio apps/client` non trova niente; nessuna chiave del registro dell'astuccio resta da aggiungere; i banchi e i test e2e toccati verdi.
+Casi limite: foglio persistito con modalità `edit` prima di T25 (si riapre direttamente in `edit` con l'astuccio pronto); vault di sola lettura (modalità `edit` selezionabile, astuccio visibile ma spento col perché); build di produzione `npm run build` (nessun riferimento morto a `PDF_PEN` o `switch.ts`).
+Fatto quando: `git grep -n -e PDF_PEN -e pdf-astuccio apps/client` restituisce 0 righe; `npx vitest run src/editors/pdf/surface.test.ts src/editors/pdf/astuccio.dom.test.ts src/i18n/strings.test.ts` verdi (inclusi test su apertura in `edit` senza flag e su vault sola lettura); nessuna chiave in sospeso nel `Registro` dell'astuccio; `docs/product/pdf-annotations.md` e `docs/map/repo.md` entro i tetti; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
 Stato: [ ] da fare
 
@@ -946,16 +1032,31 @@ Stato: [ ] da fare
 ## T44 · I PDF firmati e certificati
 
 Perché: Salvare in modo distruttivo un PDF firmato rompe la firma digitale senza che l'utente se ne accorga: l'host deve rifiutare ogni salvataggio non incrementale sui firmati e la vista deve dirlo chiaramente spegnendo l'astuccio quando il certificato vieta le annotazioni.
-Tocca: `crates/fub-host/src/pdf.rs` (controllo del prefisso incrementale sui PDF firmati → `ErrorePdf::Firmato`); `crates/fub-format-pdf/` (lettura completa di `firmato`, `certificato` e livello DocMDP 1/2/3); `apps/client/src/editors/pdf/session.ts` (`Firmato` → «Salva come copia»); `apps/client/src/editors/pdf/status.ts` («Firmato», «Firmato · non si può annotare»); `apps/client/src/editors/pdf/astuccio.ts` (astuccio spento con avviso su certificato di livello 1 o 2); `apps/client/src/i18n/catalog-it-pdf.ts`, `catalog-en-pdf.ts` (solo chiavi nuove per «Salva come copia» e motivo della firma; «Firmato» e «Firmato · non si può annotare» sono già in T3); i relativi test Rust e TypeScript
+Tocca: `crates/fub-host/src/pdf.rs` (controllo del prefisso incrementale sui PDF firmati → `ErrorePdf::Firmato`); `crates/fub-format-pdf/` (lettura completa di `firmato`, `certificato` e livello DocMDP 1/2/3); `apps/client/src/editors/pdf/session.ts` (`Firmato` → «Salva come copia»); `apps/client/src/editors/pdf/status.ts` («Firmato», «Firmato · non si può annotare»); `apps/client/src/editors/pdf/astuccio.ts` (astuccio spento con avviso su certificato di livello 1 o 2); `apps/client/src/i18n/catalog-it-pdf.ts`, `apps/client/src/i18n/catalog-en-pdf.ts` (solo chiavi nuove per «Salva come copia» e motivo della firma; «Firmato» e «Firmato · non si può annotare» sono già in T3); i relativi test Rust e TypeScript (`status.test.ts`, `astuccio.dom.test.ts`, `session.test.ts`)
 Non toccare: `crates/fub-pdf-wasm/src/protocollo.rs` (T45 nella stessa ondata: `signed` e `certified` sono già in `opened` da T34); `crates/fub-host/src/settings/` (T45 nella stessa ondata); nessuna creazione o verifica crittografica di firme (fuori scope).
 Dipende da: T43 (scelta D9 approvata il 2026-12-01 in `DECISIONS.md`)
 Cosa fare:
 - **Segue** `PLAN-ui/piani-craft.txt`, sezione `pdf`, `== T17`.
-- **Controllo nell'host (difesa vera)**: prima di scrivere su un PDF che sul disco risulta firmato, `crates/fub-host/src/pdf.rs` verifica che i nuovi byte **comincino byte per byte** con i byte attualmente su disco (aggiornamento incrementale vero). Se il prefisso non coincide, rifiuta con `ErrorePdf::Firmato` (errore tipato) senza toccare il file; il client trasforma `Firmato` in una proposta «Salva come copia» (mai un errore grezzo).
-- **UI approvata (scelta D9)**: nella vista non si aggiunge una striscia nuova fuori dal prototipo. `status.ts` mostra «Firmato» (firmato/livello 3) o «Firmato · non si può annotare» (certificato livello 1 o 2) nella riga di stato della superficie; in `astuccio.ts` sui PDF certificati che vietano annotazioni l'astuccio resta spento con un avviso discreto (`notify`) che spiega perché (e in T24/T46 le annotazioni possono comunque andare in `.fubann` se l'utente usa quel percorso).
+- **Modello Rust** in `crates/fub-format-pdf/`:
+  ```rust
+  #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+  pub enum DocMdpLevel { NoChanges = 1, FormFillAndSign = 2, AnnotateAllowed = 3 }
+
+  pub struct PdfSignatureInfo {
+      pub signed: bool,
+      pub certified: Option<DocMdpLevel>,
+  }
+  pub fn inspect_signatures(bytes: &[u8]) -> PdfSignatureInfo;
+  ```
+  Un campo firma vuoto (senza `/V` né `/ByteRange`) non rende `signed = true`; un livello `/P` DocMDP malformato o fuori `1..=3` decade in modo conservativo a `Some(DocMdpLevel::NoChanges)` (livello 1).
+- **Controllo nell'host (difesa vera)** in `crates/fub-host/src/pdf.rs`: prima di scrivere sul disco un PDF per cui `inspect_signatures(&disk_bytes).signed == true`, verifica che `new_bytes.starts_with(&disk_bytes)` (aggiornamento incrementale vero che lascia identici tutti i byte coperti dal `/ByteRange`) e che `certified` non sia `Some(DocMdpLevel::NoChanges)` né `Some(DocMdpLevel::FormFillAndSign)`. In caso di violazione rifiuta con `ErrorePdf::Firmato` (errore tipato, mai stringa grezza) senza toccare il file su disco.
+- **Gestione client (`session.ts`, `status.ts`, `astuccio.ts`)** (scelta D9, nessuna striscia nuova fuori prototipo):
+  - `session.ts`: intercetta il codice tipato `Firmato` dal salvataggio e propone «Salva come copia» tramite `notify`/azione utente, lasciando l'originale intatto.
+  - `status.ts`: espone nella riga di stato della superficie «Firmato» (quando `signed && (certified === null || certified === 3)`) oppure «Firmato · non si può annotare» (quando `certified === 1 || certified === 2`).
+  - `astuccio.ts`: sui PDF con `certified === 1 || certified === 2`, tiene l'astuccio spento con avviso discreto (`notify`) spiegando perché le annotazioni dentro il PDF sono bloccate (lasciando disponibile il percorso `.fubann` di T24/T46).
 Dal prototipo: nessuno (scelta D9 approvata il 2026-12-01 in `DECISIONS.md`).
-Casi limite: PDF con più firme; campo firma vuoto non ancora firmato (si mostra, non conta come firmato); livello DocMDP malformato o ambiguo (nel dubbio vale il livello più severo, 1); salvataggio incrementale riuscito che lascia identici tutti i byte coperti dal `/ByteRange`.
-Fatto quando: test Rust su PDF firmati di prova (livelli 1, 2, 3 e firmato non certificato) dimostrano che i byte firmati restano identici nei salvataggi ammessi e che una riscrittura completa viene rifiutata con `ErrorePdf::Firmato`; test di `status.ts`, `astuccio.ts` e `session.ts` provano etichette, astuccio spento e proposta «Salva come copia».
+Casi limite: PDF con più firme (tutte le regioni `/ByteRange` restano intatte); campo firma vuoto non firmato (`signed == false`, annotabile normalmente); livello DocMDP malformato/ambiguo (vale livello 1); salvataggio incrementale riuscito che appende dopo l'ultimo `%%EOF` lasciando byte-per-byte intatto il prefisso su disco.
+Fatto quando: test Rust in `fub-format-pdf` e `fub-host` sui 5 casi (non firmato, firmato non certificato, certificato livello 1, 2, 3, malformato) dimostrano che i byte firmati restano identici nei salvataggi ammessi e che una riscrittura completa o su livello 1/2 viene rifiutata con `ErrorePdf::Firmato` senza mutare il file; test TS di `status.ts`, `astuccio.ts` e `session.ts` provano etichette, astuccio spento e proposta «Salva come copia».
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-format-pdf -p fub-host && npx vitest run src/editors/pdf/status.test.ts src/editors/pdf/astuccio.dom.test.ts src/editors/pdf/session.test.ts
 Stato: [ ] da fare
 
