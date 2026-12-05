@@ -114,20 +114,16 @@ vi.mock("../../../host/ipc", () => ({
   },
 }));
 vi.mock("../../../state/document-controller", () => ({
-  openDocument: async (doc: string) => {
-    if (world.openFails) throw new Error("disco pieno");
+  openDocument: async (doc: string) => { if (world.openFails) throw new Error("disco pieno"); world.log.push(`open ${doc}`); },
+  openDocumentAside: async (doc: string) => {
+    world.log.push("split p0 row");
+    if (world.openFails) { world.log.push(`close pane ${world.split ?? "p1"}`); throw new Error("disco pieno"); }
     world.log.push(`open ${doc}`);
   },
-  reveal: async (doc: string, location: { span: { start: number; end: number } }) => {
-    world.log.push(`reveal ${doc} ${location.span.start}`);
-  },
+  reveal: async (doc: string, location: { span: { start: number; end: number } }) => { world.log.push(`reveal ${doc} ${location.span.start}`); },
   focusEditor: () => world.log.push("focus editor"),
-  copyNoteLinks: async (docs: string[]) => {
-    world.log.push(`copy links ${docs.join(",")}`);
-  },
-  peekDocument: async (doc: string) => {
-    world.log.push(`peek ${doc}`);
-  },
+  copyNoteLinks: async (docs: string[]) => { world.log.push(`copy links ${docs.join(",")}`); },
+  peekDocument: async (doc: string) => { world.log.push(`peek ${doc}`); },
 }));
 vi.mock("../../../state/organization", () => ({
   setPinned: async (doc: string, pinned: boolean) => {
@@ -579,12 +575,12 @@ describe("i modi", () => {
   it("la fila è cliccabile, e porta scritto il prefisso di ogni modo", () => {
     launcher.open("all");
     const tabs = [...document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')];
-    expect(tabs).toHaveLength(8);
-    expect(tabs.map((tab) => tab.querySelector(".launcher-mode-tile")?.textContent ?? "")).toEqual(["", ">", ",", "#", "@", "/", "?", ":"]);
+    expect(tabs).toHaveLength(9);
+    expect(tabs.map((tab) => tab.querySelector(".launcher-mode-tile")?.textContent ?? "")).toEqual(["", ">", ",", "|", "#", "@", "/", "?", ":"]);
     tabs[2]!.click();
     expect(selectedMode()).toContain("finestra.launcher.mode.settings");
     expect(world.asked[world.asked.length - 1]![0]).toBe("settings");
-    tabs[3]!.click();
+    tabs[4]!.click();
     expect(selectedMode()).toContain("launcher.mode.tags");
     expect(world.asked[world.asked.length - 1]![0]).toBe("tags");
     expect(document.activeElement).toBe(field());
@@ -593,11 +589,11 @@ describe("i modi", () => {
   it("nessuna linguetta è una fermata del Tab, nemmeno dopo un Tab o un clic sulla fila", () => {
     launcher.open("all");
     const stops = (): number[] => [...document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')].map((tab) => tab.tabIndex);
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1]);
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
     press(field(), "Tab");
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1]);
-    (document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')[3] as HTMLElement).click();
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1]);
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
+    (document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')[4] as HTMLElement).click();
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
   });
 
   it("il modo si dice: letto col campo, annunciato quando cambia", () => {
@@ -2013,7 +2009,7 @@ describe("l'anteprima accanto all'elenco", () => {
     launcher.open("all");
     vi.advanceTimersByTime(PREVIEW_DELAY_MS);
     await settle();
-    tabAt(7).click();
+    tabAt(8).click();
     expect(pane().hidden).toBe(true);
     expect(page().childNodes).toHaveLength(0);
     tabAt(0).click();

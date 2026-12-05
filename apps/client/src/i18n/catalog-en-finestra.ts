@@ -123,6 +123,16 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T16
 
   // T17 · Workspace nel lanciatore
+  "finestra.launcher.mode.workspaces": "Workspaces",
+  "finestra.launcher.placeholder.workspaces": "Search or save a workspace…",
+  "finestra.launcher.group.workspaces": "Workspaces",
+  "finestra.workspaces.save_current": "Save current layout",
+  "finestra.workspaces.current": "current",
+  "finestra.workspaces.loaded": "Workspace “{name}” loaded.",
+  "finestra.workspaces.loaded_missing": "Workspace “{name}” loaded ({count} missing files).",
+  "finestra.workspaces.undo": "Undo",
+  "finestra.workspaces.hint_load": "load workspace",
+  "finestra.workspaces.hint_save": "save current layout",
   // fine T17
 
   // T18 · Chiusura e verifica

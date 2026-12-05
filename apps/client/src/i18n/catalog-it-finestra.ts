@@ -121,6 +121,16 @@ export const IT_FINESTRA = {
   // fine T16
 
   // T17 · Workspace nel lanciatore
+  "finestra.launcher.mode.workspaces": "Workspace",
+  "finestra.launcher.placeholder.workspaces": "Cerca o salva un workspace…",
+  "finestra.launcher.group.workspaces": "Workspace",
+  "finestra.workspaces.save_current": "Salva la disposizione di adesso",
+  "finestra.workspaces.current": "corrente",
+  "finestra.workspaces.loaded": "Workspace «{name}» caricato.",
+  "finestra.workspaces.loaded_missing": "Workspace «{name}» caricato ({count} file mancanti).",
+  "finestra.workspaces.undo": "Annulla",
+  "finestra.workspaces.hint_load": "carica il workspace",
+  "finestra.workspaces.hint_save": "salva la disposizione di adesso",
   // fine T17
 
   // T18 · Chiusura e verifica

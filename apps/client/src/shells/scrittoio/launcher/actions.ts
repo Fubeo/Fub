@@ -24,6 +24,7 @@ import { notify } from "../../../ui/notify";
 import { rememberCommand, startCommand } from "../../../ui/palette";
 import type { OpenWay, Reading } from "./model";
 import type { ActionId, Row } from "./sources";
+import { runWorkspaceRow } from "./workspaces-mode";
 
 export type Step =
   /// Si resta aperti, con un'altra domanda.
@@ -138,6 +139,9 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
       return { kind: "run", run: () => runAction(row.action, row.doc) };
     case "setting":
       return { kind: "run", run: () => void showSetting(row.entry.spec.key) };
+    case "workspace-save":
+    case "workspace":
+      return { kind: "run", run: () => void runWorkspaceRow(row) };
   }
 }
 

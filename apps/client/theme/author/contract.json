@@ -2334,6 +2334,17 @@
     "launcher-preview-key",
     "launcher-foot",
     "launcher-panel",
+    "wsv-cur",
+    "wsv-card",
+    "wsv-map",
+    "wsv-p",
+    "wsv-h",
+    "wsv-f",
+    "wsv-n",
+    "wsv-0",
+    "wsv-more",
+    "wsv-l",
+    "s",
     "ph-map",
     "sw-veil",
     "sw-card",
@@ -5048,6 +5059,17 @@
     "launcher-preview-key": "cornice",
     "launcher-foot": "cornice",
     "launcher-panel": "cornice",
+    "wsv-cur": "cornice",
+    "wsv-card": "cornice",
+    "wsv-map": "cornice",
+    "wsv-p": "cornice",
+    "wsv-h": "cornice",
+    "wsv-f": "cornice",
+    "wsv-n": "cornice",
+    "wsv-0": "cornice",
+    "wsv-more": "cornice",
+    "wsv-l": "cornice",
+    "s": "cornice",
     "ph-map": "cornice",
     "sw-veil": "cornice",
     "sw-card": "cornice",
@@ -11699,6 +11721,26 @@
       ]
     },
     {
+      "name": "launcher-workspaces",
+      "part": "launcher",
+      "hooks": [
+        "wsv-cur",
+        "wsv-card",
+        "wsv-map",
+        "wsv-p",
+        "wsv-h",
+        "wsv-f",
+        "wsv-n",
+        "wsv-0",
+        "wsv-more",
+        "wsv-l",
+        "s"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "pane-map",
       "part": "tab-switcher",
       "hooks": [
@@ -14486,10 +14528,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2712,
+    "hooks": 2723,
     "state_names": 7,
-    "assigned_states": 1280,
-    "components": 384,
+    "assigned_states": 1281,
+    "components": 385,
     "preference_tokens": 224
   }
 }

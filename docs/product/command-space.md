@@ -224,6 +224,7 @@ Il codice è in `apps/client/src/shells/scrittoio/launcher/`:
 - `model.ts`: i modi, il prefisso, il gesto di apertura;
 - `sources.ts`: che cosa elenca ciascun modo;
 - `settings-mode.ts`: il modo `,` delle impostazioni (lettura, ricerca, anteprima e commutazione sul posto);
+- `workspaces-mode.ts`: il modo `|` dei workspace salvati (salva la disposizione corrente, carica con avviso «Annulla» che ripristina la disposizione di prima, rinomina sul posto e anteprima `.wsv-card` dei riquadri);
 - `actions.ts`: che cosa fa una riga scelta, le azioni di Tab, la creazione;
 - `commands.ts`: i comandi che aprono il lanciatore;
 - `preview.ts`: l'anteprima;
