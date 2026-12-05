@@ -889,7 +889,7 @@ describe("un workspace salvato segue le rinomine", () => {
 
     const applied = await workspaces.applyWorkspace(saved.id, defaultLayout());
     expect(applied?.report.missingDocs).toEqual([]);
-    expect(applied?.layout.panes.main.tabs.map((tab) => tab.k === "doc" ? tab.doc : tab.view))
+    expect(applied?.layout.panes.main.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell)))
       .toEqual(["note/Lista della spesa.md", "Benvenuto.md"]);
     expect(applied?.layout.panes.main.history?.past).toEqual([{ k: "doc", doc: "note/Lista della spesa.md" }]);
     expect(applied?.report.prunedHistory).toBe(0);

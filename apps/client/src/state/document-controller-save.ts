@@ -24,6 +24,7 @@ import { lendHeld, lentTo } from "./lend";
 import { confirm } from "../platform/confirm";
 import { notify, type NoticeHandle } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
+import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
 import { resolvedLanguage, t } from "../i18n/strings";
@@ -131,6 +132,7 @@ export async function keepDiscardedText(doc: string, text: string): Promise<void
 export async function releaseTab(paneId: string, tab: Tab | null): Promise<void> {
   if (!tab) return;
   if (tab.k === "doc") await dismissIfUnwatched(tab.doc, paneId);
+  else if (tab.k === "shell") unmountShellTabFromPane(paneId);
   else unmountViewFromPane(tab.view, paneId);
 }
 

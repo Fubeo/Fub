@@ -10,6 +10,7 @@ import { documentSessions, flushPendingSave } from "./document-session";
 import {
   openIn,
   split,
+  closePane,
   activeDoc,
   focusPane,
   layout,
@@ -19,6 +20,8 @@ import {
   removeEverywhere,
   type LayoutNode,
 } from "./layout";
+import { canSplit } from "./layout-limits";
+import { ensurePaneRecency, recentOther } from "./pane-recency";
 import { createNote, openVaultRoot } from "./vault";
 import { lentDocuments, mountLends, onLendChanged, provideLendGate, unlend } from "./lend";
 import { notify } from "../ui/notify";
@@ -255,6 +258,45 @@ export async function openDocumentBeside(id: string, dir: "row" | "col", options
   const other = near ?? split(layout.focus, dir);
   if (other) focusPane(other);
   await openDocument(id, open);
+}
+
+/// «Apri accanto» (T15): con un solo riquadro divide a destra (se `canSplit`
+/// lo permette); altrimenti mostra il file nel riquadro diverso da quello a
+/// fuoco che ha avuto il fuoco più di recente. Se il file è già in vista là,
+/// gli dà solo il fuoco senza riaprirlo.
+export async function openDocumentAside(id: string, options: OpenOptions = {}): Promise<void> {
+  ensurePaneRecency();
+  const alive = Object.keys(layout.panes);
+  if (alive.length <= 1) {
+    if (canSplit(layout)) {
+      const added = split(layout.focus, "row");
+      if (added) {
+        focusPane(added);
+        try {
+          await openDocument(id, options);
+        } catch (error) {
+          closePane(added);
+          synchronize();
+          throw error;
+        }
+        return;
+      }
+    }
+    await openDocument(id, options);
+    return;
+  }
+  const other = recentOther(layout.focus, alive);
+  if (!other) {
+    await openDocument(id, options);
+    return;
+  }
+  focusPane(other);
+  if (activeDoc(other) === id) {
+    synchronize();
+    focusEditor();
+    return;
+  }
+  await openDocument(id, options);
 }
 
 /// Il riquadro accanto a `pane` nella direzione `dir` (a destra per `row`,

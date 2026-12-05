@@ -134,7 +134,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.paste": "Paste",
 "explorer.copied": "Files copied: {count}. Paste them into a folder with Mod-V.",
 "explorer.paste_failed": "“{name}” was not pasted: {reason}",
-"explorer.open_beside": "Open to the side",
+"explorer.open_beside": "Open beside",
 "explorer.open_window": "Open in a new window",
 "explorer.copy_path": "Copy path",
 "explorer.reveal_system": "Show in the system folder",

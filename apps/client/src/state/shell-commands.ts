@@ -85,7 +85,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
       } catch {
         notify(t("preview.open_failed", { page: tab.doc, reason: target.label ?? "" }), "guasto");
       }
-    } else {
+    } else if (tab.k === "view") {
       openViewIn(layout.focus, tab.view);
     }
   }

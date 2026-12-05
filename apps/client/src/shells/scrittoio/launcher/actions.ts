@@ -6,9 +6,8 @@
 // lanciatore si chiude e parte un gesto che esiste già (aprire, dividere,
 // rivelare un punto, avviare un comando, copiare un link). Nessuna primitiva
 // nuova: qui si scelgono e si mettono in fila quelle della shell.
-import { copyNoteLinks, focusEditor, openDocument, peekDocument, reveal } from "../../../state/document-controller";
+import { copyNoteLinks, focusEditor, openDocument, openDocumentAside, peekDocument, reveal } from "../../../state/document-controller";
 import { isNoteDoc } from "../../../state/note-cards";
-import { closePane, layout, split } from "../../../state/layout";
 import { setPinned } from "../../../state/organization";
 import { paletteHost } from "../../../state/palette-host";
 import { createPerson } from "../../../state/people";
@@ -57,16 +56,8 @@ export async function openNote(doc: string, way: OpenWay): Promise<void> {
     way = "split";
   }
   if (way === "split") {
-    const added = split(layout.focus, "row");
-    if (added) {
-      try {
-        await openDocument(doc);
-      } catch (error) {
-        closePane(added);
-        throw error;
-      }
-      return;
-    }
+    await openDocumentAside(doc, { gesture: true });
+    return;
   }
   await openDocument(doc);
 }

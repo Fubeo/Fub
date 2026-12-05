@@ -115,6 +115,10 @@
   pointer-events: auto;
 }
 
+#panes > .dz-prev {
+  pointer-events: none;
+}
+
 #panes:has(> .onboarding:not([hidden])) > .pane,
 #panes:has(> .onboarding:not([hidden])) > .pane-split {
   display: none;

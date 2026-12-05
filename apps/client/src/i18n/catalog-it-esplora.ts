@@ -159,7 +159,7 @@ export const IT_ESPLORA = {
 "explorer.paste": "Incolla",
 "explorer.copied": "File copiati: {count}. Incollali in una cartella con Mod-V.",
 "explorer.paste_failed": "«{name}» non è stato incollato: {reason}",
-"explorer.open_beside": "Apri a lato",
+"explorer.open_beside": "Apri accanto",
 "explorer.open_window": "Apri in una nuova finestra",
 "explorer.copy_path": "Copia il percorso",
 "explorer.reveal_system": "Mostra nella cartella del sistema",
