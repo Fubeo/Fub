@@ -238,7 +238,7 @@ Fatto quando:
 - `measures.test.ts` e `gate.test.ts` passano coi valori nuovi;
 - sul telefono le misure calcolate di barra e binario sono quelle di prima (un test in `structure.test.ts`).
 Prova: scripts/check.sh --rapido
-Stato: [~] pronto su finestra/t1-token-e-misure @ cefa6cbdc (da revisionare e integrare in integra/finestra-1)
+Stato: [x] fatto · d202330e9
 
 ## T2 · Dividere il pannello dei documenti
 
@@ -265,7 +265,7 @@ Fatto quando:
 - ogni file nuovo sotto 1500;
 - `git diff --stat` mostra righe spostate, non riscritte (`git diff -M --color-moved` le colora tutte come spostate).
 Prova: scripts/check.sh --rapido
-Stato: [~] pronto su finestra/t2-dividi-document @ 535b72881 (da revisionare e integrare in integra/finestra-1)
+Stato: [x] fatto · 23e8f279e
 
 ## T3 · Impostazioni della cornice
 
@@ -301,7 +301,7 @@ Fatto quando:
 - `cargo nextest run -p fub-host settings` è verde, con un test per ogni chiave (valore di serie, valore sbagliato);
 - `chrome-prefs.test.ts` mostra gli attributi su `:root`, l'evento e `paneMax()` con i casi limite.
 Prova: scripts/check.sh --rapido
-Stato: [~] pronto su finestra/t3-impostazioni-cornice @ 7557bcce8 (da revisionare e integrare in integra/finestra-1)
+Stato: [x] fatto · 9d0089ae9
 
 ## T4 · Pezzi comuni della cornice
 
@@ -356,7 +356,7 @@ Fatto quando:
 - `npm run theme:verify` è verde;
 - le foto della cornice non cambiano più di quanto il pulsante allineato spiega.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 9d0089ae9
 
 ## T5 · Lanciatore su tutta la finestra, con le impostazioni
 
