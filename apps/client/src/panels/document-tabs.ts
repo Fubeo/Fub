@@ -216,6 +216,10 @@ export function drawTab(
       host.replaceChildren(...children);
       if (tabIds.length > 0) host.setAttribute("aria-owns", tabIds.join(" "));
       else host.removeAttribute("aria-owns");
+      if (r.tabsShell.querySelector(".tab-entry")) {
+        r.tabsShell.replaceChildren(r.tabsEl, r.tabMenuEl);
+        r.tabsEl.removeAttribute("aria-owns");
+      }
     } else {
       r.tabsShell.replaceChildren(r.tabsEl, ...children, r.tabMenuEl);
       if (tabIds.length > 0) r.tabsEl.setAttribute("aria-owns", tabIds.join(" "));

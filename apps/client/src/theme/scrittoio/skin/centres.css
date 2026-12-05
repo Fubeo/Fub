@@ -580,7 +580,6 @@ footer.pane-status .crumbs button {
   font: inherit;
   min-width: 0;
   cursor: pointer;
-  transition: background var(--duration-state, 120ms) var(--ease), color var(--duration-state, 120ms) var(--ease);
 }
 
 footer.pane-status .crumbs button:hover {
@@ -643,7 +642,7 @@ footer.pane-status .save-mark svg {
   stroke-dashoffset: 12;
 }
 
-footer.pane-status .status-save[data-state="saving"] .save-mark::before {
+footer.pane-status .status-save[data-state="saving"][aria-busy="true"] .save-mark::before {
   background: var(--muted);
   animation: fub-save-beat 900ms var(--ease) infinite;
 }

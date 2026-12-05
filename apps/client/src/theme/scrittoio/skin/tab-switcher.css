@@ -84,7 +84,6 @@
   background: var(--overlay-hover);
   color: var(--muted);
   font: 500 11px/1 var(--font-ui);
-  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
 }
 .sw-esc:hover {
   background: var(--overlay-active);
@@ -172,7 +171,6 @@
   background: transparent;
   color: var(--muted);
   opacity: 0;
-  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
 }
 .sw-row:hover .sw-x,
 .sw-row[aria-selected="true"] .sw-x {

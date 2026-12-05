@@ -59,7 +59,7 @@
   overflow: hidden;
   cursor: pointer;
   outline-offset: -2px;
-  transition: background var(--duration-state) var(--ease), opacity 140ms var(--ease);
+  transition: opacity 140ms var(--ease);
 }
 .tree-row:hover {
   background: var(--overlay-hover);
@@ -308,7 +308,7 @@
   border-bottom: 1.5px solid currentColor;
   border-bottom-right-radius: 1.5px;
   transform: rotate(-45deg);
-  transition: transform 140ms var(--ease), border-color var(--duration-state) var(--ease);
+  transition: transform 140ms var(--ease);
 }
 .chevron[aria-expanded="true"]::before {
   margin-top: -3px;

@@ -58,7 +58,7 @@
   transition: stroke-dasharray 400ms linear;
 }
 
-.status-notice[data-at="ind"] .at-bar {
+.status-notice[data-at="ind"][aria-busy="true"] .at-bar {
   stroke-dasharray: 24 76;
   transform-origin: center;
   animation: at-giro 1100ms linear infinite;
@@ -315,7 +315,6 @@
   color: var(--ink-accent);
   font-weight: 600;
   flex: none;
-  transition: background var(--duration-state) var(--ease);
 }
 
 .toast-f button:hover {

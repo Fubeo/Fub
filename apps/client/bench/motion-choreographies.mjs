@@ -804,10 +804,18 @@ export const CHOREOGRAPHIES = [
     title: "Documento: la pagina intera scala la carta attorno al centro della vista",
     sources: ["src/editors/rich/rich-motion.ts"],
     scene: "document-docx",
-    act: click("#status-fit-page"),
-    arrived: has('#status-fit-page[aria-pressed="true"]'),
-    undo: click("#status-fit-page"),
-    returned: has('#status-fit-page[aria-pressed="false"]'),
+    act: async (page) => {
+      await page.click(".pane.focus [data-pane-menu]");
+      await page.hover('#context-menu [role="menuitem"]:has-text("Pagina")');
+      await page.click('[role="menuitemcheckbox"]:has-text("Pagina intera")');
+    },
+    arrived: (page) => page.evaluate(() => Boolean(document.querySelector(".rich-desk")?.style.zoom)),
+    undo: async (page) => {
+      await page.click(".pane.focus [data-pane-menu]");
+      await page.hover('#context-menu [role="menuitem"]:has-text("Pagina")');
+      await page.click('[role="menuitemcheckbox"]:has-text("Pagina intera")');
+    },
+    returned: (page) => page.evaluate(() => !document.querySelector(".rich-desk")?.style.zoom),
   },
   {
     id: "rich-page-break",
@@ -1407,4 +1415,9 @@ export const CHOREOGRAPHIES = [
 
 /// I file che fanno partire corse di `moto` e che il banco non guarda, con la
 /// ragione. Un file nuovo entra qui o in una coreografia: non c'è una terza via.
-export const UNCOVERED = [];
+export const UNCOVERED = [
+  {
+    source: "src/panels/explorer-veil.ts",
+    reason: "coperto dal banco animazioni della cornice (bench:animazioni -- --prototipo=cornice-albero)",
+  },
+];

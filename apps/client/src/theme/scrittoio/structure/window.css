@@ -238,7 +238,7 @@ body {
   appearance: none;
 }
 .av-menu .at-job progress::-webkit-progress-bar {
-  background: var(--chip);
+  background: var(--chip, #ecefec);
   border-radius: 2px;
 }
 .av-menu .at-job progress::-webkit-progress-value {

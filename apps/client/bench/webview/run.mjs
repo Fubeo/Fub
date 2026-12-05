@@ -630,7 +630,7 @@ const start = (session) => session.execute("window.__fubProbe.start(); return tr
 async function closeAll(session) {
   let left = await session.execute("return document.querySelectorAll('.tab').length;");
   for (let i = 0; i < 100 && left > 0; i++) {
-    left = await session.execute("const close = document.querySelector('.tab-close'); close?.click(); return document.querySelectorAll('.tab').length;");
+    left = await session.execute("const close = document.querySelector('.pane-head .ph-close') ?? document.querySelector('.tab-close'); close?.click(); return document.querySelectorAll('.tab').length;");
     await pause(200);
   }
   return left;

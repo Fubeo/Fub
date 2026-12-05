@@ -335,8 +335,8 @@ export const S_CORNICE = [
     id: "activity",
     title: "Il centro attività",
     prepare: async (page) => {
-      await page.click("#activity-button");
-      await page.waitForSelector("#activity-panel:not([hidden])");
+      await page.click("#notify-button");
+      await page.waitForSelector("#notify-panel:not([hidden])");
     },
   },
   {
@@ -372,6 +372,8 @@ export const S_CORNICE = [
       // raccordo ha due gole: è il punto in cui la sagoma si sbaglia.
       await openNote(page, "Guida/Sintassi di Fub.md");
       await openNote(page, "Guida/Frammenti di codice.md");
+      const countBtn = page.locator('.pane.focus .ph-count[aria-expanded="false"]');
+      if (await countBtn.isVisible().catch(() => false)) await countBtn.click();
       await page.click(".pane.focus .tab >> nth=1");
       await page.waitForSelector('.pane.focus .tab[data-index="1"][aria-selected="true"]');
     },
@@ -468,7 +470,7 @@ export const S_CORNICE = [
     prepare: async (page) => {
       await page.evaluate(() => document.documentElement.style.setProperty("--inspector-w", "248px"));
       if (state === "senza-nota") {
-        const close = page.locator(".pane.focus .tab-close");
+        const close = page.locator(".pane.focus .pane-head .ph-close, .pane.focus .tab-close").filter({ visible: true });
         while ((await close.count()) > 0) await close.first().click();
         await page.waitForSelector('#right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
       }
@@ -588,7 +590,7 @@ export const S_CORNICE = [
       await openNote(page, "Guida/Sintassi di Fub.md");
       await page.click(".pane.focus [data-pane-menu]");
       await page.click('#context-menu [role=menuitem]:has-text("Concentrazione")');
-      await page.waitForSelector("#app[data-focus-mode] #status-focus-exit:not([hidden])");
+      await page.waitForSelector("#app[data-focus-mode] :is(#status-focus-exit, footer.pane-status .status-focus-exit):not([hidden])");
       await page.evaluate(() => document.querySelectorAll(".toast-close").forEach((close) => close.click()));
       await page.waitForSelector("#toasts", { state: "detached", timeout: 15_000 });
       await page.click(".pane.focus .pane-editor .cm-content > .cm-line:has-text('Prosa normale')");

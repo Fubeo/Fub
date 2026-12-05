@@ -19,7 +19,7 @@
 .pane.focus::before {
   box-shadow: var(--shadow-sheet, var(--shadow-2));
 }
-#panes:not([data-n="1"]) .pane:not(.focus)::before {
+.panes:not([data-n="1"]) .pane:not(.focus)::before {
   box-shadow: var(--shadow-raise, var(--shadow-1));
 }
 /* Sotto la prima linguetta, quando è lei l'attiva, l'angolo del foglio è vivo:
@@ -110,14 +110,13 @@
   width: 4px;
   border-radius: 4px;
   background: var(--border-strong);
-  transition: width 120ms var(--ease), background var(--duration-state) var(--ease);
 }
 .pane-bar:hover > i,
 .pane-bar[data-drag] > i {
   width: 6px;
   background: var(--muted);
 }
-#app[data-focus-mode] .pane > .pane-bar {
+[data-focus-mode] .pane > .pane-bar {
   right: 4px;
 }
 [data-pane-bar-host] {
@@ -1359,9 +1358,6 @@
   color: var(--muted);
   font-size: 11.5px;
   overflow: hidden;
-  transition:
-    background var(--duration-state) var(--ease),
-    color var(--duration-state) var(--ease);
 }
 .ph-tabs .tab-entry:hover {
   background: var(--pill-on);
@@ -1414,9 +1410,7 @@
   color: var(--muted);
   opacity: 0;
   pointer-events: none;
-  transition:
-    opacity var(--duration-state) var(--ease),
-    color var(--duration-state) var(--ease);
+  transition: opacity var(--duration-state) var(--ease);
 }
 .ph-tabs .tab-entry:hover > .tab-close,
 .ph-tabs .tab-close:focus-visible {

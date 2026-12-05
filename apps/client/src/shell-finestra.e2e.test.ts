@@ -434,7 +434,7 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
   /// scelta, il percorso in testa, il testo dell'editor.
   function expectShowing(title: string, text: string): void {
     expect(document.querySelector('.pane.focus .tab[aria-selected="true"]')?.textContent).toContain(title);
-    expect(document.querySelector(".pane.focus .muted")?.textContent).toContain(title);
+    expect(document.querySelector(".pane.focus :is(.pane-head .ph-name, .muted)")?.textContent).toContain(title);
     expect(textToVideo()).toContain(text);
   }
 
@@ -502,8 +502,8 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
     await settle();
     // La scheda è già di Spesa: il percorso dice lo stesso, non Benvenuto.
     expect(document.querySelector('.pane.focus .tab[aria-selected="true"]')?.textContent).toContain("Spesa");
-    expect(document.querySelector(".pane.focus .muted")?.textContent).toContain("Spesa");
-    expect(document.querySelector(".pane.focus .muted")?.textContent).not.toContain("Benvenuto");
+    expect(document.querySelector(".pane.focus .ph-name")?.textContent ?? document.querySelector(".pane.focus .muted")?.textContent).toContain("Spesa");
+    expect(document.querySelector(".pane.focus .ph-name")?.textContent ?? document.querySelector(".pane.focus .muted")?.textContent).not.toContain("Benvenuto");
     unlock();
     await opening;
     await settle();

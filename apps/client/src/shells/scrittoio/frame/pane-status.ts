@@ -257,6 +257,8 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const vis = saveVisual(saveState);
     saveBtn.hidden = false;
     if (saveBtn.dataset.state !== vis.attr) saveBtn.dataset.state = vis.attr;
+    if (vis.attr === "saving") saveBtn.setAttribute("aria-busy", "true");
+    else saveBtn.removeAttribute("aria-busy");
     const word = t(vis.key);
     if (saveLabel.textContent !== word) saveLabel.textContent = word;
   };
