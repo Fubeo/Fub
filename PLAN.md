@@ -941,7 +941,7 @@ Fatto quando:
 - `open-order.test.ts` e `pane-map.test.ts` passano;
 - `npm run bench:conformita -- --prototipo=cornice-commutatore` e `npm run bench:animazioni -- --prototipo=cornice-commutatore` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base b8a9c1dcf
+Stato: [x] fatto · 4a9dd1a53
 
 ## T17 · I workspace nel lanciatore
 
@@ -984,7 +984,7 @@ Fatto quando:
 - il pannello vecchio non si monta più;
 - `npm run bench:conformita -- --prototipo=cornice-workspace` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 4a9dd1a53
 
 ## T18 · Chiusura del piano
 
