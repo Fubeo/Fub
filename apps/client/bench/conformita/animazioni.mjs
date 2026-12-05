@@ -205,7 +205,11 @@ async function estraiPrototipo({ nome, mappa }) {
     const tar = execFileSync("git", ["archive", commit, PROTOTIPO.file.split("/")[0]], { cwd: radiceRepo, maxBuffer: 1 << 28 });
     execFileSync("tar", ["-x", "-C", temp], { input: tar });
     const sorgente = join(temp, PROTOTIPO.file);
-    const sha256 = createHash("sha256").update(await readFile(sorgente)).digest("hex");
+    const raw = await readFile(sorgente);
+    const sha256 = createHash("sha256").update(raw).digest("hex");
+    if (!/charset\s*=/i.test(raw.subarray(0, 1024).toString("utf8"))) {
+      await writeFile(sorgente, Buffer.concat([Buffer.from('<meta charset="utf-8">\n'), raw]));
+    }
     const browser = await chromium.launch({
       args: ["--font-render-hinting=none", "--disable-lcd-text", "--force-color-profile=srgb"],
     });

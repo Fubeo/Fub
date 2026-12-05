@@ -312,6 +312,15 @@
     "link-card-actions",
     "link-card-action",
     "link-card-primary",
+    "titlebar-btn",
+    "titlebar-btn--m",
+    "titlebar-btn--icon",
+    "ha-novita",
+    "in-corso",
+    "sel-glide",
+    "sel-glide--small",
+    "segm",
+    "thumb",
     "titlebar",
     "titlebar-side",
     "titlebar-side--left",
@@ -333,11 +342,7 @@
     "vault-chip-none",
     "vault-chip-caret",
     "frame-nav",
-    "titlebar-btn",
-    "titlebar-btn--icon",
     "titlebar-badge",
-    "ha-novita",
-    "in-corso",
     "pill",
     "pill-icon",
     "pill-path",
@@ -2936,6 +2941,15 @@
     "link-card-actions": "cornice",
     "link-card-action": "cornice",
     "link-card-primary": "cornice",
+    "titlebar-btn": "cornice",
+    "titlebar-btn--m": "cornice",
+    "titlebar-btn--icon": "cornice",
+    "ha-novita": "cornice",
+    "in-corso": "cornice",
+    "sel-glide": "cornice",
+    "sel-glide--small": "cornice",
+    "segm": "cornice",
+    "thumb": "cornice",
     "titlebar": "cornice",
     "titlebar-side": "cornice",
     "titlebar-side--left": "cornice",
@@ -2957,11 +2971,7 @@
     "vault-chip-none": "cornice",
     "vault-chip-caret": "cornice",
     "frame-nav": "cornice",
-    "titlebar-btn": "cornice",
-    "titlebar-btn--icon": "cornice",
     "titlebar-badge": "cornice",
-    "ha-novita": "cornice",
-    "in-corso": "cornice",
     "pill": "cornice",
     "pill-icon": "cornice",
     "pill-path": "cornice",
@@ -6023,6 +6033,62 @@
       ]
     },
     {
+      "name": "titlebar-button",
+      "part": "cornice",
+      "hooks": [
+        "titlebar-btn",
+        "titlebar-btn--m",
+        "titlebar-btn--icon"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
+      "name": "notices",
+      "part": "cornice",
+      "hooks": [
+        "ha-novita",
+        "in-corso"
+      ],
+      "states": [
+        "rest",
+        "selected"
+      ]
+    },
+    {
+      "name": "selection-glide",
+      "part": "cornice",
+      "hooks": [
+        "sel-glide",
+        "sel-glide--small"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "segmented-pill",
+      "part": "cornice",
+      "hooks": [
+        "segm",
+        "thumb"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
       "name": "titlebar",
       "part": "frame",
       "hooks": [
@@ -6087,33 +6153,14 @@
       ]
     },
     {
-      "name": "titlebar-button",
+      "name": "titlebar-nav-and-badge",
       "part": "frame",
       "hooks": [
         "frame-nav",
-        "titlebar-btn",
-        "titlebar-btn--icon",
         "titlebar-badge"
       ],
       "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused",
-        "disabled",
-        "selected"
-      ]
-    },
-    {
-      "name": "notices",
-      "part": "frame",
-      "hooks": [
-        "ha-novita",
-        "in-corso"
-      ],
-      "states": [
-        "rest",
-        "selected"
+        "rest"
       ]
     },
     {
@@ -14087,10 +14134,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2622,
+    "hooks": 2627,
     "state_names": 7,
-    "assigned_states": 1251,
-    "components": 373,
+    "assigned_states": 1259,
+    "components": 376,
     "preference_tokens": 224
   }
 }

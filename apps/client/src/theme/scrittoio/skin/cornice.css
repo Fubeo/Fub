@@ -1,0 +1,197 @@
+/* I pezzi comuni della cornice nuova (`piano/cornice-finestra`, T4):
+   pulsante della barra, pastiglia che scivola, scelta a segmenti e loro
+   colori forzati. Trasposti da `PLAN-ui/src/frame.css` (10–17, 61–68, 255)
+   e `tokens.css` (96–102). */
+
+/* ── Il pulsante della cornice ───────────────────────────────────────────── */
+
+/* 24 px nelle due righe (barra in alto e riga di stato), 28 (--m) nella
+   seconda linea (testate, binario, vassoi). */
+.titlebar-btn {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease),
+    opacity var(--duration-state) var(--ease);
+}
+
+.titlebar-btn--m {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.titlebar-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.titlebar-btn:active {
+  transform: scale(0.97);
+  background: var(--overlay-active);
+}
+
+.titlebar-btn[aria-pressed="true"],
+.titlebar-btn[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.titlebar-btn:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.titlebar-btn--icon {
+  position: relative;
+  padding: 0;
+}
+
+.titlebar-btn--icon svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.titlebar-btn.ha-novita,
+.titlebar-btn.in-corso {
+  color: var(--text);
+}
+
+/* ── La pastiglia che scivola («sei qui») ────────────────────────────────── */
+
+/* Un velo dell'accento e una tacca che scorre, nel binario come nell'albero
+   (`frame.css` 61–68). */
+.sel-glide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.sel-glide::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2.5px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sel-glide--small {
+  height: 26px;
+}
+
+.sel-glide--small::before {
+  height: 12px;
+  margin-top: -6px;
+}
+
+/* ── La scelta a segmenti ────────────────────────────────────────────────── */
+
+/* Un pozzetto e un foglietto che scorre (`tokens.css` 96–102). */
+.segm {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+}
+
+.segm > button {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.segm > button:hover,
+.segm > button[aria-pressed="true"],
+.segm > button[aria-checked="true"],
+.segm > button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.segm > button:active {
+  transform: scale(0.97);
+}
+
+.segm > button:focus-visible {
+  outline-offset: -1px;
+}
+
+.segm > .thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 0;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+}
+
+/* ── Colori forzati e moto ridotto (`frame.css` 253–256) ─────────────────── */
+
+@media (forced-colors: active) {
+  .sel-glide,
+  .segm > .thumb {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .titlebar-btn[aria-pressed="true"] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .titlebar-btn,
+  .sel-glide,
+  .segm > button {
+    transition: none;
+  }
+}

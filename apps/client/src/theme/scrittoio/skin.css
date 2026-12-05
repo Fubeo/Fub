@@ -500,22 +500,22 @@ progress:indeterminate {
 
 /* ── Il suggerimento e il tasto ──────────────────────────────────────────── */
 
-/* Il suggerimento è l'unica superficie a colori invertiti: inchiostro per
-   fondo, scrivania per testo. Sta sopra tutto senza appartenere a niente, e
-   l'inversione lo dice senza bordo e senza freccia. */
+/* Il suggerimento: scheda scura d'inchiostro (`overlays.css` 23), con le
+   riserve per i temi di terzi che non dichiarano `--ink-bg`/`--ink-fg`. */
 .shell-tooltip {
   position: fixed;
   z-index: 1000;
   max-width: min(22rem, calc(100vw - 1rem));
-  padding: var(--space-2) var(--space-4);
+  padding: 5px 8px;
   border: none;
-  border-radius: var(--radius-chip);
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow-3);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-normal);
+  border-radius: 7px;
+  background: var(--ink-bg, var(--doc-tooltip-bg));
+  color: var(--ink-fg, var(--bg));
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 45%);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
   pointer-events: none;
   white-space: normal;
 }
@@ -2566,6 +2566,206 @@ kbd,
   background: color-mix(in oklch, var(--accent) 88%, var(--text));
 }
 
+/* ── skin/cornice.css ───────────────────────────────────────────────────── */
+
+/* I pezzi comuni della cornice nuova (`piano/cornice-finestra`, T4):
+   pulsante della barra, pastiglia che scivola, scelta a segmenti e loro
+   colori forzati. Trasposti da `PLAN-ui/src/frame.css` (10–17, 61–68, 255)
+   e `tokens.css` (96–102). */
+
+/* ── Il pulsante della cornice ───────────────────────────────────────────── */
+
+/* 24 px nelle due righe (barra in alto e riga di stato), 28 (--m) nella
+   seconda linea (testate, binario, vassoi). */
+.titlebar-btn {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease),
+    opacity var(--duration-state) var(--ease);
+}
+
+.titlebar-btn--m {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.titlebar-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.titlebar-btn:active {
+  transform: scale(0.97);
+  background: var(--overlay-active);
+}
+
+.titlebar-btn[aria-pressed="true"],
+.titlebar-btn[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.titlebar-btn:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.titlebar-btn--icon {
+  position: relative;
+  padding: 0;
+}
+
+.titlebar-btn--icon svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.titlebar-btn.ha-novita,
+.titlebar-btn.in-corso {
+  color: var(--text);
+}
+
+/* ── La pastiglia che scivola («sei qui») ────────────────────────────────── */
+
+/* Un velo dell'accento e una tacca che scorre, nel binario come nell'albero
+   (`frame.css` 61–68). */
+.sel-glide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.sel-glide::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2.5px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sel-glide--small {
+  height: 26px;
+}
+
+.sel-glide--small::before {
+  height: 12px;
+  margin-top: -6px;
+}
+
+/* ── La scelta a segmenti ────────────────────────────────────────────────── */
+
+/* Un pozzetto e un foglietto che scorre (`tokens.css` 96–102). */
+.segm {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+}
+
+.segm > button {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.segm > button:hover,
+.segm > button[aria-pressed="true"],
+.segm > button[aria-checked="true"],
+.segm > button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.segm > button:active {
+  transform: scale(0.97);
+}
+
+.segm > button:focus-visible {
+  outline-offset: -1px;
+}
+
+.segm > .thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 0;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+}
+
+/* ── Colori forzati e moto ridotto (`frame.css` 253–256) ─────────────────── */
+
+@media (forced-colors: active) {
+  .sel-glide,
+  .segm > .thumb {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .titlebar-btn[aria-pressed="true"] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .titlebar-btn,
+  .sel-glide,
+  .segm > button {
+    transition: none;
+  }
+}
+
 /* ── skin/frame.css ─────────────────────────────────────────────────────── */
 
 /* La cornice: barra del titolo, binario, banda di stato. */
@@ -2737,68 +2937,10 @@ kbd,
   gap: var(--space-1);
 }
 
-/* I bottoni della barra: grafite a riposo, inchiostro sotto il puntatore,
-   matita blu quando ciò che comandano è acceso. */
-.titlebar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.titlebar-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.titlebar-btn:active {
-  background: var(--bg-active);
-}
-
-.titlebar-btn[aria-expanded="true"] {
-  background: var(--bg-active);
-  color: var(--text);
-}
-
-/* Il pulsante premuto: un foglietto sollevato, non una macchia blu. Chi è
-   acceso è carta col suo rilievo, e l'icona torna inchiostro. Lo stesso nel
-   binario, più sotto. */
-.titlebar-btn[aria-pressed="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-}
-
-.titlebar-btn:disabled {
-  background: transparent;
-  color: var(--muted);
-  opacity: 0.4;
-  cursor: default;
-}
-
-.titlebar-btn--icon {
-  position: relative;
-  padding: 0;
-}
-
-.titlebar-btn--icon svg,
 .win-ctrl svg {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-}
-
-.titlebar-btn.ha-novita,
-.titlebar-btn.in-corso {
-  color: var(--text);
 }
 
 /* Il conteggio di avvisi e lavori: una pastiglia sull'angolo dell'icona, con
@@ -3167,7 +3309,6 @@ kbd,
 /* Senza colori propri il rilievo del foglietto sparisce: il pulsante premuto
    tiene un filo del colore del testo. L'anello del fuoco gli passa sopra. */
 @media (forced-colors: active) {
-  .titlebar-btn[aria-pressed="true"],
   .rail-btn[aria-pressed="true"],
   .rail-btn[aria-expanded="true"] {
     outline: 1px solid CanvasText;

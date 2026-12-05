@@ -167,68 +167,10 @@
   gap: var(--space-1);
 }
 
-/* I bottoni della barra: grafite a riposo, inchiostro sotto il puntatore,
-   matita blu quando ciò che comandano è acceso. */
-.titlebar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.titlebar-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.titlebar-btn:active {
-  background: var(--bg-active);
-}
-
-.titlebar-btn[aria-expanded="true"] {
-  background: var(--bg-active);
-  color: var(--text);
-}
-
-/* Il pulsante premuto: un foglietto sollevato, non una macchia blu. Chi è
-   acceso è carta col suo rilievo, e l'icona torna inchiostro. Lo stesso nel
-   binario, più sotto. */
-.titlebar-btn[aria-pressed="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-}
-
-.titlebar-btn:disabled {
-  background: transparent;
-  color: var(--muted);
-  opacity: 0.4;
-  cursor: default;
-}
-
-.titlebar-btn--icon {
-  position: relative;
-  padding: 0;
-}
-
-.titlebar-btn--icon svg,
 .win-ctrl svg {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-}
-
-.titlebar-btn.ha-novita,
-.titlebar-btn.in-corso {
-  color: var(--text);
 }
 
 /* Il conteggio di avvisi e lavori: una pastiglia sull'angolo dell'icona, con
@@ -597,7 +539,6 @@
 /* Senza colori propri il rilievo del foglietto sparisce: il pulsante premuto
    tiene un filo del colore del testo. L'anello del fuoco gli passa sopra. */
 @media (forced-colors: active) {
-  .titlebar-btn[aria-pressed="true"],
   .rail-btn[aria-pressed="true"],
   .rail-btn[aria-expanded="true"] {
     outline: 1px solid CanvasText;

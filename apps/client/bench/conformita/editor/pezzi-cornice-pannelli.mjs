@@ -40,13 +40,6 @@ export const PEZZI_CORNICE_PANNELLI = [
     proprieta: [...BASE, "height", ...ALLINEAMENTO],
   },
   {
-    id: "cornice.pulsante",
-    vista: "cornice",
-    prototipo: ".tbar-r .ib:not(#insp-btn)",
-    app: "#activity-button",
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
-  {
     id: "banda.fascia",
     vista: "cornice",
     prototipo: ".band",

@@ -240,12 +240,6 @@ export const DA_COPRIRE = [
     perche: "controllo del 2026-11-21: angoli e margine sinistro del nome del vault",
   },
   {
-    id: "cornice.pulsante",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["gap", "border-radius", "font-size", "line-height"],
-    perche: "controllo del 2026-11-21: i pulsanti della barra del titolo a 12 px e con angoli da 8",
-  },
-  {
     id: "ispettore.superficie",
     escluso: FUORI_DAL_FOGLIO,
     proprieta: ["width", "padding", "background-color"],

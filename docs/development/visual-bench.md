@@ -379,3 +379,12 @@ estratti non sono quelli delle voci, o se una copertura non copre più niente.
 `{ id: "<voce>.<elemento>", proprieta: ["durata.opacity", …], perche }`: chi
 corregge il moto nell'app toglie la sua voce. Il referto intero, con i
 campioni dei due lati, va in `bench/.output/conformita/editor-animazioni.json`.
+
+### Mappe della cornice (`mappa-cornice-<x>`)
+
+Le mappe della cornice nuova stanno in `bench/conformita/mappa-cornice-<x>.mjs`
+e condividono prototipo, stati (`chiaro`/`scuro` × `1100`/`760`) e traduzione
+dei token in `bench/conformita/cornice/comuni.mjs` (`PROTOTIPO`, `STATI`,
+`TRADUZIONE`). L'estrazione fissa sempre il commit del ramo di piano che ha
+introdotto il simulatore (`--rev=<sha>`) invece di rileggere la punta mobile,
+così i valori attesi restano riproducibili finché il prototipo non cambia.
