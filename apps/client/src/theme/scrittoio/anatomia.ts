@@ -42,6 +42,7 @@ import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
 import { NODES } from "./anatomia/nodes";
+import { PANE_HEAD } from "./anatomia/pane-head";
 import { RICH } from "./anatomia/rich";
 import { SEARCH } from "./anatomia/search";
 import { SETTINGS } from "./anatomia/settings";
@@ -68,6 +69,7 @@ const DECLARED: readonly PartAnatomy[] = [
   TREE,
   SEARCH,
   SHEETS,
+  PANE_HEAD,
   DOCUMENT,
   DOCUMENT_PAGE,
   DOCUMENT_ICON,

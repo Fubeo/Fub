@@ -596,6 +596,20 @@
     "cm-fub-note-card-desc",
     "cm-fub-note-card-meta",
     "cm-fub-note-card-cover",
+    "pane-head",
+    "ph-l",
+    "ph-doc",
+    "ph-fmt",
+    "ph-chip",
+    "ph-dir",
+    "ph-name",
+    "ph-dirty",
+    "ph-count",
+    "ph-tabs",
+    "ph-grab",
+    "ph-r",
+    "pane-status-slot",
+    "mode-btn",
     "print-page",
     "cm-fub-markdown",
     "cm-line",
@@ -2316,7 +2330,6 @@
     "launcher-preview-text",
     "launcher-preview-key",
     "launcher-foot",
-    "launcher-keys",
     "launcher-panel",
     "toast",
     "toast-stack",
@@ -3234,6 +3247,20 @@
     "cm-fub-note-card-desc": "cornice",
     "cm-fub-note-card-meta": "cornice",
     "cm-fub-note-card-cover": "cornice",
+    "pane-head": "cornice",
+    "ph-l": "cornice",
+    "ph-doc": "cornice",
+    "ph-fmt": "cornice",
+    "ph-chip": "cornice",
+    "ph-dir": "cornice",
+    "ph-name": "cornice",
+    "ph-dirty": "cornice",
+    "ph-count": "cornice",
+    "ph-tabs": "cornice",
+    "ph-grab": "cornice",
+    "ph-r": "cornice",
+    "pane-status-slot": "cornice",
+    "mode-btn": "cornice",
     "print-page": "contenuto",
     "cm-fub-markdown": "contenuto",
     "cm-line": "contenuto",
@@ -4954,7 +4981,6 @@
     "launcher-preview-text": "cornice",
     "launcher-preview-key": "cornice",
     "launcher-foot": "cornice",
-    "launcher-keys": "cornice",
     "launcher-panel": "cornice",
     "toast": "cornice",
     "toast-stack": "cornice",
@@ -6110,6 +6136,7 @@
       "name": "titlebar",
       "part": "frame",
       "hooks": [
+        "app",
         "titlebar",
         "titlebar-side",
         "titlebar-side--left",
@@ -6990,6 +7017,34 @@
       "states": [
         "rest",
         "hover",
+        "focused"
+      ]
+    },
+    {
+      "name": "pane-head",
+      "part": "pane-head",
+      "hooks": [
+        "app",
+        "pane",
+        "pane-head",
+        "ph-l",
+        "ph-doc",
+        "ph-fmt",
+        "ph-chip",
+        "ph-dir",
+        "ph-name",
+        "ph-dirty",
+        "ph-count",
+        "ph-tabs",
+        "ph-grab",
+        "ph-r",
+        "pane-standing",
+        "pane-status-slot",
+        "sheet-save",
+        "mode-btn"
+      ],
+      "states": [
+        "rest",
         "focused"
       ]
     },
@@ -11491,8 +11546,7 @@
       "name": "unified-foot",
       "part": "launcher",
       "hooks": [
-        "launcher-foot",
-        "launcher-keys"
+        "launcher-foot"
       ],
       "states": [
         "rest"
@@ -14171,10 +14225,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2636,
+    "hooks": 2649,
     "state_names": 7,
-    "assigned_states": 1260,
-    "components": 377,
+    "assigned_states": 1262,
+    "components": 378,
     "preference_tokens": 224
   }
 }

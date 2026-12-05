@@ -430,6 +430,37 @@
   order: 3;
 }
 
+/* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
+   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+.pane-head {
+  touch-action: none;
+}
+
+.pane-head > .ph-l > .pane-standing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.pane-head > .ph-l > .pane-standing[hidden] {
+  display: none;
+}
+
+@container pane (max-width: 430px) {
+  .ph-dir {
+    display: none;
+  }
+  .ph-dir:not(:empty) + .ph-name::before {
+    content: none;
+  }
+}
+
+@container pane (max-width: 350px) {
+  .pane-head [data-act="split"] {
+    display: none;
+  }
+}
+
 .pane-status-slot {
   display: flex;
   align-items: center;

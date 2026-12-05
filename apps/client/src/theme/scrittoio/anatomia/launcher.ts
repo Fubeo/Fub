@@ -30,7 +30,7 @@ export const LAUNCHER: PartAnatomy = {
     { name: "unified-modes", states: SELECTABLE, hooks: ["launcher-modes", "launcher-mode", "launcher-mode-tile"] },
     { name: "unified-rows", states: SELECTABLE, hooks: ["launcher-list", "launcher-highlight", "launcher-group", "launcher-row", "launcher-row-icon", "launcher-row-title", "launcher-row-where", "launcher-row-meta", "launcher-note", "launcher-note-key"] },
     { name: "unified-preview", states: REST, hooks: ["launcher-preview", "launcher-preview-sheet", "launcher-preview-page", "launcher-preview-meta", "launcher-preview-fact", "launcher-preview-note", "launcher-preview-card", "launcher-preview-tile", "launcher-preview-title", "launcher-preview-text", "launcher-preview-key"] },
-    { name: "unified-foot", states: REST, hooks: ["launcher-foot", "launcher-keys"] },
+    { name: "unified-foot", states: REST, hooks: ["launcher-foot"] },
     { name: "unified-panel", states: INTERACTIVE, hooks: ["launcher-panel"] },
   ],
 };

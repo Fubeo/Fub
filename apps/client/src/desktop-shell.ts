@@ -156,7 +156,7 @@ async function mountMachineChrome(lifetime: Lifetime): Promise<void> {
   const panes = document.getElementById("panes");
   const applyToolbar = () => {
     if (!panes) return;
-    for (const bar of panes.querySelectorAll<HTMLElement>(".pane-toolbar")) {
+    for (const bar of panes.querySelectorAll<HTMLElement>(".pane-toolbar, .pane-head")) {
       bar.hidden = !toolbarVisible;
     }
   };

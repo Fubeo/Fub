@@ -13,6 +13,7 @@
 // Chi importava da qui continua a farlo: ciò che è passato al controller è
 // riesportato sotto, con gli stessi nomi.
 import { pageName } from "../rules/mirrored";
+import { activeShell } from "../platform/capabilities";
 import { saveFailedLine } from "./document-save-notice";
 import { openCompare } from "../ui/compare";
 import { primaryClicksOnly } from "../ui/primary-clicks";
@@ -193,6 +194,7 @@ const view: PaneView = {
   drawTabs: (pane, tabs, active) => drawTab(frameOf(pane), tabs, active, drawEmptyPane),
   drawFocus: (pane, focused) => {
     pane.root.classList.toggle("focus", focused);
+    pane.root.toggleAttribute("data-focus", focused);
   },
   drawViewSurface: (pane, shown) => {
     pane.root.classList.toggle("con-vista", shown);
@@ -466,9 +468,11 @@ function createPane(id: string): PaneElements {
   const viewEl = document.createElement("div");
   viewEl.className = "pane-view";
 
-  const toolbarEl = document.createElement("div");
-  toolbarEl.className = "pane-toolbar";
-  toolbarEl.setAttribute("role", "toolbar");
+  const desktop = activeShell().id !== "mobile";
+  const toolbarEl = document.createElement(desktop ? "header" : "div");
+  toolbarEl.className = desktop ? "pane-head" : "pane-toolbar";
+  if (!desktop) toolbarEl.setAttribute("role", "toolbar");
+  root.toggleAttribute("data-focus", id === layout.focus);
 
   const conflictEl = document.createElement("div");
   conflictEl.hidden = true;

@@ -6,12 +6,7 @@
 
 ## La testata del foglio
 
-Dice dove sei e se è salvato: la cartella disegnata, il vault (il nome scelto o la cartella) e le
-cartelle, che si aprono nell'esplora, il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco
-sul nome (la prima lettera apre il campo e ne è l'inizio), poi «Salvato» con la spunta e «…». Il formato lo dice la figura della linguetta, col nome per il lettore di schermo. Uno stato
-da notare («Sola lettura») è un chip accanto al percorso; «Si scrive», lo stato normale, lo dice la
-banda, sul telefono «…». Sul telefono resta il nome; in piedi il foglio è largo quanto lo schermo e
-«Salvato» è la spunta (il punto se in sospeso; errore e conflitto restano parole rosse). Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette. Al cambio di file nel riquadro a fuoco il foglio nuovo levita sopra il precedente (`stage-motion.ts`, `LEV`); col moto ridotto resta una sfumatura breve.
+Sul computer ogni riquadro ha una sola riga in alto (`.pane-head`): a sinistra il chip del formato (grigio se sconosciuto o quando il fuoco è su un altro riquadro), la cartella genitore (che si apre nell'esplora) e il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco sul nome (la prima lettera apre il campo e ne è l'inizio), il punto di modifica, l'eventuale chip di stato («Sola lettura») e il numerino dei file aperti; al centro lo spazio di presa; a destra Dividi, «…» e Chiudi (con lo stato di salvataggio solo in caso di errore o conflitto). Sotto i 430 px esce la cartella; sotto i 350 px esce Dividi (resta nel menu). Sul telefono e nella finestra documento resta la testata `.pane-toolbar` col percorso a briciole e la spunta di salvataggio. Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette. Al cambio di file nel riquadro a fuoco il foglio nuovo levita sopra il precedente (`stage-motion.ts`, `LEV`); col moto ridotto resta una sfumatura breve.
 
 ## Modalità
 

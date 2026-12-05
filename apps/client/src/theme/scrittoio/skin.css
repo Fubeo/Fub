@@ -6950,6 +6950,256 @@ kbd,
   width: 88px;
 }
 
+/* ── skin/pane-head.css ─────────────────────────────────────────────────── */
+
+/* La testata del riquadro (`PLAN-ui/src/frame.css` 119–149, 218–221;
+   `PLAN-ui/src/tabs.css` 12–19): una sola riga in alto con formato, cartella,
+   nome, numerino dei file aperti e comandi del riquadro. */
+
+.app {
+  --head-bg: color-mix(in srgb, var(--sheet) 64%, var(--bg));
+  --pill: color-mix(in srgb, var(--text) 7%, var(--head-bg));
+  --pill-on: color-mix(in srgb, var(--text) 14%, var(--head-bg));
+}
+
+.pane:has(> .pane-head)::after {
+  inset: 0 0 auto 0;
+  width: auto;
+  height: calc(var(--titlebar-h) + 14px);
+  border-radius: 12px 12px 0 0;
+  background: var(--head-bg);
+  opacity: 1;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.pane-head {
+  height: var(--titlebar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 5px 3px 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: grab;
+}
+
+.ph-l {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.ph-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 0 7px 0 5px;
+  border-radius: 6px;
+  color: var(--muted);
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
+}
+
+.ph-doc:hover,
+.ph-doc[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.ph-doc:active {
+  transform: scale(0.985);
+}
+
+.ph-fmt {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 16px;
+}
+
+.ph-chip {
+  --c: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 600 9.5px/1 var(--font-mono);
+  font-style: normal;
+  letter-spacing: 0.02em;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+
+.ph-chip[data-f="md"] {
+  --c: var(--accent-soft);
+}
+
+.ph-chip[data-f="pdf"] {
+  --c: var(--del);
+}
+
+.ph-chip:is([data-f="jpg"], [data-f="png"], [data-f="heic"]) {
+  --c: var(--g4);
+}
+
+.ph-chip[data-f="svg"] {
+  --c: var(--g3);
+}
+
+.ph-chip[data-f="docx"] {
+  --c: var(--g2);
+}
+
+.ph-chip[data-f="xlsx"] {
+  --c: var(--g1);
+}
+
+.ph-chip[data-f="ex"] {
+  --c: var(--g4);
+}
+
+.ph-chip[data-f="base"] {
+  --c: var(--g8);
+}
+
+.pane:not([data-focus]) .ph-chip {
+  --c: var(--muted);
+}
+
+.ph-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ph-dir:empty {
+  display: none;
+}
+
+.ph-dir:not(:empty) + .ph-name::before {
+  content: "/";
+  margin-right: 6px;
+  color: var(--border-strong);
+  font-weight: 400;
+}
+
+.ph-name {
+  flex: 0 1 auto;
+  min-width: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.pane[data-focus] .ph-name {
+  color: var(--text);
+}
+
+.ph-dirty {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.pane-head:not([data-dirty]) .ph-dirty {
+  display: none;
+}
+
+.ph-count {
+  height: 18px;
+  min-width: 20px;
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+  font: 600 11px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
+}
+
+.ph-count:hover,
+.ph-count[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.ph-count:active {
+  transform: scale(0.94);
+}
+
+.ph-tabs {
+  display: none;
+}
+
+.ph-grab {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 10px;
+}
+
+.ph-r {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.pane-head button {
+  cursor: default;
+}
+
+/* Il chip di stato del documento (sola lettura, parti chiuse) sta accanto al
+   nome; «Si scrive» resta solo nella banda di stato. */
+.pane-head .pane-standing[data-standing="writes"] {
+  display: none;
+}
+
+/* Nella testata nuova `.save-state` compare solo in caso di errore o conflitto:
+   altrimenti lo stato di salvataggio sta nella riga di stato in fondo. */
+.pane-head .pane-status-slot:not(:has(.sheet-save[data-state="fallito"], .sheet-save[data-state="conflitto"])) {
+  display: none;
+}
+
+/* In modo concentrazione la testata tiene solo la modalità, a voce bassa. */
+#app[data-focus-mode] .pane-head {
+  cursor: default;
+}
+
+#app[data-focus-mode] .ph-l,
+#app[data-focus-mode] .ph-r > :not(.mode-btn) {
+  visibility: hidden;
+}
+
+#app[data-focus-mode] .pane-head .mode-btn {
+  opacity: 0.4;
+  transition: opacity 220ms var(--ease);
+}
+
+#app[data-focus-mode] .pane-head .mode-btn:hover,
+#app[data-focus-mode] .pane-head .mode-btn:focus-visible,
+#app[data-focus-mode] .pane-head .mode-btn[aria-expanded="true"] {
+  opacity: 1;
+}
+
 /* ── skin/document.css ──────────────────────────────────────────────────── */
 
 /* Il documento reso: anteprima, lettura, incorporamenti. Questo pezzo tiene

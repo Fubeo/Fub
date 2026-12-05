@@ -1225,7 +1225,7 @@ describe("il testo non salvato resta (#237)", () => {
 describe("la testata del riquadro, prima di Scrittoio 2", () => {
   const NOTA = "Progetti/Fub/Diario.md";
   const panes = () => [...document.querySelectorAll<HTMLElement>(".pane")];
-  const toolbarOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".pane-toolbar")!;
+  const toolbarOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".pane-head, .pane-toolbar")!;
   // Il bottone della modalità è un figlio del foglio, dopo la barra di formato (T3).
   const currentOf = (pane: HTMLElement) => pane.querySelector<HTMLButtonElement>(":scope > .pane-mode-current")!;
   const radios = () => [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
@@ -1330,12 +1330,12 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     // dopo la testata e dopo la barra, e prima del testo.
     const before = (node: Element) => (node.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     const focusables = [...pane.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((node) => node.tabIndex >= 0);
-    expect(focusables.filter((node) => node.closest(".pane-toolbar, .format-bar")).every(before)).toBe(true);
-    expect(focusables.some((node) => node.closest(".pane-toolbar"))).toBe(true);
+    expect(focusables.filter((node) => node.closest(".pane-head, .format-bar")).every(before)).toBe(true);
+    expect(focusables.some((node) => node.closest(".pane-head"))).toBe(true);
     expect(before(pane.querySelector(":scope > .format-bar")!)).toBe(true);
     expect(before(pane.querySelector("[role=tabpanel]")!)).toBe(false);
     // I segmenti restano nel DOM della testata, nascosti dalla cornice.
-    expect(toolbarOf(pane).querySelector(":scope > .segmented")).not.toBeNull();
+    expect(toolbarOf(pane).querySelector(".segmented")).not.toBeNull();
   });
 
   it("chiusa la linguetta a fuoco, l'ultima, il fuoco va a «…» della testata (T3)", async () => {
@@ -1356,46 +1356,48 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     expect(document.activeElement).toBe(toolbarOf(pane).querySelector("[data-pane-menu]"));
   });
 
-  it("le briciole: la cartella disegnata e il vault, le cartelle con `data-folder`, poi il nome", async () => {
-    await start("off", null, { [NOTA]: "# Diario\n" });
+  it("la testata del computer: chip del formato, cartella genitore con `data-folder`, poi il nome", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n", "archivio.xyz": "dati\n" });
     await open(NOTA);
-    const { icon } = await import("../ui/icons");
-    const store = await import("../state/store");
-    const drawn = (which: string) => new DOMParser().parseFromString(icon(which), "image/svg+xml").documentElement.innerHTML;
-    const crumbs = toolbarOf(panes()[0]!).querySelector<HTMLElement>(":scope > .muted")!;
-    // Il vault del banco finto è `/vault`: il nome è la cartella.
-    expect(store.state.vaultName).toBe("vault");
-    expect(crumbs.dataset.path).toBe(NOTA);
-    expect(crumbs.firstElementChild!.tagName.toLowerCase()).toBe("svg");
-    expect(crumbs.firstElementChild!.innerHTML).toBe(drawn("folder"));
-    expect([...crumbs.querySelectorAll<HTMLElement>("[data-folder]")].map((f) => [f.dataset.folder, f.textContent])).toEqual([
-      ["", "vault"],
-      ["Progetti", "Progetti"],
-      ["Progetti/Fub", "Fub"],
-    ]);
-    // Fra i pezzi un segno nascosto al lettore di schermo, non una «/» nel testo
-    // del percorso; la nota si chiama senza «.md».
-    const seps = [...crumbs.querySelectorAll<HTMLElement>(":scope > .crumb-sep")];
-    expect(seps).toHaveLength(3);
-    expect(seps.every((sep) => sep.getAttribute("aria-hidden") === "true")).toBe(true);
-    expect(crumbs.lastElementChild!.className).toBe("crumb-name");
-    expect(crumbs.lastElementChild!.textContent).toBe("Diario");
-    // Il formato non sta più nella testata.
-    expect(toolbarOf(panes()[0]!).querySelector(".pane-format")).toBeNull();
-    // Una nota alla radice: il vault e il nome.
+    const head = toolbarOf(panes()[0]!);
+    expect(head.classList.contains("pane-head")).toBe(true);
+    const chip = () => head.querySelector<HTMLElement>(".ph-chip")!;
+    const dir = () => head.querySelector<HTMLElement>(".ph-dir")!;
+    const name = () => head.querySelector<HTMLElement>(".ph-name")!;
+    expect(chip().dataset.f).toBe("md");
+    expect(chip().textContent).toBe("MD");
+    expect(dir().dataset.folder).toBe("Progetti/Fub");
+    expect(dir().textContent).toBe("Fub");
+    expect(name().dataset.path).toBe(NOTA);
+    expect(name().textContent).toBe("Diario");
+    // Una nota alla radice: niente cartella, solo il nome e il chip MD.
     await open("Benvenuto.md");
-    expect([...crumbs.querySelectorAll<HTMLElement>("[data-folder]")].map((f) => f.dataset.folder)).toEqual([""]);
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Benvenuto");
-    // Un file che non è una nota tiene l'estensione, che dice il formato.
+    expect(dir().textContent).toBe("");
+    expect(dir().dataset.folder).toBeUndefined();
+    expect(name().textContent).toBe("Benvenuto");
+    // Un file che non è una nota tiene l'estensione e il suo chip.
     await open("Lettera.docx");
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Lettera.docx");
-    // Il nome scelto dalla persona arriva dopo: la testata si ridisegna.
-    store.setVaultName("Appunti");
-    expect(crumbs.querySelector("[data-folder='']")!.textContent).toBe("Appunti");
-    // Senza nome il percorso parte dal nome.
-    store.setVaultName("");
-    expect(crumbs.querySelectorAll("[data-folder]")).toHaveLength(0);
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Lettera.docx");
+    expect(chip().dataset.f).toBe("docx");
+    expect(chip().textContent).toBe("DOCX");
+    expect(name().textContent).toBe("Lettera.docx");
+    // Un formato sconosciuto ha il chip neutro con l'estensione maiuscola.
+    await open("archivio.xyz");
+    expect(chip().dataset.f).toBe("xyz");
+    expect(chip().textContent).toBe("XYZ");
+    expect(name().textContent).toBe("archivio.xyz");
+  });
+
+  it("sul telefono la testata resta `.pane-toolbar` col percorso a briciole", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n" });
+    const caps = await import("../platform/capabilities");
+    caps.declareShell({ id: "mobile", capabilities: caps.MOBILE_CAPABILITIES });
+    const { openDocumentBeside } = await import("./document");
+    await openDocumentBeside(NOTA, "row");
+    await settle();
+    const mobilePane = panes()[1]!;
+    expect(mobilePane.querySelector(".pane-toolbar")).not.toBeNull();
+    expect(mobilePane.querySelector(".pane-head")).toBeNull();
+    expect(mobilePane.querySelector(".pane-toolbar > .muted .crumb-name")?.textContent).toBe("Diario");
   });
 
   it("il formato lo dice la linguetta: la figura per ogni documento, il nome per chi non è una nota", async () => {
@@ -1447,7 +1449,7 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     expect(menu.querySelector(":scope > svg")!.innerHTML).toBe(
       new DOMParser().parseFromString(icon("more"), "image/svg+xml").documentElement.innerHTML,
     );
-    expect(menu.getAttribute("aria-label")).toBe(t("document.pane.menu"));
+    expect(menu.getAttribute("aria-label")).toBe(t("finestra.head.menu"));
     menu.click();
     await settle();
     // Rinomina (il campo del titolo della cornice) e Sposta in… (il
@@ -1465,17 +1467,17 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     await open(FOTO);
     const pane = panes()[0]!;
     await waitFor("l'immagine montata", () => pane.dataset.mode !== undefined && currentOf(pane).hidden);
-    expect(toolbarOf(pane).querySelector<HTMLElement>(":scope > .segmented")!.hidden).toBe(true);
+    expect(toolbarOf(pane).querySelector<HTMLElement>(".segmented")!.hidden).toBe(true);
     const registry = await import("../ui/commands");
     // Si chiudono l'immagine e la nota di benvenuto: il riquadro resta vuoto.
     const close = registry.allCommands().find((entry) => entry.id === "shell.tab.close")!;
-    for (let i = 0; i < 4 && toolbarOf(pane).querySelector(":scope > .muted")!.textContent !== ""; i += 1) {
+    for (let i = 0; i < 4 && toolbarOf(pane).querySelector(".ph-name")!.textContent !== ""; i += 1) {
       await close.run!();
       await settle();
     }
-    expect(toolbarOf(pane).querySelector(":scope > .muted")!.textContent).toBe("");
+    expect(toolbarOf(pane).querySelector(".ph-name")!.textContent).toBe("");
     expect(currentOf(pane).hidden).toBe(true);
-    expect(toolbarOf(pane).querySelector<HTMLElement>(":scope > .pane-nav")!.hidden).toBe(true);
+    expect(toolbarOf(pane).querySelector<HTMLElement>(".ph-count")!.hidden).toBe(true);
   });
 });
 

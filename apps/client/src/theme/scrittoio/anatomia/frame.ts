@@ -8,7 +8,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "titlebar",
       states: REST,
-      hooks: ["titlebar", "titlebar-side", "titlebar-side--left", "titlebar-center", "titlebar--darwin", "window-controls"],
+      hooks: ["app", "titlebar", "titlebar-side", "titlebar-side--left", "titlebar-center", "titlebar--darwin", "window-controls"],
     },
     { name: "brand-mark", states: INTERACTIVE, hooks: ["brand-mark", "brand-glyph"] },
     {
