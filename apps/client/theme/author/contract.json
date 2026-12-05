@@ -2313,6 +2313,7 @@
     "launcher-preview-text",
     "launcher-preview-key",
     "launcher-foot",
+    "launcher-keys",
     "launcher-panel",
     "toast",
     "toast-stack",
@@ -4943,6 +4944,7 @@
     "launcher-preview-text": "cornice",
     "launcher-preview-key": "cornice",
     "launcher-foot": "cornice",
+    "launcher-keys": "cornice",
     "launcher-panel": "cornice",
     "toast": "cornice",
     "toast-stack": "cornice",
@@ -11472,7 +11474,8 @@
       "name": "unified-foot",
       "part": "launcher",
       "hooks": [
-        "launcher-foot"
+        "launcher-foot",
+        "launcher-keys"
       ],
       "states": [
         "rest"
@@ -14137,7 +14140,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2628,
+    "hooks": 2629,
     "state_names": 7,
     "assigned_states": 1259,
     "components": 376,

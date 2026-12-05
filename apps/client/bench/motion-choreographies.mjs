@@ -607,10 +607,10 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "launcher",
-    title: "Lanciatore: la pillola si allarga, la scrivania si attenua",
+    title: "Lanciatore: il velo sfuma e la scheda scende",
     sources: ["src/shells/scrittoio/launcher/launcher.ts"],
     scene: "startup",
-    act: (page) => press(page, "#pill"),
+    act: (page) => page.keyboard.press("Control+o"),
     started: has(".launcher-layer"),
     arrived: has(".launcher-input:focus"),
     undo: (page) => page.keyboard.press("Escape"),

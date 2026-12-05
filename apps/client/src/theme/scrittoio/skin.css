@@ -28138,7 +28138,7 @@ h6.ui-heading {
    prototipo dello spazio comandi, `PLAN-ui/editor.html`).
 */
 .launcher-veil {
-  background: var(--scrim);
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
 }
 
 /* La superficie è un foglio: la carta della pagina, staccata da tutto ciò che
@@ -28369,6 +28369,13 @@ h6.ui-heading {
 .launcher-row-meta[data-mono] {
   font: 11.5px/1 var(--font-mono);
 }
+.launcher-row-meta[data-feedback] {
+  color: var(--accent-soft);
+  font-weight: var(--weight-bold);
+}
+.launcher-row-meta[data-failed] {
+  color: var(--danger);
+}
 /* Le parole trovate in un estratto sono una citazione: evidenziatore. */
 .launcher-row-meta mark {
   padding: 0 var(--space-1);
@@ -28533,14 +28540,24 @@ h6.ui-heading {
   white-space: nowrap;
 }
 
-/* Il piede, solo al telefono: i controlli di chi tocca, a destra. */
+/* Il piede: sul computer con `data-keys="show"` porta i tasti del contesto
+   (`PLAN-ui/src/overlays.css` 38–40); al telefono i controlli di chi tocca. */
 .launcher-foot {
-  gap: var(--space-4);
-  min-height: 32px;
-  padding: var(--space-3) var(--space-6);
-  box-shadow: inset 0 1px 0 var(--border);
+  min-height: 30px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.launcher-foot kbd {
+  padding: 2px 4px 1px;
+  margin: 0 1px;
+  border: none;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text);
+  font: var(--weight-medium) 10.5px/1 var(--font-mono);
 }
 /* I controlli del lanciatore: «Crea la nota» sotto la frase che lo propone,
    «Azioni» e «Apri nel pannello» nel piede del telefono. Il bordo è loro e

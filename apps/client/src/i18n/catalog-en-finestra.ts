@@ -18,6 +18,19 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T4
 
   // T5 · Lanciatore su tutta la finestra
+  "finestra.launcher.mode.settings": "Settings",
+  "finestra.launcher.placeholder.settings": "Search a setting…",
+  "finestra.launcher.group.settings": "Settings",
+  "finestra.launcher.settings.none": "No setting matching “{query}”.",
+  "finestra.launcher.settings.empty": "No settings available.",
+  "finestra.launcher.setting.on": "On",
+  "finestra.launcher.setting.off": "Off",
+  "finestra.launcher.setting.locked": "Locked by policy",
+  "finestra.launcher.setting.now": "now: {value}",
+  "finestra.launcher.setting.where": "Settings › {group}",
+  "finestra.launcher.hint.setting_open": "opens in Settings",
+  "finestra.launcher.hint.setting_toggle": "toggles here",
+  "finestra.launcher.preview.setting_toggle": "{key} toggles immediately",
   // fine T5
 
   // T6 · Pannelli divisori e scorrimento

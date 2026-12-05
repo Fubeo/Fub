@@ -19,6 +19,12 @@ export const PROTOTIPO = {
     await page.click(`#luce [data-v="${stato.luce}"]`);
     await page.click(`#finestra [data-v="${stato.larghezza}"]`);
     await page.click('#passo [data-v="1"]');
+    if (stato.moto === "ridotto") {
+      await page.evaluate(() => {
+        document.documentElement.classList.add("moto-ridotto");
+        document.querySelectorAll(".win").forEach((el) => { el.dataset.motion = "ridotto"; });
+      });
+    }
     await page.evaluate(
       () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
     );

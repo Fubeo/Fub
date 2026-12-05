@@ -38,7 +38,7 @@ export async function previewShowsActiveRow(page) {
 /// la strada che non dipende da una scorciatoia riconfigurabile. Il prefisso
 /// `>` sceglie il modo dei comandi, come farebbe chi scrive.
 export async function runScrittoioCommand(page, title) {
-  await page.click("#pill");
+  await page.keyboard.press("Control+o");
   await page.waitForSelector(".launcher-input:focus");
   await page.fill(".launcher-input", `>${title}`);
   const row = `.launcher-row:has-text("${title}")`;

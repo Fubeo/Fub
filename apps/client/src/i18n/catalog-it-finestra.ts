@@ -16,6 +16,19 @@ export const IT_FINESTRA = {
   // fine T4
 
   // T5 · Lanciatore su tutta la finestra
+  "finestra.launcher.mode.settings": "Impostazioni",
+  "finestra.launcher.placeholder.settings": "Cerca un'impostazione…",
+  "finestra.launcher.group.settings": "Impostazioni",
+  "finestra.launcher.settings.none": "Nessuna impostazione con «{query}».",
+  "finestra.launcher.settings.empty": "Nessuna impostazione disponibile.",
+  "finestra.launcher.setting.on": "Acceso",
+  "finestra.launcher.setting.off": "Spento",
+  "finestra.launcher.setting.locked": "Bloccata da un criterio",
+  "finestra.launcher.setting.now": "ora: {value}",
+  "finestra.launcher.setting.where": "Impostazioni › {group}",
+  "finestra.launcher.hint.setting_open": "apre la voce nelle Impostazioni",
+  "finestra.launcher.hint.setting_toggle": "la cambia da qui",
+  "finestra.launcher.preview.setting_toggle": "{key} cambia subito",
   // fine T5
 
   // T6 · Pannelli divisori e scorrimento

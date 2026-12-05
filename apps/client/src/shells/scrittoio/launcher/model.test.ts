@@ -4,13 +4,11 @@ import {
   PREFIX,
   PREVIEW_MIN_HEIGHT,
   PREVIEW_MIN_WIDTH,
-  SMALLEST_SCALE,
   createMemory,
   filterByText,
   linePlace,
   lineTarget,
   openWay,
-  pillPose,
   previewFits,
   read,
 } from "./model";
@@ -24,6 +22,7 @@ describe("il prefisso sceglie il modo", () => {
 
   it("ogni prefisso porta nel suo modo e non resta nella domanda", () => {
     expect(read("all", ">apri")).toEqual({ mode: "commands", text: "apri" });
+    expect(read("all", ",tasti")).toEqual({ mode: "settings", text: "tasti" });
     expect(read("all", "#tema")).toEqual({ mode: "tags", text: "tema" });
     expect(read("all", "@Anna")).toEqual({ mode: "people", text: "Anna" });
     expect(read("all", "/tabella")).toEqual({ mode: "blocks", text: "tabella" });
@@ -33,6 +32,7 @@ describe("il prefisso sceglie il modo", () => {
 
   it("un prefisso seguito da niente porta nel modo, con la domanda vuota", () => {
     expect(read("all", ">")).toEqual({ mode: "commands", text: "" });
+    expect(read("all", ",")).toEqual({ mode: "settings", text: "" });
     expect(read("all", "?")).toEqual({ mode: "help", text: "" });
     expect(read("all", "@")).toEqual({ mode: "people", text: "" });
     expect(read("all", "/")).toEqual({ mode: "blocks", text: "" });
@@ -61,8 +61,8 @@ describe("il prefisso sceglie il modo", () => {
     expect(written.every((each) => each.length === 1)).toBe(true);
   });
 
-  it("la fila ha Tutto per primo e i sei ambiti più la riga", () => {
-    expect(MODES).toEqual(["all", "commands", "tags", "people", "blocks", "help", "line"]);
+  it("la fila ha Tutto per primo, i sei ambiti, le impostazioni e la riga", () => {
+    expect(MODES).toEqual(["all", "commands", "settings", "tags", "people", "blocks", "help", "line"]);
   });
 });
 
@@ -106,37 +106,6 @@ describe("dove si apre", () => {
     expect(openWay({ altKey: true, ctrlKey: true, shiftKey: true })).toBe("split");
     expect(openWay({ ctrlKey: true, shiftKey: true })).toBe("split");
     expect(openWay({ altKey: true, shiftKey: true })).toBe("peek");
-  });
-});
-
-describe("la posa sulla pillola", () => {
-  const place = { left: 320, top: 48, width: 640, height: 452 };
-
-  it("parte larga quanto la pillola, sul suo bordo alto, con una scala sola", () => {
-    const pose = pillPose({ left: 430, top: 6, width: 420, height: 28 }, place);
-    expect(pose.scale).toBeCloseTo(420 / 640, 6);
-    // Con l'origine nell'angolo, la superficie rimpicciolita comincia dove
-    // comincia la pillola.
-    expect(pose.x).toBeCloseTo(110, 6);
-    expect(pose.y).toBe(-42);
-  });
-
-  it("una pillola fuori centro tiene la superficie centrata su di sé", () => {
-    const pill = { left: 500, top: 6, width: 320, height: 28 };
-    const pose = pillPose(pill, place);
-    const centre = place.left + pose.x + (place.width * pose.scale) / 2;
-    expect(centre).toBeCloseTo(pill.left + pill.width / 2, 6);
-  });
-
-  it("da una pillola ridotta a un'icona non nasce come un punto", () => {
-    const pill = { left: 624, top: 6, width: 32, height: 28 };
-    const pose = pillPose(pill, place);
-    expect(pose.scale).toBe(SMALLEST_SCALE);
-    expect(place.left + pose.x + (place.width * pose.scale) / 2).toBeCloseTo(640, 6);
-  });
-
-  it("una pillola più larga della superficie non la ingrandisce", () => {
-    expect(pillPose({ left: 200, top: 6, width: 900, height: 28 }, place).scale).toBe(1);
   });
 });
 
