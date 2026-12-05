@@ -33,7 +33,6 @@
 2461 apps/client/src/host/mirror.test.ts
 1853 apps/client/src/kit/ribbon/ribbon.ts
 1647 apps/client/src/panels/document.test.ts
-1934 apps/client/src/panels/document.ts
 1686 apps/client/src/panels/settings.ts
 2444 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2293 apps/client/src/state/document-session.ts
