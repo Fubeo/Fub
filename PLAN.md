@@ -680,7 +680,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-stato` è verde;
 - la mappa dell'editor è verde senza `banda.*`.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 7b246f6d5
+Stato: [x] fatto · 4ccfbd640
 
 ## T12 · Il binario
 
@@ -845,7 +845,7 @@ Fatto quando:
 - `pane-drag.test.ts` copre scambio, spostamento sui quattro lati ed Esc;
 - `npm run bench:conformita -- --prototipo=cornice-posa` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 877eb4d4d
 
 ## T19 · La linguetta della shell
 
