@@ -13,7 +13,7 @@
 // Ogni tab ripristinata si verifica contro i documenti esistenti e le view
 // dichiarate. Nessuna rete, nessun lock tenuto.
 import type { Layout, PaneHistory, Tab } from "./layout";
-import { HISTORY_LIMIT, parseLayout, renameInLayout } from "./layout";
+import { HISTORY_LIMIT, parseLayout, persistableLayout, renameInLayout } from "./layout";
 import { existingDocuments } from "../host/query";
 import { readState, writeState, state } from "./store";
 import { asRecord } from "./guard";
@@ -396,7 +396,7 @@ export function saveWorkspace(
   const entry: WorkspaceEntry = {
     id: makeId("w"),
     name: clean,
-    layout: cloneLayout(layout),
+    layout: cloneLayout(persistableLayout(layout)),
     expanded: [...expanded],
     activeSpace,
     updated: Date.now(),
@@ -420,7 +420,7 @@ export function updateWorkspace(
   memory.workspaces = memory.workspaces.map((w) => {
     if (w.id !== id) return w;
     touched = true;
-    return { ...w, layout: cloneLayout(layout), expanded: [...expanded], activeSpace,
+    return { ...w, layout: cloneLayout(persistableLayout(layout)), expanded: [...expanded], activeSpace,
       ...(geometry ? { geometry: structuredClone(geometry) } : {}), updated: Date.now() };
   });
   if (!touched) return null;
@@ -487,6 +487,7 @@ export async function applyWorkspace(
       }
       return t;
     }
+    if (t.k === "shell") return null;
     if (declareView && !declareView(t.view) && !undeclaredViews.includes(t.view)) {
       undeclaredViews.push(t.view);
     }

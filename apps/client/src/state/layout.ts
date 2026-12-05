@@ -66,7 +66,18 @@ export type Tab =
   /// riquadro non sa cosa disegni: la monta `ui/views.ts` come le altre.
   /// `params` sono gli argomenti dell'istanza (`CommandEffect::OpenView`),
   /// assenti per la view che si apre senza.
-  | { k: "view"; view: string; params?: unknown; pinned?: boolean; stack?: string };
+  | { k: "view"; view: string; params?: unknown; pinned?: boolean; stack?: string }
+  /// Una pagina interna della shell (T19: impostazioni, grafo, ecc.), per id
+  /// (`SHELL_TAB_ID_RE`). Vive solo nella sessione corrente: `persistableLayout`
+  /// la toglie sempre prima di scrivere su disco.
+  | { k: "shell"; shell: string; pinned?: boolean; stack?: string };
+
+const SHELL_TAB_ID_RE = /^[a-z][a-z0-9.-]{0,63}$/;
+
+/// Controlla che un id di linguetta della shell rispetti la forma ammessa.
+export function isValidShellTabId(id: string): boolean {
+  return SHELL_TAB_ID_RE.test(id);
+}
 
 /// Cosa tiene aperto un riquadro.
 export interface PaneState {
@@ -363,6 +374,15 @@ export function openViewIn(id: string, view: string, l: Layout = layout, params?
   openTabIn(paneHolding(tab, id, l) ?? id, tab, l);
 }
 
+/// Apre una linguetta della shell (T19): una sola per finestra; se è già aperta
+/// in un altro riquadro le dà il fuoco invece di duplicarla.
+export function openShellIn(id: string, shell: string, l: Layout = layout): boolean {
+  if (!isValidShellTabId(shell)) return false;
+  const tab: Tab = { k: "shell", shell };
+  openTabIn(paneHolding(tab, id, l) ?? id, tab, l);
+  return true;
+}
+
 /// Il riquadro che tiene già `tab`: `preferred` se ce l'ha, altrimenti il primo
 /// nell'ordine dei riquadri, o `null` se nessuno.
 function paneHolding(tab: Tab, preferred: string, l: Layout): string | null {
@@ -452,6 +472,7 @@ function propagateToLinked(source: string, tab: Tab, l: Layout): void {
 export function sameTab(a: Tab, b: Tab): boolean {
   if (a.k === "doc" && b.k === "doc") return a.doc === b.doc;
   if (a.k === "view" && b.k === "view") return a.view === b.view;
+  if (a.k === "shell" && b.k === "shell") return a.shell === b.shell;
   return false;
 }
 
@@ -591,7 +612,9 @@ export function setPinnedTab(id: string, index: number, pinned: boolean, l: Layo
   if ((tab.pinned === true) === pinned) return;
   p.tabs[index] = tab.k === "doc"
     ? { k: "doc", doc: tab.doc, ...(pinned ? { pinned: true } : {}), ...(tab.stack ? { stack: tab.stack } : {}), ...docOverride(tab) }
-    : { k: "view", view: tab.view, ...viewParams(tab), ...(pinned ? { pinned: true } : {}), ...(tab.stack ? { stack: tab.stack } : {}) };
+    : tab.k === "shell"
+      ? { k: "shell", shell: tab.shell, ...(pinned ? { pinned: true } : {}), ...(tab.stack ? { stack: tab.stack } : {}) }
+      : { k: "view", view: tab.view, ...viewParams(tab), ...(pinned ? { pinned: true } : {}), ...(tab.stack ? { stack: tab.stack } : {}) };
   // Le appuntate stanno a sinistra: appuntare porta la tab in coda alle
   // appuntate, spuntarla la porta subito dopo di loro.
   const others = p.tabs.filter((other, i) => i !== index && other.pinned === true).length;
@@ -607,7 +630,11 @@ export function setTabStack(id: string, index: number, stack: string | null, l: 
   const tab = p.tabs[index]!;
   const next = name === "" ? null : name;
   if ((tab.stack ?? null) === next) return;
-  const base = tab.k === "doc" ? { k: "doc" as const, doc: tab.doc } : { k: "view" as const, view: tab.view, ...viewParams(tab) };
+  const base = tab.k === "doc"
+    ? { k: "doc" as const, doc: tab.doc }
+    : tab.k === "shell"
+      ? { k: "shell" as const, shell: tab.shell }
+      : { k: "view" as const, view: tab.view, ...viewParams(tab) };
   p.tabs[index] = {
     ...base,
     ...(tab.pinned ? { pinned: true } : {}),
@@ -1028,9 +1055,43 @@ const MODE_KEY_LEGACY = "mode";
 /// può dimenticare in una funzione nuova. Il salvataggio non si aspetta —
 /// vale la regola di `store.ts`: chi divide un riquadro non deve fermarsi per
 /// una scrittura su disco.
+/// Restituisce una copia del layout pronta per la scrittura su disco (T19):
+/// le linguette della shell (`k: "shell"`) non si salvano mai e vengono tolte
+/// da `tabs` e dalla cronologia di ogni riquadro, aggiustando `active`.
+export function persistableLayout(l: Layout = layout): Layout {
+  const cleanPanes: Record<string, PaneState> = {};
+  for (const [id, p] of Object.entries(l.panes)) {
+    const activeTabNow = p.active >= 0 && p.active < p.tabs.length ? p.tabs[p.active] : null;
+    const kept: Tab[] = [];
+    let nextActive = -1;
+    for (const tab of p.tabs) {
+      if (tab.k === "shell") continue;
+      if (activeTabNow && tab === activeTabNow) nextActive = kept.length;
+      kept.push(tab);
+    }
+    if (nextActive < 0 && kept.length > 0) {
+      nextActive = Math.min(Math.max(p.active, 0), kept.length - 1);
+    }
+    cleanPanes[id] = {
+      ...p,
+      tabs: kept,
+      active: nextActive,
+      ...(p.history
+        ? {
+            history: {
+              past: p.history.past.filter((t) => t.k !== "shell"),
+              future: p.history.future.filter((t) => t.k !== "shell"),
+            },
+          }
+        : {}),
+    };
+  }
+  return { ...l, panes: cleanPanes };
+}
+
 function changed(): void {
   emit("layout");
-  writeState(LAYOUT_KEY, layout);
+  writeState(LAYOUT_KEY, persistableLayout(layout));
 }
 
 /// Rilegge la finestra com'era, e **la migrazione della modalità**.
@@ -1308,6 +1369,11 @@ function parseTab(v: unknown): Tab | null {
   if (o.k === "view") {
     return typeof o.view === "string" && o.view
       ? { k: "view", view: o.view, ...viewParams(o), ...pinned, ...stack }
+      : null;
+  }
+  if (o.k === "shell") {
+    return typeof o.shell === "string" && isValidShellTabId(o.shell)
+      ? { k: "shell", shell: o.shell, ...pinned, ...stack }
       : null;
   }
   return null;

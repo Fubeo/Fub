@@ -40,6 +40,7 @@ import { COMMENT_ACTION } from "../editors/text/profiles/markdown/comments/discu
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
+import { unmountShellTabFromPane } from "./shell-tabs";
 import { t } from "../i18n/strings";
 import { openLifetime } from "../ui/lifetime";
 import { panes, view } from "./document-controller-state";
@@ -414,6 +415,7 @@ async function closeCurrentPane(): Promise<void> {
   // nessuno che le guardi, e allora si smonta una view o si mette in salvo un buffer.
   for (const tab of tabs) {
     if (tab.k === "view") unmountViewFromPane(tab.view, id);
+    else if (tab.k === "shell") unmountShellTabFromPane(id);
     else await dismissIfUnwatched(tab.doc);
   }
   await focusShownAfter(synchronize(), origin);

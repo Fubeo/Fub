@@ -93,6 +93,7 @@ import { hideSlashEntry, slashPrefs } from "../panels/slash/prefs";
 import type * as SlashPanelModule from "../panels/slash/panel";
 import { noteTargets } from "../editors/text/profiles/markdown/kinds";
 import { unmountViewFromPane } from "../ui/views";
+import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { writeChrome } from "./machine-chrome";
 import { onLanguage, t } from "../i18n/strings";
@@ -697,6 +698,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     if (sessionEventsStop === stopSessionEvents) setSessionEventsStop(undefined);
     for (const r of panes.values()) {
       if (r.shown?.k === "view") unmountViewFromPane(r.shown.view, r.id);
+      if (r.shown?.k === "shell") unmountShellTabFromPane(r.id);
       detachSurface(r);
       destroySurface(r);
       dropParked(r);

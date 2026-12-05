@@ -441,9 +441,5 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   (`chrome.keys`) su `:root`, `data-status-off` su `#app`, espone `paneMax()`
   (`chrome.panes.max`, `2–8`, di serie `4`) ed emette `fub:chrome-prefs` al
   cambio; valori invalidi tornano al predefinito senza riscrivere il file.
-- **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a
-  `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più
-  grandi restano intere, D7); `swapPanes` e `movePane` (`state/layout-moves.ts`)
-  scambiano o spostano un riquadro sui quattro lati tenendo fuoco e linguette;
-  `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro della
-  carta (`data-pane-bar-host`, `data-live`, `data-drag`), nascosta senza scroller.
+- **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
+- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso.

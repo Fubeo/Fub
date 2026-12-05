@@ -310,7 +310,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     nameEl.dataset.path = path;
     setTooltip(docBox, path);
     bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
-  } else if (tab?.k === "view") {
+  } else if (tab?.k === "view" || tab?.k === "shell") {
     fmtEl.replaceChildren();
     dirEl.textContent = "";
     delete dirEl.dataset.folder;
@@ -464,7 +464,7 @@ export function drawToolbar(r: Pane): void {
   // ripercorrere a vista: restano il menu del riquadro e lo stato vuoto.
   status.hidden = tab?.k !== "doc";
   nav.hidden = !tab;
-  const path = tab?.k === "doc" ? tab.doc : tab?.k === "view" ? nameTab(tab) : "";
+  const path = tab?.k === "doc" ? tab.doc : tab?.k === "view" || tab?.k === "shell" ? nameTab(tab) : "";
   drawCrumbs(crumbs, path, tab?.k === "doc");
   setTooltip(crumbs, path);
   // Si scrive tutto, in parte o per niente: lo dice il documento.

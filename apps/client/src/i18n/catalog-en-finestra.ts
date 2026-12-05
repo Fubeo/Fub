@@ -112,5 +112,6 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T18
 
   // T19 · Linguetta della shell
+  "finestra.shell_tab.missing": "This page is no longer available",
   // fine T19
 };

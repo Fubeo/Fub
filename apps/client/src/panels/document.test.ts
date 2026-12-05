@@ -798,7 +798,7 @@ describe("il testo non salvato resta (#237)", () => {
     await waitFor("l'editor col testo battuto", () => shows(TYPED));
     const layouts = await import("../state/layout");
     const paneId = layouts.layout.focus;
-    const before = layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view));
+    const before = layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell));
     const index = before.indexOf(BENVENUTO);
     const tabOf = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[role=tab]")]
       .find((tab) => (tab.textContent ?? "").includes("Benvenuto"));
@@ -806,7 +806,7 @@ describe("il testo non salvato resta (#237)", () => {
     // Mentre la finestra chiede, la linguetta c'è, al suo posto, attiva e
     // segnata come non salvata.
     const first = await closeAndAsk();
-    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell))).toEqual(before);
     expect(layouts.pane(paneId)!.active).toBe(index);
     await waitFor("la linguetta segnata", () => tabOf()?.classList.contains("dirty") === true);
     // La finestra dice già che il salvataggio è fallito: il tentativo della
@@ -817,7 +817,7 @@ describe("il testo non salvato resta (#237)", () => {
     await first.closing;
     await settle();
     // «Tienila aperta»: tutto com'era, col testo battuto.
-    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell))).toEqual(before);
     expect(shows(TYPED)).toBe(true);
     expectAlive(sessions);
 

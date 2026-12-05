@@ -110,5 +110,6 @@ export const IT_FINESTRA = {
   // fine T18
 
   // T19 · Linguetta della shell
+  "finestra.shell_tab.missing": "Questa pagina non c'è più",
   // fine T19
 } as const;
