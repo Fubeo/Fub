@@ -43,13 +43,16 @@ export function createGlider(
   let disposed = false;
   let currentTarget: HTMLElement | null = null;
   let painting = false;
+  let targetW = 0;
+  let targetH = 0;
 
   const paint = (): void => {
     if (painting || disposed) return;
     painting = true;
-    glide.style.transform = `translate(${x.get()}px, ${y.get()}px)`;
-    glide.style.width = `${w.get()}px`;
-    glide.style.height = `${h.get()}px`;
+    const sx = targetW > 0 ? w.get() / targetW : 1;
+    const sy = targetH > 0 ? h.get() / targetH : 1;
+    const scale = Math.abs(sx - 1) > 0.001 || Math.abs(sy - 1) > 0.001 ? ` scale(${sx}, ${sy})` : "";
+    glide.style.transform = `translate(${x.get()}px, ${y.get()}px)${scale}`;
     painting = false;
   };
 
@@ -91,6 +94,11 @@ export function createGlider(
     const th = r.height;
 
     currentTarget = target;
+    targetW = tw;
+    targetH = th;
+    glide.style.transformOrigin = "0 0";
+    if (glide.style.width !== `${tw}px`) glide.style.width = `${tw}px`;
+    if (glide.style.height !== `${th}px`) glide.style.height = `${th}px`;
     const snap = !active || callOptions?.instant === true || motionLevel() === "reduced" || motionDriver().instant;
     active = true;
     glide.style.opacity = "1";
