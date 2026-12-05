@@ -356,7 +356,7 @@ Fatto quando:
 - `npm run theme:verify` è verde;
 - le foto della cornice non cambiano più di quanto il pulsante allineato spiega.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 9d0089ae9
+Stato: [x] fatto · 1d077b461
 
 ## T5 · Lanciatore su tutta la finestra, con le impostazioni
 
@@ -444,7 +444,7 @@ Fatto quando:
 - `pane-bar.test.ts` copre il trascinamento e la superficie senza scroller;
 - `npm run bench:conformita -- --prototipo=cornice-pannelli` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 1d077b461
 
 ## T7 · Finestra, barra in alto e menu di Fub
 
