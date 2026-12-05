@@ -845,7 +845,7 @@ Fatto quando:
 - `pane-drag.test.ts` copre scambio, spostamento sui quattro lati ed Esc;
 - `npm run bench:conformita -- --prototipo=cornice-posa` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 877eb4d4d
+Stato: [x] fatto · 50150a371
 
 ## T19 · La linguetta della shell
 
@@ -890,7 +890,7 @@ Fatto quando: un test di `shell-tabs.test.ts`
 - mostra che la disposizione salvata non ha la linguetta della shell e che una disposizione vecchia si legge uguale;
 - mostra che un id sconosciuto dà lo stato vuoto e si chiude.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 50150a371
 
 ## T16 · Il commutatore dei file aperti
 
