@@ -238,7 +238,7 @@ Fatto quando:
 - `measures.test.ts` e `gate.test.ts` passano coi valori nuovi;
 - sul telefono le misure calcolate di barra e binario sono quelle di prima (un test in `structure.test.ts`).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso (finestra/t1-token-e-misure, dal 2026-12-05)
 
 ## T2 · Dividere il pannello dei documenti
 
@@ -265,7 +265,7 @@ Fatto quando:
 - ogni file nuovo sotto 1500;
 - `git diff --stat` mostra righe spostate, non riscritte (`git diff -M --color-moved` le colora tutte come spostate).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso (finestra/t2-dividi-document, dal 2026-12-05)
 
 ## T3 · Impostazioni della cornice
 
@@ -301,7 +301,7 @@ Fatto quando:
 - `cargo nextest run -p fub-host settings` è verde, con un test per ogni chiave (valore di serie, valore sbagliato);
 - `chrome-prefs.test.ts` mostra gli attributi su `:root`, l'evento e `paneMax()` con i casi limite.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso (finestra/t3-impostazioni-cornice, dal 2026-12-05)
 
 ## T4 · Pezzi comuni della cornice
 
