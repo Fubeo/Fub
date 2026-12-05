@@ -7,7 +7,7 @@ Fuori scope:
 - I pezzi di piano/cornice-finestra: finestra, barra in alto, binario, albero e `.tree-row`, linguette, fogli, Ctrl Spazio, lanciatore (con la ricerca delle impostazioni nel lanciatore, ambito `,` di `palette.js`), workspace, misure e token della cornice (`foundation.css`, `.segm` di `tokens.css`), riga dei suggerimenti `shells/scrittoio/frame/hints-row.ts`.
 - I pezzi di piano/cornice-margine: le voci `panes.link`, `files.resume`, `files.resume-note`, `files.read-progress` (qui hanno soltanto il posto, con `attende`).
 - Cronologia, grafo, PDF, disegno, Word e foglio: hanno i loro piani. L'editor Markdown è fuori da tutti i piani.
-- Le voci del prototipo che l'app non ha (DOMANDE 4): la pagina Script, `ob.*`, `canvas.style`, `files.folder-page-hint`, i Profili, la sezione «Mentre scrivi» delle scorciatoie.
+- Le voci del prototipo che l'app non ha (D4 approvata il 2026-12-01 in `DECISIONS.md`): la pagina Script, `ob.*`, `canvas.style`, `files.folder-page-hint`, i Profili, la sezione «Mentre scrivi» delle scorciatoie.
 - I temi dimostrativi Seppia e Notte (`com.acme.*`) e le voci di Notte.
 - Le parti del prototipo che servono solo al simulatore: la sezione «Questo simulatore» delle Informazioni, `.set-prop`, `.set-go-card`, `.set-duo`, le righe 364–423 di `settings.css` (Notte), le righe 267–270 (profili).
 - Nessun cambio a `fub-abi`, WIT, IPC o agli schemi su disco (A2, A3).
@@ -24,6 +24,7 @@ Prototipo: `PLAN-ui/fub-simulatore.html` è la pagina montata del simulatore «F
 
 ## Modifiche
 
+- 2026-12-05 · Sostituiti tutti i 10 riferimenti residui a `DOMANDE 1..6` con le sigle definitive `D1`–`D6` (`DECISIONS.md`, 2026-12-01) così nessun task rimanda al file `DOMANDE.md` eliminato. · Perché: pulizia di coerenza dall'audit del 2026-12-05.
 - 2026-12-01 · chiuse tutte le 6 decisioni consigliate in `DECISIONS.md` (Vault in App, Salta `Alt-j`, solo temi veri, voci mancanti fuori con segnalazioni, telefono scorrevole a 640 px, dettagli extra dentro la card aperta).
 
 ## Regole comuni
@@ -131,7 +132,7 @@ Valgono per ogni task. Un task le cita per numero.
 | 198–201 | `.set-btn.prim` | `settings`, T6 |
 | 229–235 | tasti | `settings-pagine`, T10 |
 | 236–266 | componenti, marchio, informazioni | `settings-pagine`, T8 |
-| 267–270 | profili | non si copia (DOMANDE 4) |
+| 267–270 | profili | non si copia (D4 approvata) |
 | 271–302 | anteprima | `settings-anteprima`, T9 |
 | 303–354 | `@container`: 304–306 a T7; le regole su `.set-pv`/`has-pv` a T9; il resto a T6 | divise |
 | 355–363 | la finestra in miniatura `.pw` | `settings-anteprima`, T9 |
@@ -236,7 +237,7 @@ I prefissi diventano così:
 | `draw.hints` | `draw.suggestions` |
 | `desk.panes` | `desk.tiles` |
 
-Ogni altra chiave del prototipo esiste nell'app con lo stesso nome. Non entrano: `canvas.style`, `files.folder-page-hint`, `ob.*`, `script.*`, `com.acme.notte:*` (DOMANDE 4).
+Ogni altra chiave del prototipo esiste nell'app con lo stesso nome. Non entrano: `canvas.style`, `files.folder-page-hint`, `ob.*`, `script.*`, `com.acme.notte:*` (D4 approvata).
 
 ### Controlli del prototipo e tipi dell'host
 
@@ -263,7 +264,7 @@ Ogni altra chiave del prototipo esiste nell'app con lo stesso nome. Non entrano:
 | Tema (`tema`) | `temi`, `colore`, `testo`, `spazio` |
 | Scrittura (`scrittura`) | `editor`, `scrivi`, `scorciatoie` |
 | Vault (`vault`) | `file`, `copie`, `componenti` |
-| App (`app`) | `generali`, `vault` (DOMANDE 1), `finestra`, `avanzate`, `info` |
+| App (`app`) | `generali`, `vault` (D1 approvata), `finestra`, `avanzate`, `info` |
 
 ### Card dei componenti
 
@@ -297,7 +298,7 @@ I sei id esistono nell'elenco dei componenti, `crates/fub-features/src/component
 |---|---|
 | `draw.workspace`, `chrome.formatbar.visible`, `chrome.rail.order`, `chrome.rail.hidden` non hanno un posto nelle impostazioni | si cambiano col loro gesto (il binario, la barra, il disegno); `MANAGED_ELSEWHERE` di `panels/settings-form.ts:160` li esclude già |
 | l'attesa della seconda parte di una sequenza resta 2000 ms (il prototipo ne ha 1600) | `WAIT_MS` dell'app è un comportamento noto, e i test lo usano |
-| niente tema Notte né Seppia | sono dimostrativi (DOMANDE 3) |
+| niente tema Notte né Seppia | sono dimostrativi (D3 approvata) |
 | niente parti del simulatore (`.set-prop`, «Questo simulatore», `.set-go-card`, `.set-duo`) | servono solo al simulatore |
 | la manopola `.segm` resta quella di `.segmented` dell'app | `.segm` è in `tokens.css`, di piano/cornice-finestra; va in `DA_COPRIRE` fino a T13 |
 | la guida della navigazione e la riga `.tree-row` arrivano in T13 | la riga dell'albero e la sua molla sono di piano/cornice-finestra |
@@ -308,7 +309,7 @@ I sei id esistono nell'elenco dei componenti, `crates/fub-features/src/component
 | il suggerimento «Batti la lettera per arrivarci» di Salta si vede solo se la porta dei suggerimenti accetta una voce senza tasto | la riga dei suggerimenti è di piano/cornice-finestra: se oggi non lo accetta, va nelle eccezioni |
 | su Mac Salta non parte dentro un campo di testo | Opzione+J scrive «∆»: un accordo senza ⌘ e senza Ctrl resta del campo (T3) |
 | «Comandi dei componenti» resta modificabile | nel prototipo è un elenco vuoto in sola lettura; nell'app i comandi dichiarati oggi si cambiano, e toglierlo sarebbe una perdita |
-| niente sezione «Mentre scrivi» | i tasti dell'editor stanno in un modulo che porta CodeMirror, e l'editor è fuori da tutti i piani (DOMANDE 4) |
+| niente sezione «Mentre scrivi» | i tasti dell'editor stanno in un modulo che porta CodeMirror, e l'editor è fuori da tutti i piani (D4 approvata) |
 
 ## T1 · La mappa delle impostazioni e la sua guardia
 
@@ -345,7 +346,7 @@ Cosa fare:
    - `SETTINGS_GROUPS`, `placeOf(key)` (pagina, sezione, voce, oppure `undefined`), `pageOf(key)` e `UNPLACED` (chiave → motivo).
    - `fallbackPage(key, group)`: dove va una chiave del core che la mappa non nomina, secondo il gruppo dell'host. `appearance` va a `colore`, `testo` o `spazio` secondo la chiave; `chrome` a `finestra`; `editor` a `editor`; `files` e `viewer` a `file`; `sync` a `copie`; `privacy` e `profile` a `generali`; `publish`, `live`, `diagnostics`, `development` ed `external_apps` ad `avanzate`; `components` a `componenti`. Un gruppo sconosciuto va ad `avanzate`, sezione «Altre impostazioni».
    - Ri-esporta `SETTINGS_PAGES` da `settings-layout-pagine.ts`.
-3. **I dati**, in `settings-layout-pagine.ts` (solo l'array `SETTINGS_PAGES`). Trascrivi `settings-data.js` righe 61–367 con le tabelle «Chiavi…», «Controlli…», «Pagine e gruppi» e «Card dei componenti». La pagina `script` non entra. Aggiungi la pagina `vault` in App, dopo `generali` (DOMANDE 1): ha una sola sezione `custom: "vault"` e nessuna voce. Le id dei componenti delle sezioni sono `template` → `fub.template`, `correttore` → `fub.proof`, `disegni` → `fub.draw`, `ricerca` → `fub.search`, `lavagna` → `fub.lavagna`, `pdf` → `fub.pdf`. Le voci in attesa portano `attende`:
+3. **I dati**, in `settings-layout-pagine.ts` (solo l'array `SETTINGS_PAGES`). Trascrivi `settings-data.js` righe 61–367 con le tabelle «Chiavi…», «Controlli…», «Pagine e gruppi» e «Card dei componenti». La pagina `script` non entra. Aggiungi la pagina `vault` in App, dopo `generali` (D1 approvata): ha una sola sezione `custom: "vault"` e nessuna voce. Le id dei componenti delle sezioni sono `template` → `fub.template`, `correttore` → `fub.proof`, `disegni` → `fub.draw`, `ricerca` → `fub.search`, `lavagna` → `fub.lavagna`, `pdf` → `fub.pdf`. Le voci in attesa portano `attende`:
 
    | Chiavi | `attende` |
    |---|---|
@@ -550,7 +551,7 @@ Non toccare:
 
 Dipende da: T3
 Cosa fare:
-1. **Il comando.** In `SHELL_COMMANDS` aggiungi `("shell.jump", Some("Alt-j"))`. Rigenera con `UPDATE_MIRROR=1 cargo test -p fub-host --test shell_keys_mirror`, poi lancia `cargo test -p fub-host` (anche gli altri specchi). La chiave `keys.shell.jump` nasce da `shell_keybinding_specs`, ed è una chiave della macchina (A2). Se `ui/keybindings.test.ts` trova un conflitto con `Alt-j`, fermati e scrivilo nel rapporto (DOMANDE 2 ha F9 come seconda scelta).
+1. **Il comando.** In `SHELL_COMMANDS` aggiungi `("shell.jump", Some("Alt-j"))`. Rigenera con `UPDATE_MIRROR=1 cargo test -p fub-host --test shell_keys_mirror`, poi lancia `cargo test -p fub-host` (anche gli altri specchi). La chiave `keys.shell.jump` nasce da `shell_keybinding_specs`, ed è una chiave della macchina (A2). Se `ui/keybindings.test.ts` trova un conflitto con `Alt-j`, fermati e scrivilo nel rapporto (D2: `F9` come riserva).
 2. In `shells/scrittoio/commands.ts`, `declare({ id: "shell.jump", title, description, layer: "global", inFields: true, inModals: true, run })`. `run` apre Salta, o lo chiude se è aperto.
 3. **Il comportamento**, da `salta.js` e da `LEGGIMI.md` 777–826:
    - **Tocco o tenuta.** Entro 300 ms è un tocco. Se Alt resta premuto oltre, Salta si chiude al rilascio di Alt (`keyup` dei modificatori tenuti).
@@ -773,7 +774,7 @@ Cosa fare:
    - il consenso (menu), se il componente lo chiede;
    - un pulsante che apre la card e mostra le sue voci.
    
-   Le parti in più che l'app ha oggi (versione, provenienza, togli, attese, profilo) stanno dentro la card aperta (DOMANDE 6). Il riquadro del motore del disegno sta nella card di `fub.draw`.
+   Le parti in più che l'app ha oggi (versione, provenienza, togli, attese, profilo) stanno dentro la card aperta (D6 approvata). Il riquadro del motore del disegno sta nella card di `fub.draw`.
 2. **«Installa un componente»:** la sezione del prototipo, con il pulsante di oggi.
 3. **Informazioni** (`setAboutHTML`, senza «Questo simulatore»): marchio, versione, licenza, aggiornamenti (il pulsante di oggi), i collegamenti di `about.ts`.
 4. **La pelle.** `settings.css` 236–266 nel pezzo `settings-pagine` (R4: `set-comp*` → `components-*`, `set-brand` → `about-brand`, `set-logo` → `about-logo`). Si applicano R5 e R6. Rigenera i derivati.
@@ -915,7 +916,7 @@ Non toccare:
 
 Dipende da: T9
 Cosa fare:
-1. **La galleria** (`thGalleryHTML`, `thItemHTML`, `thMount`, `thSync`). Una card per tema installato (DOMANDE 3) con nome, versione, fiducia e luci. La miniatura `.prefs-theme-*` ha i colori del tema:
+1. **La galleria** (`thGalleryHTML`, `thItemHTML`, `thMount`, `thSync`). Una card per tema installato (D3 approvata) con nome, versione, fiducia e luci. La miniatura `.prefs-theme-*` ha i colori del tema:
    - letti dal foglio del tema con `api.readTheme(id, luce)`, dalle proprietà personalizzate di `:root`;
    - un token che manca vale quello di serie;
    - per Scrittoio valgono i token correnti dell'app.
