@@ -635,6 +635,13 @@ export default defineConfig({
           // il chunk condiviso sotto il budget. Chiuse verso il basso: leggono
           // solo le parole dell'interfaccia (`strings`).
           if (/\/src\/ui\/transfer-notes(\.ts|\.generated\.json)$/.test(id)) return "transfer-notes";
+          // Il centro attività (`panels/activity.ts`): i lavori in corso, lo
+          // storico e gli artefatti. Cambia coi lavori e i trasferimenti, non
+          // con la shell, e da solo tiene il chunk condiviso (`search`) sotto
+          // il budget. Chiuso verso il basso: importa soltanto moduli che
+          // stanno nei loro chunk (`shell-shared`, `transfer-notes`, `host`,
+          // `state`, `strings`, `notify`, `a11y`).
+          if (/\/src\/panels\/activity\.ts$/.test(id)) return "activity";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi
           // dei componenti, le preferenze della lavagna, la conferma col suo
