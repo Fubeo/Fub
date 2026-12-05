@@ -507,7 +507,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-finestra` è verde;
 - la mappa dell'editor è verde senza `cornice.*`.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base eb43e9f05
+Stato: [x] fatto · 1be6366ca
 
 ## T8 · Albero e cassetto
 
@@ -591,7 +591,7 @@ Fatto quando:
 - un test di `document.test.ts` mostra che sul telefono la barra resta `.pane-toolbar`;
 - `npm run bench:conformita -- --prototipo=cornice-testata` è verde a 760 e 1100.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 1be6366ca
 
 ## T10 · Le pillole dei file aperti
 
