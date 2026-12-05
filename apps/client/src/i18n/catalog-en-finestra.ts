@@ -41,6 +41,8 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T7
 
   // T8 · Cassetto albero e velo
+  "finestra.tree.open_hidden": "Open, not in view",
+  "finestra.tree.open_visible": "Open: currently in view",
   // fine T8
 
   // T9 · Testata del riquadro

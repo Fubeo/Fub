@@ -39,6 +39,8 @@ export const IT_FINESTRA = {
   // fine T7
 
   // T8 · Cassetto albero e velo
+  "finestra.tree.open_hidden": "Aperto, non in vista",
+  "finestra.tree.open_visible": "Aperto: è quello che vedi",
   // fine T8
 
   // T9 · Testata del riquadro
