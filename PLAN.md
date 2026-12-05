@@ -591,7 +591,7 @@ Fatto quando:
 - un test di `document.test.ts` mostra che sul telefono la barra resta `.pane-toolbar`;
 - `npm run bench:conformita -- --prototipo=cornice-testata` è verde a 760 e 1100.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 1be6366ca
+Stato: [x] fatto · 7cd34278b
 
 ## T10 · Le pillole dei file aperti
 
@@ -631,7 +631,7 @@ Fatto quando:
 - i test della striscia passano sul computer con le pillole;
 - `npm run bench:conformita -- --prototipo=cornice-pillole` è verde nelle due modalità.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 7cd34278b
 
 ## T11 · La riga di stato del riquadro
 
