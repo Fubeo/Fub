@@ -9,6 +9,7 @@ import { DocumentSessionCollection, DRAFT_MS, type DocumentSessionApi } from "..
 import type { DocumentSource } from "../../../../host/contract";
 import { blockSelection } from "./blocks/selection";
 import { mountMarkdownSurface, type MarkdownSurface } from "./surface";
+import { t } from "../../../../i18n/strings";
 
 const NOTE = "Paragrafo.\n\n| A | B |\n| --- | --- |\n|  |  |\n";
 const ID = "notes/tabella.md";
@@ -117,6 +118,27 @@ describe("la cella della griglia e la sessione del documento", () => {
     // ancora aperta: «Salvato» adesso dice il vero.
     expect(api.writeDocument).toHaveBeenCalled();
     expect(vi.mocked(api.writeDocument).mock.lastCall![1]).toBe("Paragrafo.\n\n| A | B |\n| --- | --- |\n| Xyz |  |\n");
+    expect(sessions.get(ID)!.dirty).toBe(false);
+    expect(parent.querySelector(".tb-input")).not.toBeNull();
+  });
+
+  // I passi del tester: una cella, Tab, la cella dopo scritta e lasciata
+  // aperta. Il Tab chiude la prima serie di battute e la seconda cella ne
+  // comincia un'altra: anche questa va al file senza uscire.
+  it("dopo un Tab, la cella seguente ancora aperta arriva al file (IMP-6100)", async () => {
+    const { api, sessions, parent, grid } = await setup();
+    vi.useFakeTimers();
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "I");
+    typeInto(cellInput(parent), "ngrediente");
+    press(cellInput(parent), "Tab");
+    press(document.activeElement as HTMLElement, "P");
+    typeInto(cellInput(parent), "rova cella finale");
+    expect(parent.querySelector(".tb-input")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(DRAFT_MS + 50);
+    const expected = "Paragrafo.\n\n| A | B |\n| --- | --- |\n| Ingrediente | Prova cella finale |\n";
+    expect(vi.mocked(api.writeDocument).mock.lastCall![1]).toBe(expected);
     expect(sessions.get(ID)!.dirty).toBe(false);
     expect(parent.querySelector(".tb-input")).not.toBeNull();
   });
@@ -320,5 +342,39 @@ describe("Esc sulla tabella, poi Invio (gesti-editor T-62)", () => {
     expect(ed.buffer.getDoc()).toBe(NOTE);
     expect(sessions.text(ID)).toBe(NOTE);
     expect(sessions.get(ID)!.dirty).toBe(false);
+  });
+
+  it("Esc sulla tabella concede anche l'uscita col Tab dal testo (UX-205)", async () => {
+    const { parent, view, grid } = await setup();
+    // Senza la pelle CSS in happy-dom, `.pane-preview` nascosta in Scrittura resta raggiungibile.
+    parent.querySelector(".pane-preview")?.remove();
+    const after = document.createElement("button");
+    document.body.append(after);
+    grid.focus();
+    press(grid, "ArrowDown");
+    press(grid, "Escape");
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(after);
+    after.remove();
+  });
+});
+
+describe("«Scrivi qui la somma» nel menu della tabella (gesti-editor T-43)", () => {
+  const SUMS = "Prima.\n\n| Voce | Euro |\n| --- | ---: |\n| Pane | 2,50 |\n| Latte | 1,20 |\n| Totale |  |\n\nDopo.\n";
+
+  it("scrive nel file la somma delle celle sopra, e il resto della nota resta com'era", async () => {
+    const { sessions, ed, parent, grid } = await setup(SUMS);
+    grid.focus();
+    for (let step = 0; step < 3; step++) press(grid, "ArrowDown");
+    press(grid, "ArrowRight");
+    const cell = parent.querySelector<HTMLElement>('.tb-grid [data-row="3"][data-col="1"]')!;
+    cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 10, clientY: 10 }));
+    const item = [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+      .find((button) => button.textContent?.startsWith(t("table.menu.sum")));
+    expect(item, "la voce c'è nel menu della griglia").toBeDefined();
+    item!.click();
+    const written = "Prima.\n\n| Voce | Euro |\n| --- | ---: |\n| Pane | 2,50 |\n| Latte | 1,20 |\n| Totale | 3,70 |\n\nDopo.\n";
+    expect(ed.buffer.getDoc()).toBe(written);
+    expect(sessions.text(ID)).toBe(written);
   });
 });

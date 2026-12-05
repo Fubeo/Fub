@@ -16,6 +16,7 @@ import { drawingFonts } from "./drawing-fonts";
 import type { VaultFontList, VaultFontSource } from "../export/sections/fonts";
 import { openVaultRoot, state, vaultArg } from "./store";
 import { noteProperties, settings, syntaxForms } from "../host/query";
+import { namesNoteType } from "./note-types";
 import type { RenderedDocument } from "../host/contract";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { EXPORT_COMMAND } from "../ui/shell-ids.generated";
@@ -217,6 +218,8 @@ export async function presentExport(r: Pane, doc: string): Promise<void> {
       savePdf: (build) => savePdfOf(doc, build),
       // Il frontmatter dall'indice: icona, autore e proprietà del frontespizio.
       properties: () => noteProperties(doc),
+      // Se `tipo` è un tipo di Fub o una proprietà della persona: lo dice il core.
+      namesNoteType,
       // I PDF incorporati, per le loro pagine in coda (T74).
       pdf: printPdfPages,
       onClose: () => {

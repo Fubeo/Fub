@@ -167,13 +167,15 @@ generi: []
   le relazioni verso un tipo (`Tipi/<Nome>`). Legge anche un link senza
   cartella o il nome in testo semplice (`tipo: Libro`), senza distinguere
   maiuscole e minuscole.
-- Il testo semplice nomina un tipo solo se quel tipo c'è: `tipo: fornitore`
-  senza un tipo «fornitore» (come lo scrive l'import da Notion o da un CSV) è
-  una proprietà qualunque, e la nota non dice niente. Un numero o un elenco
-  di testi, lo stesso. Solo un link (`"[[Tipi/Romanzo]]"`, anche senza
-  virgolette) dice che il tipo non c'è, e un valore con più link dice che non
-  nomina un tipo (`note_types::state_of`, in
-  `crates/fub-features/src/note_types.rs`).
+- `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente` in Obsidian,
+  `tipo: fornitore` nell'import da Notion o da un CSV). Un valore che non porta
+  a nessun tipo e non nomina la cartella dei tipi (`cliente`, `[[Cliente]]`, un
+  numero, un elenco) è una proprietà come le altre: la nota è senza tipo,
+  nessun avviso, il file resta com'è. Solo un nome col percorso dei tipi
+  (`"[[Tipi/Quadro]]"`, anche senza virgolette, o `Tipi/Quadro`) che non c'è
+  più è un tipo perso, e la nota lo dice (`note_types::state_of`, in
+  `crates/fub-features/src/note_types.rs`). Con i tipi spenti nessuna nota ha
+  un tipo.
 - Due tipi con lo stesso nome in sottocartelle diverse vanno nominati col
   percorso: il nome solo non sceglie, e la nota lo dice.
 - «Nuova nota di un tipo» (`note.from_type`) scrive `tipo`, poi le proprietà

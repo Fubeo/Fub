@@ -215,7 +215,7 @@ export function summariesWithRollup(summaries: readonly BaseSummaryDef[], column
 }
 
 /// I tipi di proprietà che il menu propone, nell'ordine dell'editor del tipo.
-export const PROPERTY_TYPES: readonly PropertyType[] = ["text", "number", "checkbox", "date", "date_time", "list", "tags", "select", "status", "relation", "url"];
+export const PROPERTY_TYPES: readonly PropertyType[] = ["text", "number", "checkbox", "date", "date_time", "list", "tags", "select", "status", "people", "relation", "url"];
 
 /// La colonna della nota (il nome del file), che non è una proprietà.
 export const NOTE_COLUMN = "\u0000file";
@@ -352,7 +352,7 @@ export function columnMenu(model: ColumnMenuModel, actions: ColumnMenuActions): 
       { id: "base.column.rename", label: t("base.column.rename"), icon: "pen", separator: true, ...off(notes, noteReason), run: () => actions.rename(column) },
       {
         id: "base.column.type", label: t("base.column.type"), icon: "properties", ...off(notes, noteReason),
-        items: PROPERTY_TYPES.map((type) => ({ id: `base.column.type.${type}`, label: t(`base.type.${type}`), enabled: true, run: () => actions.setType(column, type) })),
+        items: PROPERTY_TYPES.map((type) => ({ id: `base.column.type.${type}`, label: t(`property.kind.${type}`), enabled: true, run: () => actions.setType(column, type) })),
       },
     );
   }

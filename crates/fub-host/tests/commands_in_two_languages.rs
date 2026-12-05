@@ -42,6 +42,7 @@ const SAME_IN_BOTH: &[&str] = &[
     "Notion",
     "OpenDocument",
     "RTF",
+    "URL",
     "XML",
 ];
 

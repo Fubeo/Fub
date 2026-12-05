@@ -170,7 +170,7 @@ l'IPC.
   (`.rich-page`, `role="document"`), non dentro: Invio, o un carattere, porta
   a scrivere. Dentro, Tab scrive una tabulazione, sposta il livello di un
   elenco o, in una tabella, va di cella in cella (`cell-selection.ts`, che
-  sceglie anche più celle), e dopo un Esc, per due secondi, Tab esce.
+  sceglie anche più celle), come Maiusc+Tab; escono dopo Esc o con `editor.tab-focus` (`core/tab-exit.ts`).
 - `editors/rich/ribbon.ts` è la barra multifunzione del documento, caricata
   col motore: la barra del kit (`kit/ribbon/ribbon.ts`, la stessa del
   foglio) con le schede Home, Inserisci, Layout, Revisione, Visualizza e la
@@ -184,10 +184,10 @@ l'IPC.
   del pannello di destra (`side.ts`). Layout ha le gallerie veloci della
   pagina (Margini, Orientamento, Dimensione, Colonne) con il segno e «Altre
   opzioni di pagina…» per Proprietà, come Conteggio. Il catalogo della
-  barra spegne col perché ciò che non si dà adesso: in sola lettura ciò che
-  scrive (restano Trova, Conteggio, Commenti, scorrere le revisioni e lo zoom),
-  mentre si registra il formato. La superficie dichiara `ownBar`, e la barra di
-  formattazione della shell non si mostra sopra; la mini-barra del menu è quella
+  barra spegne col perché ciò che non si dà adesso: in sola lettura ciò che scrive, detto
+  anche in una riga sopra i comandi (`notice` del kit, `readOnlyNotice`; restano Trova,
+  Conteggio, Commenti, scorrere le revisioni e lo zoom), mentre si registra il formato.
+  La superficie dichiara `ownBar`, e la barra di formattazione della shell non si mostra sopra; la mini-barra del menu è quella
   della barra. Lo zoom è il comando della shell (`runShellCommand`). «Copia
   formato» lo tiene il motore e lo applica alla prossima selezione finita
   (puntatore o Maiusc rilasciati). **Immagine** sceglie un'immagine del vault

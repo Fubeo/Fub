@@ -622,6 +622,49 @@ h6.ui-heading {
 .ui-slider input {
   width: 100%;
 }
+/* La data (UX-313): un testo nella lingua di Fub, col calendario dentro il
+   bordo a destra, come l'icona del campo `.dp-in` del prototipo. Il
+   calendario che si apre è il riquadro della data delle proprietà. */
+.ui-date-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.ui-date-picker .ui-date-row input {
+  padding-inline-end: var(--control-h);
+  font-variant-numeric: tabular-nums;
+}
+.ui-date-picker input[aria-invalid] {
+  color: var(--danger);
+}
+.ui-date-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-date-button:hover {
+  color: var(--text);
+}
+.ui-date-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+.ui-date-button > svg {
+  width: 14px;
+  height: 14px;
+}
+.ui-date-row:has(> input:disabled) > .ui-date-button {
+  display: none;
+}
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un
    bersaglio intero. */
 .ui-checkbox,

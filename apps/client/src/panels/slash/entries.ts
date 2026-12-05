@@ -176,11 +176,11 @@ export function markdownHint(id: string): string | null {
   return MARKDOWN_HINTS[id] ?? null;
 }
 
-/// Le voci che aprono un passo.
+/// Le voci che aprono un passo. «Link a una nota» non ne ha: scrive «[[]]»
+/// col cursore dentro e apre le note, come «[[» scritto a mano (il prototipo).
 const PICKERS: Readonly<Record<string, SlashPicker>> = {
   "markdown.table": "table",
   "markdown.callout": "callout",
-  "markdown.wikilink": "note",
   "markdown.embed": "embed",
   "markdown.codeblock": "code",
   "markdown.diagram": "diagram",

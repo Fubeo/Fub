@@ -77,9 +77,6 @@ export function blockTex(source: string): string {
   return trimmed.startsWith("$$") && trimmed.endsWith("$$") && trimmed.length >= 4 ? trimmed.slice(2, -2).trim() : trimmed;
 }
 
-/// Dove sta il TeX di un blocco `$$` che comincia in `from`: fra i dollari,
-/// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
-/// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
 /// Il blocco `$$` che si sta scrivendo a mano nella nota, dall'inizio della
 /// sua riga: finché il cursore ci resta dentro si scrive come testo, con la
 /// chiusura `$$` e tutto, invece di passare a metà parola alla formula da
@@ -115,6 +112,9 @@ export function typingMathBlock(state: EditorState, from: number): boolean {
   return at !== undefined && at !== null && state.doc.lineAt(from).from === at;
 }
 
+/// Dove sta il TeX di un blocco `$$` che comincia in `from`: fra i dollari,
+/// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
+/// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
 export function blockTexRange(state: EditorState, from: number): { from: number; to: number } | null {
   const text = state.sliceDoc(from, Math.min(state.doc.length, from + 200_000));
   // Prima dei dollari soltanto il rientro: in una citazione o in un elenco
@@ -421,6 +421,17 @@ export class MathBlockEditWidget extends WidgetType {
   get estimatedHeight(): number { return 96; }
   eq(other: MathBlockEditWidget): boolean { return other.from === this.from; }
   updateDOM(): boolean { return true; }
+  /// I bordi della formula, non del riquadro: l'aria intorno è padding del
+  /// riquadro (CodeMirror la misura), e il velo della selezione di blocchi
+  /// copre ciò che si vede. Un filo all'inizio (`pos` 0) o alla fine, come
+  /// CodeMirror fa per un widget di blocco.
+  coordsAt(dom: HTMLElement, pos: number): { left: number; right: number; top: number; bottom: number } | null {
+    const shown = dom.firstElementChild;
+    if (!shown) return null;
+    const box = shown.getBoundingClientRect();
+    const x = pos === 0 ? box.left : box.right;
+    return { left: x, right: x, top: box.top, bottom: box.bottom };
+  }
   toDOM(view: EditorView): HTMLElement {
     const root = document.createElement("div");
     root.className = "cm-fub-mx-block";

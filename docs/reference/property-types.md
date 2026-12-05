@@ -1,7 +1,8 @@
 # I tipi delle proprietà
 
 > **Ambito:** il registro `properties.types` del vault, i tipi che dichiara,
-> le opzioni di Selezione e Stato, il bersaglio delle Relazioni, la relazione
+> le opzioni di Selezione e Stato, il bersaglio delle Relazioni, il tipo
+> Persone, la relazione
 > inversa, il riepilogo di una Relazione nelle Basi e i comandi che scrivono
 > il registro.
 > **Fonti autorevoli:** `crates/fub-abi/src/model/property.rs`,
@@ -44,25 +45,70 @@ Un registro senza opzioni né bersagli non scrive i campi `options` e
 
 ## I tipi
 
-| Tipo | Il valore nel frontmatter | Che cosa diventa |
-|---|---|---|
-| `text` | un testo | testo |
-| `list` | una lista, o un testo solo | lista |
-| `number` | un numero, o un testo che è un numero | numero |
-| `checkbox` | `true`/`false`, anche scritti come testo | vero o falso |
-| `date` | una data ISO, o nel formato che il vault dichiara | data senza ora |
-| `date_time` | una data con l'ora | data con l'ora |
-| `tags` | una lista di testi, o un testo solo | lista di tag |
-| `select` | un testo | il testo dell'opzione |
-| `status` | un testo | il testo dell'opzione, col suo gruppo |
-| `url` | un testo | testo, così com'è scritto |
-| `relation` | una lista di `[[link]]`, o un link solo | lista di link a note |
+| Tipo | Nome (it · en) | Il valore nel frontmatter | Che cosa diventa |
+|---|---|---|---|
+| `text` | Testo · Text | un testo | testo |
+| `number` | Numero · Number | un numero, o un testo che è un numero | numero |
+| `select` | Selezione · Select | un testo | il testo dell'opzione |
+| `status` | Stato · Status | un testo | il testo dell'opzione, col suo gruppo |
+| `checkbox` | Casella · Checkbox | `true`/`false`, anche scritti come testo | vero o falso |
+| `date` | Data · Date | una data ISO, o nel formato che il vault dichiara | data senza ora |
+| `date_time` | Data e ora · Date and time | una data con l'ora | data con l'ora |
+| `list` | Elenco · List | una lista, o un testo solo | lista |
+| `tags` | Etichette · Tags | una lista di testi, o un testo solo | lista di tag |
+| `people` | Persone · People | una lista di `[[link]]` alle note delle persone, o un link solo | lista di link a note, come `relation` |
+| `relation` | Relazione · Relation | una lista di `[[link]]`, o un link solo | lista di link a note |
+| `url` | URL · URL | un testo | testo, così com'è scritto |
+
+### I nomi dei tipi
+
+Nel file e nel registro sta l'id (`select`, `date_time`); chi usa Fub vede
+soltanto il nome, e un tipo ha **un nome solo** in tutta l'interfaccia: il
+dialogo «Dichiara tipo proprietà» (un elenco di tipi, non un campo da
+scrivere), l'esito del comando, l'avviso di un tipo in conflitto, il pannello
+Proprietà, il menu Tipo della testata e il menu Tipo della colonna di una
+Base. I nomi italiani sono quelli del prototipo approvato della cornice; i menu
+li offrono nell'ordine della tabella.
+
+La tavola è una sola, in `crates/fub-features/src/property_kinds.rs`
+(`kind_name`). Il core la mette nei suoi cataloghi con le chiavi
+`property.kind.<id>`; la shell la riceve generata in
+`apps/client/src/i18n/catalog-{it,en}-tipi.ts`, con le stesse chiavi
+(`UPDATE_MIRROR=1 cargo test -p fub-features --test ts_property_kinds`). Un
+nome si cambia nella tavola e si rigenera; `property_kind_names.rs` e
+`apps/client/src/i18n/property-kinds.test.ts` controllano ogni posto.
 
 Un valore che non ha la forma del suo tipo resta com'è nel file e si mostra
 come sorgente: niente si converte. Un valore YAML che non è un testo (`3`,
 una lista, un oggetto) in un `select`, `status`, `url` o `text` non è un
 testo. Scritti dal pannello, `3` o `true` in uno di questi tipi si salvano
 come testo.
+
+Una `date` si mostra nella lingua di Fub, non in quella del sistema: nel
+pannello Proprietà dell'ispettore è `30/01/2027` in italiano e `01/30/2027`
+in inglese; nella testata della nota è scritta per esteso («30 gennaio
+2027») e nelle celle delle Basi in breve («30 gen 2027», senza l'anno
+corrente). Il file riceve sempre il giorno ISO
+(`2027-01-30`). Il campo del pannello capisce anche le date a parole come la
+testata («venerdì», «20 marzo», `30/1/2027`, con le cifre nell'ordine della
+lingua) e accanto ha il calendario; un testo che non è una data resta scritto
+in rosso e la data di prima non cambia. Il campo è `apps/client/src/ui/date-field.ts`,
+il `date_picker` delle viste.
+
+Una `date_time`, nel pannello, si mostra allo stesso modo con l'ora della
+testata: `30/01/2027 14:30` in italiano, `01/30/2027 02:30 PM` in inglese. Il
+campo capisce il giorno e l'ora scritti nell'ordine della lingua (anche a
+dodici ore) o a parole («venerdì alle 9»), un giorno solo (l'ora resta quella
+di prima) o un'ora sola (il giorno resta quello di prima), e ha lo stesso
+calendario, che cambia il giorno
+e tiene l'ora. Il file riceve sempre la sua forma: lo stesso separatore (`T` o
+spazio), i secondi finché l'ora e i minuti non cambiano, il fuso sempre
+(`2027-01-30T14:30:15+02:00` diventa `2027-01-12T14:30:15+02:00` scegliendo il
+12 sul calendario, `2027-01-30T16:00+02:00` scrivendo `16:00`). Il pannello la
+manda come nodo `UiKind::Custom` di `ns` `fub.date_time`
+(`fub_abi::ui::DATE_TIME_NS`, payload `{}`): il `fallback` è il campo di testo
+con la forma del file, la sua etichetta e l'azione `set`, ed è ciò che vede
+una shell che non conosce il `ns`.
 
 Senza dichiarazione valgono le chiavi convenzionali: `tags` è `tags`;
 `aliases`, `alias`, `cssclasses` e `cssclass` sono `list`.
@@ -181,6 +227,28 @@ scritto da solo come testo (`tipo: "[[Tipi/Libro]]"`) si mostra come una
 Relazione anche senza tipo nel registro. In sola lettura il nome apre la
 nota e niente si scrive.
 
+### Persone
+
+Il tipo `people` (Persone) è una Relazione con le persone del vault: il
+valore si scrive e si legge come quello di una Relazione,
+`persone: ["[[Persone/Anna Bianchi]]", "[[Persone/Luca Ferri]]"]`, e un link
+solo è una lista di uno. Un numero o un sì/no non virgolettati non sono una
+persona: la riga resta testo, segnata. Non ha bersaglio nel registro: le
+persone sono le note della cartella delle persone (`files.people-folder`, di
+norma `Persone`), la stessa sorgente della menzione `@` nel testo, e la
+scelta segue un cambio di quella cartella. `property.target.set` su una
+chiave Persone si rifiuta (`bad_args`).
+
+Nella testata ogni persona è una pastiglia con le iniziali e il nome.
+Il riquadro cerca fra le persone («Cerca una persona…»), mette o toglie con
+un clic, Invio o Spazio (più persone insieme), e scrive il link per percorso
+senza estensione (`[[Persone/Anna Bianchi]]`). Un nome che la ricerca non
+trova crea la nota nella cartella delle persone, come `@`; senza cartella
+diventa solo un link. Nel menu «Tipo» della proprietà e della colonna di una
+Base, Persone sta subito prima della Relazione. Rinominare una persona
+riscrive i suoi link nella proprietà come per ogni Relazione (sotto), e
+«Collegata da» della persona mostra le note che la nominano.
+
 Rinominare o spostare una nota legata (`note.rename`, `note.move` per più
 note in una cartella, `folder.rename` per le voci di una cartella, e
 `vault.archive` che la sposta nell'archivio)
@@ -210,7 +278,7 @@ di proprietà rimasti al percorso vecchio e li riscrive allo stesso modo
 
 La relazione inversa di una nota sono le note che la legano con una
 Relazione (`fub_features::properties::linked_from`), e non scrive niente in
-nessuna nota. Contano solo le chiavi dichiarate `relation`; un link rotto
+nessuna nota. Contano solo le chiavi dichiarate `relation` o `people`; un link rotto
 non lega; una nota che lega sé stessa compare fra chi la lega.
 
 La testata della nota la mostra in fondo alle proprietà, una riga per
@@ -325,8 +393,10 @@ legge: Fub usa le chiavi convenzionali e **non lo riscrive mai**. I comandi
 che scrivono nel registro (`property.type.set`, `property.key.rename`,
 `property.option.set`, `property.target.set`, `property.types.restore`) si
 rifiutano e lo lasciano com'è. Un Fub più vecchio che trova `options`,
-`targets` o il tipo `relation` nel registro fa lo stesso: per lui il campo o
-il tipo è sconosciuto.
+`targets` o i tipi `relation` o `people` nel registro fa lo stesso: per lui
+il campo o il tipo è sconosciuto. Non si perde niente: i valori restano nel
+frontmatter, il testo del registro resta in `.fub/settings.json` così
+com'è, e il Fub nuovo lo rilegge intero.
 
 ## I comandi
 

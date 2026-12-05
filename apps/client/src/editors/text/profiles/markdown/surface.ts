@@ -16,7 +16,7 @@ import { isFolderPage, pageName, taskChecked } from "../../../../rules/mirrored"
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
-import { noteFactsChanged, noteFactsExtensions, noteFactsLabels, renderNoteFacts } from "./note-facts";
+import { noteFactsActions, noteFactsChanged, noteFactsExtensions, noteFactsLabels, noteFactsOf, renderNoteFacts } from "./note-facts";
 import { blockSelection, blocksMode, pageArrives, plainMode, type BlocksOptions } from "./blocks";
 import { refreshPageHeader, retitleView } from "./blocks/page";
 import { refreshTypePage } from "./type-page";
@@ -25,12 +25,14 @@ import { NO_TYPES, parsePropertyTypes, sameTypes, type PropertyTypes } from "./p
 import { api } from "../../../../host/ipc";
 import { keepTitle, retitleIn, retitleWaiting } from "./page/title";
 import { selectBlockThenAll, selectBody } from "./blocks/keys";
+import { TRANSFORM_CHORDS } from "./blocks/transform";
+import { openBlockMenu } from "./blocks/menu-from";
 import type { MoveBlockPort } from "./blocks/move-to";
-import type { TableSheetPort } from "./table-sheet";
+import { detachedTable, type TableSheetPort } from "./table-sheet";
 import type { BoardPort } from "./blocks/to-board";
 import type { SyncBlockPort } from "./blocks/sync-to";
 import { blocksPreferred, EDITOR_BLOCKS_KEY, rememberBlocks } from "../../../../state/editor-blocks";
-import { mountReadingHeader, type PageOptions } from "./page/header";
+import { mountReadingHeader, type PageOptions, type PageRenameAnswer } from "./page/header";
 import { relationPortFor } from "./page/relation-port";
 import { propertiesDisplay } from "../../properties-display";
 import { liveStrings } from "./strings";
@@ -38,6 +40,7 @@ import { decodeHref } from "./link-syntax";
 import { pageIconsChanged } from "./livepreview";
 import { linkCardsChanged, type LinkCardSource } from "./link-card";
 import { mountMarkdown, sourceElementAt, type MarkdownMountOptions } from "./mount";
+import { holdReadingPoint } from "./reading-embed-anchor";
 import { followPath, followWikilink, type PeekLink, type WikilinkFollow, type WikilinkGesture } from "./link-gesture";
 import { acquireMarkdownResources } from "../../../../ui/markdown-resources";
 import { settings } from "../../../../host/query";
@@ -46,12 +49,11 @@ import { onEvent } from "../../../../state/kernel";
 import { openVaultRoot } from "../../../../state/store";
 import { featureInType, listNoteTypes, noteTypeOf, type NoteType, type NoteTypeState } from "../../../../state/note-types";
 import { undoLastOperation } from "../../../../state/vault";
-import { isErrorKind } from "../../../../host/errors";
+import { errorText, isErrorKind } from "../../../../host/errors";
 import { noteTypeSource } from "./page/note-type";
 import { relationLinkersSource } from "./page/linkers";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { notify } from "../../../../ui/notify";
-import { errorText } from "../../../../host/errors";
 import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText } from "../../../../platform/clipboard";
 import { closeSlashPalette, openSlashPalette, slashPaletteHolds } from "../../../../ui/palette";
 import { closeContextMenuFrom } from "../../../../ui/menu";
@@ -72,17 +74,17 @@ import { modeById } from "../../../core/surface-modes";
 import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
 import { withLineBreaks } from "../../line-breaks";
-import type { CompletionSources } from "./completions";
+import { dailyLink, type CompletionSources } from "./completions";
 import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type SlashMenuSource } from "./slash";
 import { annotationBoards, newFilePort, type NewFileHost } from "./new-file-port";
-import { dailyLink } from "./completions";
-import type { SlashMenuHost, SlashTransform } from "../../../core/editor-menu";
+import { MENU_RULE, menuBelow, type SlashMenuHost, type SlashTransform, type SurfaceMenu, type SurfaceMenuClipboard, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../../core/editor-menu";
 
 export { cursorIsLiteral };
 import { createMarkdownProfile } from "./profile";
 import { Transclusions, type TransclusionDeps } from "./transclusion";
 import { LiveCards, liveCardEmbed, type LiveCardsPort } from "./live-cards";
-import { detachedTable } from "./table-sheet";
+import { aloneEmbedEdit } from "./inline-embed";
+import { linkMenu } from "./link-menu";
 import { CellValues, hostCellSlot, type CellValuePort } from "./cell-value";
 import { anchorAtCursor, writeAnchor } from "./anchor-link";
 import { TABLE_SHEET_ACTION, type TableGridActions } from "./table-grid";
@@ -98,13 +100,12 @@ import {
   type SurfaceEditorActions,
 } from "../../../core/editor-actions";
 import { MARKDOWN_EXPORTS } from "./exports";
-import { insertReferencesAtCursor, markdownReference } from "./references";
+import { insertReferencesAt, markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
 import { clipboardHtml } from "./copy-html";
 import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
 import type { ProofPorts } from "../../../core/proof-ports";
-import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMenuItem } from "../../../core/editor-menu";
 import { forEachDiagnostic, type Diagnostic } from "@codemirror/lint";
 import {
   codeBlockAt,
@@ -124,8 +125,8 @@ import { loadKatex, readOptions } from "./math";
 import { editFormulaAt, placeFormulaAt } from "./math-live";
 import { mathmlHtml, equationMathml } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
-import { MENU_RULE, menuBelow, type SurfaceMenuClipboard } from "../../../core/editor-menu";
 import { linkDialogOpener } from "./link-dialog";
+import { openLinkChoice } from "./commands";
 import { openImageAt, parseImage, rewriteImage, widthWritable, type ImageSource } from "./image-live";
 import { canPreviewLink, previewLink } from "../../../../ui/link-preview";
 import { openWebLink } from "../../../../ui/web-viewer";
@@ -177,6 +178,10 @@ export interface PageIcons {
   isPerson?(page: string): boolean;
   /// La pagina scritta nella nota `from` non c'è ancora (UX-016).
   missing?(page: string, from: string | undefined): boolean;
+  /// Il documento a cui porta la pagina scritta nella nota `from`, come
+  /// l'indice l'ha risolta: `null` se manca, `undefined` finché non si sa. Il
+  /// menu del link e la pastiglia di un embed ne dicono la specie.
+  target?(page: string, from: string | undefined): string | null | undefined;
   /// Avvisa quando le icone, le persone o i link che mancano cambiano; torna lo smontaggio.
   watch(changed: () => void): () => void;
 }
@@ -212,10 +217,10 @@ export interface MarkdownSurfaceOptions {
   onImportRemoteImage?(url: string, from: string): Promise<string | null>;
   /// Click su un `#tag` nella resa.
   onSearchTag(tag: string): void;
-  /// Rinomina la pagina dal titolo della testata dei Blocchi: `null` se è
-  /// andata, altrimenti la frase che dice perché no. Senza, il titolo resta
-  /// fermo.
-  onRenamePage?(doc: string, name: string): Promise<string | null>;
+  /// Rinomina la pagina dal titolo della testata dei Blocchi: `null` (o
+  /// quanti link ha aggiornato) se è andata, altrimenti la frase che dice
+  /// perché no. Senza, il titolo resta fermo.
+  onRenamePage?(doc: string, name: string): Promise<PageRenameAnswer>;
   /// «Nuova sottopagina» dalla testata dei Blocchi: `null` se è andata,
   /// altrimenti la frase che dice perché no.
   onNewSubpage?(doc: string, name: string): Promise<string | null>;
@@ -545,10 +550,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
   /// I dati della riga sotto il titolo, gli ultimi arrivati.
   let facts: NoteFacts | null = null;
-  const factsActions = {
-    openLinks: () => opts.noteFacts?.openLinks(),
-    searchTag: (tag: string) => opts.onSearchTag(tag),
-  };
+  const factsActions = noteFactsActions(opts.noteFacts, (tag) => opts.onSearchTag(tag));
   /// Le trasclusioni vive della nota (E14): l'editor del tratto è la
   /// Scrittura delle note sul documento d'origine, senza trasclusione viva
   /// (si scrive un livello solo) e senza i Blocchi.
@@ -565,7 +567,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         openWikilink: (page, heading, block) => void opts.onOpenWikilink(page, heading, block, doc),
         searchTag: opts.onSearchTag,
         openPath: (path) => void Promise.resolve(opts.onOpenPath(path, doc)).catch(() => {}),
-        pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, doc) === true,
+        pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, doc) === true, linkTarget: (page) => opts.pageIcons?.target?.(page, doc),
         mountRendered: (container, html, actions) => mountMarkdown(container, html, {
           ...actions,
           documentId: doc,
@@ -646,7 +648,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
           });
       },
       slashEnabled: () => Boolean(slashMenu && slashHost?.enabled()),
-      pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true,
+      pageIcon: opts.pageIcons?.icon, isPerson: opts.pageIcons?.isPerson, missing: (page) => opts.pageIcons?.missing?.(page, docId()) === true, linkTarget: (page) => opts.pageIcons?.target?.(page, docId()),
       linkCard: linkCards,
       ...(liveCards ? { liveCards } : {}),
       ...(cellValues ? { cellValues } : {}),
@@ -907,7 +909,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         const problem = await opts.onRenamePage!(from, name);
         // La superficie che mostra la pagina adesso, in questo riquadro: se
         // la rinomina ha rifatto la superficie è un'altra, nello stesso posto.
-        if (problem === null) retitleIn(parent.closest("[data-pane]") ?? parent, { from, to }, pageName(from), pageName(to));
+        if (typeof problem !== "string") retitleIn(parent.closest("[data-pane]") ?? parent, { from, to }, pageName(from), pageName(to));
         return problem;
       }
       : undefined,
@@ -1001,6 +1003,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       return out;
     },
     reading: () => reading,
+    page: () => pageName(docId()),
     focus: () => {
       if (mode === "reading") reading.focus();
       else engine.focus();
@@ -1058,13 +1061,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   reading.setAttribute("role", "document");
   parent.append(reading);
   parent.dataset.markdownMode = mode;
+  // Un incorporato che arriva non sposta la riga che si legge (UX-019).
+  const readingHold = holdReadingPoint(reading);
+  life.add(() => readingHold.dispose());
 
   /// La riga dei dati in Lettura: dopo il primo `h1` della resa (fuori dagli
   /// embed), e senza titolo in cima. Si rimette a ogni resa e a ogni dato.
   let readingFactsLife: Lifetime | null = null;
-  /// La testata della Lettura: resta in cima quando la resa si rifà da sé, e
-  /// si rimonta quando la riga dei dati comincia (o smette) di mostrare le
-  /// etichette, che allora escono (o tornano) fra le proprietà.
+  /// La testata della Lettura: resta in cima quando la resa si rifà da sé, e si rimonta quando la riga dei dati
+  /// comincia (o smette) di mostrare le etichette, che allora escono (o tornano) fra le proprietà.
   let unmountReadingPage: (() => void) | null = null;
   let readingPageTags = false;
   function readingFactTags(): boolean {
@@ -1090,8 +1095,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       // domanda riprova.
     });
   }
-  /// Rifà la testata in Scrittura e in Lettura: è cambiato qualcosa che il
-  /// testo non dice (il tipo della nota).
+  /// Rifà la testata in Scrittura e in Lettura: è cambiato qualcosa che il testo non dice (il tipo della nota).
   function redrawPageHeader(): void {
     if (life.closed) return;
     engine.runViewCommand((view) => refreshPageHeader(view));
@@ -1110,7 +1114,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     if (mode !== "reading") return;
     if (unmountReadingPage && readingFactTags() !== readingPageTags) mountReadingPage();
     if (!opts.noteFacts) return;
-    const labels = noteFactsLabels(facts);
+    const labels = engine.readState((state) => noteFactsOf(state)) ?? noteFactsLabels(facts);
     if (!labels) return;
     readingFactsLife = openLifetime();
     const row = renderNoteFacts(labels, factsActions, readingFactsLife);
@@ -1250,8 +1254,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }
   });
 
-  /// Il primo blocco visibile della lettura e la sua distanza dalla cima:
-  /// l'ancoraggio che conserva la posizione al ridisegno.
+  /// Il primo blocco visibile della lettura e la sua distanza dalla cima: l'ancoraggio del ridisegno.
   function captureReadingAnchor(): { from: number; top: number } | null {
     const rect = reading.getBoundingClientRect();
     for (const element of reading.querySelectorAll<HTMLElement>("[data-md-from]")) {
@@ -1267,6 +1270,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   }
 
   function scrollReadingTo(from: number, top: number): void {
+    readingHold.release();
     const element = sourceElementAt(reading, from);
     if (!element) return;
     element.scrollIntoView({ block: "start" });
@@ -1280,9 +1284,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }
   }
 
-  /// Scrive il simbolo dentro `[ ]`/`[x]`: solo quel carattere, solo se il
-  /// buffer ha ancora una casella lì. Resta una battuta come le altre —
-  /// annullabile e diffusa alla sessione.
+  /// Scrive il simbolo dentro `[ ]`/`[x]`: solo quel carattere, solo se il buffer ha ancora una casella lì. Resta una
+  /// battuta come le altre — annullabile e diffusa alla sessione.
   function toggleTaskAt(symbolOffset: number): void {
     if (readOnly) return;
     const text = normalizeLineBreaks(engine.getDoc());
@@ -1299,9 +1302,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     reading.focus({ preventScroll: true });
   }
 
-  /// Scarica un'immagine remota nel vault e riscrive la nota verso il file:
-  /// il consenso e il deposito sono della shell, la riscrittura è una battuta
-  /// di questa superficie.
+  /// Scarica un'immagine remota nel vault e riscrive la nota verso il file: il consenso e il deposito sono della
+  /// shell, la riscrittura è una battuta di questa superficie.
   async function importRemoteImage(url: string): Promise<void> {
     const download = opts.onImportRemoteImage;
     if (readOnly || !download) return;
@@ -1607,7 +1609,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         });
       }
       if (id === LINK_EDIT_ACTION) {
-        if (!linkDialogHere()) return editorActions.run("markdown.wikilink");
+        if (!linkDialogHere()) return editorActions.run("markdown.wikilink") && engine.runViewCommand(openLinkChoice);
         return engine.runViewCommand((view) => {
           const open = view.state.facet(linkDialogOpener);
           if (!open) return false;
@@ -1628,6 +1630,8 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (id === "text.redo") return "Mod-y";
       if (id === COMMENT_ACTION) return COMMENT_CHORD;
       if (id === LINK_EDIT_ACTION) return "Mod-k";
+      // In Scrittura i blocchi di testo hanno `Mod-Alt-0…8`, come il prototipo.
+      if (mode === "live_preview" && TRANSFORM_CHORDS.has(id)) return TRANSFORM_CHORDS.get(id)!;
       return MARKDOWN_ACTIONS.get(id)?.chord ?? null;
     },
     subscribe(listener) {
@@ -1645,6 +1649,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (engine.runViewCommand((view) => Boolean(view.state.field(blockSelection, false)) || (liveCards?.objectsChosen(view) ?? false))) return null;
       return engine.selectionBox();
     },
+    blockMenu: (below, closed) => editable() && engine.runViewCommand((view) => openBlockMenu(view, below, closed)),
   };
 
 
@@ -1734,8 +1739,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     if (mode !== "live_preview" || !engine.runViewCommand(blocksOn ? selectBlockThenAll : selectBody)) engine.selectAll();
   };
 
-  /// Gli appunti della scrittura: i gesti offerti, e «Copia come ▸» sulla
-  /// selezione.
+  /// Gli appunti della scrittura: i gesti offerti, e «Copia come ▸» sulla selezione.
   const writingClipboard = (offers: SurfaceMenuClipboard["offers"], copyAs = false): SurfaceMenuClipboard => ({
     offers,
     run(op) {
@@ -1846,63 +1850,27 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     }];
   };
 
-  /// Le voci di un link, a una nota o al web.
-  const linkMenu = (link: MarkdownLinkAt, element: Element | null): SurfaceMenu => {
+  /// Le voci di un link, a una nota, a un file o al web (`link-menu.ts`).
+  const linkMenuAt = (link: MarkdownLinkAt, element: Element | null): SurfaceMenu => {
     const writable = editable();
-    const remove: SurfaceMenuEntry[] = link.embed || !writable ? [] : [MENU_RULE, {
-      id: "markdown.link.remove",
-      label: t("editor_menu.link.remove"),
-      icon: "fmt-clear",
-      run: () => void engine.applyUserEdit(link.from, link.to, link.text),
-    }];
-    const edit = writable && !link.embed ? linkDialogItem(t("editor_menu.link.edit"), link.from, link.to) : [];
-    if (link.kind === "wikilink") {
-      const page = link.page || docId().replace(/\.md$/i, "");
-      const target = `${link.page}${link.heading ? `#${link.heading}` : ""}${link.block ? `#^${link.block}` : ""}`;
-      const shown = element?.closest<HTMLElement>("[data-wikilink-page]") ?? null;
-      return {
-        target: { kind: "wikilink", name: link.text },
-        context: [
-          ...(opts.onPeekLink
-            ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "wiki", page, heading: link.heading, block: link.block }, docId()) }]
-            : []),
-          { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void openWikilink(page, link.heading, link.block) },
-          ...(opts.onOpenWikilinkBeside
-            ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "panel-right", run: () => void opts.onOpenWikilinkBeside!(page, link.heading, link.block, docId()) }]
-            : []),
-          ...(shown && canPreviewLink() ? [{ id: "markdown.link.preview", label: t("editor_menu.link.preview"), run: () => void previewLink(shown) }] : []),
-          MENU_RULE,
-          { id: "markdown.link.copy", label: t("editor_menu.link.copy"), icon: "copy", run: () => copyText(`[[${target}]]`, t("editor_menu.copied")) },
-          ...edit,
-          ...remove,
-        ],
-        note: { kind: "note", id: docId() },
-      };
-    }
-    const external = /^[a-z][a-z0-9+.-]*:/i.test(link.url);
-    let site = link.text || link.url;
-    try {
-      if (external) site = new URL(link.url).hostname || site;
-    } catch {
-      // Un indirizzo che non si legge resta com'è scritto.
-    }
-    return {
-      target: { kind: "link", name: site },
-      context: [
-        ...(external
-          ? [{ id: "markdown.link.web", label: t("editor_menu.link.browser"), chord: "Alt-Enter", run: () => openWebLink(link.url, false) }]
-          : [
-            ...(opts.onPeekLink
-              ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => void opts.onPeekLink!({ kind: "path", path: decodeHref(link.url) }, docId()) }]
-              : []),
-            { id: "markdown.link.open", label: t("editor_menu.link.open_note"), ...(opts.onPeekLink ? {} : { chord: "Alt-Enter" }), run: () => void Promise.resolve(opts.onOpenPath(decodeHref(link.url), docId())).catch(() => {}) },
-          ]),
-        { id: "markdown.link.copy", label: t(external ? "editor_menu.link.copy_url" : "editor_menu.link.copy"), icon: "copy", run: () => copyText(link.url, t("editor_menu.copied")) },
-        ...edit,
-        ...remove,
-      ],
-      note: { kind: "note", id: docId() },
-    };
+    const shown = element?.closest<HTMLElement>("[data-wikilink-page]") ?? null;
+    const alone = () => link.kind === "wikilink" ? engine.readState((state) => aloneEmbedEdit(state, link.from, link.to, link.page)) : null; // UX-2805, riletto al clic
+    const card = writable && link.embed && alone() ? [{ id: "markdown.link.card", label: t("editor_menu.link.card"), run: () => { const edit = alone(); if (edit) engine.applyUserEdit(edit.from, edit.to, edit.insert); } }] : [];
+    return linkMenu(link, {
+      docId: docId(),
+      writable,
+      target: (page) => opts.pageIcons?.target?.(page, docId()),
+      openWikilink: (page, heading, block) => void openWikilink(page, heading, block),
+      ...(opts.onOpenWikilinkBeside ? { openBeside: (page: string, heading: string | null, block: string | null) => void opts.onOpenWikilinkBeside!(page, heading, block, docId()) } : {}),
+      ...(opts.onPeekLink ? { peek: (peek: PeekLink) => void opts.onPeekLink!(peek, docId()) } : {}),
+      ...(shown && canPreviewLink() ? { preview: () => void previewLink(shown) } : {}),
+      openPath: (path) => void Promise.resolve(opts.onOpenPath(path, docId())).catch(() => {}),
+      openWeb: (url) => openWebLink(url, false),
+      copy: (text) => copyText(text, t("editor_menu.copied")),
+      removeLink: () => void engine.applyUserEdit(link.from, link.to, link.text),
+      card,
+      linkDialog: (label) => linkDialogItem(label, link.from, link.to),
+    });
   };
 
   /// Le voci dell'immagine resa in Live, sotto il puntatore.
@@ -2213,7 +2181,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const link = engine.readState((state) => linkAt(state, pos));
     const place = hasSelection ? null : pointMenu(placeHost, pos, link);
     if (place) return place;
-    if (link && !hasSelection) return linkMenu(link, element);
+    if (link && !hasSelection) return linkMenuAt(link, element);
     const tag = engine.readState((state) => tagAt(state, pos));
     if (tag && !hasSelection) {
       return {
@@ -2237,10 +2205,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...common,
         target: { kind: "selection", name: t(words === 1 ? "editor_menu.words.one" : "editor_menu.words.many", { count: words }) },
         clipboard: writingClipboard({ cut: writable, copy: true, paste: writable, "paste-plain": writable, "select-all": true }, true),
-        // Come nel prototipo: «Collega a una nota…» e «Copia come ▸» (che la
-        // composizione mette in coda a questo gruppo), poi «Estrai». «Cerca
-        // nel vault» non ruba un posto: si trova scrivendo.
+        // Come nel prototipo: «Commenta», «Collega a una nota…» e «Copia
+        // come ▸» (che la composizione mette in coda a questo gruppo), poi
+        // «Estrai». «Cerca nel vault» non ruba un posto: si trova scrivendo.
         context: [
+          ...(writable ? [actionItem(COMMENT_ACTION, t("editor_menu.comment.add"), { icon: "fmt-comment", chord: COMMENT_CHORD })] : []),
           ...(writable
             ? live
               ? linkDialogItem(t("editor_menu.link.to_note"), range.from, range.to, "Mod-k").map((item) => ({ ...item, icon: "fmt-link" }))
@@ -2262,6 +2231,12 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       ...(item.dedent ? [actionItem("markdown.list.dedent", t("editor_menu.list.dedent"), { chord: "Shift-Tab", icon: "fmt-outdent" })] : []),
     ];
     const paste: SurfaceMenuEntry[] = writable ? [pasteItem()] : [];
+    // «Tipo di elenco ▸», sulla voce di un elenco come su un compito.
+    const listKind: SurfaceMenuEntry[] = writable ? [{ id: "markdown.list.kind", label: t("editor_menu.list.kind"), icon: "sync", items: [
+      radio("markdown.list.bullet", t("editor_menu.list.bullet")), radio("markdown.list.ordered", t("editor_menu.list.ordered")),
+      radio("markdown.list.task", t("editor_menu.list.task")), MENU_RULE,
+      actionItem("markdown.paragraph", t("editor_menu.list.none"), { radio: true, checked: false }),
+    ] }] : [];
     if (task) {
       return {
         ...common,
@@ -2277,8 +2252,10 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
               return true;
             }),
           }] : []),
-          MENU_RULE,
+          // Come nel prototipo (C13): Scadenza… (il calendario), rientri, tipo.
+          ...(writable ? [actionItem(DUE_ACTION, t("editor_menu.task.due"), { icon: "fmt-date" })] : []),
           ...indents,
+          ...listKind,
           MENU_RULE,
           ...paste,
           ...footnoteItem,
@@ -2292,18 +2269,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         context: [
           ...indents,
           MENU_RULE,
-          ...(writable ? [{
-            id: "markdown.list.kind",
-            label: t("editor_menu.list.kind"),
-            icon: "sync",
-            items: [
-              radio("markdown.list.bullet", t("editor_menu.list.bullet")),
-              radio("markdown.list.ordered", t("editor_menu.list.ordered")),
-              radio("markdown.list.task", t("editor_menu.list.task")),
-              MENU_RULE,
-              actionItem("markdown.paragraph", t("editor_menu.list.none"), { radio: true, checked: false }),
-            ],
-          }] : []),
+          ...listKind,
           MENU_RULE,
           ...paste,
           ...(writable ? insertBlockItem(pos) : []),
@@ -2493,11 +2459,11 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       else engine.focus();
     },
     reveal: ({ span }) => {
-      // In lettura la selezione di scrittura non si tocca: scorre il DOM reso,
-      // convertendo i byte UTF-8 del testo originale nell'offset UTF-16 del
-      // normalizzato LF. Le selezioni native della lettura non diventano mai
-      // contesto di scrittura.
+      // In lettura la selezione di scrittura non si tocca: scorre il DOM reso, convertendo i byte UTF-8 del testo
+      // originale nell'offset UTF-16 del normalizzato LF, e il punto di lettura non si tiene più. Le selezioni
+      // native della lettura non diventano mai contesto di scrittura.
       if (mode === "reading") {
+        readingHold.release();
         const normalized = byteToNormalizedCharIndices(engine.getDoc(), [span.start])[0];
         const element = sourceElementAt(reading, normalized);
         element?.scrollIntoView({ block: "start" });
@@ -2510,7 +2476,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     insertReferences: (references, at) => {
       if (!references.length) return false;
       const text = references.map(markdownReference).join("\n");
-      return at ? engine.insertAtPoint(at.x, at.y, text) : engine.runCommand(insertReferencesAtCursor(text));
+      return at ? engine.runCommandAtPoint(at.x, at.y, (pos) => insertReferencesAt(text, pos)) : engine.runCommand(insertReferencesAt(text, null));
     },
     // In lettura il testo a schermo non è quello dell'editor: niente cursore.
     caretAt: (at) => mode !== "reading" && engine.caretAtPoint(at.x, at.y),

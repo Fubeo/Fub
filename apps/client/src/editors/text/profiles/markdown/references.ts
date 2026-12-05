@@ -48,10 +48,18 @@ const CONTAINER_LINE = /^\s*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]|\|)/;
 /// Il cursore va dopo, sul testo che segue. I rimandi scritti come link
 /// (una nota, uno zip) restano nel testo, al cursore.
 export function insertReferencesAtCursor(text: string): StateCommand {
+  return insertReferencesAt(text, null);
+}
+
+/// Come `insertReferencesAtCursor`, ma nel punto `at` del testo quando c'è:
+/// il punto dove una voce trascinata dall'albero è caduta. La regola del
+/// blocco è la stessa: un'immagine lasciata in mezzo a una riga non si attacca
+/// alle sue parole (IMP-720, anche dall'albero).
+export function insertReferencesAt(text: string, at: number | null): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly || !text) return false;
     const doc = state.doc;
-    let { from, to } = state.selection.main;
+    let { from, to } = at === null ? state.selection.main : { from: at, to: at };
     const first = doc.lineAt(from);
     const last = doc.lineAt(to);
     let prefix = "";
@@ -77,7 +85,7 @@ export function insertReferencesAtCursor(text: string): StateCommand {
     dispatch(state.update({
       changes: { from, to, insert },
       selection: EditorSelection.cursor(from + insert.length),
-      userEvent: "input",
+      userEvent: at === null ? "input" : "input.drop",
       scrollIntoView: true,
     }));
     return true;

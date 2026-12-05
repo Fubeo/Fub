@@ -183,6 +183,9 @@ export interface DiscussionActions {
   reply(text: string, name: string | null): void;
   resolve(): void;
   remove(): void;
+  /// «Link»: copia il link che porta al blocco del commento. Senza, il
+  /// pulsante non c'è (la nota non ha il modello dei blocchi o un nome).
+  readonly link?: () => void;
 }
 
 /// Il contenuto del riquadro di una discussione.
@@ -222,6 +225,8 @@ export function discussionView(discussion: Discussion, me: string | null, action
     bar.className = "cm-fub-comment-actions";
     const end = document.createElement("span");
     end.className = "cm-fub-comment-actions-end";
+    // Come il prototipo: Link, poi Elimina, a destra.
+    if (actions.link) end.append(action(t("comments.link"), t("comments.link.hint"), "link", life, actions.link));
     end.append(action(t("comments.delete"), t("comments.delete.hint"), "trash", life, actions.remove));
     bar.append(action(t("comments.resolve"), t("comments.resolve.hint"), "comment-check", life, actions.resolve), end);
     element.append(reply.row, bar);

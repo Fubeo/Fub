@@ -12,7 +12,9 @@ import { t } from "../i18n/strings";
 import type { PopoverAnchor } from "../kit";
 import { chooseNoteType } from "../ui/note-type-menu";
 import { notify } from "../ui/notify";
-import { focusEditor, openDocument } from "./document-controller";
+import { focusEditor, openDocument, showNewNoteMode } from "./document-controller";
+import { markFreshTitle } from "./fresh-title";
+import { preferredPaneMode } from "./pane-mode";
 import { createFromType, listNoteTypes, NO_TYPES, type NoteType, type NoteTypeList } from "./note-types";
 import { newNotePlace } from "./new-place";
 import { createNote, refreshDocuments } from "./vault";
@@ -52,8 +54,14 @@ export async function newNoteInActiveSpace(options: NewNoteOptions = {}): Promis
     if (created) {
       options.beforeOpen?.(created);
       await openDocument(created);
+      // Nella modalità di serie, col titolo, anche da un riquadro in Sorgente.
+      await showNewNoteMode(created, await preferredPaneMode());
     }
     focusEditor();
+    // La nota nasce col nome di serie: il primo che si scrive è il nome, e il
+    // cursore va nel titolo (UX-412). Il segno viene dopo l'ultimo fuoco dato
+    // al testo, che se no riprenderebbe il cursore (`fresh-title.ts`).
+    if (created) markFreshTitle(created);
   } catch (error) {
     notify(t("explorer.create_failed", { reason: errorText(error) }), "guasto");
   }

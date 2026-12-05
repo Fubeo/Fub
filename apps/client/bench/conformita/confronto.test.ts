@@ -300,9 +300,11 @@ describe("le eccezioni", () => {
     ]);
   });
 
-  it("le voci escluse della mappa dell'editor sono la cornice, la banda, l'ispettore e il diagramma", () => {
+  it("le voci escluse della mappa dell'editor sono la cornice, l'ispettore e il diagramma", () => {
     const esclusi = DA_COPRIRE.filter((d) => d.escluso !== undefined).map((d) => d.id.split(".")[0]);
-    expect(new Set(esclusi)).toEqual(new Set(["compiti", "cornice", "banda", "ispettore", "diagramma"]));
+    expect(new Set(esclusi)).toEqual(new Set(["compiti", "cornice", "ispettore", "diagramma"]));
+    // La banda di stato non è più esclusa: ha le misure del prototipo e si confronta (UX-014).
+    expect(DA_COPRIRE.filter((d) => d.id.startsWith("banda.") && d.escluso)).toEqual([]);
     // Il diagramma: i pezzi dentro l'immagine e il riquadro del sorgente, che sta nelle righe del recinto.
     expect(DA_COPRIRE.filter((d) => d.id.startsWith("diagramma.") && d.escluso).map((d) => d.id).sort()).toEqual(
       ["diagramma.arco", "diagramma.etichetta", "diagramma.nodo", "diagramma.pannello", "diagramma.pillola", "diagramma.rombo"],

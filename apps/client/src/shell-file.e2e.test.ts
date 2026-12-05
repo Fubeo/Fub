@@ -147,6 +147,32 @@ describe("nuova cartella", () => {
     await waitFor("il rifiuto chiude il campo", () => !document.querySelector("input.new-folder"));
     expect(withoutTypeReads(host.atGate("invokeCommand"))).toHaveLength(3);
     expect(document.querySelectorAll('#file-list li[data-path="note"]')).toHaveLength(1);
+    // Il rifiuto chiude il campo, ma il fuoco resta nell'albero.
+    expect(document.activeElement?.closest('#file-list li[role="treeitem"]')).not.toBeNull();
+  });
+
+  // UX-203: Esc sul nome della cartella nuova toglieva il campo e lasciava il
+  // fuoco a `body`; chi usa la tastiera doveva rifare la strada fino all'albero.
+  it("Esc o un nome vuoto rendono il fuoco all'albero, non a body", async () => {
+    await start(VAULT);
+    const folderRow = (path: string) =>
+      document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"] > .tree-row`);
+    const field = (): HTMLInputElement => {
+      const input = document.querySelector<HTMLInputElement>("#file-list input.new-folder");
+      if (!input) throw new Error("il campo della cartella nuova non c'è");
+      return input;
+    };
+
+    await contextMenu(folderRow("note")!, "Nuovo", "Cartella");
+    expect(document.activeElement).toBe(field());
+    field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector("input.new-folder")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('#file-list li[data-path="note"]'));
+
+    await contextMenu(document.querySelector<HTMLElement>("#files-title")!, "Nuovo", "Cartella");
+    field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(document.querySelector("input.new-folder")).toBeNull();
+    expect(document.activeElement?.closest('#file-list li[role="treeitem"]')).not.toBeNull();
   });
 });
 

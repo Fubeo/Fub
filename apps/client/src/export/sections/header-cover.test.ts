@@ -11,7 +11,7 @@ import { blockId, printBlocks } from "../paginate/measure";
 import type { BlockSource, Scheduler } from "../paginate/slices";
 import { defaultProfile, type ExportProfile } from "../profile";
 import { openExportSpace, type ExportSpace, type ExportSpaceOptions } from "../space";
-import { coverFactsOf, propertyText } from "./cover-toc";
+import { coverFactsOf, propertyText, typeIsNoteType } from "./cover-toc";
 import { displayPath, slotText, withSlot } from "./header-footer";
 
 const NOW: Scheduler = {
@@ -290,10 +290,39 @@ describe("i valori", () => {
       { key: "d", value: "4" },
       { key: "e", value: "5" },
       { key: "f", value: "6" },
-    ]);
+    ], true);
     expect(facts.author).toBe("Ada");
     expect(facts.icon).toBe("fub:book");
     expect(facts.properties.map((p) => p.label)).toEqual(["a", "c", "d", "e"]);
+  });
+
+  it("«tipo» che non nomina un tipo di Fub è una proprietà della persona, e il frontespizio la mostra", async () => {
+    // `tipo: cliente` scritto come in Obsidian: per il core è senza tipo.
+    const own = [{ key: "tipo", value: "cliente" }, { key: "forma", value: "srl" }];
+    const asked: string[] = [];
+    const core = async (raw: string) => {
+      asked.push(raw);
+      return raw.startsWith("[[Tipi/");
+    };
+    const noteType = await typeIsNoteType(own, core);
+    expect(noteType).toBe(false);
+    expect(coverFactsOf(own, noteType).properties).toEqual([{ label: "tipo", value: "cliente" }, { label: "forma", value: "srl" }]);
+    // Un tipo vero sta fuori, come prima.
+    const typed = [{ key: "tipo", value: "[[Tipi/Relazione]]" }, { key: "forma", value: "srl" }];
+    expect(coverFactsOf(typed, await typeIsNoteType(typed, core)).properties.map((p) => p.label)).toEqual(["forma"]);
+    expect(asked).toEqual(["cliente", "[[Tipi/Relazione]]"]);
+  });
+
+  it("senza chi risponde, o se la domanda non riesce, «tipo» si mostra: è testo della persona", async () => {
+    const typed = [{ key: "tipo", value: "[[Tipi/Relazione]]" }];
+    expect(await typeIsNoteType(typed, undefined)).toBe(false);
+    expect(await typeIsNoteType(typed, () => Promise.reject(new Error("spento")))).toBe(false);
+    // Un numero o un elenco non nominano un tipo: non si chiede nemmeno.
+    let asked = 0;
+    const core = async () => (asked++, true);
+    expect(await typeIsNoteType([{ key: "tipo", value: 3 }], core)).toBe(false);
+    expect(await typeIsNoteType([{ key: "tipo", value: ["a"] }], core)).toBe(false);
+    expect(asked).toBe(0);
   });
 
   it("un posto scrive la sua voce; un posto vuoto esce dal profilo", () => {

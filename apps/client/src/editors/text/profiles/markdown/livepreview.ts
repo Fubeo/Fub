@@ -128,6 +128,7 @@ import {
   NoteCardWidget,
 } from "./link-card";
 import { holdsLiveCard, liveCardEmbed, LiveCardWidget, type LiveCardEmbed } from "./live-cards";
+import { linkOpening } from "./inline-embed";
 import { baseEmbedPointer, isBaseEmbedSource } from "./base-embed-live";
 import { cellShownAsValue, cellValueRef, onlyCellValues } from "./cell-value";
 import {
@@ -681,6 +682,10 @@ export function computeDecorations(
           const singleRow = doc.lineAt(node.from).number === doc.lineAt(node.to).number;
           // Con `mai` l'indirizzo non si vede mai: col cursore dentro, dopo il
           // testo, una pastiglia col dominio apre il riquadro «Collegamento».
+          // Col cursore dentro `](…)` l'indirizzo si scrive a mano e resta
+          // sorgente: sotto la pastiglia il cursore finirebbe dopo la `)`
+          // della chiusura automatica (`[t](h)ttps…`).
+          if (singleRow && reveal.policy === "mai" && reveal.inside(textEnd, node.to)) return;
           if (singleRow && reveal.policy === "mai") {
             out.push({ from: node.from, to: textFrom, kind: "hide" });
             if (textEnd < node.to) {
@@ -805,8 +810,8 @@ export function computeDecorations(
         // mostra il bersaglio e sparisce `|120`, come in Lettura.
         if (w.embed && embedSizeOf(w.alias) !== null) {
           const targetTo = innerFrom + w.target.length;
-          out.push({ from: rangeStart, to: innerFrom, kind: "hide" });
-          out.push({ from: innerFrom, to: targetTo, kind: "wikilink", data });
+          out.push({ from: rangeStart, to: innerFrom, kind: "embed-icon", data: w.page });
+          out.push({ from: rangeStart, to: targetTo, kind: "wikilink", data, embed: true });
           out.push({ from: targetTo, to: rangeEnd, kind: "hide" });
           continue;
         }
@@ -814,9 +819,11 @@ export function computeDecorations(
         let showFrom = innerFrom + w.target.length + 1;
         if (w.alias === null) showFrom = innerFrom;
         while (showFrom < innerA && /[ \t]/.test(doc.sliceString(showFrom, showFrom + 1))) showFrom++;
-        out.push({ from: rangeStart, to: showFrom, kind: "hide" });
+        // Di un embed in mezzo al testo, l'icona della specie (UX-2805).
+        const { opening, markFrom } = linkOpening(w.embed, w.page, rangeStart, showFrom);
+        out.push(opening);
         // Col cursore accanto, anche con `mai`, lo si sta scrivendo (UX-016).
-        out.push({ from: showFrom, to: innerA, kind: "wikilink", data, ...(reveal.near(rangeStart, rangeEnd) ? { writing: true as const } : {}) });
+        out.push({ from: markFrom, to: innerA, kind: "wikilink", data, ...(w.embed ? { embed: true as const } : {}), ...(reveal.near(rangeStart, rangeEnd) ? { writing: true as const } : {}) });
         // Di un wikilink con alias, col cursore dentro e `mai`, la pastiglia
         // dice quale nota: l'alias da solo non lo direbbe.
         const pill = reveal.policy === "mai" && w.alias !== null && !w.embed && reveal.near(rangeStart, rangeEnd);
@@ -1584,12 +1591,12 @@ export function livePreview(
           const range = decoration.range(item.from, item.to);
           out.decorations.push(range);
           if (item.kind === "hide" || item.kind === "hr" || item.kind === "checkbox" || item.kind === "math" || item.kind === "entity"
-            || item.kind === "image" || item.kind === "cell-value" || item.kind === "link-pill" || item.kind === "footnote-back" || item.kind === "task-reminder"
+            || item.kind === "image" || item.kind === "cell-value" || item.kind === "embed-icon" || item.kind === "link-pill" || item.kind === "footnote-back" || item.kind === "task-reminder"
             || item.kind === "code-header" || item.kind === "fence-close" || item.kind === "callout-type" || item.kind === "column-label") out.atomic.push(range);
           // Le righe dei recinti nascosti: la testata, e la chiusura raccolta.
           if (item.kind === "code-header") out.decorations.push(codeHeaderLine.range(state.doc.lineAt(item.from).from));
           if (item.kind === "fence-close") out.decorations.push(fenceCloseLine.range(item.from));
-          if (item.kind === "hide") out.hidden.push(range);
+          if (item.kind === "hide" || item.kind === "embed-icon") out.hidden.push(range);
         }
       }
     }

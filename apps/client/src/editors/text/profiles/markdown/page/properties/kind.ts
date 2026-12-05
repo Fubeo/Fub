@@ -7,8 +7,9 @@
 import type { PropertyType } from "../../../../../../host/enums.generated";
 import type { PropertyEntry } from "../../properties";
 
-/// Gli editor che la testata sa aprire. `people` è un elenco di soli link a
-/// note (le persone): il registro non ha un tipo suo, lo legge dal valore.
+/// Gli editor che la testata sa aprire. `people` è un elenco di link alle
+/// note delle persone: dichiarato nel registro (tipo Persone), o letto da un
+/// elenco di soli link.
 /// Selezione e Stato vengono solo dal registro: un valore non le dice da sé.
 /// `relation` è un link a una nota o un elenco di link (T35): dichiarata nel
 /// registro, o letta da un link solo (`tipo: "[[Tipi/Libro]]"`), come il core
@@ -91,7 +92,7 @@ function readOptions(raw: unknown): PropertyOption[] {
   return out;
 }
 
-const KNOWN: ReadonlySet<string> = new Set<PropertyType>(["text", "list", "number", "checkbox", "date", "date_time", "tags", "select", "status", "url", "relation"]);
+const KNOWN: ReadonlySet<string> = new Set<PropertyType>(["text", "list", "number", "checkbox", "date", "date_time", "tags", "select", "status", "url", "relation", "people"]);
 
 /// Legge il valore dell'impostazione `properties.types` (JSON
 /// `{"version":1,"types":{…},"options":{…},"targets":{…}}`). Un testo che non si legge, o
@@ -243,6 +244,9 @@ function fits(entry: PropertyEntry, type: PropertyType): boolean {
     case "tags":
     // Una Relazione è un link o un elenco di link (T35a).
     case "relation": return true;
+    // Persone come la legge il core: un numero o un sì/no non virgolettati
+    // non sono testo (`Unknown`), quindi non sono una persona.
+    case "people": return Boolean(entry.items) || entry.quoted || !(NUMBER.test(value) || BOOLEAN.test(value));
     default: return !entry.items;
   }
 }
@@ -295,16 +299,16 @@ export function rowIcon(kind: RowKind): string {
 }
 
 /// I tipi che il menu «Tipo» offre, nell'ordine del prototipo (`TYPES`):
-/// Selezione e Stato dopo il numero, la Relazione prima dell'URL. Persone è
-/// un elenco di link.
-export const MENU_TYPES: readonly PropertyType[] = ["text", "number", "select", "status", "checkbox", "date", "date_time", "list", "tags", "relation", "url"];
+/// Selezione e Stato dopo il numero, Persone subito prima della Relazione, la
+/// Relazione prima dell'URL.
+export const MENU_TYPES: readonly PropertyType[] = ["text", "number", "select", "status", "checkbox", "date", "date_time", "list", "tags", "people", "relation", "url"];
 
 /// Il valore vuoto di una voce nuova del tipo `type` («Aggiungi una
 /// proprietà», come `addP` nel prototipo): un sì/no spento, un elenco senza
 /// voci, altrimenti la chiave sola.
 export function emptyWriteFor(type: PropertyType): "" | false | readonly string[] {
   if (type === "checkbox") return false;
-  if (type === "list" || type === "tags" || type === "relation") return [];
+  if (type === "list" || type === "tags" || type === "relation" || type === "people") return [];
   return "";
 }
 

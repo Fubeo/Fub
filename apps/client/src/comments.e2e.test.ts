@@ -198,4 +198,25 @@ describe("i commenti di una nota, dal primo messaggio al file pulito", () => {
       await waitFor(`annullato fino a ${expected.slice(0, 40)}`, () => onDisk(host) === expected);
     }
   });
+
+  // Il prototipo (`CMDS`, riga 4165) ha «Commenta la selezione» fra i
+  // comandi del lanciatore: la stessa azione di Ctrl Alt M.
+  it("«Commenta la selezione» dal lanciatore apre lo stesso riquadro di Ctrl Alt M", async () => {
+    const host = await start("Anna Bianchi");
+    await open(NOTE);
+    const view = mountedTextEditors()[0]!;
+    await waitFor("le forme della nota", () => view.state.doc.length === TEXT.length);
+    const from = TEXT.indexOf("conferma");
+    (document.activeElement as HTMLElement | null)?.blur();
+    view.dispatch({ selection: { anchor: from, head: from + "conferma dei prestiti".length } });
+
+    const { allCommands } = await import("./ui/commands");
+    const entry = allCommands().find((each) => each.id === "shell.comment.selection");
+    expect(entry?.title).toBe("Commenta la selezione");
+    await entry!.run!();
+    await waitFor("il riquadro del primo messaggio", () => popover() !== null);
+    expect(popover()!.querySelector(".cm-fub-comment-quote")!.textContent).toBe("conferma dei prestiti");
+    typeAndSend("Dal lanciatore.");
+    await waitFor("il commento arriva al disco", () => onDisk(host).includes("{==conferma dei prestiti==}{>>@Anna Bianchi DATA: Dal lanciatore.<<}"));
+  });
 });

@@ -99,6 +99,7 @@ pub(super) const SUBGROUPS: &[(&str, &[Subgroup])] = &[
                     EDITOR_SPELLCHECK,
                     EDITOR_PASTE_HTML,
                     EDITOR_INDENT,
+                    EDITOR_TAB_FOCUS,
                     EDITOR_STRICT_LINE_BREAKS,
                     EDITOR_RTL,
                     EDITOR_VIM,

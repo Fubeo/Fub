@@ -32,6 +32,7 @@ vi.mock("../ui/commands", () => ({
   commandOfKeybindingKey: () => null,
   keybindingKey: (id: string) => id,
   registerComponentRow: () => () => {},
+  registerSettingRow: () => () => {},
 }));
 vi.mock("../ui/permissions", () => ({ TRUST_LABELS: {}, isPermissionKey: () => false, rows: () => [] }));
 vi.mock("../ui/a11y", () => ({ trapFocus: () => () => {} }));

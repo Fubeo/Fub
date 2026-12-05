@@ -87,7 +87,9 @@ export interface SurfaceMenuItem {
   /// all'host in quel momento («Apri con un'altra app»): il menu mostra
   /// l'attesa. Vale quando `items` non c'è.
   readonly load?: () => Promise<readonly SurfaceMenuEntry[]>;
-  readonly run?: () => void;
+  /// Il gesto. Dalla barra di formato riceve il punto sotto il pulsante, dove
+  /// un menu suo si apre (lo stile del diagramma); dagli altri menu niente.
+  readonly run?: (at?: { readonly x: number; readonly y: number }) => void;
   /// Un comando della palette da eseguire dopo `run`, o al suo posto: «Modifica
   /// qui» porta il cursore e poi chiede alla shell di cambiare modalità.
   readonly command?: string;
@@ -178,7 +180,7 @@ export type SlashSection =
   | "text" | "lists" | "blocks" | "code" | "media" | "people" | "style" | "page" | "vault";
 
 /// Il passo che una voce con «›» apre nello stesso riquadro.
-export type SlashPicker = "table" | "color" | "callout" | "note" | "embed" | "code" | "diagram";
+export type SlashPicker = "table" | "color" | "callout" | "embed" | "code" | "diagram";
 
 /// Una voce del menu «/» nel testo, già filtrata e ordinata dalla shell
 /// (`panels/slash/entries.ts`): la superficie la disegna e, scelta, la esegue.

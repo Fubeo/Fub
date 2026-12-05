@@ -1,7 +1,8 @@
 // Il menu «/» nel testo: si scrive «/tit» nella nota e il pannello dei
 // blocchi e dei comandi si filtra mentre si scrive. Scelta una voce, «/tit»
 // sparisce e la voce si esegue; con Esc il pannello si chiude e il testo resta
-// com'è.
+// com'è (come nel prototipo), e un altro «/» battuto subito dopo il «/»
+// lasciato riapre il pannello su quello, senza scrivere «//».
 //
 // Il pannello è della shell (`panels/slash/panel.ts`), disegnato coi pezzi
 // del kit; qui stanno il riconoscimento del contesto, puro sul testo, e lo
@@ -20,7 +21,7 @@ import {
   Prec,
   StateEffect,
   StateField,
-  type EditorState,
+  EditorState,
   type Extension,
   type StateCommand,
   type Transaction,
@@ -31,7 +32,7 @@ import type { SlashChoice, SlashPanel, SlashPanelEvents, SlashPlace } from "../.
 import { errorText } from "../../../../host/errors";
 import { openLifetime } from "../../../../ui/lifetime";
 import { liveStrings } from "./strings";
-import { notify } from "../../../../ui/notify";
+import { notify, withCode } from "../../../../ui/notify";
 import { openInlineFormula, openNewMathBlock } from "./math-live";
 
 /// Ciò che il pannello dice all'editor; il resto glielo aggiunge la superficie.
@@ -59,18 +60,20 @@ export function cursorIsLiteral(cursor: { readonly nodes: readonly string[]; rea
   return cursor.lineBefore.lastIndexOf("[[") > cursor.lineBefore.lastIndexOf("]]");
 }
 
-/// Il «/» comincia una parola: a inizio riga o dopo uno spazio. Poi al più
-/// `SLASH_QUERY_MAX` caratteri, senza un altro «/», senza cominciare con uno
-/// spazio e senza due spazi di fila: «/titolo 2» cerca ancora, «e/o», «24/09»
-/// e gli URL non aprono niente.
-const SLASH = new RegExp(`(?:^|\\s)\\/((?! )(?:[^\\s/]| (?! )){0,${SLASH_QUERY_MAX}})$`, "u");
+/// Il «/» comincia una parola: a inizio riga, dopo uno spazio o subito dopo il
+/// tag di un colore (la coppia di «/Colore», che la Live non mostra). Poi al
+/// più `SLASH_QUERY_MAX` caratteri, senza un altro «/», senza cominciare con
+/// uno spazio e senza due spazi di fila: «/titolo 2» cerca ancora, «e/o»,
+/// «24/09» e gli URL non aprono niente.
+const COLOR_TAG = `<(?:span|mark)\\s+class\\s*=\\s*(?:"[^"<>]*"|'[^'<>]*')\\s*>`;
+const SLASH = new RegExp(`(?:^|\\s|(${COLOR_TAG}))\\/((?! )(?:[^\\s/]| (?! )){0,${SLASH_QUERY_MAX}})$`, "iu");
 
-/// C'è un «/» aperto prima del cursore? `from` è dove sta il «/» nel testo
-/// passato, `query` ciò che si è scritto dopo.
-export function slashContext(before: string): ContextMatch | null {
+/// Il «/» aperto prima del cursore: `from` nel testo passato, `query` dopo;
+/// `tag` se viene dopo un tag di colore, che è HTML: il nodo è quello dopo.
+export function slashContext(before: string): (ContextMatch & { tag?: true }) | null {
   const match = SLASH.exec(before);
   if (!match) return null;
-  return { from: before.length - match[1]!.length - 1, query: match[1]! };
+  return { from: before.length - match[2]!.length - 1, query: match[2]!, ...(match[1] ? { tag: true } : {}) };
 }
 
 /// Il pannello e il modo di eseguire una scelta: la superficie li dà al
@@ -125,6 +128,28 @@ const openTransform = StateEffect.define<null>();
 /// dopo.
 const closeSlash = StateEffect.define<{ readonly dismiss: boolean }>();
 
+/// Un «/» battuto subito dopo il «/» che Esc ha lasciato (niente scritto
+/// dopo) chiede di nuovo il menu: il tasto riapre il pannello su quel «/»
+/// invece di scrivere «//», che non aprirebbe niente (un «/» comincia una
+/// parola). Chi vuole proprio «//» lo scrive col pannello aperto: il secondo
+/// «/» chiude il pannello e resta testo.
+const reopenDismissed = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || !tr.isUserEvent("input.type") || tr.isUserEvent("input.type.compose")) return tr;
+  const value = tr.startState.field(slashField, false);
+  if (!value || value.open || value.dismissed === null || !tr.startState.facet(slashMenu)?.enabled()) return tr;
+  const at = value.dismissed + 1;
+  const start = tr.startState.selection;
+  if (start.ranges.length !== 1 || !start.main.empty || start.main.head !== at) return tr;
+  let onlySlash = true;
+  let count = 0;
+  tr.changes.iterChanges((from, to, _fromB, _toB, text) => {
+    count++;
+    if (from !== at || to !== at || text.toString() !== "/") onlySlash = false;
+  });
+  if (count !== 1 || !onlySlash) return tr;
+  return { selection: EditorSelection.cursor(at), effects: openSlash.of(value.dismissed), userEvent: "input.type", scrollIntoView: true };
+});
+
 /// Il «/» aperto alla posizione `pos`, letto sullo stato: dove comincia, la
 /// query, e se il punto è testo letterale.
 function slashAt(state: EditorState, pos: number): { from: number; query: string } | null {
@@ -134,7 +159,7 @@ function slashAt(state: EditorState, pos: number): { from: number; query: string
   if (!match) return null;
   const from = line.from + match.from;
   const nodes: string[] = [];
-  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
+  for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(from, match.tag ? 1 : -1); node; node = node.parent) {
     nodes.push(node.name);
   }
   if (cursorIsLiteral({ nodes, lineBefore: before.slice(0, match.from) })) return null;
@@ -246,7 +271,9 @@ const slashField = StateField.define<SlashValue>({
     if (explicit !== null && !tr.state.facet(slashMenu)?.enabled()) return { open: null, dismissed };
     const main = tr.state.selection.main;
     const at = main.empty && tr.state.selection.ranges.length === 1 ? slashAt(tr.state, main.head) : null;
-    if (!at || at.from === dismissed || (explicit !== null && at.from !== explicit)) return { open: null, dismissed };
+    if (!at || (explicit === null && at.from === dismissed) || (explicit !== null && at.from !== explicit)) return { open: null, dismissed };
+    // Riaperto a mano sul «/» lasciato da Esc: non è più lasciato.
+    if (at.from === dismissed) dismissed = null;
     const mapped = was ? tr.changes.mapPos(was.from, 1) : null;
     if (was && mapped === at.from) {
       return was.query === at.query && mapped === was.from ? value : { open: { ...was, from: at.from, query: at.query }, dismissed };
@@ -542,6 +569,7 @@ export function slashMenuExtension(menu: SlashMenuSource): Extension {
     slashMenu.of(menu),
     closeBeforeRemoval,
     slashField,
+    reopenDismissed,
     ...(menu.hosted ? [floatingPanel] : []),
     Prec.highest(keymap.of([{
       any: (view, event) => {
@@ -630,14 +658,12 @@ export interface SlashTold {
   readonly hint: string | null;
 }
 
-/// L'avviso dopo una voce: dove è andato il blocco e come si scrive senza
-/// menu. `below`: sotto il testo della riga; altrimenti al posto della riga
-/// vuota.
+/// L'avviso dopo una voce: dove è andato il blocco e, in codice, come si
+/// scrive senza menu. `below`: sotto il testo della riga, o al posto di quella vuota.
 function tellSlashDone(told: SlashTold, below: boolean): void {
-  const t = liveStrings.t;
+  const { t } = liveStrings, hint = told.hint?.trim();
   const done = t(below ? "live.slash.done.below" : "live.slash.done.empty", { label: told.label });
-  const hint = told.hint?.trim();
-  notify(hint ? t("live.slash.done.keys", { done, hint }) : done);
+  notify(hint ? withCode((marks) => t("live.slash.done.keys", { done, hint: marks.hint }), { hint }) : done);
 }
 
 /// Esegue dal «/» l'azione dell'editor `id`: toglie «/query», applica
@@ -1135,7 +1161,12 @@ export function codeLanguageSource(): CompletionSource {
         const chosen = view.state.update({ changes: { from, to, insert: language } });
         const end = chosen.state.doc.lineAt(from).to;
         const entered: Transaction[] = [];
-        closeFenceEnter({ state: chosen.state.update({ selection: EditorSelection.cursor(end) }).state, dispatch: (tr) => entered.push(tr) });
+        // Il cursore in fondo all'apertura è soltanto il punto da cui
+        // `closeFenceEnter` parte: senza filtri, perché quello dei recinti
+        // nascosti (`code-block.ts`) lo porterebbe nel corpo, alla riga dopo,
+        // e a metà nota il recinto restava senza chiusura e Invio si mangiava
+        // la riga vuota sotto.
+        closeFenceEnter({ state: chosen.state.update({ selection: EditorSelection.cursor(end), filter: false }).state, dispatch: (tr) => entered.push(tr) });
         const opened = entered[0] ?? null;
         const here = chosen.state.doc.lineAt(from);
         const below = here.number < chosen.state.doc.lines ? chosen.state.doc.line(here.number + 1).from : end;

@@ -11,6 +11,7 @@ import { propertyList, setProperty } from "../properties";
 import { blocksMode, type BlocksOptions } from "./index";
 import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
+import { renamedNotice } from "../page/header";
 import { parsedView } from "../test-support";
 
 // La testata della pagina in Blocchi (H12) e il suo menu «…» (H13).
@@ -41,7 +42,7 @@ function mount(doc: string, options: BlocksOptions = {}, readOnly = false): Edit
   return view;
 }
 
-const title = (view: EditorView) => view.dom.querySelector<HTMLInputElement>(".cm-fub-page-title")!;
+const title = (view: EditorView) => view.dom.querySelector<HTMLTextAreaElement>(".cm-fub-page-title")!;
 const key = (target: HTMLElement, name: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -249,7 +250,7 @@ describe("la testata della pagina", () => {
     panel.querySelector<HTMLButtonElement>('.cm-fub-icon-grid [data-icon="🌱"]')!.click();
     expect(view.state.doc.toString()).toBe("---\nicon: 🌱\n---\nTesto");
     expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
-    expect(notify).toHaveBeenCalledWith("Scritto: «icon: 🌱». Si vede anche nel cassetto, nella linguetta e davanti ai link.", "info");
+    expect(notify).toHaveBeenCalledWith(["Scritto: ", { code: "icon: 🌱" }, ". Si vede anche nel cassetto, nella linguetta e davanti ai link."], "info");
     expect(document.activeElement).toBe(view.dom.querySelector(".cm-fub-page-icon"));
   });
 
@@ -259,7 +260,7 @@ describe("la testata della pagina", () => {
     view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
     document.querySelector<HTMLButtonElement>('.cm-fub-icon-popover [data-icon="fub:heart"]')!.click();
     expect(view.state.doc.toString()).toBe("---\nicon: fub:heart\ntags: a\n---\nTesto");
-    expect(notify).toHaveBeenLastCalledWith("Scritto: «icon: fub:heart». Le figure seguono il colore del tema.", "info");
+    expect(notify).toHaveBeenLastCalledWith(["Scritto: ", { code: "icon: fub:heart" }, ". Le figure seguono il colore del tema."], "info");
     view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon")!.click();
     document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!.click();
     expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
@@ -267,9 +268,16 @@ describe("la testata della pagina", () => {
     expect(view.dom.querySelector(".cm-fub-page-icon")).toBeNull();
     // Senza icona il fuoco va su «Aggiungi un'icona».
     expect(document.activeElement).toBe(view.dom.querySelector('.cm-fub-page-tool[data-tool="icon"]'));
-    // E in una nota senza icona «Togli» c'è, ma spento.
+    // In una nota senza icona «Togli» c'è e risponde, come nel prototipo, ma
+    // non scrive niente e dice perché.
     view.dom.querySelector<HTMLButtonElement>('.cm-fub-page-tool[data-tool="icon"]')!.click();
-    expect(document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")?.disabled).toBe(true);
+    const remove = document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!;
+    expect(remove.disabled).toBe(false);
+    remove.click();
+    expect(view.state.doc.toString()).toBe("---\ntags: a\n---\nTesto");
+    expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
+    expect(notify).toHaveBeenLastCalledWith("La nota non ha un'icona sua: non c'è niente da togliere.", "info");
+    expect(document.activeElement).toBe(view.dom.querySelector('.cm-fub-page-tool[data-tool="icon"]'));
   });
 
   it("Invio nel titolo rinomina e l'avviso dice il nome nuovo", async () => {
@@ -280,6 +288,46 @@ describe("la testata della pagina", () => {
     key(field, "Enter");
     await settle();
     expect(notify).toHaveBeenCalledWith("Rinominata in «Diario.md».", "info");
+  });
+
+  it("l'avviso della rinomina dice quanti link ha aggiornato, e niente con zero", async () => {
+    const cases: [number, string][] = [
+      [0, "Rinominata in «Diario.md»."],
+      [1, "Rinominata in «Diario.md», con il link che la nomina."],
+      [4, "Rinominata in «Diario.md», con i 4 link che la nominano."],
+    ];
+    for (const [links, notice] of cases) {
+      const notify = vi.fn();
+      const view = mount("Testo", { rename: vi.fn(async () => ({ links })), notify });
+      const field = title(view);
+      field.value = "Diario";
+      key(field, "Enter");
+      await settle();
+      expect(notify).toHaveBeenCalledWith(notice, "info");
+    }
+  });
+
+  it("una rinomina fallita non dice un conto: dice il perché no", async () => {
+    const notify = vi.fn();
+    const view = mount("Testo", { rename: vi.fn(async () => "Il nome c'è già."), notify });
+    const field = title(view);
+    field.value = "Diario";
+    key(field, "Enter");
+    await settle();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith("Il nome c'è già.", "guasto");
+    expect(field.value).toBe("Nota");
+  });
+
+  it("in inglese l'avviso ha i suoi plurali", () => {
+    vi.stubGlobal("navigator", { language: "en" });
+    try {
+      expect(renamedNotice("Diary.md", 0)).toBe("Renamed to «Diary.md».");
+      expect(renamedNotice("Diary.md", 1)).toBe("Renamed to «Diary.md», along with the link that points to it.");
+      expect(renamedNotice("Diary.md", 4)).toBe("Renamed to «Diary.md», along with the 4 links that point to it.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("un `fub:` sconosciuto o un indirizzo non si mostrano, e si può scegliere un'icona", () => {

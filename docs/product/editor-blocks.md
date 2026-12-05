@@ -59,7 +59,7 @@ con una riga (una tabella, una scheda, un'immagine) stanno in testa, non a
 metà altezza. La maniglia sotto il puntatore prende l'accento
 e gli occhi crescono appena; il suggerimento dice «Trascina per spostare,
 clic per il menu». La maniglia ha il nome del blocco («Blocco: Titolo 2») e
-apre col clic o col tasto destro un menu col campo «Cerca un'azione…», il
+apre col clic o col tasto destro, sempre sotto la maniglia, un menu col campo «Cerca un'azione…», il
 nome del blocco e il piede dei tasti ([Tasto destro](editor-menus.md)).
 Aprirlo non tocca il testo: il cursore resta dov'era e niente si seleziona.
 Con più blocchi selezionati il nome è quello del blocco della maniglia;
@@ -80,7 +80,9 @@ link e il blocco sincronizzato sul blocco della maniglia. Ha:
 - **Copia il link al blocco**: scrive negli appunti `[[Nota#Titolo]]` per un
   titolo e `[[Nota#^id]]` per il resto. Se il blocco non ha un id, ne riceve uno
   di sei caratteri: in coda all'ultima riga per paragrafi, titoli e voci, su una
-  riga sua per gli altri. Un id che c'è già si riusa.
+  riga sua per gli altri. Un id che c'è già si riusa. L'avviso mostra il link
+  in forma di codice e, se l'id è nato adesso, anche l'id («Copiato
+  `[[Nota#^a1b2c3]]`. Il blocco ha ricevuto l'id `^a1b2c3`.»).
 
 La maniglia si trascina (dopo 4 px di movimento; al tocco tenendola premuta
 300 ms): gli occhi si socchiudono e il blocco **va in mano**. È il blocco vero,
@@ -110,12 +112,24 @@ da fuori (che vince) lo riportano dov'era. Le maniglie
 stanno fuori dal testo ma sono pulsanti veri: il «+» e la maniglia del blocco
 del cursore si raggiungono con Tab, e con Vim acceso restano cliccabili.
 
+**Che cosa cambia nel file.** Il blocco spostato resta byte per byte com'era,
+e così gli altri; cambiano soltanto le righe vuote fra loro, quanto serve
+perché il Markdown si legga come prima. Righe scritte una sotto l'altra senza
+riga vuota sono un paragrafo solo (a capo morbidi, Maiusc+Invio): la maniglia
+le prende tutte insieme, e portarle appena sotto la propria ultima riga non
+le sposta. Un paragrafo lasciato fra due voci di un elenco stretto lo spezza
+con due righe vuote, o si attaccherebbe alla voce sopra; quando ne esce, le
+due voci dello stesso tipo tornano vicine strette come prima, e restano larghe
+soltanto in un elenco che era già largo. Il prototipo sposta elementi della
+pagina e non ha righe vuote da scegliere: questa regola è soltanto dell'app.
+
 **Lo scorrimento al bordo.** Col blocco in mano, a meno di 72 px dal bordo
 alto o basso della nota (al più un terzo della sua altezza) la nota scorre:
 più piano lontano dal bordo, fino a 780 px al secondo sul bordo (col
 quadrato della vicinanza), con una partenza morbida di poco più di 0,4 s. Si
 ferma fuori dalla fascia, a fine nota, al rilascio e quando il blocco esce
-dalla colonna; col moto ridotto resta.
+dalla colonna; col moto ridotto resta. Al rilascio la nota resta dov'è, anche
+se il cursore è rimasto lontano: il blocco è sotto il puntatore.
 
 **Fuori dalla colonna.** Portato più di 90 px a sinistra o a destra della
 colonna del testo, il blocco diventa un **cartellino**: rimpicciolito (largo
@@ -145,7 +159,11 @@ ogni movimento del puntatore.
 
 Esc seleziona il blocco del cursore, e soltanto lui: su una riga vuota o nel
 frontmatter non seleziona niente, e il velo copre le righe del blocco, non la
-testata della pagina che sta sopra la prima riga. Righe scritte con un solo a
+testata della pagina che sta sopra la prima riga. Su un blocco reso copre ciò
+che il blocco mostra: la scheda, il corpo della tabella (non la riga «+» sotto),
+la formula, la figura. Lo stacco tra i blocchi resi è padding o resta dentro
+l'involucro (`flow-root`), perché CodeMirror misura un widget senza i margini:
+un margine che esce sposta le righe dopo e il velo. Righe scritte con un solo a
 capo (Maiusc+Invio) sono un paragrafo solo, come in Markdown, e Esc le sceglie
 insieme.
 Shift+↑/↓ allarga ai fratelli, ↑/↓
@@ -186,7 +204,10 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   elenchi, citazioni e codice hanno il loro Invio.
 - Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra; sulla
   riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
-- Dentro un blocco di codice Tab e Shift+Tab rientrano il codice.
+- Dentro un blocco di codice, anche nel sorgente di un diagramma, Tab mette al
+  cursore il rientro scelto nelle impostazioni (di serie due spazi; quattro, o
+  il carattere Tab); con delle righe scelte le rientra. Shift+Tab toglie un
+  rientro alle righe.
 - Mod+Alt+0 fa un paragrafo, Mod+Alt+1…3 un titolo, 4 un'attività, 5 un
   elenco puntato, 6 uno numerato, 7 un ripiegabile, 8 un blocco di codice;
   valgono anche coi blocchi spenti.

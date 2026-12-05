@@ -5,7 +5,7 @@ use super::*;
 /// Le stringhe del pannello e dei comandi. Vedi
 /// [`backlinks::catalog`](crate::backlinks::catalog) per il perché stiano qui.
 pub fn catalog() -> Vec<StringCatalog> {
-    crate::note_types::speaking(crate::formats::speaking(vec![
+    let mut catalogs = crate::note_types::speaking(crate::formats::speaking(vec![
         super::type_page::type_page_strings_it(options_it(StringCatalog::new("it")))
             .with(VIEW_TITLE, "Proprietà")
             .with(EMPTY_NO_NOTES, "Nessuna nota aperta.")
@@ -53,7 +53,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with("note.property.set.value.title", "Valore")
             .with(
                 "note.property.set.value.desc",
-                "Frammento YAML (testo, numero, true/false, lista, [[wikilink]]).",
+                "Il valore, scritto in YAML: testo, numero, true/false, lista, [[link]].",
             )
             .with("note.property.remove.title", "Togli proprietà")
             .with(
@@ -109,7 +109,6 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_COUNT, "{key} · {count} note")
             .with(GLOBAL_VALUE_COUNT, "{value} · {count} note")
             .with(GLOBAL_DOCS, "Apri {doc}")
-            .with(P_TYPE, "Tipo dichiarato per «{key}»: {value}")
             .with(
                 P_RENAME,
                 "Rinominata «{old_key}» in «{new_key}»: {count} note",
@@ -139,11 +138,14 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Dichiara il tipo di una chiave per il vault.",
             )
             .with("property.type.set.key.title", "Chiave")
-            .with("property.type.set.key.desc", "Chiave da tipizzare.")
+            .with(
+                "property.type.set.key.desc",
+                "Il nome della proprietà, com'è scritto nelle note.",
+            )
             .with("property.type.set.type.title", "Tipo")
             .with(
                 "property.type.set.type.desc",
-                "text, list, number, checkbox, date, date_time, tags, select, status, url o relation.",
+                "Come si leggono e si scrivono i valori della chiave in tutte le note.",
             )
             .with("property.key.rename.title", "Rinomina proprietà nel vault")
             .with(
@@ -334,7 +336,6 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(GLOBAL_COUNT, "{key} · {count} notes")
             .with(GLOBAL_VALUE_COUNT, "{value} · {count} notes")
             .with(GLOBAL_DOCS, "Open {doc}")
-            .with(P_TYPE, "Declared type for «{key}»: {value}")
             .with(
                 P_RENAME,
                 "Renamed «{old_key}» to «{new_key}» in {count} notes",
@@ -361,11 +362,14 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Declare a key's type for this vault.",
             )
             .with("property.type.set.key.title", "Key")
-            .with("property.type.set.key.desc", "Key to type.")
+            .with(
+                "property.type.set.key.desc",
+                "The property name, as written in the notes.",
+            )
             .with("property.type.set.type.title", "Type")
             .with(
                 "property.type.set.type.desc",
-                "text, list, number, checkbox, date, date_time, tags, select, status, url or relation.",
+                "How the key's values are read and written in every note.",
             )
             .with("property.key.rename.title", "Rename vault property")
             .with(
@@ -447,7 +451,18 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "note.type.get.type.desc",
                 "The type: a link like [[Tipi/Libro]], where it sits in the vault, or a name.",
             ),
-    ]))
+    ]));
+    // I nomi dei tipi, e l'esito del comando che ne dichiara uno: l'argomento
+    // di un messaggio è un testo fermo, quindi l'esito ha una voce per tipo.
+    crate::property_kinds::speak_kinds(
+        &mut catalogs,
+        &[(
+            P_TYPE,
+            "Tipo dichiarato per «{key}»: {kind}",
+            "Declared type for «{key}»: {kind}",
+        )],
+    );
+    catalogs
 }
 
 /// I nove colori e i tre gruppi, coi nomi dei colori dei Blocchi

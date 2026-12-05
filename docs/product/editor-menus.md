@@ -20,7 +20,7 @@ le stesse parti, nello stesso ordine; una parte vuota non c'è.
    come le altre.
 3. **Le voci del posto**, nei loro gruppi.
 4. «Formato ▸», soltanto dove non c'è la mini-barra.
-5. «Dai plugin ▸», dopo le voci di Fub.
+5. «Dai componenti ▸», dopo le voci di Fub.
 6. In fondo, in rosso, ciò che cancella.
 
 Ogni voce sta in una riga sola: l'icona da 16 nel suo posto da 24 (d'accento
@@ -89,8 +89,9 @@ nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
 Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
-L'eccezione è il menu ⋯ di una nota, che ne tiene fino a quattordici in due
-gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato: le
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a sedici in due
+gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato
+(più Rinomina e Sposta in…, che le prove con chi usa Fub cercavano lì): le
 caselle e le scelte della scrittura stanno insieme e si cambiano senza
 chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
 scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
@@ -115,8 +116,11 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Sotto il puntatore | Voci |
 |---|---|
 | Testo | Incolla; Trasforma il blocco ▸, Inserisci un blocco… (`/`); Copia il link a questo punto |
-| Selezione | la barra degli appunti; Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
-| Link alla nota | Apri, Apri a lato, Copia il link, Togli il link |
+| Selezione | la barra degli appunti; Commenta (Ctrl Alt M), Link… (Ctrl K), Copia come (i tre formati nella riga); Estrai in una nota nuova |
+| Link alla nota | Apri, Apri a lato, Sbircia (Alt Invio), Anteprima; Copia il link, Modifica il link…, Togli il link |
+| Link a un file (PDF, immagine, foglio, documento, disegno, lavagna, file qualunque) | la testata dice la specie («Link al PDF», «Immagine incorporata») e la prima voce la apre («Apri il PDF», «Apri l'immagine»); poi le voci del link alla nota |
+| Link a una nota che non c'è ancora | testata «Nota che non c'è ancora»; Crea la nota (Alt Invio), Cerca nel vault; Copia il link, Modifica il link…, Togli il link |
+| Link a un file che manca | testata «PDF che manca» (o la specie); «Non è nel vault» spenta, con il perché, Cerca nel vault; Copia il link, Correggi il link…, Togli il link. Niente Apri né Sbircia: il clic creerebbe una nota col nome del file |
 | Indirizzo web | Apri nel browser, Copia l'indirizzo, Togli il link |
 | Immagine | Apri nel visore, Copia l'immagine, Larghezza ▸, Sostituisci l'immagine…, Mostra nell'esploratore |
 | Tag | Cerca le note con questo tag, Rinomina il tag ovunque…, Copia il tag |
@@ -127,7 +131,7 @@ In una nota Markdown in scrittura le voci del posto sono:
 | Scheda di un PDF | con un passo scelto Copia e Copia con la citazione; Estrai il passo nella nota (spento finché non c'è il motore dei PDF), Annota, Copia il link alla pagina; Apri in una linguetta, Mostra come ▸; Togli dalla nota |
 | Scheda di un documento | Modifica qui, Apri in una linguetta, Mostra come ▸, Copia il link; Togli dalla nota |
 | Titolo | Copia il link al titolo, Piega la sezione, Estrai la sezione in una nota, Livello ▸ |
-| Elenco e attività | Segna come fatta, Aumenta o Riduci il rientro, Tipo di elenco ▸ |
+| Elenco e attività | sull'attività Segna come fatta e Scadenza… (il calendario); Aumenta o Riduci il rientro, solo quando si può; Tipo di elenco ▸ |
 | Blocco di codice | Copia il codice, Linguaggio ▸, «Togli il blocco, tieni il testo» in fondo |
 | Tabella in Sorgente | Inserisci ▸, Sposta ▸, Elimina la riga e Elimina la colonna in fondo |
 | Parola sbagliata | le correzioni, Aggiungi al dizionario, Ignora in questa nota |
@@ -184,15 +188,22 @@ Maiusc+tasto destro, che dà sempre il menu del sistema.
 ## La mini-barra
 
 La **mini-barra** è una fila compatta, scura di giorno e color foglio di
-notte, con quest'ordine: «Trasforma» (lo stesso menu «Trasforma in» dello
-stile nella [barra di formato](editor-toolbar.md)), Grassetto, Corsivo,
+notte, con quest'ordine: «Trasforma» (come nel prototipo, il menu del blocco
+della selezione, lo stesso della sua maniglia: «Trasforma in ›», «Colore ›»,
+«Commenta», «Duplica» e il resto; con i blocchi spenti il menu «Trasforma in»
+dello stile nella [barra di formato](editor-toolbar.md)), Grassetto, Corsivo,
 Sottolineato, Barrato, Codice in riga, Link, Colore e «Commenta». Ogni
 pulsante esegue l'azione della sua scorciatoia, con lo stesso passo
 d'annullamento, e la sua didascalia dice la scorciatoia vera della persona
 (Ctrl B, Ctrl K, Ctrl Alt M…). «Link» fa ciò che fa Ctrl K: il riquadro
-del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. Il link
+del link («Inserisci un link») in Scrittura, il wikilink in Sorgente. In
+Sorgente il wikilink va attorno alla selezione o alla parola, o vuoto al
+cursore, mai altrove; un `[[]]` vuoto apre subito la scelta della nota (come
+«Collega a una nota…» del prototipo), Esc la chiude e un altro Ctrl K toglie
+il link. Il link
 ha un nome solo, «Link», in mini-barra, menu, riquadro e barra di formato,
-come il titolo del comando del registro. «Colore» apre
+come il titolo del comando del registro; anche il pulsante «Link» della barra
+di formato fa ciò che fa Ctrl K. «Colore» apre
 le due righe dei nove [colori](editor-note-extras.md#i-colori), Testo e Sfondo; il colore già dato
 alla selezione è segnato, e un clic lo toglie. «Commenta» apre il primo
 messaggio della discussione sulla selezione, come Ctrl Alt M: su più blocchi
@@ -260,8 +271,8 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   risultati. I comandi rapidi vanno in cima: «/tab 3x4», «/col 3», «/code
   py», «/h2», «/domani», «/venerdì», «/fra una settimana».
 - **I passi.** Tabella (una griglia fino a 6 × 8), Colore (dieci testi e
-  dieci fondi, col nome), Riquadro (la galleria dei tipi), Link a una nota e
-  Incorpora (le note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
+  dieci fondi, col nome), Riquadro (la galleria dei tipi), Incorpora (le
+  note, poi una sezione), Blocco di codice (i linguaggi) e Diagramma (i modelli Mermaid) si scelgono
   nello stesso riquadro, sotto una testata col nome del passo; ⌫ o Esc tornano
   all'elenco. Finché il passo è aperto il «/nome» resta nel testo; Invio
   sceglie la voce accesa del passo e la mette al suo posto. Nella galleria dei diagrammi chi scrive subito il sorgente
@@ -271,7 +282,17 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   si trovano scrivendo («/blu»). Su una riga che resta vuota il colore
   scelto aspetta la prima lettera, come Ctrl+B: si scrive già colorato, e
   se il cursore esce o si preme Esc senza scrivere non resta niente nel
-  file ([i colori](editor-note-extras.md#i-colori)).
+  file ([i colori](editor-note-extras.md#i-colori)). Il passo parte dal primo
+  colore che si può dare, mai da «Predefinito»; il colore che il testo ha già
+  è spento. Un secondo «/Colore» subito dopo, o dentro una riga già
+  colorata, apre il menu anche se il «/» segue il tag nascosto del colore, e
+  cambia quel colore invece di metterne un altro dentro. Il prototipo non ha
+  «/Colore» (lì il «/» non trova niente e Invio cerca fra i comandi): l'app
+  tiene il passo, perché dà il colore davvero e senza mouse.
+- **Link a una nota** non ha un passo: scrive `[[]]` col cursore dentro e apre
+  l'elenco delle note, come «[[» scritto a mano, che è ciò che fa il
+  prototipo. Il prototipo lascia «[[» aperto; l'app chiude la coppia come
+  chiude ogni parentesi scritta, finché la chiusura automatica è accesa.
 - **Niente trovato.** Il pannello resta aperto e lo dice («Nessun blocco per
   «qwerty».»); la sola riga, accesa, cerca fra tutti i comandi, con Invio o
   Ctrl+/. Esc lascia il testo com'è.
@@ -280,9 +301,15 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
 
 Scegliere una voce toglie il «/…» e applica il blocco come una sola modifica:
 un Annulla fa tornare il testo scritto. Un blocco di testo lo dice con un avviso («Citazione» al posto della riga
-vuota. Senza menu: >»); Data scrive «@»; Formula e Formula in riga aprono il
+vuota. Senza menu: `>`», con la scorciatoia in codice come nel prototipo); Data scrive «@»; Formula e Formula in riga aprono il
 campo a fuoco ([le formule](editor-math.md#una-formula-nuova)). «e/o», «24/09» e gli indirizzi non lo
 aprono, né dentro codice, link e formule.
+
+Esc chiude il pannello e lascia il «/…» scritto, come nel prototipo; scrivendo
+dopo, quel «/» resta testo. Un altro «/» battuto subito dopo il «/» lasciato
+(senza niente in mezzo) non scrive «//», che non aprirebbe niente: riapre il
+pannello su quel «/», e la riga resta con un «/» solo. «//» si scrive col
+pannello aperto: il secondo «/» lo chiude e resta testo.
 
 Le impostazioni, in Editor: «Menu «/» nel testo» (`editor.slash`) lo spegne;
 `editor.slash.hidden` elenca gli id delle voci nascoste; `editor.slash.sections`
@@ -331,7 +358,7 @@ nel cestino) come quella della palette.
 | Documenti di Word | link, revisione tracciata, tabella; la mini-barra di Word ([Documenti di Word](word-documents.md)) |
 | Fogli di Excel | cella, intestazione di riga o di colonna, angolo, scheda del foglio, oggetto; la mini-barra di Excel sopra il menu delle celle (su un'intestazione resta aperto solo il menu) |
 | Tela (`.canvas`) | sulla carta: modifica, apri, colore, duplica, ordine, allinea e distribuisci, inquadra, elimina; sull'arco: colore, inverti, elimina; sul vuoto: aggiungi qui (testo, file, link, gruppo) nel punto cliccato, inquadra, zoom |
-| Base (`.base`) | sulla riga o la scheda: apri la nota, copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: raggruppa per la colonna, copia la colonna; in fondo la vista, la nota nuova e il CSV |
+| Base (`.base`) | sulla riga o la scheda: apri la nota, sbircia (la nota nella sbirciata, solo nel riquadro della Base), copia il link `[[ ]]`, copia la riga; sulla cella: copia il valore, cerca questo valore, svuota la cella; sull'intestazione: raggruppa per la colonna, copia la colonna; in fondo la vista, la nota nuova e il CSV |
 | Immagini | copia l'immagine, zoom, il link `![[ ]]`, apri con un'altra app, mostra nell'esploratore |
 | PDF | copia e copia con la citazione `[[file.pdf#page=N]]` del testo scelto, copia il link alla pagina, annota, il link `![[ ]]`, apri esterno |
 | Audio e video | sul lettore il menu del sistema; attorno, il link `![[ ]]` e apri esterno |

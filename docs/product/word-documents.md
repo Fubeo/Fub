@@ -206,10 +206,10 @@ Ciò che si perderebbe non chiude per forza tutto il documento:
   il modello non si rilegge uguale, o il corpo del file non si legge blocco
   per blocco come lo legge il codec.
 
-Il chip dice anche «Sola lettura», con il perché nella lingua di chi scrive;
-il suo riquadro offre di cercare. Quando il file si riscrive tutto lo stato è
-normale, e lo dice la banda di stato, accanto alla modalità: «Si scrive», che
-apre la stessa spiegazione del chip (sul telefono è la prima voce di «…»).
+Il chip dice anche «Sola lettura», col perché, e il riquadro offre di cercare.
+In ogni stato, con dei commenti, offre «Leggi i commenti» (la loro scheda).
+Quando il file si riscrive tutto lo stato è normale, e lo dice la banda di
+stato: «Si scrive», con la spiegazione del chip (sul telefono in «…»).
 Accanto al chip, «Registra» dice che le modifiche si registrano; quando si
 scrive tutto, e il chip non c'è, lo dice la voce «Registra» della banda.
 
@@ -294,9 +294,9 @@ note, si fa da parte.
 **F6** porta il fuoco alla zona seguente della finestra, come in Office: la
 barra del documento, il foglio, l'ispettore con Commenti, Revisioni e
 Proprietà, la banda di stato, poi il pannello dei file se è aperto.
-**Maiusc+F6** fa il giro al contrario. Una zona chiusa non si conta, e in
-Lettura la barra non c'è. F6 vale anche per gli altri fogli, che sono una zona
-sola; la scorciatoia si cambia in Preferenze come le altre.
+**Maiusc+F6** fa il giro al contrario. Una zona chiusa non si conta, e in Lettura la barra
+non c'è. F6 vale anche per gli altri fogli, una zona sola; la scorciatoia si cambia in
+Preferenze. Tab resta nel testo: **Esc, poi Tab** ne esce, come nelle [note](editor-writing.md#uscire-dal-testo-con-la-tastiera).
 
 Il formato si vede prima di aprire: nell'albero, nelle schede e nel
 lanciatore un documento .docx, un OpenDocument, un foglio di calcolo e un

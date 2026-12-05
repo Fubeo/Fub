@@ -63,7 +63,7 @@ import { PrintMeasure } from "./paginate/measure";
 import { PrintPaginator, type PrintSettings, type Scheduler, type SlicedResult } from "./paginate/slices";
 import type { BlockSource } from "./paginate/slices";
 import { defaultProfile, MM, paperSize, printSettingsOf, type ExportProfile, type ProfileStore, type StoredProfile } from "./profile";
-import { coverFactsOf, type CoverFacts } from "./sections/cover-toc";
+import { coverFactsOf, typeIsNoteType, type CoverFacts, type NamesNoteType } from "./sections/cover-toc";
 import { PrintFonts, type VaultFontSource } from "./sections/fonts";
 import { displayPath, longDate } from "./sections/header-footer";
 import { SECTIONS, type ExportSection, type SectionContext } from "./sections/index";
@@ -142,6 +142,10 @@ export interface ExportSpaceOptions {
   /// richiedono all'apertura e quando la nota cambia; senza, il frontespizio
   /// ha il titolo e la data.
   readonly properties?: () => Promise<readonly { readonly key: string; readonly value: unknown }[]>;
+  /// Se il valore di `tipo` nomina un tipo di Fub (il core, `note.type.get`):
+  /// allora il frontespizio non lo mostra fra le proprietà. Senza, `tipo` si
+  /// mostra come le altre.
+  readonly namesNoteType?: NamesNoteType;
   /// Come trovare, leggere e aprire un PDF incorporato, per «tutte le pagine
   /// in coda» del Contenuto (T74); senza, il PDF esce con la sua anteprima.
   readonly pdf?: PdfPagesPorts;
@@ -822,7 +826,9 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
       return;
     }
     if (closed || asked !== propertiesAsked) return;
-    const facts = coverFactsOf(read);
+    const noteType = await typeIsNoteType(read, options.namesNoteType);
+    if (closed || asked !== propertiesAsked) return;
+    const facts = coverFactsOf(read, noteType);
     cover = { ...cover, ...facts };
     redecorate();
   }

@@ -146,8 +146,8 @@ export async function createFolder(path: string): Promise<string> {
 /// l'evento `document_renamed`, perché l'identità è il path e chi la migra deve
 /// essere un punto solo.
 ///
-/// Torna l'esito del comando, con la frase e l'annullamento, per chi offre
-/// «Annulla» accanto al gesto (lo spostamento nell'albero, UX-045).
+/// Torna l'esito del comando, con la frase, l'annullamento (UX-045) e l'effetto
+/// `fub.note.renamed` da cui [`renamedLinks`] legge i link aggiornati.
 export async function renameNote(from: string, to: string): Promise<CommandOutcome> {
   const outcome = await api.invokeCommand(COMMANDS.rename, { doc: from, to }, undefined, openVaultRoot());
   refreshDocuments();
@@ -155,6 +155,16 @@ export async function renameNote(from: string, to: string): Promise<CommandOutco
   // col nome vecchio, il comando lo dice per nome e qui non si tace.
   if (outcome.partial && outcome.notify) notify(outcome.notify, "guasto");
   return outcome;
+}
+
+/// I link aggiornati da una rinomina, dall'effetto `fub.note.renamed`; `null`
+/// senza l'effetto o senza un conto (un host che non conta lascia fuori
+/// `links`).
+export function renamedLinks(outcome: CommandOutcome): number | null {
+  const effect = outcome.effect;
+  if (effect.kind !== "custom" || effect.ns !== "fub.note.renamed") return null;
+  const links = (effect.payload as { links?: unknown } | null)?.links;
+  return typeof links === "number" && Number.isSafeInteger(links) && links >= 0 ? links : null;
 }
 
 /// Sposta più note nella stessa cartella (`note.move`, vuota: la radice) con

@@ -460,6 +460,43 @@ export class ProofClient {
     };
   }
 
+  /// Cosa sa fare il motore nella lingua di serie delle impostazioni (quella
+  /// di una nota senza `lang`): la domanda è una `check` senza segmenti, così
+  /// la lingua si risolve con la stessa regola del controllo. `null` quando il
+  /// correttore non c'è. Non dà l'avviso del dizionario mancante: chi chiede
+  /// lo stato lo mostra da sé (la pagina «Componenti»).
+  async languageSupport(): Promise<ProofLanguage | null> {
+    if (this.disposed || !this.available) return null;
+    const config = await this.loadConfig();
+    if (!config || this.disposed) return null;
+    let response;
+    try {
+      response = await this.ports.queryIndex({
+        kind: "custom",
+        ns: PROOF_NS,
+        query: {
+          op: "check",
+          version: 1,
+          language: config.language,
+          options: { ...config.options, ignore_internet: true },
+          words: [],
+          segments: [],
+        },
+      });
+    } catch (error) {
+      if (isUnserved(error)) return null;
+      throw error;
+    }
+    if (response.kind !== "custom") throw new Error("proof: risposta fuori tema");
+    const wire = wireResult(response.value);
+    return {
+      code: wire.language.code,
+      spelling: wire.language.spelling,
+      grammar: wire.language.grammar,
+      missingDictionary: wire.language.missing_dictionary ?? null,
+    };
+  }
+
   /// Aggiunge una parola al dizionario personale del vault, con il comando
   /// della feature. Torna l'avviso del comando.
   async addWord(word: string): Promise<string | null> {

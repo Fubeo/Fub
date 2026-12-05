@@ -627,9 +627,9 @@ describe("portare a schermo un punto", () => {
       const labels = entries.map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
       // L'unica eccezione al tetto di nove: il menu ⋯ di una nota porta le
       // voci del prototipo approvato (Scrittura e Questa pagina, coi nomi in
-      // testa) più export e riquadro, in quattro gruppi
+      // testa) più Rinomina, Sposta in…, export e riquadro, in quattro gruppi
       // (`docs/product/editor-menus.md`).
-      const ceiling = place === "il riquadro" ? 14 : 9;
+      const ceiling = place === "il riquadro" ? 16 : 9;
       expect(entries.length + clipboard, `${place}: ${labels.join(", ")}`).toBeLessThanOrEqual(ceiling);
       expect(groups, place).toBeLessThanOrEqual(4);
       const danger = entries.findIndex((entry) => entry.classList.contains("danger"));
@@ -873,5 +873,54 @@ describe("la modalità di ogni famiglia di superfici", () => {
     await settle();
     await choose("reading");
     expect(published()).toMatchObject({ doc: "Benvenuto.md", mode: "reading" });
+  });
+});
+
+describe("due documenti Word affiancati", () => {
+  const word = (text: string) => JSON.stringify({ format: "fub-rich", version: 1, blocks: [{ t: "para", role: { kind: "body" }, c: [{ t: "text", x: text }] }] });
+
+  /// Una battuta come la dà il browser alla pagina col fuoco: il carattere
+  /// entra nel nodo di testo della selezione, e il motore lo legge dal DOM.
+  function press(page: HTMLElement, char: string): void {
+    const text = document.createTreeWalker(page, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    page.focus();
+    window.getSelection()!.collapse(text, 0);
+    document.dispatchEvent(new Event("selectionchange"));
+    text.insertData(0, char);
+    window.getSelection()!.collapse(text, char.length);
+  }
+
+  // IMP-2806: con due .docx aperti, ciò che si scrive nel secondo deve finire
+  // nel secondo file, e il primo restare com'era.
+  it("ciò che si scrive nel secondo va nel suo file, e il primo resta com'era", async () => {
+    const host = await start({ ...VAULT, "Relazione.docx": word("relazione"), "Mail.docx": word("mail") });
+    const { openDocument } = await import("./panels/document");
+    const panes = () => [...document.querySelectorAll<HTMLElement>(".pane")];
+    const pageOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".rich-page [contenteditable=true]");
+    await openDocument("Relazione.docx");
+    await waitFor("la relazione si scrive", () => pageOf(panes()[0]!) !== null);
+    await splitRight();
+    await waitFor("il secondo riquadro si apre", () => panes().length === 2);
+    await settle();
+    panes()[1]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    await openDocument("Mail.docx");
+    await waitFor("la mail si scrive nel secondo riquadro", () => pageOf(panes()[1]!)?.textContent === "mail");
+    await settle();
+    expect(pageOf(panes()[0]!)?.textContent).toBe("relazione");
+
+    press(pageOf(panes()[1]!)!, "Q");
+    await waitFor("la battuta arriva nel file della mail", () => host.files()["Mail.docx"]?.includes("Qmail") === true);
+    await settle();
+    expect(pageOf(panes()[0]!)?.textContent).toBe("relazione");
+    expect(pageOf(panes()[1]!)?.textContent).toBe("Qmail");
+    expect(host.files()["Relazione.docx"]).toBe(word("relazione"));
+    expect(host.atGate("writeDocument").filter((w) => w.args[0] === "Relazione.docx")).toEqual([]);
+
+    // E di nuovo nel primo: ognuno il suo.
+    press(pageOf(panes()[0]!)!, "Z");
+    await waitFor("la battuta arriva nel file della relazione", () => host.files()["Relazione.docx"]?.includes("Zrelazione") === true);
+    await settle();
+    expect(host.files()["Mail.docx"]).toContain("Qmail");
+    expect(host.files()["Mail.docx"]).not.toContain("Z");
   });
 });

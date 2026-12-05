@@ -59,7 +59,7 @@ function spec(id: string, keybinding: string | null): CommandSpec {
 }
 
 describe("le voci coi tasti della persona", () => {
-  it("un comando si scrive col suo accordo, letto con displayBinding", () => {
+  it("un comando si scrive col suo accordo, come nei menu: «Ctrl O», non «Ctrl+O» (UX-023)", () => {
     const parts = resolveHints([{ command: "shell.switcher", say: "cerca o esegue" }], [entry("shell.switcher", "Mod-o")], "other");
     expect(parts).toEqual([{ keys: ["Ctrl O"], say: "cerca o esegue" }]);
     expect(resolveHints([{ command: "shell.switcher", say: "x" }], [entry("shell.switcher", "Mod-o")], "mac")[0]!.keys).toEqual(["⌘O"]);
@@ -301,6 +301,27 @@ describe("la riga nella banda", () => {
     a.changed();
     vi.advanceTimersByTime(HINTS_PAUSE_MS);
     expect(row().dataset.context).toBe("due");
+  });
+
+  // Nella foto della palette appena chiusa con Esc la riga diceva ancora i
+  // suoi tasti: era la pausa, non un difetto. Chiusa la fonte in cima, la riga
+  // aspetta (data-pending) e poi dice i tasti di chi ha di nuovo il fuoco.
+  it("chiusa la palette, dopo la pausa la riga torna ai tasti del testo", async () => {
+    mountHintsRow(life, band, end);
+    await settle();
+    const editor = openHintSource(() => ({ id: "text", items: [{ keys: ["Escape"], say: "testo" }] }));
+    editor.changed(true);
+    vi.advanceTimersByTime(HINTS_PAUSE_MS);
+    const palette = openHintSource(() => ({ id: "launcher", items: [{ keys: ["Enter"], say: "apre" }] }));
+    palette.changed(true);
+    vi.advanceTimersByTime(HINTS_PAUSE_MS);
+    expect(row().dataset.context).toBe("launcher");
+    palette.close();
+    expect(row().hasAttribute(HINTS_PENDING_ATTRIBUTE), "subito dopo la chiusura è in attesa").toBe(true);
+    vi.advanceTimersByTime(2 * HINTS_PAUSE_MS);
+    expect(row().dataset.context).toBe("text");
+    expect(text()).not.toContain("apre");
+    expect(row().hasAttribute(HINTS_PENDING_ATTRIBUTE)).toBe(false);
   });
 
   it("editor.hints spenta la toglie, riaccesa la rimette", async () => {

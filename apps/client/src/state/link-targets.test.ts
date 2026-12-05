@@ -108,6 +108,18 @@ describe("i link alle note che non ci sono", () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it("tiene il documento a cui il link porta, con la stessa domanda del tratteggio", async () => {
+    const { hub, resolve } = setup(new Set(["Mappa"]));
+    expect(hub.target("Mappa", "a.md"), "prima della risposta non si sa").toBeUndefined();
+    expect(hub.missing("Mappa", "a.md")).toBe(false);
+    expect(hub.target("Altro", "a.md")).toBeUndefined();
+    await hub.settled();
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(hub.target("Mappa", "a.md")).toBe("Mappa.md");
+    expect(hub.target("Altro", "a.md"), "l'indice ha detto che manca").toBeNull();
+    expect(hub.missing("Altro", "a.md")).toBe(true);
+  });
+
   it("senza vault non chiede niente", async () => {
     const { hub, resolve, close } = setup(new Set());
     close();

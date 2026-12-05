@@ -11,7 +11,9 @@ import { propertiesDisplay } from "../../../../properties-display";
 import { blocksMode } from "../../blocks/index";
 import type { BlocksOptions } from "../../blocks/handles";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
+import { plainText } from "../../../../../../ui/notify";
 import { parsedView } from "../../test-support";
+import { parsePropertyTypes } from "./kind";
 
 // I pezzi che arrivano con un `import()` (`ui/lazy-part.ts`) qui ci sono già,
 // come dopo il riscaldamento: i gesti si guardano col loro codice.
@@ -22,7 +24,8 @@ beforeAll(loadLazyParts);
 
 // Gli avvisi con «Annulla» (`undo-offer.ts`) passano dalla porta della shell.
 const toasts = vi.hoisted(() => ({ calls: [] as { message: string; action?: { label: string; run: () => void } }[] }));
-vi.mock("../../../../../../ui/notify", () => ({
+vi.mock("../../../../../../ui/notify", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../../../ui/notify")>()),
   notify: (message: string, _tone: string, action?: { label: string; run: () => void }) => toasts.calls.push({ message, action }),
 }));
 
@@ -46,7 +49,7 @@ function mount(doc: string, options: Partial<BlocksOptions> = {}): { view: Edito
         livePreview({ openWikilink() {}, searchTag() {} }),
         Prec.highest(liveReveal.of("mai")),
         propertiesDisplay.of("visible"),
-        blocksMode({ page: () => "Nota", notify: (message) => notices.push(message), ...options }),
+        blocksMode({ page: () => "Nota", notify: (message) => notices.push(plainText(message)), ...options }),
       ],
     }),
   });
@@ -110,6 +113,33 @@ describe("il menu della proprietà", () => {
     expect(declared).toEqual([["luogo", "date_time"]]);
     expect(notices[notices.length - 1]).toContain("in tutto il vault");
     expect(text(view)).toBe(NOTE);
+  });
+
+  it("Tipo offre Persone, con la sua figura, subito prima della Relazione; dichiarata, è spuntata", async () => {
+    const declared: [string, string][] = [];
+    const types = parsePropertyTypes(JSON.stringify({ version: 1, types: { persone: "people" } }));
+    const { view } = mount("---\npersone: \"[[Persone/Anna Bianchi]]\"\nluogo: Torino\n---\nTesto", {
+      propertyTypes: () => types,
+      setPropertyType: async (key, type) => {
+        declared.push([key, type]);
+        return null;
+      },
+    });
+    keyButton(view, "persone").click();
+    item("Tipo").click();
+    const radios = () => [...menu().querySelectorAll<HTMLElement>("[role=menuitemradio]")].map((row) => row.textContent?.trim());
+    expect(radios()).toEqual(["Testo", "Numero", "Selezione", "Stato", "Casella", "Data", "Data e ora", "Elenco", "Etichette", "Persone✓", "Relazione", "URL"]);
+    const checked = menu().querySelector<HTMLElement>("[role=menuitemradio][aria-checked=true]")!;
+    expect(checked.textContent?.trim()).toBe("Persone✓");
+    expect(checked.querySelector("use, svg")).not.toBeNull();
+    press(document.activeElement!, "Escape");
+    expect(menu()).toBeNull();
+    keyButton(view, "luogo").click();
+    item("Tipo").click();
+    item("Persone").click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(declared).toEqual([["luogo", "people"]]);
   });
 
   it("da tastiera il fuoco resta nel menu: Invio e → aprono «Tipo», ← e Backspace tornano su «Tipo»", () => {

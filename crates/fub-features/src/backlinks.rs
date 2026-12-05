@@ -420,7 +420,7 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "La menzione è cambiata: il pannello si aggiorna.",
             )
             .with(NOTE_CHANGED, "La nota è cambiata: il pannello si aggiorna.")
-            .with(EMPTY, "Nessun backlink.")
+            .with(EMPTY, "Nessun collegamento entrante.")
             .with(EMPTY_OUTGOING, "Nessun collegamento uscente.")
             .with(EMPTY_UNLINKED, "Nessuna menzione non collegata.")
             .with(FAILED, "Impossibile caricare questa sezione.")

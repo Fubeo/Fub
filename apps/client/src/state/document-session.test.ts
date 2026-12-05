@@ -37,6 +37,27 @@ describe("ownership delle DocumentSession", () => {
     });
   });
 
+  it("riassume il salvataggio di tutto ciò che è aperto con gli stati delle sessioni", async () => {
+    api.writeDocument = vi.fn(async (id: string) => {
+      if (id === "rotta.md") throw new Error("disco pieno");
+      return "rev-2";
+    });
+    const sessions = new DocumentSessionCollection(api);
+    expect(sessions.saveSummary()).toEqual({ state: "salvato", count: 0 });
+    await sessions.read("a.md");
+    await sessions.read("b.md");
+    await sessions.read("rotta.md");
+    expect(sessions.saveSummary()).toEqual({ state: "salvato", count: 3 });
+    acceptText(sessions, "a.md", "uno");
+    acceptText(sessions, "b.md", "due");
+    expect(sessions.saveSummary()).toEqual({ state: "non_salvato", count: 2 });
+    acceptText(sessions, "rotta.md", "tre");
+    await sessions.flush("rotta.md");
+    // La banda e la testata leggono lo stesso stato della sessione.
+    expect(sessions.saveState("rotta.md")).toBe("fallito");
+    expect(sessions.saveSummary()).toEqual({ state: "fallito", count: 1 });
+  });
+
   it("porta il formato autorevole alla superficie senza sostituire una bozza", async () => {
     api.readDocument = vi.fn(async (): Promise<DocumentSource> => ({
       text: "testo sul disco",

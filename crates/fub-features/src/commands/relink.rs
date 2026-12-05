@@ -160,11 +160,23 @@ pub(crate) fn rewrite_property_links(
     found: &BTreeMap<DocId, Vec<PropertyLink>>,
     moved: &[(DocId, DocId)],
 ) -> Vec<Failure> {
+    rewrite_property_links_counted(host, found, moved).1
+}
+
+/// Come [`rewrite_property_links`], e dice anche quanti link ha riscritto
+/// davvero: uno per ogni valore cambiato nelle note scritte, non quelle
+/// rimaste indietro.
+pub(crate) fn rewrite_property_links_counted(
+    host: &mut dyn HostApi,
+    found: &BTreeMap<DocId, Vec<PropertyLink>>,
+    moved: &[(DocId, DocId)],
+) -> (usize, Vec<Failure>) {
     // Una sorgente spostata anche lei (la nota stessa, una cartella intera)
     // si scrive al suo posto nuovo.
     let now: BTreeMap<&DocId, &DocId> = moved.iter().map(|(from, to)| (from, to)).collect();
     let mut per_source: BTreeMap<DocId, BTreeMap<String, String>> = BTreeMap::new();
     let mut failures = Vec::new();
+    let mut rewritten = 0;
     for (from, to) in moved {
         let Some(links) = found.get(from) else {
             continue;
@@ -187,7 +199,7 @@ pub(crate) fn rewrite_property_links(
         if failures.iter().any(|f| f.subject.as_ref() == Some(&source)) {
             continue;
         }
-        let written = (|| -> Result<(), PluginError> {
+        let written = (|| -> Result<usize, PluginError> {
             let revision = host.document_revision(&source)?;
             let text = host.read_document(&source)?;
             let edits = frontmatter_link_edits(&text, &pages);
@@ -198,15 +210,17 @@ pub(crate) fn rewrite_property_links(
                     vec![Arg::text("doc", source.as_str())],
                 )));
             }
-            let edits = edits.into_iter().map(|(_, edit)| edit).collect();
+            let edits: Vec<_> = edits.into_iter().map(|(_, edit)| edit).collect();
+            let count = edits.len();
             host.apply_edit(&source, EditRequest::new(revision, edits))?;
-            Ok(())
+            Ok(count)
         })();
-        if let Err(error) = written {
-            failures.push(Failure::of(source, error));
+        match written {
+            Ok(count) => rewritten += count,
+            Err(error) => failures.push(Failure::of(source, error)),
         }
     }
-    failures
+    (rewritten, failures)
 }
 
 /// Le note che i link raccolti toccherebbero, per il piano di una prova a

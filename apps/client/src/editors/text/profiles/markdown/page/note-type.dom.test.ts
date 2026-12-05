@@ -98,6 +98,19 @@ describe("il tipo nella testata", () => {
     expect([...view.dom.querySelectorAll(".cm-fub-page-tool")].some((tool) => tool.textContent?.includes("icona"))).toBe(false);
   });
 
+  it("«Togli» sull'icona del tipo non scrive niente e dice dove si cambia", () => {
+    const notify = vi.fn();
+    const view = mount(TYPED, { "[[Tipi/Libro]]": { state: "typed", type: LIBRO } }, { notify });
+    const before = view.state.doc.toString();
+    view.dom.querySelector<HTMLButtonElement>(".cm-fub-page-icon[data-from-type]")!.click();
+    const remove = document.querySelector<HTMLButtonElement>(".cm-fub-icon-popover .cm-fub-icon-remove")!;
+    expect(remove.disabled).toBe(false);
+    remove.click();
+    expect(view.state.doc.toString()).toBe(before);
+    expect(document.querySelector(".cm-fub-icon-popover")).toBeNull();
+    expect(notify).toHaveBeenCalledWith("L'icona viene dal tipo «Libro»: si cambia nella nota del tipo.", "info");
+  });
+
   it("l'icona del tipo scritta come nome nudo (`book`) è la figura, non la parola", () => {
     const view = mount(TYPED, { "[[Tipi/Libro]]": { state: "typed", type: { ...LIBRO, icon: "book" } } });
     const icon = view.dom.querySelector<HTMLElement>(".cm-fub-page-icon[data-from-type]");

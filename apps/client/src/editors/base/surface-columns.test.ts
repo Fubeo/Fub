@@ -23,7 +23,7 @@ const NOTES = [
   { doc: "Opere/Campo.md", properties: [{ key: "stato", value: "In prestito" }, { key: "valore", value: 800.5 }] },
 ];
 
-const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOTES = NOTES) => {
+const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOTES = NOTES, documentId = "Opere.base") => {
   let revision = 1;
   let notes = seed.map((note) => ({ ...note, properties: note.properties.map((each) => ({ ...each })) }));
   const stored = new Map<string, unknown>();
@@ -44,6 +44,9 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
       return { kind: "custom", value: {
         view: view.name, view_type: view.type, columns, column_labels: {}, required_props: [], all_properties: true,
         group: (view.keys.group as { key: string } | undefined)?.key ?? null, limit: null, map: null, create_defaults: {},
+        // La cartella che il filtro chiede (`create_folder` del core): qui la
+        // dice la vista finta.
+        ...(typeof view.keys.create_folder === "string" ? { create_folder: view.keys.create_folder } : {}),
         filters: view.keys.filters ?? "all", sort: view.keys.sort ?? [], order: view.keys.order ?? [], summaries,
         ...(view.type === "calendar" ? { date_key: view.keys.date ?? null } : {}),
       } };
@@ -55,7 +58,8 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
         `${each.key}:${each.aggregate.replace(/_/g, "")}`,
         { kind: "number", value: notes.reduce((total, note) => total + Number(note.properties.find(({ key }) => key === each.key)?.value ?? 0), 0) },
       ]));
-      return { kind: "custom", value: { summaries: sums, rows: notes.map(({ doc, properties }) => ({
+      // `not_dates` del core: quante note il filtro non ha letto come date.
+      return { kind: "custom", value: { summaries: sums, ...(view.keys.not_dates ? { not_dates: view.keys.not_dates } : {}), rows: notes.map(({ doc, properties }) => ({
         doc, values: Object.fromEntries(properties.map(({ key, value }) => [key, typeof value === "number" ? { kind: "number", value } : { kind: "text", value: String(value) }])),
       })) } };
     }
@@ -82,7 +86,7 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
     }
     return {};
   });
-  const surface = mountBaseSurface("base", { paneId: "base-colonne", documentId: "Opere.base", parent: host }, {
+  const surface = mountBaseSurface("base", { paneId: "base-colonne", documentId, parent: host }, {
     queryIndex, invokeCommand,
     viewState: async (key: string) => (stored.get(key) ?? null) as never,
     setViewState: async (key: string, value: unknown) => { if (value === null) stored.delete(key); else stored.set(key, value); },
@@ -680,10 +684,40 @@ describe("la tabella come nel prototipo", () => {
       expect(add.textContent).toBe("Nuova nota");
       expect(host.querySelector(".base-table tbody")!.lastElementChild!.classList.contains("base-add-row")).toBe(true);
       add.click();
-      await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.create", {}));
+      // La Base sta nella radice: la nota nasce lì, non nella cartella delle
+      // note nuove del vault.
+      await vi.waitFor(() => expect(invokeCommand).toHaveBeenCalledWith("note.create", { folder: "" }));
       surface.setReadOnly!(true);
       await vi.waitFor(() => expect(host.querySelector(".base-add-row")).toBeNull());
     } finally { done(); }
+  });
+
+  // IMP-511: un filtro su una data con valori che non sono date mostrava meno
+  // righe senza dire perché.
+  it("la riga di stato dice quante note hanno un valore che non è una data", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato"], not_dates: { Scadenza: 3, stato: 1 } } }]);
+    try {
+      await ready(host);
+      const status = host.querySelector(".base-status")!.textContent!;
+      expect(status).toContain("3 note hanno in «Scadenza» un valore che non è una data");
+      expect(status).toContain("una nota ha in «stato» un valore che non è una data");
+    } finally { done(); }
+  });
+
+  // IMP-717: «Nuova» creava «Senza titolo.md» nella radice del vault.
+  it("«Nuova» crea la nota nella cartella della Base, o in quella che il filtro chiede", async () => {
+    const inFolder = mount([{ name: "Tabella", type: "table", keys: { order: ["stato"] } }], {}, NOTES, "Pagina iniziale/Funzionalità.base");
+    try {
+      await ready(inFolder.host);
+      inFolder.host.querySelector<HTMLButtonElement>(".base-table tbody .base-add-row-button")!.click();
+      await vi.waitFor(() => expect(inFolder.invokeCommand).toHaveBeenCalledWith("note.create", { folder: "Pagina iniziale" }));
+    } finally { inFolder.done(); }
+    const filtered = mount([{ name: "Tabella", type: "table", keys: { order: ["stato"], create_folder: "Opere" } }]);
+    try {
+      await ready(filtered.host);
+      filtered.host.querySelector<HTMLButtonElement>(".base-table tbody .base-add-row-button")!.click();
+      await vi.waitFor(() => expect(filtered.invokeCommand).toHaveBeenCalledWith("note.create", { folder: "Opere" }));
+    } finally { filtered.done(); }
   });
 });
 

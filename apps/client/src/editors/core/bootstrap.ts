@@ -1,4 +1,5 @@
 import { mountMarkdownSurface, type EditorSlashHost, type PageIcons, type SystemTarget } from "../text/profiles/markdown/surface";
+import type { PageRenameAnswer } from "../text/profiles/markdown/page/header";
 import type { TransclusionDeps } from "../text/profiles/markdown/transclusion";
 import type { LiveCardKit, LiveCardsPort } from "../text/profiles/markdown/live-cards";
 import type { CellValuePort, CellValueReader } from "../text/profiles/markdown/cell-value";
@@ -18,12 +19,12 @@ import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
 import type { GridMenuHost } from "../grid/menu";
 import type { GridPalette } from "../grid/palette/commands";
 import type { GridActiveCellSource } from "../grid/compact";
-import { onLanguage, resolvedLanguage, t, type Key } from "../../i18n/strings";
+import { onLanguage, t, type Key } from "../../i18n/strings";
 import { onEvent } from "../../state/kernel";
 import { noteFactsSource } from "../../state/note-facts";
 import { notify } from "../../ui/notify";
 import { revealSidePanel } from "../../ui/side-panels";
-import { PROOF_NS, type ProofPorts } from "./proof-ports";
+import { proofPorts } from "./proof-host";
 import { currentTheme } from "../../theme/theme";
 import { BASE_OWNER, BASE_PROFILE, BASE_FORMAT } from "../base/ids";
 import type { BaseDocumentWrites } from "../base/data";
@@ -135,9 +136,10 @@ export interface SurfaceBootstrapOptions extends SurfaceCallbacks {
   /// Apre le impostazioni sul gruppo della riga `key` (la scheda di un file
   /// Craft, per il consenso e il peso massimo).
   readonly onOpenSettings?: (key: string) => void;
-  /// Rinomina una pagina dal titolo della testata dei Blocchi: `null` se è
-  /// andata, altrimenti la frase che dice perché no.
-  readonly onRenamePage?: (doc: string, name: string) => Promise<string | null>;
+  /// Rinomina una pagina dal titolo della testata dei Blocchi: `null` (o
+  /// quanti link ha aggiornato) se è andata, altrimenti la frase che dice
+  /// perché no.
+  readonly onRenamePage?: (doc: string, name: string) => Promise<PageRenameAnswer>;
   /// «Nuova sottopagina» dalla testata dei Blocchi.
   readonly onNewSubpage?: (doc: string, name: string) => Promise<string | null>;
   /// «Sposta in…» dal menu del blocco e sulle note del cassetto (T32).
@@ -237,43 +239,6 @@ export interface CanvasCardPorts {
   /// La porta per scrivere dentro le schede (T40): l'editor vero del file,
   /// sulla stessa sessione di un riquadro. Senza, le schede restano in lettura.
   readonly editors?: CardEditorPort;
-}
-
-/// Le porte del correttore legate al vault in cui la superficie nasce: le
-/// impostazioni e il dizionario personale sono di quel vault.
-function proofPorts(vault: string | null | undefined): ProofPorts {
-  return {
-    queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
-    invokeCommand: (command, args) => api.invokeCommand(command, args, undefined, ...vaultArg(vault)),
-    settings: async () => {
-      const response = await api.queryIndex({ kind: "settings", plugin: PROOF_NS }, ...vaultArg(vault));
-      return response.kind === "settings" ? response.value : [];
-    },
-    interfaceLanguage: resolvedLanguage,
-    watch: (changed) => {
-      const stops = [
-        onEvent("setting_changed", ({ key }) => {
-          if (key.startsWith("proof.") || key === "locale.language") changed();
-        }),
-        onEvent("vault_opened", changed),
-        onLanguage(changed),
-      ];
-      return () => stops.forEach((stop) => stop());
-    },
-    missingDictionary: (dictionary, language) => notify(t("proof.missing_dictionary", { language: languageName(language), dictionary }), "info"),
-  };
-}
-
-/// Il nome di una lingua nella lingua dell'interfaccia, come un valore che
-/// comincia con la maiuscola: `it` → «Italiano».
-function languageName(code: string): string {
-  let name = code;
-  try {
-    name = new Intl.DisplayNames([resolvedLanguage()], { type: "language" }).of(code) ?? code;
-  } catch {
-    // Un codice che `Intl` non conosce resta il codice.
-  }
-  return name.charAt(0).toLocaleUpperCase(resolvedLanguage()) + name.slice(1);
 }
 
 const PLAIN_TEXT_MODES = [
@@ -785,14 +750,16 @@ export function createDocumentSurfaceRegistry(
 ): DocumentSurfaceRegistry {
   const registry = new DocumentSurfaceRegistry();
   // La riga dei dati sotto il titolo delle note: la lettura (indice e
-  // anagrafe) la fa la shell, e l'editor la riceve; «3 collegamenti» apre la
-  // scheda Collegamenti dell'ispettore, come «Mostra le note che lo usano».
-  // L'ispettore (`ui/views.ts`) si carica al primo clic: al montaggio del
-  // modulo cerca il suo posto nella pagina, che qui non è detto ci sia.
-  const noteFacts = noteFactsSource(() => {
+  // anagrafe) la fa la shell, e l'editor la riceve; ogni parte apre la sua
+  // scheda dell'ispettore («3 collegamenti» come «Mostra le note che lo
+  // usano»). L'ispettore (`ui/views.ts`) si carica al primo clic: al
+  // montaggio del modulo cerca il suo posto nella pagina, che qui non è
+  // detto ci sia. Una scheda spenta fra le funzioni lo dice.
+  const noteFacts = noteFactsSource((panel) => {
     revealSidePanel("inspector");
     void import("../../ui/views").then(({ selectInspectorTab }) => {
-      if (!selectInspectorTab("backlinks")) notify(t("explorer.used_by_missing"), "info");
+      if (selectInspectorTab(panel)) return;
+      notify(t(panel === "backlinks" ? "explorer.used_by_missing" : panel === "history" ? "note_facts.history_missing" : "note_facts.comments_missing"), "info");
     }, () => {});
   });
   registry.register({
@@ -910,6 +877,8 @@ export function createDocumentSurfaceRegistry(
               viewState: api.viewState,
               setViewState: api.setViewState,
               onOpenDocument: options.onOpenDocument,
+              // «Sbircia» su una riga: la nota col suo percorso nel vault.
+              ...(options.onPeekLink ? { onPeekDocument: (doc: string) => options.onPeekLink!({ kind: "path", path: `/${doc}` }, context.documentId) } : {}),
               // La revisione del `.base` aperto, per i gesti della barra (CAS).
               revision: () => options.documentBase?.(context.documentId) ?? context.revision ?? null,
               documentWrites: options.documentWrites,
@@ -1116,7 +1085,7 @@ function mountGrid(
     engine.setPaper(adaptedPaper(context.parent));
     // I comandi del catalogo nella tavolozza arrivano allo stesso modo.
     let palette: GridPalette | null = null;
-    if (compact) compactKit.guardCompactKeys(context.parent, () => engine.editMode(), compactLife);
+    if (compact) compactKit.guardCompactKeys(context.parent, engine, compactLife);
     // La cella attiva: dati per chi ospita la scheda, e il modo di portare il
     // foglio aperto su una cella (T53: il clic su un valore nel testo).
     activeCell = compactKit.activeCellSource(engine, context.parent, compactLife);

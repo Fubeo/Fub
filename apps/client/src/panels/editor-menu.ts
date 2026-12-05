@@ -10,7 +10,7 @@
 // - le voci del posto, nei gruppi che la superficie dice;
 // - «Formato ▸», «Trasforma in ▸», «Inserisci ▸» dove la superficie li
 //   offre, e «Formato» soltanto dove non c'è la mini-barra;
-// - «Dai plugin ▸», dopo le voci di Fub;
+// - «Dai componenti ▸», dopo le voci di Fub;
 // - in fondo, in rosso, ciò che cancella.
 //
 // Tutto il resto — i comandi del vault, Cerca nel documento, Seleziona tutto,

@@ -3,8 +3,9 @@
 > **Ambito:** il contratto fra la lavagna e chi mostra il contenuto di una
 > scheda di file: le specie, le misure con cui nascono, i due modi di una
 > scheda, le regole che scelgono le schede vive e le immagini ferme.
-> **Fonti autorevoli:** `apps/client/src/editors/core/cards/contract.ts` e le
-> prove in `apps/client/src/editors/core/cards/contract.test.ts`; per le
+> **Fonti autorevoli:** `apps/client/src/editors/core/cards/contract.ts` (la
+> specie sta in `editors/core/card-kind.ts`, che il contratto riesporta: la
+> nota la legge già all'avvio) e le prove in `cards/contract.test.ts`; per le
 > misure di nascita e la griglia, `crates/fub-canvas-core/src/layout.rs`; per
 > l'ordine dei file lasciati cadere, `editors/canvas/drop-layout.ts`; per le estensioni,
 > `apps/client/src/ui/format-kind.ts` e `apps/client/src/editors/media/media-types.ts`.
@@ -539,8 +540,7 @@ la superficie dà `EditorSurface.activeCell` (`SurfaceActiveCellSource` in
 selezione, la cartella o la modalità sono cambiate), la porta li passa come
 `CardEditor.context()`/`onContext`, la scheda come `CardWriting.context`, e
 la tela li mostra nella riga delle opzioni (`[data-option="formula"]`) e
-nella banda (`voti.xlsx · B4`). Nella scheda la barra della formula della
-griglia non si vede.
+nella banda (`voti.xlsx · B4`): nella scheda la barra della formula sparisce.
 
 Un foglio di sola lettura non si scrive: la scheda resta attiva per scorrere
 e copiare, e la riga del titolo e una notifica dicono perché. Una scrittura

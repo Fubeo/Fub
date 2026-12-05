@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   writes: [] as [string, unknown][],
   fail: false,
-  notes: [] as [string, string][],
+  notes: [] as [unknown, string][],
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -21,8 +21,9 @@ vi.mock("../host/ipc", () => ({
   },
 }));
 vi.mock("../host/query", () => ({ settings: async () => [] }));
-vi.mock("../ui/notify", () => ({
-  notify: (message: string, tone: string) => world.notes.push([message, tone]),
+vi.mock("../ui/notify", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/notify")>()),
+  notify: (message: unknown, tone: string) => world.notes.push([message, tone]),
 }));
 
 import type { EditorActionState, SurfaceEditorActions } from "../editors/core/editor-actions";
@@ -30,6 +31,7 @@ import { t } from "../i18n/strings";
 import { HINTS_SETTING } from "../shells/scrittoio/frame/hints-row";
 import { EDITOR_TYPEWRITER_KEY } from "../editors/text/engine";
 import { HINTS_KEY, rememberBlocks, TYPEWRITER_KEY } from "../state/editor-blocks";
+import { displayBinding } from "../ui/commands";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
 import { notePaneItems, type NotePaneMenu } from "./pane-menu";
 
@@ -62,6 +64,8 @@ function menu(over: Partial<NotePaneMenu> = {}): NotePaneMenu {
   return {
     actions: pageActions([]),
     focus: { label: t("pane.menu.focus"), run: () => {} },
+    rename: () => {},
+    move: () => {},
     copyLink: () => {},
     exportPdf: () => {},
     exportOther: { formats: ["HTML"], run: () => {} },
@@ -106,6 +110,8 @@ describe("il menu ⋯ di una nota", () => {
       t("pane.menu.font"),
       t("pane.menu.focus"),
       t("pane.menu.typewriter"),
+      t("pane.menu.rename"),
+      t("pane.menu.move"),
       t("pane.menu.copy_link"),
       t("pane.export_pdf"),
       t("pane.menu.export_more"),
@@ -116,7 +122,31 @@ describe("il menu ⋯ di una nota", () => {
     expect(labels(items[items.length - 1]!.items as MenuItem[])).toEqual([t("pane.menu.split_right"), t("pane.menu.close_pane")]);
     // Quattro gruppi: Scrittura e Questa pagina col nome, poi due righe.
     expect(items.filter((item) => item.heading).map((item) => item.group)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
-    expect(items.filter((item) => item.separator).map((item) => item.label)).toEqual([t("pane.menu.copy_link"), t("pane.menu.head")]);
+    expect(items.filter((item) => item.separator).map((item) => item.label)).toEqual([t("pane.menu.rename"), t("pane.menu.head")]);
+  });
+
+  it("offre «Rinomina» e «Sposta in…», con la forma delle altre voci, e le manda alle strade che ci sono (UX-2802)", () => {
+    const rename = vi.fn();
+    const move = vi.fn();
+    open(notePaneItems(menu({ rename, move })));
+    const renameRow = button(t("pane.menu.rename"));
+    const moveRow = button(t("pane.menu.move"));
+    expect(renameRow).toBeDefined();
+    expect(moveRow).toBeDefined();
+    // La forma delle voci accanto: un'icona (le stesse del lanciatore) e
+    // l'etichetta; «Rinomina» dice dove si scrive il nome.
+    const copyRow = button(t("pane.menu.copy_link"));
+    expect(renameRow.querySelector("svg")?.dataset.icon).toBe("pen");
+    expect(moveRow.querySelector("svg")?.dataset.icon).toBe("folder");
+    expect(copyRow.querySelector("svg")).not.toBeNull();
+    expect(renameRow.textContent).toContain(t("pane.menu.rename.desc"));
+    renameRow.click();
+    expect(rename).toHaveBeenCalledOnce();
+    open(notePaneItems(menu({ rename, move })));
+    button(t("pane.menu.move")).click();
+    expect(move).toHaveBeenCalledOnce();
+    // Una cornice senza titolo da rinominare non ha la voce.
+    expect(labels(notePaneItems(menu({ rename: null, move: null })))).not.toContain(t("pane.menu.rename"));
   });
 
   it("dà un PDF solo: «Esporta in PDF…» apre lo spazio, «Esporta…» dice gli altri formati (UX-210)", () => {
@@ -151,6 +181,20 @@ describe("il menu ⋯ di una nota", () => {
     // Una voce senza casella chiude il menu, come sempre.
     button(t("pane.menu.copy_link")).click();
     expect(menuEl()).toBeNull();
+  });
+
+  it("«Blocchi» va per la strada del comando: parte dalla preferenza vera, anche se è cambiata col menu aperto", async () => {
+    open(notePaneItems(menu()));
+    const blocks = button(t("pane.menu.blocks"));
+    expect(blocks.getAttribute("aria-checked")).toBe("true");
+    // Il comando (o la scorciatoia) spegne i blocchi mentre il menu è aperto.
+    rememberBlocks([{ spec: { key: "editor.blocks" }, value: false } as never]);
+    blocks.click();
+    await settle();
+    // Il clic li riaccende, come farebbe il comando: non li spegne una
+    // seconda volta partendo da ciò che il menu aveva letto all'apertura.
+    expect(world.writes).toEqual([["editor.blocks", true]]);
+    expect(world.notes).toEqual([[t("pane.menu.blocks.turned_on", { chord: displayBinding("Mod-a") }), "info"]]);
   });
 
   it("il sottomenu della barra e quello del clic scrivono le loro chiavi, e dicono la scelta in vigore", async () => {
@@ -226,7 +270,7 @@ describe("il menu ⋯ di una nota", () => {
     wide.run!();
     fonts[1]!.run!();
     expect(actions.runs).toEqual(["markdown.page.wide", "markdown.page.font.serif"]);
-    expect(world.notes).toEqual([[t("pane.menu.font.written", { font: "serif" }), "info"]]);
+    expect(world.notes).toEqual([[["Scritto: ", { code: "cssclasses: [serif]" }, ". Vale solo per questa nota."], "info"]]);
   });
 
   it("dove la nota non si riscrive, le due voci della pagina non ci sono", () => {

@@ -119,8 +119,10 @@ pub mod outline;
 pub mod pdf_export;
 #[cfg(feature = "proof")]
 pub mod proof;
+// I nomi dei tipi di proprietà, una tavola sola per il core e per la shell.
 #[cfg(feature = "properties")]
 pub mod properties;
+pub mod property_kinds;
 #[cfg(feature = "queries")]
 pub mod queries;
 #[cfg(feature = "search")]

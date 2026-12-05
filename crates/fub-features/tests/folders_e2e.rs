@@ -687,6 +687,48 @@ fn a_subpage_turns_the_note_into_its_folder_page_and_undoes() {
     assert_eq!(readers(&ws, "Viaggio.md"), ["Diario.md"]);
 }
 
+/// Il piano di «Nuova sottopagina» dice che cosa diventa che cosa (UX-711):
+/// la nota che va nella pagina della sua cartella, con la freccia, e la nota
+/// che nasce; e non tocca il disco.
+#[test]
+fn a_subpage_plan_says_what_becomes_what() {
+    let vault = Vault::with(&[
+        ("Viaggio.md", "# Viaggio\n"),
+        ("Casa/_index.md", "# Casa\n"),
+    ]);
+    let mut ws = vault.open();
+    let summary = |ws: &mut Workspace, doc: &str| {
+        let outcome = ws
+            .invoke_command(
+                NOTES_SUBPAGE,
+                serde_json::json!({ "doc": doc, "name": "Tappe" }),
+                InvokeMode::DryRun,
+                Actor::User,
+            )
+            .expect("il piano");
+        let CommandEffect::Plan(plan) = outcome.effect else {
+            panic!("un piano: {outcome:?}");
+        };
+        (
+            plan.summary.as_literal().expect("tradotto").to_owned(),
+            plan.docs,
+        )
+    };
+    let (moved, docs) = summary(&mut ws, "Viaggio.md");
+    assert_eq!(
+        moved,
+        "«Viaggio.md» → «Viaggio/_index.md»: la nota diventa la pagina della sua cartella\nNuova nota: «Viaggio/Tappe.md»"
+    );
+    assert_eq!(
+        docs,
+        ["Viaggio.md", "Viaggio/_index.md", "Viaggio/Tappe.md"].map(DocId::new)
+    );
+    let (created, _) = summary(&mut ws, "Casa/_index.md");
+    assert_eq!(created, "Crea «Casa/Tappe.md»");
+    assert!(vault.on_disk("Viaggio.md"));
+    assert!(!vault.on_disk("Viaggio/_index.md"));
+}
+
 /// Su una pagina di cartella la sottopagina nasce accanto e basta; in una
 /// cartella che c'è già senza pagina, la nota ci entra e le voci restano.
 #[test]

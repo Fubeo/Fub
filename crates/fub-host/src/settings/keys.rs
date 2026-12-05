@@ -151,6 +151,9 @@ pub const EDITOR_LINE_WRAP: &str = "editor.line-wrap";
 pub const EDITOR_CLOSE_BRACKETS: &str = "editor.close-brackets";
 pub const EDITOR_FOLD_GUTTER: &str = "editor.fold-gutter";
 pub const EDITOR_SMART_LISTS: &str = "editor.smart-lists";
+/// Tab e Maiusc+Tab nel testo di una nota o di un documento spostano il fuoco
+/// invece di rientrare. Di serie spento: Tab rientra, ed Esc poi Tab esce.
+pub const EDITOR_TAB_FOCUS: &str = "editor.tab-focus";
 pub const EDITOR_PASTE_HTML: &str = "editor.paste-html";
 pub const EDITOR_INDENT_GUIDES: &str = "editor.indent-guides";
 /// Il cursore dell'editor lampeggia. Di serie sta fermo.

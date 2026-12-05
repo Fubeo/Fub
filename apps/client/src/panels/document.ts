@@ -72,6 +72,8 @@ import { createSelectionBubble, type SelectionBubble } from "./selection-bubble"
 import { bubbleWanted, miniBarMode, mountMiniBar } from "./mini-bar";
 import { openEditorMenu, type EditorMenuHost } from "./editor-menu";
 import { notePaneItems } from "./pane-menu";
+import { pickMoveFolders } from "./explorer-rows";
+import { openTitleRename, titleRenameOffered } from "../state/title-rename";
 import { createStandingChip, type StandingChip } from "./standing";
 import { activeShell, platformSupports } from "../platform/capabilities";
 import { writeClipboardText } from "../platform/clipboard";
@@ -1437,6 +1439,13 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
       hint: chord("shell.focus.toggle"),
       run: () => runCommand("shell.focus.toggle"),
     } : null,
+    // Rinomina e Sposta sono le strade che ci sono già: il campo del titolo
+    // (doppio clic, F2) e il selettore delle cartelle dell'albero (UX-2802).
+    rename: titleRenameOffered() ? () => {
+      focusPane(r.id);
+      if (!openTitleRename(r.id)) notify(t("pane.menu.rename_unavailable"), "info");
+    } : null,
+    move: () => void pickMoveFolders([doc]),
     copyLink: () => void copyNoteLinks([doc]),
     exportPdf: surface?.printable ? () => void presentExport(r, doc) : null,
     exportOther: offeredExports(r).length > 0 ? { formats: offeredExports(r).map((format) => format.label()), run: chooseOther } : null,

@@ -46,6 +46,11 @@ describe("mentionContext", () => {
     expect(mentionContext("@Mario ")).toBeNull();
     expect(mentionContext("@ ")).toBeNull();
   });
+
+  it("tiene la / delle date di cifre, come il prototipo («@20/3»)", () => {
+    expect(mentionContext("entro @20/3")).toEqual({ from: 6, query: "20/3" });
+    expect(mentionContext("@20/3/2027")).toEqual({ from: 0, query: "20/3/2027" });
+  });
 });
 
 describe("personName", () => {
@@ -114,12 +119,27 @@ describe("dateCompletions", () => {
     expect(options.map((each) => each.apply)).toContain("📅 2026-10-30");
   });
 
-  it("la sorgente mette le date prima delle persone, e il compito lo dice la riga", async () => {
+  it("la sorgente mette le persone, poi le date, poi «Nuova persona», come il prototipo; il compito lo dice la riga", async () => {
     const result = (await mentionSource({ people: people([]), dates })(ctxAt("- [ ] chiamare @domani"))) as CompletionResult;
     expect(result.options.map((each) => each.apply).filter((apply) => typeof apply === "string")).toEqual([
       expect.stringMatching(/^\[\[Daily\/2026-10-30\|/),
       "📅 2026-10-30",
     ]);
     expect(String(result.options[2]!.displayLabel)).toContain("domani");
+    const named = (await mentionSource({ people: people(["Persone/Anna Bianchi.md"]), dates })(ctxAt("@an"))) as CompletionResult;
+    const sections = named.options.map((each) => each.section as { name: string; rank: number });
+    expect(named.options[0]).toMatchObject({ apply: "[[Persone/Anna Bianchi|Anna Bianchi]]" });
+    expect(sections.map((each) => each.rank)).toEqual([...sections.map((each) => each.rank)].sort((a, b) => a - b));
+    expect(sections[0]!.rank).toBeLessThan(sections[sections.length - 1]!.rank);
+    expect(String(named.options[named.options.length - 1]!.displayLabel)).toContain("an");
+  });
+
+  it("«@20/3» propone il 20 marzo di quest'anno e quello che viene, e non tocca il testo prima della @", async () => {
+    const result = (await mentionSource({ dates })(ctxAt("entro @20/3"))) as CompletionResult;
+    expect(result.from).toBe(6);
+    expect(result.options.map((each) => each.apply)).toEqual([
+      expect.stringMatching(/^\[\[Daily\/2026-03-20\|/),
+      expect.stringMatching(/^\[\[Daily\/2027-03-20\|/),
+    ]);
   });
 });

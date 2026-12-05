@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **2613 hook**, **7 stati** (1248 assegnazioni su 372 componenti) e lascia ridichiarare alla persona **196 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **2622 hook**, **7 stati** (1251 assegnazioni su 373 componenti) e lascia ridichiarare alla persona **196 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **73 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,9 +10,9 @@ Dichiara anche **73 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2024 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2030 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (169 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
-- **contenuto** (420 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
+- **contenuto** (423 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
 Una regola sul contenuto vale quando il tema lo veste: si scrive sotto `.look-tema`, come `.look-tema .rich-heading`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 614 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 615 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right backlinks backup base-board base-cards
@@ -105,9 +105,9 @@ export-open export-pick export-print eye flag fmt-alarm fmt-base fmt-bold fmt-bu
 fmt-chevron-down fmt-clear fmt-code fmt-codeblock fmt-color fmt-columns fmt-comment fmt-cover
 fmt-date fmt-details fmt-diagram fmt-embed fmt-expand fmt-footnote fmt-h1 fmt-h2 fmt-h3 fmt-h4
 fmt-h5 fmt-h6 fmt-hide fmt-highlight fmt-icon fmt-image fmt-indent fmt-italic fmt-link fmt-math
-fmt-mathblock fmt-more fmt-numbers fmt-open fmt-outdent fmt-person fmt-plus fmt-property fmt-quick
-fmt-quote fmt-redo fmt-rule fmt-sort fmt-star fmt-strike fmt-subscript fmt-superscript fmt-table
-fmt-tasks fmt-text fmt-toc fmt-underline fmt-undo fmt-webpage fmt-wikilink focus footnote
+fmt-mathblock fmt-more fmt-numbers fmt-open fmt-outdent fmt-palette fmt-person fmt-plus fmt-property
+fmt-quick fmt-quote fmt-redo fmt-rule fmt-sort fmt-star fmt-strike fmt-subscript fmt-superscript
+fmt-table fmt-tasks fmt-text fmt-toc fmt-underline fmt-undo fmt-webpage fmt-wikilink focus footnote
 format-drawing format-odt format-photo format-sheet format-word gr-accounting gr-align-bottom
 gr-align-center gr-align-left gr-align-middle gr-align-right gr-align-top gr-arrow-down
 gr-arrow-left gr-arrow-right gr-arrow-up gr-border-all gr-border-bottom gr-border-double

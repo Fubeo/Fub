@@ -12,6 +12,7 @@ import { createList, openPopover, type PopoverHandle } from "../../../../../../k
 import { resolvedLanguage } from "../../../../../../i18n/strings";
 import { iconEl } from "../../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../../ui/lifetime";
+import { withCode } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
 import { parseDateInput, saidDay } from "../../dates";
 
@@ -23,6 +24,8 @@ import { liveStrings } from "../../strings";
 import { freeColor, KIND_ICONS, linkName, linkTo, OPTION_GROUPS, optionsOf, parseNumber, targetOf, validDate, type OptionGroup, type PropertyOption, type RelationTarget, type RowKind } from "./kind";
 import { entryStamp, longDate, optionElement, personElement, relationItems, type PropertyRowHost, type RelationNote, type WriteOutcome } from "./values";
 import { errorText } from "../../../../../../host/errors";
+import { pageName } from "../../../../../../rules/mirrored";
+import { pathWithoutExtension } from "../../kinds";
 import { composingKey } from "../../../../../../kit/ime";
 
 /// Un editor aperto su una chiave: l'impronta che porta alla scrittura.
@@ -416,7 +419,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     if (outcome === "written") {
       host.notify?.(value === ""
         ? liveStrings.t("page.properties.date.cleared", { key: entry.key })
-        : liveStrings.t("page.properties.date.written", { key: entry.key, value }), "info");
+        : withCode((m) => liveStrings.t("page.properties.date.written", m), { line: `${entry.key}: ${value}` }), "info");
     }
     if (withTime && date !== "" && declared === "date") void promote();
   };
@@ -634,13 +637,23 @@ interface PersonOption {
   readonly add: boolean;
 }
 
+/// Una persona che la ricerca trova: la ricerca dà i documenti
+/// (`Persone/Anna Bianchi.md`, la stessa sorgente di «@»), il valore scrive il
+/// link per percorso senza estensione (`[[Persone/Anna Bianchi]]`), come il
+/// prototipo, e la riga mostra il nome. Un nome senza `.md` resta com'è.
+export function foundPerson(found: string): { name: string; link: string } {
+  if (!/\.md$/i.test(found)) return { name: found.trim(), link: linkTo(found) };
+  return { name: pageName(found), link: `[[${pathWithoutExtension(found)}]]` };
+}
+
 /// Persone: un elenco di link a note. La ricerca propone le persone (la
 /// cartella delle persone, o le note); un clic, Invio o Spazio ne mette una
-/// o la toglie, e il valore resta un elenco di link `[[Nome]]`.
+/// o la toglie, e il valore resta un elenco di link `[[Persone/Nome]]`. Un
+/// link solo scritto a mano è una persona già scelta.
 export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement, host: PropertyRowHost, life: Lifetime): PopoverHandle {
   const state = session(entry, host);
   const own = openLifetime();
-  const read = (current: PropertyEntry | undefined): string[] => [...(current?.items ?? [])];
+  const read = (current: PropertyEntry | undefined): string[] => relationItems(current);
   let chosen = read(host.current(entry.key) ?? entry);
   let found: string[] = [];
   let query = "";
@@ -670,16 +683,25 @@ export function openPeopleEditor(entry: PropertyEntry, anchor: HTMLButtonElement
   empty.className = "cm-fub-page-empty";
   empty.textContent = liveStrings.t("page.properties.people.none");
   const note = noteElement();
-  body.append(search, list, empty, note);
+  // Il piede del prototipo (`foot` del menu delle persone): dove stanno le
+  // persone e che cosa resta nel file. La cartella è quella delle impostazioni.
+  const foot = document.createElement("p");
+  foot.className = "cm-fub-prop-foot";
+  const where = host.peopleFolder?.() ?? "";
+  foot.textContent = where
+    ? liveStrings.t("page.properties.people.foot.folder", { folder: where })
+    : liveStrings.t("page.properties.people.foot.any");
+  body.append(search, list, empty, note, foot);
 
   const options = (): PersonOption[] => {
     const names = new Set(chosen.map((link) => linkName(link).toLocaleLowerCase()));
     const wanted = query.trim().toLocaleLowerCase();
     const mine = chosen.filter((link) => wanted === "" || linkName(link).toLocaleLowerCase().includes(wanted))
       .map((link): PersonOption => ({ id: `c:${link}`, name: linkName(link), link, chosen: true, add: false }));
-    const others = found.filter((name) => !names.has(name.toLocaleLowerCase()))
-      .map((name): PersonOption => ({ id: `f:${name}`, name, link: linkTo(name), chosen: false, add: false }));
-    const exact = query.trim() !== "" && (names.has(wanted) || found.some((name) => name.toLocaleLowerCase() === wanted));
+    const people = found.map(foundPerson);
+    const others = people.filter((person) => !names.has(person.name.toLocaleLowerCase()))
+      .map((person): PersonOption => ({ id: `f:${person.link}`, name: person.name, link: person.link, chosen: false, add: false }));
+    const exact = query.trim() !== "" && (names.has(wanted) || people.some((person) => person.name.toLocaleLowerCase() === wanted));
     const add: PersonOption[] = query.trim() !== "" && !exact && !/[[\]|#]/.test(query)
       ? [{ id: `a:${query.trim()}`, name: query.trim(), link: linkTo(query.trim()), chosen: false, add: true }]
       : [];
@@ -1131,7 +1153,7 @@ export function openOptionsEditor(entry: PropertyEntry, kind: "select" | "status
       return;
     }
     popover.close();
-    if (outcome === "written") host.notify?.(liveStrings.t("page.properties.options.written", { key: entry.key, value: name }), "info");
+    if (outcome === "written") host.notify?.(withCode((m) => liveStrings.t("page.properties.options.written", m), { line: `${entry.key}: ${name}` }), "info");
   }
 
   /// Crea l'opzione nel registro, poi la scrive. Un rifiuto del registro si

@@ -19,7 +19,9 @@
 //! ```
 //!
 //! Una nota dice il suo tipo con `tipo: "[[Tipi/Libro]]"`, un link vero; un
-//! testo semplice (`tipo: Libro`) si legge lo stesso. Il tipo non possiede il
+//! testo semplice (`tipo: Libro`) si legge lo stesso. Un valore che non porta
+//! a nessun tipo e non nomina la cartella dei tipi (`tipo: cliente`) è una
+//! proprietà della persona, non un tipo perso. Il tipo non possiede il
 //! registro dei tipi di proprietà (`properties.types`), che resta uno per
 //! vault: dove i due dicono cose diverse vale il registro, e
 //! [`TypeProperty::conflict`] lo dice.
@@ -178,7 +180,9 @@ impl TypeProperty {
     pub(crate) fn empty_value(&self, registry: &PropertyTypes) -> serde_json::Value {
         match self.effective(registry) {
             Some(PropertyType::Checkbox) => serde_json::Value::Bool(false),
-            Some(PropertyType::List | PropertyType::Tags) => serde_json::json!([]),
+            Some(PropertyType::List | PropertyType::Tags | PropertyType::People) => {
+                serde_json::json!([])
+            }
             _ => serde_json::Value::Null,
         }
     }
@@ -231,7 +235,7 @@ impl Unreadable {
 }
 
 /// Che cosa vuol dire la parola di un tipo di proprietà, in italiano o con
-/// l'id del registro. Una parola che Fub non conosce (`persone`) resta
+/// l'id del registro. Una parola che Fub non conosce (`relazione`) resta
 /// scritta nel tipo e non dà un tipo: decide il registro, o nessuno.
 pub(crate) fn property_kind(word: &str) -> Option<PropertyType> {
     // Le parole sono ASCII: la corsia ASCII dà la stessa risposta della
@@ -248,6 +252,7 @@ pub(crate) fn property_kind(word: &str) -> Option<PropertyType> {
         "select" | "selezione" => PropertyType::Select,
         "status" | "stato" => PropertyType::Status,
         "url" | "indirizzo" => PropertyType::Url,
+        "people" | "persone" => PropertyType::People,
         _ => return None,
     })
 }
@@ -410,31 +415,6 @@ fn wanted_of_text(text: &str) -> Option<String> {
     non_empty(text)
 }
 
-/// Vero se il valore di `tipo` è scritto come un link (`"[[Tipi/Libro]]"`, un
-/// link del frontmatter, o un elenco che ne contiene uno): chi lo scrive
-/// vuole un tipo, e un tipo che non c'è va detto. Un testo semplice
-/// (`fornitore`, come la proprietà Tipo di Notion) nomina un tipo solo se un
-/// tipo con quel nome c'è; altrimenti è una proprietà qualunque (UX-1801).
-pub(crate) fn names_by_link_json(value: &serde_json::Value) -> bool {
-    match value {
-        serde_json::Value::String(text) => text_is_link(text),
-        serde_json::Value::Array(items) => items.iter().any(|item| match item {
-            // `tipo: [[Tipi/Libro]]` senza virgolette: per YAML è un elenco
-            // dentro un elenco, ma chi l'ha scritto voleva un link.
-            serde_json::Value::Array(inner) => {
-                matches!(inner.as_slice(), [serde_json::Value::String(_)])
-            }
-            item => names_by_link_json(item),
-        }),
-        _ => false,
-    }
-}
-
-fn text_is_link(text: &str) -> bool {
-    let text = text.trim();
-    text.starts_with("[[") && text.ends_with("]]")
-}
-
 fn non_empty(text: &str) -> Option<String> {
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_string())
@@ -537,7 +517,8 @@ pub(crate) enum TypeState {
     /// La nota non dice un tipo.
     Untyped,
     Typed(NoteType),
-    /// La nota nomina un tipo che non c'è.
+    /// La nota nomina col percorso, dentro la cartella dei tipi, un tipo che
+    /// non c'è (vedi [`names_the_types_folder`]).
     Missing {
         wanted: String,
     },
@@ -551,48 +532,54 @@ pub(crate) enum TypeState {
         doc: DocId,
         why: Unreadable,
     },
-    /// `tipo` c'è ma non nomina niente (un numero, un elenco di più valori).
-    NotAName,
 }
 
 /// Il tipo di una nota dal suo modello. In tutti i casi la nota resta com'è:
 /// è chi mostra lo stato a dire che cosa non va.
+///
+/// `tipo` è una chiave comune anche fuori da Fub (`tipo: cliente`, come in
+/// Obsidian): un valore che non nomina niente (un numero, un elenco di più
+/// valori) è una proprietà come le altre, senza tipo e senza avviso.
 pub(crate) fn state_of(
     host: &dyn ReadApi,
     model: &DocumentModel,
 ) -> Result<TypeState, PluginError> {
-    let Some(value) = model.frontmatter.get(TYPE_KEY) else {
+    let Some(wanted) = model.frontmatter.get(TYPE_KEY).and_then(wanted_of_json) else {
         return Ok(TypeState::Untyped);
     };
-    let linked = names_by_link_json(value);
-    let Some(wanted) = wanted_of_json(value) else {
-        // Un numero, una data o un elenco di testi sono una proprietà
-        // qualunque; solo un valore con dei link che non ne nomina uno solo
-        // voleva un tipo e non lo dice.
-        return Ok(if linked {
-            TypeState::NotAName
-        } else {
-            TypeState::Untyped
-        });
+    state_of_wanted(host, wanted)
+}
+
+/// Se `wanted` nomina col percorso qualcosa dentro la cartella dei tipi
+/// (`Tipi/Libro`, la forma che Fub scrive): solo allora un tipo che non c'è è
+/// un tipo perso, da dire. Un nome senza la cartella che non porta a nessun
+/// tipo (`cliente`) è il valore di una proprietà della persona, e resta tale.
+/// Il confronto è quello dei nomi di documento, come in [`Resolver`].
+fn names_the_types_folder(folder: Option<&str>, wanted: &str) -> bool {
+    let Some(folder) = folder else {
+        return false;
     };
-    state_of_wanted(host, wanted, linked)
+    let key = fub_abi::rules::path::resolution_key;
+    key(wanted).starts_with(&format!("{}/", key(folder)))
 }
 
 /// Il tipo che il nome `wanted` (già tolto dal valore di `tipo`, vedi
 /// [`wanted_of_json`]) nomina, com'è adesso: la metà di [`state_of`] che non
-/// guarda la nota. `linked` dice se il valore era un link
-/// ([`names_by_link_json`]): un testo semplice che non porta a nessun tipo è
-/// una proprietà qualunque, e la nota non ha un tipo.
+/// guarda la nota. Un nome che non porta a nessun tipo è `Missing` solo se
+/// nomina la cartella dei tipi ([`names_the_types_folder`]); se no la nota è
+/// senza tipo, e `tipo` è una proprietà come le altre. Con i tipi spenti
+/// nessuna nota ha un tipo.
 pub(crate) fn state_of_wanted(
     host: &dyn ReadApi,
     wanted: String,
-    linked: bool,
 ) -> Result<TypeState, PluginError> {
     let folder = types_folder(host);
     let types = type_refs(host)?;
     Ok(match resolve(&types, folder.as_deref(), &wanted) {
-        Resolution::Missing if !linked => TypeState::Untyped,
-        Resolution::Missing => TypeState::Missing { wanted },
+        Resolution::Missing if names_the_types_folder(folder.as_deref(), &wanted) => {
+            TypeState::Missing { wanted }
+        }
+        Resolution::Missing => TypeState::Untyped,
         Resolution::Ambiguous(candidates) => TypeState::Ambiguous { wanted, candidates },
         Resolution::Found(reference) => {
             let doc = reference.doc.clone();
@@ -826,7 +813,6 @@ const E_FOLDER: &str = "note_type.e_folder";
 const E_FILE: &str = "note_type.e_file";
 const E_CHANGED: &str = "note_type.e_changed";
 const S_MISSING: &str = "note_type.s_missing";
-const S_NOT_A_NAME: &str = "note_type.s_not_a_name";
 const S_CONFLICT: &str = "note_type.s_conflict";
 
 const A_TYPE: &str = "type";
@@ -841,9 +827,9 @@ const A_KEY: &str = "key";
 /// quelle due lingue (le altre ripiegano, come il resto del catalogo).
 pub(crate) fn speaking(mut catalogs: Vec<StringCatalog>) -> Vec<StringCatalog> {
     for catalog in &mut catalogs {
-        let (rows, kinds, conflict) = match catalog.locale.as_str() {
-            "it" => (&IT, &KINDS_IT, CONFLICT_IT),
-            "en" => (&EN, &KINDS_EN, CONFLICT_EN),
+        let rows = match catalog.locale.as_str() {
+            "it" => &IT,
+            "en" => &EN,
             _ => continue,
         };
         for (key, template) in rows.iter() {
@@ -851,22 +837,19 @@ pub(crate) fn speaking(mut catalogs: Vec<StringCatalog>) -> Vec<StringCatalog> {
                 .entries
                 .insert(key.to_string(), template.to_string());
         }
-        for (kind, label) in kinds.iter() {
-            catalog.entries.insert(
-                format!("{S_CONFLICT}.{kind}"),
-                conflict.replace("{kind}", label),
-            );
-        }
     }
+    // Il conflitto dice il nome del tipo: una voce per tipo, coi nomi della
+    // tavola dei tipi (`property_kinds`).
+    crate::property_kinds::speak_kinds(&mut catalogs, &[(S_CONFLICT, CONFLICT_IT, CONFLICT_EN)]);
     catalogs
 }
 
-const IT: [(&str, &str); 13] = [
+const IT: [(&str, &str); 12] = [
     (E_NONE, "Nessun tipo indicato."),
     (E_OFF, "I tipi di nota sono spenti: la loro cartella è vuota nelle impostazioni (File)."),
     (E_MISSING, "Il tipo «{type}» non c'è in {folder}/."),
     (E_AMBIGUOUS, "Ci sono più tipi «{type}» ({candidates}): scegli quello col percorso."),
-    (E_YAML, "Il tipo «{type}» non si legge: il frontmatter ha un errore ({reason}). Aprilo e correggilo."),
+    (E_YAML, "Il tipo «{type}» non si legge: le sue proprietà hanno un errore ({reason}). Aprilo e correggilo."),
     (E_TEXT, "Il tipo «{type}» non si legge: «{field}» deve essere un testo. Aprilo e correggilo."),
     (E_PROPERTIES, "Il tipo «{type}» non si legge: «{field}» deve dire le proprietà, una per riga col loro tipo. Aprilo e correggilo."),
     (E_KEYS, "Il tipo «{type}» non si legge: «{field}» deve essere un elenco di nomi di proprietà. Aprilo e correggilo."),
@@ -874,10 +857,9 @@ const IT: [(&str, &str); 13] = [
     (E_FILE, "Il tipo «{type}» non si apre."),
     (E_CHANGED, "Il tipo «{type}» è cambiato mentre lo sceglievi: riprova."),
     (S_MISSING, "Il tipo «{type}» non c'è: la nota resta com'è."),
-    (S_NOT_A_NAME, "«tipo» non nomina un tipo: scrivi un link, come \"[[Tipi/Libro]]\"."),
 ];
 
-const EN: [(&str, &str); 13] = [
+const EN: [(&str, &str); 12] = [
     (E_NONE, "No type given."),
     (E_OFF, "Note types are off: their folder is empty in the settings (Files)."),
     (E_MISSING, "There is no type «{type}» in {folder}/."),
@@ -890,7 +872,6 @@ const EN: [(&str, &str); 13] = [
     (E_FILE, "Type «{type}» can't be opened."),
     (E_CHANGED, "Type «{type}» changed while you were choosing it: try again."),
     (S_MISSING, "Type «{type}» doesn't exist: the note stays as it is."),
-    (S_NOT_A_NAME, "«tipo» doesn't name a type: write a link, like \"[[Tipi/Libro]]\"."),
 ];
 
 const CONFLICT_IT: &str =
@@ -898,39 +879,8 @@ const CONFLICT_IT: &str =
 const CONFLICT_EN: &str =
     "«{key}» is {kind} in the whole vault: that wins over the type written here.";
 
-/// I nomi dei tipi di proprietà, per id del registro.
-const KINDS_IT: [(&str, &str); 10] = [
-    ("text", "Testo"),
-    ("list", "Elenco"),
-    ("number", "Numero"),
-    ("checkbox", "Casella"),
-    ("date", "Data"),
-    ("date_time", "Data e ora"),
-    ("tags", "Etichette"),
-    ("select", "Selezione"),
-    ("status", "Stato"),
-    ("url", "Indirizzo"),
-];
-const KINDS_EN: [(&str, &str); 10] = [
-    ("text", "Text"),
-    ("list", "List"),
-    ("number", "Number"),
-    ("checkbox", "Checkbox"),
-    ("date", "Date"),
-    ("date_time", "Date and time"),
-    ("tags", "Tags"),
-    ("select", "Select"),
-    ("status", "Status"),
-    ("url", "Address"),
-];
-
 /// L'id del registro di un tipo di proprietà (`number`, `date_time`).
-pub(crate) fn kind_id(kind: PropertyType) -> String {
-    serde_json::to_value(kind)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
+pub(crate) use crate::property_kinds::kind_id;
 
 /// Che cosa non va in un tipo che non si legge, detto a chi lo usa.
 pub(crate) fn unreadable_text(name: &str, why: &Unreadable) -> Text {
@@ -966,7 +916,6 @@ pub(crate) fn state_text(state: &TypeState) -> Option<Text> {
         )),
         TypeState::Ambiguous { wanted, candidates } => Some(ambiguous(wanted, candidates)),
         TypeState::Unreadable { doc, why } => Some(unreadable_text(doc.page_name(), why)),
-        TypeState::NotAName => Some(Text::key(S_NOT_A_NAME)),
     }
 }
 

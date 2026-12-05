@@ -980,6 +980,20 @@ pub const SETTINGS_OPEN_NS: &str = "fub.settings.open";
 /// sopravvive al riavvio (IMP-110).
 pub const CONFIRM_NS: &str = "fub.confirm";
 
+/// Il `ns` di un **nodo** [`UiKind::Custom`] che racchiude un campo **data e
+/// ora**: il `fallback` è un solo [`UiKind::TextInput`] col valore nella forma
+/// del file (`2027-01-30T14:30`, coi secondi e il fuso se c'erano), e il
+/// `payload` è `{}`.
+///
+/// Una shell che non conosce questo `ns` disegna il campo di testo così com'è.
+/// Quella che lo conosce disegna lo stesso campo come una data nella lingua di
+/// chi lo usa (`30/01/2027 14:30`), col calendario, e manda all'azione del
+/// campo la stessa forma del file: il giorno e l'ora scritti, il separatore,
+/// i secondi (se l'ora non cambia) e il fuso di prima. Il campo, il valore,
+/// l'etichetta e l'azione stanno solo nel `fallback`: il nodo non aggiunge un
+/// secondo posto dove scriverli. Non è privilegiato.
+pub const DATE_TIME_NS: &str = "fub.date_time";
+
 /// Il `ns` di un **nodo** [`UiKind::Custom`] che dice che la voce che
 /// racchiude **si apre**: una riga della Cronologia che, scelta, mostra la
 /// sua versione. Lo costruisce [`UiNode::disclosure`].

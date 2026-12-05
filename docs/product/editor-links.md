@@ -83,6 +83,18 @@ celle delle tabelle e sulle schede (`link-gesture.ts`):
   entra nel blocco e Ctrl/Cmd col clic segue il link, come sul testo;
 - Alt col clic sbircia sempre; «Apri» del menu del link apre sempre.
 
+### La scheda al passaggio
+
+In Lettura il puntatore che sosta su un link apre la scheda della nota
+(`shells/scrittoio/sheets/link-card.ts`). In Scrittura, come nel prototipo,
+la scheda si apre solo con Ctrl (Cmd sul Mac) tenuto sopra il link, o premuto
+quando il puntatore ci sta già sopra: sul testo che si scrive una scheda a
+ogni passaggio starebbe in mezzo. Esc la chiude.
+
+Il menu del tasto destro su un link a una nota ha l'ordine del prototipo:
+Apri, Apri a lato, Sbircia, poi Copia il link e Togli il link; Anteprima e
+«Modifica il link…» sono in più.
+
 In Scrittura un wikilink a una nota che non c'è ancora ha il filo a tratti,
 nello stesso inchiostro; al passaggio la scheda del collegamento dice «Questa
 nota non esiste ancora.» con **Crea la nota**, e Ctrl col clic (Cmd sul Mac)
@@ -93,6 +105,15 @@ si mostra come gli altri. Il link che si sta scrivendo, con la sorgente in
 vista, non chiede niente. Una nota creata fa ricontrollare al cambio
 dell'indice i link che mancavano; una nota spostata o tolta, tutti quelli
 mostrati di recente.
+
+La stessa risposta dice anche che cosa c'è dall'altra parte del link: il
+menu del tasto destro e la pastiglia di un embed in una frase lo dicono con le
+stesse parole («Link al PDF», «Apri il PDF», «PDF incorporato», «PDF che
+manca»; `editors/text/profiles/markdown/link-target.ts`). Finché l'indice non
+ha risposto conta il nome scritto: un nome che finisce con l'estensione di un
+file noto nomina quel file, ogni altro nome è una nota. Il menu di un link
+che manca non offre di aprirlo: per una nota offre di crearla, per un file di
+cercarne il nome nel vault o di correggere il link.
 
 ## La scheda della nota
 

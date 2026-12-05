@@ -60,6 +60,7 @@ import { t } from "../../../../i18n/strings";
 import { parseWikilinkInner } from "../../../../rules/syntax";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
+import { EMBED_ARRIVAL } from "./reading-anchor";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, spanOf } from "./blocks/selection";
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
@@ -71,6 +72,7 @@ import { icon as iconMarkup, registerIcon } from "../../../../ui/icons";
 import { liveStrings } from "./strings";
 import { CELL_VALUE_DISPLAY, cellShownAsValue, cellValueRef } from "./cell-value";
 import { composingKey } from "../../../../kit/ime";
+import { armTabExit } from "../../tab-exit";
 
 /// Un embed che è una scheda: ciò che il paragrafo scrive, letto.
 export interface LiveCardEmbed {
@@ -462,8 +464,7 @@ export interface LiveCardBoards {
   create(id: string, text: string): Promise<void>;
 }
 
-/// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta
-/// la resa di sempre.
+/// Ciò che la shell dà alle schede di una nota. Senza, un embed di file resta la resa di sempre.
 export interface LiveCardsPort {
   /// L'ospite, con un `import()` la prima volta; `null` se non c'è (un'altra
   /// finestra): le schede dicono solo il file, con «Apri».
@@ -491,8 +492,7 @@ export interface LiveCardsHost {
   /// Il testo della nota fra `from` e `to`, adesso: le schede dentro le
   /// colonne (T42) leggono da qui il loro embed. Senza, lì non ci sono schede.
   text?(from: number, to: number): string | null;
-  /// Le porte per creare la lavagna di «Annota» (T49). Senza, «Annota» non
-  /// c'è.
+  /// Le porte per creare la lavagna di «Annota» (T49). Senza, «Annota» non c'è.
   readonly boards?: LiveCardBoards;
   /// Dice alla persona perché un gesto non va (un «Estrai» spento, una
   /// lavagna che non si crea). Senza, il perché resta nel titolo del pulsante.
@@ -500,7 +500,7 @@ export interface LiveCardsHost {
 }
 
 /// L'icona della testata per ogni specie: le figure del set.
-const KIND_ICON: Readonly<Record<CardKind, string>> = {
+export const KIND_ICON: Readonly<Record<CardKind, string>> = {
   note: "notes",
   document: "format-word",
   sheet: "format-sheet",
@@ -513,8 +513,7 @@ const KIND_ICON: Readonly<Record<CardKind, string>> = {
   canvas: "dashboard",
 };
 
-/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A
-/// tutta pagina».
+/// Le figure che il set non ha: «Apri» (come quella della trasclusione) e «A tutta pagina».
 const ICONS: Readonly<Record<string, readonly string[]>> = {
   "live-card-open": ["M13.5 4.5h6v6", "M19.5 4.5 12 12", "M17.25 14.25v4.5a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-10.5a1.5 1.5 0 0 1 1.5-1.5h4.5"],
   "live-card-full": ["M14.25 4.5h5.25v5.25", "M19.5 4.5 13.5 10.5", "M9.75 19.5H4.5v-5.25", "M4.5 19.5l6-6"],
@@ -1007,6 +1006,8 @@ export class LiveCard {
   }
 
   #freshBody(): HTMLElement {
+    // Il corpo cambia altezza: il punto di lettura resta fermo (UX-019).
+    this.root.dispatchEvent(new Event(EMBED_ARRIVAL, { bubbles: true }));
     this.#bodyLife?.close();
     this.#bodyLife = null;
     this.#cardView = null;
@@ -1695,10 +1696,10 @@ export class LiveCards {
     const last = doc.lineAt(span.to);
     const first = doc.lineAt(span.from);
     const target = last.number < doc.lines ? doc.line(last.number + 1).from
-      : first.number > 1 ? doc.line(first.number - 1).to
-        : null;
+      : first.number > 1 ? doc.line(first.number - 1).to : null;
     if (target === null) return false;
     view.dispatch({ selection: EditorSelection.cursor(target), effects: setBlockSelection.of(null), scrollIntoView: true, userEvent: "select" });
+    armTabExit(view);
     return true;
   }
 
@@ -1944,10 +1945,7 @@ export class LiveCards {
   extension(): Extension {
     const owner = this;
     return (this.#keys ??= [
-      Prec.highest(keymap.of([{
-        key: "Escape",
-        run: (view) => owner.leaveChosen(view),
-      }, {
+      Prec.highest(keymap.of([{ key: "Escape", run: (view) => owner.leaveChosen(view) }, {
         key: "Enter",
         run: (view) => {
           if (!view.state.field(blockSelection, false)) return false;

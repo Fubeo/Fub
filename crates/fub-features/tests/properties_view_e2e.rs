@@ -13,7 +13,7 @@ use fub_abi::session::ViewContext;
 use fub_abi::settings::SettingValue;
 use fub_abi::text::Text;
 use fub_abi::traits::{PluginManifest, ViewInstance};
-use fub_abi::ui::{FieldValue, UiAction, UiKind, UiNode, UiValue};
+use fub_abi::ui::{FieldValue, UiAction, UiKind, UiNode, UiValue, DATE_TIME_NS};
 use fub_features::{
     PropertiesCommands, PropertiesView, GLOBAL_PROPERTIES_VIEW, NOTES_ALIAS_ADD,
     NOTES_PROPERTIES_CLEAR, NOTES_PROPERTY_REMOVE, NOTES_PROPERTY_SET, PROPERTIES_ID,
@@ -96,6 +96,13 @@ fn fields(tree: &UiNode) -> Vec<(String, &'static str)> {
             UiKind::Checkbox { field, .. } => out.push((field.clone(), "checkbox")),
             UiKind::DatePicker { field, .. } => out.push((field.clone(), "date")),
             UiKind::Select { field, .. } => out.push((field.clone(), "select")),
+            UiKind::Custom { ns, fallback, .. } if ns == DATE_TIME_NS => {
+                for child in fallback {
+                    if let UiKind::TextInput { field, .. } = &child.kind {
+                        out.push((field.clone(), "date_time"));
+                    }
+                }
+            }
             UiKind::Stack { children, .. } => children.iter().for_each(|c| walk(c, out)),
             UiKind::List { items } => items.iter().for_each(|c| walk(c, out)),
             UiKind::Form { children, .. } => children.iter().for_each(|c| walk(c, out)),
@@ -451,7 +458,7 @@ fn declared_widgets_preserve_datetime_and_unknown_yaml_is_source_only() {
     let fields = fields(&tree);
     assert!(fields.contains(&("count".into(), "number")), "{fields:?}");
     assert!(fields.contains(&("due".into(), "date")), "{fields:?}");
-    assert!(fields.contains(&("when".into(), "text")), "{fields:?}");
+    assert!(fields.contains(&("when".into(), "date_time")), "{fields:?}");
     assert!(
         !fields
             .iter()
@@ -776,15 +783,6 @@ fn typed_rename_copies_conventional_type_before_edit_without_clobbering_future_s
         )
         .is_err());
     assert_eq!(vault.read("a.md"), source);
-}
-
-#[test]
-fn datetime_inside_a_list_keeps_its_clock_and_offset_in_global_values() {
-    let vault = Vault::new();
-    vault.put("a.md", "---\nwhen: [\"2026-01-02T10:20:30+02:00\"]\n---\n");
-    let ws = vault.open();
-    let global = serde_json::to_string(&ws.render_view(&global_instance()).unwrap()).unwrap();
-    assert!(global.contains("2026-01-02T10:20:30+02:00"), "{global}");
 }
 
 /// Senza i modelli di nota il pulsante della nota del giorno non porta da

@@ -11,8 +11,9 @@ use fub_abi::session::ViewContext;
 use fub_abi::settings::SettingValue;
 use fub_abi::traits::{
     DataRead, DataWrite, HostCommands, HostEnv, HostEvents, HostNetwork, HostQuery, HostServices,
-    IndexQuery, IndexResult, JobId, JobSpec, Page, Paged, SettingsRead, SettingsWrite,
-    TransferRead, TrashEntry, VaultRead, VaultStructure, VaultWrite, ViewStateRead, ViewStateWrite,
+    IndexQuery, IndexResult, JobId, JobSpec, Page, Paged, RenameReport, SettingsRead,
+    SettingsWrite, TransferRead, TrashEntry, VaultRead, VaultStructure, VaultWrite, ViewStateRead,
+    ViewStateWrite,
 };
 use fub_abi::transfer::{
     ExportReport, ExportRequest, ExportTarget, ImportReport, ImportRequest, ImportSource,
@@ -274,6 +275,14 @@ impl VaultStructure for KernelHost<'_> {
     }
 
     fn rename_document(&mut self, from: &DocId, to: &DocId) -> Result<(), PluginError> {
+        self.rename_document_reporting(from, to).map(drop)
+    }
+
+    fn rename_document_reporting(
+        &mut self,
+        from: &DocId,
+        to: &DocId,
+    ) -> Result<RenameReport, PluginError> {
         let from = fenced_doc_id(from)?;
         let to = fenced_doc_id(to)?;
         self.ws

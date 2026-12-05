@@ -237,6 +237,36 @@ describe("la mini-barra", () => {
     expect(f.runs).toEqual(["markdown.heading.2"]);
   });
 
+  it("Trasforma apre il menu del blocco quando la superficie ce l'ha, come il prototipo (`turn` → `blockMenu`)", () => {
+    const f = fake();
+    let closed: (() => void) | null = null;
+    const asked: unknown[] = [];
+    (f.surface.editorActions as { blockMenu?: SurfaceEditorActions["blockMenu"] }).blockMenu = (below, done) => {
+      asked.push(below);
+      closed = done;
+      return true;
+    };
+    const { element } = make(f);
+    const trigger = element.querySelector<HTMLButtonElement>("[data-command='mini-bar.transform']")!;
+    trigger.click();
+    expect(asked).toEqual([{ left: expect.any(Number), top: expect.any(Number), right: expect.any(Number), bottom: expect.any(Number) }]);
+    // Il menu dello stile non si apre: c'è quello del blocco.
+    expect(document.querySelector("#context-menu [role='menuitemradio']")).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(bar!.holding()).toBe(true);
+    closed!();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(f.runs).toEqual([]);
+  });
+
+  it("Trasforma ripiega sul menu dello stile se la superficie non ha un menu del blocco (blocchi spenti)", () => {
+    const f = fake();
+    (f.surface.editorActions as { blockMenu?: SurfaceEditorActions["blockMenu"] }).blockMenu = () => false;
+    const { element } = make(f);
+    element.querySelector<HTMLButtonElement>("[data-command='mini-bar.transform']")!.click();
+    expect(document.querySelectorAll("#context-menu [role='menuitemradio']")).toHaveLength(5);
+  });
+
   it("Colore apre le due righe dei nove colori; un clic colora, il colore già scelto si toglie", () => {
     const f = fake();
     f.states.set("markdown.background.yellow", { enabled: true, active: true });

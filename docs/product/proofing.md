@@ -54,11 +54,23 @@ il dizionario `id_ID`.
 Quando sulla macchina manca il dizionario della lingua, il correttore lo dice
 una volta sola finché Fub è aperto, con un avviso nel centro notifiche che
 nomina la lingua e il dizionario (`it_IT`): senza, una bozza piena di refusi
-sembrerebbe corretta. Un dizionario installato con Fub aperto si legge dopo un
-riavvio.
+sembrerebbe corretta. Lo dice anche la pagina «Componenti» delle
+impostazioni: con il correttore acceso, le righe «Correttore» e «Dizionari»
+portano l'etichetta «senza dizionario» e una frase che nomina la lingua di
+serie del correttore, il dizionario da installare e che cosa resta (la
+grammatica, non i refusi). La pagina lo chiede al motore ogni volta che si
+apre e a ogni lettura dei componenti, con una sola domanda alla route. Un
+dizionario installato con Fub aperto si legge dopo un riavvio.
+
+Fub non porta con sé dizionari: li legge dalla macchina. Su Debian e Ubuntu
+il dizionario italiano è il pacchetto `hunspell-it`; nel Flatpak i dizionari
+vengono dall'estensione delle lingue del runtime GNOME, che contiene soltanto
+le lingue del sistema.
 
 Il correttore è il plugin ufficiale `fub.proof` («Proofing»). Spento dal
-pannello dei componenti, la nota si scrive come prima e non ha segni. Il
+pannello dei componenti, la nota si scrive come prima e non ha segni. Dalla
+palette, «Correttore: accendi o spegni» porta alla sua riga nella pagina
+«Componenti» e «Correttore: lingua del testo» alle sue impostazioni. Il
 controllo non attraversa il confine a ogni battuta: parte dopo una pausa,
 chiede soltanto i paragrafi visibili e cambiati, e scarta una risposta arrivata
 dopo una modifica.
@@ -71,6 +83,8 @@ dopo una modifica.
   `UPSTREAM.md`.
 - `apps/client/src/editors/core/proof.ts`: il client condiviso dalle
   superfici.
+- `apps/client/src/editors/core/proof-host.ts`: le porte legate all'host e lo
+  stato del dizionario per la pagina «Componenti».
 - `apps/client/src/editors/text/profiles/markdown/proof.ts`: l'adattatore
   Markdown.
 - `apps/client/src/editors/rich/proof.ts`: l'adattatore dei documenti di

@@ -196,6 +196,11 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // lavora, e il comando c'è soltanto dove il kernel sa fare disegni.
     ("shell.draw.import", None),
     ("shell.settings", Some("Mod-,")),
+    // Il correttore dalla palette: il suo interruttore nella pagina
+    // «Componenti» e la lingua del testo nelle impostazioni. **Senza
+    // accordo**: si cercano per nome, e si usano di rado.
+    ("shell.proof.component", None),
+    ("shell.proof.language", None),
     // I pannelli laterali si mostrano e si nascondono; a finestra stretta
     // aprono il cassetto invece di restare irraggiungibili.
     ("shell.sidebar.toggle", Some("Mod-Alt-b")),
@@ -237,6 +242,10 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // menu «…» della pagina. **Senza accordo**: si cambia una volta, come una
     // preferenza, non cento volte al giorno.
     ("shell.blocks.toggle", None),
+    // «Commenta la selezione», dal lanciatore come nel prototipo. **Senza
+    // accordo**: Ctrl Alt M è già della keymap dell'editor, che lo prende
+    // prima della shell.
+    ("shell.comment.selection", None),
     // Lo spazio dell'interfaccia (`chrome.compactness`), un passo alla volta
     // come lo zoom: più compatta lascia più posto al foglio. **Senza accordo**:
     // `Mod-=` e `Mod--` sono dello zoom, e un gesto che si fa quando si cambia

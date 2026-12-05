@@ -33,8 +33,8 @@ import {
   type Tab,
 } from "./layout";
 import { registerShellCommand } from "../ui/commands";
-import { chooseBlocks } from "./blocks-choice";
-import { blocksPreferred } from "./editor-blocks";
+import { toggleBlocks } from "./blocks-choice";
+import { COMMENT_ACTION } from "../editors/text/profiles/markdown/comments/discussions";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -49,6 +49,7 @@ import {
   selectedMode,
   focusedModes,
   editorActionReady,
+  editorActionEnabled,
   runEditorAction,
   toggleReading,
   setContextMode,
@@ -92,11 +93,6 @@ function stepRecentTab(step: 1 | -1): void {
   if (index < 0) return;
   activateTab(id, index);
   void focusShownAfter(synchronize());
-}
-
-/// Accende o spegne i blocchi e lo dice, come la casella del menu «…».
-export function toggleBlocks(): Promise<boolean> {
-  return chooseBlocks(!blocksPreferred());
 }
 
 export function registerCommands(): void {
@@ -160,6 +156,17 @@ export function registerCommands(): void {
     description: "commands.blocks.toggle.desc",
     layer: "global",
     run: () => void toggleBlocks(),
+  });
+  // «Commenta la selezione» dal lanciatore e dalla palette, come nei `CMDS`
+  // del prototipo: la stessa azione di Ctrl Alt M e della mini-barra
+  // (`markdown.comment.add`), sulla superficie col fuoco o sulla sbirciata.
+  registerShellCommand({
+    id: "shell.comment.selection",
+    title: "commands.comment.selection",
+    description: "commands.comment.selection.desc",
+    layer: "document",
+    available: () => editorActionEnabled(COMMENT_ACTION),
+    run: () => void runEditorAction(COMMENT_ACTION),
   });
   // La vista sorgente di una scheda (ADR 0203): lo stesso documento, sulla
   // stessa sessione, nella superficie che la sua dichiara come sorgente — un

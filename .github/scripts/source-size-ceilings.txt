@@ -21,8 +21,8 @@
 2018 apps/client/src/editors/spatial/strings/completo.ts
 1600 apps/client/src/editors/spatial/tools/objects.ts
 1960 apps/client/src/editors/spatial/tools/properties.ts
-1964 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
-2325 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
+1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
+2254 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
 2069 apps/client/src/editors/text/profiles/markdown/live-cards.ts
 1950 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1852 apps/client/src/editors/text/profiles/markdown/math/editor.ts
@@ -31,7 +31,7 @@
 2632 apps/client/src/editors/text/profiles/markdown/surface.ts
 2448 apps/client/src/host/fake.ts
 2461 apps/client/src/host/mirror.test.ts
-1898 apps/client/src/kit/ribbon/ribbon.ts
+1853 apps/client/src/kit/ribbon/ribbon.ts
 1647 apps/client/src/panels/document.test.ts
 1934 apps/client/src/panels/document.ts
 1686 apps/client/src/panels/settings.ts

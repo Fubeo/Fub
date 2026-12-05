@@ -23,6 +23,7 @@ import { createMermaidView, mermaidViewOf, type DiagramProblem, type MermaidView
 import type { SourceEdit } from "../../../../theme/diagram-style";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { withLineBreaks } from "../../line-breaks";
+import { armTabExit } from "../../tab-exit";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection, vimOn } from "./blocks/selection";
 import { modelOf } from "./blocks/transform";
 import { slideBelow } from "./slide-below";
@@ -160,13 +161,16 @@ export class DiagramLive {
           element.remove();
           this.trying = null;
         } else {
+          // Nessun disegno buono ancora: niente didascalia, perché il suo
+          // invito («Un titolo per il diagramma») starebbe sotto il vuoto,
+          // come un titolo che nessuno ha scritto (IMP-6102). Arriva col
+          // primo disegno riuscito.
           this.shown?.destroy();
           this.shown?.element.remove();
           this.shown?.caption.remove();
           this.shown = view;
           this.trying = null;
           element.classList.remove("cm-fub-diagram-trying");
-          this.root.append(view.caption);
         }
         this.tell(this.problem, this.shown.element.dataset.state === "ready");
         this.measure();
@@ -456,6 +460,41 @@ function openDiagramSource(view: EditorView, from: number): void {
   view.dispatch({ selection: EditorSelection.cursor(anchor), effects: [setBlockSelection.of(null), EditorView.scrollIntoView(anchor)], userEvent: "select" });
 }
 
+/// I gesti del gruppo «Diagramma» della barra di formato (prototipo
+/// `#dg-b-style`, `#dg-b-edit`, `#dg-b-full`, riga 3914): il menu dello stile,
+/// il sorgente aperto o chiuso, il disegno a tutta finestra.
+export type DiagramBarGesture = "style" | "source" | "enlarge";
+
+/// Se il recinto che contiene `pos` è un diagramma disegnato: il gruppo della
+/// barra c'è solo allora. Un ```mermaid che resta codice (la sintassi dei
+/// diagrammi spenta) non ha disegno, e tiene il gruppo «Codice».
+export function drawnDiagramAt(view: EditorView, pos: number): boolean {
+  const fence = diagramBlockAt(view.state, pos);
+  return fence !== null && drawnIn(view, fence.from, fence.to) !== null;
+}
+
+/// Un gesto del gruppo sul diagramma che contiene `pos`. `at` è il punto
+/// sotto il pulsante, dove il menu dello stile si apre; senza, si apre
+/// nell'angolo del disegno, come col tasto Menu. «Sorgente» apre il sorgente
+/// col cursore all'inizio del corpo, o lo chiude come «Fatto».
+export function diagramBarGesture(view: EditorView, pos: number, gesture: DiagramBarGesture, at?: { x: number; y: number }): boolean {
+  const fence = diagramBlockAt(view.state, pos);
+  if (!fence) return false;
+  if (gesture === "source") {
+    const { main } = view.state.selection;
+    const open = !choosingBlocks(view.state) && main.from >= fence.from && main.to <= fence.to;
+    if (!view.hasFocus) view.focus();
+    if (open) return leaveDiagramSource(view, main.head);
+    openDiagramSource(view, fence.from);
+    return true;
+  }
+  const drawn = drawnIn(view, fence.from, fence.to);
+  if (!drawn) return false;
+  if (gesture === "enlarge") return drawn.enlarge();
+  drawn.menu(at ?? menuPoint(view, { from: fence.from, drawn }), at !== undefined);
+  return true;
+}
+
 /// Ciò che dentro il disegno ha un gesto suo (i pulsanti, un link): il clic
 /// resta a lui.
 const DIAGRAM_CONTROL = "button, a[href], input, select, textarea, [role=button], [role=menuitem], [contenteditable=true]";
@@ -514,7 +553,9 @@ export const diagramBlockKeys: Extension = [Prec.highest(diagramPointer), diagra
       if (view.composing || vimOn(view) || view.state.field(blockSelection, false)) return false;
       const { main } = view.state.selection;
       if (view.state.selection.ranges.length > 1 || !diagramBlockAt(view.state, main.head)) return false;
-      return leaveDiagramSource(view, main.head);
+      if (!leaveDiagramSource(view, main.head)) return false;
+      armTabExit(view);
+      return true;
     },
   },
   {

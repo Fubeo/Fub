@@ -20,11 +20,18 @@ cover-y: 30         # dove sta la copertina, da 0 (in cima) a 100
 cssclasses: [wide, sans]
 ```
 
-- **Il titolo** è il nome del file; per la pagina di una cartella
+- **Il titolo** è il nome del file (o `title:`, sotto); per la pagina di una cartella
   (`Viaggio/_index.md`, vedi [Esplora e cartelle](explorer-and-folders.md)) è
-  il nome della cartella. In Scrittura si scrive in riga: Invio o l'uscita dal
+  il nome della cartella. Svuotato, il campo dice «Senza titolo» in grigio,
+  come il prototipo. In Scrittura si scrive in riga: Invio o l'uscita dal
   campo rinominano il file, o la cartella, coi link, e un avviso dice il nome
-  nuovo («Rinominata in «Villa.md».»); Esc torna al nome di prima; una rinomina che non riesce (un nome preso, caratteri che il file
+  nuovo e, per un file, quanti link che lo nominavano sono stati aggiornati
+  («Rinominata in «Villa.md», con i 4 link che la nominano.»; con un link
+  solo «con il link che la nomina»; senza link, o per una cartella, solo
+  «Rinominata in «Villa.md».»); Esc torna al nome di prima e porta il
+  cursore all'inizio del testo, senza scegliere un blocco (nel prototipo Esc
+  resta nel titolo: qui chi esce dal titolo con Esc trova il testo, e solo un
+  secondo Esc sceglie il primo blocco); una rinomina che non riesce (un nome preso, caratteri che il file
   system rifiuta) lo dice e il titolo torna. Un titolo con delle cartelle
   sposta il file: `Archivio/Nuova` parte dalla cartella della nota, mentre
   uno «/» in testa (`/Archivio/Nuova`) parte dalla radice del vault, e così
@@ -39,6 +46,46 @@ cssclasses: [wide, sans]
   per tasto, e Ctrl+Maiusc+Z o Ctrl+Y ripetono; con un nome scritto nel campo
   annullano prima quello.
   In sola lettura non si modifica.
+- **Il titolo lungo va a capo.** Un nome lungo, o un `title:` che è una
+  frase, si legge tutto su più righe, in Scrittura mentre si scrive e in
+  Lettura, con le righe bilanciate come il titolo del prototipo (`.ptitle`,
+  `text-wrap: balance`); la testata si allunga con lui. Il campo resta una
+  riga sola di testo: Invio e Maiusc+Invio non vanno a capo (Invio rinomina
+  o scrive `title:` e porta al testo), e un a capo incollato o trascinato,
+  con gli spazi attorno, diventa uno spazio, così né il nome del file né
+  `title:` hanno mai righe. ↓ dal titolo porta subito alla voce dopo anche da
+  un titolo di più righe, come nel prototipo. In Scrittura il campo è un
+  `textarea` di una riga alto quanto le sue righe (`fitPageTitle`), non un
+  `input` che taglierebbe il nome, né un `contenteditable` come nel
+  prototipo, che dentro CodeMirror perderebbe la selezione, la sola lettura
+  e il segnaposto del campo.
+- **Il titolo da `title:`.** Se il frontmatter ha `title:` con un testo non
+  vuoto, il titolo grande dice quello, in Scrittura e in Lettura; la scheda e
+  l'albero tengono il nome del file. Il motivo: chi arriva da Notion, Zotero o
+  un'esportazione ha file con nomi tecnici (`Ferrante 2021 5a3f.md`) e il
+  titolo vero in `title:`; Obsidian e i generatori di siti lo leggono così.
+  Il campo lo dice al passaggio del mouse, e scriverci riscrive `title:` con un
+  passo d'annullamento, senza rinominare il file: un avviso lo dice («Scritto
+  nel frontmatter: title: … Il file resta «Nota.md».»), e la riga dei
+  suggerimenti dice «scrive il titolo e scende nel testo». Se `title:` è
+  cambiato intanto (un altro riquadro, il disco), la scrittura si rifiuta, il
+  titolo torna e un avviso lo dice. Un titolo svuotato torna a quello di prima:
+  `title:` si toglie dal menu della sua proprietà, che resta fra le altre.
+  Un `title:` che non è un testo (una lista, un numero, una data, `true`,
+  una mappa; `"2021"` fra virgolette sì), un frontmatter che non si legge e la
+  pagina di una cartella (`_index.md`) tengono il nome del file. L'H1 in cima
+  che dice il titolo mostrato si ripiega come col nome, e scrivere il titolo
+  lo riscrive nello stesso passo.
+- **La nota appena nata.** Una nota creata col nome di serie («Crea un file
+  nuovo → Nota» o un tipo, Ctrl+N, la palette) si apre nella modalità di
+  serie (quella di `editor.default-mode`, o Scrittura se è la Lettura), anche da un
+  riquadro rimasto in Sorgente, che passa a quella; e apre col cursore nel
+  titolo e il nome selezionato: ciò che si scrive per primo è il nome, come in
+  Notion.
+  Invio o Tab lo applicano con la rinomina del titolo (coi link) e portano al
+  testo; Esc lascia il nome di serie e porta al testo. Vale una volta sola: una
+  nota che c'era già, aperta in qualsiasi modo, mette il cursore nel testo, e
+  lì Tab nel titolo resta il giro dei controlli della testata.
 - **Il primo H1.** Se la prima riga che si legge dopo il frontmatter (righe
   vuote e commenti `%%` o `<!-- -->` a parte) è un H1 che, a parte maiuscole,
   spazi, punteggiatura e formattazione, dice il nome (l'id di blocco `^x` e i
@@ -75,7 +122,9 @@ cssclasses: [wide, sans]
   resta testo»; non si riscrive niente per farlo tornare. Un valore di
   Selezione o di Stato che è un'opzione del registro (`options`) si legge come
   la pastiglia del suo colore, col pallino per lo Stato, e uno fuori dalle
-  opzioni resta testo; una Relazione mostra i nomi delle note legate. I loro
+  opzioni resta testo; una Relazione mostra i nomi delle note legate. Una
+  proprietà dichiarata Persone (il tipo nel menu «Tipo», subito prima della
+  Relazione) è sempre un elenco di persone, anche vuota o con un link solo. I loro
   editor sono in [I tipi delle proprietà](../reference/property-types.md#nella-testata-della-nota).
   La data si legge per esteso nella lingua
   dell'interfaccia; le persone hanno il tondo delle iniziali, le voci di un
@@ -95,7 +144,8 @@ cssclasses: [wide, sans]
   lo YAML sotto il titolo, senza righe. In Lettura vale lo stesso, all'apertura.
 - **Scrivere.** In Scrittura il clic su un valore (o Invio col fuoco sopra)
   apre l'editor del suo tipo. Testo, numero e indirizzo si scrivono al posto
-  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima; un
+  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
+  fuoco sul valore, senza scegliere blocchi del testo; un
   numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il
   campo «a parole», le scelte rapide (il giorno stesso, l'indomani, fra una
@@ -116,7 +166,9 @@ cssclasses: [wide, sans]
   la «×» e un campo: Invio aggiunge (più voci separate da virgola), Backspace
   nel campo vuoto toglie l'ultima. Le persone aprono una ricerca fra le note
   (la cartella delle persone, se c'è): chi è scelto sta in cima, un clic o
-  Invio mette o toglie, un nome che non si trova si aggiunge come link. Con
+  Invio mette o toglie, un nome che non si trova si aggiunge come link. Una
+  persona trovata si scrive col suo percorso (`[[Persone/Anna Bianchi]]`) e
+  si legge col nome. Con
   la cartella delle persone accesa la voce dice «Nuova persona «nome»» (sotto,
   «crea Persone/nome.md»): crea la nota nella cartella, la lega e lo dice
   nell'avviso; se la nota non si crea il riquadro lo dice e il valore non
@@ -177,9 +229,12 @@ cssclasses: [wide, sans]
   «Togli» a destra; la ricerca, per nome in italiano o in inglese, filtra la
   scheda aperta, e Invio sceglie il primo risultato. Scelta un'icona, il
   pannello si chiude, il fuoco torna sull'icona e un avviso dice che cosa è
-  stato scritto («Scritto: «icon: 🌱».…»). «Togli», spento in una nota senza
-  icona sua, toglie `icon:` dal frontmatter con l'avviso «Tolta l'icona»; una
-  nota con un tipo mostra allora l'icona del tipo; si legge, senza riscriverlo, anche il nome nudo dei [tipi
+  stato scritto, con la riga del file in forma di codice («Scritto: `icon: 🌱`.…»).
+  «Togli» è sempre acceso: toglie `icon:` dal frontmatter con l'avviso «Tolta
+  l'icona», e una nota con un tipo mostra allora l'icona del tipo. In una nota
+  senza un'icona sua non scrive niente: chiude il pannello e dice che non c'è
+  niente da togliere, o che l'icona che si vede viene dal tipo e si cambia
+  nella nota del tipo. Si legge, senza riscriverlo, anche il nome nudo dei [tipi
   di nota](../reference/note-conventions.md#i-tipi-di-nota), `icon: book`. Una
   figura prende il colore del testo. Un nome sconosciuto o un testo che non è
   un carattere solo (una parola, un path) non si mostra, e torna «Aggiungi
@@ -253,6 +308,15 @@ Le scene `testata-*` e `mobile-testata` del banco la fotografano.
   le note che legano questa (foglia `fub:property-link`), `page/linkers.ts`
   tiene l'ultima risposta per la testata, `linkerRow` in
   `page/properties/row.ts` disegna la riga;
+- `apps/client/src/editors/text/profiles/markdown/page/title-source.ts`:
+  quando `title:` dà il titolo (`titleEntry`); `blocks/page.ts` lo scrive
+  (`writeTitleInNote`);
+- `apps/client/src/state/fresh-title.ts`: il segno della nota appena nata,
+  messo da `state/new-note.ts`; `blocks/fresh-title.ts` porta il cursore nel
+  titolo (`focusTitleForNaming` in `page/header.ts`);
+- `apps/client/src/editors/text/profiles/markdown/page/header.ts`: il campo
+  del titolo che va a capo (`titleField`, `fitPageTitle`) e la riga sola
+  (`oneLineTitle`); `skin/document-page.css` ne porta il CSS dal prototipo;
 - `apps/client/src/state/page-rename.ts`: la rinomina dal titolo;
   `apps/client/src/state/page-icons.ts`: le icone fuori dalla pagina;
   `apps/client/src/ui/page-mark.ts`: che cosa vuol dire un valore d'icona

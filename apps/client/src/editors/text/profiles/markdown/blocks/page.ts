@@ -26,8 +26,10 @@ import {
 import { blocksOptions, type BlocksOptions } from "./handles";
 import { withLineBreaks } from "../../../line-breaks";
 import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
-import { pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
+import { fitPageTitle, pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
+import { TITLE_KEY } from "../page/title-source";
+import { freshTitle } from "./fresh-title";
 import { FEATURED_LIMIT, featuredProperties } from "../page/featured";
 import { entryStamp, type WriteOutcome } from "../page/properties/row";
 import { liveStrings } from "../strings";
@@ -35,6 +37,7 @@ import { typedChanges } from "../page/note-type";
 import type { NoteType } from "../../../../../state/note-types";
 import { errorText } from "../../../../../host/errors";
 import { offerUndo, undoOffers } from "../undo-offer";
+import { textLeadIn } from "../../../tab-exit";
 
 export { PAGE_FONTS, pageClassesWith, type PageData, type PageFont } from "../page/header";
 
@@ -103,7 +106,16 @@ function writeProperty(view: EditorView, key: string, value: PropertyWrite | nul
 /// solo se la voce vale ancora ciò che l'editor ha visto aprendosi
 /// (`expected`, `entryStamp`); se no non scrive e lo dice, e chi scriveva non
 /// perde niente. Una voce che la testata non sa riscrivere apre lo YAML.
-function writePropertyChecked(view: EditorView, key: string, value: PropertyWrite | null, expected: string | null): WriteOutcome {
+///
+/// `also` è un'altra modifica dello stesso gesto, fuori dal frontmatter (l'H1
+/// ripiegato che segue il titolo), nello stesso passo d'annullamento.
+function writePropertyChecked(
+  view: EditorView,
+  key: string,
+  value: PropertyWrite | null,
+  expected: string | null,
+  also: (state: EditorState) => { from: number; to: number; insert: string } | null = () => null,
+): WriteOutcome {
   if (view.state.readOnly) return "refused";
   const block = propertyBlock(view.state);
   if (block?.unreadable) return "refused";
@@ -115,8 +127,18 @@ function writePropertyChecked(view: EditorView, key: string, value: PropertyWrit
   }
   const change = setProperty(view.state, key, value);
   if (!change || view.state.sliceDoc(change.from, change.to) === change.insert) return "written";
-  view.dispatch({ changes: change, annotations: isolateHistory.of("full"), userEvent: "input" });
+  const other = also(view.state);
+  view.dispatch({ changes: other ? [change, other] : change, annotations: isolateHistory.of("full"), userEvent: "input" });
   return "written";
+}
+
+/// Il titolo che viene da `title:` (UX-413): la voce riscritta, e l'H1
+/// ripiegato che diceva il titolo di prima dice quello nuovo, nello stesso
+/// passo. Il file non cambia nome.
+function writeTitleInNote(view: EditorView, name: string, expected: string | null): WriteOutcome {
+  const before = view.state.field(pageHeader, false)?.data.title ?? "";
+  return writePropertyChecked(view, TITLE_KEY, name, expected, (state) =>
+    before === "" ? null : retitled(state.doc, bodyStart(state), before, name));
 }
 
 /// «Togli dalla nota» (testata #21): toglie la voce come
@@ -317,9 +339,10 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
       // Il nome che la pagina prende davvero: `Archivio/Nuova` sposta il file
       // e la pagina si chiama `Nuova`.
       const after = options.renamedPage?.(name.trim()) ?? name.trim();
-      if (problem === null && before !== "") retitleView(view, before, after);
+      if (typeof problem !== "string" && before !== "") retitleView(view, before, after);
       return problem;
     } : undefined,
+    writeTitle: (name, expected) => writeTitleInNote(view, name, expected),
     notify: options.notify,
     subpage: subpage ? async (name) => {
       const problem = await subpage(name).catch((error: unknown) =>
@@ -391,7 +414,7 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
   const before = drawn.get(root);
   const active = root.ownerDocument.activeElement;
   const focused = active instanceof HTMLElement && root.contains(active) ? active : null;
-  const title = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  const title = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
   const typed = title && before && title.value !== before.data.title
     ? { value: title.value, start: title.selectionStart, end: title.selectionEnd, direction: title.selectionDirection }
     : null;
@@ -407,11 +430,16 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
   drawn.set(root, { data, life, facts, popover: false, pending: false, closing: false });
   renderPageHeader(data, hostFor(view, root), life, root);
   placeFacts(root, view, facts);
-  const field = root.querySelector<HTMLInputElement>("input.cm-fub-page-title");
+  const field = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
+  // Il titolo della nota appena nata resta da nominare (`focusTitleForNaming`).
+  if (field && focused === title && title?.dataset.naming !== undefined) field.dataset.naming = "";
   if (field && typed && !field.readOnly) {
     field.value = typed.value;
     if (focused === title) field.setSelectionRange(typed.start, typed.end, typed.direction ?? undefined);
   }
+  // Il campo rifatto prende subito l'altezza delle sue righe: la testata non
+  // si accorcia di un fotogramma prima che l'osservatore la rimisuri.
+  if (field) fitPageTitle(field);
   if (focused === title && field) {
     field.focus({ preventScroll: true });
   } else if (key) {
@@ -522,7 +550,7 @@ const pageHeader = StateField.define<PageState>({
       && transaction.startState.facet(propertiesDisplay) === state.facet(propertiesDisplay)
       && transaction.startState.readOnly === state.readOnly
       && transaction.startState.facet(blocksOptions) === options
-      && (options.page?.() ?? "") === value.data.title
+      && (options.page?.() ?? "") === value.data.page
       && (options.folderPage?.() ?? false) === value.data.folder;
     if (still) return transaction.docChanged ? { ...value, decorations: value.decorations.map(transaction.changes) } : value;
     const next = compute(state, block);
@@ -616,8 +644,14 @@ const foldGuard = EditorState.transactionFilter.of((transaction): TransactionSpe
   };
 });
 
+/// Il titolo che l'H1 ripiegato deve dire: quello della testata, cioè
+/// `title:` se la nota lo ha (UX-413), se no il nome della pagina.
+function foldName(state: EditorState): string {
+  return state.field(pageHeader, false)?.data.title ?? state.facet(blocksOptions).page?.() ?? "";
+}
+
 function computeFold(state: EditorState): TitleFold {
-  const name = state.facet(blocksOptions).page?.() ?? "";
+  const name = foldName(state);
   const block = state.field(pageHeader, false)?.block ?? propertyBlock(state);
   const found = name === "" ? null : firstHeading(state.doc, bodyStart(state, block));
   const heading = found && sameTitle(found.text, name) ? found : null;
@@ -636,7 +670,7 @@ const titleFold = StateField.define<TitleFold>({
   create: computeFold,
   update(value, transaction) {
     const state = transaction.state;
-    const name = state.facet(blocksOptions).page?.() ?? "";
+    const name = foldName(state);
     if (!transaction.docChanged && name === value.name && transaction.effects.length === 0
       && transaction.startState.facet(blocksOptions) === state.facet(blocksOptions)) {
       if (!transaction.selection || !value.heading) return value;
@@ -683,7 +717,7 @@ const toHeader = Prec.high(keymap.of([{
     const last = stops[stops.length - 1];
     if (!last) return false;
     last.focus();
-    if (last instanceof HTMLInputElement) last.select();
+    if (last instanceof HTMLInputElement || last instanceof HTMLTextAreaElement) last.select();
     return true;
   },
 }]));
@@ -696,4 +730,8 @@ const theme = EditorView.baseTheme({
   ".cm-fub-page-actions": { display: "flex", gap: "0.5em", justifyContent: "flex-end" },
 });
 
-export const pageHeaderExtension: Extension = [undoOffers, pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, theme];
+/// Per il Tab la testata viene prima del testo: Maiusc+Tab che esce dal testo
+/// arriva qui (`tab-exit.ts`), e Tab dall'ultima sua voce torna al testo.
+const headerBeforeText = textLeadIn.of((view) => view.contentDOM.querySelector<HTMLElement>(":scope > .cm-fub-page"));
+
+export const pageHeaderExtension: Extension = [undoOffers, pageMore, pageHeader, titleFold, Prec.high(foldGuard), headerShowsProperties.of(true), toHeader, foldKeys, freshTitle, headerBeforeText, theme];

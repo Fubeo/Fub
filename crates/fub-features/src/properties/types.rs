@@ -120,20 +120,16 @@ pub(super) fn list_note_types(host: &dyn ReadApi) -> Result<CommandOutcome, Plug
 
 /// Il tipo che un valore di `tipo` nomina, com'è adesso, per la testata:
 /// `state` dice `untyped`, `typed` (con `type`), `missing`, `ambiguous`,
-/// `unreadable` o `not_a_name`. Il valore è quello che la nota scrive, anche
+/// o `unreadable`. Il valore è quello che la nota scrive, anche
 /// non ancora salvato: la testata lo legge dal testo che ha.
 pub(super) fn get_note_type(
     args: Args<'_>,
     host: &dyn ReadApi,
 ) -> Result<CommandOutcome, PluginError> {
     let raw = args.text(TYPE).unwrap_or_default();
-    let value = serde_json::Value::String(raw.to_string());
-    let state = match note_types::wanted_of_json(&value) {
-        Some(wanted) => {
-            note_types::state_of_wanted(host, wanted, note_types::names_by_link_json(&value))?
-        }
-        None if raw.trim().is_empty() => note_types::TypeState::Untyped,
-        None => note_types::TypeState::NotAName,
+    let state = match note_types::wanted_of_json(&serde_json::Value::String(raw.to_string())) {
+        Some(wanted) => note_types::state_of_wanted(host, wanted)?,
+        None => note_types::TypeState::Untyped,
     };
     let payload = match state {
         note_types::TypeState::Untyped => serde_json::json!({ "state": "untyped" }),
@@ -157,7 +153,6 @@ pub(super) fn get_note_type(
             "doc": doc.as_str(),
             "name": doc.page_name(),
         }),
-        note_types::TypeState::NotAName => serde_json::json!({ "state": "not_a_name" }),
     };
     Ok(data(payload))
 }
@@ -650,5 +645,34 @@ mod tests {
         let notice = drawn.find("note_type.s_missing").expect("l'avviso c'è");
         let row = drawn.find("autore").expect("la proprietà c'è");
         assert!(notice < row);
+    }
+
+    #[test]
+    fn tipo_of_the_person_is_a_property_and_no_notice() {
+        // `tipo: cliente` come in Obsidian, senza un tipo «cliente» nel
+        // vault: una proprietà come le altre, senza avviso (UX-3800, UX-4800).
+        let mut host = vault(&[
+            ("Tipi/Libro.md", LIBRO),
+            ("Rossi.md", "---\ntipo: cliente\nforma: srl\n---\n"),
+        ]);
+        for raw in ["cliente", "scritta", "[[Cliente]]", "[lavoro, casa]", "3"] {
+            assert_eq!(
+                get(&mut host, raw),
+                serde_json::json!({ "state": "untyped" }),
+                "{raw}"
+            );
+        }
+        let before = read(&host, "Rossi.md");
+        host.set_active(Some("Rossi.md"));
+        let tree = PropertiesView
+            .render_view(
+                &ViewInstance::new(PROPERTIES_VIEW, "main", serde_json::json!({})),
+                &host,
+            )
+            .unwrap();
+        let drawn = serde_json::to_string(&tree).unwrap();
+        assert!(!drawn.contains("note_type."), "nessun avviso: {drawn}");
+        assert!(drawn.contains("cliente") && drawn.contains("forma"));
+        assert_eq!(read(&host, "Rossi.md"), before);
     }
 }
