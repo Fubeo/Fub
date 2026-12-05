@@ -401,7 +401,7 @@ Fatto quando:
 - la mappa dell'editor resta verde;
 - nel banco nessun clic su `#pill` (`grep -rn '"#pill"' apps/client/bench` vuoto).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 637b70af6
 
 ## T6 · Fogli affiancati
 
@@ -444,7 +444,7 @@ Fatto quando:
 - `pane-bar.test.ts` copre il trascinamento e la superficie senza scroller;
 - `npm run bench:conformita -- --prototipo=cornice-pannelli` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 1d077b461
+Stato: [x] fatto · 637b70af6
 
 ## T7 · Finestra, barra in alto e menu di Fub
 
