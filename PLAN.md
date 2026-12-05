@@ -715,7 +715,7 @@ Fatto quando:
 - `rail.test.ts` copre la pastiglia e il menu «Altre»;
 - `npm run bench:conformita -- --prototipo=cornice-binario` e `npm run bench:animazioni -- --prototipo=cornice-binario` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso · base 7827d6a1c
+Stato: [x] fatto · b8a9c1dcf
 
 ## T13 · La campanella
 
@@ -941,7 +941,7 @@ Fatto quando:
 - `open-order.test.ts` e `pane-map.test.ts` passano;
 - `npm run bench:conformita -- --prototipo=cornice-commutatore` e `npm run bench:animazioni -- --prototipo=cornice-commutatore` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base b8a9c1dcf
 
 ## T17 · I workspace nel lanciatore
 
