@@ -20,6 +20,7 @@ vi.mock("../../../state/document-controller", () => ({
   copyNoteLinks: async (docs: string[]) => world.log.push(`copy links ${docs.join(",")}`),
   focusEditor: () => world.log.push("focus editor"),
   openDocument: async (doc: string) => world.log.push(`open ${doc}`),
+  openDocumentAside: async (doc: string) => world.log.push(`aside ${doc}`),
   peekDocument: async (doc: string) => world.log.push(`peek ${doc}`),
   reveal: async () => {},
 }));
@@ -102,5 +103,10 @@ describe("un comando scelto", () => {
     expect(world.log).toEqual([]);
     if (chosen.kind === "run") void chosen.run();
     expect(world.log).toEqual(["remember command shell.note.new", "start shell.note.new"]);
+  });
+
+  it("Ctrl↵ nel lanciatore chiama openDocumentAside (T15)", async () => {
+    await runAction("split", "Guida/Uno.md");
+    expect(world.log).toEqual(["aside Guida/Uno.md"]);
   });
 });

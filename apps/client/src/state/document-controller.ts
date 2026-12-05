@@ -250,6 +250,7 @@ export {
   type OpenOptions,
   openingsSoFar,
   openDocument,
+  openDocumentAside,
   openFromView,
   type BesideOptions,
   openDocumentBeside,

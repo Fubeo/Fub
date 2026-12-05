@@ -89,6 +89,15 @@ export const IT_FINESTRA = {
   // fine T14
 
   // T15 · Posa dei riquadri e Apri accanto
+  "finestra.drag.swap": "Scambia i due riquadri",
+  "finestra.drag.move_left": "Sposta a sinistra",
+  "finestra.drag.move_right": "Sposta a destra",
+  "finestra.drag.move_top": "Sposta in alto",
+  "finestra.drag.move_bottom": "Sposta in basso",
+  "finestra.drag.move_left_span": "Sposta a sinistra, per tutta l'altezza",
+  "finestra.drag.move_right_span": "Sposta a destra, per tutta l'altezza",
+  "finestra.drag.move_top_span": "Sposta in alto, per tutta la larghezza",
+  "finestra.drag.move_bottom_span": "Sposta in basso, per tutta la larghezza",
   // fine T15
 
   // T16 · Commutatore dei file aperti

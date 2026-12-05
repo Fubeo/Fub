@@ -45,7 +45,7 @@ import {
   canShowFile,
   copyNoteLinks,
   openDocument,
-  openDocumentBeside,
+  openDocumentAside,
   presentBookExport,
 } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
@@ -286,7 +286,7 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
   const pinned = state.meta.pinned.includes(id);
   const reorder = reorderItems(id);
   showMenuFor(at, [
-    { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
+    { label: t("explorer.open_beside"), run: () => void openDocumentAside(id, { gesture: true }) },
     // Una finestra in più c'è solo dove la shell ne apre: sul telefono la
     // voce non si offre, come nel menu della scheda.
     ...(platformSupports("multipleWindows")
@@ -333,7 +333,7 @@ function fileMenu(at: MouseEvent, row: HTMLElement, id: string): void {
     ...(shown
       ? [
           { label: t("explorer.open"), run: () => openChosen(id) },
-          { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
+          { label: t("explorer.open_beside"), run: () => void openDocumentAside(id, { gesture: true }) },
         ]
       : []),
     openWithEntry(id, { system: () => void handToSystem(id, true) }),

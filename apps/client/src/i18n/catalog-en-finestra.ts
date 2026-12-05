@@ -91,6 +91,15 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T14
 
   // T15 · Posa dei riquadri e Apri accanto
+  "finestra.drag.swap": "Swap the two panes",
+  "finestra.drag.move_left": "Move left",
+  "finestra.drag.move_right": "Move right",
+  "finestra.drag.move_top": "Move up",
+  "finestra.drag.move_bottom": "Move down",
+  "finestra.drag.move_left_span": "Move left, full height",
+  "finestra.drag.move_right_span": "Move right, full height",
+  "finestra.drag.move_top_span": "Move up, full width",
+  "finestra.drag.move_bottom_span": "Move down, full width",
   // fine T15
 
   // T16 · Commutatore dei file aperti

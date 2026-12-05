@@ -341,6 +341,10 @@ quanto è durato e quale tratto è stato il più lungo (il caricamento della
 pagina, l'avvio della shell o l'apertura del vault). «Copia i tempi» mette negli
 appunti la durata di ogni tratto.
 
+## Apri accanto
+
+Dal menu di una nota o di un file nell'albero («Apri accanto») e dal lanciatore (`Ctrl+Invio`), `openDocumentAside` apre il file senza perdere quello in lettura: con un solo riquadro divide a destra (finché il tetto dei riquadri lo permette); con due o più riquadri apre nel riquadro diverso da quello a fuoco che ha avuto il fuoco più di recente (`pane-recency.ts`), e se il file è già in vista là gli dà solo il fuoco. I riquadri aperti si scambiano o si spostano sui quattro lati trascinando la testata (`.pane-head`, `pane-drag.ts`); `Esc` annulla il trascinamento.
+
 ## Approfondimenti
 
 - [Vault e file](vault-and-files.md)
