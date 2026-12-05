@@ -31,11 +31,12 @@ Assunzioni: Tutte le scelte consigliate D1–D10 (registrate in `DECISIONS.md`) 
 - D8: il telefono resta com'è. Il piano tiene ferme le sue misure.
 - D9: le parti senza piano avranno un piano a sé dopo questi.
 - D10: il menu di Fub ha le voci del prototipo, poi i cinque menu di oggi come sottomenu.
-Ondate: T1 T2 T3 | T4 T5 T6 | T7 T8 T9 | T10 T13 T14 | T11 T15 T19 | T12 T16 T17 | T18
+Ondate: T1 T2 T3 | T4 T6 | T5 T8 T14 | T7 T9 | T10 T13 | T11 T15 T19 | T12 T16 T17 | T18
 Prototipo: `PLAN-ui/fub-simulatore.html`. È «Fub, la cornice nuova», la direzione grafica che l'utente ha scelto: istantanea del 29/11/2026 21:12, sha256 `c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed`. Tutte le scelte di `DOMANDE.md` sono chiuse e registrate in `DECISIONS.md`.
 
 ## Modifiche
 
+- 2026-12-05 · Spostato `T5` in Ondata 3 (`T1 T2 T3 | T4 T6 | T5 T8 T14 | T7 T9 | T10 T13 | ...`) perché `T5` dipende da `T4` (e non può girare in parallelo a `T4` nella stessa ondata), mantenendo zero sovrapposizioni di `Tocca:` in ogni ondata · audit del 2026-12-05 · Ondate.
 - 2026-12-01 · aggiunta l'anteprima del file nel commutatore (`swPreview` + registro estensibile per specie) e chiuse le decisioni D1–D10 in `DECISIONS.md` · allineamento chiesto da `piano/cornice-office` T45 e scelte approvate dall'utente · T16.
 
 ## Dal prototipo
