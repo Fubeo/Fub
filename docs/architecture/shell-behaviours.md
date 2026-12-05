@@ -93,7 +93,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   con «· N documenti» quando sono più d'uno; a riposo dice «Tutto salvato»,
   come il prototipo. Così un errore non si legge mai come «da salvare».
 - **Le scorciatoie si leggono allo stesso modo.** Menu, riga dei
-  suggerimenti, lanciatore, palette e pillola scrivono le scorciatoie dal
+  suggerimenti, lanciatore e palette scrivono le scorciatoie dal
   catalogo `ui/spoken-keys.ts` (`readBinding`/`readKeys` in `ui/key-reading.ts`
   usa «↵», la riga dei suggerimenti «Invio»/«Enter»): «Ctrl O», «Ctrl Maiusc ↑»,
   «Canc». La forma col «+» (`displayBinding`) resta a Preferenze, tooltip e
@@ -276,9 +276,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **I comandi sul posto non prendono il fuoco.** Un pulsante della cornice
   che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
   col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
-  luce nel piede del binario, lo zoom al 100% e «Adatta larghezza» / «Pagina
-  intera» nella banda di stato, e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna). Lo
+  luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
+  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
@@ -383,16 +382,14 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   aperto lo richiude col suo clic. Una scorciatoia che esegue un comando
   (Ctrl+N, Ctrl+W, Ctrl+Z fuori dal foglio) chiude il menu prima di agire
   (`ui/keyboard.ts`); un accordo che nessuno prende lo lascia aperto.
-- **I centri della barra.** Attività e Notifiche scendono sotto il loro
-  bottone col bordo destro allineato al suo (`--dock-right`, misurato da
+- **La campanella della barra.** Sul computer la campanella (`.status-notice`)
+  apre un pannello unico con i lavori in corso in cima, poi gli avvisi e la riga
+  dell'osservatore del vault quando non è attivo (`--dock-right`, misurato da
   `ui/notify.ts` e riletto quando la finestra cambia larghezza); dove la
-  finestra non basta si fermano al margine. Ne sta aperto uno alla volta:
-  aprirne uno chiude l'altro, e il fuoco torna al bottone dell'altro solo se
-  stava dentro di lui.
-- **Un nome per il campo centrale.** La pillola, il suo suggerimento e lo
-  spazio comandi che apre si chiamano «Cerca o esegui un comando»; il suo modo
-  dei comandi si chiama «Esegui un comando», nel comando, nel menu Modifica e
-  nel segnaposto.
+  finestra non basta si ferma al margine.
+- **Un nome per il lanciatore.** Il comando che apre lo spazio comandi si chiama
+  «Cerca o esegui un comando»; il suo modo dei comandi si chiama «Esegui un
+  comando», nel comando, nel menu Modifica e nel segnaposto.
 - **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
   `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o

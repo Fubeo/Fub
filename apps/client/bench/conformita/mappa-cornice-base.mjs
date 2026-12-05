@@ -29,7 +29,7 @@ export const VISTE = {
     app: {
       scena: "startup",
       prepara: async (page) => {
-        await page.locator("#activity-button").hover();
+        await page.locator("#toggle-inspector").hover();
         await page.waitForFunction(() => {
           const tip = document.querySelector("#fub-tooltip");
           return tip && !tip.hidden;
@@ -44,21 +44,20 @@ export const PEZZI = [
     id: "base.pulsante",
     vista: "base",
     prototipo: "#topbar .status-notice",
-    app: "#activity-button",
+    app: "#toggle-inspector",
     proprieta: [...BASE, ...DIMENSIONI, ...ALLINEAMENTO],
   },
   {
     id: "base.pulsante.hover",
     vista: "base",
     prototipo: "#topbar .status-notice",
-    app: "#activity-button",
-    gesto: { tipo: "hover", prototipo: "#topbar .status-notice", app: "#activity-button" },
+    app: "#toggle-inspector",
+    gesto: { tipo: "hover", prototipo: "#topbar .status-notice", app: "#toggle-inspector" },
     proprieta: ["background-color", "color", "border-radius"],
   },
   {
     id: "base.pastiglia",
     vista: "base",
-    attende: "T8/T12 (montano .sel-glide nell'albero e nel binario)",
     prototipo: "#tree-glide",
     app: ".sel-glide",
     proprieta: ["background-color", "border-radius", "height"],

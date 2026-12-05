@@ -19,7 +19,7 @@ o sotto) e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
 `.xlsx` usano invece la famiglia Grid. Il commutatore è la voce in fondo alla
-banda di stato, [sul telefono un tondo](../architecture/shell-behaviours.md);
+riga di stato del riquadro, [sul telefono un tondo](../architecture/shell-behaviours.md);
 con una sola modalità non c'è, né i comandi di modalità, che trovano la
 modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
 la modalità scelta per ogni famiglia di superfici: una nota in Sorgente non fa

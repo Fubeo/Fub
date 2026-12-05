@@ -130,6 +130,9 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   words.id = "views-status";
   words.className = "status-words";
   words.hidden = true;
+  if (byId("views-left")) {
+    void import("../../../ui/views").then((m) => m.adoptViewsStatusHost(words));
+  }
 
   const sum = new BandSum(lifetime);
   capL.append(crumbs, saveBtn, words, sum.element, sum.voice);

@@ -388,3 +388,20 @@ dei token in `bench/conformita/cornice/comuni.mjs` (`PROTOTIPO`, `STATI`,
 `TRADUZIONE`). L'estrazione fissa sempre il commit del ramo di piano che ha
 introdotto il simulatore (`--rev=<sha>`) invece di rileggere la punta mobile,
 così i valori attesi restano riproducibili finché il prototipo non cambia.
+
+Le quattordici mappe della cornice (conformità e animazioni dove previsto):
+
+- `cornice-base` — token di superficie, inchiostro, bordo e misure di base
+- `cornice-pannelli` — foglio del riquadro, divisori e carte laterali
+- `cornice-finestra` — barra superiore `#topbar` e menu dell'applicazione
+- `cornice-pillole` — pillole del vault e della cronologia nella barra superiore
+- `cornice-testata` — testata del riquadro `.pane-head`, chip di formato e azioni
+- `cornice-albero` — albero dell'esplora file, righe e stato attivo (con animazioni)
+- `cornice-lanciatore` — lanciatore rapido e modi (con animazioni)
+- `cornice-avvisi` — campanella, pannello unico e toast d'inchiostro (con animazioni)
+- `cornice-moto` — levitazione del foglio al cambio di file (animazioni)
+- `cornice-stato` — riga di stato `footer.pane-status` in fondo al riquadro
+- `cornice-posa` — trascinamento e anteprima di posa dei riquadri (`.dz-prev`, `.dz-tag`)
+- `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
+- `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
+- `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
