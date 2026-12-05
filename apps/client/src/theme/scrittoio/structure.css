@@ -573,6 +573,31 @@ body {
   display: none;
 }
 
+/* La campanella: `transform-box` dell'anello indeterminato (`attivita.css` 11). */
+.status-notice[data-at="ind"] .at-bar {
+  transform-box: fill-box;
+}
+
+.av-menu .at-job progress {
+  appearance: none;
+}
+.av-menu .at-job progress::-webkit-progress-bar {
+  background: var(--chip);
+  border-radius: 2px;
+}
+.av-menu .at-job progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 2px;
+  transition: inline-size 400ms linear;
+}
+.av-menu .at-job progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 2px;
+}
+.av-menu .at-job progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
 /* ── structure/rail.css ─────────────────────────────────────────────────── */
 
 /* Il corpo: il binario, i cassetti, l'ispettore, il divisore. */

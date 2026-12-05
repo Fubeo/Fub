@@ -71,6 +71,8 @@ export const IT_FINESTRA = {
   // fine T12
 
   // T13 · Campanella e avvisi
+  "finestra.bell.running": "In corso",
+  "finestra.bell.watcher_off": "La cartella non è più osservata: i cambi esterni non arrivano da soli.",
   // fine T13
 
   // T14 · Levitazione

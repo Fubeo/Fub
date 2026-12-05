@@ -73,6 +73,8 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T12
 
   // T13 · Campanella e avvisi
+  "finestra.bell.running": "In progress",
+  "finestra.bell.watcher_off": "The folder is no longer watched: external changes won't arrive automatically.",
   // fine T13
 
   // T14 · Levitazione

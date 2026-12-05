@@ -13,7 +13,7 @@ const mobile = (await import("../../../../mobile.html?raw")).default;
 const DESKTOP_ONLY = ["window-controls", "win-min", "win-max", "win-close"];
 /// La pillola centrale e la menubar orizzontale restano solo sul telefono:
 /// sul computer il menu di Fub sta nel binario e il lanciatore si apre da tastiera (T7).
-const MOBILE_ONLY = ["app-menu", "pill", "pill-icon", "pill-key", "pill-path", "pill-title", "titlebar-center"];
+const MOBILE_ONLY = ["activity-button", "app-menu", "pill", "pill-icon", "pill-key", "pill-path", "pill-title", "titlebar-center"];
 
 function ids(html: string): string[] {
   const doc = new DOMParser().parseFromString(html, "text/html");

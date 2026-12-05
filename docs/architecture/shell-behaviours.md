@@ -32,10 +32,13 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   moto ridotto non si muove niente, né il velo né la scatola, come ogni
   superficie e come nel prototipo. Le guardie sono
   `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
-- **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
-  stato (al più tre visibili), col formato `.toast` del prototipo «Fub, la
-  cornice nuova» (fondo dell'inchiostro del tema e testo del foglio; azioni verdi
-  alte 24 px; punto rosso a sinistra per un guasto, `skin/centres.css`). Un tasto,
+- **Avvisi e campanella.** Sul computer la campanella (`#notify-button.status-notice`,
+  `skin/notices.css`) raccoglie lavori in corso (con anello `.at-ring` determinato o
+  rotella indeterminata `data-at="ind"`), puntino ambra `.at-dot` se il guardiano è
+  spento e storico `.av-menu` (`#activity-button` resta sul telefono). I toast `.toast-f`
+  stanno in alto a destra sotto la barra (`--ink-*`, al più tre visibili); quelli che
+  aspettano una scelta (`.is-card`) restano finché non si sceglie o chiude e cedono
+  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un tasto,
   un nome o una riga dentro la frase è un pezzo tipizzato (`noticeCode`, `withCode`
   in `ui/notify.ts`), reso come `code` anche nello storico, mai HTML. Portano
   azioni e «Annulla» quando l'esito dichiara `outcome.undo` (cestinare più note
@@ -50,7 +53,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   storico); per cambio da fuori e conflitto compare a galla solo se la nota non
   si vede. Un avviso di **lettura** (zoom, dimensione del testo) riusa il suo
   `slot` senza entrare nello storico né nei non letti, restando annunciato allo
-  screen reader. Un vault senza watcher lo dice in testa al centro con «Riapri il
+  screen reader. Un vault senza watcher lo dice in testa al centro (`.at-pin`) con «Riapri il
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da

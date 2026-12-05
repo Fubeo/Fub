@@ -42,6 +42,7 @@ import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
 import { NODES } from "./anatomia/nodes";
+import { NOTICES } from "./anatomia/notices";
 import { PANE_HEAD } from "./anatomia/pane-head";
 import { RICH } from "./anatomia/rich";
 import { SEARCH } from "./anatomia/search";
@@ -94,6 +95,7 @@ const DECLARED: readonly PartAnatomy[] = [
   DIAGRAMS,
   LAUNCHER,
   CENTRES,
+  NOTICES,
   EXPORT,
   EXPORT_PAGINA,
   EXPORT_MOTO,
