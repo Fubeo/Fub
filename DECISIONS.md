@@ -112,6 +112,19 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-05 · Word e foglio nella cornice (`piano/cornice-office`) · Potenziati `T8` e `T20` con firme TypeScript/Rust esplicite e contratti di errore/dedup; esplicitato il punto di aggancio `OfficeBarController` in `T9` per `piano/cornice-barra-fluttuante` (`T15`–`T16`) · Perché: allineamento al livello di riferimento dall'audit del 2026-12-05.
+
+- 2026-12-01 · Word e foglio nella cornice (`piano/cornice-office`) · L'utente approva tutte le 8 scelte consigliate (D1–D8) e le licenze delle librerie `craft-libs`:
+  - **D1 · Aspetto dei documenti Word e raccordo barra:** segue la cornice (v31 per sezioni/funzioni, integrato visivamente dalla barra fluttuante stondata, cartelle 6+1 e Libreria bianca di `piano/cornice-barra-fluttuante` `v71`).
+  - **D2 · Licenze dei 44 pacchetti `craft-libs` per WordCraft v0.19.1 (`MIT` e `Apache-2.0`):** APPROVATE ESPLICITAMENTE dall'utente il 2026-12-01. Regola ferrea: se in `T2` o `cargo deny` spunta qualsiasi pacchetto con licenza diversa da `MIT` o `Apache-2.0`, il coder si ferma subito e l'orchestratore chiede conferma all'utente.
+  - **D3 · Ordine del lavoro:** le due parti (foglio e Word) procedono insieme nelle 17 ondate previste.
+  - **D4 · Riquadri accanto al foglio («Foglio» e «File» nel margine):** sì (`T46` dopo `piano/cornice-margine` T4/T7).
+  - **D5 · Comandi fuori dalla barra principale del foglio:** pulsante «Comandi» + palette (`T37`, `T43`).
+  - **D6 · Mini-barra e dialoghi del foglio:** mini-barra stile cornice (`T38`), i 24 dialoghi restano invariati.
+  - **D7 · «Cita nella nota»:** rinviato a un piano dedicato successivo.
+  - **D8 · Barra di scorrimento orizzontale del foglio:** restano le barre sottili del sistema accessibili (`T40`).
+  - **Allineamento barra degli editor (`piano/cornice-barra-fluttuante`):** `kit/office-bar/bar.ts` (`T9`), `editors/documenti/bar/spec.ts` (`T27`) ed `editors/grid/vassoio/` (`T36`–`T37`) forniscono il contratto pulito che `piano/cornice-barra-fluttuante` `T15`–`T16` avvolgono con la barra fluttuante `v71` e la Libreria bianca.
+
 - 2026-11-22 · K6 T13 · Nel Completo non ci sono «Posizione e misure» né i gruppi Distribuisci: li dà la sezione Trasforma e la sezione Allinea. Decisione del coordinatore (giro 4).
   - Il Semplice non cambia. La sezione Trasforma prende i valori dalla vista del
     pannello, senza chiedere il motore, e li mostra nell'unità del pannello. Il
@@ -3159,17 +3172,3 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
-
-## Decisioni confermate per «Word e foglio nella cornice» (2026-12-01)
-
-L'utente ha approvato esplicitamente tutte le scelte consigliate delle 8 domande aperte e l'autorizzazione alle licenze delle librerie di WordCraft:
-
-- D1 · Aspetto dei documenti Word e raccordo barra: segue la cornice (modello v31 per sezioni/funzioni, integrato però visivamente dalla nuova barra fluttuante stondata, cartelle 6+1 e Libreria bianca di `piano/cornice-barra-fluttuante`, `v71` del 2026-12-01).
-- D2 · Licenze delle 44 librerie di supporto `craft-libs` per WordCraft v0.19.1 (`MIT` e `Apache-2.0`, già ammesse in `deny.toml`): **APPROVATE ESPLICITAMENTE dall'utente il 2026-12-01**. Regola ferrea: se in `T2` o `cargo deny` spunta qualsiasi pacchetto con licenza diversa da `MIT` o `Apache-2.0`, il coder SI FERMA subito e l'orchestratore chiede conferma all'utente.
-- D3 · Ordine del lavoro: le due parti (foglio e Word) procedono insieme nelle 17 ondate previste.
-- D4 · Riquadri accanto al foglio (schede «Foglio» e «File» nel margine): sì (`T46` quando `piano/cornice-margine` T4/T7 sono pronti).
-- D5 · Comandi fuori dalla barra principale del foglio: pulsante «Comandi» + palette (`T37`, `T43`).
-- D6 · Mini-barra e dialoghi del foglio: la mini-barra prende lo stile cornice dei documenti (`T38`); i 24 dialoghi e menu restano invariati.
-- D7 · «Cita nella nota»: rinviato a un piano dedicato successivo (stessa sintassi anche per PDF e lavagna).
-- D8 · Barra di scorrimento orizzontale del foglio: restano le barre sottili del sistema (accessibili), non la barra finta del simulatore (`T40`).
-- Allineamento barra degli editor (`piano/cornice-barra-fluttuante`): il contenitore della barra superiore di `.docx` e `.xlsx` (`T5`, `T9`, `T27`, `T37`) adotta la barra fluttuante stondata senza sfondo, le cartelle 6+1 + `+N` e il pannello bianco `Libreria` di `v71` secondo il contratto comune definito da `piano/cornice-barra-fluttuante`.
