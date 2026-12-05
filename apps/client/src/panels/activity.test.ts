@@ -727,4 +727,26 @@ describe("il ritorno del fuoco dal centro attività", () => {
     expect(document.activeElement).toBe(text);
     done();
   });
+
+  it("l'anello della campanella segue i lavori con misura e gira per quelli senza misura (T13)", () => {
+    document.body.innerHTML = `<button id="notify-button" class="titlebar-btn status-notice" data-n="0"></button><section id="notify-panel" hidden><ul id="notify-list"></ul></section>`;
+    const query = vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    mountActivity(lifetime);
+    const bell = document.getElementById("notify-button")!;
+    // Lavoro senza misura: anello indeterminato (`data-at="ind"`).
+    forwardNotice(notice({ type: "job_started", id: "j1", job: "index.rebuild" }));
+    expect(bell.dataset.at).toBe("ind");
+    expect(bell.querySelector(".at-ring .at-bar")).not.toBeNull();
+    // Arriva il progresso con totale: anello determinato (`data-at="det"`).
+    forwardNotice(notice({ type: "job_progress", id: "j1", progress: { done: 50, total: 100, label: null } }));
+    expect(bell.dataset.at).toBe("det");
+    expect(bell.querySelector<SVGElement>(".at-ring .at-bar")?.style.strokeDasharray).toBe("50.0 100");
+    // Finito il lavoro: l'anello sparisce.
+    forwardNotice(notice({ type: "job_done", id: "j1", job: "index.rebuild", result: { Ok: {} } }));
+    expect(bell.dataset.at).toBeUndefined();
+    expect(bell.querySelector(".at-ring")).toBeNull();
+    lifetime.close();
+    query.mockRestore();
+  });
 });

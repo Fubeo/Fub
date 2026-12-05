@@ -728,6 +728,16 @@ describe("ogni superficie del contratto è classificata", () => {
     const where = EXPECTED[surface];
 
     it(`\`${surface}\` finisce ${where === null ? "in un avviso con la sua ragione" : `in \`${where}\``}`, async () => {
+      if (where === "views-status" && !document.getElementById("views-status")) {
+        // Sul computer `#views-status` nasce a runtime dentro `footer.pane-status` (T11).
+        const footer = document.createElement("footer");
+        footer.className = "pane-status";
+        const host = document.createElement("span");
+        host.id = "views-status";
+        host.className = "status-words";
+        footer.append(host);
+        document.getElementById("panes")?.append(footer);
+      }
       listViews.mockResolvedValueOnce([spec("prova", surface as ViewSpec["surface"])]);
       const views = await loadViews();
       await views.mountDeclaredViews();

@@ -60,15 +60,29 @@ export const IT_FINESTRA = {
   // fine T9
 
   // T10 · Pillole e linguette
+  "finestra.pills.show": "{count} file aperti in questo riquadro: mostrali",
+  "finestra.pills.hide": "Nascondi le pillole",
   // fine T10
 
   // T11 · Riga di stato del riquadro
+  "finestra.status.label": "Stato del pannello a fuoco",
+  "finestra.status.crumbs": "Percorso",
+  "finestra.status.reveal_folder": "Mostra «{name}» nell'albero",
+  "finestra.status.reveal_note": "Mostra nell'albero",
+  "finestra.status.save_tip": "Si salva da solo",
+  "finestra.status.saved": "Salvato",
+  "finestra.status.saving": "Salvataggio…",
+  "finestra.status.failed": "Non salvato",
+  "finestra.status.focus_exit": "Esci dalla concentrazione",
+  "finestra.status.page_menu": "Pagina",
   // fine T11
 
   // T12 · Binario
   // fine T12
 
   // T13 · Campanella e avvisi
+  "finestra.bell.running": "In corso",
+  "finestra.bell.watcher_off": "La cartella non è più osservata: i cambi esterni non arrivano da soli.",
   // fine T13
 
   // T14 · Levitazione

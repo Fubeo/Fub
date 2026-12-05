@@ -19,6 +19,7 @@
 // (`markdown.page.*`). «Cronologia delle versioni» non c'è: l'app non ha
 // ancora la scheda Cronologia da aprire. Le altre superfici tengono il menu
 // di `document.ts`.
+import type { SurfacePaperFit } from "../editors/core/registry";
 import type { SurfaceEditorActions } from "../editors/core/editor-actions";
 import { PAGE_FONTS, PAGE_WIDE_ACTION, pageFontAction, type PageFont } from "../editors/text/profiles/markdown/page/page-action-ids";
 import { errorText } from "../host/errors";
@@ -62,6 +63,43 @@ export interface NotePaneMenu {
   readonly more: readonly MenuItem[];
   /// Le voci del riquadro: dividere, la sorgente accanto, le chiusure.
   readonly pane: readonly MenuItem[];
+  /// Zoom e adatta (larghezza, pagina) spostati dalla banda (T11).
+  readonly page?: readonly MenuItem[];
+}
+
+/// Le voci di zoom e adattamento carta per il sottomenu «Pagina» (T11):
+/// usate sia dal menu delle note Markdown sia dal ramo generico di `openPaneMenu`.
+export function pageZoomFitItems(
+  paperFit: SurfacePaperFit | null | undefined,
+  offered: (id: string, label: string) => MenuItem[],
+): MenuItem[] {
+  const zoom: MenuItem[] = [
+    ...offered("shell.zoom.in", t("menu.view.zoom_in")),
+    ...offered("shell.zoom.out", t("menu.view.zoom_out")),
+    ...offered("shell.zoom.reset", t("menu.view.zoom_reset")),
+  ];
+  const offers = paperFit?.offers() ?? [];
+  const fit: MenuItem[] = [];
+  if (paperFit && offers.includes("width")) {
+    fit.push({
+      label: t("frame.status.fit.width"),
+      description: t("frame.status.fit.hint"),
+      choice: "checkbox",
+      checked: paperFit.current() === "width",
+      run: () => paperFit.set(paperFit.current() === "width" ? null : "width"),
+    });
+  }
+  if (paperFit && offers.includes("page")) {
+    fit.push({
+      label: t("frame.status.fit.page"),
+      description: t("frame.status.fit.hint"),
+      choice: "checkbox",
+      checked: paperFit.current() === "page",
+      run: () => paperFit.set(paperFit.current() === "page" ? null : "page"),
+    });
+  }
+  if (fit.length > 0 && zoom.length > 0) fit[0] = { ...fit[0]!, separator: true };
+  return [...zoom, ...fit];
 }
 
 const TOOLBAR_FORMS: readonly ToolbarForm[] = ["compatta", "completa", "nascosta"];
@@ -230,6 +268,7 @@ export function notePaneItems(menu: NotePaneMenu): MenuItem[] {
     ...writingItems(),
     ...pageItems(menu),
     ...out,
-    ...(menu.pane.length > 0 ? [{ separator: true, label: t("pane.menu.head"), icon: "layout-dashboard", items: menu.pane }] : []),
+    ...(menu.page && menu.page.length > 0 ? [{ separator: true, label: t("finestra.status.page_menu"), icon: "page-width", items: menu.page }] : []),
+    ...(menu.pane.length > 0 ? [{ separator: !(menu.page && menu.page.length > 0), label: t("pane.menu.head"), icon: "layout-dashboard", items: menu.pane }] : []),
   ];
 }

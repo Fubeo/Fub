@@ -31,8 +31,7 @@ import { openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
 import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
 import { onAnyEvent } from "../state/kernel";
-import { $ } from "../ui/dom";
-import { notify, registerDock, showPanel } from "../ui/notify";
+import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
 import { onLanguage, t } from "../i18n/strings";
@@ -429,23 +428,57 @@ export function mountActivity(lifetime: Lifetime): void {
     endings.clear();
     open = false;
   });
-  const activityButton = $("#activity-button");
-  // Aperto col puntatore, il fuoco torna dove si stava lavorando, non sul
-  // pulsante che il clic ha toccato (UX-202).
-  const returnTo = focusBeforePress(activityButton, lifetime);
-  lifetime.listen(activityButton, "click", () => {
-    const from = returnTo();
-    if (open) closeActivity();
-    else {
-      opener = from;
-      open = true;
-      // Aprire è il secondo momento in cui conviene riconciliare: costa una query
-      // e toglie di mezzo ogni deriva accumulata mentre nessuno guardava.
-      void request();
-      redraw();
-      panelFirstFocusable()?.focus();
+  const activityButton = document.getElementById("activity-button");
+  if (activityButton) {
+    // Aperto col puntatore, il fuoco torna dove si stava lavorando, non sul
+    // pulsante che il clic ha toccato (UX-202).
+    const returnTo = focusBeforePress(activityButton, lifetime);
+    lifetime.listen(activityButton, "click", () => {
+      const from = returnTo();
+      if (open) closeActivity();
+      else {
+        opener = from;
+        open = true;
+        // Aprire è il secondo momento in cui conviene riconciliare: costa una query
+        // e toglie di mezzo ogni deriva accumulata mentre nessuno guardava.
+        void request();
+        redraw();
+        panelFirstFocusable()?.focus();
+      }
+    });
+  }
+  lifetime.add(registerBellJobs((list) => {
+    if (jobs.length === 0) return false;
+    for (const job of jobs) {
+      const item = document.createElement("li");
+      item.className = "at-job";
+      item.dataset.job = job.id;
+      const head = document.createElement("div");
+      head.className = "at-l";
+      const title = document.createElement("b");
+      title.textContent = labelOf(job);
+      const stop = document.createElement("button");
+      stop.type = "button";
+      stop.className = "av-a";
+      stop.textContent = t("app.cancel");
+      stop.addEventListener("click", () => void cancel(job));
+      head.append(title, stop);
+      const bar = document.createElement("progress");
+      if (job.progress && job.progress.total !== null && job.progress.total > 0) {
+        bar.max = job.progress.total;
+        bar.value = job.progress.done;
+      }
+      const meta = document.createElement("span");
+      meta.className = "at-s";
+      meta.textContent = job.progress && job.progress.total !== null && job.progress.total > 0
+        ? `${job.progress.done} / ${job.progress.total}`
+        : t("finestra.bell.running");
+      item.append(head, bar, meta);
+      list.append(item);
     }
-  });
+    return true;
+  }));
+  lifetime.add(() => syncBellRing({ mode: "none" }));
   const close = document.getElementById("activity-close");
   if (close) {
     lifetime.listen(close, "click", () => closeActivity());
@@ -599,6 +632,17 @@ function fromStatus(status: JobStatus): JobRow {
 }
 
 function redraw(): void {
+  if (jobs.length === 0) {
+    syncBellRing({ mode: "none" });
+  } else {
+    const det = jobs.filter((job) => job.progress && job.progress.total !== null && job.progress.total > 0);
+    if (det.length > 0) {
+      const avg = det.reduce((sum, job) => sum + job.progress!.done / job.progress!.total!, 0) / det.length;
+      syncBellRing({ mode: "det", fraction: avg });
+    } else {
+      syncBellRing({ mode: "ind" });
+    }
+  }
   const button = document.getElementById("activity-button");
   if (button) {
     // U64: titolo/stato reale — il conteggio quando c'è, mai uno stato inventato

@@ -1344,14 +1344,14 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     const pane = panes()[0]!;
     const { closeOtherTabs } = await import("./document");
     closeOtherTabs();
-    await waitFor("una linguetta sola", () => pane.querySelectorAll(".pane-tabs .tab").length === 1);
+    await waitFor("una linguetta sola", () => pane.querySelectorAll(".ph-tabs .tab").length === 1);
     // La crocetta della linguetta, premuta da tastiera: la linguetta sparisce
     // col fuoco dentro, e non ce n'è un'altra che lo prenda.
-    const close = pane.querySelector<HTMLButtonElement>(".pane-tabs .tab-close")!;
+    const close = pane.querySelector<HTMLButtonElement>(".ph-tabs .tab-close")!;
     close.focus();
     expect(document.activeElement).toBe(close);
     close.click();
-    await waitFor("il riquadro senza linguette", () => pane.querySelectorAll(".pane-tabs .tab").length === 0);
+    await waitFor("il riquadro senza linguette", () => pane.querySelectorAll(".ph-tabs .tab").length === 0);
     await settle();
     expect(document.activeElement).toBe(toolbarOf(pane).querySelector("[data-pane-menu]"));
   });
@@ -1364,27 +1364,36 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     const chip = () => head.querySelector<HTMLElement>(".ph-chip")!;
     const dir = () => head.querySelector<HTMLElement>(".ph-dir")!;
     const name = () => head.querySelector<HTMLElement>(".ph-name")!;
-    expect(chip().dataset.f).toBe("md");
-    expect(chip().textContent).toBe("MD");
-    expect(dir().dataset.folder).toBe("Progetti/Fub");
-    expect(dir().textContent).toBe("Fub");
-    expect(name().dataset.path).toBe(NOTA);
-    expect(name().textContent).toBe("Diario");
-    // Una nota alla radice: niente cartella, solo il nome e il chip MD.
+    expect([chip().dataset.f, chip().textContent, dir().dataset.folder, dir().textContent, name().dataset.path, name().textContent])
+      .toEqual(["md", "MD", "Progetti/Fub", "Fub", NOTA, "Diario"]);
     await open("Benvenuto.md");
-    expect(dir().textContent).toBe("");
-    expect(dir().dataset.folder).toBeUndefined();
-    expect(name().textContent).toBe("Benvenuto");
-    // Un file che non è una nota tiene l'estensione e il suo chip.
+    expect([dir().textContent, dir().dataset.folder, name().textContent]).toEqual(["", undefined, "Benvenuto"]);
     await open("Lettera.docx");
-    expect(chip().dataset.f).toBe("docx");
-    expect(chip().textContent).toBe("DOCX");
-    expect(name().textContent).toBe("Lettera.docx");
-    // Un formato sconosciuto ha il chip neutro con l'estensione maiuscola.
+    expect([chip().dataset.f, chip().textContent, name().textContent]).toEqual(["docx", "DOCX", "Lettera.docx"]);
     await open("archivio.xyz");
-    expect(chip().dataset.f).toBe("xyz");
-    expect(chip().textContent).toBe("XYZ");
-    expect(name().textContent).toBe("archivio.xyz");
+    expect([chip().dataset.f, chip().textContent, name().textContent]).toEqual(["xyz", "XYZ", "archivio.xyz"]);
+  });
+
+  it("le pillole nella testata: 1 file nascoste, con 2+ seguono `chrome.tabs`, clic su `.ph-count`, Esc e cambio a caldo (T10)", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n", "Altra.md": "# Altra\n" });
+    const head = panes()[0]!.querySelector<HTMLElement>(".pane-head")!;
+    const count = head.querySelector<HTMLButtonElement>(".ph-count")!;
+    const phTabs = head.querySelector<HTMLElement>(".ph-tabs")!;
+    expect(count.hidden).toBe(true);
+    expect(head.hasAttribute("data-pills")).toBe(false);
+    document.documentElement.dataset.tabs = "head";
+    await open(NOTA);
+    expect([count.hidden, count.textContent, head.hasAttribute("data-pills")]).toEqual([false, "2", false]);
+    count.click();
+    expect([head.hasAttribute("data-pills"), count.getAttribute("aria-expanded")]).toEqual([true, "true"]);
+    phTabs.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect([head.hasAttribute("data-pills"), document.activeElement === count]).toEqual([false, true]);
+    document.documentElement.dataset.tabs = "tabs";
+    window.dispatchEvent(new CustomEvent("fub:chrome-prefs"));
+    expect(head.hasAttribute("data-pills")).toBe(true);
+    document.documentElement.dataset.tabs = "head";
+    window.dispatchEvent(new CustomEvent("fub:chrome-prefs"));
+    expect(head.hasAttribute("data-pills")).toBe(false);
   });
 
   it("sul telefono la testata resta `.pane-toolbar` col percorso a briciole", async () => {
@@ -1499,7 +1508,7 @@ describe("il cambio di nota fa il suo lavoro una volta", () => {
     await open("Benvenuto.md");
     await open("Altra.md");
     await waitFor("l'editor della nota", () => mountedTextEditors().length > 0);
-    const strip = document.querySelector<HTMLElement>(".pane.focus .pane-tabs")!;
+    const strip = document.querySelector<HTMLElement>(".pane.focus .ph-tabs")!;
     expect(strip.querySelectorAll(".tab")).toHaveLength(2);
     // Ogni ridisegno della striscia riscrive `aria-selected` su ogni linguetta.
     const painted: string[] = [];

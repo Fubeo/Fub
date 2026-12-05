@@ -10,7 +10,24 @@ export const VISTE = {
   testata: {
     stati: TUTTI,
     prototipo: { prepara: async () => {} },
-    app: { scena: "startup" },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        const closedSide = await page.evaluate(() => document.getElementById("app")?.dataset.sidebar === "closed" || getComputedStyle(document.getElementById("sidebar")).display === "none");
+        if (closedSide) {
+          await page.click('#views-ribbon button[aria-pressed]');
+        }
+        await page.waitForSelector("#file-list .tree-row");
+        const closed = page.locator('#file-list li[role="treeitem"][aria-expanded="false"] > .tree-row .chevron').first();
+        if (await closed.count()) {
+          await closed.click();
+          await page.waitForSelector('#file-list li[role="treeitem"][aria-expanded="true"]');
+        }
+        const target = page.locator('#file-list li[role="treeitem"]:not([aria-expanded]):not([aria-selected="true"]) > .tree-row').first();
+        await target.click();
+        await page.waitForSelector(".pane[data-focus] .ph-count:not([hidden])");
+      },
+    },
   },
 };
 

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 // La regola dello storico degli avvisi (§10.3), provata dove sta: in una
 // funzione pura.
 //
@@ -6,8 +7,8 @@
 // di essere sbagliata che non si vedono guardando l'app: raggruppare anche
 // quelli lontani (e raccontare una volta ciò che è successo due), e non
 // raggruppare affatto (e riempire lo storico di copie).
-import { describe, expect, it } from "vitest";
-import { failureNotice, HISTORY_LIMIT, collect, lineOf, type Notice } from "./notify";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clearHistory, failureNotice, HISTORY_LIMIT, TOAST_STACK_LIMIT, collect, lineOf, notify, type Notice } from "./notify";
 
 function notice(text: string, when = 0, tone: Notice["tone"] = "info"): Notice {
   return { text, tone, when, times: 1 };
@@ -143,5 +144,45 @@ describe("un documento che non si legge (IMP-117)", () => {
 
   it("senza un documento dice la stessa cosa, senza nominare nessuno", () => {
     expect(failureNotice(unreadable(null)).text).toBe("Questo documento non si apre");
+  });
+});
+
+describe("gli avvisi volanti e la campanella (T13)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    clearHistory();
+    document.body.innerHTML = "";
+  });
+
+  it("tiene al massimo tre avvisi in vista, lasciando gli altri nello storico", () => {
+    for (let i = 1; i <= 5; i += 1) notify(`Avviso ${i}`);
+    const toasts = document.querySelectorAll("#toasts .toast-f");
+    expect(toasts).toHaveLength(TOAST_STACK_LIMIT);
+    expect(document.querySelector("#toasts .toast-more")).not.toBeNull();
+  });
+
+  it("un avviso che aspetta una scelta resta oltre il timer, esce dopo i volatili ed esegue l'azione", () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    notify("Nota spostata nel cestino", "info", { label: "Annulla", run });
+    const card = document.querySelector<HTMLElement>("#toasts .toast-f.is-card")!;
+    expect(card).not.toBeNull();
+    vi.advanceTimersByTime(10_000);
+    expect(card.isConnected).toBe(true);
+    // Tre avvisi informativi in fila: escono prima i volatili, la scheda con scelta resta.
+    notify("Uno");
+    notify("Due");
+    notify("Tre");
+    expect(card.isConnected).toBe(true);
+    card.querySelector<HTMLButtonElement>(".toast-action")!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(card.isConnected).toBe(false);
+  });
+
+  it("usa aria-live gentile per info e assertivo solo per i guasti", () => {
+    notify("Salvato");
+    expect(document.getElementById("notify-live")?.getAttribute("aria-live")).toBe("polite");
+    notify("Disco pieno", "guasto");
+    expect(document.getElementById("notify-live")?.getAttribute("aria-live")).toBe("assertive");
   });
 });

@@ -62,15 +62,29 @@ export const EN_FINESTRA: Record<keyof typeof IT_FINESTRA, string> = {
   // fine T9
 
   // T10 · Pillole e linguette
+  "finestra.pills.show": "{count} open files in this pane: show them",
+  "finestra.pills.hide": "Hide pills",
   // fine T10
 
   // T11 · Riga di stato del riquadro
+  "finestra.status.label": "Focused pane status",
+  "finestra.status.crumbs": "Path",
+  "finestra.status.reveal_folder": "Show “{name}” in tree",
+  "finestra.status.reveal_note": "Show in tree",
+  "finestra.status.save_tip": "Saves automatically",
+  "finestra.status.saved": "Saved",
+  "finestra.status.saving": "Saving…",
+  "finestra.status.failed": "Not saved",
+  "finestra.status.focus_exit": "Exit focus mode",
+  "finestra.status.page_menu": "Page",
   // fine T11
 
   // T12 · Binario
   // fine T12
 
   // T13 · Campanella e avvisi
+  "finestra.bell.running": "In progress",
+  "finestra.bell.watcher_off": "The folder is no longer watched: external changes won't arrive automatically.",
   // fine T13
 
   // T14 · Levitazione

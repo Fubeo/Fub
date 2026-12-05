@@ -169,7 +169,7 @@
    punto e una parola in grafite. «Salvato» è la parola che si legge quasi
    sempre, e accendere quella vorrebbe dire spegnere le sole due che devono
    farsi notare. */
-.pane-status {
+div.pane-status {
   gap: var(--space-5);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -512,4 +512,202 @@
   to {
     opacity: 1;
   }
+}
+
+/* --- la riga di stato del riquadro (T11, frame.css 173–199, 82, 222) -------- */
+footer.pane-status {
+  height: var(--line, 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 6px 4px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+footer.pane-status[data-fit="float"] {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 0);
+  z-index: 3;
+  height: 26px;
+  max-width: calc(100% - 40px);
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-raise);
+  color: var(--text);
+  pointer-events: none;
+}
+
+footer.pane-status[data-fit="float"] > .cap-l,
+footer.pane-status[data-fit="float"] > .cap-r {
+  display: none;
+}
+
+footer.pane-status .cap-l,
+footer.pane-status .cap-r {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+footer.pane-status .cap-r {
+  flex: none;
+}
+
+footer.pane-status .crumbs {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+footer.pane-status .crumbs button {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  min-width: 0;
+  cursor: pointer;
+  transition: background var(--duration-state, 120ms) var(--ease), color var(--duration-state, 120ms) var(--ease);
+}
+
+footer.pane-status .crumbs button:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+footer.pane-status .crumbs button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+footer.pane-status .crumbs i {
+  font-style: normal;
+  color: var(--border-strong);
+  margin: 0 -1px;
+}
+
+footer.pane-status .crumbs button.cur {
+  color: var(--text);
+  font-weight: 500;
+}
+
+footer.pane-status .status-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  min-width: 0;
+  flex: none;
+}
+
+footer.pane-status .save-mark {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+footer.pane-status .save-mark::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--success);
+  transition: opacity 140ms var(--ease), transform 140ms var(--ease);
+}
+
+footer.pane-status .save-mark svg {
+  position: absolute;
+  inset: 0;
+  width: 12px;
+  height: 12px;
+  stroke: var(--success);
+  stroke-width: 1.8px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+}
+
+footer.pane-status .status-save[data-state="saving"] .save-mark::before {
+  background: var(--muted);
+  animation: fub-save-beat 900ms var(--ease) infinite;
+}
+
+footer.pane-status .status-save[data-state="done"] .save-mark::before {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+footer.pane-status .status-save[data-state="done"] .save-mark svg {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 220ms var(--ease);
+}
+
+footer.pane-status .status-save[data-state="fail"] {
+  color: var(--danger);
+}
+
+footer.pane-status .status-save[data-state="fail"] .save-mark::before {
+  background: var(--danger);
+}
+
+@keyframes fub-save-beat {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+footer.pane-status .status-words {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+}
+
+footer.pane-status[data-selection-sum] .status-words {
+  display: none;
+}
+
+footer.pane-status .status-hints {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+footer.pane-status .status-hints kbd {
+  font: 500 10px/1 var(--font-mono);
+  padding: 2px 4px 1px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+footer.pane-status .status-focus-exit,
+footer.pane-status .status-focus-exit:hover {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+  font-weight: 600;
+}
+
+[data-focus-mode] footer.pane-status > :not(.cap-r) {
+  visibility: hidden;
 }

@@ -33,7 +33,7 @@ import { EDITOR_TYPEWRITER_KEY } from "../editors/text/engine";
 import { HINTS_KEY, rememberBlocks, TYPEWRITER_KEY } from "../state/editor-blocks";
 import { displayBinding } from "../ui/commands";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
-import { notePaneItems, type NotePaneMenu } from "./pane-menu";
+import { notePaneItems, pageZoomFitItems, type NotePaneMenu } from "./pane-menu";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -285,5 +285,37 @@ describe("il menu ⋯ di una nota", () => {
   it("le chiavi ripetute nello stato sono quelle dei loro padroni", () => {
     expect(HINTS_KEY).toBe(HINTS_SETTING);
     expect(TYPEWRITER_KEY).toBe(EDITOR_TYPEWRITER_KEY);
+  });
+
+  it("porta zoom e adatta (larghezza, pagina) sotto «Pagina» (T11)", () => {
+    const ran: string[] = [];
+    let fit: "width" | "page" | null = "width";
+    const paperFit = {
+      offers: () => ["width", "page"] as const,
+      current: () => fit,
+      set: (next: "width" | "page" | null) => {
+        fit = next;
+      },
+      subscribe: () => () => {},
+    };
+    const offered = (id: string, label: string): MenuItem[] => [{ label, run: () => { ran.push(id); } }];
+    const page = pageZoomFitItems(paperFit, offered);
+    const items = notePaneItems(menu({ page }));
+    const sub = items.find((item) => item.label === t("finestra.status.page_menu"))!;
+    expect(sub).toBeDefined();
+    const children = sub.items as MenuItem[];
+    expect(labels(children)).toEqual([
+      t("menu.view.zoom_in"),
+      t("menu.view.zoom_out"),
+      t("menu.view.zoom_reset"),
+      t("frame.status.fit.width"),
+      t("frame.status.fit.page"),
+    ]);
+    expect(children[3]!.checked).toBe(true);
+    expect(children[4]!.checked).toBe(false);
+    children[0]!.run!();
+    children[3]!.run!();
+    expect(ran).toEqual(["shell.zoom.in"]);
+    expect(fit).toBeNull();
   });
 });

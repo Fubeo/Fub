@@ -9,6 +9,13 @@ export const CENTRES: PartAnatomy = {
     { name: "toast", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["toast", "toast-stack", "toast-text", "toast-action", "toast-more", "toast-close"] },
     // Lo stato del documento nella testata del foglio, e l'attesa di un tasto.
     { name: "document-state", states: REST, hooks: ["pane-status", "save-state", "sheet-save", "key-pending"] },
+    // La riga di stato sotto il foglio (T11): percorso, salvataggio, parole,
+    // suggerimenti e uscita dalla concentrazione.
+    {
+      name: "pane-status-row",
+      states: [S("rest"), S("hover"), S("focused")],
+      hooks: ["cap-l", "cap-r", "crumbs", "cur", "status-save", "save-mark", "status-words", "status-hints", "status-focus-exit"],
+    },
     // I due centri che scendono dalla barra del titolo. `panel-title`,
     // `link-button` e `muted` sono hook condivisi con altri pezzi: qui si
     // vestono solo dentro un centro.

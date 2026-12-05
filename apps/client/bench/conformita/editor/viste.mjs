@@ -281,20 +281,6 @@ export const VISTE = {
     },
     app: { scena: "base-tempo" },
   },
-  /// La riga dei suggerimenti al centro della banda, con dei tasti scritti:
-  /// il prototipo al primo passo, «A riposo» (i tasti della riga
-  /// qualunque), l'app con una parola scelta (grassetto, corsivo, collega).
-  /// Il contesto cambia le parole, non gli stili che si leggono.
-  suggerimenti: {
-    stati: TUTTI,
-    prototipo: {
-      prepara: async (page) => {
-        await passo(page, "A riposo");
-        await page.waitForSelector("#win #hint kbd");
-      },
-    },
-    app: { scena: "riga-dei-suggerimenti" },
-  },
   /// Il «/» appena aperto su una riga vuota (T84): le sei tessere con la
   /// prima accesa, le righe a gruppi e il disegno in fondo. Il prototipo al
   /// passo «Il «/»» (lo scrive da sé sull'ultimo blocco), l'app dalla scena
@@ -665,15 +651,6 @@ export const VISTE = {
       },
     },
     app: { scena: "esporta-pdf-blocco" },
-  },
-  /// La cornice della nota a riposo (T82, T14): la barra del titolo con la
-  /// pillola, il vault e i pulsanti a destra, e la banda in fondo col
-  /// pallino del salvato e la modalità. Il prototipo al primo passo, l'app
-  /// dalla scena della testata, che ha la stessa cornice a riposo.
-  cornice: {
-    stati: TUTTI,
-    prototipo: { prepara: (page) => passo(page, "A riposo") },
-    app: { scena: "testata-01-scrittura" },
   },
   /// La barra di formato col cursore in un elenco (T11): il prototipo al
   /// primo passo (la barra dice «Elenco puntato»), l'app dalla scena della

@@ -426,6 +426,10 @@ La griglia dei fogli di calcolo (tastiera, valori del file, protocollo a byte
 e preferenze dei segni) è descritta in [La griglia dei fogli di
 calcolo](grid-editor.md).
 
+## La riga di stato del riquadro
+
+Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco: a sinistra il percorso cliccabile (`nav.crumbs`), lo stato di salvataggio (`.status-save`) e le parole o la somma delle celle selezionate; al centro i suggerimenti dei tasti (`.status-hints`); a destra le voci della superficie, «Si scrive», il commutatore delle modalità e «Esci dalla concentrazione». A riga stretta (`@container stato`) spariscono prima i suggerimenti e poi le parole; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`.
+
 ## Dove si trova
 
 - `apps/client/src/editors/core/`

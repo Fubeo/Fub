@@ -403,4 +403,30 @@ describe("la striscia che scorre", () => {
     expect(moved.defaultPrevented).toBe(true);
     expect(strip.scrollLeft).toBe(60);
   });
+
+  it("nelle pillole della testata (.ph-tabs) non inserisce il «+» e lascia scorrere con la rotella (T10)", () => {
+    const root = document.createElement("section");
+    root.className = "pane";
+    root.dataset.pane = "p-head";
+    const head = document.createElement("header");
+    head.className = "pane-head";
+    head.setAttribute("data-pills", "");
+    const phTabs = document.createElement("div");
+    phTabs.className = "ph-tabs";
+    phTabs.setAttribute("role", "tablist");
+    phTabs.append(entry("a", 0, true), entry("b", 1, false));
+    head.append(phTabs);
+    root.append(head);
+    panes.append(root);
+    Object.defineProperty(phTabs, "clientWidth", { get: () => 120 });
+    Object.defineProperty(phTabs, "scrollWidth", { get: () => 400 });
+
+    mountTabStrips(lifetime);
+    expect(phTabs.querySelector(".tab-new")).toBeNull();
+    expect(phTabs.dataset.scrolled).toBe("end");
+    const wheel = new WheelEvent("wheel", { deltaY: 40, bubbles: true, cancelable: true });
+    phTabs.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(phTabs.scrollLeft).toBe(40);
+  });
 });
