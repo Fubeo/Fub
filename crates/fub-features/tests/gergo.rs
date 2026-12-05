@@ -70,50 +70,20 @@ const AMMESSE: &[(&str, &str, &str)] = &[
         "base.view.set.value.desc",
         "il parametro si scrive in JSON: `null` è il valore che toglie la chiave",
     ),
-    // Le tre frasi di «Estrai in una nota» chiamano la trasclusione col nome
-    // del suo valore (`embed`): le riscrive il lavoro sulle parole dei
-    // modelli, che tiene quel catalogo.
+    // «Estrai in una nota» chiama la trasclusione col nome del suo valore
+    // (`embed`): le altre frasi dei modelli usano già «proprietà» e «nota
+    // incorporata».
     (
         "fub.template",
         "note.extract.desc",
         "frase dei modelli, da riscrivere con «trasclusione» insieme al resto del catalogo",
     ),
-    (
-        "fub.template",
-        "note.extract.replace.desc",
-        "elenca i valori del parametro (`link`, `embed`), che si scrivono così",
-    ),
-    (
-        "fub.template",
-        "note.extract.replace.embed",
-        "frase dei modelli, da riscrivere con «Trasclusione» insieme al resto del catalogo",
-    ),
-    (
-        "fub.template",
-        "e_bad_frontmatter",
-        "frase dei modelli, da riscrivere con «proprietà» insieme al resto del catalogo",
-    ),
-    (
-        "fub.template",
-        "e_bad_frontmatter_map",
-        "frase dei modelli, da riscrivere con «proprietà» insieme al resto del catalogo",
-    ),
-    (
-        "fub.template",
-        "note.insert_template.desc",
-        "frase dei modelli, da riscrivere con «proprietà» insieme al resto del catalogo",
-    ),
-    // Due frasi che stanno nei testi delle Impostazioni e dei comandi, che un
-    // lavoro a parte sta riscrivendo: le correggerà lì.
+    // Frase delle Impostazioni in attesa di riscrittura («nelle proprietà» al
+    // posto del frontmatter).
     (
         "fub.proof",
         "proof.language.desc",
         "testo delle Impostazioni, in riscrittura: «nelle proprietà» al posto del frontmatter",
-    ),
-    (
-        "fub.commands",
-        "note.create.properties.desc",
-        "descrizione di un parametro dei comandi, in riscrittura col suo catalogo",
     ),
 ];
 
