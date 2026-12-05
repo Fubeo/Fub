@@ -433,3 +433,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   salvato, che rimuove la bozza); cestino, spostamento o comando chiesti in Fub
   mostrano solo l'avviso del gesto (con «Annulla» se offerto, o toast «Ricrea»
   senza «da fuori»); una rinomina o spostamento aggiorna la linguetta senza avviso.
+- **Preferenze della cornice.** `applyChromePrefs` (`state/chrome-prefs.ts`,
+  chiamata da `desktop-shell.ts` all'avvio e a ogni `setting_changed` su
+  `chrome.*`) mette `data-tabs` (`chrome.tabs`) e `data-keys` (`chrome.keys`)
+  su `:root`, aggiorna `data-status-off` su `#app` (`chrome.status.visible`),
+  espone `paneMax()` (`chrome.panes.max`, `2–8`, di serie `4` finché le
+  impostazioni non arrivano) ed emette `fub:chrome-prefs` su `window` solo al
+  cambio di uno dei tre valori; valori sconosciuti o fuori intervallo tornano al
+  valore di serie senza riscrivere il file.
