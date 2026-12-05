@@ -680,7 +680,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-stato` è verde;
 - la mappa dell'editor è verde senza `banda.*`.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso · base 7b246f6d5
 
 ## T12 · Il binario
 
@@ -758,7 +758,7 @@ Fatto quando:
 - `mobile-html.test.ts` è verde;
 - `npm run bench:conformita -- --prototipo=cornice-avvisi` e `npm run bench:animazioni -- --prototipo=cornice-avvisi` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto · 7b246f6d5
 
 ## T14 · Il foglio che levita al cambio di file
 
