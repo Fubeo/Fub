@@ -15,6 +15,8 @@ import { turnTo } from "../../view";
 import { SceneIndex, type Unit } from "../hit";
 import { COVER_COLOR, customColor, DEFAULT_COLOR, HIGHLIGHTER_COLOR, RECENT_COLORS, swatchOf } from "../palette";
 import { toolAfter, toolsOf, type Feature, type ToolId } from "../registry";
+import { currentShapes } from "../../preferences";
+import { inviaOpzioneFormaSemplice, preparaStrumentoSemplice, strumentoRichiedeMotore } from "../../motore/strumenti-semplice";
 import type { EditorContext } from "./context";
 import { layerRefusal, layerTitle } from "./helpers";
 import type { DrawStyle } from "./types";
@@ -92,6 +94,13 @@ export function installTooling(ctx: EditorContext): void {
       ctx.recentTools = [ctx.tool, ...ctx.recentTools.filter((each) => each !== ctx.tool && each !== id)].slice(0, RECENT_MAX);
     }
     ctx.tool = id;
+    if (strumentoRichiedeMotore(id)) {
+      void preparaStrumentoSemplice(ctx.options.motore, id).then((esito) => {
+        if (!ctx.disposed && esito === "pronta") {
+          inviaOpzioneFormaSemplice(ctx.opzioneMotore, id, currentShapes());
+        }
+      });
+    }
     syncControls();
     showPage();
     showHandles();

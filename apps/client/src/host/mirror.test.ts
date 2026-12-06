@@ -791,7 +791,7 @@ const RECORD_KEYS: Record<string, string[]> = {
   DrawingEdit: keysOf<DrawingEdit>({ from: true, to: true, deleted: true, inserted: true }),
   DrawingSynced: keysOf<DrawingSynced>({ revision: true }),
   DrawingPointer: keysOf<DrawingPointer>({ kind: true, x: true, y: true, pressure: true, shift: true, alt: true, cmd: true }),
-  DrawingStyle: keysOf<DrawingStyle>({ stroke: true, width: true, fill: true }),
+  DrawingStyle: keysOf<DrawingStyle>({ stroke: true, width: true, fill: true, fill_opacity: true, stroke_opacity: true }),
   DrawingFrame: keysOf<DrawingFrame>({ matrix: true, bounds: true, geometry: true }),
   DrawingGesture: keysOf<DrawingGesture>({
     revision: true,

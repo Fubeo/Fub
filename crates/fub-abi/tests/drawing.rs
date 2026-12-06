@@ -70,6 +70,8 @@ fn gesture() -> DrawingGesture {
             stroke: "#000000".into(),
             width: 4.0,
             fill: None,
+            fill_opacity: None,
+            stroke_opacity: None,
         }),
         text: None,
         frame: None,
@@ -937,4 +939,47 @@ fn the_tool_option_and_the_family_requests_are_checked() {
     }))
     .unwrap();
     assert!(!letta.preview);
+}
+
+#[test]
+fn drawing_style_opacity_validation_and_compat() {
+    // JSON vecchio senza i campi di opacità: legge e riscrive identico senza chiavi extra.
+    let legacy = json!({"stroke": "#112233", "width": 2.0, "fill": "#ff0000"});
+    let parsed: DrawingStyle = serde_json::from_value(legacy.clone()).unwrap();
+    assert_eq!(parsed.fill_opacity, None);
+    assert_eq!(parsed.stroke_opacity, None);
+    assert_eq!(serde_json::to_value(&parsed).unwrap(), legacy);
+
+    // 0 e 1 sono accettati; 0.14 («Tinta») viene serializzato.
+    for op in [0.0, 0.14, 1.0] {
+        let s = DrawingStyle {
+            stroke: "#000000".into(),
+            width: 1.0,
+            fill: Some("#ff0000".into()),
+            fill_opacity: Some(op),
+            stroke_opacity: Some(op),
+        };
+        s.validate().unwrap();
+    }
+
+    // Fuori intervallo o non finito: rifiutato.
+    for bad_op in [-0.1, 1.5, f64::NAN, f64::INFINITY] {
+        let s_fill = DrawingStyle {
+            stroke: "#000000".into(),
+            width: 1.0,
+            fill: Some("#ff0000".into()),
+            fill_opacity: Some(bad_op),
+            stroke_opacity: None,
+        };
+        refused(s_fill.validate(), "style.fill_opacity");
+
+        let s_stroke = DrawingStyle {
+            stroke: "#000000".into(),
+            width: 1.0,
+            fill: None,
+            fill_opacity: None,
+            stroke_opacity: Some(bad_op),
+        };
+        refused(s_stroke.validate(), "style.stroke_opacity");
+    }
 }

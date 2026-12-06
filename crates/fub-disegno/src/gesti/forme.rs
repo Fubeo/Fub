@@ -38,6 +38,7 @@ use fub_abi::{
 };
 use fub_scene::Role;
 use serde_json::{json, Map, Value};
+use vectorcraft_doc::appearance::Appearance;
 use vectorcraft_doc::color::{Color, Paint};
 use vectorcraft_doc::{Node, NodeId, NodeKind};
 use vectorcraft_engine::Session;
@@ -191,10 +192,24 @@ pub(crate) fn pittura(
         Some(c) => pieno(c)?,
         None => Paint::None,
     };
+    let stroke_width = stile.width * scala(al_motore);
+    let appearance = if stile.fill_opacity.is_some() || stile.stroke_opacity.is_some() {
+        let mut app = Appearance::basic(fill.clone(), stroke.clone(), stroke_width);
+        if let (Some(op), Some(fl)) = (stile.fill_opacity, app.fill_mut()) {
+            fl.opacity = op as f32;
+        }
+        if let (Some(op), Some(sl)) = (stile.stroke_opacity, app.stroke_mut()) {
+            sl.opacity = op as f32;
+        }
+        Some(app)
+    } else {
+        None
+    };
     Ok(PaintDefaults {
         fill,
         stroke,
-        stroke_width: stile.width * scala(al_motore),
+        stroke_width,
+        appearance,
         ..PaintDefaults::default()
     })
 }

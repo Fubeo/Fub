@@ -19,6 +19,12 @@ export interface ShapeStyle {
   readonly color: string;
   /// `stroke-width`, in unità della scena.
   readonly width: number;
+  /// Riempimento facoltativo (`#rrggbb` o `"none"`, Piano 8 T23).
+  readonly fill?: string | null;
+  /// `fill-opacity` facoltativa (< 1), scritta solo se c'è un riempimento.
+  readonly fillOpacity?: number;
+  /// `stroke-opacity` facoltativa (< 1).
+  readonly strokeOpacity?: number;
 }
 
 /// L'angolo fra due direzioni a cui si aggancia una linea con Maiusc.
@@ -34,6 +40,10 @@ function round(value: number): number {
 
 function text(value: number): string {
   return formatNumber(value, 2);
+}
+
+function opacityText(value: number): string {
+  return formatNumber(Math.round(value * 1000) / 1000, 3);
 }
 
 /// La fine del trascinamento con Maiusc: un quadrato o un cerchio per
@@ -84,7 +94,16 @@ export function shapeElem(
   style: ShapeStyle,
   minimum: number,
 ): Elem | null {
-  const stroke = { stroke: style.color, "stroke-width": text(style.width) };
+  const stroke: Record<string, string> = {
+    stroke: style.color,
+    "stroke-width": text(style.width),
+    ...(style.strokeOpacity !== undefined && style.strokeOpacity < 1 ? { "stroke-opacity": opacityText(style.strokeOpacity) } : {}),
+  };
+  const fillColor = style.fill ?? "none";
+  const fillAttrs: Record<string, string> = {
+    fill: fillColor,
+    ...(fillColor !== "none" && style.fillOpacity !== undefined && style.fillOpacity < 1 ? { "fill-opacity": opacityText(style.fillOpacity) } : {}),
+  };
   if (tool === "rect" || tool === "ellipse" || tool === "cover") {
     const x1 = round(Math.min(from[0], to[0]));
     const y1 = round(Math.min(from[1], to[1]));
@@ -100,7 +119,7 @@ export function shapeElem(
       }
       return {
         tag: "rect",
-        attrs: { id, x: text(x1), y: text(y1), width: text(width), height: text(height), fill: "none", ...stroke },
+        attrs: { id, x: text(x1), y: text(y1), width: text(width), height: text(height), ...fillAttrs, ...stroke },
       };
     }
     const rx = round((x2 - x1) / 2);
@@ -108,7 +127,7 @@ export function shapeElem(
     if (rx <= 0 || ry <= 0) return null;
     return {
       tag: "ellipse",
-      attrs: { id, cx: text((x1 + x2) / 2), cy: text((y1 + y2) / 2), rx: text(rx), ry: text(ry), fill: "none", ...stroke },
+      attrs: { id, cx: text((x1 + x2) / 2), cy: text((y1 + y2) / 2), rx: text(rx), ry: text(ry), ...fillAttrs, ...stroke },
     };
   }
   const [x1, y1, x2, y2] = [round(from[0]), round(from[1]), round(to[0]), round(to[1])];

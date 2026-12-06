@@ -14,6 +14,7 @@ import { toScene } from "../../view";
 import type { Unit } from "../hit";
 import { NOTE_SIZE, noteElem, noteLabel, promptNote, readNote, type NoteText } from "../note";
 import { shapeElem } from "../shapes";
+import { stilePerFormaClient } from "../../motore/stile-forme";
 import { ADDED, HIT_PX } from "./constants";
 import type { EditorContext } from "./context";
 import { straight } from "../../../../ink/geometry";
@@ -196,7 +197,7 @@ export function installInserts(ctx: EditorContext): void {
         const flat = ctx.tool === "line" || ctx.tool === "arrow";
         const from = apply(to.inverse, [cx - half, flat ? cy : cy - half / 2]);
         const end = apply(to.inverse, [cx + half, flat ? cy : cy + half / 2]);
-        const elem = shapeElem(ctx.tool, ids.next("object"), from, end, { color: color, width }, 0);
+        const elem = shapeElem(ctx.tool, ids.next("object"), from, end, stilePerFormaClient(ctx.tool, { color, width, shapeFill: ctx.shapeFill, fillOpacity: ctx.fillOpacity, strokeOpacity: ctx.strokeOpacity, fillColor: ctx.fillColor, strokeNone: ctx.strokeNone, fullWorkspace: ctx.workspace === "full", isPdfFolio: ctx.folio !== undefined }), 0);
         if (elem !== null) placeNew(to, elem, toolLabel(ctx.tool), ADDED[ctx.tool], true);
         return;
       }

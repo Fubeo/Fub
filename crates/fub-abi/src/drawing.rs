@@ -586,6 +586,12 @@ pub struct DrawingStyle {
     pub width: f64,
     /// `None`: nessun riempimento.
     pub fill: Option<String>,
+    /// Opacità del riempimento (0..=1). `None` vale 1; «Tinta» è `0.14`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_opacity: Option<f64>,
+    /// Opacità del tratto (0..=1). `None` vale 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_opacity: Option<f64>,
 }
 
 impl DrawingStyle {
@@ -598,6 +604,20 @@ impl DrawingStyle {
             return Err(bad(
                 "`style.width` must be a finite number, 0 or more".into()
             ));
+        }
+        if let Some(op) = self.fill_opacity {
+            if !op.is_finite() || !(0.0..=1.0).contains(&op) {
+                return Err(bad(
+                    "`style.fill_opacity` must be a finite number from 0 to 1".into(),
+                ));
+            }
+        }
+        if let Some(op) = self.stroke_opacity {
+            if !op.is_finite() || !(0.0..=1.0).contains(&op) {
+                return Err(bad(
+                    "`style.stroke_opacity` must be a finite number from 0 to 1".into(),
+                ));
+            }
         }
         Ok(())
     }

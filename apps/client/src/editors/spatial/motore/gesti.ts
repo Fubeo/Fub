@@ -65,7 +65,6 @@ import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/e
 import type { EditorContext } from "../tools/editor/context";
 import { layerRefusal, layerTitle, matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
-import type { ToolId } from "../tools/registry";
 import { motivoDelRifiuto, motivoDelRifiutoDelloStrumento } from "./rifiuto";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
@@ -73,6 +72,9 @@ import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } f
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
+import { formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { stilePerMotore } from "./stile-forme";
+export { STRUMENTI_DEL_MOTORE };
 
 /// Gli strumenti che scelgono un oggetto a clic e restano aperti fra un clic e
 /// l'altro finché il motore dice `busy`: la Fusione (il primo oggetto, poi il
@@ -82,17 +84,6 @@ import { toScreen } from "../view";
 
 /// Quanto un gesto aspetta il motore che si sta ancora aprendo.
 export const ATTESA_APERTURA_MS = 2_000;
-
-/// Gli strumenti del disegno che passano dal motore, col loro nome nel
-/// contratto.
-export const STRUMENTI_DEL_MOTORE: ReadonlyMap<ToolId, DrawingTool> = new Map<ToolId, DrawingTool>([
-  ["select", "select"],
-  ["rect", "rect"],
-  ["ellipse", "ellipse"],
-  ["line", "line"],
-  ["arrow", "arrow"],
-  ["text", "text"],
-]);
 
 /// Il motore del disegno come lo vede l'editor: la sessione, che può essere
 /// ancora in apertura, mancare, o tornare.
@@ -806,7 +797,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       selection: [...ctx.selection],
       zoom: ctx.camera.scale,
       snap: { grid: ctx.snapOn() ? ctx.snapStep() : null, free: ctx.free, ...agganciDelMotore(ctx.grid) },
-      style: shape ? { stroke: color, width, fill: null } : null,
+      style: shape ? stilePerMotore(tool, { color, width, shapeFill: ctx.shapeFill, fillOpacity: ctx.fillOpacity, strokeOpacity: ctx.strokeOpacity, fillColor: ctx.fillColor, strokeNone: ctx.strokeNone, fullWorkspace: ctx.workspace === "full", isPdfFolio: ctx.folio !== undefined }) : null,
       // Il Testo scrive la parola del testo nuovo, che poi si cambia
       // nel campo «Testo» dell'ispettore.
       text: tool === "text" ? t("draw.text.new") : null,
@@ -954,7 +945,12 @@ export function installGestiMotore(ctx: EditorContext): void {
     // di prima, con la selezione che ha lasciato.
     // La famiglia dello strumento del motore: il gesto aspetta che sia pronta,
     // e se non arriva non parte (lo strumento di prima è già tornato).
-    const attesa = motore === null ? Promise.resolve(true) : (preparazioni.get(motore) ?? Promise.resolve(true));
+    const semplice = motore === null ? formaSempliceSpec(ctx.tool) : null;
+    const attesa = motore !== null
+      ? (preparazioni.get(motore) ?? Promise.resolve(true))
+      : semplice !== null
+        ? (preparazioni.get(semplice.engineId) ?? preparaStrumentoSemplice(porta, ctx.tool).then((r) => r === "pronta"))
+        : Promise.resolve(true);
     const avvio = precedente
       .then(() => attesa)
       .then((pronta) => (pronta ? porta.pronta(ATTESA_APERTURA_MS) : null))
