@@ -252,11 +252,11 @@ dichiara invece di inventare un grafo completo.
 
 ## Graph View
 
-Il provider ufficiale prepara un payload dichiarativo con nodi e archi. La
+Il provider ufficiale prepara un payload dichiarativo con nodi e archi (`fub:graph`) e offre nella barra destra la vista `graph.local` (`fub:graph-local`, fino a 150 note con versi `fw`/`bw`, profondità e direzione salvate per istanza). La
 shell possiede il renderer Canvas e l'interazione. Il kernel non conosce pixel,
 camera o animazioni. Il payload dichiara vista locale fino a tre passi (di
-partenza nei due versi), gruppi per cartella o primo tag, filtri per orfani e
-allegati e timestamp di modifica; assenti valgono il grafo globale. Gli
+partenza nei due versi), gruppi per cartella, primo tag, ricerca o nessuno (`group_by: "none"`), filtri per orfani e
+allegati (`assets` elenca gli allegati visibili) e timestamp di modifica; assenti valgono il grafo globale. Gli
 allegati sono nascosti di default; il filtro li aggiunge come nodi con i loro
 archi. Quale nodo è un documento lo dice il registro dei formati. Posizione e animazione restano stato della
 shell, in memoria e mai nel vault.

@@ -185,7 +185,10 @@ pub use draw::{
 #[cfg(feature = "formatting")]
 pub use formatting::{FormattingCommands, FORMATTING_ID};
 #[cfg(feature = "graph")]
-pub use graph::{GraphCommands, GraphView, GRAPH_ID, GRAPH_NS, GRAPH_OPEN, GRAPH_VIEW};
+pub use graph::{
+    GraphCommands, GraphView, GRAPH_ID, GRAPH_LOCAL_NS, GRAPH_LOCAL_VIEW, GRAPH_NS, GRAPH_OPEN,
+    GRAPH_VIEW,
+};
 pub use inventory::{
     every_official_feature, every_official_view, HostWiring, Jobs, OfficialFeature,
 };

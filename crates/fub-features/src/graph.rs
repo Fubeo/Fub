@@ -57,9 +57,12 @@
 //! `ViewInterests` che il provider dichiara, e che un giorno può cambiare idea
 //! senza che nessuno tocchi la shell.
 
+use std::collections::BTreeMap;
+
 use fub_abi::command::{CommandEffect, CommandOutcome, CommandScope, CommandSpec, InvokeMode};
 use fub_abi::error::PluginError;
-use fub_abi::event::EventMask;
+use fub_abi::event::{EventKind, EventMask};
+use fub_abi::model::DocId;
 use fub_abi::query::QueryExpr;
 use fub_abi::session::ContextMask;
 use fub_abi::text::{StringCatalog, Text};
@@ -74,6 +77,8 @@ use serde_json::json;
 pub const GRAPH_ID: &str = "fub.graph";
 /// Id della `ViewSpec`: è ciò con cui la shell chiede questa view al kernel.
 pub const GRAPH_VIEW: &str = "graph";
+/// Id della `ViewSpec` del grafo locale nella barra destra.
+pub const GRAPH_LOCAL_VIEW: &str = "graph.local";
 
 /// Il comando che apre il grafo nel riquadro col fuoco.
 ///
@@ -92,6 +97,8 @@ const GRAPH_OPEN_KEY: &str = "Mod-Shift-g";
 /// devono essere riconoscibili come **la stessa estensione**, quindi il nome è
 /// quello del componente e non un'invenzione locale.
 pub const GRAPH_NS: &str = "fub:graph";
+/// Il namespace con cui il grafo locale arriva alla shell dentro [`UiKind::Custom`].
+pub const GRAPH_LOCAL_NS: &str = "fub:graph-local";
 
 /// L'azione «apri questa nota»; il documento sta nel payload sotto [`DOC`].
 const OPEN: &str = "open";
@@ -138,6 +145,7 @@ const SHOW_MISSING: &str = "show_missing";
 /// shell li disegna e li apre in un altro modo.
 const TAGS: &str = "tags";
 const MISSING: &str = "missing";
+const ASSETS: &str = "assets";
 /// Nel payload del click, il tag da cercare al posto di una nota da aprire.
 const TAG: &str = "tag";
 /// Il gruppo da cui colorare: `"folder"` o `"tag"` (default cartella).
@@ -146,6 +154,8 @@ const GROUP_BY: &str = "group_by";
 const GROUP_FOLDER: &str = "folder";
 /// Raggruppa per primo tag (forma canonica; senza tag = gruppo vuoto).
 const GROUP_TAG: &str = "tag";
+/// Nessun raggruppamento.
+const GROUP_NONE: &str = "none";
 /// La chiave di stato di vista sotto cui il seme resta scritto.
 const SEED_STATE: &str = "seed";
 /// La profondità resta scritta qui.
@@ -198,6 +208,12 @@ const FALLBACK: &str = "fallback";
 /// Titolo e descrizione di [`GRAPH_OPEN`].
 const OPEN_TITLE: &str = "graph.open.title";
 const OPEN_DESC: &str = "graph.open.desc";
+/// Stringhe della vista locale (`graph.local`).
+const LOCAL_TITLE: &str = "graph.local.title";
+const LOCAL_FALLBACK: &str = "graph.local.fallback";
+const LOCAL_NO_DOC: &str = "graph.local.no_doc";
+
+mod local;
 
 /// Le stringhe del grafo. Vedi
 /// [`backlinks::catalog`](crate::backlinks::catalog) per il perché stia nel
@@ -211,12 +227,24 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Questa finestra non sa ancora disegnare il grafo.",
             )
             .with(OPEN_TITLE, "Mostra il grafo")
-            .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault."),
+            .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault.")
+            .with(LOCAL_TITLE, "Grafo locale")
+            .with(
+                LOCAL_FALLBACK,
+                "Questa shell non sa disegnare il grafo locale: le manca il renderer di «fub:graph-local».",
+            )
+            .with(LOCAL_NO_DOC, "Nessuna nota aperta."),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Graph")
             .with(FALLBACK, "This window cannot draw the graph yet.")
             .with(OPEN_TITLE, "Show the graph")
-            .with(OPEN_DESC, "Opens the graph of the vault links."),
+            .with(OPEN_DESC, "Opens the graph of the vault links.")
+            .with(LOCAL_TITLE, "Local graph")
+            .with(
+                LOCAL_FALLBACK,
+                "This shell cannot draw the local graph: it has no renderer for `fub:graph-local`.",
+            )
+            .with(LOCAL_NO_DOC, "No note open."),
     ]
 }
 
@@ -229,7 +257,13 @@ pub fn catalog() -> Vec<StringCatalog> {
 pub struct GraphView;
 
 impl ViewProvider for GraphView {
-    fn interests(&self, _instance: &ViewInstance) -> ViewInterests {
+    fn interests(&self, instance: &ViewInstance) -> ViewInterests {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return ViewInterests {
+                refresh: EventMask::of([EventKind::IndexUpdated, EventKind::BatchEnded]),
+                follows: ContextMask::document(),
+            };
+        }
         ViewInterests {
             // Vuota apposta: vedi la nota in testa al modulo. Il grafo si
             // rilegge quando lo si apre.
@@ -257,23 +291,37 @@ impl ViewProvider for GraphView {
             // view principale con un'icona, e `order` non ha nessuno con cui
             // ordinarsi.
             ViewSpec::new(GRAPH_VIEW, Text::key(VIEW_TITLE), ViewSurface::Main).with_icon("graph"),
+            // Senza `open_by_default()`: la posizione la sceglie la disposizione
+            // del margine (scheda `n3` di `piano/cornice-margine`).
+            ViewSpec::new(
+                GRAPH_LOCAL_VIEW,
+                Text::key(LOCAL_TITLE),
+                ViewSurface::RightSidebar,
+            )
+            .with_icon("graph"),
         ]
     }
 
     fn render_view(
         &self,
-        _instance: &ViewInstance,
+        instance: &ViewInstance,
         host: &dyn ReadApi,
     ) -> Result<UiNode, PluginError> {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return local::local_tree(host);
+        }
         tree(host)
     }
 
     fn on_action(
         &mut self,
-        _instance: &ViewInstance,
+        instance: &ViewInstance,
         action: UiAction,
         host: &mut dyn HostApi,
     ) -> Result<ViewUpdate, PluginError> {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return local::local_action(action, host);
+        }
         match action.action.0.as_str() {
             // Il click su un nodo. `Navigate` e non un intento nuovo: è
             // letteralmente ciò che fa il backlink, e il grafo è un elenco di
@@ -307,39 +355,27 @@ impl ViewProvider for GraphView {
                 host.set_view_state(SEED_STATE, value)?;
                 Ok(ViewUpdate::Replace { root: tree(host)? })
             }
-            // La profondità: 1..=3, il resto legge come il default (1). Un
-            // numero che non è un numero non è un errore: è una riga scritta a
-            // mano, e il pannello non smette di funzionare per quello.
             DEPTH_ACTION => {
-                let depth = action.payload.get(DEPTH).and_then(|v| v.as_u64());
-                let value = match depth {
-                    Some(2) => Some(serde_json::Value::from(2)),
-                    Some(3) => Some(serde_json::Value::from(3)),
-                    Some(_) => None,
-                    None => return Ok(ViewUpdate::None),
-                };
-                host.set_view_state(DEPTH_STATE, value)?;
-                Ok(ViewUpdate::Replace { root: tree(host)? })
+                if save_depth(host, &action.payload)? {
+                    Ok(ViewUpdate::Replace { root: tree(host)? })
+                } else {
+                    Ok(ViewUpdate::None)
+                }
             }
-            // Il verso: `outbound`/`inbound`/`both`, il resto è `None` (nessun
-            // ridisegno, nessun errore: come il modo dei tag).
             DIRECTION_ACTION => {
-                let direction = action.payload.get(DIRECTION).and_then(|v| v.as_str());
-                let value = match direction {
-                    Some("inbound") => Some(serde_json::Value::from("inbound")),
-                    Some("both") => Some(serde_json::Value::from("both")),
-                    Some("outbound") => None,
-                    _ => return Ok(ViewUpdate::None),
-                };
-                host.set_view_state(DIRECTION_STATE, value)?;
-                Ok(ViewUpdate::Replace { root: tree(host)? })
+                if save_direction(host, &action.payload)? {
+                    Ok(ViewUpdate::Replace { root: tree(host)? })
+                } else {
+                    Ok(ViewUpdate::None)
+                }
             }
-            // Il raggruppamento: `folder` o `tag`, il resto è `None`.
+            // Il raggruppamento: `folder`, `tag`, `query` o `none`.
             GROUP_ACTION => {
                 let group = action.payload.get(GROUP_BY).and_then(|v| v.as_str());
                 let value = match group {
                     Some(GROUP_TAG) => Some(serde_json::Value::from(GROUP_TAG)),
                     Some(GROUP_QUERY) => Some(serde_json::Value::from(GROUP_QUERY)),
+                    Some(GROUP_NONE) => Some(serde_json::Value::from(GROUP_NONE)),
                     Some(GROUP_FOLDER) => None,
                     _ => return Ok(ViewUpdate::None),
                 };
@@ -470,7 +506,9 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
         None => (nodes, edges, false),
     };
     // I gruppi sono delle note: un tag o una nota che non c'è non ha cartella.
-    let groups = if group_by == GROUP_QUERY {
+    let groups = if group_by == GROUP_NONE {
+        BTreeMap::new()
+    } else if group_by == GROUP_QUERY {
         groups_by_query(host, &nodes, &group_queries)?
     } else {
         groups_for(host, &nodes, &group_by)?
@@ -534,6 +572,22 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
     }
     if !missing.is_empty() {
         payload[MISSING] = json!(missing);
+    }
+    if filter.show_attachments {
+        let tag_set: std::collections::BTreeSet<&str> = tags.iter().map(String::as_str).collect();
+        let miss_set: std::collections::BTreeSet<&str> =
+            missing.iter().map(String::as_str).collect();
+        let assets: Vec<&String> = nodes
+            .iter()
+            .filter(|n| {
+                !tag_set.contains(n.as_str())
+                    && !miss_set.contains(n.as_str())
+                    && host.format_of(&DocId::new(n.as_str())).is_none()
+            })
+            .collect();
+        if !assets.is_empty() {
+            payload[ASSETS] = json!(assets);
+        }
     }
     payload[FILTER] = filter.to_json();
     if let Some(text) = query {
@@ -643,14 +697,43 @@ fn filter_of(host: &dyn ReadApi) -> Result<GraphFilter, PluginError> {
     Ok(filter)
 }
 
-/// Il raggruppamento: `"tag"` o `"folder"` (default). Come sopra: ciò che non
-/// si capisce è il default.
+pub(super) fn save_depth(
+    host: &mut dyn HostApi,
+    payload: &serde_json::Value,
+) -> Result<bool, PluginError> {
+    let depth = payload.get(DEPTH).and_then(|v| v.as_u64());
+    let value = match depth {
+        Some(2) => Some(serde_json::Value::from(2)),
+        Some(3) => Some(serde_json::Value::from(3)),
+        Some(_) => None,
+        None => return Ok(false),
+    };
+    host.set_view_state(DEPTH_STATE, value)?;
+    Ok(true)
+}
+
+pub(super) fn save_direction(
+    host: &mut dyn HostApi,
+    payload: &serde_json::Value,
+) -> Result<bool, PluginError> {
+    let direction = payload.get(DIRECTION).and_then(|v| v.as_str());
+    let value = match direction {
+        Some("outbound") => Some(serde_json::Value::from("outbound")),
+        Some("inbound") => Some(serde_json::Value::from("inbound")),
+        Some("both") => None,
+        _ => return Ok(false),
+    };
+    host.set_view_state(DIRECTION_STATE, value)?;
+    Ok(true)
+}
+
+/// Il raggruppamento: `"tag"`, `"query"`, `"none"` o `"folder"` (default).
 fn group_of(host: &dyn ReadApi) -> Result<String, PluginError> {
     let group = host
         .view_state(GROUP_STATE)?
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_else(|| GROUP_FOLDER.to_string());
-    if group == GROUP_TAG || group == GROUP_QUERY {
+    if group == GROUP_TAG || group == GROUP_QUERY || group == GROUP_NONE {
         Ok(group)
     } else {
         Ok(GROUP_FOLDER.to_string())

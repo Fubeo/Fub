@@ -365,3 +365,134 @@ fn groups_by_folder_are_parent_paths() {
     assert_eq!(groups["a.md"], "");
     assert_eq!(groups["sub/b.md"], "sub");
 }
+
+#[test]
+fn direction_action_saves_outbound_and_clears_both() {
+    let mut host = MemoryHost::new().with_instance(GRAPH_VIEW);
+    let view = ViewInstance::only(GRAPH_VIEW);
+
+    GraphView
+        .on_action(
+            &view,
+            UiAction::new(DIRECTION_ACTION).with_payload(json!({ DIRECTION: "outbound" })),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Outbound);
+
+    GraphView
+        .on_action(
+            &view,
+            UiAction::new(DIRECTION_ACTION).with_payload(json!({ DIRECTION: "inbound" })),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Inbound);
+
+    GraphView
+        .on_action(
+            &view,
+            UiAction::new(DIRECTION_ACTION).with_payload(json!({ DIRECTION: "both" })),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Both);
+    assert_eq!(host.view_state(DIRECTION_STATE).unwrap(), None);
+
+    let ignored = GraphView
+        .on_action(
+            &view,
+            UiAction::new(DIRECTION_ACTION).with_payload(json!({ DIRECTION: "sideways" })),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(ignored, ViewUpdate::None);
+}
+
+#[test]
+fn group_none_omits_groups_and_reports_none() {
+    let mut host = MemoryHost::new()
+        .with_instance(GRAPH_VIEW)
+        .with_document("a.md", "ciao");
+    let view = ViewInstance::only(GRAPH_VIEW);
+    GraphView
+        .on_action(
+            &view,
+            UiAction::new(GROUP_ACTION).with_payload(json!({ GROUP_BY: GROUP_NONE })),
+            &mut host,
+        )
+        .unwrap();
+    let root = GraphView.render_view(&view, &host).unwrap();
+    let UiKind::Custom { payload, .. } = root.kind else {
+        panic!("atteso Custom");
+    };
+    assert_eq!(payload[GROUP_BY], json!("none"));
+    assert!(payload.get(GROUPS).is_none());
+}
+
+#[test]
+fn local_graph_without_active_doc_renders_empty_state() {
+    let host = MemoryHost::new().with_instance(GRAPH_LOCAL_VIEW);
+    let root = GraphView
+        .render_view(&ViewInstance::only(GRAPH_LOCAL_VIEW), &host)
+        .unwrap();
+    assert!(matches!(root.kind, UiKind::EmptyState { .. }));
+}
+
+#[test]
+fn local_graph_actions_and_cap_150() {
+    use fub_abi::session::ViewContext;
+    let mut host = MemoryHost::new()
+        .with_instance(GRAPH_LOCAL_VIEW)
+        .with_document("a.md", "seme");
+    host.set_context(Some(
+        ViewContext::new("main").with_doc(Some(DocId::new("a.md"))),
+    ));
+    let view = ViewInstance::only(GRAPH_LOCAL_VIEW);
+
+    let nav = GraphView
+        .on_action(
+            &view,
+            UiAction::new(OPEN).with_payload(json!({ DOC: "b.md" })),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(
+        nav,
+        ViewUpdate::Navigate {
+            doc_id: "b.md".into()
+        }
+    );
+
+    let d2 = GraphView
+        .on_action(
+            &view,
+            UiAction::new(DEPTH_ACTION).with_payload(json!({ DEPTH: 2 })),
+            &mut host,
+        )
+        .unwrap();
+    assert!(matches!(d2, ViewUpdate::Replace { .. }));
+    assert_eq!(LocalSelection::of(&host).unwrap().depth, 2);
+
+    let out = GraphView
+        .on_action(
+            &view,
+            UiAction::new(DIRECTION_ACTION).with_payload(json!({ DIRECTION: "outbound" })),
+            &mut host,
+        )
+        .unwrap();
+    assert!(matches!(out, ViewUpdate::Replace { .. }));
+    assert_eq!(
+        LocalSelection::of(&host).unwrap().direction,
+        LinkDirection::Outbound
+    );
+
+    let bad = GraphView
+        .on_action(
+            &view,
+            UiAction::new("unknown_action").with_payload(json!({})),
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(bad, ViewUpdate::None);
+}
