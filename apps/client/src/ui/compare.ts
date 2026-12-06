@@ -9,48 +9,70 @@ import { openFrame } from "./dialogs";
 
 export type DiffLine = { kind: "same" | "mine" | "theirs"; text: string };
 
-/// Oltre questa misura il confronto riga per riga costa troppo (è quadratico):
-/// si mostrano i due testi interi senza allinearli.
-const MAX_CELLS = 4_000_000;
+export type SequenceOp<T> =
+  | { kind: "same"; a: T; b: T }
+  | { kind: "del"; value: T }
+  | { kind: "add"; value: T };
+
+/// Oltre questa misura il confronto costa troppo (è quadratico):
+/// `alignSequences` rende `null` e `diffLines` mostra i due testi interi senza allinearli.
+export const MAX_CELLS = 4_000_000;
+
+/// Allinea due sequenze con la più lunga sottosequenza comune (LCS).
+/// Rende `null` se `a.length * b.length > MAX_CELLS`.
+export function alignSequences<T>(
+  a: readonly T[],
+  b: readonly T[],
+  equals: (x: T, y: T) => boolean = (x, y) => x === y,
+): SequenceOp<T>[] | null {
+  if (a.length * b.length > MAX_CELLS) return null;
+  const width = b.length + 1;
+  const table = new Uint32Array((a.length + 1) * width);
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      table[i * width + j] = equals(a[i]!, b[j]!)
+        ? table[(i + 1) * width + j + 1]! + 1
+        : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
+    }
+  }
+  const out: SequenceOp<T>[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (equals(a[i]!, b[j]!)) {
+      out.push({ kind: "same", a: a[i]!, b: b[j]! });
+      i++;
+      j++;
+    } else if (table[(i + 1) * width + j]! >= table[i * width + j + 1]!) {
+      out.push({ kind: "del", value: a[i++]! });
+    } else {
+      out.push({ kind: "add", value: b[j++]! });
+    }
+  }
+  while (i < a.length) out.push({ kind: "del", value: a[i++]! });
+  while (j < b.length) out.push({ kind: "add", value: b[j++]! });
+  return out;
+}
 
 /// Il diff per righe fra il testo su disco (`theirs`) e il mio (`mine`): la
 /// più lunga sottosequenza comune, poi le righe che restano da una parte sola.
 export function diffLines(theirs: string, mine: string): DiffLine[] {
   const a = theirs.split("\n");
   const b = mine.split("\n");
-  if (a.length * b.length > MAX_CELLS) {
+  const aligned = alignSequences(a, b);
+  if (aligned === null) {
     return [
       ...a.map((text) => ({ kind: "theirs" as const, text })),
       ...b.map((text) => ({ kind: "mine" as const, text })),
     ];
   }
-  // Tabella delle lunghezze dal fondo: `table[i][j]` è la LCS di a[i..] e b[j..].
-  const width = b.length + 1;
-  const table = new Uint32Array((a.length + 1) * width);
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      table[i * width + j] = a[i] === b[j]
-        ? table[(i + 1) * width + j + 1]! + 1
-        : Math.max(table[(i + 1) * width + j]!, table[i * width + j + 1]!);
-    }
-  }
-  const out: DiffLine[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      out.push({ kind: "same", text: a[i]! });
-      i++;
-      j++;
-    } else if (table[(i + 1) * width + j]! >= table[i * width + j + 1]!) {
-      out.push({ kind: "theirs", text: a[i++]! });
-    } else {
-      out.push({ kind: "mine", text: b[j++]! });
-    }
-  }
-  while (i < a.length) out.push({ kind: "theirs", text: a[i++]! });
-  while (j < b.length) out.push({ kind: "mine", text: b[j++]! });
-  return out;
+  return aligned.map((op) =>
+    op.kind === "same"
+      ? { kind: "same", text: op.a }
+      : op.kind === "del"
+        ? { kind: "theirs", text: op.value }
+        : { kind: "mine", text: op.value },
+  );
 }
 
 /// Apre il confronto. Si chiude con Esc, col bottone o cliccando fuori: è la
