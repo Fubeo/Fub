@@ -1597,6 +1597,10 @@ body {
   overflow-y: auto;
 }
 
+.desk-view {
+  container: desk / inline-size;
+}
+
 /* ── structure/frame-states.css ─────────────────────────────────────────── */
 
 /* La banda di stato, i menu sopra gli avvisi, il benvenuto, l'adattamento, il cassetto che si affaccia, la concentrazione, la barra del kit. */

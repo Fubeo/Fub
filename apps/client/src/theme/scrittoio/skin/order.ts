@@ -67,6 +67,7 @@ export const ORDER = [
   "sollevamento",
   "calendario",
   "margine",
+  "scrivania",
   "legato",
   "motion",
 ] as const;

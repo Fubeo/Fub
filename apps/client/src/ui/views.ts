@@ -63,6 +63,7 @@ import { pageName } from "../rules/mirrored";
 import { embeddedViewsDiscovered, setEmbeddedViewHost } from "./embedded-views";
 import { dropOffersChanged, offerDropTargets, type SurfaceDropDocument, type SurfaceDropOffer, type SurfaceRect } from "../editors/core/registry";
 import { registerDeskRenderer } from "./desk";
+import { registerDeskBoardRenderer } from "./desk-board";
 import { registerCalendarRenderer } from "./calendar";
 import { platformSupports } from "../platform/capabilities";
 import { buildMargin } from "./margin/render";
@@ -70,6 +71,8 @@ import { buildMargin } from "./margin/render";
 // I riquadri della Scrivania si trascinano e si spostano da tastiera: la riga
 // di comandi che la view dichiara (`fub:desk-tile`) la disegna `ui/desk.ts`.
 registerDeskRenderer();
+// La Scrivania a due colonne della cornice (`fub:desk`) la disegna `ui/desk-board.ts`.
+registerDeskBoardRenderer();
 // Il calendario della cornice (`fub:calendar`) lo disegna `ui/calendar.ts`.
 registerCalendarRenderer();
 
