@@ -6587,6 +6587,7 @@
       "hooks": [
         "space-strip",
         "space-well",
+        "thumb",
         "space-chip",
         "space-chip-icon",
         "space-chip-name",

@@ -4,6 +4,8 @@ import { setIcon, setPinned, setSpace } from "../state/organization";
 import { saveActiveSpace, saveExpanded, saveExplorerSort, state } from "../state/store";
 import { LEVEL_PAGE, childName, folderNoteOf, type ExplorerSort } from "../rules/organizer";
 import { iconEl } from "../ui/icons";
+import { Lifetime } from "../ui/lifetime";
+import { createGlider, type Glider } from "../moto";
 import { pickIcon, showContextMenu } from "../ui/menu";
 import { drawPageMark } from "../ui/page-mark";
 import { openDocument } from "../state/document-controller";
@@ -84,7 +86,38 @@ export function chooseIcon(at: MouseEvent, path: string): void {
 // sidebar (stile make.md): selezionarlo radica l'albero lì, e il resto del
 // vault non esiste. La prima icona è "home", cioè il vault intero.
 
+interface SpaceWellHandle {
+  readonly well: HTMLElement;
+  readonly glider: Glider;
+  readonly lifetime: Lifetime;
+  readonly signature: string;
+  readonly buttons: Map<string | null, HTMLButtonElement>;
+}
+
+let spaceWell: SpaceWellHandle | null = null;
+
+function spaceStripSignature(): string {
+  return JSON.stringify([
+    t("explorer.whole_vault.short"),
+    state.meta.spaces.map((path) => [path, state.meta.icons[path] ?? ""]),
+  ]);
+}
+
 export function renderSpaceStrip(): void {
+  const signature = spaceStripSignature();
+  if (spaceWell && spaceWell.well.isConnected && spaceWell.signature === signature) {
+    let active: HTMLButtonElement | null = null;
+    for (const [path, button] of spaceWell.buttons) {
+      const pressed = state.activeSpace === path;
+      button.setAttribute("aria-pressed", String(pressed));
+      if (pressed) active = button;
+    }
+    spaceWell.glider.to(active, { instant: false });
+    return;
+  }
+
+  spaceWell?.lifetime.close();
+  spaceWell = null;
   spaceStripEl.innerHTML = "";
   // U07: striscia col nome, non solo emoji — lo spazio attivo si legge, gli
   // altri hanno nome accessibile + tooltip col percorso completo. Overflow con
@@ -96,6 +129,12 @@ export function renderSpaceStrip(): void {
   // soltanto la figura (il nome resta la loro etichetta). «+» sta fuori.
   const well = document.createElement("span");
   well.className = "space-well";
+  const thumb = document.createElement("i");
+  thumb.className = "thumb";
+  thumb.setAttribute("aria-hidden", "true");
+  well.appendChild(thumb);
+
+  const buttons = new Map<string | null, HTMLButtonElement>();
   const chipName = (text: string): HTMLElement => {
     const name = document.createElement("span");
     name.className = "space-chip-name";
@@ -112,6 +151,7 @@ export function renderSpaceStrip(): void {
   setTooltip(home, t("explorer.whole_vault"));
   home.addEventListener("click", () => selectSpace(null));
   well.appendChild(home);
+  buttons.set(null, home);
 
   for (const path of state.meta.spaces) {
     const chip = document.createElement("button");
@@ -134,8 +174,16 @@ export function renderSpaceStrip(): void {
       ]);
     });
     well.appendChild(chip);
+    buttons.set(path, chip);
   }
   spaceStripEl.appendChild(well);
+
+  const lifetime = new Lifetime();
+  const glider = createGlider(well, thumb, { lifetime });
+  lifetime.add(() => glider.dispose());
+  const active = buttons.get(state.activeSpace) ?? home;
+  glider.to(active, { instant: true });
+  spaceWell = { well, glider, lifetime, signature, buttons };
 
   const add = document.createElement("button");
   add.className = "space-chip add";

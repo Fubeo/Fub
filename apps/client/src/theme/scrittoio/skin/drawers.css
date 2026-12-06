@@ -267,6 +267,7 @@
 }
 .space-well {
   display: inline-flex;
+  position: relative;
   align-items: center;
   flex: 0 1 auto;
   gap: var(--space-1);
@@ -276,7 +277,19 @@
   border-radius: var(--radius-control);
   background: var(--bg-hover);
 }
+.space-well > .thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--radius-chip);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+}
 .space-chip {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -317,13 +330,20 @@
 .space-chip-name {
   display: none;
 }
-/* Lo spazio acceso: un foglietto sollevato dal pozzetto, col suo nome. */
+/* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
+   col suo nome. */
 .space-chip[aria-pressed="true"] {
   padding: 0 var(--space-5) 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
   color: var(--text);
   font-weight: var(--weight-medium);
+}
+.space-chip[aria-pressed="true"]:hover,
+.space-chip[aria-pressed="true"]:active {
+  background: transparent;
+}
+.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;
