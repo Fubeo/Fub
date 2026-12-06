@@ -1,0 +1,104 @@
+/* Il vassoio comune della cornice (portato da `PLAN-ui/src/graph.css`, T3). */
+.gbar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  margin: 8px 12px 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sheet-2, var(--bg-panel));
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.gbar > .grow {
+  flex: 1;
+  min-width: 6px;
+}
+.gb {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  flex: none;
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    color var(--duration-state, 90ms) var(--ease),
+    transform var(--duration-state, 90ms) var(--ease);
+}
+.gb:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.gb:active {
+  transform: scale(0.97);
+}
+.gb[aria-expanded="true"],
+.gb[aria-pressed="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.gb:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+.gb b {
+  font-weight: 500;
+  color: var(--text);
+  text-transform: capitalize;
+}
+.gsep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 5px;
+  flex: none;
+}
+.gfilter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  min-width: 34px;
+  flex: 0 3 170px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.gfilter:hover {
+  background: var(--overlay-hover);
+}
+.gfilter:focus-within {
+  background: var(--sheet, var(--bg));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.gfilter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.gfilter input:focus-visible {
+  outline: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+.gfilter input::placeholder {
+  color: var(--muted);
+}

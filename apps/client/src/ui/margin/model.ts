@@ -123,6 +123,23 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
     boxes: [{ view: "graph.local", h: "fill" }],
   },
   {
+    id: "p1",
+    group: "pdf",
+    name: null,
+    icon: "outline",
+    boxes: [{ view: "pdf.outline", h: "fill" }],
+  },
+  {
+    id: "p2",
+    group: "pdf",
+    name: null,
+    icon: "highlighter",
+    boxes: [
+      { view: "pdf.notes", h: "fill" },
+      { view: "pdf.info", h: "fit" },
+    ],
+  },
+  {
     id: "s1",
     group: "svg",
     name: null,

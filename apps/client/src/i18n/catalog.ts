@@ -34,6 +34,8 @@ import { IT_CALENDARIO } from "./catalog-it-calendario";
 import { IT_MARGINE } from "./catalog-it-margine";
 import { IT_LEGATO } from "./catalog-it-legato";
 import { IT_SCRIVANIA } from "./catalog-it-scrivania";
+import { IT_PDF } from "./catalog-it-pdf";
+import { IT_PEN_CASE } from "./catalog-it-astuccio";
 
 /// Il catalogo italiano. È anche la **forma** del catalogo: le altre lingue
 /// devono avere le sue chiavi, tutte, o non compilano.
@@ -57,6 +59,8 @@ export const IT = {
   ...IT_MARGINE,
   ...IT_LEGATO,
   ...IT_SCRIVANIA,
+  ...IT_PDF,
+  ...IT_PEN_CASE,
 } as const;
 
 /// Una chiave del catalogo della shell.

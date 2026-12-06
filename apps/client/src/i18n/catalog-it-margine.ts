@@ -25,6 +25,8 @@ export const IT_MARGINE = {
   "margine.tab.n1": "Struttura",
   "margine.tab.n2": "Legami",
   "margine.tab.n3": "Grafo",
+  "margine.tab.p1": "Indice",
+  "margine.tab.p2": "Annotazioni",
   "margine.tab.s1": "Disegno",
   "margine.tab.s2": "Accessibilità",
   "margine.tab.x1": "Revisione",

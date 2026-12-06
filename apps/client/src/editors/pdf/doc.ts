@@ -1,7 +1,7 @@
 // Sessione condivisa di un documento PDF: una coda con priorità, al più due tessere
 // in volo, testo in memoria (ultime 64 pagine) e chiusura contata
 // (portata da `PLAN-ui/src/pdf-doc.js`, T2).
-import type { PdfEngine, PdfOutlineItem } from "../media/pdf-view";
+import type { PdfEngine, PdfOutlineItem } from "../media/pdf-engine";
 
 /// Quanti pixel CSS fa un punto tipografico al 100%.
 export const PDF_PT = 96 / 72;

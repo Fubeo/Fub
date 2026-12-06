@@ -4,7 +4,7 @@
 // di una nuova. Più l'adattatore di pdf.js per misura e parti di pagina.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makePdfJsLoader, type PdfArea, type PdfEngine, type PdfJsModule } from "../../media/pdf-view";
+import { makePdfJsLoader, type PdfArea, type PdfEngine, type PdfJsModule } from "../../media/pdf-engine";
 import { createPageBackground, type PageBackground } from "./background";
 
 interface Render {

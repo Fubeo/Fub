@@ -132,7 +132,28 @@ async function open(doc: string): Promise<void> {
 }
 
 const focusedPane = () => document.querySelector<HTMLElement>(".pane.focus")!;
-const annotateButton = () => focusedPane().querySelector<HTMLButtonElement>(".media-pdf-annotate");
+const pdfBar = () => focusedPane().querySelector<HTMLElement>(".pdv-bar");
+
+async function openPdfMenu(): Promise<HTMLElement[]> {
+  const menu = await import("./ui/menu");
+  menu.closeContextMenu();
+  const target = focusedPane().querySelector<HTMLElement>(".pdv-scroll") ?? focusedPane().querySelector<HTMLElement>(".pdv")!;
+  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  await settle();
+  return [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitem], #context-menu [role=menuitemcheckbox]")];
+}
+
+function menuItem(items: readonly HTMLElement[], label: string): HTMLElement | null {
+  return items.find((el) => el.querySelector(".menu-label")?.textContent === label) ?? null;
+}
+
+async function runPdfAnnotate(): Promise<void> {
+  const { api } = await import("./host/ipc");
+  const { applyIntent } = await import("./ui/intents");
+  const outcome = await api.invokeCommand("pdf.annotate", { pdf: PDF }, "apply");
+  await applyIntent(outcome.effect);
+  await settle();
+}
 
 const written = (host: FakeHost, doc: string): string[] =>
   host.atGate("writeDocument").filter((call) => call.args[0] === doc).map((call) => String(call.args[1]));
@@ -173,12 +194,20 @@ afterEach(() => {
 });
 
 describe("«Annota» dal visore del PDF", () => {
-  it("crea le annotazioni accanto al PDF e le apre sul profilo pdf; il primo gesto scrive pagina e legame", async () => {
+  it("«Annota» porta in Modifica con l'astuccio; `pdf.annotate` crea le annotazioni accanto al PDF e le apre nella lavagna", async () => {
     const host = await start();
     await open(PDF);
-    await waitFor("il visore offre «Annota»", () => annotateButton() !== null);
-    expect(annotateButton()!.textContent).toBe("Annota");
-    annotateButton()!.click();
+    await waitFor("la vista PDF è montata", () => pdfBar() !== null);
+    const items = await openPdfMenu();
+    const annotate = menuItem(items, "Annota");
+    expect(annotate).not.toBeNull();
+    annotate!.click();
+    await waitFor("il foglio passa in Modifica con l'astuccio", () => focusedPane().dataset.mode === "edit" && focusedPane().querySelector(".pdk") !== null);
+    // Entrare in Modifica non crea il .fubann finché non si disegna.
+    expect(host.files()[NOTES]).toBeUndefined();
+
+    // Il comando `pdf.annotate` (usato dalla palette e da «Apri nella lavagna») crea e apre il .fubann sul profilo lavagna.
+    await runPdfAnnotate();
     await waitFor("le annotazioni si aprono", () => focusedPane().querySelector(".pdf-surface .draw-editor") !== null);
     expect(withoutTypeReads(host.atGate("invokeCommand")).map((call) => call.args)).toEqual([["pdf.annotate", { pdf: PDF }, "apply"]]);
     expect(host.files()[NOTES]).toBe(
@@ -202,33 +231,35 @@ describe("«Annota» dal visore del PDF", () => {
   // riapriva. Qui il visore si monta con l'elenco vuoto, e l'elenco arriva
   // dopo.
   it("«Annota» arriva anche sul visore montato prima dell'elenco dei comandi", async () => {
-    const host = await start();
+    await start();
     const store = await import("./state/store");
     const specs = store.state.commandSpecs;
     store.setCommandSpecs([]);
     await open(PDF);
-    await waitFor("il visore è montato", () => focusedPane().querySelector(".media-pdf-toolbar") !== null);
+    await waitFor("il visore è montato", () => pdfBar() !== null);
     await settle();
-    expect(annotateButton(), "senza il comando non c'è").toBeNull();
+    expect(menuItem(await openPdfMenu(), "Annota"), "senza il comando non c'è").toBeNull();
     store.setCommandSpecs(specs);
-    await waitFor("il visore offre «Annota»", () => annotateButton() !== null);
-    expect(focusedPane().querySelectorAll(".media-pdf-annotate")).toHaveLength(1);
-    annotateButton()!.click();
-    await waitFor("le annotazioni si aprono", () => focusedPane().querySelector(".pdf-surface") !== null);
-    expect(withoutTypeReads(host.atGate("invokeCommand")).map((call) => call.args)).toEqual([["pdf.annotate", { pdf: PDF }, "apply"]]);
+    await settle();
+    const annotate = menuItem(await openPdfMenu(), "Annota");
+    expect(annotate).not.toBeNull();
+    annotate!.click();
+    await waitFor("il foglio entra in Modifica", () => focusedPane().dataset.mode === "edit");
   });
 
-  it("la seconda volta apre soltanto, e la Lettura elenca le annotazioni", async () => {
+  it("con un .fubann presente offre «Apri nella lavagna», e la Lettura elenca le annotazioni", async () => {
     const host = await start();
     await open(PDF);
-    await waitFor("il visore offre «Annota»", () => annotateButton() !== null);
-    annotateButton()!.click();
+    await waitFor("il visore è montato", () => pdfBar() !== null);
+    await runPdfAnnotate();
     await waitFor("le annotazioni si aprono", () => focusedPane().querySelector(".pdf-surface") !== null);
     const created = host.files()[NOTES];
     expect(created).toContain('fub:annotates="Bando%20di%20gara.pdf"');
     await open(PDF);
-    await waitFor("il visore offre «Annota»", () => annotateButton() !== null);
-    annotateButton()!.click();
+    await waitFor("il visore è rimontato", () => pdfBar() !== null);
+    const openCanvas = menuItem(await openPdfMenu(), "Apri nella lavagna");
+    expect(openCanvas).not.toBeNull();
+    openCanvas!.click();
     await waitFor("le annotazioni si riaprono", () => focusedPane().querySelector(".pdf-surface") !== null);
     expect(host.files()[NOTES]).toBe(created);
     (document.activeElement ?? document.body).dispatchEvent(
@@ -243,8 +274,8 @@ describe("«Annota» dal visore del PDF", () => {
   it("senza la feature `draw` il visore non offre «Annota»", async () => {
     await start(false);
     await open(PDF);
-    await waitFor("il visore si monta", () => focusedPane().querySelector(".media-pdf-toolbar") !== null, FIRST_IMPORT_MS);
-    expect(annotateButton()).toBeNull();
+    await waitFor("il visore si monta", () => pdfBar() !== null, FIRST_IMPORT_MS);
+    expect(menuItem(await openPdfMenu(), "Annota")).toBeNull();
   });
 });
 
@@ -253,8 +284,8 @@ describe("«Esporta…» sulle annotazioni", () => {
     const host = await start();
     const { t } = await import("./i18n/strings");
     await open(PDF);
-    await waitFor("il visore offre «Annota»", () => annotateButton() !== null);
-    annotateButton()!.click();
+    await waitFor("il visore è montato", () => pdfBar() !== null);
+    await runPdfAnnotate();
     await waitFor("le annotazioni si aprono", () => focusedPane().querySelector(".pdf-surface .draw-editor") !== null);
     await waitFor("il PDF è letto", () => focusedPane().querySelector(".pdf-page-count")?.textContent === "di 2");
     const { allCommands } = await import("./ui/commands");

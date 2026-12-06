@@ -106,15 +106,53 @@ export function doppie(nodes) {
     .sort();
 }
 
-export function tetto(text, file) {
-  let value;
+export function vietateAlbero(nodes, vietate = [], permessi = []) {
+  const proibite = new Set(vietate.map(normale));
+  const consentiti = new Map();
+  for (const [lib, da, perche] of permessi) {
+    const key = `${normale(lib)}|${normale(da)}`;
+    consentiti.set(key, perche);
+  }
+  const male = [];
+  const ammessi = new Set();
+  const visti = new Set();
+  for (const node of nodes) {
+    if (!proibite.has(node.key)) continue;
+    const parentKey = node.parent ? node.parent.key : "";
+    const motivo = consentiti.get(`${node.key}|${parentKey}`);
+    if (motivo) {
+      ammessi.add(`${node.name} da ${node.parent.name} (${motivo})`);
+      continue;
+    }
+    const riga = `${node.name} v${node.version}: ${catena(node)}`;
+    if (!visti.has(riga)) male.push(riga);
+    visti.add(riga);
+  }
+  return { male, ammessi: [...ammessi] };
+}
+
+export function leggiBudgets(text, file) {
+  let parsed;
   try {
-    value = JSON.parse(text).librerie_doppie;
+    parsed = JSON.parse(text);
   } catch (error) {
     throw new Illeggibile(`${file} non è JSON: ${error.message}`);
   }
+  const value = parsed.librerie_doppie;
   if (!Number.isInteger(value) || value < 0) throw new Illeggibile(`${file}: librerie_doppie deve essere un intero da 0 in su`);
-  return value;
+  const vietate = parsed.vietate ?? [];
+  const permessi = parsed.permessi ?? [];
+  if (!Array.isArray(vietate) || !vietate.every((v) => typeof v === "string")) {
+    throw new Illeggibile(`${file}: vietate deve essere un elenco di nomi`);
+  }
+  if (!Array.isArray(permessi) || !permessi.every((p) => Array.isArray(p) && p.length === 3 && p.every((s) => typeof s === "string"))) {
+    throw new Illeggibile(`${file}: permessi deve essere un elenco di [libreria, chi, perché]`);
+  }
+  return { limite: value, vietate, permessi };
+}
+
+export function tetto(text, file) {
+  return leggiBudgets(text, file).limite;
 }
 
 function selfTest() {
@@ -167,6 +205,18 @@ function selfTest() {
       if (!(error instanceof Illeggibile)) throw error;
     }
   }
+  // Autoprova delle librerie vietate (T29):
+  // 1) wgpu senza permesso -> rosso
+  const conWgpu = leggiAlbero("0fub-app v0.1.0\n1pdfcraft v0.22.0\n2wgpu v24.0.0");
+  if (vietateAlbero(conWgpu, ["wgpu"], []).male.length !== 1) fallite.push("wgpu senza permesso doveva fallire");
+  // 2) wgpu con permesso -> verde
+  if (vietateAlbero(conWgpu, ["wgpu"], [["wgpu", "pdfcraft", "prova"]]).male.length !== 0) fallite.push("wgpu con permesso doveva passare");
+  // 3) ring tirato da un crate Fub non in permessi -> rosso con catena
+  const conRing = leggiAlbero("0fub-app v0.1.0\n1fub-format-pdf v0.1.0\n2ring v0.17.14");
+  const ringRes = vietateAlbero(conRing, ["ring"], [["ring", "fub-host", "host"]]);
+  if (ringRes.male.length !== 1 || !ringRes.male[0].includes("fub-app → fub-format-pdf → ring")) {
+    fallite.push(`ring da fub-format-pdf: ${JSON.stringify(ringRes.male)}`);
+  }
   if (fallite.length) {
     console.error(`Autoprova di check-motori fallita:\n- ${fallite.join("\n- ")}`);
     process.exit(1);
@@ -195,8 +245,9 @@ function main() {
   const fileAlbero = argomento("--albero");
   const fileBudgets = argomento("--budgets") ?? BUDGETS;
   const nodes = leggiAlbero(fileAlbero ? fs.readFileSync(fileAlbero, "utf8") : cargoTree());
-  const limite = tetto(fs.readFileSync(fileBudgets, "utf8"), fileBudgets);
+  const { limite, vietate, permessi } = leggiBudgets(fs.readFileSync(fileBudgets, "utf8"), fileBudgets);
   const { male, ammessi } = interfaccia(nodes);
+  const vietateRes = vietateAlbero(nodes, vietate, permessi);
   const due = doppie(nodes);
 
   let failed = false;
@@ -205,6 +256,13 @@ function main() {
     console.error(
       `L'interfaccia di un'app Craft è entrata in fub-app (${male.length}):\n- ${male.join("\n- ")}\n` +
         "Un motore entra dai suoi crate di dominio, senza la sua finestra: togli la dipendenza o la feature che la porta.",
+    );
+  }
+  if (vietateRes.male.length) {
+    failed = true;
+    console.error(
+      `Librerie vietate entrate in fub-app (${vietateRes.male.length}):\n- ${vietateRes.male.join("\n- ")}\n` +
+        "Spegni la feature del motore che la porta, oppure dichiara un'eccezione motivata in docs/reference/budgets.json.",
     );
   }
   if (due.length > limite) {

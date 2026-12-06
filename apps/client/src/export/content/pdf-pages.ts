@@ -5,7 +5,7 @@
 // schermo). Le porte le dà chi compone l'app (`document-controller.ts`): qui
 // niente IPC.
 
-import type { PdfEngine } from "../../editors/media/pdf-view";
+import type { PdfEngine } from "../../editors/media/pdf-engine";
 import { APPENDIX_PAGE_LIMIT, type CardPages } from "./cards";
 
 export interface PdfPagesPorts {

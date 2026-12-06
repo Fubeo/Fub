@@ -12,7 +12,7 @@
 // successiva, e una superata da un'altra pagina o da un'altra vista non si
 // fa.
 
-import type { PdfArea, PdfEngine } from "../../media/pdf-view";
+import type { PdfArea, PdfEngine } from "../../media/pdf-engine";
 import { sceneBox, type View } from "../view";
 
 /// I pixel della pagina intera: una A4 a circa 2,8 pixel per punto.

@@ -1031,7 +1031,7 @@ async function inspectToolbarStops(page) {
   return page.evaluate(() => {
     const BARS = [
       [".pane .format-bar.kit-bar", "la barra di formato"],
-      [".media-pdf-toolbar", "la barra del PDF"],
+      [".pdv-bar", "la barra del PDF"],
     ];
     const hidden = (el) => {
       if (!el.checkVisibility()) return true;

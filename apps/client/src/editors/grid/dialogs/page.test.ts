@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCommandState } from "../../../host/contract";
-import type { PdfEngine } from "../../media/pdf-view";
+import type { PdfEngine } from "../../media/pdf-engine";
 import type { GridRun } from "../engine";
 import { mountGridDialogs, type DialogEngine, type GridDialogs } from "./host";
 import { joinHeaderFooter, setupParams, setupValues, splitHeaderFooter } from "./page";

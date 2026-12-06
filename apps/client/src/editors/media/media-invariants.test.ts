@@ -18,7 +18,8 @@ import {
   mimeOfId,
 } from "./media-types";
 import { attachmentCandidate, attachmentTarget, depositAttachment, relativeUrl, sanitizeFileName, saveRemoteAttachment, splitFileName } from "./attachment-target";
-import { makePdfJsLoader, pdfIdWithoutFragment, pdfPageFromFragment, type PdfJsModule } from "./pdf-view";
+import { makePdfJsLoader, type PdfJsModule } from "./pdf-engine";
+import { pdfIdWithoutFragment, pdfPageFromFragment } from "./pdf-ids";
 import { mountSlideDeck, splitRenderedSlides } from "../../ui/slides";
 import { printDocument } from "./print-view";
 import { createViewStateCrashDeposit } from "./recorder-store";

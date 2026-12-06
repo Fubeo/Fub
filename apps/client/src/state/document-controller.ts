@@ -648,6 +648,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     media: {
       transport: mediaTransport,
       assetUrl: api.assetUrl,
+      annotationHost: documentSessions,
       // «Apri con un'altra app» sull'immagine o sul PDF mostrato, come
       // nell'albero: l'app del sistema, e con un'app Craft il sottomenu.
       openExternal: (id) => handToSystem(id, true),
@@ -656,6 +657,10 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       // al PDF, o apre quelle che ci sono.
       annotate: {
         available: () => state.commandSpecs.some((spec) => spec.id === "pdf.annotate"),
+        enterEditMode: (paneId) => {
+          if (layout.focus !== paneId) focusPane(paneId);
+          void setMode("edit");
+        },
         // L'elenco dei comandi arriva dopo le schede ripristinate all'avvio,
         // e cambia quando un componente si accende o si spegne.
         watch: (changed) => on("commands", changed),

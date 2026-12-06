@@ -1,7 +1,7 @@
 // Prove per `editors/pdf/doc.ts` (T2): priorità, max 2 in volo, ritiro in coda/volo,
 // risposta vecchia buttata (tag), sessione condivisa e chiusura all'ultimo release.
 import { describe, expect, it, vi } from "vitest";
-import type { PdfEngine } from "../media/pdf-view";
+import type { PdfEngine } from "../media/pdf-engine";
 import { openPdfDoc, PDF_PT, PdfTileError } from "./doc";
 
 interface FakeBitmap {
@@ -54,7 +54,7 @@ function makeFakeEngine(pageCount = 3) {
     async renderArea() {
       return true;
     },
-    async renderTextLayer() {},
+    async renderText() {},
     pageText,
     renderTile(req) {
       let resolveFn!: (b: ImageBitmap) => void;

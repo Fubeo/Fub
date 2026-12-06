@@ -394,6 +394,7 @@ describe("il gesto che apre un PDF fa fare l'anteprima (T31)", () => {
   });
 });
 
+const pdfPageOf = (b?: HTMLElement): string | null => (b?.querySelector("span")?.textContent ?? "").replace("/", "").trim().match(/^\d+$/) ? `Pagina ${b?.querySelector<HTMLInputElement>("input")?.value ?? ""} di ${b?.querySelector("span")?.textContent?.replace("/", "").trim()}` : null;
 // T32: `![[guida.pdf#page=3]]` in una nota porta al PDF a quella pagina, sulla
 // shell vera contro l'host finto. Da T41, in Scrittura l'embed da solo nel suo
 // paragrafo è una scheda viva e ci si arriva col suo «Apri»; in Lettura resta
@@ -423,7 +424,7 @@ describe("il collegamento a una pagina di un PDF (T32)", () => {
   /// «Apri» della scheda viva del PDF, in Scrittura.
   const cardOpen = () => visible(".cm-content .live-card[data-card-kind='pdf'] .live-card-open")[0];
   /// La pagina che il visore del PDF dice di mostrare.
-  const shownPage = () => visible(".media-pdf-page")[0]?.getAttribute("aria-label") ?? null;
+  const shownPage = () => pdfPageOf(visible(".pdv-pg")[0]);
   /// Le schede del PDF nel riquadro col fuoco.
   const pdfTabs = async () => {
     const { layout } = await import("../state/layout");
@@ -505,7 +506,7 @@ describe("il collegamento a una pagina di un PDF (T32)", () => {
     box.broken = true;
     try {
       await openNoteCard("page=3");
-      await waitFor("l'errore del PDF", () => (visible(".media-pdf [role=status]")[0]?.textContent ?? "").includes("could not be opened"));
+      await waitFor("l'errore del PDF", () => (visible('.pdv-state[data-state="failed"]')[0]?.textContent ?? "").includes("PDF rotto"));
     } finally {
       box.broken = false;
     }
@@ -528,9 +529,7 @@ describe("«Apri a lato» di un percorso col punto (T45)", () => {
   });
 
   /// La pagina che il visore del PDF nel riquadro col fuoco dice di mostrare.
-  const focusedPage = () =>
-    [...document.querySelectorAll<HTMLElement>(".pane.focus .media-pdf-page")].find((page) => !page.closest("[hidden]"))
-      ?.getAttribute("aria-label") ?? null;
+  const focusedPage = () => pdfPageOf([...document.querySelectorAll<HTMLElement>(".pane.focus .pdv-pg")].find((el) => !el.closest("[hidden]")));
   const layoutNow = async () => (await import("../state/layout"));
   const paneIds = async () => (await layoutNow()).panes();
   const toasts = () => [...document.querySelectorAll(".toast")].map((each) => each.textContent ?? "");

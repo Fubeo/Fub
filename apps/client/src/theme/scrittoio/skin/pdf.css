@@ -1,0 +1,680 @@
+/* La vista del PDF della cornice (portata da `PLAN-ui/src/pdf.css` righe 1–128 e 159–177, T3). */
+.pdv {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pdv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  margin-top: 6px;
+}
+.pdv-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.pdv-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  outline: none;
+}
+.pdv-space {
+  position: relative;
+  min-height: 100%;
+}
+
+/* Il vassoio del PDF */
+.pdv-bar {
+  position: relative;
+}
+.pdv-pg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 7px 0 3px;
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdv-pg input {
+  width: 3.2ch;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.pdv-pg input:hover {
+  background: var(--overlay-hover);
+}
+.pdv-pg input:focus,
+.pdv-pg input:focus-visible {
+  outline: 0;
+  border-color: transparent;
+  background: var(--sheet, var(--bg));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.pdv-pg input:disabled {
+  opacity: 0.4;
+}
+.gfilter.pdv-find {
+  flex: 0 3 250px;
+}
+.pdv-hits {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdv-hits[data-none] {
+  color: var(--danger);
+}
+.pdv-fb {
+  min-width: 24px;
+  padding: 0 4px;
+}
+.gb.pdv-zoom {
+  min-width: 56px;
+  padding: 0 6px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Il riquadro dello zoom e della carta */
+.pdv-zp {
+  position: absolute;
+  z-index: 7;
+  width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--sheet, var(--bg));
+  box-shadow: var(--shadow-pop, var(--shadow-lg));
+  color: var(--muted);
+  user-select: none;
+}
+.pdv-zr {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pdv-zf {
+  flex: 1;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    color var(--duration-state, 90ms) var(--ease),
+    transform var(--duration-state, 90ms) var(--ease);
+}
+.pdv-zf:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.pdv-zf:active {
+  transform: scale(0.95);
+}
+.pdv-zf[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.pdv-zh {
+  flex: none;
+  height: 1px;
+  margin: 2px 5px;
+  background: var(--border);
+}
+.pdv-zsys {
+  min-height: 30px;
+  padding: 0 7px 0 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: var(--text);
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+.pdv-zsys:hover {
+  background: var(--overlay-hover);
+}
+.pdv-zk {
+  position: relative;
+  height: 40px;
+  margin: 0 5px;
+}
+.pdv-zt {
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 20px;
+  display: block;
+}
+.pdv-zt::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8.5px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) calc(7px + (100% - 14px) * var(--p, 0)),
+    var(--border) 0
+  );
+}
+.pdv-zt i {
+  position: absolute;
+  top: 15px;
+  left: calc(7px + (100% - 14px) * var(--d));
+  width: 1.5px;
+  height: 4px;
+  margin-left: -0.75px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+.pdv-zt i.def {
+  height: 5px;
+  background: var(--muted);
+}
+.pdv-zt input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: none;
+  outline: none;
+  cursor: pointer;
+}
+.pdv-zt input::-webkit-slider-runnable-track {
+  height: 20px;
+  background: none;
+}
+.pdv-zt input::-moz-range-track {
+  height: 20px;
+  background: none;
+}
+.pdv-zt input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgb(0 0 0 / 22%);
+  transition:
+    box-shadow var(--duration-state, 90ms) var(--ease),
+    transform var(--duration-state, 90ms) var(--ease);
+}
+.pdv-zt input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 3px rgb(0 0 0 / 22%);
+}
+.pdv-zt input:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+.pdv-zt input:focus-visible::-webkit-slider-thumb,
+.pdv-zp[data-drag] input::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--sel, color-mix(in srgb, var(--accent) 16%, transparent));
+}
+.pdv-zt input:focus-visible::-moz-range-thumb,
+.pdv-zp[data-drag] input::-moz-range-thumb {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--sel, color-mix(in srgb, var(--accent) 16%, transparent));
+}
+.pdv-zl {
+  position: absolute;
+  top: 24px;
+  left: calc(7px + (100% - 14px) * var(--d));
+  translate: -50% 0;
+  min-width: 22px;
+  height: 15px;
+  padding: 0 2px;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  transition:
+    color var(--duration-state, 90ms) var(--ease),
+    background var(--duration-state, 90ms) var(--ease),
+    opacity var(--duration-state, 90ms) var(--ease);
+}
+.pdv-zl:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+  opacity: 1;
+}
+.pdv-zl[data-on] {
+  color: var(--accent);
+  font-weight: 600;
+  opacity: 1;
+}
+@container pdvw (max-width: 600px) {
+  .pdv-hits {
+    display: none;
+  }
+}
+@container pdvw (max-width: 470px) {
+  .pdv-bar [data-pdv="in"],
+  .pdv-bar [data-pdv="out"],
+  .pdv-bar .gsep {
+    display: none;
+  }
+  .pdv-thumbs {
+    display: none;
+  }
+}
+@container pdvw (max-width: 360px) {
+  .pdv-bar [data-pdv="thumbs"],
+  .pdv-pg span {
+    display: none;
+  }
+}
+
+/* Le pagine */
+.pdv-page {
+  position: absolute;
+  background: #fff;
+  isolation: isolate;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px -12px rgb(0 0 0 / 0.16);
+}
+.pdv[data-paper="notte"] .pdv-page {
+  background: var(--pdv-paper, var(--sheet-2, var(--bg-panel)));
+  box-shadow: 0 0 0 1px var(--pdv-edge, var(--border));
+}
+.pdv-page:not([data-ok])::before {
+  content: attr(data-n);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 600 40px/1 var(--font-ui);
+  letter-spacing: -0.03em;
+  color: rgb(0 0 0 / 0.1);
+  font-variant-numeric: tabular-nums;
+}
+.pdv[data-paper="notte"] .pdv-page:not([data-ok])::before {
+  color: rgb(255 255 255 / 0.14);
+}
+.pdv-base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pdv-tiles {
+  position: absolute;
+  inset: 0;
+}
+.pdv-tiles canvas {
+  position: absolute;
+  display: block;
+}
+.pdv-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pdv-marks i {
+  position: absolute;
+  border-radius: 2px;
+  background: #ffe08a;
+}
+.pdv-marks i.on {
+  background: #ffab3d;
+  box-shadow: 0 0 0 1px #e58a00;
+}
+.pdv[data-paper="notte"] .pdv-marks i {
+  background: rgb(238 177 84 / 0.3);
+}
+.pdv[data-paper="notte"] .pdv-marks i.on {
+  background: rgb(238 177 84 / 0.55);
+  box-shadow: 0 0 0 1px var(--amber, #e58a00);
+}
+.pdv-pt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.pdv-text {
+  position: absolute;
+  inset: 0;
+  line-height: 1;
+  color: transparent;
+  cursor: text;
+  user-select: text;
+}
+.pdv-text span,
+.pdv-text br {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  z-index: 1;
+}
+.pdv-text br::selection {
+  background: transparent;
+}
+.pdv-eoc {
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.pdv-text[data-sel] .pdv-eoc {
+  top: 0;
+}
+.pdv-text ::selection {
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: transparent;
+}
+.pdv-backdrop,
+.pdv-hi,
+.pdv-ann {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pdv[data-paper="notte"] .pdv-hi,
+.pdv[data-paper="notte"] .pdv-live[data-k="hi"] {
+  opacity: 0.34;
+}
+.pdv-live {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Cursori in Modifica */
+.pdv[data-mode="modifica"] .pdv-scroll {
+  cursor: crosshair;
+}
+.pdv[data-mode="modifica"] .pdv-text {
+  pointer-events: none;
+  user-select: none;
+}
+.pdv[data-mode="modifica"][data-tool="select"] .pdv-scroll {
+  cursor: default;
+}
+.pdv[data-mode="modifica"][data-tool="hand"] .pdv-scroll {
+  cursor: grab;
+}
+.pdv[data-mode="modifica"][data-tool="zoom"] .pdv-scroll {
+  cursor: zoom-in;
+}
+.pdv[data-mode="modifica"][data-tool="note"] .pdv-scroll {
+  cursor: cell;
+}
+.pdv[data-mode="modifica"][data-tool="eraser"] .pdv-scroll {
+  cursor: crosshair;
+}
+.pdv[data-drag] .pdv-scroll {
+  cursor: grabbing;
+}
+
+/* Indicatore orizzontale */
+.pdv-hbar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 10px;
+  z-index: 2;
+  cursor: default;
+}
+.pdv-hbar i {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  opacity: 0.7;
+  transition:
+    opacity var(--duration-state, 90ms) var(--ease),
+    height var(--duration-state, 90ms) var(--ease),
+    margin var(--duration-state, 90ms) var(--ease);
+}
+.pdv-hbar:hover i,
+.pdv-hbar[data-drag] i {
+  opacity: 1;
+  height: 6px;
+  margin-top: 2px;
+}
+
+/* Attesa ed errore */
+.pdv-state {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: var(--sheet, var(--bg));
+  color: var(--muted);
+  font-size: 13px;
+}
+.pdv-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pdv-wait[aria-busy="true"] i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: pdv-spin 0.8s linear infinite;
+}
+@keyframes pdv-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdv-wait i {
+    animation: none;
+  }
+}
+.pdv-fail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 0 20px;
+  text-align: center;
+}
+.pdv-fail b {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+}
+.pdv-fail span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Miniature */
+.pdv-thumbs {
+  position: relative;
+  flex: none;
+  width: 136px;
+  border-right: 1px solid var(--border);
+}
+.pdv-tsc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  outline: none;
+}
+.pdv-tsp {
+  position: relative;
+}
+.pdv-th {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pdv-th canvas {
+  display: block;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--border);
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.pdv[data-paper="notte"] .pdv-th canvas {
+  background: var(--pdv-paper, var(--sheet-2, var(--bg-panel)));
+}
+.pdv-th:hover canvas {
+  box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 4px var(--overlay-hover);
+}
+.pdv-th[aria-current="true"] canvas {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.pdv-th[aria-current="true"] span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Riquadri del PDF nel margine (Indice, Annotazioni, Proprietà del documento, T15) */
+.pdv-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 0 4px;
+}
+.pdv-box-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.pdv-box-row,
+.pdv-box-kv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+.pdv-box-row {
+  cursor: pointer;
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    color var(--duration-state, 90ms) var(--ease);
+}
+.pdv-box-row:hover {
+  background: var(--overlay-hover);
+}
+.pdv-box-row[aria-current="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 500;
+}
+.pdv-box-row[data-depth="1"] {
+  padding-left: 20px;
+}
+.pdv-box-row[data-depth="2"] {
+  padding-left: 32px;
+}
+.pdv-box-row[data-depth="3"] {
+  padding-left: 44px;
+}
+.pdv-box-row svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.pdv-box-row[aria-current="true"] svg {
+  color: var(--accent);
+}
+.pdv-box-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdv-box-val {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdv-box-row[aria-current="true"] .pdv-box-val {
+  color: var(--accent);
+}
+.pdv-box-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pdv-box-empty b {
+  color: var(--text);
+  font-weight: 500;
+}

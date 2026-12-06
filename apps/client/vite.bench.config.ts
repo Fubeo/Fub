@@ -25,7 +25,7 @@
 // ha una profondità.
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from "vite";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { canvasWasm } from "./build/canvas-wasm.mjs";
 import { lazyEditorModules } from "./bench/warmup.mjs";
@@ -180,6 +180,13 @@ export default defineConfig({
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
+        ...(() => {
+          try {
+            return [realpathSync(here("./node_modules"))];
+          } catch {
+            return [];
+          }
+        })(),
         fileURLToPath(new URL("../../crates/fub-features/templates", import.meta.url)),
       ],
     },

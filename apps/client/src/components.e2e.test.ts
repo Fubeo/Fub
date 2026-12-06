@@ -119,7 +119,7 @@ async function open(doc: string): Promise<void> {
 const focusedPane = () => document.querySelector<HTMLElement>(".pane.focus")!;
 const fileOnly = () => focusedPane().querySelector<HTMLElement>(".document-surface-file-only");
 const switchOn = () => fileOnly()?.querySelector<HTMLButtonElement>("[data-action='switch-on']") ?? null;
-const pdfViewer = () => focusedPane().querySelector(".media-pdf");
+const pdfViewer = () => focusedPane().querySelector(".pdv");
 /// La lavagna montata: la tela arriva quando il nucleo in WebAssembly è
 /// caricato, dopo il riquadro che la ospita.
 const board = () => focusedPane().querySelector(".canvas-surface-host .canvas-viewport");

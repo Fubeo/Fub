@@ -36,7 +36,8 @@ import { onEvent } from "../../state/kernel";
 import { notify } from "../../ui/notify";
 import { validCurve } from "../../ink/input/pressure";
 import { exportMemoryOf, type ExportMemory } from "./tools/export-plan";
-import { isPenId, savedPensOf, type SavedPen } from "../../ink/pens";
+import { isPenId } from "../../ink/pens";
+export { PENS_KEY, currentSavedPens, readSavedPens, saveSavedPens } from "../../state/saved-pens";
 import { DEFAULT_GRID, isBarrelAction, isEraseMode, isFidelity, isPenOutput, validClosed, validStep, validSteady, validSteps, type Grid } from "./tools/grid";
 import { RECENT_COLORS } from "./tools/palette";
 import { SPAZI_COMPLETO, TOOLS, type ToolId, type Workspace } from "./tools/registry";
@@ -69,9 +70,6 @@ export const EXPORT_MEMORIES = 100;
 
 /// La chiave dello stato di vista che ricorda i colori recenti.
 export const COLORS_KEY = "draw.colors";
-
-/// La chiave dello stato di vista che ricorda le penne salvate.
-export const PENS_KEY = "draw.pens";
 
 /// L'impostazione della macchina che accende i suggerimenti brevi.
 export const SUGGESTIONS_KEY = "draw.suggestions";
@@ -405,40 +403,6 @@ export function saveRecentColors(colors: readonly string[]): void {
   lastColors = colors;
   colorSaves += 1;
   coloring = coloring.then(() => api.setViewState(COLORS_KEY, { colors })).catch(() => undefined);
-}
-
-let lastPens: readonly SavedPen[] = [];
-let penning: Promise<unknown> = Promise.resolve();
-let penSaves = 0;
-
-/// Le penne salvate dell'ultima lettura o dell'ultimo salvataggio.
-export function currentSavedPens(): readonly SavedPen[] {
-  return lastPens;
-}
-
-/// Legge le penne salvate: nessuna se non ce ne sono. Legge dopo le
-/// scritture in corso, e se la lettura non riesce restano quelle di prima.
-export async function readSavedPens(): Promise<readonly SavedPen[]> {
-  await penning;
-  const ticket = penSaves;
-  try {
-    const read = savedPensOf(await api.viewState<unknown>(PENS_KEY));
-    if (ticket === penSaves) lastPens = read;
-  } catch {
-    // Lo stato di vista che non si legge lascia le ultime penne.
-  }
-  return lastPens;
-}
-
-/// Ricorda `pens` per i disegni che si aprono dopo. Le scritture vanno in
-/// fila, così resta l'ultima; una che non riesce lo dice, perché una penna
-/// salvata è una scelta di chi disegna e non una comodità.
-export function saveSavedPens(pens: readonly SavedPen[]): void {
-  lastPens = pens;
-  penSaves += 1;
-  penning = penning
-    .then(() => api.setViewState(PENS_KEY, { pens }))
-    .catch((error: unknown) => notify(t("vector.pens.save_failed", { reason: errorText(error) }), "guasto"));
 }
 
 /// Un disegno ricordato da «Esporta»: il suo `DocId` e le sue scelte.

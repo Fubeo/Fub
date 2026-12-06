@@ -82,7 +82,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
   [l'inchiostro sulla lavagna](architecture/ink-on-canvas.md) e
   [il disegno sul motore](architecture/disegno.md), con [il completo](architecture/disegno-completo.md)
 - [Runtime dei plugin](architecture/plugin-runtime.md), i [provider WASM](architecture/wasm-providers.md) e [capability e sandbox](architecture/plugin-security.md)
-- [Lo strato dei motori](architecture/motori.md)
+- [Lo strato dei motori](architecture/motori.md) e [i motori Craft](architecture/motori-craft.md)
 
 ## Sviluppare
 

@@ -246,6 +246,8 @@ export interface StrokeGuideOptions {
   readonly continued: boolean;
   /** Maiusc tenuto adesso. */
   readonly shift: () => boolean;
+  /** Se vero (evidenziatore nel PDF, T20), tenere ferma la punta trasforma il tratto in una linea dritta. */
+  readonly heldLine?: boolean;
 }
 
 /** La forma presa dalla penna ferma e quanto la punta l'ha regolata dopo. */
@@ -283,9 +285,9 @@ export class StrokeGuide {
     return HOLD_PX[this.#options.pointer] / this.#options.zoom;
   }
 
-  /** Il tratto può diventare una forma: la penna, senza righello, non un pezzo che continua. */
+  /** Il tratto può diventare una forma: la penna (o evidenziatore con `heldLine`), senza righello, non un pezzo che continua. */
   get holds(): boolean {
-    return this.#options.tool === "pen" && !this.#options.continued && this.#edge === null;
+    return (this.#options.tool === "pen" || Boolean(this.#options.heldLine)) && !this.#options.continued && this.#edge === null;
   }
 
   /** Il tratto segue il bordo del righello. */
@@ -340,6 +342,14 @@ export class StrokeGuide {
    */
   hold(): boolean {
     if (this.#held !== null || this.#still === null || !this.holds || this.#options.shift()) return false;
+    if (this.#options.heldLine) {
+      if (this.#points.length < 2) return false;
+      const from = this.#points[0]!;
+      const to = this.#points[this.#points.length - 1]!;
+      if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-3) return false;
+      this.#held = { shape: { kind: "line", from, to }, from: this.#still, end: this.#still, moved: false };
+      return true;
+    }
     // Dall'ultimo punto fermo in poi la punta trema: `heldShape` non lo conta.
     const shape = inkShapeOf(this.#points, this.#options.zoom, HOLD_PX[this.#options.pointer]);
     if (shape === null) return false;

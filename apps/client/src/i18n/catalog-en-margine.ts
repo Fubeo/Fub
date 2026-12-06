@@ -25,6 +25,8 @@ export const EN_MARGINE = {
   "margine.tab.n1": "Outline",
   "margine.tab.n2": "Links",
   "margine.tab.n3": "Graph",
+  "margine.tab.p1": "Outline",
+  "margine.tab.p2": "Annotations",
   "margine.tab.s1": "Drawing",
   "margine.tab.s2": "Accessibility",
   "margine.tab.x1": "Review",

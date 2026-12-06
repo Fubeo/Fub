@@ -1,6 +1,6 @@
 // Il worker che disegna le pagine dei PDF fuori dal thread principale (#525):
 // solo l'aggancio a `self`, la regola è in `pdf-render-serve.ts`. Lo crea
-// `bootstrap.ts` al primo PDF, e il motore (`pdf-view.ts`) lo chiude con il
+// `bootstrap.ts` al primo PDF, e il motore (`pdf-engine.ts`) lo chiude con il
 // documento.
 
 import * as pdfjs from "pdfjs-dist/build/pdf.min.mjs";

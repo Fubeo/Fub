@@ -7,6 +7,8 @@
 // Qui c'è solo la regola, senza il worker vero: le parole fra i due lati e
 // chi le serve. Il lato principale è `pdf-render-client.ts`.
 
+import { night } from "../pdf/night";
+
 export interface PdfRenderAreaPx {
   readonly x: number;
   readonly y: number;
@@ -140,7 +142,8 @@ export function pdfRenderer(scope: RendererScope): (request: PdfRenderRequest) =
       // `transferToImageBitmap` gli lascia una tela vuota.
       canvas.width = Math.max(1, Math.ceil(request.area ? request.area.w : viewport.width));
       canvas.height = Math.max(1, Math.ceil(request.area ? request.area.h : viewport.height));
-      const task = page.render({ canvas: null, canvasContext: canvas.getContext("2d"), viewport });
+      const ctx = canvas.getContext("2d");
+      const task = page.render({ canvas: null, canvasContext: ctx, viewport });
       running = task;
       try {
         await task.promise;
@@ -148,6 +151,15 @@ export function pdfRenderer(scope: RendererScope): (request: PdfRenderRequest) =
         if (running === task) running = null;
       }
       if (id !== latest) return scope.post({ type: "skipped", id });
+      if (request.night && ctx && typeof (ctx as CanvasRenderingContext2D).getImageData === "function") {
+        night(
+          ctx as CanvasRenderingContext2D,
+          canvas.width,
+          canvas.height,
+          request.night.paper,
+          request.night.ink,
+        );
+      }
       const bitmap = canvas.transferToImageBitmap();
       scope.post({ type: "rendered", id, bitmap }, [bitmap]);
     } catch (error) {

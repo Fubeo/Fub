@@ -12,7 +12,7 @@
 // PDF della shell. Un PDF oltre il limite del risultato non arriva: la
 // finestra lo dice e lascia l'esportazione, che non ha quel limite.
 import { textButton } from "../../../kit";
-import type { PdfEngine } from "../../media/pdf-view";
+import type { PdfEngine } from "../../media/pdf-engine";
 import { PAPERS } from "../ribbon/tabs";
 import type { DialogBuilder, DialogSpec, SpecAction } from "./host";
 import { formDialog } from "./form";

@@ -348,17 +348,19 @@ const svg = {
 // Il PDF.
 // ---------------------------------------------------------------------------
 
-/// La riga di stato del visore: il caricamento, la ricerca, gli errori.
-function rigaDelPdf(pagina) {
-  return pagina.evaluate(() => document.querySelector(".pane.focus .media-pdf > [role=status]")?.textContent?.trim() ?? "");
+/// Il contatore dei risultati della ricerca nella nuova barra PDF.
+function risultatiDelPdf(pagina) {
+  return pagina.evaluate(() => document.querySelector(".pane.focus .pdv-hits:not([hidden])")?.textContent?.trim() ?? "");
 }
 
 /// La pagina che il visore dice di mostrare, disegnata.
 async function aspettaPagina(pagina, numero) {
   await pagina.waitForFunction(
     ([n, tot]) => {
-      const piano = document.querySelector(".pane.focus .media-pdf-page");
-      return piano?.getAttribute("aria-label") === `Pagina ${n} di ${tot}` && (piano.querySelector("canvas")?.width ?? 0) > 0;
+      const inp = document.querySelector(".pane.focus .pdv-pg input");
+      const totEl = document.querySelector(".pane.focus .pdv-pg span");
+      const pageEl = document.querySelector(`.pane.focus .pdv-page[data-n="${n}"]`);
+      return inp?.value === String(n) && totEl?.textContent?.includes(String(tot)) && (pageEl?.querySelector("canvas.pdv-base")?.width ?? 0) > 0;
     },
     [numero, PAGINE],
   );
@@ -369,31 +371,25 @@ const pdf = {
   nome: "un PDF: la ricerca trova una parola, si va a pagina 3",
   async fai(pagina, giro) {
     await apriDallAlbero(pagina, WORD_FOLDER, PDF);
-    // Il PDF è pronto quando la riga di stato conta le pagine e la prima è
-    // disegnata.
+    // Il PDF è pronto quando la prima pagina è disegnata e il contatore è pronto.
     await aspettaPagina(pagina, 1);
-    await pagina.click(".pane.focus .media-pdf-search input");
+    await pagina.click(".pane.focus .pdv-find input");
     await pagina.keyboard.type(CERCATA);
-    await pagina.keyboard.press("Enter");
-    await pagina.waitForFunction(() => /^Risultati|^Nessun risultato/.test(document.querySelector(".pane.focus .media-pdf > [role=status]")?.textContent ?? ""));
-    const trovata = await rigaDelPdf(pagina);
-    verifica(trovata === "Risultati: 1, il primo a pagina 3", `cercando «${CERCATA}» il visore dice «${trovata}»`);
+    await pagina.waitForFunction(() => {
+      const el = document.querySelector(".pane.focus .pdv-hits:not([hidden])");
+      return Boolean(el && el.textContent && el.textContent.trim().length > 0);
+    });
+    const trovata = await risultatiDelPdf(pagina);
+    verifica(trovata === "1 di 1", `cercando «${CERCATA}» il visore dice «${trovata}»`);
     await giro.foto("ricerca");
-    // La ricerca dice la pagina, non ci porta: la persona va avanti di due.
-    const avanti = '.pane.focus .media-pdf-toolbar button[aria-label="Pagina successiva"]';
-    await pagina.click(avanti);
-    await aspettaPagina(pagina, 2);
-    await pagina.click(avanti);
+    // La ricerca porta già alla pagina della prima corrispondenza (pagina 3).
     await aspettaPagina(pagina, 3);
   },
   async controlla(pagina) {
     const banda = await bandaDiStato(pagina);
-    verifica(banda.includes(`Pagina 3 di ${PAGINE}`), `la barra di stato dice «${banda.replace(/\s+/g, " ")}»`);
-    // A metà del PDF si va avanti e indietro.
-    verifica(await pagina.isEnabled('.pane.focus .media-pdf-toolbar button[aria-label="Pagina precedente"]'), "a pagina 3 «Pagina precedente» è spento");
-    verifica(await pagina.isEnabled('.pane.focus .media-pdf-toolbar button[aria-label="Pagina successiva"]'), "a pagina 3 «Pagina successiva» è spento");
+    verifica(banda.toLowerCase().includes(`pagina 3 di ${PAGINE}`), `la barra di stato dice «${banda.replace(/\s+/g, " ")}»`);
     // La parola cercata resta nel campo.
-    const campo = await pagina.inputValue(".pane.focus .media-pdf-search input");
+    const campo = await pagina.inputValue(".pane.focus .pdv-find input");
     verifica(campo === CERCATA, `il campo della ricerca dice «${campo}»`);
   },
 };

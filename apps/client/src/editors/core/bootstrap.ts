@@ -30,8 +30,7 @@ import { BASE_OWNER, BASE_PROFILE, BASE_FORMAT } from "../base/ids";
 import type { BaseDocumentWrites } from "../base/data";
 import { createTextEngine } from "../text/engine";
 import { createPlainTextProfile } from "../text/profiles/plain-text";
-import { mountMediaSurface, profileForKind, type MediaSurfaceDeps, type PdfAnnotationsPort } from "../media/media-surface";
-import { readAllResource } from "../media/resource-port";
+import { mountMediaSurface, profileForKind, type MediaSurfaceDeps } from "../media/media-surface";
 import { isErrorKind } from "../../host/errors";
 import { mediaKindOfId, mimeOfId } from "../media/media-types";
 import { mountSvgSurface, SVG_PROFILE } from "../text/profiles/svg";
@@ -43,7 +42,7 @@ import { CRAFT_PREVIEW_COMMAND } from "../../host/craft";
 import { isRawPhoto } from "../../ui/format-kind";
 import { showPhotoData } from "../craft/photo-data";
 import { pdfIdWithoutFragment } from "../media/pdf-ids";
-import type { PdfEngineLoader, PdfJsModule } from "../media/pdf-view";
+import type { PdfEngineLoader, PdfJsModule } from "../media/pdf-engine";
 import type { CanvasAttachmentPort, CanvasCards, CanvasMediaPort, CanvasNotesPort, CardLinkRef } from "../canvas/engine";
 import type { DrawingImagePort } from "../canvas/surface";
 import type { CardEditorPort, CardMode, CardRenderer, CardSnapshots, CardView } from "./cards/contract";
@@ -359,8 +358,8 @@ const GRID_MODE_KEYS = { ready: "grid.mode.ready", insert: "grid.mode.insert", e
 let pdfEngine: Promise<PdfEngineLoader> | null = null;
 
 function pdfEngineLoader(): Promise<PdfEngineLoader> {
-  // Il visore (`pdf-view.ts`) arriva anche lui col primo PDF: col worker.
-  pdfEngine ??= Promise.all([import("pdfjs-dist/build/pdf.worker.min.mjs?url"), import("../media/pdf-view")]).then(
+  // Il motore (`pdf-engine.ts`) arriva anche lui col primo PDF: col worker.
+  pdfEngine ??= Promise.all([import("pdfjs-dist/build/pdf.worker.min.mjs?url"), import("../media/pdf-engine")]).then(
     ([{ default: workerUrl }, { makePdfJsLoader }]) => makePdfJsLoader(
       () => import("pdfjs-dist/build/pdf.min.mjs") as unknown as Promise<PdfJsModule>,
       workerUrl,
@@ -946,63 +945,22 @@ export function createDocumentSurfaceRegistry(
   return registry;
 }
 
-/// Il visore di immagini, audio, video e PDF: senza le porte dei media dice
+/// Il visore di immagini, audio e video: senza le porte dei media dice
 /// soltanto che non può mostrare il file.
 function mountViewer(options: SurfaceBootstrapOptions, profile: string, context: SurfaceMountContext): EditorSurface {
-  return options.media
-    ? mountMediaSurface(profile, context, {
-      ...options.media,
-      pdfLoader: options.media.pdfLoader ?? loadPdf,
-      // I dati di LightCraft sotto la foto, solo col componente «File delle
-      // app Craft» acceso: spento, il kernel non elenca `craft.photo` e la
-      // foto non chiede niente; acceso dopo, la riga arriva da sola
-      // (`state/craft-photos.ts`).
-      photoData: options.media.photoData ?? {
-        show: (root, doc, life) =>
-          showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
-      },
-      // Le annotazioni sopra le pagine del PDF, solo quando il vault le serve
-      // (il comando «Annota» c'è): lette con la porta delle risorse, rilette
-      // agli eventi dei documenti.
-      annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
-    })
-    : staticSurface("viewer", profile, context, "viewer.unavailable");
-}
-
-/// Il `.fubann` di un PDF per il visore: il testo con la porta delle risorse
-/// (un file che non c'è è `null`), e i cambi dagli eventi dei documenti e dei
-/// file, mai per tasto. Un vault riaperto o degli eventi persi lo rileggono.
-function pdfAnnotationsPort(media: MediaSurfaceDeps): PdfAnnotationsPort {
-  return {
-    available: () => media.annotate?.available() ?? false,
-    read: async (id) => {
-      try {
-        const { bytes } = await readAllResource(media.transport, id);
-        return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-      } catch (error) {
-        if (isErrorKind(error, "not_found")) return null;
-        throw error;
-      }
-    },
-    watch: (id, changed) => {
-      const touches = (...ids: string[]): void => {
-        if (ids.includes(id)) changed();
-      };
-      const stops = [
-        onEvent("document_changed", (e) => touches(e.id)),
-        onEvent("entry_changed", (e) => touches(e.id)),
-        onEvent("document_removed", (e) => touches(e.id)),
-        onEvent("entry_removed", (e) => touches(e.id)),
-        onEvent("document_renamed", (e) => touches(e.from, e.to)),
-        onEvent("entry_renamed", (e) => touches(e.from, e.to)),
-        onEvent("vault_opened", changed),
-        onEvent("overflow", changed),
-      ];
-      return () => {
-        for (const stop of stops) stop();
-      };
+  if (!options.media) return staticSurface("viewer", profile, context, "viewer.unavailable");
+  const deps: MediaSurfaceDeps = {
+    ...options.media,
+    // I dati di LightCraft sotto la foto, solo col componente «File delle
+    // app Craft» acceso: spento, il kernel non elenca `craft.photo` e la
+    // foto non chiede niente; acceso dopo, la riga arriva da sola
+    // (`state/craft-photos.ts`).
+    photoData: options.media.photoData ?? {
+      show: (root, doc, life) =>
+        showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
     },
   };
+  return mountMediaSurface(profile, context, deps);
 }
 
 type GridModule = typeof import("../grid/engine");
@@ -1372,7 +1330,7 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
     }),
   }],
   // Il lettore PDF (`fub.pdf`): soltanto il profilo PDF del visore, con
-  // pdf.js e il suo worker. Immagini, audio e video sono del nucleo.
+  // la nuova vista PDF, pdf.js e il suo worker. Immagini, audio e video sono del nucleo.
   [UI_MEDIA]: [{
     id: MEDIA_PDF_PART,
     registration: (options) => ({
@@ -1381,8 +1339,22 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       defaultProfile: MEDIA_PDF_PROFILE,
       factory: {
         load: async () => {
-          await pdfEngineLoader();
-          return { mount: (profile, context) => mountViewer(options, profile, context) };
+          const [, { mountPdfSurface }, { pdfAnnotationsPort }] = await Promise.all([
+            pdfEngineLoader(),
+            import("../pdf/surface"),
+            import("../pdf/annotations-port"),
+          ]);
+          return {
+            mount: (profile, context) => {
+              if (!options.media) return staticSurface("viewer", profile, context, "viewer.unavailable");
+              const deps: MediaSurfaceDeps = {
+                ...options.media,
+                pdfLoader: options.media.pdfLoader ?? loadPdf,
+                annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
+              };
+              return mountPdfSurface(context, deps);
+            },
+          };
         },
       },
     }),

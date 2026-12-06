@@ -48,9 +48,9 @@ export const GRID_PROFILE = "workbook";
 export const GRID_FORMAT = "xlsx";
 
 export const VIEWER_OWNER = "fub.shell.viewer";
-/// Il profilo PDF del visore: l'unico pezzo di `editors/media` che un
-/// componente spegne (pdf.js e il suo worker). Immagini, audio e video sono
-/// del nucleo.
+/// Il profilo PDF del visore (`editors/pdf/`): il solo profilo che il
+/// componente `fub.pdf` accende o spegne (vista PDF, pdf.js e worker).
+/// Immagini, audio e video sono del nucleo (`editors/media/`).
 export const MEDIA_PDF_PROFILE = "media-pdf";
 
 /// Le estensioni dei file che ciascun pezzo apre, come le dichiarano i formati

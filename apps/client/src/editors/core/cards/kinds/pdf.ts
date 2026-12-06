@@ -38,7 +38,8 @@
 // Un PDF protetto da una password lo dice col suo nome, senza aprirlo.
 
 import { t } from "../../../../i18n/strings";
-import { isPdfPasswordError, pdfPageFromFragment, type PdfEngine, type PdfEngineLoader } from "../../../media/pdf-view";
+import { isPdfPasswordError, type PdfEngine, type PdfEngineLoader } from "../../../media/pdf-engine";
+import { pdfPageFromFragment } from "../../../media/pdf-ids";
 import type { CanvasNode } from "../../../canvas/model";
 import {
   snapshotPart,

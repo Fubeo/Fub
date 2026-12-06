@@ -29,7 +29,7 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { EditorRange, EditorSelections, EditorSurface, SelectedText, SurfaceMountContext } from "../../core/registry";
 import type { EditorChange } from "../../core/text-operation";
-import type { PdfEngine, PdfEngineLoader } from "../../media/pdf-view";
+import type { PdfEngine, PdfEngineLoader } from "../../media/pdf-engine";
 import { readAllResource, type ResourceTransport } from "../../media/resource-port";
 import { keyOf } from "../describe";
 import { PDF_EXPORTS, PDF_MODES, PDF_PROFILE } from "../modes";

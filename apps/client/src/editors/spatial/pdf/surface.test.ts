@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorSurface } from "../../core/registry";
 import type { EditorChange } from "../../core/text-operation";
-import type { PdfEngine, PdfEngineLoader } from "../../media/pdf-view";
+import type { PdfEngine, PdfEngineLoader } from "../../media/pdf-engine";
 import type { ResourceTransport } from "../../media/resource-port";
 import structure from "../../../theme/scrittoio/structure.css?raw";
 import { decodeInk, inkLength, inkPoint } from "../ink/codec";

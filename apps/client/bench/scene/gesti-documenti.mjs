@@ -288,11 +288,11 @@ export async function openPdfQuestion(page) {
     await page.click('#file-list .tree-row[data-path="Casa/contratto-affitto.pdf"]');
     await page.waitForSelector('.pane.focus .sheet-notice[data-notice="craft_consent"]');
   });
-  // La pagina è disegnata quando la riga di stato conta le pagine.
+  // La pagina è disegnata quando il contatore delle pagine è pronto e la tela è disegnata.
   await page.waitForFunction(() => {
-    const pdf = document.querySelector(".pane.focus .media-pdf");
-    return /\d/.test(pdf?.querySelector('[role="status"]')?.textContent ?? "")
-      && (pdf?.querySelector(".media-pdf-page canvas")?.width ?? 0) > 0;
+    const pdf = document.querySelector(".pane.focus .pdv");
+    return /\d/.test(pdf?.querySelector(".pdv-pg span")?.textContent ?? "")
+      && (pdf?.querySelector(".pdv-page canvas.pdv-base")?.width ?? 0) > 0;
   });
   await page.mouse.move(0, 0);
 }

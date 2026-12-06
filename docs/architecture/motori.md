@@ -128,7 +128,7 @@ possono chiamare il budget anche da dentro `libera`.
   libera.
 
 Chi chiama `rispetta()` è l'adattatore, quando una cache cresce o un documento
-si chiude; il budget non ha un thread suo.
+si chiude; il budget non ha un thread suo (i buffer condivisi dei documenti stanno in [motori Craft](motori-craft.md)).
 
 ## Il tetto della memoria
 
