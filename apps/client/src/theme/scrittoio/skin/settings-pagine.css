@@ -616,3 +616,28 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+
+/* --- Scorciatoie: tasti fissi e pillole kbd (T10) ------------------------- */
+
+.settings-key-fixed {
+  opacity: 0.85;
+}
+
+.settings-key-caps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.settings-key-cap {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-chrome);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}

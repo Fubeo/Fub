@@ -205,7 +205,7 @@ function renderStepControl(entry: SettingEntry, item: LayoutItem, controlId: str
     void writeRow(entry.spec.key, show(next), () => api.setSetting(entry.spec.key, next));
   };
 
-  const NUMBER_ERROR: Record<NumberProblem, Key> = {
+  const NUMBER_ERROR: Record<NumberProblem["problem"], Key> = {
     empty: "settings.number.empty",
     syntax: "settings.number.syntax",
     finite: "settings.number.finite",

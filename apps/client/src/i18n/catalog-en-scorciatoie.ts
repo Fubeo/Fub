@@ -8,4 +8,10 @@ export const EN_SCORCIATOIE: Record<keyof typeof IT_SCORCIATOIE, string> = {
   "jump.empty": "Nothing to jump to here.",
   "jump.hint.type": "Type the letter to jump",
   "jump.hint.close": "close",
+  "settings.shortcuts.fixed.title": "Fixed keys",
+  "settings.shortcuts.fixed.hint": "Built-in application shortcuts that cannot be changed.",
+  "settings.shortcuts.fixed.open_link": "Open the link under the cursor",
+  "settings.shortcuts.fixed.rename_tree": "Rename in the file tree",
+  "settings.shortcuts.fixed.delete_tree": "Delete in the file tree",
+  "settings.shortcuts.fixed.escape": "Close open menus, dialogs, and modes",
 };
