@@ -1,0 +1,184 @@
+// Pannello «Revisioni» del documento (Piano 7 T29, portato da `PLAN-ui/src/docx-side.js` 107–115).
+
+import { iconEl } from "../../../ui/icons";
+import { docSideText } from "./strings";
+
+export interface DocRevisionItem {
+  readonly id: string;
+  readonly kind: "ins" | "del" | "rep";
+  readonly author: string;
+  readonly when: string;
+  readonly text: string;
+  readonly text2?: string;
+}
+
+export interface RevisionsPanelOptions {
+  readonly tracking: boolean;
+  readonly items: readonly DocRevisionItem[];
+  readonly readOnly?: boolean;
+  readonly pageSize?: number;
+  readonly onToggleTrack: (next: boolean) => void;
+  readonly onSelect: (id: string) => void;
+  readonly onAccept: (id: string) => void;
+  readonly onReject: (id: string) => void;
+  readonly onAcceptAll: () => void;
+  readonly onRejectAll: () => void;
+}
+
+const DEFAULT_PAGE_SIZE = 100;
+
+function cut80(text: string): string {
+  return text.length > 80 ? `${text.slice(0, 78)}…` : text;
+}
+
+export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPanelOptions): void {
+  const doc = container.ownerDocument;
+  const readOnly = Boolean(opts.readOnly);
+  const pageSize = Math.max(10, opts.pageSize ?? DEFAULT_PAGE_SIZE);
+  let limit = pageSize;
+
+  const paint = () => {
+    container.textContent = "";
+
+    const top = doc.createElement("div");
+    top.className = "dx-side-top";
+    const tog = doc.createElement("button");
+    tog.type = "button";
+    tog.className = "tog";
+    tog.setAttribute("role", "switch");
+    tog.setAttribute("aria-checked", String(opts.tracking));
+    tog.dataset.dxTrack = "";
+    if (readOnly) tog.disabled = true;
+    const label = doc.createElement("span");
+    label.textContent = docSideText("trackChanges");
+    const knob = doc.createElement("i");
+    tog.append(label, knob);
+    tog.addEventListener("click", () => {
+      if (!readOnly) opts.onToggleTrack(!opts.tracking);
+    });
+    top.append(tog);
+    container.append(top);
+
+    if (opts.items.length === 0) {
+      const empty = doc.createElement("div");
+      empty.className = "empty";
+      const p = doc.createElement("p");
+      p.textContent = docSideText("noRevisions");
+      const hint = doc.createElement("small");
+      hint.textContent = docSideText("noRevisionsHint");
+      empty.append(p, hint);
+      container.append(empty);
+      return;
+    }
+
+    const shown = opts.items.slice(0, limit);
+    for (const r of shown) {
+      const card = doc.createElement("div");
+      card.className = "note-card click dx-card";
+      card.dataset.dxRev = r.id;
+      card.setAttribute("role", "link");
+      card.tabIndex = 0;
+
+      const head = doc.createElement("div");
+      const who = doc.createElement("b");
+      who.textContent = r.author.trim() || docSideText("anonymous");
+      const time = doc.createElement("time");
+      time.textContent = r.when;
+      head.append(who, time);
+
+      if (!readOnly) {
+        const actions = doc.createElement("span");
+        actions.className = "dx-cas";
+
+        const acc = doc.createElement("button");
+        acc.type = "button";
+        acc.className = "dx-ca";
+        acc.dataset.dxAcc = r.id;
+        acc.setAttribute("aria-label", docSideText("accept"));
+        const checkIc = iconEl("check");
+        if (checkIc) acc.append(checkIc);
+        acc.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          opts.onAccept(r.id);
+        });
+
+        const rej = doc.createElement("button");
+        rej.type = "button";
+        rej.className = "dx-ca";
+        rej.dataset.dxRej = r.id;
+        rej.setAttribute("aria-label", docSideText("reject"));
+        const closeIc = iconEl("close");
+        if (closeIc) rej.append(closeIc);
+        rej.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          opts.onReject(r.id);
+        });
+
+        actions.append(acc, rej);
+        head.append(actions);
+      }
+
+      const body = doc.createElement("p");
+      if (r.kind === "rep") {
+        body.append(doc.createTextNode(`${docSideText("replaced")}: `));
+        const del = doc.createElement("del");
+        del.textContent = cut80(r.text);
+        const ins = doc.createElement("ins");
+        ins.textContent = cut80(r.text2 ?? "");
+        body.append(del, doc.createTextNode(" → "), ins);
+      } else {
+        body.append(doc.createTextNode(`${docSideText(r.kind === "ins" ? "added" : "deleted")}: `));
+        const mark = doc.createElement(r.kind === "ins" ? "ins" : "del");
+        mark.textContent = cut80(r.text);
+        body.append(mark);
+      }
+
+      card.append(head, body);
+      const trigger = () => opts.onSelect(r.id);
+      card.addEventListener("click", trigger);
+      card.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          trigger();
+        }
+      });
+      container.append(card);
+    }
+
+    if (opts.items.length > limit) {
+      const moreBtn = doc.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "of-btn";
+      moreBtn.dataset.dxMore = "";
+      moreBtn.textContent = docSideText("showMore", { n: opts.items.length - limit });
+      moreBtn.addEventListener("click", () => {
+        limit += pageSize;
+        paint();
+      });
+      container.append(moreBtn);
+    }
+
+    if (opts.items.length > 1 && !readOnly) {
+      const allRow = doc.createElement("div");
+      allRow.className = "dx-side-all";
+      const accAll = doc.createElement("button");
+      accAll.type = "button";
+      accAll.className = "of-btn";
+      accAll.dataset.dxAll = "1";
+      accAll.textContent = docSideText("acceptAll");
+      accAll.addEventListener("click", () => opts.onAcceptAll());
+
+      const rejAll = doc.createElement("button");
+      rejAll.type = "button";
+      rejAll.className = "of-btn";
+      rejAll.dataset.dxAll = "0";
+      rejAll.textContent = docSideText("rejectAll");
+      rejAll.addEventListener("click", () => opts.onRejectAll());
+
+      allRow.append(accAll, rejAll);
+      container.append(allRow);
+    }
+  };
+
+  paint();
+}
