@@ -323,7 +323,7 @@ export const S_LANCIATORE = [
       // Chiuse tutte le linguette del foglio, ciò che resta è il vuoto.
       const close = page.locator('.pane.focus .pane-head [data-act="pane-close"], .pane.focus .tab-close').filter({ visible: true });
       while ((await close.count()) > 0) await close.first().click();
-      await page.waitForSelector(".pane.focus .sheet-desk .sheet-desk-row");
+      await page.waitForSelector(".pane.focus .sheet-desk .d-row");
     },
   },
   {

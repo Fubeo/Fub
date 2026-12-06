@@ -566,10 +566,6 @@
     "pane-empty",
     "pane-empty-title",
     "pane-empty-actions",
-    "sheet-desk",
-    "sheet-desk-label",
-    "sheet-desk-row",
-    "sheet-desk-note",
     "sheet-thread",
     "sheet-thread-item",
     "sheet-thread-notch",
@@ -3384,10 +3380,6 @@
     "pane-empty": "cornice",
     "pane-empty-title": "cornice",
     "pane-empty-actions": "cornice",
-    "sheet-desk": "cornice",
-    "sheet-desk-label": "cornice",
-    "sheet-desk-row": "cornice",
-    "sheet-desk-note": "cornice",
     "sheet-thread": "cornice",
     "sheet-thread-item": "cornice",
     "sheet-thread-notch": "cornice",
@@ -7252,23 +7244,6 @@
       ],
       "states": [
         "rest"
-      ]
-    },
-    {
-      "name": "desk",
-      "part": "sheets",
-      "hooks": [
-        "sheet-desk",
-        "sheet-desk-label",
-        "sheet-desk-row",
-        "sheet-desk-note"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused",
-        "disabled"
       ]
     },
     {
@@ -14881,10 +14856,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2816,
+    "hooks": 2812,
     "state_names": 7,
-    "assigned_states": 1288,
-    "components": 392,
+    "assigned_states": 1283,
+    "components": 391,
     "preference_tokens": 224
   }
 }

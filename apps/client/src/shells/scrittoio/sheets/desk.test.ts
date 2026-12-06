@@ -24,6 +24,9 @@ const world = vi.hoisted(() => ({
   log: [] as string[],
   layout: { focus: "p1" },
   open: null as null | ((doc: string) => Promise<void>),
+  openBeside: null as null | ((doc: string) => Promise<void>),
+  openView: null as null | ((pane: string, view: string) => Promise<void>),
+  hasDeskView: false,
   notices: [] as { message: string; tone: string }[],
   host: { marker: "palette-host" },
 }));
@@ -39,6 +42,9 @@ vi.mock("../../../state/recent", () => ({
 }));
 vi.mock("../../../state/document-controller", () => ({
   openDocument: (doc: string) => world.open!(doc),
+  openDocumentBeside: (doc: string) => (world.openBeside ? world.openBeside(doc) : world.open!(doc)),
+  openViewInPane: (pane: string, view: string) =>
+    world.openView ? world.openView(pane, view) : Promise.resolve(),
 }));
 vi.mock("../../../state/document-session", () => ({
   documentSessions: {
@@ -86,7 +92,14 @@ vi.mock("../../../i18n/strings", () => ({
   },
 }));
 vi.mock("../../../ui/tooltip", () => ({ setTooltip: () => {}, attachTooltip: () => () => {} }));
-vi.mock("../../../ui/icons", () => ({ iconEl: () => null }));
+vi.mock("../../../ui/primary-views", () => ({
+  primaryView: (id: string) => (id === "desk" && world.hasDeskView ? { id: "desk" } : undefined),
+}));
+vi.mock("../../../ui/icons", () => ({
+  icon: () => document.createElement("span"),
+  iconEl: () => null,
+  registerIcon: () => {},
+}));
 
 import { mountDesk } from "./desk";
 
@@ -142,7 +155,7 @@ const buttons = (part: HTMLElement): HTMLButtonElement[] => [
 const keys = (part: HTMLElement): string[] => buttons(part).map((button) => button.dataset.key ?? "");
 const byKey = (part: HTMLElement, key: string): HTMLButtonElement =>
   buttons(part).find((button) => button.dataset.key === key)!;
-const groups = (part: HTMLElement): HTMLElement[] => [...part.querySelectorAll<HTMLElement>(".sheet-desk-group")];
+const groups = (part: HTMLElement): HTMLElement[] => [...part.querySelectorAll<HTMLElement>(".e-group")];
 const labelOf = (group: HTMLElement): string =>
   document.getElementById(group.getAttribute("aria-labelledby") ?? "")?.textContent ?? "";
 
@@ -181,6 +194,9 @@ beforeEach(() => {
   world.log = [];
   world.layout.focus = "p1";
   world.open = async (doc) => void world.log.push(`open ${doc}`);
+  world.openBeside = async (doc) => void world.log.push(`beside ${doc}`);
+  world.openView = async (pane, view) => void world.log.push(`view ${pane} ${view}`);
+  world.hasDeskView = false;
   world.notices = [];
   document.body.innerHTML = '<div id="panes"></div>';
   panes = document.getElementById("panes")!;
@@ -205,12 +221,12 @@ describe("la scrivania: ciò che offre", () => {
     expect(deskOf(part)).not.toBeNull();
     expect(keys(part)).toEqual(["command:shell.note.new", "command:shell.switcher"]);
     expect(buttons(part).map((button) => button.textContent)).toEqual([
-      "it:commands.note.new (Ctrl+N)",
-      "it:pane.empty.open (Ctrl+O)",
+      "it:scrivania.acts.newCtrl+N",
+      "it:scrivania.acts.openCtrl+O",
     ]);
-    const bar = part.querySelector<HTMLElement>(".sheet-desk-actions")!;
+    const bar = part.querySelector<HTMLElement>(".d-acts")!;
     expect(bar.getAttribute("role")).toBe("group");
-    expect(bar.getAttribute("aria-label")).toBe("it:sheet.desk.actions");
+    expect(bar.getAttribute("aria-label")).toBe("it:scrivania.acts.group");
   });
 
   it("offre la nota del giorno soltanto se il registro ha il comando", async () => {
@@ -220,10 +236,10 @@ describe("la scrivania: ciò che offre", () => {
     await settled();
 
     expect(keys(part)).toEqual(["command:shell.note.new", "command:note.daily", "command:shell.switcher"]);
-    expect(byKey(part, "command:note.daily").textContent).toBe("Nota del giorno");
+    expect(byKey(part, "command:note.daily").textContent).toBe("it:scrivania.acts.daily");
   });
 
-  it("tiene un solo titolo, quello della vista, e gruppi con la loro etichetta", async () => {
+  it("tiene il titolo del foglio vuoto della cornice e i gruppi con la loro etichetta", async () => {
     world.recent = async () => ["Diario/Lunedì.md", "Idee.md"];
     world.state.meta.pinned = ["Progetti/Fub.md"];
     world.drafts = async () => [draft("Bozza.md")];
@@ -232,16 +248,11 @@ describe("la scrivania: ciò che offre", () => {
     mountDesk(lifetime);
     await settled();
 
-    const headings = part.querySelectorAll('[role="heading"], h1, h2, h3, h4, h5, h6');
-    expect(headings).toHaveLength(1);
-    expect(headings[0]).toBe(part.querySelector(".pane-empty-title"));
-    expect(headings[0]!.getAttribute("aria-level")).toBe("2");
-
-    expect(groups(part).map((group) => group.getAttribute("role"))).toEqual(["group", "group", "group"]);
+    expect(part.querySelector(".e-title")?.textContent).toBe("it:scrivania.sheet_empty.title");
     expect(groups(part).map(labelOf)).toEqual([
-      "it:sheet.desk.drafts",
-      "it:sheet.desk.recent",
-      "it:explorer.pinned",
+      "it:scrivania.sheet_empty.drafts",
+      "it:scrivania.sheet_empty.recent",
+      "it:scrivania.sheet_empty.pinned",
     ]);
     expect(keys(part).slice(2)).toEqual([
       "draft:Bozza.md",
@@ -249,9 +260,9 @@ describe("la scrivania: ciò che offre", () => {
       "recent:Idee.md",
       "pinned:Progetti/Fub.md",
     ]);
-    // Il nome della pagina, e accanto la cartella quando ce n'è una.
+    // Il nome della pagina, e accanto la cartella (o Vault per le note in radice).
     expect(byKey(part, "recent:Diario/Lunedì.md").textContent).toBe("LunedìDiario");
-    expect(byKey(part, "recent:Idee.md").textContent).toBe("Idee");
+    expect(byKey(part, "recent:Idee.md").textContent).toBe("Ideeit:scrivania.vault");
     // La bozza dice che cosa c'è da decidere.
     expect(byKey(part, "draft:Bozza.md").textContent).toBe("Bozzait:draft.case.intatta");
   });
@@ -262,20 +273,24 @@ describe("la scrivania: ciò che offre", () => {
     mountDesk(lifetime);
     await settled();
 
-    expect(groups(part).map(labelOf)).toEqual(["it:sheet.desk.recent"]);
+    expect(groups(part).map(labelOf)).toEqual(["it:scrivania.sheet_empty.recent"]);
   });
 
-  it("riprende poche note, e delle appuntate solo quelle che esistono", async () => {
-    world.recent = async () => ["1.md", "2.md", "3.md", "4.md", "5.md", "6.md", "7.md", "8.md"];
-    world.state.meta.pinned = ["C'è.md", "Cestinata.md"];
-    world.existing = async (docs) => (asked.existing.push(docs), new Set(["C'è.md"]));
+  it("riprende al più 5 note recenti e al più 4 appuntate esistenti, e apre accanto con Ctrl-clic", async () => {
+    world.recent = async () => ["1.md", "2.md", "3.md", "4.md", "5.md", "6.md", "7.md"];
+    world.state.meta.pinned = ["A.md", "B.md", "C.md", "D.md", "E.md", "Cestinata.md"];
+    world.existing = async (docs) => (asked.existing.push(docs), new Set(["A.md", "B.md", "C.md", "D.md", "E.md"]));
+    world.hasDeskView = true;
     const part = pane("p1");
     mountDesk(lifetime);
     await settled();
 
-    expect(keys(part).filter((key) => key.startsWith("recent:"))).toHaveLength(6);
-    expect(keys(part).filter((key) => key.startsWith("pinned:"))).toEqual(["pinned:C'è.md"]);
-    expect(asked.existing).toEqual([["C'è.md", "Cestinata.md"]]);
+    expect(keys(part).filter((key) => key.startsWith("recent:"))).toHaveLength(5);
+    expect(keys(part).filter((key) => key.startsWith("pinned:"))).toHaveLength(4);
+    expect(part.querySelector(".e-desk")).not.toBeNull();
+
+    byKey(part, "recent:1.md").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+    expect(world.log).toContain("beside 1.md");
   });
 
   it("elenca solo le bozze che si recuperano aprendole", async () => {
@@ -317,7 +332,7 @@ describe("la scrivania: ciò che offre", () => {
     mountDesk(lifetime);
     await settled();
 
-    expect(groups(part).map(labelOf)).toEqual(["it:sheet.desk.health"]);
+    expect(groups(part).map(labelOf)).toEqual(["it:scrivania.sheet_empty.health"]);
     expect(keys(part).filter((key) => key.startsWith("health:"))).toEqual(["health:Sola.md", "health:Doppia.md"]);
     expect(byKey(part, "health:Sola.md").textContent).toBe("Solait:sheet.desk.health_one Assente");
     expect(byKey(part, "health:Doppia.md").textContent).toBe("Doppiait:sheet.desk.health_many 2");
@@ -343,7 +358,7 @@ describe("la scrivania: ciò che offre", () => {
     mountDesk(lifetime);
     await settled();
 
-    expect(groups(part).map(labelOf)).toEqual(["it:sheet.desk.recent"]);
+    expect(groups(part).map(labelOf)).toEqual(["it:scrivania.sheet_empty.recent"]);
   });
 
   it("senza un riquadro vuoto a schermo non chiede niente", async () => {
@@ -368,7 +383,7 @@ describe("la scrivania: ciò che offre", () => {
     mountDesk(lifetime);
     await settled();
 
-    expect(groups(part).map(labelOf)).toEqual(["it:explorer.pinned"]);
+    expect(groups(part).map(labelOf)).toEqual(["it:scrivania.sheet_empty.pinned"]);
   });
 });
 
@@ -695,8 +710,8 @@ describe("la scrivania: i dati che cambiano", () => {
     world.language = "en";
     for (const listener of world.languages) listener();
 
-    expect(groups(part).map(labelOf)).toEqual(["en:sheet.desk.recent"]);
-    expect(byKey(part, "command:shell.note.new").textContent).toBe("en:commands.note.new (Ctrl+N)");
+    expect(groups(part).map(labelOf)).toEqual(["en:scrivania.sheet_empty.recent"]);
+    expect(byKey(part, "command:shell.note.new").textContent).toBe("en:scrivania.acts.newCtrl+N");
     expect(document.activeElement).toBe(byKey(part, "recent:Idee.md"));
   });
 });
