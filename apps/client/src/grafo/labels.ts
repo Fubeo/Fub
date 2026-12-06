@@ -274,6 +274,7 @@ export function placeLabels(
         side = l.held && prev ? prev.side : 0;
       }
     }
+    if (side === -1) continue;
     put(at(side, 0, 0));
     out.push({ i, side, tier, px, tw, bad });
   }

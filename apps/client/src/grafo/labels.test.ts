@@ -15,7 +15,7 @@ const measure = (text: string) => text.length * 7;
 
 function makeInput(overrides: Partial<LabelInput> = {}): LabelInput {
   const n = overrides.n ?? 2;
-  const meta: LabelNodeMeta[] =
+  const meta: readonly LabelNodeMeta[] =
     overrides.meta ??
     Array.from({ length: n }, (_, i) => ({
       title: `Nota ${i}`,
