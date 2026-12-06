@@ -6,6 +6,7 @@ import type { SettingEntry } from "../host/contract";
 import { t } from "../i18n/strings";
 import { state } from "../state/store";
 import { CSS_SNIPPETS_KEY } from "../theme/snippets";
+import { createPreviewPanel } from "../shells/scrittoio/preferences/anteprima/pannello";
 import { renderComponents } from "./settings-components";
 import { applyDependency } from "./settings-controls";
 import { loadOwnListFields } from "./settings-fields";
@@ -187,6 +188,12 @@ export async function renderPage(
 
   // Pagine di configurazione (inclusa `temi`, che usa il catalogo di oggi fino a T11).
   const isThemes = page.id === "temi";
+  if (page.scene) {
+    const values: Record<string, unknown> = {};
+    for (const entry of entries) values[entry.spec.key] = entry.value;
+    const preview = createPreviewPanel(page.scene, values);
+    nodes.push(preview.element);
+  }
   for (const section of page.sections) {
     const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, isThemes);
     if (rendered) {

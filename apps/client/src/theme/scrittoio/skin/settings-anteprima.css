@@ -227,3 +227,102 @@
   text-underline-offset: 2px;
 }
 
+
+/* --- Anteprima dal vivo e scene (T9/T12) ---------------------------------- */
+
+.pv-panel {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-chrome);
+}
+
+.pv-stage {
+  transition: opacity 200ms var(--ease);
+}
+
+.pw-win {
+  display: grid;
+  grid-template-columns: 20px 64px minmax(0, 1fr);
+  gap: var(--space-2);
+  height: 112px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.pw-rail,
+.pw-side,
+.pw-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--bg-chrome);
+}
+
+.pw-sheet {
+  background: var(--bg-elev);
+}
+
+.pw-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.pw-dot--on {
+  background: var(--accent);
+}
+
+.pw-row,
+.pw-line {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.pw-row--on {
+  background: var(--accent-soft);
+}
+
+.pw-line--h {
+  width: 55%;
+  height: 8px;
+  background: var(--muted);
+}
+
+.pw-head,
+.pw-tray {
+  height: 10px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.pw-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 0;
+}
+
+.pv-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.pv-stage [data-pv-hl="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
