@@ -793,3 +793,86 @@ export function enterValues(texts: readonly HTMLElement[], lifetime: Lifetime): 
 export function slideLines(targets: readonly Element[], mutate: () => void, lifetime: Lifetime): void {
   flip(targets, mutate, { spring: SLIDE, scale: false, lifetime });
 }
+
+/// Durata, picco e tetto del lampo sulle celle toccate da un comando (`xlFlash`, Piano 7 T41).
+export const FLASH_DURATION_MS = 720;
+export const FLASH_PEAK_OPACITY = 0.34;
+export const FLASH_MAX_AREAS = 60;
+
+interface ActiveFlash {
+  readonly el: HTMLDivElement;
+  elapsed: number;
+}
+
+const activeFlashesByLayer = new WeakMap<HTMLElement, Map<string, ActiveFlash>>();
+
+/// Accende un lampo `.grid-flash` su `areas` (al più `FLASH_MAX_AREAS`) dentro
+/// `layer`: parte a opacità 0,34 e si spegne come `(1 - t)^2` in 720 ms, poi
+/// rimuove il nodo. Un secondo lampo sullo stesso rettangolo riparte da capo
+/// senza accumularsi; col moto ridotto (`motionLevel() !== "full"`) non fa nulla.
+export function flashAreas(
+  layer: HTMLElement,
+  areas: readonly Rect[],
+  lifetime: Lifetime,
+): void {
+  if (areas.length === 0 || motionLevel() !== "full") return;
+  let map = activeFlashesByLayer.get(layer);
+  if (!map) {
+    map = new Map();
+    activeFlashesByLayer.set(layer, map);
+  }
+  const doc = layer.ownerDocument;
+  const slice = areas.slice(0, FLASH_MAX_AREAS);
+  let needClock = map.size === 0;
+
+  for (const area of slice) {
+    if (area.w <= 0 || area.h <= 0) continue;
+    const key = `${Math.round(area.x)},${Math.round(area.y)},${Math.round(area.w)},${Math.round(area.h)}`;
+    const existing = map.get(key);
+    if (existing) {
+      existing.elapsed = 0;
+      existing.el.style.setProperty("opacity", String(FLASH_PEAK_OPACITY));
+      continue;
+    }
+    const el = doc.createElement("div");
+    el.className = "grid-flash";
+    el.setAttribute("aria-hidden", "true");
+    el.style.setProperty("left", `${area.x}px`);
+    el.style.setProperty("top", `${area.y}px`);
+    el.style.setProperty("width", `${area.w}px`);
+    el.style.setProperty("height", `${area.h}px`);
+    el.style.setProperty("opacity", String(FLASH_PEAK_OPACITY));
+    layer.append(el);
+    map.set(key, { el, elapsed: 0 });
+  }
+
+  if (map.size === 0 || !needClock) return;
+
+  const stop = onFrame((dt) => {
+    const active = activeFlashesByLayer.get(layer);
+    if (!active || active.size === 0) {
+      stop();
+      return;
+    }
+    for (const [key, item] of active) {
+      item.elapsed += dt * 1000;
+      const t = Math.min(1, item.elapsed / FLASH_DURATION_MS);
+      if (t >= 1) {
+        item.el.remove();
+        active.delete(key);
+      } else {
+        const opacity = FLASH_PEAK_OPACITY * (1 - t) * (1 - t);
+        item.el.style.setProperty("opacity", opacity.toFixed(4));
+      }
+    }
+    if (active.size === 0) stop();
+  });
+
+  lifetime.add(() => {
+    stop();
+    const active = activeFlashesByLayer.get(layer);
+    if (!active) return;
+    for (const item of active.values()) item.el.remove();
+    active.clear();
+  });
+}
