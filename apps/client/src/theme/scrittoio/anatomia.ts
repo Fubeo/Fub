@@ -39,6 +39,7 @@ import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
 import { VASSOIO } from "./anatomia/vassoio";
 import { PDF } from "./anatomia/pdf";
+import { ASTUCCIO } from "./anatomia/astuccio";
 import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
@@ -88,6 +89,7 @@ const DECLARED: readonly PartAnatomy[] = [
   MEDIA,
   VASSOIO,
   PDF,
+  ASTUCCIO,
   NODES,
   GRAPH,
   MENUS,

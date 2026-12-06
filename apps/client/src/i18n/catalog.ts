@@ -22,6 +22,7 @@ import { IT_LAVAGNA } from "./catalog-it-lavagna";
 import { IT_MENU } from "./catalog-it-menu";
 import { IT_TIPI } from "./catalog-it-tipi";
 import { IT_PDF } from "./catalog-it-pdf";
+import { IT_PEN_CASE } from "./catalog-it-astuccio";
 
 /// Il catalogo italiano. È anche la **forma** del catalogo: le altre lingue
 /// devono avere le sue chiavi, tutte, o non compilano.
@@ -33,6 +34,7 @@ export const IT = {
   ...IT_MENU,
   ...IT_TIPI,
   ...IT_PDF,
+  ...IT_PEN_CASE,
 } as const;
 
 /// Una chiave del catalogo della shell.

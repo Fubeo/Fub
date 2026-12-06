@@ -48,6 +48,7 @@ export const ORDER = [
   "media",
   "vassoio",
   "pdf",
+  "astuccio",
   "nodes",
   "graph",
   "menus",

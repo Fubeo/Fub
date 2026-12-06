@@ -24,6 +24,9 @@ import { readBackdrop, type BackdropNotice, type PageBackdrop } from "./backdrop
 /// Lato del segno di una nota (foglietto) in punti PDF.
 export const PDF_NOTE = 20;
 
+/// Attributo DOM che porta il colore del foglietto (`skin/astuccio.css`, `[data-pn]`).
+export const PDF_NOTE_COLOR_ATTR = "data-pn";
+
 export type PdfMarkKind = "pen" | "hi" | "rect" | "ellipse" | "line" | "arrow" | "cover" | "note";
 
 export type PdfNoteColorIt = "giallo" | "menta" | "rosa" | "azzurro" | "lilla" | "pesca";

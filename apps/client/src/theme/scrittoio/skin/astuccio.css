@@ -1,0 +1,795 @@
+/* La pelle dell'astuccio, dei foglietti e dell'inchiostro comune (T18).
+ * Portata da `PLAN-ui/src/pdf.css` (righe 129-158, 178-240) e `PLAN-ui/src/ink.css`.
+ * Differenze imposte dall'app:
+ * - `--state` -> `--duration-state`
+ * - `data-pen`: `ballpoint`, `fountain`, `brush`, `marker`, `pencil`, `calligraphy`, `highlighter`
+ * - `var(--ink-grain)` impostata via CSSOM (nessun `url()` nel foglio)
+ */
+
+/* ——— l'astuccio ——— */
+.pdk {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--muted);
+  user-select: none;
+  touch-action: none;
+}
+
+.pdk-g {
+  display: flex;
+  gap: 2px;
+}
+
+.pdk-grip {
+  flex: none;
+  width: 10px;
+  height: 36px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pdk-grip::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  transition: background var(--duration-state) var(--ease), width var(--duration-state) var(--ease), height var(--duration-state) var(--ease);
+}
+
+.pdk-grip:hover::before,
+.pdk-grip[aria-expanded="true"]::before,
+.pdk[data-drag] .pdk-grip::before {
+  background: var(--muted);
+  height: 18px;
+}
+
+.pdk[data-drag],
+.pdk[data-drag] .pdk-grip {
+  cursor: grabbing;
+}
+
+.pdk[data-drag] .pdk-b {
+  pointer-events: none;
+}
+
+.pdk:not([data-side="basso"]) {
+  left: 12px;
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+  flex-direction: column;
+}
+
+.pdk[data-side="destra"] {
+  left: auto;
+  right: 12px;
+}
+
+.pdk:not([data-side="basso"]) .pdk-g {
+  flex-direction: column;
+}
+
+.pdk:not([data-side="basso"]) .pdk-sep {
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+}
+
+.pdk:not([data-side="basso"]) .pdk-grip {
+  width: 36px;
+  height: 10px;
+}
+
+.pdk:not([data-side="basso"]) .pdk-grip::before {
+  width: 14px;
+  height: 3px;
+}
+
+.pdk:not([data-side="basso"]) .pdk-grip:hover::before,
+.pdk:not([data-side="basso"]) .pdk-grip[aria-expanded="true"]::before,
+.pdk:not([data-side="basso"])[data-drag] .pdk-grip::before {
+  width: 18px;
+  height: 3px;
+}
+
+.pdk-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.pdk-b {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.pdk-b:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.pdk-b:active {
+  transform: scale(0.95);
+}
+
+.pdk-b[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pdk-b[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.pdk-b:disabled {
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.pdk-b:has(.pdk-tr) .ico {
+  translate: 0 -1.5px;
+}
+
+.pdk-tr {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  translate: 0 -1.5px;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 0.5px var(--border-strong));
+}
+
+.pdk-tr[data-k="hi"] {
+  stroke-width: 3.25px;
+}
+
+.pdk-more {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border: 2.5px solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+  opacity: 0.5;
+}
+
+.pdk-dot {
+  display: block;
+  width: var(--s, 14px);
+  height: var(--s, 14px);
+  border-radius: 50%;
+  background: var(--c, var(--border-strong));
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+@container pdvs (max-width: 531px) {
+  .pdk[data-side="basso"] [data-pdk="note"],
+  .pdk[data-side="basso"] [data-pdk="cover"] {
+    display: none;
+  }
+}
+
+@container pdvs (max-width: 442px) {
+  .pdk[data-side="basso"] .pdk-hist {
+    display: none;
+  }
+}
+
+@container pdvs (max-width: 384px) {
+  .pdk[data-side="basso"] {
+    gap: 1px;
+    bottom: 10px;
+  }
+  .pdk[data-side="basso"] .pdk-g {
+    gap: 1px;
+  }
+  .pdk[data-side="basso"] .pdk-b {
+    width: 31px;
+  }
+  .pdk[data-side="basso"] .pdk-sep {
+    margin: 0 2px;
+  }
+}
+
+@container pdvs (max-height: 531px) {
+  .pdk:not([data-side="basso"]) [data-pdk="note"],
+  .pdk:not([data-side="basso"]) [data-pdk="cover"] {
+    display: none;
+  }
+}
+
+@container pdvs (max-height: 442px) {
+  .pdk:not([data-side="basso"]) .pdk-hist {
+    display: none;
+  }
+}
+
+@container pdvs (max-height: 384px) {
+  .pdk:not([data-side="basso"]) {
+    gap: 1px;
+  }
+  .pdk:not([data-side="basso"]) .pdk-g {
+    gap: 1px;
+  }
+  .pdk:not([data-side="basso"]) .pdk-b {
+    height: 31px;
+  }
+  .pdk:not([data-side="basso"]) .pdk-sep {
+    margin: 2px 0;
+  }
+}
+
+/* ——— colore, spessore e lato ——— */
+.pdk-pop {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 13px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--muted);
+}
+
+.pdk-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.pdk-c {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: box-shadow var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.pdk-c::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.pdk-c:hover {
+  box-shadow: inset 0 0 0 2px var(--overlay-active);
+}
+
+.pdk-c:active {
+  transform: scale(0.94);
+}
+
+.pdk-c[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.pdk-s {
+  width: 38px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
+}
+
+.pdk-s i {
+  display: block;
+  width: 20px;
+  border-radius: 99px;
+  background: currentColor;
+}
+
+.pdk-s:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.pdk-s[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pdk-sd {
+  width: 38px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.pdk-sd:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.pdk-sd:active {
+  transform: scale(0.95);
+}
+
+.pdk-sd[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+/* ——— i foglietti ——— */
+[data-pn="giallo"] { --pn: #ffe066; --pn2: #f0c53e; --pni: #4f3f00; }
+[data-pn="menta"] { --pn: #b9ecc9; --pn2: #8fd9a8; --pni: #0f4a2c; }
+[data-pn="rosa"] { --pn: #ffc2d1; --pn2: #f49ab0; --pni: #6b1f33; }
+[data-pn="azzurro"] { --pn: #bfe3ff; --pn2: #93c9f2; --pni: #123e63; }
+[data-pn="lilla"] { --pn: #dccbff; --pn2: #bfa6f5; --pni: #3a2470; }
+[data-pn="pesca"] { --pn: #ffd0a6; --pn2: #f5b07a; --pni: #6b3410; }
+
+[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-pn] {
+    --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+    --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+  }
+}
+
+:root[data-theme="dark"] [data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}
+
+.pdv:not([data-paper="notte"]) .pdk-n[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+.pdv[data-paper="notte"] .pdk-n[data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}
+
+.pdk-dot.pdk-leaf {
+  width: 17px;
+  height: 17px;
+  border-radius: 3.5px;
+  background: linear-gradient(315deg, var(--pf2) 4.5px, var(--pf) 0);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pni) 22%, transparent);
+  rotate: -4deg;
+}
+
+.pdk-c[data-pn]::before {
+  border-radius: 4px;
+  background: linear-gradient(315deg, var(--pf2) 4.5px, var(--pf) 0);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pni) 22%, transparent);
+}
+
+.pdk-c[data-pn] {
+  border-radius: 9px;
+}
+
+.pdk-note {
+  position: absolute;
+  z-index: 5;
+  width: 232px;
+  min-height: 204px;
+  display: flex;
+  flex-direction: column;
+  color: var(--pni);
+  font: 13.5px/1.5 var(--font-ui);
+  isolation: isolate;
+}
+
+.pdk-note:not(:has(textarea)) {
+  min-height: 172px;
+}
+
+.pdk-note::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 5px;
+  background: linear-gradient(315deg, transparent 19px, var(--pf) 0);
+  filter: drop-shadow(0 1px 1px rgb(20 16 0 / 0.14)) drop-shadow(0 12px 20px rgb(20 16 0 / 0.2));
+  transition: background var(--duration-state) var(--ease);
+}
+
+.pdk-note::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 27px;
+  height: 27px;
+  border-top-left-radius: 5px;
+  background: linear-gradient(135deg, var(--pf2) 50%, transparent 0);
+  filter: drop-shadow(-1px -1px 1.5px rgb(20 16 0 / 0.16));
+  pointer-events: none;
+}
+
+.pdk-nh {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  padding: 0 3px 0 12px;
+  border-radius: 5px 5px 0 0;
+  background: color-mix(in srgb, var(--pf2) 46%, var(--pf));
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdk-nh span {
+  flex: 1;
+  min-width: 0;
+  opacity: 0.62;
+}
+
+.pdk-nb {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  opacity: 0.66;
+  transition: background var(--duration-state) var(--ease), opacity var(--duration-state) var(--ease);
+}
+
+.pdk-nb:hover {
+  background: color-mix(in srgb, var(--pni) 13%, transparent);
+  opacity: 1;
+}
+
+.pdk-nb:active {
+  background: color-mix(in srgb, var(--pni) 20%, transparent);
+}
+
+.pdk-note textarea {
+  flex: 1 0 auto;
+  display: block;
+  width: 100%;
+  min-height: 118px;
+  resize: none;
+  padding: 11px 13px 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  caret-color: var(--pni);
+  font: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--pni) 30%, transparent) transparent;
+}
+
+.pdk-note textarea::placeholder {
+  color: color-mix(in srgb, var(--pni) 46%, transparent);
+}
+
+.pdk-note textarea::selection,
+.pdk-nt::selection {
+  background: color-mix(in srgb, var(--pni) 22%, transparent);
+}
+
+.pdk-nt {
+  flex: 1 0 auto;
+  max-height: 260px;
+  overflow: auto;
+  padding: 11px 13px 26px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--pni) 30%, transparent) transparent;
+}
+
+.pdk-nf {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 34px;
+  padding: 0 34px 4px 8px;
+}
+
+.pdk-nc {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.pdk-nc::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pf);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent);
+  transition: box-shadow var(--duration-state) var(--ease);
+}
+
+.pdk-nc:hover {
+  transform: scale(1.15);
+}
+
+.pdk-nc[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 1px var(--pf), 0 0 0 2.5px currentColor;
+}
+
+.pdk-note :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.pdk-note textarea:focus-visible {
+  outline: 0;
+}
+
+.pdk-nt.none {
+  color: color-mix(in srgb, var(--pni) 52%, transparent);
+}
+
+/* ——— le penne comuni e il lazo (`ink.css`) ——— */
+.ink-live[data-pen="marker"] {
+  opacity: 0.9;
+}
+
+.ink-live[data-pen="pencil"] {
+  opacity: 0.92;
+  -webkit-mask-image: var(--ink-grain);
+  mask-image: var(--ink-grain);
+  -webkit-mask-size: 12px;
+  mask-size: 12px;
+}
+
+.ink-live[data-pen="highlighter"] {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .ink-live[data-pen="highlighter"],
+.dx[data-ink="dark"] .ink-live[data-pen="highlighter"] {
+  mix-blend-mode: normal;
+  opacity: 0.34;
+}
+
+.ink-live[data-shape] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.pdk-kinds {
+  padding-bottom: 5px;
+  margin-bottom: 1px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pdk-saved {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: 208px;
+  padding-top: 5px;
+  margin-top: 1px;
+  border-top: 1px solid var(--border);
+}
+
+.pdk-k {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.pdk-k:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.pdk-k:active {
+  transform: scale(0.94);
+}
+
+.pdk-k[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.pdk-k:disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.pdk-kd {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1.5px var(--sheet);
+}
+
+.pdk-add {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.ink-sw {
+  display: block;
+  overflow: visible;
+}
+
+.ink-sw[data-pen="highlighter"] path {
+  stroke-opacity: 0.8;
+}
+
+.ink-sw[data-pen="marker"] path {
+  opacity: 0.9;
+}
+
+.ink-loop {
+  fill: color-mix(in srgb, var(--accent) 7%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  animation: ink-ants 0.7s linear infinite;
+}
+
+@keyframes ink-ants {
+  to {
+    stroke-dashoffset: -9;
+  }
+}
+
+.pdk-lsel {
+  stroke-dasharray: 2 3;
+  fill: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.pdk-play {
+  opacity: 0;
+}
+
+.ink-sel {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--muted);
+}
+
+.ink-sel[hidden] {
+  display: none;
+}
+
+.ink-sel-n {
+  padding: 0 6px 0 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ink-sel-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.ink-sel-b {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
+}
+
+.ink-sel-b:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.ink-sel-b:active {
+  transform: scale(0.94);
+}
+
+.ink-sel-b[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.ink-sel-b:disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.ink-sel-b[data-ink="del"]:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.ink-dot {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.context-menu .ink-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-loop {
+    animation: none;
+  }
+}
