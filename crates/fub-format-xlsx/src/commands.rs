@@ -54,6 +54,10 @@ pub(crate) const COPY_HTML: &str = "fub.copyHtml";
 /// ([`crate::parts`]). Legge soltanto, senza portare la sessione nella
 /// modalità a comandi.
 pub(crate) const PART: &str = "fub.part";
+/// I colori delle linguette dei fogli mostrati (`sheet.tab_color`), per il
+/// piede del foglio (Piano 7 T40). Legge soltanto, senza portare la sessione
+/// nella modalità a comandi.
+pub(crate) const SHEET_TABS: &str = "fub.sheetTabs";
 /// I comandi composti di Fub, fuori dal catalogo della facciata: id, se
 /// cambia la cartella, parametri.
 const COMPOSED: &[(&str, bool, &str)] = &[
@@ -68,7 +72,14 @@ const COMPOSED: &[(&str, bool, &str)] = &[
         false,
         "{part?: \"Budget!A1:E7\"} → {found: true, kind: active|sheet|range|name|table, sheet, range} | {found: false, parts: [{kind, name}]}",
     ),
+    (SHEET_TABS, false, "{} → {sheets: [{id, color}]}"),
 ];
+
+/// Vero per i comandi composti di sola lettura serviti da [`crate::grid`]
+/// senza aprire una transazione sulla facciata.
+pub(crate) fn reads_composed(id: &str) -> bool {
+    id == PART || id == SHEET_TABS
+}
 
 /// I gruppi del catalogo che Fub non serve, ciascuno con il suo perché: file
 /// e finestre sono della shell, gli script eseguono codice del documento, la
