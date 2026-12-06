@@ -240,7 +240,7 @@ Cosa fare:
 Casi limite: un test che usa un elemento privato di un sottomodulo: alza la visibilità a `pub(super)`, non duplicare il codice; `dashboard.rs` usa `desk::strings(language)`: deve restare raggiungibile (riesportalo da `desk.rs` se serve).
 Fatto quando: `cargo nextest run -p fub-features` è verde con lo stesso numero di test di prima (scrivi i due numeri nel rapporto); `wc -l crates/fub-features/src/dashboard/desk.rs` dà meno di 600; `git diff --stat` mostra solo i cinque file del task.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (`2fb56a244`)
 
 ## T2 · Il kit del sollevamento: prendere, portare, posare
 
@@ -262,7 +262,7 @@ Dal prototipo: `lift.js` per intero; `margin.css` 91–109.
 Casi limite: Esc durante il trascinamento (tutto torna al posto, nessun salvataggio); il puntatore che esce dalla finestra (`pointercancel`); un clic sotto 4 px (non è un trascinamento, passa il clic); una colonna vuota (si può posare); moto ridotto (nessuna animazione, solo il cambio di posto); un elemento tolto dal DOM mentre è in mano (si smonta senza errori).
 Fatto quando: `npx vitest run src/ui/lift.test.ts` verde con prove che falliscono senza il kit: un trascinamento di 3 px non sposta niente; Esc riporta l'ordine di partenza; `edgeDrag` incastra a 7 px e non con Alt; con moto ridotto nessuna chiamata ad `animate`; dopo la fine non resta nessun ascoltatore sul `document` (contali con uno spy). `npm run theme:verify` verde. `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (`f3df15f68`)
 
 ## T3 · Il mese del calendario dall'host, coi compiti
 
@@ -287,7 +287,7 @@ Cosa fare:
 Casi limite: una cartella delle giornaliere scritta male nelle impostazioni (`../x`, vuota: vale `Daily`, come oggi); un formato delle giornaliere con sottocartelle (`AAAA/MM/GG`: per questo `descendants: true`); mese di febbraio bisestile; un anno che comincia di venerdì (settimana ISO 53 a gennaio); nessuna nota del giorno; cartella del giorno che non esiste; indice spento; una nota cestinata fra la domanda e la lettura (si salta); più di 200 note con scadenze (si legge il tetto e si dice `unread`); un compito senza testo dopo la scadenza; un compito fatto in una nota che nella griglia non ha più compiti aperti non si trova, perché `TaskDue` cerca solo le note con almeno un compito **aperto** (`crates/fub-abi/src/query.rs:146`): è un limite scritto nel registro, e un test lo fissa (cambiarlo vorrebbe un predicato nuovo nell'indice, fuori da questo piano).
 Fatto quando: `cargo nextest run -p fub-features` verde coi test nuovi, che falliscono senza il task; `cargo test -p fub-features --test independent_modules` verde con i tre moduli nuovi in `SHARED`; `cargo check -p fub-features --no-default-features --features template`, `--features dashboard` e `--features tasks` compilano senza avvisi, e `cargo test -p fub-features --no-default-features` è verde (sono i controlli di `scripts/check.sh` 227 e 305); la nota del giorno si crea con lo stesso nome di prima (i test di `daily_name` in `template/tests.rs:278-294` restano verdi senza cambiarli); la vista Compiti spunta come prima (`tests/tasks_e2e.rs` verde, `tasks.rs` non è nel diff).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (`62daeb560`)
 
 ## T4 · Il modello del margine: schede, gruppi, riquadri
 
