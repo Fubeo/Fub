@@ -1424,6 +1424,13 @@ body {
   overflow-y: auto;
 }
 
+
+/* Il contenitore delle impostazioni (T6): vive nella struttura perché la pelle
+   sanificata non ammette la proprietà `container`. */
+.settings-panel {
+  container: settings / inline-size;
+}
+
 /* ── structure/frame-states.css ─────────────────────────────────────────── */
 
 /* La banda di stato, i menu sopra gli avvisi, il benvenuto, l'adattamento, il cassetto che si affaccia, la concentrazione, la barra del kit. */

@@ -66,7 +66,8 @@ export function mountPreferences(lifetime: Lifetime): void {
     let placed = false;
     for (const piece of pieces) placed = piece() || placed;
     if (!scroller || !placed) return;
-    const tab = byId("settings-tabs")?.querySelector('[aria-selected="true"]')?.id ?? "";
+    const activeTab = byId("settings-tabs")?.querySelector<HTMLElement>('[aria-selected="true"]');
+    const tab = activeTab?.dataset.settingsPage ?? activeTab?.id ?? "";
     if (tab === tabSeen && scroller.scrollTop !== left) scroller.scrollTop = left;
     else left = scroller.scrollTop;
     tabSeen = tab;

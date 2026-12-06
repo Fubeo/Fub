@@ -44,14 +44,14 @@ export async function renderComponents(): Promise<HTMLElement[]> {
   // Le letture legate al vault sono indipendenti: se non c'è un guest, la loro
   // diagnosi non deve trasformare l'inventario macchina in una scheda vuota.
   const [installedResult, bundleResult, entryResult, budgetResult, limitedResult, , mapResult] = await Promise.allSettled([
-    api.listInstalledPlugins(state.vaultRoot || undefined),
-    api.listBundles(),
-    settings(),
+    Promise.resolve().then(() => api.listInstalledPlugins(state.vaultRoot || undefined)),
+    Promise.resolve().then(() => api.listBundles()),
+    Promise.resolve().then(() => settings()),
     Promise.resolve().then(() => api.pluginBudgetSnapshot()),
     Promise.resolve().then(() => api.pluginLimitedMode()),
-    componentsPage.show(),
+    Promise.resolve().then(() => componentsPage.show()),
     // I nomi dei componenti nella lingua del vault, per le schede dei permessi.
-    componentsReady(),
+    Promise.resolve().then(() => componentsReady()),
   ]);
   const map = mapResult.status === "fulfilled" ? mapResult.value : null;
   const installed = installedResult.status === "fulfilled" ? installedResult.value : [];
@@ -264,7 +264,7 @@ function installAction(): HTMLElement {
         generation !== componentsGeneration ||
         release === null ||
         panelEl.hidden ||
-        tab !== "components"
+        tab !== "componenti"
       ) {
         pendingComponents.delete("install");
         if (generation === componentsGeneration && el.isConnected) await render();
@@ -532,9 +532,9 @@ function renderInstalledComponent(plugin: InstalledPluginInfo, forKey: EntryMap)
         notify(t("settings.components.remove_failed", { reason: errorText(error) }), "guasto");
         return false;
       });
-      if (!accepted || !remove.isConnected || tab !== "components" || release === null) {
+      if (!accepted || !remove.isConnected || tab !== "componenti" || release === null) {
         pendingComponents.delete(key);
-        if (remove.isConnected && release !== null && tab === "components") await render();
+        if (remove.isConnected && release !== null && tab === "componenti") await render();
         return;
       }
       await completeComponentAction(
@@ -589,7 +589,7 @@ async function completeComponentAction(
     notify(t("settings.components.reload_failed", { reason: errorText(error) }), "guasto");
   }
   pendingComponents.delete(key);
-  if (release !== null && !panelEl.hidden && tab === "components") {
+  if (release !== null && !panelEl.hidden && tab === "componenti") {
     await render();
   } else {
     setPending(nodes, false);

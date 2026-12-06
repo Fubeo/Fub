@@ -41,6 +41,7 @@ import {
   saveCssSnippets,
 } from "../theme/snippets";
 import { isModified, normalizeSearch, searchText } from "./settings-model";
+import type { LayoutItem } from "./settings-layout";
 import { DRAW_ENGINE_SETTING, motoreVisibile, riempiMotore } from "./settings-motore";
 import {
   type FormSnapshot,
@@ -154,11 +155,25 @@ export async function renderForm(): Promise<HTMLElement[]> {
 }
 
 /// Il riquadro «Motore del disegno» in fondo al gruppo dei disegni.
-async function appendMotore(body: HTMLElement, entry: SettingEntry): Promise<void> {
+export async function appendMotore(body: HTMLElement, entry: SettingEntry): Promise<void> {
   const owner = settingsLifetime;
   const vault = state.vaultRoot;
   if (!owner || owner.closed || !motoreVisibile(vault)) return;
   await riempiMotore(body, entry, { vault, vita: owner, ridisegna: () => void render() });
+}
+
+/// Blocchi della pagina Temi legati al catalogo, alla cartella collegata e alle
+/// diagnosi (usati dalla pagina `temi` fino a T11).
+export async function renderThemeExtras(entries: readonly SettingEntry[]): Promise<HTMLElement[]> {
+  const themes = await themeCatalog().catch(() => []);
+  const developer = entries.some((entry) => entry.spec.key === DEVELOPER_MODE_KEY && entry.value === true);
+  const blocks: HTMLElement[] = [];
+  if (themes.length > 0 || developer) blocks.push(renderThemeCatalog(themes, developer));
+  const link = developer ? await refreshThemeLink().catch(() => null) : null;
+  const owner = settingsLifetime;
+  if (link !== null && owner) blocks.push(renderLinkedFolder({ lifetime: owner, rerender: render }, link));
+  for (const diagnosis of themeDiagnoses()) blocks.push(renderDiagnosis(diagnosis));
+  return blocks;
 }
 
 /// Le chiavi che hanno un gesto loro altrove, e che nel form generico sarebbero
@@ -169,7 +184,7 @@ export const MANAGED_ELSEWHERE = new Set(SETTINGS_WITH_THEIR_OWN_GESTURE);
 
 /// La cornice della finestra: le sue scelte dipendono da ciò che il sistema
 /// offre, e cambiarla può chiedere di riaprire la finestra.
-const FRAME_KEY = "chrome.frame";
+export const FRAME_KEY = "chrome.frame";
 
 /// Le chiavi il cui valore cambia più della loro riga: il tema (il catalogo
 /// accanto), i frammenti CSS (un blocco, non una riga), la cornice (le scelte
@@ -180,13 +195,13 @@ export const WHOLE_FORM_KEYS = new Set([THEME_KEY, CSS_SNIPPETS_KEY, FRAME_KEY, 
 /// Una riga della scheda della configurazione con le sue note: la stessa nel
 /// disegno intero e nell'aggiornamento per riga, che sennò la perderebbe. La
 /// cornice no: è in `WHOLE_FORM_KEYS`, e la sua veste chiede all'host.
-export function renderFormRow(entry: SettingEntry): HTMLElement {
+export function renderFormRow(entry: SettingEntry, _item?: LayoutItem): HTMLElement {
   const item = renderRow(entry);
   if (entry.spec.key === MOTION_KEY) decorateMotion(item, entry);
   return item;
 }
 
-async function decorateFrame(item: HTMLElement, entry: SettingEntry): Promise<void> {
+export async function decorateFrame(item: HTMLElement, entry: SettingEntry): Promise<void> {
   const [capabilities, reopen] = await Promise.allSettled([
     Promise.resolve().then(() => api.frameCapabilities()),
     Promise.resolve().then(() => api.settingRequiresReopen(entry.spec.key)),
@@ -278,7 +293,7 @@ export function blockHead(el: HTMLElement, title: string, hint: string): HTMLEle
   return text;
 }
 
-function renderCssSnippets(entry: SettingEntry): HTMLElement {
+export function renderCssSnippets(entry: SettingEntry): HTMLElement {
   const panel = document.createElement("div");
   panel.className = "setting-row setting-block";
   panel.dataset.settingKey = CSS_SNIPPETS_KEY;
@@ -372,7 +387,7 @@ function profileLabel(profile: string): string {
 /// Un errore dell'host qui dice **che cosa** non è riuscito, con la frase della
 /// sua specie (`errorText(e, "specie")`): il suo messaggio è in inglese e lo scrive il
 /// kernel per chi lo cerca nel registro, non per chi guarda il pannello.
-async function renderProfiles(index: number): Promise<HTMLElement> {
+export async function renderProfiles(index: number): Promise<HTMLElement> {
   const scopes: { scope: SettingScope; vault?: string }[] = [{ scope: "machine" }];
   if (state.vaultRoot) scopes.push({ scope: "vault", vault: state.vaultRoot });
   const results = await Promise.allSettled(scopes.map(({ scope, vault }) =>
@@ -500,7 +515,7 @@ async function renderProfiles(index: number): Promise<HTMLElement> {
   return parts.section;
 }
 
-function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTMLElement {
+export function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTMLElement {
   const panel = document.createElement("div");
   panel.className = "setting-row setting-block";
   panel.dataset.themeCatalog = "";

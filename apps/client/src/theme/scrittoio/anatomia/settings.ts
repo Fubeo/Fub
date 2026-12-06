@@ -24,9 +24,12 @@ export const SETTINGS: PartAnatomy = {
       hooks: [
         "settings-nav",
         "settings-tabs",
+        "settings-tab-group",
+        "settings-tab-group-title",
         "settings-tab",
         "settings-tab-icon",
         "settings-tab-label",
+        "settings-tab-count",
         "settings-toc",
         "settings-toc-title",
         "settings-toc-list",
@@ -46,6 +49,10 @@ export const SETTINGS: PartAnatomy = {
       hooks: [
         "settings-scroll",
         "settings-body",
+        "settings-page-head",
+        "settings-page-title",
+        "settings-page-lead",
+        "settings-from",
         "settings-section",
         "settings-section-head",
         "settings-section-title",

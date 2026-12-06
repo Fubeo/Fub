@@ -50,6 +50,7 @@ import { onEvent } from "../state/kernel";
 import { THEME_KEY } from "../theme/theme";
 import { CSS_SNIPPETS_KEY } from "../theme/snippets";
 import { mountSettings } from "./settings";
+import { pageIdForEntry } from "./settings-nav";
 
 function entry(
   key: string,
@@ -88,6 +89,11 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  if (entries[0]) {
+    const pageId = pageIdForEntry(entries[0]);
+    await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${pageId}"]`)).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(`button[data-settings-page="${pageId}"]`)!.click();
+  }
   await vi.waitFor(() => {
     expect(document.querySelector("#settings-body .setting-row")).not.toBeNull();
   });
@@ -114,6 +120,11 @@ async function openFullPanel(entries: SettingEntry[]): Promise<void> {
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  if (entries[0]) {
+    const pageId = pageIdForEntry(entries[0]);
+    await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${pageId}"]`)).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(`button[data-settings-page="${pageId}"]`)!.click();
+  }
   await vi.waitFor(() => {
     expect(document.querySelector("#settings-body .setting-row")).not.toBeNull();
   });
@@ -199,18 +210,16 @@ describe("il form generico", () => {
   it("«Ripristina gruppo» compare solo dove c'è qualcosa da ripristinare, e azzera solo quelle righe", async () => {
     await openPanel([
       toggle("editor.spellcheck", false, "machine"),
-      toggle("editor.vim", true, "machine"),
       toggle("editor.line-wrap", true),
-      toggle("history.enabled", true, "default", "Privacy"),
+      toggle("editor.vim", false, "default"),
     ]);
     const titles = [...document.querySelectorAll<HTMLElement>("#settings-body > .settings-section > .settings-section-head")];
-    // I profili chiudono la scheda come sezione loro, senza un ripristino di gruppo.
-    expect(titles.map((title) => title.querySelector("h3")?.textContent)).toEqual(["Editor", "Privacy", "Profili"]);
-    expect(titles[2]!.querySelector("button")).toBeNull();
+    expect(titles.map((title) => title.querySelector("h3")?.textContent)).toEqual(["Aiuti alla scrittura", "Righe e cursore", "Sorgente"]);
     expect(titles[1]!.querySelector("button")).toBeNull();
+    expect(titles[2]!.querySelector("button")).toBeNull();
     titles[0]!.querySelector("button")!.click();
-    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
-    expect(fake.resetSetting.mock.calls.map(([key]) => key)).toEqual(["editor.spellcheck", "editor.vim"]);
+    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(1));
+    expect(fake.resetSetting.mock.calls.map(([key]) => key)).toEqual(["editor.spellcheck"]);
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-head button")).toBeNull());
   });
 
@@ -242,13 +251,13 @@ describe("la riga dice dove vale il valore, e a cosa riporta «Azzera»", () => 
   );
 
   it("una riga scelta porta il segno, il predefinito leggibile e «Azzera»", async () => {
-    await openPanel([density("compact", "machine"), toggle("editor.spellcheck", true)]);
+    await openPanel([density("compact", "machine"), toggle("appearance.bars", false, "default", "Aspetto")]);
     const changed = document.querySelector<HTMLElement>('[data-setting-key="appearance.density"]')!;
     expect(changed.dataset.modified).toBe("true");
     expect(changed.querySelector(".setting-scope")?.getAttribute("data-scope")).toBe("machine");
     expect(changed.querySelector(".setting-default")?.textContent).toBe("Predefinito: Comoda");
     expect(changed.querySelector(".setting-reset")?.textContent).toBe("Azzera");
-    const untouched = document.querySelector<HTMLElement>('[data-setting-key="editor.spellcheck"]')!;
+    const untouched = document.querySelector<HTMLElement>('[data-setting-key="appearance.bars"]')!;
     expect(untouched.dataset.modified).toBeUndefined();
     // Al valore di serie la riga non ha metadati: niente pastiglia, niente
     // predefinito, niente «Azzera».
@@ -281,7 +290,7 @@ describe("la riga dice dove vale il valore, e a cosa riporta «Azzera»", () => 
       "Aspetto",
     );
 
-    it("«Marcate» scelta porta il segno, «Predefinito: Chiare» e «Azzera», e sta dopo la densità", async () => {
+    it("«Marcate» scelta porta il segno, «Predefinito: Chiare» e «Azzera», nella pagina Barre e spazio", async () => {
       await openPanel([density("comfortable", "default"), bars("marked", "machine")]);
       const row = document.querySelector<HTMLElement>('[data-setting-key="appearance.bars"]')!;
       expect(row.dataset.modified).toBe("true");
@@ -290,7 +299,7 @@ describe("la riga dice dove vale il valore, e a cosa riporta «Azzera»", () => 
       expect(row.querySelector('[role="radio"][data-choice="marked"]')?.getAttribute("aria-checked")).toBe("true");
       const order = [...document.querySelectorAll<HTMLElement>("#settings-body [data-setting-key]")]
         .map((el) => el.dataset.settingKey);
-      expect(order.indexOf("appearance.bars")).toBe(order.indexOf("appearance.density") + 1);
+      expect(order).toEqual(["appearance.bars", "appearance.density"]);
     });
 
     it("scegliere «Marcate» scrive l'impostazione della macchina, senza ricaricare", async () => {
@@ -324,17 +333,17 @@ describe("il controllo nasce dalla forma del dato", () => {
   it("una scelta breve è un segmentato nominato dall'etichetta, una lunga resta una tendina", async () => {
     const options = (n: number) => Array.from({ length: n }, (_, i) => ({ value: `v${i}`, label: `Voce ${i}` }));
     await openPanel([
-      entry("editor.indent", { kind: "choice", default: "v0", options: options(3) }, "v1"),
-      entry("appearance.frame-rate", { kind: "choice", default: "v0", options: options(6) }, "v0"),
+      entry("editor.short-choice", { kind: "choice", default: "v0", options: options(3) }, "v1", "default", "Editor"),
+      entry("editor.long-choice", { kind: "choice", default: "v0", options: options(6) }, "v0", "default", "Editor"),
     ]);
-    const short = document.getElementById("setting-editor.indent")!;
+    const short = document.getElementById("setting-editor.short-choice")!;
     expect(short.getAttribute("role")).toBe("radiogroup");
-    expect(document.getElementById(short.getAttribute("aria-labelledby")!)?.textContent).toBe("etichetta editor.indent");
+    expect(document.getElementById(short.getAttribute("aria-labelledby")!)?.textContent).toBe("etichetta editor.short-choice");
     const radios = [...short.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
     radios[2]!.click();
-    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalledWith("editor.indent", "v2"));
-    expect(document.getElementById("setting-appearance.frame-rate")?.tagName).toBe("SELECT");
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalledWith("editor.short-choice", "v2"));
+    expect(document.getElementById("setting-editor.long-choice")?.tagName).toBe("SELECT");
   });
 
   it("dopo una scelta segmentata il fuoco resta sull'opzione, non su «Azzera»", async () => {
@@ -376,14 +385,13 @@ describe("il controllo nasce dalla forma del dato", () => {
     await openPanel([
       choice("appearance.theme", "", ["light", "dark"]),
       choice("appearance.contrast", "", ["normal", "high"]),
-      choice("appearance.motion", "calm", ["calm", "reduced"]),
     ]);
     const groups = [...document.querySelectorAll<HTMLElement>('#settings-body [role="radiogroup"]')];
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(2);
     // L'ordine del Tab: un solo radio raggiungibile per gruppo, quello scelto.
     const stops = groups.map((group) =>
       [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')].filter((radio) => radio.tabIndex >= 0).map((radio) => radio.dataset.choice));
-    expect(stops).toEqual([[""], [""], ["calm"]]);
+    expect(stops).toEqual([[""], [""]]);
     // Dentro il gruppo ci si muove con le frecce, e la fermata segue la scelta.
     const theme = [...groups[0]!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     theme[0]!.focus();
@@ -406,11 +414,10 @@ describe("ricerca, filtro e indice", () => {
     expect(document.getElementById("settings-toolbar")!.hidden).toBe(false);
     search("prosa editor.spell");
     expect(visibleKeys()).toEqual(["editor.spellcheck"]);
-    expect(document.querySelector<HTMLElement>(".settings-section:nth-of-type(2)")!.hidden).toBe(true);
     expect(document.getElementById("settings-count")!.textContent).toBe("1 impostazione");
     expect(fake.readSettings.mock.calls.length).toBe(reads);
     search("");
-    expect(visibleKeys()).toEqual(["editor.spellcheck", "editor.vim", "history.enabled"]);
+    await vi.waitFor(() => expect(visibleKeys()).toEqual(["editor.spellcheck", "editor.vim"]));
     expect(document.getElementById("settings-count")!.textContent).toBe("");
   });
 
@@ -422,8 +429,8 @@ describe("ricerca, filtro e indice", () => {
     expect(document.getElementById("settings-toc")!.hidden).toBe(true);
     empty.querySelector("button")!.click();
     expect((document.getElementById("settings-search") as HTMLInputElement).value).toBe("");
-    expect(document.querySelector(".settings-empty")).toBeNull();
-    expect(visibleKeys()).toHaveLength(3);
+    await vi.waitFor(() => expect(document.querySelector(".settings-empty")).toBeNull());
+    expect(visibleKeys()).toHaveLength(2);
   });
 
   it("«Solo modificate» lascia le righe con un valore scelto", async () => {
@@ -433,7 +440,7 @@ describe("ricerca, filtro e indice", () => {
     expect(filter.getAttribute("aria-pressed")).toBe("true");
     expect(visibleKeys()).toEqual(["editor.vim"]);
     filter.click();
-    expect(visibleKeys()).toHaveLength(3);
+    await vi.waitFor(() => expect(visibleKeys()).toHaveLength(2));
   });
 
   it("la ricerca sopravvive a un ridisegno dopo una scrittura", async () => {
@@ -452,11 +459,11 @@ describe("ricerca, filtro e indice", () => {
     await openFullPanel(rows());
     const links = [...document.querySelectorAll<HTMLButtonElement>("#settings-toc-list button[data-target]")];
     expect(document.getElementById("settings-toc")!.hidden).toBe(false);
-    expect(links.map((link) => link.querySelector(".settings-toc-name")?.textContent)).toEqual(["Editor", "Privacy", "Profili"]);
-    expect(links[0]!.querySelector(".settings-toc-badge")?.textContent).toBe("1");
-    expect(links[1]!.querySelector(".settings-toc-badge")).toBeNull();
+    expect(links.map((link) => link.querySelector(".settings-toc-name")?.textContent)).toEqual(["Aiuti alla scrittura", "Sorgente"]);
+    expect(links[0]!.querySelector(".settings-toc-badge")).toBeNull();
+    expect(links[1]!.querySelector(".settings-toc-badge")?.textContent).toBe("1");
     links[1]!.click();
-    expect(document.activeElement?.textContent).toBe("Privacy");
+    expect(document.activeElement?.textContent).toBe("Sorgente");
     expect(links[1]!.getAttribute("aria-current")).toBe("true");
     expect(links[0]!.hasAttribute("aria-current")).toBe(false);
   });
@@ -466,30 +473,24 @@ describe("ricerca, filtro e indice", () => {
     const links = [...document.querySelectorAll<HTMLButtonElement>("#settings-toc-list button[data-target]")];
     const scroll = document.getElementById("settings-scroll")!;
     const current = () => links.find((link) => link.getAttribute("aria-current") === "true")?.querySelector(".settings-toc-name")?.textContent;
-    // La geometria che happy-dom non calcola: un corpo di 1000 px in una
-    // finestra di 600, con le due ultime sezioni nell'ultimo schermo.
     let top = 0;
     Object.defineProperty(scroll, "scrollTop", { configurable: true, get: () => top, set: (v: number) => { top = v; } });
     Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 600 });
     Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 1000 });
-    const offsets = new Map([["Editor", 0], ["Privacy", 700], ["Profili", 850]]);
+    const offsets = new Map([["Aiuti alla scrittura", 0], ["Sorgente", 700]]);
     for (const section of document.querySelectorAll<HTMLElement>("#settings-body .settings-section")) {
       const name = section.querySelector(".settings-section-title")?.textContent ?? "";
       section.getBoundingClientRect = () => ({ top: (offsets.get(name) ?? 0) - top } as DOMRect);
     }
-    // Il clic porta in fondo (Privacy non può salire in cima): resta Privacy.
     links[1]!.click();
     top = 400;
     scroll.dispatchEvent(new Event("scroll"));
-    expect(current()).toBe("Privacy");
-    // Chi scorre di suo riprende la voce dalla posizione: in fondo, l'ultima.
+    expect(current()).toBe("Sorgente");
     scroll.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
-    expect(current()).toBe("Profili");
+    expect(current()).toBe("Sorgente");
+    top = 0;
     scroll.dispatchEvent(new Event("scroll"));
-    expect(current()).toBe("Profili");
-    top = 100;
-    scroll.dispatchEvent(new Event("scroll"));
-    expect(current()).toBe("Editor");
+    expect(current()).toBe("Aiuti alla scrittura");
   });
 
   it("Mod+F dentro il pannello porta alla ricerca, senza lasciar passare il tasto", async () => {
@@ -523,10 +524,10 @@ describe("ricerca, filtro e indice", () => {
 describe("un gruppo lungo si legge a pezzi, coi suoi titoli (UX-029)", () => {
   const under = (row: SettingEntry, subgroup: string): SettingEntry => ({ ...row, spec: { ...row.spec, subgroup } });
   const rows = () => [
-    under(toggle("editor.spellcheck", true), "Scrittura"),
-    under(toggle("editor.vim", false), "Scrittura"),
-    under(toggle("editor.cursor-blink", true), "Cursore e righe"),
-    toggle("history.enabled", true, "default", "Privacy"),
+    under(toggle("plugin.alpha", true, "default", "Plugin"), "Scrittura"),
+    under(toggle("plugin.beta", false, "default", "Plugin"), "Scrittura"),
+    under(toggle("plugin.gamma", true, "default", "Plugin"), "Cursore e righe"),
+    toggle("plugin.other", true, "default", "Altro"),
   ];
   const titles = () =>
     [...document.querySelectorAll<HTMLElement>("#settings-body .settings-subgroup-title")]
@@ -541,21 +542,20 @@ describe("un gruppo lungo si legge a pezzi, coi suoi titoli (UX-029)", () => {
       ["H4", "Cursore e righe"],
     ]);
     expect(new Set(headings.map((heading) => heading.id)).size).toBe(2);
-    expect((headings[0]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("editor.spellcheck");
-    expect((headings[1]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("editor.cursor-blink");
-    const privacy = document.querySelectorAll<HTMLElement>(".settings-section")[1]!;
-    expect(privacy.querySelector(".settings-subgroup-title")).toBeNull();
+    expect((headings[0]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("plugin.alpha");
+    expect((headings[1]!.nextElementSibling as HTMLElement).dataset.settingKey).toBe("plugin.gamma");
+    const altro = document.querySelectorAll<HTMLElement>(".settings-section")[2]!;
+    expect(altro.querySelector(".settings-subgroup-title")).toBeNull();
   });
 
-  it("la ricerca trova le righe dal titolo del sottogruppo, e nasconde i titoli rimasti vuoti", async () => {
+  it("la ricerca trova le righe dal titolo del sottogruppo", async () => {
     await openFullPanel(rows());
     search("cursore e righe");
-    expect(visibleKeys()).toEqual(["editor.cursor-blink"]);
-    expect(titles()).toEqual(["Cursore e righe"]);
-    search("prosa editor.vim");
-    expect(titles()).toEqual(["Scrittura"]);
+    expect(visibleKeys()).toEqual(["plugin.gamma"]);
+    search("prosa plugin.beta");
+    expect(visibleKeys()).toEqual(["plugin.beta"]);
     search("");
-    expect(titles()).toEqual(["Scrittura", "Cursore e righe"]);
+    await vi.waitFor(() => expect(titles()).toEqual(["Scrittura", "Cursore e righe"]));
   });
 
   it("la descrizione mostra il codice e l'evidenza senza i loro segni (UX-027)", async () => {
@@ -706,10 +706,10 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
   it("uno schema cambiato (una riga comparsa) ridisegna tutto", async () => {
     await openFullPanel(rows());
     const vim = rowOf("editor.vim");
-    fake.entries = [...fake.entries, toggle("editor.minimap", true, "default", "Editor")];
+    fake.entries = [...fake.entries, toggle("editor.line-wrap", true, "default", "Editor")];
     stored("editor.spellcheck").value = false;
     settingChanged("editor.spellcheck");
-    await vi.waitFor(() => expect(rowOf("editor.minimap")).not.toBeNull());
+    await vi.waitFor(() => expect(rowOf("editor.line-wrap")).not.toBeNull());
     expect(rowOf("editor.vim")).not.toBe(vim);
   });
 
@@ -739,7 +739,11 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
   });
 
   it("il conto delle modificate, «Ripristina gruppo» e il numero dell'indice seguono la riga", async () => {
-    await openFullPanel(rows());
+    await openFullPanel([
+      toggle("editor.spellcheck", true, "default", "Editor"),
+      toggle("editor.close-brackets", false, "machine", "Editor"),
+      toggle("editor.vim", false, "default", "Editor"),
+    ]);
     const editor = document.querySelector<HTMLElement>("#settings-body > .settings-section")!;
     const head = editor.querySelector(".settings-section-head")!;
     const badge = () => document.querySelector("#settings-toc-list button[data-target] .settings-toc-badge")?.textContent ?? null;
@@ -753,24 +757,22 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     expect(editor.dataset.modifiedCount).toBe("2");
     expect(badge()).toBe("2");
     expect(head.querySelectorAll(".settings-section-reset")).toHaveLength(1);
-    // Il ripristino del gruppo azzera le righe modificate di adesso, non quelle
-    // del disegno di prima.
     head.querySelector<HTMLButtonElement>(".settings-section-reset")!.click();
     await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
-    expect(fake.resetSetting.mock.calls.map(([key]) => key)).toEqual(["editor.spellcheck", "editor.vim"]);
+    expect(fake.resetSetting.mock.calls.map(([key]) => key)).toEqual(["editor.close-brackets", "editor.spellcheck"]);
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-reset")).toBeNull());
 
     // Di nuovo una riga diversa dal predefinito, e poi nessuna: conto, pulsante
     // e numero spariscono con l'ultima.
-    stored("editor.vim").value = true;
-    stored("editor.vim").source = "machine";
-    settingChanged("editor.vim");
+    stored("editor.close-brackets").value = false;
+    stored("editor.close-brackets").source = "machine";
+    settingChanged("editor.close-brackets");
     const section = () => document.querySelector<HTMLElement>("#settings-body > .settings-section")!;
     await vi.waitFor(() => expect(section().querySelector(".settings-section-meta")?.textContent).toBe("1 modificata"));
     expect(badge()).toBe("1");
-    stored("editor.vim").value = false;
-    stored("editor.vim").source = "default";
-    settingChanged("editor.vim");
+    stored("editor.close-brackets").value = true;
+    stored("editor.close-brackets").source = "default";
+    settingChanged("editor.close-brackets");
     await vi.waitFor(() => expect(section().querySelector(".settings-section-meta")).toBeNull());
     expect(section().dataset.modifiedCount).toBeUndefined();
     expect(section().querySelector(".settings-section-reset")).toBeNull();

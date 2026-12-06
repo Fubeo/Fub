@@ -259,7 +259,7 @@ export const S_TELEFONO = [
       viewport: PHONE,
       prepare: async (page) => {
         await page.click("#open-settings");
-        await page.click('#settings-tabs button[data-tab="components"]');
+        await page.click('#settings-tabs button[data-settings-page="componenti"]');
         await page.waitForSelector('#settings-body input[role="switch"]');
         await page.$eval('#settings-body input[role="switch"]', (first) => first.scrollIntoView({ block: "center" }));
         await page.waitForFunction(() => {

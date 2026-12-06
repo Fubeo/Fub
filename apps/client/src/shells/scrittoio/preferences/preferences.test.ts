@@ -55,6 +55,7 @@ vi.mock("../../../ui/tooltip", () => ({
 vi.mock("../../../ui/notify", () => ({ notify: vi.fn() }));
 
 import { mountSettings } from "../../../panels/settings";
+import { pageIdForEntry } from "../../../panels/settings-nav";
 import { SCRITTOIO_SERIES } from "../../../theme/scrittoio/series";
 import { declareThemeSeries } from "../../../theme/theme";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -117,7 +118,7 @@ async function settled(): Promise<void> {
   }
 }
 
-async function openPanel(list: SettingEntry[] = entries()): Promise<void> {
+async function openPanel(list: SettingEntry[] = entries(), pageId?: string): Promise<void> {
   fake.entries = list;
   document.body.innerHTML = `
     <button id="open-settings"></button>
@@ -137,6 +138,9 @@ async function openPanel(list: SettingEntry[] = entries()): Promise<void> {
   lifetime = openLifetime();
   mountPreferences(lifetime);
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  const targetPage = pageId ?? (list[0] ? pageIdForEntry(list[0]) : "colore");
+  await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${targetPage}"]`)).not.toBeNull());
+  document.querySelector<HTMLButtonElement>(`button[data-settings-page="${targetPage}"]`)!.click();
   await vi.waitFor(() => {
     expect(document.querySelector("#settings-body .setting-row")).not.toBeNull();
   });
@@ -188,7 +192,7 @@ afterEach(() => {
 
 describe("lo spazio dell'interfaccia", () => {
   it("prende il posto del controllo generico: cinque passi in un gruppo di scelta", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     const group = row(SPACE).querySelector<HTMLElement>(".prefs-space-steps")!;
     expect(group.getAttribute("role")).toBe("radiogroup");
     expect(group.getAttribute("aria-label")).toBe(`etichetta ${SPACE}`);
@@ -199,12 +203,10 @@ describe("lo spazio dell'interfaccia", () => {
     // Il controllo generico resta nella riga, nascosto: è la strada per scrivere.
     expect(native(SPACE).closest<HTMLElement>(".setting-range")!.hidden).toBe(true);
     expect(row(SPACE).querySelector(".prefs-space")!.previousElementSibling).toBe(native(SPACE).closest(".setting-range"));
-    // Le altre righe numeriche tengono il loro.
-    expect(native("appearance.body").closest<HTMLElement>(".setting-range")!.hidden).toBe(false);
   });
 
   it("ogni passo ha un nome che dice anche dov'è, e gli estremi sono detti", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     expect(step(0).getAttribute("aria-label")).toBe("Ampia, passo 1 di 5");
     expect(step(4).getAttribute("aria-label")).toBe("Minima, passo 5 di 5");
     expect(step(2).dataset.tip).toBe("Media");
@@ -214,7 +216,7 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("un clic scrive il passo dalla strada della riga, e la scelta resta dov'è", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     const control = row(SPACE).querySelector(".prefs-space")!;
     step(3).click();
     await settled();
@@ -228,7 +230,7 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("le frecce spostano la scelta e scrivono, col fuoco che resta sul passo", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     step(0).focus();
     press(step(0), "ArrowRight");
     await settled();
@@ -242,14 +244,14 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("segue un valore cambiato da fuori", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     await changedOutside(SPACE, 2);
     expect(checkedIn(".prefs-space")).toEqual(["prefs-space-step-2"]);
     expect(fake.setSetting).not.toHaveBeenCalled();
   });
 
   it("il predefinito è detto col nome del passo, e «azzera» è quello della vista", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     step(2).click();
     await settled();
     expect(row(SPACE).querySelector(".setting-default")?.textContent).toBe("Predefinito: Ampia");
@@ -260,7 +262,7 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("una scrittura rifiutata lo dice sotto il controllo, e la scelta torna al valore vero", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     fake.setSetting.mockRejectedValueOnce(new Error("disco pieno"));
     step(4).click();
     await settled();
@@ -273,7 +275,7 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("mentre la scrittura è in volo i passi restano accesi col fuoco, e l'ultimo passo vince", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     const releases: (() => void)[] = [];
     fake.setSetting.mockImplementation((key: string, value: unknown) => new Promise<void>((resolve) => {
       releases.push(() => {
@@ -307,14 +309,14 @@ describe("lo spazio dell'interfaccia", () => {
   });
 
   it("un clic sul nome della riga porta al passo scelto", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     await changedOutside(SPACE, 3);
     row(SPACE).querySelector<HTMLLabelElement>(".setting-text > label")!.click();
     expect(document.activeElement).toBe(step(3));
   });
 
   it("non riscrive niente quando niente è cambiato", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     const seen: MutationRecord[] = [];
     const observer = new MutationObserver((records) => seen.push(...records));
     observer.observe(document.getElementById("settings-panel")!, { childList: true, characterData: true, attributes: true, subtree: true });
@@ -536,14 +538,15 @@ describe("la finestra delle preferenze", () => {
   });
 
   it("sotto un filtro l'anteprima si toglie, e le righe vestite si trovano ancora", async () => {
-    await openPanel();
+    await openPanel(entries(), "colore");
     const search = document.getElementById("settings-search") as HTMLInputElement;
     search.value = SPACE;
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settled();
-    expect(document.querySelector<HTMLElement>(".prefs-preview")!.hidden).toBe(true);
+    const preview = document.querySelector<HTMLElement>(".prefs-preview");
+    expect(preview === null || preview.hidden).toBe(true);
     expect(row(SPACE).hidden).toBe(false);
-    expect(row(ACCENT).hidden).toBe(true);
+    expect(row(ACCENT)).toBeNull();
     expect(row(SPACE).querySelector(".prefs-space")).not.toBeNull();
     search.value = "";
     search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -552,19 +555,19 @@ describe("la finestra delle preferenze", () => {
   });
 
   it("in un'altra scheda i pezzi si tolgono, e tornano con la configurazione", async () => {
-    await openPanel();
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="vault"]')!.click();
+    await openPanel(entries(), "colore");
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="vault"]')!.click();
     await settled();
-    expect(document.querySelector("#settings-body .prefs-space")).toBeNull();
+    expect(document.querySelector("#settings-body .prefs-accent")).toBeNull();
     expect(document.querySelector("#settings-body .prefs-preview")).toBeNull();
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="settings"]')!.click();
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="colore"]')!.click();
     await settled();
-    expect(row(SPACE).querySelector(".prefs-space")).not.toBeNull();
+    expect(row(ACCENT).querySelector(".prefs-accent")).not.toBeNull();
     expect(document.querySelector("#settings-body .prefs-preview")).not.toBeNull();
   });
 
   it("chiusa la vita non resta niente di suo, e la riga torna quella della vista", async () => {
-    await openPanel();
+    await openPanel(entries(), "spazio");
     lifetime.close();
     expect(document.querySelector(".prefs-space, .prefs-accent, .prefs-preview, .settings-scrim")).toBeNull();
     await changedOutside(SPACE, 1);
@@ -580,7 +583,7 @@ describe("lo zoom dell'interfaccia", () => {
   const readout = (): string => row(ZOOM).querySelector(".prefs-zoom-value")!.textContent ?? "";
 
   it("si legge in percento, e si scrive come fattore dalla strada della riga", async () => {
-    await openPanel(withZoom());
+    await openPanel(withZoom(), "finestra");
     expect(native(ZOOM).closest<HTMLElement>(".setting-range")!.hidden).toBe(true);
     expect(slider().value).toBe("100");
     expect(readout()).toBe("100%");
@@ -596,7 +599,7 @@ describe("lo zoom dell'interfaccia", () => {
   });
 
   it("segue un valore cambiato da fuori", async () => {
-    await openPanel(withZoom());
+    await openPanel(withZoom(), "finestra");
     await changedOutside(ZOOM, 0.8);
     expect(slider().value).toBe("80");
     expect(readout()).toBe("80%");
@@ -627,7 +630,7 @@ describe("i caratteri", () => {
   const voices = (): HTMLButtonElement[] => [...row(FONT).querySelectorAll<HTMLButtonElement>(".prefs-font")];
 
   it("ogni voce è scritta col carattere che nomina, in un gruppo di scelta", async () => {
-    await openPanel(withFont());
+    await openPanel(withFont(), "testo");
     const group = row(FONT).querySelector<HTMLElement>(".prefs-fonts")!;
     expect(group.getAttribute("role")).toBe("radiogroup");
     expect(group.getAttribute("aria-label")).toBe(`etichetta ${FONT}`);
@@ -641,7 +644,7 @@ describe("i caratteri", () => {
   });
 
   it("scegliere scrive dalla strada della riga, e le frecce spostano la scelta", async () => {
-    await openPanel(withFont());
+    await openPanel(withFont(), "testo");
     voices()[3]!.click();
     await settled();
     expect(fake.setSetting).toHaveBeenCalledWith(FONT, "inter");
@@ -653,13 +656,13 @@ describe("i caratteri", () => {
   });
 
   it("segue un valore cambiato da fuori", async () => {
-    await openPanel(withFont());
+    await openPanel(withFont(), "testo");
     await changedOutside(FONT, "system");
     expect(checkedIn(".prefs-fonts")).toEqual([voices()[4]!.id]);
   });
 
   it("nel segmentato di poche voci ogni bottone è scritto col suo carattere", async () => {
-    await openPanel(withFont());
+    await openPanel(withFont(), "testo");
     const options = [...row("appearance.font-mono").querySelectorAll<HTMLElement>(".segmented-option")];
     expect(options.map((option) => option.style.fontFamily.split(",")[0])).toEqual(['"IBM Plex Mono"', '"JetBrains Mono Variable"']);
   });

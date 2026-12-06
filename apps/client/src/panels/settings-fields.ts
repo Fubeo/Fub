@@ -568,7 +568,7 @@ function textField(entry: SettingEntry, id: string): HTMLElement {
       input.setAttribute("aria-invalid", "true");
       // Nella scheda delle scorciatoie lo dice già la diagnosi sotto il campo,
       // mentre si scrive; altrove lo dice la riga, come ogni rifiuto.
-      if (tab !== "shortcuts") {
+      if (tab !== "scorciatoie") {
         refuseRow(
           entry.spec.key,
           t("settings.not_changed", { reason: t(KEYBINDING_REASONS[validation.reason]) }),

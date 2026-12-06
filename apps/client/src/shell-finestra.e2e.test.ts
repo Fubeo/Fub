@@ -224,7 +224,7 @@ describe("la pagina «Componenti» con la sola tastiera", () => {
     focus("#open-settings");
     press("Enter");
     await settle();
-    focus('#settings-tabs button[data-tab="components"]');
+    focus('#settings-tabs button[data-settings-page="componenti"]');
     press("Enter");
     await waitFor("la pagina", () => document.querySelector('[data-profile="studio"]') !== null);
     expect(pressed("studio")).toBe(true);

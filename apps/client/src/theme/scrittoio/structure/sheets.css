@@ -643,3 +643,9 @@
   overflow-y: auto;
 }
 
+
+/* Il contenitore delle impostazioni (T6): vive nella struttura perché la pelle
+   sanificata non ammette la proprietà `container`. */
+.settings-panel {
+  container: settings / inline-size;
+}
