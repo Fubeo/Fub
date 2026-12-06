@@ -498,6 +498,8 @@ export function mountFloatingBar(
   const relayout = (animate = false): void => {
     if (life.closed) return;
     const isActive = adapter.active();
+    bar.dataset.fb = isActive ? "on" : "off";
+    adapter.el.dataset.fb = isActive ? "on" : "off";
     adapter.el.dataset.fbPinned = String(st.pinned);
     adapter.el.dataset.fbRibLabels = String(st.ribLabels);
     pinBtn.setAttribute("aria-pressed", String(st.pinned));
