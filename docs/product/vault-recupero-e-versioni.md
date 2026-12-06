@@ -159,13 +159,16 @@ del bottone. Esc vale come «Annulla» e riporta il fuoco su «Ripristina». La
 domanda non si ricorda: l'anteprima aperta torna al riavvio, la domanda no, e
 la cronologia si riapre con il solo bottone.
 
-Quando riesce, il ripristino è una scrittura normale: fotografa prima il
-contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
-esiste una versione precedente, il comando dichiara anche il ripristino inverso.
-Dopo un «Sì, ripristina» il pannello lo offre come «Annulla», accanto alla
-riga «Ripristinata la versione del …»: esegue quel ripristino inverso, non un
-meccanismo suo, e torna al contenuto che il disco aveva prima. L'offerta vale
-finché la nota resta quella del ripristino: una scrittura dopo la toglie.
+Quando riesce, il ripristino è una scrittura normale: non cancella niente —
+ciò che c'era dopo resta in un ramo della cronologia — e sposta la versione
+corrente su quella scelta. Se poi si continua a scrivere, la nuova versione si
+innesta lì, formando un ramo accanto a quello precedente. Quando esiste una
+versione precedente, il comando dichiara anche il ripristino inverso verso la
+versione corrente di prima. Dopo un «Sì, ripristina» il pannello lo offre come
+«Annulla», accanto alla riga «Ripristinata la versione del …»: esegue quel
+ripristino inverso, non un meccanismo suo, e torna alla versione di prima.
+L'offerta vale finché la nota resta quella del ripristino: una scrittura dopo
+la toglie.
 
 Una versione può anche nascere a mano, con `version.keep`: conserva un testo
 dato (`doc`, `text`, `note`) senza toccare il file, con una nota obbligatoria

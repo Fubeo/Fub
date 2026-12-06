@@ -479,3 +479,73 @@ fn a_version_of_a_note_written_by_name_is_restored() {
         b"vecchio"
     );
 }
+
+#[test]
+fn restore_moves_head_and_undo_points_to_previous_head() {
+    let doc = id("note.md");
+    let mut host = MemoryHost::new().with_document(doc.as_str(), "v3");
+    let store = VersionStore::open(&mut host).unwrap();
+    let v1 = store.snapshot(&doc, b"v1", &mut host).unwrap().unwrap();
+    host.advance(1_000);
+    let v2 = store.snapshot(&doc, b"v2", &mut host).unwrap().unwrap();
+    host.advance(1_000);
+    let v3 = store.snapshot(&doc, b"v3", &mut host).unwrap().unwrap();
+    assert_eq!(store.head(&doc), Some(v3.ts));
+
+    let cmds = VersioningCommands::over(store.clone());
+    let outcome = cmds
+        .invoke(
+            VERSION_RESTORE,
+            serde_json::json!({ DOC: doc.as_str(), TS: v1.ts }),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(store.head(&doc), Some(v1.ts), "la testa atterra su v1");
+    let undo = outcome.undo.expect("ripristino annullabile");
+    let fub_abi::command::UndoStep::Command { args, .. } = &undo.steps[0] else {
+        panic!("l'annullamento è un comando");
+    };
+    assert_eq!(args[TS], v3.ts, "Annulla nomina la testa di prima (v3)");
+
+    // Una modifica successiva si innesta su v1, lasciando v2→v3 come ramo.
+    host.advance(1_000);
+    let v4 = store.snapshot(&doc, b"ramo-nuovo", &mut host).unwrap().unwrap();
+    assert_eq!(v4.parent, Some(v1.ts));
+    assert_eq!(v2.parent, Some(v1.ts));
+    assert_eq!(store.head(&doc), Some(v4.ts));
+}
+
+#[test]
+fn restore_on_branch_undo_returns_to_branch_head_not_latest_snapshot() {
+    let doc = id("note.md");
+    let mut host = MemoryHost::new().with_document(doc.as_str(), "ramo-a");
+    let store = VersionStore::open(&mut host).unwrap();
+    let v1 = store.snapshot(&doc, b"radice", &mut host).unwrap().unwrap();
+    host.advance(1_000);
+    let v2 = store.snapshot(&doc, b"ramo-a", &mut host).unwrap().unwrap();
+    host.advance(1_000);
+    store.move_head(&doc, v1.ts, &mut host).unwrap();
+    let _v3 = store.snapshot(&doc, b"ramo-b", &mut host).unwrap().unwrap();
+    // Torniamo con la testa su v2 (che non è l'ultima fotografia cronologica).
+    store.move_head(&doc, v2.ts, &mut host).unwrap();
+
+    let cmds = VersioningCommands::over(store.clone());
+    let outcome = cmds
+        .invoke(
+            VERSION_RESTORE,
+            serde_json::json!({ DOC: doc.as_str(), TS: v1.ts }),
+            InvokeMode::Apply,
+            &mut host,
+        )
+        .unwrap();
+    assert_eq!(store.head(&doc), Some(v1.ts));
+    let undo = outcome.undo.expect("ripristino annullabile");
+    let fub_abi::command::UndoStep::Command { args, .. } = &undo.steps[0] else {
+        panic!("l'annullamento è un comando");
+    };
+    assert_eq!(
+        args[TS], v2.ts,
+        "Annulla torna alla testa di prima (v2), non all'ultima fotografia (v3)"
+    );
+}
