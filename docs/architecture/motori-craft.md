@@ -49,3 +49,13 @@ la stessa interfaccia `PdfEngine` della vista:
   firmati). Registra i buffer dei documenti in `fub-motori` tramite
   `Budget::registra_buffer`.
 
+## Librerie vietate ed eccezioni
+
+`.github/scripts/check-motori.mjs` controlla sull'albero `normal` con
+`--all-features --target all` sia l'interfaccia delle app Craft sia l'elenco
+`vietate` in `docs/reference/budgets.json` (GPU, rete, OCR, motori JS,
+crittografia nativa). Un'eccezione legittima già presente nel prodotto si
+dichiara in `permessi` come `[libreria, genitore, perché]`; qualsiasi altra
+catena fallisce il presidio stampando il percorso completo.
+
+
