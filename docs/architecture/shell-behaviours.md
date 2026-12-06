@@ -262,6 +262,12 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   fisico in `code`: la tastiera dell'app rilegge dal tasto fisico Tab, Invio
   ed Esc (`namedKey` in `ui/commands.ts`), e Ctrl+Maiusc+Tab arriva al suo
   comando.
+- **Comandi nei campi e nelle finestre modali.** Un comando di shell può
+  dichiarare `inFields: true` (parte anche col fuoco in un campo di testo,
+  eccetto su Mac per accordi senza ⌘ e senza Ctrl dove Opzione compone
+  caratteri) e `inModals: true` (parte anche con una finestra modale aperta);
+  tutti gli altri continuano a cedere al campo e a fermarsi sotto le modali
+  (`ui/keyboard.ts`, guardia `ui/keyboard.test.ts`).
 - **Fuoco dopo un'apertura.** Quando `openDocument` finisce, il fuoco va
   all'editor del documento aperto, ma solo se nel frattempo nessuno l'ha
   portato altrove: se sta ancora dov'era al gesto, da nessuna parte o in un
