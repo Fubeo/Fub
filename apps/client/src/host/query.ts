@@ -28,7 +28,9 @@ import type {
   SettingEntry,
   SyntaxForm,
   IndexResult,
+  LinkDirection,
   LinkTarget,
+  NeighborRef,
   Page,
   Paged,
   QueryExpr,
@@ -471,6 +473,21 @@ export async function linkedFrom(doc: string, among: string[]): Promise<Set<stri
   };
   const page = await matchingDocuments(matching, WITHOUT_PAGE, "omit");
   return new Set(page.items.map((match) => match.doc));
+}
+
+/// I vicini raggiungibili dai `seeds` in `direction` entro `depth` passi (1..=255).
+export async function neighbors(
+  seeds: readonly string[],
+  direction: LinkDirection,
+  depth: number,
+  window: PageWindow,
+): Promise<Paged<NeighborRef>> {
+  if (seeds.length === 0) return { items: [], offset: 0, total: 0 };
+  const clamped = Math.max(1, Math.min(255, Math.floor(depth)));
+  const expr: QueryExpr = {
+    any: [{ all: [{ negated: false, predicate: { kind: "docs", docs: [...seeds] } }] }],
+  };
+  return runQuery({ kind: "neighbors", seeds: expr, direction, depth: clamped, page: pageOf(window) });
 }
 
 // `archiDelVault` stava qui: gli archi del grafo in una domanda sola, senza
