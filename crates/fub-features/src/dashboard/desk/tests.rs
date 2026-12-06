@@ -234,3 +234,91 @@ use fub_abi::DocId;
         );
         assert!(matches!(bad_neg, Err(PluginError::BadArgs(_))));
     }
+
+    #[test]
+    fn excerpt_taglia_96_caratteri_utf8_e_salta_file_grandi_o_non_note() {
+        use fub_abi::FormatProvider as _;
+        let long_utf8 = format!("{}🎉", "è".repeat(110));
+        let model = fub_format_markdown::MarkdownProvider::new()
+            .parse(
+                &long_utf8.as_str().into(),
+                &fub_abi::ParseContext::obsidian("Nota.md"),
+            )
+            .unwrap();
+        let host = fub_sdk::testing::MemoryHost::new()
+            .with_document("Nota.md", &long_utf8)
+            .with_model("Nota.md", model)
+            .with_document("Foto.png", "png");
+        let md = DocId::new("Nota.md");
+        let ex = tiles::excerpt_of(&host, &md, Some(500)).expect("estratto");
+        assert_eq!(ex.chars().count(), EXCERPT_MAX_CHARS);
+        // Oltre 1 MiB si salta.
+        assert_eq!(tiles::excerpt_of(&host, &md, Some(EXCERPT_MAX_BYTES + 1)), None);
+        // Non-nota si salta.
+        assert_eq!(tiles::excerpt_of(&host, &DocId::new("Foto.png"), Some(10)), None);
+    }
+
+    #[test]
+    fn desk_month_prev_next_today_scrivono_e_azzerano_view_state() {
+        let mut host = fub_sdk::testing::MemoryHost::new().with_instance(DESK_VIEW);
+        let inst = ViewInstance::only(DESK_VIEW);
+        // Il banco fisso è novembre 2023 (2023 * 12 + 10 = 24286).
+        let base = 2023 * 12 + 10;
+        action(&inst, UiAction::new(A_MONTH_NEXT), &mut host).unwrap();
+        assert_eq!(
+            fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),
+            Some(json!(base + 1))
+        );
+        action(&inst, UiAction::new(A_MONTH_PREV), &mut host).unwrap();
+        assert_eq!(
+            fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),
+            Some(json!(base))
+        );
+        action(&inst, UiAction::new(A_MONTH_TODAY), &mut host).unwrap();
+        assert_eq!(
+            fub_abi::traits::ViewStateRead::view_state(&host, DESK_MONTH_KEY).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn desk_toggle_con_compito_cambiato_da_notice_changed() {
+        use fub_abi::FormatProvider as _;
+        let body = "- [ ] Testo nuovo 📅 2023-11-14\n";
+        let model = fub_format_markdown::MarkdownProvider::new()
+            .parse(&body.into(), &fub_abi::ParseContext::obsidian("Nota.md"))
+            .unwrap();
+        let mut host = fub_sdk::testing::MemoryHost::new()
+            .with_instance(DESK_VIEW)
+            .with_document("Nota.md", body)
+            .with_model("Nota.md", model);
+        let inst = ViewInstance::only(DESK_VIEW);
+        let stale = crate::due_tasks::TaskRef {
+            doc: DocId::new("Nota.md"),
+            at: 0,
+            symbol: Some(' '),
+            text: "Testo vecchio".into(),
+            revision: None,
+        };
+        let upd = action(
+            &inst,
+            UiAction::new(A_TOGGLE).with_payload(stale.to_payload()),
+            &mut host,
+        )
+        .unwrap();
+        let ViewUpdate::Replace { root } = upd else {
+            panic!("atteso Replace con notice");
+        };
+        let UiKind::Custom { payload, .. } = root.kind else {
+            panic!("atteso Custom");
+        };
+        assert_eq!(payload["notice"], "changed");
+        // Payload malformato: ViewUpdate::None.
+        let malformed = action(
+            &inst,
+            UiAction::new(A_TOGGLE).with_payload(json!({ "doc": 123 })),
+            &mut host,
+        )
+        .unwrap();
+        assert!(matches!(malformed, ViewUpdate::None));
+    }

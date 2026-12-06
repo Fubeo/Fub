@@ -510,6 +510,72 @@ mod desk {
         assert_eq!(recent(&ws.render_view(&instance()).unwrap()), first);
     }
 
+    #[cfg(feature = "search")]
+    #[test]
+    fn payload_riquadri_recent_tasks_e_head_anche_con_tasks_nascosto() {
+        let vault = Vault::new();
+        let mut ws = vault.open();
+        let initial = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &initial.kind else {
+            panic!("atteso fub:desk");
+        };
+        let today_iso = payload["head"]["today"].as_str().unwrap().to_string();
+        let late_iso = "2020-01-10";
+
+        vault.put(
+            "Progetto.md",
+            &format!(
+                "- [ ] In ritardo 📅 {late_iso}\n- [ ] Oggi aperto 📅 {today_iso}\n- [x] Oggi fatto 📅 {today_iso}\n"
+            ),
+        );
+        ws = vault.open();
+        ws.register_core_feature(fub_features::SEARCH_ID, fub_features::SEARCH_ID)
+            .expect("search");
+        let dir = ws.plugin_data_dir(fub_features::SEARCH_ID).expect("dir");
+        let index = fub_features::SearchIndex::open(&dir).expect("index");
+        ws.register_index_provider(fub_features::SEARCH_ID, Box::new(index))
+            .expect("provider");
+        ws.reindex().expect("reindex");
+
+        let root = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &root.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["head"]["late"], 1);
+        assert_eq!(payload["head"]["today_open"], 1);
+        // `recent` ha `mtime` come stringa e `n` = righe mostrate.
+        let recent_tile = payload["cols"][1]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tile"] == "recent")
+            .unwrap();
+        assert_eq!(recent_tile["n"], 1);
+        assert!(recent_tile["data"]["items"][0]["mtime"].is_string());
+
+        // `tasks` ha 1 in ritardo, 2 oggi (1 aperto + 1 fatto) e n = 2.
+        let tasks_tile = payload["cols"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tile"] == "tasks")
+            .unwrap();
+        assert_eq!(tasks_tile["n"], 2);
+        assert_eq!(tasks_tile["data"]["late"].as_array().unwrap().len(), 1);
+        assert_eq!(tasks_tile["data"]["today"].as_array().unwrap().len(), 2);
+
+        // Nascondere `tasks` mantiene `head.late` e `head.today_open` popolati.
+        let after_hide = act(
+            &mut ws,
+            UiAction::new("desk.hide").with_payload(serde_json::json!({ "tile": "tasks" })),
+        );
+        let UiKind::Custom { payload, .. } = &after_hide.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["head"]["late"], 1);
+        assert_eq!(payload["head"]["today_open"], 1);
+    }
+
     /// La misura di un ridisegno della Scrivania su un vault grande: è il
     /// lavoro che si rifà a ogni salvataggio con la Scrivania aperta. Non è un
     /// controllo (il tempo dipende dalla macchina): si lancia a mano, in

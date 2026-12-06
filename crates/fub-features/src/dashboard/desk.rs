@@ -68,6 +68,13 @@ const A_SHOW: &str = "desk.show";
 const A_OPEN: &str = "desk.open";
 const A_DAY: &str = "desk.day";
 const A_BASE: &str = "desk.base";
+const A_TOGGLE: &str = "desk.toggle";
+const A_MONTH_PREV: &str = "desk.month.prev";
+const A_MONTH_NEXT: &str = "desk.month.next";
+const A_MONTH_TODAY: &str = "desk.month.today";
+const DESK_MONTH_KEY: &str = "desk.month";
+const EXCERPT_MAX_BYTES: u64 = 1_048_576;
+const EXCERPT_MAX_CHARS: usize = 96;
 const F_BASE: &str = "base";
 const P_TILE: &str = "tile";
 const P_COL: &str = "col";
@@ -110,7 +117,7 @@ const S_BASE_SETTING_DESC: &str = "desk.settings.base.desc";
 
 /// Un riquadro della Scrivania. L'ordine di dichiarazione è quello di chi non
 /// ha mai toccato niente.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tile {
     Pinned,
     Recent,
@@ -193,6 +200,7 @@ pub fn settings() -> Vec<SettingSpec> {
 
 mod layout;
 mod strings;
+mod tile_tasks;
 mod tiles;
 #[cfg(test)]
 mod tests;
@@ -200,11 +208,19 @@ mod tests;
 pub use layout::{moved, shown_tiles};
 pub(super) use strings::strings;
 use layout::{columns, move_tile, write_columns};
-use tiles::{tile_body, today, VaultEntries};
+use tiles::{shown_month, tile_data, today, TileData, VaultEntries};
 
 /// La Scrivania intera: nodo `Custom` `fub:desk` con il proprio albero di
 /// ripiego per le shell che non lo conoscono.
 pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNode, PluginError> {
+    render_with_notice(instance, host, None)
+}
+
+fn render_with_notice(
+    instance: &ViewInstance,
+    host: &dyn ReadApi,
+    notice: Option<&str>,
+) -> Result<UiNode, PluginError> {
     let cols = columns(host)?;
     let mut flat: Vec<(Tile, usize, usize)> = Vec::with_capacity(cols[0].len() + cols[1].len());
     for (col_idx, col) in cols.iter().enumerate() {
@@ -214,6 +230,25 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
     }
     let today = today(host);
     let entries = VaultEntries::new(host);
+    // I conteggi di testata (`late`, `today_open`) si calcolano una volta per
+    // render anche se l'utente ha tolto il riquadro «Compiti di oggi».
+    let tasks_all = tile_tasks::collect(host, today);
+    let head_late = tasks_all.late_count;
+    let head_today_open = tasks_all.today_open;
+    let mut tasks_slot = Some(tasks_all);
+
+    let mut per_tile: std::collections::HashMap<Tile, TileData> = std::collections::HashMap::new();
+    for &(tile, _, _) in &flat {
+        let built = tile_data(tile, host, &entries, today, &mut tasks_slot).unwrap_or_else(|_| {
+            TileData {
+                n: None,
+                data: json!({ "failed": true }),
+                fallback: vec![UiNode::text(Text::key(S_TILE_FAILED))],
+            }
+        });
+        per_tile.insert(tile, built);
+    }
+
     let mut children = Vec::new();
     if flat.is_empty() {
         children.push(UiNode::keyed(
@@ -230,10 +265,10 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
             .iter()
             .enumerate()
             .map(|(at, &(tile, _, _))| {
-                // Un riquadro che non si legge lo dice dentro di sé: gli altri
-                // si vedono lo stesso, e lui si può spostare o togliere.
-                let body = tile_body(tile, host, &entries, today)
-                    .unwrap_or_else(|_| vec![UiNode::text(Text::key(S_TILE_FAILED))]);
+                let body = per_tile
+                    .get_mut(&tile)
+                    .map(|d| std::mem::take(&mut d.fallback))
+                    .unwrap_or_default();
                 frame(instance, tile, at, &targets, body)
             })
             .collect::<Vec<_>>();
@@ -271,7 +306,17 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
         ));
     }
     let fallback = UiNode::column(12, children);
-    let payload = desk_payload(instance, host, &cols, &hidden, today)?;
+    let payload = desk_payload(
+        instance,
+        host,
+        &cols,
+        &hidden,
+        &per_tile,
+        today,
+        head_late,
+        head_today_open,
+        notice,
+    )?;
     Ok(UiNode::new(UiKind::Custom {
         ns: DESK_NS.into(),
         payload,
@@ -279,12 +324,17 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
     }))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn desk_payload(
     instance: &ViewInstance,
     host: &dyn ReadApi,
     cols: &[Vec<Tile>; 2],
     hidden: &[Tile],
+    per_tile: &std::collections::HashMap<Tile, TileData>,
     today_days: i64,
+    head_late: usize,
+    head_today_open: usize,
+    notice: Option<&str>,
 ) -> Result<serde_json::Value, PluginError> {
     let today_iso = fub_abi::rules::tasks::iso_day(today_days);
     let week = crate::calendar_grid::iso_week(today_days);
@@ -335,10 +385,13 @@ fn desk_payload(
                                 .collect()
                         })
                         .collect();
+                    let td = per_tile.get(tile);
                     json!({
                         "tile": tile.id(),
                         "hide": ActionRef::with(A_HIDE, json!({ P_TILE: tile.id() })),
                         "drop": drop,
+                        "n": td.and_then(|d| d.n.clone()),
+                        "data": td.map(|d| d.data.clone()).unwrap_or_else(|| json!(null)),
                     })
                 })
                 .collect()
@@ -358,7 +411,7 @@ fn desk_payload(
         })
         .collect();
 
-    Ok(json!({
+    let mut out = json!({
         "v": 1,
         "desk": instance.instance,
         "head": {
@@ -366,10 +419,16 @@ fn desk_payload(
             "week": week,
             "daily": daily,
             "daily_action": ActionRef::with(A_DAY, json!({ P_DATE: today_iso })),
+            "late": head_late,
+            "today_open": head_today_open,
         },
         "cols": cols_json,
         "hidden": hidden_json,
-    }))
+    });
+    if let Some(code) = notice {
+        out["notice"] = json!(code);
+    }
+    Ok(out)
 }
 
 /// Un riquadro: la testata (titolo e comandi) e il contenuto. La chiave
@@ -542,6 +601,38 @@ pub(super) fn action(
                     doc_id: doc.as_str().to_string(),
                 });
             }
+        }
+        A_TOGGLE => {
+            let Some(task) = crate::due_tasks::TaskRef::of(&action.payload) else {
+                return Ok(ViewUpdate::None);
+            };
+            match crate::due_tasks::toggle_task(host, &task) {
+                Ok(()) => return Ok(ViewUpdate::None),
+                Err(refusal) => {
+                    let code = match refusal {
+                        crate::due_tasks::Refusal::Changed => "changed",
+                        crate::due_tasks::Refusal::ReadOnly => "read_only",
+                        crate::due_tasks::Refusal::Failed => "failed",
+                    };
+                    return Ok(ViewUpdate::Replace {
+                        root: render_with_notice(instance, host, Some(code))?,
+                    });
+                }
+            }
+        }
+        A_MONTH_PREV | A_MONTH_NEXT => {
+            let today_days = today(host);
+            let (y, m) = shown_month(host, today_days);
+            let cur = y * 12 + (m as i64 - 1);
+            let next = if action.action.0 == A_MONTH_PREV {
+                cur - 1
+            } else {
+                cur + 1
+            };
+            host.set_view_state(DESK_MONTH_KEY, Some(json!(next)))?;
+        }
+        A_MONTH_TODAY => {
+            host.set_view_state(DESK_MONTH_KEY, None)?;
         }
         _ => return Ok(ViewUpdate::None),
     }
