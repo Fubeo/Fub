@@ -2875,6 +2875,18 @@
     "onboarding-profile-note",
     "onboarding-extra",
     "onboarding-trouble",
+    "fub-lift",
+    "fub-lift-c",
+    "fub-lift-tags",
+    "fub-slot",
+    "fub-lifted",
+    "clip",
+    "up",
+    "free",
+    "home",
+    "more",
+    "to",
+    "box",
     "cm-cursorLayer",
     "sheet-ghost",
     "pane-body",
@@ -5601,6 +5613,18 @@
     "onboarding-profile-note": "cornice",
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
+    "fub-lift": "cornice",
+    "fub-lift-c": "cornice",
+    "fub-lift-tags": "cornice",
+    "fub-slot": "cornice",
+    "fub-lifted": "cornice",
+    "clip": "cornice",
+    "up": "cornice",
+    "free": "cornice",
+    "home": "cornice",
+    "more": "cornice",
+    "to": "cornice",
+    "box": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice",
     "pane-body": "cornice",
@@ -13054,6 +13078,30 @@
       ]
     },
     {
+      "name": "lift",
+      "part": "sollevamento",
+      "hooks": [
+        "fub-lift",
+        "fub-lift-c",
+        "fub-lift-tags",
+        "fub-slot",
+        "fub-lifted",
+        "clip",
+        "up",
+        "free",
+        "home",
+        "more",
+        "to",
+        "app",
+        "box",
+        "pane",
+        "sidebar"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "motion",
       "hooks": [
@@ -14530,10 +14578,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2724,
+    "hooks": 2736,
     "state_names": 7,
-    "assigned_states": 1281,
-    "components": 385,
+    "assigned_states": 1282,
+    "components": 386,
     "preference_tokens": 224
   }
 }
