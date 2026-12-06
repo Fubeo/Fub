@@ -33,19 +33,20 @@ si apre mostra la sua nota d'errore e nella banda non dice nessuna pagina. La
 riga di stato del visore resta per il caricamento, gli errori e la ricerca, e
 per il lettore di schermo.
 
-Le pagine del visore si disegnano fuori dal thread principale (#525): un
-worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`) apre lo
-stesso PDF con il suo pdf.js, disegna la pagina in un `OffscreenCanvas` e la
-manda come `ImageBitmap`, che il visore mette in un canvas `bitmaprenderer`;
-la pagina di prima resta finché la nuova non c'è. Il worker nasce alla prima
-pagina chiesta, e quella pagina, finché il worker apre il PDF, si disegna nel
-thread principale. Una pagina che il worker non disegna si disegna nel thread
-principale; una WebView senza `OffscreenCanvas` o `bitmaprenderer`, un worker
-senza font, che non apre il PDF entro 20 secondi, che tiene una pagina più di
-10 secondi o che cade lasciano tutto al thread principale, come prima. Una
-WebView che non sa disegnare nel worker lo scopre una volta: fino al riavvio
-gli altri PDF non aprono il worker. Chiuso il PDF, il worker si chiude subito,
-anche a metà apertura, e una pagina arrivata tardi si butta.
+Le pagine e le tessere del visore si disegnano fuori dal thread principale
+(#525): un worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`)
+apre lo stesso PDF con il suo pdf.js, disegna la pagina o la tessera chiesta in
+un `OffscreenCanvas` (con ritiro su `cancel`) e la manda come `ImageBitmap`, che
+il visore mette in un canvas `bitmaprenderer`; la pagina di prima resta finché
+la nuova non c'è. Il worker nasce alla prima pagina o tessera chiesta, e quella
+finché il worker apre il PDF si disegna nel thread principale. Una pagina o
+tessera che il worker non disegna si disegna nel thread principale; una WebView
+senza `OffscreenCanvas` o `bitmaprenderer`, un worker senza font, che non apre
+il PDF entro 20 secondi, che tiene una pagina o tessera più di 10 secondi o che
+cade lasciano tutto al thread principale, come prima. Una WebView che non sa
+disegnare nel worker lo scopre una volta: fino al riavvio gli altri PDF non
+aprono il worker. Chiuso il PDF, il worker si chiude subito, anche a metà
+apertura, e una pagina o tessera arrivata tardi si butta.
 
 Del cambio di pagina, nel thread principale resta la consegna dell'immagine
 pronta al compositor di WebKit, qualche millisecondo per una pagina grande.

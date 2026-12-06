@@ -66,10 +66,40 @@ export function outlineRows(items: readonly PdfOutlineItem[], depth = 0, out: Pd
   return out;
 }
 
+/** Una voce del testo di una pagina PDF, in punti dall'angolo in alto a sinistra. */
+export interface PdfEngineTextItem {
+  readonly s: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly f: string;
+  readonly eol: boolean;
+  readonly a: number;
+}
+
+/** Richiesta di una tessera di pagina in pixel del dispositivo. */
+export interface PdfEngineTileRequest {
+  readonly index: number;
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly night?: {
+    readonly paper: readonly [number, number, number];
+    readonly ink: readonly [number, number, number];
+  };
+}
+
 export interface PdfEngine {
   readonly pageCount: number;
   /** Il sommario, vuoto se il PDF non ne ha. Facoltativo: un motore senza non ne offre. */
   outline?(): Promise<PdfOutlineItem[]>;
+  /** Gli elementi di testo della pagina `index` (da 0), in punti dall'angolo in alto a sinistra. */
+  pageText?(index: number): Promise<PdfEngineTextItem[]>;
+  /** Una tessera della pagina `index` (da 0) in pixel del dispositivo alla scala data. */
+  renderTile?(req: PdfEngineTileRequest): { promise: Promise<ImageBitmap | null>; cancel(): void };
   search(needle: string, limit?: number): Promise<PdfSearchHit[]>;
   renderPage(index: number, canvas: HTMLCanvasElement, scale?: number): Promise<void>;
   /**
@@ -333,6 +363,97 @@ export function makePdfJsLoader(
         } finally {
           if (activeRender === task) activeRender = null;
         }
+      },
+      async pageText(index) {
+        if (destroyed || index < 0 || index >= document.numPages) throw new Error("PDF page is unavailable");
+        const page = await document.getPage(index + 1);
+        if (destroyed) throw new Error("PDF page is unavailable");
+        const vp = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent();
+        if (destroyed) throw new Error("PDF page is unavailable");
+        const vt = (vp as unknown as { transform?: readonly number[] }).transform ?? [1, 0, 0, -1, 0, vp.height];
+        const styles = (content as unknown as { styles?: Record<string, { fontFamily?: string }> }).styles ?? {};
+        const out: PdfEngineTextItem[] = [];
+        for (const raw of content.items as unknown as {
+          str?: string;
+          transform?: readonly number[];
+          width?: number;
+          height?: number;
+          fontName?: string;
+          hasEOL?: boolean;
+        }[]) {
+          if (typeof raw.str !== "string" || !Array.isArray(raw.transform) || raw.transform.length < 6) continue;
+          const t = raw.transform;
+          // Composizione della matrice della vista con quella dell'elemento di testo.
+          const a = vt[0]! * t[0]! + vt[2]! * t[1]!;
+          const b = vt[1]! * t[0]! + vt[3]! * t[1]!;
+          const c = vt[0]! * t[2]! + vt[2]! * t[3]!;
+          const d = vt[1]! * t[2]! + vt[3]! * t[3]!;
+          const tx = vt[0]! * t[4]! + vt[2]! * t[5]! + vt[4]!;
+          const ty = vt[1]! * t[4]! + vt[3]! * t[5]! + vt[5]!;
+          const h = Math.hypot(c, d) || Math.abs(raw.height ?? 0) || Math.hypot(a, b);
+          out.push({
+            s: raw.str,
+            x: tx,
+            y: ty - h,
+            w: Math.max(0, raw.width ?? 0),
+            h,
+            f: styles[raw.fontName ?? ""]?.fontFamily ?? raw.fontName ?? "",
+            eol: Boolean(raw.hasEOL),
+            a: Math.atan2(b, a),
+          });
+        }
+        return out;
+      },
+      renderTile(req) {
+        if (destroyed || req.index < 0 || req.index >= document.numPages) {
+          return { promise: Promise.reject(new Error("PDF page is unavailable")), cancel() {} };
+        }
+        let cancelled = false;
+        let cancelCurrent: (() => void) | null = null;
+        const renderMainThread = async (): Promise<ImageBitmap | null> => {
+          if (cancelled || destroyed) return null;
+          const page = await document.getPage(req.index + 1);
+          if (cancelled || destroyed) return null;
+          const viewport = page.getViewport({ scale: req.scale, offsetX: -req.x, offsetY: -req.y });
+          const canvas = window.document.createElement("canvas");
+          canvas.width = Math.max(1, Math.ceil(req.w));
+          canvas.height = Math.max(1, Math.ceil(req.h));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("PDF canvas is unavailable");
+          const task = page.render({ canvas, canvasContext: context, viewport });
+          cancelCurrent = () => task.cancel();
+          try {
+            await task.promise;
+          } catch (error) {
+            if (cancelled || destroyed) return null;
+            throw error;
+          }
+          if (cancelled || destroyed) return null;
+          return await createImageBitmap(canvas);
+        };
+        const promise = (async (): Promise<ImageBitmap | null> => {
+          if (bitmaps?.renderTile) {
+            const handle = bitmaps.renderTile(req);
+            cancelCurrent = () => handle.cancel();
+            try {
+              return await handle.promise;
+            } catch (error) {
+              if (error instanceof PdfRenderUnavailable) {
+                return await renderMainThread();
+              }
+              throw error;
+            }
+          }
+          return await renderMainThread();
+        })();
+        return {
+          promise,
+          cancel() {
+            cancelled = true;
+            cancelCurrent?.();
+          },
+        };
       },
       ...(bitmaps ? {
         renderBitmap(index: number, scale: number) {

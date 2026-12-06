@@ -2,7 +2,7 @@
 // PDF nel worker, chiede una pagina alla volta e riceve la `ImageBitmap`.
 // Le parole fra i due lati sono in `pdf-render-serve.ts`.
 
-import type { PdfRenderReply, PdfRenderRequest } from "./pdf-render-serve";
+import type { PdfRenderNight, PdfRenderReply, PdfRenderRequest } from "./pdf-render-serve";
 
 /** Il worker, stretto a ciò che serve (un `Worker` vero, o uno finto nei test). */
 export interface RenderWorkerLike {
@@ -12,6 +12,16 @@ export interface RenderWorkerLike {
   terminate(): void;
 }
 
+export interface PdfRenderTileRequest {
+  readonly index: number;
+  readonly scale: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly night?: PdfRenderNight;
+}
+
 export interface PdfRenderWorker {
   /**
    * La pagina `index` (da 0) a `scale` pixel per punto. `null` se una
@@ -19,6 +29,11 @@ export interface PdfRenderWorker {
    * con `PdfRenderUnavailable` se il worker non si usa più.
    */
   render(index: number, scale: number): Promise<ImageBitmap | null>;
+  /**
+   * Una tessera della pagina `index` (da 0) in pixel del dispositivo.
+   * `cancel()` ritira la richiesta nel worker.
+   */
+  renderTile?(req: PdfRenderTileRequest): { promise: Promise<ImageBitmap | null>; cancel(): void };
   destroy(): void;
 }
 
@@ -108,6 +123,40 @@ export function openPdfRenderWorker(
         };
         worker.postMessage({ type: "render", id, index, scale });
       });
+    },
+    renderTile(req) {
+      if (down) return { promise: Promise.reject(down), cancel() {} };
+      pending?.resolve(null);
+      const id = ++next;
+      const promise = new Promise<ImageBitmap | null>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (pending?.id === id) fail("timeout", `page ${req.index + 1}`);
+        }, pageTimeoutMs);
+        pending = {
+          id,
+          resolve: (bitmap) => { clearTimeout(timer); resolve(bitmap); },
+          reject: (error) => { clearTimeout(timer); reject(error); },
+        };
+        worker.postMessage({
+          type: "render",
+          id,
+          index: req.index,
+          scale: req.scale,
+          area: { x: req.x, y: req.y, w: req.w, h: req.h },
+          night: req.night,
+        });
+      });
+      return {
+        promise,
+        cancel() {
+          if (pending?.id === id) {
+            const mine = pending;
+            pending = null;
+            mine.resolve(null);
+            if (!down) worker.postMessage({ type: "cancel", id });
+          }
+        },
+      };
     },
     destroy() {
       fail("closed");
