@@ -58,6 +58,10 @@ pub(crate) const PART: &str = "fub.part";
 /// piede del foglio (Piano 7 T40). Legge soltanto, senza portare la sessione
 /// nella modalità a comandi.
 pub(crate) const SHEET_TABS: &str = "fub.sheetTabs";
+/// Lo stato del filtro automatico del foglio attivo (Piano 7 T48): rettangolo,
+/// colonne filtrate, righe visibili e — se chiesta una colonna — i valori
+/// distinti col conteggio. Legge soltanto, senza modalità a comandi.
+pub(crate) const FILTER_STATE: &str = "fub.filterState";
 /// I comandi composti di Fub, fuori dal catalogo della facciata: id, se
 /// cambia la cartella, parametri.
 const COMPOSED: &[(&str, bool, &str)] = &[
@@ -73,12 +77,17 @@ const COMPOSED: &[(&str, bool, &str)] = &[
         "{part?: \"Budget!A1:E7\"} → {found: true, kind: active|sheet|range|name|table, sheet, range} | {found: false, parts: [{kind, name}]}",
     ),
     (SHEET_TABS, false, "{} → {sheets: [{id, color}]}"),
+    (
+        FILTER_STATE,
+        false,
+        "{column?: \"B\"} → {range, active, rows, column?}",
+    ),
 ];
 
 /// Vero per i comandi composti di sola lettura serviti da [`crate::grid`]
 /// senza aprire una transazione sulla facciata.
 pub(crate) fn reads_composed(id: &str) -> bool {
-    id == PART || id == SHEET_TABS
+    id == PART || id == SHEET_TABS || id == FILTER_STATE
 }
 
 /// I gruppi del catalogo che Fub non serve, ciascuno con il suo perché: file
