@@ -262,6 +262,7 @@ mod handler;
 mod persist;
 mod store;
 mod view;
+mod view_tree;
 
 pub use catalog::catalog;
 pub use commands::VersioningCommands;
@@ -292,8 +293,12 @@ pub use store::{
 use view::tree;
 #[cfg(test)]
 use view::A_OPEN_SETTINGS;
-use view::{read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_PREVIEW, TS};
+use view::{
+    read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_COMPARE, A_COPY, A_PREVIEW,
+    A_RESTORE_NOW, A_SHOW_TEXT, A_UNDO_RESTORE, COMPARE_STATE, TS,
+};
 pub use view::{HistoryView, HISTORY_VIEW, VERSION_CLEAR, VERSION_KEEP, VERSION_RESTORE};
+pub use view_tree::HISTORY_TREE_NS;
 
 #[cfg(test)]
 mod tests;

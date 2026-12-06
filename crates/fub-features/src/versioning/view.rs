@@ -52,21 +52,23 @@ pub(super) const A_CLOSE_PREVIEW: &str = "close_preview";
 const A_RESTORE: &str = "restore";
 /// Il sì alla domanda: ripristina davvero.
 const A_RESTORE_CONFIRM: &str = "restore_confirm";
+/// Ripristino diretto dall'albero grafico (stesso corpo di `restore_confirm`).
+pub(super) const A_RESTORE_NOW: &str = "restore_now";
 /// Il no: la domanda sparisce e non succede niente.
 const A_RESTORE_CANCEL: &str = "restore_cancel";
 /// Confronta con la nota attuale la versione il cui istante sta nel payload.
-const A_COMPARE: &str = "compare";
+pub(super) const A_COMPARE: &str = "compare";
 /// Il testo intero della versione scelta, invece del confronto che è la vista
 /// di partenza.
-const A_SHOW_TEXT: &str = "show_text";
+pub(super) const A_SHOW_TEXT: &str = "show_text";
 /// Mette negli appunti il testo della versione il cui istante sta nel payload.
-const A_COPY: &str = "copy";
+pub(super) const A_COPY: &str = "copy";
 /// La chiave del payload, e quella sotto cui l'anteprima aperta resta scritta
 /// nello stato di vista dell'esemplare (§11.2).
 pub(super) const TS: &str = "ts";
 const PREVIEW_STATE: &str = "preview";
 /// Se l'anteprima aperta mostra il confronto invece del testo.
-const COMPARE_STATE: &str = "compare";
+pub(super) const COMPARE_STATE: &str = "compare";
 /// La chiave sotto cui le versioni di prima ricordavano la domanda del
 /// ripristino nello stato di vista. Non si scrive più (vedi [`HistoryView`]):
 /// si legge solo per toglierla, perché una domanda rimasta lì da un avvio di
@@ -76,7 +78,7 @@ const LEGACY_CONFIRM_STATE: &str = "restore_confirm";
 /// scambiano: chiusa la domanda, il fuoco torna al bottone.
 const RESTORE_KEY: &str = "restore";
 /// Disfa l'ultimo ripristino fatto da questo pannello.
-const A_UNDO_RESTORE: &str = "undo_restore";
+pub(super) const A_UNDO_RESTORE: &str = "undo_restore";
 /// Apre le Impostazioni sulla riga del versioning: il bottone della
 /// Cronologia vuota quando il versioning è spento (UX-033).
 pub(super) const A_OPEN_SETTINGS: &str = "open_settings";
@@ -354,7 +356,7 @@ impl ViewProvider for HistoryView {
                 self.asking.remove(&instance.instance);
                 self.redraw(instance, host)
             }
-            A_RESTORE_CONFIRM => {
+            A_RESTORE_CONFIRM | A_RESTORE_NOW => {
                 self.asking.remove(&instance.instance);
                 let (Some(doc), Some(ts)) = (
                     same_notes(&action, host),
@@ -532,7 +534,9 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
     ))];
     // Dopo un ripristino, prima della lista: è la cosa appena successa, e
     // disfarla è il gesto che si cerca subito.
-    if let Some(offer) = RestoreUndo::current(&doc, host)? {
+    let undo_offer = RestoreUndo::current(&doc, host)?;
+    let undo_ts = undo_offer.as_ref().map(|offer| offer.ts);
+    if let Some(offer) = undo_offer {
         children.push(
             UiNode::row(
                 4,
@@ -681,5 +685,6 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
             },
         ));
     }
-    Ok(UiNode::column(1, children))
+    let fallback = UiNode::column(1, children);
+    view_tree::custom_tree_node(&doc, entry, &versions, previewed, undo_ts, fallback, host)
 }
