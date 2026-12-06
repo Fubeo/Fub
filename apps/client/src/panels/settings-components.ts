@@ -98,7 +98,7 @@ export async function renderComponents(): Promise<HTMLElement[]> {
 
   const add = sectionBlock(t("settings.components.add"), index++, { card: false });
   const installCard = document.createElement("div");
-  installCard.className = "settings-card";
+  installCard.className = "settings-card components-card";
   installCard.append(installAction());
   add.body.append(installCard, renderCatalogSearch(installed));
   nodes.push(add.section);

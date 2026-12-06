@@ -5,12 +5,13 @@ export const SETTINGS_PAGINE: PartAnatomy = {
   part: "settings-pagine",
   layer: "cornice",
   components: [
-    { name: "about-version", states: REST, hooks: ["about-version", "about-logo"] },
+    { name: "about-version", states: REST, hooks: ["about-brand", "about-version", "about-logo"] },
     {
       name: "components-page",
       states: INTERACTIVE,
       hooks: [
         "components-always",
+        "components-card",
         "components-custom",
         "components-desc",
         "components-empty",

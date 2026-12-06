@@ -2687,9 +2687,11 @@
     "settings-section--bare",
     "settings-section--togs",
     "settings-btn--danger",
+    "about-brand",
     "about-version",
     "about-logo",
     "components-always",
+    "components-card",
     "components-custom",
     "components-desc",
     "components-empty",
@@ -5333,9 +5335,11 @@
     "settings-section--bare": "cornice",
     "settings-section--togs": "cornice",
     "settings-btn--danger": "cornice",
+    "about-brand": "cornice",
     "about-version": "cornice",
     "about-logo": "cornice",
     "components-always": "cornice",
+    "components-card": "cornice",
     "components-custom": "cornice",
     "components-desc": "cornice",
     "components-empty": "cornice",
@@ -12394,6 +12398,7 @@
       "name": "about-version",
       "part": "settings-pagine",
       "hooks": [
+        "about-brand",
         "about-version",
         "about-logo"
       ],
@@ -12406,6 +12411,7 @@
       "part": "settings-pagine",
       "hooks": [
         "components-always",
+        "components-card",
         "components-custom",
         "components-desc",
         "components-empty",
@@ -13963,7 +13969,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2644,
+    "hooks": 2646,
     "state_names": 7,
     "assigned_states": 1237,
     "components": 370,
