@@ -393,7 +393,7 @@ Fatto quando:
 - togliere una voce dalla mappa, o metterla due volte, fa fallire la guardia con il nome della chiave (provato a mano e scritto nel rapporto);
 - `npx vitest run src/i18n` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T2 · La pelle delle impostazioni in cinque pezzi
 
@@ -451,7 +451,7 @@ Fatto quando:
 - una sonda degli stili calcolati (Playwright, la tua porta), sulle scene di oggi delle impostazioni (apri le impostazioni con `#open-settings` e passa per ogni scheda, come fa la scena `mobile-settings` di `bench/scene/altre-pagine.mjs` verso la riga 257), in chiaro e scuro a 1280 e 760 e sul telefono (`mobile.html`), dà zero differenze prima e dopo; il risultato va nel rapporto;
 - `node .github/scripts/check-source-size.mjs` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T3 · Comandi che valgono anche nei campi e nelle finestre
 
@@ -492,7 +492,7 @@ Casi limite:
 - la tastiera AltGr su Windows (Ctrl+Alt: l'accordo con Ctrl già oggi non cede al campo, non cambia nulla).
 Fatto quando: `npx vitest run src/ui/keyboard.test.ts` è verde, e i casi «in un campo» e «con la finestra aperta» falliscono se si tolgono i due cambi (scritto nel rapporto). `npx vitest run src/ui` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T4 · `settings.ts` in moduli più piccoli
 
@@ -527,7 +527,7 @@ Casi limite:
 - `import type` contro import con effetti.
 Fatto quando: `npx vitest run src/panels` è verde senza cambiare un test. `wc -l` di ogni file del gruppo è sotto 1500. `node .github/scripts/check-source-size.mjs` è verde. `npm run typecheck` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T5 · Salta (Alt J)
 
@@ -599,7 +599,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=cornice-salta` e `npm run bench:animazioni -- --prototipo=cornice-salta` sono verdi in chiaro e scuro, a 1280 e 760;
 - la foto della scena `shell-salta` mostra le etichette nei posti del prototipo.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T6 · La cornice delle impostazioni: gruppi, pagine, testata
 
@@ -689,7 +689,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-impianto` e `npm run bench:animazioni -- --prototipo=impostazioni-impianto` sono verdi in tutti gli stati, con eccezioni motivate;
 - le foto delle scene mostrano colonna e testata come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T7 · I controlli delle voci
 
@@ -746,7 +746,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-campi` e `npm run bench:animazioni -- --prototipo=impostazioni-campi` sono verdi in tutti gli stati;
 - le foto mostrano i controlli come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T8 · Componenti e Informazioni
 
@@ -796,7 +796,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-pagine` è verde in tutti gli stati;
 - le foto mostrano le card come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T9 · L'anteprima dal vivo e le tinte
 
@@ -845,7 +845,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-anteprima` e `npm run bench:animazioni -- --prototipo=impostazioni-anteprima` sono verdi in tutti gli stati;
 - le foto mostrano la miniatura come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T10 · La pagina delle scorciatoie
 
@@ -895,7 +895,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-scorciatoie` è verde in tutti gli stati;
 - le foto mostrano i tasti come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T11 · La galleria dei temi
 
@@ -946,7 +946,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-temi` e `npm run bench:animazioni -- --prototipo=impostazioni-temi` sono verdi in tutti gli stati;
 - le foto mostrano la galleria come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T12 · Le scene dell'anteprima
 
@@ -987,7 +987,7 @@ Fatto quando:
 - `npm run bench:conformita -- --prototipo=impostazioni-scene` e `npm run bench:animazioni -- --prototipo=impostazioni-scene` sono verdi in tutti gli stati;
 - le foto mostrano le scene come nel prototipo, in chiaro e scuro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T13 · I token veri, la manopola e la guida della navigazione
 
