@@ -610,3 +610,7 @@ pub const FILES_RESUME_SPOT: &str = "spot";
 pub const FILES_RESUME_TOP: &str = "top";
 /// Avviso discreto quando la riapertura riprende dal punto lasciato.
 pub const FILES_RESUME_NOTE: &str = "files.resume-note";
+/// Lo stesso file in due riquadri: `"chain"` (con la catena) o `"auto"` (scorrimento legato da sé).
+pub const PANES_LINK: &str = "panes.link";
+pub const PANES_LINK_CHAIN: &str = "chain";
+pub const PANES_LINK_AUTO: &str = "auto";

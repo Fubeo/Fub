@@ -11,6 +11,7 @@ use fub_kernel::{MachineSettings, SystemLocale, ViewStates};
 
 const RESUME: &str = "files.resume";
 const RESUME_NOTE: &str = "files.resume-note";
+const PANES_LINK: &str = "panes.link";
 
 fn mounted(root: &Utf8Path, machine: &Utf8Path) -> fub_host::mount::Mounted {
     let (machine, _warning) = MachineSettings::open(machine);
@@ -81,5 +82,26 @@ fn invalid_hand_edited_resume_value_falls_back_to_spot() {
     assert_eq!(
         m.workspace.setting(RESUME).unwrap(),
         SettingValue::Text("spot".into())
+    );
+}
+
+#[test]
+fn panes_link_defaults_machine_persistence_and_validation() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, machine) = places(&dir);
+    {
+        let mut m = mounted(&root, &machine);
+        let ws = &mut m.workspace;
+        assert_eq!(ws.setting(PANES_LINK).unwrap(), SettingValue::Text("chain".into()));
+        ws.set_setting(PANES_LINK, SettingValue::Text("auto".into())).unwrap();
+        assert!(ws.set_setting(PANES_LINK, SettingValue::Text("maybe".into())).is_err());
+        assert_eq!(ws.setting(PANES_LINK).unwrap(), SettingValue::Text("auto".into()));
+    }
+    let machine_text = std::fs::read_to_string(&machine).expect("file macchina");
+    assert!(machine_text.contains(&format!("\"{PANES_LINK}\"")), "{machine_text}");
+    let reopened = mounted(&root, &machine);
+    assert_eq!(
+        reopened.workspace.setting(PANES_LINK).unwrap(),
+        SettingValue::Text("auto".into())
     );
 }

@@ -7,6 +7,7 @@
 import type { Lifetime } from "../../ui/lifetime";
 import { mountDesk } from "./sheets/desk";
 import { mountHeadingThread } from "./sheets/heading-thread";
+import { mountLinkButton } from "./sheets/link-button";
 import { mountLinkCards } from "./sheets/link-card";
 import { mountLinkDrag } from "./sheets/link-drag";
 import { mountPaneDrag } from "./sheets/pane-drag";
@@ -14,6 +15,7 @@ import { mountSaveState } from "./sheets/save-state";
 import { mountTabDrop } from "./sheets/tab-drop";
 import { mountTabStrips } from "./sheets/tab-strip";
 import { mountTitleRename } from "./sheets/title-rename";
+import { mountResumePill } from "../../ui/resume-pill";
 
 export function mountSheets(lifetime: Lifetime): void {
   mountTabStrips(lifetime);
@@ -25,4 +27,6 @@ export function mountSheets(lifetime: Lifetime): void {
   mountLinkCards(lifetime);
   mountLinkDrag(lifetime);
   mountPaneDrag(lifetime);
+  mountLinkButton(lifetime);
+  mountResumePill(lifetime);
 }

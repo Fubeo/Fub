@@ -2929,6 +2929,8 @@
     "mguide",
     "stack-empty",
     "icon-pick",
+    "lk-btn",
+    "rp-pill",
     "cm-cursorLayer",
     "sheet-ghost",
     "pane-body",
@@ -5709,6 +5711,8 @@
     "mguide": "cornice",
     "stack-empty": "cornice",
     "icon-pick": "cornice",
+    "lk-btn": "cornice",
+    "rp-pill": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice",
     "pane-body": "cornice",
@@ -13250,6 +13254,26 @@
       ]
     },
     {
+      "name": "chain-button",
+      "part": "legato",
+      "hooks": [
+        "lk-btn"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "resume-pill",
+      "part": "legato",
+      "hooks": [
+        "rp-pill"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "motion",
       "hooks": [
@@ -14726,10 +14750,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2778,
+    "hooks": 2780,
     "state_names": 7,
-    "assigned_states": 1284,
-    "components": 388,
+    "assigned_states": 1286,
+    "components": 390,
     "preference_tokens": 224
   }
 }

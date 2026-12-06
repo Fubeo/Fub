@@ -25,3 +25,25 @@ Quando chiudi o cambi una nota o un documento, Fub salva il punto di lettura
 L'impostazione **Dillo quando riprende** (`files.resume-note`, predefinita
 accesa) controlla il breve avviso sul fondo del foglio quando la ripresa sposta
 la vista, con il comando per tornare in cima.
+
+## Catena e scorrimento legato
+
+Quando lo stesso file è aperto in due o più riquadri (o un riquadro è già
+collegato), nell'intestazione del riquadro compare il pulsante **catena**
+(`.lk-btn`):
+
+- con **Lo stesso file in due riquadri** (`panes.link`, preferenza di macchina)
+  su **Con la catena** (`chain`, predefinita), i riquadri scorrono indipendenti
+  finché non fai clic sulla catena;
+- su **Da sé** (`auto`), i riquadri sullo stesso file scorrono insieme subito;
+  un clic sulla catena li separa per la sessione corrente finché restano almeno
+  due riquadri su quel file.
+
+## L'avviso di ripresa
+
+Quando **Dillo quando riprende** (`files.resume-note`) è acceso e la ripresa
+sposta il riquadro a fuoco lontano dall'inizio (e il file non è già aperto in
+un altro riquadro), in basso al centro compare la pillola **«Ripreso… ·
+Dall'inizio»** (`.rp-pill`). Si chiude da sola dopo 4 secondi (estesi di 1,5 s
+se il puntatore o il fuoco sono sopra), oppure appena scorri dopo 600 ms
+dall'arrivo; il pulsante **Dall'inizio** riporta il riquadro in cima.

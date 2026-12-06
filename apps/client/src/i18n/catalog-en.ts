@@ -14,6 +14,7 @@ import { EN_MENU } from "./catalog-en-menu";
 import { EN_TIPI } from "./catalog-en-tipi";
 import { EN_CALENDARIO } from "./catalog-en-calendario";
 import { EN_MARGINE } from "./catalog-en-margine";
+import { EN_LEGATO } from "./catalog-en-legato";
 
 /// L'inglese. Il tipo è ciò che lo tiene completo: togliere una riga qui è un
 /// errore di compilazione, non una chiave nuda scoperta da qualcuno.
@@ -27,4 +28,5 @@ export const EN: Record<Key, string> = {
   ...EN_TIPI,
   ...EN_CALENDARIO,
   ...EN_MARGINE,
+  ...EN_LEGATO,
 };

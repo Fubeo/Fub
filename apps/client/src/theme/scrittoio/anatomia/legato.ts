@@ -1,0 +1,19 @@
+/** L'anatomia del pezzo `skin/legato.css` (`piano/cornice-margine`, T14). */
+import { REST, type PartAnatomy } from "./types";
+
+export const LEGATO: PartAnatomy = {
+  part: "legato",
+  layer: "cornice",
+  components: [
+    {
+      name: "chain-button",
+      states: REST,
+      hooks: ["lk-btn"],
+    },
+    {
+      name: "resume-pill",
+      states: REST,
+      hooks: ["rp-pill"],
+    },
+  ],
+};

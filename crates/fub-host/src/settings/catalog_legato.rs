@@ -5,6 +5,13 @@ use super::*;
 
 pub(super) fn legato_it(it: StringCatalog) -> StringCatalog {
     it.with(C_GROUP_PANES_READING, "Riquadri e lettura")
+        .with(C_PANES_LINK, "Lo stesso file in due riquadri")
+        .with(
+            C_PANES_LINK_DESC,
+            "Con la catena: quando lo stesso file è aperto in due riquadri, nell'intestazione compare una catena, e un clic li fa scorrere insieme. Da sé: scorrono insieme subito, e la catena li separa. Collega il riquadro, nel menu del pannello, lega anche le aperture.",
+        )
+        .with(C_PANES_LINK_CHAIN, "Con la catena")
+        .with(C_PANES_LINK_AUTO, "Da sé")
         .with(C_FILES_RESUME, "Riapri un file")
         .with(
             C_FILES_RESUME_DESC,
@@ -21,6 +28,13 @@ pub(super) fn legato_it(it: StringCatalog) -> StringCatalog {
 
 pub(super) fn legato_en(en: StringCatalog) -> StringCatalog {
     en.with(C_GROUP_PANES_READING, "Panes and reading")
+        .with(C_PANES_LINK, "Same file in two panes")
+        .with(
+            C_PANES_LINK_DESC,
+            "With the chain: when the same file is open in two panes, a chain appears in the header and one click scrolls them together. Automatically: they scroll together right away, and the chain separates them. Link pane, in the pane menu, also links openings.",
+        )
+        .with(C_PANES_LINK_CHAIN, "With the chain")
+        .with(C_PANES_LINK_AUTO, "Automatically")
         .with(C_FILES_RESUME, "Reopen a file")
         .with(
             C_FILES_RESUME_DESC,

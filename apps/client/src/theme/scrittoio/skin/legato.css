@@ -1,0 +1,59 @@
+/* ——— lo scorrimento legato e la ripresa (piano/cornice-margine, T14) ———
+   Classi con i prefissi lk- (legati) e rp- (riprendi). Niente qui tocca l'editor. */
+
+/* la catena nell'intestazione: c'è solo quando serve; accesa, ha il colore dei riquadri che scorrono insieme */
+.lk-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.lk-btn[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* «Ripreso a pagina 37 · Dall'inizio»: piccolo, in basso al centro del foglio, se ne va da sé */
+.rp-pill {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  height: 28px;
+  padding: 0 3px 0 11px;
+  border-radius: 14px;
+  background: var(--ink-bg, var(--text));
+  color: var(--ink-fg, var(--bg));
+  font: 500 12px / 1 var(--font-ui);
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+.rp-pill span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.rp-pill button {
+  height: 22px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 11px;
+  color: var(--ink-accent, var(--accent));
+  font-weight: 600;
+}
+.rp-pill button:hover {
+  background: rgb(128 128 128 / 22%);
+}
+.rp-pill button:focus-visible {
+  outline: 2px solid var(--ink-accent, var(--accent));
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .rp-pill {
+    border: 1px solid CanvasText;
+  }
+}

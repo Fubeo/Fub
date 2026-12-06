@@ -57,6 +57,7 @@ import { TRANSCLUSION } from "./anatomia/transclusion";
 import { WELCOME } from "./anatomia/welcome";
 import { CALENDARIO } from "./anatomia/calendario";
 import { MARGINE } from "./anatomia/margine";
+import { LEGATO } from "./anatomia/legato";
 import type { Layer, PartAnatomy, ShellComponent } from "./anatomia/types";
 import type { ContentGate } from "../../ui/sanitize-css";
 
@@ -112,6 +113,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SOLLEVAMENTO,
   CALENDARIO,
   MARGINE,
+  LEGATO,
   MOTION,
 ];
 

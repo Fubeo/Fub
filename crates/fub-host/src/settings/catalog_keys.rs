@@ -340,3 +340,7 @@ pub(super) const C_FILES_RESUME_SPOT: &str = "core.files.resume.spot";
 pub(super) const C_FILES_RESUME_TOP: &str = "core.files.resume.top";
 pub(super) const C_FILES_RESUME_NOTE: &str = "core.files.resume_note";
 pub(super) const C_FILES_RESUME_NOTE_DESC: &str = "core.files.resume_note.desc";
+pub(super) const C_PANES_LINK: &str = "core.panes.link";
+pub(super) const C_PANES_LINK_DESC: &str = "core.panes.link.desc";
+pub(super) const C_PANES_LINK_CHAIN: &str = "core.panes.link.chain";
+pub(super) const C_PANES_LINK_AUTO: &str = "core.panes.link.auto";

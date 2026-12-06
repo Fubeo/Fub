@@ -5,6 +5,20 @@ use super::*;
 pub(super) fn legato_settings() -> Vec<SettingSpec> {
     vec![
         SettingSpec::new(
+            PANES_LINK,
+            Text::key(C_PANES_LINK),
+            SettingKind::Choice {
+                default: PANES_LINK_CHAIN.into(),
+                options: vec![
+                    UiOption::new(PANES_LINK_CHAIN, Text::key(C_PANES_LINK_CHAIN)),
+                    UiOption::new(PANES_LINK_AUTO, Text::key(C_PANES_LINK_AUTO)),
+                ],
+            },
+        )
+        .describing(Text::key(C_PANES_LINK_DESC))
+        .grouped(Text::key(C_GROUP_PANES_READING))
+        .for_machine(),
+        SettingSpec::new(
             FILES_RESUME,
             Text::key(C_FILES_RESUME),
             SettingKind::Choice {
