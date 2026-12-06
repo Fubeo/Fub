@@ -2,7 +2,7 @@
 // Costruisce la pila di riquadri (`.box`) divisi in schede del file (a
 // sinistra) e schede del Vault (a destra), leggendo e salvando `margin.layout`.
 import { api } from "../../host/ipc";
-import { t, type Key } from "../../i18n/strings";
+import { t } from "../../i18n/strings";
 import { activeDoc } from "../../state/layout";
 import { on } from "../../state/store";
 import { iconEl, registerIcon } from "../icons";
@@ -10,6 +10,8 @@ import { inspectorGroup } from "../inspector-tabs";
 import { openLifetime, type Lifetime } from "../lifetime";
 import { gripEyes } from "../lift";
 import { setTooltip } from "../tooltip";
+import { mountMarginBoxes } from "./boxes";
+import { mountMarginTabs } from "./tabs";
 import {
   BOX_MIN,
   currentTab,
@@ -21,13 +23,9 @@ import {
   picked,
   shownBoxes,
   withBox,
-  withHeight,
-  withoutBox,
-  movedBox,
   type BoxHeight,
   type MarginGroup,
   type MarginLayout,
-  type MarginTab,
   type MarginView,
 } from "./model";
 
@@ -60,13 +58,6 @@ export interface MarginHandle {
   open(viewId: string): boolean;
   focus(): boolean;
   teardown(): void;
-}
-
-function tabLabel(tab: MarginTab): string {
-  if (tab.name !== null) return tab.name;
-  const key = `margine.tab.${tab.id}` as Key;
-  const translated = t(key);
-  return translated === key ? tab.id : translated;
 }
 
 function viewOfPanel(
@@ -293,72 +284,48 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     return doc ? marginGroup(doc) : null;
   };
 
-  const drawTabs = (fileGroup: MarginGroup | null, activeTab: MarginTab | null): void => {
-    mtabs.replaceChildren();
-
-    const ctxGroup = document.createElement("div");
-    ctxGroup.className = "mgroup";
-    ctxGroup.dataset.g = "ctx";
-    ctxGroup.setAttribute("role", "presentation");
-
-    const ctxTabs = fileGroup ? layout.tabs.filter((tab) => tab.group === fileGroup) : [];
-    if (!fileGroup || ctxTabs.length === 0) {
-      const none = document.createElement("span");
-      none.className = "mnone";
-      none.textContent = t("margine.nessunFile");
-      ctxGroup.append(none);
-    } else {
-      for (const tab of ctxTabs) {
-        ctxGroup.append(makeTabButton(tab, activeTab?.id === tab.id));
-      }
-    }
-    mtabs.append(ctxGroup);
-
-    const spacer = document.createElement("span");
-    spacer.className = "grow";
-    spacer.setAttribute("role", "presentation");
-    mtabs.append(spacer);
-
-    const vaultGroup = document.createElement("div");
-    vaultGroup.className = "mgroup";
-    vaultGroup.dataset.g = "vault";
-    vaultGroup.setAttribute("role", "presentation");
-    for (const tab of layout.tabs.filter((tab) => tab.group === "vault")) {
-      vaultGroup.append(makeTabButton(tab, activeTab?.id === tab.id));
-    }
-    mtabs.append(vaultGroup);
-  };
-
-  const makeTabButton = (tab: MarginTab, selected: boolean): HTMLButtonElement => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "mtab";
-    btn.setAttribute("role", "tab");
-    btn.dataset.mtab = tab.id;
-    btn.setAttribute("aria-selected", String(selected));
-    btn.tabIndex = selected ? 0 : -1;
-    const label = tabLabel(tab);
-    btn.setAttribute("aria-label", label);
-    setTooltip(btn, label);
-    const svg = iconEl(tab.icon) ?? iconEl("outline");
-    if (svg) btn.append(svg);
-    const span = document.createElement("span");
-    span.textContent = label;
-    btn.append(span);
-
-    life.listen(btn, "click", () => {
-      layout = picked(layout, tab.id);
+  let openAddMenuFn: (anchor: HTMLElement, keyboard: boolean) => void = () => {};
+  const tabsHandle = mountMarginTabs({
+    container: mtabs,
+    lifetime: life,
+    getLayout: () => layout,
+    setLayout: (next) => {
+      layout = next;
       persist();
       render();
-    });
-    return btn;
-  };
+    },
+    getFileGroup: currentFileGroup,
+    onOpenAddMenu: (anchor, kb) => openAddMenuFn(anchor, kb),
+  });
+
+  const boxesHandle = mountMarginBoxes({
+    pane,
+    stack,
+    stackBox,
+    mtabs,
+    guide,
+    addBtn,
+    lifetime: life,
+    views,
+    titleOf: (viewId) =>
+      panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.textContent?.trim() ||
+      viewId,
+    getLayout: () => layout,
+    setLayout: (next) => {
+      layout = next;
+      persist();
+      render();
+    },
+    getFileGroup: currentFileGroup,
+    onNewTab: (group) => tabsHandle.startNewTab(group),
+  });
+  openAddMenuFn = boxesHandle.openAddMenu;
 
   const render = (): void => {
     if (life.closed) return;
     const fileGroup = currentFileGroup();
     const tab = currentTab(layout, fileGroup);
-    drawTabs(fileGroup, tab);
+    tabsHandle.sync(fileGroup, tab, true);
     addBtn.disabled = !tab;
 
     const visibleIds = new Set<string>();
@@ -396,25 +363,6 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       stack.append(emptyEl!);
     }
   };
-
-  // Azioni tastiera sulle maniglie dei riquadri (Ctrl+Shift+Up/Down)
-  life.listen(stack, "keydown", (e) => {
-    if (!e.ctrlKey || !e.shiftKey) return;
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    const box = e.target instanceof Element ? e.target.closest<HTMLElement>(".box[data-box]") : null;
-    if (!box) return;
-    const viewId = box.dataset.box;
-    const tab = currentTab(layout, currentFileGroup());
-    if (!viewId || !tab) return;
-    const idx = tab.boxes.findIndex((b) => b.view === viewId);
-    if (idx < 0) return;
-    const nextIdx = e.key === "ArrowUp" ? idx - 1 : idx + 1;
-    if (nextIdx < 0 || nextIdx >= tab.boxes.length) return;
-    e.preventDefault();
-    layout = movedBox(layout, tab.id, viewId, nextIdx);
-    persist();
-    render();
-  });
 
   // Cambio documento a fuoco -> aggiorna le schede del file lasciando fermo il Vault.
   life.add(on("active-doc", () => render()));
@@ -457,18 +405,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     return true;
   };
 
-  const focus = (): boolean => {
-    const activeBtn =
-      mtabs.querySelector<HTMLButtonElement>('.mtab[aria-selected="true"]') ??
-      mtabs.querySelector<HTMLButtonElement>(".mtab");
-    if (!activeBtn) return false;
-    activeBtn.focus();
-    return true;
-  };
-
-  // Helper esportati per i test / T11 (altezza, rimozione).
-  void withHeight;
-  void withoutBox;
+  const focus = (): boolean => tabsHandle.focus();
 
   const teardown = (): void => {
     life.close();
