@@ -21,7 +21,12 @@ export async function openDocumentWindow(page) {
   await main.setViewportSize({ width: 1280, height: 800 });
   await main.goto(`${here.origin}/index.html?light=${here.searchParams.get("light")}`, { waitUntil: "load" });
   await main.waitForFunction(() => document.documentElement.dataset.bench === "ready", null, { timeout: 30_000 });
-  await main.click('.pane.focus .tab[aria-selected="true"]', { button: "right" });
+  const visibleTab = main.locator('.pane.focus .tab[aria-selected="true"]').filter({ visible: true }).first();
+  if (await visibleTab.count()) {
+    await visibleTab.click({ button: "right" });
+  } else {
+    await main.click('#file-list .tree-row[aria-selected="true"], #file-list .tree-row >> nth=0', { button: "right" });
+  }
   await main.click('#context-menu [role=menuitem]:has-text("Apri in una nuova finestra")');
   const request = await (
     await main.waitForFunction(

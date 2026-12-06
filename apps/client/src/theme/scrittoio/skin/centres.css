@@ -654,7 +654,6 @@ footer.pane-status .status-save[data-state="done"] .save-mark::before {
 
 footer.pane-status .status-save[data-state="done"] .save-mark svg {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 220ms var(--ease);
 }
 
 footer.pane-status .status-save[data-state="fail"] {

@@ -213,11 +213,14 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     count.dataset.act = "pills";
     count.setAttribute("aria-expanded", "false");
 
+    const tablist = document.createElement("span");
+    tablist.className = "sr-only ph-tablist";
+    tablist.setAttribute("role", "tablist");
+
     const tabs = document.createElement("div");
     tabs.className = "ph-tabs";
-    tabs.setAttribute("role", "tablist");
 
-    left.append(docBox, frameOf(r).standing.element, count, tabs);
+    left.append(docBox, frameOf(r).standing.element, count, tablist, tabs);
 
     const grab = document.createElement("span");
     grab.className = "grow ph-grab";

@@ -7219,6 +7219,11 @@ kbd,
   background: color-mix(in srgb, var(--c) 13%, transparent);
 }
 
+.ph-chip:not([data-f="md"]) {
+  color: color-mix(in srgb, var(--c) 82%, var(--text));
+  background: color-mix(in srgb, var(--c) 11%, transparent);
+}
+
 .ph-chip[data-f="md"] {
   --c: var(--accent-soft);
 }
@@ -30166,7 +30171,6 @@ footer.pane-status .status-save[data-state="done"] .save-mark::before {
 
 footer.pane-status .status-save[data-state="done"] .save-mark svg {
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 220ms var(--ease);
 }
 
 footer.pane-status .status-save[data-state="fail"] {

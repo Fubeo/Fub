@@ -12,8 +12,14 @@ import {
 /// strada ai comandi che non passa dal lanciatore.
 export async function chooseFromViewMenu(page, label) {
   await page.click("#brand-menu");
-  await page.click("#app-menu > button >> nth=2");
-  await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
+  const vista = page.locator('#context-menu [role="menuitem"]:has-text("Vista")');
+  if (await vista.isVisible().catch(() => false)) {
+    await vista.hover();
+    await page.click(`[role="menuitem"]:has-text("${label}")`);
+  } else {
+    await page.click("#app-menu > button >> nth=2");
+    await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
+  }
   await page.waitForSelector("#context-menu", { state: "detached" });
 }
 

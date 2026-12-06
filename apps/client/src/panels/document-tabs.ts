@@ -2,6 +2,7 @@
 // il loro disegno, il fuoco da tastiera, il menu contestuale e l'overflow.
 
 import { promptText } from "../ui/dialogs";
+import { openLifetime } from "../ui/lifetime";
 import { pageIcon } from "../state/page-icons";
 import { readPageMark } from "../ui/page-mark";
 import { FORMAT_ICON, formatKindOf, formatNameOf } from "../ui/format-kind";
@@ -82,7 +83,8 @@ function syncPanePills(r: PaneFrame, count: number, box: HTMLElement): void {
   }
   if (!chromePrefsListening && typeof window !== "undefined") {
     chromePrefsListening = true;
-    window.addEventListener("fub:chrome-prefs", () => {
+    const prefsLife = openLifetime();
+    prefsLife.listen(window, "fub:chrome-prefs", () => {
       pillsOverride.clear();
       for (const frame of frames.values()) {
         if (!frame.toolbarEl.classList.contains("pane-head")) continue;
@@ -116,10 +118,16 @@ function syncPanePills(r: PaneFrame, count: number, box: HTMLElement): void {
   });
   box.addEventListener("scroll", () => updatePillsMore(box), { passive: true });
   if (typeof ResizeObserver !== "undefined") {
+    const roLife = openLifetime();
     const ro = new ResizeObserver(() => {
+      if (!box.isConnected) {
+        roLife.close();
+        return;
+      }
       if (head.hasAttribute("data-pills")) updatePillsMore(box);
     });
     ro.observe(box);
+    roLife.add(() => ro.disconnect());
   }
   primaryClicksOnly(box, {
     onMiddle: (target) => target.closest(".tab-entry")?.querySelector<HTMLElement>(".tab-close")?.click(),
@@ -214,8 +222,9 @@ export function drawTab(
     const tabIds = children.map((entry) => entry.querySelector<HTMLElement>(".tab")!.id);
     if (inHead) {
       host.replaceChildren(...children);
-      if (tabIds.length > 0) host.setAttribute("aria-owns", tabIds.join(" "));
-      else host.removeAttribute("aria-owns");
+      const list = r.toolbarEl.querySelector<HTMLElement>(".ph-tablist") ?? host;
+      if (tabIds.length > 0) list.setAttribute("aria-owns", tabIds.join(" "));
+      else list.removeAttribute("aria-owns");
       if (r.tabsShell.querySelector(".tab-entry")) {
         r.tabsShell.replaceChildren(r.tabsEl, r.tabMenuEl);
         r.tabsEl.removeAttribute("aria-owns");
@@ -251,7 +260,8 @@ export function drawTab(
       : null;
   if (selected) r.contentEl.setAttribute("aria-labelledby", selected.id);
   else r.contentEl.removeAttribute("aria-labelledby");
-  (inHead ? host : r.tabsEl).setAttribute("aria-label", t("document.tab.list"));
+  const listEl = inHead ? (r.toolbarEl.querySelector<HTMLElement>(".ph-tablist") ?? host) : r.tabsEl;
+  listEl.setAttribute("aria-label", t("document.tab.list"));
   const activeName = tabs[active] ? nameTab(tabs[active]!) : "";
   // Il numero del riquadro, non il suo id interno (`pane-2`): è ciò che
   // distingue due riquadri per chi ascolta.

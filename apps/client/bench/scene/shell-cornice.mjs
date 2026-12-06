@@ -130,8 +130,12 @@ export const S_CORNICE = [
       page.click('#file-list li[data-path="Progetti"] > .tree-row', { button: "right" })],
     ["menu-albero-titolo", "Il tasto destro sul titolo dell'albero: creare, ordinare, importare", (page) =>
       page.click("#files-title", { button: "right" })],
-    ["menu-scheda", "Il tasto destro sulla scheda attiva", (page) =>
-      page.click('.pane.focus .tab[aria-selected="true"]', { button: "right" })],
+    ["menu-scheda", "Il tasto destro sulla scheda attiva", async (page) => {
+      await openNote(page, "Guida/Sintassi di Fub.md");
+      const countBtn = page.locator('.pane.focus .ph-count[aria-expanded="false"]');
+      if (await countBtn.isVisible().catch(() => false)) await countBtn.click();
+      await page.click('.pane.focus .tab[aria-selected="true"]', { button: "right" });
+    }],
     ["menu-riquadro", "Il menu ⋯ del riquadro", (page) => page.click(".pane.focus [data-pane-menu]")],
   ].map(([id, title, open]) => ({
     id,
@@ -470,7 +474,7 @@ export const S_CORNICE = [
     prepare: async (page) => {
       await page.evaluate(() => document.documentElement.style.setProperty("--inspector-w", "248px"));
       if (state === "senza-nota") {
-        const close = page.locator(".pane.focus .pane-head .ph-close, .pane.focus .tab-close").filter({ visible: true });
+        const close = page.locator('.pane.focus .pane-head [data-act="pane-close"], .pane.focus .tab-close').filter({ visible: true });
         while ((await close.count()) > 0) await close.first().click();
         await page.waitForSelector('#right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
       }
