@@ -150,3 +150,87 @@ use fub_abi::DocId;
             .collect();
         assert_eq!(tiles_of(&ids), [Tile::Base, Tile::Pinned]);
     }
+
+    #[test]
+    fn columns_of_legge_predefinito_senza_separatore_doppio_separatore_e_doppioni() {
+        let s = |list: &[&str]| list.iter().map(|v| (*v).to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            layout::columns_of(&layout::default_setting_list()),
+            [
+                vec![Tile::Pinned, Tile::Tasks, Tile::Base],
+                vec![Tile::Recent, Tile::Month],
+            ]
+        );
+        // Senza "|": ogni riquadro va nella sua colonna di serie.
+        assert_eq!(
+            layout::columns_of(&s(&["month", "pinned", "recent"])),
+            [vec![Tile::Pinned], vec![Tile::Month, Tile::Recent]]
+        );
+        // Doppio "|", sconosciuto, doppione.
+        assert_eq!(
+            layout::columns_of(&s(&["recent", "|", "pinned", "|", "meteo", "recent"])),
+            [vec![Tile::Recent], vec![Tile::Pinned]]
+        );
+        // Soli "|": entrambe le colonne vuote.
+        assert_eq!(layout::columns_of(&s(&["|", "|"])), [vec![], vec![]]);
+    }
+
+    #[test]
+    fn move_tile_sposta_fra_colonne_e_oltre_la_fine() {
+        let cols = layout::default_columns();
+        let moved_left = layout::move_tile(&cols, Tile::Recent, Some(0), 1);
+        assert_eq!(
+            moved_left,
+            [
+                vec![Tile::Pinned, Tile::Recent, Tile::Tasks, Tile::Base],
+                vec![Tile::Month],
+            ]
+        );
+        // Oltre la fine va in fondo.
+        let to_end = layout::move_tile(&moved_left, Tile::Pinned, Some(1), 99);
+        assert_eq!(
+            to_end,
+            [
+                vec![Tile::Recent, Tile::Tasks, Tile::Base],
+                vec![Tile::Month, Tile::Pinned],
+            ]
+        );
+        // Senza col resta nella sua colonna.
+        let same_col = layout::move_tile(&cols, Tile::Base, None, 0);
+        assert_eq!(
+            same_col,
+            [
+                vec![Tile::Base, Tile::Pinned, Tile::Tasks],
+                vec![Tile::Recent, Tile::Month],
+            ]
+        );
+    }
+
+    #[test]
+    fn write_columns_scrive_il_separatore_anche_a_destra_vuota() {
+        let mut host = fub_sdk::testing::MemoryHost::new()
+            .with_setting(settings().into_iter().next().unwrap());
+        layout::write_columns(&mut host, &[vec![Tile::Pinned], vec![]]).unwrap();
+        assert_eq!(
+            fub_abi::SettingsRead::setting(&host, DESK_TILES_KEY).unwrap(),
+            SettingValue::List(vec!["pinned".into(), "|".into()])
+        );
+    }
+
+    #[test]
+    fn desk_move_rifiuta_colonna_fuori_intervallo() {
+        let mut host = fub_sdk::testing::MemoryHost::new();
+        let inst = ViewInstance::only(DESK_VIEW);
+        let bad_hi = action(
+            &inst,
+            UiAction::new(A_MOVE).with_payload(json!({ "tile": "pinned", "col": 2, "to": 0 })),
+            &mut host,
+        );
+        assert!(matches!(bad_hi, Err(PluginError::BadArgs(_))));
+        let bad_neg = action(
+            &inst,
+            UiAction::new(A_MOVE).with_payload(json!({ "tile": "pinned", "col": -1, "to": 0 })),
+            &mut host,
+        );
+        assert!(matches!(bad_neg, Err(PluginError::BadArgs(_))));
+    }

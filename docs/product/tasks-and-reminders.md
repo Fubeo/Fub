@@ -387,13 +387,17 @@ punti in testa), oppure con **Ctrl Maiusc ↑** e **Ctrl Maiusc ↓** quando il
 fuoco è nel riquadro; al tocco, dove non si trascina, in testa ci sono le
 frecce su e giù. In una finestra stretta i riquadri stanno in colonna.
 
-L'ordine e i riquadri tolti sono un'impostazione **del vault**
-(`desk.tiles`), e così la Base scelta (`desk.base`): due vault hanno due
-Scrivanie. Si vedono anche nelle impostazioni, nel gruppo «Scrivania».
+L'ordine a due colonne e i riquadri tolti sono un'impostazione **del vault**
+(`desk.tiles`, con `"|"` a separare la colonna di sinistra da quella di destra;
+un elenco precedente senza `"|"` mette ogni riquadro nella sua colonna di
+serie, senza riscrivere il valore finché non si sposta un riquadro), e così la
+Base scelta (`desk.base`): due vault hanno due Scrivanie. Si vedono anche nelle
+impostazioni, nel gruppo «Scrivania».
 
-La pagina è dichiarata da `crates/fub-features/src/dashboard/desk.rs`, con la
-sua prova in `crates/fub-features/tests/dashboard_e2e.rs`; la maniglia, il
-trascinamento e i tasti li disegna la shell in `apps/client/src/ui/desk.ts`.
+La pagina è dichiarata da `crates/fub-features/src/dashboard/desk.rs` come nodo
+`fub:desk` con il proprio albero di ripiego, con la sua prova in
+`crates/fub-features/tests/dashboard_e2e.rs`; la maniglia, il trascinamento e
+i tasti li disegna la shell in `apps/client/src/ui/desk.ts`.
 
 ## Il componente
 

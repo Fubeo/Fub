@@ -208,9 +208,20 @@ mod desk {
         vault.put("a.md", "# A\n");
         let ws = vault.open();
         let tree = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom {
+            ns,
+            payload: root_payload,
+            fallback: root_fallback,
+        } = &tree.kind
+        else {
+            panic!("atteso nodo Custom fub:desk");
+        };
+        assert_eq!(ns, "fub:desk");
+        assert_eq!(root_payload["v"], 1);
+        assert!(!root_fallback.is_empty());
         assert_eq!(
             frames(&tree),
-            ["pinned", "recent", "tasks", "base", "month"]
+            ["pinned", "tasks", "base", "recent", "month"]
         );
         let blob = words(&tree);
         assert!(blob.contains("Nessuna nota appuntata"), "{blob}");
@@ -235,6 +246,7 @@ mod desk {
         assert_eq!(payload["frame"], "desk:pinned");
         assert_eq!(payload["at"], 0);
         assert_eq!(payload["moves"].as_array().map(Vec::len), Some(5));
+        assert_eq!(payload["moves"][1]["payload"]["col"], 0);
         assert_eq!(payload["moves"][1]["payload"]["to"], 1);
         // Il primo non sale: «Sposta giù» e «Togli».
         assert_eq!(fallback.len(), 2, "{fallback:?}");
@@ -247,14 +259,17 @@ mod desk {
         let tree = act(&mut ws, moving("month", 0));
         assert_eq!(
             frames(&tree),
-            ["month", "pinned", "recent", "tasks", "base"]
+            ["pinned", "tasks", "base", "month", "recent"]
         );
-        assert_eq!(tiles(&ws), ["month", "pinned", "recent", "tasks", "base"]);
-        // Oltre la fine si ferma in fondo, e un id sconosciuto non tocca niente.
+        assert_eq!(
+            tiles(&ws),
+            ["pinned", "tasks", "base", "|", "month", "recent"]
+        );
+        // Oltre la fine si ferma in fondo alla sua colonna, e un id sconosciuto non tocca niente.
         let tree = act(&mut ws, moving("month", 99));
         assert_eq!(
             frames(&tree),
-            ["pinned", "recent", "tasks", "base", "month"]
+            ["pinned", "tasks", "base", "recent", "month"]
         );
         assert!(matches!(
             ws.view_action(&instance(), moving("meteo", 0)).unwrap(),
@@ -267,8 +282,42 @@ mod desk {
         let tree = reopened.render_view(&instance()).unwrap();
         assert_eq!(
             frames(&tree),
-            ["pinned", "base", "recent", "tasks", "month"]
+            ["pinned", "base", "tasks", "recent", "month"]
         );
+    }
+
+    #[test]
+    fn spostare_fra_colonne_scrive_il_separatore_e_legge_valori_senza_separatore() {
+        let vault = Vault::new();
+        let mut ws = vault.open();
+        let tree = act(
+            &mut ws,
+            UiAction::new("desk.move")
+                .with_payload(serde_json::json!({ "tile": "recent", "col": 0, "to": 1 })),
+        );
+        assert_eq!(
+            tiles(&ws),
+            ["pinned", "recent", "tasks", "base", "|", "month"]
+        );
+        assert_eq!(
+            frames(&tree),
+            ["pinned", "recent", "tasks", "base", "month"]
+        );
+
+        // Un valore vecchio senza "|" mette `pinned` a sinistra e `month` a destra
+        // senza riscrivere l'impostazione finché nessuno sposta niente.
+        ws.set_setting(
+            DESK_TILES_KEY,
+            SettingValue::List(vec!["month".into(), "pinned".into()]),
+        )
+        .unwrap();
+        let legacy = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &legacy.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["cols"][0][0]["tile"], "pinned");
+        assert_eq!(payload["cols"][1][0]["tile"], "month");
+        assert_eq!(tiles(&ws), ["month", "pinned"]);
     }
 
     #[test]
@@ -313,7 +362,7 @@ mod desk {
             &mut ws,
             UiAction::new("desk.show").with_payload(serde_json::json!({"tile": "month"})),
         );
-        assert_eq!(tiles(&ws), ["month"]);
+        assert_eq!(tiles(&ws), ["|", "month"]);
     }
 
     #[test]
@@ -331,7 +380,7 @@ mod desk {
         )
         .unwrap();
         let tree = ws.render_view(&instance()).unwrap();
-        assert_eq!(frames(&tree), ["month", "pinned"]);
+        assert_eq!(frames(&tree), ["pinned", "month"]);
     }
 
     #[test]

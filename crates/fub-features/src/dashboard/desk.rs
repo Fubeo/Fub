@@ -35,8 +35,12 @@ use serde_json::json;
 
 /// Id della `ViewSpec` della Scrivania.
 pub const DESK_VIEW: &str = "desk";
+/// Il ns del nodo `Custom` della Scrivania intera (`piano/cornice-margine`, T5).
+pub const DESK_NS: &str = "fub:desk";
 /// Il ns della riga di comandi di un riquadro: la maniglia, i tasti, «Togli».
 pub const DESK_TILE_NS: &str = "fub:desk-tile";
+/// Il separatore fra colonna sinistra e colonna destra in `desk.tiles`.
+pub(super) const COLUMN_MARK: &str = "|";
 /// I riquadri mostrati, nell'ordine (vault).
 pub const DESK_TILES_KEY: &str = "desk.tiles";
 /// Il path della Base del riquadro «Base» (vault); vuoto = nessuna.
@@ -66,6 +70,7 @@ const A_DAY: &str = "desk.day";
 const A_BASE: &str = "desk.base";
 const F_BASE: &str = "base";
 const P_TILE: &str = "tile";
+const P_COL: &str = "col";
 const P_TO: &str = "to";
 const P_DOC: &str = "doc";
 const P_DATE: &str = "date";
@@ -141,6 +146,15 @@ impl Tile {
     fn title(self) -> Text {
         Text::key(format!("desk.tile.{}", self.id()))
     }
+
+    /// La colonna di serie del riquadro: sinistra (0) Appuntate, Compiti, Base;
+    /// destra (1) Recenti, Il mese.
+    pub(super) fn default_col(self) -> usize {
+        match self {
+            Tile::Pinned | Tile::Tasks | Tile::Base => 0,
+            Tile::Recent | Tile::Month => 1,
+        }
+    }
 }
 
 /// La dichiarazione: nell'area principale, senza parametri, quindi si apre
@@ -156,7 +170,7 @@ pub fn settings() -> Vec<SettingSpec> {
             DESK_TILES_KEY,
             Text::key(S_TILES_SETTING),
             SettingKind::List {
-                default: Tile::ALL.iter().map(|tile| tile.id().to_string()).collect(),
+                default: layout::default_setting_list(),
             },
         )
         .describing(Text::key(S_TILES_SETTING_DESC))
@@ -185,16 +199,23 @@ mod tests;
 
 pub use layout::{moved, shown_tiles};
 pub(super) use strings::strings;
-use layout::write_tiles;
+use layout::{columns, move_tile, write_columns};
 use tiles::{tile_body, today, VaultEntries};
 
-/// La Scrivania intera.
+/// La Scrivania intera: nodo `Custom` `fub:desk` con il proprio albero di
+/// ripiego per le shell che non lo conoscono.
 pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNode, PluginError> {
-    let tiles = shown_tiles(host)?;
+    let cols = columns(host)?;
+    let mut flat: Vec<(Tile, usize, usize)> = Vec::with_capacity(cols[0].len() + cols[1].len());
+    for (col_idx, col) in cols.iter().enumerate() {
+        for (row_idx, tile) in col.iter().enumerate() {
+            flat.push((*tile, col_idx, row_idx));
+        }
+    }
     let today = today(host);
     let entries = VaultEntries::new(host);
     let mut children = Vec::new();
-    if tiles.is_empty() {
+    if flat.is_empty() {
         children.push(UiNode::keyed(
             "desk-empty",
             UiKind::EmptyState {
@@ -204,16 +225,16 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
             },
         ));
     } else {
-        let count = tiles.len();
-        let frames = tiles
+        let targets: Vec<(usize, usize)> = flat.iter().map(|&(_, c, i)| (c, i)).collect();
+        let frames = flat
             .iter()
             .enumerate()
-            .map(|(at, tile)| {
+            .map(|(at, &(tile, _, _))| {
                 // Un riquadro che non si legge lo dice dentro di sé: gli altri
                 // si vedono lo stesso, e lui si può spostare o togliere.
-                let body = tile_body(*tile, host, &entries, today)
+                let body = tile_body(tile, host, &entries, today)
                     .unwrap_or_else(|_| vec![UiNode::text(Text::key(S_TILE_FAILED))]);
-                frame(instance, *tile, at, count, body)
+                frame(instance, tile, at, &targets, body)
             })
             .collect::<Vec<_>>();
         children.push(UiNode::keyed(
@@ -225,13 +246,14 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
             },
         ));
     }
+    let shown_set: Vec<Tile> = flat.iter().map(|&(t, _, _)| t).collect();
     let hidden: Vec<Tile> = Tile::ALL
         .into_iter()
-        .filter(|tile| !tiles.contains(tile))
+        .filter(|tile| !shown_set.contains(tile))
         .collect();
     if !hidden.is_empty() {
         let mut row = vec![UiNode::text(Text::key(S_HIDDEN))];
-        row.extend(hidden.into_iter().map(|tile| {
+        row.extend(hidden.iter().map(|tile| {
             UiNode::button(
                 tile.title(),
                 Intent::Neutral,
@@ -248,7 +270,106 @@ pub(super) fn render(instance: &ViewInstance, host: &dyn ReadApi) -> Result<UiNo
             },
         ));
     }
-    Ok(UiNode::column(12, children))
+    let fallback = UiNode::column(12, children);
+    let payload = desk_payload(instance, host, &cols, &hidden, today)?;
+    Ok(UiNode::new(UiKind::Custom {
+        ns: DESK_NS.into(),
+        payload,
+        fallback: vec![fallback],
+    }))
+}
+
+fn desk_payload(
+    instance: &ViewInstance,
+    host: &dyn ReadApi,
+    cols: &[Vec<Tile>; 2],
+    hidden: &[Tile],
+    today_days: i64,
+) -> Result<serde_json::Value, PluginError> {
+    let today_iso = fub_abi::rules::tasks::iso_day(today_days);
+    let week = crate::calendar_grid::iso_week(today_days);
+    let locale = host.user_locale();
+    let folder = crate::daily_note::daily_folder(host);
+    let format = crate::daily_note::daily_format(host);
+    let ext = crate::formats::new_note_extension(host)?;
+    let path = crate::daily_note::daily_path(
+        &folder,
+        &format,
+        &today_iso,
+        locale.language_base(),
+        &ext,
+    );
+    let daily_doc = fub_abi::DocId::new(&path);
+    let daily = if host.document_revision(&daily_doc).is_ok() {
+        let title = path
+            .rsplit('/')
+            .next()
+            .unwrap_or(&path)
+            .strip_suffix(&format!(".{ext}"))
+            .unwrap_or(&path)
+            .to_string();
+        Some(json!({ "doc": path, "title": title }))
+    } else {
+        None
+    };
+
+    let cols_json: Vec<Vec<serde_json::Value>> = (0..2)
+        .map(|col_idx| {
+            cols[col_idx]
+                .iter()
+                .map(|tile| {
+                    let drop: Vec<Vec<ActionRef>> = (0..2)
+                        .map(|target_col| {
+                            let slots = if target_col == col_idx {
+                                cols[target_col].len()
+                            } else {
+                                cols[target_col].len() + 1
+                            };
+                            (0..slots)
+                                .map(|to| {
+                                    ActionRef::with(
+                                        A_MOVE,
+                                        json!({ P_TILE: tile.id(), P_COL: target_col, P_TO: to }),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .collect();
+                    json!({
+                        "tile": tile.id(),
+                        "hide": ActionRef::with(A_HIDE, json!({ P_TILE: tile.id() })),
+                        "drop": drop,
+                    })
+                })
+                .collect()
+        })
+        .collect();
+
+    let hidden_json: Vec<serde_json::Value> = hidden
+        .iter()
+        .map(|tile| {
+            json!({
+                "tile": tile.id(),
+                "show": [
+                    ActionRef::with(A_SHOW, json!({ P_TILE: tile.id(), P_COL: 0 })),
+                    ActionRef::with(A_SHOW, json!({ P_TILE: tile.id(), P_COL: 1 })),
+                ],
+            })
+        })
+        .collect();
+
+    Ok(json!({
+        "v": 1,
+        "desk": instance.instance,
+        "head": {
+            "today": today_iso,
+            "week": week,
+            "daily": daily,
+            "daily_action": ActionRef::with(A_DAY, json!({ P_DATE: today_iso })),
+        },
+        "cols": cols_json,
+        "hidden": hidden_json,
+    }))
 }
 
 /// Un riquadro: la testata (titolo e comandi) e il contenuto. La chiave
@@ -258,12 +379,14 @@ fn frame(
     instance: &ViewInstance,
     tile: Tile,
     at: usize,
-    count: usize,
+    targets: &[(usize, usize)],
     body: Vec<UiNode>,
 ) -> UiNode {
     let key = format!("desk:{}", tile.id());
-    let moves: Vec<ActionRef> = (0..count)
-        .map(|to| ActionRef::with(A_MOVE, json!({ P_TILE: tile.id(), P_TO: to })))
+    let count = targets.len();
+    let moves: Vec<ActionRef> = targets
+        .iter()
+        .map(|&(col, to)| ActionRef::with(A_MOVE, json!({ P_TILE: tile.id(), P_COL: col, P_TO: to })))
         .collect();
     let hide = ActionRef::with(A_HIDE, json!({ P_TILE: tile.id() }));
     let mut fallback = Vec::new();
@@ -322,6 +445,20 @@ fn frame(
 }
 
 
+fn parse_col(payload: &serde_json::Value) -> Result<Option<usize>, PluginError> {
+    let Some(val) = payload.get(P_COL) else {
+        return Ok(None);
+    };
+    if val.is_null() {
+        return Ok(None);
+    }
+    match val.as_u64() {
+        Some(0) => Ok(Some(0)),
+        Some(1) => Ok(Some(1)),
+        _ => Err(PluginError::BadArgs(Text::from("invalid column"))),
+    }
+}
+
 /// Un gesto della Scrivania. Cambiare l'ordine, togliere, rimettere e scegliere
 /// la Base scrivono l'impostazione e ridisegnano; aprire porta alla nota; un
 /// giorno del mese passa da `note.daily`.
@@ -337,32 +474,39 @@ pub(super) fn action(
         .and_then(Tile::from_id);
     match action.action.0.as_str() {
         A_MOVE => {
+            let col = parse_col(&action.payload)?;
             let (Some(tile), Some(to)) = (tile, action.payload.get(P_TO).and_then(|v| v.as_u64()))
             else {
                 return Ok(ViewUpdate::None);
             };
-            let tiles = shown_tiles(host)?;
-            let next = moved(&tiles, tile, usize::try_from(to).unwrap_or(usize::MAX));
-            if next != tiles {
-                write_tiles(host, &next)?;
+            let cols = columns(host)?;
+            let next = move_tile(&cols, tile, col, usize::try_from(to).unwrap_or(usize::MAX));
+            if next != cols {
+                write_columns(host, &next)?;
             }
         }
         A_HIDE => {
             let Some(tile) = tile else {
                 return Ok(ViewUpdate::None);
             };
-            let mut tiles = shown_tiles(host)?;
-            tiles.retain(|t| *t != tile);
-            write_tiles(host, &tiles)?;
+            let mut cols = columns(host)?;
+            let before = cols.clone();
+            cols[0].retain(|t| *t != tile);
+            cols[1].retain(|t| *t != tile);
+            if cols != before {
+                write_columns(host, &cols)?;
+            }
         }
         A_SHOW => {
+            let col = parse_col(&action.payload)?;
             let Some(tile) = tile else {
                 return Ok(ViewUpdate::None);
             };
-            let mut tiles = shown_tiles(host)?;
-            if !tiles.contains(&tile) {
-                tiles.push(tile);
-                write_tiles(host, &tiles)?;
+            let mut cols = columns(host)?;
+            if !cols[0].contains(&tile) && !cols[1].contains(&tile) {
+                let target = col.unwrap_or_else(|| tile.default_col());
+                cols[target].push(tile);
+                write_columns(host, &cols)?;
             }
         }
         A_BASE => {
