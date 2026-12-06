@@ -27,6 +27,7 @@ impl Instance {
             commands::PART => self.part(command),
             commands::SHEET_TABS => self.sheet_tabs(),
             commands::FILTER_STATE => self.filter_state(command),
+            commands::COMMENTS => self.comments(),
             other => Err(bad(format!("unknown read-only composed command: {other}"))),
         }
     }
@@ -205,6 +206,37 @@ impl Instance {
         }
 
         Ok(self.readonly_outcome(payload))
+    }
+
+    /// [`commands::COMMENTS`]: tutti i commenti della cartella ordinati per
+    /// foglio, riga e colonna (`{ comments: [{ sheet, cell, author, text, replies, resolved }] }`).
+    fn comments(&mut self) -> Result<GridCommandOutcome, PluginError> {
+        let workbook = self.shown();
+        let mut items: Vec<Json> = Vec::new();
+        for (index, info) in self.sheets.iter().enumerate() {
+            let Some(sheet) = workbook.sheets.get(index) else {
+                continue;
+            };
+            let mut entries: Vec<(&CellRef, &gridcraft_model::Comment)> =
+                sheet.comments.iter().collect();
+            entries.sort_by_key(|(cell, _)| (cell.row, cell.col));
+            for (cell, comment) in entries {
+                let replies: Vec<Json> = comment
+                    .replies
+                    .iter()
+                    .map(|(author, text)| json!({ "author": author, "text": text }))
+                    .collect();
+                items.push(json!({
+                    "sheet": info.id,
+                    "cell": cell.to_string(),
+                    "author": comment.author,
+                    "text": comment.text,
+                    "replies": replies,
+                    "resolved": comment.resolved,
+                }));
+            }
+        }
+        Ok(self.readonly_outcome(json!({ "comments": items })))
     }
 
     fn readonly_outcome(&mut self, result: Json) -> GridCommandOutcome {
