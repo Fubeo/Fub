@@ -16,12 +16,20 @@ export interface PdfOutlineMenuRow {
   readonly go: () => void;
 }
 
+export interface PdfAnnotateActions {
+  readonly canEdit: boolean;
+  readonly hasSidecar: boolean;
+  enterEditMode(): void;
+  openInCanvas(): Promise<void>;
+}
+
 export interface PdfMenuSource {
   pageAt(at: SurfacePoint | null): number;
   selection(): string | null;
   outline(): readonly PdfOutlineMenuRow[] | null;
   annotationsShown(): boolean;
   toggleAnnotations(): void;
+  annotate?(): PdfAnnotateActions | null;
 }
 
 export function pdfMenu(
@@ -81,8 +89,24 @@ export function pdfMenu(
     run: () => source.toggleAnnotations(),
   });
 
-  // 5. «Annota» (solo se il vault ha la feature draw)
-  if (deps.annotate?.available()) {
+  // 5. «Annota» (porta in Modifica nella vista, T24) e «Apri nella lavagna» (se esiste già un .fubann)
+  const annotateActions = source.annotate ? source.annotate() : null;
+  if (annotateActions) {
+    if (annotateActions.canEdit) {
+      context.push({
+        id: "media.pdf.annotate",
+        label: t("media.pdf.annotate"),
+        run: () => annotateActions.enterEditMode(),
+      });
+    }
+    if (annotateActions.hasSidecar) {
+      context.push({
+        id: "pdf.menu.open_in_canvas",
+        label: t("pdf.menu.open_in_canvas"),
+        run: () => void annotateActions.openInCanvas().catch(() => {}),
+      });
+    }
+  } else if (deps.annotate?.available()) {
     context.push({
       id: "media.pdf.annotate",
       label: t("media.pdf.annotate"),

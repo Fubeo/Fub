@@ -52,4 +52,5 @@ export const IT_PDF = {
 
   // Menu contestuale (le chiavi media.open_external, media.pdf.copy_link, media.pdf.outline, media.pdf.annotate si riusano)
   "pdf.menu.show_annotations": "Mostra le annotazioni",
+  "pdf.menu.open_in_canvas": "Apri nella lavagna",
 } as const;

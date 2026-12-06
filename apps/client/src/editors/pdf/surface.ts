@@ -288,6 +288,24 @@ export function mountPdfSurface(
               }
             }
           },
+          annotate() {
+            if (!deps.annotate?.available()) return null;
+            const store = annotations?.store ?? null;
+            const canEdit = Boolean(store?.writable()) && currentMode !== "edit";
+            const hasSidecar = Boolean(store && (store.count() > 0 || store.text().trim().length > 0));
+            return {
+              canEdit,
+              hasSidecar,
+              enterEditMode() {
+                if (deps.annotate?.enterEditMode) deps.annotate.enterEditMode(context.paneId);
+                else {
+                  currentMode = "edit";
+                  view?.setMode("edit");
+                }
+              },
+              openInCanvas: () => deps.annotate!.run(bareId),
+            };
+          },
         },
         at,
         bareId,

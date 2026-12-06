@@ -43,7 +43,12 @@ export interface MediaSurfaceDeps {
   /// arrivato o è cambiato) e restituisce lo smontaggio: un PDF montato prima,
   /// come una scheda ripristinata all'avvio, prende allora «Annota» e le
   /// annotazioni sopra le pagine.
-  annotate?: { available(): boolean; run(pdf: string): Promise<void>; watch?(changed: () => void): () => void };
+  annotate?: {
+    available(): boolean;
+    run(pdf: string): Promise<void>;
+    enterEditMode?(paneId: string): void;
+    watch?(changed: () => void): () => void;
+  };
   /// I dati di LightCraft sotto una foto (N7): mostra in fondo a `root` la
   /// riga dell'XMP accanto a `doc`, finché `life` è vivo. Senza, la foto è
   /// sola; con, la riga arriva dopo la foto, che non la aspetta.

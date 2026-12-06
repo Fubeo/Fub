@@ -52,4 +52,5 @@ export const EN_PDF = {
 
   // Context menu
   "pdf.menu.show_annotations": "Show annotations",
+  "pdf.menu.open_in_canvas": "Open in canvas",
 } as const;
