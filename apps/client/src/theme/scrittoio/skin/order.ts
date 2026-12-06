@@ -46,6 +46,8 @@ export const ORDER = [
   "live-cards",
   "draw",
   "media",
+  "vassoio",
+  "pdf",
   "nodes",
   "graph",
   "menus",

@@ -37,6 +37,8 @@ import { EXPORT_PAGINA } from "./anatomia/export-pagina";
 import { EXPORT_MOTO } from "./anatomia/export-moto";
 import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
+import { VASSOIO } from "./anatomia/vassoio";
+import { PDF } from "./anatomia/pdf";
 import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
@@ -84,6 +86,8 @@ const DECLARED: readonly PartAnatomy[] = [
   LIVE_CARDS,
   DRAW,
   MEDIA,
+  VASSOIO,
+  PDF,
   NODES,
   GRAPH,
   MENUS,
