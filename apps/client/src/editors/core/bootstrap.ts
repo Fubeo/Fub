@@ -30,8 +30,10 @@ import { BASE_OWNER, BASE_PROFILE, BASE_FORMAT } from "../base/ids";
 import type { BaseDocumentWrites } from "../base/data";
 import { createTextEngine } from "../text/engine";
 import { createPlainTextProfile } from "../text/profiles/plain-text";
-import { mountMediaSurface, profileForKind, type MediaSurfaceDeps, type PdfAnnotationsPort } from "../media/media-surface";
-import { readAllResource } from "../media/resource-port";
+import { mountMediaSurface, profileForKind, type MediaSurfaceDeps } from "../media/media-surface";
+import { pdfAnnotationsPort } from "../pdf/annotations-port";
+import { mountPdfSurface } from "../pdf/surface";
+import { PDF_FRAME } from "../pdf/switch";
 import { isErrorKind } from "../../host/errors";
 import { mediaKindOfId, mimeOfId } from "../media/media-types";
 import { mountSvgSurface, SVG_PROFILE } from "../text/profiles/svg";
@@ -949,60 +951,27 @@ export function createDocumentSurfaceRegistry(
 /// Il visore di immagini, audio, video e PDF: senza le porte dei media dice
 /// soltanto che non può mostrare il file.
 function mountViewer(options: SurfaceBootstrapOptions, profile: string, context: SurfaceMountContext): EditorSurface {
-  return options.media
-    ? mountMediaSurface(profile, context, {
-      ...options.media,
-      pdfLoader: options.media.pdfLoader ?? loadPdf,
-      // I dati di LightCraft sotto la foto, solo col componente «File delle
-      // app Craft» acceso: spento, il kernel non elenca `craft.photo` e la
-      // foto non chiede niente; acceso dopo, la riga arriva da sola
-      // (`state/craft-photos.ts`).
-      photoData: options.media.photoData ?? {
-        show: (root, doc, life) =>
-          showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
-      },
-      // Le annotazioni sopra le pagine del PDF, solo quando il vault le serve
-      // (il comando «Annota» c'è): lette con la porta delle risorse, rilette
-      // agli eventi dei documenti.
-      annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
-    })
-    : staticSurface("viewer", profile, context, "viewer.unavailable");
-}
-
-/// Il `.fubann` di un PDF per il visore: il testo con la porta delle risorse
-/// (un file che non c'è è `null`), e i cambi dagli eventi dei documenti e dei
-/// file, mai per tasto. Un vault riaperto o degli eventi persi lo rileggono.
-function pdfAnnotationsPort(media: MediaSurfaceDeps): PdfAnnotationsPort {
-  return {
-    available: () => media.annotate?.available() ?? false,
-    read: async (id) => {
-      try {
-        const { bytes } = await readAllResource(media.transport, id);
-        return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
-      } catch (error) {
-        if (isErrorKind(error, "not_found")) return null;
-        throw error;
-      }
+  if (!options.media) return staticSurface("viewer", profile, context, "viewer.unavailable");
+  const deps: MediaSurfaceDeps = {
+    ...options.media,
+    pdfLoader: options.media.pdfLoader ?? loadPdf,
+    // I dati di LightCraft sotto la foto, solo col componente «File delle
+    // app Craft» acceso: spento, il kernel non elenca `craft.photo` e la
+    // foto non chiede niente; acceso dopo, la riga arriva da sola
+    // (`state/craft-photos.ts`).
+    photoData: options.media.photoData ?? {
+      show: (root, doc, life) =>
+        showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
     },
-    watch: (id, changed) => {
-      const touches = (...ids: string[]): void => {
-        if (ids.includes(id)) changed();
-      };
-      const stops = [
-        onEvent("document_changed", (e) => touches(e.id)),
-        onEvent("entry_changed", (e) => touches(e.id)),
-        onEvent("document_removed", (e) => touches(e.id)),
-        onEvent("entry_removed", (e) => touches(e.id)),
-        onEvent("document_renamed", (e) => touches(e.from, e.to)),
-        onEvent("entry_renamed", (e) => touches(e.from, e.to)),
-        onEvent("vault_opened", changed),
-        onEvent("overflow", changed),
-      ];
-      return () => {
-        for (const stop of stops) stop();
-      };
-    },
+    // Le annotazioni sopra le pagine del PDF, solo quando il vault le serve
+    // (il comando «Annota» c'è): lette con la porta delle risorse, rilette
+    // agli eventi dei documenti.
+    annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
   };
+  if (profile === MEDIA_PDF_PROFILE && PDF_FRAME) {
+    return mountPdfSurface(context, deps);
+  }
+  return mountMediaSurface(profile, context, deps);
 }
 
 type GridModule = typeof import("../grid/engine");

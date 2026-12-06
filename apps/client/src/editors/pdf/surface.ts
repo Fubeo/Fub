@@ -1,0 +1,278 @@
+// Superficie EditorSurface della nuova vista PDF dietro l'interruttore `PDF_FRAME` (T5).
+import { t } from "../../i18n/strings";
+import { openLifetime } from "../../ui/lifetime";
+import { lazyPart } from "../../ui/lazy-part";
+import type {
+  EditorSurface,
+  SurfaceMode,
+  SurfaceMountContext,
+  SurfaceScrollLink,
+} from "../core/registry";
+import { mediaMenu, type MediaSurfaceDeps } from "../media/media-surface";
+import { pdfIdWithoutFragment, pdfPageFromFragment } from "../media/pdf-ids";
+import { openResourcePort } from "../media/resource-port";
+import { createAnnotationSession, type PdfAnnotationSession } from "./annotation-session";
+import { openPdfDoc, type PdfDoc } from "./doc";
+import { findFocus } from "./find";
+import { announceStoreNotices } from "./marks";
+import { createPdfStatus } from "./status";
+import { PDF_PEN } from "./switch";
+import type { PdfModeId } from "./state";
+import type { PdfViewHandle } from "./view";
+
+const pdfViewModule = lazyPart(() => import("./view"));
+
+/// Le modalità del PDF nella cornice: «Visualizzazione» sempre, «Modifica» con `PDF_PEN` (fino a T25).
+export const PDF_MODES: readonly SurfaceMode[] = [
+  {
+    id: "view",
+    label: () => t("pdf.mode.view"),
+    presentation: "surface",
+    contextMode: "reading",
+    looks: ["file"],
+    icon: "pdf-owl",
+    description: () => t("pdf.mode.view.desc"),
+  },
+  ...(PDF_PEN
+    ? [
+        {
+          id: "edit",
+          label: () => t("pdf.mode.edit"),
+          presentation: "surface" as const,
+          contextMode: "live_preview" as const,
+          looks: ["file"] as const,
+          icon: "pdf-pencil",
+          description: () => t("pdf.mode.edit.desc"),
+        },
+      ]
+    : []),
+];
+
+/// Contratto delle pagine lette per il piano del margine (`piano/cornice-margine` T9/T14/T18).
+export interface PdfSurfacePages {
+  current(): number;
+  furthest(): number;
+  total(): number;
+  subscribe(listener: () => void): () => void;
+}
+
+export type PdfEditorSurface = EditorSurface & {
+  readonly pages: PdfSurfacePages;
+  showPage(page: number): void;
+};
+
+function titleOfId(id: string): string {
+  const bare = pdfIdWithoutFragment(id);
+  const slash = bare.lastIndexOf("/");
+  return slash >= 0 ? bare.slice(slash + 1) : bare;
+}
+
+export function mountPdfSurface(
+  context: SurfaceMountContext,
+  deps: MediaSurfaceDeps,
+): PdfEditorSurface {
+  const life = openLifetime();
+  const root = document.createElement("div");
+  root.className = "document-surface document-surface-viewer media-surface media-media-pdf";
+  root.tabIndex = 0;
+  root.setAttribute("role", "document");
+  context.parent.replaceChildren(root);
+
+  const bareId = pdfIdWithoutFragment(context.documentId);
+  const title = titleOfId(context.documentId);
+  let active = true;
+  let doc: PdfDoc | null = null;
+  let view: PdfViewHandle | null = null;
+  let annotations: PdfAnnotationSession | null = null;
+  let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
+  let currentMode: PdfModeId = "view";
+  let furthestPage = 1;
+
+  const statusListeners = new Set<() => void>();
+  const pageListeners = new Set<() => void>();
+  const scrollListeners = new Set<() => void>();
+  let followingScroll = false;
+
+  const emitStatus = (): void => {
+    for (const l of [...statusListeners]) l();
+  };
+  const emitPages = (): void => {
+    for (const l of [...pageListeners]) l();
+  };
+
+  let loadGen = 0;
+
+  async function load(): Promise<void> {
+    const gen = ++loadGen;
+    void pdfViewModule.load().catch(() => {});
+    let port = null;
+    try {
+      port = await openResourcePort(deps.transport, bareId);
+      if (!active || gen !== loadGen) return;
+      const bytes = await port.readAll();
+      if (!active || gen !== loadGen) return;
+
+      const mod = await pdfViewModule.load();
+      if (!active || gen !== loadGen) return;
+
+      const loader = deps.pdfLoader;
+      if (!loader) return;
+      const nextDoc = openPdfDoc(bareId, () => loader(bytes));
+      const prevDoc = doc;
+      doc = nextDoc;
+
+      if (!annotations && (deps.annotationHost || deps.annotations)) {
+        const initialSource = deps.annotations
+          ? await deps.annotations.read(`${bareId}.fubann`).catch(() => null)
+          : null;
+        if (!active || gen !== loadGen) {
+          nextDoc.release();
+          return;
+        }
+        if (initialSource !== null || deps.annotationHost) {
+          annotations = createAnnotationSession({
+            pdfId: bareId,
+            host: deps.annotationHost,
+            initialSource,
+            pageSize: (p) => doc?.pages[p - 1] ?? [595, 842],
+          });
+          await annotations.open().catch(() => {});
+          if (!active || gen !== loadGen) {
+            annotations.dispose();
+            annotations = null;
+            nextDoc.release();
+            return;
+          }
+          announceStoreNotices(annotations.store.notices());
+        }
+      }
+
+      if (view) {
+        view.setDoc(nextDoc);
+        prevDoc?.release();
+      } else {
+        view = mod.mountPdfView(root, {
+          title,
+          documentId: bareId,
+          doc: nextDoc,
+          annotations,
+          openExternal: deps.openExternal ? () => deps.openExternal!(bareId) : null,
+          retry: () => void load(),
+          initialPage: wantedPage,
+        });
+        view.setMode(currentMode);
+        const st = createPdfStatus(view.state);
+        life.add(st.subscribe(emitStatus));
+        life.add(
+          view.state.onEvent("page", (idx) => {
+            const p = idx + 1;
+            if (p > furthestPage) furthestPage = p;
+            emitPages();
+            if (!followingScroll) {
+              for (const l of [...scrollListeners]) l();
+            }
+          }),
+        );
+        life.add(view.state.onEvent("state", emitPages));
+      }
+      emitStatus();
+      emitPages();
+    } catch {
+      if (!active || gen !== loadGen) return;
+    } finally {
+      await port?.close().catch(() => {});
+    }
+  }
+
+  void load();
+
+  const scrollLink: SurfaceScrollLink = {
+    point() {
+      if (!view || !view.state.laid) return null;
+      return { offset: view.state.cur, top: view.state.els.scroll.scrollTop };
+    },
+    follow(point) {
+      if (!view || !view.state.laid) return;
+      followingScroll = true;
+      try {
+        view.showPage(point.offset + 1);
+      } finally {
+        followingScroll = false;
+      }
+    },
+    onScroll(listener) {
+      scrollListeners.add(listener);
+      return () => {
+        scrollListeners.delete(listener);
+      };
+    },
+  };
+
+  const pages: PdfSurfacePages = {
+    current: () => (view ? view.state.cur + 1 : 1),
+    furthest: () => furthestPage,
+    total: () => doc?.pageCount ?? 0,
+    subscribe(listener) {
+      pageListeners.add(listener);
+      return () => {
+        pageListeners.delete(listener);
+      };
+    },
+  };
+
+  return {
+    family: "viewer",
+    profile: "media-pdf",
+    surfaceId: context.paneId,
+    modes: PDF_MODES,
+    pages,
+    scrollLink,
+    status: {
+      counts: false,
+      items() {
+        return view ? createPdfStatus(view.state).items() : [];
+      },
+      subscribe(listener) {
+        statusListeners.add(listener);
+        return () => {
+          statusListeners.delete(listener);
+        };
+      },
+    },
+    focus() {
+      if (view) view.focus();
+      else root.focus({ preventScroll: true });
+    },
+    setTheme() {
+      // Il tema passa dalle variabili CSS e da `wirePaper` (T8).
+    },
+    setMode(mode: string) {
+      const next: PdfModeId = mode === "edit" ? "edit" : "view";
+      currentMode = next;
+      view?.setMode(next);
+    },
+    showPage(page: number) {
+      wantedPage = page;
+      view?.showPage(page);
+    },
+    find() {
+      return view ? findFocus(view.state) : false;
+    },
+    contextMenu(at) {
+      return mediaMenu(null, at, bareId, deps);
+    },
+    destroy() {
+      if (!active) return;
+      active = false;
+      loadGen += 1;
+      view?.destroy();
+      view = null;
+      doc?.release();
+      doc = null;
+      annotations?.dispose();
+      annotations = null;
+      life.close();
+      root.remove();
+    },
+  };
+}
