@@ -115,8 +115,10 @@ export function levitateSheet(
   }
 
   const inMotion = animate(view, {
-    from: { y: LEV.rise, scale: LEV.small, opacity: 0 },
-    velocity: { opacity: 0.03 },
+    from: prevState
+      ? { y: prevState.pose.y, scale: prevState.pose.scaleX, opacity: prevState.pose.opacity }
+      : { y: LEV.rise, scale: LEV.small, opacity: 0 },
+    velocity: prevState ? prevState.velocity : { opacity: 0.03 },
     spring: "snap",
     delay: prevState ? 0 : LEV.wait,
     whenReduced: "fade",
@@ -453,21 +455,21 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const prev = lastDocByPane.get(paneId);
     lastDocByPane.set(paneId, doc);
     if (prev === undefined || prev === doc) return;
-    // Con la striscia classica a linguette (`.pane-tabs`) il cambio con più
-    // schede è già animato dalla striscia; con la testata nuova (`.pane-head`)
-    // invece il foglio levita sempre al cambio di file (`PLAN.md` T14).
-    if (
-      !focused.querySelector(":scope > .pane-head") &&
-      focused.querySelectorAll(".pane-tabs .tab").length > 1
-    ) {
-      return;
-    }
+    // Con più schede nella striscia il cambio è già animato da `tab-strip.ts`
+    // (`reveal`): far partire anche la levitazione sull'editor dentro il
+    // tabpanel creava due corse concorrenti e salti all'inversione.
+    if (focused.querySelectorAll(".tab").length > 1) return;
     const editor = focused.querySelector<HTMLElement>(".pane-editor");
     if (!editor) return;
     const fromState = liveState(editor);
     // Una sagoma leggera (senza clonare l'intero albero CodeMirror) evita
-    // allocazioni pesanti del rendering tree ad ogni cambio documento.
-    const ghost = motionLevel() === "reduced" ? null : (editor.cloneNode(false) as HTMLElement);
+    // allocazioni pesanti del rendering tree ad ogni cambio documento; su
+    // un'inversione a metà corsa (`fromState`) non sostituiamo il fantasma,
+    // così il foglio prosegue senza salti.
+    const ghost =
+      motionLevel() === "reduced" || fromState !== null
+        ? null
+        : (editor.cloneNode(false) as HTMLElement);
     levitateSheet(focused, editor, { lifetime, ghost, fromState });
   }));
 }
