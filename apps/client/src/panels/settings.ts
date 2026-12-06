@@ -47,6 +47,20 @@
 // assegna lo stato di qui, e nessuna lo legge al caricamento.
 
 import { Race } from "../ui/race";
+import {
+  focusSnapshot as takeFocusSnapshot,
+  isDraftControl,
+  isReplacingBody,
+  noteSavedValues as applySavedValues,
+  rememberSavedValues,
+  restoreDrafts as applyDrafts,
+  restoreFocus as applyFocusSnapshot,
+  setReplacingBody,
+  takeDrafts,
+  typedControls,
+  writtenRows,
+  type FocusSnapshot,
+} from "./settings-drafts";
 import { settings } from "../host/query";
 import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
@@ -551,7 +565,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   // un'altra chiave salvava così da solo il testo a metà. Quello non è un
   // gesto di chi scrive, e la bozza resta bozza; in cattura, prima del campo.
   lifetime.listen(bodyEl, "change", (event) => {
-    if (replacingBody) event.stopImmediatePropagation();
+    if (isReplacingBody()) event.stopImmediatePropagation();
   }, { capture: true });
   // Chiudere il vault mentre il pannello è aperto lascerebbe un form che parla
   // di un vault che non c'è: le impostazioni sono per-vault. Ma una scelta della
@@ -772,11 +786,11 @@ async function renderWhole(): Promise<void> {
   // persona sta facendo, non il salvato di prima, e la sua scrittura la
   // ridisegnerà all'esito.
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
-  replacingBody = true;
+  setReplacingBody(true);
   try {
     bodyEl.replaceChildren(...nodes);
   } finally {
-    replacingBody = false;
+    setReplacingBody(false);
   }
   renderedForm = tab === "settings" ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
@@ -963,16 +977,16 @@ async function refreshRows(): Promise<void> {
       // La riga in cui si sta scrivendo resta quella che è: il testo, il
       // cursore e la selezione non si toccano. Il valore salvato nuovo lo
       // dice la riga sotto il campo, e la riga si ridisegna al suo esito.
-      noteSavedValues(old, renderRow(entry), drafts);
+      applySavedValues(old, renderRow(entry), drafts, viewParts);
       continue;
     }
     const snapshot = focused ? focusSnapshot(false) : null;
     let next: HTMLElement;
-    replacingBody = true;
+    setReplacingBody(true);
     try {
       next = patchRow(old, renderFormRow(entry));
     } finally {
-      replacingBody = false;
+      setReplacingBody(false);
     }
     writtenRows.delete(key);
     restoreDrafts(drafts, next);
@@ -1020,19 +1034,6 @@ function refreshSectionHead(section: HTMLElement, group: Group): void {
   const linkHadFocus = document.activeElement === link;
   item.replaceWith(next);
   if (linkHadFocus) nextLink.focus({ preventScroll: true });
-}
-
-/// La riga tenuta perché ci si sta scrivendo: il valore salvato che la sua
-/// bozza ora contraddice si ricorda, e se è cambiato da fuori una riga lo dice,
-/// come dopo un ridisegno intero.
-function noteSavedValues(row: HTMLElement, fresh: HTMLElement, drafts: readonly Draft[]): void {
-  for (const draft of drafts) {
-    const el = row.querySelector(`[id="${draft.id}"]`);
-    const now = fresh.querySelector(`[id="${draft.id}"]`);
-    if (!isDraftControl(el) || !isDraftControl(now)) continue;
-    savedValues.set(el, { saved: now.value, base: draft.base });
-    if (now.value !== draft.base && !document.getElementById(`${el.id}-changed`)) showSavedChanged(el);
-  }
 }
 
 // --- ricerca e filtro -------------------------------------------------------
@@ -1482,205 +1483,16 @@ export async function write(
   await render();
 }
 
-/// Dove stava guardando l'utente prima che `write` ricostruisca il corpo.
-interface FocusSnapshot {
-  controlId: string;
-  /// L'opzione di un segmentato, che non ha un id suo.
-  choice: string | null;
-  rowKey: string | null;
-  selectionStart: number | null;
-  selectionEnd: number | null;
-  /// `null` quando lo scroll non va rimesso: un aggiornamento per riga non
-  /// cambia l'altezza di ciò che sta sopra, e leggerlo forzerebbe il layout.
-  scrollTop: number | null;
-}
-
 function focusSnapshot(withScroll = true): FocusSnapshot {
-  const focused = document.activeElement;
-  return {
-    controlId: focused instanceof HTMLElement ? focused.id : "",
-    choice: focused instanceof HTMLElement ? focused.dataset.choice ?? null : null,
-    rowKey:
-      focused instanceof HTMLElement
-        ? focused.closest("[data-setting-key]")?.getAttribute("data-setting-key") ?? null
-        : null,
-    selectionStart: hasTextSelection(focused) ? focused.selectionStart : null,
-    selectionEnd: hasTextSelection(focused) ? focused.selectionEnd : null,
-    scrollTop: withScroll ? scrollEl.scrollTop : null,
-  };
+  return takeFocusSnapshot(scrollEl, withScroll);
 }
 
-/// Un campo di testo o un'area: quelli la cui selezione si ritrova dopo il
-/// ridisegno.
-function hasTextSelection(el: Element | null | undefined): el is HTMLInputElement | HTMLTextAreaElement {
-  return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === "text");
-}
-
-/// Rimette il focus sullo stesso controllo della stessa riga dopo il rebuild.
 function restoreFocus(snapshot: FocusSnapshot): void {
-  if (snapshot.scrollTop !== null) scrollEl.scrollTop = snapshot.scrollTop;
-  if (snapshot.rowKey === null || snapshot.rowKey === "") {
-    // Fuori da una riga (un bottone di sezione, il catalogo dei temi) vale
-    // soltanto l'id: senza, non c'è un posto sicuro dove rimettere il fuoco.
-    const own = snapshot.controlId ? bodyEl.querySelector<HTMLElement>(`[id="${snapshot.controlId}"]`) : null;
-    if (own && document.activeElement !== own) own.focus({ preventScroll: true });
-    return;
-  }
-  const selector = `[data-setting-key="${snapshot.rowKey}"]`;
-  const scope = bodyEl.querySelector(selector);
-  // Niente `CSS.escape`: gli id contengono punti (`setting-editor.line_numbers`)
-  // che in un selettore `#` varrebbero come classi; la ricerca per attributo
-  // quotato li tratta come testo.
-  // Il ripiego cerca **nel controllo**, non nella riga: nella riga, prima del
-  // controllo, c'è «Azzera», e un segmentato appena scelto (le sue opzioni non
-  // hanno id) manderebbe il fuoco lì — fuori dal gruppo, a metà delle frecce.
-  const choices = [...scope?.querySelectorAll<HTMLElement>("[data-choice]") ?? []];
-  const next =
-    (snapshot.controlId ? scope?.querySelector<HTMLElement>(`[id="${snapshot.controlId}"]`) : null) ??
-    (snapshot.choice !== null ? choices.find((choice) => choice.dataset.choice === snapshot.choice) : null) ??
-    scope?.querySelector<HTMLElement>('.setting-control [role="radio"][tabindex="0"]') ??
-    scope?.querySelector<HTMLElement>(".setting-control input, .setting-control select, .setting-control button") ??
-    scope?.querySelector<HTMLElement>("input, select, button") ??
-    null;
-  if (next && document.activeElement !== next) next.focus({ preventScroll: true });
-  if (
-    hasTextSelection(next) &&
-    snapshot.selectionStart !== null &&
-    snapshot.selectionEnd !== null
-  ) {
-    try {
-      next.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
-    } catch {
-      // Un tipo di input che non ammette selezione: il focus basta.
-    }
-  }
+  applyFocusSnapshot(snapshot, bodyEl, scrollEl);
 }
 
-// --- le bozze dei campi (#401) ----------------------------------------------
-//
-// Un ridisegno intero ricostruisce tutte le righe col valore salvato, e un
-// aggiornamento per riga quelle cambiate. Un campo in cui si stava scrivendo —
-// il testo non ancora confermato con Invio o uscendo, la cartella da
-// aggiungere, il CSS — perdeva così quello che c'era scritto. Qui il testo non
-// salvato passa dal controllo vecchio a quello nuovo della stessa riga,
-// riconosciuto dal suo `id`; la riga col fuoco e una bozza, nell'aggiornamento
-// per riga, non si sostituisce affatto.
-//
-// Una bozza resta una bozza: niente la salva da sola. Torna solo nella stessa
-// scheda (cambiandola, o chiudendo il pannello, la pagina di prima non c'è più
-// per nessuno, come il suo fuoco), e cade quando la sua riga ha appena avuto
-// l'esito di una scrittura (`writtenRows`): lì vale il valore autorevole, con
-// l'input provato sotto se è andata male.
-
-/// I controlli in cui si scrive del testo: le caselle, i numeri, le aree.
-function isDraftControl(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
-  if (target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && DRAFT_INPUT_TYPES.has(target.type);
-}
-
-const DRAFT_INPUT_TYPES = new Set(["text", "number", "search", "url", "email"]);
-
-/// Chi scrive ha toccato questi controlli: un valore messo dal codice non è
-/// una bozza.
-const typedControls = new WeakSet<HTMLInputElement | HTMLTextAreaElement>();
-
-/// Il valore salvato che il controllo mostrava quando è stato disegnato
-/// (`saved`), e quello da cui la bozza è partita (`base`): sono diversi solo
-/// se il salvato della sua chiave è cambiato mentre si scriveva.
-const savedValues = new WeakMap<HTMLInputElement | HTMLTextAreaElement, { saved: string; base: string }>();
-
-/// Le righe la cui scrittura ha appena avuto un esito: il prossimo ridisegno
-/// non porta oltre il loro testo.
-const writtenRows = new Set<string>();
-
-/// Vero mentre il corpo si svuota: un browser che toglie il controllo col
-/// fuoco può dargli un `blur`, e quello non è un'uscita di chi scrive.
-let replacingBody = false;
-
-interface Draft {
-  id: string;
-  value: string;
-  base: string;
-}
-
-/// Il testo non salvato dei controlli di adesso sotto `root`, prima che cambi.
-function takeDrafts(root: HTMLElement): Draft[] {
-  const drafts: Draft[] = [];
-  for (const el of root.querySelectorAll("input, textarea")) {
-    if (!isDraftControl(el) || el.id === "" || !typedControls.has(el)) continue;
-    const state = savedValues.get(el);
-    if (!state || el.value === state.saved) continue;
-    const key = el.closest("[data-setting-key]")?.getAttribute("data-setting-key") ?? null;
-    if (key !== null && writtenRows.has(key)) continue;
-    drafts.push({ id: el.id, value: el.value, base: state.base });
-  }
-  return drafts;
-}
-
-/// Rimette ogni bozza sul controllo nuovo con lo stesso `id`.
-///
-/// Se il salvato nel frattempo è diventato proprio la bozza, non c'è più niente
-/// da portare. Se il salvato della sua chiave è cambiato da fuori mentre si
-/// scriveva, la bozza resta — cancellarla in silenzio era il difetto — e una
-/// riga sotto lo dice: chi conferma sceglie il suo testo sapendolo.
-///
-/// L'`input` sintetico rifà ciò che il controllo ricalcola mentre si scrive: il
-/// cursore accanto al numero, la diagnosi di una scorciatoia.
-function restoreDrafts(drafts: readonly Draft[], root: HTMLElement): void {
-  for (const draft of drafts) {
-    const el = root.querySelector(`[id="${draft.id}"]`);
-    if (!isDraftControl(el)) continue;
-    const saved = el.value;
-    if (saved === draft.value) continue;
-    el.value = draft.value;
-    savedValues.set(el, { saved, base: draft.base });
-    typedControls.add(el);
-    if (el instanceof HTMLInputElement) keepConfirmGesture(el);
-    if (saved !== draft.base) showSavedChanged(el);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-}
-
-/// Il valore salvato di ogni controllo appena disegnato sotto `root` che non
-/// porta già una bozza.
-function rememberSavedValues(root: HTMLElement): void {
-  for (const el of root.querySelectorAll("input, textarea")) {
-    if (isDraftControl(el) && !savedValues.has(el)) savedValues.set(el, { saved: el.value, base: el.value });
-  }
-}
-
-/// Un campo con la bozza rimessa dal codice si conferma ancora come prima:
-/// uscendo o con Invio. Il browser non lo sa — per lui il valore è cambiato
-/// da programma, e il `change` non partirebbe — e allora lo si manda qui, una
-/// volta sola e solo se il browser non l'ha già fatto.
-function keepConfirmGesture(el: HTMLInputElement): void {
-  let changed = false;
-  el.addEventListener("change", () => { changed = true; });
-  const settle = () => {
-    if (changed || replacingBody || !el.isConnected || el.disabled) return;
-    if (el.value === savedValues.get(el)?.saved) return;
-    changed = true;
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  el.addEventListener("blur", settle);
-  // Al rilascio di Invio e non alla pressione: il `change` che il browser
-  // manda su Invio, quando lo manda, è già arrivato.
-  el.addEventListener("keyup", (event) => {
-    if (event.key === "Enter") settle();
-  });
-}
-
-/// La riga che dice che il salvato è cambiato da fuori mentre si scriveva.
-function showSavedChanged(el: HTMLInputElement | HTMLTextAreaElement): void {
-  const note = row("setting-source", t("settings.draft.saved_changed"));
-  viewParts.add(note);
-  note.id = `${el.id}-changed`;
-  note.setAttribute("role", "status");
-  const text = el.closest("[data-setting-key]")?.querySelector(".setting-text");
-  if (text) text.append(note);
-  else el.insertAdjacentElement("afterend", note);
-  const existing = el.getAttribute("aria-describedby");
-  el.setAttribute("aria-describedby", [note.id, ...(existing ? [existing] : [])].join(" "));
+function restoreDrafts(drafts: readonly { id: string; value: string; base: string }[], root: HTMLElement): void {
+  applyDrafts(drafts, root, viewParts);
 }
 
 export let componentsGeneration = 0;
