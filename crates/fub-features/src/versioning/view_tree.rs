@@ -6,6 +6,9 @@
 //! pronto. Una shell che non conosce il namespace disegna il `fallback`, che è
 //! la vista dichiarativa classica di `view.rs`.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
 use super::*;
 
 /// Namespace del nodo [`UiKind::Custom`] che porta i dati dell'albero cronologia.
@@ -13,6 +16,56 @@ pub const HISTORY_TREE_NS: &str = "fub:history-tree";
 
 /// Soglia oltre la quale l'anteprima / confronto non carica il testo (4 MiB).
 pub(super) const PREVIEW_MAX_BYTES: usize = 4 * 1024 * 1024;
+
+/// Budget massimo di delta calcolati al volo per singolo disegno (D4, T11).
+const RETROACTIVE_DELTA_BUDGET: usize = 64;
+
+type DeltaCache = Mutex<HashMap<(String, u64), Option<WordDelta>>>;
+
+fn delta_cache() -> &'static DeltaCache {
+    static CACHE: OnceLock<DeltaCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Calcola al volo in memoria i `WordDelta` mancanti (versioni di schema 1, D4)
+/// senza scrivere nulla su disco, fino a `budget_per_render` versioni per disegno.
+pub(super) fn compute_retroactive_deltas(
+    dir: &str,
+    doc: &DocId,
+    versions: &[VersionRef],
+    cache: &DeltaCache,
+    host: &dyn ReadApi,
+    budget_per_render: usize,
+) -> HashMap<u64, Option<WordDelta>> {
+    let mut resolved = HashMap::new();
+    let mut computed = 0usize;
+    for v in versions {
+        if v.delta.is_some() {
+            continue;
+        }
+        let key = (dir.to_string(), v.ts);
+        if let Some(&cached) = cache.lock().expect("delta cache").get(&key) {
+            resolved.insert(v.ts, cached);
+            continue;
+        }
+        if computed >= budget_per_render {
+            break;
+        }
+        computed += 1;
+        let computed_delta = if v.size as usize > store::DELTA_MAX_BYTES {
+            None
+        } else {
+            let v_path = blob(dir, &snapshot_name(v.ts, doc.as_str()));
+            host.data_read(&v_path)
+                .ok()
+                .flatten()
+                .and_then(|bytes| compute_delta(dir, doc, v.parent, &bytes, host))
+        };
+        cache.lock().expect("delta cache").insert(key, computed_delta);
+        resolved.insert(v.ts, computed_delta);
+    }
+    resolved
+}
 
 #[derive(Serialize)]
 struct HistoryTreePayload {
@@ -216,17 +269,28 @@ pub(super) fn custom_tree_node(
     host: &dyn ReadApi,
 ) -> Result<UiNode, PluginError> {
     let head = entry.head_ref().map(|v| v.ts);
+    let retroactive = compute_retroactive_deltas(
+        &entry.dir,
+        doc,
+        versions,
+        delta_cache(),
+        host,
+        RETROACTIVE_DELTA_BUDGET,
+    );
     let rows: Vec<HistoryRowPayload> = versions
         .iter()
-        .map(|v| HistoryRowPayload {
-            ts: v.ts,
-            parent: v.parent,
-            note: v.note.clone(),
-            add: v.delta.map(|d| d.add),
-            del: v.delta.map(|d| d.del),
-            open: ActionRef::with(A_PREVIEW, doc_ts(doc, v.ts)),
-            restore: (Some(v.ts) != head)
-                .then(|| ActionRef::with(A_RESTORE_NOW, doc_ts(doc, v.ts))),
+        .map(|v| {
+            let delta = v.delta.or_else(|| retroactive.get(&v.ts).copied().flatten());
+            HistoryRowPayload {
+                ts: v.ts,
+                parent: v.parent,
+                note: v.note.clone(),
+                add: delta.map(|d| d.add),
+                del: delta.map(|d| d.del),
+                open: ActionRef::with(A_PREVIEW, doc_ts(doc, v.ts)),
+                restore: (Some(v.ts) != head)
+                    .then(|| ActionRef::with(A_RESTORE_NOW, doc_ts(doc, v.ts))),
+            }
         })
         .collect();
 

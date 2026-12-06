@@ -177,3 +177,56 @@ fn history_tree_fixture_is_in_sync() {
         "history-tree.json fuori sincronia: rigenerala con UPDATE_MIRROR=1 cargo test -p fub-features --test history_tree_e2e"
     );
 }
+
+#[test]
+fn legacy_schema_v1_computes_deltas_in_memory_without_rewriting_meta() {
+    use fub_abi::edit::Fnv1a;
+    use fub_abi::traits::{DataRead, DataWrite};
+
+    let doc = DocId::new("Vecchia/Nota.md");
+    let mut host = MemoryHost::new()
+        .with_instance("history:legacy")
+        .with_document(doc.as_str(), "pane olio sale");
+    host.set_context(Some(ViewContext::new("main").with_doc(Some(doc.clone()))));
+
+    let dir = "legacy-dir-t11";
+    let b1 = b"pane burro";
+    let b2 = b"pane olio sale";
+    host.data_write(&format!("{dir}/1000.md"), b1).unwrap();
+    host.data_write(&format!("{dir}/2000.md"), b2).unwrap();
+
+    let meta_path = format!("{dir}/meta.json");
+    let legacy_meta = serde_json::to_vec(&serde_json::json!({
+        "doc_id": doc.as_str(),
+        "deleted_at": null,
+        "versions": [
+            { "ts": 1000, "hash": Fnv1a::hash(b1).to_string(), "size": b1.len() },
+            { "ts": 2000, "hash": Fnv1a::hash(b2).to_string(), "size": b2.len() }
+        ]
+    }))
+    .unwrap();
+    host.data_write(&meta_path, &legacy_meta).unwrap();
+
+    // `open` ricostruisce l'indice 2 dai `meta.json` senza riscrivere `meta.json`.
+    let _store = VersionStore::open(&mut host).unwrap();
+    let view = HistoryView::default();
+    let inst = ViewInstance {
+        view: HISTORY_VIEW.into(),
+        instance: "history:legacy".into(),
+        params: Value::Null,
+    };
+    let payload = extract_payload(&view.render_view(&inst, &host).unwrap());
+    let rows = payload["versions"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    // Ordine più recente prima: 2000 (+2 -1 rispetto a "pane burro"), poi 1000 (+2 -0 radice).
+    assert_eq!(rows[0]["ts"], 2000);
+    assert_eq!(rows[0]["add"], 2);
+    assert_eq!(rows[0]["del"], 1);
+    assert_eq!(rows[1]["ts"], 1000);
+    assert_eq!(rows[1]["add"], 2);
+    assert_eq!(rows[1]["del"], 0);
+
+    // `meta.json` sul disco deve essere rimasto byte-per-byte identico.
+    let meta_after = host.data_read(&meta_path).unwrap().unwrap();
+    assert_eq!(meta_after, legacy_meta);
+}
