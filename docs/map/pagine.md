@@ -51,6 +51,7 @@
 - Come Fub raccoglie l'inchiostro e dove vivono penna, evidenziatore e gomma? → [architecture/ink-and-tools.md](../architecture/ink-and-tools.md)
 - Come la lavagna prende la penna, disegna il tratto nelle schede e ne fa un passo di annulla? → [architecture/ink-on-canvas.md](../architecture/ink-on-canvas.md)
 - Come Fub costruisce e inserisce i motori copiati (GridCraft e gli altri Craft)? → [architecture/motori.md](../architecture/motori.md)
+- Quali regole condividono i motori Craft (librerie comuni, dipendenze vietate, buffer condivisi)? → [architecture/motori-craft.md](../architecture/motori-craft.md)
 - Dove sta la cornice dello Scrittoio su un telefono, quando parte e che cosa cambia? → [architecture/phone-frame.md](../architecture/phone-frame.md)
 - Come sceglie Fub il percorso di disegno di WebKitGTK, quando avvisa del driver e come supera i 60 Hz? → [architecture/desktop-webview.md](../architecture/desktop-webview.md)
 - Come usa Fub gli stessi contratti per provider nativi e componenti WASM con un solo Guard? → [architecture/plugin-runtime.md](../architecture/plugin-runtime.md)
