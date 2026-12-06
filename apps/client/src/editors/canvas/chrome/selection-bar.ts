@@ -44,6 +44,7 @@ import { displayCanvasKey, type CanvasCommand } from "./commands";
 import { ensureCanvasIcons } from "./icons";
 import { paintColorChip, type CanvasChosenColor } from "./options";
 import { INK_WIDTH_RANGES, type InkStrokeTool } from "../ink-record";
+import type { FloatingBarInsets } from "../../../kit/floating-bar/types";
 
 /// Il momento della lavagna che decide se la barra c'è.
 export interface SelectionBarMoment {
@@ -101,19 +102,41 @@ export const SELECTION_BAR_TITLE_ROOM = 18;
 const BELOW_ROOM = 2;
 
 /// Dove va una barra larga e alta `size` sopra le schede scelte `box`, dentro
-/// la vista `view`: `null` se le schede sono tutte fuori dalla vista.
+/// la vista `view` (rispettando gli eventuali `insets` della barra fluttuante,
+/// Piano 9 T19): `null` se le schede sono tutte fuori dalla vista.
 export function selectionBarPlace(
   box: SelectionBarBox,
   size: { width: number; height: number },
   view: { width: number; height: number },
+  insets?: FloatingBarInsets,
 ): { left: number; top: number } | null {
   if (![box.left, box.top, box.right, box.bottom].every(Number.isFinite)) return null;
   if (box.right <= 0 || box.bottom <= 0 || box.left >= view.width || box.top >= view.height) return null;
-  return bubblePlace(
-    { left: box.left, top: box.top - SELECTION_BAR_TITLE_ROOM, right: box.right, bottom: box.bottom + BELOW_ROOM },
+  const padLeft = Math.max(0, insets?.left ?? 0);
+  const padTop = Math.max(0, insets?.top ?? 0);
+  const padRight = Math.max(0, insets?.right ?? 0);
+  const padBottom = Math.max(0, insets?.bottom ?? 0);
+  const freeWidth = Math.max(0, view.width - padLeft - padRight);
+  const freeHeight = Math.max(0, view.height - padTop - padBottom);
+  if (!insets) {
+    return bubblePlace(
+      { left: box.left, top: box.top - SELECTION_BAR_TITLE_ROOM, right: box.right, bottom: box.bottom + BELOW_ROOM },
+      size,
+      view,
+    );
+  }
+  const placed = bubblePlace(
+    {
+      left: box.left - padLeft,
+      top: box.top - SELECTION_BAR_TITLE_ROOM - padTop,
+      right: box.right - padLeft,
+      bottom: box.bottom + BELOW_ROOM - padTop,
+    },
     size,
-    view,
+    { width: freeWidth, height: freeHeight },
   );
+  if (!placed) return null;
+  return { left: placed.left + padLeft, top: placed.top + padTop };
 }
 
 /// Dove va una barra larga e alta `size` **sotto** la scheda `box` (la barra

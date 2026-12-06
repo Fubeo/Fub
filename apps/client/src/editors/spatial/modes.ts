@@ -17,6 +17,13 @@ export const VECTOR_MODES: readonly SurfaceMode[] = [
   { id: "read", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
 ];
 
+/// Modalità della superficie Excalidraw (`.excalidraw.md`, Piano 9 T18).
+export const EXV_MODES: readonly SurfaceMode[] = [
+  { id: "draw", label: () => t("mode.draw"), presentation: "surface", contextMode: "live_preview", looks: ["file"] },
+  { id: "read", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
+  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"] },
+];
+
 /// I due export di un disegno (`draw.png` e `draw.pdf` del bundle `fub.draw`).
 /// Valgono per ogni documento del formato, anche per uno che si guarda
 /// soltanto.
