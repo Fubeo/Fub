@@ -262,6 +262,7 @@ mod handler;
 mod persist;
 mod store;
 mod view;
+mod view_tree;
 
 pub use catalog::catalog;
 pub use commands::VersioningCommands;
@@ -272,27 +273,32 @@ pub use handler::VersioningHandler;
 #[cfg(test)]
 use persist::fresh_dir;
 use persist::{
-    blob, cap_in_mib, entries, history_changed, load_index, meta_names, over_the_cap, prune,
-    read_index, rebuild_from_store, relocate, snapshot_name, sweep, unread_over_the_cap,
-    write_index, Batch,
+    blob, cap_in_mib, entries, history_changed, load_index, load_legacy_unregistered_index,
+    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, snapshot_name,
+    sweep, unread_over_the_cap, write_index, Batch,
 };
 #[cfg(test)]
 use store::BAND_DAILY;
 use store::MS_MINUTE;
 use store::{
-    checked_note, Claim, DocVersions, Entry, Index, IndexToWrite, Inner, Meta, Plan, PlanDocs,
-    Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE, MS_DAY, MS_HOUR, SCHEMA_VERSION,
+    checked_note, compute_delta, normalize_doc, Claim, DocVersions, Entry, Index, IndexToWrite,
+    Inner, Meta, Plan, PlanDocs, Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE,
+    MS_DAY, MS_HOUR, SCHEMA_VERSION,
 };
 pub use store::{
-    settings, VersionRef, VersionStore, MAX_VERSION_BYTES, VERSIONING_INTERVAL_KEY,
+    settings, VersionRef, VersionStore, WordDelta, MAX_VERSION_BYTES, VERSIONING_INTERVAL_KEY,
     VERSIONING_RETENTION_KEY,
 };
 #[cfg(test)]
 use view::tree;
 #[cfg(test)]
 use view::A_OPEN_SETTINGS;
-use view::{read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_PREVIEW, TS};
+use view::{
+    read_snapshot, version_source_doc, A_CLOSE_PREVIEW, A_COMPARE, A_COPY, A_PREVIEW,
+    A_RESTORE_NOW, A_SHOW_TEXT, A_UNDO_RESTORE, COMPARE_STATE, TS,
+};
 pub use view::{HistoryView, HISTORY_VIEW, VERSION_CLEAR, VERSION_KEEP, VERSION_RESTORE};
+pub use view_tree::HISTORY_TREE_NS;
 
 #[cfg(test)]
 mod tests;

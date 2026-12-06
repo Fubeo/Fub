@@ -1,0 +1,260 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cronologia` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cronologia-albero al commit 69f1b9ecff56d21c951ef81ed13eff83f4b78cc5.",
+  "prototipo": "cronologia",
+  "ramo": "piano/cronologia-albero",
+  "commit": "69f1b9ecff56d21c951ef81ed13eff83f4b78cc5",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "cronologia.riga": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow:not([data-head]):not(.more)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-left": "2px",
+          "padding-right": "4px",
+          "margin-left": "2px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "font-size": "13px",
+          "color": "rgb(87, 98, 91)",
+          "row-gap": "6px",
+          "column-gap": "6px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow:not([data-head]):not(.more)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-left": "2px",
+          "padding-right": "4px",
+          "margin-left": "2px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "font-size": "13px",
+          "color": "rgb(158, 167, 161)",
+          "row-gap": "6px",
+          "column-gap": "6px"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.riga-testa": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(23, 34, 27)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(228, 233, 230)",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.riga-hover": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow:not([data-head]):not(.more)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow:not([data-head]):not(.more)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.binari": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] svg.rails",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] svg.rails",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.pallino-testa": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] .rails circle.head",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "fill": "rgb(0, 110, 70)",
+          "stroke": "rgb(0, 110, 70)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] .rails circle.head",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "fill": "rgb(83, 196, 142)",
+          "stroke": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.delta": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] .delta",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-size": "11px",
+          "row-gap": "5px",
+          "column-gap": "5px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow[data-head] .delta",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-size": "11px",
+          "row-gap": "5px",
+          "column-gap": "5px"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.delta-piu": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow .delta .p",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(0, 114, 73)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow .delta .p",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.delta-meno": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow .delta .m",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(200, 12, 25)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow .delta .m",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(255, 123, 116)"
+        },
+        "fub": {}
+      }
+    },
+    "cronologia.piega": {
+      "chiaro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow.more",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "font-size": "12px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".box[data-box=\"cronologia\"] .hrow.more",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "font-size": "12px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

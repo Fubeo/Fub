@@ -18,6 +18,7 @@ import { EN_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-en-impostazioni-anteprima";
 import { EN_IMPOSTAZIONI_TEMI } from "./catalog-en-impostazioni-temi";
 import { EN_SCORCIATOIE } from "./catalog-en-scorciatoie";
 import { EN_TIPI } from "./catalog-en-tipi";
+import { EN_CRONOLOGIA } from "./catalog-en-cronologia";
 import { EN_CALENDARIO } from "./catalog-en-calendario";
 import { EN_MARGINE } from "./catalog-en-margine";
 import { EN_LEGATO } from "./catalog-en-legato";
@@ -39,6 +40,7 @@ export const EN: Record<Key, string> = {
   ...EN_IMPOSTAZIONI_TEMI,
   ...EN_SCORCIATOIE,
   ...EN_TIPI,
+  ...EN_CRONOLOGIA,
   ...EN_CALENDARIO,
   ...EN_MARGINE,
   ...EN_LEGATO,

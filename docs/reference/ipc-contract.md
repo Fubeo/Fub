@@ -290,7 +290,7 @@ il fuoco al nodo con la sua stessa chiave (il bottone che l'ha aperta). Una
 shell che non conosce il `ns` disegna il solo `fallback`. Non è privilegiato.
 La domanda è stato del momento: il provider la tiene in memoria e non nello
 stato di vista, che sopravvive al riavvio. La usano Cronologia, Cestino,
-«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono).
+«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono). Cronologia ad albero (`fub:history-tree`, non privilegiato, con `fallback` dichiarativo): [Store delle versioni](versioning-store.md#nodo-custom-fubhistory-tree).
 
 ## Barra di formattazione e azioni dell'editor
 

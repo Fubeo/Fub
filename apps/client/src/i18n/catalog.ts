@@ -28,6 +28,7 @@ import { IT_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-it-impostazioni-anteprima";
 import { IT_IMPOSTAZIONI_TEMI } from "./catalog-it-impostazioni-temi";
 import { IT_SCORCIATOIE } from "./catalog-it-scorciatoie";
 import { IT_TIPI } from "./catalog-it-tipi";
+import { IT_CRONOLOGIA } from "./catalog-it-cronologia";
 import { IT_CALENDARIO } from "./catalog-it-calendario";
 import { IT_MARGINE } from "./catalog-it-margine";
 import { IT_LEGATO } from "./catalog-it-legato";
@@ -49,6 +50,7 @@ export const IT = {
   ...IT_IMPOSTAZIONI_TEMI,
   ...IT_SCORCIATOIE,
   ...IT_TIPI,
+  ...IT_CRONOLOGIA,
   ...IT_CALENDARIO,
   ...IT_MARGINE,
   ...IT_LEGATO,

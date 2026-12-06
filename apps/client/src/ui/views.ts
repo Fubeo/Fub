@@ -63,6 +63,9 @@ import { pageName } from "../rules/mirrored";
 import { embeddedViewsDiscovered, setEmbeddedViewHost } from "./embedded-views";
 import { dropOffersChanged, offerDropTargets, type SurfaceDropDocument, type SurfaceDropOffer, type SurfaceRect } from "../editors/core/registry";
 import { registerDeskRenderer } from "./desk";
+import { registerHistoryTreeRenderer } from "./history-tree";
+import { revealSidePanel } from "./side-panels";
+import { isVersionPreviewOpen, versionPreviewPort } from "../state/document-controller-ports";
 import { registerDeskBoardRenderer } from "./desk-board";
 import { registerCalendarRenderer } from "./calendar";
 import { platformSupports } from "../platform/capabilities";
@@ -71,6 +74,14 @@ import { buildMargin } from "./margin/render";
 // I riquadri della Scrivania si trascinano e si spostano da tastiera: la riga
 // di comandi che la view dichiara (`fub:desk-tile`) la disegna `ui/desk.ts`.
 registerDeskRenderer();
+// L'albero delle versioni nel pannello Cronologia (`fub:history-tree`, Piano 4 T9).
+registerHistoryTreeRenderer({
+  previewPort: () => versionPreviewPort(),
+  onRevealHistory: () => {
+    revealSidePanel("inspector");
+    selectInspectorTab("history");
+  },
+});
 // La Scrivania a due colonne della cornice (`fub:desk`) la disegna `ui/desk-board.ts`.
 registerDeskBoardRenderer();
 // Il calendario della cornice (`fub:calendar`) lo disegna `ui/calendar.ts`.
@@ -862,6 +873,7 @@ function inspectorShown(): boolean {
 /// sempre (la loro visibilità la decide chi le apre), quelle dell'ispettore
 /// solo con la loro scheda accesa e l'ispettore in vista.
 function viewShown(mountedView: Mounted): boolean {
+  if (mountedView.view === "history" && isVersionPreviewOpen()) return true;
   return inspectorTabOpen(mountedView) && (!inRightSidebar(mountedView) || inspectorShown());
 }
 
@@ -890,8 +902,9 @@ function drawOpenedTab(panel: HTMLElement): void {
 }
 
 /// Osserva i tre interruttori di `inspectorShown` e, quando l'ispettore torna
-/// in vista, porta in pari la scheda accesa. Torna il disposer.
-function watchInspectorShown(current: () => HTMLElement | undefined): Teardown {
+/// in vista, porta in pari i pannelli accesi (una scheda o la pila del margine).
+/// Torna il disposer.
+function watchInspectorShown(current: () => HTMLElement | readonly HTMLElement[] | undefined): Teardown {
   const pane = viewsRightEl.closest<HTMLElement>("#right-pane");
   if (pane === null || typeof MutationObserver === "undefined") return () => {};
   let shown = inspectorShown();
@@ -899,8 +912,11 @@ function watchInspectorShown(current: () => HTMLElement | undefined): Teardown {
     const now = inspectorShown();
     if (now === shown) return;
     shown = now;
-    const panel = current();
-    if (now && panel) drawOpenedTab(panel);
+    if (!now) return;
+    const found = current();
+    if (!found) return;
+    const list = Array.isArray(found) ? found : [found];
+    for (const panel of list) drawOpenedTab(panel);
   });
   observer.observe(pane, { attributes: true, attributeFilter: ["hidden"] });
   if (pane.parentElement) observer.observe(pane.parentElement, { attributes: true, attributeFilter: ["class"] });
@@ -1086,11 +1102,19 @@ function buildInspector(): void {
       surfacePanels,
       round,
       isCurrentRound: () => inspectorRound === round,
-      onShown: (panel) => drawOpenedTab(panel),
+      onShown: (panel) => {
+        const content = panel.querySelector<HTMLElement>(":scope > .declared-view");
+        if (content) content.hidden = false;
+        drawOpenedTab(panel);
+      },
     });
+    const stopShown = watchInspectorShown(() => panels.filter((p) => !p.hidden));
     selectTab = handle.open;
     focusMarginHandle = handle.focus;
-    stopFollowing = handle.teardown;
+    stopFollowing = () => {
+      stopShown();
+      handle.teardown();
+    };
     return;
   }
   if (rightPane) delete rightPane.dataset.margin;

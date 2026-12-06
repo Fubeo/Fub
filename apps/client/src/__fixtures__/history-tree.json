@@ -1,0 +1,258 @@
+[
+  {
+    "doc": "Ricette/Pane.md",
+    "head": 1700000120000,
+    "versions": [
+      {
+        "ts": 1700000180000,
+        "parent": 1700000120000,
+        "note": "Testo scartato",
+        "add": 1,
+        "del": 3,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000180000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000180000
+          }
+        }
+      },
+      {
+        "ts": 1700000120000,
+        "parent": 1700000000000,
+        "add": 2,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000120000
+          }
+        }
+      },
+      {
+        "ts": 1700000060000,
+        "parent": 1700000000000,
+        "add": 1,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000060000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000060000
+          }
+        }
+      },
+      {
+        "ts": 1700000000000,
+        "add": 3,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000000000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000000000
+          }
+        }
+      }
+    ],
+    "preview": {
+      "ts": 1700000000000,
+      "kind": "text",
+      "text": "farina acqua sale",
+      "current": "farina acqua sale lievito madre",
+      "words": 3,
+      "compare": true,
+      "added": 2,
+      "removed": 0,
+      "close": {
+        "action": "close_preview",
+        "payload": {
+          "doc": "Ricette/Pane.md"
+        }
+      },
+      "toggle": {
+        "action": "show_text",
+        "payload": {
+          "doc": "Ricette/Pane.md",
+          "ts": 1700000000000
+        }
+      },
+      "restore": {
+        "action": "restore_now",
+        "payload": {
+          "doc": "Ricette/Pane.md",
+          "ts": 1700000000000
+        }
+      },
+      "copy": {
+        "action": "copy",
+        "payload": {
+          "doc": "Ricette/Pane.md",
+          "ts": 1700000000000
+        }
+      }
+    }
+  },
+  {
+    "doc": "Ricette/Pane.md",
+    "head": 1700000000000,
+    "versions": [
+      {
+        "ts": 1700000180000,
+        "parent": 1700000120000,
+        "note": "Testo scartato",
+        "add": 1,
+        "del": 3,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000180000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000180000
+          }
+        }
+      },
+      {
+        "ts": 1700000120000,
+        "parent": 1700000000000,
+        "add": 2,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000120000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000120000
+          }
+        }
+      },
+      {
+        "ts": 1700000060000,
+        "parent": 1700000000000,
+        "add": 1,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000060000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000060000
+          }
+        }
+      },
+      {
+        "ts": 1700000000000,
+        "add": 3,
+        "del": 0,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Ricette/Pane.md",
+            "ts": 1700000000000
+          }
+        }
+      }
+    ],
+    "undo": {
+      "ts": 1700000000000,
+      "action": {
+        "action": "undo_restore",
+        "payload": {
+          "doc": "Ricette/Pane.md"
+        }
+      }
+    }
+  },
+  {
+    "doc": "Allegati/logo.bin",
+    "head": 1700000001000,
+    "versions": [
+      {
+        "ts": 1700000001000,
+        "parent": 1700000000000,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Allegati/logo.bin",
+            "ts": 1700000001000
+          }
+        }
+      },
+      {
+        "ts": 1700000000000,
+        "open": {
+          "action": "preview",
+          "payload": {
+            "doc": "Allegati/logo.bin",
+            "ts": 1700000000000
+          }
+        },
+        "restore": {
+          "action": "restore_now",
+          "payload": {
+            "doc": "Allegati/logo.bin",
+            "ts": 1700000000000
+          }
+        }
+      }
+    ],
+    "preview": {
+      "ts": 1700000000000,
+      "kind": "binary",
+      "compare": false,
+      "close": {
+        "action": "close_preview",
+        "payload": {
+          "doc": "Allegati/logo.bin"
+        }
+      },
+      "restore": {
+        "action": "restore_now",
+        "payload": {
+          "doc": "Allegati/logo.bin",
+          "ts": 1700000000000
+        }
+      }
+    }
+  }
+]

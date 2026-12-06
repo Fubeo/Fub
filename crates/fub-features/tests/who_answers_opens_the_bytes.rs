@@ -304,8 +304,24 @@ fn a_folder_from_before_the_registered_fingerprints_is_rebuilt_from_its_content(
     }
 
     let (after, reads) = rebuilt(&mut host);
+    // Una cartella di prima delle impronte registrate non porta il `delta`
+    // (che la vista calcola a richiesta): le impronte ricostruite dai byte
+    // coincidono su `ts`, `hash`, `size` e `note`.
+    let fingerprints = |list: &[(DocId, Vec<VersionRef>)]| {
+        list.iter()
+            .map(|(id, vs)| {
+                (
+                    id.clone(),
+                    vs.iter()
+                        .map(|v| (v.ts, v.hash, v.size, v.note.clone()))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        after, before,
+        fingerprints(&after),
+        fingerprints(&before),
         "le impronte ricostruite non coincidono con quelle perdute"
     );
     assert_eq!(

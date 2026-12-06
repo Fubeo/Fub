@@ -345,6 +345,8 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       if (!panel) continue;
       visibleIds.add(b.view);
       panel.hidden = false;
+      const body = panel.querySelector<HTMLElement>(":scope > .box-b");
+      if (body) body.hidden = false;
       setBoxHeight(panel, b.h);
       stack.append(panel);
       boxEdges(panel);

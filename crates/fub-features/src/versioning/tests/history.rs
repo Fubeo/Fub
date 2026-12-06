@@ -542,7 +542,12 @@ fn a_folder_without_registered_fingerprints_is_still_rebuilt() {
     host.data_remove(INDEX_FILE).unwrap();
     let store = VersionStore::open(&mut host).unwrap();
 
-    assert_eq!(store.list(&id("a.md")), expected);
+    let rebuilt = store.list(&id("a.md"));
+    assert_eq!(rebuilt.len(), expected.len());
+    assert_eq!(rebuilt[0].ts, expected[0].ts);
+    assert_eq!(rebuilt[0].hash, expected[0].hash);
+    assert_eq!(rebuilt[0].size, expected[0].size);
+    assert_eq!(rebuilt[0].note, expected[0].note);
     assert_eq!(
         store.read(&id("a.md"), expected[0].ts, &host).unwrap(),
         "vecchio"

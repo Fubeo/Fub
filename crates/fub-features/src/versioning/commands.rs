@@ -223,16 +223,14 @@ impl CommandProvider for VersioningCommands {
             host.write_document_bytes(&doc, &source, Some(base))?;
         }
         // Gli eventi restano accodati fino all'uscita del comando: lo snapshot
-        // del risultato non è ancora stato creato, l'ultimo è la preimmagine.
+        // del risultato non è ancora stato creato, la testa è la preimmagine
+        // (il gancio ha già fotografato ciò che c'era sul disco).
         // Un errore di lettura qui non può trasformare una scrittura riuscita
         // in un fallimento: segnala il problema e non promette l'annullamento.
-        // La preimmagine è l'ultima fotografia del disco, non l'ultima versione:
-        // un testo conservato più recente non è mai stato il contenuto del file,
-        // e annullare verso di lui riscriverebbe la nota con un testo scartato.
         let before = match read_index(host) {
             Ok(history) => history
                 .get(doc.as_str())
-                .and_then(DocVersions::latest_on_disk)
+                .and_then(DocVersions::head_ref)
                 .map(|version| version.ts),
             Err(error) => {
                 host.emit(Event::Trouble {
@@ -244,6 +242,20 @@ impl CommandProvider for VersioningCommands {
                 None
             }
         };
+
+        // Sposta subito la testa sulla versione ripristinata quando il comando
+        // ha lo store in mano; senza store, la regola 2 di `VersionStore::snapshot`
+        // sistema la testa quando il gancio fotografa il file ripristinato.
+        if let Some(store) = &self.store {
+            if let Err(error) = store.move_head(&doc, ts, host) {
+                host.emit(Event::Trouble {
+                    severity: Severity::Warning,
+                    subject: Some(doc.clone()),
+                    error,
+                    gate: None,
+                });
+            }
+        }
 
         let result = CommandOutcome::notify(when_for(DONE_RESTORE, ts));
         Ok(match before {

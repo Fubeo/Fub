@@ -937,9 +937,9 @@ const PARTIAL_RECORD_KEYS: Record<string, { all: string[]; required: string[] }>
     all: keysOf<Required<DrawingSnap>>({ grid: true, free: true, guides: true, points: true, glyphs: true }),
     required: ["grid", "free"],
   },
-  // La nota c'è solo sui testi conservati (`version.keep`), assente altrove.
+  // Nota, genitore e bilancio parole sono opzionali.
   VersionRef: {
-    all: keysOf<Required<VersionRef>>({ ts: true, hash: true, size: true, note: true }),
+    all: keysOf<Required<VersionRef>>({ ts: true, hash: true, size: true, note: true, parent: true, delta: true }),
     required: ["ts", "hash", "size"],
   },
   DocumentMatch: {

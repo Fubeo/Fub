@@ -36,6 +36,7 @@ import { S_CATALOGO, S_DOCUMENTO, S_KIT, S_TELEFONO } from "./scene/altre-pagine
 import { openWorkbook } from "./scene/gesti-documenti.mjs";
 import { S_BASE_GRIGLIA } from "./scene/shell-base-griglia.mjs";
 import { S_CORNICE } from "./scene/shell-cornice.mjs";
+import { S_CRONOLOGIA } from "./scene/shell-cronologia.mjs";
 import { S_DISEGNO } from "./scene/shell-disegno.mjs";
 import { S_LANCIATORE } from "./scene/shell-lanciatore-avvio.mjs";
 import { S_SCRITTURA } from "./scene/shell-scrittura.mjs";
@@ -53,7 +54,7 @@ export const LIGHTS = ["dark", "light"];
 /// (`document.html`) e i cataloghi (`bench/kit.html`, `bench/catalog.html`).
 /// Una scena può dichiarare una `viewport` (le misure stanno in
 /// `scene/misure.mjs`).
-export const SCENE = touchLast(onPage("shell", [...S_CORNICE, ...S_BASE_GRIGLIA, ...S_DISEGNO, ...S_SCRITTURA, ...S_TESTATA, ...S_LANCIATORE]).concat(
+export const SCENE = touchLast(onPage("shell", [...S_CORNICE, ...S_CRONOLOGIA, ...S_BASE_GRIGLIA, ...S_DISEGNO, ...S_SCRITTURA, ...S_TESTATA, ...S_LANCIATORE]).concat(
   // **Il kit** (`bench/kit.html`): le primitive di `src/kit/` vestite dalla
   // stessa serie. Stanno in questo elenco perché sono la stessa pelle e le
   // stesse baseline, e su una pagina loro perché un catalogo non ha uno stato

@@ -67,6 +67,7 @@ export const ORDER = [
   "settings-temi",
   "settings-gruppi",
   "welcome",
+  "history",
   "fogli-stretti",
   "sollevamento",
   "calendario",

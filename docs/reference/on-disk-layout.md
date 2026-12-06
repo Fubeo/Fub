@@ -300,10 +300,11 @@ prossima apertura si rilegge.
 ### Versioning
 
 `fub.versioning` tiene sotto `.fub/plugins/fub.versioning/` un indice
-ricostruibile (`versions.json`) e, per ogni documento, una cartella con il
-`meta.json` autorevole (proprietario, dimensione, impronta e nota facoltativa
-di ogni versione) e i blob delle versioni. Schema, potatura, testi conservati
-(`version.keep`), rinomine, ripristino e recupero sono in
+ricostruibile (`versions.json`, schema 2) e, per ogni documento, una cartella
+con il `meta.json` autorevole (proprietario, schema, testa corrente `head`, e
+per ogni versione dimensione, impronta, genitore `parent`, bilancio parole
+`delta` e nota facoltativa) e i blob delle versioni. Schema, potatura, testi
+conservati (`version.keep`), rinomine, ripristino e recupero sono in
 [versioning-store.md](versioning-store.md).
 
 ### Importer
