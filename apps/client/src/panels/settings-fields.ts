@@ -45,6 +45,8 @@ import {
   writeRow,
 } from "./settings";
 import { KEYBINDING_REASONS } from "./settings-shortcuts";
+import type { LayoutItem } from "./settings-layout";
+import { renderMappedControl } from "./settings-controls";
 
 /// Una riga di impostazione.
 ///
@@ -61,7 +63,7 @@ import { KEYBINDING_REASONS } from "./settings-shortcuts";
 /// (`data-modified`), che è anche ciò che il filtro «Solo modificate» legge.
 ///
 /// [0040]: ../../../docs/decisions/0192-impostazioni-locale-e-temi.md
-export function renderRow(entry: SettingEntry, name?: string, description?: string): HTMLElement {
+export function renderRow(entry: SettingEntry, name?: string, description?: string, item?: LayoutItem): HTMLElement {
   const el = document.createElement("div");
   el.className = "setting-row";
   // Identità stabile della riga: dopo un re-render il focus torna sullo
@@ -106,7 +108,8 @@ export function renderRow(entry: SettingEntry, name?: string, description?: stri
 
   const control = document.createElement("div");
   control.className = "setting-control";
-  control.append(field(entry));
+  const mapped = item ? renderMappedControl(entry, item, controlId) : null;
+  control.append(mapped ?? field(entry));
   for (const part of control.children) viewParts.add(part);
   // Chi arriva al campo col lettore di schermo sente anche cosa fa e dove
   // vale, non solo l'etichetta: la prosa sotto la riga era solo per gli occhi.

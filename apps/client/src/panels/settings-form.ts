@@ -195,10 +195,10 @@ export const WHOLE_FORM_KEYS = new Set([THEME_KEY, CSS_SNIPPETS_KEY, FRAME_KEY, 
 /// Una riga della scheda della configurazione con le sue note: la stessa nel
 /// disegno intero e nell'aggiornamento per riga, che sennò la perderebbe. La
 /// cornice no: è in `WHOLE_FORM_KEYS`, e la sua veste chiede all'host.
-export function renderFormRow(entry: SettingEntry, _item?: LayoutItem): HTMLElement {
-  const item = renderRow(entry);
-  if (entry.spec.key === MOTION_KEY) decorateMotion(item, entry);
-  return item;
+export function renderFormRow(entry: SettingEntry, item?: LayoutItem): HTMLElement {
+  const rowEl = renderRow(entry, undefined, undefined, item);
+  if (entry.spec.key === MOTION_KEY) decorateMotion(rowEl, entry);
+  return rowEl;
 }
 
 export async function decorateFrame(item: HTMLElement, entry: SettingEntry): Promise<void> {

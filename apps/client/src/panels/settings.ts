@@ -265,65 +265,7 @@ function moveTab(current: number, key: string, count: number): number | null {
   return null;
 }
 
-/// Un radiogroup è una sola fermata nel Tab: la selezione corrente resta
-/// tabbabile, mentre le frecce spostano sia il fuoco sia il valore. La
-/// sincronizzazione è ottimistica (prima della scrittura asincrona), e il
-/// successivo render rilegge il valore autorevole dal kernel.
-///
-/// Un'opzione disabilitata (una cornice che il sistema non offre) non si
-/// raggiunge con le frecce e non prende la fermata.
-export function installRadioGroup(
-  group: HTMLElement,
-  select: (button: HTMLButtonElement) => void,
-): void {
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
-  if (buttons.length === 0) return;
-  settleRadioGroup(group);
-
-  const activate = (button: HTMLButtonElement): void => {
-    for (const candidate of buttons) {
-      const selected = candidate === button;
-      candidate.setAttribute("aria-checked", String(selected));
-      candidate.tabIndex = selected ? 0 : -1;
-    }
-    button.focus();
-    select(button);
-  };
-
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      if (!button.disabled) activate(button);
-    });
-    button.addEventListener("keydown", (event) => {
-      const enabled = buttons.filter((candidate) => !candidate.disabled);
-      const index = enabled.indexOf(button);
-      if (index === -1) return;
-      let next: number | null = null;
-      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        next = (index - 1 + enabled.length) % enabled.length;
-      } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-        next = (index + 1) % enabled.length;
-      } else if (event.key === "Home") {
-        next = 0;
-      } else if (event.key === "End") {
-        next = enabled.length - 1;
-      }
-      if (next === null) return;
-      event.preventDefault();
-      activate(enabled[next]!);
-    });
-  }
-}
-
-/// La fermata di un radiogroup: la scelta corrente se si può scegliere,
-/// altrimenti la prima opzione disponibile.
-export function settleRadioGroup(group: HTMLElement): void {
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
-  const enabled = buttons.filter((button) => !button.disabled);
-  const checked = enabled.find((button) => button.getAttribute("aria-checked") === "true");
-  const tabbable = checked ?? enabled[0];
-  for (const button of buttons) button.tabIndex = button === tabbable ? 0 : -1;
-}
+export { installRadioGroup, settleRadioGroup } from "./settings-radio";
 
 function selectTab(next: SettingsTab, focus: boolean): void {
   const target = resolvePageId(next);

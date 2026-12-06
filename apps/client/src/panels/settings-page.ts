@@ -7,6 +7,7 @@ import { t } from "../i18n/strings";
 import { state } from "../state/store";
 import { CSS_SNIPPETS_KEY } from "../theme/snippets";
 import { renderComponents } from "./settings-components";
+import { applyDependency } from "./settings-controls";
 import { loadOwnListFields } from "./settings-fields";
 import {
   FRAME_KEY,
@@ -119,6 +120,8 @@ async function renderSection(
   const parts = sectionBlock(title || section.id, index, { hint });
   if (!title) parts.head.hidden = true;
   parts.section.dataset.sectionId = section.id;
+  if (section.lay === "togs") parts.section.classList.add("settings-section--togs");
+  if (section.lay === "bare") parts.section.classList.add("settings-section--bare");
   if (section.component) parts.section.dataset.componentSection = section.component;
 
   const entries = present.map((p) => p.entry);
@@ -129,6 +132,7 @@ async function renderSection(
 
   for (const { entry, item } of present) {
     const el = await renderMappedEntry(entry, item, snapshot);
+    applyDependency(el, item, byKey);
     parts.body.append(el);
   }
   for (const block of extras) parts.body.append(block);

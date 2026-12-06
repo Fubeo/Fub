@@ -324,10 +324,10 @@ describe("il controllo nasce dalla forma del dato", () => {
   });
 
   it("il cursore ha un nome suo, lo stesso dell'etichetta della riga", async () => {
-    await openPanel([entry("appearance.zoom", { kind: "number", default: 1, min: 0.5, max: 2 }, 1)]);
-    const label = document.querySelector<HTMLLabelElement>('label[for="setting-appearance.zoom-range"]');
-    expect(label?.textContent).toBe("etichetta appearance.zoom");
-    expect((document.getElementById("setting-appearance.zoom-range") as HTMLInputElement).step).toBe("0.1");
+    await openPanel([entry("plugin.zoom", { kind: "number", default: 1, min: 0.5, max: 2 }, 1)]);
+    const label = document.querySelector<HTMLLabelElement>('label[for="setting-plugin.zoom-range"]');
+    expect(label?.textContent).toBe("etichetta plugin.zoom");
+    expect((document.getElementById("setting-plugin.zoom-range") as HTMLInputElement).step).toBe("0.1");
   });
 
   it("una scelta breve è un segmentato nominato dall'etichetta, una lunga resta una tendina", async () => {
@@ -360,9 +360,9 @@ describe("il controllo nasce dalla forma del dato", () => {
   });
 
   it("un numero con un intervallo ha cursore e campo, e il cursore scrive solo al rilascio", async () => {
-    await openPanel([entry("appearance.body", { kind: "number", default: 16, min: 12, max: 28 }, 16)]);
-    const slider = document.getElementById("setting-appearance.body-range") as HTMLInputElement;
-    const field = document.getElementById("setting-appearance.body") as HTMLInputElement;
+    await openPanel([entry("plugin.body", { kind: "number", default: 16, min: 12, max: 28 }, 16)]);
+    const slider = document.getElementById("setting-plugin.body-range") as HTMLInputElement;
+    const field = document.getElementById("setting-plugin.body") as HTMLInputElement;
     expect([slider.type, slider.min, slider.max, slider.step]).toEqual(["range", "12", "28", "1"]);
     expect([field.type, field.inputMode]).toEqual(["text", "decimal"]);
     slider.value = "20";
@@ -370,7 +370,7 @@ describe("il controllo nasce dalla forma del dato", () => {
     expect(field.value).toBe("20");
     expect(fake.setSetting).not.toHaveBeenCalled();
     slider.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalledWith("appearance.body", 20));
+    await vi.waitFor(() => expect(fake.setSetting).toHaveBeenCalledWith("plugin.body", 20));
   });
 
   it("nella pagina Aspetto ogni gruppo di scelte è una sola fermata del Tab, anche su «Come il sistema» (UX-207)", async () => {
