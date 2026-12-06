@@ -20,8 +20,8 @@ function declared(css: string, selector: string, property: string): string | nul
 }
 
 describe("i livelli del grafo", () => {
-  // Quelli che `panels/graph.ts` appende prima di `.graph-viewport`.
-  for (const selector of [".graph-toolbar", ".graph-legend"]) {
+  // La barra superiore (`.gbar`) è scritta prima della tela (`.g-stage`).
+  for (const selector of [".gbar"]) {
     it(`${selector}, scritto prima della tela, le sta sopra`, () => {
       expect(declared(graph, selector, "position")).toBe("relative");
       expect(Number(declared(graph, selector, "z-index"))).toBeGreaterThan(0);

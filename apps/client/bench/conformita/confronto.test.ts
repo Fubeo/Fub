@@ -36,6 +36,12 @@ import {
 import { DA_COPRIRE, PEZZI, STATI, TRADUZIONE, TRADUZIONI, VISTE } from "./mappa-editor.mjs";
 import estratti from "./editor.json";
 import eccezioniEditor from "./eccezioni-editor.json";
+import * as mappaGrafo from "./mappa-grafo.mjs";
+import estrattiGrafo from "./grafo.json";
+import estrattiGrafoAnimazioni from "./grafo-animazioni.json";
+import eccezioniGrafo from "./eccezioni-grafo.json";
+import eccezioniGrafoAnimazioni from "./eccezioni-grafo-animazioni.json";
+import { copertureAnimazioni, validaVoci } from "./confronto-animazioni.mjs";
 
 const pezzo: Pezzo = {
   id: "prova.superficie",
@@ -426,5 +432,57 @@ describe("la mappa dell'editor", () => {
   it("ha eccezioni scritte bene e voci da coprire coerenti", () => {
     expect(validaEccezioni(eccezioniEditor, PEZZI)).toEqual([]);
     expect(coperture(DA_COPRIRE, PEZZI).errori).toEqual([]);
+  });
+});
+
+describe("la mappa del grafo della cornice (T22 + T24)", () => {
+  it("nomina viste, stati e scene del banco che esistono, e copre .segm", () => {
+    expect(mappaGrafo.PEZZI.length).toBeGreaterThan(0);
+    expect(mappaGrafo.PEZZI.some((p) => p.prototipo.includes(".segm"))).toBe(true);
+    for (const [id, vista] of Object.entries(mappaGrafo.VISTE)) {
+      expect(SCENE.some((s: { id: string }) => s.id === vista.app.scena), `vista «${id}»`).toBe(true);
+      expect(mappaGrafo.PEZZI.some((p) => p.vista === id), `vista «${id}» senza pezzi`).toBe(true);
+      for (const stato of vista.stati) expect(mappaGrafo.STATI).toHaveProperty(stato);
+    }
+    for (const p of mappaGrafo.PEZZI) {
+      expect(mappaGrafo.VISTE).toHaveProperty(p.vista);
+      expect(new Set(mappaGrafo.PEZZI.map((q) => q.id)).size).toBe(mappaGrafo.PEZZI.length);
+    }
+  });
+
+  it("ha i valori estratti di ogni pezzo in ogni stato, con le sue proprietà", () => {
+    expect(estrattiGrafo.traduzioni).toEqual(mappaGrafo.TRADUZIONI);
+    expect(validaTraduzioni(mappaGrafo.TRADUZIONI, mappaGrafo.PEZZI)).toEqual([]);
+    const valori = estrattiGrafo.valori as unknown as Record<
+      string,
+      Record<string, { prototipo: string; contesto: string; proprieta: Record<string, string> }>
+    >;
+    for (const p of mappaGrafo.PEZZI) {
+      const vista = mappaGrafo.VISTE[p.vista]!;
+      for (const stato of p.stati ?? vista.stati) {
+        const v = valori[p.id]?.[stato];
+        expect(v, `${p.id} [${stato}]: rigenera con estrai.mjs grafo`).toBeDefined();
+        expect(v.prototipo).toBe(p.prototipo);
+        expect(v.contesto, `${p.id} [${stato}]`).toBe(p.contesto ?? "interfaccia");
+        expect(Object.keys(v.proprieta).sort()).toEqual(espandi(p.proprieta).sort());
+      }
+    }
+    expect(Object.keys(valori).sort()).toEqual(mappaGrafo.PEZZI.map((p) => p.id).sort());
+  });
+
+  it("ha eccezioni, coperture e animazioni coerenti coi file estratti", () => {
+    expect(validaEccezioni(eccezioniGrafo, mappaGrafo.PEZZI)).toEqual([]);
+    expect(coperture(mappaGrafo.DA_COPRIRE, mappaGrafo.PEZZI).errori).toEqual([]);
+    expect(validaVoci(mappaGrafo.ANIMAZIONI, mappaGrafo.STATI)).toEqual([]);
+    expect(copertureAnimazioni(mappaGrafo.DA_COPRIRE_ANIMAZIONI, mappaGrafo.ANIMAZIONI).errori).toEqual([]);
+    expect(Array.isArray(eccezioniGrafoAnimazioni)).toBe(true);
+    const voci = estrattiGrafoAnimazioni.voci as unknown as Record<string, Record<string, Record<string, unknown>>>;
+    expect(Object.keys(voci).sort()).toEqual(mappaGrafo.ANIMAZIONI.map((v) => v.id).sort());
+    for (const voce of mappaGrafo.ANIMAZIONI) {
+      for (const stato of voce.stati ?? ["chiaro-1100", "scuro-1100"]) {
+        expect(voci[voce.id]?.[stato]?.pieno, `${voce.id} [${stato}/pieno]`).toBeDefined();
+        expect(voci[voce.id]?.[stato]?.ridotto, `${voce.id} [${stato}/ridotto]`).toBeDefined();
+      }
+    }
   });
 });

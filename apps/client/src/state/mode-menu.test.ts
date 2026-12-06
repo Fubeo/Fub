@@ -41,7 +41,8 @@ import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../u
 import { icon, registerIcon } from "../ui/icons";
 import { closeContextMenu } from "../ui/menu";
 import { defaultLayout, layout, setLayout, split } from "./layout";
-import { modeIcon, modeMenuItems, openModeMenu } from "./mode-menu";
+import { graphModeSummary, modeIcon, modeMenuItems, openModeMenu } from "./mode-menu";
+import { registerGraphPane, type GraphMode } from "../panels/graph-pane";
 
 function settingEntry(key: string, value: string): SettingEntry {
   return {
@@ -273,5 +274,50 @@ describe("la scelta cambia il riquadro del menu", () => {
     expect(anchor.getAttribute("aria-expanded")).toBe("false");
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("le modalità del grafo nel selettore del riquadro (T24)", () => {
+  it("con un grafo in «esplora» rende Esplora spuntato e Modifica, e la scelta chiama setGraphMode", () => {
+    const left = layout.focus;
+    const right = split(left, "row")!;
+    paneWith(right, MARKDOWN_MODES);
+
+    const paneEl = document.createElement("section");
+    paneEl.dataset.pane = left;
+    const host = document.createElement("div");
+    paneEl.append(host);
+    document.body.append(paneEl);
+
+    const setModeSpy = vi.fn();
+    const gp = registerGraphPane(host, {
+      setMode: (mode: GraphMode) => {
+        setModeSpy(mode);
+        gp.update({ mode });
+      },
+      note: () => null,
+    });
+
+    try {
+      expect(graphModeSummary(left)).toEqual({ icon: "grafo-owl", label: "Esplora" });
+      const items = modeMenuItems(left);
+      expect(items.map((item) => [item.label, item.icon, item.choice, item.checked, item.selected])).toEqual([
+        ["Esplora", "grafo-owl", "radio", true, true],
+        ["Modifica", "pen", "radio", false, false],
+      ]);
+      expect(items.map((item) => item.description)).toEqual([
+        "Si guarda e si naviga: un clic apre la nota",
+        "Si dispongono i nodi, si regolano aspetto e forze",
+      ]);
+
+      // Scegliere «Modifica» sposta il fuoco sul riquadro del grafo e chiama setGraphMode.
+      expect(layout.focus).toBe(right);
+      items[1]!.run!();
+      expect(layout.focus).toBe(left);
+      expect(setModeSpy).toHaveBeenCalledWith("modifica");
+      expect(graphModeSummary(left)).toEqual({ icon: "pen", label: "Modifica" });
+    } finally {
+      gp.dispose();
+    }
   });
 });

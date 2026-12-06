@@ -67,7 +67,6 @@
 1971 crates/fub-features/src/base.rs
 1680 crates/fub-features/src/draw/create.rs
 2039 crates/fub-features/src/draw/interop.rs
-1638 crates/fub-features/src/graph.rs
 1580 crates/fub-features/src/lavagna/note.rs
 1849 crates/fub-features/tests/commands_e2e.rs
 2330 crates/fub-features/tests/lavagna.rs

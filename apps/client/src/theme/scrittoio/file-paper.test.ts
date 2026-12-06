@@ -99,7 +99,7 @@ describe("la carta del file", () => {
   });
 
   it("le superfici che riempiono il riquadro hanno l'anello dentro", () => {
-    for (const selector of [".pane-preview:focus-visible", ".graph-main:focus-visible"]) {
+    for (const selector of [".pane-preview:focus-visible"]) {
       expect(declared(structure, selector, "outline-offset"), selector).toBe("calc(-1 * var(--focus-ring-width))");
     }
   });

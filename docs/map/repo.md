@@ -71,7 +71,7 @@ prova sono nella tabella qui sotto.
 | gli editor | `src/editors/` | testo (CodeMirror), ricco (ProseMirror), fogli, media, lavagna, disegni |
 | le schede | `src/editors/core/cards/` | l'ospite delle schede: il contratto (`contract.ts`), le specie (`kinds/`) e la porta per scriverci dentro (`editor-port.ts`); lo usa la lavagna, senza copie (`structure.test.ts`) |
 | l'inchiostro caldo | `src/ink/` | la copia TypeScript di `fub-ink`, tenuta uguale da una fixture |
-| il grafo | `src/graph/` | il motore fisico e il pittore della Graph View |
+| il grafo | `src/grafo/` | il motore fisico, il disegno, la memoria etichette, i vicini e la strada della Graph View |
 | le regole | `src/rules/` | le regole di ricerca e sintassi lato shell, gemelle di Rust |
 | le tabelle | `src/tabella/` | le tabelle Markdown come griglie |
 | la finestra | `src/shells/scrittoio/` | cornice, lanciatore, fogli, preferenze |

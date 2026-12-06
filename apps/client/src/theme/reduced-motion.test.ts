@@ -161,17 +161,43 @@ describe("canale del moto ridotto", () => {
     }
   });
 
-  it("integra il canale con camera e painter", async () => {
+  it("integra il canale con camera ed etichette del grafo", async () => {
     vi.resetModules();
     const fake = installMedia(true);
     try {
       const motion = await import("./reduced-motion");
       const { createCameraState } = await import("../spatial/camera");
-      const { pulseOpacity } = await import("../graph/render/painter");
+      const { createLabelMemory, tickLabels } = await import("../grafo/labels");
       const camera = createCameraState(motion.reducedMotion());
       camera.zoom(2, 400, 300);
       expect(camera.state().scale).toBe(2);
-      expect(pulseOpacity("n0", 100, 1, !motion.reducedMotion())).toBeUndefined();
+
+      const input = {
+        n: 1,
+        sx: [200],
+        sy: [150],
+        rr: [8],
+        a: [1],
+        meta: [{ title: "Benvenuto", deg: 4, kind: "note", id: "Benvenuto.md", open: true }],
+        match: null,
+        cen: 0,
+        seed: "Benvenuto.md",
+        k: 1,
+        busy: false,
+        labelDensity: 1,
+        labelSize: 1,
+        sfumato: false,
+        W: 400,
+        H: 300,
+        fontFamily: "sans-serif",
+      };
+      const measure = (txt: string) => txt.length * 7;
+
+      // Moto ridotto: l'opacità dell'etichetta salta subito a 1 in un solo passo.
+      const memReduced = createLabelMemory();
+      tickLabels(memReduced, 1000, input, measure, motion.reducedMotion());
+      expect(memReduced.lab.get(0)?.a).toBe(1);
+
       const seen: boolean[] = [];
       const unsubscribe = motion.onReducedMotionChange((value) => {
         seen.push(value);
@@ -183,7 +209,11 @@ describe("canale del moto ridotto", () => {
       camera.zoom(2, 400, 300);
       expect(camera.state().scale).toBe(2);
       expect(camera.ready()).toBe(false);
-      expect(pulseOpacity("n0", 100, 1, !motion.reducedMotion())).toBeDefined();
+
+      // Moto pieno: l'opacità dell'etichetta sale di 0,12 in un passo.
+      const memFull = createLabelMemory();
+      tickLabels(memFull, 1000, input, measure, motion.reducedMotion());
+      expect(memFull.lab.get(0)?.a).toBeCloseTo(0.12, 4);
       unsubscribe();
     } finally {
       fake.restore();
