@@ -763,8 +763,9 @@ export function mountFloatingBar(
   });
 
   life.listen(utilEl, "click", (e) => {
-    const act = (e.target instanceof Element ? e.target.closest<HTMLElement>("[data-util-act]") : null);
-    if (act && act.dataset.utilAct) adapter.onUtil?.(act.dataset.utilAct, act);
+    const act = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-fb-u], [data-util-act]") : null;
+    const key = act?.dataset.fbU ?? act?.dataset.utilAct;
+    if (act && key) adapter.onUtil?.(key, act);
   });
 
   // Tastiera: frecce sulle linguette, Ctrl+F1 (pin), Escape a strati
@@ -850,6 +851,7 @@ export function mountFloatingBar(
     ribEl,
     libraryEl: library.element,
     sync,
+    getFreeBounds: () => lastBounds,
     openTab,
     closeRib,
     closeMore: (instant) => morePop.close(instant),

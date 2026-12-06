@@ -1,6 +1,8 @@
 // Contratti tipati pubblici e elenco congelato `FB_DATA_ATTRS` del motore
 // condiviso della barra fluttuante (`PLAN-ui/src/fub-barre.js`, `svg-barra.css`, T1).
 
+import type { FreeStageBounds } from "./collision";
+
 export type EditorBarKey =
   | "svg-full"
   | "svg-simple"
@@ -172,6 +174,7 @@ export interface FloatingBarController {
   readonly favKey: EditorFavKey;
   readonly state: FloatingBarStoreState;
   sync(): void;
+  getFreeBounds(): FreeStageBounds;
   openTab(tabId: string | null): void;
   closeRib(instant?: boolean): void;
   closeMore(instant?: boolean): void;
