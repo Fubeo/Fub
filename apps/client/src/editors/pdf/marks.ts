@@ -182,6 +182,20 @@ function syncBackdrop(state: PdfViewState, rec: PdfPageRec): void {
   if (rec.backdrop.src !== url) rec.backdrop.src = url;
 }
 
+/// Esporta l'accesso allo strato SVG (`.pdv-hi` o `.pdv-ann`) della pagina `rec` (T19).
+export function markLayer(state: PdfViewState, rec: PdfPageRec, hi: boolean): SVGSVGElement {
+  return ensureLayer(state, rec, hi);
+}
+
+/// Cerca il nodo SVG di un segno per `id` sugli strati di `rec` (T19).
+export function findMark(rec: PdfPageRec, id: string): SVGElement | null {
+  return (
+    rec.ann?.querySelector<SVGElement>(`[data-id="${id}"]`) ??
+    rec.hi?.querySelector<SVGElement>(`[data-id="${id}"]`) ??
+    null
+  );
+}
+
 /// Ridisegna gli strati di annotazione (`.pdv-hi`, `.pdv-ann` e backdrop) sulla pagina `rec`.
 export function renderPageMarks(state: PdfViewState, rec: PdfPageRec): void {
   syncBackdrop(state, rec);
