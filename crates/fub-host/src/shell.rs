@@ -276,6 +276,12 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // nessun editor lo usa, quindi vale anche dentro il testo.
     ("shell.zone.next", Some("F6")),
     ("shell.zone.prev", Some("Shift-F6")),
+    // Alterna Esplora e Modifica sul grafo montato. **Senza accordo**: nella
+    // cornice c'è già il selettore, e dalla palette si chiama per nome.
+    ("shell.graph.mode", None),
+    // Sceglie la nota di arrivo e accende la strada più corta nel grafo.
+    // **Senza accordo**: si lancia dalla palette o dal grafo locale.
+    ("shell.graph.path", None),
 ];
 
 /// Le chiavi di configurazione che hanno un gesto loro, e che nel form generico
