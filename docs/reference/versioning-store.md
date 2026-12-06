@@ -37,8 +37,20 @@ appena ricalcolato. Il primo salvataggio le registra comunque. Ogni nuova versio
 pota le altre per fasce: sotto le 24 ore tutte, o una per `versioning.interval`
 minuti; una per ora fino a 7 giorni, una per giorno fino a `versioning.retention`
 giorni (90 di serie, 0 nessun limite). Oltre resta solo la più recente. Le due
-impostazioni non sono `program_writable`: abbassarle cancella versioni. Ogni `VersionRef`
-nell'indice registra la dimensione in byte e l'impronta FNV-1a del contenuto.
+impostazioni non sono `program_writable`: abbassarle cancella versioni. Ogni `VersionRef` nell'indice e nel `meta.json` registra la dimensione in byte,
+l'impronta FNV-1a del contenuto e, dallo schema 2, i campi facoltativi `parent`
+(istante `ts` della versione da cui nasce, assente sulla radice) e `delta`
+(`{ add, del }`: parole aggiunte e tolte rispetto al genitore, assente per
+radici senza confronto, binari o versioni di schema 1). Ogni `meta.json` porta
+inoltre `schema: 2` e `head` (l'istante della versione corrente, replicato
+nell'indice). I `meta.json` scritti con schema 1 si leggono senza scrivere su
+disco normalizzando i genitori in catena lineare e la testa sull'ultima
+fotografia; la prima scrittura del documento li riscrive con schema 2. Quando
+uno snapshot coincide con una versione esistente (verifica byte-per-byte del
+blob, testi conservati compresi), la testa si sposta lì senza creare duplicati;
+una nuova modifica si innesta sulla testa corrente, formando un ramo se la
+testa non era l'ultima versione cronologica. `version.keep` aggancia il testo
+conservato alla testa senza spostarla.
 Gli snapshot conservano i byte originali, anche per allegati binari, senza
 convertire BOM o terminatori di riga. Nessuno snapshot supera 64 MiB
 (`MAX_VERSION_BYTES`): la dimensione di un file si legge dall'anagrafe prima di

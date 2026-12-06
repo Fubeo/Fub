@@ -272,19 +272,20 @@ pub use handler::VersioningHandler;
 #[cfg(test)]
 use persist::fresh_dir;
 use persist::{
-    blob, cap_in_mib, entries, history_changed, load_index, meta_names, over_the_cap, prune,
-    read_index, rebuild_from_store, relocate, snapshot_name, sweep, unread_over_the_cap,
-    write_index, Batch,
+    blob, cap_in_mib, entries, history_changed, load_index, load_legacy_unregistered_index,
+    meta_names, over_the_cap, prune, read_index, rebuild_from_store, relocate, snapshot_name,
+    sweep, unread_over_the_cap, write_index, Batch,
 };
 #[cfg(test)]
 use store::BAND_DAILY;
 use store::MS_MINUTE;
 use store::{
-    checked_note, Claim, DocVersions, Entry, Index, IndexToWrite, Inner, Meta, Plan, PlanDocs,
-    Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE, MS_DAY, MS_HOUR, SCHEMA_VERSION,
+    checked_note, normalize_doc, Claim, DocVersions, Entry, Index, IndexToWrite, Inner, Meta, Plan,
+    PlanDocs, Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE, MS_DAY, MS_HOUR,
+    SCHEMA_VERSION,
 };
 pub use store::{
-    settings, VersionRef, VersionStore, MAX_VERSION_BYTES, VERSIONING_INTERVAL_KEY,
+    settings, VersionRef, VersionStore, WordDelta, MAX_VERSION_BYTES, VERSIONING_INTERVAL_KEY,
     VERSIONING_RETENTION_KEY,
 };
 #[cfg(test)]

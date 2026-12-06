@@ -85,7 +85,7 @@ use fub_abi::{
     GridObject, GridObjectKind, GridObjectMissing, GridSelection, GridShape, GridShapeAlign,
     GridShapeAnchor, GridShapeKind, GridSheetView, GridTable, GridValue, GridViewMode,
 };
-use fub_features::VersionRef;
+use fub_features::{VersionRef, WordDelta};
 use fub_kernel::{TrashEntry, MAIN_PANE};
 use serde_json::{json, Value};
 
@@ -2178,7 +2178,7 @@ fn expected() -> Value {
         ],
         // `hash` è un u64 pieno: sul confine JSON è una STRINGA (regola in
         // `fub_abi::ipc`) — il campione oltre 2^53 lo dimostra nella fixture.
-        "VersionRef": [to_value(VersionRef { ts: 1, hash: u64::MAX, size: 3, note: None }), to_value(VersionRef { ts: 2, hash: 7, size: 5, note: Some("Testo scartato".into()) })],
+        "VersionRef": [to_value(VersionRef { ts: 1, hash: u64::MAX, size: 3, note: None, parent: None, delta: None }), to_value(VersionRef { ts: 2, hash: 7, size: 5, note: Some("Testo scartato".into()), parent: Some(1), delta: Some(WordDelta { add: 12, del: 4 }) })],
         // La riga di una risposta: quella "nuda" (una selezione senza
         // pertinenza) e quella piena, perché i campi opzionali sono **omessi**
         // dalla serializzazione e il mirror TS deve reggere entrambe le forme.

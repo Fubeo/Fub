@@ -525,7 +525,7 @@ fn tree_asking(host: &dyn ReadApi, asked: Option<u64>) -> Result<UiNode, PluginE
         .filter(|ts| versions.iter().any(|v| v.ts == *ts));
     // La versione attuale è l'ultima fotografia del disco, non l'ultima
     // versione: un testo conservato più recente non è mai stato la nota.
-    let on_disk = entry.latest_on_disk().map(|v| v.ts);
+    let on_disk = entry.head_ref().map(|v| v.ts);
     let mut children = vec![UiNode::text(Text::message(
         COUNT,
         vec![Arg::int("count", versions.len() as i64)],
