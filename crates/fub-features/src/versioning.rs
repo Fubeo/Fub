@@ -280,9 +280,9 @@ use persist::{
 use store::BAND_DAILY;
 use store::MS_MINUTE;
 use store::{
-    checked_note, normalize_doc, Claim, DocVersions, Entry, Index, IndexToWrite, Inner, Meta, Plan,
-    PlanDocs, Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE, MS_DAY, MS_HOUR,
-    SCHEMA_VERSION,
+    checked_note, compute_delta, normalize_doc, Claim, DocVersions, Entry, Index, IndexToWrite,
+    Inner, Meta, Plan, PlanDocs, Retention, BAND_ALL, BAND_HOURLY, INDEX_FILE, METADATA_FILE,
+    MS_DAY, MS_HOUR, SCHEMA_VERSION,
 };
 pub use store::{
     settings, VersionRef, VersionStore, WordDelta, MAX_VERSION_BYTES, VERSIONING_INTERVAL_KEY,

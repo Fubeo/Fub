@@ -101,11 +101,44 @@ impl Retention {
 /// oltre la quale nemmeno il client tiene intera in memoria una risorsa.
 pub const MAX_VERSION_BYTES: u64 = 64 * 1024 * 1024;
 
+/// Oltre 4 MiB non si calcola il bilancio delle parole (`WordDelta`).
+pub(super) const DELTA_MAX_BYTES: usize = 4 * 1024 * 1024;
+
 /// Differenza di parole rispetto al genitore (`piano/cronologia-albero`, T1/T3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WordDelta {
     pub add: u32,
     pub del: u32,
+}
+
+/// Calcola il bilancio di parole fra il blob del genitore (se c'è) e `new_bytes`.
+///
+/// Rende `None` se uno dei due supera [`DELTA_MAX_BYTES`], se non è UTF-8 o se
+/// il blob del genitore non si legge. Per una radice (`parent == None`), `add`
+/// sono tutte le parole di `new_bytes` e `del` è 0.
+pub(super) fn compute_delta(
+    dir: &str,
+    id: &DocId,
+    parent: Option<u64>,
+    new_bytes: &[u8],
+    host: &dyn fub_abi::traits::DataRead,
+) -> Option<WordDelta> {
+    if new_bytes.len() > DELTA_MAX_BYTES {
+        return None;
+    }
+    let new_text = std::str::from_utf8(new_bytes).ok()?;
+    let Some(parent_ts) = parent else {
+        let add = crate::words::count_words(new_text).min(u32::MAX as usize) as u32;
+        return Some(WordDelta { add, del: 0 });
+    };
+    let parent_path = blob(dir, &snapshot_name(parent_ts, id.as_str()));
+    let parent_bytes = host.data_read(&parent_path).ok()??;
+    if parent_bytes.len() > DELTA_MAX_BYTES {
+        return None;
+    }
+    let parent_text = std::str::from_utf8(&parent_bytes).ok()?;
+    let (add, del) = crate::words::word_delta(parent_text, new_text);
+    Some(WordDelta { add, del })
 }
 
 /// Una versione salvata.
@@ -607,13 +640,14 @@ impl VersionStore {
         let ts = inner.free_ts(id, host);
         host.data_write(&blob(&dir_doc, &snapshot_name(ts, id.as_str())), source)?;
 
+        let delta = compute_delta(&dir_doc, id, head_ts, source, host);
         let version = VersionRef {
             ts,
             hash,
             size,
             note: None,
             parent: head_ts,
-            delta: None,
+            delta,
         };
         let mut doc = inner.docs.get(id.as_str()).cloned().unwrap_or_default();
         doc.dir = dir_doc;
@@ -700,13 +734,14 @@ impl VersionStore {
 
         let mut doc = inner.docs.get(id.as_str()).cloned().unwrap_or_default();
         let parent = doc.head_ref().map(|v| v.ts);
+        let delta = compute_delta(&dir_doc, id, parent, source, host);
         let version = VersionRef {
             ts,
             hash: Fnv1a::hash(source),
             size: source.len() as u64,
             note: Some(note),
             parent,
-            delta: None,
+            delta,
         };
         doc.dir = dir_doc.clone();
         doc.versions.push(version.clone());

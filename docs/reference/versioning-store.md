@@ -33,11 +33,18 @@ indice scritto prima, e alla prima apertura il versioning copia nel `meta.json`
 di ogni cartella le impronte che l'indice ricorda — quelle della scrittura —
 poi riscrive l'indice con `registered: true`. Si fa una volta sola e solo da un
 indice che c'è: un indice ricostruito dai byte non registra le impronte che ha
-appena ricalcolato. Il primo salvataggio le registra comunque. Ogni nuova versione
-pota le altre per fasce: sotto le 24 ore tutte, o una per `versioning.interval`
-minuti; una per ora fino a 7 giorni, una per giorno fino a `versioning.retention`
-giorni (90 di serie, 0 nessun limite). Oltre resta solo la più recente. Le due
-impostazioni non sono `program_writable`: abbassarle cancella versioni. Ogni `VersionRef` nell'indice e nel `meta.json` registra la dimensione in byte,
+appena ricalcolato. Il primo salvataggio le registra comunque. Ogni nuova versione pota le altre per fasce: sotto le 24 ore tutte, o una per
+`versioning.interval` minuti; una per ora fino a 7 giorni, una per giorno fino
+a `versioning.retention` giorni (90 di serie, 0 nessun limite). La testa
+corrente e i testi conservati (`version.keep`) non si potano mai e non occupano
+posto nelle fasce; le punte dei rami (versioni senza figli, testa esclusa) non
+si diradano nelle fasce ma rispettano l'orizzonte `versioning.retention`. I
+figli di una versione potata risalgono all'antenato più vicino rimasto (o
+diventano radici) e ricalcolano il proprio `delta` dai blob prima di scrivere
+il piano. Il bilancio parole `delta` (`{ add, del }`) si calcola alla nascita
+su testi UTF-8 fino a 4 MiB (`DELTA_MAX_BYTES`); oltre, o per file binari o
+genitori illeggibili, resta assente. Le due impostazioni non sono
+`program_writable`: abbassarle cancella versioni. Ogni `VersionRef` nell'indice e nel `meta.json` registra la dimensione in byte,
 l'impronta FNV-1a del contenuto e, dallo schema 2, i campi facoltativi `parent`
 (istante `ts` della versione da cui nasce, assente sulla radice) e `delta`
 (`{ add, del }`: parole aggiunte e tolte rispetto al genitore, assente per

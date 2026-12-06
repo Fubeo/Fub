@@ -174,7 +174,7 @@ fn a_kept_text_is_never_pruned() {
 
     let listed = store.list(&id("a.md"));
     assert!(
-        listed.contains(&kept),
+        listed.iter().any(|v| v.ts == kept.ts && v.hash == kept.hash && v.note == kept.note),
         "il testo conservato resta: {listed:?}"
     );
     assert_eq!(store.read(&id("a.md"), kept.ts, &host).unwrap(), "scartato");

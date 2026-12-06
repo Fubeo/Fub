@@ -357,9 +357,10 @@ pub(super) fn write_index(
 pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Vec<String> {
     let now = host.now_unix_millis();
     let policy = Retention::read(host);
+    let head_ts = doc.head_ref().map(|v| v.ts);
+    let has_children: HashSet<u64> = doc.versions.iter().filter_map(|v| v.parent).collect();
     let mut kept: Vec<VersionRef> = Vec::with_capacity(doc.versions.len());
     let mut fasce_seen: Vec<(u8, u64)> = Vec::new();
-    let mut disk_seen = false;
     // Dalla più recente: dentro ogni fascia vince la più recente.
     for v in doc.versions.iter().rev() {
         // Un testo conservato a mano (`VersionStore::keep`) non si pota mai,
@@ -370,16 +371,23 @@ pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Ve
             kept.push(v.clone());
             continue;
         }
+        // La testa corrente non si pota mai (anche oltre l'orizzonte) e non
+        // occupa il posto di nessuna fascia.
+        if Some(v.ts) == head_ts {
+            kept.push(v.clone());
+            continue;
+        }
         let eta = now.saturating_sub(v.ts);
-        // La più recente fotografia del disco non si pota mai: è la versione
-        // che rappresenta lo stato attuale della nota, anche se la nota è
-        // ferma da un anno.
-        let key = if !disk_seen {
-            disk_seen = true;
-            None
-        } else if policy.horizon.is_some_and(|horizon| eta >= horizon) {
-            continue; // oltre l'orizzonte: non si conserva
-        } else if eta < BAND_ALL {
+        if policy.horizon.is_some_and(|horizon| eta >= horizon) {
+            continue; // oltre l'orizzonte: non si conserva (punte dei rami comprese, D1)
+        }
+        // Una punta di ramo (nessun figlio, testa esclusa) non si dirada nelle
+        // fasce e non occupa posto; sparisce solo oltre l'orizzonte.
+        if !has_children.contains(&v.ts) {
+            kept.push(v.clone());
+            continue;
+        }
+        let key = if eta < BAND_ALL {
             (policy.interval > 0).then(|| (0, v.ts / policy.interval))
         } else if eta < BAND_HOURLY {
             Some((1, v.ts / MS_HOUR))
@@ -400,6 +408,27 @@ pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Ve
     }
 
     let kept_timestamps: HashSet<u64> = kept.iter().map(|t| t.ts).collect();
+    let old_parents: BTreeMap<u64, Option<u64>> =
+        doc.versions.iter().map(|v| (v.ts, v.parent)).collect();
+    for v in &mut kept {
+        let mut cur = v.parent;
+        while let Some(p) = cur {
+            if kept_timestamps.contains(&p) {
+                break;
+            }
+            cur = old_parents.get(&p).copied().flatten().filter(|&anc| anc < p);
+        }
+        if cur != v.parent {
+            v.parent = cur;
+            let v_path = blob(&doc.dir, &snapshot_name(v.ts, id.as_str()));
+            v.delta = host
+                .data_read(&v_path)
+                .ok()
+                .flatten()
+                .and_then(|bytes| compute_delta(&doc.dir, id, cur, &bytes, host));
+        }
+    }
+
     let advanced: Vec<String> = doc
         .versions
         .iter()
