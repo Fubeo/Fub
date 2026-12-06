@@ -10,6 +10,12 @@ import { EN_ESPLORA } from "./catalog-en-esplora";
 import { EN_TELEFONO } from "./catalog-en-telefono";
 import { EN_LAVAGNA } from "./catalog-en-lavagna";
 import { EN_MENU } from "./catalog-en-menu";
+import { EN_IMPOSTAZIONI } from "./catalog-en-impostazioni";
+import { EN_IMPOSTAZIONI_CAMPI } from "./catalog-en-impostazioni-campi";
+import { EN_IMPOSTAZIONI_PAGINE } from "./catalog-en-impostazioni-pagine";
+import { EN_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-en-impostazioni-anteprima";
+import { EN_IMPOSTAZIONI_TEMI } from "./catalog-en-impostazioni-temi";
+import { EN_SCORCIATOIE } from "./catalog-en-scorciatoie";
 import { EN_TIPI } from "./catalog-en-tipi";
 
 /// L'inglese. Il tipo è ciò che lo tiene completo: togliere una riga qui è un
@@ -20,5 +26,11 @@ export const EN: Record<Key, string> = {
   ...EN_TELEFONO,
   ...EN_LAVAGNA,
   ...EN_MENU,
+  ...EN_IMPOSTAZIONI,
+  ...EN_IMPOSTAZIONI_CAMPI,
+  ...EN_IMPOSTAZIONI_PAGINE,
+  ...EN_IMPOSTAZIONI_ANTEPRIMA,
+  ...EN_IMPOSTAZIONI_TEMI,
+  ...EN_SCORCIATOIE,
   ...EN_TIPI,
 };
