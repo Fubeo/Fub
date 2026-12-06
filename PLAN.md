@@ -342,7 +342,7 @@ Dal prototipo: `margin.js` 13–75 e 399–409; Sim. 11026–11053.
 Casi limite: un valore salvato di un'altra versione (`v: 2`) o rotto → predefinito; un gruppo nuovo aggiunto più tardi a `DEFAULT_TABS` (arriva a chi ha già un valore salvato); una scheda con tutti i riquadri di view che non ci sono (`shownBoxes` vuoto: T7 mostra «Questa scheda è vuota»); `withoutTab` sull'ultima scheda del gruppo (rifiutato); `boxToTab` verso un altro gruppo (rifiutato); un `.excalidraw.md` (è `ex`, non `nota`); un file senza estensione (`null`); le Risorse del disegno senza il Completo (`draw.resources` non è fra le disponibili: `shownBoxes` di s1 dà Livelli, Design e Cronologia, e il riquadro resta nel modello).
 Fatto quando: `npx vitest run src/ui/margin/model.test.ts` è verde con una prova per ogni regola qui sopra (un solo `fill` per scheda; il `fill` che arriva diventa 220; l'ultima scheda di un gruppo non si toglie; `parseLayout` di `null`, di `{v:2}` e di un valore con due `fill`; `.excalidraw.md` → `ex`; `allowedIn` di una view del Vault in una scheda `nota` → `false`; un gruppo nuovo in `DEFAULT_TABS` arriva in un valore salvato senza quel gruppo; s1 contiene `draw.resources` fra `draw.design` e `draw.history`, e `shownBoxes` lo salta quando non è disponibile); `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (`23c5b8b1e`)
 
 ## T5 · La Scrivania a due colonne, dall'host
 
@@ -376,7 +376,7 @@ Dal prototipo: `desk.js` 13–26.
 Casi limite: tutte e due le colonne vuote (il ripiego `desk-empty` come oggi, e `cols: [[], []]`); una colonna vuota e l'altra piena (si può posare nella vuota: `drop[c]` ha un posto); `desk.move` con `col` 2 o negativo (errore `BadArgs`, niente scritto); `desk.show` di un riquadro già in vista (niente); `desk.tiles` con soli `"|"`; il primo giorno della settimana che non è lunedì (`week` resta la settimana ISO).
 Fatto quando: `cargo nextest run -p fub-features` verde coi test nuovi, che falliscono senza il task; `cargo check -p fub-features --no-default-features --features dashboard` compila senza avvisi; `wc -l` di ogni file toccato sotto 1500; un vault con `desk.tiles = ["month", "pinned"]` (senza separatore) mostra `pinned` a sinistra e `month` a destra senza riscrivere il valore finché nessuno sposta niente (un test lo fissa).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T6 · Il calendario della cornice nel client
 
