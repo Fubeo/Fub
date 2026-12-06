@@ -508,6 +508,7 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
     );
   }
   await page.waitForSelector(".pane.focus .grid-ribbon .grid-ribbon-panel:not([hidden])");
+  await page.waitForFunction(() => !document.querySelector(".pane[data-lev]"));
   const sheet = await page.evaluate(() => document.querySelector(".pane.focus .pane-editor")?.getBoundingClientRect().width ?? 0);
   const expected = width === "full" ? 1248 : width;
   if (typeof expected === "number" && Math.round(sheet) !== expected) throw new Error(`il foglio è largo ${sheet} px, non ${expected}`);

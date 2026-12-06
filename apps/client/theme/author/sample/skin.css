@@ -36591,7 +36591,7 @@ footer.pane-status .status-focus-exit:hover {
    righe 1322 e 1324), la figura cambia colore (`.m-t .ti`, riga 1323). */
 .context-menu .menu-items .menu-label,
 .context-menu .menu-items .menu-icon {
-  transition: transform 0.12s, color 0.12s;
+  transition: transform 0.12s;
 }
 .context-menu .menu-items [role^="menuitem"]:active .menu-label {
   transform: translateX(1px);
