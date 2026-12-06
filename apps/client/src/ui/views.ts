@@ -63,10 +63,13 @@ import { pageName } from "../rules/mirrored";
 import { embeddedViewsDiscovered, setEmbeddedViewHost } from "./embedded-views";
 import { dropOffersChanged, offerDropTargets, type SurfaceDropDocument, type SurfaceDropOffer, type SurfaceRect } from "../editors/core/registry";
 import { registerDeskRenderer } from "./desk";
+import { registerCalendarRenderer } from "./calendar";
 
 // I riquadri della Scrivania si trascinano e si spostano da tastiera: la riga
 // di comandi che la view dichiara (`fub:desk-tile`) la disegna `ui/desk.ts`.
 registerDeskRenderer();
+// Il calendario della cornice (`fub:calendar`) lo disegna `ui/calendar.ts`.
+registerCalendarRenderer();
 
 const viewsLeftEl = $("#views-left");
 const viewsRightEl = $("#views-right");

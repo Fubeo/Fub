@@ -100,6 +100,7 @@
 - Come sono fatti i file delle app Craft (disegni, immagini, foto)? → [product/craft-files.md](../product/craft-files.md)
 - Che cosa mostra una scheda della lavagna, come ci si scrive e dove vanno i file portati dentro? → [product/lavagna.md](../product/lavagna.md)
 - Come si cercano informazioni e si seguono link e grafo nel vault? → [product/search-links-and-graph.md](../product/search-links-and-graph.md)
+- Come funzionano il calendario di foglietti, le note del giorno e l'agenda? → [product/calendar.md](../product/calendar.md)
 - Come si porta dentro e fuori dal vault (import/export)? → [product/import-and-export.md](../product/import-and-export.md)
 - Come si creano un documento Word o una cartella Excel dal vault? → [product/new-documents.md](../product/new-documents.md)
 - Come cresce Fub senza modificare il kernel (plugin ed estensioni)? → [product/plugins-and-extensions.md](../product/plugins-and-extensions.md)

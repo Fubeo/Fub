@@ -2887,6 +2887,18 @@
     "more",
     "to",
     "box",
+    "cal",
+    "cal-head",
+    "cal-title",
+    "cal-now",
+    "cal-grid",
+    "cal-row",
+    "cal-dow",
+    "cal-wk",
+    "cal-day",
+    "cal-notice",
+    "ln",
+    "tk",
     "cm-cursorLayer",
     "sheet-ghost",
     "pane-body",
@@ -5625,6 +5637,18 @@
     "more": "cornice",
     "to": "cornice",
     "box": "cornice",
+    "cal": "cornice",
+    "cal-head": "cornice",
+    "cal-title": "cornice",
+    "cal-now": "cornice",
+    "cal-grid": "cornice",
+    "cal-row": "cornice",
+    "cal-dow": "cornice",
+    "cal-wk": "cornice",
+    "cal-day": "cornice",
+    "cal-notice": "cornice",
+    "ln": "cornice",
+    "tk": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice",
     "pane-body": "cornice",
@@ -13102,6 +13126,28 @@
       ]
     },
     {
+      "name": "calendar",
+      "part": "calendario",
+      "hooks": [
+        "cal",
+        "cal-head",
+        "cal-title",
+        "cal-now",
+        "cal-grid",
+        "cal-row",
+        "cal-dow",
+        "cal-wk",
+        "cal-day",
+        "cal-notice",
+        "n",
+        "ln",
+        "tk"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "motion",
       "hooks": [
@@ -14578,10 +14624,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2736,
+    "hooks": 2748,
     "state_names": 7,
-    "assigned_states": 1282,
-    "components": 386,
+    "assigned_states": 1283,
+    "components": 387,
     "preference_tokens": 224
   }
 }

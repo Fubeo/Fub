@@ -1,0 +1,39 @@
+# Il calendario
+
+> **Per chi:** chi usa le note del giorno e i compiti con scadenza nel margine.
+> **Risultato:** capire come si legge il mese di foglietti, l'agenda del giorno
+> scelto e i compiti in arrivo.
+> **Fonte autorevole:** `crates/fub-features/src/calendar_grid.rs`,
+> `crates/fub-features/src/template/view.rs` e `apps/client/src/ui/calendar.ts`.
+
+## Il mese di foglietti
+
+La vista `calendar` del componente `fub.template` emette un nodo `fub:calendar`
+(con il suo albero di ripiego per le shell che non lo disegnano). Ogni giorno
+che ha una nota del giorno appare come un foglietto sulla scrivania, con
+l'angolo piegato e una, due o tre righe in base alla lunghezza del file (oltre
+500 e oltre 900 byte). Oggi porta l'anello con lo spiraglio; il giorno aperto
+nel foglio a fuoco è in grassetto; i giorni con compiti mostrano la casella
+(rossa se in ritardo, ambra se aperta, grigia se tutti i compiti letti sono
+fatti).
+
+Le settimane cominciano dal primo giorno del locale dell'utente e mostrano il
+numero ISO a sinistra.
+
+## L'agenda e i tasti
+
+Sotto la griglia compare ciò che riguarda il giorno scelto: la sua nota del
+giorno (o la riga per crearla), i compiti di quel giorno (spuntabili sul posto
+via `calendar.toggle`) e i primi tre compiti aperti **In arrivo**.
+
+Dalla tastiera, sulla griglia: frecce (±1 e ±7 giorni), `PageUp` / `PageDown`
+(mese precedente e successivo), `Home` / `End` (inizio e fine settimana). Un
+clic su un giorno fuori dal mese sposta anche il mese.
+
+## Limiti
+
+- I compiti provengono dall'indice (`TaskDue`, tetto di 200 note per il mese e
+  20 per «In arrivo»); con l'indice spento il calendario lo dice e mostra
+  comunque le note del giorno.
+- Una nota che nella griglia ha **solo** compiti già fatti non viene trovata da
+  `TaskDue`, che cerca solo note con almeno un compito aperto.
