@@ -67,7 +67,14 @@ async function montaNelFoglio(page, larghezza) {
 
 async function stringiIlFoglio(page, larghezza) {
   await page.evaluate((l) => {
-    document.querySelector(".pane.focus").style.flex = `0 0 ${l}px`;
+    const pane = document.querySelector(".pane.focus");
+    const parent = pane.parentElement;
+    if (parent && getComputedStyle(parent).flexDirection === "column") {
+      pane.style.width = `${l}px`;
+      pane.style.alignSelf = "flex-start";
+    } else {
+      pane.style.flex = `0 0 ${l}px`;
+    }
   }, larghezza);
   await page.waitForFunction(
     (l) => Math.round(document.querySelector(".pane.focus").getBoundingClientRect().width) === l,

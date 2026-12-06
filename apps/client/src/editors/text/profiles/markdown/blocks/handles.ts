@@ -33,7 +33,8 @@ import { addAbove, addBelow } from "./add";
 import type { MenuFrom } from "./menu-from";
 import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
-import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, pinnedFirst, sectionAt, siblingsOf } from "./move";
+import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
+import { isHiddenHeaderBlock, overPageHeader, pinnedHeadCount } from "./header-guard";
 import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
@@ -610,21 +611,18 @@ class HandlesView {
   /// Il blocco sotto il punto `(x, y)` della finestra.
   pointAt(x: number, y: number, target: EventTarget | null): void {
     if (this.drag || (target instanceof Node && this.root.contains(target))) return;
-    // La testata della pagina non è un blocco: sopra di lei (e sul
-    // frontmatter che copre) le maniglie non compaiono.
-    if (target instanceof Element && target.closest(".cm-fub-page")) {
-      if (this.hovered) {
-        this.hovered = null;
-        this.schedule();
-      }
+    if (overPageHeader(this.view, y, target)) {
+      if (this.hovered) { this.hovered = null; this.schedule(); }
       return;
     }
     const pos = this.view.posAtCoords({ x, y }, false);
     const blocks = this.view.state.field(blockModel).blocks;
     const found = innermostAt(blocks, pos);
-    const key = found >= 0 ? keyOf(blocks[found]!) : null;
+    const block = found >= 0 ? blocks[found] : undefined;
+    const key = block && !isHiddenHeaderBlock(this.view.state, block) ? keyOf(block) : null;
     if (key && this.hovered && key.from === this.hovered.from && key.depth === this.hovered.depth) return;
-    if (key) this.hovered = key;
+    if (!key && !this.hovered) return;
+    this.hovered = key;
     this.schedule();
   }
 
@@ -632,22 +630,21 @@ class HandlesView {
   current(): number {
     const state = this.view.state;
     if (state.readOnly) return -1;
-    // Una misura chiesta prima di spegnere i blocchi (`editor.blocks`) può
-    // arrivare dopo: senza il modello non c'è niente da servire.
     const model = state.field(blockModel, false);
     if (!model) return -1;
     const blocks = model.blocks;
+    const visible = (idx: number) => (idx >= 0 && !isHiddenHeaderBlock(state, blocks[idx]) ? idx : -1);
     for (const key of [this.pinned, this.hoverable ? this.hovered : null]) {
-      const index = indexOf(blocks, key);
+      const index = visible(indexOf(blocks, key));
       if (index >= 0) return index;
     }
     if (!this.view.hasFocus) return -1;
     const value = state.field(blockSelection, false);
     if (value) {
       const run = runOfSelection(blocks, value);
-      if (run) return run.head;
+      if (run) return visible(run.head);
     }
-    return cursorBlock(state, blocks);
+    return visible(cursorBlock(state, blocks));
   }
 
   schedule(): void {
@@ -1102,8 +1099,8 @@ class HandlesView {
       const t = top(i);
       return [{ top: t - (k > b ? height + gap : 0), height: Math.max(0, bottom(i) - t) }];
     });
-    const pinned = pinnedFirst(blocks, sibs);
-    return { neighbours, origin: a, top: runTop, height, gap, floor: pinned ? 1 : 0, ...(pinned && a === 0 ? { fixed: true } : {}) };
+    const pinned = pinnedHeadCount(this.view.state, blocks, sibs);
+    return { neighbours, origin: a, top: runTop, height, gap, floor: pinned, ...(a < pinned ? { fixed: true } : {}) };
   }
 
   /// Da coordinate del documento a quelle dello scorrimento.
@@ -1144,7 +1141,7 @@ class HandlesView {
     const state = view.state;
     const blocks = state.field(blockModel).blocks;
     const index = indexOf(blocks, drag.key);
-    if (index < 0) return;
+    if (index < 0 || isHiddenHeaderBlock(state, blocks[index])) return;
     const run = runFor(state, blocks, index);
     const span = { from: blocks[run.first]!.from, to: blocks[run.last]!.to };
     const rows = Array.from(view.contentDOM.children).filter((child): child is HTMLElement =>

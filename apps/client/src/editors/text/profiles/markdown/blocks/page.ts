@@ -24,6 +24,7 @@ import {
   type PropertyBlock,
 } from "../properties";
 import { blocksOptions, type BlocksOptions } from "./handles";
+import { headerHiddenUntil } from "./header-guard";
 import { withLineBreaks } from "../../../line-breaks";
 import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
 import { fitPageTitle, pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
@@ -678,7 +679,10 @@ const titleFold = StateField.define<TitleFold>({
     }
     return computeFold(state);
   },
-  provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
+  provide: (field) => [
+    EditorView.decorations.from(field, (value) => value.decorations),
+    headerHiddenUntil.from(field, (value) => (value.heading && !value.revealed ? value.heading.hideTo : -1)),
+  ],
 });
 
 /// Backspace all'inizio della prima riga sotto l'H1 ripiegato non la unisce

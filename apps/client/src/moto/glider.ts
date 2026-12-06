@@ -67,6 +67,9 @@ export function createGlider(
   let active = false;
   let disposed = false;
   let currentTarget: HTMLElement | null = null;
+  let pendingTarget: HTMLElement | null = null;
+  let lastTrackW = -1;
+  let lastTrackH = -1;
   let painting = false;
   let targetW = 0;
   let targetH = 0;
@@ -86,9 +89,10 @@ export function createGlider(
   const w = springValue({ spring, initial: 0, onUpdate: paint, lifetime: life });
   const h = springValue({ spring, initial: 0, onUpdate: paint, lifetime: life });
 
-  const hide = (): void => {
+  const hide = (clearPending = true): void => {
     active = false;
     currentTarget = null;
+    if (clearPending) pendingTarget = null;
     x.stop();
     y.stop();
     w.stop();
@@ -98,8 +102,13 @@ export function createGlider(
 
   const to = (target: HTMLElement | null, callOptions?: { instant?: boolean }): void => {
     if (disposed) return;
-    if (!target || !track.isConnected || isHidden(target)) {
-      hide();
+    if (!target) {
+      hide(true);
+      return;
+    }
+    pendingTarget = target;
+    if (!track.isConnected || isHidden(target)) {
+      hide(false);
       return;
     }
     // Misura una sola volta per spostamento: nessun `onUpdate` legge il layout.
@@ -125,7 +134,7 @@ export function createGlider(
       const tr = track.getBoundingClientRect();
       const r = target.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) {
-        hide();
+        hide(false);
         return;
       }
       tx = r.left - tr.left + track.scrollLeft - baseLeft;
@@ -135,6 +144,10 @@ export function createGlider(
     }
 
     currentTarget = target;
+    if (track.offsetWidth > 0 || track.offsetHeight > 0) {
+      lastTrackW = track.offsetWidth;
+      lastTrackH = track.offsetHeight;
+    }
     targetW = tw;
     targetH = th;
     glide.style.transformOrigin = "0 0";
@@ -165,12 +178,28 @@ export function createGlider(
       if (active && currentTarget) to(currentTarget, { instant: true });
     });
   }
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver((entries) => {
+      if (disposed || !pendingTarget) return;
+      const rect = entries[0]?.contentRect;
+      const rw = rect ? rect.width : track.offsetWidth;
+      const rh = rect ? rect.height : track.offsetHeight;
+      if (rw === 0 && rh === 0) return;
+      const resized = lastTrackW >= 0 && (Math.abs(rw - lastTrackW) > 0.5 || Math.abs(rh - lastTrackH) > 0.5);
+      lastTrackW = rw;
+      lastTrackH = rh;
+      if (!active || resized) to(pendingTarget, { instant: true });
+    });
+    observer.observe(track);
+    life.add(() => observer.disconnect());
+  }
 
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     active = false;
     currentTarget = null;
+    pendingTarget = null;
     life.close();
   };
 

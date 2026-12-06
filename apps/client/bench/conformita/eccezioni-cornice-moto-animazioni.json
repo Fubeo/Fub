@@ -8,13 +8,6 @@
   },
   {
     "pezzo": "moto.levitazione.foglio",
-    "proprieta": "campioni.geometria.x",
-    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
-    "motivo": "Lo stesso scarto orizzontale proporzionale alla larghezza del foglio (vedi da.geometria.x): al t = 30 ms il campione normalizzato cade fuori dalla fascia del prototipo.",
-    "riferimento": "piano/cornice-finestra T14"
-  },
-  {
-    "pezzo": "moto.levitazione.foglio",
     "proprieta": "durata.geometria",
     "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
     "motivo": "Il motore dell'app (`src/moto` SPRINGS.snap, stiffness 560 damping 38) si ferma a ~352–360 ms invece dei 383,3 ms campionati dal simulatore con soglia di quiete fissa a 60 Hz.",

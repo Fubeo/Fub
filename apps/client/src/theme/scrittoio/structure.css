@@ -888,7 +888,11 @@ body {
   --reach-b: 20px;
 }
 
-#app[data-status-off] #panes {
+/* Sul computer la riga di stato (`footer.pane-status`) sta già dentro `#panes`,
+   che tocca il bordo inferiore della finestra: niente fascia in basso, o
+   `#app` diventerebbe scorrevole di 20 px da programma. */
+#app[data-status-off] #panes,
+#app #panes:has(> footer.pane-status) {
   --reach-b: 0px;
 }
 

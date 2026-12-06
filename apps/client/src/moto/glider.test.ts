@@ -129,4 +129,33 @@ describe("createGlider", () => {
     expect(glide.style.width).toBe("100px");
     life.close();
   });
+
+  it("se il binario nasce nascosto, si posa appena ResizeObserver lo vede visibile", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const { life, track, glide, a } = setup();
+    const callbacks: ResizeObserverCallback[] = [];
+    const RealRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { callbacks.push(cb); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      track.hidden = true;
+      const glider = createGlider(track, glide, { lifetime: life });
+      glider.to(a, { instant: true });
+      expect(glide.style.opacity).toBe("0");
+
+      track.hidden = false;
+      for (const cb of callbacks) cb([{ contentRect: { width: 200, height: 32 } } as ResizeObserverEntry], {} as ResizeObserver);
+      expect(glide.style.opacity).toBe("1");
+      expect(glide.style.transform).toBe("translate(4px, 2px)");
+      expect(glide.style.width).toBe("60px");
+      life.close();
+    } finally {
+      globalThis.ResizeObserver = RealRO;
+    }
+  });
 });
