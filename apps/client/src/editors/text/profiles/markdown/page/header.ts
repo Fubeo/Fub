@@ -645,6 +645,8 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     else delete title.dataset.pointer;
   });
   life.listen(title, "blur", () => { delete title.dataset.pointer; });
+  // Il titolo della nota non si trascina come testo o blocco.
+  life.listen(title, "dragstart", (event) => { event.preventDefault(); });
   // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
   // e il file tiene il suo nome.
   const writeTitle = (name: string): void => {
