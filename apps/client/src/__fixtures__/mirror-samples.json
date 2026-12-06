@@ -2962,7 +2962,9 @@
     {
       "stroke": "#000000",
       "width": 4.0,
-      "fill": "#ffffff"
+      "fill": "#ffffff",
+      "fill_opacity": 0.14,
+      "stroke_opacity": 1.0
     }
   ],
   "DrawingFrame": [
@@ -3097,7 +3099,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3168,7 +3172,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3239,7 +3245,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3310,7 +3318,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3381,7 +3391,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": "Testo",
       "frame": null,
@@ -3456,7 +3468,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
