@@ -34,7 +34,7 @@
 1853 apps/client/src/kit/ribbon/ribbon.ts
 1640 apps/client/src/panels/document.test.ts
 1686 apps/client/src/panels/settings.ts
-2427 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
+2423 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2276 apps/client/src/state/document-session.ts
 1749 apps/client/src/tabella/frame/frame.ts
 1986 apps/client/src/theme/scrittoio/skin/draw.css

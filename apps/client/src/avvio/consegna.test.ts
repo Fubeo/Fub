@@ -270,16 +270,15 @@ describe("il passaggio", () => {
     expect(marchio?.[1]).toMatchObject({ to: { scale: 0.94 }, spring: "snap" });
 
     const regioni = animata.mock.calls.filter(([el]) => !strato()!.contains(el));
-    expect(regioni.map(([el]) => (el as Element).id)).toEqual(["topbar", "rail", "panes", "status-band"]);
-    expect(regioni.map(([, spec]) => spec?.spring)).toEqual(["elastic", "elastic", "elastic", "elastic"]);
+    expect(regioni.map(([el]) => (el as Element).id)).toEqual(["topbar", "rail", "panes"]);
+    expect(regioni.map(([, spec]) => spec?.spring)).toEqual(["elastic", "elastic", "elastic"]);
     expect(regioni.map(([, spec]) => spec?.from)).toEqual([
       { opacity: 0, y: -8 },
       { opacity: 0, x: -8 },
       { opacity: 0, y: 16, scale: 0.98 },
-      { opacity: 0, y: 8 },
     ]);
     const ritardi = motore.plays.filter((corsa) => !strato()!.contains(corsa.el)).map((corsa) => corsa.timing.delay);
-    expect(ritardi).toEqual([0, 30, 60, 90]);
+    expect(ritardi).toEqual([0, 30, 60]);
 
     // Alla fine dello strato la sua corsa del marchio si annulla; quelle
     // dell'app finiscono da sole e non lasciano niente.
@@ -293,7 +292,7 @@ describe("il passaggio", () => {
     nienteStrato();
     expect(activeMotions()).toBe(0);
     expect(motore.plays.every((corsa) => corsa.state !== "running")).toBe(true);
-    for (const id of ["topbar", "rail", "panes", "status-band"]) {
+    for (const id of ["topbar", "rail", "panes"]) {
       expect(document.getElementById(id)!.getAttribute("style") ?? "").toBe("");
     }
   });

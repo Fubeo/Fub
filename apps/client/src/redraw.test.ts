@@ -151,14 +151,14 @@ describe("il prezzo di un ridisegno (§2.9)", () => {
     const sixThousand = treeElementCount();
     expect(twoThousand).toBe(sixThousand);
     // E il prezzo è quello della finestra, non un tetto qualunque: tre elementi
-    // per nota disegnata (`li`, la riga, il nome) più il contenitore e il
-    // pulsante che dicono cosa è rimasto fuori.
-    expect(twoThousand).toBe(LEVEL_PAGE.limit * 3 + 2);
+    // per nota disegnata (`li`, la riga, il nome) più i nodi fissi dell'albero
+    // (pastiglia `.sel-glide` + intestazione + contenitore e pulsante troncamento).
+    expect(twoThousand).toBe(LEVEL_PAGE.limit * 3 + 6);
   });
 
   it("un vault più piccolo della finestra si disegna intero, e senza dire niente", async () => {
     await start(vaultOf(30));
-    expect(treeElementCount()).toBe(30 * 3);
+    expect(treeElementCount()).toBe(30 * 3 + 4);
     expect(document.querySelectorAll("#file-list .tree-row.troncata")).toHaveLength(0);
   });
 

@@ -315,6 +315,13 @@ const collectHeapWindow = async (session) => {
 };
 
 async function closeGraph(page) {
+  // Sul computer (nuova cornice) la testata del riquadro ha `.ph-close`; sul telefono resta `.tab-close`.
+  const headClose = page.locator('.pane.focus .pane-head [data-act="pane-close"], .pane .pane-head [data-act="pane-close"]').first();
+  if (await headClose.isVisible().catch(() => false)) {
+    await headClose.click();
+    await page.waitForSelector("canvas.graph-main", { state: "detached" });
+    return;
+  }
   const tab = page.locator('.pane .tab.tab-view[aria-selected="true"]');
   if (!(await tab.count())) throw new Error("active Graph tab is absent");
   const tabId = await tab.getAttribute("id");

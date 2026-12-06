@@ -213,11 +213,14 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     count.dataset.act = "pills";
     count.setAttribute("aria-expanded", "false");
 
+    const tablist = document.createElement("span");
+    tablist.className = "sr-only ph-tablist";
+    tablist.setAttribute("role", "tablist");
+
     const tabs = document.createElement("div");
     tabs.className = "ph-tabs";
-    tabs.setAttribute("role", "tablist");
 
-    left.append(docBox, frameOf(r).standing.element, count, tabs);
+    left.append(docBox, frameOf(r).standing.element, count, tablist, tabs);
 
     const grab = document.createElement("span");
     grab.className = "grow ph-grab";
@@ -276,7 +279,6 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   const dirEl = bar.querySelector<HTMLElement>(".ph-dir")!;
   const nameEl = bar.querySelector<HTMLElement>(".ph-name")!;
   const countBtn = bar.querySelector<HTMLButtonElement>(".ph-count")!;
-  const tabsEl = bar.querySelector<HTMLElement>(".ph-tabs")!;
   const status = bar.querySelector<HTMLElement>(".pane-status-slot")!;
   const group = bar.querySelector<HTMLElement>(".segmented")!;
   const modeBtn = bar.querySelector<HTMLButtonElement>(".mode-btn")!;
@@ -341,7 +343,6 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   countBtn.textContent = String(count);
   countBtn.hidden = count <= 1;
   countBtn.setAttribute("aria-label", t("finestra.head.count_label", { count: String(count) }));
-  tabsEl.setAttribute("aria-label", t("finestra.head.tabs_label"));
 
   frameOf(r).standing.follow(tab?.k === "doc" ? r.surface?.standing ?? null : null);
 

@@ -59,6 +59,15 @@ beforeAll(async () => {
   document.body.innerHTML = BODY.replace(/<script[\s\S]*?<\/script>/gi, "");
   document.querySelector(".avvio")?.remove();
   for (const el of document.querySelectorAll("[inert]")) el.removeAttribute("inert");
+  if (!document.getElementById("views-status")) {
+    const footer = document.createElement("footer");
+    footer.className = "pane-status";
+    const host = document.createElement("span");
+    host.id = "views-status";
+    host.className = "status-words";
+    footer.append(host);
+    document.getElementById("panes")?.append(footer);
+  }
   ipc = await import("./fake-ipc");
   port.ipc = ipc;
   ({ emit } = await import("../src/state/store"));

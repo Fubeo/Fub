@@ -91,7 +91,7 @@
 .launcher-modes {
   flex: none;
   display: flex;
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
 }
 .launcher-modes > .kit-tab {

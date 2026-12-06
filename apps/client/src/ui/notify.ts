@@ -739,6 +739,7 @@ function applyBellRing(button: HTMLElement): void {
   if (bellRing.mode === "none") {
     ring?.remove();
     button.removeAttribute("data-at");
+    button.removeAttribute("aria-busy");
     return;
   }
   if (!ring) {
@@ -762,6 +763,8 @@ function applyBellRing(button: HTMLElement): void {
     button.prepend(ring);
   }
   button.dataset.at = bellRing.mode;
+  if (bellRing.mode === "ind") button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
   const bar = ring.querySelector<SVGCircleElement>(".at-bar");
   if (!bar) return;
   if (bellRing.mode === "det") {

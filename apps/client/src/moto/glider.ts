@@ -30,6 +30,31 @@ function isHidden(el: HTMLElement): boolean {
   return false;
 }
 
+function layoutRelativeTo(
+  track: HTMLElement,
+  target: HTMLElement,
+): { x: number; y: number; w: number; h: number } | null {
+  let x = 0;
+  let y = 0;
+  let cur: HTMLElement | null = target;
+  while (cur && cur !== track) {
+    x += cur.offsetLeft;
+    y += cur.offsetTop;
+    const parent = cur.offsetParent as HTMLElement | null;
+    if (!parent) return null;
+    if (parent !== track) {
+      x += parent.clientLeft;
+      y += parent.clientTop;
+    }
+    cur = parent;
+  }
+  if (cur !== track) return null;
+  const w = target.offsetWidth;
+  const h = target.offsetHeight;
+  if (w === 0 && h === 0) return null;
+  return { x, y, w, h };
+}
+
 export function createGlider(
   track: HTMLElement,
   glide: HTMLElement,
@@ -43,13 +68,16 @@ export function createGlider(
   let disposed = false;
   let currentTarget: HTMLElement | null = null;
   let painting = false;
+  let targetW = 0;
+  let targetH = 0;
 
   const paint = (): void => {
     if (painting || disposed) return;
     painting = true;
-    glide.style.transform = `translate(${x.get()}px, ${y.get()}px)`;
-    glide.style.width = `${w.get()}px`;
-    glide.style.height = `${h.get()}px`;
+    const sx = targetW > 0 ? w.get() / targetW : 1;
+    const sy = targetH > 0 ? h.get() / targetH : 1;
+    const scale = Math.abs(sx - 1) > 0.001 || Math.abs(sy - 1) > 0.001 ? ` scale(${sx}, ${sy})` : "";
+    glide.style.transform = `translate(${x.get()}px, ${y.get()}px)${scale}`;
     painting = false;
   };
 
@@ -75,22 +103,43 @@ export function createGlider(
       return;
     }
     // Misura una sola volta per spostamento: nessun `onUpdate` legge il layout.
-    const tr = track.getBoundingClientRect();
-    const r = target.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) {
-      hide();
-      return;
-    }
+    // Preferisce le coordinate di layout (`offsetLeft`/`offsetTop`) rispetto al
+    // binario, così una FLIP in corso sul bersaglio non lascia la pastiglia sul
+    // rettangolo di passaggio; ripiega su `getBoundingClientRect` dove
+    // `offsetParent` non raggiunge il binario (es. test senza layout).
     const view = glide.ownerDocument.defaultView;
     const cs = view && typeof view.getComputedStyle === "function" ? view.getComputedStyle(glide) : null;
     const baseLeft = cs ? parseFloat(cs.left) || 0 : 0;
     const baseTop = cs ? parseFloat(cs.top) || 0 : 0;
-    const tx = r.left - tr.left + track.scrollLeft - baseLeft;
-    const ty = r.top - tr.top + track.scrollTop - baseTop;
-    const tw = r.width;
-    const th = r.height;
+    const laid = layoutRelativeTo(track, target);
+    let tx: number;
+    let ty: number;
+    let tw: number;
+    let th: number;
+    if (laid) {
+      tx = laid.x - baseLeft;
+      ty = laid.y - baseTop;
+      tw = laid.w;
+      th = laid.h;
+    } else {
+      const tr = track.getBoundingClientRect();
+      const r = target.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) {
+        hide();
+        return;
+      }
+      tx = r.left - tr.left + track.scrollLeft - baseLeft;
+      ty = r.top - tr.top + track.scrollTop - baseTop;
+      tw = r.width;
+      th = r.height;
+    }
 
     currentTarget = target;
+    targetW = tw;
+    targetH = th;
+    glide.style.transformOrigin = "0 0";
+    if (glide.style.width !== `${tw}px`) glide.style.width = `${tw}px`;
+    if (glide.style.height !== `${th}px`) glide.style.height = `${th}px`;
     const snap = !active || callOptions?.instant === true || motionLevel() === "reduced" || motionDriver().instant;
     active = true;
     glide.style.opacity = "1";

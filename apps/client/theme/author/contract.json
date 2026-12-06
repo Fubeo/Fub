@@ -500,6 +500,7 @@
     "search-replace-docs",
     "search-replace-actions",
     "search-replace-apply",
+    "panes",
     "pane",
     "focus",
     "pane-editor",
@@ -3225,6 +3226,7 @@
     "search-replace-docs": "cornice",
     "search-replace-actions": "cornice",
     "search-replace-apply": "cornice",
+    "panes": "cornice",
     "pane": "cornice",
     "focus": "cornice",
     "pane-editor": "cornice",
@@ -6888,6 +6890,7 @@
       "name": "sheet",
       "part": "sheets",
       "hooks": [
+        "panes",
         "pane",
         "focus",
         "pane-editor",
@@ -7178,7 +7181,6 @@
       "name": "pane-head",
       "part": "pane-head",
       "hooks": [
-        "app",
         "pane",
         "pane-head",
         "ph-l",
@@ -14528,7 +14530,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2723,
+    "hooks": 2724,
     "state_names": 7,
     "assigned_states": 1281,
     "components": 385,

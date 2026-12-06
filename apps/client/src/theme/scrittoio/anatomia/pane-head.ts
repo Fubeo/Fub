@@ -9,7 +9,6 @@ export const PANE_HEAD: PartAnatomy = {
       name: "pane-head",
       states: [S("rest"), S("focused")],
       hooks: [
-        "app",
         "pane",
         "pane-head",
         "ph-l",

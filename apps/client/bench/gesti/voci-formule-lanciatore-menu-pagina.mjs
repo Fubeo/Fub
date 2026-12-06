@@ -187,7 +187,7 @@ export const VOCI = [
   { n: "C19", titolo: "Tasto destro su una riga della Base", partenza: { scena: (p) => openBase(p), query: "base=1&tipi=1" }, gesto: (p, h) => h.clicSu(".pane.focus .base-table tbody tr td:nth-child(2)", { button: "right" }), leggi: vociDelMenu },
   { n: "C20", titolo: "Tasto destro sulla testata della Base", partenza: { scena: (p) => openBase(p), query: "base=1&tipi=1" }, gesto: (p, h) => h.clicSu(".pane.focus .base-table thead th:nth-child(2)", { button: "right" }), leggi: vociDelMenu },
   { n: "P1", titolo: "Menu ⋯ della pagina", partenza: NOTA, gesto: (p, h) => h.clicSu(".pane.focus [data-pane-menu]"), leggi: vociDelMenu },
-  { n: "M1", titolo: "Pulsante del modo", partenza: NOTA, gesto: (p, h) => h.clicSu("#status-mode"), leggi: vociDelMenu },
+  { n: "M1", titolo: "Pulsante del modo", partenza: NOTA, gesto: (p, h) => h.clicSu("#status-mode, footer.pane-status .status-mode"), leggi: vociDelMenu },
   { n: "M6", titolo: "Scrivere in Lettura", partenza: NOTA, gesto: async (p, h) => { await inLettura(p, h); await p.locator(".pane.focus :text('Un paragrafo') >> visible=true").first().click(); await h.scrivi("x"); } },
   {
     n: "M7", titolo: "«Modifica qui» in Lettura", partenza: NOTA,

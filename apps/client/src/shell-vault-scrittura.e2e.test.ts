@@ -923,9 +923,9 @@ describe("una sessione e le sue superfici", () => {
     });
   });
 
-  it("«Apri a lato» dal menu della riga apre la nota in un secondo riquadro", async () => {
+  it("«Apri accanto» dal menu della riga apre la nota in un secondo riquadro", async () => {
     await start(VAULT);
-    await contextMenu(row("Benvenuto"), "Apri a lato");
+    await contextMenu(row("Benvenuto"), "Apri accanto");
     await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
   });
 
