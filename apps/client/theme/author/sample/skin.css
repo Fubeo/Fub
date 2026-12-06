@@ -4041,6 +4041,7 @@ kbd,
 }
 .space-well {
   display: inline-flex;
+  position: relative;
   align-items: center;
   flex: 0 1 auto;
   gap: var(--space-1);
@@ -4050,7 +4051,19 @@ kbd,
   border-radius: var(--radius-control);
   background: var(--bg-hover);
 }
+.space-well > .thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--radius-chip);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+}
 .space-chip {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4091,13 +4104,20 @@ kbd,
 .space-chip-name {
   display: none;
 }
-/* Lo spazio acceso: un foglietto sollevato dal pozzetto, col suo nome. */
+/* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
+   col suo nome. */
 .space-chip[aria-pressed="true"] {
   padding: 0 var(--space-5) 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
   color: var(--text);
   font-weight: var(--weight-medium);
+}
+.space-chip[aria-pressed="true"]:hover,
+.space-chip[aria-pressed="true"]:active {
+  background: transparent;
+}
+.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;
@@ -4750,7 +4770,8 @@ kbd,
 /* Il fuoco da tastiera sta sul `treeitem`, che contiene anche il sottoalbero:
    l'anello attorno a lui cingerebbe l'intera cartella aperta. Lo porta la
    riga, dentro il suo bordo perché il cassetto taglia ciò che sporge. */
-[role="treeitem"]:focus-visible {
+[role="treeitem"]:focus-visible,
+.chevron:focus-visible {
   outline: none;
 }
 [role="treeitem"]:focus-visible > .tree-row,
@@ -5149,16 +5170,25 @@ kbd,
   color: var(--danger);
 }
 [role="treeitem"][data-picked] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
   font-weight: inherit;
 }
 
-/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
-   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
-   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
-   posto, non si apre un foglio. */
-[role="treeitem"][data-chosen] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
+/* **La cartella scelta** (e la scelta multipla): l'ultima cliccata, dove nasce
+   il prossimo file nuovo (`explorer-chosen.ts`). Una tacca verticale dritta
+   come quella di `.sel-glide`, così il raggio della riga non la curva a
+   parentesi. */
+[role="treeitem"][data-picked] > .tree-row::after,
+[role="treeitem"][data-chosen] > .tree-row::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,
@@ -7164,8 +7194,12 @@ kbd,
   border-radius: 12px 12px 0 0;
   background: color-mix(in srgb, var(--sheet) 64%, var(--bg));
   opacity: 1;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
+}
+
+.pane:has(> .pane-head) > [role="tabpanel"] {
+  border-radius: var(--radius-sheet);
 }
 
 .pane-head {
@@ -29251,6 +29285,9 @@ h6.ui-heading {
   background: none;
   color: var(--text);
   font: 15px/1 var(--font-ui);
+}
+.sw-q:focus-visible {
+  outline: 0;
 }
 .sw-q::placeholder {
   color: var(--muted);

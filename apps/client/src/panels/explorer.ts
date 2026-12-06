@@ -703,6 +703,7 @@ function renderFileList(only: string | null = null): void {
   const focusedEntry = focused?.closest<HTMLElement>('li[role="treeitem"]') ?? null;
   let toRestore = focusedEntry?.dataset.path;
   const onChevron = focused?.matches("button.chevron");
+  const hadFocusVisible = focused?.matches(":focus-visible") ?? false;
   const nearby = focusedEntry ? neighbours(focusedEntry) : [];
 
   if (only === null || !patchFolder(only)) rebuildTree();
@@ -739,14 +740,29 @@ function renderFileList(only: string | null = null): void {
   paintThumbnails();
   // Righe ridisegnate: un blocco già fuori dalla colonna rimisura le note.
   dropOffersChanged();
-  if (toRestore !== undefined) {
-    const row = entry(toRestore);
-    const control = onChevron
-      ? row?.querySelector<HTMLElement>(":scope > .tree-row > .chevron:not(:disabled)")
-      : null;
-    (control ?? row)?.focus();
-  } else {
-    fallback?.focus();
+  // Se `patchFolder` ha lasciato al suo posto il nodo che aveva già il fuoco,
+  // non richiamiamo `.focus()`: su un clic col mouse un `.focus()` da codice
+  // accenderebbe `:focus-visible` sulla freccia o sulla riga della cartella.
+  const keepCurrent =
+    focused !== null &&
+    focused.isConnected &&
+    fileListEl.contains(focused) &&
+    focusedEntry?.dataset.path === toRestore;
+  if (!keepCurrent) {
+    const focusOpts = {
+      preventScroll: true,
+      focusVisible: hadFocusVisible,
+    } as FocusOptions;
+    if (toRestore !== undefined) {
+      const row = entry(toRestore);
+      const control =
+        onChevron && hadFocusVisible
+          ? row?.querySelector<HTMLElement>(":scope > .tree-row > .chevron:not(:disabled)")
+          : null;
+      (control ?? row)?.focus(focusOpts);
+    } else {
+      fallback?.focus(focusOpts);
+    }
   }
 }
 

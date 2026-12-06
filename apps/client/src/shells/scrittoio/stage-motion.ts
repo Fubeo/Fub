@@ -453,10 +453,15 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const prev = lastDocByPane.get(paneId);
     lastDocByPane.set(paneId, doc);
     if (prev === undefined || prev === doc) return;
-    // Con più schede nella striscia il cambio è già animato da `tab-strip.ts`
-    // (`reveal`): far partire anche la levitazione sull'editor dentro il
-    // tabpanel creava due corse concorrenti e salti all'inversione.
-    if (focused.querySelectorAll(".tab").length > 1) return;
+    // Con la striscia classica a linguette (`.pane-tabs`) il cambio con più
+    // schede è già animato dalla striscia; con la testata nuova (`.pane-head`)
+    // invece il foglio levita sempre al cambio di file (`PLAN.md` T14).
+    if (
+      !focused.querySelector(":scope > .pane-head") &&
+      focused.querySelectorAll(".pane-tabs .tab").length > 1
+    ) {
+      return;
+    }
     const editor = focused.querySelector<HTMLElement>(".pane-editor");
     if (!editor) return;
     const fromState = liveState(editor);
