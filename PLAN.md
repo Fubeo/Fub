@@ -405,7 +405,7 @@ Dal prototipo: `calendar.js` per intero (salvo `newDaily`, che nell'app è `note
 Casi limite: payload con `v: 2` o campi mancanti (si disegna il `fallback`, nessun errore); mese di sei settimane; domenica primo giorno (colonne e nomi girati, settimana ISO sempre del lunedì di quella riga); un titolo di nota con `<b>` (resta testo); nessun compito; indice spento; il fuoco su un giorno quando arriva un payload nuovo per un'altra ragione (il fuoco resta sul giorno scelto); un clic su un giorno mentre il payload del mese dopo non è ancora arrivato (vince l'ultimo: `Race`); moto ridotto (nessuna molla).
 Fatto quando: `npx vitest run src/ui/calendar.test.ts` verde con prove che falliscono senza il task: le classi e gli attributi di un giorno con nota di due righe e un compito in ritardo; `PageDown` dal 30 gennaio sceglie il 28 febbraio ed esegue `next`; `Home` porta al primo giorno della settimana con domenica primo giorno; un payload con `v: 2` dà il `fallback`; un titolo con `<b>` non crea un elemento. `npm run typecheck`, `npm run theme:verify` verdi. La scena `calendario` mostra il mese a foglietti nelle due luci (guardata a occhio, foto nel rapporto; la foto di base viene dal runner).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T7 · Il margine a riquadri, sul computer
 
@@ -467,7 +467,7 @@ Dal prototipo: `desk.js` 27–48.
 Casi limite: file appuntato sopra 1 MiB o cestinato fra organizzazione e lettura (`excerpt: null`, nessun errore); nota con testo UTF-8 multibyte lungo più di 96 caratteri; nota con sia un compito in ritardo sia un compito di oggi (letta una sola volta, nessuna riga duplicata); `DESK_MONTH_KEY` corrotto o non intero (torna al mese di oggi); indice spento su `tasks` (`unserved: true`, gli altri riquadri restano); `desk.toggle` con payload malformato (`ViewUpdate::None`, nessuna scrittura); Base scelta oltre la 200ª voce (resta in `choices`).
 Fatto quando: `cargo nextest run -p fub-features` verde con tutti i nuovi test unitari ed e2e che falliscono senza T8; `cargo check -p fub-features --no-default-features --features dashboard` compila senza avvisi; `cargo test -p fub-features --test independent_modules` verde; `node .github/scripts/check-source-size.mjs` e `node .github/scripts/check-doc-size.mjs` verdi (`desk.rs` < 600 righe, `tiles.rs` e `tile_tasks.rs` < 500).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T9 · Riprendere da dove eri
 
@@ -513,7 +513,7 @@ Dal prototipo: `legato.js` 108–140 (`SPOT`, `rpSave`, `rpLeave`, `rpPut`, `rpP
 Casi limite: file aperto con `#page=N` (la ripresa non scavalca la pagina chiesta); `reveal()` subito dopo l'apertura (un link a un titolo vince sulla ripresa pendente); scorrimento dell'utente durante i 10 fotogrammi di attesa (annulla la ripresa); più di 400 file nel vault (l'LRU scarta il meno recente); cambio di vault con punti non ancora scritti (`flushSpots` scrive sul vault vecchio prima di `openVault`, `loadSpots` legge il nuovo); `resume.spots` corrotto o `v: 2` (si ignora senza errori); `files.resume=top` su scheda mai chiusa e parcheggiata (resta dov'era: registro); chiusura finestra con `setViewState` che rifiuta (la chiusura procede comunque).
 Fatto quando: `cargo nextest run -p fub-host --test legato_settings --test catalogs` verde; `npx vitest run src/state/resume.test.ts` verde con prove che falliscono senza T9 (LRU a 400 voci, throttle a 2000 ms, ripresa applicata entro 10 rAF, annullata da scorrimento utente e da `dropPendingResume`, saltata con `explicitPage !== null`, `onResumed` chiamato con il punto giusto, `flushSpots` prima del cambio vault e generazione che scarta `loadSpots` tardive); `npm run typecheck` verde; `node .github/scripts/check-source-size.mjs` e `node .github/scripts/check-doc-size.mjs` e `check-doc-orphans.mjs` verdi (`catalog.rs` 1617 ≤ 1627).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto
 
 ## T10 · Le schede del margine
 
