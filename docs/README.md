@@ -42,7 +42,7 @@ flowchart LR
 | [Vault e file](product/vault-and-files.md) | che cosa Fub legge, scrive e conserva |
 | [Operazioni sul vault](product/vault-operazioni.md) | note, cartelle, cattura, import/export |
 | [Recupero e versioni](product/vault-recupero-e-versioni.md) | cestino, rinomine, versioni, snapshot |
-| [Explorer e cartelle](product/explorer-and-folders.md) | l'albero, le appuntate, gli spazi |
+| [Explorer e cartelle](product/explorer-and-folders.md) e [il margine](product/margin.md) | l'albero, le appuntate, gli spazi e la barra destra a riquadri |
 | [Editor e anteprima](product/editor-and-preview.md), [riquadri e lettura](product/panes-and-reading.md), [la barra di formato](product/editor-toolbar.md) e [le formule](product/editor-math.md); [la griglia dei fogli](product/grid-editor.md) | le superfici di scrittura; la ripresa del punto di lettura; la barra sopra il foglio e le sue forme; la formula che si modifica toccandola; le celle di una cartella di Excel |
 | [Scrittura](product/editor-writing.md), [Link, sbirciata e pagine incorporate](product/editor-links.md) e [I commenti nel testo](product/editor-comments.md) | le modalità di una nota, i livelli di presenza, la riga dei suggerimenti e la concentrazione; il clic su un link, la sbirciata, l'incolla degli indirizzi e le pagine web; il passo commentato |
 | [Blocchi](product/editor-blocks.md), [Colori, colonne, persone e date](product/editor-note-extras.md), [Sposta in…](product/editor-move-to.md) e [Tabelle](product/editor-tables.md) | i blocchi di Scrittura; colori, ripiegabili, colonne, indice, persone e date nel file; un blocco in un'altra nota; i gesti delle tabelle in note, documenti e fogli |
