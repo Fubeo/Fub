@@ -644,6 +644,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     media: {
       transport: mediaTransport,
       assetUrl: api.assetUrl,
+      annotationHost: documentSessions,
       // «Apri con un'altra app» sull'immagine o sul PDF mostrato, come
       // nell'albero: l'app del sistema, e con un'app Craft il sottomenu.
       openExternal: (id) => handToSystem(id, true),

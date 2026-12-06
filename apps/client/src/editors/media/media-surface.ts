@@ -19,6 +19,7 @@ import { openResourcePort, readAllResource, type ResourcePort, type ResourceTran
 import { decodeImage, mountImageView, type ImageView } from "./image-view";
 import { ZOOM_STEP } from "./zoom-view";
 import { mountAudioView, mountVideoView } from "./player-view";
+import type { PdfAnnotationHost } from "../pdf/annotation-session";
 import { pdfIdWithoutFragment, pdfPageFromFragment, pdfWhereText } from "./pdf-ids";
 import type { PdfEngineLoader, PdfView } from "./pdf-view";
 import { lazyPart } from "../../ui/lazy-part";
@@ -52,6 +53,9 @@ export interface MediaSurfaceDeps {
   /// `available()` falso (il vault non serve le annotazioni), il visore
   /// mostra solo il PDF.
   annotations?: PdfAnnotationsPort;
+  /// Accesso alla collezione delle sessioni documento per lo store vivo delle
+  /// annotazioni della nuova vista PDF (T17). Senza, lo store resta in sola lettura.
+  annotationHost?: PdfAnnotationHost;
 }
 
 /// Come il visore legge le annotazioni di un PDF: con le porte di lettura

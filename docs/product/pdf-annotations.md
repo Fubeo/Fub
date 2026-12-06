@@ -65,6 +65,12 @@ che serve soprattutto alle scansioni. Le misure sono in
 Miniature, schede vive, lavagna, stampa ed esportazione disegnano ancora nel
 thread principale.
 
+Quando la vista PDF scrive annotazioni sul file `.fubann` affiancato, passa
+dalla stessa `DocumentSession` condivisa con la lavagna: un gesto modifica il
+file tramite `SceneEngine` con gli stessi elementi della lavagna, le modifiche
+di un altro foglio si sincronizzano senza entrare nell'annulla locale, e gli
+elementi sconosciuti restano intatti nello sfondo sicuro (`<img>` da `blob:`).
+
 ### Le annotazioni nel visore
 
 Con la feature `draw`, il visore cerca accanto al PDF le sue annotazioni,
