@@ -2,6 +2,8 @@
 //! e la pagina del giorno in fondo alla giornaliera ([`day`]).
 
 use super::*;
+use crate::calendar_grid::{iso_week, iso_weekday, month_grid, GridActions, CALENDAR_NS};
+use crate::due_tasks::{toggle_task, TaskRef};
 
 pub(super) mod day;
 
@@ -104,30 +106,51 @@ fn shown_month(host: &dyn ReadApi) -> Result<i64, PluginError> {
     Ok(year * 12 + month - 1)
 }
 
-/// Il giorno della settimana ISO (lunedì = 1) di un giorno dall'epoca, che era
-/// un giovedì.
-fn iso_weekday(day: i64) -> i64 {
-    (day + 3).rem_euclid(7) + 1
+fn today_days(host: &dyn ReadApi) -> Result<i64, PluginError> {
+    let iso = today(host)?;
+    let y: i64 = iso[..4].parse().unwrap_or(1970);
+    let m: u64 = iso[5..7].parse().unwrap_or(1);
+    let d: u64 = iso[8..10].parse().unwrap_or(1);
+    Ok(days_from_civil(y, m, d))
 }
 
-/// Il numero ISO 8601 della settimana di un giorno: quella del suo giovedì,
-/// contata dal primo giovedì dell'anno.
-fn iso_week(day: i64) -> i64 {
-    let thursday = day - iso_weekday(day) + 4;
-    let (year, _, _) = civil_from_days(thursday);
-    (thursday - days_from_civil(year, 1, 1)) / 7 + 1
-}
-
-/// Un mese di giornaliere: le righe sono settimane che cominciano dal primo
-/// giorno della settimana del locale, con il numero ISO della settimana in
-/// testa; un giorno che ha già la sua giornaliera è un bottone in evidenza.
-///
-/// La giornaliera di un giorno si riconosce dal path che `note.daily` le
-/// darebbe, con cartella, formato ed estensione di adesso: una nota scritta
-/// con un formato vecchio non c'è, come non la troverebbe il comando.
+/// Un mese di giornaliere: restituisce `Custom { ns: "fub:calendar", payload, fallback }`
+/// con i dati strutturati per il calendario della cornice (`T3`) e il fallback
+/// tabellare per le shell che non conoscono il ns.
 pub(super) fn calendar(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
+    calendar_with_notice(host, None)
+}
+
+fn calendar_with_notice(
+    host: &dyn ReadApi,
+    notice: Option<&'static str>,
+) -> Result<UiNode, PluginError> {
     let index = shown_month(host)?;
     let (year, month) = (index.div_euclid(12), index.rem_euclid(12) as u64 + 1);
+    let today_d = today_days(host)?;
+    let actions = GridActions {
+        day: CALENDAR_OPEN,
+        toggle: CALENDAR_TOGGLE,
+        prev: CALENDAR_PREV,
+        next: CALENDAR_NEXT,
+        today: CALENDAR_TODAY,
+    };
+    let mut grid = month_grid(host, year, month, today_d, &actions)?;
+    grid.notice = notice;
+    let fallback = calendar_tree(host, index, year, month)?;
+    Ok(UiNode::new(UiKind::Custom {
+        ns: CALENDAR_NS.into(),
+        payload: grid.to_payload(),
+        fallback: vec![fallback],
+    }))
+}
+
+fn calendar_tree(
+    host: &dyn ReadApi,
+    index: i64,
+    year: i64,
+    month: u64,
+) -> Result<UiNode, PluginError> {
     let locale = host.user_locale();
     let language = locale.language_base().to_string();
     let first = days_from_civil(year, month, 1);
@@ -176,8 +199,7 @@ pub(super) fn calendar(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
                     continue;
                 }
                 let date = format!("{y:04}-{m:02}-{day:02}");
-                let name = daily_name(&format, &date, &language);
-                let id = DocId::new(format!("{folder}/{name}.{extension}"));
+                let id = DocId::new(daily_path(&folder, &format, &date, &language, &extension));
                 let intent = if existing.contains(&id) {
                     Intent::Primary
                 } else {
@@ -268,6 +290,17 @@ pub(super) fn calendar_action(
                 },
                 Err(and) => Ok(ViewUpdate::Replace {
                     root: UiNode::failed(Text::from(and.to_string()), None),
+                }),
+            };
+        }
+        CALENDAR_TOGGLE => {
+            let Some(task) = TaskRef::of(&action.payload) else {
+                return Ok(ViewUpdate::None);
+            };
+            return match toggle_task(host, &task) {
+                Ok(()) => Ok(ViewUpdate::None),
+                Err(refusal) => Ok(ViewUpdate::Replace {
+                    root: calendar_with_notice(host, Some(refusal.as_str()))?,
                 }),
             };
         }

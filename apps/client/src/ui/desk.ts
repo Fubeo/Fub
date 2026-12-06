@@ -28,6 +28,7 @@
 import type { ActionRef } from "../host/contract";
 import { registerCustomRenderer, type OnAction } from "./custom";
 import { iconEl } from "./icons";
+import { gripEyes } from "./lift";
 import { setTooltip } from "./tooltip";
 import { t } from "../i18n/strings";
 
@@ -83,29 +84,6 @@ function button(className: string, icon: string): HTMLButtonElement {
   const svg = iconEl(icon);
   if (svg) el.appendChild(svg);
   return el;
-}
-
-/// I sei occhi della maniglia: non c'è una figura del repertorio per questo.
-function gripEyes(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "16");
-  svg.setAttribute("height", "16");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  svg.classList.add("desk-grip-eyes");
-  for (const x of [9, 15]) {
-    for (const y of [6, 12, 18]) {
-      const dot = document.createElementNS(ns, "circle");
-      dot.setAttribute("cx", String(x));
-      dot.setAttribute("cy", String(y));
-      dot.setAttribute("r", "1.5");
-      svg.appendChild(dot);
-    }
-  }
-  return svg;
 }
 
 function clearDropMarks(): void {

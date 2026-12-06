@@ -1364,3 +1364,133 @@ fn a_missing_template_is_named_by_the_preview_too() {
         "il rifiuto non scrive niente"
     );
 }
+
+/// Il calendario risponde col nodo `fub:calendar` e il suo fallback contiene
+/// ancora i bottoni dei giorni.
+#[test]
+fn the_calendar_view_emits_custom_node_with_fallback_buttons() {
+    let vault = Vault::new();
+    vault.put("Daily/2026-11-03.md", "Appunto del giorno");
+    let ws = vault.open();
+    let root = ws
+        .render_view(&ViewInstance::new(
+            fub_features::template::CALENDAR_VIEW,
+            "cal",
+            serde_json::Value::Null,
+        ))
+        .expect("render calendario");
+    let fub_abi::ui::UiKind::Custom {
+        ns,
+        payload,
+        fallback,
+    } = &root.kind
+    else {
+        panic!("atteso nodo Custom fub:calendar, avuto {:?}", root.kind);
+    };
+    assert_eq!(ns, "fub:calendar");
+    assert_eq!(payload["v"], 1);
+    assert!(!fallback.is_empty(), "il fallback resta presente");
+    fn count_buttons(node: &fub_abi::ui::UiNode) -> usize {
+        match &node.kind {
+            fub_abi::ui::UiKind::Button { .. } => 1,
+            fub_abi::ui::UiKind::Stack { children, .. } => {
+                children.iter().map(count_buttons).sum()
+            }
+            fub_abi::ui::UiKind::Table { rows, .. } => rows.iter().map(count_buttons).sum(),
+            fub_abi::ui::UiKind::Row { cells, .. } => cells.iter().map(count_buttons).sum(),
+            _ => 0,
+        }
+    }
+    assert!(
+        count_buttons(&fallback[0]) >= 28,
+        "il fallback ha ancora i bottoni dei giorni"
+    );
+}
+
+/// Il payload `fub:calendar` sul vault reale porta `lines`, i compiti in
+/// ritardo (`late: true`), i compiti fatti contati in `tasks` e non in `open`,
+/// e fissa il limite di `TaskDue` sulle note con soli compiti fatti.
+#[cfg(feature = "search")]
+#[test]
+fn calendar_payload_counts_lines_late_and_done_tasks() {
+    let vault = Vault::new();
+    let long_body = "a".repeat(600);
+    let mut ws = vault.open();
+    let initial = ws
+        .render_view(&ViewInstance::new(
+            fub_features::template::CALENDAR_VIEW,
+            "cal",
+            serde_json::Value::Null,
+        ))
+        .expect("render iniziale");
+    let fub_abi::ui::UiKind::Custom { payload, .. } = &initial.kind else {
+        panic!("atteso Custom");
+    };
+    let year = payload["year"].as_i64().unwrap();
+    let month = payload["month"].as_u64().unwrap();
+    let today_str = payload["today"].as_str().unwrap().to_string();
+    let today_day: u64 = today_str[8..10].parse().unwrap();
+
+    let (target_y, target_m, late_day, done_only_day) = if today_day > 1 {
+        (year, month, 1u64, 2u64)
+    } else if month > 1 {
+        (year, month - 1, 10u64, 12u64)
+    } else {
+        (year - 1, 12, 10u64, 12u64)
+    };
+    let late_iso = format!("{target_y:04}-{target_m:02}-{late_day:02}");
+    let done_iso = format!("{target_y:04}-{target_m:02}-{done_only_day:02}");
+    let note_iso = format!("{target_y:04}-{target_m:02}-03");
+
+    vault.put(&format!("Daily/{note_iso}.md"), &long_body);
+    vault.put(
+        "Progetto.md",
+        &format!("- [ ] In ritardo 📅 {late_iso}\n- [x] Fatto 📅 {late_iso}\n"),
+    );
+    vault.put(
+        "SoloFatti.md",
+        &format!("- [x] Chiuso senza aperti 📅 {done_iso}\n"),
+    );
+    ws = vault.open();
+    ws.register_core_feature(fub_features::SEARCH_ID, fub_features::SEARCH_ID)
+        .expect("dichiarato");
+    let dir = ws
+        .plugin_data_dir(fub_features::SEARCH_ID)
+        .expect("spazio dati");
+    let index = fub_features::SearchIndex::open(&dir).expect("indice");
+    ws.register_index_provider(fub_features::SEARCH_ID, Box::new(index))
+        .expect("attivazione dell'indice");
+    ws.reindex().expect("reindex");
+    let inst = ViewInstance::new(
+        fub_features::template::CALENDAR_VIEW,
+        "cal",
+        serde_json::Value::Null,
+    );
+    if today_day == 1 {
+        ws.view_action(&inst, fub_abi::ui::UiAction::new("calendar.prev"))
+            .expect("mese precedente");
+    }
+    let root = ws.render_view(&inst).expect("render calendario");
+    let fub_abi::ui::UiKind::Custom { payload, .. } = &root.kind else {
+        panic!("atteso Custom");
+    };
+    assert_eq!(payload["tasks_unserved"], false);
+    let find_day = |iso: &str| {
+        payload["weeks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|w| w["days"].as_array().unwrap().iter())
+            .find(|d| d["date"] == iso)
+            .unwrap_or_else(|| panic!("manca {iso} nel payload"))
+            .clone()
+    };
+    let d_note = find_day(&note_iso);
+    assert_eq!(d_note["lines"], 2);
+    let d_late = find_day(&late_iso);
+    assert_eq!(d_late["tasks"], 2);
+    assert_eq!(d_late["open"], 1);
+    assert_eq!(d_late["late"], true);
+    let d_done = find_day(&done_iso);
+    assert_eq!(d_done["tasks"], 0, "limite TaskDue: nota con soli fatti");
+}

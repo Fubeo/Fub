@@ -64,6 +64,8 @@ export const ORDER = [
   "settings-gruppi",
   "welcome",
   "fogli-stretti",
+  "sollevamento",
+  "calendario",
   "motion",
 ] as const;
 

@@ -1,0 +1,134 @@
+/* Ciò che si ha in mano e il posto dove andrà (`PLAN-ui/sorgenti/margin.css` 91–109;
+   `piano/cornice-margine`, T2): le misure sono quelle dei blocchi dell'editor. */
+
+.fub-lift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 62;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fub-lift-c {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--lift-bg, var(--slip, var(--bg-panel)));
+  box-shadow: 0 0 0 1px transparent, 0 0 0 0 rgb(0 0 0 / 0%), 0 0 0 0 rgb(0 0 0 / 0%);
+  transform-origin: 0 50%;
+  transition:
+    transform 240ms cubic-bezier(0.3, 1.45, 0.5, 1),
+    opacity 160ms var(--ease);
+}
+
+.fub-lift.up .fub-lift-c {
+  transform: scale(1.015);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 18px 40px -18px rgb(0 0 0 / 42%),
+    0 4px 10px -5px rgb(0 0 0 / 16%);
+}
+
+.fub-lift-c > * {
+  box-shadow: none !important;
+}
+
+.fub-lift.clip .fub-lift-c::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  background: linear-gradient(transparent, var(--lift-bg, var(--slip, var(--bg-panel))) 85%);
+}
+
+.fub-lift-tags {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 5px;
+  font: 600 11.5px/1 var(--font-ui);
+  white-space: nowrap;
+}
+
+.fub-lift-tags .more {
+  color: var(--muted);
+  background: var(--bg-hover);
+  padding: 5px 7px;
+  border-radius: 6px;
+}
+
+.fub-lift-tags .to {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  padding: 5px 8px;
+  border-radius: 6px;
+  animation: fub-tag-in 180ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+@keyframes fub-tag-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.94);
+  }
+}
+
+.fub-lift.free .fub-lift-c,
+.fub-lift.up.free .fub-lift-c {
+  transform: scale(var(--fs, 0.86));
+  transform-origin: 0 0;
+  opacity: 0.97;
+}
+
+.fub-lift.free .fub-lift-tags {
+  right: auto;
+  left: 8px;
+  bottom: auto;
+  top: calc(var(--fs, 0.86) * 100% + 6px);
+}
+
+.fub-slot {
+  flex: none;
+  border-radius: 10px;
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 38%, transparent);
+  animation: fub-slot-in 200ms ease-out;
+}
+
+@keyframes fub-slot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.fub-slot.home {
+  background: var(--overlay-hover);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+
+.fub-lifted {
+  display: none !important;
+}
+
+.app[data-lifting],
+.app[data-lifting] * {
+  cursor: grabbing !important;
+}
+
+.app[data-lifting] .box,
+.app[data-lifting] .pane,
+.app[data-lifting] .sidebar {
+  pointer-events: none;
+}
+
+:root[data-motion="reduced"] .fub-lift,
+:root[data-motion="reduced"] .fub-lift-c,
+:root[data-motion="reduced"] .fub-slot {
+  transition: none;
+  animation: none;
+}

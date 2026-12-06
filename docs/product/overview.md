@@ -106,10 +106,10 @@ Rust.
 - backlink e vicini;
 - risoluzione di link per nome, alias e path;
 - outline, proprietà e tag;
-- calendario delle giornaliere nella barra di destra (view `calendar` di
-  `fub.template`): un mese per volta, settimane col numero ISO e primo giorno
-  dal locale; un giorno apre o crea la sua giornaliera con `note.daily`, e
-  quello che l'ha già è in evidenza;
+- [calendario](calendar.md) delle giornaliere e dei compiti nella barra di
+  destra (view `calendar` di `fub.template`, nodo `fub:calendar`): un mese di
+  foglietti con settimane ISO, primo giorno dal locale, agenda del giorno e
+  compiti in arrivo;
 - nel pannello delle proprietà una data porta nei due versi: «Nota del giorno»
   apre la giornaliera, «Stesso giorno» elenca le altre note che hanno quel
   giorno in una proprietà qualsiasi, anche con l'ora o dentro un elenco;
