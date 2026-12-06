@@ -16,6 +16,7 @@ pub fn core_settings() -> Vec<SettingSpec> {
     let mut settings = appearance_settings();
     settings.extend(chrome_settings());
     settings.extend(editor_settings());
+    settings.extend(legato_settings());
     settings.extend(profile_settings());
     settings.push(
         SettingSpec::new(

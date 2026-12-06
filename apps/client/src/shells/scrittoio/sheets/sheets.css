@@ -83,98 +83,29 @@
   max-width: min(360px, calc(100vw - 32px));
 }
 
-/* ── La scrivania ────────────────────────────────────────────────────────── */
+/* ── La scrivania (foglio vuoto della cornice, T13) ──────────────────────── */
 
-/* I due gesti della vista cedono il posto a quelli della scrivania, che sono
-   gli stessi e non si rifanno a ogni ridisegno. */
+.pane-empty:has(> .sheet-desk:not([hidden])) {
+  position: relative;
+}
+.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-title,
 .pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-actions {
   display: none;
-}
-/* Il vuoto centra ciò che contiene. Con la scrivania può non starci: allora
-   deve scorrere dall'inizio, e a centrare sono i margini, che non tagliano la
-   cima come farebbe l'allineamento. */
-.pane-empty:has(> .sheet-desk:not([hidden])) {
-  justify-content: flex-start;
-}
-.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-title {
-  margin-top: auto;
-}
-.sheet-desk {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 600px;
-  min-width: 0;
-  margin-bottom: auto;
 }
 .sheet-desk[hidden] {
   display: none;
 }
-.sheet-desk-actions {
-  display: flex;
+/* Una bozza dice che cosa c'è da decidere: una frase che non si tronca. */
+.e-group[data-kind="draft"] .d-row {
   flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-4);
-}
-/* I gruppi stanno affiancati finché c'è posto, poi uno sotto l'altro. */
-.sheet-desk-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  align-items: start;
-  gap: var(--space-7) var(--space-8);
-  width: 100%;
-  min-width: 0;
-}
-.sheet-desk-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.sheet-desk-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* Una riga: il nome, e accanto la cartella, che cede per prima. */
-.sheet-desk-row {
-  display: flex;
   align-items: baseline;
-  gap: var(--space-4);
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
+  white-space: normal;
+  padding-block: 6px;
 }
-.sheet-desk-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sheet-desk-note {
-  flex: 1 1000 0;
-  min-width: 0;
-  overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Una bozza dice che cosa c'è da decidere: una frase, sotto il nome. */
-.sheet-desk-group[data-kind="draft"] .sheet-desk-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-}
-.sheet-desk-group[data-kind="draft"] .sheet-desk-note {
-  flex: 0 0 auto;
-  text-align: left;
+.e-group[data-kind="draft"] .d-row small {
+  flex: 1 0 100%;
+  max-width: none;
+  padding-left: 25px;
   white-space: normal;
 }
 

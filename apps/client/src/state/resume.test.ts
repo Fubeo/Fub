@@ -1,0 +1,133 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SurfaceScrollLink, SurfaceScrollPoint } from "../editors/core/registry";
+import { api } from "../host/ipc";
+import { panes, type Pane } from "./document-controller-state";
+import {
+  _resetResumeForTest,
+  _spotForTest,
+  arriveSpots,
+  captureOpenSpots,
+  dropPendingResume,
+  expectArrival,
+  flushSpots,
+  loadSpots,
+  onResumed,
+  RESUME_MAX_SPOTS,
+  RESUME_SPOTS_KEY,
+} from "./resume";
+
+function fakePane(
+  id: string,
+  doc: string,
+  initial: SurfaceScrollPoint | null,
+): { runtime: Pane; follow: ReturnType<typeof vi.fn>; triggerScroll: () => void; setPoint: (p: SurfaceScrollPoint | null) => void } {
+  let pt = initial;
+  const scrollListeners = new Set<() => void>();
+  const follow = vi.fn();
+  const scrollLink: SurfaceScrollLink = {
+    point: () => pt,
+    follow,
+    onScroll: (fn) => {
+      scrollListeners.add(fn);
+      return () => scrollListeners.delete(fn);
+    },
+  };
+  const runtime = {
+    id,
+    shown: { k: "doc", doc },
+    surface: { scrollLink },
+  } as unknown as Pane;
+  return {
+    runtime,
+    follow,
+    triggerScroll: () => {
+      for (const fn of scrollListeners) fn();
+    },
+    setPoint: (next) => {
+      pt = next;
+    },
+  };
+}
+
+describe("state/resume (T9)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    panes.clear();
+    _resetResumeForTest("spot");
+  });
+
+  afterEach(() => {
+    panes.clear();
+    _resetResumeForTest("spot");
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("captures open spots, flushes to viewState, and reloads defensively", async () => {
+    const setSpy = vi.spyOn(api, "setViewState").mockResolvedValue(undefined);
+    const p = fakePane("main", "Note/A.md", { offset: 420, top: 12 });
+    panes.set("main", p.runtime);
+
+    captureOpenSpots();
+    expect(_spotForTest("Note/A.md")).toEqual({ offset: 420, top: 12 });
+
+    await flushSpots();
+    expect(setSpy).toHaveBeenCalledWith(RESUME_SPOTS_KEY, {
+      v: 1,
+      spots: [["Note/A.md", { offset: 420, top: 12 }]],
+    });
+
+    // Lettura difensiva: v !== 1 si scarta senza errori.
+    vi.spyOn(api, "viewState").mockResolvedValue({ v: 2, spots: [["Note/A.md", { offset: 10, top: 0 }]] });
+    await loadSpots();
+    expect(_spotForTest("Note/A.md")).toBeUndefined();
+  });
+
+  it("resumes on arriveSpots when mode is spot, notifies listeners, and respects explicitPage & dropPendingResume", () => {
+    const p = fakePane("main", "Note/B.md", { offset: 300, top: 8 });
+    panes.set("main", p.runtime);
+    captureOpenSpots();
+
+    const notified = vi.fn();
+    const stop = onResumed(notified);
+
+    // Con explicitPage non riprende.
+    expectArrival("main", "Note/B.md", 5);
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+
+    // Con dropPendingResume non riprende.
+    expectArrival("main", "Note/B.md", null);
+    dropPendingResume("main");
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).not.toHaveBeenCalled();
+
+    // Senza explicitPage riprende e avvisa.
+    expectArrival("main", "Note/B.md", null);
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(p.follow).toHaveBeenCalledWith({ offset: 300, top: 8 });
+    expect(notified).toHaveBeenCalledWith({
+      paneId: "main",
+      doc: "Note/B.md",
+      point: { offset: 300, top: 8 },
+    });
+    stop();
+  });
+
+  it("enforces LRU ceiling of 400 spots", () => {
+    for (let i = 0; i < RESUME_MAX_SPOTS + 5; i++) {
+      const p = fakePane("main", `Note/${i}.md`, { offset: i + 1, top: 0 });
+      panes.set("main", p.runtime);
+      captureOpenSpots();
+    }
+    expect(_spotForTest("Note/0.md")).toBeUndefined();
+    expect(_spotForTest(`Note/${RESUME_MAX_SPOTS + 4}.md`)).toEqual({
+      offset: RESUME_MAX_SPOTS + 5,
+      top: 0,
+    });
+  });
+});

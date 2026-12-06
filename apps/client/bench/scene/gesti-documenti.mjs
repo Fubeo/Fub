@@ -360,7 +360,7 @@ export async function openLentDocx(page) {
 /// Apre la Scrivania dal binario e aspetta i suoi riquadri (o il vuoto).
 export async function openDesk(page) {
   await page.click('#views-ribbon .rail-btn-main[data-panel="desk"]');
-  await page.waitForSelector('.pane-view[data-view-id="desk"] :is(.desk-commands, .ui-empty-state)');
+  await page.waitForSelector('.pane-view[data-view-id="desk"] :is(.desk-view, .desk-commands, .ui-empty-state)');
   await page.mouse.move(0, 0);
 }
 

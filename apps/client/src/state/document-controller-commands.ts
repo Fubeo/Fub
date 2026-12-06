@@ -43,6 +43,10 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { t } from "../i18n/strings";
 import { openLifetime } from "../ui/lifetime";
+import { emit } from "./store";
+import { settings } from "../host/query";
+import { onEvent } from "./kernel";
+import { settingTouches } from "./setting-change";
 import { panes, view } from "./document-controller-state";
 import { exportableNote, presentExport, offeredExports, chooseExport } from "./document-controller-export";
 import { synchronize, focusShownAfter, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
@@ -549,26 +553,148 @@ export async function showReadingBeside(): Promise<void> {
 /// anche con altezze diverse.
 export let scrollLinks = openLifetime();
 
-export function linkScrolls(): void {
-  scrollLinks.close();
-  const life = scrollLinks = openLifetime();
-  const groups = new Map<string, SurfaceScrollLink[]>();
+type PanesLinkMode = "chain" | "auto";
+let panesLinkMode: PanesLinkMode = "chain";
+const autoUnlinked = new Set<string>();
+const currentMates = new Map<string, string[]>();
+let panesLinkSettingLife: ReturnType<typeof openLifetime> | null = null;
+
+async function rereadPanesLinkSetting(): Promise<void> {
+  try {
+    const entry = (await settings()).find((e) => e.spec.key === "panes.link");
+    if (!entry) return;
+    const next: PanesLinkMode = entry.value === "auto" ? "auto" : "chain";
+    if (next !== panesLinkMode) {
+      panesLinkMode = next;
+      linkScrolls();
+    }
+  } catch {
+    // Mantiene l'ultimo valore letto.
+  }
+}
+
+function ensurePanesLinkSetting(): void {
+  if (panesLinkSettingLife) return;
+  const life = openLifetime();
+  panesLinkSettingLife = life;
+  life.add(
+    onEvent("setting_changed", ({ key }) => {
+      if (settingTouches(key, (k) => k === "panes.link")) {
+        void rereadPanesLinkSetting();
+      }
+    }),
+  );
+  void rereadPanesLinkSetting();
+}
+
+export function panesWithDoc(doc: string): string[] {
+  const out: string[] = [];
   for (const id of layoutPanes()) {
     const r = panes.get(id);
-    const name = paneState(id)?.link;
+    if (r?.shown?.k === "doc" && r.shown.doc === doc) out.push(id);
+  }
+  return out;
+}
+
+export function scrollMates(paneId: string): string[] {
+  return [...(currentMates.get(paneId) ?? [])];
+}
+
+export function paneCanShowLinkButton(paneId: string): boolean {
+  if (paneState(paneId)?.link) return true;
+  const r = panes.get(paneId);
+  if (!r?.surface?.scrollLink || r.shown?.k !== "doc") return false;
+  return panesWithDoc(r.shown.doc).length > 1;
+}
+
+export function toggleScrollLink(paneId: string): void {
+  const mates = scrollMates(paneId);
+  const linked = !!paneState(paneId)?.link;
+  const r = panes.get(paneId);
+  const doc = r?.shown?.k === "doc" ? r.shown.doc : null;
+  if (mates.length > 0 || linked) {
+    setPaneLink(paneId, null);
+    for (const q of mates) setPaneLink(q, null);
+    if (panesLinkMode === "auto" && mates.length > 0 && doc) {
+      autoUnlinked.add(doc);
+    }
+    linkScrolls();
+    return;
+  }
+  if (!doc) return;
+  const name = paneState(paneId)?.link ?? "linked";
+  for (const q of panesWithDoc(doc)) {
+    setPaneLink(q, name);
+  }
+  autoUnlinked.delete(doc);
+  linkScrolls();
+  const pt = r?.surface?.scrollLink?.point();
+  if (pt) {
+    for (const q of scrollMates(paneId)) {
+      panes.get(q)?.surface?.scrollLink?.follow(pt);
+    }
+  }
+}
+
+export function setPanesLinkModeForTests(mode: PanesLinkMode): void {
+  panesLinkMode = mode;
+}
+
+export function resetScrollLinkStateForTests(): void {
+  scrollLinks.close();
+  panesLinkSettingLife?.close();
+  panesLinkSettingLife = null;
+  panesLinkMode = "chain";
+  autoUnlinked.clear();
+  currentMates.clear();
+}
+
+export function linkScrolls(): void {
+  ensurePanesLinkSetting();
+  scrollLinks.close();
+  const life = scrollLinks = openLifetime();
+  currentMates.clear();
+
+  const docCounts = new Map<string, number>();
+  for (const id of layoutPanes()) {
+    const r = panes.get(id);
+    if (r?.shown?.k === "doc") {
+      docCounts.set(r.shown.doc, (docCounts.get(r.shown.doc) ?? 0) + 1);
+    }
+  }
+  for (const doc of [...autoUnlinked]) {
+    if ((docCounts.get(doc) ?? 0) < 2) autoUnlinked.delete(doc);
+  }
+
+  const groups = new Map<string, { id: string; link: SurfaceScrollLink }[]>();
+  for (const id of layoutPanes()) {
+    const r = panes.get(id);
     const link = r?.surface?.scrollLink;
-    if (!name || !link || r?.shown?.k !== "doc") continue;
-    const key = JSON.stringify([name, r.shown.doc]);
-    groups.set(key, [...(groups.get(key) ?? []), link]);
+    if (!link || r?.shown?.k !== "doc") continue;
+    const doc = r.shown.doc;
+    const name = paneState(id)?.link;
+    let key: string | null = null;
+    if (name) {
+      key = JSON.stringify([name, doc]);
+    } else if (panesLinkMode === "auto" && !autoUnlinked.has(doc)) {
+      key = JSON.stringify(["auto", doc]);
+    }
+    if (!key) continue;
+    groups.set(key, [...(groups.get(key) ?? []), { id, link }]);
   }
   for (const members of groups.values()) {
     if (members.length < 2) continue;
     for (const member of members) {
-      life.add(member.onScroll(() => {
-        const point = member.point();
+      currentMates.set(
+        member.id,
+        members.filter((m) => m.id !== member.id).map((m) => m.id),
+      );
+      life.add(member.link.onScroll(() => {
+        const point = member.link.point();
         if (!point) return;
-        for (const other of members) if (other !== member) other.follow(point);
+        for (const other of members) if (other !== member) other.link.follow(point);
       }));
     }
   }
+  emit("scroll-links");
 }

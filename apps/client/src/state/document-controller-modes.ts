@@ -23,6 +23,7 @@ import { linkPreference, markdownDestination, wikiPathCandidates, type LinkForma
 import { emit } from "./store";
 import { syntaxForms } from "../host/query";
 import { documentSessions, flushPendingSave } from "./document-session";
+import { dropPendingResume } from "./resume";
 import {
   openIn,
   split,
@@ -625,6 +626,7 @@ export async function reveal(doc: string, location: SurfaceLocation): Promise<vo
   // Un'apertura fallita o superata da un'altra lascia a fuoco un altro
   // documento, o nessuno: il punto non è di quel testo.
   if (activeDoc() !== doc || r?.shown?.k !== "doc" || r.shown.doc !== doc || !r.surface) return;
+  dropPendingResume(layout.focus);
   if (!r.surface.reveal?.(location)) {
     notify(t("document.reveal_unavailable", { doc: pageName(doc) }), "info");
   }

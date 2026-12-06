@@ -1,0 +1,57 @@
+# Riquadri e lettura
+
+> **Per chi:** chi legge note lunghe o documenti e vuole riprendere da dove
+> aveva lasciato, oppure scegliere di ripartire sempre dall'inizio.
+> **Risultato:** capire come Fub ricorda il punto di lettura per ogni file del
+> vault e quali preferenze governano la ripresa.
+> **Fonte autorevole:** `apps/client/src/state/resume.ts`,
+> `crates/fub-host/src/settings/legato_specs.rs` e
+> `crates/fub-host/tests/legato_settings.rs`.
+
+## Riprendere da dove eri
+
+Quando chiudi o cambi una nota o un documento, Fub salva il punto di lettura
+(`SurfaceScrollPoint`) nello stato di vista del vault (`resume.spots`, fino a
+400 file più recenti). Alla riapertura:
+
+- con **Riapri un file** (`files.resume`, preferenza di macchina) impostata su
+  **Dove l'avevi lasciato** (`spot`, predefinita), il riquadro torna al punto
+  salvato;
+- con **Dall'inizio** (`top`), una superficie montata da capo parte sempre in
+  cima (le schede già aperte e parcheggiate restano dove le avevi lasciate);
+- un'apertura con pagina esplicita (`#page=N`) o un salto a un titolo/blocco
+  (`reveal`) vince sempre sulla ripresa.
+
+L'impostazione **Dillo quando riprende** (`files.resume-note`, predefinita
+accesa) controlla il breve avviso sul fondo del foglio quando la ripresa sposta
+la vista, con il comando per tornare in cima.
+
+## Catena e scorrimento legato
+
+Quando lo stesso file è aperto in due o più riquadri (o un riquadro è già
+collegato), nell'intestazione del riquadro compare il pulsante **catena**
+(`.lk-btn`):
+
+- con **Lo stesso file in due riquadri** (`panes.link`, preferenza di macchina)
+  su **Con la catena** (`chain`, predefinita), i riquadri scorrono indipendenti
+  finché non fai clic sulla catena;
+- su **Da sé** (`auto`), i riquadri sullo stesso file scorrono insieme subito;
+  un clic sulla catena li separa per la sessione corrente finché restano almeno
+  due riquadri su quel file.
+
+## L'avviso di ripresa
+
+Quando **Dillo quando riprende** (`files.resume-note`) è acceso e la ripresa
+sposta il riquadro a fuoco lontano dall'inizio (e il file non è già aperto in
+un altro riquadro), in basso al centro compare la pillola **«Ripreso… ·
+Dall'inizio»** (`.rp-pill`). Si chiude da sola dopo 4 secondi (estesi di 1,5 s
+se il puntatore o il fuoco sono sopra), oppure appena scorri dopo 600 ms
+dall'arrivo; il pulsante **Dall'inizio** riporta il riquadro in cima.
+
+## Avanzamento di lettura nei PDF lunghi
+
+Su un PDF di almeno **12 pagine**, Fub ricorda la pagina più lontana raggiunta
+nello stato di vista `resume.read` (fino a 400 file, solo in avanti) e, con
+**Quanto hai letto nei PDF lunghi** (`files.read-progress`, predefinita accesa),
+disegna una sottile barra `.rp-bar` sotto il nome del file nella testata e la
+percentuale `.sw-read` nel commutatore dei file aperti.

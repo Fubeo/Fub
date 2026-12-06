@@ -106,7 +106,13 @@ function prepareDom(): void {
   for (const el of document.querySelectorAll("[inert]")) el.removeAttribute("inert");
 }
 
-async function loadViews() {
+async function loadViews(mode: "mobile" | "desktop" = "mobile") {
+  const cap = await import("../platform/capabilities");
+  cap.declareShell(
+    mode === "desktop"
+      ? { id: "desktop", capabilities: cap.DESKTOP_CAPABILITIES }
+      : { id: "mobile", capabilities: cap.MOBILE_CAPABILITIES },
+  );
   return await import("./views");
 }
 

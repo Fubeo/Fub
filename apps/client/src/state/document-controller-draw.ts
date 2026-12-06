@@ -28,6 +28,7 @@ import {
   type Tab,
 } from "./layout";
 import { openVaultRoot } from "./vault";
+import { arriveSpots, captureOpenSpots, expectArrival } from "./resume";
 import { childName, isFolderPage, pageName } from "../rules/mirrored";
 import { parentOf } from "../rules/organizer";
 import { mountViewInPane, unmountViewFromPane, primaryView } from "../ui/views";
@@ -155,6 +156,7 @@ export async function render(): Promise<void> {
   const held = focusInPanes();
   buildStructure();
   const active = activeDoc();
+  captureOpenSpots();
   let failure: { error: unknown } | null = null;
   for (const id of layoutPanes()) {
     const r = panes.get(id);
@@ -190,6 +192,7 @@ export async function render(): Promise<void> {
     view.drawConflict(r, shownDoc);
   }
   view.drawSave();
+  arriveSpots();
   linkScrolls();
   keepFocusInPanes(held);
   if (state.currentDoc !== active) {
@@ -546,6 +549,7 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
       ...(page !== null ? { page } : {}),
     });
     r.surface = surface;
+    expectArrival(r.id, tab.doc, page);
     surface.setMode("view");
     markMode(r, "view");
     if (theme) surface.setTheme?.(theme);
@@ -643,6 +647,7 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
   // Il contenuto è a posto: da qui la sessione può raggiungere questo
   // riquadro come superficie, finché non mostra altro.
   attachSurface(r, tab.doc);
+  expectArrival(r.id, tab.doc, page);
   refreshNoteClasses(r, tab.doc);
   mountDocumentAttachments(r, tab.doc);
   restoreRenameCaret(r, tab.doc);

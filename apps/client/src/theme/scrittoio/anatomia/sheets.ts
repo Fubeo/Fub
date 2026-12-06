@@ -16,7 +16,6 @@ export const SHEETS: PartAnatomy = {
     { name: "selection-bubble", states: REST, hooks: ["selection-bubble"] },
     { name: "reading", layers: { "markdown-preview": "contenuto" }, states: REST, hooks: ["pane-preview", "markdown-preview"] },
     { name: "empty-pane", states: REST, hooks: ["pane-empty", "pane-empty-title", "pane-empty-actions"] },
-    { name: "desk", states: INTERACTIVE, hooks: ["sheet-desk", "sheet-desk-label", "sheet-desk-row", "sheet-desk-note"] },
     { name: "heading-thread", states: INTERACTIVE, hooks: ["sheet-thread", "sheet-thread-item", "sheet-thread-notch"] },
     { name: "conflict", states: REST, hooks: ["conflict-banner", "conflict-actions"] },
     { name: "sheet-notices", states: REST, hooks: ["sheet-notices", "sheet-notice", "sheet-notice-text"] },

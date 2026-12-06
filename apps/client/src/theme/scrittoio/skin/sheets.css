@@ -903,46 +903,6 @@
   font-size: var(--text-base);
 }
 
-/* La scrivania: i gesti per cominciare e, sotto, ciò che era in corso. Le
-   righe sono testo sul piano: prendono corpo sotto il puntatore o col fuoco. */
-.sheet-desk {
-  color: var(--text);
-  font-size: var(--text-base);
-  text-align: left;
-}
-/* L'etichetta parla a voce bassa: in tondo, non in maiuscoletto. */
-.sheet-desk-label {
-  padding: 0 var(--space-4);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.sheet-desk-row {
-  padding: var(--space-3) var(--space-4);
-  border: none;
-  border-radius: var(--radius-chip);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: inherit;
-  line-height: var(--leading-normal);
-  text-align: left;
-  cursor: pointer;
-}
-.sheet-desk-row:hover {
-  background: var(--overlay-hover);
-}
-.sheet-desk-row:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.sheet-desk-note {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 /* Il filo dei titoli: tacche sottili nel margine del foglio. Aperto è una
    superficie sospesa, come ogni cosa che sta sopra il testo. */
 .sheet-thread {

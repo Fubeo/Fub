@@ -12,6 +12,8 @@ import { onClose } from "../host/ipc";
 import { t } from "../i18n/strings";
 import type { Teardown } from "../ui/lifetime";
 import type { Tone } from "../ui/notify";
+import { captureOpenSpots, flushSpots } from "./resume";
+import { flushReadProgress } from "../ui/read-progress";
 import { freezeDocumentSurfaces } from "./document-controller";
 import { flushBeforeClose } from "./document-session";
 import { drainDocumentWindows } from "./document-windows";
@@ -43,6 +45,9 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
         ports.notify(t("document.close_unprotected", { docs: unprotected.join(", ") }), "guasto");
         return false;
       }
+      captureOpenSpots();
+      await flushSpots().catch(() => {});
+      await flushReadProgress().catch(() => {});
       return true;
     } catch (error) {
       freezeDocumentSurfaces(false);
