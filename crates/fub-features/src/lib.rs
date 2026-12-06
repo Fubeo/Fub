@@ -139,6 +139,11 @@ pub mod template;
 pub mod trash;
 #[cfg(feature = "versioning")]
 pub mod versioning;
+// La regola delle parole: la usano le statistiche (contare) e il versioning
+// (il conto fra due versioni); non nomina nessuna feature.
+#[cfg(any(feature = "stats", feature = "versioning"))]
+#[allow(dead_code)]
+mod words;
 
 #[cfg(feature = "backlinks")]
 pub use backlinks::{

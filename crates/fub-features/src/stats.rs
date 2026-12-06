@@ -108,78 +108,9 @@ pub struct TextStats {
 /// misura sopra resta l'ordine di grandezza giusto anche con il CJK dentro.
 pub fn count(text: &str) -> TextStats {
     TextStats {
-        words: count_words(text),
+        words: crate::words::count_words(text),
         chars: text.chars().count(),
     }
-}
-
-/// Parole con regola CJK: ogni ideogramma/sillaba (compresi radicali e
-/// caratteri CJK racchiusi, classificati Symbol da Unicode) vale una parola;
-/// punteggiatura e segni combinanti separano senza contare. Il resto mantiene
-/// le sequenze di non-spazi come `split_whitespace`.
-fn count_words(text: &str) -> usize {
-    let mut words = 0usize;
-    let mut in_word = false;
-    for c in text.chars() {
-        if c.is_whitespace() {
-            in_word = false;
-            continue;
-        }
-        if is_cjk_block(c) {
-            // Ideogramma/sillaba = una parola; punteggiatura CJK = separatore
-            // che non conta ma interrompe comunque la parola latina in corso.
-            if c.is_alphabetic() || is_cjk_symbol(c) {
-                words += 1;
-            }
-            in_word = false;
-            continue;
-        }
-        if !in_word {
-            words += 1;
-            in_word = true;
-        }
-    }
-    words
-}
-
-fn is_cjk_symbol(c: char) -> bool {
-    matches!(c, '\u{2E80}'..='\u{2EFF}' | '\u{2F00}'..='\u{2FDF}'
-        | '\u{3200}'..='\u{32FF}' | '\u{3300}'..='\u{33FF}')
-}
-
-/// I blocchi Unicode che contano come CJK per le parole: hiragana/katakana,
-/// ideogrammi unificati ed estensioni, hangul, radicali e compatibilità CJK,
-/// più la punteggiatura CJK (U+3000–U+303F) che fa da separatore.
-///
-/// U+3000 (spazio ideografico) è già `is_whitespace`; il resto di U+3000–U+303F
-/// (、。〃…) non è alfabetico, quindi separa senza contare. I fullwidth latini
-/// (U+FF00–U+FF5F) restano fuori di proposito: sono latini, e si contano a
-/// sequenze come il resto. La kana halfwidth (U+FF66–U+FF9F) è dentro perché è
-/// kana fonetica.
-fn is_cjk_block(c: char) -> bool {
-    matches!(c,
-        '\u{2E80}'..='\u{2EFF}'
-        | '\u{2F00}'..='\u{2FDF}'
-        | '\u{3000}'..='\u{303F}'
-        | '\u{3040}'..='\u{309F}'
-        | '\u{30A0}'..='\u{30FF}'
-        | '\u{3100}'..='\u{312F}'
-        | '\u{3130}'..='\u{318F}'
-        | '\u{3190}'..='\u{319F}'
-        | '\u{31F0}'..='\u{31FF}'
-        | '\u{3200}'..='\u{32FF}'
-        | '\u{3300}'..='\u{33FF}'
-        | '\u{3400}'..='\u{4DBF}'
-        | '\u{4E00}'..='\u{9FFF}'
-        | '\u{AC00}'..='\u{D7AF}'
-        | '\u{A960}'..='\u{A97F}'
-        | '\u{D7B0}'..='\u{D7FF}'
-        | '\u{F900}'..='\u{FAFF}'
-        | '\u{FE30}'..='\u{FE4F}'
-        | '\u{FF66}'..='\u{FF9F}'
-        | '\u{20000}'..='\u{2EBEF}'
-        | '\u{30000}'..='\u{323AF}'
-    )
 }
 
 /// Minuti di lettura, arrotondati per eccesso. Un testo non vuoto non legge mai

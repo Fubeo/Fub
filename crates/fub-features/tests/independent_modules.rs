@@ -87,9 +87,12 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   Dipende solo da `fub_abi` e non nomina nessuna feature: è vocabolario, non
 ///   un accoppiamento fra due feature.
 ///
+/// - `words` è la regola delle parole: la usano le statistiche (contare) e il
+///   versioning (il conto fra due versioni); non nomina nessuna feature.
+///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
-const SHARED: &[&str] = &["formats", "note_types", "property_kinds"];
+const SHARED: &[&str] = &["formats", "note_types", "property_kinds", "words"];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.
 fn without_shared(row: &str) -> String {
