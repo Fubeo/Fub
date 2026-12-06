@@ -25,7 +25,12 @@ export async function openDocumentWindow(page) {
   if (await visibleTab.count()) {
     await visibleTab.click({ button: "right" });
   } else {
-    await main.click('#file-list .tree-row[aria-selected="true"], #file-list .tree-row >> nth=0', { button: "right" });
+    const treeRow = main.locator('#file-list .tree-row[aria-selected="true"], #file-list .tree-row').filter({ visible: true }).first();
+    if (!(await treeRow.count())) {
+      await main.click('#views-ribbon .rail-btn[data-panel="files"]');
+      await treeRow.waitFor({ state: "visible" });
+    }
+    await treeRow.click({ button: "right" });
   }
   await main.click('#context-menu [role=menuitem]:has-text("Apri in una nuova finestra")');
   const request = await (

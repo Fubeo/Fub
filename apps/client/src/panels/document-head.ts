@@ -279,7 +279,6 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   const dirEl = bar.querySelector<HTMLElement>(".ph-dir")!;
   const nameEl = bar.querySelector<HTMLElement>(".ph-name")!;
   const countBtn = bar.querySelector<HTMLButtonElement>(".ph-count")!;
-  const tabsEl = bar.querySelector<HTMLElement>(".ph-tabs")!;
   const status = bar.querySelector<HTMLElement>(".pane-status-slot")!;
   const group = bar.querySelector<HTMLElement>(".segmented")!;
   const modeBtn = bar.querySelector<HTMLButtonElement>(".mode-btn")!;
@@ -344,7 +343,6 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   countBtn.textContent = String(count);
   countBtn.hidden = count <= 1;
   countBtn.setAttribute("aria-label", t("finestra.head.count_label", { count: String(count) }));
-  tabsEl.setAttribute("aria-label", t("finestra.head.tabs_label"));
 
   frameOf(r).standing.follow(tab?.k === "doc" ? r.surface?.standing ?? null : null);
 

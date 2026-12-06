@@ -94,6 +94,17 @@ function command(id: string): CommandEntry | undefined {
   return allCommands().find((entry) => entry.id === id && entry.run !== null);
 }
 
+let externalToggle: ((anchor: HTMLElement) => void) | null = null;
+
+/// Apre o chiude il popover dello stato di salvataggio ancorato a `anchor`
+/// (usato da `footer.pane-status .status-save` sul computer, dove `.sheet-save`
+/// nella testata resta nascosto finché il salvataggio è riuscito).
+export function toggleSaveStatePopover(anchor: HTMLElement): boolean {
+  if (!externalToggle) return false;
+  externalToggle(anchor);
+  return true;
+}
+
 export function mountSaveState(lifetime: Lifetime): void {
   const group = document.getElementById("pane-status");
   const live = document.getElementById("save-state");
@@ -246,17 +257,17 @@ export function mountSaveState(lifetime: Lifetime): void {
     opened.popover.reposition();
   };
 
-  const open = (): void => {
+  const open = (anchor: HTMLElement = button, placement: "bottom" | "top" = "bottom", align: "start" | "end" = "end"): void => {
     const doc = activeDoc();
     if (doc === null || stateNow() === null) return;
     const body = document.createElement("div");
     body.className = "sheet-save-panel";
     const mine: { current: Opened | null } = { current: null };
     const popover = openPopover({
-      anchor: button,
+      anchor,
       content: body,
-      placement: "bottom",
-      align: "end",
+      placement,
+      align,
       label: t("sheet.save.title"),
       lifetime,
       onClose: () => {
@@ -281,6 +292,14 @@ export function mountSaveState(lifetime: Lifetime): void {
   lifetime.listen(button, "click", () => {
     if (opened) opened.popover.close();
     else open();
+  });
+  const toggleFromFooter = (anchor: HTMLElement): void => {
+    if (opened) opened.popover.close();
+    else open(anchor, "top", "start");
+  };
+  externalToggle = toggleFromFooter;
+  lifetime.add(() => {
+    if (externalToggle === toggleFromFooter) externalToggle = null;
   });
 
   const observer = new MutationObserver(() => {

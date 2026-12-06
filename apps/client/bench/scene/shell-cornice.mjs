@@ -474,7 +474,7 @@ export const S_CORNICE = [
     prepare: async (page) => {
       await page.evaluate(() => document.documentElement.style.setProperty("--inspector-w", "248px"));
       if (state === "senza-nota") {
-        const close = page.locator('.pane.focus .pane-head [data-act="pane-close"], .pane.focus .tab-close').filter({ visible: true });
+        const close = page.locator('.pane.focus .pane-head [data-act="pane-close"]:not([disabled]), .pane.focus .tab-close').filter({ visible: true });
         while ((await close.count()) > 0) await close.first().click();
         await page.waitForSelector('#right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
       }

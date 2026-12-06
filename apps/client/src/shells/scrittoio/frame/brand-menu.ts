@@ -129,12 +129,22 @@ function mountDesktopBrandMenu(lifetime: Lifetime, brand: HTMLButtonElement): vo
   });
 
   // Alt premuto e rilasciato da solo apre il menu di Fub da tastiera (D10).
-  lifetime.listen(document, "keydown", (event) => {
-    if (event.key === "Alt" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat) {
-      altSole = true;
-    } else {
-      altSole = false;
-    }
+  // In cattura, così qualunque accordo (es. Alt+↓ in una formula) che ferma la
+  // propagazione azzera comunque `altSole` prima del rilascio di Alt.
+  lifetime.listen(
+    document,
+    "keydown",
+    (event) => {
+      if (event.key === "Alt" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat) {
+        altSole = true;
+      } else {
+        altSole = false;
+      }
+    },
+    { capture: true },
+  );
+  lifetime.listen(window, "blur", () => {
+    altSole = false;
   });
   lifetime.listen(document, "keyup", (event) => {
     if (event.key === "Alt" && altSole) {

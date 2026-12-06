@@ -460,7 +460,9 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const editor = focused.querySelector<HTMLElement>(".pane-editor");
     if (!editor) return;
     const fromState = liveState(editor);
-    const ghost = motionLevel() === "reduced" ? null : (editor.cloneNode(true) as HTMLElement);
+    // Una sagoma leggera (senza clonare l'intero albero CodeMirror) evita
+    // allocazioni pesanti del rendering tree ad ogni cambio documento.
+    const ghost = motionLevel() === "reduced" ? null : (editor.cloneNode(false) as HTMLElement);
     levitateSheet(focused, editor, { lifetime, ghost, fromState });
   }));
 }
