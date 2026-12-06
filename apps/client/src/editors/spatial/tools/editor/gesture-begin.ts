@@ -173,8 +173,9 @@ export function installGestureBegin(ctx: EditorContext): void {
             ];
             if (ops.length > 0) ctx.commit("draw.tool.eyedropper", asGesture(ops));
           },
-          applyToDrawingStyle: ({ color, strokeWidth }) => {
+          applyToDrawingStyle: ({ color, fillMode, strokeWidth }) => {
             if (color !== null && customColor(color) !== null) ctx.setColor(color);
+            ctx.shapeFill = fillMode === "empty" ? "vuoto" : "pieno";
             if (strokeWidth !== null) ctx.setWidth(strokeWidth);
           },
           announce: (msg) => ctx.announce(msg),

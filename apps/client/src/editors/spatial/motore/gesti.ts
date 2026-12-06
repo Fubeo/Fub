@@ -73,6 +73,7 @@ import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./s
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
 import { formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { stilePerMotore } from "./stile-forme";
 export { STRUMENTI_DEL_MOTORE };
 
 /// Gli strumenti che scelgono un oggetto a clic e restano aperti fra un clic e
@@ -796,7 +797,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       selection: [...ctx.selection],
       zoom: ctx.camera.scale,
       snap: { grid: ctx.snapOn() ? ctx.snapStep() : null, free: ctx.free, ...agganciDelMotore(ctx.grid) },
-      style: shape ? { stroke: color, width, fill: null } : null,
+      style: shape ? stilePerMotore(tool, { color, width, shapeFill: ctx.shapeFill, fillOpacity: ctx.fillOpacity, strokeOpacity: ctx.strokeOpacity, fillColor: ctx.fillColor, strokeNone: ctx.strokeNone, fullWorkspace: ctx.workspace === "full", isPdfFolio: ctx.folio !== undefined }) : null,
       // Il Testo scrive la parola del testo nuovo, che poi si cambia
       // nel campo «Testo» dell'ispettore.
       text: tool === "text" ? t("draw.text.new") : null,

@@ -44,7 +44,7 @@ import type { DrawSheet } from "../editor";
 import { cellaLivello, type CellaLivello, type LivelloScelto } from "../../livello-corrente";
 import type { EditorContext } from "./context";
 import { checkedGrid } from "./helpers";
-import type { DrawStyle, Entered, Gesture } from "./types";
+import type { DrawStyle, Entered, Gesture, Riempimento } from "./types";
 
 /// Ciò che lo stato dell'editor dà agli altri pezzi dell'editor.
 export interface StateContext {
@@ -156,6 +156,12 @@ export interface StateContext {
   /// Quanto coprono la Penna e l'Evidenziatore, scelto da chi disegna:
   /// moltiplica quella della penna. Vale finché l'editor vive.
   inkOpacity: Record<"pen" | "highlighter", number>;
+  /// Riempimento e opacità della sessione per le forme nuove (Piano 8 T23).
+  shapeFill: Riempimento;
+  fillOpacity: number;
+  strokeOpacity: number;
+  fillColor: string | null;
+  strokeNone: boolean;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
   /// Dov'è sceso l'ultimo puntatore, in pixel del foglio: un gesto che parte
@@ -325,6 +331,11 @@ export function installState(ctx: EditorContext): void {
   ctx.penId = DEFAULT_PEN;
   ctx.lastInk = null;
   ctx.inkOpacity = { pen: 1, highlighter: 1 };
+  ctx.shapeFill = "tinta";
+  ctx.fillOpacity = 1;
+  ctx.strokeOpacity = 1;
+  ctx.fillColor = null;
+  ctx.strokeNone = false;
   ctx.savedPens = options.pens ?? [];
   ctx.downAt = null;
   ctx.hotGuide = null;

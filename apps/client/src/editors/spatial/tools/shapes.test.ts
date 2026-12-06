@@ -82,4 +82,15 @@ describe("la copertura", () => {
     expect(shapeElem("cover", "c", [10, 10], [12, 13], STYLE, 4)).toBeNull();
     expect(constrainEnd("cover", [0, 0], [30, -10])).toEqual([30, -30]);
   });
+
+  it("scrive fill e fill-opacity su rettangoli ed ellissi quando forniti, senza toccare chi non li passa", () => {
+    expect(shapeElem("rect", "rt", [0, 0], [40, 20], { color: "#0072b2", width: 2, fill: "#0072b2", fillOpacity: 0.14 }, 4)).toEqual({
+      tag: "rect",
+      attrs: { id: "rt", x: "0", y: "0", width: "40", height: "20", fill: "#0072b2", "fill-opacity": "0.14", stroke: "#0072b2", "stroke-width": "2" },
+    });
+    expect(shapeElem("ellipse", "ep", [0, 0], [40, 20], { color: "#0072b2", width: 2, fill: "#0072b2" }, 4)).toEqual({
+      tag: "ellipse",
+      attrs: { id: "ep", cx: "20", cy: "10", rx: "20", ry: "10", fill: "#0072b2", stroke: "#0072b2", "stroke-width": "2" },
+    });
+  });
 });

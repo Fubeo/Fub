@@ -29,6 +29,7 @@ import { nearestCorner, snapDelta } from "../grid";
 import { sceneCorners, toScreen } from "../../view";
 import type { Unit } from "../hit";
 import { constrainEnd, shapeElem } from "../shapes";
+import { stilePerFormaClient } from "../../motore/stile-forme";
 import { clampToPage, towardPage } from "../page-bounds";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX, MIN_SHAPE_PX, RATIO_ROLES, ROTATE_STEP } from "./constants";
 import type { EditorContext } from "./context";
@@ -87,7 +88,7 @@ export function installSelectionGestures(ctx: EditorContext): void {
   const shapeOf = (g: ShapeGesture, id: string, to: Destination): Elem | null => {
     const ends = shapeEnds(g, to);
     if (ends === null) return null;
-    return shapeElem(g.tool, id, ends[0], ends[1], { color: g.color, width: g.width }, minimumFor(to));
+    return shapeElem(g.tool, id, ends[0], ends[1], stilePerFormaClient(g.tool, { color: g.color, width: g.width, shapeFill: ctx.shapeFill, fillOpacity: ctx.fillOpacity, strokeOpacity: ctx.strokeOpacity, fillColor: ctx.fillColor, strokeNone: ctx.strokeNone, fullWorkspace: ctx.workspace === "full", isPdfFolio: ctx.folio !== undefined }), minimumFor(to));
   };
   ctx.shapeOf = shapeOf;
 
