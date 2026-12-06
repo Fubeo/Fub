@@ -84,6 +84,32 @@ export const SUGGESTED_KEY = "draw.suggested";
 /// del cursore degli strumenti che disegnano. Sta nello stato di vista della macchina, come la griglia.
 export const PRECISE_CURSORS_KEY = "draw.preciseCursors";
 
+/// La chiave dello stato di vista che ricorda i numeri delle forme del Semplice
+/// (Piano 8 T4: raggio del rettangolo arrotondato, lati del poligono, punte della stella).
+export const SHAPES_KEY = "draw.shapes";
+
+export interface ShapeOptions {
+  readonly radius: number;
+  readonly sides: number;
+  readonly points: number;
+}
+
+export const DEFAULT_SHAPES: ShapeOptions = {
+  radius: 12,
+  sides: 6,
+  points: 5,
+};
+
+export const SHAPE_LIMITS = {
+  radius: [0, 400] as const,
+  sides: [3, 24] as const,
+  points: [3, 24] as const,
+};
+
+let lastShapes: ShapeOptions = DEFAULT_SHAPES;
+let shapesSaving: Promise<void> = Promise.resolve();
+let shapesSaves = 0;
+
 let lastGrid: Grid = DEFAULT_GRID;
 /// Le scritture della griglia in fila, e quante ne sono partite.
 let saving: Promise<void> = Promise.resolve();
@@ -583,4 +609,47 @@ export function switchSuggestions(on: boolean): void {
       lastSuggested = back;
       for (const watcher of [...suggestedWatchers]) watcher(back);
     });
+}
+
+function validShapeNumber(value: unknown, min: number, max: number, integer: boolean, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  if (value < min || value > max) return fallback;
+  if (integer && !Number.isInteger(value)) return fallback;
+  return value;
+}
+
+/// Legge e controlla i numeri delle forme del Semplice (`draw.shapes`):
+/// un valore fuori limite o non numerico torna al valore di partenza.
+export function shapesOf(value: unknown): ShapeOptions {
+  if (typeof value !== "object" || value === null) return DEFAULT_SHAPES;
+  const raw = value as Record<string, unknown>;
+  return {
+    radius: validShapeNumber(raw.radius, SHAPE_LIMITS.radius[0], SHAPE_LIMITS.radius[1], false, DEFAULT_SHAPES.radius),
+    sides: validShapeNumber(raw.sides, SHAPE_LIMITS.sides[0], SHAPE_LIMITS.sides[1], true, DEFAULT_SHAPES.sides),
+    points: validShapeNumber(raw.points, SHAPE_LIMITS.points[0], SHAPE_LIMITS.points[1], true, DEFAULT_SHAPES.points),
+  };
+}
+
+export function currentShapes(): ShapeOptions {
+  return lastShapes;
+}
+
+export async function readShapes(): Promise<ShapeOptions> {
+  await shapesSaving;
+  const ticket = shapesSaves;
+  try {
+    const read = shapesOf(await api.viewState<unknown>(SHAPES_KEY));
+    if (ticket === shapesSaves) lastShapes = read;
+  } catch {
+    // Senza stato di vista vale l'ultima scelta o i valori di partenza.
+  }
+  return lastShapes;
+}
+
+export function saveShapes(next: Partial<ShapeOptions>): ShapeOptions {
+  const merged = shapesOf({ ...lastShapes, ...next });
+  lastShapes = merged;
+  shapesSaves += 1;
+  shapesSaving = shapesSaving.then(() => api.setViewState(SHAPES_KEY, merged)).catch(() => undefined);
+  return merged;
 }

@@ -18,6 +18,7 @@ import { SELECTION_EN, SELECTION_IT } from "./strings/selection";
 import { CHROME_EN, CHROME_IT } from "./strings/chrome";
 // Il Disegno completo: le finestre (K6 T6) e la scheda Risorse (K6 T10).
 import { COLONNA_EN, COLONNA_IT, COMPLETO_EN, COMPLETO_IT, RISORSE_EN, RISORSE_IT, TEMI_EN, TEMI_IT } from "./strings/completo";
+import { OPZIONI_CORNICE_EN, OPZIONI_CORNICE_IT } from "./strings/cornice/opzioni";
 
 /// Il catalogo italiano, che è anche la forma degli altri. Le voci stanno
 /// per area in `strings/`, ciascuna con il suo inglese accanto; qui si
@@ -34,7 +35,8 @@ const IT = {
   ...COMPLETO_IT,
   ...RISORSE_IT,
   ...TEMI_IT,
-  ...COLONNA_IT
+  ...COLONNA_IT,
+  ...OPZIONI_CORNICE_IT
 } as const;
 
 /// Una chiave del catalogo del disegno.
@@ -53,7 +55,8 @@ const EN: Record<DrawKey, string> = {
   ...COMPLETO_EN,
   ...RISORSE_EN,
   ...TEMI_EN,
-  ...COLONNA_EN
+  ...COLONNA_EN,
+  ...OPZIONI_CORNICE_EN
 };
 
 /// Il catalogo del disegno: `t` e `plural` come quelli della shell, sulle
