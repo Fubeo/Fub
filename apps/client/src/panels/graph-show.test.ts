@@ -25,7 +25,7 @@ describe("panels/graph-show", () => {
     focusPane(p1);
 
     const paneEl = document.createElement("div");
-    paneEl.dataset.pane = p2;
+    paneEl.dataset.pane = p2 ?? "";
     const host = document.createElement("div");
     paneEl.append(host);
     document.body.append(paneEl);
