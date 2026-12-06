@@ -777,6 +777,7 @@ pub fn doc_id(raw: &str) -> Result<DocId, PluginError> {
 pub enum DocumentText {
     Source,
     GridJournal,
+    Package,
 }
 
 /// Il testo di un documento del formato `format`, come lo legge

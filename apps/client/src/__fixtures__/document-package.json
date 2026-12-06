@@ -1,0 +1,106 @@
+{
+  "constants": {
+    "package_max_bytes": 268435456,
+    "draft_package_max_bytes": 67108864,
+    "draft_header": "fub-docx-pacchetto",
+    "draft_version": 1,
+    "missing_max": 64,
+    "write_header_name": "x-fub-document-write"
+  },
+  "document_text": [
+    "source",
+    "grid_journal",
+    "package"
+  ],
+  "meta": [
+    {
+      "v": 1,
+      "format": "docx",
+      "readonly": null,
+      "missing": [],
+      "lang": "it-IT",
+      "body_only": false,
+      "size": 4096
+    },
+    {
+      "v": 1,
+      "format": "odt",
+      "readonly": "lossy",
+      "missing": [
+        "SmartArt",
+        "Formule OLE"
+      ],
+      "lang": "en-US",
+      "body_only": true,
+      "size": 12288
+    },
+    {
+      "v": 1,
+      "format": "rtf",
+      "readonly": "import",
+      "missing": [],
+      "lang": null,
+      "body_only": false,
+      "size": 2048
+    },
+    {
+      "v": 1,
+      "format": "doc",
+      "readonly": "protected",
+      "missing": [
+        "Macro"
+      ],
+      "lang": null,
+      "body_only": false,
+      "size": 268435456
+    }
+  ],
+  "write_headers": [
+    {
+      "id": "note/relazione.docx",
+      "base": "42",
+      "vault": "vault-1",
+      "open": "open-9",
+      "create": false
+    },
+    {
+      "id": "note/nuovo.docx",
+      "base": "0",
+      "create": true
+    }
+  ],
+  "errors": [
+    {
+      "kind": "conflict",
+      "current": "43"
+    },
+    {
+      "kind": "locked",
+      "reason": "import"
+    },
+    {
+      "kind": "locked",
+      "reason": "protected"
+    },
+    {
+      "kind": "locked",
+      "reason": "lossy"
+    },
+    {
+      "kind": "too_large",
+      "limit": 268435456
+    },
+    {
+      "kind": "unreadable_package"
+    },
+    {
+      "kind": "lossy",
+      "parts": [
+        "SmartArt"
+      ]
+    },
+    {
+      "kind": "exists"
+    }
+  ]
+}

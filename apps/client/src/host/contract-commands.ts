@@ -322,7 +322,7 @@ export const MAIN_PANE = "main";
 /// Che cosa è il testo di un documento: il sorgente che `write_document`
 /// riceve, o il giornale delle celle di una cartella di Excel, i cui byte
 /// restano all'host (ADR 0216). Rispecchia `fub_host::DocumentText`.
-export type DocumentText = "source" | "grid_journal";
+export type DocumentText = "source" | "grid_journal" | "package";
 
 export interface DocumentSource {
   text: string;
