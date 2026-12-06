@@ -67,7 +67,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // Dalla strada vera: il menu Vista, un passo alla volta fino in fondo.
       for (let step = 0; step < 4; step++) await chooseFromViewMenu(page, "Più spazio al foglio");
-      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h").trim() === "28px");
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h").trim() === "26px");
       await page.evaluate(() => document.querySelectorAll(".toast-close").forEach((close) => close.click()));
       await page.waitForSelector(".toast", { state: "detached" });
     },
@@ -163,7 +163,7 @@ export const S_LANCIATORE = [
     id: "launcher-files",
     title: "Il lanciatore: le note trovate per nome",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "gui");
       await page.waitForSelector('.launcher-row:has-text("Sintassi di Fub")');
@@ -176,7 +176,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // Una nota che il banco sa rendere per intero, raggiunta con le frecce:
       // l'anteprima è della riga attiva, non della prima.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "fub");
       const row = '.launcher-row:has-text("Sintassi di Fub")';
@@ -191,7 +191,7 @@ export const S_LANCIATORE = [
     id: "launcher-commands",
     title: "Il lanciatore: i comandi a una riga, con la scorciatoia, e l'anteprima di quello attivo",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">");
       await page.waitForSelector(".launcher-row-meta[data-mono]");
@@ -204,7 +204,7 @@ export const S_LANCIATORE = [
     title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota, i tasti nella banda",
     prepare: async (page) => {
       // Aperto dalla pillola, che si allarga sul posto: niente da scrivere.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.waitForSelector('.launcher-group:has-text("Recenti")');
       await previewShowsActiveRow(page);
@@ -219,7 +219,7 @@ export const S_LANCIATORE = [
     query: "live=riga-attiva&slash=1",
     prepare: async (page) => {
       await openLive(page, [], "top");
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "/tab");
       await page.waitForSelector('.launcher-row:has-text("Tabella")');
@@ -232,7 +232,7 @@ export const S_LANCIATORE = [
     title: "Il lanciatore nella finestra minima, 800 px (i 700 del prototipo), con un prefisso: l'anteprima non c'è, l'elenco prende il posto",
     viewport: NOTE_NARROW,
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">pass");
       await page.waitForSelector('.launcher-row:has-text("Passa a")');
@@ -246,7 +246,7 @@ export const S_LANCIATORE = [
       // Tutto non ha prefisso: scrivere e basta cerca anche nel testo, e i
       // riscontri stanno nell'elenco di Tutto. Prima il gruppo dei nomi («Nota
       // lunga»), poi quello «Nel testo», dove sta la nota che si aspetta.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", SEARCH);
       await page.waitForSelector(".launcher-group");
@@ -259,7 +259,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // La riga da agire è quella della nota che il banco sa rendere per
       // intero: le frecce la portano lì, poi Tab mostra le azioni.
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", "fub");
       const row = '.launcher-row:has-text("Sintassi di Fub")';
@@ -285,7 +285,7 @@ export const S_LANCIATORE = [
     id: "launcher-empty",
     title: "Il lanciatore: niente da scegliere, e la frase che lo dice",
     prepare: async (page) => {
-      await page.click("#pill");
+      await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">zzzqqq");
       await page.waitForSelector(".launcher-note:not([hidden])");
@@ -298,7 +298,7 @@ export const S_LANCIATORE = [
     id: "save-state",
     title: "Lo stato di salvataggio, aperto: che cosa è successo e che cosa si può fare",
     prepare: async (page) => {
-      await page.focus(".pane.focus .sheet-save");
+      await page.locator("footer.pane-status .status-save, .pane.focus .sheet-save").filter({ visible: true }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".kit-popover .sheet-save-panel");
     },
@@ -307,7 +307,7 @@ export const S_LANCIATORE = [
     id: "title-rename",
     title: "Il titolo in modifica, con un nome che non si può dare",
     prepare: async (page) => {
-      await page.focus(".pane.focus .pane-toolbar > .sheet-title");
+      await page.focus(".pane.focus :is(.pane-head, .pane-toolbar) .sheet-title");
       await page.keyboard.press("F2");
       await page.waitForSelector(".sheet-title-edit input:focus");
       await page.keyboard.type("Che: cosa?");
@@ -321,7 +321,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       await openNote(page, "Guida/Sintassi di Fub.md");
       // Chiuse tutte le linguette del foglio, ciò che resta è il vuoto.
-      const close = page.locator(".pane.focus .tab-close");
+      const close = page.locator('.pane.focus .pane-head [data-act="pane-close"]:not([disabled]), .pane.focus .tab-close').filter({ visible: true });
       while ((await close.count()) > 0) await close.first().click();
       await page.waitForSelector(".pane.focus .sheet-desk .sheet-desk-row");
     },
@@ -356,9 +356,13 @@ export const S_LANCIATORE = [
       });
       await openNote(page, "Guida/Sintassi di Fub.md");
       await page.waitForSelector(".pane.focus .sheet-thread:not([hidden]) .sheet-thread-item");
-      // Dal menu della testata il Tab arriva al filo, che si apre in indice.
+      // Dal menu della testata il Tab arriva al filo (saltando il bottone chiudi
+      // della testata nuova), che si apre in indice.
       await page.focus(".pane.focus [data-pane-menu]");
       await page.keyboard.press("Tab");
+      if (await page.locator('.pane.focus .pane-head [data-act="pane-close"]:focus').count()) {
+        await page.keyboard.press("Tab");
+      }
       await page.waitForSelector(".pane.focus .sheet-thread-item:focus-visible");
     },
   },

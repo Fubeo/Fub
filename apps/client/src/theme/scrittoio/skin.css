@@ -500,22 +500,22 @@ progress:indeterminate {
 
 /* ── Il suggerimento e il tasto ──────────────────────────────────────────── */
 
-/* Il suggerimento è l'unica superficie a colori invertiti: inchiostro per
-   fondo, scrivania per testo. Sta sopra tutto senza appartenere a niente, e
-   l'inversione lo dice senza bordo e senza freccia. */
+/* Il suggerimento: scheda scura d'inchiostro (`overlays.css` 23), con le
+   riserve per i temi di terzi che non dichiarano `--ink-bg`/`--ink-fg`. */
 .shell-tooltip {
   position: fixed;
   z-index: 1000;
   max-width: min(22rem, calc(100vw - 1rem));
-  padding: var(--space-2) var(--space-4);
+  padding: 5px 8px;
   border: none;
-  border-radius: var(--radius-chip);
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow-3);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-normal);
+  border-radius: 7px;
+  background: var(--ink-bg, var(--doc-tooltip-bg));
+  color: var(--ink-fg, var(--bg));
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 45%);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
   pointer-events: none;
   white-space: normal;
 }
@@ -2566,6 +2566,204 @@ kbd,
   background: color-mix(in oklch, var(--accent) 88%, var(--text));
 }
 
+/* ── skin/cornice.css ───────────────────────────────────────────────────── */
+
+/* I pezzi comuni della cornice nuova (`piano/cornice-finestra`, T4):
+   pulsante della barra, pastiglia che scivola, scelta a segmenti e loro
+   colori forzati. Trasposti da `PLAN-ui/src/frame.css` (10–17, 61–68, 255)
+   e `tokens.css` (96–102). */
+
+/* ── Il pulsante della cornice ───────────────────────────────────────────── */
+
+/* 24 px nelle due righe (barra in alto e riga di stato), 28 (--m) nella
+   seconda linea (testate, binario, vassoi). */
+.titlebar-btn {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: var(--chrome-btn);
+  height: var(--chrome-btn);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  transition:
+    transform var(--duration-state) var(--ease),
+    opacity var(--duration-state) var(--ease);
+}
+
+.titlebar-btn--m {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.titlebar-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.titlebar-btn:active {
+  transform: scale(0.97);
+  background: var(--overlay-active);
+}
+
+.titlebar-btn[aria-pressed="true"],
+.titlebar-btn[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.titlebar-btn:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.titlebar-btn--icon {
+  position: relative;
+  padding: 0;
+}
+
+.titlebar-btn--icon svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.titlebar-btn.ha-novita,
+.titlebar-btn.in-corso {
+  color: var(--text);
+}
+
+/* ── La pastiglia che scivola («sei qui») ────────────────────────────────── */
+
+/* Un velo dell'accento e una tacca che scorre, nel binario come nell'albero
+   (`frame.css` 61–68). */
+.sel-glide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.sel-glide::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2.5px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.sel-glide--small {
+  height: 26px;
+}
+
+.sel-glide--small::before {
+  height: 12px;
+  margin-top: -6px;
+}
+
+/* ── La scelta a segmenti ────────────────────────────────────────────────── */
+
+/* Un pozzetto e un foglietto che scorre (`tokens.css` 96–102). */
+.segm {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+}
+
+.segm > button {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.segm > button:hover,
+.segm > button[aria-pressed="true"],
+.segm > button[aria-checked="true"],
+.segm > button[aria-selected="true"] {
+  color: var(--text);
+}
+
+.segm > button:active {
+  transform: scale(0.97);
+}
+
+.segm > button:focus-visible {
+  outline-offset: -1px;
+}
+
+.segm > .thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 0;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+}
+
+/* ── Colori forzati e moto ridotto (`frame.css` 253–256) ─────────────────── */
+
+@media (forced-colors: active) {
+  .sel-glide,
+  .segm > .thumb {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .titlebar-btn[aria-pressed="true"] {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .titlebar-btn,
+  .sel-glide,
+  .segm > button {
+    transition: none;
+  }
+}
+
 /* ── skin/frame.css ─────────────────────────────────────────────────────── */
 
 /* La cornice: barra del titolo, binario, banda di stato. */
@@ -2587,12 +2785,12 @@ kbd,
 }
 
 .titlebar-side {
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
+  gap: 2px;
+  padding: 2px 8px 4px 4px;
 }
 
 .titlebar-side--left {
-  gap: var(--space-3);
+  gap: 2px;
 }
 
 .titlebar-center {
@@ -2603,12 +2801,14 @@ kbd,
    cartella. È anche il bottone del menu dell'applicazione: resta trasparente
    e prende il velo del passaggio come le icone accanto. */
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -2617,23 +2817,24 @@ kbd,
 
 .brand-mark:hover,
 .brand-mark[aria-expanded="true"] {
-  box-shadow: inset 0 0 0 999px var(--overlay-active);
+  background: var(--overlay-hover);
+  box-shadow: none;
 }
 
 .brand-mark:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* Il glifo del marchio è il disegno: la forma minima (`marcuzzo-24.svg`) a
-   24 px nel bottone di 28. */
+   22 px nel bottone di 24 (`PLAN-ui/src/frame.css` 44–45). */
 .brand-glyph {
   display: block;
   flex: none;
 }
 
 .brand-logo {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 /* ── Il logo ────────────────────────────────────────────────────────────────
@@ -2671,25 +2872,28 @@ kbd,
 .vault-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) 0 var(--space-3);
+  gap: 7px;
+  height: 24px;
+  padding: 0 5px 0 7px;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   background: transparent;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--text-base);
   font-weight: var(--weight-bold);
+  white-space: nowrap;
   cursor: pointer;
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .vault-chip:hover,
 .vault-chip[aria-expanded="true"] {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
 }
 
 .vault-chip:active {
-  background: var(--bg-active);
+  transform: scale(0.97);
 }
 
 .vault-chip-icon {
@@ -2734,71 +2938,18 @@ kbd,
 }
 
 .frame-nav {
-  gap: var(--space-1);
-}
-
-/* I bottoni della barra: grafite a riposo, inchiostro sotto il puntatore,
-   matita blu quando ciò che comandano è acceso. */
-.titlebar-btn {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4);
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-  cursor: pointer;
+  gap: 1px;
+  margin-left: 4px;
+}
+.app[data-sidebar="closed"] .frame-nav {
+  margin-left: 0;
 }
 
-.titlebar-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.titlebar-btn:active {
-  background: var(--bg-active);
-}
-
-.titlebar-btn[aria-expanded="true"] {
-  background: var(--bg-active);
-  color: var(--text);
-}
-
-/* Il pulsante premuto: un foglietto sollevato, non una macchia blu. Chi è
-   acceso è carta col suo rilievo, e l'icona torna inchiostro. Lo stesso nel
-   binario, più sotto. */
-.titlebar-btn[aria-pressed="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-}
-
-.titlebar-btn:disabled {
-  background: transparent;
-  color: var(--muted);
-  opacity: 0.4;
-  cursor: default;
-}
-
-.titlebar-btn--icon {
-  position: relative;
-  padding: 0;
-}
-
-.titlebar-btn--icon svg,
 .win-ctrl svg {
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-}
-
-.titlebar-btn.ha-novita,
-.titlebar-btn.in-corso {
-  color: var(--text);
 }
 
 /* Il conteggio di avvisi e lavori: una pastiglia sull'angolo dell'icona, con
@@ -3032,53 +3183,88 @@ kbd,
   display: none;
 }
 
-/* ── Il binario ──────────────────────────────────────────────────────────── */
+/* ── Il binario (T12, frame.css 42–67) ───────────────────────────────────── */
 
 .rail {
-  padding: var(--space-2) 0 var(--space-3);
+  padding: 4px 0;
   background: var(--bg);
 }
 
 .rail-main {
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+  gap: 4px;
+  margin-top: 13px;
+  padding: 0;
 }
 
 .rail-foot {
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: 4px;
+  padding-top: 6px;
 }
 
 .rail-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
   padding: 0;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
   transition: transform var(--duration-state) var(--ease);
 }
 
+.rail-foot .rail-btn {
+  border-radius: 6px;
+}
+
 .rail-btn:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 
 .rail-btn:active {
-  background: var(--bg-active);
-  transform: scale(0.96);
+  background: var(--overlay-active);
+  transform: scale(0.97);
 }
 
-/* Il pannello scelto è un foglietto sollevato, come il pulsante premuto della
-   barra del titolo: carta col suo rilievo, l'icona in inchiostro e senza velo. */
+/* La vista scelta ha la pastiglia `.rail-glide` dietro e l'icona in accento. */
 .rail-btn[aria-pressed="true"],
+.rail-btn[aria-pressed="true"]:hover {
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+}
+
 .rail-btn[aria-expanded="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
+  background: var(--overlay-active);
   color: var(--text);
+}
+
+.rail-glide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--rail-target, 28px);
+  height: var(--rail-target, 28px);
+  border-radius: 8px;
+  background: var(--sel);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.rail-glide::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 2.5px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
 }
 
 .rail-btn[aria-pressed="true"] svg,
@@ -3116,10 +3302,11 @@ kbd,
    un po' d'aria sopra e sotto, così i gruppi si leggono senza pesare. */
 .rail-sep {
   flex: none;
-  width: var(--rail-icon);
+  width: 14px;
   height: 1px;
-  margin: var(--space-1) 0;
-  background: var(--border);
+  margin: 3px 0;
+  background: var(--border-strong);
+  opacity: 0.7;
 }
 
 .rail-btn-manage {
@@ -3167,7 +3354,6 @@ kbd,
 /* Senza colori propri il rilievo del foglietto sparisce: il pulsante premuto
    tiene un filo del colore del testo. L'anello del fuoco gli passa sopra. */
 @media (forced-colors: active) {
-  .titlebar-btn[aria-pressed="true"],
   .rail-btn[aria-pressed="true"],
   .rail-btn[aria-expanded="true"] {
     outline: 1px solid CanvasText;
@@ -3743,19 +3929,19 @@ kbd,
   color: var(--muted);
 }
 
-/* Un titolo che ne segue un altro è un'**etichetta di sezione**
-   («Appuntate», «Tutte le note 18»): una parola in tondo, in grafite, che
-   nomina senza pesare; a destra, se c'è, il conto. Fra i due può stare il
-   campo che filtra le note: conta l'ordine, non la vicinanza. */
+/* Un titolo che ne segue un altro è un'**etichetta di sezione** (`.sec` del
+   prototipo, `PLAN-ui/src/tree.css` 6–7): 11 px maiuscolo in grafite. */
 .files-panel .panel-title ~ .panel-title,
 .bookmarks-panel .palette-row {
-  min-height: var(--row-h);
-  padding: var(--space-5) var(--space-4) 0;
+  min-height: 30px;
+  padding: 0 2px 7px 8px;
+  align-items: flex-end;
   color: var(--muted);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 /* Dopo le appuntate un po' d'aria in più: «Tutte le note» apre un'altra parte. */
 .files-panel .panel-title + .plain-list {
@@ -3855,6 +4041,7 @@ kbd,
 }
 .space-well {
   display: inline-flex;
+  position: relative;
   align-items: center;
   flex: 0 1 auto;
   gap: var(--space-1);
@@ -3864,7 +4051,19 @@ kbd,
   border-radius: var(--radius-control);
   background: var(--bg-hover);
 }
+.space-well > .thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--radius-chip);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+}
 .space-chip {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3905,13 +4104,20 @@ kbd,
 .space-chip-name {
   display: none;
 }
-/* Lo spazio acceso: un foglietto sollevato dal pozzetto, col suo nome. */
+/* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
+   col suo nome. */
 .space-chip[aria-pressed="true"] {
   padding: 0 var(--space-5) 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
   color: var(--text);
   font-weight: var(--weight-medium);
+}
+.space-chip[aria-pressed="true"]:hover,
+.space-chip[aria-pressed="true"]:active {
+  background: transparent;
+}
+.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;
@@ -4404,9 +4610,13 @@ kbd,
    per primo. */
 .plain-list,
 .tree-children {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.files-panel > .plain-list {
+  padding-bottom: 12px;
 }
 /* Appuntate e albero sono due liste una sotto l'altra senza un'etichetta in
    mezzo: le stacca un respiro. */
@@ -4439,10 +4649,12 @@ kbd,
    il puntatore vanno da un bordo all'altro, come un evidenziatore. */
 .tree-row {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 6px;
   min-height: var(--row-h);
+  height: var(--row-h);
   padding: 0 var(--space-4);
   border-radius: var(--radius-control);
   color: var(--text);
@@ -4451,12 +4663,17 @@ kbd,
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
+  outline-offset: -2px;
+  transition: opacity 140ms var(--ease);
 }
 .tree-row:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
 }
 .tree-row:active {
-  background: var(--bg-active);
+  background: var(--overlay-active);
+}
+.tree-row.folder > .row-name {
+  font-weight: var(--weight-medium);
 }
 /* La riga presa per trascinarla si solleva dal suo posto: di poco, con
    l'ombra, sopra le vicine. Il fantasma che segue il puntatore è quello del
@@ -4502,25 +4719,59 @@ kbd,
   padding-left: var(--tree-indent);
 }
 
-/* **La nota aperta.** Lo stato si legge da dove è annunciato: nell'albero è il
-   `treeitem` a essere selezionato. È un foglietto sollevato dal cassetto:
-   l'icona prende il blu, il nome resta inchiostro e sale di peso. È l'unica
-   riga del cassetto che parla del foglio aperto: fra le appuntate la puntina
-   tiene la colonna dell'icona, e la stessa nota non ha un segno suo. */
-[role="treeitem"][aria-selected="true"] > .tree-row {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
+/* **La nota aperta.** La pastiglia `.sel-glide` sta dietro alla riga scelta:
+   la riga stessa non dipinge un fondo suo (`PLAN-ui/src/tree.css` riga 16).
+   L'icona prende l'accento, il nome resta inchiostro. */
+[role="treeitem"][aria-selected="true"] > .tree-row,
 [role="treeitem"][aria-selected="true"] > .tree-row:hover {
-  background: var(--bg-elev);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+/* Il velo della cartella (`explorer-veil.ts`, `PLAN-ui/src/tree.css` 45–46):
+   un solo riquadro tinto di `--block` sotto la cartella aperta e i suoi figli. */
+.tree-veil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--radius-control);
+  background: var(--block);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease);
+}
+.tree-veil[data-on] {
+  opacity: 1;
+  transition-duration: 140ms;
+}
+
+/* I file aperti nell'albero (`PLAN-ui/src/tree.css` 89–91): un puntino tenue
+   per un file aperto ma non in vista, d'accento per uno visibile. */
+.row-open {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+}
+.row-open > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.row-open[data-vis] > i {
+  background: var(--accent);
 }
 
 /* Il fuoco da tastiera sta sul `treeitem`, che contiene anche il sottoalbero:
    l'anello attorno a lui cingerebbe l'intera cartella aperta. Lo porta la
    riga, dentro il suo bordo perché il cassetto taglia ciò che sporge. */
-[role="treeitem"]:focus-visible {
+[role="treeitem"]:focus-visible,
+.chevron:focus-visible {
   outline: none;
 }
 [role="treeitem"]:focus-visible > .tree-row,
@@ -4661,8 +4912,9 @@ kbd,
   margin-left: -2px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
+  border-bottom-right-radius: 1.5px;
   transform: rotate(-45deg);
-  transition: transform var(--duration-fast) var(--ease);
+  transition: transform 140ms var(--ease);
 }
 .chevron[aria-expanded="true"]::before {
   margin-top: -3px;
@@ -4918,16 +5170,25 @@ kbd,
   color: var(--danger);
 }
 [role="treeitem"][data-picked] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
   font-weight: inherit;
 }
 
-/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
-   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
-   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
-   posto, non si apre un foglio. */
-[role="treeitem"][data-chosen] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
+/* **La cartella scelta** (e la scelta multipla): l'ultima cliccata, dove nasce
+   il prossimo file nuovo (`explorer-chosen.ts`). Una tacca verticale dritta
+   come quella di `.sel-glide`, così il raggio della riga non la curva a
+   parentesi. */
+[role="treeitem"][data-picked] > .tree-row::after,
+[role="treeitem"][data-chosen] > .tree-row::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,
@@ -5440,7 +5701,10 @@ kbd,
   box-shadow: var(--shadow-sheet, var(--shadow-1));
 }
 .pane.focus::before {
-  box-shadow: var(--shadow-sheet-focus, var(--shadow-2));
+  box-shadow: var(--shadow-sheet, var(--shadow-2));
+}
+.panes:not([data-n="1"]) .pane:not(.focus)::before {
+  box-shadow: var(--shadow-raise, var(--shadow-1));
 }
 /* Sotto la prima linguetta, quando è lei l'attiva, l'angolo del foglio è vivo:
    il fianco della linguetta scende dritto in quello del foglio. La toppa che
@@ -5463,8 +5727,10 @@ kbd,
     outline-color: Highlight;
   }
 }
-/* Un riquadro senza linguette non è un foglio: resta scrivania. */
-.pane:has(> .pane-tabs[hidden])::before {
+/* Un riquadro senza linguette non è un foglio: resta scrivania (sul telefono e
+   nella finestra documento; sul computer la testata `.pane-head` tiene sempre
+   la carta sotto di sé). */
+.pane:not(:has(> .pane-head)):has(> .pane-tabs[hidden])::before {
   background: transparent;
   box-shadow: none;
 }
@@ -5497,6 +5763,51 @@ kbd,
 .pane-divider:focus-visible,
 .pane-divider[data-dragging] {
   opacity: 1;
+}
+.pane-split.row > .pane-divider[data-snap] {
+  transform: scaleX(2);
+}
+.pane-split.col > .pane-divider[data-snap] {
+  transform: scaleY(2);
+}
+
+/* La barra di scorrimento sul bordo destro della carta (`frame.css` 155–160):
+   sottile a riposo, si ispessisce al passaggio o al trascinamento. */
+.pane > .pane-bar {
+  position: absolute;
+  right: 2px;
+  width: 10px;
+  z-index: 3;
+  opacity: 0.55;
+  cursor: default;
+  transition: opacity 200ms var(--ease);
+}
+.pane:hover > .pane-bar,
+.pane > .pane-bar[data-live],
+.pane > .pane-bar[data-drag] {
+  opacity: 1;
+}
+.pane-bar > i {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--border-strong);
+}
+.pane-bar:hover > i,
+.pane-bar[data-drag] > i {
+  width: 6px;
+  background: var(--muted);
+}
+[data-focus-mode] .pane > .pane-bar {
+  right: 4px;
+}
+[data-pane-bar-host] {
+  scrollbar-width: none;
+}
+[data-pane-bar-host]::-webkit-scrollbar {
+  display: none;
 }
 .pane-divider:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -6702,6 +7013,419 @@ kbd,
 }
 :root[data-client-shell="mobile"] .cm-fub-note-card-cover {
   width: 88px;
+}
+
+/* ── Le pillole dei file aperti nella testata (T10, `PLAN-ui/src/tabs.css` 20–38) ── */
+.pane-head[data-pills] > .ph-l {
+  flex: 1 1 auto;
+}
+.pane-head[data-pills] .ph-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  margin-left: 3px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.ph-tabs .tab-entry {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  height: 20px;
+  max-width: 172px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 7%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.ph-tabs .tab-entry::before,
+.ph-tabs .tab-entry::after {
+  display: none;
+}
+.ph-tabs .tab-entry:hover {
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--text);
+}
+.pane .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]),
+.pane.focus .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]):not([data-lifted]) {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  box-shadow: none;
+  font-weight: 600;
+}
+.pane[data-focus] .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]) {
+  color: var(--text);
+}
+.ph-tabs .tab-entry:active {
+  transform: scale(0.97);
+}
+.ph-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  border-radius: 10px;
+}
+.ph-tabs .tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ph-tabs .tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-tabs .tab-name > svg,
+.ph-tabs .tab-name > .tab-page-icon {
+  display: none;
+}
+.ph-tabs .tab-close,
+.ph-tabs .tab[aria-selected="true"] + .tab-close,
+.ph-tabs .tab-entry:focus-within > .tab-close {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  box-shadow: -7px 0 6px color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-state) var(--ease);
+}
+.ph-tabs .tab-entry:hover > .tab-close,
+.ph-tabs .tab-close:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ph-tabs .tab-close:hover {
+  color: var(--text);
+}
+
+/* --- posa dei riquadri (T15, frame.css 239–250) ----------------------------- */
+.dz-prev {
+  position: absolute;
+  z-index: 8;
+  border-radius: 12px;
+  background: var(--sel);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  pointer-events: none;
+}
+.dz-prev[hidden] {
+  display: none;
+}
+.dz-prev[data-no] {
+  background: var(--overlay-hover);
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+.dz-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 66;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  max-width: 520px;
+  padding: 0 11px 0 8px;
+  border-radius: 9px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: 600 12.5px/1 var(--font-ui);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dz-tag > span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dz-tag > em {
+  font-style: normal;
+  color: var(--accent);
+  margin-left: 2px;
+  padding-left: 9px;
+  box-shadow: -1px 0 0 var(--border-strong);
+}
+.dz-tag > em:empty {
+  display: none;
+}
+.dz-tag > em[data-no] {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pane[data-held]::before {
+  opacity: 0.55;
+}
+[data-n="1"] .pane-head {
+  cursor: default;
+}
+
+/* ── skin/pane-head.css ─────────────────────────────────────────────────── */
+
+/* La testata del riquadro (`PLAN-ui/src/frame.css` 119–149, 218–221;
+   `PLAN-ui/src/tabs.css` 12–19): una sola riga in alto con formato, cartella,
+   nome, numerino dei file aperti e comandi del riquadro. */
+
+.pane:has(> .pane-head)::after {
+  inset: 0 0 auto 0;
+  width: auto;
+  height: calc(var(--titlebar-h) + 14px);
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--sheet) 64%, var(--bg));
+  opacity: 1;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.pane:has(> .pane-head) > [role="tabpanel"] {
+  border-radius: var(--radius-sheet);
+}
+
+.pane-head {
+  height: var(--titlebar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 5px 3px 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: grab;
+}
+
+.ph-l {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.ph-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  min-width: 0;
+  flex: 0 1 auto;
+  padding: 0 7px 0 5px;
+  border-radius: 6px;
+  color: var(--muted);
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.ph-doc:hover,
+.ph-doc[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.ph-doc:active {
+  transform: scale(0.985);
+}
+
+.ph-fmt {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 16px;
+}
+
+.ph-chip {
+  --c: var(--muted);
+  display: inline-grid;
+  place-items: center;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 600 9.5px/1 var(--font-mono);
+  font-style: normal;
+  letter-spacing: 0.02em;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+
+.ph-chip:not([data-f="md"]) {
+  color: color-mix(in srgb, var(--c) 82%, var(--text));
+  background: color-mix(in srgb, var(--c) 11%, transparent);
+}
+
+.ph-chip[data-f="md"] {
+  --c: var(--accent-soft);
+}
+
+.ph-chip[data-f="pdf"] {
+  --c: var(--del);
+}
+
+.ph-chip:is([data-f="jpg"], [data-f="png"], [data-f="heic"]) {
+  --c: var(--g4);
+}
+
+.ph-chip[data-f="svg"] {
+  --c: var(--g3);
+}
+
+.ph-chip[data-f="docx"] {
+  --c: var(--g2);
+}
+
+.ph-chip[data-f="xlsx"] {
+  --c: var(--g1);
+}
+
+.ph-chip[data-f="ex"] {
+  --c: var(--g4);
+}
+
+.ph-chip[data-f="base"] {
+  --c: var(--g8);
+}
+
+.pane:not([data-focus]) .ph-chip {
+  --c: var(--muted);
+}
+
+.ph-dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ph-dir:empty {
+  display: none;
+}
+
+.ph-dir:not(:empty) + .ph-name::before {
+  content: "/";
+  margin-right: 6px;
+  color: var(--border-strong);
+  font-weight: 400;
+}
+
+.ph-name {
+  flex: 0 1 auto;
+  min-width: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.pane[data-focus] .ph-name {
+  color: var(--text);
+}
+
+.ph-dirty {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.pane-head:not([data-dirty]) .ph-dirty {
+  display: none;
+}
+
+.ph-count {
+  height: 18px;
+  min-width: 20px;
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+  font: 600 11px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.ph-count:hover,
+.ph-count[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+
+.ph-count:active {
+  transform: scale(0.94);
+}
+
+.ph-tabs {
+  display: none;
+}
+
+.ph-grab {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 10px;
+}
+
+.ph-r {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.pane-head button {
+  cursor: default;
+}
+
+/* Il chip di stato del documento (sola lettura, parti chiuse) sta accanto al
+   nome; «Si scrive» resta solo nella banda di stato. */
+.pane-head .pane-standing[data-standing="writes"] {
+  display: none;
+}
+
+/* Nella testata nuova `.save-state` compare solo in caso di errore o conflitto:
+   altrimenti lo stato di salvataggio sta nella riga di stato in fondo. */
+.pane-head .pane-status-slot:not(:has(.sheet-save[data-state="fallito"], .sheet-save[data-state="conflitto"])) {
+  display: none;
+}
+
+/* In modo concentrazione la testata tiene solo la modalità, a voce bassa. */
+[data-focus-mode] .pane-head {
+  cursor: default;
+}
+
+[data-focus-mode] .ph-l,
+[data-focus-mode] .ph-r > :not(.mode-btn) {
+  visibility: hidden;
+}
+
+[data-focus-mode] .pane-head .mode-btn {
+  opacity: 0.4;
+  transition: opacity 220ms var(--ease);
+}
+
+[data-focus-mode] .pane-head .mode-btn:hover,
+[data-focus-mode] .pane-head .mode-btn:focus-visible,
+[data-focus-mode] .pane-head .mode-btn[aria-expanded="true"] {
+  opacity: 1;
 }
 
 /* ── skin/document.css ──────────────────────────────────────────────────── */
@@ -27948,7 +28672,7 @@ h6.ui-heading {
    prototipo dello spazio comandi, `PLAN-ui/editor.html`).
 */
 .launcher-veil {
-  background: var(--scrim);
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
 }
 
 /* La superficie è un foglio: la carta della pagina, staccata da tutto ciò che
@@ -28179,6 +28903,13 @@ h6.ui-heading {
 .launcher-row-meta[data-mono] {
   font: 11.5px/1 var(--font-mono);
 }
+.launcher-row-meta[data-feedback] {
+  color: var(--accent-soft);
+  font-weight: var(--weight-bold);
+}
+.launcher-row-meta[data-failed] {
+  color: var(--danger);
+}
 /* Le parole trovate in un estratto sono una citazione: evidenziatore. */
 .launcher-row-meta mark {
   padding: 0 var(--space-1);
@@ -28343,14 +29074,24 @@ h6.ui-heading {
   white-space: nowrap;
 }
 
-/* Il piede, solo al telefono: i controlli di chi tocca, a destra. */
+/* Il piede: sul computer con `data-keys="show"` porta i tasti del contesto
+   (`PLAN-ui/src/overlays.css` 38–40); al telefono i controlli di chi tocca. */
 .launcher-foot {
-  gap: var(--space-4);
-  min-height: 32px;
-  padding: var(--space-3) var(--space-6);
-  box-shadow: inset 0 1px 0 var(--border);
+  min-height: 30px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.launcher-foot kbd {
+  padding: 2px 4px 1px;
+  margin: 0 1px;
+  border: none;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text);
+  font: var(--weight-medium) 10.5px/1 var(--font-mono);
 }
 /* I controlli del lanciatore: «Crea la nota» sotto la frase che lo propone,
    «Azioni» e «Apri nel pannello» nel piede del telefono. Il bordo è loro e
@@ -28382,6 +29123,446 @@ h6.ui-heading {
   background: transparent;
   color: var(--muted);
   cursor: default;
+}
+
+/* --- i workspace salvati nel lanciatore (T17, PLAN-ui/src/ws.css) ----------- */
+.wsv-cur {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+  font: 600 10.5px/1 var(--font-ui);
+  letter-spacing: 0.01em;
+}
+.wsv-card {
+  margin: 2px 0 14px;
+}
+.wsv-map {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.wsv-p {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--sheet) padding-box;
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.wsv-p[data-on] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.wsv-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font: 500 10.5px/1.2 var(--font-ui);
+}
+.wsv-p[data-on] .wsv-h {
+  color: var(--text);
+}
+.wsv-f {
+  display: contents;
+}
+.wsv-n {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wsv-0 {
+  color: var(--muted);
+}
+.wsv-more {
+  flex: none;
+  color: var(--muted);
+  font: 500 9.5px/1 var(--font-mono);
+}
+.wsv-l {
+  display: block;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.wsv-l.s {
+  width: 62%;
+}
+.wsv-p[data-v="pdf"] .wsv-l {
+  margin-inline: 12%;
+}
+.wsv-p[data-v="xlsx"] .wsv-l {
+  width: auto;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 13px, transparent 13px 15px);
+}
+.wsv-p[data-v="svg"] .wsv-l {
+  display: none;
+}
+.wsv-p[data-v="svg"]::after {
+  content: "";
+  flex: 1;
+  min-height: 6px;
+  margin: 2px 22% 4px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+}
+
+/* ── skin/tab-switcher.css ──────────────────────────────────────────────── */
+
+/* Lo scambiatore dei file aperti (`piano/cornice-finestra`, T16,
+   `PLAN-ui/src/switcher.css` 1–55 + `frame.css` 151–153 `.ph-map`). */
+
+.ph-map {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+.ph-map rect {
+  fill: var(--border-strong);
+  opacity: 0.55;
+}
+.ph-map rect.on {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+.sw-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px 16px 7%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--page) 26%, transparent);
+}
+.sw-card {
+  width: min(760px, 100%);
+  height: min(456px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  outline: 0;
+  color: var(--text);
+  font: 13px/1.3 var(--font-ui);
+}
+.sw-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  flex: none;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.sw-in > svg {
+  flex: none;
+}
+.sw-q {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 15px/1 var(--font-ui);
+}
+.sw-q:focus-visible {
+  outline: 0;
+}
+.sw-q::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.sw-card[data-hold] .sw-q::placeholder {
+  opacity: 0.45;
+}
+.sw-count {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sw-esc {
+  flex: none;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+  font: 500 11px/1 var(--font-ui);
+}
+.sw-esc:hover {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.sw-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+.sw-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.sw-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 5px 0 10px;
+  border-radius: 8px;
+  cursor: default;
+  min-width: 0;
+}
+.sw-row[aria-selected="true"] {
+  background: var(--sel);
+}
+.sw-f {
+  flex: none;
+  width: 36px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.sw-f > svg {
+  margin-left: 2px;
+}
+.sw-t {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.sw-m {
+  font-weight: 700;
+  color: var(--accent);
+}
+.sw-d {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sw-w {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+}
+.sw-w > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.sw-w[data-vis] > i {
+  background: var(--accent);
+}
+.sw-x {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+.sw-row:hover .sw-x,
+.sw-row[aria-selected="true"] .sw-x {
+  opacity: 1;
+}
+.sw-x:hover {
+  background: var(--overlay-active);
+  color: var(--text);
+}
+.sw-none {
+  margin: 0;
+  padding: 64px 24px;
+  text-align: center;
+  color: var(--muted);
+  line-height: 1.9;
+}
+.sw-prev {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 45%, var(--bg-elev));
+}
+.sw-page {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 244px;
+  overflow: hidden;
+  padding: 14px 16px 0;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-raise);
+}
+.sw-page::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: linear-gradient(transparent, var(--sheet));
+}
+.sw-emo {
+  font-size: 24px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.sw-emo:empty {
+  display: none;
+}
+.sw-page h4 {
+  margin: 0 0 4px;
+  font: 600 17px/1.25 var(--font-reading);
+  color: var(--text);
+  text-wrap: balance;
+}
+.sw-page h5 {
+  margin: 0 0 8px;
+  font: 600 12.5px/1.3 var(--font-ui);
+  color: var(--muted);
+}
+.sw-page p {
+  margin: 0 0 8px;
+  font: 13px/1.5 var(--font-reading);
+  color: color-mix(in srgb, var(--text) 78%, var(--muted));
+}
+.sw-view {
+  flex: none;
+  padding: 26px 8px 6px;
+  text-align: center;
+}
+.sw-view > span {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--overlay-hover);
+  color: var(--muted);
+}
+.sw-view h4 {
+  margin: 14px 0 6px;
+  font: 600 16px/1.2 var(--font-ui);
+}
+.sw-view p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.sw-meta {
+  flex: none;
+  display: grid;
+  gap: 7px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sw-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sw-meta svg {
+  flex: none;
+  opacity: 0.8;
+}
+.sw-meta span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sw-foot {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+:root[data-keys="min"] .sw-foot {
+  display: none;
+}
+.sw-foot > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sw-note {
+  flex: none;
+}
+.sw-card kbd {
+  font: 500 10px/1 var(--font-mono);
+  padding: 2px 4px 1px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .sw-card {
+    outline: 1px solid CanvasText;
+  }
+  .sw-row[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .ph-map rect.on {
+    fill: Highlight;
+  }
 }
 
 /* ── skin/centres.css ───────────────────────────────────────────────────── */
@@ -28557,7 +29738,7 @@ h6.ui-heading {
    punto e una parola in grafite. «Salvato» è la parola che si legge quasi
    sempre, e accendere quella vorrebbe dire spegnere le sole due che devono
    farsi notare. */
-.pane-status {
+div.pane-status {
   gap: var(--space-5);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -28900,6 +30081,648 @@ h6.ui-heading {
   to {
     opacity: 1;
   }
+}
+
+/* --- la riga di stato del riquadro (T11, frame.css 173–199, 82, 222) -------- */
+footer.pane-status {
+  height: var(--line, 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 6px 4px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+footer.pane-status[data-fit="float"] {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 0);
+  z-index: 3;
+  height: 26px;
+  max-width: calc(100% - 40px);
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-raise);
+  color: var(--text);
+  pointer-events: none;
+}
+
+footer.pane-status[data-fit="float"] > .cap-l,
+footer.pane-status[data-fit="float"] > .cap-r {
+  display: none;
+}
+
+footer.pane-status .cap-l,
+footer.pane-status .cap-r {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+footer.pane-status .cap-r {
+  flex: none;
+}
+
+footer.pane-status .crumbs {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+footer.pane-status .crumbs button {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  min-width: 0;
+  cursor: pointer;
+}
+
+footer.pane-status .crumbs button:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+footer.pane-status .crumbs button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+footer.pane-status .crumbs i {
+  font-style: normal;
+  color: var(--border-strong);
+  margin: 0 -1px;
+}
+
+footer.pane-status .crumbs button.cur {
+  color: var(--text);
+  font-weight: 500;
+}
+
+footer.pane-status .status-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  min-width: 0;
+  flex: none;
+}
+
+footer.pane-status .save-mark {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+footer.pane-status .save-mark::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--success);
+  transition: opacity 140ms var(--ease), transform 140ms var(--ease);
+}
+
+footer.pane-status .save-mark svg {
+  position: absolute;
+  inset: 0;
+  width: 12px;
+  height: 12px;
+  stroke: var(--success);
+  stroke-width: 1.8px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+}
+
+footer.pane-status .status-save[data-state="saving"][aria-busy="true"] .save-mark::before {
+  background: var(--muted);
+  animation: fub-save-beat 900ms var(--ease) infinite;
+}
+
+footer.pane-status .status-save[data-state="done"] .save-mark::before {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+footer.pane-status .status-save[data-state="done"] .save-mark svg {
+  stroke-dashoffset: 0;
+}
+
+footer.pane-status .status-save[data-state="fail"] {
+  color: var(--danger);
+}
+
+footer.pane-status .status-save[data-state="fail"] .save-mark::before {
+  background: var(--danger);
+}
+
+@keyframes fub-save-beat {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+footer.pane-status .status-words {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+}
+
+footer.pane-status[data-selection-sum] .status-words {
+  display: none;
+}
+
+footer.pane-status .status-hints {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+footer.pane-status .status-hints kbd {
+  font: 500 10px/1 var(--font-mono);
+  padding: 2px 4px 1px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+footer.pane-status .status-focus-exit,
+footer.pane-status .status-focus-exit:hover {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+  font-weight: 600;
+}
+
+[data-focus-mode] footer.pane-status > :not(.cap-r) {
+  visibility: hidden;
+}
+
+/* ── skin/notices.css ───────────────────────────────────────────────────── */
+
+/* La campanella, i lavori in corso e gli avvisi volanti (`PLAN-ui/src/avvisi.css`,
+   `attivita.css` 1–59, `tabs.css` 46–51, `overlays.css` 24–30; T13). */
+
+.status-notice > .n {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: 700 8.5px/12px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--bg);
+  pointer-events: none;
+}
+
+.status-notice[data-n="0"] {
+  opacity: 0.62;
+}
+
+.status-notice[data-n="0"]:hover,
+.status-notice[data-n="0"][aria-expanded="true"] {
+  opacity: 1;
+}
+
+.status-notice[data-at],
+.status-notice:has(.at-dot) {
+  opacity: 1;
+}
+
+.status-notice .at-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.at-ring circle {
+  fill: none;
+  stroke-width: 1.5px;
+}
+
+.at-ring .at-trk {
+  stroke: var(--border);
+}
+
+.at-ring .at-bar {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: 3 100;
+  transition: stroke-dasharray 400ms linear;
+}
+
+.status-notice[data-at="ind"][aria-busy="true"] .at-bar {
+  stroke-dasharray: 24 76;
+  transform-origin: center;
+  animation: at-giro 1100ms linear infinite;
+  transition: none;
+}
+
+@keyframes at-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.status-notice > .at-dot {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+  box-shadow: 0 0 0 1.5px var(--bg);
+  pointer-events: none;
+}
+
+/* Il pannello della campanella: guardiano spento, lavori in corso, storico. */
+.av-menu {
+  width: 340px;
+  max-width: calc(100% - 12px);
+  max-height: min(500px, calc(100% - 16px));
+}
+
+.av-menu .at-pin {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  margin: 3px 3px 5px;
+  padding: 8px 9px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning) 11%, transparent);
+}
+
+.av-menu .at-pin > .ico {
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.av-menu .at-pin p {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.42;
+  white-space: normal;
+}
+
+.av-menu .at-pin b {
+  font-weight: 600;
+}
+
+.av-menu .at-pin button.av-a {
+  grid-column: 2;
+  justify-self: start;
+  margin-left: -8px;
+}
+
+.av-menu .at-job {
+  display: grid;
+  gap: 5px;
+  padding: 6px 9px 8px;
+}
+
+.av-menu .at-job + .at-job {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+.av-menu .at-l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.av-menu .at-l b {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font: 500 12.5px/1.38 var(--font-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.av-menu .at-s {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.av-menu .at-job progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--chip);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.av-menu .at-job progress:indeterminate {
+  background: linear-gradient(90deg, transparent 0 35%, var(--accent) 35% 65%, transparent 65%) var(--chip);
+  background-size: 250% 100%;
+  animation: at-scorre 1300ms linear infinite;
+}
+
+@keyframes at-scorre {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.av-menu .av-row {
+  display: grid;
+  gap: 3px;
+  padding: 7px 9px 6px;
+}
+
+.av-menu .av-row + .av-row {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+.av-menu .av-t {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.42;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.av-menu .av-t b {
+  font-weight: 600;
+}
+
+.av-menu .av-t small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.av-menu .av-f {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.av-menu .av-w {
+  font-variant-numeric: tabular-nums;
+}
+
+.av-menu .av-x {
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--chip);
+  font: 600 10.5px/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.av-menu .av-f .grow {
+  flex: 1;
+}
+
+.av-menu .av-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--success);
+  font-weight: 500;
+}
+
+.av-menu button.av-a {
+  width: auto;
+  height: 24px;
+  flex: none;
+  gap: 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.av-menu button.av-a:hover,
+.av-menu button.av-a:focus-visible {
+  background: var(--accent-wash);
+}
+
+.av-menu button.av-a:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+@media (forced-colors: active) {
+  .av-menu .av-row + .av-row {
+    border-top: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .av-menu button.av-a {
+    color: LinkText;
+  }
+}
+
+/* Gli avvisi volanti: in alto a destra sotto la barra, su superficie inchiostro. */
+.toasts {
+  position: fixed;
+  top: calc(var(--titlebar-h) + 4px);
+  right: 10px;
+  bottom: auto;
+  left: auto;
+  width: min(440px, calc(100% - 20px));
+  z-index: var(--z-toast, 65);
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.toast-f {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 8px 8px 14px;
+  border-radius: 10px;
+  background: var(--ink-bg);
+  color: var(--ink-fg);
+  font-size: 12.5px;
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+}
+
+.toast-f span {
+  min-width: 0;
+}
+
+.toast-f button {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink-accent);
+  font-weight: 600;
+  flex: none;
+}
+
+.toast-f button:hover {
+  background: rgb(128 128 128 / 22%);
+}
+
+.toast-f button:focus-visible {
+  outline-color: var(--ink-accent);
+}
+
+.toast-f.is-card {
+  --tone: var(--ink-accent);
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 6px 10px 11px;
+  border-radius: 12px;
+  background: var(--ink-bg);
+  color: var(--ink-fg);
+  font-size: 13px;
+  box-shadow: var(--shadow-pop);
+}
+
+.toast-f.is-card[data-tone="warn"] {
+  --tone: var(--ink-warning);
+}
+
+.toast-f.is-card[data-tone="guasto"] {
+  --tone: var(--ink-danger);
+}
+
+.toast-f .tf-ic {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: var(--tone);
+}
+
+.toast-f .tf-b {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding-top: 3px;
+}
+
+.toast-f .tf-t {
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.toast-f .tf-t b {
+  font-weight: 600;
+}
+
+.toast-f .tf-b > small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.toast-f .tf-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 0 -9px;
+}
+
+.toast-f.is-card .tf-a button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--ink-accent);
+  font-weight: 600;
+}
+
+.toast-f.is-card .tf-a button:hover,
+.toast-f.is-card .tf-a button[aria-expanded="true"] {
+  background: rgb(128 128 128 / 22%);
+}
+
+.toast-f.is-card .tf-a button.tf-pri {
+  margin-left: 9px;
+  margin-right: 2px;
+  padding: 0 11px;
+  background: var(--ink-accent);
+  color: var(--ink-bg);
+}
+
+.toast-f.is-card .tf-a button.tf-pri:hover {
+  background: color-mix(in srgb, var(--ink-accent) 86%, var(--ink-fg));
+}
+
+.toast-f.is-card .tf-a button .ico {
+  margin-right: -3px;
+}
+
+.toast-f.is-card button:focus-visible {
+  outline-color: var(--ink-accent);
+}
+
+.toast-f .tf-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.toast-f.is-card .tf-x:hover {
+  background: rgb(128 128 128 / 22%);
+  color: var(--ink-fg);
+}
+
+.toast-f[data-leaving] {
+  pointer-events: none;
 }
 
 /* ── skin/export.css ────────────────────────────────────────────────────── */
@@ -34773,6 +36596,33 @@ h6.ui-heading {
    `ui/motion.ts`: qui non ci sono fotogrammi chiave. Restano le origini da cui
    una superficie cresce o scende. */
 
+.pane[data-lev]::before {
+  visibility: hidden;
+}
+.pane[data-lev] > .pane-body {
+  overflow: visible;
+}
+.lev-in,
+.lev-out,
+.lev-ghost {
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--sheet);
+  box-shadow: var(--shadow-sheet);
+  transform-origin: 50% 0;
+}
+.lev-in {
+  position: relative;
+  z-index: 2;
+}
+.lev-out,
+.lev-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .palette-box {
   transform-origin: top center;
 }
@@ -34793,7 +36643,7 @@ h6.ui-heading {
    righe 1322 e 1324), la figura cambia colore (`.m-t .ti`, riga 1323). */
 .context-menu .menu-items .menu-label,
 .context-menu .menu-items .menu-icon {
-  transition: transform 0.12s, color 0.12s;
+  transition: transform 0.12s;
 }
 .context-menu .menu-items [role^="menuitem"]:active .menu-label {
   transform: translateX(1px);

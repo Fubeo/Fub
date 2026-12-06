@@ -320,22 +320,22 @@ progress:indeterminate {
 
 /* ── Il suggerimento e il tasto ──────────────────────────────────────────── */
 
-/* Il suggerimento è l'unica superficie a colori invertiti: inchiostro per
-   fondo, scrivania per testo. Sta sopra tutto senza appartenere a niente, e
-   l'inversione lo dice senza bordo e senza freccia. */
+/* Il suggerimento: scheda scura d'inchiostro (`overlays.css` 23), con le
+   riserve per i temi di terzi che non dichiarano `--ink-bg`/`--ink-fg`. */
 .shell-tooltip {
   position: fixed;
   z-index: 1000;
   max-width: min(22rem, calc(100vw - 1rem));
-  padding: var(--space-2) var(--space-4);
+  padding: 5px 8px;
   border: none;
-  border-radius: var(--radius-chip);
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow-3);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-normal);
+  border-radius: 7px;
+  background: var(--ink-bg, var(--doc-tooltip-bg));
+  color: var(--ink-fg, var(--bg));
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 45%);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
   pointer-events: none;
   white-space: normal;
 }

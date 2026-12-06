@@ -117,13 +117,14 @@ import { pageName } from "./rules/mirrored";
 import { SHELL_WIDTH_LIMITS, type ShellGeometry } from "./state/shell-geometry";
 import { configureRail } from "./panels/rail";
 import { mountBookmarksPanel } from "./state/bookmarks-ui";
-import { mountWorkspacesPanel } from "./state/workspaces-ui";
+import { mountWorkspacesEvents } from "./state/workspaces-ui";
 import { mountShellOwnerCommands } from "./state/shell-commands";
 import { hidePreview } from "./state/preview";
 import { closeContextMenu } from "./ui/menu";
 import { setTooltip } from "./ui/tooltip";
 import type { PaneMode, SettingEntry } from "./host/contract";
 import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
+import { applyChromePrefs } from "./state/chrome-prefs";
 import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
 import { createVaultSession } from "./state/vault-session";
@@ -155,7 +156,7 @@ async function mountMachineChrome(lifetime: Lifetime): Promise<void> {
   const panes = document.getElementById("panes");
   const applyToolbar = () => {
     if (!panes) return;
-    for (const bar of panes.querySelectorAll<HTMLElement>(".pane-toolbar")) {
+    for (const bar of panes.querySelectorAll<HTMLElement>(".pane-toolbar, .pane-head")) {
       bar.hidden = !toolbarVisible;
     }
   };
@@ -168,9 +169,7 @@ async function mountMachineChrome(lifetime: Lifetime): Promise<void> {
     const valid = values.get("chrome.schema") === 1;
     applyRailMachineSettings(entries);
     applySlashSettings(entries);
-    // Non c'è più una barra in fondo: l'impostazione accende e spegne lo stato
-    // del documento nella toolbar del riquadro (`#pane-status`).
-    document.getElementById("app")?.toggleAttribute("data-status-off", valid && values.get("chrome.status.visible") === false);
+    applyChromePrefs(entries);
     toolbarVisible = !valid || values.get("chrome.toolbar.visible") !== false;
     applyToolbar();
     // La forma della barra di formato (`editor.toolbar`, o la barra spenta
@@ -366,7 +365,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     if (!side || !(target instanceof Node) || !layout.contains(target)) return;
     const panel = side === "sidebar" ? sidebar : inspector;
     const divider = side === "sidebar" ? divSidebar : divInspector;
-    if (panel.contains(target) || divider?.contains(target)) return;
+    if (panel.contains(target) || divider?.contains(target) || (target instanceof Element && target.closest("footer.pane-status"))) return;
     closeDrawers(false);
     applyAdaptive();
   });
@@ -623,10 +622,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     // chiudono in cattura con `preventDefault`) chiude solo loro: il cassetto
     // aspetta il prossimo.
     if (e.key === "Escape" && !e.defaultPrevented && !composingKey(e)) {
-      if (
-        layout.classList.contains("drawer-sidebar-open") ||
-        layout.classList.contains("drawer-inspector-open")
-      ) {
+      if (layout.classList.contains("drawer-sidebar-open") || layout.classList.contains("drawer-inspector-open")) {
         e.preventDefault();
         closeDrawers(true);
         applyAdaptive();
@@ -964,7 +960,7 @@ async function init(): Promise<Teardown> {
   mountExplorer(pageWindowLifetime);
   mountLinkPreview(pageWindowLifetime);
   mountBookmarksPanel(pageWindowLifetime);
-  mountWorkspacesPanel(pageWindowLifetime);
+  mountWorkspacesEvents(pageWindowLifetime);
   mountShellOwnerCommands();
   pageWindowLifetime.add(hidePreview);
   // La ricerca **dentro** la nota aperta (§21.4): stesso motore della casella

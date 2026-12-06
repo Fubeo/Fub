@@ -775,7 +775,7 @@ describe("portare a schermo un punto", () => {
 describe("la modalità di ogni famiglia di superfici", () => {
   const paneMode = () => document.querySelector<HTMLElement>(".pane.focus")?.dataset.mode;
   const choose = async (mode: string) => {
-    document.querySelector<HTMLButtonElement>(`.pane.focus .pane-toolbar button[data-mode="${mode}"]`)!.click();
+    document.querySelector<HTMLButtonElement>(`.pane.focus .pane-head button[data-mode="${mode}"]`)!.click();
     await settle();
   };
 
@@ -783,7 +783,7 @@ describe("la modalità di ogni famiglia di superfici", () => {
     await start(VAULT);
     const current = document.querySelector<HTMLButtonElement>(".pane.focus > .pane-mode-current")!;
     const pressed = () =>
-      document.querySelector<HTMLElement>('.pane.focus .pane-toolbar button[data-mode][aria-pressed="true"]')?.textContent;
+      document.querySelector<HTMLElement>('.pane.focus .pane-head button[data-mode][aria-pressed="true"]')?.textContent;
     expect(current.hidden).toBe(false);
     expect(current.textContent).toBe(pressed());
     expect(current.getAttribute("aria-label")).toContain(pressed()!);

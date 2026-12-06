@@ -5,8 +5,8 @@ export const SHEETS: PartAnatomy = {
   part: "sheets",
   layer: "cornice",
   components: [
-    { name: "sheet", states: [S("rest"), S("focused")], hooks: ["pane", "focus", "pane-editor", "pane-split", "row", "col", "pane-divider"] },
-    { name: "tabs", states: SELECTABLE, hooks: ["tab-drop-preview", "pane-tabs", "tab-entry", "drop-before", "drop-after", "tab", "tab-name", "tab-name-head", "tab-name-tail", "tab-pin", "tab-format", "tab-page-icon", "tab-pinned", "dirty", "tab-close", "tab-new"] },
+    { name: "sheet", states: [S("rest"), S("focused")], hooks: ["panes", "pane", "focus", "pane-editor", "pane-split", "row", "col", "pane-divider", "pane-bar"] },
+    { name: "tabs", states: SELECTABLE, hooks: ["tab-drop-preview", "dz-prev", "dz-tag", "pane-tabs", "pane-head", "ph-l", "ph-tabs", "tab-entry", "drop-before", "drop-after", "tab", "tab-name", "tab-name-head", "tab-name-tail", "tab-pin", "tab-format", "tab-page-icon", "tab-pinned", "dirty", "tab-close", "tab-new"] },
     { name: "sheet-header", states: REST, hooks: ["pane-toolbar", "muted", "pane-mode-current"] },
     { name: "sheet-title", states: INTERACTIVE, hooks: ["sheet-title", "crumb-sep", "crumb-name", "sheet-title-edit", "sheet-title-error", "sheet-title-proposal", "kit-field-box"] },
     // Il chip dello stato del documento e il suo riquadro.

@@ -57,11 +57,14 @@ import {
 import { takeOpeningPage, takeGesture } from "./document-controller-open";
 import { theme, selectedMode, markMode, publishContext, writingModes } from "./document-controller-modes";
 import { releaseTab, withdrawStateNotices, heldReadOnly } from "./document-controller-save";
+import { t } from "../i18n/strings";
+import { notify } from "../ui/notify";
+import { mountShellTabInPane, shellTabSpec, unmountShellTabFromPane } from "./shell-tabs";
 
 /// Nome breve della tab + stato testuale: non solo colore (U21).
 /// View: titolo dichiarato, mai finto file.
 export function describeTab(tab: Tab): { label: string; dirty: boolean; kind: "doc" | "view" } {
-  if (tab.k === "view") return { label: nameTab(tab), dirty: false, kind: "view" };
+  if (tab.k === "view" || tab.k === "shell") return { label: nameTab(tab), dirty: false, kind: "view" };
   return { label: nameTab(tab), dirty: documentSessions.isDirty(tab.doc), kind: "doc" };
 }
 
@@ -132,6 +135,7 @@ export function resetDocumentsForVault(): Promise<string[]> {
     notePeek?.dismiss({ quiet: true });
     for (const [id, r] of panes) {
       if (r.shown?.k === "view") unmountViewFromPane(r.shown.view, id);
+      if (r.shown?.k === "shell") unmountShellTabFromPane(id);
       detachSurface(r);
       destroySurface(r);
       dropParked(r);
@@ -296,6 +300,7 @@ function buildStructure(): void {
       // lasciava indietro uno vivo — e la mappa era l'unico riferimento che lo
       // teneva, quindi spariva anche il modo di accorgersene.
       if (r.shown?.k === "view") unmountViewFromPane(r.shown.view, id);
+      if (r.shown?.k === "shell") unmountShellTabFromPane(id);
       // Prima la registrazione, poi il nodo: un disposer rimasto appeso è un
       // abbonamento a una sessione che il riquadro non mostra più.
       detachSurface(r);
@@ -408,6 +413,7 @@ export function redrawTabs(doc: string): void {
 /// rimasta nel file della macchina — resta il suo id: è brutto e non mente, che
 /// è l'ordine giusto delle due cose.
 export function nameTab(tab: Tab): string {
+  if (tab.k === "shell") return shellTabSpec(tab.shell)?.label() ?? tab.shell;
   if (tab.k !== "doc") return primaryView(tab.view)?.title ?? tab.view;
   const title = docTitle(tab.doc);
   // Due note omonime aperte in due cartelle: la tab dice anche la cartella,
@@ -447,6 +453,7 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
   // Una view che se ne va porta con sé il suo pannello: senza, resterebbe
   // registrata a ridisegnarsi dentro un elemento che nessuno guarda.
   if (changed && r.shown?.k === "view") unmountViewFromPane(r.shown.view, r.id);
+  if (changed && r.shown?.k === "shell") unmountShellTabFromPane(r.id);
   // Sessione e superficie hanno ownership separate, ma terminano nello stesso
   // cambio di tab: prima si interrompe il flusso, poi si smonta l'istanza. Una
   // superficie di testo di una scheda che resta aperta va invece da parte
@@ -460,7 +467,7 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
     r.bytes = false;
   }
   r.shown = tab;
-  view.drawViewSurface(r, tab?.k === "view");
+  view.drawViewSurface(r, tab?.k === "view" || tab?.k === "shell");
   // La linguetta è già della scheda nuova (`render` l'ha disegnata prima di
   // chiamare qui): la testata la segue subito, senza aspettare che l'editor
   // si carichi. Il ridisegno dopo `show` aggiunge ciò che dipende da lui.
@@ -468,6 +475,16 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
 
   if (tab?.k === "view") {
     await mountViewInPane(tab.view, r.id, r.viewEl, tab.params ?? null);
+    return;
+  }
+  if (tab?.k === "shell") {
+    const target = tab;
+    if (!mountShellTabInPane(target.shell, r.id, r.viewEl)) {
+      notify(t("finestra.shell_tab.missing"), "info");
+      const p = paneState(r.id);
+      const idx = p ? p.tabs.findIndex((each) => sameTab(each, target)) : -1;
+      if (idx >= 0) closeTab(r.id, idx);
+    }
     return;
   }
   if (!changed) return;

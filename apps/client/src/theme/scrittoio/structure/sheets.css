@@ -55,11 +55,68 @@
   --reach-b: 0px;
 }
 
+/* Con la riga di stato del riquadro (T11), #panes impila i fogli e la riga
+   sotto di essi; quando la riga è spenta o galleggiante il foglio tiene gli
+   8 px in fondo come i fianchi (`tabs.css` 53–54). */
+#panes:has(> footer.pane-status) {
+  flex-direction: column;
+  padding-bottom: var(--reach-b);
+}
+
+#panes:has(> footer.pane-status:is([data-fit="none"], [data-fit="float"])),
+#app[data-status-off] #panes:has(> footer.pane-status) {
+  padding-bottom: calc(var(--sheet-gap) + var(--reach-b));
+}
+
+#panes > footer.pane-status {
+  flex: 0 0 var(--line, var(--titlebar-h));
+  min-width: 0;
+  pointer-events: auto;
+  container: stato / inline-size;
+}
+
+#panes > footer.pane-status[data-fit="none"],
+#app[data-status-off] footer.pane-status,
+#app[data-welcome] footer.pane-status,
+#app[data-export] footer.pane-status {
+  display: none;
+}
+
+@container stato (max-width: 620px) {
+  .status-hints {
+    display: none;
+  }
+}
+
+@container stato (max-width: 520px) {
+  .crumbs button:not(.cur),
+  .crumbs i,
+  .status-words {
+    display: none;
+  }
+  .status-save {
+    min-width: 0;
+  }
+  .status-save span {
+    display: none;
+  }
+}
+
+/* Senza le due righe in fondo, le colonne finiscono dove finisce il foglio (tabs.css 53–54). */
+#sidebar,
+#right-pane {
+  padding-bottom: 8px;
+}
+
 #panes > * {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   pointer-events: auto;
+}
+
+#panes > .dz-prev {
+  pointer-events: none;
 }
 
 #panes:has(> .onboarding:not([hidden])) > .pane,
@@ -149,9 +206,17 @@
 }
 
 /* Senza linguette non c'è carta da raccordare: il segnaposto prende tutto il
-   riquadro. */
-.pane:has(> .pane-tabs[hidden])::before {
+   riquadro (tranne sul computer dove `.pane-head` sta sopra la carta). */
+.pane:not(:has(> .pane-head)):has(> .pane-tabs[hidden])::before {
   inset: 0;
+}
+
+.pane:has(> .pane-head)::before {
+  inset: var(--titlebar-h) 0 0 0;
+}
+
+.pane:has(> .pane-head) > .pane-tabs {
+  display: none;
 }
 
 /* La sagoma di un foglio chiuso (`stage-motion.ts`): ferma sul rettangolo
@@ -428,6 +493,61 @@
 .pane-toolbar > .media-recorder {
   flex: 0 1 auto;
   order: 3;
+}
+
+/* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
+   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+.pane-head {
+  touch-action: none;
+}
+
+.pane-head > .ph-l > .pane-standing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.pane-head > .ph-l > .pane-standing[hidden] {
+  display: none;
+}
+
+@container pane (max-width: 430px) {
+  .ph-dir {
+    display: none;
+  }
+  .ph-dir:not(:empty) + .ph-name::before {
+    content: none;
+  }
+}
+
+@container pane (max-width: 350px) {
+  .pane-head [data-act="split"] {
+    display: none;
+  }
+}
+
+/* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
+.ph-tabs[data-more-l] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px);
+  mask-image: linear-gradient(90deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-r] {
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 22px);
+  mask-image: linear-gradient(270deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-l][data-more-r] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+
+@container pane (max-width: 540px) {
+  .pane-head[data-pills] .ph-dir,
+  .pane-head[data-pills] .ph-name {
+    display: none;
+  }
+  .pane-head[data-pills] .ph-doc {
+    padding-right: 5px;
+  }
 }
 
 .pane-status-slot {

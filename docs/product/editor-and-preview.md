@@ -6,12 +6,7 @@
 
 ## La testata del foglio
 
-Dice dove sei e se è salvato: la cartella disegnata, il vault (il nome scelto o la cartella) e le
-cartelle, che si aprono nell'esplora, il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco
-sul nome (la prima lettera apre il campo e ne è l'inizio), poi «Salvato» con la spunta e «…». Il formato lo dice la figura della linguetta, col nome per il lettore di schermo. Uno stato
-da notare («Sola lettura») è un chip accanto al percorso; «Si scrive», lo stato normale, lo dice la
-banda, sul telefono «…». Sul telefono resta il nome; in piedi il foglio è largo quanto lo schermo e
-«Salvato» è la spunta (il punto se in sospeso; errore e conflitto restano parole rosse). Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette.
+Sul computer ogni riquadro ha una sola riga in alto (`.pane-head`): a sinistra il chip del formato (grigio se sconosciuto o quando il fuoco è su un altro riquadro), la cartella genitore (che si apre nell'esplora) e il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco sul nome (la prima lettera apre il campo e ne è l'inizio), il punto di modifica, l'eventuale chip di stato («Sola lettura») e il numerino dei file aperti; al centro lo spazio di presa; a destra Dividi, «…» e Chiudi (con lo stato di salvataggio solo in caso di errore o conflitto). Sotto i 430 px esce la cartella; sotto i 350 px esce Dividi (resta nel menu). Sul telefono e nella finestra documento resta la testata `.pane-toolbar` col percorso a briciole e la spunta di salvataggio. Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette. Al cambio di file nel riquadro a fuoco il foglio nuovo levita sopra il precedente (`stage-motion.ts`, `LEV`); col moto ridotto resta una sfumatura breve.
 
 ## Modalità
 
@@ -24,7 +19,7 @@ o sotto) e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
 `.xlsx` usano invece la famiglia Grid. Il commutatore è la voce in fondo alla
-banda di stato, [sul telefono un tondo](../architecture/shell-behaviours.md);
+riga di stato del riquadro, [sul telefono un tondo](../architecture/shell-behaviours.md);
 con una sola modalità non c'è, né i comandi di modalità, che trovano la
 modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
 la modalità scelta per ogni famiglia di superfici: una nota in Sorgente non fa
@@ -430,6 +425,10 @@ Tabella condivisi con i documenti e i fogli: sono descritti in
 La griglia dei fogli di calcolo (tastiera, valori del file, protocollo a byte
 e preferenze dei segni) è descritta in [La griglia dei fogli di
 calcolo](grid-editor.md).
+
+## La riga di stato del riquadro
+
+Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco: a sinistra il percorso cliccabile (`nav.crumbs`), lo stato di salvataggio (`.status-save`) e le parole o la somma delle celle selezionate; al centro i suggerimenti dei tasti (`.status-hints`); a destra le voci della superficie, «Si scrive», il commutatore delle modalità e «Esci dalla concentrazione». A riga stretta (`@container stato`) spariscono prima i suggerimenti e poi le parole; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`. Con `Ctrl+Tab` (tocco breve sotto 170 ms) si torna subito al file precedente; tenendo giù `Ctrl` o cliccando `.ph-doc` si apre la tavola dei file aperti (`tab-switcher.ts`, ordine `open-order.ts`) con mappa dei riquadri `.ph-map` e anteprima estensibile per specie (`registerSwitcherPreview`, annullata con `AbortSignal`).
 
 ## Dove si trova
 

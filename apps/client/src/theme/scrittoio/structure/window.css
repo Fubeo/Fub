@@ -75,15 +75,18 @@ body {
 }
 
 #titlebar-left {
+  grid-column: 1;
   justify-self: start;
   overflow: hidden;
 }
 
 #titlebar-right {
+  grid-column: 3;
   justify-self: end;
 }
 
 #titlebar-center {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,5 +230,45 @@ body {
 
 #app-menu-extra .declared-view-panel > .panel-title {
   display: none;
+}
+
+/* La campanella: `transform-box` dell'anello indeterminato (`attivita.css` 11). */
+.status-notice[data-at="ind"] .at-bar {
+  transform-box: fill-box;
+}
+
+.av-menu .at-job progress {
+  appearance: none;
+}
+.av-menu .at-job progress::-webkit-progress-bar {
+  background: var(--chip, #ecefec);
+  border-radius: 2px;
+}
+.av-menu .at-job progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 2px;
+  transition: inline-size 400ms linear;
+}
+.av-menu .at-job progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 2px;
+}
+.av-menu .at-job progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+/* Lo scambiatore dei file aperti (T16, switcher.css 4, 54): container `sw`
+   senza `backdrop-filter`; sotto 640 px sparisce l'anteprima a destra. */
+.sw-veil {
+  container: sw / inline-size;
+}
+@container sw (max-width: 640px) {
+  .sw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sw-prev,
+  .sw-note {
+    display: none;
+  }
 }
 

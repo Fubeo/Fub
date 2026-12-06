@@ -21,7 +21,17 @@ export async function openDocumentWindow(page) {
   await main.setViewportSize({ width: 1280, height: 800 });
   await main.goto(`${here.origin}/index.html?light=${here.searchParams.get("light")}`, { waitUntil: "load" });
   await main.waitForFunction(() => document.documentElement.dataset.bench === "ready", null, { timeout: 30_000 });
-  await main.click('.pane.focus .tab[aria-selected="true"]', { button: "right" });
+  const visibleTab = main.locator('.pane.focus .tab[aria-selected="true"]').filter({ visible: true }).first();
+  if (await visibleTab.count()) {
+    await visibleTab.click({ button: "right" });
+  } else {
+    const treeRow = main.locator('#file-list li[aria-selected="true"] > .tree-row.note, #file-list .tree-row.note').filter({ visible: true }).first();
+    if (!(await treeRow.count())) {
+      await main.click('#views-ribbon .rail-btn[data-panel="files"]');
+      await treeRow.waitFor({ state: "visible" });
+    }
+    await treeRow.click({ button: "right" });
+  }
   await main.click('#context-menu [role=menuitem]:has-text("Apri in una nuova finestra")');
   const request = await (
     await main.waitForFunction(
@@ -503,6 +513,7 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
     );
   }
   await page.waitForSelector(".pane.focus .grid-ribbon .grid-ribbon-panel:not([hidden])");
+  await page.waitForFunction(() => !document.querySelector(".pane[data-lev]"));
   const sheet = await page.evaluate(() => document.querySelector(".pane.focus .pane-editor")?.getBoundingClientRect().width ?? 0);
   const expected = width === "full" ? 1248 : width;
   if (typeof expected === "number" && Math.round(sheet) !== expected) throw new Error(`il foglio è largo ${sheet} px, non ${expected}`);

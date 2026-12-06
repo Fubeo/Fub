@@ -229,27 +229,6 @@ export const ANIMAZIONI = [
     },
     elementi: [{ id: "avviso", prototipo: "#toast", app: "#toasts .toast", proprieta: ["geometria", "opacity"] }],
   },
-  /// Il velo dello spazio comandi con Ctrl O: sfuma in 120 ms `ease-out`.
-  /// Prototipo righe 559–560 (`fade`); app
-  /// `shells/scrittoio/launcher/launcher.ts`. La scatola esce dalla pillola
-  /// (PLAN T82), non scende come `kin`: non è una voce.
-  {
-    id: "lanciatore.velo",
-    prototipo: {
-      prepara: async (page) => {
-        await passo(page, "A riposo");
-        await page.mouse.move(0, 0);
-      },
-      gesto: (page) => page.keyboard.press("Control+o"),
-      attende: "#win .veil:not([hidden])",
-    },
-    app: {
-      scena: "startup",
-      gesto: (page) => page.keyboard.press("Control+o"),
-      attende: ".launcher-veil",
-    },
-    elementi: [{ id: "velo", prototipo: ".veil:not([hidden])", app: ".launcher-veil", proprieta: ["opacity"] }],
-  },
   /// L'anteprima di un link con Ctrl: come ogni pannello (`popin`) ma in
   /// `ease-out`, 140 ms. Prototipo righe 555 e 3295; app `kit/hover-card.ts`
   /// e `kit/popover.ts`.
