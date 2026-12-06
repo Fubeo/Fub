@@ -9,6 +9,8 @@ export const SETTINGS_TEMI: PartAnatomy = {
       name: "theme-diagnosis",
       states: REST,
       hooks: [
+        "prefs-theme-strip",
+        "prefs-theme-strip-name",
         "tema-diagnosi",
         "tema-diagnosi-codice",
         "tema-diagnosi-dove",

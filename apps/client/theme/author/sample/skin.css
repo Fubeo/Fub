@@ -34577,6 +34577,27 @@ h6.ui-heading {
   }
 }
 
+
+/* --- Striscia del tema attivo sulle pagine Colore, Testo, Spazio (T11) ---- */
+
+.prefs-theme-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-chrome);
+  font-size: var(--text-xs);
+}
+
+.prefs-theme-strip-name {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+}
+
 /* ── skin/settings-gruppi.css ───────────────────────────────────────────── */
 
 /* I titoli dentro un gruppo lungo delle Impostazioni. */

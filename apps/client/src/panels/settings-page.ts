@@ -32,6 +32,7 @@ import { isModified, matchesTerms, normalizeSearch, searchTerms, searchText } fr
 import { DRAW_ENGINE_SETTING, motoreVisibile } from "./settings-motore";
 import { pageById, pageIdForEntry } from "./settings-nav";
 import { renderShortcuts } from "./settings-shortcuts";
+import { renderThemeStrip } from "./settings-temi";
 import { renderAbout, renderVault, row } from "./settings-vault";
 import { openSubgroup, subgroupOrder } from "./settings-subgroups";
 import {
@@ -188,6 +189,9 @@ export async function renderPage(
 
   // Pagine di configurazione (inclusa `temi`, che usa il catalogo di oggi fino a T11).
   const isThemes = page.id === "temi";
+  if (page.strip) {
+    nodes.push(await renderThemeStrip());
+  }
   if (page.scene) {
     const values: Record<string, unknown> = {};
     for (const entry of entries) values[entry.spec.key] = entry.value;
