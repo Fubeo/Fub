@@ -25,7 +25,7 @@ export async function openDocumentWindow(page) {
   if (await visibleTab.count()) {
     await visibleTab.click({ button: "right" });
   } else {
-    const treeRow = main.locator('#file-list .tree-row[aria-selected="true"], #file-list .tree-row').filter({ visible: true }).first();
+    const treeRow = main.locator('#file-list li[aria-selected="true"] > .tree-row.note, #file-list .tree-row.note').filter({ visible: true }).first();
     if (!(await treeRow.count())) {
       await main.click('#views-ribbon .rail-btn[data-panel="files"]');
       await treeRow.waitFor({ state: "visible" });
