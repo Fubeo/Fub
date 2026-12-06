@@ -319,6 +319,7 @@ export const IT_GRAFO = {
   "grafo.path.title": "Strada più corta",
   "grafo.path.pick.title": "Strada verso…",
   "grafo.path.none_from": "Da «{from}» non parte nessuna strada: non è collegata a nessun'altra nota.",
+  "grafo.path.none_between": "Nessuna strada fra «{from}» e «{to}».",
   "grafo.path.steps.one": "{n} passo",
   "grafo.path.steps.other": "{n} passi",
   "grafo.path.remove": "Togli la strada",

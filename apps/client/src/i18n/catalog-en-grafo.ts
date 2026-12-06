@@ -319,6 +319,7 @@ export const EN_GRAFO = {
   "grafo.path.title": "Shortest path",
   "grafo.path.pick.title": "Path to…",
   "grafo.path.none_from": "No path starts from “{from}”: it is not linked to any other note.",
+  "grafo.path.none_between": "No path between “{from}” and “{to}”.",
   "grafo.path.steps.one": "{n} step",
   "grafo.path.steps.other": "{n} steps",
   "grafo.path.remove": "Clear path",
