@@ -15,6 +15,7 @@ import { createAnnotationSession, type PdfAnnotationSession } from "./annotation
 import { openPdfDoc, type PdfDoc } from "./doc";
 import { findFocus } from "./find";
 import { announceStoreNotices } from "./marks";
+import { retoneAll } from "./paper";
 import { createPdfStatus } from "./status";
 import { PDF_PEN } from "./switch";
 import type { PdfModeId } from "./state";
@@ -244,7 +245,7 @@ export function mountPdfSurface(
       else root.focus({ preventScroll: true });
     },
     setTheme() {
-      // Il tema passa dalle variabili CSS e da `wirePaper` (T8).
+      retoneAll();
     },
     setMode(mode: string) {
       const next: PdfModeId = mode === "edit" ? "edit" : "view";
