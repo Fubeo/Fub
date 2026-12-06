@@ -50,6 +50,7 @@ import { TABELLA } from "./anatomia/tabella";
 import { TREE } from "./anatomia/tree";
 import { TRANSCLUSION } from "./anatomia/transclusion";
 import { WELCOME } from "./anatomia/welcome";
+import { JUMP } from "./anatomia/jump";
 import type { Layer, PartAnatomy, ShellComponent } from "./anatomia/types";
 import type { ContentGate } from "../../ui/sanitize-css";
 
@@ -98,6 +99,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_GRUPPI,
   WELCOME,
   FOGLI_STRETTI,
+  JUMP,
   MOTION,
 ];
 

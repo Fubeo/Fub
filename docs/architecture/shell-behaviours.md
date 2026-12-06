@@ -268,6 +268,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   caratteri) e `inModals: true` (parte anche con una finestra modale aperta);
   tutti gli altri continuano a cedere al campo e a fermarsi sotto le modali
   (`ui/keyboard.ts`, guardia `ui/keyboard.test.ts`).
+- **Salta a ciò che vedi (`Alt+J`).** Il comando `shell.jump` sovrappone
+  etichette senza prefissi a ogni controllo visibile nella finestra (esclusi
+  nascosti, disabilitati e coperti) e li attiva battendo la lettera
+  corrispondente (`shells/scrittoio/jump/jump.ts`). Su Mac, col fuoco dentro un
+  campo di testo, `Alt+J` resta al campo perché Opzione compone caratteri.
 - **Fuoco dopo un'apertura.** Quando `openDocument` finisce, il fuoco va
   all'editor del documento aperto, ma solo se nel frattempo nessuno l'ha
   portato altrove: se sta ancora dov'era al gesto, da nessuna parte o in un

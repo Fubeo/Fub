@@ -276,6 +276,8 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // nessun editor lo usa, quindi vale anche dentro il testo.
     ("shell.zone.next", Some("F6")),
     ("shell.zone.prev", Some("Shift-F6")),
+    // Salta a ciò che vedi (`piano/cornice-impostazioni`, T5).
+    ("shell.jump", Some("Alt-j")),
 ];
 
 /// Le chiavi di configurazione che hanno un gesto loro, e che nel form generico

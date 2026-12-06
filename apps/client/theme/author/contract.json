@@ -2777,6 +2777,8 @@
     "onboarding-profile-note",
     "onboarding-extra",
     "onboarding-trouble",
+    "jump-layer",
+    "jump-mark",
     "cm-cursorLayer",
     "sheet-ghost"
   ],
@@ -5401,6 +5403,8 @@
     "onboarding-profile-note": "cornice",
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
+    "jump-layer": "cornice",
+    "jump-mark": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice"
   },
@@ -12625,6 +12629,17 @@
       ]
     },
     {
+      "name": "jump-overlay",
+      "part": "jump",
+      "hooks": [
+        "jump-layer",
+        "jump-mark"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "motion",
       "hooks": [
@@ -13907,10 +13922,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 73,
-    "hooks": 2622,
+    "hooks": 2624,
     "state_names": 7,
-    "assigned_states": 1251,
-    "components": 373,
+    "assigned_states": 1252,
+    "components": 374,
     "preference_tokens": 196
   }
 }
