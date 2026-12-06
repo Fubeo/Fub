@@ -59,8 +59,13 @@ export function mountKeyboard(
       return;
     }
     const platform = keyboardPlatform(navigator.platform);
-    if (waiting === null && yieldsToField(e)) return;
-    const result = advance(allCommands(), waiting, e, platform);
+    const commands = allCommands();
+    if (waiting === null && yieldsToField(e)) {
+      const macOptionOnly = platform === "mac" && !e.metaKey && !e.ctrlKey;
+      const probe = macOptionOnly ? null : advance(commands, null, e, platform);
+      if (probe?.type !== "esegue" || probe.entry.inFields !== true) return;
+    }
+    const result = advance(commands, waiting, e, platform);
     // L'unico esito che lascia passare il tasto. Gli altri tre sono gesti
     // dell'app, e un gesto dell'app non finisce anche dentro la nota.
     if (result.type === "passa") {
@@ -83,8 +88,10 @@ export function mountKeyboard(
     // Escape e i tasti propri della finestra li ha già presi lei: la trappola
     // del fuoco in cattura, i suoi ascoltatori prima del documento.
     if (modalOpen()) {
-      stopWaiting();
-      return;
+      if (result.type !== "esegue" || result.entry.inModals !== true) {
+        stopWaiting();
+        return;
+      }
     }
     if (result.type === "attende") {
       waitFor(result.waiting);
