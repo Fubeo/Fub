@@ -80,13 +80,13 @@ import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
 import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
+import { GRAFO_RESPONSES, GRAFO_TREES, grafoLocalAction } from "./fake-ipc-grafo";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
   TreeBenchMetadata,
   LargeBenchMetadata,
   params,
-  GRAPH_PAYLOAD,
   TREE,
   TREE_ARRIVALS,
   LIVE,
@@ -243,6 +243,7 @@ const GIRO_WORKBOOK = GIRO_EDITOR && WORKBOOK_DOC !== null
   : null;
 
 const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResult>> = {
+  ...GRAFO_RESPONSES,
   render_preview: (q) => {
     const doc = (q as { doc: string }).doc;
     const html = OUTPUT[doc] ?? plainHtml(CORPUS[doc] ?? "");
@@ -578,31 +579,7 @@ const TREES: Record<string, UiNode> = {
     detail: "Ciò che si cestina resta qui finché non lo si svuota.",
     action: null,
   },
-  graph: {
-    node: "custom",
-    ns: "fub:graph",
-    payload: GRAPH_PAYLOAD ?? {
-      nodes: [
-        "Benvenuto.md",
-        "Guida/Sintassi di Fub.md",
-        "Guida/Frammenti di codice.md",
-        "Diario/2026-08-19.md",
-        "Progetti/Il banco che vede.md",
-        "Progetti/Archivio/Prima idea.md",
-      ],
-      edges: [
-        { from: "Benvenuto.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Benvenuto.md", to: "Guida/Frammenti di codice.md" },
-        { from: "Progetti/Il banco che vede.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Diario/2026-08-19.md", to: "Progetti/Il banco che vede.md" },
-        { from: "Progetti/Archivio/Prima idea.md", to: "Progetti/Il banco che vede.md" },
-      ],
-      // Per cartella, come `groups_for` di `fub_features::graph`: il banco vede la legenda.
-      groups: { "Benvenuto.md": "", "Guida/Sintassi di Fub.md": "Guida", "Guida/Frammenti di codice.md": "Guida", "Diario/2026-08-19.md": "Diario",
-        "Progetti/Il banco che vede.md": "Progetti", "Progetti/Archivio/Prima idea.md": "Progetti/Archivio" },
-    },
-    fallback: [{ node: "text", content: "Il grafo, per chi non sa disegnarlo." }],
-  },
+  ...GRAFO_TREES,
   // La pagina del tipo (T33) in fondo a `Tipi/Libro.md`: la forma è quella
   // di `fub_features::properties` (`note_type_page`), un gruppo col conto e
   // le proprietà in evidenza del tipo. Solo nella scena `?live=tipo-pagina`.
@@ -1430,6 +1407,10 @@ export const api: typeof host.module.api = {
   // segna scelto il titolo a cui si è andati, e il banco del moto vede la
   // sagoma della voce scelta scorrere.
   viewAction: async (view, instance, params, action, payload, fields) => {
+    if (view === "graph.local") {
+      const root = grafoLocalAction(action, payload);
+      if (root) return { kind: "replace" as const, root };
+    }
     if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload) };
     const live = view === "trash" ? await liveTrashAction(action, payload) : undefined;
     if (live) return live;
