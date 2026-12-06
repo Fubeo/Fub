@@ -638,7 +638,7 @@ Dal prototipo: `desk.js` 49–162 (esclusa la tabella finta della Base: registro
 Casi limite: payload con `v: 2` o colonne ≠ 2 (disegna il `fallback`); Base smontata prima di un ridisegno o al teardown del nodo (nessun disposer perso); colonna sinistra o destra vuota (mostra il segnaposto `data-empty` e accetta il rilascio; sotto 680 px il segnaposto e `.d-split` spariscono); titolo nota o estratto con `<script>` (resta testo); doppio clic su `.d-split` con moto ridotto (salta subito a 0.5); `desk.sizes` corrotto (torna a `split: 0.5`, tutte `fit`); click su «Rimetti» con entrambe le colonne vuote (mette nella colonna 0).
 Fatto quando: `npx vitest run src/ui/desk-board.test.ts src/ui/desk.dom.test.ts` verde con prove che falliscono senza T12 (payload `v: 2` cade sul `fallback`; testata con 1 compito oggi + 2 in ritardo + nota di oggi presente; «Compatto» imposta 168 px e scrive `desk.sizes`; `Ctrl+Shift+→` invoca `drop[1][k]`; clic su `.d-task` invoca `desk.toggle`; Base usa `customRenderer("fub:base")` e chiama il suo teardown; clic su «Rimetti» sceglie la colonna più corta; un titolo con `<b>` resta testo); `npm run typecheck`, `npm run theme:verify`, `node .github/scripts/check-source-size.mjs` verdi; le scene `scrivania`, `scrivania-vuota`, `scrivania-nessuno` e `scrivania-stretta` guardate nelle due luci (foto nel rapporto; le foto di base vengono dal runner).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (T12)
 
 ## T13 · Il foglio vuoto
 
@@ -669,7 +669,7 @@ Dal prototipo: `desk.js` 162–173; `desk.css` 82–87; Sim. 13642.
 Casi limite: riquadro senza fuoco in cui si clicca subito una riga (il primo clic apre la nota senza perdersi nel ridisegno di `.pane-empty`); nessuna bozza, nessuna recente, nessuna appuntata, nessun link rotto (`div.e-groups` non si disegna); vista `desk` spenta (componente Dashboard spento: «Apri la Scrivania» non compare); cambio di vault mentre una domanda dell'indice è in volo (`Race` scarta e svuota); foglio stretto sotto 620 px (`.e-page` e `.e-groups` si adattano a una colonna); nota con nome contenente `<` (testo puro).
 Fatto quando: `npx vitest run src/shells/scrittoio/sheets/desk.test.ts` verde con tutte le prove di difesa + i nuovi test di T13; `npm run typecheck` e `npm run theme:verify` verdi; `node .github/scripts/check-source-size.mjs` verde (`skin/sheets.css` si accorcia); la scena `desk` di `shell-lanciatore-avvio.mjs` guardata nelle due luci (foto nel rapporto; la foto di base viene dal runner).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (T13)
 
 ## T14 · La catena e la pillola
 
@@ -718,7 +718,7 @@ Dal prototipo: `legato.js` 45–79, 141–163; `legato.css` 1–13, 23, 25–26;
 Casi limite: due riquadri con note diverse (catena nascosta, salvo che un riquadro sia già `link` manuale); modalità `auto` + clic sulla catena (slega e mette in `LK_OFF` finché almeno 2 riquadri mostrano il file; chiudendone uno e riaprendolo `LK_OFF` si pulisce); `files.resume-note=false` (nessuna pillola, ripresa comunque attiva); due riquadri aperti insieme al ripristino (pillola solo su quello a fuoco); mouse fermo sopra la pillola allo scadere dei 4 s (resta altri 1,5 s); scorrimento entro 600 ms dall'arrivo (non chiude la pillola), dopo 600 ms (la chiude); moto ridotto (comparsa e scomparsa immediate); `teardown` della shell con timer della pillola pendente (cancellato, nessun nodo orfano).
 Fatto quando: `cargo nextest run -p fub-host --test legato_settings --test catalogs` verde; `npx vitest run src/state/scroll-link.test.ts src/shells/scrittoio/sheets/link-button.test.ts src/ui/resume-pill.test.ts` verde con prove che falliscono senza T14 (`panes.link=auto` lega due riquadri senza `link`, il clic li separa in `LK_OFF`, chiudere uno pulisce `LK_OFF`; `toggleScrollLink` riusa il nome `link` esistente o `"linked"`; pillola solo sul riquadro a fuoco, non con 2 riquadri sullo stesso file, estesa di 1500 ms su `:hover`, chiusa da scorrimento dopo 600 ms, «Dall'inizio» chiama `follow({ offset: 0, top: 0 })` e chiude); `npm run typecheck`, `npm run theme:verify`, `node .github/scripts/check-source-size.mjs` verdi (`catalog.rs` resta 1617 ≤ 1627); scene `legato-catena` e `legato-pillola` guardate nelle due luci (foto nel rapporto; baseline dal runner).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto (`9f6f4275c`)
 
 ## T15 · La mappa del margine
 
