@@ -227,15 +227,7 @@ export function mountTabStrips(lifetime: Lifetime): void {
     const pane = paneOf(strip);
     const panel = pane ? [...pane.children].find((child) => child.getAttribute("role") === "tabpanel") : null;
     if (!(panel instanceof HTMLElement) || panel.hidden) return;
-    if (pane?.querySelector(":scope > .pane-head")) {
-      animate(panel, {
-        from: { y: 12, scale: 0.99, opacity: 0 },
-        spring: "snap",
-        whenReduced: "fade",
-        lifetime,
-      });
-      return;
-    }
+    if (pane?.querySelector(":scope > .pane-head")) return;
     animate(panel, {
       from: { x: direction * CONTENT_SHIFT, opacity: 0 },
       duration: DURATION.short,

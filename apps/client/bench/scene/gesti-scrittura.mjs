@@ -995,9 +995,15 @@ export async function expectWordPainted(page, word) {
 }
 
 export async function settleLive(page, bottom) {
+  await page.waitForFunction(() => !document.querySelector(".pane[data-lev]"));
   await page.waitForFunction(() => !["non_salvato", "in_corso"].includes(document.querySelector("#save-state")?.dataset.state ?? ""));
   await page.waitForFunction(() => !document.querySelector('.pane.focus .pane-editor .cm-content [data-state="loading"]'));
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    const { findTextEditorOrThrow } = await import("/src/editors/text/test-support.ts");
+    const host = document.querySelector(".pane.focus .pane-editor .cm-editor")?.parentElement;
+    if (host) findTextEditorOrThrow(host).requestMeasure();
+  });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   if (!bottom) {
     await page.evaluate(async () => {

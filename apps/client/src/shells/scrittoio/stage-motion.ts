@@ -41,7 +41,12 @@ export const LEV = { out: 120, wait: 30, drop: 9, rise: 11, small: 0.974 } as co
 
 const FALL_EASING = "cubic-bezier(0.4, 0, 1, 1)";
 
-const activeLevitations = new WeakMap<HTMLElement, () => void>();
+interface ActiveLevitation {
+  readonly view: HTMLElement;
+  readonly interrupt: () => { readonly view: MotionState | null; readonly ghost: MotionState | null };
+}
+
+const activeLevitations = new WeakMap<HTMLElement, ActiveLevitation>();
 
 function clearStaleCmScale(root: ParentNode): void {
   for (const layer of root.querySelectorAll<HTMLElement>(".cm-layer")) {
@@ -59,8 +64,10 @@ export function levitateSheet(
   view: HTMLElement,
   options: { lifetime: Lifetime; ghost?: HTMLElement | null; fromState?: MotionState | null },
 ): () => void {
-  const prevState = options.fromState ?? liveState(view);
-  activeLevitations.get(pane)?.();
+  const prev = activeLevitations.get(pane);
+  const taken = prev ? prev.interrupt() : null;
+  const prevState = options.fromState ?? taken?.view ?? liveState(view);
+  const prevGhost = taken?.ghost ?? null;
   if (options.lifetime.closed || !pane.isConnected || !pane.classList.contains("focus")) {
     options.ghost?.remove();
     return () => {};
@@ -75,19 +82,26 @@ export function levitateSheet(
       whenReduced: "fade",
       lifetime: options.lifetime,
     });
-    const cancel = (): void => {
-      if (activeLevitations.get(pane) === cancel) activeLevitations.delete(pane);
-      fade.cancel();
+    const entry: ActiveLevitation = {
+      view,
+      interrupt: () => {
+        const state = liveState(view);
+        if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
+        fade.cancel();
+        return { view: state, ghost: null };
+      },
     };
-    activeLevitations.set(pane, cancel);
+    activeLevitations.set(pane, entry);
     void fade.finished.then(() => {
-      if (activeLevitations.get(pane) === cancel) activeLevitations.delete(pane);
+      if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
     });
-    return cancel;
+    return () => {
+      entry.interrupt();
+    };
   }
 
   const ghost = options.ghost ?? null;
-  let outMotion: Motion | null = null;
+  let outMotion: ReturnType<typeof animate> | null = null;
   let done = false;
 
   pane.dataset.lev = "";
@@ -101,16 +115,17 @@ export function levitateSheet(
     for (const withId of ghost.querySelectorAll("[id]")) withId.removeAttribute("id");
     view.parentElement.insertBefore(ghost, view);
     outMotion = animate(ghost, {
-      from: {
-        y: prevState?.pose.y ?? 0,
-        scale: prevState?.pose.scaleX ?? 1,
-        opacity: prevState?.pose.opacity ?? 1,
-      },
+      from: prevGhost
+        ? { y: prevGhost.pose.y, scale: prevGhost.pose.scaleX, opacity: prevGhost.pose.opacity }
+        : { y: 0, scale: 1, opacity: 1 },
       to: { y: LEV.drop, scale: LEV.small, opacity: 0 },
       duration: LEV.out,
       easing: FALL_EASING,
       whenReduced: "none",
       lifetime: options.lifetime,
+    });
+    void outMotion.finished.then(() => {
+      ghost.remove();
     });
   }
 
@@ -128,7 +143,7 @@ export function levitateSheet(
   const finish = (): void => {
     if (done) return;
     done = true;
-    if (activeLevitations.get(pane) === finish) activeLevitations.delete(pane);
+    if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
     delete pane.dataset.lev;
     view.classList.remove("lev-in");
     outMotion?.cancel();
@@ -137,7 +152,17 @@ export function levitateSheet(
     clearStaleCmScale(pane);
   };
 
-  activeLevitations.set(pane, finish);
+  const entry: ActiveLevitation = {
+    view,
+    interrupt: () => {
+      const viewState = liveState(view);
+      const ghostState = ghost ? liveState(ghost) : null;
+      finish();
+      return { view: viewState, ghost: ghostState };
+    },
+  };
+
+  activeLevitations.set(pane, entry);
   options.lifetime.add(finish);
   void inMotion.finished.then(finish);
   return finish;
@@ -330,7 +355,7 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const body = el ? liveState(el) : null;
     const paper = seen(paperOf(was), el ? liveState(el, "::before") : null);
     if (el) {
-      activeLevitations.get(el)?.();
+      activeLevitations.get(el)?.interrupt();
       bodies.get(el)?.cancel();
       papers.get(el)?.cancel();
       bodies.delete(el);
@@ -455,21 +480,18 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const prev = lastDocByPane.get(paneId);
     lastDocByPane.set(paneId, doc);
     if (prev === undefined || prev === doc) return;
-    // Con più schede nella striscia il cambio è già animato da `tab-strip.ts`
-    // (`reveal`): far partire anche la levitazione sull'editor dentro il
-    // tabpanel creava due corse concorrenti e salti all'inversione.
-    if (focused.querySelectorAll(".tab").length > 1) return;
+    // Con la striscia classica a linguette (`.pane-tabs`) il cambio con più
+    // schede è già animato da `tab-strip.ts` (`reveal`); con la testata nuova
+    // (`.pane-head`) invece la levitazione unica del foglio sta qui (`PLAN.md` T14).
+    if (
+      !focused.querySelector(":scope > .pane-head") &&
+      focused.querySelectorAll(".pane-tabs .tab").length > 1
+    ) {
+      return;
+    }
     const editor = focused.querySelector<HTMLElement>(".pane-editor");
     if (!editor) return;
-    const fromState = liveState(editor);
-    // Una sagoma leggera (senza clonare l'intero albero CodeMirror) evita
-    // allocazioni pesanti del rendering tree ad ogni cambio documento; su
-    // un'inversione a metà corsa (`fromState`) non sostituiamo il fantasma,
-    // così il foglio prosegue senza salti.
-    const ghost =
-      motionLevel() === "reduced" || fromState !== null
-        ? null
-        : (editor.cloneNode(false) as HTMLElement);
-    levitateSheet(focused, editor, { lifetime, ghost, fromState });
+    const ghost = motionLevel() === "reduced" ? null : (editor.cloneNode(false) as HTMLElement);
+    levitateSheet(focused, editor, { lifetime, ghost });
   }));
 }
