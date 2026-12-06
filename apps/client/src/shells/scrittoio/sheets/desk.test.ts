@@ -43,8 +43,6 @@ vi.mock("../../../state/recent", () => ({
 vi.mock("../../../state/document-controller", () => ({
   openDocument: (doc: string) => world.open!(doc),
   openDocumentBeside: (doc: string) => (world.openBeside ? world.openBeside(doc) : world.open!(doc)),
-  openViewInPane: (pane: string, view: string) =>
-    world.openView ? world.openView(pane, view) : Promise.resolve(),
 }));
 vi.mock("../../../state/document-session", () => ({
   documentSessions: {
@@ -60,6 +58,9 @@ vi.mock("../../../state/layout", () => ({
   focusPane: (pane: string) => {
     world.log.push(`focus ${pane}`);
     world.layout.focus = pane;
+  },
+  openViewIn: (pane: string, view: string) => {
+    void world.openView?.(pane, view);
   },
 }));
 vi.mock("../../../state/palette-host", () => ({ paletteHost: world.host }));

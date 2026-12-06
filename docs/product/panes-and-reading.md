@@ -47,3 +47,11 @@ un altro riquadro), in basso al centro compare la pillola **«Ripreso… ·
 Dall'inizio»** (`.rp-pill`). Si chiude da sola dopo 4 secondi (estesi di 1,5 s
 se il puntatore o il fuoco sono sopra), oppure appena scorri dopo 600 ms
 dall'arrivo; il pulsante **Dall'inizio** riporta il riquadro in cima.
+
+## Avanzamento di lettura nei PDF lunghi
+
+Su un PDF di almeno **12 pagine**, Fub ricorda la pagina più lontana raggiunta
+nello stato di vista `resume.read` (fino a 400 file, solo in avanti) e, con
+**Quanto hai letto nei PDF lunghi** (`files.read-progress`, predefinita accesa),
+disegna una sottile barra `.rp-bar` sotto il nome del file nella testata e la
+percentuale `.sw-read` nel commutatore dei file aperti.

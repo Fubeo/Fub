@@ -45,10 +45,10 @@ import { errorText } from "../../../host/errors";
 import { existingDocuments, unsavedDrafts, vaultHealth } from "../../../host/query";
 import { onLanguage, t, type Key } from "../../../i18n/strings";
 import { pageName } from "../../../rules/mirrored";
-import { openDocument, openDocumentBeside, openViewInPane } from "../../../state/document-controller";
+import { openDocument, openDocumentBeside } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { CASE_KEY, caseOf, toRecover } from "../../../state/drafts";
-import { focusPane, layout } from "../../../state/layout";
+import { focusPane, layout, openViewIn } from "../../../state/layout";
 import { paletteHost } from "../../../state/palette-host";
 import { existingRecentNotes } from "../../../state/recent";
 import { on, state } from "../../../state/store";
@@ -358,7 +358,7 @@ export function mountDesk(lifetime: Lifetime): void {
       life.listen(openDeskBtn, "click", () => {
         if (!here(desk)) return;
         const paneId = paneIdOf(desk.part);
-        if (paneId) void openViewInPane(paneId, "desk");
+        if (paneId) openViewIn(paneId, "desk");
       });
       page.append(openDeskBtn);
     }

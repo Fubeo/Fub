@@ -12,6 +12,7 @@ use fub_kernel::{MachineSettings, SystemLocale, ViewStates};
 const RESUME: &str = "files.resume";
 const RESUME_NOTE: &str = "files.resume-note";
 const PANES_LINK: &str = "panes.link";
+const READ_PROGRESS: &str = "files.read-progress";
 
 fn mounted(root: &Utf8Path, machine: &Utf8Path) -> fub_host::mount::Mounted {
     let (machine, _warning) = MachineSettings::open(machine);
@@ -103,5 +104,25 @@ fn panes_link_defaults_machine_persistence_and_validation() {
     assert_eq!(
         reopened.workspace.setting(PANES_LINK).unwrap(),
         SettingValue::Text("auto".into())
+    );
+}
+
+#[test]
+fn read_progress_defaults_and_persists_in_machine_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, machine) = places(&dir);
+    {
+        let mut m = mounted(&root, &machine);
+        let ws = &mut m.workspace;
+        assert_eq!(ws.setting(READ_PROGRESS).unwrap(), SettingValue::Toggle(true));
+        ws.set_setting(READ_PROGRESS, SettingValue::Toggle(false)).unwrap();
+        assert_eq!(ws.setting(READ_PROGRESS).unwrap(), SettingValue::Toggle(false));
+    }
+    let machine_text = std::fs::read_to_string(&machine).expect("file macchina");
+    assert!(machine_text.contains(&format!("\"{READ_PROGRESS}\"")), "{machine_text}");
+    let reopened = mounted(&root, &machine);
+    assert_eq!(
+        reopened.workspace.setting(READ_PROGRESS).unwrap(),
+        SettingValue::Toggle(false)
     );
 }

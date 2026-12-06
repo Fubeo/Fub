@@ -28,6 +28,7 @@ import { enterVault, leaveVault } from "./kernel";
 import { emit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
+import { flushReadProgress } from "../ui/read-progress";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
 ///
@@ -110,6 +111,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       }
       captureOpenSpots();
       await flushSpots().catch(() => {});
+      await flushReadProgress().catch(() => {});
     }
     if (!alive()) return;
     const left = state.vaultRoot;

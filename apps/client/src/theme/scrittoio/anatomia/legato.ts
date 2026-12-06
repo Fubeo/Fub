@@ -15,5 +15,10 @@ export const LEGATO: PartAnatomy = {
       states: REST,
       hooks: ["rp-pill"],
     },
+    {
+      name: "read-progress",
+      states: REST,
+      hooks: ["pane", "ph-doc", "rp-bar", "sw-read"],
+    },
   ],
 };

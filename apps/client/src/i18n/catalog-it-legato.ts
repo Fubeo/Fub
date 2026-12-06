@@ -8,4 +8,7 @@ export const IT_LEGATO = {
   "legato.resume.page": "Ripreso a pagina {n}",
   "legato.resume.spot": "Ripreso da dove eri",
   "legato.resume.top": "Dall'inizio",
+  "legato.read.label": "{title}, letto il {pct}%. Passa a un altro file aperto",
+  "legato.read.tip": "Letto il {pct}% · passa a un altro file aperto",
+  "legato.read.switcher": "letto il {pct}%",
 } as const;

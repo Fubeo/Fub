@@ -2963,6 +2963,8 @@
     "e-desk",
     "lk-btn",
     "rp-pill",
+    "rp-bar",
+    "sw-read",
     "cm-cursorLayer",
     "sheet-ghost",
     "pane-body",
@@ -5777,6 +5779,8 @@
     "e-desk": "cornice",
     "lk-btn": "cornice",
     "rp-pill": "cornice",
+    "rp-bar": "cornice",
+    "sw-read": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice",
     "pane-body": "cornice",
@@ -13380,6 +13384,19 @@
       ]
     },
     {
+      "name": "read-progress",
+      "part": "legato",
+      "hooks": [
+        "pane",
+        "ph-doc",
+        "rp-bar",
+        "sw-read"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "motion",
       "hooks": [
@@ -14856,10 +14873,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2812,
+    "hooks": 2814,
     "state_names": 7,
-    "assigned_states": 1283,
-    "components": 391,
+    "assigned_states": 1284,
+    "components": 392,
     "preference_tokens": 224
   }
 }

@@ -614,3 +614,5 @@ pub const FILES_RESUME_NOTE: &str = "files.resume-note";
 pub const PANES_LINK: &str = "panes.link";
 pub const PANES_LINK_CHAIN: &str = "chain";
 pub const PANES_LINK_AUTO: &str = "auto";
+/// Barra di avanzamento di lettura nei PDF lunghi (almeno 12 pagine).
+pub const FILES_READ_PROGRESS: &str = "files.read-progress";

@@ -36,5 +36,9 @@ pub(super) fn legato_settings() -> Vec<SettingSpec> {
             .describing(Text::key(C_FILES_RESUME_NOTE_DESC))
             .grouped(Text::key(C_GROUP_PANES_READING))
             .for_machine(),
+        SettingSpec::toggle(FILES_READ_PROGRESS, Text::key(C_FILES_READ_PROGRESS), true)
+            .describing(Text::key(C_FILES_READ_PROGRESS_DESC))
+            .grouped(Text::key(C_GROUP_PANES_READING))
+            .for_machine(),
     ]
 }

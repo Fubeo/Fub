@@ -24,6 +24,11 @@ pub(super) fn legato_it(it: StringCatalog) -> StringCatalog {
             C_FILES_RESUME_NOTE_DESC,
             "Per qualche secondo, in basso nel foglio, «Ripreso a pagina 37», con un pulsante per tornare all'inizio.",
         )
+        .with(C_FILES_READ_PROGRESS, "Quanto hai letto nei PDF lunghi")
+        .with(
+            C_FILES_READ_PROGRESS_DESC,
+            "Dai 12 pagine in su, una riga sottile sotto il nome del file dice fin dove sei arrivato; la stessa cifra sta nella tavola dei file aperti.",
+        )
 }
 
 pub(super) fn legato_en(en: StringCatalog) -> StringCatalog {
@@ -46,5 +51,10 @@ pub(super) fn legato_en(en: StringCatalog) -> StringCatalog {
         .with(
             C_FILES_RESUME_NOTE_DESC,
             "For a few seconds at the bottom of the sheet, “Resumed at page 37”, with a button to jump back to the top.",
+        )
+        .with(C_FILES_READ_PROGRESS, "Reading progress in long PDFs")
+        .with(
+            C_FILES_READ_PROGRESS_DESC,
+            "From 12 pages up, a thin line under the file name shows how far you got; the same percentage appears in the open files switcher.",
         )
 }

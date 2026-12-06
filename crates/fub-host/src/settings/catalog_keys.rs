@@ -344,3 +344,5 @@ pub(super) const C_PANES_LINK: &str = "core.panes.link";
 pub(super) const C_PANES_LINK_DESC: &str = "core.panes.link.desc";
 pub(super) const C_PANES_LINK_CHAIN: &str = "core.panes.link.chain";
 pub(super) const C_PANES_LINK_AUTO: &str = "core.panes.link.auto";
+pub(super) const C_FILES_READ_PROGRESS: &str = "core.files.read_progress";
+pub(super) const C_FILES_READ_PROGRESS_DESC: &str = "core.files.read_progress.desc";

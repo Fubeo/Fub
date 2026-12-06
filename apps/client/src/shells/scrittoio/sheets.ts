@@ -16,6 +16,7 @@ import { mountTabDrop } from "./sheets/tab-drop";
 import { mountTabStrips } from "./sheets/tab-strip";
 import { mountTitleRename } from "./sheets/title-rename";
 import { mountResumePill } from "../../ui/resume-pill";
+import { mountReadProgress } from "../../ui/read-progress";
 
 export function mountSheets(lifetime: Lifetime): void {
   mountTabStrips(lifetime);
@@ -29,4 +30,5 @@ export function mountSheets(lifetime: Lifetime): void {
   mountPaneDrag(lifetime);
   mountLinkButton(lifetime);
   mountResumePill(lifetime);
+  mountReadProgress(lifetime);
 }

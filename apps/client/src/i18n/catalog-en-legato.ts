@@ -10,4 +10,7 @@ export const EN_LEGATO: Record<keyof typeof IT_LEGATO, string> = {
   "legato.resume.page": "Resumed at page {n}",
   "legato.resume.spot": "Resumed where you left off",
   "legato.resume.top": "From the top",
+  "legato.read.label": "{title}, {pct}% read. Switch to another open file",
+  "legato.read.tip": "{pct}% read · switch to another open file",
+  "legato.read.switcher": "{pct}% read",
 };

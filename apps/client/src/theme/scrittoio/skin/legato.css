@@ -53,7 +53,36 @@
 }
 
 @media (forced-colors: active) {
+  .rp-bar {
+    forced-color-adjust: none;
+    background: linear-gradient(90deg, Highlight var(--rp, 0%), GrayText 0);
+  }
   .rp-pill {
     border: 1px solid CanvasText;
   }
+}
+
+/* quanto hai letto di un PDF lungo: una riga sottile sotto il nome del file */
+.ph-doc:has(> .rp-bar) {
+  position: relative;
+}
+.rp-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--accent) var(--rp, 0%), var(--border) 0);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.pane:not([data-focus]) .rp-bar {
+  opacity: 0.5;
+}
+
+/* nel cambio file (Ctrl Tab), accanto alle pagine */
+.sw-read {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
