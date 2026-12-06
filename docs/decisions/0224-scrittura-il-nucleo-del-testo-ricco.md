@@ -4,7 +4,7 @@
 - **Data:** 2026-10-27
 - **Ambito:** frontend
 - **Sostituisce:** —
-- **Sostituita da:** —
+- **Sostituita da:** [0252](0252-documenti-con-wordcraft-nel-worker.md)
 
 ## Contesto
 
