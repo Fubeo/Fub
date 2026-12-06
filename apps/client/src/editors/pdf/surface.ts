@@ -8,13 +8,15 @@ import type {
   SurfaceMountContext,
   SurfaceScrollLink,
 } from "../core/registry";
-import { mediaMenu, type MediaSurfaceDeps } from "../media/media-surface";
+import type { MediaSurfaceDeps } from "../media/media-surface";
 import { pdfIdWithoutFragment, pdfPageFromFragment } from "../media/pdf-ids";
 import { openResourcePort } from "../media/resource-port";
 import { createAnnotationSession, type PdfAnnotationSession } from "./annotation-session";
 import { openPdfDoc, type PdfDoc } from "./doc";
 import { findFocus } from "./find";
+import { pageAt } from "./layout";
 import { announceStoreNotices } from "./marks";
+import { pdfMenu } from "./menu";
 import { retoneAll } from "./paper";
 import { createPdfStatus } from "./status";
 import { PDF_PEN } from "./switch";
@@ -88,6 +90,7 @@ export function mountPdfSurface(
   let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
   let currentMode: PdfModeId = "view";
   let furthestPage = 1;
+  let annotationsVisible = true;
 
   const statusListeners = new Set<() => void>();
   const pageListeners = new Set<() => void>();
@@ -260,7 +263,36 @@ export function mountPdfSurface(
       return view ? findFocus(view.state) : false;
     },
     contextMenu(at) {
-      return mediaMenu(null, at, bareId, deps);
+      return pdfMenu(
+        {
+          pageAt(point) {
+            if (!view || !view.state.laid) return view ? view.state.cur + 1 : 1;
+            if (!point) return view.state.cur + 1;
+            const rect = view.state.els.scroll.getBoundingClientRect();
+            const y = point.y - rect.top + view.state.els.scroll.scrollTop;
+            return pageAt(view.state.layout, y) + 1;
+          },
+          selection() {
+            const sel = typeof window !== "undefined" ? window.getSelection() : null;
+            if (!sel || sel.isCollapsed || !root.contains(sel.anchorNode)) return null;
+            return sel.toString().trim() || null;
+          },
+          outline: () => null,
+          annotationsShown: () => annotationsVisible,
+          toggleAnnotations() {
+            annotationsVisible = !annotationsVisible;
+            if (view) {
+              for (const rec of view.state.pages.values()) {
+                if (rec.hi) rec.hi.style.display = annotationsVisible ? "" : "none";
+                if (rec.ann) rec.ann.style.display = annotationsVisible ? "" : "none";
+              }
+            }
+          },
+        },
+        at,
+        bareId,
+        deps,
+      );
     },
     destroy() {
       if (!active) return;
