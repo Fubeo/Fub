@@ -32499,6 +32499,249 @@ h6.ui-heading {
   padding-right: var(--space-6);
 }
 
+
+/* --- note, stato e vuoto ---------------------------------------------------- */
+
+.settings-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 72ch;
+  font-size: var(--text-sm);
+}
+
+.settings-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-7);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-11) var(--space-8);
+  color: var(--muted);
+  text-align: center;
+}
+
+.settings-empty-text {
+  font-size: var(--text-md);
+}
+
+/* I tasti che un vault propone: una scelta da fare, non un allarme. Per
+ * questo il fondo è quello dell'accento e non quello dell'avviso; dentro, le
+ * righe proposte e le due risposte, senza altre cornici. */
+.settings-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-control);
+  background: var(--accent-wash);
+}
+
+.settings-banner .setting-row {
+  align-items: center;
+  padding: var(--space-3) 0;
+}
+
+.settings-banner .setting-text {
+  padding-top: 0;
+}
+
+.settings-banner kbd {
+  padding: 1px var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.settings-banner .settings-actions {
+  margin-top: var(--space-4);
+}
+
+/* --- finestra stretta -------------------------------------------------------
+ *
+ * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
+ * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
+ * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
+ * il testo della sua riga. */
+@media (max-width: 900px) {
+  .settings-layout {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .settings-toolbar {
+    padding-left: var(--space-8);
+  }
+
+  .settings-scroll {
+    padding: var(--space-7) var(--space-8) var(--space-9);
+  }
+
+  .setting-row {
+    column-gap: var(--space-6);
+  }
+
+  .setting-slider {
+    width: 132px;
+  }
+}
+
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-nav {
+    padding: 52px var(--space-5) var(--space-4);
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-tabs {
+    flex-direction: row;
+  }
+
+  .settings-tab {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .settings-toc {
+    display: none;
+  }
+
+  .settings-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .settings-toolbar[hidden] + .settings-scroll {
+    margin-top: 0;
+  }
+
+  .settings-scroll {
+    padding: var(--space-6) var(--space-6) var(--space-9);
+  }
+
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-text {
+    padding-top: 0;
+  }
+
+  .setting-control {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .setting-segmented {
+    justify-content: flex-start;
+  }
+
+  .setting-list,
+  .setting-chips,
+  .setting-list-add,
+  .setting-features,
+  .setting-features-group {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .setting-field-error {
+    text-align: left;
+  }
+}
+
+
+/* Chi ha chiesto meno movimento: niente freccia che ruota, niente pressione. */
+@media (prefers-reduced-motion: reduce) {
+  .settings-details > summary::before {
+    transition: none;
+  }
+
+  .settings-close:active,
+  .settings-btn:active,
+  .settings-star:active {
+    transform: none;
+  }
+}
+
+/* Colori forzati: fondi e ombre spariscono. Scheda, sezione e filtro correnti
+ * prendono un bordo vero; il cursore perde il riempimento (era un'ombra) e
+ * tiene binario e pollice nei colori del sistema; il velo si confonde col
+ * fondo, quindi la finestra si stacca con un bordo. Il passo e il campione
+ * scelti prendono un anello. */
+@media (forced-colors: active) {
+  .settings-panel {
+    border-color: CanvasText;
+  }
+
+  .settings-tab[aria-selected="true"],
+  .settings-toc-link[aria-current="true"],
+  .settings-filter[aria-pressed="true"],
+  .setting-row .setting-segmented > button[aria-checked="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+
+  .settings-btn,
+  .setting-segmented {
+    border: 1px solid ButtonText;
+  }
+
+  .setting-slider::-webkit-slider-runnable-track {
+    background: CanvasText;
+  }
+
+  .setting-slider::-webkit-slider-thumb {
+    box-sizing: border-box;
+    border: 2px solid CanvasText;
+    border-radius: var(--radius-pill);
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .setting-row[data-modified="true"] > .setting-text > label::before,
+  .setting-row[data-modified="true"] > .setting-text > .setting-label::before,
+  .settings-toc-badge::before,
+  .settings-toc-link[aria-current="true"]::before {
+    background: Highlight;
+  }
+
+  .settings-card > .setting-row[data-issue] {
+    outline: 1px solid CanvasText;
+  }
+
+  .prefs-space-step[aria-checked="true"],
+  .prefs-swatch[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .prefs-space-step[aria-checked="true"] .prefs-space-stop {
+    border-color: Highlight;
+    background: Highlight;
+  }
+}
+
+/* ── skin/settings-campi.css ────────────────────────────────────────────── */
+
+/* I campi e i controlli delle preferenze (`piano/cornice-impostazioni`, T2). */
+
 /* --- la riga ----------------------------------------------------------------
  *
  * A sinistra il nome e ciò che lo spiega, a destra il controllo, allineato in
@@ -32912,232 +33155,6 @@ h6.ui-heading {
   font-family: var(--font-mono);
 }
 
-/* --- lo spazio dell'interfaccia ----------------------------------------------
- *
- * Cinque passi in fila, ognuno una finestra in piccolo: la cornice è nel tono
- * della scocca, il foglio nel suo, le righe di testo nell'inchiostro tenue. Il
- * passo scelto ha il contorno e la velatura della matita blu, e sotto la
- * figura il punto pieno: si riconosce anche senza colore. */
-/* Le voci dei caratteri: come i passi dello spazio, un contorno che si
- * accende sulla scelta. Il carattere lo mette la voce stessa. */
-.prefs-font {
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-}
-
-.prefs-font:hover {
-  background: var(--overlay-hover);
-}
-
-.prefs-font:active {
-  background: var(--overlay-active);
-}
-
-.prefs-font[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-
-.prefs-font:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.prefs-space-step {
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-}
-
-.prefs-space-step:hover {
-  background: var(--overlay-hover);
-}
-
-.prefs-space-step:active {
-  background: var(--overlay-active);
-}
-
-.prefs-space-step[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-
-.prefs-space-step:disabled {
-  background: transparent;
-  opacity: 0.4;
-}
-
-.prefs-space-figure {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: var(--border-strong);
-}
-
-.prefs-space-bar,
-.prefs-space-side,
-.prefs-space-foot {
-  background: var(--bg-chrome);
-}
-
-.prefs-space-sheet {
-  background-color: var(--sheet);
-  color: var(--muted);
-}
-
-.prefs-space-stop {
-  border: 2px solid var(--outline);
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-
-.prefs-space-step[aria-checked="true"] .prefs-space-stop {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.prefs-space-end {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
-/* --- l'accento ----------------------------------------------------------------
- *
- * I campioni sono dischi pieni; il colore lo scrive la shell, calcolato dalla
- * ricetta. Quello scelto ha un anello d'inchiostro staccato dal disco e il
- * segno dentro: l'anello e il segno, non la tinta, dicono la scelta. */
-.prefs-swatch {
-  border: none;
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 1px var(--overlay-active);
-}
-
-.prefs-swatch:hover {
-  box-shadow:
-    0 0 0 2px var(--bg-elev),
-    0 0 0 3px var(--border-strong);
-}
-
-.prefs-swatch[aria-checked="true"] {
-  box-shadow:
-    0 0 0 2px var(--bg-elev),
-    0 0 0 4px var(--text);
-}
-
-.prefs-swatch:disabled {
-  opacity: 0.4;
-}
-
-.prefs-swatch--custom .prefs-swatch-mark {
-  border-radius: var(--radius-pill);
-  background: var(--bg-elev);
-  color: var(--text);
-}
-
-.prefs-hue {
-  border: none;
-  border-radius: var(--radius-pill);
-}
-
-.prefs-hue::-webkit-slider-thumb {
-  border: 2px solid var(--bg-elev);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-1);
-}
-
-.prefs-hue::-moz-range-thumb {
-  border: 2px solid var(--bg-elev);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-1);
-}
-
-.prefs-hue:disabled {
-  opacity: 0.4;
-}
-
-.prefs-hue-value {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-/* --- le voci del tema ---------------------------------------------------------
- *
- * Le righe che il tema montato dichiara stanno in una scheda sul secondo tono,
- * come ogni cosa che non è della shell. */
-.prefs-theme-entries {
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-control);
-  background: var(--sheet-2);
-}
-
-/* Senza un fratello anonimo a sinistra di `+` o `~`: il perché è in `theme/fratelli.test.ts`. */
-.prefs-theme-entries > :nth-child(n + 2 of :where(:not([hidden]))) {
-  border-top: 1px solid var(--border);
-}
-
-/* --- l'anteprima dell'aspetto ------------------------------------------------
- *
- * Una finestra in piccolo coi token veri: la scrivania, un cassetto con una
- * riga scelta e un bottone, un foglio col carattere e il corpo di lettura. */
-.prefs-preview {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-}
-
-.prefs-preview-side {
-  border-right: 1px solid var(--border);
-  background: var(--bg-panel);
-  font-size: var(--text-sm);
-}
-
-.prefs-preview-row {
-  border-radius: var(--radius-chip);
-  color: var(--muted);
-}
-
-.prefs-preview-row--selected {
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
-}
-
-.prefs-preview-action {
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-.prefs-preview-sheet {
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background: var(--sheet);
-  box-shadow: var(--shadow-2);
-  color: var(--doc-fg);
-  font-family: var(--font-reading);
-  font-size: var(--text-reading);
-  line-height: var(--leading-relaxed);
-}
-
-.prefs-preview-title {
-  margin-bottom: var(--space-2);
-  color: var(--doc-heading);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-
-.prefs-preview-link {
-  color: var(--doc-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* --- esiti: in salvataggio, rifiutata, in conflitto ------------------------- */
 
@@ -33293,6 +33310,10 @@ h6.ui-heading {
   color: var(--accent);
 }
 
+/* ── skin/settings-pagine.css ───────────────────────────────────────────── */
+
+/* Le pagine delle preferenze: Componenti, Informazioni, profili (`piano/cornice-impostazioni`, T2). */
+
 /* --- componenti, profili, permessi ------------------------------------------ */
 
 /* In testa a una scheda il nome del componente, un gradino più forte. */
@@ -33400,171 +33421,6 @@ h6.ui-heading {
   font-size: var(--text-sm);
 }
 
-/* --- note, stato e vuoto ---------------------------------------------------- */
-
-.settings-note {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-width: 72ch;
-  font-size: var(--text-sm);
-}
-
-.settings-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-7);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-11) var(--space-8);
-  color: var(--muted);
-  text-align: center;
-}
-
-.settings-empty-text {
-  font-size: var(--text-md);
-}
-
-/* I tasti che un vault propone: una scelta da fare, non un allarme. Per
- * questo il fondo è quello dell'accento e non quello dell'avviso; dentro, le
- * righe proposte e le due risposte, senza altre cornici. */
-.settings-banner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-7);
-  border-radius: var(--radius-control);
-  background: var(--accent-wash);
-}
-
-.settings-banner .setting-row {
-  align-items: center;
-  padding: var(--space-3) 0;
-}
-
-.settings-banner .setting-text {
-  padding-top: 0;
-}
-
-.settings-banner kbd {
-  padding: 1px var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-xs);
-  background: var(--bg-elev);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.settings-banner .settings-actions {
-  margin-top: var(--space-4);
-}
-
-/* --- finestra stretta -------------------------------------------------------
- *
- * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
- * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
- * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
- * il testo della sua riga. */
-@media (max-width: 900px) {
-  .settings-layout {
-    grid-template-columns: 196px minmax(0, 1fr);
-  }
-
-  .settings-toolbar {
-    padding-left: var(--space-8);
-  }
-
-  .settings-scroll {
-    padding: var(--space-7) var(--space-8) var(--space-9);
-  }
-
-  .setting-row {
-    column-gap: var(--space-6);
-  }
-
-  .setting-slider {
-    width: 132px;
-  }
-}
-
-@media (max-width: 760px) {
-  .settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .settings-nav {
-    padding: 52px var(--space-5) var(--space-4);
-    overflow-x: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .settings-tabs {
-    flex-direction: row;
-  }
-
-  .settings-tab {
-    width: auto;
-    white-space: nowrap;
-  }
-
-  .settings-toc {
-    display: none;
-  }
-
-  .settings-toolbar {
-    flex-wrap: wrap;
-    height: auto;
-    padding: var(--space-4) var(--space-6);
-  }
-
-  .settings-toolbar[hidden] + .settings-scroll {
-    margin-top: 0;
-  }
-
-  .settings-scroll {
-    padding: var(--space-6) var(--space-6) var(--space-9);
-  }
-
-  .setting-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .setting-text {
-    padding-top: 0;
-  }
-
-  .setting-control {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .setting-segmented {
-    justify-content: flex-start;
-  }
-
-  .setting-list,
-  .setting-chips,
-  .setting-list-add,
-  .setting-features,
-  .setting-features-group {
-    align-items: flex-start;
-    justify-content: flex-start;
-  }
-
-  .setting-field-error {
-    text-align: left;
-  }
-}
 
 /* Informazioni: Marcuzzo intero (`marcuzzo.svg`, D26) a 48 px, accanto alla
  * versione; i suoi colori sono quelli del marchio (skin/frame.css). La riga
@@ -33581,76 +33437,6 @@ h6.ui-heading {
   height: 48px;
 }
 
-/* Chi ha chiesto meno movimento: niente freccia che ruota, niente pressione. */
-@media (prefers-reduced-motion: reduce) {
-  .settings-details > summary::before {
-    transition: none;
-  }
-
-  .settings-close:active,
-  .settings-btn:active,
-  .settings-star:active {
-    transform: none;
-  }
-}
-
-/* Colori forzati: fondi e ombre spariscono. Scheda, sezione e filtro correnti
- * prendono un bordo vero; il cursore perde il riempimento (era un'ombra) e
- * tiene binario e pollice nei colori del sistema; il velo si confonde col
- * fondo, quindi la finestra si stacca con un bordo. Il passo e il campione
- * scelti prendono un anello. */
-@media (forced-colors: active) {
-  .settings-panel {
-    border-color: CanvasText;
-  }
-
-  .settings-tab[aria-selected="true"],
-  .settings-toc-link[aria-current="true"],
-  .settings-filter[aria-pressed="true"],
-  .setting-row .setting-segmented > button[aria-checked="true"] {
-    outline: 2px solid CanvasText;
-    outline-offset: -2px;
-  }
-
-  .settings-btn,
-  .setting-segmented {
-    border: 1px solid ButtonText;
-  }
-
-  .setting-slider::-webkit-slider-runnable-track {
-    background: CanvasText;
-  }
-
-  .setting-slider::-webkit-slider-thumb {
-    box-sizing: border-box;
-    border: 2px solid CanvasText;
-    border-radius: var(--radius-pill);
-    background: Highlight;
-    box-shadow: none;
-  }
-
-  .setting-row[data-modified="true"] > .setting-text > label::before,
-  .setting-row[data-modified="true"] > .setting-text > .setting-label::before,
-  .settings-toc-badge::before,
-  .settings-toc-link[aria-current="true"]::before {
-    background: Highlight;
-  }
-
-  .settings-card > .setting-row[data-issue] {
-    outline: 1px solid CanvasText;
-  }
-
-  .prefs-space-step[aria-checked="true"],
-  .prefs-swatch[aria-checked="true"] {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-
-  .prefs-space-step[aria-checked="true"] .prefs-space-stop {
-    border-color: Highlight;
-    background: Highlight;
-  }
-}
 
 /* --- la pagina «Componenti» -------------------------------------------------
  *
@@ -34130,6 +33916,241 @@ h6.ui-heading {
   background: var(--accent);
   color: var(--accent-contrast);
 }
+
+/* ── skin/settings-anteprima.css ────────────────────────────────────────── */
+
+/* L'anteprima dell'aspetto nelle preferenze (`piano/cornice-impostazioni`, T2). */
+
+/* --- lo spazio dell'interfaccia ----------------------------------------------
+ *
+ * Cinque passi in fila, ognuno una finestra in piccolo: la cornice è nel tono
+ * della scocca, il foglio nel suo, le righe di testo nell'inchiostro tenue. Il
+ * passo scelto ha il contorno e la velatura della matita blu, e sotto la
+ * figura il punto pieno: si riconosce anche senza colore. */
+/* Le voci dei caratteri: come i passi dello spazio, un contorno che si
+ * accende sulla scelta. Il carattere lo mette la voce stessa. */
+.prefs-font {
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+
+.prefs-font:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-font:active {
+  background: var(--overlay-active);
+}
+
+.prefs-font[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-font:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.prefs-space-step {
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.prefs-space-step:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-space-step:active {
+  background: var(--overlay-active);
+}
+
+.prefs-space-step[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-space-step:disabled {
+  background: transparent;
+  opacity: 0.4;
+}
+
+.prefs-space-figure {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--border-strong);
+}
+
+.prefs-space-bar,
+.prefs-space-side,
+.prefs-space-foot {
+  background: var(--bg-chrome);
+}
+
+.prefs-space-sheet {
+  background-color: var(--sheet);
+  color: var(--muted);
+}
+
+.prefs-space-stop {
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+.prefs-space-step[aria-checked="true"] .prefs-space-stop {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.prefs-space-end {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* --- l'accento ----------------------------------------------------------------
+ *
+ * I campioni sono dischi pieni; il colore lo scrive la shell, calcolato dalla
+ * ricetta. Quello scelto ha un anello d'inchiostro staccato dal disco e il
+ * segno dentro: l'anello e il segno, non la tinta, dicono la scelta. */
+.prefs-swatch {
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--overlay-active);
+}
+
+.prefs-swatch:hover {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 3px var(--border-strong);
+}
+
+.prefs-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 4px var(--text);
+}
+
+.prefs-swatch:disabled {
+  opacity: 0.4;
+}
+
+.prefs-swatch--custom .prefs-swatch-mark {
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.prefs-hue {
+  border: none;
+  border-radius: var(--radius-pill);
+}
+
+.prefs-hue::-webkit-slider-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue::-moz-range-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue:disabled {
+  opacity: 0.4;
+}
+
+.prefs-hue-value {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- le voci del tema ---------------------------------------------------------
+ *
+ * Le righe che il tema montato dichiara stanno in una scheda sul secondo tono,
+ * come ogni cosa che non è della shell. */
+.prefs-theme-entries {
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-control);
+  background: var(--sheet-2);
+}
+
+/* Senza un fratello anonimo a sinistra di `+` o `~`: il perché è in `theme/fratelli.test.ts`. */
+.prefs-theme-entries > :nth-child(n + 2 of :where(:not([hidden]))) {
+  border-top: 1px solid var(--border);
+}
+
+/* --- l'anteprima dell'aspetto ------------------------------------------------
+ *
+ * Una finestra in piccolo coi token veri: la scrivania, un cassetto con una
+ * riga scelta e un bottone, un foglio col carattere e il corpo di lettura. */
+.prefs-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.prefs-preview-side {
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--text-sm);
+}
+
+.prefs-preview-row {
+  border-radius: var(--radius-chip);
+  color: var(--muted);
+}
+
+.prefs-preview-row--selected {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-action {
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-sheet {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-reading);
+  line-height: var(--leading-relaxed);
+}
+
+.prefs-preview-title {
+  margin-bottom: var(--space-2);
+  color: var(--doc-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.prefs-preview-link {
+  color: var(--doc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── skin/settings-temi.css ─────────────────────────────────────────────── */
+
+/* I temi e la diagnosi nelle preferenze (`piano/cornice-impostazioni`, T2). */
 
 /* ── La diagnosi di un tema rifiutato ──────────────────────────────────────
    Una riga per motivo, in quattro colonne che si leggono come una tabella:

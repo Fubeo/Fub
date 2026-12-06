@@ -40,7 +40,6 @@
 1986 apps/client/src/theme/scrittoio/skin/draw.css
 1856 apps/client/src/theme/scrittoio/skin/export.css
 1910 apps/client/src/theme/scrittoio/skin/kit.css
-2165 apps/client/src/theme/scrittoio/skin/settings.css
 1757 apps/client/src/ui/menu.test.ts
 1851 apps/client/src/ui/menu.ts
 1577 apps/client/src/ui/mermaid.ts

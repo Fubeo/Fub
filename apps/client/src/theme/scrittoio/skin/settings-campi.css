@@ -1,0 +1,570 @@
+/* I campi e i controlli delle preferenze (`piano/cornice-impostazioni`, T2). */
+
+/* --- la riga ----------------------------------------------------------------
+ *
+ * A sinistra il nome e ciò che lo spiega, a destra il controllo, allineato in
+ * alto. Il testo scende di quanto serve perché la prima riga stia a metà
+ * altezza di un controllo. La descrizione e la provenienza stanno sotto il
+ * nome e non in un tooltip: quale livello vince non si deduce. */
+.setting-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(45%, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-6) 0;
+}
+
+.setting-text {
+  min-width: 0;
+  max-width: 60ch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: calc((var(--control-h) - 1.45em) / 2);
+}
+
+.setting-text label,
+.setting-label {
+  position: relative;
+  display: block;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-normal);
+}
+
+/* Una riga con un valore scelto porta un punto d'accento accanto al nome,
+ * appeso nel margine: i nomi restano in colonna e il punto si conta a colpo
+ * d'occhio. Sta a metà della prima riga del nome, anche quando va a capo. */
+.setting-row[data-modified="true"] > .setting-text > label::before,
+.setting-row[data-modified="true"] > .setting-text > .setting-label::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: calc(0.725em - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.setting-description,
+.setting-text .muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.setting-source {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* Portata, predefinito e ripristino: una riga sola, sottovoce. */
+.setting-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.setting-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.setting-scope-icon {
+  display: inline-flex;
+}
+
+.setting-scope-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.setting-default {
+  font-variant-numeric: tabular-nums;
+}
+
+/* I collegamenti della finestra: grafite, accento sotto il puntatore. Alti
+ * 24px per il dito, con un margine negativo che non allarga la riga. */
+.settings-panel .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: -4px;
+  margin-bottom: -4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+
+.settings-panel .link-button:hover {
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.settings-panel .setting-reset {
+  font-size: var(--text-xs);
+}
+
+.setting-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--control-h);
+}
+
+/* --- i controlli ------------------------------------------------------------
+ *
+ * Campi e menu sono quelli della shell: qui solo le misure che hanno dentro
+ * una riga. */
+.setting-input {
+  width: min(280px, 100%);
+  height: var(--control-h);
+}
+
+.setting-select {
+  min-width: 180px;
+  max-width: 280px;
+  height: var(--control-h);
+}
+
+.setting-number {
+  width: 72px;
+  height: var(--control-h);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+/* Il cursore: un binario di 4px, riempimento e pollice d'accento. Il binario
+ * è nel tono dei contorni e non in `--bg-active`: sul rialzo, al buio, quello
+ * non si stacca dal fondo (1,1:1) e non si vedrebbe dove finisce la corsa.
+ *
+ * Chromium e WebKit non hanno un nome per la parte percorsa, e la pelle non
+ * sa a che punto è il valore. La disegna il pollice: è un quadrato (il
+ * cerchio è il suo fondo) che getta a sinistra una fila di ombre rimpicciolite
+ * a 4px, una attaccata all'altra, e il cursore taglia quelle che escono. */
+.setting-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 180px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+.setting-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--outline);
+}
+
+.setting-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 0;
+  background: radial-gradient(circle closest-side, var(--accent) calc(100% - 0.5px), transparent);
+  box-shadow:
+    -10px 0 0 -6px var(--accent), -14px 0 0 -6px var(--accent), -18px 0 0 -6px var(--accent),
+    -22px 0 0 -6px var(--accent), -26px 0 0 -6px var(--accent), -30px 0 0 -6px var(--accent),
+    -34px 0 0 -6px var(--accent), -38px 0 0 -6px var(--accent), -42px 0 0 -6px var(--accent),
+    -46px 0 0 -6px var(--accent), -50px 0 0 -6px var(--accent), -54px 0 0 -6px var(--accent),
+    -58px 0 0 -6px var(--accent), -62px 0 0 -6px var(--accent), -66px 0 0 -6px var(--accent),
+    -70px 0 0 -6px var(--accent), -74px 0 0 -6px var(--accent), -78px 0 0 -6px var(--accent),
+    -82px 0 0 -6px var(--accent), -86px 0 0 -6px var(--accent), -90px 0 0 -6px var(--accent),
+    -94px 0 0 -6px var(--accent), -98px 0 0 -6px var(--accent), -102px 0 0 -6px var(--accent),
+    -106px 0 0 -6px var(--accent), -110px 0 0 -6px var(--accent), -114px 0 0 -6px var(--accent),
+    -118px 0 0 -6px var(--accent), -122px 0 0 -6px var(--accent), -126px 0 0 -6px var(--accent),
+    -130px 0 0 -6px var(--accent), -134px 0 0 -6px var(--accent), -138px 0 0 -6px var(--accent),
+    -142px 0 0 -6px var(--accent), -146px 0 0 -6px var(--accent), -150px 0 0 -6px var(--accent),
+    -154px 0 0 -6px var(--accent), -158px 0 0 -6px var(--accent), -162px 0 0 -6px var(--accent),
+    -166px 0 0 -6px var(--accent), -170px 0 0 -6px var(--accent);
+}
+
+.setting-slider::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--outline);
+}
+
+.setting-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.setting-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.setting-slider:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* I segmenti dentro una riga sono quelli della shell (`controls.css`):
+ * l'incavo, e la scelta detta dalla matita blu. Qui solo come stanno nella
+ * riga: a destra, e a capo quando non ci stanno. */
+.setting-segmented {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* L'interruttore lo disegna il pezzo dei controlli (`input[role="switch"]`),
+ * uguale in ogni superficie: qui gli si dà solo il posto nella riga. */
+.setting-switch {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* L'elenco: le voci come pastiglie, e il campo per aggiungerne una. */
+.setting-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-4);
+  width: 380px;
+  max-width: 100%;
+}
+
+.setting-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setting-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--sheet-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.setting-chip:has(.setting-chip-remove) {
+  padding-right: 0;
+}
+
+.setting-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -1px -1px -1px 0;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+}
+
+.setting-chip-remove:hover {
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.setting-chip-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.setting-list-add {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.setting-list-add .setting-input {
+  flex: 1;
+  width: auto;
+  min-width: 120px;
+}
+
+.setting-field-error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* Gli strumenti che si scelgono uno per uno: le caselle come pastiglie, che
+ * la scelta accende. */
+.setting-features {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-5);
+  max-width: 420px;
+}
+
+.setting-features-group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setting-feature {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-5) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.setting-feature:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--bg-active);
+}
+
+.setting-feature:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setting-feature input {
+  margin: 0;
+}
+
+/* Un blocco: nome e prosa in alto, il contenuto a tutta larghezza sotto. */
+.setting-row.setting-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-5);
+}
+
+.setting-block > .setting-text {
+  max-width: 72ch;
+  padding-top: 0;
+}
+
+.setting-block > .setting-segmented {
+  align-self: flex-start;
+  justify-content: flex-start;
+}
+
+.setting-code {
+  width: 100%;
+  min-height: 112px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.setting-snippet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.setting-path {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+
+/* --- esiti: in salvataggio, rifiutata, in conflitto ------------------------- */
+
+.setting-pending {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Il rifiuto è testo rosso sotto la riga e non un riquadro: dice cosa non va
+ * e che cosa si era provato a scrivere. */
+.setting-error {
+  margin-top: var(--space-2);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.setting-error-message {
+  font-weight: var(--weight-medium);
+}
+
+.setting-attempted {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+/* La diagnosi di una scorciatoia c'è solo quando qualcosa non torna (non
+ * valida, in conflitto, coperta): la riga intera prende il fondo del pericolo.
+ * La riga lo dice con `data-issue`, non con `:has(.setting-diagnostic:not(:empty))`:
+ * in WebKit un `:empty` dentro un `:has()` seguito da `+ *` faceva ricontrollare
+ * tutta la finestra a ogni testo cambiato, 15–25 ms con una view lunga aperta. */
+.setting-diagnostic {
+  color: var(--danger);
+  font-weight: var(--weight-medium);
+}
+
+.setting-diagnostic:empty {
+  display: none;
+}
+
+.settings-card > .setting-row[data-issue] {
+  margin: 0 calc(-1 * var(--space-5));
+  padding-left: var(--space-5);
+  padding-right: var(--space-5);
+  border-top-color: transparent;
+  border-radius: var(--radius-control);
+  background: var(--danger-wash);
+}
+
+.settings-card > .setting-row[data-issue] + * {
+  border-top-color: transparent;
+}
+
+/* Sul fondo del pericolo il rosso non regge 4,5:1 al buio: lì parla
+ * l'inchiostro, e il rosso lo dice il fondo. */
+.settings-card > .setting-row[data-issue] .setting-diagnostic {
+  color: var(--text);
+}
+
+/* Le combinazioni si leggono a spaziatura fissa, come si scrivono. */
+.setting-row[data-setting-key^="keys"] .setting-input {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* La cornice della finestra vale dalla prossima apertura: le sue note sono
+ * un avviso, non una provenienza. */
+.setting-row[data-setting-key^="chrome"][data-setting-key$="frame"] > .setting-text > .setting-source {
+  color: var(--warning);
+}
+
+/* --- pulsanti e azioni ------------------------------------------------------ */
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Il pulsante secondario: filo e foglio. Il bottone nudo non porta più il suo
+ * passaggio a chi ha un fondo, quindi gli stati sono tutti qui. */
+.settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: var(--control-h);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.settings-btn:hover {
+  border-color: var(--text);
+  background: var(--bg-hover);
+}
+
+.settings-btn:active {
+  background: var(--bg-active);
+  transform: scale(0.98);
+}
+
+.settings-btn:disabled {
+  border-color: var(--outline);
+  background: var(--sheet);
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+
+/* Distruttivo solo sotto il puntatore: a riposo è un pulsante come gli altri. */
+.settings-btn--danger:hover {
+  border-color: var(--danger);
+  background: var(--danger-wash);
+  color: var(--danger);
+}
+
+.settings-btn--danger:disabled {
+  color: var(--text);
+}
+
+.settings-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+.settings-star:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.settings-star:active {
+  background: var(--bg-active);
+  transform: scale(0.96);
+}
+
+.settings-star[aria-pressed="true"] {
+  color: var(--accent);
+}
+

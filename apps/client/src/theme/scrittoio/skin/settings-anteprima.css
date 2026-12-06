@@ -1,0 +1,229 @@
+/* L'anteprima dell'aspetto nelle preferenze (`piano/cornice-impostazioni`, T2). */
+
+/* --- lo spazio dell'interfaccia ----------------------------------------------
+ *
+ * Cinque passi in fila, ognuno una finestra in piccolo: la cornice è nel tono
+ * della scocca, il foglio nel suo, le righe di testo nell'inchiostro tenue. Il
+ * passo scelto ha il contorno e la velatura della matita blu, e sotto la
+ * figura il punto pieno: si riconosce anche senza colore. */
+/* Le voci dei caratteri: come i passi dello spazio, un contorno che si
+ * accende sulla scelta. Il carattere lo mette la voce stessa. */
+.prefs-font {
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+
+.prefs-font:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-font:active {
+  background: var(--overlay-active);
+}
+
+.prefs-font[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-font:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.prefs-space-step {
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.prefs-space-step:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-space-step:active {
+  background: var(--overlay-active);
+}
+
+.prefs-space-step[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-space-step:disabled {
+  background: transparent;
+  opacity: 0.4;
+}
+
+.prefs-space-figure {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--border-strong);
+}
+
+.prefs-space-bar,
+.prefs-space-side,
+.prefs-space-foot {
+  background: var(--bg-chrome);
+}
+
+.prefs-space-sheet {
+  background-color: var(--sheet);
+  color: var(--muted);
+}
+
+.prefs-space-stop {
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+.prefs-space-step[aria-checked="true"] .prefs-space-stop {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.prefs-space-end {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* --- l'accento ----------------------------------------------------------------
+ *
+ * I campioni sono dischi pieni; il colore lo scrive la shell, calcolato dalla
+ * ricetta. Quello scelto ha un anello d'inchiostro staccato dal disco e il
+ * segno dentro: l'anello e il segno, non la tinta, dicono la scelta. */
+.prefs-swatch {
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--overlay-active);
+}
+
+.prefs-swatch:hover {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 3px var(--border-strong);
+}
+
+.prefs-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 4px var(--text);
+}
+
+.prefs-swatch:disabled {
+  opacity: 0.4;
+}
+
+.prefs-swatch--custom .prefs-swatch-mark {
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.prefs-hue {
+  border: none;
+  border-radius: var(--radius-pill);
+}
+
+.prefs-hue::-webkit-slider-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue::-moz-range-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue:disabled {
+  opacity: 0.4;
+}
+
+.prefs-hue-value {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- le voci del tema ---------------------------------------------------------
+ *
+ * Le righe che il tema montato dichiara stanno in una scheda sul secondo tono,
+ * come ogni cosa che non è della shell. */
+.prefs-theme-entries {
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-control);
+  background: var(--sheet-2);
+}
+
+/* Senza un fratello anonimo a sinistra di `+` o `~`: il perché è in `theme/fratelli.test.ts`. */
+.prefs-theme-entries > :nth-child(n + 2 of :where(:not([hidden]))) {
+  border-top: 1px solid var(--border);
+}
+
+/* --- l'anteprima dell'aspetto ------------------------------------------------
+ *
+ * Una finestra in piccolo coi token veri: la scrivania, un cassetto con una
+ * riga scelta e un bottone, un foglio col carattere e il corpo di lettura. */
+.prefs-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.prefs-preview-side {
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--text-sm);
+}
+
+.prefs-preview-row {
+  border-radius: var(--radius-chip);
+  color: var(--muted);
+}
+
+.prefs-preview-row--selected {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-action {
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-sheet {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-reading);
+  line-height: var(--leading-relaxed);
+}
+
+.prefs-preview-title {
+  margin-bottom: var(--space-2);
+  color: var(--doc-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.prefs-preview-link {
+  color: var(--doc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
