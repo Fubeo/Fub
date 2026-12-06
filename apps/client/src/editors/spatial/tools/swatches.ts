@@ -66,6 +66,10 @@ export interface UsedColor {
   readonly color: string;
   /// Quanti elementi lo mostrano.
   readonly uses: number;
+  /// Quante volte il colore appare come riempimento (facoltativo, usato dal Design).
+  readonly fills?: number;
+  /// Quante volte il colore appare come contorno (facoltativo, usato dal Design).
+  readonly strokes?: number;
 }
 
 /// I colori del documento.
