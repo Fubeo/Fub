@@ -1,0 +1,22 @@
+// Catalogo italiano per l'albero della cronologia e l'anteprima nella pagina (T6).
+export const IT_CRONOLOGIA = {
+  "history.versionOf": "Versione di {when}",
+  "history.currentSuffix": ", quella di adesso",
+  "history.youAreHere": "sei qui",
+  "history.today": "oggi",
+  "history.yesterday": "ieri",
+  "history.foldedRange": "{n} versioni · {from} – {to}",
+  "history.sinceThen": "da allora +{add} −{del} parole",
+  "history.nothingChanged": "niente di diverso",
+  "history.wordsReadOnly": "{n} parole · sola lettura",
+  "history.compareNow": "Confronta con adesso",
+  "history.restore": "Ripristina",
+  "history.closePreview": "Chiudi l'anteprima",
+  "history.close": "Chiudi",
+  "history.restoredToast": "Sei tornato alla versione di {when}. Quello che c'era dopo resta nel suo ramo.",
+  "history.undo": "Annulla",
+  "history.firstBranchToast": "Hai ripreso da una versione di prima: quello che c'era dopo resta in un suo ramo, nella Cronologia.",
+  "history.show": "Mostra",
+  "history.cannotShow": "Questa versione non si può mostrare qui",
+  "history.copyText": "Copia il testo",
+} as const;
