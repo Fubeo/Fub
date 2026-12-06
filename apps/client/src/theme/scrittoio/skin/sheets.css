@@ -1336,9 +1336,6 @@
   flex: 1 1 auto;
 }
 .pane-head[data-pills] .ph-tabs {
-  --head-bg: color-mix(in srgb, var(--sheet) 64%, var(--bg));
-  --pill: color-mix(in srgb, var(--text) 7%, var(--head-bg));
-  --pill-on: color-mix(in srgb, var(--text) 14%, var(--head-bg));
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1359,7 +1356,7 @@
   height: 20px;
   max-width: 172px;
   border-radius: 10px;
-  background: var(--pill);
+  background: color-mix(in srgb, var(--text) 7%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
   color: var(--muted);
   font-size: 11.5px;
   overflow: hidden;
@@ -1370,13 +1367,13 @@
   display: none;
 }
 .ph-tabs .tab-entry:hover {
-  background: var(--pill-on);
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
   color: var(--text);
 }
 .pane .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]),
 .pane.focus .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]):not([data-lifted]) {
   border-radius: 10px;
-  background: var(--pill-on);
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
   box-shadow: none;
   font-weight: 600;
 }
@@ -1423,8 +1420,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--pill-on);
-  box-shadow: -7px 0 6px var(--pill-on);
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  box-shadow: -7px 0 6px color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
   color: var(--muted);
   opacity: 0;
   pointer-events: none;
