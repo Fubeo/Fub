@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from "vitest";
+import type { HistoryTreePreview } from "../host/contract-history";
+import { createVersionPreview } from "./version-preview";
+
+function makePreview(overrides: Partial<HistoryTreePreview> = {}): HistoryTreePreview {
+  return {
+    ts: Date.UTC(2026, 11, 6, 10, 30),
+    kind: "text",
+    text: "Primo paragrafo\n\nVecchio paragrafo\n\nParagrafo rimosso",
+    current: "Primo paragrafo\n\nParagrafo modificato\n\nParagrafo aggiunto",
+    words: 12,
+    compare: false,
+    added: 4,
+    removed: 2,
+    close: { action: "history.close", payload: {} },
+    toggle: { action: "history.toggle", payload: {} },
+    restore: { action: "history.restore", payload: { ts: 1 } },
+    copy: { action: "history.copy", payload: { ts: 1 } },
+    ...overrides,
+  };
+}
+
+describe("state/version-preview (Piano 4 T7)", () => {
+  it("monta banda con i bottoni giusti, segna dif-add/dif-chg/dif-del, Esc manda close, dispose no", () => {
+    const pane = document.createElement("div");
+    const editor = document.createElement("div");
+    editor.className = "editor-body";
+    pane.append(editor);
+    document.body.append(pane);
+
+    const onAction = vi.fn();
+    const dismissPeek = vi.fn();
+    const preview = createVersionPreview({
+      hostFor: () => pane,
+      dismissNotePeek: dismissPeek,
+    });
+
+    // Vista normale con tutti i bottoni
+    preview.show(makePreview(), "note.md", onAction);
+    expect(preview.isOpen()).toBe(true);
+    expect(dismissPeek).toHaveBeenCalledTimes(1);
+    expect(pane.classList.contains("is-version-preview")).toBe(true);
+    expect(editor.inert).toBe(true);
+    expect(pane.querySelector('[data-action="toggle"]')).not.toBeNull();
+    expect(pane.querySelector('[data-action="restore"]')).not.toBeNull();
+    expect(pane.querySelector('[data-action="copy"]')).not.toBeNull();
+    expect(pane.querySelector('[data-action="close"]')).not.toBeNull();
+
+    // Vista confronto: segna dif-chg, dif-add e dif-del
+    preview.show(
+      makePreview({
+        compare: true,
+        text: "Uguale\n\nRiga prima\n\nRiga sparita",
+        current: "Uguale\n\nRiga dopo\n\nRiga nuova",
+      }),
+      "note.md",
+      onAction,
+    );
+    expect(pane.querySelector(".dif-chg")).not.toBeNull();
+
+    // Test specifico con aggiunta e rimozione distinte
+    preview.show(
+      makePreview({
+        compare: true,
+        text: "A\n\nRimossa\n\nB",
+        current: "A\n\nB\n\nAggiunta",
+      }),
+      "note.md",
+      onAction,
+    );
+    expect(pane.querySelector(".dif-del")).not.toBeNull();
+    expect(pane.querySelector(".dif-add")).not.toBeNull();
+
+    // Versione binaria senza toggle né copy
+    preview.show(
+      makePreview({ kind: "binary", toggle: undefined, copy: undefined }),
+      "file.pdf",
+      onAction,
+    );
+    expect(pane.querySelector('[data-action="toggle"]')).toBeNull();
+    expect(pane.querySelector('[data-action="copy"]')).toBeNull();
+    expect(pane.querySelector(".version-preview-cannot-show")).not.toBeNull();
+
+    // Esc chiude e manda close, toglie is-version-preview e inert
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(preview.isOpen()).toBe(false);
+    expect(onAction).toHaveBeenCalledWith({ action: "history.close", payload: {} }, []);
+    expect(pane.classList.contains("is-version-preview")).toBe(false);
+    expect(editor.inert).toBe(false);
+
+    // dispose() chiude senza mandare close
+    onAction.mockClear();
+    preview.show(makePreview(), "note.md", onAction);
+    preview.dispose();
+    expect(preview.isOpen()).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(pane.classList.contains("is-version-preview")).toBe(false);
+    expect(editor.inert).toBe(false);
+
+    pane.remove();
+  });
+});

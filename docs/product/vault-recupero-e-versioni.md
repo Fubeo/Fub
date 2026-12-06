@@ -203,6 +203,19 @@ copia, e una scrittura su di lui passa senza fotografia, come a versioning
 spento. Per la stessa ragione il ripristino rifiuta di sostituire una nota
 cresciuta oltre quel limite, e il pannello non la legge per confrontarla.
 
+### L'albero, l'anteprima nella pagina e i rami
+
+Il pannello della Cronologia (`fub:history-tree`) mostra le versioni come un
+albero a corsie: la linea viva a sinistra con l'indicatore «sei qui» sulla
+testa corrente e i rami laterali accanto quando si riparte da una versione
+precedente. Tre o più versioni consecutive sulla linea viva senza note né rami
+si piegano in una sola riga apribile con un clic. Selezionando una versione
+passata, l'anteprima si apre direttamente al posto della nota con una banda
+superiore (confronto a blocchi con la versione attuale, ripristino, copia del
+testo e chiusura con `Esc`); dopo un ripristino un avviso offre «Annulla» per
+tornare subito alla testa precedente, mentre alla prima biforcazione della
+sessione un avviso spiega che la versione successiva resta nel proprio ramo.
+
 I file dello store e le loro regole di scrittura sono in
 [versioning-store.md](../reference/versioning-store.md).
 

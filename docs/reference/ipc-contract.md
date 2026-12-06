@@ -290,19 +290,7 @@ il fuoco al nodo con la sua stessa chiave (il bottone che l'ha aperta). Una
 shell che non conosce il `ns` disegna il solo `fallback`. Non è privilegiato.
 La domanda è stato del momento: il provider la tiene in memoria e non nello
 stato di vista, che sopravvive al riavvio. La usano Cronologia, Cestino,
-«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono).
-
-Il pannello Cronologia, quando c'è un documento attivo con almeno una versione,
-emette un nodo `UiKind::Custom` con `ns` `fub:history-tree` (`HISTORY_TREE_NS`)
-e la vista dichiarativa classica come `fallback`. Il payload porta `{ doc, head?,
-versions, preview?, undo? }`: ogni riga in `versions` (dalla più recente) ha
-`ts`, `parent?`, `note?`, `add?`, `del?`, `open` (`ActionRef` `preview`) e
-`restore?` (`ActionRef` `restore_now`, assente sulla testa); `preview` è
-presente solo se l'anteprima aperta non è la testa e porta `kind`
-(`"text" | "binary" | "too_large"`), `text?`, `current?`, `words?`, `compare`,
-`added?`, `removed?`, `close`, `toggle?`, `restore`, `copy?`; `undo` porta
-`{ ts, action }` finché il ripristino è annullabile. Una shell che non conosce
-`fub:history-tree` disegna il solo `fallback`. Non è privilegiato.
+«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono). Cronologia ad albero (`fub:history-tree`, non privilegiato, con `fallback` dichiarativo): [Store delle versioni](versioning-store.md#nodo-custom-fubhistory-tree).
 
 ## Barra di formattazione e azioni dell'editor
 

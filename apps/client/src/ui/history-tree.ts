@@ -1,0 +1,441 @@
+// L'albero delle versioni nel pannello Cronologia (`fub:history-tree`, Piano 4 T9).
+// Porting tipato di `histLayout`, `rails`, `histRows` e avvisi (`PLAN-ui/history.js`).
+
+import {
+  acceptsHistoryTree,
+  HISTORY_TREE_NS,
+  type HistoryTreePayload,
+  type HistoryTreeRow,
+} from "../host/contract-history";
+import { t } from "../i18n/strings";
+import {
+  formatVersionDay,
+  formatVersionTime,
+  formatVersionWhen,
+  type VersionPreviewHandle,
+} from "../state/version-preview";
+import { registerCustomRenderer, type OnAction } from "./custom";
+import { registerHistoryIcons } from "./history-icons";
+import { iconEl } from "./icons";
+import { notify } from "./notify";
+import { setTooltip } from "./tooltip";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export interface HistoryBranch {
+  readonly lane: number;
+  readonly a: number;
+  readonly b: number;
+  readonly fork: number | null;
+}
+
+export interface HistoryLayout {
+  readonly vs: readonly HistoryTreeRow[];
+  readonly row: ReadonlyMap<number, number>;
+  readonly lane: ReadonlyMap<number, number>;
+  readonly live: ReadonlySet<number>;
+  readonly branches: readonly HistoryBranch[];
+  readonly lanes: number;
+  readonly headRow: number;
+  readonly kids: ReadonlyMap<number, readonly HistoryTreeRow[]>;
+}
+
+/// Calcola le corsie (`lane`), la linea viva (`live`) e i rami (`branches`) di
+/// un albero di versioni, identico a `histLayout` di `PLAN-ui/history.js`.
+export function computeHistoryLayout(
+  versions: readonly HistoryTreeRow[],
+  headTs?: number,
+): HistoryLayout {
+  const vs = [...versions].sort((a, b) => b.ts - a.ts);
+  const byTs = new Map<number, HistoryTreeRow>(vs.map((v) => [v.ts, v]));
+  const row = new Map<number, number>(vs.map((v, i) => [v.ts, i]));
+  const kids = new Map<number, HistoryTreeRow[]>();
+  for (const v of vs) {
+    if (v.parent !== undefined) {
+      let list = kids.get(v.parent);
+      if (!list) {
+        list = [];
+        kids.set(v.parent, list);
+      }
+      list.push(v);
+    }
+  }
+
+  const head = headTs !== undefined && byTs.has(headTs) ? headTs : vs[0]?.ts;
+  const lane = new Map<number, number>();
+  const live = new Set<number>();
+  let top = head;
+
+  if (head !== undefined) {
+    for (let cur = byTs.get(head); cur; cur = cur.parent !== undefined ? byTs.get(cur.parent) : undefined) {
+      lane.set(cur.ts, 0);
+      live.add(cur.ts);
+    }
+    if (top !== undefined) {
+      for (let child = (kids.get(top) ?? [])[0]; child; child = (kids.get(child.ts) ?? [])[0]) {
+        lane.set(child.ts, 0);
+        top = child.ts;
+      }
+    }
+  }
+
+  const branches: HistoryBranch[] = [];
+  if (vs.length > 0) {
+    branches.push({
+      lane: 0,
+      a: top !== undefined ? (row.get(top) ?? 0) : 0,
+      b: vs.length - 1,
+      fork: null,
+    });
+  }
+
+  for (const v of vs) {
+    if (lane.has(v.ts)) continue;
+    const chain: HistoryTreeRow[] = [];
+    let x: HistoryTreeRow | undefined = v;
+    while (x && !lane.has(x.ts)) {
+      chain.push(x);
+      x = x.parent !== undefined ? byTs.get(x.parent) : undefined;
+    }
+    const a = row.get(v.ts) ?? 0;
+    const b = x ? (row.get(x.ts) ?? vs.length - 1) : vs.length - 1;
+    let l = 1;
+    while (branches.some((br) => br.lane === l && !(br.b <= a || br.a >= b))) {
+      l += 1;
+    }
+    for (const c of chain) lane.set(c.ts, l);
+    branches.push({ lane: l, a, b, fork: x ? x.ts : null });
+  }
+
+  const lanes = branches.length > 0 ? Math.max(...branches.map((b) => b.lane)) + 1 : 1;
+  const headRow = head !== undefined ? (row.get(head) ?? 0) : -1;
+  return { vs, row, lane, live, branches, lanes, headRow, kids };
+}
+
+function buildRailsSvg(doc: Document, layout: HistoryLayout, index: number, v: HistoryTreeRow | null): SVGSVGElement {
+  const X = (l: number) => 7 + l * 13;
+  const W = layout.lanes * 13 + 2;
+  const cy = 14;
+
+  const svg = doc.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "history-rails");
+  svg.setAttribute("width", String(W));
+  svg.setAttribute("viewBox", `0 0 ${W} 28`);
+  svg.setAttribute("aria-hidden", "true");
+
+  const addPath = (d: string, liveCls = false) => {
+    const p = doc.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    if (liveCls) p.setAttribute("class", "live");
+    svg.append(p);
+  };
+
+  for (const br of layout.branches) {
+    const x = X(br.lane);
+    if (br.lane === 0) {
+      if (index < br.a || index > br.b || !v) continue;
+      if (index > br.a) addPath(`M${x} 0V${cy}`, index > layout.headRow);
+      if (index < br.b) addPath(`M${x} ${cy}V28`, index >= layout.headRow);
+    } else if (index >= br.a && index < br.b) {
+      if (index > br.a) addPath(`M${x} 0V${cy}`);
+      addPath(`M${x} ${cy}V28`);
+    } else if (index === br.b && br.fork !== null) {
+      const xp = X(layout.lane.get(br.fork) ?? 0);
+      addPath(`M${x} 0V${cy - 7}Q${x} ${cy} ${x - 7} ${cy}H${xp + 5}`);
+    }
+  }
+
+  const addCircle = (cx: number, y: number, r: number, cls?: string) => {
+    const c = doc.createElementNS(SVG_NS, "circle");
+    c.setAttribute("cx", String(cx));
+    c.setAttribute("cy", String(y));
+    c.setAttribute("r", String(r));
+    if (cls) c.setAttribute("class", cls);
+    svg.append(c);
+  };
+
+  if (!v) {
+    addCircle(X(0), cy - 5, 1);
+    addCircle(X(0), cy, 1);
+    addCircle(X(0), cy + 5, 1);
+    return svg;
+  }
+
+  const x = X(layout.lane.get(v.ts) ?? 0);
+  const head = index === layout.headRow;
+  if (head) addCircle(x, cy, 7, "halo");
+  const dotCls = head ? "head" : v.note ? "kept" : layout.live.has(v.ts) ? "live" : undefined;
+  addCircle(x, cy, head ? 4 : 3.5, dotCls);
+  return svg;
+}
+
+export interface HistoryTreeDeps {
+  readonly previewPort?: () => VersionPreviewHandle | null;
+  readonly onRevealHistory?: () => void;
+  readonly now?: () => number;
+  readonly notifyFn?: typeof notify;
+}
+
+const expandedDocs = new Set<string>();
+const seenByDoc = new Map<string, Set<number>>();
+let firstBranchTold = false;
+
+export function resetHistoryTreeStateForTests(): void {
+  expandedDocs.clear();
+  seenByDoc.clear();
+  firstBranchTold = false;
+}
+
+export function renderHistoryTree(
+  host: HTMLElement,
+  payload: HistoryTreePayload,
+  onAction: OnAction,
+  deps: HistoryTreeDeps = {},
+): () => void {
+  const docObj = host.ownerDocument;
+  const nowMs = deps.now?.() ?? Date.now();
+  const notifyUser = deps.notifyFn ?? notify;
+  const layout = computeHistoryLayout(payload.versions, payload.head);
+  const previewTs = payload.preview?.ts ?? null;
+  const isExpanded = expandedDocs.has(payload.doc);
+
+  // Rilevazione del primo ramo della sessione (solo quando un nuovo ts si attacca a un genitore già biforcato)
+  const seen = seenByDoc.get(payload.doc);
+  if (!seen) {
+    seenByDoc.set(payload.doc, new Set(payload.versions.map((v) => v.ts)));
+  } else {
+    let forked = false;
+    for (const v of payload.versions) {
+      if (!seen.has(v.ts)) {
+        seen.add(v.ts);
+        if (v.parent !== undefined && (layout.kids.get(v.parent)?.length ?? 0) >= 2) {
+          forked = true;
+        }
+      }
+    }
+    if (forked && !firstBranchTold) {
+      firstBranchTold = true;
+      notifyUser(t("history.firstBranchToast"), "info", {
+        label: t("history.show"),
+        run: () => deps.onRevealHistory?.(),
+      });
+    }
+  }
+
+  // Avviso «Annulla» dopo un ripristino
+  let undoNotice: { dismiss?: () => void } | null = null;
+  if (payload.undo) {
+    const undo = payload.undo;
+    const when = formatVersionWhen(undo.ts, nowMs);
+    const maybe = notifyUser(t("history.restoredToast", { when }), "info", {
+      label: t("history.undo"),
+      run: () => onAction(undo.action, []),
+    }) as unknown;
+    if (maybe && typeof maybe === "object" && "dismiss" in maybe) {
+      undoNotice = maybe as { dismiss?: () => void };
+    }
+  }
+
+  // Anteprima nella pagina (T7)
+  const port = deps.previewPort?.() ?? null;
+  if (port) {
+    if (payload.preview) {
+      port.show(payload.preview, payload.doc, onAction);
+    } else if (port.isOpen()) {
+      port.hide();
+    }
+  }
+
+  // Preserva il fuoco sulla stessa versione per `ts` se il pannello si ridisegna
+  const activeBefore = docObj.activeElement instanceof HTMLElement ? docObj.activeElement : null;
+  const focusedTs = activeBefore?.closest<HTMLElement>("[data-hv]")?.dataset.hv ?? null;
+
+  const list = docObj.createElement("div");
+  list.className = "history-tree";
+
+  const isQuiet = (v: HistoryTreeRow, i: number): boolean =>
+    layout.lane.get(v.ts) === 0 &&
+    i > layout.headRow + 1 &&
+    !v.note &&
+    !(layout.kids.get(v.ts) ?? []).some((c) => layout.lane.get(c.ts) !== 0) &&
+    v.parent !== undefined &&
+    v.ts !== previewTs;
+
+  const renderRows = () => {
+    list.replaceChildren();
+    let lastDay = "";
+    const openAll = expandedDocs.has(payload.doc);
+
+    for (let i = 0; i < layout.vs.length; i++) {
+      const v = layout.vs[i]!;
+      if (!openAll && isQuiet(v, i)) {
+        let j = i;
+        while (j < layout.vs.length && isQuiet(layout.vs[j]!, j)) j += 1;
+        if (j - i >= 3) {
+          const oldest = layout.vs[j - 1]!;
+          const sameDay = formatVersionDay(oldest.ts, nowMs) === formatVersionDay(v.ts, nowMs);
+          const from = sameDay ? formatVersionTime(oldest.ts) : formatVersionDay(oldest.ts, nowMs);
+          const to = sameDay ? formatVersionTime(v.ts) : formatVersionDay(v.ts, nowMs);
+
+          const foldRow = docObj.createElement("div");
+          foldRow.className = "history-row is-folded";
+          foldRow.setAttribute("role", "button");
+          foldRow.tabIndex = 0;
+          foldRow.dataset.hmore = "1";
+          foldRow.append(buildRailsSvg(docObj, layout, i, null));
+          const lbl = docObj.createElement("span");
+          lbl.className = "lbl";
+          lbl.textContent = t("history.foldedRange", { n: String(j - i), from, to });
+          foldRow.append(lbl);
+
+          const expand = () => {
+            expandedDocs.add(payload.doc);
+            renderRows();
+          };
+          foldRow.addEventListener("click", expand);
+          foldRow.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              expand();
+            }
+          });
+
+          list.append(foldRow);
+          lastDay = formatVersionDay(oldest.ts, nowMs);
+          i = j - 1;
+          continue;
+        }
+      }
+
+      const day = formatVersionDay(v.ts, nowMs);
+      const head = i === layout.headRow;
+      const viewing = previewTs === v.ts;
+      const when = formatVersionWhen(v.ts, nowMs);
+
+      const rowEl = docObj.createElement("div");
+      rowEl.className = "history-row";
+      rowEl.setAttribute("role", "button");
+      rowEl.tabIndex = 0;
+      rowEl.dataset.hv = String(v.ts);
+      if (head) {
+        rowEl.dataset.head = "";
+        rowEl.setAttribute("aria-current", "true");
+      }
+      if (viewing) {
+        rowEl.dataset.view = "";
+      }
+      rowEl.setAttribute(
+        "aria-label",
+        `${t("history.versionOf", { when })}${head ? t("history.currentSuffix") : ""}${v.note ? `, ${v.note}` : ""}`,
+      );
+
+      rowEl.append(buildRailsSvg(docObj, layout, i, v));
+
+      const timeEl = docObj.createElement("time");
+      timeEl.textContent = formatVersionTime(v.ts);
+      rowEl.append(timeEl);
+
+      if (day !== lastDay) {
+        const dayEl = docObj.createElement("span");
+        dayEl.className = "day";
+        dayEl.textContent = day;
+        rowEl.append(dayEl);
+      }
+
+      const lblEl = docObj.createElement("span");
+      lblEl.className = "lbl";
+      if (v.note) {
+        const b = docObj.createElement("b");
+        b.textContent = v.note;
+        lblEl.append(b);
+      } else if (head) {
+        lblEl.textContent = t("history.youAreHere");
+      }
+      rowEl.append(lblEl);
+
+      if ((v.add ?? 0) > 0 || (v.del ?? 0) > 0) {
+        const deltaEl = docObj.createElement("span");
+        deltaEl.className = "history-delta";
+        if ((v.add ?? 0) > 0) {
+          const p = docObj.createElement("span");
+          p.className = "p";
+          p.textContent = `+${v.add}`;
+          deltaEl.append(p);
+        }
+        if ((v.del ?? 0) > 0) {
+          const m = docObj.createElement("span");
+          m.className = "m";
+          m.textContent = `−${v.del}`;
+          deltaEl.append(m);
+        }
+        rowEl.append(deltaEl);
+      }
+
+      if (!head && v.restore) {
+        const actions = docObj.createElement("span");
+        actions.className = "history-actions";
+        const btn = docObj.createElement("button");
+        btn.type = "button";
+        btn.className = "titlebar-btn";
+        btn.dataset.hrestore = String(v.ts);
+        btn.setAttribute("aria-label", `${t("history.restore")} — ${when}`);
+        setTooltip(btn, t("history.restore"));
+        const ico = iconEl("version-restore");
+        if (ico) btn.append(ico);
+        const restoreRef = v.restore;
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onAction(restoreRef, []);
+        });
+        actions.append(btn);
+        rowEl.append(actions);
+      }
+
+      const activate = () => {
+        if (head || viewing) {
+          if (payload.preview) onAction(payload.preview.close, []);
+          else port?.hide();
+          return;
+        }
+        onAction(v.open, []);
+      };
+      rowEl.addEventListener("click", activate);
+      rowEl.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          activate();
+        }
+      });
+
+      list.append(rowEl);
+      lastDay = day;
+    }
+
+    if (focusedTs) {
+      list.querySelector<HTMLElement>(`[data-hv="${CSS.escape(focusedTs)}"]`)?.focus();
+    }
+  };
+
+  void isExpanded;
+  renderRows();
+  host.replaceChildren(list);
+
+  return () => {
+    undoNotice?.dismiss?.();
+    if (port?.isOpen()) port.dispose();
+    list.remove();
+  };
+}
+
+let registered = false;
+
+export function registerHistoryTreeRenderer(deps: HistoryTreeDeps = {}): void {
+  if (registered) return;
+  registered = true;
+  registerHistoryIcons();
+  registerCustomRenderer(
+    HISTORY_TREE_NS,
+    (host, payload, onAction) => renderHistoryTree(host, payload as HistoryTreePayload, onAction, deps),
+    acceptsHistoryTree,
+  );
+}

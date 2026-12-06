@@ -19,6 +19,7 @@ import { openWebPage } from "../ui/web-viewer";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { isNoteDoc } from "./note-cards";
 import { createNotePeek, LINK_CLICK_KEY, linkClickOf, type LinkClick, type NotePeek, type PeekTarget } from "./note-peek";
+import { createVersionPreview, type VersionPreviewHandle } from "./version-preview";
 import { api } from "../host/ipc";
 import { WITHOUT_PAGE, documentOutline, matchingDocuments, renderEmbed, resolvedReference, searchExpression, settings, vaultEntries } from "../host/query";
 import { type DocumentSource, type VaultEntry } from "../host/contract";
@@ -206,7 +207,34 @@ export function dismissNotePeek(): void {
   notePeek?.dismiss({ quiet: true });
   notePeek = null;
 }
+
+/// L'anteprima di una versione storica sopra la pagina della nota (Piano 4 T7).
+export let versionPreview: VersionPreviewHandle | null = null;
+export function dismissVersionPreview(): void {
+  versionPreview?.dispose();
+  versionPreview = null;
+}
+export function versionPreviewPort(): VersionPreviewHandle {
+  versionPreview ??= createVersionPreview({
+    hostFor: (doc) => {
+      const focused = panes.get(layout.focus);
+      if (focused?.shown?.k === "doc" && focused.shown.doc === doc) {
+        return view.peekHost(focused);
+      }
+      for (const pane of panes.values()) {
+        if (pane.shown?.k === "doc" && pane.shown.doc === doc) {
+          return view.peekHost(pane);
+        }
+      }
+      return focused ? view.peekHost(focused) : null;
+    },
+    dismissNotePeek: () => notePeek?.dismiss({ quiet: true }),
+  });
+  return versionPreview;
+}
+
 function notePeekPort(): NotePeek {
+  if (versionPreview?.isOpen()) versionPreview.hide();
   notePeek ??= createNotePeek({
     // Dalla nota che contiene il link (una sbirciata dentro una sbirciata,
     // una scheda della lavagna), non dal riquadro col fuoco.

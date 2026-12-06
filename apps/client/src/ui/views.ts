@@ -63,10 +63,21 @@ import { pageName } from "../rules/mirrored";
 import { embeddedViewsDiscovered, setEmbeddedViewHost } from "./embedded-views";
 import { dropOffersChanged, offerDropTargets, type SurfaceDropDocument, type SurfaceDropOffer, type SurfaceRect } from "../editors/core/registry";
 import { registerDeskRenderer } from "./desk";
+import { registerHistoryTreeRenderer } from "./history-tree";
+import { revealSidePanel } from "./side-panels";
+import { versionPreviewPort } from "../state/document-controller-ports";
 
 // I riquadri della Scrivania si trascinano e si spostano da tastiera: la riga
 // di comandi che la view dichiara (`fub:desk-tile`) la disegna `ui/desk.ts`.
 registerDeskRenderer();
+// L'albero delle versioni nel pannello Cronologia (`fub:history-tree`, Piano 4 T9).
+registerHistoryTreeRenderer({
+  previewPort: () => versionPreviewPort(),
+  onRevealHistory: () => {
+    revealSidePanel("inspector");
+    selectInspectorTab("history");
+  },
+});
 
 const viewsLeftEl = $("#views-left");
 const viewsRightEl = $("#views-right");

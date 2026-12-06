@@ -1,5 +1,5 @@
 // Icone specifiche della Cronologia ad albero (T6), registrate solo se assenti.
-import type { Teardown } from "../lib/disposable";
+import type { Teardown } from "./lifetime";
 import { icon, registerIcon } from "./icons";
 
 const COMPARE_PATHS = [

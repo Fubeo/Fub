@@ -132,6 +132,7 @@ import {
   mediaTransport,
   canvasMarkdownMount,
   dismissNotePeek,
+  dismissVersionPreview,
   peekSurfaceIn,
   linkClick,
   watchLinkClick,
@@ -338,6 +339,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // fallito resta, come per le schede (`destroyAll`).
   lifetime.add(() => {
     dismissNotePeek();
+    dismissVersionPreview();
   });
   mountNoteCards(lifetime);
   mountLinkTargets(lifetime);

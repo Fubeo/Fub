@@ -146,3 +146,17 @@ in-place preserva l'identità ma un errore può lasciare i byte modificati.
 Quando riesce, il ripristino è una scrittura normale: fotografa prima il
 contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
 esiste una versione precedente, il comando dichiara anche il ripristino inverso.
+
+## Nodo Custom `fub:history-tree`
+
+Quando c'è un documento attivo con almeno una versione, il pannello Cronologia
+emette un nodo `UiKind::Custom` con `ns` `fub:history-tree` (`HISTORY_TREE_NS`)
+e la vista dichiarativa classica come `fallback`. Il payload porta `{ doc, head?,
+versions, preview?, undo? }`: ogni riga in `versions` (dalla più recente) ha
+`ts`, `parent?`, `note?`, `add?`, `del?`, `open` (`ActionRef` `preview`) e
+`restore?` (`ActionRef` `restore_now`, assente sulla testa); `preview` è
+presente solo se l'anteprima aperta non è la testa e porta `kind`
+(`"text" | "binary" | "too_large"`), `text?`, `current?`, `words?`, `compare`,
+`added?`, `removed?`, `close`, `toggle?`, `restore`, `copy?`; `undo` porta
+`{ ts, action }` finché il ripristino è annullabile. Una shell che non conosce
+`fub:history-tree` disegna il solo `fallback`. Non è privilegiato.
