@@ -360,7 +360,7 @@
   padding: 0 4px 6px;
 }
 
-.box-b.declared-view[data-view-id="outline"] {
+.box-b[data-view-id="outline"] {
   padding-left: 16px;
 }
 

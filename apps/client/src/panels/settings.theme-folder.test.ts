@@ -152,7 +152,7 @@ async function open(options: {
     </section>`;
   box.teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-  await vi.waitFor(() => expect(document.querySelector('[data-setting-key="developer.mode"]')).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector('[data-settings-page-head="temi"]')).not.toBeNull());
 }
 
 const installButton = () => document.querySelector<HTMLButtonElement>('[data-dev-action="install"]');

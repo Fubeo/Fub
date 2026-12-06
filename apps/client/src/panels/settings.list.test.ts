@@ -45,6 +45,7 @@ vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
 import { onEvent } from "../state/kernel";
 import { mountSettings } from "./settings";
+import { pageIdForEntry } from "./settings-nav";
 
 const EXCLUDED = "files.excluded-folders";
 
@@ -84,6 +85,11 @@ async function openPanel(entries: SettingEntry[]): Promise<void> {
     reloadProvider: async () => {},
   });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  if (entries[0]) {
+    const targetPage = pageIdForEntry(entries[0]);
+    await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${targetPage}"]`)).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(`button[data-settings-page="${targetPage}"]`)!.click();
+  }
   await vi.waitFor(() => {
     expect(document.querySelector("#settings-body .setting-row")).not.toBeNull();
   });
@@ -182,10 +188,12 @@ describe("le cartelle escluse nel pannello", () => {
       listEntry("sync.exclude", ["drafts"]),
     ]);
 
+    document.querySelector<HTMLButtonElement>('button[data-settings-page="copie"]')!.click();
+    await vi.waitFor(() => expect(document.getElementById("setting-sync.exclude")).not.toBeNull());
     const readonly = document.getElementById("setting-sync.exclude");
     expect(readonly).not.toBeNull();
     expect(readonly).not.toBeInstanceOf(HTMLInputElement);
-    expect(document.querySelectorAll("button[type=submit]")).toHaveLength(1);
+    expect(document.querySelectorAll("button[type=submit]")).toHaveLength(0);
   });
 });
 

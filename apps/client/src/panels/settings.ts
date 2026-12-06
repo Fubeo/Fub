@@ -47,6 +47,20 @@
 // assegna lo stato di qui, e nessuna lo legge al caricamento.
 
 import { Race } from "../ui/race";
+import {
+  focusSnapshot as takeFocusSnapshot,
+  isDraftControl,
+  isReplacingBody,
+  noteSavedValues as applySavedValues,
+  rememberSavedValues,
+  restoreDrafts as applyDrafts,
+  restoreFocus as applyFocusSnapshot,
+  setReplacingBody,
+  takeDrafts,
+  typedControls,
+  writtenRows,
+  type FocusSnapshot,
+} from "./settings-drafts";
 import { settings } from "../host/query";
 import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
@@ -59,7 +73,6 @@ import { isPermissionKey } from "../ui/permissions";
 import { errorText } from "../host/errors";
 import { onLanguage, plural, t, type Key } from "../i18n/strings";
 import { cancelThemePreview } from "../theme/theme";
-import { setTooltip } from "../ui/tooltip";
 import { mountComponentsPage, type ComponentsPage } from "./components-page";
 import { enterSurface, exitSurface } from "../ui/motion";
 import { icon } from "../ui/icons";
@@ -67,21 +80,47 @@ import { mountUpdateCheck, type UpdateChecker } from "./about";
 import { reducedMotion } from "../theme/reduced-motion";
 import { cancelCssSnippetsPreview } from "../theme/snippets";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
-import { isModified, matchesTerms, searchTerms, sectionAnchor } from "./settings-model";
+import { isModified, matchesTerms, searchTerms } from "./settings-model";
 import { dimenticaTastiDisegno } from "./settings-disegno";
 import { dimenticaMotore } from "./settings-motore";
-import { openDetails, renderComponents } from "./settings-components";
-import { renderAbout, renderVault, row } from "./settings-vault";
+import { openDetails } from "./settings-components";
+import { row } from "./settings-vault";
 import {
   MANAGED_ELSEWHERE,
   WHOLE_FORM_KEYS,
   groupReset,
-  renderForm,
   renderFormRow,
 } from "./settings-form";
-import { renderShortcuts } from "./settings-shortcuts";
+import { SETTINGS_PAGES, placeOf } from "./settings-layout";
+import {
+  modifiedCountsByPage,
+  pageIdForEntry,
+  renderSettingsNav,
+  resolvePageId,
+  visibleNavButtons,
+  visiblePages,
+} from "./settings-nav";
+import { renderCrossPageSearch, renderPage } from "./settings-page";
+import {
+  buildToc as buildTocState,
+  jumpToSection,
+  sectionsOf,
+  syncTocEntries as syncTocEntriesState,
+  tocItem,
+  updateTocCurrent as updateTocCurrentState,
+  type TocState,
+} from "./settings-toc";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
+import {
+  markModified,
+  mountSettingsShellTab,
+  sectionBlock,
+  type SectionParts,
+  type SettingsShellTabBridge,
+  type SettingsShellTabHandle,
+} from "./settings-tab";
+export { markModified, sectionBlock, type SectionParts };
 
 /// Le righe risolte per chiave: è ciò con cui una scheda ritrova il valore di
 /// una chiave che ha composto invece di leggerla da un elenco.
@@ -188,23 +227,25 @@ export interface Hooks {
   reloadProvider(): Promise<void>;
 }
 
+export interface MountSettingsOptions {
+  readonly shellTab?: SettingsShellTabBridge;
+}
+
 export let settingsHooks: Hooks;
 
-/// Le schede che questo pannello ospita. `views` è la superficie
-/// `settings_tab` del contratto (§2.2): la dichiarano le view, e finora questa
-/// shell non aveva dove metterle.
-type SettingsTab = "settings" | "components" | "shortcuts" | "vault" | "about";
+/// L'id della pagina corrente (da `SETTINGS_PAGES` in `settings-layout.ts`).
+type SettingsTab = string;
 
-/// La figura di ogni scheda nella colonna di navigazione.
-const TAB_ICONS: Record<SettingsTab, string> = {
-  settings: "settings",
-  components: "component",
-  shortcuts: "keyboard",
-  vault: "vault",
-  about: "info",
-};
+const DEFAULT_PAGE: SettingsTab = SETTINGS_PAGES[0]?.id ?? "temi";
 
-export let tab: SettingsTab = "settings";
+export let tab: SettingsTab = DEFAULT_PAGE;
+
+/// Ultime impostazioni lette dall'host: la ricerca tra pagine le riusa senza
+/// rifare IPC a ogni tasto.
+let lastEntries: SettingEntry[] = [];
+
+/// Conteggio delle corrispondenze per pagina durante una ricerca attiva.
+let searchMatches: Map<string, number> | null = null;
 
 /// La scheda dell'ultimo disegno: cambiarla riporta lo scroll in cima, un
 /// ridisegno della stessa lo conserva.
@@ -222,7 +263,7 @@ const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home
 const settingsTabsId = "settings-body";
 
 function tabButtons(): HTMLButtonElement[] {
-  return [...tabsEl.querySelectorAll<HTMLButtonElement>("button[data-tab]")];
+  return visibleNavButtons(tabsEl);
 }
 
 /// La scheda successiva per un tasto. Le schede stanno in colonna, quindi su e
@@ -237,110 +278,68 @@ function moveTab(current: number, key: string, count: number): number | null {
   return null;
 }
 
-/// Un radiogroup è una sola fermata nel Tab: la selezione corrente resta
-/// tabbabile, mentre le frecce spostano sia il fuoco sia il valore. La
-/// sincronizzazione è ottimistica (prima della scrittura asincrona), e il
-/// successivo render rilegge il valore autorevole dal kernel.
-///
-/// Un'opzione disabilitata (una cornice che il sistema non offre) non si
-/// raggiunge con le frecce e non prende la fermata.
-export function installRadioGroup(
-  group: HTMLElement,
-  select: (button: HTMLButtonElement) => void,
-): void {
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
-  if (buttons.length === 0) return;
-  settleRadioGroup(group);
-
-  const activate = (button: HTMLButtonElement): void => {
-    for (const candidate of buttons) {
-      const selected = candidate === button;
-      candidate.setAttribute("aria-checked", String(selected));
-      candidate.tabIndex = selected ? 0 : -1;
-    }
-    button.focus();
-    select(button);
-  };
-
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      if (!button.disabled) activate(button);
-    });
-    button.addEventListener("keydown", (event) => {
-      const enabled = buttons.filter((candidate) => !candidate.disabled);
-      const index = enabled.indexOf(button);
-      if (index === -1) return;
-      let next: number | null = null;
-      if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        next = (index - 1 + enabled.length) % enabled.length;
-      } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-        next = (index + 1) % enabled.length;
-      } else if (event.key === "Home") {
-        next = 0;
-      } else if (event.key === "End") {
-        next = enabled.length - 1;
-      }
-      if (next === null) return;
-      event.preventDefault();
-      activate(enabled[next]!);
-    });
-  }
-}
-
-/// La fermata di un radiogroup: la scelta corrente se si può scegliere,
-/// altrimenti la prima opzione disponibile.
-export function settleRadioGroup(group: HTMLElement): void {
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[role="radio"]')];
-  const enabled = buttons.filter((button) => !button.disabled);
-  const checked = enabled.find((button) => button.getAttribute("aria-checked") === "true");
-  const tabbable = checked ?? enabled[0];
-  for (const button of buttons) button.tabIndex = button === tabbable ? 0 : -1;
-}
+export { installRadioGroup, settleRadioGroup } from "./settings-radio";
 
 function selectTab(next: SettingsTab, focus: boolean): void {
+  const target = resolvePageId(next);
   const owner = settingsLifetime;
-  void changeTab(next).then(() => {
+  void changeTab(target).then(() => {
     if (!focus || owner?.closed || owner !== settingsLifetime) return;
-    tabButtons().find((button) => button.dataset.tab === next)?.focus();
+    tabButtons().find((button) => button.dataset.settingsPage === target)?.focus();
   });
 }
 
-/// Passa alla scheda `next` e la disegna: lascia l'anteprima del tema se si
-/// esce dalla configurazione, e la riga tenuta in vista non vale più.
+/// Passa alla pagina `next` e la disegna: lascia l'anteprima del tema se si
+/// esce dalla pagina Temi, e la riga tenuta in vista non vale più.
 function changeTab(next: SettingsTab): Promise<void> {
-  if (tab === "settings" && next !== "settings") {
+  const target = resolvePageId(next);
+  if (tab === "temi" && target !== "temi") {
     void cancelThemePreview();
     cancelCssSnippetsPreview();
   }
-  tab = next;
+  tab = target;
   pinnedRow = null;
   componentsGeneration++;
   syncToolbar();
   return render();
 }
 
+/// Evidenzia per 1400 ms la riga appena raggiunta (`data-flash`).
+function flashRow(item: HTMLElement): void {
+  item.dataset.flash = "true";
+  const owner = settingsLifetime;
+  const timer = setTimeout(() => {
+    delete item.dataset.flash;
+  }, 1400);
+  owner?.add(() => clearTimeout(timer));
+}
+
 /// **Apre le Impostazioni su una voce** (`files.attachment-folder` per
 /// «Cambia cartella» della lavagna): le apre come `#open-settings`, sceglie la
-/// scheda dove la voce sta, la tiene in vista anche sotto un filtro
-/// (`pinnedRow`), la scorre in vista e dà il fuoco al suo campo. Una chiave che
-/// il vault non ha apre le Impostazioni e basta; con le Impostazioni già
-/// aperte cambia soltanto scheda e riga.
+/// pagina dove la voce sta, la tiene in vista anche sotto un filtro
+/// (`pinnedRow`), la scorre in vista, la evidenzia (`data-flash`) e dà il fuoco
+/// al suo campo. Una chiave che il vault non ha apre le Impostazioni e basta.
 export async function revealSetting(key: string): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed) return;
   const entries = await settings().catch((): SettingEntry[] => []);
   if (owner.closed || owner !== settingsLifetime) return;
-  const where = entries.some((entry) => entry.spec.key === key) ? tabOfSetting(key) : null;
+  const entry = entries.find((e) => e.spec.key === key);
+  const where = entry ? tabOfSetting(key, entry) : null;
+  if (where !== null && where !== "scorciatoie" && (filters.settings.query !== "" || filters.settings.modified)) {
+    filters.settings.query = "";
+    filters.settings.modified = false;
+    searchMatches = null;
+    syncToolbar();
+  }
   if (!release) {
-    // Chiuse: la scheda giusta si sceglie prima di aprire, così il primo
-    // disegno è già quello (l'anteprima del tema è caduta con la chiusura).
     if (where !== null && where !== tab) {
       tab = where;
       componentsGeneration++;
     }
     if (where !== null) pinnedRow = key;
     await open();
-  } else if (where !== null && where !== tab) {
+  } else if (where !== null) {
     await changeTab(where);
   }
   if (where === null || owner.closed || owner !== settingsLifetime || tab !== where) return;
@@ -351,44 +350,43 @@ export async function revealSetting(key: string): Promise<void> {
   const details = item.closest("details");
   if (details) details.open = true;
   item.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+  flashRow(item);
   const field = item.querySelector<HTMLElement>(`[id="setting-${CSS.escape(key)}"]`)
     ?? item.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])");
   field?.focus({ preventScroll: true });
 }
 
-/// La scheda che disegna la voce `key`: i permessi stanno coi componenti, le
-/// scorciatoie nella loro scheda, il resto nella configurazione (lo stesso
-/// conto di `renderForm`).
-function tabOfSetting(key: string): SettingsTab {
-  if (isPermissionKey(key)) return "components";
-  if (shortcutCommands().some((command) => keybindingKey(command.id) === key)) return "shortcuts";
-  return "settings";
+/// La pagina che disegna la voce `key`: i permessi stanno coi componenti, le
+/// scorciatoie nella loro pagina, il resto secondo la mappa (`settings-layout.ts`).
+function tabOfSetting(key: string, entry?: SettingEntry): SettingsTab {
+  if (isPermissionKey(key)) return "componenti";
+  if (shortcutCommands().some((command) => keybindingKey(command.id) === key)) return "scorciatoie";
+  if (entry) return pageIdForEntry(entry);
+  return placeOf(key)?.page.id ?? "generali";
 }
 
-/// Apre le impostazioni sulla riga del componente `id` nella scheda
-/// «Componenti» (la porta `showComponent`, per «Accendi…» del disegno). Il
-/// pannello già aperto cambia scheda come col clic; chiuso si apre su quella
-/// scheda. Un `id` che la mappa non ha apre la scheda e basta; un pannello
-/// chiuso prima che la riga arrivi non si riapre.
+/// Apre le impostazioni sulla riga del componente `id` nella pagina
+/// «Componenti» (la porta `showComponent`, per «Accendi…» del disegno).
 async function openComponentRow(id: string): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed) return;
-  if (release) {
-    if (tab !== "components") await changeTab("components");
+  if (isOpen()) {
+    if (tab !== "componenti") await changeTab("componenti");
+    else if (shellTabHandle) await shellTabHandle.open();
   } else {
-    if (tab !== "components") {
-      tab = "components";
+    if (tab !== "componenti") {
+      tab = "componenti";
       pinnedRow = null;
       componentsGeneration++;
       syncToolbar();
     }
     await open();
   }
-  if (owner.closed || owner !== settingsLifetime || !release || tab !== "components") return;
+  if (owner.closed || owner !== settingsLifetime || !isOpen() || tab !== "componenti") return;
   await componentsPage.focusRow(id);
 }
 
-export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
+export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: MountSettingsOptions = {}): Teardown {
   mountedTeardown?.();
   const lifetime = openLifetime();
   const teardown = () => lifetime.close();
@@ -400,12 +398,14 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   parent?.add(teardown);
   settingsLifetime = lifetime;
   updateChecker = mountUpdateCheck(lifetime, () => {
-    if (tab === "about") void render();
+    if (tab === "info") void render();
   });
 
-  tab = "settings";
+  tab = DEFAULT_PAGE;
   renderedTab = null;
   renderedForm = null;
+  lastEntries = [];
+  searchMatches = null;
   resetFilters();
   settingsHooks = nextHooks;
   panelEl = $("#settings-panel");
@@ -429,56 +429,54 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   if (searchIcon) searchIcon.innerHTML = icon("search");
   lifetime.listen($("#open-settings"), "click", () => void open());
   lifetime.listen(closeButton, "click", () => close());
-  for (const button of tabButtons()) {
-    const value = button.dataset.tab as SettingsTab;
-    button.setAttribute("role", "tab");
-    button.id = `settings-tab-${value}`;
-    button.setAttribute("aria-controls", settingsTabsId);
-    button.tabIndex = value === tab ? 0 : -1;
-    button.setAttribute("aria-selected", String(value === tab));
-    if (!button.querySelector(".settings-tab-icon") && TAB_ICONS[value]) {
-      const figure = document.createElement("span");
-      figure.className = "settings-tab-icon";
-      figure.setAttribute("aria-hidden", "true");
-      figure.innerHTML = icon(TAB_ICONS[value]);
-      button.prepend(figure);
-    }
-    lifetime.listen(button, "click", () => void selectTab(value, true));
-    lifetime.listen(button, "keydown", (event) => {
-      const buttons = tabButtons();
-      const index = buttons.indexOf(button);
-      const next = moveTab(index, event.key, buttons.length);
-      if (next === null) return;
-      event.preventDefault();
-      const nextTab = buttons[next]?.dataset.tab as SettingsTab | undefined;
-      if (nextTab) void selectTab(nextTab, true);
-    });
-  }
-  const selectedTab = tabButtons().find((button) => button.dataset.tab === tab);
+  renderSettingsNav(tabsEl, {
+    currentPage: tab,
+    visible: new Set(SETTINGS_PAGES.map((p) => p.id)),
+    modifiedCounts: new Map(),
+    searchMatches: null,
+  });
+  lifetime.listen(tabsEl, "click", (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-settings-page]");
+    const value = button?.dataset.settingsPage;
+    if (value) selectTab(value, true);
+  });
+  lifetime.listen(tabsEl, "keydown", (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-settings-page]");
+    if (!button) return;
+    const buttons = tabButtons();
+    const index = buttons.indexOf(button);
+    const next = moveTab(index, event.key, buttons.length);
+    if (next === null) return;
+    event.preventDefault();
+    const nextTab = buttons[next]?.dataset.settingsPage;
+    if (nextTab) selectTab(nextTab, true);
+  });
+  const selectedTab = tabButtons().find((button) => button.dataset.settingsPage === tab);
   if (selectedTab) bodyEl.setAttribute("aria-labelledby", selectedTab.id);
-  // La ricerca **non ridisegna**: nasconde righe e sezioni del disegno che c'è.
-  // Un ridisegno per tasto rifarebbe le letture IPC a ogni lettera, e
-  // toglierebbe il fuoco al campo che si sta usando.
   if (searchEl) {
     const field = searchEl;
     lifetime.listen(field, "input", () => {
-      if (!isFilterable(tab)) return;
+      const bucket = filterBucket(tab);
+      if (!bucket) return;
       pinnedRow = null;
       chosenSection = null;
-      filters[tab].query = field.value;
+      filters[bucket].query = field.value;
       scrollEl.scrollTop = 0;
-      applyFilter();
+      if (bucket === "shortcuts") applyFilter();
+      else void applyCrossPageFilter();
     });
   }
   if (modifiedEl) {
     lifetime.listen(modifiedEl, "click", () => {
-      if (!isFilterable(tab)) return;
+      const bucket = filterBucket(tab);
+      if (!bucket) return;
       pinnedRow = null;
       chosenSection = null;
-      filters[tab].modified = !filters[tab].modified;
+      filters[bucket].modified = !filters[bucket].modified;
       scrollEl.scrollTop = 0;
       syncToolbar();
-      applyFilter();
+      if (bucket === "shortcuts") applyFilter();
+      else void applyCrossPageFilter();
     });
   }
   lifetime.listen(scrollEl, "scroll", () => updateTocCurrent());
@@ -551,7 +549,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   // un'altra chiave salvava così da solo il testo a metà. Quello non è un
   // gesto di chi scrive, e la bozza resta bozza; in cattura, prima del campo.
   lifetime.listen(bodyEl, "change", (event) => {
-    if (replacingBody) event.stopImmediatePropagation();
+    if (isReplacingBody()) event.stopImmediatePropagation();
   }, { capture: true });
   // Chiudere il vault mentre il pannello è aperto lascerebbe un form che parla
   // di un vault che non c'è: le impostazioni sono per-vault. Ma una scelta della
@@ -567,7 +565,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   const stopVault = onEvent("vault_closed", (event) => {
     stopClosing();
     if (lifetime.closed) return;
-    if (!release) {
+    if (!isOpen()) {
       close();
       return;
     }
@@ -587,11 +585,27 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   if (typeof stopReopen === "function") lifetime.add(stopReopen);
   lifetime.add(stopClosing);
   componentsPage = mountComponentsPage(lifetime, {
-    visible: () => !lifetime.closed && !panelEl.hidden && tab === "components",
+    visible: () => !lifetime.closed && !panelEl.hidden && tab === "componenti",
     reloadProvider: () => settingsHooks.reloadProvider(),
   });
   for (const stop of [registerComponentRow((id) => void openComponentRow(id)), registerSettingRow((key) => void openSettingsAt(key))]) lifetime.add(stop);
+  shellTabHandle = options.shellTab
+    ? mountSettingsShellTab(panelEl, lifetime, options.shellTab, {
+        onMount(tabLife) {
+          openedLifetime = tabLife;
+          syncToolbar();
+          if (!panelEl.contains(document.activeElement)) {
+            tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
+          }
+          return render();
+        },
+        onUnmount() {
+          cleanupOpenState();
+        },
+      })
+    : null;
   lifetime.add(() => {
+    shellTabHandle = null;
     cancelCssSnippetsPreview();
     race.cancel();
     release?.();
@@ -625,55 +639,15 @@ export let updateChecker: UpdateChecker | null = null;
 /// lo chiamano il pulsante, Escape e l'evento `vault_closed`, e senza questa
 /// guardia il secondo giro rimetterebbe il fuoco dove stava *prima del primo*.
 export let release: (() => void) | null = null;
-
-/// La vita di un'apertura del pannello: si chiude con lui. Ci vive ciò che sta
-/// sopra le impostazioni e non deve restarci senza (`Tutti i componenti`).
 export let openedLifetime: Lifetime | null = null;
+let shellTabHandle: SettingsShellTabHandle | null = null;
 
-async function open(): Promise<void> {
-  if (settingsLifetime?.closed || release) return;
-  panelEl.hidden = false;
-  syncToolbar();
-  enterSurface(panelEl);
-  // Il fuoco entra e resta: mentre le impostazioni sono aperte, sono quello che
-  // si sta facendo (è la ragione per cui stanno sopra tutto anche visivamente,
-  // scritto accanto al loro `z-index`). Una modale da cui il linguetta scappa mette
-  // chi non vede a parlare con la UI sotto, che è ancora lì e non è più quella
-  // che ha davanti.
-  release = trapFocus(panelEl, close);
-  openedLifetime = openLifetime();
-  // La trappola mette il fuoco sul primo controllo, che nella scocca è la
-  // chiusura: si comincia invece dalla scheda corrente, che dice dove si è.
-  tabButtons().find((button) => button.dataset.tab === tab)?.focus();
-  await render();
+function isOpen(): boolean {
+  return Boolean(release) || Boolean(shellTabHandle?.isOpen());
 }
 
-/// Apre le impostazioni sulla sezione che contiene la riga `key`, come chi
-/// sceglie quella sezione dall'indice: la scheda «Impostazioni», la sezione
-/// in cima e il fuoco sul suo titolo. La usa la scheda di un file Craft per
-/// portare al gruppo «App esterne». Una riga che non c'è (il componente
-/// spento) apre le impostazioni e basta.
-export async function openSettingsAt(key: string): Promise<void> {
-  const owner = settingsLifetime;
-  if (!owner || owner.closed) return;
-  if (tab !== "settings") {
-    tab = "settings";
-    pinnedRow = null;
-    componentsGeneration++;
-    syncToolbar();
-  }
-  if (release) await render();
-  else await open();
-  if (owner.closed || owner !== settingsLifetime) return;
-  const row = bodyEl.querySelector<HTMLElement>(`[data-setting-key="${CSS.escape(key)}"]`);
-  const section = row?.closest<HTMLElement>(".settings-section");
-  if (section?.id) jumpTo(section.id);
-}
-
-export function close(): void {
-  openedLifetime?.close();
+function cleanupOpenState(): void {
   openedLifetime = null;
-  release?.();
   race.cancel();
   cancelCssSnippetsPreview();
   void cancelThemePreview();
@@ -687,11 +661,66 @@ export function close(): void {
   openDetails.clear();
   dimenticaTastiDisegno();
   dimenticaMotore();
-  release = null;
   renderedTab = null;
   renderedForm = null;
   resetFilters();
   if (searchEl) searchEl.value = "";
+}
+
+async function open(): Promise<void> {
+  if (settingsLifetime?.closed) return;
+  if (shellTabHandle) {
+    await shellTabHandle.open();
+    return;
+  }
+  if (release) return;
+  panelEl.hidden = false;
+  syncToolbar();
+  enterSurface(panelEl);
+  release = trapFocus(panelEl, close);
+  openedLifetime = openLifetime();
+  tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
+  await render();
+}
+
+/// Apre le impostazioni sulla pagina che contiene la riga `key`, la scorre in
+/// vista e mette `data-flash` per 1400 ms. Una riga che non c'è apre le
+/// impostazioni e basta.
+export async function openSettingsAt(key: string): Promise<void> {
+  const owner = settingsLifetime;
+  if (!owner || owner.closed) return;
+  const targetPage = tabOfSetting(key);
+  if (tab !== targetPage) {
+    tab = targetPage;
+    pinnedRow = null;
+    componentsGeneration++;
+    syncToolbar();
+  }
+  if (isOpen()) {
+    if (shellTabHandle) await shellTabHandle.open();
+    await render();
+  } else {
+    await open();
+  }
+  if (owner.closed || owner !== settingsLifetime) return;
+  const rowEl = bodyEl.querySelector<HTMLElement>(`[data-setting-key="${CSS.escape(key)}"]`);
+  if (rowEl) {
+    rowEl.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+    flashRow(rowEl);
+  }
+  const section = rowEl?.closest<HTMLElement>(".settings-section");
+  if (section?.id) jumpTo(section.id);
+}
+
+export function close(): void {
+  if (shellTabHandle) {
+    shellTabHandle.close();
+    return;
+  }
+  openedLifetime?.close();
+  release?.();
+  release = null;
+  cleanupOpenState();
   exitSurface(panelEl, () => {
     panelEl.hidden = true;
   });
@@ -718,67 +747,86 @@ export async function render(): Promise<void> {
   }
 }
 
+async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
+  try {
+    lastEntries = await settings();
+  } catch (e: unknown) {
+    if (tab !== "scorciatoie" && tab !== "info" && tab !== "vault" && tab !== "componenti") {
+      return [row("muted settings-note", t("settings.read_failed", { reason: errorText(e) }))];
+    }
+    lastEntries = [];
+  }
+  const rows = formRows(lastEntries);
+  const vis = visiblePages(rows);
+  if (!vis.has(tab)) {
+    tab = [...vis][0] ?? DEFAULT_PAGE;
+  }
+  const filter = filters.settings;
+  const searching = tab !== "scorciatoie" && (searchTerms(filter.query).length > 0 || filter.modified);
+  if (searching) {
+    const result = renderCrossPageSearch(
+      lastEntries,
+      filter.query,
+      filter.modified,
+      pinnedRow,
+      clearCurrentFilter,
+      (pageId) => {
+        filters.settings.query = "";
+        filters.settings.modified = false;
+        searchMatches = null;
+        syncToolbar();
+        selectTab(pageId, true);
+      },
+    );
+    searchMatches = result.matchesByPage;
+    renderSettingsNav(tabsEl, {
+      currentPage: tab,
+      visible: vis,
+      modifiedCounts: modifiedCountsByPage(rows),
+      searchMatches,
+    });
+    if (countEl) {
+      countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
+    }
+    return result.nodes;
+  }
+  searchMatches = null;
+  renderSettingsNav(tabsEl, {
+    currentPage: tab,
+    visible: vis,
+    modifiedCounts: modifiedCountsByPage(rows),
+    searchMatches: null,
+  });
+  return renderPage(tab, lastEntries);
+}
+
 async function renderWhole(): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed || owner !== settingsLifetime) return;
-  const buttons = tabButtons();
-  for (const button of buttons) {
-    const selected = button.dataset.tab === tab;
-    button.setAttribute("role", "tab");
-    button.id = `settings-tab-${button.dataset.tab ?? ""}`;
-    button.setAttribute("aria-controls", settingsTabsId);
-    button.tabIndex = selected ? 0 : -1;
-    // La classe la vedeva chi guarda, `aria-selected` chi ascolta: erano la
-    // stessa informazione detta a metà delle persone, e scritto due volte.
-    // Adesso è scritto una volta sola, e la pelle legge quella.
-    button.setAttribute("aria-selected", String(selected));
-  }
-  const selected = buttons.find((button) => button.dataset.tab === tab);
-  if (selected) bodyEl.setAttribute("aria-labelledby", selected.id);
-  else bodyEl.removeAttribute("aria-labelledby");
-  const nodes = await race.last(async (expected) => {
-    // Il `catch` sta **sulla promessa e non attorno all'attesa**, ed è la
-    // differenza che questa migrazione ha reso visibile: un `try` attorno
-    // all'`atteso` ingoierebbe il segnale di scadenza insieme all'errore di
-    // lettura, e il giro vecchio tornerebbe a scrivere. Qui l'errore è già un
-    // valore quando arriva al cancello.
-    //
-    // Un pannello che non riesce a leggere lo dice: il §20.2 avrà il canale
-    // vero, e finché non c'è questo è il posto più visibile che ha.
-    return expected(
-      tabContent().catch((e: unknown) => [
+  const nodes = await race.last((expected) =>
+    expected(
+      buildSettingsPageNodes().catch((e: unknown) => [
         row("muted settings-note", t("settings.read_failed", { reason: errorText(e) })),
       ]),
-    );
-  });
+    ),
+  );
   if (!nodes || owner.closed || owner !== settingsLifetime) return;
-  // Sostituire tutto il corpo lo accorcia per un istante: lo scroll si rimette
-  // a mano dov'era, e torna in cima solo quando cambia la scheda.
+  const selected = tabButtons().find((button) => button.dataset.settingsPage === tab);
+  if (selected) bodyEl.setAttribute("aria-labelledby", selected.id);
+  else bodyEl.removeAttribute("aria-labelledby");
   const scrollTop = scrollEl.scrollTop;
-  // Il fuoco dentro il corpo resta dov'era se il suo controllo sopravvive al
-  // ridisegno (la pagina «Componenti» è sempre la stessa). Se invece il
-  // controllo è stato ricostruito — ogni riga lo è, a ogni `setting_changed`,
-  // anche per una chiave che non è la sua — il fuoco va sul controllo nuovo
-  // della stessa riga: senza, cadeva su BODY e chi usa la tastiera ripartiva
-  // dall'inizio della pagina (A03). Solo nella stessa scheda: cambiandola, il
-  // controllo di prima non c'è più per nessuno.
   const focused = bodyEl.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const snapshot = focused ? focusSnapshot() : null;
-  // Il testo scritto e non ancora salvato passa sul controllo nuovo prima che
-  // il fuoco ci torni, così anche la selezione ritrova il suo testo (#401).
   const drafts = takeDrafts(bodyEl);
   writtenRows.clear();
-  // Una riga in volo passa com'è nel disegno nuovo: mostra la scelta che la
-  // persona sta facendo, non il salvato di prima, e la sua scrittura la
-  // ridisegnerà all'esito.
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
-  replacingBody = true;
+  setReplacingBody(true);
   try {
     bodyEl.replaceChildren(...nodes);
   } finally {
-    replacingBody = false;
+    setReplacingBody(false);
   }
-  renderedForm = tab === "settings" ? formSnapshots.get(nodes) ?? null : null;
+  renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
   if (renderedTab === tab) restoreDrafts(drafts, bodyEl);
   else chosenSection = null;
@@ -791,7 +839,8 @@ async function renderWhole(): Promise<void> {
   renderedTab = tab;
   syncToolbar();
   buildToc();
-  applyFilter();
+  if (tab === "scorciatoie") applyFilter();
+  else if (!searchMatches && countEl) countEl.textContent = "";
 }
 
 /// Mette nel disegno nuovo, al posto della loro riga nuova, le righe in volo del
@@ -810,12 +859,8 @@ function carryPendingRows(nodes: readonly HTMLElement[]): string[] {
   return carried;
 }
 
-function tabContent(): Promise<HTMLElement[]> {
-  if (tab === "settings") return renderForm();
-  if (tab === "components") return renderComponents();
-  if (tab === "shortcuts") return renderShortcuts();
-  if (tab === "about") return renderAbout();
-  return renderVault();
+function isConfigPage(which: SettingsTab): boolean {
+  return which !== "scorciatoie" && which !== "info" && which !== "vault" && which !== "componenti";
 }
 
 // --- l'aggiornamento per riga ------------------------------------------------
@@ -915,7 +960,8 @@ function patchRow(old: HTMLElement, next: HTMLElement): HTMLElement {
 function refresh(key: string | null | undefined): Promise<void> {
   const rowsWillDo =
     typeof key === "string" && key !== "" && !WHOLE_FORM_KEYS.has(key) &&
-    tab === "settings" && renderedTab === "settings" && renderedForm !== null && rendersInFlight === 0;
+    isConfigPage(tab) && renderedTab === tab && renderedForm !== null &&
+    renderedForm.rows.has(key) && rendersInFlight === 0 && !searchMatches;
   return rowsWillDo ? refreshRows() : render();
 }
 
@@ -926,22 +972,33 @@ async function refreshRows(): Promise<void> {
   const starts = renderStarts;
   let entries: SettingEntry[];
   try {
-    entries = formRows(await settings());
+    lastEntries = await settings();
+    entries = formRows(lastEntries);
     await loadOwnListFields(entries);
   } catch {
-    // Chi non riesce a rileggere lo dice col disegno intero, che ha già il
-    // suo avviso.
     if (generation === rowsGeneration && starts === renderStarts) await render();
     return;
   }
   if (owner.closed || owner !== settingsLifetime || generation !== rowsGeneration || starts !== renderStarts) return;
   const form = renderedForm;
-  if (!form || tab !== "settings" || renderedTab !== "settings" || schemaOf(entries) !== form.schema) {
+  if (!form || !isConfigPage(tab) || renderedTab !== tab || schemaOf(entries) !== form.schema) {
     await render();
     return;
   }
-  const dirty = entries.filter((entry) => form.rows.get(entry.spec.key) !== rowSignature(entry));
-  if (dirty.length === 0) return;
+  const dirty = entries.filter(
+    (entry) =>
+      (WHOLE_FORM_KEYS.has(entry.spec.key) && form.rows.get(entry.spec.key) !== rowSignature(entry)) ||
+      (form.rows.has(entry.spec.key) && form.rows.get(entry.spec.key) !== rowSignature(entry)),
+  );
+  if (dirty.length === 0) {
+    renderSettingsNav(tabsEl, {
+      currentPage: tab,
+      visible: visiblePages(entries),
+      modifiedCounts: modifiedCountsByPage(entries),
+      searchMatches,
+    });
+    return;
+  }
   if (dirty.some((entry) => WHOLE_FORM_KEYS.has(entry.spec.key))) {
     await render();
     return;
@@ -949,8 +1006,6 @@ async function refreshRows(): Promise<void> {
   const touched = new Set<HTMLElement>();
   for (const entry of dirty) {
     const key = entry.spec.key;
-    // Una riga in volo la ridisegna la sua scrittura, quando la fila è vuota:
-    // qui mostrerebbe un salvato che la persona sta già cambiando.
     if (pendingRows.has(key)) continue;
     const old = bodyEl.querySelector<HTMLElement>(`.setting-row[data-setting-key="${CSS.escape(key)}"]`);
     if (!old) {
@@ -960,19 +1015,16 @@ async function refreshRows(): Promise<void> {
     const focused = old.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const drafts = takeDrafts(old);
     if (focused && drafts.length > 0) {
-      // La riga in cui si sta scrivendo resta quella che è: il testo, il
-      // cursore e la selezione non si toccano. Il valore salvato nuovo lo
-      // dice la riga sotto il campo, e la riga si ridisegna al suo esito.
-      noteSavedValues(old, renderRow(entry), drafts);
+      applySavedValues(old, renderRow(entry), drafts, viewParts);
       continue;
     }
     const snapshot = focused ? focusSnapshot(false) : null;
     let next: HTMLElement;
-    replacingBody = true;
+    setReplacingBody(true);
     try {
-      next = patchRow(old, renderFormRow(entry));
+      next = patchRow(old, renderFormRow(entry, placeOf(key)?.item));
     } finally {
-      replacingBody = false;
+      setReplacingBody(false);
     }
     writtenRows.delete(key);
     restoreDrafts(drafts, next);
@@ -982,15 +1034,22 @@ async function refreshRows(): Promise<void> {
     const section = next.closest<HTMLElement>(".settings-section");
     if (section) touched.add(section);
   }
+  renderSettingsNav(tabsEl, {
+    currentPage: tab,
+    visible: visiblePages(entries),
+    modifiedCounts: modifiedCountsByPage(entries),
+    searchMatches,
+  });
   if (touched.size > 0) {
-    const groups = groupEntries(entries);
-    for (const [index, group] of groups.entries()) {
-      const section = document.getElementById(sectionAnchor(group.title, index));
-      if (section && touched.has(section)) refreshSectionHead(section, group);
+    const byKey = new Map(entries.map((entry) => [entry.spec.key, entry]));
+    for (const section of touched) {
+      const sectionEntries = [...section.querySelectorAll<HTMLElement>(".setting-row[data-setting-key]")]
+        .map((el) => byKey.get(el.dataset.settingKey ?? ""))
+        .filter((e): e is SettingEntry => e !== undefined);
+      const title = section.querySelector<HTMLElement>(".settings-section-title")?.textContent ?? "";
+      refreshSectionHead(section, { title, rows: sectionEntries });
     }
   }
-  const { query, modified } = filters.settings;
-  if (modified || searchTerms(query).length > 0) applyFilter();
 }
 
 /// Il conto delle modificate e «Ripristina gruppo» di una sezione, rifatti
@@ -1020,19 +1079,6 @@ function refreshSectionHead(section: HTMLElement, group: Group): void {
   const linkHadFocus = document.activeElement === link;
   item.replaceWith(next);
   if (linkHadFocus) nextLink.focus({ preventScroll: true });
-}
-
-/// La riga tenuta perché ci si sta scrivendo: il valore salvato che la sua
-/// bozza ora contraddice si ricorda, e se è cambiato da fuori una riga lo dice,
-/// come dopo un ridisegno intero.
-function noteSavedValues(row: HTMLElement, fresh: HTMLElement, drafts: readonly Draft[]): void {
-  for (const draft of drafts) {
-    const el = row.querySelector(`[id="${draft.id}"]`);
-    const now = fresh.querySelector(`[id="${draft.id}"]`);
-    if (!isDraftControl(el) || !isDraftControl(now)) continue;
-    savedValues.set(el, { saved: now.value, base: draft.base });
-    if (now.value !== draft.base && !document.getElementById(`${el.id}-changed`)) showSavedChanged(el);
-  }
 }
 
 // --- ricerca e filtro -------------------------------------------------------
@@ -1068,36 +1114,100 @@ function resetFilters(): void {
   }
 }
 
-function isFilterable(which: SettingsTab): which is FilterableTab {
-  return which === "settings" || which === "shortcuts";
+function filterBucket(which: SettingsTab): FilterableTab | null {
+  if (which === "scorciatoie") return "shortcuts";
+  if (which === "info" || which === "vault") return null;
+  return "settings";
 }
 
-/// La barra segue la scheda: si vede dove c'è qualcosa da cercare, e il campo
+function clearCurrentFilter(): void {
+  const bucket = filterBucket(tab);
+  if (!bucket) return;
+  pinnedRow = null;
+  filters[bucket].query = "";
+  filters[bucket].modified = false;
+  searchMatches = null;
+  syncToolbar();
+  if (bucket === "shortcuts") applyFilter();
+  else void applyCrossPageFilter();
+  searchEl?.focus();
+}
+
+/// Applica la ricerca cross-pagina in modo sincrono riusando `lastEntries`
+/// senza rifare IPC a ogni tasto.
+function applyCrossPageFilter(): void {
+  const owner = settingsLifetime;
+  if (!owner || owner.closed) return;
+  const { query, modified } = filters.settings;
+  const active = searchTerms(query).length > 0 || modified;
+  const rows = formRows(lastEntries);
+  const vis = visiblePages(rows);
+  if (!active) {
+    searchMatches = null;
+    void render();
+    return;
+  }
+  const result = renderCrossPageSearch(
+    lastEntries,
+    query,
+    modified,
+    pinnedRow,
+    clearCurrentFilter,
+    (pageId) => {
+      filters.settings.query = "";
+      filters.settings.modified = false;
+      searchMatches = null;
+      syncToolbar();
+      selectTab(pageId, true);
+    },
+  );
+  searchMatches = result.matchesByPage;
+  renderSettingsNav(tabsEl, {
+    currentPage: tab,
+    visible: vis,
+    modifiedCounts: modifiedCountsByPage(rows),
+    searchMatches,
+  });
+  setReplacingBody(true);
+  try {
+    bodyEl.replaceChildren(...result.nodes);
+  } finally {
+    setReplacingBody(false);
+  }
+  renderedForm = formSnapshots.get(result.nodes) ?? null;
+  rememberSavedValues(bodyEl);
+  if (countEl) {
+    countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
+  }
+  buildToc();
+}
+
+/// La barra segue la pagina: si vede dove c'è qualcosa da cercare, e il campo
 /// dice che cosa cerca.
 function syncToolbar(): void {
   if (!toolbarEl) return;
-  const current = tab;
-  toolbarEl.hidden = !isFilterable(current);
-  if (!isFilterable(current)) return;
-  const filter = filters[current];
+  const bucket = filterBucket(tab);
+  toolbarEl.hidden = bucket === null;
+  if (!bucket) return;
+  const filter = filters[bucket];
   if (searchEl) {
     if (searchEl.value !== filter.query) searchEl.value = filter.query;
-    const shortcuts = current === "shortcuts";
+    const shortcuts = bucket === "shortcuts";
     searchEl.setAttribute("aria-label", t(shortcuts ? "settings.shortcuts.filter" : "settings.search"));
     searchEl.placeholder = t(shortcuts ? "settings.shortcuts.filter_placeholder" : "settings.search.placeholder");
   }
   modifiedEl?.setAttribute("aria-pressed", String(filter.modified));
 }
 
-/// Nasconde ciò che il filtro esclude, e le sezioni rimaste vuote.
+/// Nasconde ciò che il filtro esclude nella pagina Scorciatoie.
 function applyFilter(): void {
   for (const stale of bodyEl.querySelectorAll(".settings-empty")) stale.remove();
-  if (!isFilterable(tab)) {
-    if (countEl) countEl.textContent = "";
+  if (tab !== "scorciatoie") {
+    if (!searchMatches && countEl) countEl.textContent = "";
     syncTocEntries();
     return;
   }
-  const { query, modified } = filters[tab];
+  const { query, modified } = filters.shortcuts;
   const terms = searchTerms(query);
   const active = terms.length > 0 || modified;
   let shown = 0;
@@ -1126,158 +1236,48 @@ function applyFilter(): void {
     clear.type = "button";
     clear.className = "settings-btn";
     clear.textContent = t("settings.search.clear");
-    clear.addEventListener("click", () => {
-      if (!isFilterable(tab)) return;
-      pinnedRow = null;
-      filters[tab].query = "";
-      filters[tab].modified = false;
-      syncToolbar();
-      applyFilter();
-      searchEl?.focus();
-    });
+    clear.addEventListener("click", clearCurrentFilter);
     empty.append(clear);
     bodyEl.append(empty);
   }
   syncTocEntries();
 }
 
-// --- l'indice delle sezioni -------------------------------------------------
+// --- l'indice delle sezioni (delegato a `settings-toc.ts`) ------------------
 
-/// Le sezioni del disegno corrente, nell'ordine in cui si leggono.
+function tocState(): TocState {
+  return {
+    bodyEl,
+    scrollEl,
+    tocEl,
+    tocListEl,
+    get chosenSection() {
+      return chosenSection;
+    },
+    set chosenSection(value: string | null) {
+      chosenSection = value;
+    },
+  };
+}
+
 function sections(): HTMLElement[] {
-  return [...bodyEl.children].filter(
-    (child): child is HTMLElement => child instanceof HTMLElement && child.classList.contains("settings-section"),
-  );
+  return sectionsOf(bodyEl);
 }
 
-/// Una voce per sezione, col numero delle modificate quando ce ne sono. Sotto
-/// le due sezioni l'indice non serve: si vede già tutto.
 function buildToc(): void {
-  if (!tocEl || !tocListEl) return;
-  const all = sections();
-  tocListEl.replaceChildren(...all.map(tocItem));
-  tocEl.hidden = all.length < 2;
+  buildTocState(tocState());
 }
 
-function tocItem(section: HTMLElement): HTMLLIElement {
-  const item = document.createElement("li");
-  const link = document.createElement("button");
-  link.type = "button";
-  link.className = "settings-toc-link";
-  link.dataset.target = section.id;
-  const name = document.createElement("span");
-  name.className = "settings-toc-name";
-  name.textContent = section.querySelector(".settings-section-title")?.textContent ?? "";
-  link.append(name);
-  const count = Number(section.dataset.modifiedCount ?? "0");
-  if (count > 0) {
-    const badge = document.createElement("span");
-    badge.className = "settings-toc-badge";
-    badge.textContent = String(count);
-    badge.setAttribute("aria-hidden", "true");
-    link.append(badge);
-    setTooltip(link, plural(count, "settings.group.modified.one", "settings.group.modified"));
-  }
-  item.append(link);
-  return item;
-}
-
-/// Le voci seguono il filtro: una sezione nascosta non ha voce.
 function syncTocEntries(): void {
-  if (!tocListEl || !tocEl) return;
-  let visible = 0;
-  for (const link of tocListEl.querySelectorAll<HTMLButtonElement>("button[data-target]")) {
-    const target = link.dataset.target ? document.getElementById(link.dataset.target) : null;
-    const item = link.closest("li");
-    const shown = target !== null && !target.hidden;
-    if (item) item.hidden = !shown;
-    if (shown) visible++;
-  }
-  // Un indice senza voci è un titolo che non indica niente: sparisce con loro.
-  tocEl.hidden = tocListEl.childElementCount < 2 || visible === 0;
-  updateTocCurrent();
+  syncTocEntriesState(tocState());
 }
 
-/// La sezione in lettura: quella scelta nell'indice, finché chi legge non
-/// scorre di suo; sennò l'ultima il cui titolo è salito oltre il bordo alto
-/// del corpo. In fondo allo scroll è l'ultima, anche se è corta e il suo titolo
-/// non può salire fin lassù.
 function updateTocCurrent(): void {
-  if (!tocListEl || !tocEl || tocEl.hidden) return;
-  const visible = sections().filter((section) => !section.hidden);
-  if (visible.length === 0) return;
-  const top = scrollEl.getBoundingClientRect().top;
-  let current = visible[0]!;
-  const chosen = chosenSection === null ? undefined : visible.find((section) => section.id === chosenSection);
-  if (chosenSection !== null && !chosen) chosenSection = null;
-  const atEnd = scrollEl.scrollTop > 0 && scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 2;
-  if (chosen) current = chosen;
-  else if (atEnd) current = visible[visible.length - 1]!;
-  else {
-    for (const section of visible) {
-      if (section.getBoundingClientRect().top - top <= 32) current = section;
-      else break;
-    }
-  }
-  for (const link of tocListEl.querySelectorAll<HTMLButtonElement>("button[data-target]")) {
-    if (link.dataset.target === current.id) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
-  }
+  updateTocCurrentState(tocState());
 }
 
-/// Porta a una sezione: la scorre in cima e le dà il fuoco, così chi naviga da
-/// tastiera prosegue da lì invece che dall'indice.
 function jumpTo(id: string): void {
-  const section = document.getElementById(id);
-  if (!section || !bodyEl.contains(section)) return;
-  chosenSection = id;
-  section.scrollIntoView?.({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-  section.querySelector<HTMLElement>(".settings-section-title")?.focus({ preventScroll: true });
-  for (const link of tocListEl?.querySelectorAll<HTMLButtonElement>("button[data-target]") ?? []) {
-    if (link.dataset.target === id) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
-  }
-}
-
-/// Una sezione: il titolo (un `h3` che l'indice sa raggiungere), le azioni
-/// dell'intestazione e il corpo — una scheda per le righe, o un contenitore
-/// semplice quando dentro ci stanno altre schede.
-export interface SectionParts {
-  section: HTMLElement;
-  head: HTMLElement;
-  body: HTMLElement;
-}
-
-export function sectionBlock(title: string, index: number, options: { card?: boolean; hint?: string } = {}): SectionParts {
-  const section = document.createElement("section");
-  section.className = "settings-section";
-  section.id = sectionAnchor(title, index);
-  const head = document.createElement("div");
-  head.className = "settings-section-head";
-  const heading = document.createElement("h3");
-  heading.className = "settings-section-title";
-  heading.id = `${section.id}-title`;
-  heading.tabIndex = -1;
-  heading.textContent = title;
-  head.append(heading);
-  section.setAttribute("aria-labelledby", heading.id);
-  section.append(head);
-  if (options.hint) section.append(row("muted settings-section-hint", options.hint));
-  const body = document.createElement("div");
-  body.className = options.card === false ? "settings-section-body" : "settings-card";
-  section.append(body);
-  return { section, head, body };
-}
-
-/// Il conto delle righe modificate di una sezione, detto accanto al titolo e
-/// ripreso dall'indice.
-export function markModified(parts: SectionParts, count: number): void {
-  if (count === 0) return;
-  parts.section.dataset.modifiedCount = String(count);
-  const meta = document.createElement("span");
-  meta.className = "settings-section-meta";
-  meta.textContent = plural(count, "settings.group.modified.one", "settings.group.modified");
-  parts.head.querySelector(".settings-section-title")?.after(meta);
+  jumpToSection(tocState(), id);
 }
 
 /// Scritture in volo e fallite, per chiave: è ciò che disegna l'esito vicino
@@ -1482,205 +1482,16 @@ export async function write(
   await render();
 }
 
-/// Dove stava guardando l'utente prima che `write` ricostruisca il corpo.
-interface FocusSnapshot {
-  controlId: string;
-  /// L'opzione di un segmentato, che non ha un id suo.
-  choice: string | null;
-  rowKey: string | null;
-  selectionStart: number | null;
-  selectionEnd: number | null;
-  /// `null` quando lo scroll non va rimesso: un aggiornamento per riga non
-  /// cambia l'altezza di ciò che sta sopra, e leggerlo forzerebbe il layout.
-  scrollTop: number | null;
-}
-
 function focusSnapshot(withScroll = true): FocusSnapshot {
-  const focused = document.activeElement;
-  return {
-    controlId: focused instanceof HTMLElement ? focused.id : "",
-    choice: focused instanceof HTMLElement ? focused.dataset.choice ?? null : null,
-    rowKey:
-      focused instanceof HTMLElement
-        ? focused.closest("[data-setting-key]")?.getAttribute("data-setting-key") ?? null
-        : null,
-    selectionStart: hasTextSelection(focused) ? focused.selectionStart : null,
-    selectionEnd: hasTextSelection(focused) ? focused.selectionEnd : null,
-    scrollTop: withScroll ? scrollEl.scrollTop : null,
-  };
+  return takeFocusSnapshot(scrollEl, withScroll);
 }
 
-/// Un campo di testo o un'area: quelli la cui selezione si ritrova dopo il
-/// ridisegno.
-function hasTextSelection(el: Element | null | undefined): el is HTMLInputElement | HTMLTextAreaElement {
-  return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === "text");
-}
-
-/// Rimette il focus sullo stesso controllo della stessa riga dopo il rebuild.
 function restoreFocus(snapshot: FocusSnapshot): void {
-  if (snapshot.scrollTop !== null) scrollEl.scrollTop = snapshot.scrollTop;
-  if (snapshot.rowKey === null || snapshot.rowKey === "") {
-    // Fuori da una riga (un bottone di sezione, il catalogo dei temi) vale
-    // soltanto l'id: senza, non c'è un posto sicuro dove rimettere il fuoco.
-    const own = snapshot.controlId ? bodyEl.querySelector<HTMLElement>(`[id="${snapshot.controlId}"]`) : null;
-    if (own && document.activeElement !== own) own.focus({ preventScroll: true });
-    return;
-  }
-  const selector = `[data-setting-key="${snapshot.rowKey}"]`;
-  const scope = bodyEl.querySelector(selector);
-  // Niente `CSS.escape`: gli id contengono punti (`setting-editor.line_numbers`)
-  // che in un selettore `#` varrebbero come classi; la ricerca per attributo
-  // quotato li tratta come testo.
-  // Il ripiego cerca **nel controllo**, non nella riga: nella riga, prima del
-  // controllo, c'è «Azzera», e un segmentato appena scelto (le sue opzioni non
-  // hanno id) manderebbe il fuoco lì — fuori dal gruppo, a metà delle frecce.
-  const choices = [...scope?.querySelectorAll<HTMLElement>("[data-choice]") ?? []];
-  const next =
-    (snapshot.controlId ? scope?.querySelector<HTMLElement>(`[id="${snapshot.controlId}"]`) : null) ??
-    (snapshot.choice !== null ? choices.find((choice) => choice.dataset.choice === snapshot.choice) : null) ??
-    scope?.querySelector<HTMLElement>('.setting-control [role="radio"][tabindex="0"]') ??
-    scope?.querySelector<HTMLElement>(".setting-control input, .setting-control select, .setting-control button") ??
-    scope?.querySelector<HTMLElement>("input, select, button") ??
-    null;
-  if (next && document.activeElement !== next) next.focus({ preventScroll: true });
-  if (
-    hasTextSelection(next) &&
-    snapshot.selectionStart !== null &&
-    snapshot.selectionEnd !== null
-  ) {
-    try {
-      next.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
-    } catch {
-      // Un tipo di input che non ammette selezione: il focus basta.
-    }
-  }
+  applyFocusSnapshot(snapshot, bodyEl, scrollEl);
 }
 
-// --- le bozze dei campi (#401) ----------------------------------------------
-//
-// Un ridisegno intero ricostruisce tutte le righe col valore salvato, e un
-// aggiornamento per riga quelle cambiate. Un campo in cui si stava scrivendo —
-// il testo non ancora confermato con Invio o uscendo, la cartella da
-// aggiungere, il CSS — perdeva così quello che c'era scritto. Qui il testo non
-// salvato passa dal controllo vecchio a quello nuovo della stessa riga,
-// riconosciuto dal suo `id`; la riga col fuoco e una bozza, nell'aggiornamento
-// per riga, non si sostituisce affatto.
-//
-// Una bozza resta una bozza: niente la salva da sola. Torna solo nella stessa
-// scheda (cambiandola, o chiudendo il pannello, la pagina di prima non c'è più
-// per nessuno, come il suo fuoco), e cade quando la sua riga ha appena avuto
-// l'esito di una scrittura (`writtenRows`): lì vale il valore autorevole, con
-// l'input provato sotto se è andata male.
-
-/// I controlli in cui si scrive del testo: le caselle, i numeri, le aree.
-function isDraftControl(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
-  if (target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && DRAFT_INPUT_TYPES.has(target.type);
-}
-
-const DRAFT_INPUT_TYPES = new Set(["text", "number", "search", "url", "email"]);
-
-/// Chi scrive ha toccato questi controlli: un valore messo dal codice non è
-/// una bozza.
-const typedControls = new WeakSet<HTMLInputElement | HTMLTextAreaElement>();
-
-/// Il valore salvato che il controllo mostrava quando è stato disegnato
-/// (`saved`), e quello da cui la bozza è partita (`base`): sono diversi solo
-/// se il salvato della sua chiave è cambiato mentre si scriveva.
-const savedValues = new WeakMap<HTMLInputElement | HTMLTextAreaElement, { saved: string; base: string }>();
-
-/// Le righe la cui scrittura ha appena avuto un esito: il prossimo ridisegno
-/// non porta oltre il loro testo.
-const writtenRows = new Set<string>();
-
-/// Vero mentre il corpo si svuota: un browser che toglie il controllo col
-/// fuoco può dargli un `blur`, e quello non è un'uscita di chi scrive.
-let replacingBody = false;
-
-interface Draft {
-  id: string;
-  value: string;
-  base: string;
-}
-
-/// Il testo non salvato dei controlli di adesso sotto `root`, prima che cambi.
-function takeDrafts(root: HTMLElement): Draft[] {
-  const drafts: Draft[] = [];
-  for (const el of root.querySelectorAll("input, textarea")) {
-    if (!isDraftControl(el) || el.id === "" || !typedControls.has(el)) continue;
-    const state = savedValues.get(el);
-    if (!state || el.value === state.saved) continue;
-    const key = el.closest("[data-setting-key]")?.getAttribute("data-setting-key") ?? null;
-    if (key !== null && writtenRows.has(key)) continue;
-    drafts.push({ id: el.id, value: el.value, base: state.base });
-  }
-  return drafts;
-}
-
-/// Rimette ogni bozza sul controllo nuovo con lo stesso `id`.
-///
-/// Se il salvato nel frattempo è diventato proprio la bozza, non c'è più niente
-/// da portare. Se il salvato della sua chiave è cambiato da fuori mentre si
-/// scriveva, la bozza resta — cancellarla in silenzio era il difetto — e una
-/// riga sotto lo dice: chi conferma sceglie il suo testo sapendolo.
-///
-/// L'`input` sintetico rifà ciò che il controllo ricalcola mentre si scrive: il
-/// cursore accanto al numero, la diagnosi di una scorciatoia.
-function restoreDrafts(drafts: readonly Draft[], root: HTMLElement): void {
-  for (const draft of drafts) {
-    const el = root.querySelector(`[id="${draft.id}"]`);
-    if (!isDraftControl(el)) continue;
-    const saved = el.value;
-    if (saved === draft.value) continue;
-    el.value = draft.value;
-    savedValues.set(el, { saved, base: draft.base });
-    typedControls.add(el);
-    if (el instanceof HTMLInputElement) keepConfirmGesture(el);
-    if (saved !== draft.base) showSavedChanged(el);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-}
-
-/// Il valore salvato di ogni controllo appena disegnato sotto `root` che non
-/// porta già una bozza.
-function rememberSavedValues(root: HTMLElement): void {
-  for (const el of root.querySelectorAll("input, textarea")) {
-    if (isDraftControl(el) && !savedValues.has(el)) savedValues.set(el, { saved: el.value, base: el.value });
-  }
-}
-
-/// Un campo con la bozza rimessa dal codice si conferma ancora come prima:
-/// uscendo o con Invio. Il browser non lo sa — per lui il valore è cambiato
-/// da programma, e il `change` non partirebbe — e allora lo si manda qui, una
-/// volta sola e solo se il browser non l'ha già fatto.
-function keepConfirmGesture(el: HTMLInputElement): void {
-  let changed = false;
-  el.addEventListener("change", () => { changed = true; });
-  const settle = () => {
-    if (changed || replacingBody || !el.isConnected || el.disabled) return;
-    if (el.value === savedValues.get(el)?.saved) return;
-    changed = true;
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  el.addEventListener("blur", settle);
-  // Al rilascio di Invio e non alla pressione: il `change` che il browser
-  // manda su Invio, quando lo manda, è già arrivato.
-  el.addEventListener("keyup", (event) => {
-    if (event.key === "Enter") settle();
-  });
-}
-
-/// La riga che dice che il salvato è cambiato da fuori mentre si scriveva.
-function showSavedChanged(el: HTMLInputElement | HTMLTextAreaElement): void {
-  const note = row("setting-source", t("settings.draft.saved_changed"));
-  viewParts.add(note);
-  note.id = `${el.id}-changed`;
-  note.setAttribute("role", "status");
-  const text = el.closest("[data-setting-key]")?.querySelector(".setting-text");
-  if (text) text.append(note);
-  else el.insertAdjacentElement("afterend", note);
-  const existing = el.getAttribute("aria-describedby");
-  el.setAttribute("aria-describedby", [note.id, ...(existing ? [existing] : [])].join(" "));
+function restoreDrafts(drafts: readonly { id: string; value: string; base: string }[], root: HTMLElement): void {
+  applyDrafts(drafts, root, viewParts);
 }
 
 export let componentsGeneration = 0;

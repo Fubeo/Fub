@@ -61,6 +61,10 @@ export const ORDER = [
   "export-moto",
   "draw-dialogs",
   "settings",
+  "settings-campi",
+  "settings-pagine",
+  "settings-anteprima",
+  "settings-temi",
   "settings-gruppi",
   "welcome",
   "fogli-stretti",
@@ -69,6 +73,7 @@ export const ORDER = [
   "margine",
   "scrivania",
   "legato",
+  "jump",
   "motion",
 ] as const;
 

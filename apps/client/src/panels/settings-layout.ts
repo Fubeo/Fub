@@ -145,11 +145,13 @@ export function fallbackPage(key: string, group: string): string {
     return "colore";
   }
   if (g.includes("chrome") || g.includes("panes")) return "finestra";
-  if (g.includes("editor")) return "editor";
-  if (g.includes("files") || g.includes("viewer") || g.includes("properties")) return "file";
+  if (g.includes("editor") || key.startsWith("editor.")) return "editor";
+  if (g.includes("files") || g.includes("viewer") || g.includes("properties") || key.startsWith("files.")) return "file";
   if (g.includes("sync") || g.includes("backup") || g.includes("version")) return "copie";
   if (g.includes("privacy") || g.includes("profile") || g.includes("locale")) return "generali";
-  if (g.includes("component")) return "componenti";
+  if (g.includes("component") || g.includes("disegn") || key.startsWith("draw.") || key.startsWith("canvas.")) {
+    return "componenti";
+  }
   if (
     g.includes("publish") ||
     g.includes("live") ||

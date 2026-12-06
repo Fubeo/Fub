@@ -245,7 +245,7 @@ export function shortcut(id: keyof typeof SHELL_KEYS): SettingEntry {
 export async function shortcutField(label: string): Promise<HTMLInputElement> {
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
   await settle();
-  document.querySelector<HTMLButtonElement>('#settings-tabs button[data-tab="shortcuts"]')!
+  document.querySelector<HTMLButtonElement>('#settings-tabs button[data-settings-page="scorciatoie"]')!
     .click();
   await settle();
   const rows = [...document.querySelectorAll<HTMLElement>("#settings-body .setting-row")];

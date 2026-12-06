@@ -165,6 +165,15 @@ export async function renderShortcuts(): Promise<HTMLElement[]> {
         else input.setAttribute("aria-invalid", "true");
       };
       input.addEventListener("input", update);
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        const saved = typeof entry.value === "string" ? entry.value : "";
+        if (input.value !== saved) {
+          event.stopPropagation();
+          input.value = saved;
+          update();
+        }
+      });
       update();
       element.querySelector(".setting-text")?.append(diagnostic);
     }
@@ -177,17 +186,49 @@ export async function renderShortcuts(): Promise<HTMLElement[]> {
     markModified(parts, parts.body.querySelectorAll('[data-modified="true"]').length);
     nodes.push(parts.section);
   };
-  const declared = sectionBlock(t("settings.shortcuts.declared"), index++);
-  for (const command of commands) {
-    if (command.spec) addCommand(declared, command);
-  }
-  finish(declared);
   const fromShell = commands.filter((command) => command.run !== null);
   if (fromShell.length > 0) {
     const shell = sectionBlock(t("settings.shortcuts.shell.title"), index++, { hint: t("settings.shortcuts.shell") });
     for (const command of fromShell) addCommand(shell, command, command.title, command.description);
     finish(shell);
   }
+  const declared = sectionBlock(t("settings.shortcuts.declared"), index++);
+  for (const command of commands) {
+    if (command.spec) addCommand(declared, command);
+  }
+  finish(declared);
+  // Tasti fissi (T10): solo quelli verificati nel codice dell'app.
+  const FIXED_KEYS: ReadonlyArray<readonly [Key, string]> = [
+    ["settings.shortcuts.fixed.open_link", "Mod-Enter"],
+    ["settings.shortcuts.fixed.rename_tree", "F2"],
+    ["settings.shortcuts.fixed.delete_tree", "Delete"],
+    ["settings.shortcuts.fixed.escape", "Escape"],
+  ];
+  const platform = keyboardPlatform(navigator.platform);
+  const fixed = sectionBlock(t("settings.shortcuts.fixed.title"), index++, {
+    hint: t("settings.shortcuts.fixed.hint"),
+  });
+  for (const [labelKey, binding] of FIXED_KEYS) {
+    const el = document.createElement("div");
+    el.className = "setting-row settings-key-fixed";
+    const labelText = t(labelKey);
+    const shown = displayBinding(binding, platform);
+    el.dataset.search = normalizeSearch(`${labelText} ${binding} ${shown}`);
+    const text = document.createElement("div");
+    text.className = "setting-text";
+    text.append(row("setting-label", labelText));
+    const caps = document.createElement("div");
+    caps.className = "setting-control settings-key-caps";
+    for (const part of shown.split(/\s+/).filter(Boolean)) {
+      const kbd = document.createElement("kbd");
+      kbd.className = "settings-key-cap";
+      kbd.textContent = part;
+      caps.append(kbd);
+    }
+    el.append(text, caps);
+    fixed.body.append(el);
+  }
+  nodes.push(fixed.section);
   // I comandi del Disegno completo (K6 T9c): il loro modulo arriva solo a
   // riquadro aperto (`settings-disegno.ts`), e i tasti stanno in `draw.keys`.
   const drawKeys = byKey.get(DRAW_KEYS_SETTING);

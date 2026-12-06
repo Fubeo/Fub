@@ -139,23 +139,23 @@ describe("revealSetting", () => {
     document.body.innerHTML = "";
   });
 
-  it("dalle Impostazioni aperte su un'altra scheda, porta alla voce e le dà il fuoco", async () => {
+  it("dalle Impostazioni aperte su un'altra pagina, porta alla voce e le dà il fuoco", async () => {
     mount();
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-    await vi.waitFor(() => expect(row("editor.font")).not.toBeNull());
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="vault"]')!.click();
-    await vi.waitFor(() => expect(row("editor.font")).toBeNull());
-    expect(selected()).toBe("vault");
+    await vi.waitFor(() => expect(panel().hidden).toBe(false));
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="vault"]')!.click();
+    await vi.waitFor(() => expect(selected()).toBe("vault"));
 
     await revealSetting(FOLDER);
 
     expect(panel().hidden).toBe(false);
-    expect(selected()).toBe("settings");
+    expect(selected()).toBe("file");
     expect(row(FOLDER)!.hidden).toBe(false);
+    expect(row(FOLDER)!.dataset.flash).toBe("true");
     expect(row(FOLDER)!.contains(document.activeElement)).toBe(true);
   });
 
-  it("a Impostazioni chiuse le apre già sulla voce, che resta in vista sotto un filtro", async () => {
+  it("a Impostazioni chiuse le apre già sulla voce e cerca su tutte le pagine", async () => {
     mount();
     expect(panel().hidden).toBe(true);
     const search = document.querySelector<HTMLInputElement>("#settings-search")!;
@@ -163,26 +163,41 @@ describe("revealSetting", () => {
     await revealSetting(FOLDER);
 
     expect(panel().hidden).toBe(false);
+    expect(selected()).toBe("file");
     expect(row(FOLDER)!.contains(document.activeElement)).toBe(true);
-    search.value = "font";
+    search.value = "editor.font";
     search.dispatchEvent(new Event("input"));
-    // Scrivere nel filtro lascia la riga: la tiene solo il gesto che ci ha portati.
-    expect(row(FOLDER)!.hidden).toBe(true);
+    await vi.waitFor(() => expect(row("editor.font")).not.toBeNull());
+    expect(row(FOLDER)).toBeNull();
     await revealSetting(FOLDER);
+    expect(selected()).toBe("file");
     expect(row(FOLDER)!.hidden).toBe(false);
-    expect(row("editor.font")!.hidden).toBe(false);
   });
 
   it("una chiave che il vault non ha apre le Impostazioni e basta", async () => {
     mount();
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-    await vi.waitFor(() => expect(row("editor.font")).not.toBeNull());
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="vault"]')!.click();
-    await vi.waitFor(() => expect(row("editor.font")).toBeNull());
+    await vi.waitFor(() => expect(panel().hidden).toBe(false));
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="vault"]')!.click();
+    await vi.waitFor(() => expect(selected()).toBe("vault"));
 
     await revealSetting("non.esiste");
 
     expect(panel().hidden).toBe(false);
     expect(selected()).toBe("vault");
+  });
+
+  it("disegna i quattro gruppi nell'ordine, nasconde le pagine senza voci e mette le fuori mappa in ricaduta", async () => {
+    mount();
+    document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+    await vi.waitFor(() => expect(document.querySelectorAll("#settings-tabs .settings-tab-group").length).toBe(4));
+    const groups = [...document.querySelectorAll<HTMLElement>("#settings-tabs .settings-tab-group")].map((el) => el.dataset.group);
+    expect(groups).toEqual(["tema", "scrittura", "vault", "app"]);
+    // `file` ha `files.attachment-folder` ed è visibile; `copie` non ha voci ed è nascosta.
+    expect(document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="file"]')!.hidden).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="copie"]')!.hidden).toBe(true);
+    // `editor.font` è fuori mappa e ricade in `editor`.
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="editor"]')!.click();
+    await vi.waitFor(() => expect(row("editor.font")).not.toBeNull());
   });
 });

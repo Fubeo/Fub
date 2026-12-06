@@ -82,6 +82,7 @@ import { mountSplitter } from "./kit";
 import { mountActivity } from "./panels/activity";
 import { hostRemindersPort, mountReminders } from "./panels/reminders";
 import { mountSettings, openSettingsAt } from "./panels/settings";
+import { closeShellTab, openShellTab, registerShellTab } from "./state/shell-tabs";
 import { currentTheme, mountTheme } from "./theme/theme";
 import { fallito, fase, pronta } from "./avvio/consegna";
 import { onContentLookChange } from "./theme/content-look";
@@ -1014,19 +1015,15 @@ async function init(): Promise<Teardown> {
   // che i componenti dichiarano, e da lì passano anche i componenti da
   // accendere e i vault conosciuti. Va montato prima del router, come il centro
   // attività: si iscrive a `setting_changed`.
-  // Le due cose che il pannello di impostazioni fa fare al resto della shell e
-  // non sa fare da sé: aprire un vault (che è una dozzina di passi in ordine, e
-  // stanno scritti in un punto solo) e riscoprire i provider dopo che un
-  // componente si è acceso o spento.
+  // Riscopre view e comandi dopo che un componente si è acceso o spento.
   const reloadProvider = async (): Promise<void> => {
-    // Le stesse due domande dell'apertura, e per la stessa ragione insieme:
-    // non si leggono a vicenda, e chi accende un componente le aspetta
-    // entrambe.
     await Promise.all([mountDeclaredViews(pageWindowLifetime), loadCommandSpecs()]);
     if (!alive()) return;
     syncRail();
   };
-  mountSettings({ openVault: openVaultPath, reloadProvider }, pageWindowLifetime);
+  mountSettings({ openVault: openVaultPath, reloadProvider }, pageWindowLifetime, {
+    shellTab: { register: registerShellTab, open: openShellTab, close: closeShellTab },
+  });
 
   pageWindowLifetime.listen($("#open-vault"), "click", () => void pickVault());
 

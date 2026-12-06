@@ -771,3 +771,12 @@
   container: desk / inline-size;
 }
 
+/* Il contenitore delle impostazioni (T6): vive nella struttura perché la pelle
+   sanificata non ammette la proprietà `container`. */
+.settings-panel {
+  container: settings / inline-size;
+}
+
+.pane-view > .settings-panel {
+  display: grid;
+}
