@@ -604,3 +604,9 @@ pub const PUBLISH_SERVER_URL: &str = "publish.server_url";
 /// La porta della sessione live (ADR 0205): 0 sceglie una porta libera a ogni
 /// sessione, un altro numero la fissa per le reti con regole del firewall.
 pub const LIVE_PORT: &str = "live.port";
+/// Come riaprire un file chiuso: `"spot"` (dove l'avevi lasciato) o `"top"` (dall'inizio).
+pub const FILES_RESUME: &str = "files.resume";
+pub const FILES_RESUME_SPOT: &str = "spot";
+pub const FILES_RESUME_TOP: &str = "top";
+/// Avviso discreto quando la riapertura riprende dal punto lasciato.
+pub const FILES_RESUME_NOTE: &str = "files.resume-note";

@@ -27,6 +27,7 @@ import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
 import { emit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
+import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
 ///
@@ -107,6 +108,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
         return;
       }
+      captureOpenSpots();
+      await flushSpots().catch(() => {});
     }
     if (!alive()) return;
     const left = state.vaultRoot;
@@ -188,7 +191,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // loro: `Promise.all` lo tiene fermo. Nessuna delle quattro può rifiutare —
     // tutte e quattro hanno il proprio `catch` dentro — quindi qui non c'è la
     // domanda «cosa resta a metà se una va storta».
-    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace()]);
+    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots()]);
     if (!alive()) return;
     await synchronize();
     if (!alive()) return;
