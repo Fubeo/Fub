@@ -148,6 +148,10 @@ contenuto del `text` è il testo disegnato sulla pagina, e può mancare: un
   è una nota. `fub:note` su un elemento che non è un `text` non conta.
 - **Corpo per l'indice:** ogni riga con gli spazi XML ridotti a uno e senza
   spazi ai bordi, le righe vuote tolte.
+- **Colore (`fub:note-color`):** attributo facoltativo sul `text` della nota,
+  con uno dei sei valori fissi `yellow`, `mint`, `pink`, `blue`, `lilac`,
+  `peach`. Un valore mancante o diverso vale `yellow` e resta nel file com'è;
+  su un `text` che non è una nota si ignora.
 
 ## 5. Modello per l'indice
 
@@ -281,7 +285,8 @@ quando la misura scritta in `fub:page-size` non è quella della pagina.
 
 **Le note** (§4) diventano note del PDF (`/Text`), con il corpo in
 `/Contents`, sul riquadro del testo disegnato o, per una nota senza testo, con
-un'icona nel punto della nota.
+un'icona nel punto della nota. Ogni nota porta il colore del suo foglietto in
+`/C` (e nel riempimento dell'icona), giallo senza `fub:note-color`.
 
 **Il PDF annotato** comincia con i byte del PDF, identici, e le annotazioni
 sono un aggiornamento incrementale in coda. Il disegno di ogni pagina è un
