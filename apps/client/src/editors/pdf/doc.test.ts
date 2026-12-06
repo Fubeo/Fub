@@ -54,7 +54,7 @@ function makeFakeEngine(pageCount = 3) {
     async renderArea() {
       return true;
     },
-    async renderTextLayer() {},
+    async renderText() {},
     pageText,
     renderTile(req) {
       let resolveFn!: (b: ImageBitmap) => void;

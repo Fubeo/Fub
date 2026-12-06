@@ -601,6 +601,26 @@ function bitmapRenderer(
       }
       return here(index, scale, mine);
     },
+    renderTile(req: PdfEngineTileRequest): { promise: Promise<ImageBitmap | null>; cancel(): void } {
+      if (state === "idle") void start();
+      if (state === "ready" && renderer?.renderTile) {
+        const active = renderer.renderTile(req);
+        return {
+          promise: active.promise.catch((error) => {
+            if (error instanceof PdfRenderUnavailable) {
+              renderer = null;
+              state = "off";
+            }
+            throw error;
+          }),
+          cancel: () => active.cancel(),
+        };
+      }
+      return {
+        promise: Promise.reject(new PdfRenderUnavailable("failed", "worker not ready")),
+        cancel() {},
+      };
+    },
     destroy(): void {
       generation++;
       running?.cancel();
