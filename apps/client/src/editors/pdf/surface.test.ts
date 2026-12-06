@@ -16,8 +16,8 @@ afterEach(() => {
 });
 
 describe("editors/pdf/surface", () => {
-  it("espone la modalità 'view' compatibile coi fogli salvati", () => {
-    expect(PDF_MODES.some((m) => m.id === "view")).toBe(true);
+  it("espone sempre entrambe le modalità 'view' ed 'edit' senza flag di sviluppo (T25)", () => {
+    expect(PDF_MODES.map((m) => m.id)).toEqual(["view", "edit"]);
   });
 
   it("si smonta in modo pulito anche mentre i byte del PDF si stanno ancora leggendo", () => {

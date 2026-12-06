@@ -1,4 +1,4 @@
-// Interruttori di sviluppo per la vista nuova del PDF e l'astuccio (T5, T19).
+// Interruttore di sviluppo per la vista nuova del PDF (T5; l'astuccio è sempre attivo da T25).
 // In produzione `import.meta.env.DEV` è `false` e Vite elimina il ramo.
 function devFlag(name: string): boolean {
   if (!import.meta.env.DEV) return false;
@@ -7,4 +7,3 @@ function devFlag(name: string): boolean {
 }
 
 export const PDF_FRAME: boolean = devFlag("pdf-cornice");
-export const PDF_PEN: boolean = devFlag("pdf-astuccio");

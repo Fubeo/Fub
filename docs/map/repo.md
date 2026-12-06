@@ -66,6 +66,7 @@ prova sono nella tabella qui sotto.
 | i pannelli | `src/panels/` | explorer, ricerca, grafo, impostazioni, menu «/» |
 | la shell | `src/ui/` | registro comandi, palette, menu, `UiNode`, sanificatore |
 | le primitive | `src/kit/` | pulsanti, campi, popover, barra multifunzione |
+| l'astuccio | `src/kit/pen-case/` | astuccio flottante condiviso (penne, evidenziatore, forme, foglietti) per PDF e documenti |
 | il moto | `src/moto/` | molle, FLIP, gesti, i tre livelli di movimento |
 | il tema | `src/theme/` | la serie `theme-2`: foglio, pelle, anatomia, contrasti |
 | gli editor | `src/editors/` | testo (CodeMirror), ricco (ProseMirror), fogli, media, lavagna, disegni |

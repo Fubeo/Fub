@@ -19,13 +19,12 @@ import { announceStoreNotices } from "./marks";
 import { pdfMenu } from "./menu";
 import { retoneAll } from "./paper";
 import { createPdfStatus } from "./status";
-import { PDF_PEN } from "./switch";
 import type { PdfModeId } from "./state";
 import type { PdfViewHandle } from "./view";
 
 const pdfViewModule = lazyPart(() => import("./view"));
 
-/// Le modalità del PDF nella cornice: «Visualizzazione» sempre, «Modifica» con `PDF_PEN` (fino a T25).
+/// Le modalità del PDF nella cornice: «Visualizzazione» e «Modifica» (T25).
 export const PDF_MODES: readonly SurfaceMode[] = [
   {
     id: "view",
@@ -36,19 +35,15 @@ export const PDF_MODES: readonly SurfaceMode[] = [
     icon: "pdf-owl",
     description: () => t("pdf.mode.view.desc"),
   },
-  ...(PDF_PEN
-    ? [
-        {
-          id: "edit",
-          label: () => t("pdf.mode.edit"),
-          presentation: "surface" as const,
-          contextMode: "live_preview" as const,
-          looks: ["file"] as const,
-          icon: "pdf-pencil",
-          description: () => t("pdf.mode.edit.desc"),
-        },
-      ]
-    : []),
+  {
+    id: "edit",
+    label: () => t("pdf.mode.edit"),
+    presentation: "surface",
+    contextMode: "live_preview",
+    looks: ["file"],
+    icon: "pdf-pencil",
+    description: () => t("pdf.mode.edit.desc"),
+  },
 ];
 
 /// Contratto delle pagine lette per il piano del margine (`piano/cornice-margine` T9/T14/T18).

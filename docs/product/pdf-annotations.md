@@ -71,6 +71,17 @@ file tramite `SceneEngine` con gli stessi elementi della lavagna, le modifiche
 di un altro foglio si sincronizzano senza entrare nell'annulla locale, e gli
 elementi sconosciuti restano intatti nello sfondo sicuro (`<img>` da `blob:`).
 
+### L'astuccio flottante nella vista PDF
+
+Passando alla modalità **Modifica** (o scegliendo **Annota** dal menu contestuale),
+compare l'astuccio flottante condiviso (`apps/client/src/kit/pen-case/`), posizionabile
+a sinistra, a destra o in basso. Gli strumenti disponibili sono Selezione (`V`),
+Mano (`H`), Zoom (`Z`), Penna (`P` con le sei punte del motore d'inchiostro),
+Evidenziatore (`M`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`L`),
+Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
+per singolo foglio. Su un vault di sola lettura la modalità **Modifica** resta
+accessibile ma gli strumenti di scrittura sono spenti con spiegazione accessibile.
+
 ### Le annotazioni nel visore
 
 Con la feature `draw`, il visore cerca accanto al PDF le sue annotazioni,
