@@ -1,4 +1,244 @@
-// Foglietti nota (riempito da T23).
+// Foglietti nota sulle pagine PDF: posa, apertura in lettura/modifica, colore, ritiro se vuoti (T23).
+// Portato da `PLAN-ui/src/pdf-tools.js` (righe 558-611).
+import { t } from "../../i18n/strings";
+import { iconEl } from "../../ui/icons";
+import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
+import { PDF_HAND } from "./hand";
+import { pageX } from "./layout";
+import type { PdfViewState } from "./state";
 import type { PdfPointHit, PdfToolContext } from "./tools/context";
 
-export function down(_ctx: PdfToolContext, _e: PointerEvent, _hit: PdfPointHit): void {}
+const NOTE_COLORS: readonly (readonly [PdfNoteColorIt, "pen_case.note_color.yellow" | "pen_case.note_color.mint" | "pen_case.note_color.pink" | "pen_case.note_color.blue" | "pen_case.note_color.lilac" | "pen_case.note_color.peach"])[] = [
+  ["giallo", "pen_case.note_color.yellow"],
+  ["menta", "pen_case.note_color.mint"],
+  ["rosa", "pen_case.note_color.pink"],
+  ["azzurro", "pen_case.note_color.blue"],
+  ["lilla", "pen_case.note_color.lilac"],
+  ["pesca", "pen_case.note_color.peach"],
+];
+
+interface OpenNoteState {
+  readonly el: HTMLDivElement;
+  readonly page1Based: number;
+  readonly id: string;
+  readonly fresh: boolean;
+  readonly initialText: string;
+  readonly initialColor: PdfNoteColorIt;
+  color: PdfNoteColorIt;
+  textarea: HTMLTextAreaElement | null;
+  stop: () => void;
+}
+
+const OPEN_NOTES = new WeakMap<PdfViewState, OpenNoteState>();
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function placeNote(state: PdfViewState, open: OpenNoteState): void {
+  const store = state.annotations?.store;
+  const mark = store?.items(open.page1Based).find((m) => m.id === open.id);
+  if (!mark) {
+    closeNote(state, true);
+    return;
+  }
+  const idx = open.page1Based - 1;
+  const box = state.layout.pages[idx];
+  const size = state.doc.pages[idx];
+  if (!box || !size || !size[0]) return;
+  const zp = box.width / size[0];
+  const x = pageX(state.layout, idx, state.cw) + (mark.x ?? 0) * zp - state.els.scroll.scrollLeft;
+  const y = box.top + (mark.y ?? 0) * zp - state.els.scroll.scrollTop;
+  const ch = state.ch || state.els.stage.clientHeight || 600;
+  const cw = state.cw || state.els.stage.clientWidth || 800;
+  if (y + PDF_NOTE * zp < -ch * 0.5 || y > ch * 1.5) {
+    closeNote(state, false);
+    return;
+  }
+  const w = open.el.offsetWidth || 232;
+  const h = open.el.offsetHeight || 204;
+  const bar = state.mode === "edit" ? 60 : 8;
+  const padL = PDF_HAND.side === "sinistra" ? bar : 8;
+  const padR = PDF_HAND.side === "destra" ? bar : 8;
+  const left = clamp(x + PDF_NOTE * zp + 8, padL, Math.max(padL, cw - w - padR));
+  const top = clamp(y - 8, 8, Math.max(8, ch - h - 8));
+  open.el.style.setProperty("left", `${Math.round(left)}px`);
+  open.el.style.setProperty("top", `${Math.round(top)}px`);
+}
+
+export function closeNote(state: PdfViewState, skipSave = false): void {
+  const open = OPEN_NOTES.get(state);
+  if (!open) return;
+  OPEN_NOTES.delete(state);
+  open.stop();
+  open.el.remove();
+
+  if (skipSave || !state.annotations) return;
+  const nextText = open.textarea ? open.textarea.value : open.initialText;
+  if (open.fresh && nextText.trim() === "") {
+    void state.annotations.retract(open.page1Based, open.id);
+    return;
+  }
+  if (nextText !== open.initialText || open.color !== open.initialColor) {
+    void state.annotations.set(open.page1Based, [
+      { id: open.id, patch: { text: nextText, c: open.color } },
+    ]);
+  }
+}
+
+export function openNote(state: PdfViewState, page1Based: number, id: string, fresh = false): void {
+  closeNote(state);
+  const store = state.annotations?.store;
+  const mark = store?.items(page1Based).find((m) => m.id === id);
+  if (!mark) return;
+
+  const edit = state.mode === "edit" && (store?.writable() ?? false);
+  const color = (mark.c as PdfNoteColorIt) || "giallo";
+  const initialText = mark.text ?? "";
+
+  const el = document.createElement("div");
+  el.className = "pdk-note";
+  el.setAttribute(PDF_NOTE_COLOR_ATTR, color);
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", t("pen_case.note.dialog", { n: page1Based }));
+
+  // Intestazione `.pdk-nh`
+  const header = document.createElement("div");
+  header.className = "pdk-nh";
+  const pageSpan = document.createElement("span");
+  pageSpan.textContent = t("pen_case.note.page", { n: page1Based });
+  header.append(pageSpan);
+
+  if (edit) {
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "pdk-nb";
+    delBtn.dataset.pdkNote = "del";
+    delBtn.setAttribute("aria-label", t("pen_case.note.delete"));
+    const trash = iconEl("trash");
+    if (trash) delBtn.append(trash);
+    delBtn.addEventListener("click", () => {
+      closeNote(state, true);
+      void state.annotations?.del(page1Based, new Set([id]));
+      state.els.scroll.focus({ preventScroll: true });
+    });
+    header.append(delBtn);
+  }
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "pdk-nb";
+  closeBtn.dataset.pdkNote = "close";
+  closeBtn.setAttribute("aria-label", t("pen_case.note.close"));
+  const closeSvg = iconEl("close");
+  if (closeSvg) closeBtn.append(closeSvg);
+  closeBtn.addEventListener("click", () => {
+    closeNote(state);
+    state.els.scroll.focus({ preventScroll: true });
+  });
+  header.append(closeBtn);
+  el.append(header);
+
+  let textarea: HTMLTextAreaElement | null = null;
+  if (edit) {
+    textarea = document.createElement("textarea");
+    textarea.rows = 1;
+    textarea.placeholder = t("pen_case.note.placeholder");
+    textarea.setAttribute("aria-label", t("pen_case.note.text_label"));
+    textarea.spellcheck = false;
+    textarea.value = initialText;
+    el.append(textarea);
+
+    const footer = document.createElement("div");
+    footer.className = "pdk-nf";
+    footer.setAttribute("role", "group");
+    footer.setAttribute("aria-label", t("pen_case.note.color_group"));
+    for (const [c, key] of NOTE_COLORS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pdk-nc";
+      btn.dataset.c = c;
+      btn.setAttribute(PDF_NOTE_COLOR_ATTR, c);
+      btn.setAttribute("aria-pressed", String(c === color));
+      btn.setAttribute("aria-label", t(key));
+      btn.addEventListener("click", () => {
+        const cur = OPEN_NOTES.get(state);
+        if (!cur) return;
+        cur.color = c;
+        el.setAttribute(PDF_NOTE_COLOR_ATTR, c);
+        for (const sib of footer.querySelectorAll<HTMLButtonElement>("[data-c]")) {
+          sib.setAttribute("aria-pressed", String(sib.dataset.c === c));
+        }
+      });
+      footer.append(btn);
+    }
+    el.append(footer);
+  } else {
+    const body = document.createElement("div");
+    body.className = initialText ? "pdk-nt" : "pdk-nt none";
+    body.textContent = initialText || t("pen_case.note.empty");
+    el.append(body);
+  }
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeNote(state);
+      state.els.scroll.focus({ preventScroll: true });
+    }
+  };
+  el.addEventListener("keydown", onKeyDown);
+
+  const onScroll = (): void => {
+    const cur = OPEN_NOTES.get(state);
+    if (cur) placeNote(state, cur);
+  };
+  state.els.scroll.addEventListener("scroll", onScroll, { passive: true });
+
+  const stopAnn = state.onEvent("ann", () => {
+    const stillThere = state.annotations?.store.items(page1Based).some((m) => m.id === id) ?? false;
+    if (!stillThere) closeNote(state, true);
+  });
+
+  const open: OpenNoteState = {
+    el,
+    page1Based,
+    id,
+    fresh,
+    initialText,
+    initialColor: color,
+    color,
+    textarea,
+    stop: () => {
+      el.removeEventListener("keydown", onKeyDown);
+      state.els.scroll.removeEventListener("scroll", onScroll);
+      stopAnn();
+    },
+  };
+
+  OPEN_NOTES.set(state, open);
+  state.els.stage.append(el);
+  placeNote(state, open);
+  if (textarea) textarea.focus({ preventScroll: true });
+}
+
+/// Posa un foglietto alla coordinata cliccata (strumento Nota, T23).
+export function down(ctx: PdfToolContext, _e: PointerEvent, hit: PdfPointHit): void {
+  if (!ctx.annotations || !ctx.annotations.store.writable()) return;
+  const page1Based = hit.pageIndex + 1;
+  const color = PDF_HAND.style.note.c;
+  void ctx.annotations
+    .add(page1Based, {
+      k: "note",
+      c: color,
+      x: hit.x - PDF_NOTE / 2,
+      y: hit.y - PDF_NOTE / 2,
+      text: "",
+    })
+    .then((created) => {
+      if (created && ctx.state.on) {
+        openNote(ctx.state, page1Based, created.id, true);
+      }
+    });
+}
