@@ -96,6 +96,8 @@ mod connector_tokens;
 /// Il canale di controllo: la CLI e l'host nativo del clipper chiedono all'app
 /// che tiene aperto il vault, invece di trovarlo occupato.
 pub mod control;
+/// Il contratto del pacchetto dei documenti scambiato tra host e worker (Piano 7 T3).
+pub mod document_package;
 /// I file delle app Craft: il bundle `fub.craft`, che risponde l'anteprima di
 /// un file con la sua cache.
 #[cfg(feature = "craft")]
@@ -191,6 +193,11 @@ pub mod reminders {
 }
 
 pub use config::{config_dir, install_logging, log_path};
+pub use document_package::{
+    cap_missing, DocumentPackageError, DocumentWriteHeader, PackageFormat, PackageMeta,
+    ReadOnlyReason, DOCUMENT_WRITE_HEADER, DRAFT_HEADER, DRAFT_PACKAGE_MAX_BYTES, DRAFT_VERSION,
+    MISSING_MAX, PACKAGE_MAX_BYTES,
+};
 pub use format_source::{FormatSource, PreparedFormatSource};
 pub use jobs::JobHost;
 pub use mount::{mount, Mounted};
