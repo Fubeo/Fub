@@ -5173,12 +5173,11 @@ kbd,
   font-weight: inherit;
 }
 
-/* **La cartella scelta** (e la scelta multipla): l'ultima cliccata, dove nasce
-   il prossimo file nuovo (`explorer-chosen.ts`). Una tacca verticale dritta
-   come quella di `.sel-glide`, così il raggio della riga non la curva a
-   parentesi. */
-[role="treeitem"][data-picked] > .tree-row::after,
-[role="treeitem"][data-chosen] > .tree-row::after {
+/* La scelta multipla (`data-picked`): tacca verticale dritta a sinistra.
+   Una cartella senza pagina propria (`data-chosen`) non dipinge la tacca:
+   solo la nota aperta o la cartella con pagina aperta porta `.sel-glide`
+   (`PLAN-ui/src/tree.css`). */
+[role="treeitem"][data-picked] > .tree-row::after {
   content: "";
   position: absolute;
   left: 3px;
