@@ -49,6 +49,7 @@ pub struct Resoconto {
 pub struct Budget {
     tetto: Tetto,
     cache: Mutex<Vec<Weak<dyn Cache>>>,
+    buffer: Mutex<Vec<Weak<Vec<u8>>>>,
     /// Vero mentre una [`Budget::rispetta`] lavora.
     in_corso: AtomicBool,
     /// Vero se una [`Budget::rispetta`] è arrivata mentre un'altra lavorava.
@@ -61,6 +62,7 @@ impl Budget {
         Self {
             tetto,
             cache: Mutex::new(Vec::new()),
+            buffer: Mutex::new(Vec::new()),
             in_corso: AtomicBool::new(false),
             di_nuovo: AtomicBool::new(false),
         }
@@ -76,11 +78,42 @@ impl Budget {
         }
     }
 
+    /// Iscrive un buffer condiviso di documento (`Arc<Vec<u8>>`).
+    /// Lo stesso `Arc` iscritto due volte conta una volta sola; alla caduta
+    /// dell'ultimo `Arc` esce dal conto da solo. Non viene mai scaricato da
+    /// [`Budget::rispetta`], ma rientra nel totale confrontato col tetto così
+    /// le cache si liberano prima.
+    pub fn registra_buffer(&self, buffer: &Arc<Vec<u8>>) {
+        let nuovo = Arc::downgrade(buffer);
+        let mut elenco = self.elenco_buffer();
+        elenco.retain(|vecchio| vecchio.strong_count() > 0);
+        if !elenco.iter().any(|vecchio| Weak::ptr_eq(vecchio, &nuovo)) {
+            elenco.push(nuovo);
+        }
+    }
+
     // Il lucchetto dell'elenco non è mai tenuto mentre si chiama codice
     // esterno, quindi un avvelenamento non può lasciare l'elenco a metà: lo si
     // riprende così com'è.
     fn elenco(&self) -> std::sync::MutexGuard<'_, Vec<Weak<dyn Cache>>> {
         self.cache.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn elenco_buffer(&self) -> std::sync::MutexGuard<'_, Vec<Weak<Vec<u8>>>> {
+        self.buffer.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn byte_buffer(&self) -> u64 {
+        let mut elenco = self.elenco_buffer();
+        let mut totale: u64 = 0;
+        elenco.retain(|voce| match voce.upgrade() {
+            Some(vivo) => {
+                totale = totale.saturating_add(vivo.len() as u64);
+                true
+            }
+            None => false,
+        });
+        totale
     }
 
     /// Le cache vive, togliendo dall'elenco quelle morte.
@@ -102,9 +135,13 @@ impl Budget {
         self.vive().len()
     }
 
-    /// I byte di tutte le cache iscritte, adesso.
+    /// I byte di tutte le cache e dei buffer condivisi vivi, adesso.
     pub fn usati(&self) -> u64 {
-        self.vive().iter().map(|cache| cache.byte()).sum()
+        let cache = self
+            .vive()
+            .iter()
+            .fold(0u64, |acc, cache| acc.saturating_add(cache.byte()));
+        cache.saturating_add(self.byte_buffer())
     }
 
     /// Il tetto adesso. Su Linux tiene conto della pressione della memoria,
@@ -162,7 +199,10 @@ impl Budget {
             .into_iter()
             .map(|cache| (cache.ultimo_uso(), cache.byte(), cache))
             .collect();
-        let prima: u64 = cache.iter().map(|(_, byte, _)| byte).sum();
+        let byte_buffer = self.byte_buffer();
+        let prima: u64 = cache
+            .iter()
+            .fold(byte_buffer, |acc, (_, byte, _)| acc.saturating_add(*byte));
         let mut usati = prima;
         if usati > tetto {
             cache.sort_by_key(|(uso, _, _)| *uso);

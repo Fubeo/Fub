@@ -413,3 +413,53 @@ fn il_tetto_del_sistema_si_legge_su_questa_macchina() {
         "{tetto}"
     );
 }
+
+#[test]
+fn un_buffer_condiviso_conta_una_volta() {
+    let budget = Budget::nuovo(Tetto::fisso(10 * MIB));
+    let buf = Arc::new(vec![0u8; 4096]);
+    let clone = Arc::clone(&buf);
+    budget.registra_buffer(&buf);
+    budget.registra_buffer(&clone);
+    assert_eq!(budget.usati(), 4096);
+}
+
+#[test]
+fn un_buffer_liberato_esce_dal_conto() {
+    let budget = Budget::nuovo(Tetto::fisso(10 * MIB));
+    let buf = Arc::new(vec![0u8; 2048]);
+    let clone = Arc::clone(&buf);
+    budget.registra_buffer(&buf);
+    drop(buf);
+    // Finché esiste un clone vivo il buffer resta nel conto.
+    assert_eq!(budget.usati(), 2048);
+    drop(clone);
+    assert_eq!(budget.usati(), 0);
+}
+
+#[test]
+fn due_documenti_due_buffer() {
+    let budget = Budget::nuovo(Tetto::fisso(10 * MIB));
+    let a = Arc::new(vec![0u8; 1024]);
+    let b = Arc::new(vec![0u8; 1024]);
+    budget.registra_buffer(&a);
+    budget.registra_buffer(&b);
+    assert_eq!(budget.usati(), 2048);
+}
+
+#[test]
+fn oltre_il_tetto_si_liberano_le_cache_lasciando_vivo_il_buffer() {
+    let chiamate = Arc::default();
+    let budget = Budget::nuovo(Tetto::fisso(150));
+    let buf = Arc::new(vec![0u8; 100]);
+    let cache = Finta::nuova("pdf.tessere", 100, 10, Modo::Onesta, &chiamate);
+    budget.registra_buffer(&buf);
+    iscrivi(&budget, &cache);
+    assert_eq!(budget.usati(), 200);
+
+    let resoconto = budget.rispetta();
+    assert_eq!((resoconto.prima, resoconto.dopo), (200, 150));
+    assert_eq!(cache.byte(), 50);
+    assert_eq!(buf.len(), 100);
+    assert_eq!(budget.usati(), 150);
+}

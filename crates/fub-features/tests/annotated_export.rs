@@ -634,3 +634,59 @@ fn the_other_documents_are_skipped_and_the_others_still_export() {
         .collect();
     assert_eq!(failed.len(), 1, "{:?}", report.log);
 }
+
+#[test]
+fn note_colors_export_with_matching_c_and_icon_appearance() {
+    let pdf = source_pdf();
+    let fubann = include_str!("fixtures/note_colors.pdf.fubann");
+    let host = host(&pdf, fubann);
+    let report = annotated(&host).unwrap();
+    let (_, bytes) = only_artifact(&report);
+    let doc = Document::load_mem(&bytes).unwrap();
+    let first = doc.get_dictionary(page_ids(&doc)[0]).unwrap();
+    let annots = first.get(b"Annots").unwrap().as_array().unwrap();
+    // Le prime 2 annotazioni sono quelle del PDF originale; le 7 aggiunte sono le nostre note.
+    let added: Vec<_> = annots
+        .iter()
+        .map(|r| doc.get_dictionary(r.as_reference().unwrap()).unwrap())
+        .filter(|d| d.get(b"NM").is_ok())
+        .collect();
+    assert_eq!(added.len(), 7, "devono uscire tutte e sette le note");
+
+    let expected: [(&str, [f32; 3]); 7] = [
+        ("n1", [255.0 / 255.0, 224.0 / 255.0, 102.0 / 255.0]), // yellow
+        ("n2", [185.0 / 255.0, 236.0 / 255.0, 201.0 / 255.0]), // mint
+        ("n3", [255.0 / 255.0, 194.0 / 255.0, 209.0 / 255.0]), // pink
+        ("n4", [191.0 / 255.0, 227.0 / 255.0, 255.0 / 255.0]), // blue
+        ("n5", [220.0 / 255.0, 203.0 / 255.0, 255.0 / 255.0]), // lilac
+        ("n6", [255.0 / 255.0, 208.0 / 255.0, 166.0 / 255.0]), // peach
+        ("n7", [255.0 / 255.0, 224.0 / 255.0, 102.0 / 255.0]), // default yellow
+    ];
+
+    for (note, (name, rgb)) in added.iter().zip(expected.iter()) {
+        assert_eq!(note.get(b"Subtype").unwrap().as_name().unwrap(), b"Text");
+        assert_eq!(note.get(b"NM").unwrap().as_str().unwrap(), name.as_bytes());
+        let c: Vec<f32> = note
+            .get(b"C")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_float().unwrap())
+            .collect();
+        assert_eq!(c.len(), 3);
+        for (got, want) in c.iter().zip(rgb.iter()) {
+            assert!((got - want).abs() < 1e-3, "{name}: /C {c:?} != {rgb:?}");
+        }
+        let ap = dict(&doc, note.get(b"AP").unwrap());
+        let form = doc
+            .get_object(ap.get(b"N").unwrap().as_reference().unwrap())
+            .unwrap()
+            .as_stream()
+            .unwrap();
+        let raw = form.decompressed_content().unwrap_or_else(|_| form.content.clone());
+        let text = String::from_utf8_lossy(&raw);
+        let fill = format!("{:.3} {:.3} {:.3} rg", rgb[0], rgb[1], rgb[2]);
+        assert!(text.contains(&fill), "{name}: aspetto senza «{fill}»: {text}");
+    }
+}

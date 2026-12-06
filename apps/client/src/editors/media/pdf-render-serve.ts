@@ -7,10 +7,30 @@
 // Qui c'è solo la regola, senza il worker vero: le parole fra i due lati e
 // chi le serve. Il lato principale è `pdf-render-client.ts`.
 
+export interface PdfRenderAreaPx {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+export interface PdfRenderNight {
+  readonly paper: readonly [number, number, number];
+  readonly ink: readonly [number, number, number];
+}
+
 /** Ciò che il thread principale chiede al worker. */
 export type PdfRenderRequest =
   | { readonly type: "open"; readonly bytes: Uint8Array; readonly workerSrc: string; readonly version: string }
-  | { readonly type: "render"; readonly id: number; readonly index: number; readonly scale: number };
+  | {
+      readonly type: "render";
+      readonly id: number;
+      readonly index: number;
+      readonly scale: number;
+      readonly area?: PdfRenderAreaPx;
+      readonly night?: PdfRenderNight;
+    }
+  | { readonly type: "cancel"; readonly id: number };
 
 /** Ciò che il worker risponde. */
 export type PdfRenderReply =
@@ -39,7 +59,7 @@ export interface RendererPdfJs {
     promise: Promise<{
       numPages: number;
       getPage(page: number): Promise<{
-        getViewport(options: { scale: number }): { width: number; height: number };
+        getViewport(options: { scale: number; offsetX?: number; offsetY?: number }): { width: number; height: number };
         render(options: { canvas: null; canvasContext: unknown; viewport: unknown }): { promise: Promise<void>; cancel(): void };
       }>;
     }>;
@@ -113,11 +133,13 @@ export function pdfRenderer(scope: RendererScope): (request: PdfRenderRequest) =
     try {
       const page = await opened.getPage(request.index + 1);
       if (id !== latest) return scope.post({ type: "skipped", id });
-      const viewport = page.getViewport({ scale: request.scale });
+      const viewport = request.area
+        ? page.getViewport({ scale: request.scale, offsetX: -request.area.x, offsetY: -request.area.y })
+        : page.getViewport({ scale: request.scale });
       // Lo stesso canvas per ogni pagina: la misura nuova lo pulisce, e
       // `transferToImageBitmap` gli lascia una tela vuota.
-      canvas.width = Math.max(1, Math.ceil(viewport.width));
-      canvas.height = Math.max(1, Math.ceil(viewport.height));
+      canvas.width = Math.max(1, Math.ceil(request.area ? request.area.w : viewport.width));
+      canvas.height = Math.max(1, Math.ceil(request.area ? request.area.h : viewport.height));
       const task = page.render({ canvas: null, canvasContext: canvas.getContext("2d"), viewport });
       running = task;
       try {
@@ -133,5 +155,19 @@ export function pdfRenderer(scope: RendererScope): (request: PdfRenderRequest) =
     }
   }
 
-  return (request) => (request.type === "open" ? open(request) : render(request));
+  function cancel(request: Extract<PdfRenderRequest, { type: "cancel" }>): void {
+    if (request.id !== latest) return;
+    latest = -1;
+    running?.cancel();
+    running = null;
+  }
+
+  return (request) => {
+    if (request.type === "open") return open(request);
+    if (request.type === "cancel") {
+      cancel(request);
+      return Promise.resolve();
+    }
+    return render(request);
+  };
 }
