@@ -83,3 +83,4 @@ Nuove decisioni usano il [template](template.md).
 | [0250 — Il disegno completo apre tutto il motore, a famiglie pigre, con l'interfaccia di Fub](0250-il-disegno-completo-sul-motore.md) | proposta | host | — |
 | [0251 — I sottolivelli sono livelli annidati in un livello](0251-sottolivelli-nel-formato-della-scena.md) | accolta | contratto | — |
 | [0252 — Una base comune per i motori Craft](0252-una-base-per-i-motori-craft.md) | accolta | motori | — |
+| [0253 — PdfCraft al posto di pdf.js](0253-pdfcraft-al-posto-di-pdfjs.md) | accolta | motori | — |

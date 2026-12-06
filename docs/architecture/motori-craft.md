@@ -32,3 +32,20 @@ Un motore come PdfCraft tiene il documento aperto in un buffer condiviso
 - `Budget::usati()` e `Budget::rispetta()` sommano i byte dei buffer vivi con
   aritmetica a saturazione (`u64::saturating_add`), ma `rispetta()` scarica
   **solo** dalle `Cache` iscritte, mai dai buffer dei documenti aperti.
+
+## Il motore dei PDF
+
+Secondo [ADR 0253](../decisions/0253-pdfcraft-al-posto-di-pdfjs.md), il
+passaggio da `pdf.js` a PdfCraft si articola su due componenti distinti dietro
+la stessa interfaccia `PdfEngine` della vista:
+
+- **`fub-pdf-wasm`** (worker della WebView): espone apertura del documento,
+  misure di pagina, sommario, `pageText` e `renderTile` (compresa la carta da
+  notte) senza dipendere da `fub-host` né da Tauri. La password di un PDF
+  protetto resta solo in memoria nel worker.
+- **`fub-format-pdf`** (adattatore nativo nell'host): usa PdfCraft con le
+  parti di rete, GPU, OCR e JS spente per estrarre il testo nell'indice del
+  vault e per il salvataggio verificato (`pdf_save`, incrementale sui PDF
+  firmati). Registra i buffer dei documenti in `fub-motori` tramite
+  `Budget::registra_buffer`.
+
