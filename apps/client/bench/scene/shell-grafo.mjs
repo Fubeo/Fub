@@ -111,7 +111,8 @@ export const S_GRAFO = [
         if (await page.isVisible("#inspector-scrim")) {
           await notePane.focus();
           await page.locator("#right-pane").waitFor({ state: "hidden" });
-          await openLocalGraphTab(page);
+          await page.click("#toggle-inspector");
+          await page.locator("#right-pane").waitFor({ state: "visible" });
         } else {
           await notePane.click({ position: { x: 24, y: 24 } });
         }
