@@ -1,0 +1,150 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openLifetime } from "../../../ui/lifetime";
+import { IDENTITY } from "../scene/matrix";
+import { createOverlay, OVERLAY_STYLE } from "./overlay";
+
+interface Call {
+  readonly op: string;
+  readonly strokeStyle?: string;
+  readonly fillStyle?: string;
+  readonly lineWidth?: number;
+  readonly dash?: readonly number[];
+  readonly args?: readonly unknown[];
+}
+
+function fakeContext() {
+  const calls: Call[] = [];
+  let strokeStyle = "";
+  let fillStyle = "";
+  let lineWidth = 1;
+  let dash: number[] = [];
+  let font = "";
+  const ctx = {
+    get strokeStyle() { return strokeStyle; },
+    set strokeStyle(v: string) { strokeStyle = v; },
+    get fillStyle() { return fillStyle; },
+    set fillStyle(v: string) { fillStyle = v; },
+    get lineWidth() { return lineWidth; },
+    set lineWidth(v: number) { lineWidth = v; },
+    get font() { return font; },
+    set font(v: string) { font = v; },
+    globalAlpha: 1,
+    textAlign: "center",
+    textBaseline: "middle",
+    setTransform() {},
+    clearRect() {},
+    save() {},
+    restore() {},
+    translate() {},
+    rotate() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    bezierCurveTo() {},
+    rect(...args: unknown[]) { calls.push({ op: "rect", args }); },
+    roundRect(...args: unknown[]) { calls.push({ op: "roundRect", args }); },
+    arc(...args: unknown[]) { calls.push({ op: "arc", args }); },
+    ellipse() {},
+    setLineDash(d: number[]) { dash = [...d]; },
+    stroke() { calls.push({ op: "stroke", strokeStyle, lineWidth, dash: [...dash] }); },
+    fill() { calls.push({ op: "fill", fillStyle }); },
+    fillRect(...args: unknown[]) { calls.push({ op: "fillRect", fillStyle, args }); },
+    strokeRect(...args: unknown[]) { calls.push({ op: "strokeRect", strokeStyle, lineWidth, args }); },
+    fillText(...args: unknown[]) { calls.push({ op: "fillText", fillStyle, args }); },
+    measureText: (t: string) => ({ width: t.length * 7 }),
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("la sovrapposizione nella cornice (Piano 8 T7)", () => {
+  it("disegna box, lazo, maniglie, rotore, punti, guide sensibili e misure coi valori del prototipo", () => {
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 400 });
+    Object.defineProperty(host, "clientHeight", { value: 300 });
+    host.style.setProperty("--accent", "#1d4f91");
+    host.style.setProperty("--sheet", "#ffffff");
+    host.style.setProperty("--sel", "rgb(29 79 145 / 10%)");
+    host.style.setProperty("--draw-smart-guide", "#e2366f");
+    host.style.setProperty("--text", "#1d1d1b");
+    host.style.setProperty("--font-mono", "IBM Plex Mono");
+    document.body.append(host);
+
+    const life = openLifetime();
+    const overlay = createOverlay(host, life);
+    const canvas = host.querySelector<HTMLCanvasElement>("canvas")!;
+    canvas.style.setProperty("--accent", "#1d4f91");
+    canvas.style.setProperty("--sheet", "#ffffff");
+    canvas.style.setProperty("--sel", "rgb(29 79 145 / 10%)");
+    canvas.style.setProperty("--draw-smart-guide", "#e2366f");
+    canvas.style.setProperty("--text", "#1d1d1b");
+    canvas.style.setProperty("--font-mono", "IBM Plex Mono");
+    overlay.setHandles([
+      { kind: "box", x: 10, y: 10, width: 50, height: 40, matrix: IDENTITY },
+      { kind: "lasso", points: [[0, 0], [40, 0], [40, 30], [0, 30]] },
+      { kind: "grip", x: 10, y: 10 },
+      { kind: "rotor", x: 35, y: -14, stem: [35, 10] },
+      { kind: "anchor", x: 20, y: 20, filled: true },
+      { kind: "control", x: 30, y: 20 },
+      { kind: "guide", from: [0, 20], to: [100, 20], dashed: false },
+      { kind: "label", x: 50, y: 50, text: "50 × 40" },
+    ]);
+    overlay.flush();
+
+    const strokes = calls.filter((c) => c.op === "stroke");
+    // Box: 1.5 px accento pieno
+    expect(strokes[0]).toMatchObject({ strokeStyle: "#1d4f91", lineWidth: OVERLAY_STYLE.boxWidth, dash: [] });
+    // Lasso: 1 px tratteggio [3, 3] con riempimento --sel
+    expect(strokes[1]).toMatchObject({ strokeStyle: "#1d4f91", lineWidth: OVERLAY_STYLE.lassoWidth, dash: [3, 3] });
+    expect(calls.some((c) => c.op === "fill" && c.fillStyle === "rgb(29 79 145 / 10%)")).toBe(true);
+    // Guida sensibile non tratteggiata: --draw-smart-guide
+    expect(strokes.some((s) => s.strokeStyle === "#e2366f" && s.lineWidth === 1)).toBe(true);
+    // Maniglia 9x9 con raggio 2
+    expect(calls.some((c) => c.op === "roundRect" && c.args?.[2] === 9 && c.args?.[3] === 9 && c.args?.[4] === 2)).toBe(true);
+    // Misura: fondo --text, scritta --sheet
+    expect(calls.some((c) => c.op === "fill" && c.fillStyle === "#1d1d1b")).toBe(true);
+    expect(calls.some((c) => c.op === "fillText" && c.fillStyle === "#ffffff" && c.args?.[0] === "50 × 40")).toBe(true);
+
+    life.close();
+  });
+
+  it("in forced-colors usa Highlight, Canvas e HighlightText", () => {
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+      matches: query === "(forced-colors: active)",
+      media: query,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList);
+
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 300 });
+    Object.defineProperty(host, "clientHeight", { value: 200 });
+    document.body.append(host);
+    const life = openLifetime();
+    const overlay = createOverlay(host, life);
+    overlay.setHandles([
+      { kind: "guide", from: [0, 10], to: [80, 10], dashed: false },
+      { kind: "label", x: 40, y: 40, text: "80" },
+    ]);
+    overlay.flush();
+
+    expect(calls.some((c) => c.op === "stroke" && c.strokeStyle === "Highlight")).toBe(true);
+    expect(calls.some((c) => c.op === "fillText" && c.fillStyle === "HighlightText")).toBe(true);
+    life.close();
+  });
+});

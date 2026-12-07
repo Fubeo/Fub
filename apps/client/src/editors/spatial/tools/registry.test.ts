@@ -22,17 +22,24 @@ import {
 import * as registry from "./registry";
 
 describe("il registro degli strumenti", () => {
-  it("dà al disegno, nel Completo come nel Semplice, gli undici strumenti nell'ordine della barra", () => {
-    const ids = ["select", "hand", "zoom", "pen", "highlighter", "eraser", "rect", "ellipse", "line", "arrow", "text"];
-    expect(toolsFor("full").map((tool) => tool.id)).toEqual(ids);
-    expect(toolsFor("simple").map((tool) => tool.id)).toEqual(ids);
-    expect(toolsFor().map((tool) => tool.id), "il Completo è quello di serie").toEqual(ids);
+  it("dà al disegno nel Completo gli strumenti di base e nel Semplice anche rettangolo arrotondato, poligono, stella e contagocce", () => {
+    const fullIds = ["select", "hand", "zoom", "pen", "highlighter", "eraser", "rect", "ellipse", "line", "arrow", "text"];
+    const simpleIds = [
+      "select", "hand", "zoom", "pen", "highlighter", "eraser",
+      "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
+    ];
+    expect(toolsFor("full").map((tool) => tool.id)).toEqual(fullIds);
+    expect(toolsFor("simple").map((tool) => tool.id)).toEqual(simpleIds);
+    expect(toolsFor().map((tool) => tool.id), "il Completo è quello di serie").toEqual(fullIds);
     expect(DEFAULT_TOOL).toBe("pen");
     expect(toolSpec("highlighter").shortcut).toBe("Shift-p");
-    // La «T» è del Testo, che c'è anche senza il motore (K5 T22).
+    // La «T» è del Testo, la «I» è del Contagocce (Piano 8 T4).
     expect(toolForKey(toolsFor("simple"), "t")?.id).toBe("text");
+    expect(toolForKey(toolsFor("simple"), "i")?.id).toBe("eyedropper");
+    // Le tre forme nuove nel Semplice si scelgono dalla famiglia senza scorciatoia propria.
+    for (const id of ["roundedRect", "polygon", "star"] as const) expect(toolSpec(id).shortcut).toBe("");
     // Le lettere degli strumenti che se ne sono andati non sono di nessuno
-    // (ADR 0231).
+    // (ADR 0231). Nel Completo `i` è del motore (`motore:eyedropper`).
     for (const key of ["q", "f", "i", "g", "x", "y", "a", "n", "b", "m", "c", "w"]) expect(toolForKey(toolsFor("full"), key), key).toBeNull();
   });
 
@@ -71,7 +78,7 @@ describe("il registro degli strumenti", () => {
 
   it("elenca le parti, prima gli strumenti nell'ordine della barra, poi i comandi, ciascuna una volta", () => {
     expect(FEATURES.map((feature) => feature.id)).toEqual([
-      "pen", "highlighter", "eraser", "rect", "ellipse", "line", "arrow", "text",
+      "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
       "colors", "tips", "selection", "arrange", "layers", "grid", "recognize", "gestures", "links", "images", "properties", "style", "history", "accessibility", "export",
     ]);
     expect(new Set(FEATURES.map((feature) => feature.label)).size).toBe(FEATURES.length);
@@ -84,8 +91,13 @@ describe("il registro degli strumenti", () => {
     expect(WORKSPACES).toEqual(["full", "simple"]);
     for (const each of WORKSPACES) expect(isWorkspace(each)).toBe(true);
     for (const other of ["Full", "", "essential", 1, null]) expect(isWorkspace(other)).toBe(false);
-    expect(featuresFor("full").size, "Completo non nasconde niente").toBe(FEATURES.length);
-    expect([...featuresFor("simple")]).toEqual(["pen", "highlighter", "eraser", "rect", "ellipse", "line", "arrow", "text", "colors", "gestures", "images", "properties", "export"]);
+    expect(featuresFor("full").size, "Completo offre tutto tranne gli strumenti solo Semplice").toBe(
+      FEATURES.filter((f) => !f.simpleOnly).length,
+    );
+    expect([...featuresFor("simple")]).toEqual([
+      "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
+      "colors", "gestures", "images", "properties", "export",
+    ]);
   });
 
   it("dà sempre la Selezione, la Mano e la Lente, e comincia dalla penna o dal primo strumento che disegna", () => {
@@ -102,12 +114,14 @@ describe("il registro degli strumenti", () => {
     expect(toolAfter(toolsOf(new Set(["highlighter"])), "pen")).toBe("highlighter");
   });
 
-  it("dà a ogni strumento un tasto suo nel profilo, una lettera minuscola, con Maiuscolo o no", () => {
+  it("dà a ogni strumento un tasto suo nel profilo quando ce l'ha, una lettera minuscola, con Maiuscolo o no", () => {
     for (const profile of ["vector", "pdf"] as const) {
-      const keys = toolsFor("full", profile).flatMap((tool) => [tool.shortcut, ...(tool.aliases ?? [])]);
+      const keys = toolsFor("full", profile).flatMap((tool) => [tool.shortcut, ...(tool.aliases ?? [])]).filter(Boolean);
       expect(new Set(keys).size, profile).toBe(keys.length);
     }
-    for (const tool of TOOLS) expect(tool.shortcut).toMatch(/^(Shift-)?[a-z]$/);
+    for (const tool of TOOLS) {
+      if (tool.shortcut !== "") expect(tool.shortcut).toMatch(/^(Shift-)?[a-z]$/);
+    }
     for (const tool of TOOLS) for (const alias of tool.aliases ?? []) expect(alias).toMatch(/^(Shift-)?[a-z]$/);
     // Ogni strumento c'è almeno in un profilo.
     for (const tool of TOOLS) expect(Object.keys(tool.spaces).length, tool.id).toBeGreaterThan(0);

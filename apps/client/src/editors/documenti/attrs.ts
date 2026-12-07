@@ -1,0 +1,29 @@
+/** Gli attributi che `skin/docx.css` veste sull'editor dei documenti: chi li scrive usa queste costanti. */
+export const DX_ATTR = {
+  mode: "mode",
+  ink: "ink",
+  paper: "paper",
+  cur: "cur",
+  guides: "guides",
+  loading: "loading",
+  broken: "broken",
+  k: "k",
+  on: "on",
+  h: "h",
+  done: "done",
+  paged: "paged",
+  auto: "auto",
+  tool: "tool",
+  drag: "drag",
+  dxk: "dxk",
+  dxAcc: "dxAcc",
+  dxRej: "dxRej",
+  dxDrop: "dxDrop",
+} as const;
+
+export type DxMode = "pagina" | "scrittura" | "lettura";
+export type DxInk = "light" | "dark";
+export type DxPaper = "white" | "adapted";
+export type DxCursor = "text" | "pointer" | "move" | "default";
+export type DxBandKind = "kept" | "readonly";
+export type DxDockSide = "basso" | "sinistra" | "destra";

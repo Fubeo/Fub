@@ -75,10 +75,10 @@ async function installProbe(page) {
   await page.addInitScript(() => {
     const state = { active: false, resources: new Set(), frames: [], longtasks: [], sample: null, interaction: [], pointerCaptures: [] };
     const listeners = [];
-    const graphOwned = (target) => target === window || target === document || (typeof Element !== "undefined" && target instanceof Element && !!target.closest("canvas.graph-main, canvas.graph-bg, .graph-panel"));
+    const graphOwned = (target) => target === window || target === document || (typeof Element !== "undefined" && target instanceof Element && !!target.closest(".graph, canvas.graph-main, canvas.graph-bg, .gstage, .gbench"));
     const describeTarget = (target) => target === window ? "window" : target === document ? "document" : target?.tagName?.toLowerCase() ?? null;
     const captureStack = () => state.active ? String(new Error().stack ?? "").split("\n").slice(1, 7).map((line) => line.replaceAll("\\", "/")) : null;
-    const moduleOwned = (stack) => Array.isArray(stack) && stack.some((line) => /(?:^|[\\/])src[\\/]graph[\\/]/.test(line) || /(?:^|[\\/])src[\\/]panels[\\/]graph\.ts(?:[^A-Za-z0-9_.-]|$)/.test(line));
+    const moduleOwned = (stack) => Array.isArray(stack) && stack.some((line) => /(?:^|[\\/])src[\\/]grafo[\\/]/.test(line) || /(?:^|[\\/])src[\\/]panels[\\/]graph(?:-[a-z-]+)?\.ts(?:[^A-Za-z0-9_.-]|$)/.test(line));
     const own = (record) => { if (state.active && (record.kind === "listener" || moduleOwned(record.stack))) state.resources.add(record); };
     const drop = (record) => {
       state.resources.delete(record);
@@ -187,7 +187,7 @@ async function installProbe(page) {
     };
     const nativeCapture = Element.prototype.setPointerCapture;
     if (nativeCapture) Element.prototype.setPointerCapture = function (pointerId) {
-      if (state.active && this.matches?.("canvas.graph-main, canvas.graph-bg")) state.pointerCaptures.push({ pointerId });
+      if (state.active && this.matches?.("canvas.graph-main, canvas.graph-bg, .gstage")) state.pointerCaptures.push({ pointerId });
       return nativeCapture.call(this, pointerId);
     };
     const Obs = (Native, kind) => class extends Native {
@@ -278,9 +278,25 @@ async function installProbe(page) {
   });
 }
 
+async function setGraphEditMode(page, open) {
+  const isOpen = await page.evaluate(() => Boolean(document.querySelector("aside.gbench:not([hidden])")));
+  if (isOpen === open) return;
+  await page.keyboard.press("Control+Shift+P");
+  const input = page.locator(".palette-input, .launcher-input").first();
+  await input.waitFor({ state: "visible" });
+  await input.fill("Grafo: Esplora o Modifica");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    (want) => Boolean(document.querySelector("aside.gbench:not([hidden])")) === want,
+    open,
+  );
+}
+
 async function warmFrameSample(page, sample) {
+  await setGraphEditMode(page, true);
+  await page.waitForSelector('[data-gact="warm"]');
   return page.evaluate(({ target, deadlineMs }) => {
-    const warm = document.querySelector(".graph-panel-azioni button");
+    const warm = document.querySelector('[data-gact="warm"]');
     if (!warm) throw new Error("graph physics warm action is absent");
     // Arma il campione prima del riscaldo: nessun frame attivo perso tra due chiamate.
     const frames = window.__graphScaleProbe.startFrames(target, deadlineMs);
@@ -428,7 +444,7 @@ async function main() {
     await captureEnvironment(environment, stage.browser, page);
     await page.mouse.move(1, 1);
     const base = await page.evaluate(() => ({ children: document.querySelector("#panes")?.children.length ?? 0, probe: window.__graphScaleProbe.snapshot() }));
-    report.memory.before = await heap(cdp); report.resources.scope = "DOM listeners are tracked only on window/document and elements within canvas.graph-main, canvas.graph-bg, or .graph-panel; timers, rAF, and observers are tracked only when their creation stack contains /src/graph/ or /src/panels/graph.ts while the probe is active."; report.resources.baseline = base.probe.resources.length; report.resources.baselineByKind = countKinds(base.probe.resources);
+    report.memory.before = await heap(cdp); report.resources.scope = "DOM listeners are tracked only on window/document and elements within .graph, canvas.graph-main, canvas.graph-bg, .gstage, or .gbench; timers, rAF, and observers are tracked only when their creation stack contains /src/grafo/ or /src/panels/graph*.ts while the probe is active."; report.resources.baseline = base.probe.resources.length; report.resources.baselineByKind = countKinds(base.probe.resources);
     report.soak = {
       requestedWindows: config.soakWindows,
       heapSamplesPerWindow: HEAP_SAMPLES_PER_WINDOW,
@@ -465,6 +481,7 @@ async function main() {
         await page.mouse.up();
         const interactionFrameTimes = await interactionFramesPromise;
         await page.evaluate(() => window.__graphScaleProbe.stopFrames());
+        await setGraphEditMode(page, false);
         const interactionObserved = await page.evaluate(() => window.__graphScaleProbe.snapshot());
         if (interactionFrameTimes.length !== sample.target) throw new Error(`frame sample incomplete: ${interactionFrameTimes.length}`);
         const interactionEntry = {
@@ -488,6 +505,7 @@ async function main() {
           const windowStarted = performance.now();
           const frameTimes = await warmFrameSample(page, sample);
           await page.evaluate(() => window.__graphScaleProbe.stopFrames());
+          await setGraphEditMode(page, false);
           const observed = await page.evaluate(() => window.__graphScaleProbe.snapshot());
           if (frameTimes.length !== sample.target) throw new Error(`frame sample incomplete: ${frameTimes.length}`);
           await page.evaluate(

@@ -6,11 +6,10 @@
 
 mod common;
 
-use common::{one_sheet, sheet, Package};
+use common::{command, give, key, one_sheet, open, part, sheet, value, Package};
 use fub_abi::{
-    GridApplyRequest, GridBytesCell, GridBytesProvider, GridBytesSession, GridCalculation,
-    GridCellKey, GridCellPatch, GridCommand, GridCommandOutcome, GridCommandRequest,
-    GridCommandState, GridInvalidation, GridJournal, GridSelection, GridViewMode,
+    GridApplyRequest, GridBytesCell, GridBytesProvider, GridCalculation, GridCellPatch,
+    GridCommand, GridCommandState, GridInvalidation, GridJournal, GridSelection, GridViewMode,
     GridWindowRequest, PluginError, Revision,
 };
 use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
@@ -21,48 +20,6 @@ const BODY: &str = r#"<dimension ref="A1:C3"/><sheetData><row r="1"><c r="A1"><v
 /// Una regola che il codec di GridCraft non porta: una riscrittura la
 /// perderebbe.
 const LOSSY: &str = r#"<dimension ref="A1:C3"/><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>A1*10</f><v>10</v></c></row><row r="2"><c r="A2"><v>2</v></c></row></sheetData><cellWatches><cellWatch r="A1"/></cellWatches>"#;
-
-fn key(sheet: &str, a1: &str) -> GridCellKey {
-    let cell = CellRef::parse(a1).unwrap();
-    GridCellKey {
-        sheet: sheet.into(),
-        row: format!("r{}", cell.row),
-        column: format!("c{}", cell.col),
-    }
-}
-
-fn open(bytes: &[u8], journal: &GridJournal) -> (XlsxGridProvider, GridBytesSession) {
-    let mut provider = XlsxGridProvider::new();
-    let session = provider
-        .open(XLSX_GRID_SURFACE, bytes, Revision::of_bytes(bytes), journal)
-        .unwrap();
-    (provider, session)
-}
-
-fn command(id: &str, params: &str, at: &str) -> GridCommand {
-    GridCommand {
-        id: id.into(),
-        params: params.into(),
-        sheet: "s1".into(),
-        selection: at.into(),
-        active: at.split(':').next().unwrap().into(),
-    }
-}
-
-fn give(
-    provider: &mut XlsxGridProvider,
-    instance: &str,
-    revision: &Revision,
-    command: GridCommand,
-) -> Result<GridCommandOutcome, PluginError> {
-    provider.command(
-        instance,
-        GridCommandRequest {
-            revision: revision.clone(),
-            command,
-        },
-    )
-}
 
 fn cells(
     provider: &mut XlsxGridProvider,
@@ -140,23 +97,6 @@ fn after(before: &str, edit: &fub_abi::GridSourceEdit) -> String {
     let (from, to) = (edit.from as usize, edit.to as usize);
     assert_eq!(&before[from..to], edit.deleted);
     format!("{}{}{}", &before[..from], edit.inserted, &before[to..])
-}
-
-fn value(bytes: &[u8], sheet: usize, a1: &str) -> Value {
-    let read = fub_format_xlsx::read(bytes).unwrap();
-    read.workbook.sheets[sheet].value(CellRef::parse(a1).unwrap())
-}
-
-fn part(bytes: &[u8], name: &str) -> String {
-    use std::io::Read;
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
-    let mut text = String::new();
-    archive
-        .by_name(name)
-        .unwrap()
-        .read_to_string(&mut text)
-        .unwrap();
-    text
 }
 
 #[test]

@@ -11,6 +11,8 @@
 
 import type { PaneMode } from "../host/contract";
 import type { SurfaceMode } from "../editors/core/registry";
+import { t } from "../i18n/strings";
+import { GRAPH_MODES, graphPaneOf, setGraphMode, type GraphMode } from "../panels/graph-pane";
 import { allCommands, displayBinding } from "../ui/commands";
 import { icon } from "../ui/icons";
 import { showContextMenu, type MenuItem } from "../ui/menu";
@@ -59,14 +61,70 @@ function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[]): string | n
   }
 }
 
+export interface ModeSummary {
+  readonly icon: string;
+  readonly label: string;
+}
+
+function graphModeMeta(mode: GraphMode): {
+  readonly icon: string;
+  readonly label: string;
+  readonly description: string;
+} {
+  if (mode === "modifica") {
+    return {
+      icon: "pen",
+      label: t("grafo.mode.edit"),
+      description: t("grafo.mode.edit.desc"),
+    };
+  }
+  return {
+    icon: "grafo-owl",
+    label: t("grafo.mode.explore"),
+    description: t("grafo.mode.explore.desc"),
+  };
+}
+
+/// Riepilogo (icona ed etichetta) del modo attivo del grafo nel riquadro
+/// `paneId`, oppure `null` se il riquadro non ospita un grafo montato.
+export function graphModeSummary(paneId: string): ModeSummary | null {
+  const gp = graphPaneOf(paneId);
+  if (!gp) return null;
+  const meta = graphModeMeta(gp.state().mode);
+  return { icon: meta.icon, label: meta.label };
+}
+
 /// Le voci del menu delle modalità del riquadro `paneId`: vuoto se il
-/// riquadro non c'è o la sua superficie ha una modalità sola. Le scorciatoie
-/// sono quelle dei comandi disponibili adesso, che seguono il riquadro a
-/// fuoco: `openModeMenu` gli dà il fuoco prima di chiederle.
+/// riquadro non c'è o la sua superficie ha una modalità sola (e non è un
+/// grafo). Le scorciatoie sono quelle dei comandi disponibili adesso, che
+/// seguono il riquadro a fuoco: `openModeMenu` gli dà il fuoco prima di
+/// chiederle.
 export function modeMenuItems(paneId: string): MenuItem[] {
   const r = paneOf(paneId);
   const modes = r?.surface?.modes ?? [];
-  if (modes.length <= 1) return [];
+  if (modes.length <= 1) {
+    const gp = !r?.surface ? graphPaneOf(paneId) : null;
+    if (!gp) return [];
+    const activeMode = gp.state().mode;
+    return GRAPH_MODES.map((mode) => {
+      const meta = graphModeMeta(mode);
+      const current = activeMode === mode;
+      return {
+        label: meta.label,
+        description: meta.description,
+        icon: meta.icon,
+        choice: "radio" as const,
+        checked: current,
+        selected: current,
+        run: () => {
+          const live = graphPaneOf(paneId);
+          if (!live || !paneState(paneId)) return;
+          focusPane(paneId);
+          setGraphMode(mode, live);
+        },
+      };
+    });
+  }
   const active = selectedMode(r);
   const bindings = new Map(allCommands().map((entry) => [entry.id, entry.binding]));
   return orderedModes(modes).map((mode, index, ordered) => {

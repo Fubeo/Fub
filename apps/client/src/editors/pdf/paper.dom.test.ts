@@ -1,0 +1,73 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import type { PdfDoc, PdfTileHandle } from "./doc";
+import { pdfPaperNight, retoneAll, setPaperMode } from "./paper";
+import { mountPdfView } from "./view";
+
+function makeDoc(): PdfDoc {
+  return {
+    key: "paper.pdf",
+    state: "ready",
+    error: "",
+    pageCount: 2,
+    pages: [[595, 842], [595, 842]],
+    maxW: 595,
+    outline: async () => [],
+    text: async () => [],
+    tile(): PdfTileHandle {
+      return { promise: Promise.resolve(null), cancel: () => {} };
+    },
+    subscribe: () => () => {},
+    release: () => {},
+  };
+}
+
+afterEach(() => {
+  setPaperMode("sistema");
+  delete (window as unknown as { __fub?: { pdfHour?: number } }).__fub;
+  document.body.replaceChildren();
+});
+
+describe("editors/pdf/paper", () => {
+  it("sceglie carta scura, chiara e orario (20-7) e aggiorna data-paper e la finestrella dello zoom", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, {
+      title: "paper.pdf",
+      documentId: "Libri/paper.pdf",
+      doc: makeDoc(),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+
+    // Apre la finestrella dello zoom: paper.ts appende switch e scelte carta
+    view.state.els.zoomBtn.click();
+    const sysSwitch = host.querySelector<HTMLButtonElement>("[data-zsys]");
+    expect(sysSwitch).not.toBeNull();
+    expect(sysSwitch!.getAttribute("aria-checked")).toBe("true");
+
+    // Spegne 'Segue il tema' -> passa a 'orario'
+    sysSwitch!.click();
+    expect(sysSwitch!.getAttribute("aria-checked")).toBe("false");
+
+    // Finge ora 21 -> carta scura ('notte')
+    (window as unknown as { __fub?: { pdfHour?: number } }).__fub = { pdfHour: 21 };
+    retoneAll();
+    expect(pdfPaperNight()).toBe(true);
+    expect(view.state.els.root.dataset.paper).toBe("notte");
+
+    // Finge ora 11 -> carta chiara ('giorno')
+    (window as unknown as { __fub?: { pdfHour?: number } }).__fub = { pdfHour: 11 };
+    retoneAll();
+    expect(pdfPaperNight()).toBe(false);
+    expect(view.state.els.root.dataset.paper).toBe("giorno");
+
+    // Sempre scura
+    setPaperMode("scura");
+    expect(pdfPaperNight()).toBe(true);
+    expect(view.state.els.root.dataset.paper).toBe("notte");
+
+    view.destroy();
+  });
+});

@@ -6,7 +6,7 @@ import { LIVE_ZOOM_MIN, type CardContext, type CardMode, type CardRenderer, type
 import type { CanvasNode } from "./model";
 import { CITATIONS_SETTLE_MS } from "./card-head";
 import { pdfCardRenderer, type PdfCardPort } from "../core/cards/kinds/pdf";
-import type { PdfEngine } from "../media/pdf-view";
+import type { PdfEngine } from "../media/pdf-engine";
 import { canvasCoreReady } from "./wasm/core";
 import { canvasViewKey, createCanvasViewMemory } from "./view-state";
 import { setReducedMotionPreference } from "../../theme/reduced-motion";

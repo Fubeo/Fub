@@ -24,6 +24,13 @@ import { pannelliTab } from "./chrome/pannelli-tab";
 import { createResourcesPanel, type PannelloRisorse } from "../resources-panel";
 import type { Selezione, Sezioni, TavoleDocumento } from "../../completo/sezioni";
 import type { MotoreDelDisegno } from "../../motore/gesti";
+import { attachDrawPaper } from "./carta";
+import { createBarretta } from "./barretta";
+import { createDrawBanda } from "./chrome/banda";
+import { apriColoreDelDisegno } from "./chrome/colore-scheda";
+import { createToolOptionsRow } from "./chrome/fila-opzioni";
+import { createEmptySheetInvite } from "./foglio-vuoto";
+import { createMoveFeedback } from "./sposta-copia";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
 import type { Entered, Sheet } from "./types";
@@ -185,6 +192,12 @@ export function installStage(ctx: EditorContext): void {
     return { element, offered, open: placed(true), close: placed(false) };
   };
   const { has } = ctx;
+  const extraTail: HTMLElement[] = [];
+  if (folio === undefined && !ctx.compact) {
+    const banda = createDrawBanda(ctx, life);
+    ctx.drawBanda = banda;
+    extraTail.push(banda.element);
+  }
   chrome.place(host, {
     root,
     top: header,
@@ -208,7 +221,7 @@ export function installStage(ctx: EditorContext): void {
       { id: "history", title: () => t("draw.chrome.tab.history"), icon: "draw-history", pieces: [piece(historyPanel.element, () => has("history"), (open) => ctx.showHistory(open, false))] },
       { id: "accessibility", title: () => t("draw.chrome.tab.accessibility"), icon: "draw-access", pieces: [piece(accessPanel.element, () => has("accessibility"), (open) => ctx.showAccess(open, false))] },
     ],
-    tail: [suggestions.element, surfaceHint, live],
+    tail: [suggestions.element, ...extraTail, surfaceHint, live],
   });
 
   // Tab e Maiusc+Tab come VectorCraft. Il dock si nasconde con lo stile: `hidden` lo
@@ -268,6 +281,37 @@ export function installStage(ctx: EditorContext): void {
     ctx.syncDock();
     if (open && focus) resources.element.focus({ preventScroll: true });
   };
+
+  // Carta giorno/notte (T19), invito foglio vuoto (T14) e feedback spostamento (T5),
+  // solo per i disegni (non per il foglio annotazioni di un PDF).
+  if (folio === undefined) {
+    ctx.drawPaper = attachDrawPaper({
+      root,
+      source: options.paperSource ?? null,
+      lifetime: life,
+    });
+    if (!ctx.compact) {
+      const invite = createEmptySheetInvite(stage);
+      ctx.emptyInvite = invite;
+      life.add(() => invite.destroy());
+      ctx.openDrawColorSheet = (anchor) => {
+        apriColoreDelDisegno(ctx, anchor);
+      };
+      ctx.toolOptionsRow = createToolOptionsRow({
+        host: stage,
+        ctx,
+        onOpenColor: (anchor) => {
+          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(anchor);
+          else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
+        },
+        lifetime: life,
+      });
+      ctx.barretta = createBarretta(stage, ctx, life);
+    }
+    const feedback = createMoveFeedback(stage);
+    ctx.moveFeedback = feedback;
+    life.add(() => feedback.destroy());
+  }
 
   // La carta, la griglia, il painter, poi l'anteprima delle forme, poi lo
   // strato sopra: l'ordine in cui si vedono. La carta è bianca in ogni tema:

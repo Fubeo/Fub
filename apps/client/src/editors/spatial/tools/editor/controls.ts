@@ -134,6 +134,7 @@ export function installControls(ctx: EditorContext): void {
     arrangeBar.toggleAttribute("data-gesture", beside && (ctx.current !== null || ctx.pressed !== null || ctx.zooming));
     if (!beside) {
       arrangeBar.style.removeProperty("transform");
+      ctx.barretta?.sync(selectionBox(), viewArea());
       return;
     }
     const signature = [...arrangeButtons, opacityField].map((control) => (control.hidden || control.hasAttribute("data-more") ? "0" : "1")).join("");
@@ -142,6 +143,7 @@ export function installControls(ctx: EditorContext): void {
     }
     const spot = barSpot(selectionBox(), barSize, viewArea());
     arrangeBar.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+    ctx.barretta?.sync(selectionBox(), viewArea());
   }
   ctx.placeBar = placeBar;
 
@@ -501,6 +503,8 @@ export function installControls(ctx: EditorContext): void {
     syncLayers();
     ctx.toolbarFocus.sync(null);
     syncArrange();
+    ctx.drawBanda?.sync();
+    ctx.toolOptionsRow?.sync();
   };
 
   /// Porta la superficie alla scena del motore.
@@ -543,5 +547,15 @@ export function installControls(ctx: EditorContext): void {
     ctx.showGuides();
     syncTree();
     syncProperties();
+    ctx.emptyInvite?.sync({
+      model: ctx.engine.model,
+      editable: editable(),
+      healthy: ctx.engine.model !== null,
+      workspace: ctx.workspace,
+      engineActive: ctx.options.motore !== undefined,
+      compact: ctx.compact,
+    });
+    ctx.drawBanda?.sync();
+    ctx.toolOptionsRow?.sync();
   };
 }

@@ -41,6 +41,9 @@ export interface PanelReading {
   channels?: Partial<Record<PaintChannel, GradientView>>;
 }
 
+/// Il riempimento con cui nascono le forme del disegno nella cornice (Piano 8 T23).
+export type Riempimento = "vuoto" | "tinta" | "pieno";
+
 /// Il colore e lo spessore con cui disegna uno strumento.
 export interface DrawStyle {
   /// `#rrggbb`.

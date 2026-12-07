@@ -41,17 +41,6 @@ export const KIT: PartAnatomy = {
     // Il punto di riferimento: nove quadratini, `selected` è quello scelto (`aria-checked`).
     { name: "kit-reference-point", states: SELECTABLE, hooks: ["kit-reference-point", "kit-reference-point-cell"] },
     {
-      name: "kit-color",
-      states: [S("rest"), S("hover"), S("focused"), S("selected")],
-      layers: { selected: "segno" },
-      hooks: ["kit-color", "kit-color-group", "kit-color-group-title", "kit-color-swatches", "kit-color-swatch", "kit-color-chip", "kit-color-check", "kit-color-area", "kit-color-hue", "kit-color-alpha", "kit-color-thumb", "kit-color-code", "kit-color-format", "kit-color-input", "kit-color-dropper", "none", "mixed", "selected"],
-    },
-    {
-      name: "kit-color-well",
-      states: [S("rest"), S("hover"), S("focused")],
-      hooks: ["kit-color-well", "kit-color-well-button", "large"],
-    },
-    {
       name: "kit-font",
       states: [S("rest"), S("hover"), S("focused")],
       hooks: ["kit-font", "kit-font-list", "kit-font-group", "kit-font-item", "kit-font-name", "kit-font-note", "kit-font-empty", "kit-font-button"],

@@ -1454,7 +1454,12 @@
       "ts": 2,
       "hash": "7",
       "size": 5,
-      "note": "Testo scartato"
+      "note": "Testo scartato",
+      "parent": 1,
+      "delta": {
+        "add": 12,
+        "del": 4
+      }
     }
   ],
   "DocumentMatch": [
@@ -2962,7 +2967,9 @@
     {
       "stroke": "#000000",
       "width": 4.0,
-      "fill": "#ffffff"
+      "fill": "#ffffff",
+      "fill_opacity": 0.14,
+      "stroke_opacity": 1.0
     }
   ],
   "DrawingFrame": [
@@ -3097,7 +3104,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3168,7 +3177,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3239,7 +3250,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3310,7 +3323,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,
@@ -3381,7 +3396,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": "Testo",
       "frame": null,
@@ -3456,7 +3473,9 @@
       "style": {
         "stroke": "#000000",
         "width": 4.0,
-        "fill": "#ffffff"
+        "fill": "#ffffff",
+        "fill_opacity": 0.14,
+        "stroke_opacity": 1.0
       },
       "text": null,
       "frame": null,

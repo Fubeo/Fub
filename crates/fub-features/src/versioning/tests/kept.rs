@@ -127,22 +127,21 @@ fn a_kept_text_is_never_deduplicated_nor_used_for_deduplication() {
     );
 
     host.advance(1_000);
-    store
+    let kept = store
         .keep(&id("a.md"), b"scartato", NOTE_TEXT, &mut host)
         .unwrap();
     host.advance(1_000);
     assert_eq!(
         store.snapshot(&id("a.md"), b"disco", &mut host).unwrap(),
         None,
-        "il disco non è cambiato: il testo conservato non conta"
+        "il disco non è cambiato: il testo conservato non sposta la testa"
     );
-    assert!(
-        store
-            .snapshot(&id("a.md"), b"scartato", &mut host)
-            .unwrap()
-            .is_some(),
-        "un disco uguale al testo conservato è comunque una fotografia nuova"
+    assert_eq!(
+        store.snapshot(&id("a.md"), b"scartato", &mut host).unwrap(),
+        None,
+        "ripristinare o riscrivere i byte del testo conservato sposta la testa lì senza duplicare"
     );
+    assert_eq!(store.head(&id("a.md")), Some(kept.ts));
 }
 
 /// **Mai potata**: né dalle fasce, né dall'orizzonte, né dall'intervallo. E
@@ -175,7 +174,9 @@ fn a_kept_text_is_never_pruned() {
 
     let listed = store.list(&id("a.md"));
     assert!(
-        listed.contains(&kept),
+        listed
+            .iter()
+            .any(|v| v.ts == kept.ts && v.hash == kept.hash && v.note == kept.note),
         "il testo conservato resta: {listed:?}"
     );
     assert_eq!(store.read(&id("a.md"), kept.ts, &host).unwrap(), "scartato");

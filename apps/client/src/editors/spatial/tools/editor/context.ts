@@ -66,4 +66,6 @@ export interface EditorContext extends
   readonly initial: SceneEngine;
   readonly owner: Lifetime;
   readonly options: DrawEditorOptions;
+  readonly compact?: boolean;
+  readonly showNavigator?: (open: boolean) => void;
 }

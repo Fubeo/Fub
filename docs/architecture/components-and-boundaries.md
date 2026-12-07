@@ -136,6 +136,7 @@ indipendenti.
 | foglio | `crates/fub-format-xlsx/src/`, `apps/client/src/editors/grid/` |
 | lavagna e base | `crates/fub-canvas-core/src/`, `crates/fub-format-canvas/src/`, `crates/fub-format-base/src/` |
 | disegni | `crates/fub-scene/src/`, `crates/fub-format-svg/src/`, `crates/fub-features/src/draw.rs`, `crates/fub-features/src/draw/` |
+| PDF | `crates/fub-format-pdf/src/` (adattatore nativo nell'host; dipende da `fub-abi`, `fub-motori` e PdfCraft senza rete/GPU/JS; mai da `fub-app`), `crates/fub-pdf-wasm/src/` (modulo WASM per il worker della vista; mai da `fub-host` o Tauri), `apps/client/src/editors/pdf/` |
 | feature | `crates/fub-features/src/` |
 | codice di terzi vendorizzato | `vendor/` (provenienza in `UPSTREAM.md`) |
 | runtime WASM | `crates/fub-wasm-host/src/` |

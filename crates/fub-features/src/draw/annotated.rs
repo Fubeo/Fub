@@ -790,6 +790,7 @@ impl Pages {
                     body: note.body.clone(),
                     name: note.id.clone(),
                     icon: !note.drawn,
+                    color: note.color,
                 }),
                 None => self.hidden += 1,
             }

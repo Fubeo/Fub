@@ -57,9 +57,12 @@
 //! `ViewInterests` che il provider dichiara, e che un giorno può cambiare idea
 //! senza che nessuno tocchi la shell.
 
+use std::collections::BTreeMap;
+
 use fub_abi::command::{CommandEffect, CommandOutcome, CommandScope, CommandSpec, InvokeMode};
 use fub_abi::error::PluginError;
-use fub_abi::event::EventMask;
+use fub_abi::event::{EventKind, EventMask};
+use fub_abi::model::DocId;
 use fub_abi::query::QueryExpr;
 use fub_abi::session::ContextMask;
 use fub_abi::text::{StringCatalog, Text};
@@ -74,6 +77,8 @@ use serde_json::json;
 pub const GRAPH_ID: &str = "fub.graph";
 /// Id della `ViewSpec`: è ciò con cui la shell chiede questa view al kernel.
 pub const GRAPH_VIEW: &str = "graph";
+/// Id della `ViewSpec` del grafo locale nella barra destra.
+pub const GRAPH_LOCAL_VIEW: &str = "graph.local";
 
 /// Il comando che apre il grafo nel riquadro col fuoco.
 ///
@@ -92,6 +97,8 @@ const GRAPH_OPEN_KEY: &str = "Mod-Shift-g";
 /// devono essere riconoscibili come **la stessa estensione**, quindi il nome è
 /// quello del componente e non un'invenzione locale.
 pub const GRAPH_NS: &str = "fub:graph";
+/// Il namespace con cui il grafo locale arriva alla shell dentro [`UiKind::Custom`].
+pub const GRAPH_LOCAL_NS: &str = "fub:graph-local";
 
 /// L'azione «apri questa nota»; il documento sta nel payload sotto [`DOC`].
 const OPEN: &str = "open";
@@ -138,6 +145,7 @@ const SHOW_MISSING: &str = "show_missing";
 /// shell li disegna e li apre in un altro modo.
 const TAGS: &str = "tags";
 const MISSING: &str = "missing";
+const ASSETS: &str = "assets";
 /// Nel payload del click, il tag da cercare al posto di una nota da aprire.
 const TAG: &str = "tag";
 /// Il gruppo da cui colorare: `"folder"` o `"tag"` (default cartella).
@@ -146,6 +154,8 @@ const GROUP_BY: &str = "group_by";
 const GROUP_FOLDER: &str = "folder";
 /// Raggruppa per primo tag (forma canonica; senza tag = gruppo vuoto).
 const GROUP_TAG: &str = "tag";
+/// Nessun raggruppamento.
+const GROUP_NONE: &str = "none";
 /// La chiave di stato di vista sotto cui il seme resta scritto.
 const SEED_STATE: &str = "seed";
 /// La profondità resta scritta qui.
@@ -198,6 +208,12 @@ const FALLBACK: &str = "fallback";
 /// Titolo e descrizione di [`GRAPH_OPEN`].
 const OPEN_TITLE: &str = "graph.open.title";
 const OPEN_DESC: &str = "graph.open.desc";
+/// Stringhe della vista locale (`graph.local`).
+const LOCAL_TITLE: &str = "graph.local.title";
+const LOCAL_FALLBACK: &str = "graph.local.fallback";
+const LOCAL_NO_DOC: &str = "graph.local.no_doc";
+
+mod local;
 
 /// Le stringhe del grafo. Vedi
 /// [`backlinks::catalog`](crate::backlinks::catalog) per il perché stia nel
@@ -211,12 +227,24 @@ pub fn catalog() -> Vec<StringCatalog> {
                 "Questa finestra non sa ancora disegnare il grafo.",
             )
             .with(OPEN_TITLE, "Mostra il grafo")
-            .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault."),
+            .with(OPEN_DESC, "Apre il grafo dei collegamenti del vault.")
+            .with(LOCAL_TITLE, "Grafo locale")
+            .with(
+                LOCAL_FALLBACK,
+                "Questa finestra non sa ancora disegnare il grafo locale.",
+            )
+            .with(LOCAL_NO_DOC, "Nessuna nota aperta."),
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Graph")
             .with(FALLBACK, "This window cannot draw the graph yet.")
             .with(OPEN_TITLE, "Show the graph")
-            .with(OPEN_DESC, "Opens the graph of the vault links."),
+            .with(OPEN_DESC, "Opens the graph of the vault links.")
+            .with(LOCAL_TITLE, "Local graph")
+            .with(
+                LOCAL_FALLBACK,
+                "This window cannot draw the local graph yet.",
+            )
+            .with(LOCAL_NO_DOC, "No note open."),
     ]
 }
 
@@ -229,7 +257,13 @@ pub fn catalog() -> Vec<StringCatalog> {
 pub struct GraphView;
 
 impl ViewProvider for GraphView {
-    fn interests(&self, _instance: &ViewInstance) -> ViewInterests {
+    fn interests(&self, instance: &ViewInstance) -> ViewInterests {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return ViewInterests {
+                refresh: EventMask::of([EventKind::IndexUpdated, EventKind::BatchEnded]),
+                follows: ContextMask::document(),
+            };
+        }
         ViewInterests {
             // Vuota apposta: vedi la nota in testa al modulo. Il grafo si
             // rilegge quando lo si apre.
@@ -257,23 +291,37 @@ impl ViewProvider for GraphView {
             // view principale con un'icona, e `order` non ha nessuno con cui
             // ordinarsi.
             ViewSpec::new(GRAPH_VIEW, Text::key(VIEW_TITLE), ViewSurface::Main).with_icon("graph"),
+            // Senza `open_by_default()`: la posizione la sceglie la disposizione
+            // del margine (scheda `n3` di `piano/cornice-margine`).
+            ViewSpec::new(
+                GRAPH_LOCAL_VIEW,
+                Text::key(LOCAL_TITLE),
+                ViewSurface::RightSidebar,
+            )
+            .with_icon("graph"),
         ]
     }
 
     fn render_view(
         &self,
-        _instance: &ViewInstance,
+        instance: &ViewInstance,
         host: &dyn ReadApi,
     ) -> Result<UiNode, PluginError> {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return local::local_tree(host);
+        }
         tree(host)
     }
 
     fn on_action(
         &mut self,
-        _instance: &ViewInstance,
+        instance: &ViewInstance,
         action: UiAction,
         host: &mut dyn HostApi,
     ) -> Result<ViewUpdate, PluginError> {
+        if instance.view == GRAPH_LOCAL_VIEW {
+            return local::local_action(action, host);
+        }
         match action.action.0.as_str() {
             // Il click su un nodo. `Navigate` e non un intento nuovo: è
             // letteralmente ciò che fa il backlink, e il grafo è un elenco di
@@ -307,39 +355,27 @@ impl ViewProvider for GraphView {
                 host.set_view_state(SEED_STATE, value)?;
                 Ok(ViewUpdate::Replace { root: tree(host)? })
             }
-            // La profondità: 1..=3, il resto legge come il default (1). Un
-            // numero che non è un numero non è un errore: è una riga scritta a
-            // mano, e il pannello non smette di funzionare per quello.
             DEPTH_ACTION => {
-                let depth = action.payload.get(DEPTH).and_then(|v| v.as_u64());
-                let value = match depth {
-                    Some(2) => Some(serde_json::Value::from(2)),
-                    Some(3) => Some(serde_json::Value::from(3)),
-                    Some(_) => None,
-                    None => return Ok(ViewUpdate::None),
-                };
-                host.set_view_state(DEPTH_STATE, value)?;
-                Ok(ViewUpdate::Replace { root: tree(host)? })
+                if save_depth(host, &action.payload)? {
+                    Ok(ViewUpdate::Replace { root: tree(host)? })
+                } else {
+                    Ok(ViewUpdate::None)
+                }
             }
-            // Il verso: `outbound`/`inbound`/`both`, il resto è `None` (nessun
-            // ridisegno, nessun errore: come il modo dei tag).
             DIRECTION_ACTION => {
-                let direction = action.payload.get(DIRECTION).and_then(|v| v.as_str());
-                let value = match direction {
-                    Some("inbound") => Some(serde_json::Value::from("inbound")),
-                    Some("both") => Some(serde_json::Value::from("both")),
-                    Some("outbound") => None,
-                    _ => return Ok(ViewUpdate::None),
-                };
-                host.set_view_state(DIRECTION_STATE, value)?;
-                Ok(ViewUpdate::Replace { root: tree(host)? })
+                if save_direction(host, &action.payload)? {
+                    Ok(ViewUpdate::Replace { root: tree(host)? })
+                } else {
+                    Ok(ViewUpdate::None)
+                }
             }
-            // Il raggruppamento: `folder` o `tag`, il resto è `None`.
+            // Il raggruppamento: `folder`, `tag`, `query` o `none`.
             GROUP_ACTION => {
                 let group = action.payload.get(GROUP_BY).and_then(|v| v.as_str());
                 let value = match group {
                     Some(GROUP_TAG) => Some(serde_json::Value::from(GROUP_TAG)),
                     Some(GROUP_QUERY) => Some(serde_json::Value::from(GROUP_QUERY)),
+                    Some(GROUP_NONE) => Some(serde_json::Value::from(GROUP_NONE)),
                     Some(GROUP_FOLDER) => None,
                     _ => return Ok(ViewUpdate::None),
                 };
@@ -470,7 +506,9 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
         None => (nodes, edges, false),
     };
     // I gruppi sono delle note: un tag o una nota che non c'è non ha cartella.
-    let groups = if group_by == GROUP_QUERY {
+    let groups = if group_by == GROUP_NONE {
+        BTreeMap::new()
+    } else if group_by == GROUP_QUERY {
         groups_by_query(host, &nodes, &group_queries)?
     } else {
         groups_for(host, &nodes, &group_by)?
@@ -534,6 +572,22 @@ fn tree(host: &dyn ReadApi) -> Result<UiNode, PluginError> {
     }
     if !missing.is_empty() {
         payload[MISSING] = json!(missing);
+    }
+    if filter.show_attachments {
+        let tag_set: std::collections::BTreeSet<&str> = tags.iter().map(String::as_str).collect();
+        let miss_set: std::collections::BTreeSet<&str> =
+            missing.iter().map(String::as_str).collect();
+        let assets: Vec<&String> = nodes
+            .iter()
+            .filter(|n| {
+                !tag_set.contains(n.as_str())
+                    && !miss_set.contains(n.as_str())
+                    && host.format_of(&DocId::new(n.as_str())).is_none()
+            })
+            .collect();
+        if !assets.is_empty() {
+            payload[ASSETS] = json!(assets);
+        }
     }
     payload[FILTER] = filter.to_json();
     if let Some(text) = query {
@@ -643,14 +697,43 @@ fn filter_of(host: &dyn ReadApi) -> Result<GraphFilter, PluginError> {
     Ok(filter)
 }
 
-/// Il raggruppamento: `"tag"` o `"folder"` (default). Come sopra: ciò che non
-/// si capisce è il default.
+pub(super) fn save_depth(
+    host: &mut dyn HostApi,
+    payload: &serde_json::Value,
+) -> Result<bool, PluginError> {
+    let depth = payload.get(DEPTH).and_then(|v| v.as_u64());
+    let value = match depth {
+        Some(2) => Some(serde_json::Value::from(2)),
+        Some(3) => Some(serde_json::Value::from(3)),
+        Some(_) => None,
+        None => return Ok(false),
+    };
+    host.set_view_state(DEPTH_STATE, value)?;
+    Ok(true)
+}
+
+pub(super) fn save_direction(
+    host: &mut dyn HostApi,
+    payload: &serde_json::Value,
+) -> Result<bool, PluginError> {
+    let direction = payload.get(DIRECTION).and_then(|v| v.as_str());
+    let value = match direction {
+        Some("outbound") => Some(serde_json::Value::from("outbound")),
+        Some("inbound") => Some(serde_json::Value::from("inbound")),
+        Some("both") => None,
+        _ => return Ok(false),
+    };
+    host.set_view_state(DIRECTION_STATE, value)?;
+    Ok(true)
+}
+
+/// Il raggruppamento: `"tag"`, `"query"`, `"none"` o `"folder"` (default).
 fn group_of(host: &dyn ReadApi) -> Result<String, PluginError> {
     let group = host
         .view_state(GROUP_STATE)?
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_else(|| GROUP_FOLDER.to_string());
-    if group == GROUP_TAG || group == GROUP_QUERY {
+    if group == GROUP_TAG || group == GROUP_QUERY || group == GROUP_NONE {
         Ok(group)
     } else {
         Ok(GROUP_FOLDER.to_string())
@@ -1267,372 +1350,4 @@ fn edge_values(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use fub_abi::traits::{ViewStateRead, ViewStateWrite};
-    use fub_sdk::testing::MemoryHost;
-
-    /// Il nodo custom dell'albero, con il suo payload.
-    fn custom(tree: &UiNode) -> (&str, &serde_json::Value) {
-        let UiKind::Custom { ns, payload, .. } = &tree.kind else {
-            panic!("the graph is a custom node")
-        };
-        (ns, payload)
-    }
-
-    fn names(payload: &serde_json::Value, key: &str) -> Vec<String> {
-        payload[key]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| v.to_string())
-            .collect()
-    }
-
-    /// Il contratto con la shell: lo `ns` che riconosce e le due chiavi che
-    /// legge. Se questo test cambia, cambia `apps/client/src/panels/graph.ts`.
-    #[test]
-    fn the_graph_is_a_custom_node_with_nodes_and_edges() {
-        let host = MemoryHost::new()
-            .with_document("a.md", "[[b]]")
-            .with_document("b.md", "")
-            .with_edge("a.md", "b.md");
-        let tree = GraphView
-            .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
-            .unwrap();
-        let (ns, payload) = custom(&tree);
-        assert_eq!(ns, GRAPH_NS);
-        assert_eq!(names(payload, NODES), [r#""a.md""#, r#""b.md""#]);
-        assert_eq!(
-            payload[EDGES].as_array().unwrap(),
-            &[json!({ FROM: "a.md", TO: "b.md" })]
-        );
-    }
-
-    /// **Deduplicati**: due link fra le stesse due note sono una riga sola. È
-    /// la regola che prima stava nella shell, e che passando di qua smette di
-    /// essere una cosa che ogni chi-disegna deve rifarsi.
-    #[test]
-    fn two_links_between_the_same_notes_are_one_edge() {
-        let host = MemoryHost::new()
-            .with_document("a.md", "[[b]] and again [[b]]")
-            .with_document("b.md", "")
-            .with_edge("a.md", "b.md")
-            .with_edge("a.md", "b.md");
-        let tree = GraphView
-            .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
-            .unwrap();
-        let (_, payload) = custom(&tree);
-        assert_eq!(payload[EDGES].as_array().unwrap().len(), 1);
-    }
-
-    /// Il ripiego c'è **sempre**, non solo a grafo vuoto: è ciò che vede una
-    /// shell che non conosce `fub:graph`, e una shell che non lo conosce non lo
-    /// conosce nemmeno quando il vault è pieno.
-    #[test]
-    fn the_fallback_says_what_is_missing() {
-        let host = MemoryHost::new().with_document("a.md", "");
-        let tree = GraphView
-            .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
-            .unwrap();
-        let UiKind::Custom { fallback, .. } = &tree.kind else {
-            panic!("custom")
-        };
-        assert!(matches!(&fallback[0].kind, UiKind::EmptyState { .. }));
-    }
-
-    /// «Aggiorna» rilegge il vault: la maschera resta vuota, il gesto no.
-    #[test]
-    fn refresh_rereads_the_vault() {
-        let mut host = MemoryHost::new().with_document("a.md", "");
-        let update = GraphView
-            .on_action(
-                &ViewInstance::only(GRAPH_VIEW),
-                UiAction::new(REFRESH_ACTION),
-                &mut host,
-            )
-            .unwrap();
-        let ViewUpdate::Replace { root } = update else {
-            panic!("replace");
-        };
-        let (_, payload) = custom(&root);
-        assert_eq!(names(payload, NODES), [r#""a.md""#]);
-    }
-
-    /// Cliccare un nodo naviga, e non con un intento nuovo.
-    #[test]
-    fn clicking_a_node_navigates() {
-        let mut host = MemoryHost::new();
-        let update = GraphView
-            .on_action(
-                &ViewInstance::only(GRAPH_VIEW),
-                UiAction::new(OPEN).with_payload(json!({ DOC: "note.md" })),
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(
-            update,
-            ViewUpdate::Navigate {
-                doc_id: "note.md".into()
-            }
-        );
-    }
-
-    /// Un'azione senza documento non fa niente invece di sbagliare: un payload
-    /// storto arriva da chi disegna, e chi disegna può essere una shell che non
-    /// è questa.
-    #[test]
-    fn an_open_without_a_document_does_nothing() {
-        let mut host = MemoryHost::new();
-        let update = GraphView
-            .on_action(
-                &ViewInstance::only(GRAPH_VIEW),
-                UiAction::new(OPEN),
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(update, ViewUpdate::None);
-    }
-
-    /// Il gesto che apre il grafo è del grafo: un comando con la sua
-    /// scorciatoia, che chiede alla shell di aprire la view e non tocca niente.
-    #[test]
-    fn the_open_command_asks_the_shell_for_the_view() {
-        let specs = GraphCommands.commands();
-        assert_eq!(specs.len(), 1);
-        assert_eq!(specs[0].id, GRAPH_OPEN);
-        assert_eq!(specs[0].keybinding.as_deref(), Some(GRAPH_OPEN_KEY));
-        let mut host = MemoryHost::new();
-        let outcome = GraphCommands
-            .invoke(
-                GRAPH_OPEN,
-                serde_json::Value::Null,
-                InvokeMode::Apply,
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(
-            outcome.effect,
-            CommandEffect::OpenView {
-                view: GRAPH_VIEW.to_string(),
-                params: serde_json::Value::Null,
-            }
-        );
-        let dry = GraphCommands
-            .invoke(
-                GRAPH_OPEN,
-                serde_json::Value::Null,
-                InvokeMode::DryRun,
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(dry.effect, CommandEffect::Done);
-        assert!(matches!(
-            GraphCommands.invoke(
-                "graph.other",
-                serde_json::Value::Null,
-                InvokeMode::Apply,
-                &mut host
-            ),
-            Err(PluginError::UnknownCommand(_))
-        ));
-    }
-
-    /// La superficie che nessuno aveva mai dichiarato.
-    #[test]
-    fn it_declares_the_main_surface() {
-        let spec = &GraphView.views()[0];
-        assert_eq!(spec.surface, ViewSurface::Main);
-        assert_eq!(spec.id, GRAPH_VIEW);
-    }
-
-    /// La maschera vuota è una **dichiarazione**, non un default caduto lì: un
-    /// grafo che si ridisegna fa saltare i nodi sotto il mouse.
-    #[test]
-    fn the_graph_does_not_redraw_on_its_own() {
-        let interests = GraphView.interests(&ViewInstance::only(GRAPH_VIEW));
-        assert_eq!(interests.refresh, EventMask::of([]));
-        assert_eq!(interests.follows, ContextMask::default());
-    }
-
-    /// Il payload resta quello che la shell sa leggere: `nodes`/`edges` ci
-    /// sono sempre, e le chiavi nuove sono opzionali — una shell vecchia che
-    /// legge solo le due disegna lo stesso grafo globale.
-    #[test]
-    fn the_payload_stays_backward_compatible() {
-        let host = MemoryHost::new()
-            .with_document("a.md", "[[b]]")
-            .with_document("b.md", "")
-            .with_edge("a.md", "b.md");
-        let tree = GraphView
-            .render_view(&ViewInstance::only(GRAPH_VIEW), &host)
-            .unwrap();
-        let (_, payload) = custom(&tree);
-        assert_eq!(names(payload, NODES), [r#""a.md""#, r#""b.md""#]);
-        assert_eq!(
-            payload[EDGES].as_array().unwrap(),
-            &[json!({ FROM: "a.md", TO: "b.md" })]
-        );
-        assert!(payload.get(GROUPS).is_some(), "groups sempre presenti");
-        assert!(payload.get(FILTER).is_some(), "filter sempre presente");
-        assert!(payload.get(LOCAL).is_none(), "local solo col seme");
-    }
-
-    /// Senza orfani i nodi isolati spariscono, con gli orfani restano: è un
-    /// filtro di disegno, non una seconda topologia.
-    #[test]
-    fn hiding_orphans_keeps_only_linked_nodes() {
-        let nodes = vec![
-            "a.md".to_string(),
-            "b.md".to_string(),
-            "solo.md".to_string(),
-        ];
-        let edges = vec![json!({ FROM: "a.md", TO: "b.md" })];
-        let hidden = GraphFilter {
-            show_orphans: false,
-            show_attachments: true,
-            show_tags: false,
-            show_missing: false,
-        };
-        let (nodes, edges) = apply_filter(&MemoryHost::new(), nodes, edges, &hidden);
-        assert_eq!(nodes, vec!["a.md".to_string(), "b.md".to_string()]);
-        assert_eq!(edges.len(), 1);
-    }
-
-    /// Senza allegati spariscono i non-documenti e i loro archi; con gli
-    /// allegati l'estremo di un arco entra fra i nodi anche se la lista dei
-    /// documenti (il grafo globale) non lo portava. Il documento lo dice il
-    /// registro dei formati: `foto.png` non ne ha uno, `a.md` sì.
-    #[test]
-    fn the_attachments_filter_shows_and_hides_the_attachment() {
-        let host = MemoryHost::new();
-        let nodes = || vec!["a.md".to_string()];
-        let edges = || vec![json!({ FROM: "a.md", TO: "foto.png" })];
-        let hidden = GraphFilter {
-            show_orphans: true,
-            show_attachments: false,
-            show_tags: false,
-            show_missing: false,
-        };
-        let (shown_nodes, shown_edges) = apply_filter(&host, nodes(), edges(), &hidden);
-        assert_eq!(shown_nodes, ["a.md"]);
-        assert!(shown_edges.is_empty());
-        let shown = GraphFilter {
-            show_orphans: true,
-            show_attachments: true,
-            show_tags: false,
-            show_missing: false,
-        };
-        let (shown_nodes, shown_edges) = apply_filter(&host, nodes(), edges(), &shown);
-        assert_eq!(shown_nodes, ["a.md", "foto.png"]);
-        assert_eq!(shown_edges, edges());
-    }
-
-    /// Profondità oltre il massimo e versi illeggibili leggono come i default:
-    /// una riga scritta a mano non spegne il pannello.
-    #[test]
-    fn garbage_local_state_reads_as_defaults() {
-        let mut host = MemoryHost::new().with_instance("uno");
-        host.set_view_state(DEPTH_STATE, Some(serde_json::json!(99)))
-            .unwrap();
-        host.set_view_state(DIRECTION_STATE, Some(serde_json::json!("diagonale")))
-            .unwrap();
-        let selection = LocalSelection::of(&host).unwrap();
-        assert!(selection.seed.is_none());
-        assert_eq!(selection.depth, 1);
-        assert!(matches!(selection.direction, LinkDirection::Both));
-    }
-
-    /// Senza una scelta salvata il grafo locale segue i due versi; la scelta
-    /// salvata resta quella.
-    #[test]
-    fn local_direction_defaults_to_both() {
-        let host = MemoryHost::new().with_instance("uno");
-        assert!(matches!(
-            LocalSelection::of(&host).unwrap().direction,
-            LinkDirection::Both
-        ));
-        for (saved, expected) in [
-            ("outbound", LinkDirection::Outbound),
-            ("inbound", LinkDirection::Inbound),
-            ("both", LinkDirection::Both),
-        ] {
-            let mut host = MemoryHost::new().with_instance("uno");
-            host.set_view_state(DIRECTION_STATE, Some(serde_json::json!(saved)))
-                .unwrap();
-            assert_eq!(
-                std::mem::discriminant(&LocalSelection::of(&host).unwrap().direction),
-                std::mem::discriminant(&expected),
-                "{saved}"
-            );
-        }
-    }
-
-    /// Il click su un nodo tag cerca il tag, e un nome con spazi va fra
-    /// virgolette: la barra lo legge come un tag solo.
-    #[test]
-    fn clicking_a_tag_node_searches_the_tag() {
-        let mut host = MemoryHost::new().with_instance("uno");
-        let update = GraphView
-            .on_action(
-                &ViewInstance::only(GRAPH_VIEW),
-                UiAction::new(OPEN).with_payload(json!({ TAG: "progetto/fub" })),
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(
-            update,
-            ViewUpdate::RunSearch {
-                query: "tag:progetto/fub".into()
-            }
-        );
-        assert_eq!(tag_query("due parole"), "tag:\"due parole\"");
-        let empty = GraphView
-            .on_action(
-                &ViewInstance::only(GRAPH_VIEW),
-                UiAction::new(OPEN).with_payload(json!({ TAG: " " })),
-                &mut host,
-            )
-            .unwrap();
-        assert_eq!(empty, ViewUpdate::None);
-    }
-
-    /// I filtri nuovi si commutano come gli altri, e tornati ai default la
-    /// riga di stato sparisce.
-    #[test]
-    fn tags_and_missing_toggle_and_fall_back_to_defaults() {
-        let mut host = MemoryHost::new().with_instance("uno");
-        let toggle = |host: &mut MemoryHost, key: &str| {
-            GraphView
-                .on_action(
-                    &ViewInstance::only(GRAPH_VIEW),
-                    UiAction::new(FILTER_ACTION).with_payload(json!({ FILTER_KEY: key })),
-                    host,
-                )
-                .unwrap();
-        };
-        toggle(&mut host, SHOW_TAGS);
-        toggle(&mut host, SHOW_MISSING);
-        let filter = filter_of(&host).unwrap();
-        assert!(filter.show_tags && filter.show_missing);
-        toggle(&mut host, SHOW_TAGS);
-        toggle(&mut host, SHOW_MISSING);
-        assert!(filter_of(&host).unwrap().is_default());
-        assert_eq!(host.view_state(FILTER_STATE).unwrap(), None);
-    }
-
-    /// I gruppi per cartella sono puri path: la radice è il gruppo vuoto, una
-    /// sottocartella il suo path. Nessuna interrogazione per nodo.
-    #[test]
-    fn groups_by_folder_are_parent_paths() {
-        let host = MemoryHost::new();
-        let groups = groups_for(
-            &host,
-            &["a.md".to_string(), "sub/b.md".to_string()],
-            GROUP_FOLDER,
-        )
-        .unwrap();
-        assert_eq!(groups["a.md"], "");
-        assert_eq!(groups["sub/b.md"], "sub");
-    }
-}
+mod tests;

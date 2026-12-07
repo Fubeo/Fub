@@ -35,14 +35,11 @@ export {
   PDFJS_VERSION,
   makePdfJsLoader,
   type PdfJsModule,
-  mountPdfView,
-  pdfIdWithoutFragment,
-  pdfPageFromFragment,
   type PdfEngine,
   type PdfEngineLoader,
   type PdfSearchHit,
-  type PdfView,
-} from "./pdf-view";
+} from "./pdf-engine";
+export { pdfIdWithoutFragment, pdfPageFromFragment } from "./pdf-ids";
 export {
   createAudioRecorder,
   finalizeRecording,
