@@ -89,6 +89,7 @@ use fub_features::{VersionRef, WordDelta};
 use fub_kernel::{TrashEntry, MAIN_PANE};
 use serde_json::{json, Value};
 
+#[path = "ts_mirror/drawing.rs"]
 mod drawing;
 use drawing::drawing_samples;
 
