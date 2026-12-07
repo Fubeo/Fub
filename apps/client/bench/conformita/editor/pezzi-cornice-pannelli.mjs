@@ -8,8 +8,7 @@ export const PEZZI_CORNICE_PANNELLI = [
   // `mappa-cornice-finestra.mjs` (T7) e `mappa-cornice-stato.mjs` (T11).
 
   // ── la barra di formato (T11) ───────────────────────────────────────────
-  // Aggiunti dal controllo del 2026-11-21; dal margine nuovo (2026-12) le
-  // schede sono `#mtabs .mtab` in tutti e due.
+  // Aggiunti dal controllo del 2026-11-21.
   {
     id: "barra.superficie",
     vista: "barra-formato",
@@ -62,27 +61,10 @@ export const PEZZI_CORNICE_PANNELLI = [
     app: "#right-pane",
     proprieta: ["width", "padding", "background-color"],
   },
-  {
-    id: "ispettore.schede",
-    vista: "ispettore",
-    prototipo: "#mtabs",
-    app: "#mtabs",
-    proprieta: [...BASE, "height"],
-  },
-  {
-    id: "ispettore.scheda-scelta",
-    vista: "ispettore",
-    prototipo: '#mtabs .mtab[aria-selected="true"]',
-    app: '#mtabs .mtab[aria-selected="true"]',
-    proprieta: [...BASE, "height"],
-  },
-  {
-    id: "ispettore.scheda",
-    vista: "ispettore",
-    prototipo: '#mtabs .mtab[aria-selected="false"]',
-    app: '#mtabs .mtab[aria-selected="false"]',
-    proprieta: [...BASE, "height"],
-  },
+  // Le schede dell'ispettore (`ispettore.schede`, `.scheda-scelta`,
+  // `.scheda`) non si confrontano più con questo prototipo: il margine nuovo
+  // (2026-12) è quello del simulatore, con le schede `#mtabs .mtab`, e il
+  // prototipo dell'editor ha ancora le vecchie `.itabs`.
 
   // ── la Sorgente (T5) ────────────────────────────────────────────────────
   // Aggiunta dal controllo del 2026-11-21: il carattere del file.
