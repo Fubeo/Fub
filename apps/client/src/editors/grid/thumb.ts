@@ -150,9 +150,13 @@ function buildThumbDom(doc: Document, win: GridBytesWindow): HTMLElement {
         const cell = cellMap.get(`${r}:${c}`);
         const style = cell ? win.styles[cell.style] : undefined;
         const align =
-          style?.horizontal === "right" || style?.horizontal === "center" || style?.horizontal === "left"
-            ? style.horizontal
-            : naturalAlign(cell);
+          style?.horizontal === "end"
+            ? "right"
+            : style?.horizontal === "center"
+              ? "center"
+              : style?.horizontal === "start"
+                ? "left"
+                : naturalAlign(cell);
         td.style.textAlign = align;
         if (style?.bold || isTableHeaderCell(win.tables, r, c)) {
           td.style.fontWeight = "600";
@@ -180,7 +184,7 @@ export async function gridThumb(
   try {
     if (signal?.aborted) return null;
 
-    let opened: { surface: string; session: Awaited<ReturnType<typeof openReadOnlyGrid>> extends infer O ? NonNullable<O>["session"] : never } | null;
+    let opened: Awaited<ReturnType<typeof openReadOnlyGrid>>;
     try {
       opened = await openReadOnlyGrid(port, path);
     } catch {
@@ -202,6 +206,7 @@ export async function gridThumb(
         row_count: THUMB_ROWS,
         column_start: 0,
         column_count: THUMB_COLS,
+        known_media: [],
       });
       validateBytesWindow(win, session);
       if (signal?.aborted) return null;

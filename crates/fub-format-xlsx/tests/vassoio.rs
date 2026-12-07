@@ -56,7 +56,10 @@ fn parse_catalogo() -> HashMap<&'static str, &'static str> {
         .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
         .map(|line| {
             let cols: Vec<&str> = line.split('\t').collect();
-            assert!(cols.len() >= 2, "riga catalogo-servito.tsv malformata: {line:?}");
+            assert!(
+                cols.len() >= 2,
+                "riga catalogo-servito.tsv malformata: {line:?}"
+            );
             (cols[0], cols[1])
         })
         .collect()
@@ -91,15 +94,25 @@ fn sample_workbook() -> Vec<u8> {
 fn ogni_voce_del_vassoio_corrisponde_al_catalogo_servito() {
     let catalogo = parse_catalogo();
     let rows = parse_vassoio();
-    assert!(rows.len() >= 90, "attese tutte le voci del vassoio e del menu");
+    assert!(
+        rows.len() >= 90,
+        "attese tutte le voci del vassoio e del menu"
+    );
 
     for row in &rows {
         if row.comando == "-" {
-            assert_eq!(row.modifica, "no", "voce senza comando {} deve avere modifica=no", row.voce);
+            assert_eq!(
+                row.modifica, "no",
+                "voce senza comando {} deve avere modifica=no",
+                row.voce
+            );
             continue;
         }
         let kind = catalogo.get(row.comando).unwrap_or_else(|| {
-            panic!("voce «{}» nomina comando sconosciuto «{}»", row.voce, row.comando)
+            panic!(
+                "voce «{}» nomina comando sconosciuto «{}»",
+                row.voce, row.comando
+            )
         });
         let expected_mod = if *kind == "modifica" { "sì" } else { "no" };
         assert_eq!(
@@ -160,7 +173,11 @@ fn ogni_comando_che_modifica_regge_il_giro_di_salvataggio_e_preserva_il_resto() 
                     &mut provider,
                     &session.instance,
                     &rev,
-                    command("insert.table", r#"{"header":true,"style":"TableStyleMedium2"}"#, "A1:C4"),
+                    command(
+                        "insert.table",
+                        r#"{"header":true,"style":"TableStyleMedium2"}"#,
+                        "A1:C4",
+                    ),
                 )
                 .unwrap();
                 rev = prep.commit.revision;
@@ -229,8 +246,12 @@ fn ogni_comando_che_modifica_regge_il_giro_di_salvataggio_e_preserva_il_resto() 
             "formulas.autoSum" => "B5",
             "insert.checkbox" => "D4",
             "fub.pasteFrom" => "D2:E3",
-            "insert.table" | "home.formatAsTable" | "data.sortAscending" | "data.sortDescending"
-            | "data.filter" | "data.removeDuplicates" => "A1:C4",
+            "insert.table"
+            | "home.formatAsTable"
+            | "data.sortAscending"
+            | "data.sortDescending"
+            | "data.filter"
+            | "data.removeDuplicates" => "A1:C4",
             _ => "B2",
         };
 
@@ -240,24 +261,32 @@ fn ogni_comando_che_modifica_regge_il_giro_di_salvataggio_e_preserva_il_resto() 
             &rev,
             command(row.comando, row.parametri, area),
         )
-        .unwrap_or_else(|err| {
-            panic!("voce «{}» ({}) fallita: {err:?}", row.voce, row.comando)
-        });
+        .unwrap_or_else(|err| panic!("voce «{}» ({}) fallita: {err:?}", row.voce, row.comando));
         let saved = provider
             .bytes_to_write(&session.instance, outcome.commit.revision.clone())
             .unwrap_or_else(|err| {
-                panic!("bytes_to_write fallita per «{}» ({}): {err:?}", row.voce, row.comando)
+                panic!(
+                    "bytes_to_write fallita per «{}» ({}): {err:?}",
+                    row.voce, row.comando
+                )
             });
 
         // Una seconda scrittura senza nuovi comandi produce byte identici.
         let saved_again = provider
             .bytes_to_write(&session.instance, outcome.commit.revision.clone())
             .unwrap();
-        assert_eq!(saved, saved_again, "seconda scrittura diversa per {}", row.comando);
+        assert_eq!(
+            saved, saved_again,
+            "seconda scrittura diversa per {}",
+            row.comando
+        );
 
         // La cartella salvata si riapre e preserva la parte sconosciuta byte per byte.
         let reopened = fub_format_xlsx::read(&saved).unwrap_or_else(|err| {
-            panic!("riapertura fallita per «{}» ({}): {err:?}", row.voce, row.comando)
+            panic!(
+                "riapertura fallita per «{}» ({}): {err:?}",
+                row.voce, row.comando
+            )
         });
         assert_eq!(
             part(&saved, CUSTOM_PART_PATH).as_bytes(),
@@ -289,7 +318,11 @@ fn il_pennello_copia_solo_i_formati_e_conserva_i_valori() {
         &mut provider,
         &session.instance,
         &rev,
-        command("fub.pasteFrom", r#"{"source":"B2","what":"formats"}"#, "D2:E3"),
+        command(
+            "fub.pasteFrom",
+            r#"{"source":"B2","what":"formats"}"#,
+            "D2:E3",
+        ),
     )
     .unwrap();
     let saved = provider

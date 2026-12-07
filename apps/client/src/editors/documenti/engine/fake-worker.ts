@@ -1,6 +1,7 @@
 // Worker finto in memoria per prove e banco del motore documenti (Piano 7 T17).
 // Rispetta lo stesso protocollo tipato del worker vero con un documento a 2 pagine.
 
+import { openLifetime } from "../../../ui/lifetime";
 import type {
   DocFontNeed,
   DocWorkerEnvelope,
@@ -32,14 +33,17 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
   let nextDocId = 1;
   let dead = false;
   const delayMs = opts?.delayMs ?? 0;
+  const life = openLifetime();
 
   const emitReply = (reply: DocWorkerReply) => {
     const deliver = () => {
       if (dead) return;
       for (const fn of [...msgHandlers]) fn(reply);
     };
-    if (delayMs > 0) setTimeout(deliver, delayMs);
-    else queueMicrotask(deliver);
+    if (delayMs > 0) {
+      const timer = setTimeout(deliver, delayMs);
+      life.add(() => clearTimeout(timer));
+    } else queueMicrotask(deliver);
   };
 
   const handle = (req: DocWorkerRequest): DocWorkerResult | { error: { code: "unknown_command" | "closed" | "invalid_doc"; message: string } } => {
@@ -140,6 +144,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
     },
     terminate() {
       dead = true;
+      life.close();
       docs.clear();
       msgHandlers.clear();
       errHandlers.clear();
@@ -148,6 +153,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
     loadedFonts: () => [...fonts],
     simulateCrash(message = "wasm unreachable") {
       dead = true;
+      life.close();
       const err = new Error(message);
       for (const fn of [...errHandlers]) fn(err);
     },

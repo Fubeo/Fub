@@ -4,9 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fub_abi::{
-    GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError,
-};
+use fub_abi::{GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError};
 use gridcraft_core::{col_to_letters, letters_to_col, CellRef, Value};
 use gridcraft_engine::{cmd::data::filter_values, display::cell_text};
 use serde_json::{json, Value as Json};
@@ -152,8 +150,7 @@ impl Instance {
                 for row in data_start..=data_end {
                     let c = CellRef::new(row, col);
                     let v = sheet.value(c);
-                    let is_blank =
-                        v.is_empty() || matches!(v, Value::Text(ref t) if t.is_empty());
+                    let is_blank = v.is_empty() || matches!(v, Value::Text(ref t) if t.is_empty());
                     if is_blank {
                         blank_count += 1;
                     } else {
@@ -187,7 +184,8 @@ impl Instance {
 
             if blank_count > 0 && blanks_json.is_none() {
                 let off = col.saturating_sub(af.range.start.col);
-                let blanks_shown = match af.criteria.iter().find(|(o, _)| *o == off).map(|(_, c)| c) {
+                let blanks_shown = match af.criteria.iter().find(|(o, _)| *o == off).map(|(_, c)| c)
+                {
                     Some(gridcraft_model::FilterCriterion::Values { blanks, .. }) => *blanks,
                     _ => true,
                 };

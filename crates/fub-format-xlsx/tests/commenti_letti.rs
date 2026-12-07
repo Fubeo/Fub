@@ -7,16 +7,15 @@ use fub_abi::{GridBytesProvider, GridJournal, Revision};
 use fub_format_xlsx::grid::XlsxGridProvider;
 use serde_json::{json, Value as Json};
 
-fn read_comments(
-    provider: &mut XlsxGridProvider,
-    instance: &str,
-    rev: &Revision,
-) -> Vec<Json> {
-    let out = give(provider, instance, rev, command("fub.comments", "{}", "A1"))
-        .expect("fub.comments");
+fn read_comments(provider: &mut XlsxGridProvider, instance: &str, rev: &Revision) -> Vec<Json> {
+    let out =
+        give(provider, instance, rev, command("fub.comments", "{}", "A1")).expect("fub.comments");
     let parsed: Json =
         serde_json::from_str(out.result.as_deref().expect("result json")).expect("valid json");
-    parsed["comments"].as_array().expect("comments array").clone()
+    parsed["comments"]
+        .as_array()
+        .expect("comments array")
+        .clone()
 }
 
 #[test]

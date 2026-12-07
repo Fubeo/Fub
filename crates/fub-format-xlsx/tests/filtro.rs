@@ -18,8 +18,13 @@ fn read_filter(
         Some(col) => json!({ "column": col }).to_string(),
         None => "{}".to_string(),
     };
-    let out = give(provider, instance, rev, command("fub.filterState", &params, "A1"))
-        .expect("fub.filterState");
+    let out = give(
+        provider,
+        instance,
+        rev,
+        command("fub.filterState", &params, "A1"),
+    )
+    .expect("fub.filterState");
     serde_json::from_str(out.result.as_deref().expect("result json")).expect("valid json")
 }
 
@@ -88,10 +93,18 @@ fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
     assert_eq!(base["rows"], json!({ "shown": 9, "total": 9 }));
 
     // Colonna B: testi ripetuti + una cella vuota, numeric = false.
-    let col_b = read_filter(&mut provider, &session.instance, &session.revision, Some("B"));
+    let col_b = read_filter(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        Some("B"),
+    );
     assert_eq!(col_b["column"]["header"], "Citta");
     assert_eq!(col_b["column"]["numeric"], false);
-    assert_eq!(col_b["column"]["blanks"], json!({ "shown": true, "count": 1 }));
+    assert_eq!(
+        col_b["column"]["blanks"],
+        json!({ "shown": true, "count": 1 })
+    );
     let vals_b = col_b["column"]["values"].as_array().expect("values array");
     assert_eq!(vals_b.len(), 3);
     assert!(vals_b.contains(&json!({ "text": "Roma", "shown": true, "count": 3 })));
@@ -99,7 +112,12 @@ fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
     assert!(vals_b.contains(&json!({ "text": "Torino", "shown": true, "count": 2 })));
 
     // Colonna C: solo numeri -> numeric = true, nessun blanks.
-    let col_c = read_filter(&mut provider, &session.instance, &session.revision, Some("C"));
+    let col_c = read_filter(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        Some("C"),
+    );
     assert_eq!(col_c["column"]["header"], "Importo");
     assert_eq!(col_c["column"]["numeric"], true);
     assert!(col_c["column"].get("blanks").is_none());
@@ -136,7 +154,10 @@ fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
     let state2 = read_filter(&mut reopened, &s2.instance, &s2.revision, Some("B"));
     assert_eq!(state2["active"], json!(["B"]));
     assert_eq!(state2["rows"], json!({ "shown": 3, "total": 9 }));
-    assert_eq!(state2["column"]["blanks"], json!({ "shown": false, "count": 1 }));
+    assert_eq!(
+        state2["column"]["blanks"],
+        json!({ "shown": false, "count": 1 })
+    );
     let vals2 = state2["column"]["values"].as_array().expect("values2");
     assert!(vals2.contains(&json!({ "text": "Roma", "shown": true, "count": 3 })));
     assert!(vals2.contains(&json!({ "text": "Milano", "shown": false, "count": 3 })));

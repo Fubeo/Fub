@@ -96,8 +96,6 @@ mod connector_tokens;
 /// Il canale di controllo: la CLI e l'host nativo del clipper chiedono all'app
 /// che tiene aperto il vault, invece di trovarlo occupato.
 pub mod control;
-/// Il contratto del pacchetto dei documenti scambiato tra host e worker (Piano 7 T3).
-pub mod document_package;
 /// I file delle app Craft: il bundle `fub.craft`, che risponde l'anteprima di
 /// un file con la sua cache.
 #[cfg(feature = "craft")]
@@ -106,6 +104,8 @@ pub mod craft;
 pub mod craft_render;
 mod custody;
 mod doc_names;
+/// Il contratto del pacchetto dei documenti scambiato tra host e worker (Piano 7 T3).
+pub mod document_package;
 /// I disegni aperti nel motore del disegno e le sei porte lato host (K5).
 mod drawing;
 mod engines;

@@ -13,8 +13,13 @@ fn read_tabs(
     instance: &str,
     rev: &Revision,
 ) -> Vec<(String, Option<String>)> {
-    let out = give(provider, instance, rev, command("fub.sheetTabs", "{}", "A1"))
-        .expect("fub.sheetTabs");
+    let out = give(
+        provider,
+        instance,
+        rev,
+        command("fub.sheetTabs", "{}", "A1"),
+    )
+    .expect("fub.sheetTabs");
     let parsed: Json =
         serde_json::from_str(out.result.as_deref().expect("result json")).expect("valid json");
     parsed["sheets"]
@@ -122,9 +127,6 @@ fn sheet_tabs_legge_i_colori_senza_entrare_in_modalita_comandi() {
     let (mut reopened2, session3) = open(&cleared, &GridJournal::default());
     assert_eq!(
         read_tabs(&mut reopened2, &session3.instance, &session3.revision),
-        vec![
-            ("s1".to_string(), None),
-            ("s2".to_string(), None),
-        ]
+        vec![("s1".to_string(), None), ("s2".to_string(), None),]
     );
 }

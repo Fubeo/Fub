@@ -120,7 +120,7 @@ describe("editors/grid/thumb (Piano 7 T45)", () => {
     const port = {
       host,
       source: vi.fn(async (p: string) =>
-        p === "missing.xlsx" ? null : { format: "xlsx", journal: "", base: new Uint8Array([1]) },
+        p === "missing.xlsx" ? null : { format: "xlsx", journal: "", base: "AQ==" },
       ),
     };
 
