@@ -129,6 +129,7 @@ async function openForm(): Promise<HTMLDetailsElement | null> {
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
   await vi.waitFor(() => expect(document.querySelector('[data-setting-key="draw.snap"]')).not.toBeNull());
   return document.querySelector<HTMLDetailsElement>('details[data-details-key="drawing-engine"]');
 }
@@ -187,6 +188,7 @@ describe("la sezione Motore del disegno", () => {
       </section>`;
     mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+    document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
     await vi.waitFor(() =>
       expect(document.querySelector('details[data-details-key="drawing-engine"]')).not.toBeNull(),
     );

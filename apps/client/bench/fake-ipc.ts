@@ -74,7 +74,8 @@ import {
 } from "./craft-fixture";
 import { rawSceneCraft, rawScenePreview, rawSceneResources } from "./raw-fixture";
 import { BASE_DOC, baseFixture } from "./base-fixture";
-import { calendarTree } from "./calendar-fixture";
+import { createCalendarBenchScene } from "./calendar-scene";
+const CALENDAR_BENCH = createCalendarBenchScene();
 import { CRAFT_BUNDLE_NS, CRAFT_PREVIEW_COMMAND, type CraftPreview } from "../src/host/craft";
 import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
@@ -1096,7 +1097,7 @@ function treeOf(view: string): UiNode | undefined {
     return { ...tree, children: tree.children.map((child) => (child.node === "tree" ? child : inShellLanguage(child))) };
   }
   // La view del calendario esiste solo nelle scene che la chiedono (`calendario=1`, `ispettore=pieno`).
-  if (view === "calendar") return calendarTree();
+  if (view === "calendar") return CALENDAR_BENCH.render();
   const tree = TREES[view];
   return tree && inShellLanguage(tree);
 }
@@ -1431,6 +1432,7 @@ export const api: typeof host.module.api = {
   // sagoma della voce scelta scorrere.
   viewAction: async (view, instance, params, action, payload, fields) => {
     if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload) };
+    if (view === "calendar") return CALENDAR_BENCH.act(action, payload);
     const live = view === "trash" ? await liveTrashAction(action, payload) : undefined;
     if (live) return live;
     // Il cestino della scenografia sa chiedere, e solo chiedere: il sì non

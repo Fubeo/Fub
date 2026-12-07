@@ -265,6 +265,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   fisico in `code`: la tastiera dell'app rilegge dal tasto fisico Tab, Invio
   ed Esc (`namedKey` in `ui/commands.ts`), e Ctrl+Maiusc+Tab arriva al suo
   comando.
+- **Comandi nei campi e nelle modali.** Un comando può dichiarare `inFields: true`
+  (attivo nei campi, salvo su Mac senza ⌘/Ctrl dove Opzione compone caratteri) o
+  `inModals: true` (attivo sulle modali); gli altri cedono (`ui/keyboard.ts`).
+- **Salta a ciò che vedi (`Alt+J`).** `shell.jump` mostra etichette sui controlli
+  visibili (`shells/scrittoio/jump/jump.ts`); su Mac nei campi resta a Opzione.
 - **Fuoco dopo un'apertura.** Quando `openDocument` finisce, il fuoco va
   all'editor del documento aperto, ma solo se nel frattempo nessuno l'ha
   portato altrove: se sta ancora dov'era al gesto, da nessuna parte o in un
@@ -297,12 +302,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `kit/ime.test.ts` (con guardia statica sui sorgenti), `panels/explorer.dom.test.ts`,
   `panels/quick-switcher.dom.test.ts`, `ui/palette.dom.test.ts`, `kit/field.test.ts`
   e le prove con `WEBKIT_COMPOSING` (`kit/testing.ts`).
-- **Scorciatoie dietro una finestra modale.** Con una finestra modale aperta
-  (una superficie che intrappola il fuoco e si dichiara `aria-modal`: le
-  Impostazioni, un dialogo, la palette, un menu con la ricerca) le
-  scorciatoie globali tacciono: Ctrl+N non crea una nota e Ctrl+W non chiude
-  la scheda dietro la finestra (`modalOpen` in `ui/a11y.ts`, applicata da
-  `ui/keyboard.ts`). Escape e i tasti propri della finestra restano suoi.
+- **Scorciatoie dietro una finestra modale.** Con una modale aperta (`aria-modal`:
+  un dialogo, la palette, un menu con ricerca, e le Impostazioni sul telefono) le
+  scorciatoie globali tacciono: Ctrl+N e Ctrl+W non agiscono sotto la modale
+  (`modalOpen` in `ui/a11y.ts`, `ui/keyboard.ts`). Su desktop le Impostazioni sono
+  una linguetta (`data-surface="tab"`), quindi Ctrl+N resta attivo. Escape resta alla modale.
 - **Tasti col fuoco fuori dal foglio.** Una regola sola, nell'unico `keydown`
   della shell, dopo i gestori locali e i comandi (`ui/off-sheet-keys.ts`,
   applicata da `ui/keyboard.ts`). Una lettera, un Backspace o un Canc premuti

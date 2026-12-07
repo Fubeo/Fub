@@ -21,7 +21,17 @@ import { IT_FINESTRA } from "./catalog-it-finestra";
 import { IT_TELEFONO } from "./catalog-it-telefono";
 import { IT_LAVAGNA } from "./catalog-it-lavagna";
 import { IT_MENU } from "./catalog-it-menu";
+import { IT_IMPOSTAZIONI } from "./catalog-it-impostazioni";
+import { IT_IMPOSTAZIONI_CAMPI } from "./catalog-it-impostazioni-campi";
+import { IT_IMPOSTAZIONI_PAGINE } from "./catalog-it-impostazioni-pagine";
+import { IT_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-it-impostazioni-anteprima";
+import { IT_IMPOSTAZIONI_TEMI } from "./catalog-it-impostazioni-temi";
+import { IT_SCORCIATOIE } from "./catalog-it-scorciatoie";
 import { IT_TIPI } from "./catalog-it-tipi";
+import { IT_CALENDARIO } from "./catalog-it-calendario";
+import { IT_MARGINE } from "./catalog-it-margine";
+import { IT_LEGATO } from "./catalog-it-legato";
+import { IT_SCRIVANIA } from "./catalog-it-scrivania";
 
 /// Il catalogo italiano. È anche la **forma** del catalogo: le altre lingue
 /// devono avere le sue chiavi, tutte, o non compilano.
@@ -32,7 +42,17 @@ export const IT = {
   ...IT_TELEFONO,
   ...IT_LAVAGNA,
   ...IT_MENU,
+  ...IT_IMPOSTAZIONI,
+  ...IT_IMPOSTAZIONI_CAMPI,
+  ...IT_IMPOSTAZIONI_PAGINE,
+  ...IT_IMPOSTAZIONI_ANTEPRIMA,
+  ...IT_IMPOSTAZIONI_TEMI,
+  ...IT_SCORCIATOIE,
   ...IT_TIPI,
+  ...IT_CALENDARIO,
+  ...IT_MARGINE,
+  ...IT_LEGATO,
+  ...IT_SCRIVANIA,
 } as const;
 
 /// Una chiave del catalogo della shell.

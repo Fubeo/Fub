@@ -660,7 +660,7 @@ export const CHOREOGRAPHIES = [
       });
       await press(page, '#file-list li[data-path="Guida/Sintassi di Fub.md"] > .tree-row');
       await page.waitForFunction(() => document.querySelector('.tab[aria-selected="true"] .tab-name')?.textContent?.includes("Sintassi di Fub") ?? false);
-      await press(page, "#right-pane .inspector-tab >> nth=0");
+      await press(page, "#right-pane :is(.inspector-tab, .mtab:not(.mmore)) >> nth=0");
       await page.waitForFunction(() => document.querySelectorAll("#right-pane .ui-tree-label").length > 4);
       await page.waitForSelector("#right-pane .ui-tree-label");
       await press(page, OUTLINE(1));

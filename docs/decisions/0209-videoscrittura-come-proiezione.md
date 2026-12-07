@@ -4,7 +4,7 @@
 - **Data:** 2026-10-18
 - **Ambito:** contratto
 - **Sostituisce:** —
-- **Sostituita da:** in parte [0252](0252-documenti-con-wordcraft-nel-worker.md) (l'editor)
+- **Sostituita da:** in parte [0255](0255-documenti-con-wordcraft-nel-worker.md) (l'editor)
 
 ## Contesto
 

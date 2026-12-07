@@ -1,4 +1,4 @@
-# 0252 — I documenti di testo girano su WordCraft nel worker
+# 0255 — I documenti di testo girano su WordCraft nel worker
 
 - **Stato:** accettata
 - **Data:** 2026-12-06

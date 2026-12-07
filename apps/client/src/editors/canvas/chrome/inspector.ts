@@ -772,7 +772,7 @@ function mountCards(host: HTMLElement, port: CardsPort): { readonly handle: Moun
   }
   filter.append(search, kind);
 
-  const heading = doc.createElement("h3");
+  const heading = doc.createElement("h2");
   heading.className = "canvas-inspector-heading";
   heading.id = identifier("canvas-inspector-order");
   const list = doc.createElement("div");
@@ -1069,7 +1069,7 @@ function mountSources(host: HTMLElement, port: SourcesViewPort): { readonly hand
   box.dataset.part = "sources";
   const empty = doc.createElement("p");
   empty.className = "canvas-sources-empty";
-  const heading = doc.createElement("h3");
+  const heading = doc.createElement("h2");
   heading.className = "canvas-inspector-heading";
   heading.id = identifier("canvas-inspector-sources");
   const note = doc.createElement("p");

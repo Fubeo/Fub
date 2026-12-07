@@ -401,6 +401,7 @@ export default defineConfig({
           // pagina del motore: senza la regola finivano nel chunk condiviso
           // della shell, oltre la soglia.
           if (/\/src\/panels\/((settings[^/]*|components-page|about|vault-rename)\.ts|settings-motore\.generated\.json)$/.test(id)) return "settings-panel";
+          if (/\/src\/shells\/scrittoio\/preferences\/(anteprima|scene)\//.test(id)) return "settings-panel";
           // I campi dei moduli del kit (`kit/form.ts` con il campo di testo, il
           // campo numerico e le quantità che legge): li usano le impostazioni
           // del motore, le finestre dei disegni e i dialoghi. Nel chunk
@@ -641,6 +642,11 @@ export default defineConfig({
           // il budget. Chiuso verso il basso: importa soltanto moduli che
           // stanno nei loro chunk (`shell-shared`, `transfer-notes`, `host`,
           // `state`, `strings`, `notify`, `a11y`).
+          // Il margine destro, il calendario, la Scrivania e il kit del
+          // sollevamento (`ui/margin/`, `ui/calendar.ts`, `ui/desk-board.ts`,
+          // `ui/lift.ts`): cambiano con la cornice del margine e da soli tengono
+          // il chunk condiviso della shell (`search`) sotto il budget.
+          if (/\/src\/ui\/(lift|calendar|desk-board|margin\/[a-z-]+)\.ts$/.test(id)) return "margin-desk";
           if (/\/src\/panels\/activity\.ts$/.test(id)) return "activity";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi

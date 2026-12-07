@@ -169,12 +169,10 @@ pub(super) fn daily(
         .map(str::to_string)
         .unwrap_or_else(|| daily_template(host));
     let extension = crate::formats::new_note_extension(host)?;
-    let name = daily_name(
-        &daily_format(host),
-        &date,
-        host.user_locale().language_base(),
-    );
-    let path = format!("{folder}/{name}.{extension}");
+    let fmt = daily_format(host);
+    let lang = host.user_locale().language_base().to_string();
+    let name = daily_name(&fmt, &date, &lang);
+    let path = daily_path(&folder, &fmt, &date, &lang, &extension);
     if check_name(&path, Naming::New).is_err() {
         return Err(PluginError::BadArgs(Text::message(
             E_BAD_DAILY_FORMAT,
