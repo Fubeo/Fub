@@ -603,6 +603,9 @@ export const CHOREOGRAPHIES = [
     // Una scheda, non una finestra: Esc non la chiude (nel simulatore Esc
     // svuota la ricerca o annulla un campo), la chiude la sua crocetta.
     undo: (page) => press(page, "#settings-close"),
+    // Come ogni scheda nuova, nel simulatore come qui, entra senza corsa: le
+    // regole valgono lo stesso (nessun residuo, stato d'arrivo e ritorno).
+    still: true,
     returned: has("#settings-panel[hidden]"),
     exit: true,
   },

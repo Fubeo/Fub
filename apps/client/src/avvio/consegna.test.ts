@@ -287,8 +287,15 @@ describe("il passaggio", () => {
     expect(strato()).toBeNull();
     expect(motore.plays.find((corsa) => corsa.el.classList.contains("avvio-marchio"))?.state).toBe("canceled");
     expect(motore.plays.filter((corsa) => corsa.el.id === "topbar")[0]?.state).toBe("running");
+    // Chi si è misurato a scala 0,98 si rimisura una volta, a cascata finita.
+    const rimisure = vi.fn();
+    window.addEventListener("resize", rimisure);
+    await giro();
+    expect(rimisure).not.toHaveBeenCalled();
     motore.advance(3000);
     await fatto;
+    window.removeEventListener("resize", rimisure);
+    expect(rimisure).toHaveBeenCalledTimes(1);
     nienteStrato();
     expect(activeMotions()).toBe(0);
     expect(motore.plays.every((corsa) => corsa.state !== "running")).toBe(true);
@@ -340,8 +347,13 @@ describe("il passaggio", () => {
     expect(motore.plays).toHaveLength(1);
     expect(motore.plays[0]!.timing.duration).toBe(90);
     expect(motore.plays[0]!.keyframes.every((fotogramma) => !("transform" in fotogramma))).toBe(true);
+    // Senza scala niente da rimisurare.
+    const rimisure = vi.fn();
+    window.addEventListener("resize", rimisure);
     motore.advance(100);
     await fatto;
+    window.removeEventListener("resize", rimisure);
+    expect(rimisure).not.toHaveBeenCalled();
     nienteStrato();
   });
 
