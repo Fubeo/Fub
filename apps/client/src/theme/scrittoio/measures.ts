@@ -19,21 +19,24 @@ export const DEFAULT_COMPACTNESS = 0;
 
 /** `[token, passo 0, passo 4]`, in pixel al 100% di zoom. */
 export const CHROME_MEASURES: readonly (readonly [token: string, loose: number, tight: number])[] = [
-  ["titlebar-h", 40, 28],
-  ["chrome-btn", 28, 22],
-  ["win-ctrl-w", 46, 36],
-  ["rail-w", 44, 28],
+  ["titlebar-h", 30, 26],
+  ["chrome-btn", 24, 22],
+  ["win-ctrl-w", 24, 22],
+  ["rail-w", 40, 28],
   ["rail-icon", 18, 14],
-  ["rail-target", 32, 24],
+  ["rail-target", 28, 24],
   ["drawer-icon", 16, 14],
-  ["tree-indent", 16, 8],
+  ["tree-indent", 14, 8],
   ["drawer-pad", 12, 4],
-  ["drawer-head-h", 36, 28],
-  ["sidebar-w", 264, 216],
+  ["drawer-head-h", 44, 28],
+  ["sidebar-w", 248, 216],
   ["sidebar-min", 208, 176],
-  ["inspector-w", 264, 216],
+  ["inspector-w", 284, 216],
   ["inspector-min", 248, 216],
   ["status-h", 32, 24],
+  // Le misure di riferimento del telefono (D8: il telefono resta com'è).
+  ["mobile-top-ref", 40, 28],
+  ["mobile-rail-ref", 44, 28],
 ];
 
 export const CHROME_MEASURE_TOKENS: readonly string[] = CHROME_MEASURES.map(([token]) => token);

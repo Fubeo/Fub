@@ -87,3 +87,6 @@ export type { RovingToolbar, RovingToolbarOptions } from "./toolbar-keys";
 
 export { FLYOUT_HOLD_MS, createToolRail, toolTip } from "./tool-rail";
 export type { RailGroup, RailSlot, RailTool, ToolRail, ToolRailOptions, ToolRailText } from "./tool-rail";
+
+export { createSegm } from "./segm";
+export type { SegmChoice, SegmHandle, SegmOptions } from "./segm";

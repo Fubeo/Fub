@@ -852,7 +852,7 @@
    prototipo dello spazio comandi, `PLAN-ui/editor.html`).
 */
 .launcher-veil {
-  background: var(--scrim);
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
 }
 
 /* La superficie è un foglio: la carta della pagina, staccata da tutto ciò che
@@ -1083,6 +1083,13 @@
 .launcher-row-meta[data-mono] {
   font: 11.5px/1 var(--font-mono);
 }
+.launcher-row-meta[data-feedback] {
+  color: var(--accent-soft);
+  font-weight: var(--weight-bold);
+}
+.launcher-row-meta[data-failed] {
+  color: var(--danger);
+}
 /* Le parole trovate in un estratto sono una citazione: evidenziatore. */
 .launcher-row-meta mark {
   padding: 0 var(--space-1);
@@ -1247,14 +1254,24 @@
   white-space: nowrap;
 }
 
-/* Il piede, solo al telefono: i controlli di chi tocca, a destra. */
+/* Il piede: sul computer con `data-keys="show"` porta i tasti del contesto
+   (`PLAN-ui/src/overlays.css` 38–40); al telefono i controlli di chi tocca. */
 .launcher-foot {
-  gap: var(--space-4);
-  min-height: 32px;
-  padding: var(--space-3) var(--space-6);
-  box-shadow: inset 0 1px 0 var(--border);
+  min-height: 30px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: var(--text-sm);
+}
+.launcher-foot kbd {
+  padding: 2px 4px 1px;
+  margin: 0 1px;
+  border: none;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--text);
+  font: var(--weight-medium) 10.5px/1 var(--font-mono);
 }
 /* I controlli del lanciatore: «Crea la nota» sotto la frase che lo propone,
    «Azioni» e «Apri nel pannello» nel piede del telefono. Il bordo è loro e
@@ -1286,4 +1303,99 @@
   background: transparent;
   color: var(--muted);
   cursor: default;
+}
+
+/* --- i workspace salvati nel lanciatore (T17, PLAN-ui/src/ws.css) ----------- */
+.wsv-cur {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+  font: 600 10.5px/1 var(--font-ui);
+  letter-spacing: 0.01em;
+}
+.wsv-card {
+  margin: 2px 0 14px;
+}
+.wsv-map {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.wsv-p {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--sheet) padding-box;
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.wsv-p[data-on] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.wsv-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font: 500 10.5px/1.2 var(--font-ui);
+}
+.wsv-p[data-on] .wsv-h {
+  color: var(--text);
+}
+.wsv-f {
+  display: contents;
+}
+.wsv-n {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wsv-0 {
+  color: var(--muted);
+}
+.wsv-more {
+  flex: none;
+  color: var(--muted);
+  font: 500 9.5px/1 var(--font-mono);
+}
+.wsv-l {
+  display: block;
+  flex: none;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.wsv-l.s {
+  width: 62%;
+}
+.wsv-p[data-v="pdf"] .wsv-l {
+  margin-inline: 12%;
+}
+.wsv-p[data-v="xlsx"] .wsv-l {
+  width: auto;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 13px, transparent 13px 15px);
+}
+.wsv-p[data-v="svg"] .wsv-l {
+  display: none;
+}
+.wsv-p[data-v="svg"]::after {
+  content: "";
+  flex: 1;
+  min-height: 6px;
+  margin: 2px 22% 4px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
 }

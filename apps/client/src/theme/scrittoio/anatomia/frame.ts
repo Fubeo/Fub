@@ -8,7 +8,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "titlebar",
       states: REST,
-      hooks: ["titlebar", "titlebar-side", "titlebar-side--left", "titlebar-center", "titlebar--darwin", "window-controls"],
+      hooks: ["app", "titlebar", "titlebar-side", "titlebar-side--left", "titlebar-center", "titlebar--darwin", "window-controls"],
     },
     { name: "brand-mark", states: INTERACTIVE, hooks: ["brand-mark", "brand-glyph"] },
     {
@@ -32,11 +32,10 @@ export const FRAME: PartAnatomy = {
       hooks: ["vault-chip", "vault-chip-icon", "vault-chip-name", "vault-chip-none", "vault-chip-caret"],
     },
     {
-      name: "titlebar-button",
-      states: SELECTABLE,
-      hooks: ["frame-nav", "titlebar-btn", "titlebar-btn--icon", "titlebar-badge"],
+      name: "titlebar-nav-and-badge",
+      states: REST,
+      hooks: ["frame-nav", "titlebar-badge"],
     },
-    { name: "notices", states: [S("rest"), S("selected")], hooks: ["ha-novita", "in-corso"] },
     { name: "pill", states: INTERACTIVE, hooks: ["pill", "pill-icon", "pill-path", "pill-title", "titlebar-shortcut"] },
     { name: "window-control", states: INTERACTIVE, hooks: ["win-ctrl", "win-ctrl--close"] },
     { name: "app-menu", states: SELECTABLE, hooks: ["app-menu"] },
@@ -58,7 +57,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "rail",
       states: SELECTABLE,
-      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-btn-manage", "rail-sep", "rail-notch", "drop-before", "drop-after"],
+      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-btn-manage", "rail-sep", "rail-notch", "rail-glide", "drop-before", "drop-after"],
     },
     { name: "inspector-tabs", states: SELECTABLE, hooks: ["inspector-tabs", "inspector-tab", "inspector-tabs-sep", "inspector-more", "inspector-title", "inspector-follows"] },
     {

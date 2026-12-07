@@ -1,0 +1,252 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-posa` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-posa",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "posa.anteprima": {
+      "chiaro-1100": {
+        "prototipo": ".dz-prev",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 2px inset",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".dz-prev",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 2px inset",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".dz-prev",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 2px inset",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".dz-prev",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 2px inset",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "posa.cartellino": {
+      "chiaro-1100": {
+        "prototipo": ".dz-tag",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "30px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".dz-tag",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "30px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(30, 41, 35)",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".dz-tag",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "30px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".dz-tag",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "30px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(30, 41, 35)",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "600",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      }
+    },
+    "posa.azione": {
+      "chiaro-1100": {
+        "prototipo": ".dz-tag > em",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-style": "normal",
+          "color": "rgb(0, 110, 70)",
+          "margin-left": "2px",
+          "padding-left": "9px",
+          "box-shadow": "rgb(176, 187, 179) -1px 0px 0px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".dz-tag > em",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-style": "normal",
+          "color": "rgb(83, 196, 142)",
+          "margin-left": "2px",
+          "padding-left": "9px",
+          "box-shadow": "rgb(63, 75, 67) -1px 0px 0px 0px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".dz-tag > em",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-style": "normal",
+          "color": "rgb(0, 110, 70)",
+          "margin-left": "2px",
+          "padding-left": "9px",
+          "box-shadow": "rgb(176, 187, 179) -1px 0px 0px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".dz-tag > em",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-style": "normal",
+          "color": "rgb(83, 196, 142)",
+          "margin-left": "2px",
+          "padding-left": "9px",
+          "box-shadow": "rgb(63, 75, 67) -1px 0px 0px 0px"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
 2164 apps/client/bench/webview/run.mjs
-1547 apps/client/src/desktop-shell.ts
+1543 apps/client/src/desktop-shell.ts
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
@@ -22,7 +22,7 @@
 1600 apps/client/src/editors/spatial/tools/objects.ts
 1960 apps/client/src/editors/spatial/tools/properties.ts
 1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
-2254 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
+2252 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
 2067 apps/client/src/editors/text/profiles/markdown/live-cards.ts
 1924 apps/client/src/editors/text/profiles/markdown/livepreview.ts
 1850 apps/client/src/editors/text/profiles/markdown/math/editor.ts
@@ -32,10 +32,9 @@
 2443 apps/client/src/host/fake.ts
 2458 apps/client/src/host/mirror.test.ts
 1853 apps/client/src/kit/ribbon/ribbon.ts
-1629 apps/client/src/panels/document.test.ts
-1891 apps/client/src/panels/document.ts
+1640 apps/client/src/panels/document.test.ts
 1686 apps/client/src/panels/settings.ts
-2444 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
+2423 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2276 apps/client/src/state/document-session.ts
 1749 apps/client/src/tabella/frame/frame.ts
 1986 apps/client/src/theme/scrittoio/skin/draw.css
@@ -87,7 +86,7 @@
 1576 crates/fub-host/src/automation.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
-1627 crates/fub-host/src/settings/catalog.rs
+1577 crates/fub-host/src/settings/catalog.rs
 1549 crates/fub-host/src/support.rs
 1645 crates/fub-kernel/src/entries.rs
 1817 crates/fub-kernel/src/storage/rooted.rs

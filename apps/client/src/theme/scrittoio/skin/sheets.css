@@ -17,7 +17,10 @@
   box-shadow: var(--shadow-sheet, var(--shadow-1));
 }
 .pane.focus::before {
-  box-shadow: var(--shadow-sheet-focus, var(--shadow-2));
+  box-shadow: var(--shadow-sheet, var(--shadow-2));
+}
+.panes:not([data-n="1"]) .pane:not(.focus)::before {
+  box-shadow: var(--shadow-raise, var(--shadow-1));
 }
 /* Sotto la prima linguetta, quando è lei l'attiva, l'angolo del foglio è vivo:
    il fianco della linguetta scende dritto in quello del foglio. La toppa che
@@ -40,8 +43,10 @@
     outline-color: Highlight;
   }
 }
-/* Un riquadro senza linguette non è un foglio: resta scrivania. */
-.pane:has(> .pane-tabs[hidden])::before {
+/* Un riquadro senza linguette non è un foglio: resta scrivania (sul telefono e
+   nella finestra documento; sul computer la testata `.pane-head` tiene sempre
+   la carta sotto di sé). */
+.pane:not(:has(> .pane-head)):has(> .pane-tabs[hidden])::before {
   background: transparent;
   box-shadow: none;
 }
@@ -74,6 +79,51 @@
 .pane-divider:focus-visible,
 .pane-divider[data-dragging] {
   opacity: 1;
+}
+.pane-split.row > .pane-divider[data-snap] {
+  transform: scaleX(2);
+}
+.pane-split.col > .pane-divider[data-snap] {
+  transform: scaleY(2);
+}
+
+/* La barra di scorrimento sul bordo destro della carta (`frame.css` 155–160):
+   sottile a riposo, si ispessisce al passaggio o al trascinamento. */
+.pane > .pane-bar {
+  position: absolute;
+  right: 2px;
+  width: 10px;
+  z-index: 3;
+  opacity: 0.55;
+  cursor: default;
+  transition: opacity 200ms var(--ease);
+}
+.pane:hover > .pane-bar,
+.pane > .pane-bar[data-live],
+.pane > .pane-bar[data-drag] {
+  opacity: 1;
+}
+.pane-bar > i {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--border-strong);
+}
+.pane-bar:hover > i,
+.pane-bar[data-drag] > i {
+  width: 6px;
+  background: var(--muted);
+}
+[data-focus-mode] .pane > .pane-bar {
+  right: 4px;
+}
+[data-pane-bar-host] {
+  scrollbar-width: none;
+}
+[data-pane-bar-host]::-webkit-scrollbar {
+  display: none;
 }
 .pane-divider:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
@@ -1279,4 +1329,170 @@
 }
 :root[data-client-shell="mobile"] .cm-fub-note-card-cover {
   width: 88px;
+}
+
+/* ── Le pillole dei file aperti nella testata (T10, `PLAN-ui/src/tabs.css` 20–38) ── */
+.pane-head[data-pills] > .ph-l {
+  flex: 1 1 auto;
+}
+.pane-head[data-pills] .ph-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  margin-left: 3px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.ph-tabs .tab-entry {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  height: 20px;
+  max-width: 172px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 7%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.ph-tabs .tab-entry::before,
+.ph-tabs .tab-entry::after {
+  display: none;
+}
+.ph-tabs .tab-entry:hover {
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--text);
+}
+.pane .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]),
+.pane.focus .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]):not([data-lifted]) {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  box-shadow: none;
+  font-weight: 600;
+}
+.pane[data-focus] .ph-tabs .tab-entry:has(> .tab[aria-selected="true"]) {
+  color: var(--text);
+}
+.ph-tabs .tab-entry:active {
+  transform: scale(0.97);
+}
+.ph-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  border-radius: 10px;
+}
+.ph-tabs .tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ph-tabs .tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-tabs .tab-name > svg,
+.ph-tabs .tab-name > .tab-page-icon {
+  display: none;
+}
+.ph-tabs .tab-close,
+.ph-tabs .tab[aria-selected="true"] + .tab-close,
+.ph-tabs .tab-entry:focus-within > .tab-close {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  box-shadow: -7px 0 6px color-mix(in srgb, var(--text) 14%, color-mix(in srgb, var(--sheet) 64%, var(--bg)));
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-state) var(--ease);
+}
+.ph-tabs .tab-entry:hover > .tab-close,
+.ph-tabs .tab-close:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ph-tabs .tab-close:hover {
+  color: var(--text);
+}
+
+/* --- posa dei riquadri (T15, frame.css 239–250) ----------------------------- */
+.dz-prev {
+  position: absolute;
+  z-index: 8;
+  border-radius: 12px;
+  background: var(--sel);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  pointer-events: none;
+}
+.dz-prev[hidden] {
+  display: none;
+}
+.dz-prev[data-no] {
+  background: var(--overlay-hover);
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+}
+.dz-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 66;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  max-width: 520px;
+  padding: 0 11px 0 8px;
+  border-radius: 9px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: 600 12.5px/1 var(--font-ui);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dz-tag > span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dz-tag > em {
+  font-style: normal;
+  color: var(--accent);
+  margin-left: 2px;
+  padding-left: 9px;
+  box-shadow: -1px 0 0 var(--border-strong);
+}
+.dz-tag > em:empty {
+  display: none;
+}
+.dz-tag > em[data-no] {
+  color: var(--muted);
+  font-weight: 500;
+}
+.pane[data-held]::before {
+  opacity: 0.55;
+}
+[data-n="1"] .pane-head {
+  cursor: default;
 }

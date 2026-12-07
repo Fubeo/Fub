@@ -254,7 +254,7 @@ describe("apri un vault", () => {
     expect(editor.dataset.svgMode).toBe("live_preview");
     expect(editor.querySelector(".svg-preview")).not.toBeNull();
     expect(host.atGate("resourceOpen")).toHaveLength(0);
-    const modes = [...document.querySelectorAll<HTMLElement>(".pane.focus .pane-toolbar button[data-mode]")];
+    const modes = [...document.querySelectorAll<HTMLElement>(".pane.focus .pane-head button[data-mode]")];
     expect(modes.map((button) => button.textContent)).toEqual(["Sorgente", "Diviso", "Anteprima"]);
 
     // Il kernel rifiuta `write_document` su un file senza formato: la battuta
@@ -298,7 +298,7 @@ describe("apri un vault", () => {
     const stop = await mounted.startup;
     await settle();
     const modes = () =>
-      [...document.querySelectorAll<HTMLElement>(".pane.focus .pane-toolbar button[data-mode]")].map(
+      [...document.querySelectorAll<HTMLElement>(".pane.focus .pane-head button[data-mode]")].map(
         (button) => button.dataset.mode,
       );
 
@@ -326,7 +326,7 @@ describe("apri un vault", () => {
     await settle();
     expect(modes()).toEqual(["source", "live_preview", "reading"]);
     expect(
-      document.querySelector<HTMLElement>(".pane.focus .pane-toolbar button[aria-pressed='true']")
+      document.querySelector<HTMLElement>(".pane.focus .pane-head button[aria-pressed='true']")
         ?.dataset.mode,
     ).toBe("live_preview");
     stop();
@@ -923,9 +923,9 @@ describe("una sessione e le sue superfici", () => {
     });
   });
 
-  it("«Apri a lato» dal menu della riga apre la nota in un secondo riquadro", async () => {
+  it("«Apri accanto» dal menu della riga apre la nota in un secondo riquadro", async () => {
     await start(VAULT);
-    await contextMenu(row("Benvenuto"), "Apri a lato");
+    await contextMenu(row("Benvenuto"), "Apri accanto");
     await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
   });
 

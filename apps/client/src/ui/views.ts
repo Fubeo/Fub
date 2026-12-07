@@ -71,7 +71,33 @@ registerDeskRenderer();
 const viewsLeftEl = $("#views-left");
 const viewsRightEl = $("#views-right");
 const viewsBottomEl = $("#views-bottom");
-const viewsStatusEl = $("#views-status");
+let stagedStatusHost: HTMLElement | null = null;
+const viewsStatusHost = (): HTMLElement | null => {
+  const live =
+    document.getElementById("views-status") ??
+    document.querySelector<HTMLElement>("footer.pane-status .status-words");
+  if (live) {
+    if (stagedStatusHost && stagedStatusHost !== live) {
+      while (stagedStatusHost.firstChild) live.append(stagedStatusHost.firstChild);
+      stagedStatusHost = null;
+    }
+    return live;
+  }
+  if (!stagedStatusHost) {
+    stagedStatusHost = document.createElement("span");
+    stagedStatusHost.id = "views-status";
+    stagedStatusHost.className = "status-words";
+  }
+  return stagedStatusHost;
+};
+
+/// Adotta nella riga di stato del riquadro (T11) eventuali viste `status_bar`
+/// montate prima che `footer.pane-status` entrasse nel DOM.
+export function adoptViewsStatusHost(target: HTMLElement): void {
+  if (!stagedStatusHost || stagedStatusHost === target) return;
+  while (stagedStatusHost.firstChild) target.append(stagedStatusHost.firstChild);
+  stagedStatusHost = null;
+}
 const viewsRibbonEl = $("#views-ribbon");
 const viewsModalEl = $("#views-modal");
 const viewsSettingsEl = $("#views-settings");
@@ -390,7 +416,7 @@ function surfaceContainer(surface: ViewSurface): HTMLElement | null {
     case "bottom":
       return viewsBottomEl;
     case "status_bar":
-      return viewsStatusEl;
+      return viewsStatusHost();
     case "ribbon":
       return viewsRibbonEl;
     case "modal":
@@ -446,16 +472,17 @@ function clearMountedViews(): void {
   setPrimaryViews([]);
   setSidePanelViews([]);
   setContextMenuViews([]);
+  const statusHost = viewsStatusHost();
   for (const el of [
     viewsLeftEl,
     viewsRightEl,
     viewsBottomEl,
-    viewsStatusEl,
+    statusHost,
     viewsModalEl,
     viewsSettingsEl,
     viewsMenuExtraEl,
   ]) {
-    el.replaceChildren();
+    el?.replaceChildren();
   }
   // La rail non si svuota tutta: `#rail-shell` (le icone della shell) resta,
   // e si tolgono solo le view dichiarate che il giro precedente aveva
@@ -466,7 +493,7 @@ function clearMountedViews(): void {
   releaseModalTrap();
   viewsModalEl.removeAttribute("aria-labelledby");
   viewsBottomEl.hidden = true;
-  viewsStatusEl.hidden = true;
+  if (statusHost) statusHost.hidden = true;
   viewsModalEl.hidden = true;
 }
 
@@ -523,16 +550,17 @@ export async function mountDeclaredViews(parent?: Lifetime): Promise<void> {
   const mains: ViewSpec[] = [];
   const lefts: ViewSpec[] = [];
   const contextSpecs: ViewSpec[] = [];
+  const statusHost = viewsStatusHost();
   for (const el of [
     viewsLeftEl,
     viewsRightEl,
     viewsBottomEl,
-    viewsStatusEl,
+    statusHost,
     viewsModalEl,
     viewsSettingsEl,
     viewsMenuExtraEl,
   ]) {
-    el.replaceChildren();
+    el?.replaceChildren();
   }
   // La rail non si svuota tutta: `#rail-shell` (le icone della shell) resta,
   // e si tolgono solo le view dichiarate che il giro precedente aveva
@@ -585,7 +613,7 @@ export async function mountDeclaredViews(parent?: Lifetime): Promise<void> {
   embeddedViewsDiscovered();
 
   viewsBottomEl.hidden = viewsBottomEl.childElementCount === 0;
-  viewsStatusEl.hidden = viewsStatusEl.childElementCount === 0;
+  if (statusHost) statusHost.hidden = statusHost.childElementCount === 0;
   const modalWasHidden = viewsModalEl.hidden;
   viewsModalEl.hidden = viewsModalEl.childElementCount === 0;
   if (modalWasHidden && !viewsModalEl.hidden) enterSurface(viewsModalEl);

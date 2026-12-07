@@ -28,14 +28,19 @@
 }
 
 #views-ribbon {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  overflow: hidden auto;
+  overflow: hidden;
   scrollbar-width: none;
+}
+
+#views-ribbon > [data-rail-overflow] {
+  display: none;
 }
 
 /* `panels/rail.ts` porta le icone fuori da `#rail-shell`, in coda alla barra:
@@ -56,6 +61,11 @@
   width: var(--rail-target);
   height: var(--rail-target);
   flex: none;
+}
+
+.rail #rail-foot .rail-btn {
+  width: var(--chrome-btn, 24px);
+  height: var(--chrome-btn, 24px);
 }
 
 .rail .rail-btn svg {
