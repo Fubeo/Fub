@@ -349,7 +349,7 @@ export const S_CORNICE = [
     title: "Le preferenze: i componenti",
     prepare: async (page) => {
       await page.click("#open-settings");
-      await page.click('#settings-tabs button[data-tab="components"]');
+      await page.click('#settings-tabs button[data-settings-page="componenti"]');
       // La pagina «Componenti» è a schermo quando ha i profili e le righe
       // della mappa letta.
       await page.waitForSelector('#settings-body .components-profile[aria-pressed="true"]');
@@ -363,7 +363,7 @@ export const S_CORNICE = [
     title: "Le preferenze: i vault conosciuti",
     prepare: async (page) => {
       await page.click("#open-settings");
-      await page.click('#settings-tabs button[data-tab="vault"]');
+      await page.click('#settings-tabs button[data-settings-page="vault"]');
       await page.waitForSelector("#settings-body");
     },
   },
