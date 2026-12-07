@@ -98,13 +98,16 @@ describe("le caselle del Completo contro gli strumenti che ci sono", () => {
 
 describe("la colonna degli strumenti", () => {
   it("il disegno ha il Testo nel gruppo delle forme, in una casella sua dopo le forme", () => {
-    for (const space of ["full", "simple"] as const) {
-      expect(railLayout(toolsFor(space, "vector"), "vector")).toEqual([
-        [["select"], ["hand", "zoom"]],
-        [["pen", "highlighter"], ["eraser"]],
-        [["rect", "ellipse", "line", "arrow"], ["text"]],
-      ]);
-    }
+    expect(railLayout(toolsFor("full", "vector"), "vector")).toEqual([
+      [["select"], ["hand", "zoom"]],
+      [["pen", "highlighter"], ["eraser"]],
+      [["rect", "ellipse", "line", "arrow"], ["text"]],
+    ]);
+    expect(railLayout(toolsFor("simple", "vector"), "vector")).toEqual([
+      [["select"], ["hand", "zoom"], ["eyedropper"]],
+      [["pen", "highlighter"], ["eraser"]],
+      [["rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow"], ["text"]],
+    ]);
   });
 
   it("il PDF non ha il Testo", () => {

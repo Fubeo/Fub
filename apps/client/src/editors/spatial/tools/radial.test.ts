@@ -77,10 +77,10 @@ describe("la direzione e il posto", () => {
     expect(sectorOf(5, -10)).toBe(1);
   });
 
-  it("il menu sta intero nella finestra, col nome sopra", () => {
+  it("il menu sta intero nella finestra, col nome sopra (regola v30c)", () => {
     expect(radialCenter(500, 400, 1024, 768)).toEqual([500, 400]);
-    expect(radialCenter(0, 0, 1024, 768)).toEqual([112, 148]);
-    expect(radialCenter(1024, 768, 1024, 768)).toEqual([912, 656]);
+    expect(radialCenter(0, 0, 1024, 768)).toEqual([130, 165]);
+    expect(radialCenter(1024, 768, 1024, 768)).toEqual([894, 643]);
     // In una finestra più piccola del menu, il menu sta nel mezzo.
     expect(radialCenter(10, 10, 100, 100)).toEqual([50, 50]);
   });
@@ -101,8 +101,12 @@ describe("openRadial", () => {
       ["Colore: Nero", "nw", "7"],
     ]);
     expect(byLabel("Ripeti").getAttribute("aria-disabled")).toBe("true");
-    expect(byLabel("Penna").style.left).toBe("80px");
-    expect(byLabel("Annulla").style.top).toBe("-80px");
+    expect(byLabel("Penna").style.left).toBe("55.5px");
+    expect(byLabel("Annulla").style.top).toBe("-55.5px");
+    expect(ring().querySelector(".draw-radial-svg")).not.toBeNull();
+    expect(ring().querySelector(".draw-radial-donut")).not.toBeNull();
+    expect(ring().querySelectorAll(".draw-radial-hw")).toHaveLength(8);
+    expect(ring().querySelector(".draw-radial-notch")).not.toBeNull();
     expect(byLabel("Colore: Blu").querySelector(".draw-swatch-frame")!.getAttribute("data-shape"), "un tondo, senza formine").toBe("circle");
     const center = ring().querySelector<HTMLElement>(".draw-radial-center")!;
     expect(center.style.getPropertyValue("--radial-color")).toBe("#d55e00");
@@ -269,5 +273,50 @@ describe("openRadial", () => {
       box.mockRestore();
       setMotionDriver(null);
     }
+  });
+
+  it("rende gli archi esterni (colori e spessori), Tab gira sugli archi, [ ] e tasto destro fissano", () => {
+    const onPin = vi.fn();
+    const onStepWidth = vi.fn();
+    const onSwapTarget = vi.fn();
+    const onWidth = vi.fn();
+    const itemsWithSlot: (RadialItem | null)[] = ITEMS.map((each, i) =>
+      each && i === 2 ? { ...each, slot: "t0", pinned: true } : each,
+    );
+    openRadial(500, 400, itemsWithSlot, {
+      label: "Menu radiale",
+      keyboard: true,
+      leftArc: [
+        { key: "more", kind: "more", label: "Altri colori…", run: () => runs.push("more") },
+        { key: "o0", kind: "color", color: "#d2332b", label: "Rosso", active: true, run: () => runs.push("red") },
+      ],
+      rightArc: [
+        { key: "w0", kind: "width", widthPx: 2, label: "Spessore 2 px", run: () => onWidth(2) },
+        { key: "w1", kind: "width", widthPx: 4, label: "Spessore 4 px", active: true, run: () => onWidth(4) },
+      ],
+      onPin,
+      onStepWidth,
+      onSwapTarget,
+    });
+
+    expect(ring().querySelectorAll(".draw-radial-band")).toHaveLength(2);
+    expect(ring().querySelectorAll(".draw-radial-arc-item")).toHaveLength(4);
+    expect(byLabel("Penna").querySelector(".draw-radial-pin")).not.toBeNull();
+
+    // Tasto destro su casella fissabile chiama onPin invece di chiudere
+    byLabel("Penna").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(onPin).toHaveBeenCalledWith("t0");
+    expect(layer()).not.toBeNull();
+
+    // [ ] chiama onStepWidth e X chiama onSwapTarget
+    key(ring(), "]");
+    expect(onStepWidth).toHaveBeenCalledWith(1);
+    key(ring(), "x");
+    expect(onSwapTarget).toHaveBeenCalledWith(false);
+
+    // Clic su spessore nell'arco destro esegue e chiude
+    ring().querySelector<HTMLButtonElement>('[aria-label="Spessore 2 px"]')!.click();
+    expect(onWidth).toHaveBeenCalledWith(2);
+    expect(layer()).toBeNull();
   });
 });

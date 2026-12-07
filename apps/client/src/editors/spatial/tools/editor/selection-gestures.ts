@@ -5,8 +5,9 @@
 import type { Bounds } from "../../scene/geometry";
 import { apply, compose, invert, translate, type Matrix, type Point } from "../../scene/matrix";
 import type { Elem } from "../../scene/serialize";
-import { t } from "../../strings";
+import { plural, t } from "../../strings";
 import type { PaintNode } from "../../painter/paint";
+import { duplicateOps } from "../arrange";
 import { movedMatrix, roundDelta, transformedMatrix, transformValue, type Destination } from "../edit";
 import { boundsAfter, numericMatrix, numericOps, UNCHANGED } from "../transform";
 import {
@@ -29,10 +30,11 @@ import { nearestCorner, snapDelta } from "../grid";
 import { sceneCorners, toScreen } from "../../view";
 import type { Unit } from "../hit";
 import { constrainEnd, shapeElem } from "../shapes";
+import { stilePerFormaClient } from "../../motore/stile-forme";
 import { clampToPage, towardPage } from "../page-bounds";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX, MIN_SHAPE_PX, RATIO_ROLES, ROTATE_STEP } from "./constants";
 import type { EditorContext } from "./context";
-import { holdsPath, scaleOf } from "./helpers";
+import { holdsPath, scaleOf, translated } from "./helpers";
 import type { SelectGesture, ShapeGesture } from "./types";
 
 /// Ciò che le forme e i gesti della selezione danno agli altri pezzi
@@ -87,7 +89,7 @@ export function installSelectionGestures(ctx: EditorContext): void {
   const shapeOf = (g: ShapeGesture, id: string, to: Destination): Elem | null => {
     const ends = shapeEnds(g, to);
     if (ends === null) return null;
-    return shapeElem(g.tool, id, ends[0], ends[1], { color: g.color, width: g.width }, minimumFor(to));
+    return shapeElem(g.tool, id, ends[0], ends[1], stilePerFormaClient(g.tool, { color: g.color, width: g.width, shapeFill: ctx.shapeFill, fillOpacity: ctx.fillOpacity, strokeOpacity: ctx.strokeOpacity, fillColor: ctx.fillColor, strokeNone: ctx.strokeNone, fullWorkspace: ctx.workspace === "full", isPdfFolio: ctx.folio !== undefined }), minimumFor(to));
   };
   ctx.shapeOf = shapeOf;
 
@@ -324,6 +326,11 @@ export function installSelectionGestures(ctx: EditorContext): void {
       }
       const paths = ctx.followingDraft(g, translate(dx, dy), transforms);
       painter.setDraft({ transforms, carried, paths });
+      if (ctx.workspace === "simple" && folio === undefined && ctx.moveFeedback !== null && g.end !== null) {
+        const box = ctx.surface.getBoundingClientRect();
+        const [sx, sy] = toScreen(ctx.camera, g.end);
+        ctx.moveFeedback.update({ clientX: box.left + sx, clientY: box.top + sy, dx, dy, alt: ctx.alt });
+      }
     } else {
       ctx.selection = inOrder([...g.base, ...marqueed(g.from, g.end).map((unit) => unit.key)]);
       syncControls();
@@ -347,7 +354,31 @@ export function installSelectionGestures(ctx: EditorContext): void {
       const [dx, dy] = moveDelta(g);
       painter.setDraft(null);
       ctx.current = null;
-      moveSelection(g.units, dx, dy);
+      ctx.moveFeedback?.hide();
+      const nonZero = Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6;
+      if (ctx.workspace === "simple" && folio === undefined && ctx.alt && nonZero && ctx.engine.model !== null) {
+        const copied = ctx.withLabels(g.units);
+        const arranged = duplicateOps(ctx.engine.model, copied, dx, dy, newIds());
+        if (arranged !== null) {
+          ctx.keepLastSimpleMove = true;
+          try {
+            const label = copied.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.other";
+            if (ctx.arrange(label, arranged, translated(ctx.boundsOf(copied), dx, dy)) !== null) {
+              ctx.lastSimpleMove.record(dx, dy, true);
+              announce(plural(g.units.length, "draw.cornice.move.copied.one", "draw.cornice.move.copied.other", { count: g.units.length }));
+            }
+          } finally {
+            ctx.keepLastSimpleMove = false;
+          }
+        } else {
+          announce(t("draw.duplicate.foreign"));
+        }
+      } else {
+        moveSelection(g.units, dx, dy);
+        if (ctx.workspace === "simple" && folio === undefined && nonZero) {
+          ctx.lastSimpleMove.record(dx, dy, false);
+        }
+      }
       showHandles();
       return;
     }

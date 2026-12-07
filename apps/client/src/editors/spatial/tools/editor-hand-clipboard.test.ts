@@ -357,7 +357,15 @@ describe("il catalogo dei comandi", () => {
   it("il Completo raggiunge tutto ciò che raggiunge il Semplice, e in più le funzioni che il Semplice non ha", () => {
     const full = reach("full");
     const simple = reach("simple");
-    expect([...simple].filter((what) => !full.has(what))).toEqual([]);
+    // Nel Piano 8 (T4) `roundedRect`, `polygon`, `star` ed `eyedropper` sono `simpleOnly`:
+    // nel Completo sono sostituiti dagli strumenti omonimi del motore WASM (`motore:*`).
+    const simpleOnly = new Set([
+      "comando draw.tool.roundedRect",
+      "comando draw.tool.polygon",
+      "comando draw.tool.star",
+      "comando draw.tool.eyedropper",
+    ]);
+    expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what))).toEqual([]);
     const more = [...full].filter((what) => !simple.has(what));
     for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "campo grid", "comando draw.unlink"]) {
       expect(more, what).toContain(what);

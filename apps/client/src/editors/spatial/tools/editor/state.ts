@@ -44,7 +44,13 @@ import type { DrawSheet } from "../editor";
 import { cellaLivello, type CellaLivello, type LivelloScelto } from "../../livello-corrente";
 import type { EditorContext } from "./context";
 import { checkedGrid } from "./helpers";
-import type { DrawStyle, Entered, Gesture } from "./types";
+import { createSimpleMoveTracker, type MoveHintHandle, type SimpleMoveTracker } from "./sposta-copia";
+import type { DrawPaperController } from "./carta";
+import type { EmptySheetInviteHandle } from "./foglio-vuoto";
+import type { BarrettaHandle } from "./barretta";
+import type { DrawBandaHandle } from "./chrome/banda";
+import type { ToolOptionsRowHandle } from "./chrome/fila-opzioni";
+import type { DrawStyle, Entered, Gesture, Riempimento } from "./types";
 
 /// Ciò che lo stato dell'editor dà agli altri pezzi dell'editor.
 export interface StateContext {
@@ -156,6 +162,25 @@ export interface StateContext {
   /// Quanto coprono la Penna e l'Evidenziatore, scelto da chi disegna:
   /// moltiplica quella della penna. Vale finché l'editor vive.
   inkOpacity: Record<"pen" | "highlighter", number>;
+  /// Riempimento e opacità della sessione per le forme nuove (Piano 8 T23).
+  shapeFill: Riempimento;
+  fillOpacity: number;
+  strokeOpacity: number;
+  fillColor: string | null;
+  strokeNone: boolean;
+  syncShapeFill?: () => void;
+  /// Ultima mossa nel Semplice (Alt copia, Ctrl+D ripete; Piano 8 T5).
+  lastSimpleMove: SimpleMoveTracker;
+  keepLastSimpleMove: boolean;
+  moveFeedback: MoveHintHandle | null;
+  /// Invito del foglio vuoto (Piano 8 T14) e controller carta giorno/notte (T19).
+  emptyInvite: EmptySheetInviteHandle | null;
+  drawPaper: DrawPaperController | null;
+  /// Cornice disegno: banda in fondo (T8), fila opzioni + riempimento (T11/T23), barretta (T13).
+  drawBanda: DrawBandaHandle | null;
+  toolOptionsRow: ToolOptionsRowHandle | null;
+  barretta: BarrettaHandle | null;
+  openDrawColorSheet?: (anchor: HTMLElement) => void;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
   /// Dov'è sceso l'ultimo puntatore, in pixel del foglio: un gesto che parte
@@ -325,6 +350,19 @@ export function installState(ctx: EditorContext): void {
   ctx.penId = DEFAULT_PEN;
   ctx.lastInk = null;
   ctx.inkOpacity = { pen: 1, highlighter: 1 };
+  ctx.shapeFill = options.shapeFill ?? "tinta";
+  ctx.fillOpacity = 1;
+  ctx.strokeOpacity = 1;
+  ctx.fillColor = null;
+  ctx.strokeNone = false;
+  ctx.lastSimpleMove = createSimpleMoveTracker();
+  ctx.keepLastSimpleMove = false;
+  ctx.moveFeedback = null;
+  ctx.emptyInvite = null;
+  ctx.drawPaper = null;
+  ctx.drawBanda = null;
+  ctx.toolOptionsRow = null;
+  ctx.barretta = null;
   ctx.savedPens = options.pens ?? [];
   ctx.downAt = null;
   ctx.hotGuide = null;

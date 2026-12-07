@@ -1,0 +1,143 @@
+/* Struttura dell'astuccio e dei pulsanti degli strumenti (Piano 8). */
+
+/* Il cassetto «Tutti gli strumenti» (K6 T8): una griglia di tre colonne uguali,
+   ogni voce una riga con icona, nome e tasto. Le colonne non dipendono dal numero
+   di voci: un gruppo con tre strumenti ha comunque tre colonne. */
+.draw-drawer-groups,
+.draw-drawer-group {
+  display: flex;
+  flex-direction: column;
+}
+.draw-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.draw-drawer-tool {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  text-align: start;
+}
+.draw-top:last-child {
+  margin-inline-start: auto;
+}
+/* I gruppi e i pulsanti fuori dalla testa: la colonna, la barra della
+   selezione, i pannelli. Quelli della testa sono del kit. */
+.draw-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.draw-button:not(.kit-bar-button) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+@media (pointer: coarse) {
+  .draw-button:not(.kit-bar-button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Col dito le caselle della colonna sono bersagli da 44 px. */
+  .kit-rail-slot {
+    width: 44px;
+    height: 44px;
+  }
+}
+.draw-zoom-level {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+/* Il pulsante dei livelli mostra il nome del livello corrente: largo quanto
+   il nome, fino a un tetto, e coi puntini oltre. Lo stato resta intero. */
+.draw-layer-button {
+  max-width: 14rem;
+}
+.draw-pen-choice {
+  max-width: 12rem;
+}
+.draw-pen-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 12–38). */
+.draw-astuccio {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.draw-astuccio-scroll,
+.draw-astuccio-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.draw-astuccio-tail {
+  flex: none;
+}
+.draw-astuccio[data-narrow] {
+  max-width: calc(100% - 24px);
+}
+.draw-astuccio[data-narrow] .draw-astuccio-scroll {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.draw-astuccio-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.draw-astuccio-cerca {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.draw-astuccio-grande[data-narrow] .draw-astuccio-cerca {
+  width: 44px;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca :is(span, kbd) {
+  display: none;
+}
+.draw-astuccio-fs {
+  position: relative;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+}
+.draw-astuccio-fs-f {
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.draw-astuccio-fs-s {
+  right: 8px;
+  bottom: 8px;
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+}
