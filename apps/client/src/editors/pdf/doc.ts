@@ -13,7 +13,10 @@ export const PDF_TILE_MAX_PX = 4096;
 const TEXT_CACHE_LIMIT = 64;
 
 /// Numero massimo di tessere in volo contemporaneamente per documento.
-const MAX_IN_FLIGHT = 2;
+/// Il worker PDF (`pdf-render-serve.ts`) serve un render alla volta e salta il
+/// precedente se arriva una seconda richiesta concorrente: tenendo la concorrenza
+/// a 1 ogni tessera parte in ordine di priorità senza mai annullare le sorelle.
+const MAX_IN_FLIGHT = 1;
 
 export type PdfDocState = "loading" | "ready" | "failed" | "password";
 export type PdfDocEvent = "state" | "sizes" | "outline";

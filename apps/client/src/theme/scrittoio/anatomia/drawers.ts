@@ -67,7 +67,7 @@ export const DRAWERS: PartAnatomy = {
     {
       name: "declared-view",
       states: [S("rest"), S("selected"), S("focused")],
-      hooks: ["views-status", "declared-view-panel", "declared-view", "ui-stack", "ui-text", "views-modal"],
+      hooks: ["views-status", "declared-view-panel", "box", "declared-view", "ui-stack", "ui-text", "views-modal"],
     },
     // La vista «Compiti» nell'ispettore: compiti a due piani, gruppi in maiuscoletto.
     {

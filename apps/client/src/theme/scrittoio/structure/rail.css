@@ -159,7 +159,7 @@
   min-height: 0;
 }
 
-#views-right > .declared-view-panel {
+#views-right > .declared-view-panel:not(.box) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;

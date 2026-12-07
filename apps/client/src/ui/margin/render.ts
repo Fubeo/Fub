@@ -1,6 +1,8 @@
 // Il margine a riquadri sul computer (`piano/cornice-margine`, T7).
 // Costruisce la pila di riquadri (`.box`) divisi in schede del file (a
 // sinistra) e schede del Vault (a destra), leggendo e salvando `margin.layout`.
+import { animate } from "../../moto/animate";
+import { motionLevel } from "../../moto/level";
 import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
 import { activeDoc } from "../../state/layout";
@@ -330,10 +332,19 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   });
   openAddMenuFn = boxesHandle.openAddMenu;
 
+  let lastTabId: string | null = null;
+  let lastTabIdx = -1;
+
   const render = (): void => {
     if (life.closed) return;
     const fileGroup = currentFileGroup();
     const tab = currentTab(layout, fileGroup);
+    const tabId = tab?.id ?? null;
+    const tabIdx = tab ? layout.tabs.findIndex((x) => x.id === tab.id) : -1;
+    const switchedTab = tabId !== null && lastTabId !== null && tabId !== lastTabId;
+    const slideDir = tabIdx >= lastTabIdx ? 1 : -1;
+    lastTabId = tabId;
+    lastTabIdx = tabIdx;
     tabsHandle.sync(fileGroup, tab, true);
     addBtn.disabled = !tab;
 
@@ -357,6 +368,15 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       if (!visibleIds.has(id)) {
         panel.hidden = true;
       }
+    }
+
+    if (switchedTab && motionLevel() !== "reduced") {
+      animate(stack, {
+        from: { x: slideDir * 14, opacity: 0 },
+        to: { x: 0, opacity: 1 },
+        duration: 180,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
     }
 
     const isEmpty = !tab || boxes.length === 0;

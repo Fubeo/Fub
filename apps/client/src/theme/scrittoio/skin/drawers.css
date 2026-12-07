@@ -20,7 +20,7 @@
 }
 /* L'ispettore non ha margini suoi ai lati: titolo e schede (della cornice)
    portano già `--drawer-pad`, e il contenuto lo riprende qui sotto. */
-.inspector-pane .declared-view-panel {
+.inspector-pane .declared-view-panel:not(.box) {
   padding: 0 var(--drawer-pad) var(--drawer-pad);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -668,10 +668,8 @@
   padding: 0 0 var(--space-2);
 }
 .declared-view[data-view-id="tasks"] .ui-children > .ui-stack[data-dir="column"] {
-  /* A filo dell'etichetta del gruppo: il rientro dei figli della sezione
-     torna indietro. */
-  margin: 0 calc(var(--space-4) * -1);
-  padding: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
 }
 .declared-view[data-view-id="tasks"] .ui-children > .ui-stack[data-dir="column"]:hover {

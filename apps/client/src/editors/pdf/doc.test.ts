@@ -122,40 +122,44 @@ describe("editors/pdf/doc", () => {
     expect(fake.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it("rispetta la priorità (0 < 1 < 2) e tiene al massimo 2 richieste in volo", async () => {
+  it("rispetta la priorità (0 < 1 < 2) e serializza 1 richiesta in volo per il worker", async () => {
     const fake = makeFakeEngine(5);
     const doc = openPdfDoc("doc-prio.pdf", async () => fake.engine);
     await waitReady(doc);
 
-    // Prime 2 vanno subito in volo; le successive restano in coda.
+    // La prima va subito in volo; le successive restano in coda per priorità.
     const r0 = doc.tile({ index: 0, scale: 1, x: 0, y: 0, w: 100, h: 100 }, 2);
     const r1 = doc.tile({ index: 1, scale: 1, x: 0, y: 0, w: 100, h: 100 }, 2);
     const rLow = doc.tile({ index: 2, scale: 1, x: 0, y: 0, w: 100, h: 100 }, 2);
     const rHigh = doc.tile({ index: 3, scale: 1, x: 0, y: 0, w: 100, h: 100 }, 0);
     const rMid = doc.tile({ index: 4, scale: 1, x: 0, y: 0, w: 100, h: 100 }, 1);
 
-    expect(fake.flights.length).toBe(2);
-    expect(fake.getMaxConcurrent()).toBe(2);
+    expect(fake.flights.length).toBe(1);
+    expect(fake.getMaxConcurrent()).toBe(1);
 
     // Chiudi la prima: deve partire rHigh (priorità 0, pagina 3).
     fake.flights[0]!.resolve(makeBitmap(0));
     await r0.promise;
-    expect(fake.flights[2]!.index).toBe(3);
+    expect(fake.flights[1]!.index).toBe(3);
 
-    // Chiudi la seconda: deve partire rMid (priorità 1, pagina 4).
-    fake.flights[1]!.resolve(makeBitmap(1));
-    await r1.promise;
-    expect(fake.flights[3]!.index).toBe(4);
-
-    // Chiudi rHigh: parte rLow (priorità 2, pagina 2).
-    fake.flights[2]!.resolve(makeBitmap(3));
+    // Chiudi rHigh: deve partire rMid (priorità 1, pagina 4).
+    fake.flights[1]!.resolve(makeBitmap(3));
     await rHigh.promise;
+    expect(fake.flights[2]!.index).toBe(4);
+
+    // Chiudi rMid: parte r1 (priorità 2 FIFO, pagina 1).
+    fake.flights[2]!.resolve(makeBitmap(4));
+    await rMid.promise;
+    expect(fake.flights[3]!.index).toBe(1);
+
+    // Chiudi r1: parte rLow (priorità 2 FIFO, pagina 2).
+    fake.flights[3]!.resolve(makeBitmap(1));
+    await r1.promise;
     expect(fake.flights[4]!.index).toBe(2);
 
-    fake.flights[3]!.resolve(makeBitmap(4));
     fake.flights[4]!.resolve(makeBitmap(2));
-    await Promise.all([rMid.promise, rLow.promise]);
-    expect(fake.getMaxConcurrent()).toBe(2);
+    await rLow.promise;
+    expect(fake.getMaxConcurrent()).toBe(1);
     doc.release();
   });
 
