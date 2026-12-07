@@ -931,20 +931,3 @@
 .dx[data-dxk="sinistra"] .dx-scroll { padding-left: 68px; }
 .dx[data-dxk="destra"] .dx-scroll { padding-right: 68px; }
 .dx-body > .dxk { z-index: 5; }
-
-/* Spostate dalla struttura: sono colori e caratteri del tema. */
-.dx-stl-x .of-ot {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dx-stl-x:hover .of-ot {
-  color: var(--text);
-}
-
-.dx-eqf .of-note code {
-  padding: 0 3px;
-  border-radius: 4px;
-  background: var(--sheet-2);
-  font: 11.5px var(--font-mono);
-}

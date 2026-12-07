@@ -59,7 +59,10 @@ describe("CanvasEngine: il menu radiale e i gesti (T63)", () => {
   const viewportOf = (host: HTMLElement): HTMLElement => host.querySelector<HTMLElement>(".canvas-viewport")!;
   const cardOf = (host: HTMLElement, id: string): HTMLElement => host.querySelector<HTMLElement>(`.canvas-node[data-node="${id}"]`)!;
   const radial = (): HTMLElement | null => document.querySelector<HTMLElement>(".draw-radial");
-  const radialLabels = (): (string | null)[] => [...document.querySelectorAll(".draw-radial-item")].map((item) => item.getAttribute("aria-label"));
+  // Le voci del menu aperto, non quelle del fantasma del menu di prima che si
+  // dissolve (`.draw-radial-ghost`).
+  const radialLabels = (): (string | null)[] =>
+    [...document.querySelectorAll(".draw-radial-item")].filter((item) => !item.closest(".draw-radial-ghost")).map((item) => item.getAttribute("aria-label"));
   const nodeIds = (engine: CanvasEngine): string[] => readCanvas(engine.getDoc()).nodes.map((node) => node.id);
   const said = (host: HTMLElement): string => host.querySelector(".canvas-gesture-said")?.textContent?.trim() ?? "";
   const run = (engine: CanvasEngine, id: string): void => engine.commands().find((command) => command.id === id)!.run();

@@ -3041,6 +3041,15 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   line-height: 1.25;
 }
 
+.dx-stl-x .of-ot {
+  color: var(--muted, currentColor);
+  font-size: 12.5px;
+}
+
+.dx-stl-x:hover .of-ot {
+  color: var(--text, currentColor);
+}
+
 .dx-stf-n .of-in {
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -3048,6 +3057,13 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 .dx-stf .of-in:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.dx-eqf .of-note code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sheet-2, transparent);
+  font: 11.5px var(--font-mono, monospace);
 }
 
 @media (prefers-reduced-motion: reduce) {

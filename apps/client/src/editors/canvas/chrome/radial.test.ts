@@ -185,8 +185,10 @@ describe("il menu radiale della lavagna aperto", () => {
   it("l'8 annulla, il 6 prende lo strumento più recente, il 4 il colore; il menu si chiude", () => {
     const { source: from, runs, picked } = source();
     const keys = (key: string) => {
-      openCanvasRadial(400, 300, from);
-      document.querySelector(".draw-radial-ring")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      // L'anello del menu appena aperto: quello di prima resta un attimo come
+      // fantasma (`.draw-radial-ghost`) mentre si chiude.
+      const radial = openCanvasRadial(400, 300, from);
+      radial.element.querySelector(".draw-radial-ring")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     };
     keys("8");
     expect(runs.undo).toHaveBeenCalledOnce();

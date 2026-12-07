@@ -55,6 +55,7 @@
   "comment",
   "comment-check",
   "comment-send",
+  "compare",
   "component",
   "compose",
   "copy",
@@ -669,6 +670,7 @@
   "typeface",
   "undo",
   "vault",
+  "version-restore",
   "view",
   "warning",
   "zoom-in"
