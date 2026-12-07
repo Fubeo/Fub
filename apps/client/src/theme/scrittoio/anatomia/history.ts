@@ -8,7 +8,7 @@ export const HISTORY: PartAnatomy = {
     {
       name: "preview-banner",
       states: REST,
-      hooks: ["version-preview", "preview-banner"],
+      hooks: ["pane", "is-version-preview", "format-bar", "version-preview", "preview-banner", "grow"],
     },
     {
       name: "preview-banner-btn",
@@ -23,7 +23,7 @@ export const HISTORY: PartAnatomy = {
     {
       name: "history-row",
       states: [S("rest"), S("hover"), S("focused"), S("selected")],
-      hooks: ["history-tree", "history-row", "is-folded", "day", "lbl"],
+      hooks: ["box", "history-tree", "history-row", "is-folded", "day", "lbl"],
     },
     {
       name: "history-rails",
@@ -38,7 +38,7 @@ export const HISTORY: PartAnatomy = {
     {
       name: "history-actions",
       states: REST,
-      hooks: ["history-actions"],
+      hooks: ["history-actions", "titlebar-btn"],
     },
   ],
 };

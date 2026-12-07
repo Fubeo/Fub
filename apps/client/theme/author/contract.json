@@ -2871,6 +2871,7 @@
     "onboarding-profile-note",
     "onboarding-extra",
     "onboarding-trouble",
+    "is-version-preview",
     "version-preview",
     "preview-banner",
     "preview-banner-btn",
@@ -2882,6 +2883,7 @@
     "dif-del",
     "dif-gone",
     "version-preview-cannot-show",
+    "box",
     "history-tree",
     "history-row",
     "is-folded",
@@ -2907,7 +2909,6 @@
     "home",
     "more",
     "to",
-    "box",
     "cal",
     "cal-head",
     "cal-title",
@@ -5712,6 +5713,7 @@
     "onboarding-profile-note": "cornice",
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
+    "is-version-preview": "cornice",
     "version-preview": "cornice",
     "preview-banner": "cornice",
     "preview-banner-btn": "cornice",
@@ -5723,6 +5725,7 @@
     "dif-del": "cornice",
     "dif-gone": "cornice",
     "version-preview-cannot-show": "cornice",
+    "box": "cornice",
     "history-tree": "cornice",
     "history-row": "cornice",
     "is-folded": "cornice",
@@ -5748,7 +5751,6 @@
     "home": "cornice",
     "more": "cornice",
     "to": "cornice",
-    "box": "cornice",
     "cal": "cornice",
     "cal-head": "cornice",
     "cal-title": "cornice",
@@ -13225,8 +13227,12 @@
       "name": "preview-banner",
       "part": "history",
       "hooks": [
+        "pane",
+        "is-version-preview",
+        "format-bar",
         "version-preview",
-        "preview-banner"
+        "preview-banner",
+        "grow"
       ],
       "states": [
         "rest"
@@ -13266,6 +13272,7 @@
       "name": "history-row",
       "part": "history",
       "hooks": [
+        "box",
         "history-tree",
         "history-row",
         "is-folded",
@@ -13309,7 +13316,8 @@
       "name": "history-actions",
       "part": "history",
       "hooks": [
-        "history-actions"
+        "history-actions",
+        "titlebar-btn"
       ],
       "states": [
         "rest"
@@ -13443,6 +13451,7 @@
         "mguide",
         "stack-empty",
         "context-menu",
+        "declared-view",
         "icon-pick"
       ],
       "states": [
@@ -15018,7 +15027,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2839,
+    "hooks": 2840,
     "state_names": 7,
     "assigned_states": 1297,
     "components": 399,

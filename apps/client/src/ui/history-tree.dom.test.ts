@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HistoryTreePayload, HistoryTreeRow } from "../host/contract-history";
+import { createVersionPreview } from "../state/version-preview";
 import {
   computeHistoryLayout,
   renderHistoryTree,
@@ -54,8 +55,17 @@ describe("ui/history-tree (Piano 4 T9)", () => {
       row(base - 10 * M, base - 20 * M), // testa
     ];
 
+    const box = document.createElement("section");
+    box.className = "box";
+    const header = document.createElement("header");
+    header.className = "box-h";
+    const badge = document.createElement("span");
+    badge.className = "box-n";
+    header.append(badge);
     const host = document.createElement("div");
-    document.body.append(host);
+    box.append(header, host);
+    document.body.append(box);
+
     const onAction = vi.fn();
     const notifyFn = vi.fn();
 
@@ -70,6 +80,9 @@ describe("ui/history-tree (Piano 4 T9)", () => {
       now: () => base,
       notifyFn: notifyFn as unknown as typeof import("./notify").notify,
     });
+
+    // Il contatore del riquadro del margine riporta il numero di versioni
+    expect(badge.textContent).toBe("6");
 
     // Piega presente; clic la apre mostrando tutte e 6 le righe
     const fold = host.querySelector<HTMLElement>(".history-row.is-folded");
@@ -129,6 +142,60 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     dispose();
     dispose2();
     dispose3();
-    host.remove();
+    box.remove();
+  });
+
+  it("lo smontaggio di un turno precedente durante la riconciliazione non chiude l'anteprima appena aperta", () => {
+    const base = Date.UTC(2026, 11, 6, 12, 0);
+    const pane = document.createElement("div");
+    const host1 = document.createElement("div");
+    const host2 = document.createElement("div");
+    document.body.append(pane, host1, host2);
+
+    const port = createVersionPreview({ hostFor: () => pane });
+    const onAction = vi.fn();
+    const versions = [row(base - 60_000), row(base, base - 60_000)];
+
+    // Turno 1: nessuna anteprima
+    const dispose1 = renderHistoryTree(
+      host1,
+      { doc: "nota.md", head: base, versions },
+      onAction,
+      { previewPort: () => port, now: () => base },
+    );
+
+    // Turno 2 (come ui/node.ts: renderUiNode(next) prima di unmount(prev))
+    const dispose2 = renderHistoryTree(
+      host2,
+      {
+        doc: "nota.md",
+        head: base,
+        versions,
+        preview: {
+          ts: base - 60_000,
+          kind: "text",
+          text: "Testo vecchio",
+          words: 2,
+          compare: false,
+          close: { action: "close_preview", payload: { doc: "nota.md" } },
+          restore: { action: "restore_now", payload: { doc: "nota.md", ts: base - 60_000 } },
+        },
+      },
+      onAction,
+      { previewPort: () => port, now: () => base },
+    );
+
+    // Smonta turno 1 DOPO il turno 2: l'anteprima deve restare aperta!
+    dispose1();
+    expect(port.isOpen()).toBe(true);
+
+    // Smonta davvero il turno 2: ora l'anteprima si chiude senza mandare close
+    dispose2();
+    expect(port.isOpen()).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+
+    pane.remove();
+    host1.remove();
+    host2.remove();
   });
 });

@@ -15,6 +15,10 @@ import { blockIds, type BlockOption } from "../editors/text/profiles/markdown/co
 import { DEFAULT_ATTACHMENT_FOLDER, relativeUrl, type AttachmentDeposit } from "../editors/media/attachment-target";
 import { formatKindOf } from "../ui/format-kind";
 import { mountMarkdown, type MarkdownMountOptions } from "../editors/text/profiles/markdown/mount";
+import { renderMarkdown } from "../editors/text/profiles/markdown/render";
+import { renderPageHeader, type PageData, type PageHost } from "../editors/text/profiles/markdown/page/header";
+import { setSanitizedHtml } from "../ui/sanitize";
+import { linkedPageIcon } from "./page-icons";
 import { openWebPage } from "../ui/web-viewer";
 import { linkCardView, requestLinkCard } from "./link-cards";
 import { isNoteDoc } from "./note-cards";
@@ -214,6 +218,58 @@ export function dismissVersionPreview(): void {
   versionPreview?.dispose();
   versionPreview = null;
 }
+export function isVersionPreviewOpen(): boolean {
+  return versionPreview?.isOpen() ?? false;
+}
+
+const PREVIEW_HEADER_NOOP: PageHost = {
+  writing: false,
+  writeProperty: () => {},
+  writePropertyChecked: () => "refused",
+  currentProperty: () => undefined,
+  renameProperty: () => null,
+  featureProperty: () => {},
+  classes: () => [],
+  openProperty: () => {},
+  addDescription: () => {},
+  toBody: () => {},
+  focusText: () => {},
+  refresh: () => {},
+  measure: () => {},
+  more: { open: false, set: () => {} },
+};
+
+function previewFrontmatterTitle(text: string): string | null {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (!m) return null;
+  const line = /^title:\s*(.+?)\s*$/m.exec(m[1]!);
+  if (!line) return null;
+  return line[1]!.replace(/^["']|["']$/g, "").trim() || null;
+}
+
+function previewPageData(doc: string, text: string): PageData {
+  const page = pageName(doc);
+  const title = previewFrontmatterTitle(text) ?? page;
+  return {
+    title,
+    titleFrom: title === page ? "file" : "property",
+    page,
+    titleStamp: null,
+    folder: /(?:^|\/)_index\.(?:md|markdown)$/i.test(doc),
+    icon: linkedPageIcon(doc),
+    cover: null,
+    coverY: null,
+    classes: [],
+    description: false,
+    readOnly: true,
+    renamable: false,
+    subpages: false,
+    unreadable: false,
+    properties: null,
+    noteType: null,
+  };
+}
+
 export function versionPreviewPort(): VersionPreviewHandle {
   versionPreview ??= createVersionPreview({
     hostFor: (doc) => {
@@ -229,6 +285,15 @@ export function versionPreviewPort(): VersionPreviewHandle {
       return focused ? view.peekHost(focused) : null;
     },
     dismissNotePeek: () => notePeek?.dismiss({ quiet: true }),
+    isNote: isNoteDoc,
+    renderMarkdownBody: (container, doc, text, life) => {
+      const html = renderMarkdown(text).html;
+      life.add(mountMarkdown(container, html, { ...canvasMarkdownMount(doc), keepOnTeardown: true }));
+    },
+    renderStaticHtml: (container, _doc, text) => {
+      setSanitizedHtml(container, renderMarkdown(text).html);
+    },
+    renderHeader: (doc, text, life) => renderPageHeader(previewPageData(doc, text), PREVIEW_HEADER_NOOP, life),
   });
   return versionPreview;
 }

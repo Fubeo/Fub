@@ -5,17 +5,21 @@ import type { ActionRef } from "../host/contract";
 import type { HistoryTreePreview } from "../host/contract-history";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { composingKey } from "../kit/ime";
-import { DURATION, enter } from "../moto";
+import { animate, DURATION, enter } from "../moto";
+import { alignSequences, MAX_CELLS } from "../ui/compare";
 import type { OnAction } from "../ui/custom";
 import { iconEl } from "../ui/icons";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
-import { alignSequences, MAX_CELLS } from "../ui/compare";
 import { setTooltip } from "../ui/tooltip";
+import { isNoteDoc } from "./note-cards";
 
 export interface VersionPreviewDeps {
   readonly hostFor: (doc: string) => HTMLElement | null;
   readonly dismissNotePeek?: () => void;
-  readonly renderMarkdownBody?: (container: HTMLElement, doc: string, text: string) => void;
+  readonly isNote?: (doc: string) => boolean;
+  readonly renderMarkdownBody?: (container: HTMLElement, doc: string, text: string, life: Lifetime) => void;
+  readonly renderStaticHtml?: (container: HTMLElement, doc: string, text: string) => void;
+  readonly renderHeader?: (doc: string, text: string, life: Lifetime) => HTMLElement | null;
   readonly now?: () => number;
 }
 
@@ -86,6 +90,9 @@ function collectDiffBlocks(root: HTMLElement): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (const child of Array.from(root.children)) {
     if (!(child instanceof HTMLElement)) continue;
+    if (child.classList.contains("cm-fub-page") || child.classList.contains("block-frontmatter-unparsed")) {
+      continue;
+    }
     if (child.tagName === "UL" || child.tagName === "OL") {
       for (const li of Array.from(child.querySelectorAll<HTMLElement>(":scope > li"))) {
         out.push(li);
@@ -97,16 +104,34 @@ function collectDiffBlocks(root: HTMLElement): HTMLElement[] {
   return out;
 }
 
-/// Applica i segni `.dif-add`, `.dif-chg` e `.dif-del` (dentro `.dif-gone`)
-/// confrontando i blocchi di `thenText` contro quelli già montati in `pageEl`.
+function wrapRemovedBlock(docObj: Document, removed: HTMLElement, asListItem: boolean): HTMLElement {
+  const outer = docObj.createElement(asListItem ? "li" : "div");
+  outer.className = "dif-del";
+  const gone = docObj.createElement(asListItem ? "span" : "div");
+  gone.className = "dif-gone";
+  if (asListItem) {
+    gone.textContent = (removed.textContent ?? "").trim();
+  } else {
+    const clone = removed.cloneNode(true) as HTMLElement;
+    clone.removeAttribute("id");
+    gone.append(clone);
+  }
+  outer.append(gone);
+  return outer;
+}
+
+/// Applica i segni `.dif-add`, `.dif-chg` e `.dif-del` (con contenuto dentro
+/// `.dif-gone`) confrontando i blocchi di `thenText` contro quelli già montati
+/// in `pageEl`.
 export function applyBlockDiff(
   pageEl: HTMLElement,
   thenText: string,
   doc: string,
-  renderBody: (container: HTMLElement, doc: string, text: string) => void,
+  renderScratch: (container: HTMLElement, doc: string, text: string) => void,
 ): void {
-  const scratch = pageEl.ownerDocument.createElement("div");
-  renderBody(scratch, doc, thenText);
+  const docObj = pageEl.ownerDocument;
+  const scratch = docObj.createElement("div");
+  renderScratch(scratch, doc, thenText);
 
   const thenBlocks = collectDiffBlocks(scratch);
   const nowBlocks = collectDiffBlocks(pageEl);
@@ -123,11 +148,11 @@ export function applyBlockDiff(
   const coalesce = changedCount > DIFF_COALESCE_LIMIT;
 
   let i = 0;
-  let lastInserted: HTMLElement | null = null;
+  let lastAnchor: HTMLElement | null = null;
   while (i < ops.length) {
     const op = ops[i]!;
     if (op.kind === "same") {
-      lastInserted = op.b;
+      lastAnchor = op.b;
       i += 1;
       continue;
     }
@@ -146,40 +171,77 @@ export function applyBlockDiff(
     const paired = Math.min(dels.length, adds.length);
     for (let k = 0; k < paired; k++) {
       adds[k]!.classList.add("dif-chg");
-      lastInserted = adds[k]!;
+      lastAnchor = adds[k]!;
     }
     for (let k = paired; k < adds.length; k++) {
       adds[k]!.classList.add("dif-add");
-      lastInserted = adds[k]!;
+      lastAnchor = adds[k]!;
     }
     if (dels.length > paired) {
       const remaining = dels.slice(paired);
-      const gone = pageEl.ownerDocument.createElement("div");
-      gone.className = "dif-gone";
+      const inList = lastAnchor?.tagName === "LI" && lastAnchor.parentElement !== null;
+      const inserted: HTMLElement[] = [];
+
       if (coalesce) {
-        const merged = pageEl.ownerDocument.createElement("p");
-        merged.className = "dif-del";
-        merged.textContent = remaining.map((el) => (el.textContent ?? "").trim()).join("\n");
-        gone.append(merged);
+        const outer = docObj.createElement(inList ? "li" : "div");
+        outer.className = "dif-del";
+        const gone = docObj.createElement(inList ? "span" : "p");
+        gone.className = "dif-gone";
+        gone.textContent = remaining.map((el) => (el.textContent ?? "").trim()).join("\n");
+        outer.append(gone);
+        inserted.push(outer);
       } else {
         for (const removed of remaining) {
-          const clone = removed.cloneNode(true) as HTMLElement;
-          clone.classList.add("dif-del");
-          gone.append(clone);
+          inserted.push(wrapRemovedBlock(docObj, removed, inList && removed.tagName === "LI"));
         }
       }
-      if (lastInserted && lastInserted.parentElement === pageEl) {
-        lastInserted.after(gone);
-      } else {
-        pageEl.append(gone);
+
+      for (const el of inserted) {
+        if (lastAnchor && lastAnchor.parentElement) {
+          const targetAnchor =
+            el.tagName === "LI" || lastAnchor.parentElement === pageEl
+              ? lastAnchor
+              : lastAnchor.parentElement;
+          targetAnchor.after(el);
+        } else {
+          pageEl.append(el);
+        }
+        lastAnchor = el;
       }
-      lastInserted = gone;
     }
   }
 }
 
+function formatSinceThen(added: number, removed: number): string {
+  if (added > 0 && removed > 0) {
+    return t("history.sinceThen", { add: String(added), del: String(removed) });
+  }
+  if (added > 0) {
+    return t("history.sinceThenAdded", { add: String(added) });
+  }
+  if (removed > 0) {
+    return t("history.sinceThenRemoved", { del: String(removed) });
+  }
+  return t("history.nothingChanged");
+}
+
+function measureTopOffset(targetHost: HTMLElement): number {
+  const formatBar = targetHost.querySelector<HTMLElement>(":scope > .format-bar");
+  if (formatBar && formatBar.offsetHeight > 0) return formatBar.offsetTop;
+  const paneHead = targetHost.querySelector<HTMLElement>(":scope > .pane-head:not([hidden])");
+  if (paneHead && paneHead.offsetHeight > 0) return paneHead.offsetTop + paneHead.offsetHeight;
+  const paneTabs = targetHost.querySelector<HTMLElement>(":scope > .pane-tabs:not([hidden])");
+  if (paneTabs && paneTabs.offsetHeight > 0) return paneTabs.offsetTop + paneTabs.offsetHeight;
+  return formatBar ? formatBar.offsetTop : 0;
+}
+
 export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHandle {
-  const renderBody = deps.renderMarkdownBody ?? defaultRenderBody;
+  const isNote = deps.isNote ?? isNoteDoc;
+  const renderMarkdownBody =
+    deps.renderMarkdownBody ?? ((container, doc, text) => defaultRenderBody(container, doc, text));
+  const renderStaticHtml =
+    deps.renderStaticHtml ?? ((container, doc, text) => defaultRenderBody(container, doc, text));
+
   let hostEl: HTMLElement | null = null;
   let overlayEl: HTMLElement | null = null;
   let inerted: HTMLElement[] = [];
@@ -187,6 +249,9 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
   let sessionLife: Lifetime | null = null;
   let activeCloseRef: ActionRef | null = null;
   let activeOnAction: OnAction | null = null;
+  let activeDocId: string | null = null;
+  let activeTs: number | null = null;
+  let escArmed = false;
 
   const teardown = (animateReveal: boolean): void => {
     sessionLife?.close();
@@ -200,10 +265,12 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
       hostEl.classList.remove("is-version-preview");
       for (const el of inerted) {
         el.inert = false;
-        if (animateReveal && typeof el.animate === "function") {
-          el.animate([{ opacity: 0.4 }, { opacity: 1 }], {
+        if (animateReveal) {
+          animate(el, {
+            from: { opacity: 0 },
             duration: DURATION.swap,
             easing: "cubic-bezier(0.25, 0.1, 0.25, 1)",
+            whenReduced: "none",
           });
         }
       }
@@ -212,6 +279,9 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     inerted = [];
     activeCloseRef = null;
     activeOnAction = null;
+    activeDocId = null;
+    activeTs = null;
+    escArmed = false;
     if (prevFocus && prevFocus.isConnected) {
       prevFocus.focus();
     }
@@ -224,11 +294,17 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
 
     deps.dismissNotePeek?.();
     const wasOpen = overlayEl !== null && hostEl === targetHost;
+    const sameVersion = wasOpen && activeDocId === doc && activeTs === preview.ts;
+    const prevScrollTop = sameVersion
+      ? (overlayEl?.querySelector<HTMLElement>(".version-preview-page")?.scrollTop ?? 0)
+      : 0;
+
     if (!wasOpen) {
       teardown(false);
-      prevFocus = targetHost.ownerDocument.activeElement instanceof HTMLElement
-        ? targetHost.ownerDocument.activeElement
-        : null;
+      prevFocus =
+        targetHost.ownerDocument.activeElement instanceof HTMLElement
+          ? targetHost.ownerDocument.activeElement
+          : null;
     } else {
       sessionLife?.close();
       overlayEl?.remove();
@@ -240,11 +316,19 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     hostEl = targetHost;
     activeCloseRef = preview.close;
     activeOnAction = onAction;
+    activeDocId = doc;
+    activeTs = preview.ts;
+    escArmed = false;
 
     if (!wasOpen) {
       targetHost.classList.add("is-version-preview");
       inerted = Array.from(targetHost.children).filter(
-        (child): child is HTMLElement => child instanceof HTMLElement && !child.inert,
+        (child): child is HTMLElement =>
+          child instanceof HTMLElement &&
+          !child.inert &&
+          !child.classList.contains("pane-head") &&
+          !child.classList.contains("pane-tabs") &&
+          !child.classList.contains("version-preview"),
       );
       for (const el of inerted) el.inert = true;
     }
@@ -254,15 +338,12 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     root.setAttribute("role", "region");
     const when = formatVersionWhen(preview.ts, deps.now?.());
     root.setAttribute("aria-label", t("history.versionOf", { when }));
-
-    const formatBar = targetHost.querySelector<HTMLElement>(".format-bar");
-    if (formatBar) {
-      root.style.setProperty("--version-preview-top", `${formatBar.offsetTop}px`);
-    }
+    root.style.setProperty("--version-preview-top", `${measureTopOffset(targetHost)}px`);
 
     // Banda superiore `.preview-banner`
     const banner = docObj.createElement("div");
     banner.className = "preview-banner";
+    banner.setAttribute("role", "status");
 
     const eye = iconEl("eye");
     if (eye) banner.append(eye);
@@ -275,13 +356,7 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     const parts: string[] = [];
     if (preview.note) parts.push(preview.note);
     if (preview.compare) {
-      const added = preview.added ?? 0;
-      const removed = preview.removed ?? 0;
-      parts.push(
-        added > 0 || removed > 0
-          ? t("history.sinceThen", { add: String(added), del: String(removed) })
-          : t("history.nothingChanged"),
-      );
+      parts.push(formatSinceThen(preview.added ?? 0, preview.removed ?? 0));
     } else if (preview.words !== undefined) {
       parts.push(t("history.wordsReadOnly", { n: String(preview.words) }));
     }
@@ -359,25 +434,55 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
       notice.className = "version-preview-cannot-show";
       notice.textContent = t("history.cannotShow");
       page.append(notice);
-    } else if (preview.compare && preview.current !== undefined && preview.text !== undefined) {
-      renderBody(page, doc, preview.current);
-      applyBlockDiff(page, preview.text, doc, renderBody);
+    } else if (!isNote(doc)) {
+      const pre = docObj.createElement("pre");
+      pre.textContent = preview.compare && preview.current !== undefined ? preview.current : (preview.text ?? "");
+      page.append(pre);
     } else {
-      renderBody(page, doc, preview.text ?? "");
+      page.classList.add("markdown-rendered");
+      const shownText = preview.compare && preview.current !== undefined ? preview.current : (preview.text ?? "");
+      renderMarkdownBody(page, doc, shownText, life);
+      if (preview.compare && preview.current !== undefined && preview.text !== undefined) {
+        applyBlockDiff(page, preview.text, doc, renderStaticHtml);
+      }
+      const header = deps.renderHeader?.(doc, shownText, life) ?? null;
+      if (header) {
+        header.dataset.mdPinned = "";
+        const titleText = header.querySelector(".cm-fub-page-title")?.textContent?.trim() ?? "";
+        const firstH1 = page.querySelector<HTMLElement>(":scope > h1:first-of-type");
+        if (firstH1 && titleText && firstH1.textContent?.trim().toLocaleLowerCase() === titleText.toLocaleLowerCase()) {
+          header.dataset.titleFold = "";
+        }
+        page.prepend(header);
+      }
     }
 
     root.append(banner, page);
     targetHost.append(root);
     overlayEl = root;
+    page.scrollTop = sameVersion ? prevScrollTop : 0;
 
     if (!wasOpen) {
-      enter(banner, { from: { y: -6 }, whenReduced: "none" });
+      enter(banner, { from: { y: -6, opacity: 0 }, whenReduced: "none" });
     }
-    enter(page, { from: { y: 6 }, whenReduced: "none" });
+    if (!sameVersion) {
+      enter(page, { from: { y: 6, opacity: 0 }, whenReduced: "none" });
+    }
 
+    life.listen(docObj, "pointerdown", () => {
+      escArmed = false;
+    });
     life.listen(docObj, "keydown", (ev) => {
       const ke = ev as KeyboardEvent;
-      if (ke.key !== "Escape" || composingKey(ke)) return;
+      if (ke.key !== "Escape") {
+        escArmed = false;
+        return;
+      }
+      if (composingKey(ke)) return;
+      if (ke.defaultPrevented && !escArmed) {
+        escArmed = true;
+        return;
+      }
       ke.preventDefault();
       ke.stopPropagation();
       const ref = activeCloseRef;

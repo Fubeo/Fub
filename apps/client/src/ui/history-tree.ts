@@ -180,10 +180,29 @@ const expandedDocs = new Set<string>();
 const seenByDoc = new Map<string, Set<number>>();
 let firstBranchTold = false;
 
+// Ogni disegno su una `VersionPreviewHandle` incrementa il proprio turno:
+// `ui/node.ts` disegna il nodo nuovo prima di smontare il vecchio (`reconcile`),
+// quindi lo smontaggio del turno superato non deve chiudere l'anteprima appena
+// aggiornata dal turno nuovo.
+const portGeneration = new WeakMap<VersionPreviewHandle, number>();
+
+let activeUndoKey: string | null = null;
+let activeUndoNotice: { dismiss?: () => void } | null = null;
+let undoRenderGen = 0;
+
 export function resetHistoryTreeStateForTests(): void {
   expandedDocs.clear();
   seenByDoc.clear();
   firstBranchTold = false;
+  activeUndoNotice?.dismiss?.();
+  activeUndoNotice = null;
+  activeUndoKey = null;
+  undoRenderGen = 0;
+}
+
+function syncBoxCount(host: HTMLElement, count: number): void {
+  const badge = host.closest(".box")?.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
+  if (badge) badge.textContent = String(count);
 }
 
 export function renderHistoryTree(
@@ -197,7 +216,6 @@ export function renderHistoryTree(
   const notifyUser = deps.notifyFn ?? notify;
   const layout = computeHistoryLayout(payload.versions, payload.head);
   const previewTs = payload.preview?.ts ?? null;
-  const isExpanded = expandedDocs.has(payload.doc);
 
   // Rilevazione del primo ramo della sessione (solo quando un nuovo ts si attacca a un genitore già biforcato)
   const seen = seenByDoc.get(payload.doc);
@@ -222,23 +240,35 @@ export function renderHistoryTree(
     }
   }
 
-  // Avviso «Annulla» dopo un ripristino
-  let undoNotice: { dismiss?: () => void } | null = null;
+  // Avviso «Annulla» dopo un ripristino (deduplicato tra ridisegni con lo stesso undo)
+  const myUndoGen = ++undoRenderGen;
   if (payload.undo) {
     const undo = payload.undo;
-    const when = formatVersionWhen(undo.ts, nowMs);
-    const maybe = notifyUser(t("history.restoredToast", { when }), "info", {
-      label: t("history.undo"),
-      run: () => onAction(undo.action, []),
-    }) as unknown;
-    if (maybe && typeof maybe === "object" && "dismiss" in maybe) {
-      undoNotice = maybe as { dismiss?: () => void };
+    const key = `${payload.doc}:${undo.ts}`;
+    if (activeUndoKey !== key) {
+      activeUndoNotice?.dismiss?.();
+      activeUndoKey = key;
+      const when = formatVersionWhen(undo.ts, nowMs);
+      const maybe = notifyUser(t("history.restoredToast", { when }), "info", {
+        label: t("history.undo"),
+        run: () => onAction(undo.action, []),
+      }) as unknown;
+      activeUndoNotice =
+        maybe && typeof maybe === "object" && "dismiss" in maybe
+          ? (maybe as { dismiss?: () => void })
+          : null;
     }
+  } else if (activeUndoKey !== null) {
+    activeUndoNotice?.dismiss?.();
+    activeUndoNotice = null;
+    activeUndoKey = null;
   }
 
   // Anteprima nella pagina (T7)
   const port = deps.previewPort?.() ?? null;
+  const myPortGen = port ? (portGeneration.get(port) ?? 0) + 1 : 0;
   if (port) {
+    portGeneration.set(port, myPortGen);
     if (payload.preview) {
       port.show(payload.preview, payload.doc, onAction);
     } else if (port.isOpen()) {
@@ -378,7 +408,7 @@ export function renderHistoryTree(
         btn.type = "button";
         btn.className = "titlebar-btn";
         btn.dataset.hrestore = String(v.ts);
-        btn.setAttribute("aria-label", `${t("history.restore")} — ${when}`);
+        btn.setAttribute("aria-label", t("history.restoreVersionOf", { when }));
         setTooltip(btn, t("history.restore"));
         const ico = iconEl("version-restore");
         if (ico) btn.append(ico);
@@ -410,19 +440,33 @@ export function renderHistoryTree(
       list.append(rowEl);
       lastDay = day;
     }
+  };
 
+  renderRows();
+  host.replaceChildren(list);
+  syncBoxCount(host, payload.versions.length);
+
+  // `ui/node.ts` monta il nuovo `.ui-custom` prima di inserirlo nel DOM con
+  // `replaceWith`: contatore nel riquadro e fuoco si riallineano al microtask.
+  let disposed = false;
+  queueMicrotask(() => {
+    if (disposed || !list.isConnected) return;
+    syncBoxCount(host, payload.versions.length);
     if (focusedTs) {
       list.querySelector<HTMLElement>(`[data-hv="${CSS.escape(focusedTs)}"]`)?.focus();
     }
-  };
-
-  void isExpanded;
-  renderRows();
-  host.replaceChildren(list);
+  });
 
   return () => {
-    undoNotice?.dismiss?.();
-    if (port?.isOpen()) port.dispose();
+    disposed = true;
+    if (undoRenderGen === myUndoGen) {
+      activeUndoNotice?.dismiss?.();
+      activeUndoNotice = null;
+      activeUndoKey = null;
+    }
+    if (port && portGeneration.get(port) === myPortGen && port.isOpen()) {
+      port.dispose();
+    }
     list.remove();
   };
 }

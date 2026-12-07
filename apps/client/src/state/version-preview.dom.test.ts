@@ -22,11 +22,13 @@ function makePreview(overrides: Partial<HistoryTreePreview> = {}): HistoryTreePr
 }
 
 describe("state/version-preview (Piano 4 T7)", () => {
-  it("monta banda con i bottoni giusti, segna dif-add/dif-chg/dif-del, Esc manda close, dispose no", () => {
+  it("monta banda con i bottoni giusti, segna dif-add/dif-chg/dif-del>.dif-gone, Esc manda close, dispose no", () => {
     const pane = document.createElement("div");
+    const head = document.createElement("div");
+    head.className = "pane-head";
     const editor = document.createElement("div");
     editor.className = "editor-body";
-    pane.append(editor);
+    pane.append(head, editor);
     document.body.append(pane);
 
     const onAction = vi.fn();
@@ -34,20 +36,31 @@ describe("state/version-preview (Piano 4 T7)", () => {
     const preview = createVersionPreview({
       hostFor: () => pane,
       dismissNotePeek: dismissPeek,
+      renderHeader: (_doc, _text, _life) => {
+        const h = document.createElement("div");
+        h.className = "cm-fub-page";
+        const title = document.createElement("div");
+        title.className = "cm-fub-page-title";
+        title.textContent = "note";
+        h.append(title);
+        return h;
+      },
     });
 
-    // Vista normale con tutti i bottoni
+    // Vista normale con tutti i bottoni; la testata del riquadro non diventa inert
     preview.show(makePreview(), "note.md", onAction);
     expect(preview.isOpen()).toBe(true);
     expect(dismissPeek).toHaveBeenCalledTimes(1);
     expect(pane.classList.contains("is-version-preview")).toBe(true);
+    expect(head.inert).toBe(false);
     expect(editor.inert).toBe(true);
+    expect(pane.querySelector(".version-preview-page.markdown-rendered .cm-fub-page")).not.toBeNull();
     expect(pane.querySelector('[data-action="toggle"]')).not.toBeNull();
     expect(pane.querySelector('[data-action="restore"]')).not.toBeNull();
     expect(pane.querySelector('[data-action="copy"]')).not.toBeNull();
     expect(pane.querySelector('[data-action="close"]')).not.toBeNull();
 
-    // Vista confronto: segna dif-chg, dif-add e dif-del
+    // Vista confronto: segna dif-chg, dif-add e dif-del > .dif-gone
     preview.show(
       makePreview({
         compare: true,
@@ -63,14 +76,23 @@ describe("state/version-preview (Piano 4 T7)", () => {
     preview.show(
       makePreview({
         compare: true,
+        added: 5,
+        removed: 0,
         text: "A\n\nRimossa\n\nB",
         current: "A\n\nB\n\nAggiunta",
       }),
       "note.md",
       onAction,
     );
-    expect(pane.querySelector(".dif-del")).not.toBeNull();
+    expect(pane.querySelector(".dif-del > .dif-gone")).not.toBeNull();
     expect(pane.querySelector(".dif-add")).not.toBeNull();
+    // Con removed=0 non mostra «−0»
+    expect(pane.querySelector(".preview-banner small")?.textContent).toContain("+5");
+    expect(pane.querySelector(".preview-banner small")?.textContent).not.toContain("−0");
+
+    // File testo non nota usa <pre>
+    preview.show(makePreview({ text: "chiave = valore" }), "config.toml", onAction);
+    expect(pane.querySelector(".version-preview-page > pre")?.textContent).toBe("chiave = valore");
 
     // Versione binaria senza toggle né copy
     preview.show(
@@ -82,7 +104,12 @@ describe("state/version-preview (Piano 4 T7)", () => {
     expect(pane.querySelector('[data-action="copy"]')).toBeNull();
     expect(pane.querySelector(".version-preview-cannot-show")).not.toBeNull();
 
-    // Esc chiude e manda close, toglie is-version-preview e inert
+    // Primo Esc già consumato arma, secondo Esc chiude (modello escArmed)
+    const preventedEsc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    preventedEsc.preventDefault();
+    document.dispatchEvent(preventedEsc);
+    expect(preview.isOpen()).toBe(true);
+
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(preview.isOpen()).toBe(false);
     expect(onAction).toHaveBeenCalledWith({ action: "history.close", payload: {} }, []);
