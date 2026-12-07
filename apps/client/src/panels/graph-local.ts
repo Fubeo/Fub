@@ -592,20 +592,21 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     }
   };
 
-  const ro =
-    typeof ResizeObserver === "function"
-      ? new ResizeObserver(() => {
-          if (skel.destroyed) return;
-          const r = stage.getBoundingClientRect();
-          if (!r.width || !r.height || (Math.abs(r.width - skel.W) < 1 && Math.abs(r.height - skel.H) < 1)) return;
-          const first = skel.W === 0;
-          skel.W = r.width;
-          skel.H = r.height;
-          svg.setAttribute("viewBox", `0 0 ${fmt(skel.W)} ${fmt(skel.H)}`);
-          place(false, first);
-        })
-      : null;
-  ro?.observe(stage);
+  let ro: ResizeObserver | null = null;
+  if (typeof ResizeObserver === "function") {
+    ro = new ResizeObserver(() => {
+      if (skel.destroyed) return;
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height || (Math.abs(r.width - skel.W) < 1 && Math.abs(r.height - skel.H) < 1)) return;
+      const first = skel.W === 0;
+      skel.W = r.width;
+      skel.H = r.height;
+      svg.setAttribute("viewBox", `0 0 ${fmt(skel.W)} ${fmt(skel.H)}`);
+      place(false, first);
+    });
+    ro.observe(stage);
+  }
+  life.add(() => ro?.disconnect());
 
   const openNote = (id: string, beside: boolean): void => {
     if (beside) void openDocumentBeside(id, "row");
@@ -701,11 +702,12 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     if (act === "path") {
       void askPath(skel.walk?.seed ?? null).then((found) => {
         if (found && !skel.destroyed) {
-          requestAnimationFrame(() => {
+          const focusFrame = requestAnimationFrame(() => {
             if (!skel.destroyed && !pathEl.hidden) {
               pathEl.querySelector<HTMLElement>("[data-lgv-go]")?.focus({ preventScroll: true });
             }
           });
+          life.add(() => cancelAnimationFrame(focusFrame));
         }
       });
     } else if (act === "x") {

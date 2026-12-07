@@ -161,8 +161,7 @@ export function wireKnobs(
       delete el.dataset.drag;
     };
     const win = box.ownerDocument.defaultView;
-    win?.addEventListener("pointerup", clearDrag, { once: true });
-    lifetime.add(() => win?.removeEventListener("pointerup", clearDrag));
+    if (win) lifetime.listen(win, "pointerup", clearDrag, { once: true });
   });
 
   return (key: string, value: number) => {
