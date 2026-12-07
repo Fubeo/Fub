@@ -30,6 +30,8 @@ Saving tokens **never** justifies an incomplete diagnosis, a skipped needed test
 - **Maintainer's call, ask and wait:** licenses, trademarks, supply-chain policy; secrets, CI permissions; releases and tags; deleting user data; tests with people; a taste choice the maintainer asked to see.
 - **Every other choice is yours** (a plan's `DECISIONS.md` may list more to ask under "Chiede sempre"), for the best result, never the easiest path: quality, customization for the person using Fub (easy for a beginner, configurable for an expert), security, efficiency. A usage choice becomes a setting with a safe default. Write each choice and its reason in the PR body and the report; don't end a report with questions.
 - **Subagents**, workflows, parallel sessions: only if the maintainer allows them for the task, then read-only. Standing exception: the agents that the plan-workflow skills and [`coder.md`](.claude/agents/coder.md) start, within their limits.
+- **Gemini helper.** The maintainer allows delegating reading, search and bounded implementation to Gemini through `agy`, always `--model gemini-4-neon-high --effort high`, one precise brief at a time; Claude stays the only coder and reviewer, reads every line it produces, runs the checks; Gemini never commits, pushes, opens or merges PRs. Procedure: [`gemini`](.claude/skills/gemini/SKILL.md).
+- **Cluster.** Heavy checks (wide Vitest, multi-crate nextest/clippy, `vite build`, Playwright screenshots, the Debian app build) run on `pc-debian-di-fub`, one heavy job at a time; details in `CLAUDE_DEVICE.md`.
 - **Scope.** Only inside the repo; no system packages or settings (give the exact command and why). Tests and probes never touch the maintainer's real vault or files: bench fixtures and temp dirs.
 - **Nothing destructive.** No `rm -rf` outside dirs you created; no `git reset --hard`, `git clean`, destructive checkouts or anything dropping changes without an explicit instruction; no `git push --force` on others' branches; never overwrite, discard or absorb others' changes. Watch disk space.
 - **Privacy.** No personal data (email, token) to external services, not even in a header.
@@ -113,6 +115,8 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 - Before the PR, read the final diff for accidental changes, duplication, premature APIs, hand-edited generated files, missing teardown. Don't mix refactor, feature and cleanup.
 - A focused green test doesn't prove a boundary it doesn't exercise; an end-to-end test doesn't replace the rule's unit test; a structural guard doesn't replace behaviour.
 - "All green" only after checks on the final state; a required check that couldn't run is named, with why.
+- **Green tests and `vite build` prove neither that a UI is right nor that a feature is mounted in production.** A new module counts only once production code calls it (not just its tests).
+- A fix made only to pass a test (changed expectation, excluded cases) is declared in the PR with its reason.
 
 ## Documentation
 
@@ -124,6 +128,7 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 - Look at UI changes (both lights, narrow width, empty/error states, focus), not only at the DOM; bench and pitfalls: [`banco` skill](.claude/skills/banco/SKILL.md).
 - An approved prototype or artifact (a plan's `PLAN-ui/`, or one the maintainer approved anywhere else, whoever made it: the maintainer's planner, or a planner or `progettista` called by the orchestrator or a coder) is the source of the look: **read its code** in full and understand why it is built that way, because the planner chose it for a reason; its HTML and CSS are **moved into the app, not rewritten**: change only what the app forces (a token `foundation.css` already has, the DOM the real component builds, an i18n key, a sanitizer limit), and log each such difference with its reason. A difference without a written reason is a defect. Compare its **code** (markup, CSS, computed styles in both lights) with the app's; never work from screenshots, which hide layers and shadows and, tried, drift from the approved design. Screenshots only confirm at the end.
 - The same holds for logic: code, pseudocode or signatures in a plan or a `progettista` file are read in full and followed, not rebuilt from a summary; a departure is written down with its reason.
+- A UI is "done" only after: code compared with the prototype, side-by-side screenshots looked at (same state, both lights), and a try in the real Debian app (WebKitGTK), not only the Chromium bench.
 
 ## Commits, PRs and Git
 
