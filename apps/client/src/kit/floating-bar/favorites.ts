@@ -244,15 +244,15 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
     return { added: true };
   };
 
-  const unsub = hub.subscribe((ev) => {
+  const unsubscribe = hub.subscribe((ev) => {
     if (ev.kind === "dock-side" || (ev.kind === "fav" && ev.favKey === store.favKey)) {
       sync();
     }
   });
-  lifetime.add(unsub);
+  lifetime.add(unsubscribe);
 
   const destroy = (): void => {
-    unsub();
+    unsubscribe();
     railEl.remove();
     addBtnEl.remove();
   };

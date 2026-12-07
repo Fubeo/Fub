@@ -4,7 +4,7 @@
 // modale `.svb-cust` accessibile e azioni del menu presa (`PLAN.md` T10).
 // Porting fedele di `PLAN-ui/src/fub-barre.js` righe 161-181, 669-691, 2601-3350, 3611-3689.
 import { t } from "../../i18n/strings";
-import type { Lifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import {
   MAX_UNDO,
   addFavoriteItem,
@@ -214,6 +214,8 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
       holdEl = null;
     };
 
+    const dragLife = openLifetime();
+
     const cleanup = (commit: boolean, x = 0, y = 0): void => {
       if (finished) return;
       finished = true;
@@ -222,10 +224,7 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
       ghost.remove();
       favTray?.remove();
       moreTray?.remove();
-      doc.removeEventListener("pointermove", onMove);
-      doc.removeEventListener("pointerup", onUp);
-      doc.removeEventListener("pointercancel", onCancel);
-      doc.removeEventListener("keydown", onKey);
+      dragLife.close();
       if (activeDragCleanup === cancelOnly) activeDragCleanup = null;
       if (commit) {
         const hit =
@@ -275,10 +274,10 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
       }
     };
 
-    doc.addEventListener("pointermove", onMove);
-    doc.addEventListener("pointerup", onUp);
-    doc.addEventListener("pointercancel", onCancel);
-    doc.addEventListener("keydown", onKey);
+    dragLife.listen(doc, "pointermove", onMove);
+    dragLife.listen(doc, "pointerup", onUp);
+    dragLife.listen(doc, "pointercancel", onCancel);
+    dragLife.listen(doc, "keydown", onKey);
   };
 
   const startExternalItemDrag = (itemId: string, ev: PointerEvent): void => {

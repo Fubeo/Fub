@@ -821,13 +821,12 @@ export function mountFloatingBar(
     }),
   );
 
-  life.add(
-    hub.subscribe((ev) => {
-      if (ev.kind === "dock-side" || ev.favKey === st.favKey || ev.key === st.key) {
-        scheduleRelayout();
-      }
-    }),
-  );
+  const unsubscribeHub = hub.subscribe((ev) => {
+    if (ev.kind === "dock-side" || ev.favKey === st.favKey || ev.key === st.key) {
+      scheduleRelayout();
+    }
+  });
+  life.add(unsubscribeHub);
 
   const destroy = (): void => {
     if (relayoutRaf) {

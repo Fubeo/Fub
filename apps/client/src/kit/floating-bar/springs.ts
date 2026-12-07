@@ -286,5 +286,8 @@ export function triggerLocateHalo(el: HTMLElement, lifetime: Lifetime): void {
 
   const timer = setTimeout(clear, reduced ? REDUCED_LOCATE_MS : LOCATE_HALO_MS);
   locateTimers.set(el, timer);
-  lifetime.add(clear);
+  lifetime.add(() => {
+    clearTimeout(timer);
+    clear();
+  });
 }

@@ -4,7 +4,7 @@
 // diretto con guida magnetica `.fbx-guide` (`PLAN.md` T6).
 // Porting fedele di `PLAN-ui/src/fub-barre.js` righe 404-460, 758-815, 1560-1855, 2522-2598.
 import { t } from "../../i18n/strings";
-import type { Lifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import type {
   BoxSizeMode,
   BoxView,
@@ -494,15 +494,14 @@ export function startBoxResize(
 
   updateWidth(startW);
 
+  const dragLife = openLifetime();
+
   const cleanup = (commit: boolean): void => {
     if (finished) return;
     finished = true;
     delete boxEl.dataset.sizing;
     guide.remove();
-    doc.removeEventListener("pointermove", onMove);
-    doc.removeEventListener("pointerup", onUp);
-    doc.removeEventListener("pointercancel", onCancel);
-    doc.removeEventListener("keydown", onKey);
+    dragLife.close();
     if (typeof target.releasePointerCapture === "function") {
       try {
         target.releasePointerCapture(event.pointerId);
@@ -529,9 +528,9 @@ export function startBoxResize(
     }
   };
 
-  doc.addEventListener("pointermove", onMove);
-  doc.addEventListener("pointerup", onUp);
-  doc.addEventListener("pointercancel", onCancel);
-  doc.addEventListener("keydown", onKey);
+  dragLife.listen(doc, "pointermove", onMove);
+  dragLife.listen(doc, "pointerup", onUp);
+  dragLife.listen(doc, "pointercancel", onCancel);
+  dragLife.listen(doc, "keydown", onKey);
   lifetime.add(() => cleanup(false));
 }
