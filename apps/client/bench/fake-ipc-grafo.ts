@@ -1,5 +1,5 @@
 // Il grafo, la domanda `neighbors` e la vista `graph.local` nel finto host del banco (T12).
-import type { GraphChart } from "../src/grafo/chart";
+import type { GrafoChart } from "../src/grafo/chart";
 import type {
   IndexQuery,
   IndexResult,
@@ -391,7 +391,7 @@ export interface BenchGrafoProbe {
 /// vivo da `activeGraphChart()` di `panels/graph.ts` caricato in differita, così
 /// i test puri del finto non tirano dentro il DOM della shell.
 export function createBenchGrafoProbe(): BenchGrafoProbe {
-  let getChart: (() => GraphChart | null) | null = null;
+  let getChart: (() => GrafoChart | null) | null = null;
   const loading = import("../src/panels/graph")
     .then((mod) => {
       getChart = mod.activeGraphChart;
@@ -406,9 +406,9 @@ export function createBenchGrafoProbe(): BenchGrafoProbe {
       const st = chart.state();
       const stage = document.querySelector(".gstage")?.getBoundingClientRect() ?? null;
       let hub: BenchGrafoSnapshot["hub"] = null;
-      if (stage && st.world.n > 0) {
+      if (stage && st.w.n > 0) {
         let best = 0;
-        for (let i = 1; i < st.world.n; i++) {
+        for (let i = 1; i < st.w.n; i++) {
           if ((st.meta[i]?.deg ?? 0) > (st.meta[best]?.deg ?? 0)) best = i;
         }
         hub = {
@@ -416,7 +416,7 @@ export function createBenchGrafoProbe(): BenchGrafoProbe {
           x: stage.left + (st.sx[best] ?? 0),
           y: stage.top + (st.sy[best] ?? 0),
           deg: st.meta[best]?.deg ?? 0,
-          title: st.meta[best]?.title ?? "",
+          title: st.meta[best]?.t ?? "",
           left: stage.left,
           top: stage.top,
           width: stage.width,
@@ -428,7 +428,7 @@ export function createBenchGrafoProbe(): BenchGrafoProbe {
         labels.push({ i, a: v.a, on: v.on, side: v.side });
       }
       return {
-        n: st.world.n,
+        n: st.w.n,
         hot: st.hot,
         hub,
         labels,

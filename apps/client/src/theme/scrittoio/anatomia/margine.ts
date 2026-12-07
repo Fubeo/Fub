@@ -41,7 +41,6 @@ export const MARGINE: PartAnatomy = {
         "mguide",
         "stack-empty",
         "context-menu",
-        "declared-view",
         "icon-pick",
       ],
     },

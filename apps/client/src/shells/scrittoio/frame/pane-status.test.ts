@@ -268,7 +268,7 @@ describe("la riga di stato del riquadro (T11)", () => {
       // Il fuoco passa al grafo p3 prima che arrivi il conto (count === null):
       // .status-words resta nascosto e il selettore mostra Esplora.
       world.layout.focus = "p3";
-      emit("layout", undefined);
+      emit("layout");
       expect(words.hidden).toBe(true);
       expect(words.textContent).toBe("");
       expect(modeBtn.hidden).toBe(false);

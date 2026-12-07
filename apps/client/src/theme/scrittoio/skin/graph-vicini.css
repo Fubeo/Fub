@@ -43,12 +43,11 @@
 
 /* Il palco. */
 .lgv-stage {
-  --lgv-bg: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   position: relative;
   flex: 1 1 auto;
   min-height: 190px;
   border-radius: 8px;
-  background: var(--lgv-bg);
+  background: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   overflow: hidden;
 }
 
@@ -85,7 +84,7 @@
 
 .lgv-d {
   fill: var(--lgv-f, var(--graph-node));
-  stroke: var(--lgv-bg);
+  stroke: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   stroke-width: 1.5;
 }
 
@@ -121,7 +120,7 @@
 .lgv-l {
   fill: var(--text);
   font: 500 11px/1 var(--font-ui);
-  stroke: var(--lgv-bg);
+  stroke: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   stroke-width: 3px;
   stroke-linejoin: round;
   pointer-events: none;

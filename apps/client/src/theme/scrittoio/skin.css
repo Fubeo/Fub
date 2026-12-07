@@ -25618,7 +25618,7 @@ h6.ui-heading {
   font-style: normal;
 }
 
-.deck-state[data-state="moto"] i {
+.deck-state[data-state="moto"][aria-busy="true"] i {
   background: var(--accent);
   animation: deck-beat 1.1s ease-in-out infinite;
 }
@@ -26400,12 +26400,11 @@ h6.ui-heading {
 
 /* Il palco. */
 .lgv-stage {
-  --lgv-bg: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   position: relative;
   flex: 1 1 auto;
   min-height: 190px;
   border-radius: 8px;
-  background: var(--lgv-bg);
+  background: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   overflow: hidden;
 }
 
@@ -26442,7 +26441,7 @@ h6.ui-heading {
 
 .lgv-d {
   fill: var(--lgv-f, var(--graph-node));
-  stroke: var(--lgv-bg);
+  stroke: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   stroke-width: 1.5;
 }
 
@@ -26478,7 +26477,7 @@ h6.ui-heading {
 .lgv-l {
   fill: var(--text);
   font: 500 11px/1 var(--font-ui);
-  stroke: var(--lgv-bg);
+  stroke: color-mix(in srgb, var(--bg) 55%, var(--slip, var(--bg-panel)));
   stroke-width: 3px;
   stroke-linejoin: round;
   pointer-events: none;

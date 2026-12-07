@@ -188,11 +188,8 @@ fn metadata_local_shell() -> (String, String) {
 /// Il provider del grafo locale: `src/graph.rs` + `src/graph/local.rs`.
 fn metadata_local_provider() -> String {
     let main = metadata_provider();
-    let local = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/src/graph/local.rs"
-    ))
-    .expect("il provider locale sta in src/graph/local.rs");
+    let local = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/graph/local.rs"))
+        .expect("il provider locale sta in src/graph/local.rs");
     format!("{main}\n{local}")
 }
 

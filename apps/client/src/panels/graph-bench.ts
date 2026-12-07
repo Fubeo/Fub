@@ -1095,6 +1095,8 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
     const deckState = bench.querySelector<HTMLElement>(".deck-state");
     if (deckState && stateLabel) {
       deckState.dataset.state = stateKind;
+      if (stateKind === "moto") deckState.setAttribute("aria-busy", "true");
+      else deckState.removeAttribute("aria-busy");
       const em = deckState.querySelector("em");
       if (em && em.textContent !== stateLabel) em.textContent = stateLabel;
     }
@@ -1126,6 +1128,7 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
     const deckState = doc.createElement("span");
     deckState.className = "deck-state";
     deckState.dataset.state = stateKind;
+    if (stateKind === "moto") deckState.setAttribute("aria-busy", "true");
     const dot = doc.createElement("i");
     const em = doc.createElement("em");
     em.textContent = stateLabel;
@@ -1479,6 +1482,8 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
       const em = el.querySelector("em");
       if (em && em.textContent !== label) em.textContent = label;
       el.dataset.state = state;
+      if (state === "moto") el.setAttribute("aria-busy", "true");
+      else el.removeAttribute("aria-busy");
     },
     dispose,
   };

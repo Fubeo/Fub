@@ -231,7 +231,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(LOCAL_TITLE, "Grafo locale")
             .with(
                 LOCAL_FALLBACK,
-                "Questa shell non sa disegnare il grafo locale: le manca il renderer di «fub:graph-local».",
+                "Questa finestra non sa ancora disegnare il grafo locale.",
             )
             .with(LOCAL_NO_DOC, "Nessuna nota aperta."),
         StringCatalog::new("en")
@@ -242,7 +242,7 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(LOCAL_TITLE, "Local graph")
             .with(
                 LOCAL_FALLBACK,
-                "This shell cannot draw the local graph: it has no renderer for `fub:graph-local`.",
+                "This window cannot draw the local graph yet.",
             )
             .with(LOCAL_NO_DOC, "No note open."),
     ]

@@ -378,7 +378,10 @@ fn direction_action_saves_outbound_and_clears_both() {
             &mut host,
         )
         .unwrap();
-    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Outbound);
+    assert_eq!(
+        LocalSelection::of(&host).unwrap().direction,
+        LinkDirection::Outbound
+    );
 
     GraphView
         .on_action(
@@ -387,7 +390,10 @@ fn direction_action_saves_outbound_and_clears_both() {
             &mut host,
         )
         .unwrap();
-    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Inbound);
+    assert_eq!(
+        LocalSelection::of(&host).unwrap().direction,
+        LinkDirection::Inbound
+    );
 
     GraphView
         .on_action(
@@ -396,7 +402,10 @@ fn direction_action_saves_outbound_and_clears_both() {
             &mut host,
         )
         .unwrap();
-    assert_eq!(LocalSelection::of(&host).unwrap().direction, LinkDirection::Both);
+    assert_eq!(
+        LocalSelection::of(&host).unwrap().direction,
+        LinkDirection::Both
+    );
     assert_eq!(host.view_state(DIRECTION_STATE).unwrap(), None);
 
     let ignored = GraphView

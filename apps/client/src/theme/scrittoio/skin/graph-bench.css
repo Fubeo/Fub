@@ -80,7 +80,7 @@
   font-style: normal;
 }
 
-.deck-state[data-state="moto"] i {
+.deck-state[data-state="moto"][aria-busy="true"] i {
   background: var(--accent);
   animation: deck-beat 1.1s ease-in-out infinite;
 }
