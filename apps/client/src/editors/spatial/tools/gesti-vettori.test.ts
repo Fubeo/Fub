@@ -808,6 +808,7 @@ function record(input: string, gesture: Gesture): Expect {
     expect(gesture.text).toBe(gesture.tool === "text" ? NEW_TEXT : undefined);
     if (gesture.style !== null) {
       if (gesture.style.fill !== null) throw new Error("gli strumenti di oggi non riempiono: `style.fill` è sempre null");
+      editor.setShapeFill("vuoto");
       editor.setColor(gesture.style.stroke);
       editor.setWidth(gesture.style.width);
       expect([editor.color, editor.width]).toEqual([gesture.style.stroke, gesture.style.width]);

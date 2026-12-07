@@ -22,8 +22,11 @@ import { INK_TOOLS } from "../../../../ink/tools/registry";
 import type { OverlayHandle } from "../../painter/overlay";
 import type { Point } from "../../scene/matrix";
 import { formatNumber } from "../../number";
+import { reducedMotion } from "../../../../theme/reduced-motion";
+import { currentWidths } from "../../preferences";
 import { t } from "../../strings";
 import type { EditorContext } from "./context";
+import { formatWidthWithUnit } from "./spessore";
 
 /// Dove sta la penna sospesa, e di che puntatore è.
 export interface NibHover {
@@ -101,8 +104,56 @@ export function installNib(ctx: EditorContext): void {
   };
   ctx.nibHandles = nibHandles;
 
+  const WIDTH_TOOLS: ReadonlySet<string> = new Set([
+    "pen",
+    "highlighter",
+    "rect",
+    "roundedRect",
+    "ellipse",
+    "polygon",
+    "star",
+    "line",
+    "arrow",
+  ]);
+
+  let ringEl: HTMLDivElement | null = null;
+  let ringTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearRing = () => {
+    if (ringTimer !== null) clearTimeout(ringTimer);
+    ringTimer = null;
+    ringEl?.remove();
+    ringEl = null;
+  };
+  ctx.life.add(clearRing);
+
+  const showWidthRing = (widthPx: number): void => {
+    if (ctx.folio !== undefined) return;
+    clearRing();
+    const doc = surface.ownerDocument;
+    const el = doc.createElement("div");
+    el.className = "draw-anello-spessore";
+    el.setAttribute("aria-hidden", "true");
+    const unit = currentWidths().unit[ctx.workspace];
+    const diam = Math.max(4, Math.min(180, widthPx * ctx.camera.scale));
+    el.style.setProperty("--d", `${Math.round(diam * 10) / 10}px`);
+    const stageRect = surface.getBoundingClientRect();
+    const atX = ctx.pointerAt !== null ? ctx.pointerAt.at[0] * ctx.camera.scale + ctx.camera.tx : stageRect.width / 2;
+    const atY = ctx.pointerAt !== null ? ctx.pointerAt.at[1] * ctx.camera.scale + ctx.camera.ty : stageRect.height / 2;
+    el.style.setProperty("left", `${Math.round(atX)}px`);
+    el.style.setProperty("top", `${Math.round(atY)}px`);
+    const circle = doc.createElement("i");
+    const label = doc.createElement("span");
+    label.textContent = formatWidthWithUnit(widthPx, unit);
+    el.append(circle, label);
+    surface.append(el);
+    ringEl = el;
+    ringTimer = setTimeout(() => {
+      clearRing();
+    }, reducedMotion() ? 900 : 900);
+  };
+
   const stepNib = (direction: -1 | 1): boolean => {
-    if (ctx.tool !== "pen" && ctx.tool !== "highlighter") return false;
+    if (!WIDTH_TOOLS.has(ctx.tool)) return false;
     if (!ctx.editable() || ctx.current !== null || ctx.pressed !== null) return true;
     const before = ctx.style().width;
     const next = steppedSize(before, direction);
@@ -111,6 +162,7 @@ export function installNib(ctx: EditorContext): void {
       ctx.syncPenOptions();
       ctx.showHandles();
     }
+    showWidthRing(ctx.style().width);
     ctx.announce(t("draw.pen.size.now", { size: formatNumber(ctx.style().width, 2) }));
     return true;
   };

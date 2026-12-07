@@ -1,0 +1,87 @@
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 8–38). */
+
+.draw-astuccio {
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-astuccio-grande .draw-astuccio-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.draw-astuccio-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease);
+}
+.draw-astuccio-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-astuccio-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.draw-astuccio-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-astuccio-freccia {
+  width: 22px;
+  color: var(--muted);
+}
+.draw-astuccio-freccia:disabled {
+  opacity: 0.3;
+}
+.draw-astuccio-cerca {
+  gap: 8px;
+  padding: 0 10px 0 11px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-astuccio-grande .draw-astuccio-cerca {
+  padding: 0 12px 0 13px;
+}
+.draw-astuccio-cerca kbd {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  border-radius: 4px;
+}
+.draw-astuccio-fs-f {
+  background: var(--c1);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-fs-none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--sheet);
+}
+.draw-astuccio-fs-s {
+  box-shadow: inset 0 0 0 3.5px var(--c2), 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  content: "";
+  border-radius: 50%;
+  background: var(--accent);
+}
+.draw-astuccio-casa {
+  color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: box-shadow 420ms var(--ease, ease), background 420ms var(--ease, ease);
+}

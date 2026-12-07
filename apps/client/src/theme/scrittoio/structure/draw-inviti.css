@@ -1,0 +1,67 @@
+/* Struttura dei suggerimenti e degli inviti del disegno (Piano 8). */
+
+/* Il suggerimento breve, sotto il foglio: una riga dell'editor, non un
+   riquadro sopra il disegno, e il foglio si accorcia per lei. La lampadina,
+   il testo che va a capo, la casella e la croce; stretto, la casella va
+   sotto il testo. */
+.draw-suggestions {
+  flex: none;
+}
+.draw-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.draw-suggestion-icon {
+  flex: none;
+}
+.draw-suggestion-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.draw-suggestion-off {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.draw-suggestion-close {
+  flex: none;
+}
+
+/* L'invito sul foglio vuoto (Piano 8 T14) e la pastiglia/suggerimento spostamento (T5). */
+.draw-foglio-vuoto {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-pill {
+  position: absolute;
+  z-index: 5;
+  translate: 14px -150%;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-hint {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 12px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  pointer-events: none;
+}

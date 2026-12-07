@@ -130,8 +130,8 @@ describe("i ruoli facoltativi: i segni sulle due carte", () => {
     // colori del contenuto col loro fondo; poi il vassoio della barra e le
     // quattro ombre facoltative (il foglio, il foglio col fuoco, il rialzo,
     // ciò che si apre sopra tutto), i cinque colori del logo e i 26 ruoli
-    // facoltativi della cornice (`CORNICE_ROLES`).
-    expect(OPTIONAL_ROLES.length).toBe(39 + 6 + 18 + 5 + 5 + 26);
+    // facoltativi della cornice (`CORNICE_ROLES`), e i 3 ruoli del disegno (T7).
+    expect(OPTIONAL_ROLES.length).toBe(39 + 6 + 18 + 5 + 5 + 26 + 3);
     expect(roles().filter((role) => OPTIONAL_ROLES.includes(role))).toEqual([]);
     expect(roles()).toHaveLength(154);
   });

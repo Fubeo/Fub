@@ -180,7 +180,7 @@ describe("gli strumenti", () => {
     expect(spoken()).toBe("Strumento: Rettangolo.");
     drag([[10, 10], [30, 20], [50, 40]]);
     expect(banco.changes.map((change) => change.origin)).toEqual(["input"]);
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="10" y="10" width="40" height="30" fill="none" stroke="#000000" stroke-width="4"\/>/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="10" y="10" width="40" height="30" fill="#000000" fill-opacity="0\.14" stroke="#000000" stroke-width="4"\/>/);
     expect(spoken()).toBe("Rettangolo aggiunto. Il disegno ha 2 oggetti.");
     expect(banco.changes[0]!.text).toBe(banco.editor.engine.text);
   });
@@ -191,7 +191,19 @@ describe("gli strumenti", () => {
     banco.editor.setColor("#0072b2");
     banco.editor.setWidth(8);
     drag([[10, 10], [50, 30]]);
-    expect(banco.editor.engine.text).toMatch(/<ellipse id="o[a-z0-9]{8}" cx="30" cy="20" rx="20" ry="10" fill="none" stroke="#0072b2" stroke-width="8"\/>/);
+    expect(banco.editor.engine.text).toMatch(/<ellipse id="o[a-z0-9]{8}" cx="30" cy="20" rx="20" ry="10" fill="#0072b2" fill-opacity="0\.14" stroke="#0072b2" stroke-width="8"\/>/);
+  });
+
+  it("rispetta il riempimento Vuoto, Tinta e Pieno sulle forme nuove (T23)", () => {
+    mount();
+    banco.editor.setTool("rect");
+    banco.editor.setColor("#0072b2");
+    banco.editor.setShapeFill("pieno");
+    drag([[10, 10], [40, 30]]);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="10" y="10" width="30" height="20" fill="#0072b2" stroke="#0072b2" stroke-width="4"\/>/);
+    banco.editor.setShapeFill("vuoto");
+    drag([[50, 10], [80, 30]]);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="50" y="10" width="30" height="20" fill="none" stroke="#0072b2" stroke-width="4"\/>/);
   });
 
   it("nel disegno si disegna anche fuori dalla pagina, che si allarga: il limite è solo delle annotazioni di un PDF", () => {

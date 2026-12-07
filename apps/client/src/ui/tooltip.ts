@@ -6,14 +6,20 @@ const TOOLTIP_ID = "fub-tooltip";
 const GAP = 8;
 const EDGE = 8;
 
+export interface TooltipOptions {
+  /** Riga lunga aggiuntiva sotto la prima riga (Piano 8 T14). */
+  readonly lunga?: string;
+}
+
 type Registration = {
   text: string;
+  lunga: string | undefined;
   timer: number | undefined;
   disposed: boolean;
   show: () => void;
   hide: () => void;
   cancel: () => void;
-  update: (text: string) => void;
+  update: (text: string, options?: TooltipOptions) => void;
   dispose: () => void;
 };
 
@@ -34,7 +40,7 @@ let watcher: MutationObserver | null = null;
 let pressedAt: { x: number; y: number } | null = null;
 
 /** Collega un suggerimento a un elemento della shell e restituisce lo smontaggio. */
-export function attachTooltip(target: HTMLElement, text: string): () => void {
+export function attachTooltip(target: HTMLElement, text: string, options?: TooltipOptions): () => void {
   // Conserva il timer dell'ambiente che possiede il bersaglio: il callback può
   // scattare durante il teardown, quando il binding globale `window` non esiste più.
   const ownerWindow = target.ownerDocument.defaultView ?? window;
@@ -43,8 +49,25 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
 
   const registration = {} as Registration;
   registration.text = text;
+  registration.lunga = options?.lunga;
   registration.timer = undefined;
   registration.disposed = false;
+
+  const paintContent = (element: HTMLElement): void => {
+    const lunga = registration.lunga?.trim() ?? "";
+    if (lunga === "") {
+      element.classList.remove("shell-tooltip--lungo");
+      element.textContent = registration.text;
+      return;
+    }
+    element.classList.add("shell-tooltip--lungo");
+    const doc = element.ownerDocument;
+    const head = doc.createTextNode(registration.text);
+    const sub = doc.createElement("span");
+    sub.className = "shell-tooltip-lunga";
+    sub.textContent = lunga;
+    element.replaceChildren(head, sub);
+  };
 
   // Il puntatore che arriva: se è ancora fermo dove ha premuto, non è
   // arrivato niente, è cambiato il DOM sotto di lui.
@@ -74,7 +97,7 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
     if (registration.disposed || registration.text.trim() === "") return;
     if (current && current.target !== target) current.registration.hide();
     const element = tooltipElement();
-    element.textContent = registration.text;
+    paintContent(element);
     target.setAttribute("aria-describedby", element.id);
     current = { target, registration, element };
     if (keyboardFocus(target)) schedule();
@@ -98,7 +121,7 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
     }
     if (current && current.target !== target) current.registration.hide();
     const element = tooltipElement();
-    element.textContent = registration.text;
+    paintContent(element);
     element.hidden = false;
     element.style.left = "0px";
     element.style.top = "0px";
@@ -114,10 +137,11 @@ export function attachTooltip(target: HTMLElement, text: string): () => void {
     current = null;
     unwatch();
   };
-  registration.update = (next: string) => {
+  registration.update = (next: string, nextOptions?: TooltipOptions) => {
     registration.text = next;
+    registration.lunga = nextOptions?.lunga;
     if (current?.target === target) {
-      current.element.textContent = next;
+      paintContent(current.element);
       if (next.trim() === "") registration.hide();
       else position(current.element, target);
     }
@@ -172,10 +196,10 @@ function unwatch(): void {
 }
 
 /** Aggiorna o crea il suggerimento di un elemento già montato. */
-export function setTooltip(target: HTMLElement, text: string): void {
+export function setTooltip(target: HTMLElement, text: string, options?: TooltipOptions): void {
   const existing = registrations.get(target);
-  if (existing) existing.update(text);
-  else attachTooltip(target, text);
+  if (existing) existing.update(text, options);
+  else attachTooltip(target, text, options);
 }
 
 /// Chiude il suggerimento di `target` e ne ferma il ritardo: lo chiama chi

@@ -12,7 +12,7 @@ export const CONTROLS: PartAnatomy = {
       states: SELECTABLE,
       hooks: ["segmented", "segmented--wide", "segmented-option"],
     },
-    { name: "tooltip", states: REST, hooks: ["shell-tooltip"] },
+    { name: "tooltip", states: REST, hooks: ["shell-tooltip", "shell-tooltip--lungo", "shell-tooltip-lunga"] },
     { name: "key-cap", states: REST, hooks: ["titlebar-shortcut"] },
   ],
 };

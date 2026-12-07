@@ -1,0 +1,84 @@
+/* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
+
+.draw-piu-foglio {
+  padding: 10px;
+}
+.draw-piu {
+  gap: 4px;
+}
+.draw-piu-h {
+  margin: 4px 4px 2px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-piu-note {
+  margin: 2px 4px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.draw-piu-row {
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-piu-label {
+  gap: 6px;
+}
+.draw-piu-label kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-piu-step {
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px;
+}
+.draw-piu-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-piu-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-piu-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-piu-act {
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease);
+}
+.draw-piu-act:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-act > b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}

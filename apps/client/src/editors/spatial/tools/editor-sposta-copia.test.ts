@@ -1,0 +1,84 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { SceneEngine } from "../scene/engine";
+import { createDrawEditor, type DrawEditor } from "./editor";
+import { toScreen } from "../view";
+
+const SOURCE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 200 200"><g id="l1" fub:layer="Livello 1"><rect id="r1" x="20" y="20" width="40" height="30" fill="#1f6fd0"/></g></svg>`;
+
+let host: HTMLElement;
+let owner: Lifetime;
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  owner = openLifetime();
+});
+
+afterEach(() => {
+  owner.close();
+  host.remove();
+});
+
+function drag(editor: DrawEditor, from: [number, number], to: [number, number], alt = false): void {
+  const surface = host.querySelector<HTMLElement>(".draw-surface")!;
+  const box = surface.getBoundingClientRect();
+  const [sx1, sy1] = toScreen(editor.stage.camera, from);
+  const [sx2, sy2] = toScreen(editor.stage.camera, to);
+  surface.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, clientX: box.left + sx1, clientY: box.top + sy1, altKey: alt }));
+  surface.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", button: -1, buttons: 1, clientX: box.left + sx2, clientY: box.top + sy2, altKey: alt }));
+  surface.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 0, clientX: box.left + sx2, clientY: box.top + sy2, altKey: alt }));
+}
+
+describe("Semplice: Alt lascia una copia e Ctrl+D la ripete (Piano 8 T5)", () => {
+  it("Alt al rilascio crea una copia in un solo passo di annulla e Ctrl+D la ripete", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.stage.setCamera({ scale: 1, tx: 0, ty: 0 });
+    editor.setTool("select");
+    editor.select(["r1"]);
+
+    drag(editor, [30, 30], [70, 50], true);
+    // Originale rimasto + 1 copia nuova
+    expect((editor.engine.text.match(/<rect /g) ?? []).length).toBe(2);
+    expect(editor.selection).toHaveLength(1);
+    expect(editor.selection[0]).not.toBe("r1");
+
+    // Ctrl+D ripete la copia allo stesso passo
+    const surface = host.querySelector<HTMLElement>(".draw-surface")!;
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect((editor.engine.text.match(/<rect /g) ?? []).length).toBe(3);
+
+    // Un Ctrl+Z toglie la seconda copia, un altro toglie la prima copia
+    editor.undo();
+    expect((editor.engine.text.match(/<rect /g) ?? []).length).toBe(2);
+    editor.undo();
+    expect((editor.engine.text.match(/<rect /g) ?? []).length).toBe(1);
+  });
+
+  it("monta carta giorno/notte (T19) e invito foglio vuoto (T14) quando senza inchiostro", () => {
+    const empty = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 200 200"><g id="l1" fub:layer="Livello 1"></g></svg>`;
+    const listeners = new Set<() => void>();
+    let night = false;
+    const editor = createDrawEditor(host, SceneEngine.open(empty), owner, {
+      workspace: "simple",
+      paperSource: {
+        isNight: () => (night ? { paper: [32, 37, 34], edge: "#3d4640" } : null),
+        onChange: (fn) => {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+      },
+    });
+    expect(editor.element.dataset.carta).toBe("giorno");
+    const invite = host.querySelector<HTMLElement>(".draw-foglio-vuoto")!;
+    expect(invite).not.toBeNull();
+    expect(invite.hidden).toBe(false);
+    expect(invite.textContent).toContain("Il foglio è vuoto");
+
+    night = true;
+    for (const fn of listeners) fn();
+    expect(editor.element.dataset.carta).toBe("notte");
+    expect(editor.element.style.getPropertyValue("--draw-paper")).toBe("rgb(32 37 34)");
+  });
+});

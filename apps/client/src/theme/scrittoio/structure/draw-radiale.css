@@ -1,0 +1,137 @@
+/* Struttura del menu radiale v30c del disegno (Piano 8 T17, T18, T21). */
+
+.draw-radial {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  touch-action: none;
+  outline: 0;
+}
+.draw-radial-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.draw-radial-svg {
+  position: absolute;
+  left: -160px;
+  top: -160px;
+  width: 320px;
+  height: 320px;
+  overflow: visible;
+  pointer-events: none;
+}
+.draw-radial-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border-radius: 50%;
+}
+.draw-radial-pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+.draw-radial-arc-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+}
+.draw-radial-sw {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.draw-radial-wdot {
+  display: block;
+  width: var(--d, 6px);
+  height: var(--d, 6px);
+}
+.draw-radial-fs {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.draw-radial-center {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.draw-radial-caption {
+  position: absolute;
+  top: -128px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.draw-radial-caption:empty {
+  display: none;
+}
+
+/* Immagine ferma, bolla e pillola di scelta (T21). */
+.draw-radial-ghost {
+  position: fixed;
+  z-index: var(--z-menu);
+  pointer-events: none;
+}
+.draw-radial-keep {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 1);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-radial-bub,
+.draw-radial-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.draw-radial-flash {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 2);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* L'anello della pressione lunga (T18, `svg-v28.css:141`: conic-gradient + mask in struttura). */
+.draw-radial-press {
+  position: absolute;
+  z-index: 46;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
+  mask: radial-gradient(circle, transparent 17px, #000000 18px);
+}

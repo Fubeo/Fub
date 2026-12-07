@@ -1,0 +1,76 @@
+/* Il menu del disegno a due piani (Piano 8 T12, `svg-v27.css` 95–97, 105–106, 151). */
+
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  padding: 6px;
+  border-radius: var(--radius-menu, 12px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.draw-menu-foglio button:hover,
+.draw-menu-gruppo button:hover {
+  background: var(--overlay-hover);
+}
+.draw-menu-foglio button:focus-visible,
+.draw-menu-gruppo button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-menu-foglio button[aria-disabled="true"],
+.draw-menu-gruppo button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.draw-menu-foglio button[data-danger="true"],
+.draw-menu-gruppo button[data-danger="true"] {
+  color: var(--danger);
+}
+.draw-menu-foglio kbd,
+.draw-menu-gruppo kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-menu-foglio .svz-sub {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+}
+.draw-menu-gruppo .sec {
+  padding: 0 9px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-menu-gruppo .sec > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+.draw-menu-foglio .menu-note {
+  margin: 4px 0 0;
+  padding: 6px 9px 2px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}

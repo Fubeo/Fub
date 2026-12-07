@@ -191,4 +191,70 @@ describe("il selettore del colore del kit", () => {
     life.close();
     expect(ledger()).toBe(0);
   });
+
+  it("opzioni cornice T16: bersagli Riempimento/Contorno, tipo, piacere, opacità, contrasto e + campione", () => {
+    const targets: string[] = [];
+    const types: string[] = [];
+    const opacities: number[] = [];
+    let swaps = 0;
+    let added = 0;
+    let toggled: boolean | null = null;
+    const { element } = picker({
+      value: "#f0e442",
+      bersagli: {
+        label: "Che cosa colori",
+        active: "fill",
+        fillColor: "#f0e442",
+        strokeColor: "#1d1d1b",
+        fillLabel: "Riempimento",
+        strokeLabel: "Contorno",
+        swapLabel: "Scambia",
+        onTarget: (t) => targets.push(t),
+        onSwap: () => swaps++,
+      },
+      tipo: {
+        label: "Tipo",
+        active: "solid",
+        labels: { solid: "Pieno", linear: "Lineare", radial: "Radiale" },
+        onChange: (k) => types.push(k),
+      },
+      aggiungiCampione: { label: "Salva come campione", onAdd: () => added++ },
+      piacere: { label: "Colore a piacere", expanded: false, onToggle: (on) => (toggled = on) },
+      avvisoContrasto: { paperHex: "#ffffff", message: (r) => `contrasto ${r}:1` },
+      opacita: { label: "Opacità", value: 80, onChange: (p) => opacities.push(p) },
+      notaCarta: "Carta di notte",
+      piede: [{ label: "Predefiniti", onClick: () => targets.push("reset") }],
+    });
+
+    const tabs = [...element.querySelectorAll<HTMLButtonElement>(".kit-color-tab")];
+    expect(tabs).toHaveLength(2);
+    tabs[1]!.click();
+    expect(targets).toContain("stroke");
+
+    element.querySelector<HTMLButtonElement>(".kit-color-swap")!.click();
+    expect(swaps).toBe(1);
+
+    const segs = [...element.querySelectorAll<HTMLButtonElement>(".kit-color-seg button")];
+    segs[1]!.click();
+    expect(types).toEqual(["linear"]);
+
+    element.querySelector<HTMLButtonElement>(".kit-color-add")!.click();
+    expect(added).toBe(1);
+
+    const freeBody = element.querySelector<HTMLElement>(".kit-color-free-body")!;
+    expect(freeBody.hidden).toBe(true);
+    element.querySelector<HTMLButtonElement>(".kit-color-free-toggle")!.click();
+    expect(freeBody.hidden).toBe(false);
+    expect(toggled).toBe(true);
+
+    // Giallo chiaro su carta bianca ha contrasto < 3:1
+    const warn = element.querySelector<HTMLElement>(".kit-color-warn")!;
+    expect(warn.hidden).toBe(false);
+    expect(warn.textContent).toContain(":1");
+
+    const opInput = element.querySelector<HTMLInputElement>(".kit-color-opacity-box input")!;
+    opInput.value = "50";
+    press(opInput, "Enter");
+    expect(opacities).toEqual([50]);
+  });
 });

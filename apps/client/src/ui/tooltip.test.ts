@@ -5,6 +5,7 @@ import {
   closeTooltip,
   dismissTooltip,
   resetTooltips,
+  setTooltip,
   TOOLTIP_DELAY_MS,
 } from "./tooltip";
 
@@ -202,6 +203,27 @@ describe("il suggerimento della shell", () => {
     button.dispatchEvent(new MouseEvent("mouseenter"));
     vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
     expect(tooltip()?.hidden).toBe(false);
+    dispose();
+  });
+
+  it("mostra la riga lunga quando richiesta e torna uguale a prima senza (Piano 8 T14)", () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    const dispose = attachTooltip(button, "Rettangolo (R)", {
+      lunga: "Tieni premuto, tasto destro o ↑: gli altri 4",
+    });
+
+    button.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.classList.contains("shell-tooltip--lungo")).toBe(true);
+    const sub = tip.querySelector<HTMLElement>(".shell-tooltip-lunga");
+    expect(sub?.textContent).toBe("Tieni premuto, tasto destro o ↑: gli altri 4");
+
+    setTooltip(button, "Rettangolo (R)");
+    expect(tip.classList.contains("shell-tooltip--lungo")).toBe(false);
+    expect(tip.querySelector(".shell-tooltip-lunga")).toBeNull();
+    expect(tip.textContent).toBe("Rettangolo (R)");
     dispose();
   });
 });

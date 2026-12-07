@@ -1,0 +1,94 @@
+/* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */
+
+/* ── K6 · Il menu dello zoom della banda (T11) ───────────────────────────── */
+.kit-popover.draw-zoom-popover {
+  min-width: 228px;
+  border-radius: calc(var(--radius-menu) + var(--space-2));
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
+}
+.draw-zoom-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.draw-zoom-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.draw-zoom-item {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.draw-zoom-item:hover {
+  background: var(--bg-hover);
+}
+.draw-zoom-item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-zoom-separator {
+  height: 1px;
+  margin: 0 var(--space-3);
+  background: var(--border);
+}
+.draw-zoom-field {
+  padding: 0 var(--space-3) var(--space-1);
+}
+
+/* La banda in fondo alla tavola (`svg-v27.css` 154–162). */
+.draw-banda {
+  gap: 2px;
+  height: 26px;
+  margin: 2px 4px 0;
+  padding: 0 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-banda-b {
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+button.draw-banda-b:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-banda-b b {
+  color: var(--text);
+  font-weight: 500;
+}
+.draw-banda-b.draw-banda-on {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.draw-banda-b.draw-banda-on b {
+  color: var(--accent-soft);
+}
+.draw-banda-grow {
+  flex: 1;
+}
+@container pdvw (max-width: 640px) {
+  .draw-banda [data-banda="xy"],
+  .draw-banda [data-banda="nav"] {
+    display: none;
+  }
+}

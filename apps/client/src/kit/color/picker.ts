@@ -50,6 +50,27 @@ export interface ColorPickerText {
   readonly none: string;
 }
 
+export interface ColorPickerTargets {
+  readonly label: string;
+  readonly active: "fill" | "stroke";
+  readonly fillColor: string;
+  readonly strokeColor: string;
+  readonly fillLabel: string;
+  readonly strokeLabel: string;
+  readonly fillDisabled?: boolean;
+  readonly fillDisabledReason?: string;
+  readonly swapLabel: string;
+  readonly onTarget: (target: "fill" | "stroke") => void;
+  readonly onSwap: () => void;
+}
+
+export interface ColorPickerPaintType {
+  readonly label: string;
+  readonly active: "solid" | "linear" | "radial";
+  readonly labels: { readonly solid: string; readonly linear: string; readonly radial: string };
+  readonly onChange: (kind: "solid" | "linear" | "radial") => void;
+}
+
 export interface ColorPickerOptions {
   value: string | null;
   text: ColorPickerText;
@@ -67,6 +88,26 @@ export interface ColorPickerOptions {
   free?: boolean;
   /// Il contagocce di chi chiama, quando il browser non ne ha uno.
   eyedropper?: () => Promise<string | null>;
+  /// Testata del Semplice (Piano 8 T16: «Colore / di ciò che disegni»).
+  titolo?: { readonly heading: string; readonly subtitle?: string };
+  /// Schede Riempimento / Contorno + Scambia del Completo (Piano 8 T16).
+  bersagli?: ColorPickerTargets;
+  /// Tipo pittura Pieno / Lineare / Radiale del Completo (Piano 8 T16).
+  tipo?: ColorPickerPaintType;
+  /// «Colore a piacere» apribile/chiudibile (Piano 8 T16).
+  piacere?: { readonly label: string; readonly expanded: boolean; readonly onToggle?: (expanded: boolean) => void };
+  /// Opacità 0–100 % trascinabile/scrivibile con anteprima su scacchiera (Piano 8 T16).
+  opacita?: { readonly label: string; readonly value: number; readonly onChange: (pct: number) => void };
+  /// Avviso contrasto basso sulla carta (< 3:1; Piano 8 T16).
+  avvisoContrasto?: { readonly paperHex: string; readonly message: (ratio: string) => string; readonly active?: boolean };
+  /// Nota sulla carta di notte (Piano 8 T16).
+  notaCarta?: string;
+  /// Pulsante «+» Salva come campione dentro «In questo disegno» (Piano 8 T16).
+  aggiungiCampione?: { readonly label: string; readonly onAdd: () => void };
+  /// Collegamento «Campioni ›» nella testata di «In questo disegno» (Piano 8 T16).
+  campioniLink?: { readonly label: string; readonly onClick: () => void };
+  /// Azioni in fondo nel Completo (Predefiniti, Scegli uguali…; Piano 8 T16).
+  piede?: readonly { readonly label: string; readonly onClick: () => void }[];
   onInput?: (color: string) => void;
   onChange: (color: string) => void;
   lifetime: Lifetime;
@@ -110,6 +151,23 @@ function ensureDropperIcon(): void {
 const sameColor = (one: string | null, two: string | null): boolean =>
   one !== null && two !== null && one.toLowerCase() === two.toLowerCase();
 
+function relLum(rgb: { readonly r: number; readonly g: number; readonly b: number }): number {
+  const lin = (c: number) => {
+    const n = c / 255;
+    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(rgb.r) + 0.7152 * lin(rgb.g) + 0.0722 * lin(rgb.b);
+}
+
+function contrastRatio(aHex: string, bHex: string): number | null {
+  const a = parseHex(aHex);
+  const b = parseHex(bHex);
+  if (!a || !b) return null;
+  const la = relLum(a);
+  const lb = relLum(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
 export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   const { text, lifetime } = options;
   let current = options.value;
@@ -120,16 +178,123 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   const element = document.createElement("div");
   element.className = "kit-color";
 
+  // --- Intestazione / Bersagli / Tipo (opzionali, Piano 8 T16) ---------------
+
+  if (options.bersagli) {
+    const tOpts = options.bersagli;
+    const head = document.createElement("div");
+    head.className = "kit-color-head";
+    const tabs = document.createElement("div");
+    tabs.className = "kit-color-tabs";
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", tOpts.label);
+
+    const makeTab = (kind: "fill" | "stroke", lbl: string, col: string, disabled?: boolean, reason?: string) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "kit-color-tab";
+      btn.dataset.target = kind;
+      btn.setAttribute("aria-pressed", String(tOpts.active === kind));
+      if (disabled) {
+        btn.setAttribute("aria-disabled", "true");
+        if (reason) btn.title = reason;
+      }
+      const dot = document.createElement("i");
+      dot.className = kind === "stroke" ? "kit-color-tab-dot kit-color-tab-ring" : "kit-color-tab-dot";
+      if (col === NONE) {
+        dot.classList.add("none");
+      } else if (kind === "stroke") {
+        dot.style.borderColor = col;
+      } else {
+        dot.style.backgroundColor = col;
+      }
+      const sp = document.createElement("span");
+      sp.textContent = lbl;
+      btn.append(dot, sp);
+      lifetime.listen(btn, "click", () => {
+        if (disabled) return;
+        tOpts.onTarget(kind);
+      });
+      return btn;
+    };
+
+    const swapBtn = document.createElement("button");
+    swapBtn.type = "button";
+    swapBtn.className = "kit-color-swap";
+    swapBtn.setAttribute("aria-label", tOpts.swapLabel);
+    swapBtn.title = tOpts.swapLabel;
+    swapBtn.textContent = "⇄";
+    lifetime.listen(swapBtn, "click", () => tOpts.onSwap());
+
+    tabs.append(
+      makeTab("fill", tOpts.fillLabel, tOpts.fillColor, tOpts.fillDisabled, tOpts.fillDisabledReason),
+      swapBtn,
+      makeTab("stroke", tOpts.strokeLabel, tOpts.strokeColor),
+    );
+    head.append(tabs);
+    element.append(head);
+  } else if (options.titolo) {
+    const title = document.createElement("div");
+    title.className = "kit-color-title";
+    const b = document.createElement("b");
+    b.textContent = options.titolo.heading;
+    title.append(b);
+    if (options.titolo.subtitle) {
+      const sub = document.createElement("span");
+      sub.textContent = options.titolo.subtitle;
+      title.append(sub);
+    }
+    element.append(title);
+  }
+
+  if (options.tipo) {
+    const kOpts = options.tipo;
+    const seg = document.createElement("div");
+    seg.className = "kit-color-seg";
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", kOpts.label);
+    (["solid", "linear", "radial"] as const).forEach((kind) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(kOpts.active === kind));
+      btn.textContent = kOpts.labels[kind];
+      lifetime.listen(btn, "click", () => kOpts.onChange(kind));
+      seg.append(btn);
+    });
+    element.append(seg);
+  }
+
   // --- I campioni -----------------------------------------------------------
 
-  const group = (title: string, choices: readonly ColorChoice[], none: boolean): void => {
-    if (choices.length === 0 && !none) return;
+  const group = (
+    title: string,
+    choices: readonly ColorChoice[],
+    none: boolean,
+    extras?: {
+      readonly link?: { readonly label: string; readonly onClick: () => void };
+      readonly addButton?: { readonly label: string; readonly onAdd: () => void };
+    },
+  ): void => {
+    if (choices.length === 0 && !none && !extras?.addButton) return;
     const section = document.createElement("div");
     section.className = "kit-color-group";
     const heading = document.createElement("div");
     heading.className = "kit-color-group-title";
     heading.id = identifier("kit-color-group");
     heading.textContent = title;
+    if (extras?.link) {
+      const headRow = document.createElement("div");
+      headRow.className = "kit-color-group-head";
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "kit-color-link";
+      link.textContent = extras.link.label;
+      lifetime.listen(link, "click", () => extras.link!.onClick());
+      headRow.append(heading, link);
+      section.append(headRow);
+    } else {
+      section.append(heading);
+    }
     const row = document.createElement("div");
     row.className = "kit-color-swatches";
     row.setAttribute("role", "group");
@@ -156,11 +321,31 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     };
     if (none) add(NONE, text.none);
     for (const choice of choices) add(choice.color.toLowerCase(), choice.name);
-    section.append(heading, row);
+    if (extras?.addButton) {
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "kit-color-swatch kit-color-add";
+      addBtn.setAttribute("aria-label", extras.addButton.label);
+      addBtn.title = extras.addButton.label;
+      const chip = document.createElement("span");
+      chip.className = "kit-color-chip";
+      chip.textContent = "+";
+      addBtn.append(chip);
+      lifetime.listen(addBtn, "click", () => extras.addButton!.onAdd());
+      row.append(addBtn);
+    }
+    section.append(row);
     element.append(section);
   };
   group(text.recommended, options.recommended ?? [], options.allowNone === true);
-  group(text.documentColors, options.documentColors ?? [], false);
+  group(
+    text.documentColors,
+    options.documentColors ?? [],
+    false,
+    options.campioniLink || options.aggiungiCampione
+      ? { link: options.campioniLink, addButton: options.aggiungiCampione }
+      : undefined,
+  );
   group(text.recent, options.recent ?? [], false);
   group(text.theme, options.theme ?? [], false);
 
@@ -189,8 +374,34 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   alpha?.track.setAttribute("aria-valuemin", "0");
   alpha?.track.setAttribute("aria-valuemax", "100");
   const free = options.free !== false;
-  if (free) element.append(area.track, hue.track);
-  if (free && alpha) element.append(alpha.track);
+  let freeHost: HTMLElement = element;
+  if (free && options.piacere) {
+    const pOpts = options.piacere;
+    const sec = document.createElement("div");
+    sec.className = "kit-color-group";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "kit-color-free-toggle";
+    toggle.setAttribute("aria-expanded", String(pOpts.expanded));
+    const rb = document.createElement("span");
+    rb.className = "kit-color-rb";
+    rb.setAttribute("aria-hidden", "true");
+    toggle.append(rb, document.createTextNode(pOpts.label));
+    const body = document.createElement("div");
+    body.className = "kit-color-free-body";
+    body.hidden = !pOpts.expanded;
+    lifetime.listen(toggle, "click", () => {
+      const next = body.hidden;
+      body.hidden = !next;
+      toggle.setAttribute("aria-expanded", String(next));
+      pOpts.onToggle?.(next);
+    });
+    sec.append(toggle, body);
+    element.append(sec);
+    freeHost = body;
+  }
+  if (free) freeHost.append(area.track, hue.track);
+  if (free && alpha) freeHost.append(alpha.track);
 
   // --- Il codice e il contagocce --------------------------------------------
 
@@ -237,7 +448,117 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     });
     row.append(button);
   }
-  if (free) element.append(row);
+  if (free) freeHost.append(row);
+
+  // Avviso contrasto, nota carta scura e opacità 0–100% (opzionali, Piano 8 T16)
+  let warnEl: HTMLElement | null = null;
+  if (free && options.avvisoContrasto) {
+    warnEl = document.createElement("div");
+    warnEl.className = "kit-color-warn";
+    warnEl.hidden = true;
+    freeHost.append(warnEl);
+  }
+  if (free && options.notaCarta) {
+    const note = document.createElement("p");
+    note.className = "kit-color-note";
+    note.textContent = options.notaCarta;
+    freeHost.append(note);
+  }
+
+  let opacityInput: HTMLInputElement | null = null;
+  let opacityFill: HTMLElement | null = null;
+  let opacityPct = options.opacita ? Math.round(Math.max(0, Math.min(100, options.opacita.value))) : 100;
+  if (free && options.opacita) {
+    const opOpts = options.opacita;
+    const opRow = document.createElement("div");
+    opRow.className = "kit-color-opacity";
+    const lbl = document.createElement("span");
+    lbl.className = "kit-color-group-title";
+    lbl.textContent = opOpts.label;
+
+    const box = document.createElement("span");
+    box.className = "kit-color-opacity-box";
+    const opIn = document.createElement("input");
+    opIn.type = "text";
+    opIn.inputMode = "numeric";
+    opIn.setAttribute("aria-label", opOpts.label);
+    opIn.value = String(opacityPct);
+    const pctUnit = document.createElement("span");
+    pctUnit.textContent = "%";
+    box.append(opIn, pctUnit);
+
+    const prev = document.createElement("span");
+    prev.className = "kit-color-opacity-prev";
+    const fill = document.createElement("i");
+    prev.append(fill);
+
+    const applyOpacity = (nextRaw: number) => {
+      opacityPct = Math.round(Math.max(0, Math.min(100, nextRaw)));
+      opIn.value = String(opacityPct);
+      fill.style.opacity = String(opacityPct / 100);
+      opOpts.onChange(opacityPct);
+    };
+
+    lifetime.listen(box, "pointerdown", (ev) => {
+      const pe = ev as PointerEvent;
+      if (document.activeElement === opIn || pe.button !== 0) return;
+      pe.preventDefault();
+      const x0 = pe.clientX;
+      const a0 = opacityPct;
+      let moved = false;
+      box.setPointerCapture?.(pe.pointerId);
+      const onMove = (m: PointerEvent) => {
+        const dx = m.clientX - x0;
+        if (Math.abs(dx) > 3) moved = true;
+        if (moved) applyOpacity(a0 + dx / (m.shiftKey ? 0.3 : 2));
+      };
+      const onUp = () => {
+        box.removeEventListener("pointermove", onMove);
+        box.removeEventListener("pointerup", onUp);
+        if (!moved) {
+          opIn.focus();
+          opIn.select();
+        }
+      };
+      box.addEventListener("pointermove", onMove);
+      box.addEventListener("pointerup", onUp);
+    });
+    lifetime.listen(opIn, "keydown", (ev) => {
+      const ke = ev as KeyboardEvent;
+      if (ke.key === "Enter") {
+        const parsed = parseFloat(opIn.value.replace(",", "."));
+        if (Number.isFinite(parsed)) applyOpacity(parsed);
+        opIn.blur();
+      } else if (ke.key === "ArrowUp" || ke.key === "ArrowDown") {
+        ke.preventDefault();
+        applyOpacity(opacityPct + (ke.key === "ArrowUp" ? 1 : -1) * (ke.shiftKey ? 10 : 1));
+      }
+    });
+    lifetime.listen(opIn, "blur", () => {
+      const parsed = parseFloat(opIn.value.replace(",", "."));
+      if (Number.isFinite(parsed)) applyOpacity(parsed);
+      else opIn.value = String(opacityPct);
+    });
+
+    opRow.append(lbl, box, prev);
+    freeHost.append(opRow);
+    opacityInput = opIn;
+    opacityFill = fill;
+  }
+
+  if (options.piede && options.piede.length > 0) {
+    const foot = document.createElement("div");
+    foot.className = "kit-color-foot";
+    for (const action of options.piede) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "kit-color-link";
+      btn.textContent = action.label;
+      lifetime.listen(btn, "click", () => action.onClick());
+      foot.append(btn);
+    }
+    element.append(foot);
+  }
 
   // --- Lo stato --------------------------------------------------------------
 
@@ -268,6 +589,19 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
       const on = sameColor(swatch.dataset.color ?? null, current);
       swatch.setAttribute("aria-pressed", String(on));
       swatch.classList.toggle("selected", on);
+    }
+    if (warnEl && options.avvisoContrasto) {
+      const check = options.avvisoContrasto;
+      const ratio = filled && current ? contrastRatio(current, check.paperHex) : null;
+      const low = check.active !== false && ratio !== null && ratio < 3;
+      warnEl.hidden = !low;
+      if (low && ratio !== null) {
+        warnEl.textContent = check.message(String(Math.round(ratio * 10) / 10).replace(".", ","));
+      }
+    }
+    if (opacityFill && opacityInput) {
+      opacityFill.style.backgroundColor = filled && current ? current : "transparent";
+      opacityFill.style.opacity = String(opacityPct / 100);
     }
   };
 

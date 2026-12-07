@@ -1,0 +1,352 @@
+/* Struttura della fila delle opzioni, campioni e superficie (Piano 8). */
+
+/* La galleria delle penne: due elenchi in colonna, ogni penna con
+   l'anteprima del tratto accanto al nome. */
+.draw-pen-gallery {
+  display: flex;
+  flex-direction: column;
+  width: 16rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.draw-pen-gallery-list {
+  display: flex;
+  flex-direction: column;
+}
+.draw-pen-gallery-item {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+}
+.draw-pen-preview {
+  flex: none;
+  width: 60px;
+  height: 28px;
+}
+.draw-pen-saved {
+  display: flex;
+  align-items: center;
+}
+.draw-pen-saved-remove {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+/* La misura: il campo e il cursore uno accanto all'altro. */
+.draw-pen-size {
+  display: flex;
+  align-items: center;
+}
+.draw-pen-size-slider {
+  width: 7rem;
+}
+/* I campi della misura e dell'opacità hanno l'etichetta nascosta: una
+   colonna sola, larga per «200» e «100 %», che non si stringe nella barra. */
+.draw-pen-size > .kit-number,
+.draw-pen-opacity {
+  flex: none;
+  grid-template-columns: 4.5rem;
+}
+.draw-layer-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-layer-state {
+  flex: none;
+  white-space: nowrap;
+}
+/* La forma distingue i campioni anche a chi non distingue i colori. La
+   cornice è la stessa forma, due pixel più grande, nel colore del testo: un
+   filo che segue anche le punte della stella. Il colore vero resta, anche
+   coi colori forzati. */
+.draw-swatch-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  forced-color-adjust: none;
+}
+.draw-swatch {
+  display: block;
+  width: 20px;
+  height: 20px;
+  forced-color-adjust: none;
+}
+.draw-swatch-frame[data-shape="circle"],
+.draw-swatch-frame[data-shape="circle"] > .draw-swatch {
+  clip-path: circle(50%);
+}
+.draw-swatch-frame[data-shape="square"],
+.draw-swatch-frame[data-shape="square"] > .draw-swatch {
+  clip-path: inset(6%);
+}
+.draw-swatch-frame[data-shape="triangle"],
+.draw-swatch-frame[data-shape="triangle"] > .draw-swatch {
+  clip-path: polygon(50% 2%, 98% 94%, 2% 94%);
+}
+.draw-swatch-frame[data-shape="diamond"],
+.draw-swatch-frame[data-shape="diamond"] > .draw-swatch {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.draw-swatch-frame[data-shape="pentagon"],
+.draw-swatch-frame[data-shape="pentagon"] > .draw-swatch {
+  clip-path: polygon(50% 0, 100% 38%, 81% 98%, 19% 98%, 0 38%);
+}
+.draw-swatch-frame[data-shape="hexagon"],
+.draw-swatch-frame[data-shape="hexagon"] > .draw-swatch {
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+}
+.draw-swatch-frame[data-shape="star"],
+.draw-swatch-frame[data-shape="star"] > .draw-swatch {
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 98%, 50% 76%, 19% 98%, 30% 60%, 0 38%, 38% 36%);
+}
+.draw-swatch-frame[data-shape="cross"],
+.draw-swatch-frame[data-shape="cross"] > .draw-swatch {
+  clip-path: polygon(34% 0, 66% 0, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 100%, 34% 100%, 34% 66%, 0 66%, 0 34%, 34% 34%);
+}
+/* Il colore a piacere: un anello, che il centro distingue da ogni forma
+   della tavolozza. */
+.draw-swatch-frame[data-shape="ring"],
+.draw-swatch-frame[data-shape="ring"] > .draw-swatch {
+  clip-path: circle(50%);
+}
+.draw-swatch-frame[data-shape="ring"] > .draw-swatch {
+  mask: radial-gradient(circle, transparent 0 34%, #000000 35%);
+}
+.draw-width-bar {
+  display: block;
+  width: 24px;
+  min-height: 1px;
+}
+.draw-size-glyph {
+  display: block;
+}
+.draw-title {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.draw-title-label {
+  flex: none;
+}
+.draw-title-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 44px;
+}
+.draw-surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+
+/* Struttura della fila delle opzioni e della scheda spessore (Piano 8 T11 + T23). */
+.draw-opzioni {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: calc(100% - 20px);
+}
+.draw-opzioni[hidden] {
+  display: none;
+}
+.draw-opzioni-sep {
+  display: inline-block;
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+}
+.draw-opzioni-nome,
+.draw-opzioni-lbl,
+.draw-opzioni-wval {
+  white-space: nowrap;
+}
+.draw-opzioni[data-fold] .draw-opzioni-nome,
+.draw-opzioni[data-fold] .draw-opzioni-lbl,
+.draw-opzioni[data-fold] .draw-opzioni-nome + .draw-opzioni-sep {
+  display: none;
+}
+.draw-opzioni-col {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.draw-opzioni-col::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.draw-opzioni-more {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.draw-opzioni-wbtn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  flex: none;
+}
+.draw-opzioni-wdot {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.draw-opzioni-wdot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+.draw-opzioni-step {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+}
+.draw-opzioni-step-b {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-opzioni-step-v {
+  min-width: 26px;
+  text-align: center;
+}
+.draw-opzioni .segm {
+  height: 28px;
+  font-size: 12px;
+}
+.draw-opzioni .segm button {
+  padding: 0 9px;
+}
+
+.draw-spessore-foglio {
+  width: 272px;
+}
+.draw-spessore {
+  display: grid;
+}
+.draw-spessore-carta {
+  position: relative;
+  display: block;
+  height: 108px;
+  overflow: hidden;
+  touch-action: none;
+}
+.draw-spessore-carta > svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-carta > svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+.draw-spessore-num {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  display: flex;
+  align-items: baseline;
+}
+.draw-spessore-num input {
+  width: auto;
+  field-sizing: content;
+  min-width: 1.2ch;
+  max-width: 6ch;
+}
+.draw-spessore-hint {
+  position: absolute;
+  right: 10px;
+  top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-spessore-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  pointer-events: none;
+}
+.draw-spessore-miei {
+  display: flex;
+  justify-content: space-between;
+}
+.draw-spessore-voce {
+  width: 40px;
+  height: 48px;
+  display: grid;
+  grid-template-rows: 22px 12px;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+}
+.draw-spessore-dot {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.draw-spessore-dot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+
+.draw-anello-spessore {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-anello-spessore i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--d, 8px);
+  height: var(--d, 8px);
+  transform: translate(-50%, -50%);
+}
+.draw-anello-spessore span {
+  position: absolute;
+  left: 0;
+  top: calc(var(--d, 8px) / 2 + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}

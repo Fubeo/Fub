@@ -91,6 +91,7 @@ export function installTooling(ctx: EditorContext): void {
     if (!ctx.tools.some((spec) => spec.id === id)) return;
     if (id !== ctx.tool) {
       cancelGesture();
+      ctx.lastSimpleMove.clear();
       ctx.recentTools = [ctx.tool, ...ctx.recentTools.filter((each) => each !== ctx.tool && each !== id)].slice(0, RECENT_MAX);
     }
     ctx.tool = id;
@@ -159,6 +160,7 @@ export function installTooling(ctx: EditorContext): void {
 
 
   function cancelGesture(): void {
+    ctx.moveFeedback?.hide();
     if (ctx.pressed !== null) ctx.cancelPress();
     else if (ctx.current !== null) ctx.pen.cancel();
   }

@@ -249,33 +249,46 @@
 }
 .draw-surface[data-unbounded],
 .draw-page {
-  background: #ffffff;
+  background: var(--draw-paper, #ffffff);
 }
-/* La carta posa sulla scrivania con un'ombra leggera, uguale nei due temi:
-   la carta è bianca in tutti e due. */
+/* La carta posa sulla scrivania con l'ombra della cornice (`svg.css` 24),
+   e segue il tono giorno/notte di `data-carta` (Piano 8 T19). */
 .draw-page {
+  border-radius: 2px;
   box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 3px rgb(0 0 0 / 0.18);
+    0 0 0 1px var(--draw-paper-edge, var(--border)),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 22px -12px rgb(0 0 0 / 0.16);
+}
+.draw-preview,
+.spatial-painter {
+  color: var(--draw-ink, #1d1d1b);
 }
 /* La griglia di trasparenza (K6 T11): la carta a scacchi, come un foglio che
-   non ha un fondo, anche le tavole. La carta resta bianca nei due temi, e lo
-   scacchiere è fisso come lei. Quadretti di 8 px, con quattro gradienti lineari
-   sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
+   non ha un fondo, anche le tavole. Quadretti di 8 px, con quattro gradienti
+   lineari sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
 /* Il foglio del documento (il suo rettangolo nel disegno) non ha più il riempimento
    bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. */
 .draw-surface[data-transparency] [data-paper] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {
-  background-color: #ffffff;
+  background-color: var(--check-b, #ffffff);
   background-image:
-    linear-gradient(45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(-45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e6e6e6 75%),
-    linear-gradient(-45deg, transparent 75%, #e6e6e6 75%);
+    linear-gradient(45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #e6e6e6) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #e6e6e6) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.draw-editor[data-carta="notte"] .draw-surface[data-transparency] .draw-page {
+  background-color: var(--check-b, #1b221e);
+  background-image:
+    linear-gradient(45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #2a332d) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #2a332d) 75%);
 }
 /* Il nome di una tavola, sul tavolo sopra di lei: quello della tavola
    scelta più scuro. */
@@ -289,87 +302,12 @@
   font-weight: var(--weight-bold);
 }
 
-/* La griglia: righe grigie e trasparenti, che si vedono sulla carta bianca e
-   sul tavolo di ogni tema. Una ogni cinque è più marcata, per contare. */
+/* La griglia: ruoli della cornice (Piano 8 T7) con riserva per temi di terzi. */
 .draw-grid path {
-  stroke: rgb(128 128 128 / 0.25);
+  stroke: var(--draw-grid, rgb(128 128 128 / 0.25));
 }
 .draw-grid [data-major] {
-  stroke: rgb(128 128 128 / 0.5);
-}
-
-/* Il menu radiale galleggia come un menu: il disco col fondo, il filo e
-   l'ombra delle superfici che galleggiano. La voce indicata, dal puntatore
-   o dalla direzione del gesto, prende il fondo della scelta e un bordo; una
-   spenta sbiadisce. Nel mezzo, lo strumento di adesso cerchiato del suo
-   colore, con un filo del testo che lo stacca dal fondo anche quando il
-   colore è quello del fondo. */
-.draw-radial-ring::before {
-  border: 1px solid var(--elevation-floating-border);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
-}
-.draw-radial-item {
-  border: 2px solid transparent;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-}
-.draw-radial-item:hover,
-.draw-radial-item[data-hot] {
-  border-color: var(--accent);
-  background: var(--bg-active);
-}
-.draw-radial-item[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: default;
-}
-.draw-radial-item[aria-disabled="true"]:hover {
-  border-color: transparent;
-  background: transparent;
-}
-.draw-radial-center {
-  border: 3px solid var(--radial-color, var(--border));
-  background: var(--bg-input);
-  box-shadow: 0 0 0 1px var(--text);
-  color: var(--text);
-}
-.draw-radial-center[data-pointing]::after {
-  border-bottom-color: var(--accent);
-}
-.draw-radial-caption {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--elevation-floating-border);
-  border-radius: var(--radius-pill);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-
-/* La barra della selezione galleggia sul disegno: una pillola col fondo
-   della barra in cima, un filo e un'ombra che la staccano da ciò che
-   copre. */
-.draw-arrange {
-  gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-md);
-}
-
-/* Il campo dell'opacità nella barra della selezione: un numero stretto, di
-   cui si vedono tutte le cifre, e il «%» accanto, in grigio. */
-.draw-arrange-input {
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-.draw-arrange-suffix {
-  padding-inline: var(--space-2) var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-sm);
+  stroke: var(--draw-grid-major, rgb(128 128 128 / 0.5));
 }
 
 /* La barra del gruppo isolato, come quella della selezione. Il percorso è
@@ -479,19 +417,6 @@ button.draw-isolation-crumb:hover {
 }
 .draw-link-layer[data-active] > .draw-link-mark:hover {
   background: var(--bg-active);
-}
-
-/* La superficie nella shell: l'avviso è informazione, non allarme. Dice com'è
-   il documento (estraneo, in sola lettura, illeggibile) col fondo e il filo
-   dell'informazione, e il testo resta nel colore del testo. */
-.vector-notice {
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  background: var(--info-wash);
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--info);
-  color: var(--text);
-  font-size: var(--text-sm);
 }
 
 /* Il cursore del foglio: un anello col centro, nero bordato di bianco, che si
@@ -1141,192 +1066,6 @@ button.draw-isolation-crumb:hover {
   padding: 0;
 }
 
-
-
-/* ── K6 · Il cassetto «Tutti gli strumenti» (T8) ────────────────────────── */
-.kit-popover.draw-drawer-popover {
-  padding: 0;
-}
-.draw-drawer-head {
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-6) var(--space-3);
-}
-.draw-drawer-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-.draw-drawer-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-drawer-field {
-  padding: 0 var(--space-6) var(--space-4);
-}
-.draw-drawer-groups {
-  gap: var(--space-5);
-  padding: 0 var(--space-4) var(--space-6);
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-.draw-drawer-group {
-  gap: var(--space-2);
-}
-.draw-drawer-heading {
-  margin: 0;
-  padding: 0 var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.draw-drawer-grid {
-  gap: var(--space-1);
-}
-.draw-drawer-tool {
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-tool:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-tool[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-.draw-drawer-tool:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-drawer-icon {
-  color: var(--muted);
-}
-.draw-drawer-tool[aria-pressed="true"] .draw-drawer-icon {
-  color: inherit;
-}
-.draw-drawer-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.draw-drawer-keys {
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-}
-.draw-drawer-empty {
-  margin: 0;
-  padding: var(--space-6);
-  color: var(--muted);
-  text-align: center;
-}
-
-/* Il pulsante «Modifica la colonna…» in fondo al cassetto: un testo del
-   kit, col colore dell'accento e il fuoco del kit. */
-.draw-drawer-edit {
-  align-self: flex-start;
-  margin: 0 var(--space-6) var(--space-6);
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-edit:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-
-/* La scatola del cassetto: una colonna che tiene ferma la testa e il campo
-   (scorrono solo i gruppi), e il nome dello strumento che va a capo. */
-.draw-drawer {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 32px));
-}
-.draw-drawer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* ── K6 · Il menu dello zoom della banda (T11) ───────────────────────────── */
-/* Un popover del kit con le voci del menu di contesto, e sotto il campo della
-   percentuale. Le voci hanno la faccia delle voci del menu: il fondo al passaggio
-   e l'anello del fuoco. */
-/* Il fondo, il raggio e l'ombra sono quelli del menu di contesto: il menu dello
-   zoom sta accanto alle altre scelte della banda. */
-.kit-popover.draw-zoom-popover {
-  min-width: 220px;
-  border-radius: calc(var(--radius-menu) + var(--space-2));
-  background: var(--sheet);
-  box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
-}
-.draw-zoom-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.draw-zoom-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.draw-zoom-item {
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 var(--space-3);
-  border: none;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.draw-zoom-item:hover {
-  background: var(--bg-hover);
-}
-.draw-zoom-item:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-zoom-separator {
-  height: 1px;
-  margin: 0 var(--space-3);
-  background: var(--border);
-}
-.draw-zoom-field {
-  padding: 0 var(--space-3) var(--space-1);
-}
-/* ── K6 · Il punto nella fila delle opzioni (T12) ───────────────────────── */
-.draw-point-place {
-  gap: var(--space-4);
-}
-.kit-number.draw-point-coord {
-  grid-template-columns: auto 5.5rem;
-  column-gap: var(--space-2);
-}
-.draw-point-coord .kit-number-box {
-  height: 28px;
-}
 /* La sezione Allinea (T13, giro 2): le due scelte di «Allinea a» e i gruppi dei pulsanti. */
 .draw-align-to {
   display: flex;
@@ -1358,55 +1097,6 @@ button.draw-isolation-crumb:hover {
 .draw-align-group > .kit-button {
   min-width: 0;
   width: 100%;
-  padding: var(--space-1) var(--space-2);
-  white-space: normal;
-  text-align: center;
-}
-
-/* ── K6 · La sezione Colore del Design (T14, giro 1) ─────────────────────── */
-/* Riempimento e contorno uno sotto l'altro, ognuno col suo nome a sinistra
-   come le righe di Trasforma; il lato attivo ha il bordo accento e il nome in
-   grassetto. Sotto, Scambia, Nessuno e Di serie in una riga. */
-.draw-color {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-block-end: var(--space-2);
-}
-.draw-color-wells {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  align-items: center;
-}
-.draw-color-label {
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-color-label.draw-color-active {
-  font-weight: var(--weight-bold);
-}
-.draw-color-wells .kit-color-well,
-.draw-color-wells .kit-color-well-button {
-  width: 100%;
-  min-width: 0;
-}
-.draw-color-wells .kit-color-well-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.draw-color-wells .draw-color-active .kit-color-well-button {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.draw-color-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-.draw-color-actions > .kit-button {
-  min-width: 0;
   padding: var(--space-1) var(--space-2);
   white-space: normal;
   text-align: center;

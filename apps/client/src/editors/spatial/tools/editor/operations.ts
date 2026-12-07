@@ -226,17 +226,22 @@ export function installOperations(ctx: EditorContext): void {
 
   function undo(): void {
     if (!editable()) return;
-    ctx.cancelGesture();
-    if (!history.canUndo) return;
-    replay(history.undo(ctx.engine), "undo");
+    oneRound(() => {
+      ctx.cancelGesture();
+      ctx.lastSimpleMove.clear();
+      if (!history.canUndo) return;
+      replay(history.undo(ctx.engine), "undo");
+    });
   }
   ctx.undo = undo;
 
   function redo(): void {
     if (!editable()) return;
-    ctx.cancelGesture();
-    if (!history.canRedo) return;
-    replay(history.redo(ctx.engine), "redo");
+    oneRound(() => {
+      ctx.cancelGesture();
+      if (!history.canRedo) return;
+      replay(history.redo(ctx.engine), "redo");
+    });
   }
   ctx.redo = redo;
 
@@ -332,6 +337,7 @@ export function installOperations(ctx: EditorContext): void {
   function select(keys: readonly string[]): void {
     // Scegliere altro applica il ritaglio, come un tocco fuori; le chiavi per
     // percorso che si avevano in mano seguono ciò che il ritaglio ha scritto.
+    if (!ctx.keepLastSimpleMove) ctx.lastSimpleMove.clear();
     ctx.selection = inOrder(keys);
     syncAll();
   }

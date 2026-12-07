@@ -1,0 +1,66 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openWidthCard } from "./scheda-spessore";
+
+describe("scheda dello spessore versione A (Piano 8 T11)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("mostra numero, unità ciclabile, onda SVG allo zoom e i 6 spessori preferiti", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const onWidthChange = vi.fn();
+    const onUnitChange = vi.fn();
+    const onMineChange = vi.fn();
+
+    const card = openWidthCard({
+      anchor,
+      widthPx: 4,
+      unit: "px",
+      zoom: 1.5,
+      color: "#c0392b",
+      mine: [1, 2, 4, 8, 16, 32],
+      onWidthChange,
+      onUnitChange,
+      onMineChange,
+    });
+
+    const input = card.element.querySelector<HTMLInputElement>(".draw-spessore-num input")!;
+    const unitBtn = card.element.querySelector<HTMLButtonElement>(".draw-spessore-num button")!;
+    const wavePath = card.element.querySelector<SVGPathElement>(".draw-spessore-carta svg path")!;
+    const mineBtns = Array.from(card.element.querySelectorAll<HTMLButtonElement>(".draw-spessore-voce"));
+
+    expect(input.value).toBe("4");
+    expect(unitBtn.textContent).toBe("px");
+    expect(wavePath.getAttribute("stroke")).toBe("#c0392b");
+    expect(Number(wavePath.getAttribute("stroke-width"))).toBeCloseTo(6);
+    expect(mineBtns).toHaveLength(6);
+    expect(mineBtns[2]!.getAttribute("aria-pressed")).toBe("true");
+
+    // Cambia unità px -> mm
+    unitBtn.click();
+    expect(onUnitChange).toHaveBeenCalledWith("mm");
+    expect(unitBtn.textContent).toBe("mm");
+
+    // Frecce su/giù sul campo
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(onWidthChange).toHaveBeenCalled();
+
+    // Rotella sulla carta
+    const paper = card.element.querySelector<HTMLElement>(".draw-spessore-carta")!;
+    const callsBefore = onWidthChange.mock.calls.length;
+    paper.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true }));
+    expect(onWidthChange.mock.calls.length).toBe(callsBefore + 1);
+
+    // Clic su uno degli spessori preferiti
+    mineBtns[4]!.click();
+    expect(onWidthChange).toHaveBeenLastCalledWith(16);
+
+    // Aggiornamento zoom live sull'onda
+    card.syncZoom(2);
+    expect(Number(wavePath.getAttribute("stroke-width"))).toBeCloseTo(32);
+
+    card.close();
+  });
+});

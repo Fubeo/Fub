@@ -1,0 +1,76 @@
+/* La barretta contestuale sopra la scelta nel disegno (Piano 8). */
+
+/* La barra della selezione galleggia sul disegno: una pillola col fondo
+   della barra in cima, un filo e un'ombra che la staccano da ciò che
+   copre. */
+.draw-arrange {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
+/* Il campo dell'opacità nella barra della selezione: un numero stretto, di
+   cui si vedono tutte le cifre, e il «%» accanto, in grigio. */
+.draw-arrange-input {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.draw-arrange-suffix {
+  padding-inline: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* La barretta contestuale del Semplice sopra la scelta (Piano 8 T13, `svg-modi.css` 58–67). */
+.draw-barretta {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-barretta-btn {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
+}
+.draw-barretta-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-barretta-btn:active {
+  transform: scale(0.95);
+}
+.draw-barretta-btn:disabled {
+  opacity: 0.4;
+}
+.draw-barretta-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-barretta-btn[data-barretta="del"]:hover {
+  color: var(--danger);
+}
+.draw-barretta-text {
+  gap: 6px;
+  padding: 0 11px 0 8px;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-barretta-text:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+.draw-barretta-sep {
+  background: var(--border);
+}

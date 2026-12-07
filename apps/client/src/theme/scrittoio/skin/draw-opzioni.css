@@ -1,0 +1,255 @@
+/* La fila delle opzioni dello strumento e la scheda dello spessore (Piano 8 T11 + T23). */
+
+/* ── K6 · Il punto nella fila delle opzioni (T12) ───────────────────────── */
+.draw-point-place {
+  gap: var(--space-4);
+}
+.kit-number.draw-point-coord {
+  grid-template-columns: auto 5.5rem;
+  column-gap: var(--space-2);
+}
+.draw-point-coord .kit-number-box {
+  height: 28px;
+}
+
+/* La fila delle opzioni dello strumento (`svg-v27.css` 40–57, 220–222). */
+.draw-opzioni {
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-opzioni[data-fold] {
+  padding: 4px;
+}
+.draw-opzioni-sep {
+  background: var(--border);
+}
+.draw-opzioni-nome {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.draw-opzioni-lbl {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+}
+.draw-opzioni-col {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.draw-opzioni-col::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-opzioni-col[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.draw-opzioni-more {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  cursor: pointer;
+}
+.draw-opzioni-more:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-opzioni-wbtn {
+  gap: 3px;
+  padding: 0 9px 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-opzioni-wbtn:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-wdot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+.draw-opzioni-wval {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-opzioni-wval small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.draw-opzioni-step {
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px 4px;
+}
+.draw-opzioni-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.draw-opzioni-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-opzioni-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
+.draw-spessore-foglio {
+  padding: 8px;
+}
+.draw-spessore {
+  gap: 6px;
+}
+.draw-spessore-carta {
+  border-radius: 9px;
+  background: var(--draw-paper, #ffffff);
+  box-shadow: inset 0 0 0 1px var(--draw-paper-edge, var(--border));
+  cursor: ew-resize;
+}
+.draw-spessore-num {
+  gap: 2px;
+  color: var(--draw-ink, #1d1d1b);
+}
+.draw-spessore-num input {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  outline: 0;
+}
+.draw-spessore-num input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.draw-spessore-num button {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.draw-spessore-num button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.draw-spessore-hint,
+.draw-spessore-zoom {
+  color: color-mix(in srgb, var(--draw-ink, #1d1d1b) 46%, transparent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-num {
+  color: rgb(255 255 255 / 0.94);
+}
+.draw-editor[data-carta="notte"] .draw-spessore-hint,
+.draw-editor[data-carta="notte"] .draw-spessore-zoom {
+  color: rgb(255 255 255 / 0.5);
+}
+.draw-spessore-h {
+  padding: 4px 2px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-spessore-voce {
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-spessore-voce:hover {
+  background: var(--overlay-hover);
+}
+.draw-spessore-voce[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.draw-spessore-voce small {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-spessore-voce[aria-pressed="true"] small {
+  color: var(--accent);
+}
+.draw-spessore-dot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+
+/* Anello live dello spessore (`[` `]`, `svg-v27.css` 83–85). */
+.draw-anello-spessore i {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.draw-anello-spessore span {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}

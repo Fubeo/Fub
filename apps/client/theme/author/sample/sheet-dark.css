@@ -140,6 +140,9 @@
   --elevation-dialog-border: #1e2923;
   --elevation-dialog-shadow: 0 4px 10px rgb(0 0 0 / 35%), 0 28px 70px rgb(0 0 0 / 50%);
   --draw-desk: #2b2e32;
+  --draw-smart-guide: #ff6f9c;
+  --draw-grid: rgb(255 255 255 / 7%);
+  --draw-grid-major: rgb(255 255 255 / 15%);
   --bar-tray: #18211c;
   --graph-node: #717e76;
   --graph-node-active: #53c48e;
