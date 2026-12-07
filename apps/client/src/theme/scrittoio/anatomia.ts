@@ -25,6 +25,9 @@ import { DRAW } from "./anatomia/draw";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
+import { UFFICIO } from "./anatomia/ufficio";
+import { DOCX } from "./anatomia/docx";
+import { XLSX } from "./anatomia/xlsx";
 import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
@@ -90,6 +93,9 @@ const DECLARED: readonly PartAnatomy[] = [
   TABELLA,
   MATH,
   EDITORS,
+  UFFICIO,
+  DOCX,
+  XLSX,
   GRID,
   CANVAS,
   CANVAS_CARDS,
