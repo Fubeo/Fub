@@ -71,7 +71,7 @@
 1849 crates/fub-features/tests/commands_e2e.rs
 2330 crates/fub-features/tests/lavagna.rs
 1612 crates/fub-features/tests/properties_view_e2e.rs
-2511 crates/fub-features/tests/ts_mirror.rs
+2092 crates/fub-features/tests/ts_mirror.rs
 1506 crates/fub-format-markdown/src/lib.rs
 1981 crates/fub-format-markdown/tests/the_corpus.rs
 1780 crates/fub-format-markdown/tests/transfer_e2e.rs
