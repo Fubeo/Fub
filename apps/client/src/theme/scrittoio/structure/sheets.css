@@ -776,3 +776,7 @@
 .settings-panel {
   container: settings / inline-size;
 }
+
+.pane-view > .settings-panel {
+  display: grid;
+}

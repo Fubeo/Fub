@@ -80,7 +80,7 @@ import { mountUpdateCheck, type UpdateChecker } from "./about";
 import { reducedMotion } from "../theme/reduced-motion";
 import { cancelCssSnippetsPreview } from "../theme/snippets";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
-import { isModified, matchesTerms, searchTerms, sectionAnchor } from "./settings-model";
+import { isModified, matchesTerms, searchTerms } from "./settings-model";
 import { dimenticaTastiDisegno } from "./settings-disegno";
 import { dimenticaMotore } from "./settings-motore";
 import { openDetails } from "./settings-components";
@@ -112,6 +112,15 @@ import {
 } from "./settings-toc";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
+import {
+  markModified,
+  mountSettingsShellTab,
+  sectionBlock,
+  type SectionParts,
+  type SettingsShellTabBridge,
+  type SettingsShellTabHandle,
+} from "./settings-tab";
+export { markModified, sectionBlock, type SectionParts };
 
 /// Le righe risolte per chiave: è ciò con cui una scheda ritrova il valore di
 /// una chiave che ha composto invece di leggerla da un elenco.
@@ -216,6 +225,10 @@ export interface Hooks {
   /// plugin spento resterebbero appese nella sidebar, e quelle di uno appena
   /// acceso non comparirebbero fino al riavvio.
   reloadProvider(): Promise<void>;
+}
+
+export interface MountSettingsOptions {
+  readonly shellTab?: SettingsShellTabBridge;
 }
 
 export let settingsHooks: Hooks;
@@ -357,8 +370,9 @@ function tabOfSetting(key: string, entry?: SettingEntry): SettingsTab {
 async function openComponentRow(id: string): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed) return;
-  if (release) {
+  if (isOpen()) {
     if (tab !== "componenti") await changeTab("componenti");
+    else if (shellTabHandle) await shellTabHandle.open();
   } else {
     if (tab !== "componenti") {
       tab = "componenti";
@@ -368,11 +382,11 @@ async function openComponentRow(id: string): Promise<void> {
     }
     await open();
   }
-  if (owner.closed || owner !== settingsLifetime || !release || tab !== "componenti") return;
+  if (owner.closed || owner !== settingsLifetime || !isOpen() || tab !== "componenti") return;
   await componentsPage.focusRow(id);
 }
 
-export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
+export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: MountSettingsOptions = {}): Teardown {
   mountedTeardown?.();
   const lifetime = openLifetime();
   const teardown = () => lifetime.close();
@@ -551,7 +565,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
   const stopVault = onEvent("vault_closed", (event) => {
     stopClosing();
     if (lifetime.closed) return;
-    if (!release) {
+    if (!isOpen()) {
       close();
       return;
     }
@@ -575,7 +589,23 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime): Teardown {
     reloadProvider: () => settingsHooks.reloadProvider(),
   });
   for (const stop of [registerComponentRow((id) => void openComponentRow(id)), registerSettingRow((key) => void openSettingsAt(key))]) lifetime.add(stop);
+  shellTabHandle = options.shellTab
+    ? mountSettingsShellTab(panelEl, lifetime, options.shellTab, {
+        onMount(tabLife) {
+          openedLifetime = tabLife;
+          syncToolbar();
+          if (!panelEl.contains(document.activeElement)) {
+            tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
+          }
+          return render();
+        },
+        onUnmount() {
+          cleanupOpenState();
+        },
+      })
+    : null;
   lifetime.add(() => {
+    shellTabHandle = null;
     cancelCssSnippetsPreview();
     race.cancel();
     release?.();
@@ -609,25 +639,46 @@ export let updateChecker: UpdateChecker | null = null;
 /// lo chiamano il pulsante, Escape e l'evento `vault_closed`, e senza questa
 /// guardia il secondo giro rimetterebbe il fuoco dove stava *prima del primo*.
 export let release: (() => void) | null = null;
-
-/// La vita di un'apertura del pannello: si chiude con lui. Ci vive ciò che sta
-/// sopra le impostazioni e non deve restarci senza (`Tutti i componenti`).
 export let openedLifetime: Lifetime | null = null;
+let shellTabHandle: SettingsShellTabHandle | null = null;
+
+function isOpen(): boolean {
+  return Boolean(release) || Boolean(shellTabHandle?.isOpen());
+}
+
+function cleanupOpenState(): void {
+  openedLifetime = null;
+  race.cancel();
+  cancelCssSnippetsPreview();
+  void cancelThemePreview();
+  componentsGeneration++;
+  componentsPage?.reset();
+  pendingRows.clear();
+  blockedRows.clear();
+  nextWrites.clear();
+  rowErrors.clear();
+  writtenRows.clear();
+  openDetails.clear();
+  dimenticaTastiDisegno();
+  dimenticaMotore();
+  renderedTab = null;
+  renderedForm = null;
+  resetFilters();
+  if (searchEl) searchEl.value = "";
+}
 
 async function open(): Promise<void> {
-  if (settingsLifetime?.closed || release) return;
+  if (settingsLifetime?.closed) return;
+  if (shellTabHandle) {
+    await shellTabHandle.open();
+    return;
+  }
+  if (release) return;
   panelEl.hidden = false;
   syncToolbar();
   enterSurface(panelEl);
-  // Il fuoco entra e resta: mentre le impostazioni sono aperte, sono quello che
-  // si sta facendo (è la ragione per cui stanno sopra tutto anche visivamente,
-  // scritto accanto al loro `z-index`). Una modale da cui il linguetta scappa mette
-  // chi non vede a parlare con la UI sotto, che è ancora lì e non è più quella
-  // che ha davanti.
   release = trapFocus(panelEl, close);
   openedLifetime = openLifetime();
-  // La trappola mette il fuoco sul primo controllo, che nella scocca è la
-  // chiusura: si comincia invece dalla pagina corrente, che dice dove si è.
   tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
   await render();
 }
@@ -645,8 +696,12 @@ export async function openSettingsAt(key: string): Promise<void> {
     componentsGeneration++;
     syncToolbar();
   }
-  if (release) await render();
-  else await open();
+  if (isOpen()) {
+    if (shellTabHandle) await shellTabHandle.open();
+    await render();
+  } else {
+    await open();
+  }
   if (owner.closed || owner !== settingsLifetime) return;
   const rowEl = bodyEl.querySelector<HTMLElement>(`[data-setting-key="${CSS.escape(key)}"]`);
   if (rowEl) {
@@ -658,27 +713,14 @@ export async function openSettingsAt(key: string): Promise<void> {
 }
 
 export function close(): void {
+  if (shellTabHandle) {
+    shellTabHandle.close();
+    return;
+  }
   openedLifetime?.close();
-  openedLifetime = null;
   release?.();
-  race.cancel();
-  cancelCssSnippetsPreview();
-  void cancelThemePreview();
-  componentsGeneration++;
-  componentsPage?.reset();
-  pendingRows.clear();
-  blockedRows.clear();
-  nextWrites.clear();
-  rowErrors.clear();
-  writtenRows.clear();
-  openDetails.clear();
-  dimenticaTastiDisegno();
-  dimenticaMotore();
   release = null;
-  renderedTab = null;
-  renderedForm = null;
-  resetFilters();
-  if (searchEl) searchEl.value = "";
+  cleanupOpenState();
   exitSurface(panelEl, () => {
     panelEl.hidden = true;
   });
@@ -705,67 +747,69 @@ export async function render(): Promise<void> {
   }
 }
 
+async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
+  try {
+    lastEntries = await settings();
+  } catch (e: unknown) {
+    if (tab !== "scorciatoie" && tab !== "info" && tab !== "vault" && tab !== "componenti") {
+      return [row("muted settings-note", t("settings.read_failed", { reason: errorText(e) }))];
+    }
+    lastEntries = [];
+  }
+  const rows = formRows(lastEntries);
+  const vis = visiblePages(rows);
+  if (!vis.has(tab)) {
+    tab = [...vis][0] ?? DEFAULT_PAGE;
+  }
+  const filter = filters.settings;
+  const searching = tab !== "scorciatoie" && (searchTerms(filter.query).length > 0 || filter.modified);
+  if (searching) {
+    const result = renderCrossPageSearch(
+      lastEntries,
+      filter.query,
+      filter.modified,
+      pinnedRow,
+      clearCurrentFilter,
+      (pageId) => {
+        filters.settings.query = "";
+        filters.settings.modified = false;
+        searchMatches = null;
+        syncToolbar();
+        selectTab(pageId, true);
+      },
+    );
+    searchMatches = result.matchesByPage;
+    renderSettingsNav(tabsEl, {
+      currentPage: tab,
+      visible: vis,
+      modifiedCounts: modifiedCountsByPage(rows),
+      searchMatches,
+    });
+    if (countEl) {
+      countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
+    }
+    return result.nodes;
+  }
+  searchMatches = null;
+  renderSettingsNav(tabsEl, {
+    currentPage: tab,
+    visible: vis,
+    modifiedCounts: modifiedCountsByPage(rows),
+    searchMatches: null,
+  });
+  return renderPage(tab, lastEntries);
+}
+
 async function renderWhole(): Promise<void> {
   const owner = settingsLifetime;
   if (!owner || owner.closed || owner !== settingsLifetime) return;
-  const nodes = await race.last(async (expected) => {
-    return expected(
-      (async (): Promise<HTMLElement[]> => {
-        try {
-          lastEntries = await settings();
-        } catch (e: unknown) {
-          if (tab !== "scorciatoie" && tab !== "info" && tab !== "vault" && tab !== "componenti") {
-            return [row("muted settings-note", t("settings.read_failed", { reason: errorText(e) }))];
-          }
-          lastEntries = [];
-        }
-        const rows = formRows(lastEntries);
-        const vis = visiblePages(rows);
-        if (!vis.has(tab)) {
-          tab = [...vis][0] ?? DEFAULT_PAGE;
-        }
-        const filter = filters.settings;
-        const searching = tab !== "scorciatoie" && (searchTerms(filter.query).length > 0 || filter.modified);
-        if (searching) {
-          const result = renderCrossPageSearch(
-            lastEntries,
-            filter.query,
-            filter.modified,
-            pinnedRow,
-            clearCurrentFilter,
-            (pageId) => {
-              filters.settings.query = "";
-              filters.settings.modified = false;
-              searchMatches = null;
-              syncToolbar();
-              selectTab(pageId, true);
-            },
-          );
-          searchMatches = result.matchesByPage;
-          renderSettingsNav(tabsEl, {
-            currentPage: tab,
-            visible: vis,
-            modifiedCounts: modifiedCountsByPage(rows),
-            searchMatches,
-          });
-          if (countEl) {
-            countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
-          }
-          return result.nodes;
-        }
-        searchMatches = null;
-        renderSettingsNav(tabsEl, {
-          currentPage: tab,
-          visible: vis,
-          modifiedCounts: modifiedCountsByPage(rows),
-          searchMatches: null,
-        });
-        return renderPage(tab, lastEntries);
-      })().catch((e: unknown) => [
+  const nodes = await race.last((expected) =>
+    expected(
+      buildSettingsPageNodes().catch((e: unknown) => [
         row("muted settings-note", t("settings.read_failed", { reason: errorText(e) })),
       ]),
-    );
-  });
+    ),
+  );
   if (!nodes || owner.closed || owner !== settingsLifetime) return;
   const selected = tabButtons().find((button) => button.dataset.settingsPage === tab);
   if (selected) bodyEl.setAttribute("aria-labelledby", selected.id);
@@ -1234,47 +1278,6 @@ function updateTocCurrent(): void {
 
 function jumpTo(id: string): void {
   jumpToSection(tocState(), id);
-}
-
-/// Una sezione: il titolo (un `h3` che l'indice sa raggiungere), le azioni
-/// dell'intestazione e il corpo — una scheda per le righe, o un contenitore
-/// semplice quando dentro ci stanno altre schede.
-export interface SectionParts {
-  section: HTMLElement;
-  head: HTMLElement;
-  body: HTMLElement;
-}
-
-export function sectionBlock(title: string, index: number, options: { card?: boolean; hint?: string } = {}): SectionParts {
-  const section = document.createElement("section");
-  section.className = "settings-section";
-  section.id = sectionAnchor(title, index);
-  const head = document.createElement("div");
-  head.className = "settings-section-head";
-  const heading = document.createElement("h3");
-  heading.className = "settings-section-title";
-  heading.id = `${section.id}-title`;
-  heading.tabIndex = -1;
-  heading.textContent = title;
-  head.append(heading);
-  section.setAttribute("aria-labelledby", heading.id);
-  section.append(head);
-  if (options.hint) section.append(row("muted settings-section-hint", options.hint));
-  const body = document.createElement("div");
-  body.className = options.card === false ? "settings-section-body" : "settings-card";
-  section.append(body);
-  return { section, head, body };
-}
-
-/// Il conto delle righe modificate di una sezione, detto accanto al titolo e
-/// ripreso dall'indice.
-export function markModified(parts: SectionParts, count: number): void {
-  if (count === 0) return;
-  parts.section.dataset.modifiedCount = String(count);
-  const meta = document.createElement("span");
-  meta.className = "settings-section-meta";
-  meta.textContent = plural(count, "settings.group.modified.one", "settings.group.modified");
-  parts.head.querySelector(".settings-section-title")?.after(meta);
 }
 
 /// Scritture in volo e fallite, per chiave: è ciò che disegna l'esito vicino

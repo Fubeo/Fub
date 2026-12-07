@@ -7,7 +7,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "temi",
     group: "tema",
     title: "settings.page.temi.title",
-    icon: "layers",
+    icon: "blocks",
     lead: "settings.page.temi.lead",
     sections: [
       {
@@ -37,7 +37,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "colore",
     group: "tema",
     title: "settings.page.colore.title",
-    icon: "drop",
+    icon: "bulb",
     lead: "settings.page.colore.lead",
     scene: "win",
     strip: true,
@@ -93,7 +93,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "spazio",
     group: "tema",
     title: "settings.page.spazio.title",
-    icon: "expand",
+    icon: "page-width",
     lead: "settings.page.spazio.lead",
     scene: "win",
     strip: true,
@@ -122,7 +122,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "editor",
     group: "scrittura",
     title: "settings.page.editor.title",
-    icon: "pencil",
+    icon: "pen",
     lead: "settings.page.editor.lead",
     scene: "scrittura",
     sections: [
@@ -163,7 +163,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "scrivi",
     group: "scrittura",
     title: "settings.page.scrivi.title",
-    icon: "bolt",
+    icon: "compose",
     lead: "settings.page.scrivi.lead",
     scene: "scrittura",
     sections: [
@@ -309,7 +309,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "copie",
     group: "vault",
     title: "settings.page.copie.title",
-    icon: "cloud",
+    icon: "sync",
     lead: "settings.page.copie.lead",
     sections: [
       {
@@ -349,7 +349,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "componenti",
     group: "vault",
     title: "settings.page.componenti.title",
-    icon: "box-add",
+    icon: "component",
     lead: "settings.page.componenti.lead",
     custom: "components",
     sections: [
@@ -440,7 +440,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "generali",
     group: "app",
     title: "settings.page.generali.title",
-    icon: "user",
+    icon: "settings",
     lead: "settings.page.generali.lead",
     scene: "data",
     sections: [
@@ -492,7 +492,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "finestra",
     group: "app",
     title: "settings.page.finestra.title",
-    icon: "window",
+    icon: "monitor",
     lead: "settings.page.finestra.lead",
     scene: "win",
     sections: [
@@ -518,10 +518,10 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         title: "settings.section.finestra.panes.title",
         items: [
           { key: "chrome.panes.max", form: "step", live: true },
-          { key: "panes.link", form: "segmented", live: true, attende: "piano/cornice-margine" },
-          { key: "files.resume", form: "segmented", live: true, attende: "piano/cornice-margine" },
-          { key: "files.resume-note", form: "switch", live: true, attende: "piano/cornice-margine" },
-          { key: "files.read-progress", form: "switch", live: true, attende: "piano/cornice-margine" },
+          { key: "panes.link", form: "segmented", live: true },
+          { key: "files.resume", form: "segmented", live: true },
+          { key: "files.resume-note", form: "switch", live: true },
+          { key: "files.read-progress", form: "switch", live: true },
         ],
       },
       {
@@ -543,7 +543,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "avanzate",
     group: "app",
     title: "settings.page.avanzate.title",
-    icon: "gauge",
+    icon: "sliders",
     lead: "settings.page.avanzate.lead",
     sections: [
       {
@@ -589,7 +589,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "info",
     group: "app",
     title: "settings.page.info.title",
-    icon: "help",
+    icon: "info",
     custom: "about",
     sections: [],
   },

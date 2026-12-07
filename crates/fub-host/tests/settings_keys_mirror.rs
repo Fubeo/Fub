@@ -74,7 +74,11 @@ fn render() -> String {
             .to_owned();
         collected.insert(
             key.clone(),
-            (kind_name(&entry.spec.kind), scope_name(entry.spec.scope), group),
+            (
+                kind_name(&entry.spec.kind),
+                scope_name(entry.spec.scope),
+                group,
+            ),
         );
     }
 

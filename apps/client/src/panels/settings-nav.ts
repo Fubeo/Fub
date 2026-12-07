@@ -4,7 +4,7 @@
 import type { SettingEntry } from "../host/contract";
 import { t } from "../i18n/strings";
 import { createGlider, type Glider } from "../moto/glider";
-import { SOFT } from "../moto/spring";
+import { SPRINGS } from "../moto/spring";
 import { iconEl } from "../ui/icons";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import {
@@ -165,7 +165,7 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
     }
     tabsEl.replaceChildren(...groups);
     const life = openLifetime();
-    const glider = createGlider(tabsEl, glide, { spring: SOFT, lifetime: life });
+    const glider = createGlider(tabsEl, glide, { spring: SPRINGS.soft, lifetime: life });
     navGliders.set(tabsEl, { glider, life });
   }
 

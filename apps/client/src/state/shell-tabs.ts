@@ -72,6 +72,19 @@ export function unmountShellTabFromPane(paneId: string): void {
   entry.host.replaceChildren();
 }
 
+/// Chiude tutte le linguette della shell con `id`, smontandole subito.
+export function closeShellTab(id: string): void {
+  for (const [paneId, p] of Object.entries(layout.panes)) {
+    for (let i = p.tabs.length - 1; i >= 0; i--) {
+      const tab = p.tabs[i];
+      if (tab?.k === "shell" && tab.shell === id) {
+        unmountShellTabFromPane(paneId);
+        closeTab(paneId, i);
+      }
+    }
+  }
+}
+
 /// Pulisce registro e montaggi (per i test).
 export function resetShellTabs(): void {
   for (const paneId of [...mounted.keys()]) unmountShellTabFromPane(paneId);

@@ -1614,6 +1614,10 @@ body {
   container: settings / inline-size;
 }
 
+.pane-view > .settings-panel {
+  display: grid;
+}
+
 /* ── structure/margine.css ──────────────────────────────────────────────── */
 
 /* Proprietà strutturali del margine, della scrivania, del calendario e della
