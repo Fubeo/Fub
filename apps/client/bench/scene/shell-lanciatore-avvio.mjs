@@ -2,12 +2,12 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import { openSettingsPage, waitForEmbeddedBase } from "./gesti-documenti.mjs";
 import {
-  chooseFromViewMenu,
   drawWholeLive,
   expectVeilOnCard,
   openLive,
   openNote,
   previewShowsActiveRow,
+  runScrittoioCommand,
 } from "./gesti-scrittura.mjs";
 import { NOTE_NARROW, SEARCH } from "./misure.mjs";
 
@@ -65,8 +65,8 @@ export const S_LANCIATORE = [
     id: "compact",
     title: "Lo spazio dell'interfaccia al passo più stretto: le barre si ritirano, il foglio no",
     prepare: async (page) => {
-      // Dalla strada vera: il menu Vista, un passo alla volta fino in fondo.
-      for (let step = 0; step < 4; step++) await chooseFromViewMenu(page, "Più spazio al foglio");
+      // Dal lanciatore in modo comandi, un passo alla volta fino in fondo.
+      for (let step = 0; step < 4; step++) await runScrittoioCommand(page, "Interfaccia: più spazio al foglio");
       await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h").trim() === "26px");
       await page.evaluate(() => document.querySelectorAll(".toast-close").forEach((close) => close.click()));
       await page.waitForSelector(".toast", { state: "detached" });
