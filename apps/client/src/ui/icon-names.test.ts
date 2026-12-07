@@ -18,6 +18,7 @@ import { ensureDrawIcons } from "../editors/spatial/icons";
 import { ensureCanvasIcons } from "../editors/canvas/chrome/icons";
 import { useRichIcons } from "../editors/rich/icons";
 import { useMediaIcons } from "../editors/media/icons";
+import { useGrafoIcons } from "../grafo/icons";
 import { useBaseIcons } from "../editors/base/icons";
 import { useRibbonIcons } from "../editors/grid/ribbon/icons";
 import { registerFormatIcons } from "../panels/format-bar";
@@ -46,6 +47,7 @@ const REGISTRARS = [
   "../editors/canvas/chrome/icons.ts",
   "../editors/rich/icons.ts",
   "../editors/media/icons.ts",
+  "../grafo/icons.ts",
   "../editors/base/icons.ts",
   "../editors/grid/ribbon/icons.ts",
   "../editors/text/profiles/markdown/comments/thread.ts",
@@ -94,6 +96,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureCanvasIcons();
     life.add(useRichIcons());
     life.add(useMediaIcons());
+    life.add(useGrafoIcons());
     life.add(useBaseIcons());
     life.add(useRibbonIcons());
     life.add(registerFormatIcons());

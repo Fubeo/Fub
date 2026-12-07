@@ -9,15 +9,16 @@
 //
 // Sul telefono resta `#status-band` (`status-band.ts`): qui si monta soltanto
 // quando `#status-band` non c'è e `#panes` c'è.
-import type { SurfaceCellSelectionSource, SurfaceMode, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
-import { onLanguage, t } from "../../../i18n/strings";
+import type { SurfaceCellSelectionSource, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
+import { onLanguage, resolvedLanguage, t } from "../../../i18n/strings";
 import { keepFocusOnPress } from "../../../kit/keep-focus";
 import { animate, DURATION, prepareExit } from "../../../moto";
 import { registerPaneStatusFooter } from "../../../panels/document-head";
+import { graphPaneOf, onGraphPaneChange } from "../../../panels/graph-pane";
 import { paneOf, selectedMode } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { activeDoc, activeTab, layout } from "../../../state/layout";
-import { modeIcon, openModeMenu } from "../../../state/mode-menu";
+import { graphModeSummary, modeIcon, openModeMenu, type ModeSummary } from "../../../state/mode-menu";
 import type { SaveState } from "../../../state/saving";
 import { emit, on, state } from "../../../state/store";
 import { allCommands } from "../../../ui/commands";
@@ -50,7 +51,7 @@ function createSaveMark(): HTMLElement {
 }
 
 /// Disegna il bottone della modalità in `.cap-r`.
-function drawModeButton(button: HTMLElement, active: SurfaceMode | undefined): void {
+function drawModeButton(button: HTMLElement, active: ModeSummary | null): void {
   if (!active) {
     button.hidden = true;
     if (button.firstChild) button.replaceChildren();
@@ -58,7 +59,7 @@ function drawModeButton(button: HTMLElement, active: SurfaceMode | undefined): v
     button.setAttribute("aria-label", t("document.toolbar.modes"));
     return;
   }
-  const figure = modeIcon(active);
+  const figure = active.icon;
   if (button.dataset.icon !== figure || !button.querySelector(":scope > .status-mode-name")) {
     const glyph = iconEl(figure);
     const name = document.createElement("span");
@@ -71,7 +72,7 @@ function drawModeButton(button: HTMLElement, active: SurfaceMode | undefined): v
     button.replaceChildren(...(glyph ? [glyph] : []), name, arrow);
     button.dataset.icon = figure;
   }
-  const label = active.label();
+  const label = active.label;
   const name = button.querySelector<HTMLElement>(":scope > .status-mode-name")!;
   if (name.textContent !== label) name.textContent = label;
   button.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: label }));
@@ -281,7 +282,13 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const tab = state.vaultRoot ? activeTab() : null;
     const pane = tab?.k === "doc" ? paneOf(layout.focus) : undefined;
     const several = (pane?.surface?.modes.length ?? 0) > 1;
-    drawModeButton(mode, several ? selectedMode(pane) : undefined);
+    const docMode = several ? selectedMode(pane) : undefined;
+    if (docMode) {
+      drawModeButton(mode, { icon: modeIcon(docMode), label: docMode.label() });
+      return;
+    }
+    const graphSummary = state.vaultRoot && tab?.k !== "doc" ? graphModeSummary(layout.focus) : null;
+    drawModeButton(mode, graphSummary);
   };
   const openMenu = (): void => {
     if (mode.hidden) return;
@@ -380,6 +387,18 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const tab = state.vaultRoot ? activeTab() : null;
     return tab?.k === "doc" ? paneOf(layout.focus)?.surface?.status ?? null : null;
   };
+  const graphCountText = (): string => {
+    if (!state.vaultRoot) return "";
+    const tab = activeTab();
+    if (tab?.k === "doc") return "";
+    const count = graphPaneOf(layout.focus)?.state().count ?? null;
+    if (!count) return "";
+    const fmt = new Intl.NumberFormat(resolvedLanguage());
+    return t("grafo.count.summary", {
+      notes: fmt.format(count.notes),
+      links: fmt.format(count.links),
+    });
+  };
   const onStatus = (): void => {
     drawModeItem();
     drawSurface();
@@ -398,8 +417,14 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
       words.hidden = false;
       if (words.textContent !== wordItem.text) words.textContent = wordItem.text;
     } else {
-      words.hidden = true;
-      words.textContent = "";
+      const graphText = graphCountText();
+      if (graphText) {
+        words.hidden = false;
+        if (words.textContent !== graphText) words.textContent = graphText;
+      } else {
+        words.hidden = true;
+        words.textContent = "";
+      }
     }
     const rest = wordItem && !wordItem.open ? list.filter((item) => item !== wordItem) : list;
     const beats: HTMLElement[] = [];
@@ -478,7 +503,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     drawWorkspaceItem();
     drawModeItem();
     drawStanding();
-    if (menuFor !== null && !paneOf(menuFor)) closeContextMenu();
+    if (menuFor !== null && !paneOf(menuFor) && !graphPaneOf(menuFor)) closeContextMenu();
     drawSurface();
     drawSum();
     drawFrameState();
@@ -489,6 +514,13 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(on("layout", drawAll));
   lifetime.add(on("vault", drawAll));
   lifetime.add(documentSessions.subscribe(drawSave));
+  lifetime.add(
+    onGraphPaneChange(() => {
+      drawModeItem();
+      drawSurface();
+      if (menuFor !== null && !paneOf(menuFor) && !graphPaneOf(menuFor)) closeContextMenu();
+    }),
+  );
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
   if (app) {
     follow(lifetime, app, drawFrameState, { attributes: ["data-focus-mode", "data-status-off", "data-welcome", "data-export"] });

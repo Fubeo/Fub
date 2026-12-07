@@ -81,13 +81,13 @@ import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
 import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
+import { createBenchGrafoProbe, GRAFO_RESPONSES, GRAFO_TREES, grafoLocalAction, type BenchGrafoProbe } from "./fake-ipc-grafo";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
   TreeBenchMetadata,
   LargeBenchMetadata,
   params,
-  GRAPH_PAYLOAD,
   TREE,
   TREE_ARRIVALS,
   LIVE,
@@ -148,6 +148,7 @@ import {
 import { createFakeHistoryModel } from "./fake-ipc-history";
 import {
   DESK,
+  LOCAL_GRAPH_SCENE,
   VIEWS,
   command,
   BENCH_COMMANDS,
@@ -252,6 +253,7 @@ const GIRO_WORKBOOK = GIRO_EDITOR && WORKBOOK_DOC !== null
   : null;
 
 const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResult>> = {
+  ...GRAFO_RESPONSES,
   render_preview: (q) => {
     const doc = (q as { doc: string }).doc;
     const html = OUTPUT[doc] ?? plainHtml(CORPUS[doc] ?? "");
@@ -531,31 +533,7 @@ const TREES: Record<string, UiNode> = {
     detail: "Ciò che si cestina resta qui finché non lo si svuota.",
     action: null,
   },
-  graph: {
-    node: "custom",
-    ns: "fub:graph",
-    payload: GRAPH_PAYLOAD ?? {
-      nodes: [
-        "Benvenuto.md",
-        "Guida/Sintassi di Fub.md",
-        "Guida/Frammenti di codice.md",
-        "Diario/2026-08-19.md",
-        "Progetti/Il banco che vede.md",
-        "Progetti/Archivio/Prima idea.md",
-      ],
-      edges: [
-        { from: "Benvenuto.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Benvenuto.md", to: "Guida/Frammenti di codice.md" },
-        { from: "Progetti/Il banco che vede.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Diario/2026-08-19.md", to: "Progetti/Il banco che vede.md" },
-        { from: "Progetti/Archivio/Prima idea.md", to: "Progetti/Il banco che vede.md" },
-      ],
-      // Per cartella, come `groups_for` di `fub_features::graph`: il banco vede la legenda.
-      groups: { "Benvenuto.md": "", "Guida/Sintassi di Fub.md": "Guida", "Guida/Frammenti di codice.md": "Guida", "Diario/2026-08-19.md": "Diario",
-        "Progetti/Il banco che vede.md": "Progetti", "Progetti/Archivio/Prima idea.md": "Progetti/Archivio" },
-    },
-    fallback: [{ node: "text", content: "Il grafo, per chi non sa disegnarlo." }],
-  },
+  ...GRAFO_TREES,
   // La pagina del tipo (T33) in fondo a `Tipi/Libro.md`: la forma è quella
   // di `fub_features::properties` (`note_type_page`), un gruppo col conto e
   // le proprietà in evidenza del tipo. Solo nella scena `?live=tipo-pagina`.
@@ -635,6 +613,8 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
   // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
   ...(EXPORT_MENU ? [EXPORT_COMMAND_SPEC] : []),
+  // Nelle scene `?grafo=locale` il pulsante «Mostra nel grafo» passa da `graph.open`.
+  ...(LOCAL_GRAPH_SCENE ? [command("graph.open", "Mostra il grafo", "Apre il grafo dei collegamenti del vault.", null)] : []),
 ];
 
 const options: Options = {
@@ -767,6 +747,8 @@ declare global {
       finestra: (stato: "finestra" | "caricamento" | "errore") => Promise<void>;
       /// Solo nello Scrittoio: dichiara le voci di un tema (vedi sotto).
       themeSettings?: () => Promise<void>;
+      /// Sonda del grafo per le prove della tela `g1`–`g6` (T23).
+      grafo?: BenchGrafoProbe;
     };
   }
 }
@@ -817,6 +799,7 @@ globalThis.window.bench = {
   calls: host.calls,
   light: LIGHT,
   finestra: (stato: "finestra" | "caricamento" | "errore") => benchFinestra(stato),
+  grafo: createBenchGrafoProbe(),
 };
 
 /// La finestra «Sposta tracciato» del banco (K6 T6), aperta sul disegno
@@ -1282,6 +1265,9 @@ export const api: typeof host.module.api = {
     if (PDF_PROFILES !== null && id === "pdf.profiles") {
       return { notify: null, effect: { kind: "custom", ns: "fub.pdf.profiles", payload: PDF_PROFILES }, undo: null, partial: null };
     }
+    if (id === "graph.open") {
+      return { notify: null, undo: null, partial: null, effect: { kind: "open_view" as const, view: "graph", params: null } };
+    }
     // I caratteri del vault per la stampa: il finto non sa leggerli.
     if (id === VAULT_FONTS_COMMAND) {
       if (!EXPORT_FONTS_SCENE) return { ...exportFontsOutcome(), effect: { ...exportFontsOutcome().effect, payload: { ...EXPORT_FONTS, caratteri: [] } } };
@@ -1384,6 +1370,10 @@ export const api: typeof host.module.api = {
   // segna scelto il titolo a cui si è andati, e il banco del moto vede la
   // sagoma della voce scelta scorrere.
   viewAction: async (view, instance, params, action, payload, fields) => {
+    if (view === "graph.local") {
+      const root = grafoLocalAction(action, payload);
+      if (root) return { kind: "replace" as const, root };
+    }
     if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload) };
     if (view === "history") return FAKE_HISTORY.action(historyDocId(payload ?? params), action, payload);
     if (view === "calendar") return CALENDAR_BENCH.act(action, payload);
