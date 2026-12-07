@@ -26,6 +26,8 @@ export const DRAW_FOGLI: PartAnatomy = {
         "draw-drawer-keys",
         "draw-drawer-empty",
         "draw-drawer-edit",
+        "draw-foglio",
+        "draw-foglio-esce",
       ],
     },
   ],

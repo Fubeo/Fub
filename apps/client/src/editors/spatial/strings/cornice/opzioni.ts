@@ -1,4 +1,4 @@
-// Le stringhe della fila delle opzioni del disegno nella cornice (Piano 8).
+// Stringhe della cornice del disegno: fila delle opzioni e scheda spessore (Piano 8 T11, T23).
 
 export const OPZIONI_CORNICE_IT = {
   "draw.cornice.eyedropper.empty": "Niente sotto il contagocce: tocca una forma colorata.",
@@ -8,6 +8,21 @@ export const OPZIONI_CORNICE_IT = {
   "draw.cornice.fill.vuoto": "Vuoto",
   "draw.cornice.fill.tinta": "Tinta",
   "draw.cornice.fill.pieno": "Pieno",
+  "draw.cornice.opts.label": "Opzioni dello strumento",
+  "draw.cornice.opts.more_colors": "Altri colori",
+  "draw.cornice.opts.width": "Spessore",
+  "draw.cornice.opts.smoothing": "Levigatura",
+  "draw.cornice.opts.smoothing.poca": "Poca",
+  "draw.cornice.opts.smoothing.media": "Media",
+  "draw.cornice.opts.smoothing.molta": "Molta",
+  "draw.cornice.opts.radius": "Raggio",
+  "draw.cornice.opts.sides": "Lati",
+  "draw.cornice.opts.points": "Punte",
+  "draw.cornice.opts.eyedropper_hint": "Tocca una forma per prenderne colore e spessore",
+  "draw.cornice.width.drag_hint": "↔ trascina o scrivi",
+  "draw.cornice.width.at_zoom": "a {zoom} %, come sul foglio",
+  "draw.cornice.width.mine": "I tuoi spessori",
+  "draw.cornice.width.use_current": "Usa lo spessore attuale",
 } as const;
 
 export const OPZIONI_CORNICE_EN: Record<keyof typeof OPZIONI_CORNICE_IT, string> = {
@@ -18,4 +33,19 @@ export const OPZIONI_CORNICE_EN: Record<keyof typeof OPZIONI_CORNICE_IT, string>
   "draw.cornice.fill.vuoto": "Empty",
   "draw.cornice.fill.tinta": "Tint",
   "draw.cornice.fill.pieno": "Solid",
+  "draw.cornice.opts.label": "Tool options",
+  "draw.cornice.opts.more_colors": "More colors",
+  "draw.cornice.opts.width": "Stroke width",
+  "draw.cornice.opts.smoothing": "Smoothing",
+  "draw.cornice.opts.smoothing.poca": "Low",
+  "draw.cornice.opts.smoothing.media": "Medium",
+  "draw.cornice.opts.smoothing.molta": "High",
+  "draw.cornice.opts.radius": "Radius",
+  "draw.cornice.opts.sides": "Sides",
+  "draw.cornice.opts.points": "Points",
+  "draw.cornice.opts.eyedropper_hint": "Click a shape to pick its color and stroke width",
+  "draw.cornice.width.drag_hint": "↔ drag or type",
+  "draw.cornice.width.at_zoom": "at {zoom}%, as on paper",
+  "draw.cornice.width.mine": "Your widths",
+  "draw.cornice.width.use_current": "Use current width",
 };

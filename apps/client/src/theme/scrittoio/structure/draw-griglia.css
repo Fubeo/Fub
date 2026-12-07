@@ -1,1 +1,57 @@
-/* Struttura del foglio Spazio di lavoro, griglia e guide (Piano 8). */
+/* Struttura del foglio Spazio di lavoro, griglia e guide (Piano 8 T10). */
+
+.draw-piu-foglio {
+  width: 256px;
+}
+.draw-piu {
+  display: flex;
+  flex-direction: column;
+}
+.draw-piu-seg {
+  display: flex;
+  margin-top: 2px;
+}
+.draw-piu-seg > button {
+  flex: 1;
+}
+.draw-piu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.draw-piu-row[hidden] {
+  display: none;
+}
+.draw-piu-label {
+  display: inline-flex;
+  align-items: center;
+}
+.draw-piu-step {
+  display: grid;
+  grid-template-columns: 28px 1fr 28px;
+  align-items: center;
+  width: 112px;
+  height: 28px;
+}
+.draw-piu-step-b {
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-piu-step-v {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.draw-piu-act {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  text-align: left;
+}
+.draw-piu-act > span {
+  flex: 1;
+}

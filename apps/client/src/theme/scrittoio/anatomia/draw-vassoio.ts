@@ -1,5 +1,5 @@
 /** L'anatomia del pezzo `skin/draw-vassoio.css` (vassoio, zoom e avvisi del disegno). */
-import { S, type PartAnatomy } from "./types";
+import { SELECTABLE, type PartAnatomy } from "./types";
 
 export const DRAW_VASSOIO: PartAnatomy = {
   part: "draw-vassoio",
@@ -7,8 +7,8 @@ export const DRAW_VASSOIO: PartAnatomy = {
   components: [
     {
       name: "draw-vassoio",
-      states: [S("rest")],
-      hooks: ["vector-notice"],
+      states: SELECTABLE,
+      hooks: ["vector-notice", "draw-vassoio", "draw-vassoio-what", "draw-vassoio-cam", "draw-zoom-row", "draw-zoom-preset"],
     },
   ],
 };

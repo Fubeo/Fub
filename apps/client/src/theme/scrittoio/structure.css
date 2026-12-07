@@ -6552,6 +6552,17 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   width: 100%;
   height: 100%;
 }
+.draw-banda {
+  flex: none;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.draw-banda-b {
+  display: inline-flex;
+  align-items: center;
+}
 
 /* ── structure/draw-astuccio.css ────────────────────────────────────────── */
 
@@ -6622,6 +6633,81 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 12–38). */
+.draw-astuccio {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.draw-astuccio-scroll,
+.draw-astuccio-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.draw-astuccio-tail {
+  flex: none;
+}
+.draw-astuccio[data-narrow] {
+  max-width: calc(100% - 24px);
+}
+.draw-astuccio[data-narrow] .draw-astuccio-scroll {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.draw-astuccio-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.draw-astuccio-cerca {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.draw-astuccio-grande[data-narrow] .draw-astuccio-cerca {
+  width: 44px;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca :is(span, kbd) {
+  display: none;
+}
+.draw-astuccio-fs {
+  position: relative;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+}
+.draw-astuccio-fs-f {
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.draw-astuccio-fs-s {
+  right: 8px;
+  bottom: 8px;
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
 }
 
 /* ── structure/draw-opzioni.css ─────────────────────────────────────────── */
@@ -6782,17 +6868,323 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   cursor: crosshair;
 }
 
+/* Struttura della fila delle opzioni e della scheda spessore (Piano 8 T11 + T23). */
+.draw-opzioni {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: calc(100% - 20px);
+}
+.draw-opzioni[hidden] {
+  display: none;
+}
+.draw-opzioni-sep {
+  display: inline-block;
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+}
+.draw-opzioni-nome,
+.draw-opzioni-lbl,
+.draw-opzioni-wval {
+  white-space: nowrap;
+}
+.draw-opzioni[data-fold] .draw-opzioni-nome,
+.draw-opzioni[data-fold] .draw-opzioni-lbl,
+.draw-opzioni[data-fold] .draw-opzioni-nome + .draw-opzioni-sep {
+  display: none;
+}
+.draw-opzioni-col {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.draw-opzioni-col::before {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.draw-opzioni-more {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.draw-opzioni-wbtn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  flex: none;
+}
+.draw-opzioni-wdot {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.draw-opzioni-wdot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+.draw-opzioni-step {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+}
+.draw-opzioni-step-b {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-opzioni-step-v {
+  min-width: 26px;
+  text-align: center;
+}
+.draw-opzioni .segm {
+  height: 28px;
+  font-size: 12px;
+}
+.draw-opzioni .segm button {
+  padding: 0 9px;
+}
+
+.draw-spessore-foglio {
+  width: 272px;
+}
+.draw-spessore {
+  display: grid;
+}
+.draw-spessore-carta {
+  position: relative;
+  display: block;
+  height: 108px;
+  overflow: hidden;
+  touch-action: none;
+}
+.draw-spessore-carta > svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-carta > svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+.draw-spessore-num {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  display: flex;
+  align-items: baseline;
+}
+.draw-spessore-num input {
+  width: auto;
+  field-sizing: content;
+  min-width: 1.2ch;
+  max-width: 6ch;
+}
+.draw-spessore-hint {
+  position: absolute;
+  right: 10px;
+  top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-spessore-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  pointer-events: none;
+}
+.draw-spessore-miei {
+  display: flex;
+  justify-content: space-between;
+}
+.draw-spessore-voce {
+  width: 40px;
+  height: 48px;
+  display: grid;
+  grid-template-rows: 22px 12px;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+}
+.draw-spessore-dot {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.draw-spessore-dot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+
+.draw-anello-spessore {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-anello-spessore i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--d, 8px);
+  height: var(--d, 8px);
+  transform: translate(-50%, -50%);
+}
+.draw-anello-spessore span {
+  position: absolute;
+  left: 0;
+  top: calc(var(--d, 8px) / 2 + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
 /* ── structure/draw-fogli.css ───────────────────────────────────────────── */
 
-/* Struttura dei fogli che galleggiano del disegno (Piano 8). */
+/* Struttura dei fogli che galleggiano del disegno (Piano 8 T9 + T10). */
+
+.draw-foglio {
+  max-width: none;
+  z-index: 8;
+}
+.draw-foglio-esce {
+  pointer-events: none;
+}
 
 /* ── structure/draw-menu.css ────────────────────────────────────────────── */
 
-/* Struttura del menu del disegno a due piani (Piano 8). */
+/* Struttura del menu del disegno a due piani (Piano 8 T12). */
+
+.draw-menu-foglio {
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-gruppo {
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.draw-menu-foglio button > span,
+.draw-menu-gruppo button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-menu-foglio .svz-sub {
+  margin-left: auto;
+  flex: none;
+}
+.draw-menu-gruppo .sec {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.draw-menu-gruppo .sec > span {
+  margin-left: auto;
+}
+.draw-menu-foglio .menu-note {
+  white-space: normal;
+}
 
 /* ── structure/draw-griglia.css ─────────────────────────────────────────── */
 
-/* Struttura del foglio Spazio di lavoro, griglia e guide (Piano 8). */
+/* Struttura del foglio Spazio di lavoro, griglia e guide (Piano 8 T10). */
+
+.draw-piu-foglio {
+  width: 256px;
+}
+.draw-piu {
+  display: flex;
+  flex-direction: column;
+}
+.draw-piu-seg {
+  display: flex;
+  margin-top: 2px;
+}
+.draw-piu-seg > button {
+  flex: 1;
+}
+.draw-piu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.draw-piu-row[hidden] {
+  display: none;
+}
+.draw-piu-label {
+  display: inline-flex;
+  align-items: center;
+}
+.draw-piu-step {
+  display: grid;
+  grid-template-columns: 28px 1fr 28px;
+  align-items: center;
+  width: 112px;
+  height: 28px;
+}
+.draw-piu-step-b {
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-piu-step-v {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.draw-piu-act {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  text-align: left;
+}
+.draw-piu-act > span {
+  flex: 1;
+}
 
 /* ── structure/draw-barretta.css ────────────────────────────────────────── */
 
@@ -6867,6 +7259,41 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 .draw-arrange-suffix {
   flex: none;
   pointer-events: none;
+}
+
+/* La barretta contestuale sopra la scelta (Piano 8 T13). */
+.draw-barretta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+}
+.draw-barretta[hidden] {
+  display: none;
+}
+.draw-barretta-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-barretta-btn:disabled {
+  pointer-events: none;
+}
+.draw-barretta-text {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+}
+.draw-barretta-sep {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
 }
 
 /* ── structure/draw-inviti.css ──────────────────────────────────────────── */

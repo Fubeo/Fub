@@ -66,3 +66,78 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 12–38). */
+.draw-astuccio {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.draw-astuccio-scroll,
+.draw-astuccio-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.draw-astuccio-tail {
+  flex: none;
+}
+.draw-astuccio[data-narrow] {
+  max-width: calc(100% - 24px);
+}
+.draw-astuccio[data-narrow] .draw-astuccio-scroll {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.draw-astuccio-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.draw-astuccio-cerca {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.draw-astuccio-grande[data-narrow] .draw-astuccio-cerca {
+  width: 44px;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca :is(span, kbd) {
+  display: none;
+}
+.draw-astuccio-fs {
+  position: relative;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+}
+.draw-astuccio-fs-f {
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.draw-astuccio-fs-s {
+  right: 8px;
+  bottom: 8px;
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+}

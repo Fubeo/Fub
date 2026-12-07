@@ -8,7 +8,15 @@ export const DRAW_BARRETTA: PartAnatomy = {
     {
       name: "draw-barretta",
       states: SELECTABLE,
-      hooks: ["draw-arrange", "draw-arrange-input", "draw-arrange-suffix"],
+      hooks: [
+        "draw-arrange",
+        "draw-arrange-input",
+        "draw-arrange-suffix",
+        "draw-barretta",
+        "draw-barretta-btn",
+        "draw-barretta-text",
+        "draw-barretta-sep",
+      ],
     },
   ],
 };

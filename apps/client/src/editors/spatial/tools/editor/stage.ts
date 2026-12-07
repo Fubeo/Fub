@@ -25,6 +25,9 @@ import { createResourcesPanel, type PannelloRisorse } from "../resources-panel";
 import type { Selezione, Sezioni, TavoleDocumento } from "../../completo/sezioni";
 import type { MotoreDelDisegno } from "../../motore/gesti";
 import { attachDrawPaper } from "./carta";
+import { createBarretta } from "./barretta";
+import { createDrawBanda } from "./chrome/banda";
+import { createToolOptionsRow } from "./chrome/fila-opzioni";
 import { createEmptySheetInvite } from "./foglio-vuoto";
 import { createMoveFeedback } from "./sposta-copia";
 import type { EditorContext } from "./context";
@@ -188,6 +191,12 @@ export function installStage(ctx: EditorContext): void {
     return { element, offered, open: placed(true), close: placed(false) };
   };
   const { has } = ctx;
+  const extraTail: HTMLElement[] = [];
+  if (folio === undefined && !ctx.compact) {
+    const banda = createDrawBanda(ctx, life);
+    ctx.drawBanda = banda;
+    extraTail.push(banda.element);
+  }
   chrome.place(host, {
     root,
     top: header,
@@ -211,7 +220,7 @@ export function installStage(ctx: EditorContext): void {
       { id: "history", title: () => t("draw.chrome.tab.history"), icon: "draw-history", pieces: [piece(historyPanel.element, () => has("history"), (open) => ctx.showHistory(open, false))] },
       { id: "accessibility", title: () => t("draw.chrome.tab.accessibility"), icon: "draw-access", pieces: [piece(accessPanel.element, () => has("accessibility"), (open) => ctx.showAccess(open, false))] },
     ],
-    tail: [suggestions.element, surfaceHint, live],
+    tail: [...extraTail, suggestions.element, surfaceHint, live],
   });
 
   // Tab e Maiusc+Tab come VectorCraft. Il dock si nasconde con lo stile: `hidden` lo
@@ -284,6 +293,16 @@ export function installStage(ctx: EditorContext): void {
       const invite = createEmptySheetInvite(stage);
       ctx.emptyInvite = invite;
       life.add(() => invite.destroy());
+      ctx.toolOptionsRow = createToolOptionsRow({
+        host: stage,
+        ctx,
+        onOpenColor: (anchor) => {
+          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(anchor);
+          else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
+        },
+        lifetime: life,
+      });
+      ctx.barretta = createBarretta(stage, ctx, life);
     }
     const feedback = createMoveFeedback(stage);
     ctx.moveFeedback = feedback;

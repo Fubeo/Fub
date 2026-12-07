@@ -18,5 +18,10 @@ export const DRAW_BANDA: PartAnatomy = {
         "draw-zoom-field",
       ],
     },
+    {
+      name: "draw-banda",
+      states: SELECTABLE,
+      hooks: ["draw-banda", "draw-banda-b", "draw-banda-on", "draw-banda-grow"],
+    },
   ],
 };

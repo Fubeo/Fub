@@ -70,3 +70,38 @@
   flex: none;
   pointer-events: none;
 }
+
+/* La barretta contestuale sopra la scelta (Piano 8 T13). */
+.draw-barretta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+}
+.draw-barretta[hidden] {
+  display: none;
+}
+.draw-barretta-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-barretta-btn:disabled {
+  pointer-events: none;
+}
+.draw-barretta-text {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+}
+.draw-barretta-sep {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+}

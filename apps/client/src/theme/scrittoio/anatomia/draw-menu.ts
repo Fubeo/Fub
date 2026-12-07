@@ -1,8 +1,14 @@
 /** L'anatomia del pezzo `skin/draw-menu.css` (menu del disegno a due piani). */
-import type { PartAnatomy } from "./types";
+import { SELECTABLE, type PartAnatomy } from "./types";
 
 export const DRAW_MENU: PartAnatomy = {
   part: "draw-menu",
   layer: "cornice",
-  components: [],
+  components: [
+    {
+      name: "draw-menu",
+      states: SELECTABLE,
+      hooks: ["draw-menu-foglio", "draw-menu-gruppo", "svz-sub", "sec", "menu-note"],
+    },
+  ],
 };

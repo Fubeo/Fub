@@ -40,6 +40,8 @@ import { isPenId, savedPensOf, type SavedPen } from "../../ink/pens";
 import { DEFAULT_GRID, isBarrelAction, isEraseMode, isFidelity, isPenOutput, validClosed, validStep, validSteady, validSteps, type Grid } from "./tools/grid";
 import { RECENT_COLORS } from "./tools/palette";
 import { SPAZI_COMPLETO, TOOLS, type ToolId, type Workspace } from "./tools/registry";
+import { DEFAULT_MINE_WIDTHS, DEFAULT_WIDTH_UNIT, isWidthUnit, type WidthUnit } from "./tools/editor/spessore";
+import { createDefaultRadialState, radialStateOf, type RadialSlotsState } from "./tools/editor/radiale-voci";
 import { leggiSpazi, spaziUsabili, type SpazioSalvato } from "./tools/saved-workspaces";
 import type { SettingEntry } from "../../host/contract";
 import type { Suggested } from "./tools/suggestions";
@@ -87,6 +89,28 @@ export const PRECISE_CURSORS_KEY = "draw.preciseCursors";
 /// La chiave dello stato di vista che ricorda i numeri delle forme del Semplice
 /// (Piano 8 T4: raggio del rettangolo arrotondato, lati del poligono, punte della stella).
 export const SHAPES_KEY = "draw.shapes";
+export const PINNED_KEY = "draw.pinned";
+export const WIDTHS_KEY = "draw.widths";
+export const RADIAL_KEY = "draw.radial";
+
+export interface PinnedToolsPrefs {
+  readonly simple: readonly string[];
+  readonly full: readonly string[];
+  readonly keep: boolean;
+}
+
+export const DEFAULT_PINNED: PinnedToolsPrefs = { simple: [], full: [], keep: false };
+export const PINNED_MAX = 6;
+
+export interface WidthsPrefs {
+  readonly unit: Readonly<Record<Workspace, WidthUnit>>;
+  readonly mine: readonly number[];
+}
+
+export const DEFAULT_WIDTHS_PREFS: WidthsPrefs = {
+  unit: { ...DEFAULT_WIDTH_UNIT },
+  mine: [...DEFAULT_MINE_WIDTHS],
+};
 
 export interface ShapeOptions {
   readonly radius: number;
@@ -109,6 +133,18 @@ export const SHAPE_LIMITS = {
 let lastShapes: ShapeOptions = DEFAULT_SHAPES;
 let shapesSaving: Promise<void> = Promise.resolve();
 let shapesSaves = 0;
+
+let lastPinned: PinnedToolsPrefs = DEFAULT_PINNED;
+let pinnedSaving: Promise<void> = Promise.resolve();
+let pinnedSaves = 0;
+
+let lastWidths: WidthsPrefs = DEFAULT_WIDTHS_PREFS;
+let widthsSaving: Promise<void> = Promise.resolve();
+let widthsSaves = 0;
+
+let lastRadial: RadialSlotsState = createDefaultRadialState();
+let radialSaving: Promise<void> = Promise.resolve();
+let radialSaves = 0;
 
 let lastGrid: Grid = DEFAULT_GRID;
 /// Le scritture della griglia in fila, e quante ne sono partite.
@@ -652,4 +688,119 @@ export function saveShapes(next: Partial<ShapeOptions>): ShapeOptions {
   shapesSaves += 1;
   shapesSaving = shapesSaving.then(() => api.setViewState(SHAPES_KEY, merged)).catch(() => undefined);
   return merged;
+}
+
+function validIdList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string" || !item.trim() || seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+    if (out.length >= PINNED_MAX) break;
+  }
+  return out;
+}
+
+/// Legge e pulisce i fissati dell'astuccio (`draw.pinned`, Piano 8 T9).
+export function pinnedOf(value: unknown): PinnedToolsPrefs {
+  if (typeof value !== "object" || value === null) return DEFAULT_PINNED;
+  const raw = value as Record<string, unknown>;
+  return {
+    simple: validIdList(raw.simple),
+    full: validIdList(raw.full),
+    keep: raw.keep === true,
+  };
+}
+
+export function currentPinned(): PinnedToolsPrefs {
+  return lastPinned;
+}
+
+export async function readPinned(): Promise<PinnedToolsPrefs> {
+  await pinnedSaving;
+  const ticket = pinnedSaves;
+  try {
+    const read = pinnedOf(await api.viewState<unknown>(PINNED_KEY));
+    if (ticket === pinnedSaves) lastPinned = read;
+  } catch {
+    // Senza stato di vista resta l'ultima lettura o il valore di serie.
+  }
+  return lastPinned;
+}
+
+export function savePinned(next: Partial<PinnedToolsPrefs>): PinnedToolsPrefs {
+  const merged = pinnedOf({ ...lastPinned, ...next });
+  lastPinned = merged;
+  pinnedSaves += 1;
+  pinnedSaving = pinnedSaving.then(() => api.setViewState(PINNED_KEY, merged)).catch(() => undefined);
+  return merged;
+}
+
+/// Legge e pulisce unità e «I tuoi spessori» (`draw.widths`, Piano 8 T11/T18).
+export function widthsOf(value: unknown): WidthsPrefs {
+  if (typeof value !== "object" || value === null) return DEFAULT_WIDTHS_PREFS;
+  const raw = value as Record<string, unknown>;
+  const rawUnit = typeof raw.unit === "object" && raw.unit !== null ? (raw.unit as Record<string, unknown>) : {};
+  const simpleUnit = isWidthUnit(rawUnit.simple) ? rawUnit.simple : DEFAULT_WIDTH_UNIT.simple;
+  const fullUnit = isWidthUnit(rawUnit.full) ? rawUnit.full : DEFAULT_WIDTH_UNIT.full;
+  const rawMine = Array.isArray(raw.mine)
+    ? raw.mine.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 1000)
+    : [];
+  return {
+    unit: { simple: simpleUnit, full: fullUnit },
+    mine: rawMine.length === 6 ? rawMine : [...DEFAULT_MINE_WIDTHS],
+  };
+}
+
+export function currentWidths(): WidthsPrefs {
+  return lastWidths;
+}
+
+export async function readWidths(): Promise<WidthsPrefs> {
+  await widthsSaving;
+  const ticket = widthsSaves;
+  try {
+    const read = widthsOf(await api.viewState<unknown>(WIDTHS_KEY));
+    if (ticket === widthsSaves) lastWidths = read;
+  } catch {
+    // Senza stato di vista resta l'ultima lettura o il valore di serie.
+  }
+  return lastWidths;
+}
+
+export function saveWidths(next: Partial<WidthsPrefs>): WidthsPrefs {
+  const merged = widthsOf({
+    unit: { ...lastWidths.unit, ...(next.unit ?? {}) },
+    mine: next.mine ?? lastWidths.mine,
+  });
+  lastWidths = merged;
+  widthsSaves += 1;
+  widthsSaving = widthsSaving.then(() => api.setViewState(WIDTHS_KEY, merged)).catch(() => undefined);
+  return merged;
+}
+
+export function currentRadial(): RadialSlotsState {
+  return lastRadial;
+}
+
+export async function readRadial(): Promise<RadialSlotsState> {
+  await radialSaving;
+  const ticket = radialSaves;
+  try {
+    const read = radialStateOf(await api.viewState<unknown>(RADIAL_KEY));
+    if (ticket === radialSaves) lastRadial = read;
+  } catch {
+    // Senza stato di vista resta lo stato di serie.
+  }
+  return lastRadial;
+}
+
+export function saveRadial(next: RadialSlotsState): RadialSlotsState {
+  const clean = radialStateOf(next);
+  lastRadial = clean;
+  radialSaves += 1;
+  radialSaving = radialSaving.then(() => api.setViewState(RADIAL_KEY, clean)).catch(() => undefined);
+  return clean;
 }

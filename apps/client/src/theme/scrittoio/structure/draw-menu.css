@@ -1,1 +1,46 @@
-/* Struttura del menu del disegno a due piani (Piano 8). */
+/* Struttura del menu del disegno a due piani (Piano 8 T12). */
+
+.draw-menu-foglio {
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-gruppo {
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.draw-menu-foglio button > span,
+.draw-menu-gruppo button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-menu-foglio .svz-sub {
+  margin-left: auto;
+  flex: none;
+}
+.draw-menu-gruppo .sec {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.draw-menu-gruppo .sec > span {
+  margin-left: auto;
+}
+.draw-menu-foglio .menu-note {
+  white-space: normal;
+}

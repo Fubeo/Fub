@@ -22169,7 +22169,7 @@ button.draw-isolation-crumb:hover {
 
 /* ── skin/draw-vassoio.css ──────────────────────────────────────────────── */
 
-/* Il vassoio, lo zoom e gli avvisi del disegno (Piano 8). */
+/* Il vassoio, lo zoom e gli avvisi del disegno nella cornice (Piano 8 T6). */
 
 /* La superficie nella shell: l'avviso è informazione, non allarme. Dice com'è
    il documento (estraneo, in sola lettura, illeggibile) col fondo e il filo
@@ -22184,18 +22184,45 @@ button.draw-isolation-crumb:hover {
   font-size: var(--text-sm);
 }
 
+.draw-vassoio {
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--border);
+}
+.draw-vassoio-what {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-vassoio-cam {
+  gap: 2px;
+}
+.draw-zoom-row {
+  gap: 9px;
+  padding: 0 8px 0 9px;
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-zoom-row kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+.draw-zoom-preset {
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */
 
-/* La banda in fondo alla tavola e il menu dello zoom (Piano 8). */
+/* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */
 
 /* ── K6 · Il menu dello zoom della banda (T11) ───────────────────────────── */
-/* Un popover del kit con le voci del menu di contesto, e sotto il campo della
-   percentuale. Le voci hanno la faccia delle voci del menu: il fondo al passaggio
-   e l'anello del fuoco. */
-/* Il fondo, il raggio e l'ombra sono quelli del menu di contesto: il menu dello
-   zoom sta accanto alle altre scelte della banda. */
 .kit-popover.draw-zoom-popover {
-  min-width: 220px;
+  min-width: 228px;
   border-radius: calc(var(--radius-menu) + var(--space-2));
   background: var(--sheet);
   box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
@@ -22239,13 +22266,146 @@ button.draw-isolation-crumb:hover {
   padding: 0 var(--space-3) var(--space-1);
 }
 
+/* La banda in fondo alla tavola (`svg-v27.css` 154–162). */
+.draw-banda {
+  gap: 2px;
+  height: 26px;
+  margin: 2px 4px 0;
+  padding: 0 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-banda-b {
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+button.draw-banda-b:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-banda-b b {
+  color: var(--text);
+  font-weight: 500;
+}
+.draw-banda-b.draw-banda-on {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.draw-banda-b.draw-banda-on b {
+  color: var(--accent-soft);
+}
+.draw-banda-grow {
+  flex: 1;
+}
+@container pdvw (max-width: 640px) {
+  .draw-banda [data-banda="xy"],
+  .draw-banda [data-banda="nav"] {
+    display: none;
+  }
+}
+
 /* ── skin/draw-astuccio.css ─────────────────────────────────────────────── */
 
-/* L'astuccio del disegno nella cornice (Piano 8). */
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 8–38). */
+
+.draw-astuccio {
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-astuccio-grande .draw-astuccio-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.draw-astuccio-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease);
+}
+.draw-astuccio-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-astuccio-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.draw-astuccio-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-astuccio-freccia {
+  width: 22px;
+  color: var(--muted);
+}
+.draw-astuccio-freccia:disabled {
+  opacity: 0.3;
+}
+.draw-astuccio-cerca {
+  gap: 8px;
+  padding: 0 10px 0 11px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-astuccio-grande .draw-astuccio-cerca {
+  padding: 0 12px 0 13px;
+}
+.draw-astuccio-cerca kbd {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  border-radius: 4px;
+}
+.draw-astuccio-fs-f {
+  background: var(--c1);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-fs-none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--sheet);
+}
+.draw-astuccio-fs-s {
+  box-shadow: inset 0 0 0 3.5px var(--c2), 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  content: "";
+  border-radius: 50%;
+  background: var(--accent);
+}
+.draw-astuccio-casa {
+  color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: box-shadow 420ms var(--ease, ease), background 420ms var(--ease, ease);
+}
 
 /* ── skin/draw-opzioni.css ──────────────────────────────────────────────── */
 
-/* La fila delle opzioni dello strumento e la scheda dello spessore (Piano 8). */
+/* La fila delle opzioni dello strumento e la scheda dello spessore (Piano 8 T11 + T23). */
 
 /* ── K6 · Il punto nella fila delle opzioni (T12) ───────────────────────── */
 .draw-point-place {
@@ -22257,6 +22417,248 @@ button.draw-isolation-crumb:hover {
 }
 .draw-point-coord .kit-number-box {
   height: 28px;
+}
+
+/* La fila delle opzioni dello strumento (`svg-v27.css` 40–57, 220–222). */
+.draw-opzioni {
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-opzioni[data-fold] {
+  padding: 4px;
+}
+.draw-opzioni-sep {
+  background: var(--border);
+}
+.draw-opzioni-nome {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.draw-opzioni-lbl {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+}
+.draw-opzioni-col {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.draw-opzioni-col::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-opzioni-col[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.draw-opzioni-more {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  cursor: pointer;
+}
+.draw-opzioni-more:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-opzioni-wbtn {
+  gap: 3px;
+  padding: 0 9px 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-opzioni-wbtn:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-wdot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+.draw-opzioni-wval {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-opzioni-wval small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.draw-opzioni-step {
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px 4px;
+}
+.draw-opzioni-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.draw-opzioni-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-opzioni-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
+.draw-spessore-foglio {
+  padding: 8px;
+}
+.draw-spessore {
+  gap: 6px;
+}
+.draw-spessore-carta {
+  border-radius: 9px;
+  background: var(--draw-paper, #ffffff);
+  box-shadow: inset 0 0 0 1px var(--draw-paper-edge, var(--border));
+  cursor: ew-resize;
+}
+.draw-spessore-num {
+  gap: 2px;
+  color: var(--draw-ink, #1d1d1b);
+}
+.draw-spessore-num input {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  outline: 0;
+}
+.draw-spessore-num input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.draw-spessore-num button {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.draw-spessore-num button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.draw-spessore-hint,
+.draw-spessore-zoom {
+  color: color-mix(in srgb, var(--draw-ink, #1d1d1b) 46%, transparent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-num {
+  color: rgb(255 255 255 / 0.94);
+}
+.draw-editor[data-carta="notte"] .draw-spessore-hint,
+.draw-editor[data-carta="notte"] .draw-spessore-zoom {
+  color: rgb(255 255 255 / 0.5);
+}
+.draw-spessore-h {
+  padding: 4px 2px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-spessore-voce {
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-spessore-voce:hover {
+  background: var(--overlay-hover);
+}
+.draw-spessore-voce[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.draw-spessore-voce small {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-spessore-voce[aria-pressed="true"] small {
+  color: var(--accent);
+}
+.draw-spessore-dot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+
+/* Anello live dello spessore (`[` `]`, `svg-v27.css` 83–85). */
+.draw-anello-spessore i {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.draw-anello-spessore span {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── skin/draw-fogli.css ────────────────────────────────────────────────── */
@@ -22386,13 +22788,191 @@ button.draw-isolation-crumb:hover {
   overflow-wrap: anywhere;
 }
 
+/* I fogli che galleggiano del disegno (Piano 8 T9 + T10, `svg-v27.css` 88–142). */
+.draw-foglio {
+  border-radius: var(--radius-menu, 12px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-foglio mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.draw-foglio button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.draw-foglio-esce {
+  opacity: 0;
+  transform: scale(0.98);
+  transition: opacity 140ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
 /* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
 
-/* Il menu del disegno a due piani (Piano 8). */
+/* Il menu del disegno a due piani (Piano 8 T12, `svg-v27.css` 95–97, 105–106, 151). */
+
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  padding: 6px;
+  border-radius: var(--radius-menu, 12px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.draw-menu-foglio button:hover,
+.draw-menu-gruppo button:hover {
+  background: var(--overlay-hover);
+}
+.draw-menu-foglio button:focus-visible,
+.draw-menu-gruppo button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-menu-foglio button[aria-disabled="true"],
+.draw-menu-gruppo button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.draw-menu-foglio button[data-danger="true"],
+.draw-menu-gruppo button[data-danger="true"] {
+  color: var(--danger);
+}
+.draw-menu-foglio kbd,
+.draw-menu-gruppo kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-menu-foglio .svz-sub {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+}
+.draw-menu-gruppo .sec {
+  padding: 0 9px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-menu-gruppo .sec > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+.draw-menu-foglio .menu-note {
+  margin: 4px 0 0;
+  padding: 6px 9px 2px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
 
 /* ── skin/draw-griglia.css ──────────────────────────────────────────────── */
 
-/* Il foglio Spazio di lavoro, griglia e guide (Piano 8). */
+/* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
+
+.draw-piu-foglio {
+  padding: 10px;
+}
+.draw-piu {
+  gap: 4px;
+}
+.draw-piu-h {
+  margin: 4px 4px 2px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-piu-note {
+  margin: 2px 4px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.draw-piu-row {
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-piu-label {
+  gap: 6px;
+}
+.draw-piu-label kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-piu-step {
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px;
+}
+.draw-piu-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-piu-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-piu-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-piu-act {
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease);
+}
+.draw-piu-act:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-act > b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 
 /* ── skin/draw-barretta.css ─────────────────────────────────────────────── */
 
@@ -22421,6 +23001,56 @@ button.draw-isolation-crumb:hover {
   padding-inline: var(--space-2) var(--space-3);
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* La barretta contestuale del Semplice sopra la scelta (Piano 8 T13, `svg-modi.css` 58–67). */
+.draw-barretta {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-barretta-btn {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
+}
+.draw-barretta-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-barretta-btn:active {
+  transform: scale(0.95);
+}
+.draw-barretta-btn:disabled {
+  opacity: 0.4;
+}
+.draw-barretta-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-barretta-btn[data-barretta="del"]:hover {
+  color: var(--danger);
+}
+.draw-barretta-text {
+  gap: 6px;
+  padding: 0 11px 0 8px;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-barretta-text:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+.draw-barretta-sep {
+  background: var(--border);
 }
 
 /* ── skin/draw-inviti.css ───────────────────────────────────────────────── */
