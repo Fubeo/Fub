@@ -8,6 +8,7 @@ import { EditorSelection, type EditorState, type SelectionRange, type StateComma
 import { blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
+import { pinnedHeadCount } from "./header-guard";
 import { modelOf, touchedBlocks } from "./transform";
 
 /// I fratelli di `index`: i blocchi con lo stesso genitore, in ordine.
@@ -131,8 +132,9 @@ export function moveSiblings(
   const b = sibs.indexOf(last);
   const p = before === -1 ? sibs.length : sibs.indexOf(before);
   if (a < 0 || b < a || p < 0 || (p >= a && p <= b + 1)) return null;
-  // Il frontmatter non si muove, e niente gli passa davanti: `p === 0` è il posto prima di lui.
-  if (pinnedFirst(blocks, sibs) && (a === 0 || p === 0)) return null;
+  // Il frontmatter e l'H1 ripiegato nel titolo non si muovono e niente passa loro davanti.
+  const pinned = pinnedHeadCount(state, blocks, sibs);
+  if (pinned > 0 && (a < pinned || p < pinned)) return null;
   // Il testo nuovo si compone con "\n" (come `sliceString`): le sue
   // lunghezze sono posizioni del documento; gli a capo della nota li mette
   // `withLineBreaks` alla fine.

@@ -732,3 +732,208 @@ fn a_written_motion_value_beats_the_webkitgtk_default() {
         );
     }
 }
+
+/// Le tre preferenze della cornice (T3): pillole dei file aperti (`chrome.tabs`),
+/// aiuti dei tasti (`chrome.keys`) e tetto dei riquadri (`chrome.panes.max`).
+/// Sono di macchina, nel gruppo della cornice, non scrivibili da un programma e
+/// restano nel form generico, con i testi in italiano e in inglese.
+#[test]
+fn chrome_frame_prefs_are_machine_settings_in_chrome_group_with_safe_defaults() {
+    let all = core_settings();
+    let spec = |key: &str| {
+        all.iter()
+            .find(|spec| spec.key == key)
+            .unwrap_or_else(|| panic!("{key} fra le impostazioni"))
+    };
+
+    let tabs = spec(CHROME_TABS);
+    assert_eq!(tabs.scope, fub_abi::settings::SettingScope::Machine);
+    assert_eq!(tabs.group, Text::key(C_GROUP_CHROME));
+    assert!(!tabs.program_writable);
+    let SettingKind::Choice { default, options } = &tabs.kind else {
+        panic!("chrome.tabs è una scelta");
+    };
+    assert_eq!(default, "head");
+    let tab_values: Vec<&str> = options.iter().map(|o| o.value.as_str()).collect();
+    assert_eq!(tab_values, CHROME_TABS_CHOICES);
+
+    let keys = spec(CHROME_KEYS);
+    assert_eq!(keys.scope, fub_abi::settings::SettingScope::Machine);
+    assert_eq!(keys.group, Text::key(C_GROUP_CHROME));
+    assert!(!keys.program_writable);
+    let SettingKind::Choice { default, options } = &keys.kind else {
+        panic!("chrome.keys è una scelta");
+    };
+    assert_eq!(default, "min");
+    let key_values: Vec<&str> = options.iter().map(|o| o.value.as_str()).collect();
+    assert_eq!(key_values, CHROME_KEYS_CHOICES);
+
+    let panes = spec(CHROME_PANES_MAX);
+    assert_eq!(panes.scope, fub_abi::settings::SettingScope::Machine);
+    assert_eq!(panes.group, Text::key(C_GROUP_CHROME));
+    assert!(!panes.program_writable);
+    assert_eq!(
+        panes.kind,
+        SettingKind::Number {
+            default: CHROME_PANES_MAX_DEFAULT,
+            min: Some(CHROME_PANES_MAX_MIN),
+            max: Some(CHROME_PANES_MAX_MAX),
+        }
+    );
+
+    for key in [CHROME_TABS, CHROME_KEYS, CHROME_PANES_MAX] {
+        assert!(core_machine_settings().iter().any(|s| s.key == key));
+        assert!(
+            !crate::shell::SETTINGS_WITH_THEIR_OWN_GESTURE.contains(&key),
+            "{key} sta nel form generico"
+        );
+        assert!(!setting_requires_reopen(key));
+    }
+
+    for catalog in core_catalog() {
+        for key in [
+            C_CHROME_TABS,
+            C_CHROME_TABS_DESC,
+            C_CHROME_TABS_HEAD,
+            C_CHROME_TABS_TABS,
+            C_CHROME_KEYS,
+            C_CHROME_KEYS_DESC,
+            C_CHROME_KEYS_MIN,
+            C_CHROME_KEYS_SHOW,
+            C_CHROME_PANES_MAX,
+            C_CHROME_PANES_MAX_DESC,
+        ] {
+            assert!(
+                catalog.entries.contains_key(key),
+                "{key} manca in {}",
+                catalog.locale
+            );
+        }
+    }
+}
+
+/// `chrome.tabs`: di serie `head`, accetta `tabs` e rifiuta valori sconosciuti;
+/// un valore fuori lista nel file della macchina vale `head` e il file non
+/// cambia di un byte.
+#[test]
+fn chrome_tabs_defaults_to_head_and_invalid_file_value_does_not_rewrite() {
+    let dir = tempfile::tempdir().expect("una cartella di prova");
+    let path = bars_file(&dir);
+    {
+        let (machine, _) = MachineSettings::open(&path);
+        machine.declare(&core_machine_settings()).expect("schema");
+        assert_eq!(
+            machine.effective(CHROME_TABS).expect("dichiarata"),
+            (SettingValue::Text("head".into()), SettingSource::Default)
+        );
+        machine
+            .set(CHROME_TABS, SettingValue::Text("tabs".into()))
+            .expect("`tabs` è valido");
+        assert!(machine
+            .set(CHROME_TABS, SettingValue::Text("bar".into()))
+            .is_err());
+        assert_eq!(
+            machine.effective(CHROME_TABS).expect("dichiarata"),
+            (SettingValue::Text("tabs".into()), SettingSource::Machine)
+        );
+    }
+
+    let bad = br#"{"version":2,"values":{"chrome.tabs":"pillole"}}"#;
+    std::fs::write(&path, bad).expect("file con valore fuori lista");
+    let (machine, warning) = MachineSettings::open(&path);
+    assert_eq!(warning, None);
+    machine.declare(&core_machine_settings()).expect("schema");
+    assert_eq!(
+        machine.effective(CHROME_TABS).expect("dichiarata"),
+        (SettingValue::Text("head".into()), SettingSource::Default)
+    );
+    assert_eq!(std::fs::read(&path).expect("il file"), bad);
+}
+
+/// `chrome.keys`: di serie `min`, accetta `show` e rifiuta valori sconosciuti;
+/// un valore fuori lista nel file della macchina vale `min` e il file non
+/// cambia di un byte.
+#[test]
+fn chrome_keys_defaults_to_min_and_invalid_file_value_does_not_rewrite() {
+    let dir = tempfile::tempdir().expect("una cartella di prova");
+    let path = bars_file(&dir);
+    {
+        let (machine, _) = MachineSettings::open(&path);
+        machine.declare(&core_machine_settings()).expect("schema");
+        assert_eq!(
+            machine.effective(CHROME_KEYS).expect("dichiarata"),
+            (SettingValue::Text("min".into()), SettingSource::Default)
+        );
+        machine
+            .set(CHROME_KEYS, SettingValue::Text("show".into()))
+            .expect("`show` è valido");
+        assert!(machine
+            .set(CHROME_KEYS, SettingValue::Text("full".into()))
+            .is_err());
+        assert_eq!(
+            machine.effective(CHROME_KEYS).expect("dichiarata"),
+            (SettingValue::Text("show".into()), SettingSource::Machine)
+        );
+    }
+
+    let bad = br#"{"version":2,"values":{"chrome.keys":"sempre"}}"#;
+    std::fs::write(&path, bad).expect("file con valore fuori lista");
+    let (machine, warning) = MachineSettings::open(&path);
+    assert_eq!(warning, None);
+    machine.declare(&core_machine_settings()).expect("schema");
+    assert_eq!(
+        machine.effective(CHROME_KEYS).expect("dichiarata"),
+        (SettingValue::Text("min".into()), SettingSource::Default)
+    );
+    assert_eq!(std::fs::read(&path).expect("il file"), bad);
+}
+
+/// `chrome.panes.max`: di serie 4, accetta da 2 a 8 e rifiuta fuori intervallo;
+/// un numero fuori intervallo o una specie sbagliata nel file della macchina
+/// vale 4 e il file non cambia di un byte.
+#[test]
+fn chrome_panes_max_defaults_to_four_and_out_of_range_file_value_does_not_rewrite() {
+    let dir = tempfile::tempdir().expect("una cartella di prova");
+    let path = bars_file(&dir);
+    {
+        let (machine, _) = MachineSettings::open(&path);
+        machine.declare(&core_machine_settings()).expect("schema");
+        assert_eq!(
+            machine.effective(CHROME_PANES_MAX).expect("dichiarata"),
+            (SettingValue::Number(4.0), SettingSource::Default)
+        );
+        for valid in [2.0, 4.0, 8.0] {
+            machine
+                .set(CHROME_PANES_MAX, SettingValue::Number(valid))
+                .unwrap_or_else(|e| panic!("{valid} è valido: {e:?}"));
+            assert_eq!(
+                machine.effective(CHROME_PANES_MAX).expect("dichiarata"),
+                (SettingValue::Number(valid), SettingSource::Machine)
+            );
+        }
+        for invalid in [0.0, 1.0, 9.0, -4.0] {
+            assert!(
+                machine
+                    .set(CHROME_PANES_MAX, SettingValue::Number(invalid))
+                    .is_err(),
+                "{invalid} deve essere rifiutato"
+            );
+        }
+    }
+
+    for raw in [
+        br#"{"version":2,"values":{"chrome.panes.max":1}}"#.as_slice(),
+        br#"{"version":2,"values":{"chrome.panes.max":9}}"#.as_slice(),
+        br#"{"version":2,"values":{"chrome.panes.max":"otto"}}"#.as_slice(),
+    ] {
+        std::fs::write(&path, raw).expect("file con valore non valido");
+        let (machine, warning) = MachineSettings::open(&path);
+        assert_eq!(warning, None);
+        machine.declare(&core_machine_settings()).expect("schema");
+        assert_eq!(
+            machine.effective(CHROME_PANES_MAX).expect("dichiarata"),
+            (SettingValue::Number(4.0), SettingSource::Default)
+        );
+        assert_eq!(std::fs::read(&path).expect("il file"), raw);
+    }
+}

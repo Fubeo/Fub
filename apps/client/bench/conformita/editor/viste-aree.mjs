@@ -426,7 +426,7 @@ export const VISTE_AREE = {
     app: {
       scena: "scrittura-a-riposo",
       prepara: async (page) => {
-        await page.click("#pill");
+        await page.keyboard.press("Control+o");
         await page.waitForSelector(".launcher-input:focus");
         await page.fill(".launcher-input", "Live");
         await page.waitForSelector('.launcher-row:has-text("Live")');

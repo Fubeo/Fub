@@ -24,7 +24,7 @@
         "shadow": true,
         "width": 1280,
         "height": 840,
-        "minWidth": 800,
+        "minWidth": 720,
         "minHeight": 500,
         "dragDropEnabled": false,
         "visible": false

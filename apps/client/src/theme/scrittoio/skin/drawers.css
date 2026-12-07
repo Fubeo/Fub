@@ -155,19 +155,19 @@
   color: var(--muted);
 }
 
-/* Un titolo che ne segue un altro è un'**etichetta di sezione**
-   («Appuntate», «Tutte le note 18»): una parola in tondo, in grafite, che
-   nomina senza pesare; a destra, se c'è, il conto. Fra i due può stare il
-   campo che filtra le note: conta l'ordine, non la vicinanza. */
+/* Un titolo che ne segue un altro è un'**etichetta di sezione** (`.sec` del
+   prototipo, `PLAN-ui/src/tree.css` 6–7): 11 px maiuscolo in grafite. */
 .files-panel .panel-title ~ .panel-title,
 .bookmarks-panel .palette-row {
-  min-height: var(--row-h);
-  padding: var(--space-5) var(--space-4) 0;
+  min-height: 30px;
+  padding: 0 2px 7px 8px;
+  align-items: flex-end;
   color: var(--muted);
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 /* Dopo le appuntate un po' d'aria in più: «Tutte le note» apre un'altra parte. */
 .files-panel .panel-title + .plain-list {
@@ -267,6 +267,7 @@
 }
 .space-well {
   display: inline-flex;
+  position: relative;
   align-items: center;
   flex: 0 1 auto;
   gap: var(--space-1);
@@ -276,7 +277,19 @@
   border-radius: var(--radius-control);
   background: var(--bg-hover);
 }
+.space-well > .thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--radius-chip);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+}
 .space-chip {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -317,13 +330,20 @@
 .space-chip-name {
   display: none;
 }
-/* Lo spazio acceso: un foglietto sollevato dal pozzetto, col suo nome. */
+/* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
+   col suo nome. */
 .space-chip[aria-pressed="true"] {
   padding: 0 var(--space-5) 0 var(--space-4);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
   color: var(--text);
   font-weight: var(--weight-medium);
+}
+.space-chip[aria-pressed="true"]:hover,
+.space-chip[aria-pressed="true"]:active {
+  background: transparent;
+}
+.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;

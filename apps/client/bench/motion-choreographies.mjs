@@ -502,13 +502,12 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "menu",
-    title: "Menu dell'applicazione: una voce del marchio apre il suo menu",
+    title: "Menu di Fub: il marchio nel binario apre il menu dell'applicazione",
     // Il menu, come le modali e i pannelli della shell, entra ed esce dalla
     // coreografia comune delle superfici.
     sources: ["src/ui/motion.ts"],
     scene: "startup",
-    setup: (page) => press(page, "#brand-menu"),
-    act: (page) => press(page, "#app-menu > button >> nth=2"),
+    act: (page) => press(page, "#brand-menu"),
     arrived: has("#context-menu:not([hidden])"),
     undo: (page) => page.keyboard.press("Escape"),
     returned: lacks("#context-menu"),
@@ -607,10 +606,10 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "launcher",
-    title: "Lanciatore: la pillola si allarga, la scrivania si attenua",
+    title: "Lanciatore: il velo sfuma e la scheda scende",
     sources: ["src/shells/scrittoio/launcher/launcher.ts"],
     scene: "startup",
-    act: (page) => press(page, "#pill"),
+    act: (page) => page.keyboard.press("Control+o"),
     started: has(".launcher-layer"),
     arrived: has(".launcher-input:focus"),
     undo: (page) => page.keyboard.press("Escape"),
@@ -805,10 +804,18 @@ export const CHOREOGRAPHIES = [
     title: "Documento: la pagina intera scala la carta attorno al centro della vista",
     sources: ["src/editors/rich/rich-motion.ts"],
     scene: "document-docx",
-    act: click("#status-fit-page"),
-    arrived: has('#status-fit-page[aria-pressed="true"]'),
-    undo: click("#status-fit-page"),
-    returned: has('#status-fit-page[aria-pressed="false"]'),
+    act: async (page) => {
+      await page.click(".pane.focus [data-pane-menu]");
+      await page.hover('#context-menu [role="menuitem"]:has-text("Pagina")');
+      await page.click('[role="menuitemcheckbox"]:has-text("Pagina intera")');
+    },
+    arrived: (page) => page.evaluate(() => Boolean(document.querySelector(".rich-desk")?.style.zoom)),
+    undo: async (page) => {
+      await page.click(".pane.focus [data-pane-menu]");
+      await page.hover('#context-menu [role="menuitem"]:has-text("Pagina")');
+      await page.click('[role="menuitemcheckbox"]:has-text("Pagina intera")');
+    },
+    returned: (page) => page.evaluate(() => !document.querySelector(".rich-desk")?.style.zoom),
   },
   {
     id: "rich-page-break",
@@ -864,7 +871,7 @@ export const CHOREOGRAPHIES = [
   {
     id: "rich-record",
     title: "Documento: «Registra» si accende nella banda e accanto al chip dello stato con un battito solo, e non lampeggia",
-    sources: ["src/shells/scrittoio/frame/status-band.ts", "src/panels/standing.ts"],
+    sources: ["src/shells/scrittoio/frame/status-band.ts", "src/shells/scrittoio/frame/pane-status.ts", "src/panels/standing.ts"],
     scene: "document-docx",
     // Il nome di chi rivede, scritto nei Commenti: senza, «Registra» apre
     // Revisioni invece di accendersi.
@@ -1408,4 +1415,9 @@ export const CHOREOGRAPHIES = [
 
 /// I file che fanno partire corse di `moto` e che il banco non guarda, con la
 /// ragione. Un file nuovo entra qui o in una coreografia: non c'è una terza via.
-export const UNCOVERED = [];
+export const UNCOVERED = [
+  {
+    source: "src/panels/explorer-veil.ts",
+    reason: "coperto dal banco animazioni della cornice (bench:animazioni -- --prototipo=cornice-albero)",
+  },
+];

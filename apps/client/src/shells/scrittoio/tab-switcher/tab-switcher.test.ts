@@ -1,0 +1,120 @@
+// @vitest-environment happy-dom
+//
+// Il commutatore dei file aperti (T16): tocco breve (< 170 ms), tenere giù,
+// rilascio del modificatore e perdita del fuoco della finestra.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+
+const world = vi.hoisted(() => ({
+  opened: [] as string[],
+  aside: [] as string[],
+  synced: 0,
+}));
+
+vi.mock("../../../i18n/strings", () => ({
+  t: (key: string) => key,
+}));
+
+vi.mock("../../../state/document-controller", () => ({
+  openDocument: async (doc: string) => {
+    world.opened.push(doc);
+  },
+  openDocumentAside: async (doc: string) => {
+    world.aside.push(doc);
+  },
+  synchronize: async () => {
+    world.synced++;
+  },
+}));
+
+vi.mock("../../../state/document-controller-draw", () => ({
+  nameTab: (tab: { k: string; doc?: string; view?: string; shell?: string }) =>
+    tab.k === "doc" ? (tab.doc?.split("/").pop()?.replace(/\.md$/, "") ?? "") : (tab.view ?? tab.shell ?? ""),
+}));
+
+vi.mock("../../../state/document-session", () => ({
+  documentSessions: { get: () => null },
+}));
+
+vi.mock("../../../ui/icons", () => ({
+  iconEl: () => null,
+}));
+
+vi.mock("../../../ui/menu", () => ({
+  closeContextMenu: () => {},
+}));
+
+import { defaultLayout, layout, openIn } from "../../../state/layout";
+import { recordOpenEntry, resetOpenOrder } from "../../../state/open-order";
+import { closeTabSwitcher, isTabSwitcherOpen, mountTabSwitcher, openTabSwitcher, SW_TAP } from "./tab-switcher";
+
+let life: Lifetime;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  document.body.innerHTML = `<div id="app"></div>`;
+  Object.assign(layout, defaultLayout());
+  resetOpenOrder();
+  openIn(layout.focus, "Uno.md");
+  recordOpenEntry(layout.focus, { k: "doc", doc: "Uno.md" });
+  openIn(layout.focus, "Due.md");
+  recordOpenEntry(layout.focus, { k: "doc", doc: "Due.md" });
+  openIn(layout.focus, "Tre.md");
+  recordOpenEntry(layout.focus, { k: "doc", doc: "Tre.md" });
+  world.opened = [];
+  world.aside = [];
+  world.synced = 0;
+  life = openLifetime();
+  mountTabSwitcher(life);
+});
+
+afterEach(() => {
+  closeTabSwitcher(false);
+  life.close();
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+describe("tab-switcher (T16)", () => {
+  it("un tocco breve (< 170 ms) passa subito al file precedente senza aprire la tavola", () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(SW_TAP - 40);
+    expect(isTabSwitcherOpen()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", bubbles: true }));
+    expect(isTabSwitcherOpen()).toBe(false);
+    expect(world.opened).toEqual(["Due.md"]);
+  });
+
+  it("tenendo giù Ctrl oltre 170 ms apre la tavola e al rilascio apre il file scelto", () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(SW_TAP + 10);
+    expect(isTabSwitcherOpen()).toBe(true);
+    expect(document.querySelector(".sw-card")).not.toBeNull();
+
+    // Un altro Tab scende di una riga (da Due.md a Uno.md).
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, bubbles: true, cancelable: true }));
+    // Rilascio di Control -> apre Uno.md e chiude la tavola.
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", bubbles: true }));
+    expect(isTabSwitcherOpen()).toBe(false);
+    expect(world.opened).toEqual(["Uno.md"]);
+  });
+
+  it("la perdita del fuoco in modalità hold chiude la tavola senza cambiare file", () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(SW_TAP + 10);
+    expect(isTabSwitcherOpen()).toBe(true);
+
+    window.dispatchEvent(new Event("blur"));
+    expect(isTabSwitcherOpen()).toBe(false);
+    expect(world.opened).toEqual([]);
+  });
+
+  it("Ctrl+Invio nella tavola apre accanto con openDocumentAside", () => {
+    openTabSwitcher();
+    expect(isTabSwitcherOpen()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(isTabSwitcherOpen()).toBe(false);
+    expect(world.aside).toEqual(["Due.md"]);
+  });
+});

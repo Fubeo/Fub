@@ -42,6 +42,7 @@ import {
   completionKeymap,
   moveCompletionSelection,
 } from "@codemirror/autocomplete";
+import { selectionColumnFit } from "./selection-fit";
 import {
   defaultKeymap,
   history as nativeHistory,
@@ -1099,6 +1100,7 @@ export class TextEngine {
       highlightActiveLineGutter(),
       highlightSpecialChars(),
       drawSelection(),
+      selectionColumnFit(),
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),
       indentOnInput(),
