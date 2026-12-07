@@ -3,6 +3,7 @@
 // `i.thumb` mosso da `createGlider`. È la trasposizione di `segm` del
 // prototipo (`core.js` 95, `tokens.css` 96–102).
 import { createGlider } from "../moto/glider";
+import { SPRINGS } from "../moto/spring";
 import { iconEl } from "../ui/icons";
 import type { Lifetime } from "../ui/lifetime";
 import { radioKeys } from "./form";
@@ -56,7 +57,8 @@ export function createSegm(options: SegmOptions): SegmHandle {
     return button;
   });
 
-  const glider = createGlider(element, thumb, { lifetime: options.lifetime });
+  // La molla `soft`, come il `glider` del simulatore (`core.js` 81, 98).
+  const glider = createGlider(element, thumb, { spring: SPRINGS.soft, lifetime: options.lifetime });
   let current = options.value;
 
   const set = (nextValue: string, animate = true): void => {
