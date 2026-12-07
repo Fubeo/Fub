@@ -275,6 +275,10 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
     if (e.target !== stage && e.target instanceof Element && e.target.closest(CONTROLS)) return;
     const s = chart.state();
     const k = e.key;
+    // Le lettere e i segni del grafo valgono da soli: con Ctrl, Cmd o Alt il
+    // tasto è una scorciatoia dell'app (Ctrl+Maiusc+P apre la tavolozza, e in
+    // Modifica fissava invece il nodo a fuoco) o del sistema.
+    if ((e.ctrlKey || e.metaKey || e.altKey) && k.length === 1 && k !== " ") return;
     const dir = ARROW_DIRS[k];
     if (dir) {
       const w = s.w;

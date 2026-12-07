@@ -421,7 +421,9 @@ async function main() {
     // abbastanza da far salire la coda che il gate heap misura senza che l'app
     // tenga niente. E un frame, qui, è quello del compositore e non un timer
     // da 16 ms.
-    page = await openPage(stage.browser, "dark", { clock: false });
+    // Moto pieno: col moto ridotto il riscaldo salta subito alla posa finale
+    // (`kick` in `grafo/frame.ts`) e non c'è nessun fotogramma da misurare.
+    page = await openPage(stage.browser, "dark", { clock: false, reducedMotion: "no-preference" });
     page.on("pageerror", (error) => pageErrors.push(String(error?.message ?? error)));
     page.on("console", (message) => consoleMessages.push({ type: message.type(), text: message.text() }));
     context = page.context();
@@ -467,6 +469,13 @@ async function main() {
       report.timings[`mount${i + 1}Ms`] = performance.now() - t0;
       if (i === 0) {
         const sample = { target: FRAME_SAMPLE_TARGET, deadlineMs: FRAME_SAMPLE_SAFETY_TIMEOUT_MS, deadlineKind: "safety-timeout" };
+        // La plancia di Modifica stringe il foglio: il riquadro si misura con
+        // la plancia già aperta, o il centro cade sulla plancia e non sul grafo.
+        await setGraphEditMode(page, true);
+        await page.waitForFunction(() => {
+          const c = document.querySelector("canvas.graph-main");
+          return c && Math.abs(c.getBoundingClientRect().width - c.parentElement.clientWidth) < 1;
+        });
         const canvas = page.locator("canvas.graph-main");
         const box = await canvas.boundingBox();
         if (!box || box.width <= 0 || box.height <= 0) throw new Error("graph canvas bounding box is unavailable");
