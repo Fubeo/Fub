@@ -58,38 +58,70 @@ function wordDelta(oldText: string, newText: string): { add: number; del: number
   return { add, del };
 }
 
+/// Storia di partenza con la struttura di `seedLive` (`PLAN-ui/history.js`):
+/// linea viva con piega (tre versioni consecutive tranquille), due rami
+/// laterali (uno con testo conservato «Scaletta alternativa», uno a due passi)
+/// e contenuti Markdown ricchi per l'anteprima in pagina e il confronto a blocchi.
 function seedDoc(): FakeDocHistory {
-  const base = Date.UTC(2026, 7, 19, 9, 12, 0);
-  const t1 = base - 7 * 86_400_000;
-  const t2 = base - 3 * 86_400_000;
-  const t3 = base - 2 * 86_400_000;
-  const t4 = base - 86_400_000;
-  const t5 = base - 3_600_000;
-  const t6 = base;
+  const MIN = 60_000;
+  const base = Date.UTC(2026, 7, 19, 14, 30, 0);
 
-  const s1 = "# Note di progetto\n\nPrima bozza con gli appunti di apertura.";
-  const s2 = "# Note di progetto\n\nPrima bozza con gli appunti di apertura e il piano iniziale.";
-  const s3 = "# Note di progetto\n\nRamo alternativo con scaletta breve e note di margine.";
-  const s4 = "# Note di progetto\n\nPrima bozza con gli appunti di apertura, il piano iniziale e la cronologia.";
-  const s5 = "# Note di progetto\n\nTesto scartato durante la revisione del capitolo.";
-  const s6 = "# Note di progetto\n\nVersione corrente con **grassetto**, *corsivo* e cronologia ad albero.";
+  const pIntro = "Ogni nota resta un file di testo leggibile fuori dal programma, con le versioni accanto.";
+  const pAlbero = "Quando torni indietro e riprendi a scrivere, il percorso precedente non sparisce: resta in un ramo.";
+  const pBozze = "La prima stesura raccoglie gli appunti sciolti prima della revisione editoriale.";
+  const pRamoA = "Scaletta alternativa: partire dagli esempi visivi, poi spiegare i rami e il formato su disco.";
+  const pRamoB1 = "Versione compatta senza i compiti secondari, pensata per la lettura breve.";
+  const pRamoB2 = "Aggiunta una nota di chiusura sul recupero dei testi conservati nei conflitti.";
+  const pRimossa = "Nota provvisoria sulla prima bozza, tolta prima della versione definitiva.";
+  const pFinale = "Con **Confronta con adesso** i blocchi aggiunti, modificati e rimossi si vedono direttamente sulla carta.";
 
-  const d2 = wordDelta(s1, s2);
-  const d3 = wordDelta(s1, s3);
-  const d4 = wordDelta(s2, s4);
-  const d5 = wordDelta(s4, s5);
-  const d6 = wordDelta(s4, s6);
+  const s1 = `# Fub\n\n${pIntro}`;
+  const s2 = `${s1}\n\n## Appunti\n\n${pBozze}`;
+  const s3 = `${s2}\n\n${pAlbero}`;
+  const s4 = `${s3}\n\n## Da verificare\n\n- [ ] Rileggere la scaletta iniziale\n- [ ] Controllare il formato dei rami`;
+  const s5 = `${s4}\n- [ ] Provare il ripristino con Annulla`;
+  const sSwap = `# Fub\n\n## Appunti\n\n${pRamoA}\n\n${pIntro}`;
+  const s6 = `${s5}\n\n## Anteprima in pagina\n\nLa versione scelta si apre al posto del foglio, in sola lettura.`;
+  const sB1 = `# Fub\n\n${pIntro}\n\n${pRimossa}\n\n${pAlbero}\n\n## Anteprima in pagina\n\n${pRamoB1}`;
+  const sB2 = `${sB1}\n\n${pRamoB2}`;
+  const s7 = `${s6}\n\n## Confronto\n\nI blocchi nuovi e cambiati portano un segno sul margine sinistro.`;
+  const s8 = `# Fub\n\n${pIntro}\n\n${pAlbero}\n\n## Da verificare\n\n- [x] Rileggere la scaletta iniziale\n- [ ] Controllare il formato dei rami\n\n## Anteprima in pagina\n\nLa versione scelta si apre al posto del foglio, in sola lettura.\n\n## Confronto\n\n${pFinale}`;
+
+  const t1 = base - 4320 * MIN;
+  const t2 = base - 4290 * MIN;
+  const t3 = base - 4262 * MIN;
+  const t4 = base - 2880 * MIN;
+  const t5 = base - 2490 * MIN;
+  const tSwap = base - 2458 * MIN;
+  const t6 = base - 1500 * MIN;
+  const tB1 = base - 1000 * MIN;
+  const tB2 = base - 975 * MIN;
+  const t7 = base - 300 * MIN;
+  const t8 = base - 118 * MIN;
+
+  const mk = (ts: number, text: string, parent?: { ts: number; text: string }, note?: string): FakeVersion => ({
+    ts,
+    ...(parent ? { parent: parent.ts } : {}),
+    ...(note ? { note } : {}),
+    text,
+    ...(parent ? wordDelta(parent.text, text) : { add: countWords(text), del: 0 }),
+  });
+
+  const v1 = mk(t1, s1);
+  const v2 = mk(t2, s2, v1);
+  const v3 = mk(t3, s3, v2);
+  const v4 = mk(t4, s4, v3);
+  const v5 = mk(t5, s5, v4);
+  const vSwap = mk(tSwap, sSwap, v5, "Scaletta alternativa");
+  const v6 = mk(t6, s6, v5);
+  const vB1 = mk(tB1, sB1, v6);
+  const vB2 = mk(tB2, sB2, vB1);
+  const v7 = mk(t7, s7, v6);
+  const v8 = mk(t8, s8, v7);
 
   return {
-    versions: [
-      { ts: t1, text: s1, add: countWords(s1), del: 0 },
-      { ts: t2, parent: t1, text: s2, ...d2 },
-      { ts: t3, parent: t1, text: s3, ...d3 },
-      { ts: t4, parent: t2, text: s4, ...d4 },
-      { ts: t5, parent: t4, note: "Testo scartato nel conflitto", text: s5, ...d5 },
-      { ts: t6, parent: t4, text: s6, ...d6 },
-    ],
-    head: t6,
+    versions: [v1, v2, v3, v4, v5, vSwap, v6, vB1, vB2, v7, v8],
+    head: t8,
     compare: false,
   };
 }
@@ -162,21 +194,32 @@ export function createFakeHistoryModel(mode?: string): FakeHistoryModel {
     if (s.previewTs !== undefined && s.previewTs !== s.head) {
       const v = s.versions.find((x) => x.ts === s.previewTs);
       if (v) {
-        const cur = s.versions.find((x) => x.ts === s.head)?.text ?? v.text;
-        const cmp = s.compare ? wordDelta(v.text, cur) : undefined;
-        preview = {
-          ts: v.ts,
-          ...(v.note !== undefined ? { note: v.note } : {}),
-          kind: "text",
-          text: v.text,
-          ...(s.compare ? { current: cur, added: cmp?.add ?? 0, removed: cmp?.del ?? 0 } : {}),
-          words: countWords(v.text),
-          compare: s.compare,
-          close: act("close_preview", { doc: docId }),
-          toggle: act(s.compare ? "show_text" : "compare", docTs(docId, v.ts)),
-          restore: act("restore_now", docTs(docId, v.ts)),
-          copy: act("copy", docTs(docId, v.ts)),
-        };
+        if (mode === "binario") {
+          preview = {
+            ts: v.ts,
+            ...(v.note !== undefined ? { note: v.note } : {}),
+            kind: "binary",
+            compare: false,
+            close: act("close_preview", { doc: docId }),
+            restore: act("restore_now", docTs(docId, v.ts)),
+          };
+        } else {
+          const cur = s.versions.find((x) => x.ts === s.head)?.text ?? v.text;
+          const cmp = s.compare ? wordDelta(v.text, cur) : undefined;
+          preview = {
+            ts: v.ts,
+            ...(v.note !== undefined ? { note: v.note } : {}),
+            kind: "text",
+            text: v.text,
+            ...(s.compare ? { current: cur, added: cmp?.add ?? 0, removed: cmp?.del ?? 0 } : {}),
+            words: countWords(v.text),
+            compare: s.compare,
+            close: act("close_preview", { doc: docId }),
+            toggle: act(s.compare ? "show_text" : "compare", docTs(docId, v.ts)),
+            restore: act("restore_now", docTs(docId, v.ts)),
+            copy: act("copy", docTs(docId, v.ts)),
+          };
+        }
       }
     }
 
@@ -272,7 +315,7 @@ export function createFakeHistoryModel(mode?: string): FakeHistoryModel {
       s.undo = undefined;
       return;
     }
-    const nextTs = ts ?? (Math.max(0, ...s.versions.map((v) => v.ts)) + 60_000);
+    const nextTs = ts ?? Math.max(0, ...s.versions.map((v) => v.ts)) + 60_000;
     const delta = current ? wordDelta(current.text, text) : { add: countWords(text), del: 0 };
     s.versions.push({
       ts: nextTs,

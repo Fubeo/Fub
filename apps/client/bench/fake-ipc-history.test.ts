@@ -10,12 +10,12 @@ function payloadOf(node: { node: string; ns?: string; payload?: unknown }): Hist
 }
 
 describe("fake-ipc-history", () => {
-  it("rende un payload conforme a fub:history-tree con rami e testo conservato", () => {
+  it("rende un payload conforme a fub:history-tree con rami, piega e testo conservato", () => {
     const model = createFakeHistoryModel();
     const p = payloadOf(model.render("Nota.md"));
-    expect(p.versions.length).toBe(6);
+    expect(p.versions.length).toBe(11);
     expect(p.versions.some((v) => typeof v.note === "string")).toBe(true);
-    expect(p.head).toBe(p.versions[0].ts);
+    expect(p.head).toBe(p.versions[0]!.ts);
   });
 
   it("restore_now su un ramo sposta head e offre undo; undo_restore torna alla testa di prima", () => {
@@ -42,7 +42,7 @@ describe("fake-ipc-history", () => {
   it("preview e compare aprono l'anteprima e copy restituisce l'intento appunti", () => {
     const model = createFakeHistoryModel();
     const initial = payloadOf(model.render("Nota.md"));
-    const target = initial.versions[2];
+    const target = initial.versions[2]!;
 
     const u1 = model.action("Nota.md", "compare", { doc: "Nota.md", ts: target.ts });
     expect(u1.kind).toBe("replace");
@@ -57,5 +57,18 @@ describe("fake-ipc-history", () => {
     if (u2.kind === "custom") {
       expect(u2.ns).toBe("fub.clipboard.text");
     }
+  });
+
+  it("modalità binario produce anteprima binary senza toggle né copy", () => {
+    const model = createFakeHistoryModel("binario");
+    const initial = payloadOf(model.render("allegato.pdf"));
+    const target = initial.versions[1]!;
+    const u = model.action("allegato.pdf", "preview", { doc: "allegato.pdf", ts: target.ts });
+    expect(u.kind).toBe("replace");
+    if (u.kind !== "replace") return;
+    const p = payloadOf(u.root);
+    expect(p.preview?.kind).toBe("binary");
+    expect(p.preview?.toggle).toBeUndefined();
+    expect(p.preview?.copy).toBeUndefined();
   });
 });
