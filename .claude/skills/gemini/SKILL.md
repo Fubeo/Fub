@@ -10,6 +10,8 @@ produces, runs every check, commits, opens and merges PRs. Gemini works only on
 a precise brief, one step at a time, and **never** commits, pushes, opens or
 merges a PR.
 
+Every brief also asks Gemini to batch independent reads and searches in one step and never poll in a loop.
+
 Good uses: comparing the small files of a split prototype (`/tmp/sim-src/`) with the app's (exact list of missing icons, CSS/DOM diff table); mapping where something lives; reading an area of a prototype in full
 and extracting its HTML/CSS; comparing two versions of a file; bisecting;
 implementing one bounded function that Claude then reviews and tests.
