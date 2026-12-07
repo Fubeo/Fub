@@ -112,6 +112,11 @@ export interface ShellCommand {
   /// c'è una riga sola ([`listedCommands`]); `title` e `description` restano
   /// per il vault che non ce l'ha.
   mirrors?: string;
+  /// Il comando parte anche col fuoco in un campo di testo (salvo su Mac con
+  /// accordi senza ⌘ e senza Ctrl, dove Opzione compone caratteri).
+  inFields?: true;
+  /// Il comando parte anche con una finestra modale aperta.
+  inModals?: true;
 }
 
 /// Un comando **come lo vedono la palette e la tastiera**, da qualunque parte
@@ -142,6 +147,10 @@ export interface CommandEntry {
   /// Il comando del kernel che questo comando di shell lancia e basta
   /// ([`ShellCommand.mirrors`]).
   mirrors?: string;
+  /// Il comando parte anche col fuoco in un campo di testo ([`ShellCommand.inFields`]).
+  inFields?: true;
+  /// Il comando parte anche con una finestra modale aperta ([`ShellCommand.inModals`]).
+  inModals?: true;
 }
 
 /// I comandi di shell dichiarati finora. Una mappa e non un array perché
@@ -729,6 +738,8 @@ function commandEntries(withUnavailable: boolean): CommandEntry[] {
         spec: null,
         run: command.run,
         ...(command.mirrors ? { mirrors: command.mirrors } : {}),
+        ...(command.inFields ? { inFields: true as const } : {}),
+        ...(command.inModals ? { inModals: true as const } : {}),
       };
     });
   return [...fromKernel, ...fromShell].sort(

@@ -47,6 +47,10 @@ import { PANE_HEAD } from "./anatomia/pane-head";
 import { RICH } from "./anatomia/rich";
 import { SEARCH } from "./anatomia/search";
 import { SETTINGS } from "./anatomia/settings";
+import { SETTINGS_CAMPI } from "./anatomia/settings-campi";
+import { SETTINGS_PAGINE } from "./anatomia/settings-pagine";
+import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
+import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
 import { SOLLEVAMENTO } from "./anatomia/sollevamento";
@@ -59,6 +63,7 @@ import { CALENDARIO } from "./anatomia/calendario";
 import { MARGINE } from "./anatomia/margine";
 import { SCRIVANIA } from "./anatomia/scrivania";
 import { LEGATO } from "./anatomia/legato";
+import { JUMP } from "./anatomia/jump";
 import type { Layer, PartAnatomy, ShellComponent } from "./anatomia/types";
 import type { ContentGate } from "../../ui/sanitize-css";
 
@@ -108,6 +113,10 @@ const DECLARED: readonly PartAnatomy[] = [
   EXPORT_MOTO,
   DRAW_DIALOGS,
   SETTINGS,
+  SETTINGS_CAMPI,
+  SETTINGS_PAGINE,
+  SETTINGS_ANTEPRIMA,
+  SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,
   FOGLI_STRETTI,
@@ -116,6 +125,7 @@ const DECLARED: readonly PartAnatomy[] = [
   MARGINE,
   SCRIVANIA,
   LEGATO,
+  JUMP,
   MOTION,
 ];
 
