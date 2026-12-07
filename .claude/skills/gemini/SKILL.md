@@ -10,7 +10,7 @@ produces, runs every check, commits, opens and merges PRs. Gemini works only on
 a precise brief, one step at a time, and **never** commits, pushes, opens or
 merges a PR.
 
-Good uses: mapping where something lives; reading an area of a prototype in full
+Good uses: comparing the small files of a split prototype (`/tmp/sim-src/`) with the app's (exact list of missing icons, CSS/DOM diff table); mapping where something lives; reading an area of a prototype in full
 and extracting its HTML/CSS; comparing two versions of a file; bisecting;
 implementing one bounded function that Claude then reviews and tests.
 Never a vague brief ("fix the graphics").
@@ -35,7 +35,7 @@ agy -p "<precise corrections>" -r <conversation_id> \
   --model gemini-4-neon-high --effort high --mode accept-edits --output-format json
 ```
 
-The JSON gives `conversation_id`, `status`, `response` and maybe
+Read only `jq -r .response` of the JSON, then your own `git diff`. The JSON gives `conversation_id`, `status`, `response` and maybe
 `denied_actions`. Claude runs tests, builds and cluster jobs itself; if Gemini
 really needs one command, allow only it with
 `--settings '{"permissions":{"allow":["command(<cmd>)"]}}'`.
