@@ -45,7 +45,7 @@ import {
   canShowFile,
   copyNoteLinks,
   openDocument,
-  openDocumentBeside,
+  openDocumentAside,
   presentBookExport,
 } from "../state/document-controller";
 import { newNoteInActiveSpace } from "../state/new-note";
@@ -102,6 +102,7 @@ import {
 } from "./explorer-spaces";
 import { moveNotesInto, pickImport } from "./explorer-drag";
 import { chooseFolder, clearChosenFolder } from "./explorer-chosen";
+import { ensureExplorerVeil } from "./explorer-veil";
 
 /// Le note Markdown che il cassetto mostra adesso, come bersagli per un
 /// blocco della nota `document`: soltanto se è del vault aperto (FUB-001),
@@ -135,6 +136,7 @@ export function noteOffers(document: SurfaceDropDocument): SurfaceDropOffer[] {
 /// `extension` aggiunge al nome l'estensione, smorzata, quando accanto c'è una
 /// voce col suo stesso nome (`namesWithExtension`).
 export function noteRow(id: string, opts: { draggable: boolean; extension?: boolean }): HTMLElement {
+  if (fileListEl) ensureExplorerVeil(fileListEl);
   const row = document.createElement("div");
   row.className = "tree-row note";
   row.dataset.path = id;
@@ -284,7 +286,7 @@ function noteMenu(at: MouseEvent, row: HTMLElement, id: string): void {
   const pinned = state.meta.pinned.includes(id);
   const reorder = reorderItems(id);
   showMenuFor(at, [
-    { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
+    { label: t("explorer.open_beside"), run: () => void openDocumentAside(id, { gesture: true }) },
     // Una finestra in più c'è solo dove la shell ne apre: sul telefono la
     // voce non si offre, come nel menu della scheda.
     ...(platformSupports("multipleWindows")
@@ -331,7 +333,7 @@ function fileMenu(at: MouseEvent, row: HTMLElement, id: string): void {
     ...(shown
       ? [
           { label: t("explorer.open"), run: () => openChosen(id) },
-          { label: t("explorer.open_beside"), run: () => void openDocumentBeside(id, "row") },
+          { label: t("explorer.open_beside"), run: () => void openDocumentAside(id, { gesture: true }) },
         ]
       : []),
     openWithEntry(id, { system: () => void handToSystem(id, true) }),
@@ -543,6 +545,7 @@ export function empty(folder: VaultFolder): boolean {
 /// La riga di una cartella: freccia per aprire/chiudere, click che apre la
 /// folder note se c'è (altrimenti apre/chiude, come la freccia).
 export function folderRow(folder: VaultFolder): HTMLElement {
+  if (fileListEl) ensureExplorerVeil(fileListEl);
   const row = document.createElement("div");
   row.className = "tree-row folder";
   setTooltip(row, folder.path);

@@ -123,21 +123,24 @@ async function choose(...path: string[]): Promise<void> {
   }
 }
 
-/// Le voci del sottomenu che `entry` apre nel menu già aperto.
+/// Le voci del sottomenu che `entry` apre nel menu aperto più interno.
 async function submenuLabels(entry: string): Promise<string[]> {
-  const menu = document.getElementById("context-menu");
+  const subs = [...document.querySelectorAll<HTMLElement>(".context-submenu")];
+  const menu = subs[subs.length - 1] ?? document.getElementById("context-menu");
   const selected = [...(menu?.querySelectorAll("button") ?? [])].find((b) => labelOf(b) === entry);
-  if (!selected) throw new Error(`nel menu non c'è «${entry}», ci sono: ${menuLabels()}`);
+  if (!selected) throw new Error(`nel menu non c'è «${entry}», ci sono: ${[...(menu?.querySelectorAll("button") ?? [])].map(labelOf)}`);
   (selected as HTMLElement).click();
   await settle();
-  const sub = document.querySelector<HTMLElement>(".context-submenu");
-  if (!sub) throw new Error(`«${entry}» non ha aperto il suo sottomenu`);
+  const after = [...document.querySelectorAll<HTMLElement>(".context-submenu")];
+  const sub = after[after.length - 1];
+  if (!sub || sub === menu) throw new Error(`«${entry}» non ha aperto il suo sottomenu`);
   return [...sub.querySelectorAll("button")].map(labelOf);
 }
 
-/// Sceglie la voce di quel nome nel sottomenu già aperto.
+/// Sceglie la voce di quel nome nel sottomenu più interno già aperto.
 async function chooseInSubmenu(entry: string): Promise<void> {
-  const sub = document.querySelector<HTMLElement>(".context-submenu");
+  const subs = [...document.querySelectorAll<HTMLElement>(".context-submenu")];
+  const sub = subs[subs.length - 1];
   const selected = [...(sub?.querySelectorAll("button") ?? [])].find((b) => labelOf(b) === entry);
   if (!selected) throw new Error(`nel sottomenu non c'è «${entry}»`);
   (selected as HTMLElement).click();
@@ -228,8 +231,8 @@ describe("il menu File", () => {
   it("offre «Nuovo ▸» dopo «Nuova nota», col disegno dentro se il kernel ha il comando, e apre il modulo proprio", async () => {
     await start(VAULT, [drawingCreateSpec()]);
     const opened = await registerForm();
-    document.querySelector<HTMLButtonElement>("#app-menu-0")!.click();
-    const labels = menuLabels();
+    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
+    const labels = await submenuLabels("File");
     expect(labels.indexOf("Nuovo")).toBe(labels.indexOf("Nuova nota") + 1);
     expect(await submenuLabels("Nuovo")).toEqual(["Nota", "Disegno (.svg)", "Cartella"]);
     await chooseInSubmenu("Disegno (.svg)");
@@ -238,8 +241,9 @@ describe("il menu File", () => {
 
   it("non lo offre se il kernel non dichiara il comando", async () => {
     await start(VAULT, []);
-    document.querySelector<HTMLButtonElement>("#app-menu-0")!.click();
-    expect(menuLabels()).toContain("Nuova nota");
+    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
+    const labels = await submenuLabels("File");
+    expect(labels).toContain("Nuova nota");
     expect(await submenuLabels("Nuovo")).toEqual(["Nota", "Cartella"]);
   });
 });

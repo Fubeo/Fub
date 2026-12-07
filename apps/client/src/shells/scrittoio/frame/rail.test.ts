@@ -539,4 +539,37 @@ describe("la tacca del binario", () => {
     driver.advance(3000);
     expect(notch().style.translate).toBe(stopped);
   });
+
+  it("monta la pastiglia .rail-glide e nasconde le viste eccedenti nel menu Altre (T12)", () => {
+    markup(0);
+    const ribbon = el("views-ribbon");
+    // Simula una finestra bassa: scrollHeight > clientHeight finché ci sono più di 2 bottoni visibili.
+    Object.defineProperty(ribbon, "clientHeight", { value: 70, configurable: true });
+    Object.defineProperty(ribbon, "scrollHeight", {
+      get: () => {
+        const vis = [...ribbon.querySelectorAll<HTMLElement>(":scope > .rail-btn:not([hidden]):not([data-rail-overflow])")];
+        return vis.length * 32;
+      },
+      configurable: true,
+    });
+    mountRailNotch(lifetime);
+
+    const glide = ribbon.querySelector<HTMLElement>(".sel-glide.rail-glide");
+    expect(glide).not.toBeNull();
+    const overflow = ribbon.querySelector<HTMLButtonElement>(".rail-overflow")!;
+    expect(overflow).not.toBeNull();
+    expect(overflow.hidden).toBe(false);
+    // L'ultima vista è finita in overflow
+    expect(el("b2").dataset.railOverflow).toBe("");
+
+    // Cliccando su «Altre» si apre il menu con le viste eccedenti; scegliendone una si invoca il bottone.
+    const clicked = vi.fn();
+    el("b2").addEventListener("click", clicked);
+    overflow.getBoundingClientRect = () => ({ left: 4, top: 60, right: 32, bottom: 88, width: 28, height: 28 }) as DOMRect;
+    overflow.click();
+    const items = [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")];
+    expect(items.length).toBeGreaterThan(0);
+    items[items.length - 1]!.click();
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
 });

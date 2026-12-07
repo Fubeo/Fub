@@ -256,7 +256,7 @@ async function paperUnderText(page) {
       const paper = getComputedStyle(pane, "::before").backgroundColor;
       if (!paper || paper === "rgba(0, 0, 0, 0)" || paper === "transparent") return;
       pane.dataset.benchCarta = String(index);
-      rules.push(`.pane[data-bench-carta="${index}"] > :not(.pane-tabs) { background-color: ${paper} !important; }`);
+      rules.push(`.pane[data-bench-carta="${index}"] > :not(.pane-tabs):not(.pane-head) { background-color: ${paper} !important; }`);
     });
     // Un foglio costruito, non un `<style>`: senza il nonce della pagina la
     // CSP del banco lo rifiuterebbe in silenzio, e axe tornerebbe a vedere lo
@@ -1049,7 +1049,7 @@ async function inspectToolbarStops(page) {
 /// menu, un dialogo) la prova la lascia stare: Invio andrebbe a lei.
 async function inspectModeMenu(page) {
   const read = () => page.evaluate(() => {
-    const button = document.getElementById("status-mode");
+    const button = document.getElementById("status-mode") ?? document.querySelector("footer.pane-status .status-mode");
     const shown = (el) => el !== null && el.checkVisibility() && !el.closest("[hidden], [inert], [aria-hidden=\"true\"]");
     const menu = document.getElementById("context-menu");
     // Un blocco in mano (il puntatore è giù) è un gesto aperto: Esc è suo,
@@ -1069,7 +1069,7 @@ async function inspectModeMenu(page) {
   const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: "button#status-mode", reason });
   const settled = (want) => page.waitForFunction(
     (open) => {
-      const button = document.getElementById("status-mode");
+      const button = document.getElementById("status-mode") ?? document.querySelector("footer.pane-status .status-mode");
       const menu = document.getElementById("context-menu");
       const shown = menu !== null && menu.checkVisibility();
       return (button?.getAttribute("aria-expanded") === "true") === open && shown === open;
@@ -1096,7 +1096,7 @@ async function inspectModeMenu(page) {
   } else if (now.other) {
     return [];
   } else {
-    await page.focus("#status-mode");
+    await page.locator("#status-mode, footer.pane-status .status-mode").first().focus();
   }
   await page.keyboard.press("Enter");
   if (!(await settled(true))) return [issue("Invio sulla modalità della banda non apre il menu")];

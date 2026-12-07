@@ -9,8 +9,13 @@
 // Sul telefono in piedi il marchio non si vede (`mobile/mobile.css`): le voci
 // del menu sono comandi, e la pillola apre il lanciatore che li esegue tutti.
 // Il bottone resta nel DOM, ma il fuoco non ci torna mai: ripiega sulla pillola.
+import { t } from "../../../i18n/strings";
+import { state } from "../../../state/store";
+import { appSubmenus, currentMenuHost } from "../../../ui/app-menu";
 import type { Lifetime } from "../../../ui/lifetime";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../../../ui/menu";
 import { enterSurface, exitSurface } from "../../../ui/motion";
+import { readKeys } from "../../../ui/key-reading";
 import { byId, follow } from "./dom";
 
 /** Lo spazio fra il marchio e la prima voce del menu. */
@@ -30,10 +35,138 @@ function shown(el: HTMLElement): boolean {
   return getComputedStyle(el).display !== "none";
 }
 
+/// Costruisce le voci del menu di Fub sul computer (D10, `PLAN-ui/src/menus.js` 3):
+/// voci rapide in cima (solo quelle disponibili adesso), poi Impostazioni e Aiuto,
+/// poi i cinque sottomenu (File, Modifica, Vista, Vai, Strumenti).
+export function brandMenuItems(): MenuItem[] {
+  const host = currentMenuHost();
+  const hasVault = state.vaultRoot !== "";
+  const items: MenuItem[] = [];
+
+  if (hasVault) {
+    items.push({
+      label: t("menu.file.new_note"),
+      hint: readKeys(host?.shortcut?.("shell.note.new") ?? "") || undefined,
+      run: () => host?.run("shell.note.new"),
+    });
+    const drawing = host?.creations?.().find((c) => /disegn|draw/i.test(c.label));
+    if (drawing) {
+      items.push({
+        label: t("finestra.brand.new_drawing"),
+        hint: drawing.hint,
+        run: () => drawing.run(),
+      });
+    }
+  }
+
+  const searchCmd = hasVault ? "shell.switcher" : "shell.palette";
+  items.push({
+    label: t("finestra.brand.search"),
+    hint: readKeys(host?.shortcut?.(searchCmd) ?? "") || undefined,
+    run: () => host?.run(searchCmd),
+  });
+
+  if (hasVault) {
+    const graph = host?.views?.().find((v) => /grafo|graph/i.test(v.label));
+    if (graph) {
+      items.push({
+        label: t("finestra.brand.graph"),
+        run: () => graph.run(),
+      });
+    }
+  }
+
+  items.push({
+    separator: true,
+    label: t("menu.tools.settings"),
+    run: () => document.getElementById("open-settings")?.click(),
+  });
+  items.push({
+    label: t("finestra.brand.help"),
+    run: () => {
+      const helpBtn = document.getElementById("open-help");
+      if (helpBtn) helpBtn.click();
+      else host?.run("shell.palette");
+    },
+  });
+
+  const submenus = appSubmenus(host);
+  if (submenus.length > 0) {
+    items.push({ ...submenus[0]!, separator: true }, ...submenus.slice(1));
+  }
+  return items;
+}
+
+function mountDesktopBrandMenu(lifetime: Lifetime, brand: HTMLButtonElement): void {
+  let open = false;
+  let altSole = false;
+
+  const toggle = (fromKeyboard = false): void => {
+    if (open && document.getElementById("context-menu")) {
+      closeContextMenu();
+      return;
+    }
+    const rect = brand.getBoundingClientRect();
+    const at = new MouseEvent("click", {
+      clientX: rect.left,
+      clientY: rect.bottom + BRAND_GAP,
+    });
+    open = true;
+    brand.setAttribute("aria-expanded", "true");
+    showContextMenu(at, brandMenuItems(), {
+      labelledBy: brand.id,
+      pointer: !fromKeyboard,
+      onClose: () => {
+        open = false;
+        brand.setAttribute("aria-expanded", "false");
+      },
+    });
+  };
+
+  lifetime.listen(brand, "click", (event) => {
+    event.stopPropagation();
+    toggle(event.detail === 0);
+  });
+
+  // Alt premuto e rilasciato da solo apre il menu di Fub da tastiera (D10).
+  // In cattura, così qualunque accordo (es. Alt+↓ in una formula) che ferma la
+  // propagazione azzera comunque `altSole` prima del rilascio di Alt.
+  lifetime.listen(
+    document,
+    "keydown",
+    (event) => {
+      if (event.key === "Alt" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat) {
+        altSole = true;
+      } else {
+        altSole = false;
+      }
+    },
+    { capture: true },
+  );
+  lifetime.listen(window, "blur", () => {
+    altSole = false;
+  });
+  lifetime.listen(document, "keyup", (event) => {
+    if (event.key === "Alt" && altSole) {
+      altSole = false;
+      if (document.querySelector('[aria-modal="true"]:not([hidden])')) return;
+      event.preventDefault();
+      toggle(true);
+    }
+  });
+  lifetime.add(() => {
+    if (open) closeContextMenu();
+  });
+}
+
 export function mountBrandMenu(lifetime: Lifetime): void {
   const brand = byId<HTMLButtonElement>("brand-menu");
+  if (!brand) return;
   const menu = byId("app-menu");
-  if (!brand || !menu) return;
+  if (!menu) {
+    mountDesktopBrandMenu(lifetime, brand);
+    return;
+  }
   const topbar = byId("topbar");
   const isOpen = (): boolean => menu.classList.contains("open");
   /// Chiude con l'uscita di tutte le superfici (`ui/motion.ts`). L'immagine

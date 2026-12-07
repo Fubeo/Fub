@@ -17,6 +17,7 @@
 
 import { IT_CORNICE } from "./catalog-it-cornice";
 import { IT_ESPLORA } from "./catalog-it-esplora";
+import { IT_FINESTRA } from "./catalog-it-finestra";
 import { IT_TELEFONO } from "./catalog-it-telefono";
 import { IT_LAVAGNA } from "./catalog-it-lavagna";
 import { IT_MENU } from "./catalog-it-menu";
@@ -28,6 +29,7 @@ import { IT_BARRA } from "./catalog-it-barra";
 export const IT = {
   ...IT_CORNICE,
   ...IT_ESPLORA,
+  ...IT_FINESTRA,
   ...IT_TELEFONO,
   ...IT_LAVAGNA,
   ...IT_MENU,
