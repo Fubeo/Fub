@@ -154,10 +154,8 @@ export async function askPath(from: string | null): Promise<GraphPath | null> {
   }
   const root = vaultRootNow();
   const result = await race.last(async (expected) => {
-    let reachable: Map<string, number>;
-    try {
-      reachable = await expected(pathDistances(from));
-    } catch {
+    const reachable = await expected(pathDistances(from).catch(() => null));
+    if (!reachable) {
       notify(t("grafo.state.error"), "guasto");
       return null;
     }
@@ -170,10 +168,8 @@ export async function askPath(from: string | null): Promise<GraphPath | null> {
     const to = await expected(ask(from, reachable));
     if (!to || vaultRootNow() !== root) return null;
 
-    let found: GraphPath | PathMiss;
-    try {
-      found = await expected(findPath(from, to));
-    } catch {
+    const found = await expected(findPath(from, to).catch(() => null));
+    if (!found) {
       notify(t("grafo.state.error"), "guasto");
       return null;
     }
@@ -192,10 +188,8 @@ export async function askPath(from: string | null): Promise<GraphPath | null> {
 export async function selectPath(from: string, to: string): Promise<GraphPath | null> {
   const root = vaultRootNow();
   const result = await race.last(async (expected) => {
-    let found: GraphPath | PathMiss;
-    try {
-      found = await expected(findPath(from, to));
-    } catch {
+    const found = await expected(findPath(from, to).catch(() => null));
+    if (!found) {
       notify(t("grafo.state.error"), "guasto");
       return null;
     }

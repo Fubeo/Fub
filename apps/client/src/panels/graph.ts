@@ -356,9 +356,18 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     stage.setAttribute("aria-busy", "true");
     setCenterState("loading");
     void loadRace.last(async (expected) => {
+      const loaded = await expected(
+        import("../grafo/lazy").catch((err: unknown) => ({ failed: err })),
+      );
+      if (disposed) return;
+      if ("failed" in loaded) {
+        stage.removeAttribute("aria-busy");
+        setCenterState("error", startEngine);
+        notify(errorText(loaded.failed), "guasto");
+        return;
+      }
       try {
-        const engine: GraphEngine = await expected(import("../grafo/lazy"));
-        if (disposed) return;
+        const engine: GraphEngine = loaded;
 
         engine.noteGraphOpened();
         const created = engine.createGrafoChart({
