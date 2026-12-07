@@ -531,7 +531,7 @@ export function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTM
   ].join(" "));
 
   const control = document.createElement("div");
-  control.className = "segmented segmented--wide setting-segmented";
+  control.className = "th-grid";
   control.setAttribute("role", "radiogroup");
   control.setAttribute("aria-label", t("settings.themes.title"));
 
@@ -546,21 +546,51 @@ export function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTM
     for (const light of theme.manifest.lights) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "segmented-option";
+      button.className = "th-card";
+      const lightLabel = t(
+        light === "dark" ? "settings.themes.light.dark" : "settings.themes.light.light",
+      );
       const label = t("settings.themes.option", {
         name: theme.manifest.name,
-        light: t(
-          light === "dark" ? "settings.themes.light.dark" : "settings.themes.light.light",
-        ),
+        light: lightLabel,
       });
-      button.textContent = `${label} · ${t(TRUST_LABELS[theme.trust])}`;
+      const isSelected = renderedId === theme.manifest.id && renderedLight === light;
+      const isPreview =
+        currentPreview !== null &&
+        currentPreview.id === theme.manifest.id &&
+        currentPreview.light === light;
+
       button.dataset.themeId = theme.manifest.id;
       button.dataset.themeLight = light;
       button.setAttribute("role", "radio");
-      button.setAttribute(
-        "aria-checked",
-        String(renderedId === theme.manifest.id && renderedLight === light),
-      );
+      button.setAttribute("aria-checked", String(isSelected));
+
+      const fig = document.createElement("span");
+      fig.className = "th-fig";
+      fig.dataset.light = light;
+      fig.setAttribute("aria-hidden", "true");
+      fig.innerHTML =
+        '<span class="th-fig-rail"><i class="th-fig-dot th-fig-dot--on"></i><i class="th-fig-dot"></i><i class="th-fig-dot"></i></span>' +
+        '<span class="th-fig-side"><i class="th-fig-row th-fig-row--on"></i><i class="th-fig-row"></i><i class="th-fig-row"></i></span>' +
+        '<span class="th-fig-sheet"><i class="th-fig-line th-fig-line--h"></i><i class="th-fig-line"></i><i class="th-fig-line"></i></span>';
+
+      const nameRow = document.createElement("span");
+      nameRow.className = "th-name";
+      const titleEl = document.createElement("b");
+      titleEl.textContent = label;
+      nameRow.append(titleEl);
+      if (isPreview) button.dataset.themePreview = "true";
+
+      const sep = document.createElement("span");
+      sep.className = "th-sep";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = " · ";
+
+      const tags = document.createElement("span");
+      tags.className = "th-tags";
+      tags.textContent = t(TRUST_LABELS[theme.trust]);
+
+      button.append(fig, nameRow, sep, tags);
       labels.set(theme.manifest.id + ":" + light, label);
       control.append(button);
     }
@@ -570,7 +600,7 @@ export function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTM
   actions.className = "settings-actions";
   const applyButton = document.createElement("button");
   applyButton.type = "button";
-  applyButton.className = "settings-btn";
+  applyButton.className = "settings-btn settings-btn--primary";
   applyButton.textContent = t("settings.themes.apply");
   const cancelButton = document.createElement("button");
   cancelButton.type = "button";

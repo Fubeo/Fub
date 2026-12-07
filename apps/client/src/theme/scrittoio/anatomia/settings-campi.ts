@@ -65,7 +65,7 @@ export const SETTINGS_CAMPI: PartAnatomy = {
     {
       name: "settings-buttons",
       states: INTERACTIVE,
-      hooks: ["settings-actions", "settings-btn", "settings-btn--danger", "settings-card", "settings-panel", "settings-star"],
+      hooks: ["settings-actions", "settings-btn", "settings-btn--danger", "settings-btn--primary", "settings-card", "settings-panel", "settings-star"],
     },
   ],
 };

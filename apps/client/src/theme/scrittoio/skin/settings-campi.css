@@ -11,16 +11,17 @@
   display: grid;
   grid-template-columns: minmax(45%, 1fr) auto;
   align-items: start;
-  gap: var(--space-4) var(--space-8);
-  padding: var(--space-6) 0;
+  gap: 8px 24px;
+  padding: 13px 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .setting-text {
   min-width: 0;
-  max-width: 60ch;
+  max-width: 58ch;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   padding-top: calc((var(--control-h) - 1.45em) / 2);
 }
 
@@ -29,8 +30,9 @@
   position: relative;
   display: block;
   color: var(--text);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-normal);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
 }
 
 /* Una riga con un valore scelto porta un punto d'accento accanto al nome,
@@ -503,17 +505,23 @@
   flex-shrink: 0;
   height: var(--control-h);
   padding: 0 var(--space-6);
-  border: 1px solid var(--outline);
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text);
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .settings-btn:hover {
-  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   background: var(--bg-hover);
 }
 
@@ -523,16 +531,35 @@
 }
 
 .settings-btn:disabled {
-  border-color: var(--outline);
+  box-shadow: inset 0 0 0 1px var(--border);
   background: var(--sheet);
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: default;
   transform: none;
 }
 
+.settings-btn--primary {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-contrast);
+  font-weight: var(--weight-semibold);
+}
+
+.settings-btn--primary:hover {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.settings-btn--primary:disabled {
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
 /* Distruttivo solo sotto il puntatore: a riposo è un pulsante come gli altri. */
 .settings-btn--danger:hover {
-  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
   background: var(--danger-wash);
   color: var(--danger);
 }
@@ -573,79 +600,115 @@
 
 .setting-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr));
+  gap: 10px;
   width: 100%;
 }
 
 .setting-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
+  gap: 4px;
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .setting-card:hover {
-  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.setting-card:active {
+  transform: scale(0.985);
 }
 
 .setting-card[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent-wash) 38%, var(--sheet));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .setting-card-art {
   display: block;
-  height: 44px;
-  border-radius: calc(var(--radius-control) - 2px);
-  background: var(--bg-chrome);
-  border: 1px solid var(--border);
+  height: 54px;
+  border-radius: 7px;
+  background: var(--sheet-2);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .setting-card-label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  padding: 4px 6px 0;
+  font-size: 13.5px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
 }
 
 .setting-pick {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 6px;
+  height: 30px;
   min-width: 160px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
+  padding: 0 8px 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
 }
 
-.setting-pick:hover {
-  background: var(--bg-hover);
+.setting-pick:hover,
+.setting-pick[aria-expanded="true"] {
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
 .setting-pick-arrow {
   display: inline-flex;
   color: var(--muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.setting-pick[aria-expanded="true"] .setting-pick-arrow {
+  transform: rotate(180deg);
 }
 
 .setting-step {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
+  height: 30px;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
+  border: 0;
+  border-radius: 7px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.setting-step:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.setting-step:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .setting-step-btn {
@@ -655,15 +718,22 @@
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: calc(var(--radius-control) - 2px);
+  border-radius: 5px;
   background: transparent;
   color: var(--text);
   font-size: var(--text-base);
   cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 .setting-step-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
+}
+
+.setting-step-btn:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .setting-step-btn:disabled {
@@ -677,7 +747,7 @@
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: var(--text-sm);
+  font-size: 13px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -689,7 +759,7 @@
 }
 
 .setting-row[data-dep-off="true"] {
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 .setting-dep-note {
@@ -697,10 +767,50 @@
   font-size: var(--text-xs);
 }
 
+/* Gli interruttori affiancati: tessere arrotondate come `.set-tg` nel simulatore. */
 .settings-section--togs .settings-card {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.settings-section--togs .settings-card > .setting-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 12px;
+  padding: 11px 12px 13px 14px;
+  border-top: 0;
+  border-radius: 11px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.settings-section--togs .settings-card > .setting-row:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:checked) {
+  background: color-mix(in srgb, var(--accent-wash) 18%, var(--sheet));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) .setting-label,
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) label {
+  color: var(--muted);
+}
+
+.settings-section--togs .settings-card > .setting-row .setting-text {
+  padding-top: 0;
+}
+
+.settings-section--togs .settings-card > .setting-row[data-modified="true"] > .setting-text > label::before,
+.settings-section--togs .settings-card > .setting-row[data-modified="true"] > .setting-text > .setting-label::before {
+  left: -8px;
+  top: 5px;
 }
 
 .settings-section--bare .setting-text {
@@ -710,5 +820,23 @@
 @container settings (max-width: 640px) {
   .settings-section--togs .settings-card {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-row,
+  .setting-card,
+  .setting-pick,
+  .setting-pick-arrow,
+  .setting-step,
+  .setting-step-btn,
+  .settings-btn,
+  .settings-section--togs .settings-card > .setting-row {
+    transition: none;
+  }
+
+  .setting-card:active,
+  .setting-step-btn:active:not(:disabled) {
+    transform: none;
   }
 }

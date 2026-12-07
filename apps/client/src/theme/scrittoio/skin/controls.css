@@ -186,6 +186,7 @@ input[role="switch"] {
   box-shadow: none;
   vertical-align: -4px;
   cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
 }
 input[role="switch"]::before {
   content: "";
@@ -282,6 +283,9 @@ progress:indeterminate {
   line-height: var(--leading-tight);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 /* Quando le opzioni sono parole intere il gruppo prende l'altezza di un
    controllo. */
