@@ -27777,9 +27777,10 @@ button.draw-banda-b:hover {
 }
 
 /* Ciò che si è disegnato (`.pdk-*` di `pdf.css` del simulatore, spostato
-   così com'è): il foglietto della nota con le sue tre carte e le righe, la
-   cornice della scelta, il segno che la gomma sta per togliere e quello che si
-   sta tirando. */
+   così com'è): il foglietto della nota con le sue tre carte e le righe, il
+   segno che la gomma sta per togliere e quello che si sta tirando. Il
+   tratteggio e le punte tonde stanno negli attributi SVG (`marks.ts`): il
+   filtro dei temi non ammette `stroke-dasharray` né `stroke-linecap`. */
 .pdk-n {
   pointer-events: auto;
   cursor: pointer;
@@ -27800,16 +27801,7 @@ button.draw-banda-b:hover {
   fill: none;
   stroke: var(--pni);
   stroke-width: 1.1;
-  stroke-linecap: round;
   opacity: 0.5;
-}
-.pdk-sel {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
-  pointer-events: none;
 }
 .pdk-out {
   opacity: 0.18;
@@ -27820,7 +27812,6 @@ button.draw-banda-b:hover {
 .pdv[data-mode="modifica"] .pdk-cv {
   stroke: var(--border-strong);
   stroke-width: 1;
-  stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
 }
 
