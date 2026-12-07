@@ -8,7 +8,8 @@ export const PEZZI_CORNICE_PANNELLI = [
   // `mappa-cornice-finestra.mjs` (T7) e `mappa-cornice-stato.mjs` (T11).
 
   // ── la barra di formato (T11) ───────────────────────────────────────────
-  // Aggiunti dal controllo del 2026-11-21.
+  // Aggiunti dal controllo del 2026-11-21; dal margine nuovo (2026-12) le
+  // schede sono `#mtabs .mtab` in tutti e due.
   {
     id: "barra.superficie",
     vista: "barra-formato",
@@ -64,22 +65,22 @@ export const PEZZI_CORNICE_PANNELLI = [
   {
     id: "ispettore.schede",
     vista: "ispettore",
-    prototipo: ".itabs",
-    app: ".inspector-tabs",
+    prototipo: "#mtabs",
+    app: "#mtabs",
     proprieta: [...BASE, "height"],
   },
   {
     id: "ispettore.scheda-scelta",
     vista: "ispettore",
-    prototipo: '.itabs button[aria-selected="true"]',
-    app: '.inspector-tab[aria-selected="true"]',
+    prototipo: '#mtabs .mtab[aria-selected="true"]',
+    app: '#mtabs .mtab[aria-selected="true"]',
     proprieta: [...BASE, "height"],
   },
   {
     id: "ispettore.scheda",
     vista: "ispettore",
-    prototipo: '.itabs button[aria-selected="false"]',
-    app: '.inspector-tab[aria-selected="false"]',
+    prototipo: '#mtabs .mtab[aria-selected="false"]',
+    app: '#mtabs .mtab[aria-selected="false"]',
     proprieta: [...BASE, "height"],
   },
 
