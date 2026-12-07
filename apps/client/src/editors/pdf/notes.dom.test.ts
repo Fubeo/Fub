@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createAnnotationStore } from "./annotations";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
-import { closeNote, openNote } from "./notes";
+import { closeNote, noteAt, openNote } from "./notes";
 import { mountPdfView } from "./view";
 
 function makeDoc(): PdfDoc {
@@ -70,5 +70,14 @@ describe("editors/pdf/notes", () => {
     closeNote(view.state);
     view.destroy();
     session.dispose();
+  });
+
+  it("trova il foglietto più in alto sotto il punto, e solo i foglietti", () => {
+    const pen = { id: "p", k: "pen" as const, c: "#1c1f1e", s: 2, pts: [0, 0, 40, 40] };
+    const under = { id: "n1", k: "note" as const, c: "giallo", x: 10, y: 10, text: "" };
+    const over = { id: "n2", k: "note" as const, c: "rosa", x: 14, y: 14, text: "" };
+    expect(noteAt([under, over, pen], 20, 20, 2)?.id).toBe("n2");
+    expect(noteAt([under, pen], 300, 300, 2)).toBeNull();
+    expect(noteAt([pen], 20, 20, 2)).toBeNull();
   });
 });

@@ -20,7 +20,7 @@ import { down as eraserDown } from "./tools/eraser";
 import { down as inkDown } from "./tools/ink";
 import { down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
-import { down as noteDown } from "./notes";
+import { installNoteClicks, down as noteDown } from "./notes";
 import { zoomTo } from "./zoom";
 
 const HANDLES = new WeakMap<PdfViewState, { penCase: PenCaseHandle; cancelGesture: () => void }>();
@@ -159,6 +159,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     else if (tool === "note") noteDown(ctx, e, hit);
   };
   state.els.scroll.addEventListener("pointerdown", onPointerDown);
+  installNoteClicks(state, life);
   life.add(() => state.els.scroll.removeEventListener("pointerdown", onPointerDown));
 
   // Scorciatoie tastiera in modalità Modifica (`pdkKey`)

@@ -2,9 +2,10 @@
 // Portato da `PLAN-ui/src/pdf-tools.js` (righe 558-611).
 import { t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
-import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
+import { hit as hitMark, PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfNoteColorIt } from "./annotations";
 import { PDF_HAND } from "./hand";
 import { pageX } from "./layout";
+import type { Lifetime } from "../../ui/lifetime";
 import type { PdfViewState } from "./state";
 import type { PdfPointHit, PdfToolContext } from "./tools/context";
 
@@ -223,10 +224,44 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   if (textarea) textarea.focus({ preventScroll: true });
 }
 
+/// Il foglietto più in alto sotto il punto, se c'è.
+export function noteAt(items: readonly PdfMark[], x: number, y: number, tol: number): PdfMark | null {
+  for (let k = items.length - 1; k >= 0; k--) {
+    const item = items[k]!;
+    if (item.k === "note" && hitMark(item, x, y, tol)) return item;
+  }
+  return null;
+}
+
+/// Un clic su un foglietto lo riapre, anche in Lettura (`.pdk-n` riceve il
+/// puntatore fuori da Modifica): il foglietto chiuso non resta muto.
+export function installNoteClicks(state: PdfViewState, life: Lifetime): void {
+  const onClick = (e: MouseEvent): void => {
+    if (state.mode === "edit") return;
+    const g = (e.target as Element | null)?.closest?.<SVGGElement>(".pdk-n[data-id]");
+    const id = g?.getAttribute("data-id");
+    if (!g || !id) return;
+    for (const rec of state.pages.values()) {
+      if (!rec.el.contains(g)) continue;
+      e.preventDefault();
+      openNote(state, rec.i + 1, id);
+      return;
+    }
+  };
+  life.listen(state.els.scroll, "click", onClick);
+}
+
 /// Posa un foglietto alla coordinata cliccata (strumento Nota, T23).
 export function down(ctx: PdfToolContext, _e: PointerEvent, hit: PdfPointHit): void {
   if (!ctx.annotations || !ctx.annotations.store.writable()) return;
   const page1Based = hit.pageIndex + 1;
+  // Su un foglietto che c'è già lo riapre, non ne posa un altro sopra
+  // (`pdkNoteNew` del simulatore).
+  const existing = noteAt(ctx.annotations.store.items(page1Based), hit.x, hit.y, 4 / Math.max(0.25, ctx.state.zoom));
+  if (existing) {
+    openNote(ctx.state, page1Based, existing.id);
+    return;
+  }
   const color = PDF_HAND.style.note.c;
   void ctx.annotations
     .add(page1Based, {
