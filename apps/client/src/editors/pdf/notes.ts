@@ -67,6 +67,11 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   open.el.style.setProperty("top", `${Math.round(top)}px`);
 }
 
+/// C'è un foglietto aperto su questa vista?
+export function noteIsOpen(state: PdfViewState): boolean {
+  return OPEN_NOTES.has(state);
+}
+
 export function closeNote(state: PdfViewState, skipSave = false): void {
   const open = OPEN_NOTES.get(state);
   if (!open) return;

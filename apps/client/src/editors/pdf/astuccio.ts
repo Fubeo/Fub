@@ -20,7 +20,7 @@ import { down as eraserDown } from "./tools/eraser";
 import { down as inkDown } from "./tools/ink";
 import { down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
-import { installNoteClicks, down as noteDown } from "./notes";
+import { closeNote, installNoteClicks, noteIsOpen, down as noteDown } from "./notes";
 import { zoomTo } from "./zoom";
 
 const HANDLES = new WeakMap<PdfViewState, { penCase: PenCaseHandle; cancelGesture: () => void }>();
@@ -139,8 +139,18 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {
-    if (state.mode !== "edit" || e.button !== 0 || state.doc.state !== "ready") return;
+    if (state.mode !== "edit" || e.button !== 0 || !e.isPrimary || state.doc.state !== "ready") return;
+    // Il gesto è dello strumento: niente selezione del testo né trascinamento
+    // nativo, che a metà tratto manderebbero un `pointercancel` (`pdkDown`).
+    e.preventDefault();
+    state.els.scroll.focus({ preventScroll: true });
     const tool = PDF_HAND.tool;
+    // Un clic fuori dal foglietto aperto lo chiude; col foglietto in mano
+    // non ne posa subito un altro.
+    if (noteIsOpen(state) && !(e.target as Element | null)?.closest?.(".pdk-note")) {
+      closeNote(state);
+      if (tool === "note") return;
+    }
     if (tool === "hand") {
       handlePan(ctx, e);
       return;
