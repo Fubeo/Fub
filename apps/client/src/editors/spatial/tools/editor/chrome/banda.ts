@@ -119,7 +119,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
 
   const sync = () => {
     const editable = ctx.editable();
-    band.hidden = !editable || ctx.compact;
+    band.hidden = !editable || !!ctx.compact;
     if (band.hidden) return;
 
     const full = ctx.workspace === "full";

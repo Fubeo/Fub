@@ -151,7 +151,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   };
 
   const sync = () => {
-    const show = optsVisibleForTool(ctx.tool, ctx.editable(), ctx.compact);
+    const show = optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact);
     el.hidden = !show;
     if (!show) {
       closePopups();
