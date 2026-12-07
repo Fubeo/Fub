@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PdfEngine } from "../media/pdf-engine";
 import type { ResourceTransport } from "../media/resource-port";
 import { mountPdfSurface, PDF_MODES } from "./surface";
 
@@ -46,5 +47,39 @@ describe("editors/pdf/surface", () => {
     surface.destroy();
     surface.destroy(); // idempotente
     expect(parent.children.length).toBe(0);
+  });
+  it("un PDF che non si legge mostra l'errore con «Riprova», e «Riprova» lo rilegge davvero", async () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    let fail = true;
+    const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+    const transport: ResourceTransport = {
+      open: async () => {
+        if (fail) throw new Error("disco staccato");
+        return { id: "Libri/rotto.pdf", mime: "application/pdf", len: bytes.byteLength, handle: "h1", revision: "1" } as unknown as Awaited<ReturnType<ResourceTransport["open"]>>;
+      },
+      read_chunk: async () => bytes,
+      close: async () => {},
+    };
+    const engine = {
+      pageCount: 1,
+      pageSize: async () => [595, 842] as const,
+      destroy: () => {},
+    } as unknown as PdfEngine;
+    const loader = vi.fn(async () => engine);
+    const surface = mountPdfSurface(
+      { paneId: "p1", documentId: "Libri/rotto.pdf", formatId: "pdf", parent },
+      { transport, assetUrl: (h) => h, pdfLoader: loader },
+    );
+
+    await vi.waitFor(() => expect(parent.querySelector(".pdv-fail")).not.toBeNull());
+    expect(parent.querySelector(".pdv-fail")!.textContent).toContain("disco staccato");
+    expect(loader).not.toHaveBeenCalled();
+
+    fail = false;
+    parent.querySelector<HTMLButtonElement>('[data-pdv="retry"]')!.click();
+    await vi.waitFor(() => expect(loader).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(parent.querySelector(".pdv-fail")).toBeNull());
+    surface.destroy();
   });
 });

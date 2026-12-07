@@ -236,4 +236,17 @@ describe("editors/pdf/doc", () => {
     expect(failDoc.error).toContain("corrupt pdf");
     failDoc.release();
   });
+  it("una sessione fallita non si riusa: riaprirla tenta di nuovo, e liberare la vecchia non tocca la nuova", async () => {
+    const failed = openPdfDoc("rotto.pdf", () => Promise.reject(new Error("guasto")));
+    await vi.waitFor(() => expect(failed.state).toBe("failed"));
+    const { engine } = makeFakeEngine(2);
+    const again = openPdfDoc("rotto.pdf", async () => engine);
+    await waitReady(again);
+    expect(again.state).toBe("ready");
+    failed.release();
+    const third = openPdfDoc("rotto.pdf", () => Promise.reject(new Error("mai chiamato")));
+    expect(third.state).toBe("ready");
+    third.release();
+    again.release();
+  });
 });

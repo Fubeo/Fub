@@ -117,6 +117,59 @@ export function mountPdfSurface(
     life,
   );
 
+  type ViewModule = Awaited<ReturnType<typeof pdfViewModule.load>>;
+
+  /// Mette `nextDoc` nella vista (la monta la prima volta) e libera quello di prima.
+  function present(mod: ViewModule, nextDoc: PdfDoc, prevDoc: PdfDoc | null): void {
+    if (view) {
+      view.setDoc(nextDoc);
+      prevDoc?.release();
+    } else {
+      view = mod.mountPdfView(root, {
+        title,
+        documentId: bareId,
+        doc: nextDoc,
+        annotations,
+        openExternal: deps.openExternal ? () => deps.openExternal!(bareId) : null,
+        retry: () => void load(),
+        initialPage: wantedPage,
+      });
+      view.setMode(currentMode);
+      pdfStatus = createPdfStatus(view.state, null, life);
+      life.add(pdfStatus.subscribe(emitStatus));
+      life.add(
+        view.state.onEvent("page", (idx) => {
+          const p = idx + 1;
+          if (p > furthestPage) furthestPage = p;
+          emitPages();
+          if (!followingScroll) {
+            for (const l of [...scrollListeners]) l();
+          }
+        }),
+      );
+      life.add(view.state.onEvent("state", emitPages));
+    }
+    emitStatus();
+    emitPages();
+    emitViewReady();
+  }
+
+  /// Il file non si legge: una sessione già fallita con quel motivo, così la
+  /// vista mostra la scheda d'errore con «Riprova» e «Apri fuori».
+  function showReadFailure(error: unknown): void {
+    const gen = loadGen;
+    void pdfViewModule.load().then(
+      (mod) => {
+        if (!active || gen !== loadGen) return;
+        const nextDoc = openPdfDoc(bareId, () => Promise.reject(error instanceof Error ? error : new Error(String(error))));
+        const prevDoc = doc;
+        doc = nextDoc;
+        present(mod, nextDoc, prevDoc);
+      },
+      () => {},
+    );
+  }
+
   let loadGen = 0;
 
   async function load(): Promise<void> {
@@ -165,39 +218,12 @@ export function mountPdfSurface(
         }
       }
 
-      if (view) {
-        view.setDoc(nextDoc);
-        prevDoc?.release();
-      } else {
-        view = mod.mountPdfView(root, {
-          title,
-          documentId: bareId,
-          doc: nextDoc,
-          annotations,
-          openExternal: deps.openExternal ? () => deps.openExternal!(bareId) : null,
-          retry: () => void load(),
-          initialPage: wantedPage,
-        });
-        view.setMode(currentMode);
-        pdfStatus = createPdfStatus(view.state, null, life);
-        life.add(pdfStatus.subscribe(emitStatus));
-        life.add(
-          view.state.onEvent("page", (idx) => {
-            const p = idx + 1;
-            if (p > furthestPage) furthestPage = p;
-            emitPages();
-            if (!followingScroll) {
-              for (const l of [...scrollListeners]) l();
-            }
-          }),
-        );
-        life.add(view.state.onEvent("state", emitPages));
-      }
-      emitStatus();
-      emitPages();
-      emitViewReady();
-    } catch {
+      present(mod, nextDoc, prevDoc);
+    } catch (error) {
       if (!active || gen !== loadGen) return;
+      // Il file non si legge: la vista lo dice, con «Riprova», invece di
+      // restare a caricare per sempre.
+      showReadFailure(error);
     } finally {
       await port?.close().catch(() => {});
     }
