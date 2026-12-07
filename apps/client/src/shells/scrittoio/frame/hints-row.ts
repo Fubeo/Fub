@@ -115,6 +115,10 @@ export function resolveHints(
       seen.add(key);
       out.push({ keys: [spokenKeys(displayBinding(binding, platform), "word")], say: item.say });
     } else {
+      if (item.keys.length === 0) {
+        if (item.say !== "") out.push({ keys: [], say: item.say });
+        continue;
+      }
       const fresh = item.keys.filter((key) => !seen.has(sameKey(key)));
       if (fresh.length === 0 || fresh.length !== item.keys.length) continue;
       for (const key of fresh) seen.add(sameKey(key));
@@ -142,7 +146,8 @@ function drawParts(element: HTMLElement, parts: readonly HintPart[]): void {
     const say = document.createElement("span");
     say.className = "status-hints-say";
     say.textContent = part.say;
-    item.append(" ", say);
+    if (part.keys.length > 0) item.append(" ", say);
+    else item.append(say);
     if (index > 0) {
       const dot = document.createElement("span");
       dot.className = "status-hints-dot";

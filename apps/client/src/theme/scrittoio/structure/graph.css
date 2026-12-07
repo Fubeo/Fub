@@ -19,3 +19,12 @@
     forced-color-adjust: none;
   }
 }
+
+/* Contenitore e gesti tattili della superficie del grafo (`PLAN-ui/graph.css` 2, 25). */
+.graph {
+  container: graph / inline-size;
+}
+
+.gstage {
+  touch-action: none;
+}

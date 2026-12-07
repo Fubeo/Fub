@@ -271,15 +271,13 @@ Due altri filtri, spenti di default, aggiungono nodi che non sono file:
   wikilink. Un allegato mancante segue il filtro degli allegati.
 
 Spento, il grafo mostra solo i file che esistono; non è orfana una nota legata a un tag o in una proprietà.
-Tag e note mancanti non hanno cartella né data: linea del tempo e legenda li nascondono con le note che li scrivono, e uno senza note segue la regola di tutti; un allegato che c'è ha cartella e data sue.
+Tag e note mancanti non hanno cartella né data; la legenda isola un gruppo alla volta e un allegato esistente ha cartella sua.
 
-Il campo **Filtro** della barra accetta la sintassi della barra di ricerca:
+Il campo **Filtro** della barra accende al volo i nodi che corrispondono mentre si scrive; con Invio applica la sintassi della barra di ricerca:
 restano le note che la ricerca trova, gli allegati collegati a loro e il seme
 della vista locale. Un filtro che non si legge, o che l'indice non sa servire,
-lascia il grafo intero e si scrive in rosso. Con **Colori per → Ricerca** ogni
-ricerca del campo **Gruppi**, separate da `;`, è un gruppo: una nota prende il
-colore della prima che la trova, e la legenda le nomina. Filtro e ricerche dei
-gruppi sono stato della vista, come gli altri filtri.
+lascia il grafo intero e si segna non valido. Con **Colora i nodi per → Ricerca…** ogni
+ricerca separata da `;` è un gruppo: una nota prende il colore della prima che la trova, e la legenda le nomina. Filtro e ricerche dei gruppi sono stato della vista, come gli altri filtri.
 
 Il grafo non ha un posto riservato. Si apre con `graph.open` (`Mod-Shift-g`),
 dalla palette, dal menu Vista o dalla rail, uno per finestra: se è aperto,
@@ -307,86 +305,17 @@ nuovi nascono accanto ai vicini già piazzati. Sotto la soglia, per esempio
 passando dal grafo globale a quello locale, il layout riparte dalla semina.
 Ridimensionare il riquadro tiene fermo il centro della vista.
 
-La simulazione integra in secondi: attrito e raffreddamento valgono per
-secondo, e i coefficienti della configurazione sono scalati da una costante di
-tempo, così un vault di qualche centinaio di note si assesta in pochi secondi a
-qualunque frequenza di frame. La repulsione cala come 1/d e la gravità è debole:
-tiene insieme le componenti senza schiacciare il grafo in un disco uniforme, così
-la forma la decidono gli archi. Le note isolate sentono un po' più di gravità e
-restano in un anello attorno al grafo. Le molle sono sottosmorzate e l'attrito è
-leggero: il quartiere di un nodo trascinato lo segue ondeggiando, e gli urti
-restituiscono la parte **Rimbalzo** della velocità d'avvicinamento. I preset
-vanno da «Rigido», che non oscilla né rimbalza, a «Gelatina». Sotto la soglia di
-raffreddamento lo smorzamento cresce, e il loop si ferma su un grafo già fermo:
-nessun gioco lascia il grafo in moto perpetuo.
+La simulazione usa un motore fisico deterministico a passo fisso (1/60 s) con sei preset che accoppiano forze e aspetto (**Lettura pulita**, **Organico**, **Compatto**, **Esplorazione densa**, **Arioso**, **Elastico**) e tre stili di nodo (**Cerchi**, **Sfumato**, **Anelli**). Le note isolate sentono un richiamo morbido verso il centro e sotto la soglia di raffreddamento il grafo si assesta fino a fermarsi senza moto perpetuo.
 
-Le foglie, cioè le note con un solo collegamento, stanno attorno al loro nodo:
+La semina dispone ogni componente attorno ai suoi snodi; sopra i 400 nodi la repulsione passa all'albero di Barnes–Hut e, se il passo costa troppo, il motore riduce da solo le forze costose (livelli di risparmio) senza cambiare motore.
 
-- la semina visita ogni componente dal suo nodo più collegato e apre i figli a
-  ventaglio dalla parte opposta a quella da cui arriva, alla loro lunghezza di
-  riposo; il **Jitter iniziale** piega i rami, e a zero una catena parte dritta;
-- la lunghezza di riposo di una foglia è il raggio del ventaglio del suo nodo,
-  che cresce coi vicini fino a dodici e poi con la radice, così un nodo con
-  molte foglie fa un soffione e non un anello enorme; due nodi collegati si
-  tengono alla distanza del ventaglio più grande;
-- sotto circa mezza lunghezza base due nodi si allontanano, e mentre il grafo
-  si raffredda un nodo si scosta dagli archi che non sono suoi. Da caldo un
-  nodo può attraversare un arco, o il groviglio della partenza resterebbe;
-- queste forze a corto raggio valgono fino a duemila nodi, come le collisioni.
+La plancia **Modifica** (apribile dalla palette con `Grafo: Esplora o Modifica`) sta accanto al disegno senza coprirlo: mostra i preset vivi, quattro comandi principali (**Distanza**, **Legami**, **Agitazione** con l'indicatore di fase solido/liquido/gas, **Etichette**), le sezioni avanzate a manopole con tacca del valore del preset, gli interruttori, i sette strumenti di campo (**Mano**, **Calamita**, **Soffio**, **Mestolo**, **Fiamma**, **Ghiaccio**, **Onda**), i controlli del tempo col polso del grafo e la prova di carico. Le azioni **Libera** e **Reimposta** offrono «Annulla», ritirato appena lo stato cambia.
 
-Un nodo si afferra dopo tre pixel di spostamento, dal punto in cui è stato
-preso; sotto la soglia il gesto è un click. Al rilascio il nodo parte con la
-velocità reale del puntatore, e le molle lo riportano indietro; un rilascio da
-fermo lo lascia dov'è. Il pan segue il puntatore senza inerzia e, al rilascio,
-prosegue con la velocità reale del gesto. La rotella normalizza righe e pagine
-in pixel, e il pinch del trackpad ha una sensibilità propria.
+Un nodo si afferra dopo tre pixel di spostamento; sotto la soglia il clic apre la nota (Ctrl/Cmd apre accanto, in Modifica seleziona e il trascinamento ferma il nodo sul posto). Al rilascio in Esplora il nodo prosegue con la velocità del lancio; la rotella ingrandisce al punto e F rimette tutto nel foglio. La **Gelatina** è solo resa visiva e col moto ridotto sparisce insieme a lanci, scie e animazioni continue.
 
-I giochi nascono dai gesti sul grafo, e il pannello li elenca in una legenda
-senza comandi propri:
+I nodi scalano con lo zoom e le etichette hanno una memoria di lato e opacità per non lampeggiare mentre il grafo si muove: quella del nodo a fuoco e delle note aperte restano leggibili a ogni zoom, le altre entrano per grado senza sovrapporsi. Il quartiere del nodo sotto il puntatore o col fuoco si accende in dissolvenza; la griglia di puntini e le scie del movimento sono opzioni della plancia.
 
-- agitare la vista avanti e indietro scuote i nodi, che restano indietro come
-  in una sfera di neve; un pan normale non li disturba;
-- Shift+click sul vuoto lancia un'onda d'urto che spinge i vicini;
-- una pressione lunga sul vuoto carica un anello e poi accende un magnete, che
-  attira i nodi vicini e segue il puntatore finché resta premuto;
-- «Riscalda» dà al grafo una scossa leggera, che lo aiuta a trovare un
-  equilibrio migliore.
-
-La **Gelatina** è solo resa e non tocca il layout. I nodi si allungano lungo la
-velocità che si vede sullo schermo, si schiacciano quando frenano di colpo e
-sussultano alla presa, al pin, all'apertura e al passaggio del puntatore. Gli
-archi strattonati si piegano e vibrano. Gli urti forti fanno un'onda piccola.
-Col moto ridotto restano solo il trascinamento e il magnete: lancio, scossa,
-onde e gelatina sono spenti. Sui grafi oltre duemila nodi la gelatina è spenta.
-
-I nodi scalano con lo zoom come archi e distanze, con un raggio minimo
-visibile; lo sprite si sceglie sui pixel del dispositivo e, oltre il livello
-più grande, il nodo si disegna vettoriale. La griglia di sfondo è ancorata al
-mondo e segue pan e zoom. Le etichette non si sovrappongono: quella del nodo a
-fuoco e quelle delle note aperte hanno la precedenza e restano leggibili a ogni
-zoom, le altre compaiono per grado e si saltano se cadrebbero su una già
-scritta. Il quartiere del nodo a fuoco si accende e si spegne in dissolvenza,
-senza transizione col moto ridotto. La scia del movimento è un'opzione spenta
-di default e sbiadisce verso il trasparente, senza coprire la griglia.
-
-La sezione Vista del pannello regola anche la resa degli archi e dei nodi. Le
-**Frecce** in punta agli archi indicano la nota a cui il link porta, e si
-possono spegnere. **Dimensione nodi** moltiplica il raggio da metà a due volte e
-mezza: cambiano il disegno, il bordo da cui partono etichette e frecce e la zona
-che risponde al puntatore, non il layout. **Spessore archi** moltiplica il tratto
-da metà a tre volte. **Densità etichette** sposta la soglia di grado oltre la
-quale i nomi compaiono. «Reimposta» riporta anche queste opzioni ai valori
-predefiniti.
-
-Il loop segue il refresh dello schermo, qualunque sia: il passo della fisica è
-il tempo reale fra due fotogrammi, e la scia sbiadisce a tempo, non a
-fotogrammi. Col moto ridotto il passo è invece quello nominale (1/60 s): conta
-lo stato d'arrivo, e il grafo si ferma nello stesso punto a ogni ritmo. L'impostazione **Aspetto → Fotogrammi al secondo**
-(`appearance.frame-rate`) mette un tetto al ritmo; il default è il massimo
-dello schermo. Il livello della fisica dipende solo dal numero di nodi. Quando
-i fotogrammi durano stabilmente più del budget (il periodo dello schermo, o
-del tetto se è più lento), il grafo nasconde le etichette dei nodi di grado basso. Le rimette
-dopo cinque secondi di fotogrammi di nuovo nel budget.
+Il ritmo dei fotogrammi segue `appearance.frame-rate` tramite `createFramePacer`, tenendo fisso il passo della fisica. La configurazione del grafo sta nella preferenza locale v3 (`fub.graph.conf.v3`), migrata automaticamente dalla v2.
 
 La modularizzazione del renderer è tracciata nell'issue
 [#12](https://github.com/Fubeo/Fub/issues/12). La prova di scala e durata è

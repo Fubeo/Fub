@@ -129,7 +129,7 @@
   display: none !important;
 }
 
-/* Il grafo che si scalda a riposo (`graph/warmup.ts`): dentro la pagina perché
+/* Il grafo che si scalda a riposo (`grafo/warmup.ts`): dentro la pagina perché
  * il canvas si dipinga davvero, ma trasparente, sotto tutto e senza puntatore.
  * Qui e non in linea: lo stile in linea di un elemento non porta `opacity`. */
 .graph-warmup {
@@ -216,11 +216,10 @@
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
-/* Una superficie che riempie il suo riquadro (l'editor, l'anteprima, il
-   grafo) avrebbe l'anello fuori dal bordo, e il riquadro lo taglierebbe su
-   tutti e quattro i lati: l'anello rientra della sua larghezza e sta dentro. */
-.pane-preview:focus-visible,
-.graph-main:focus-visible {
+/* Una superficie che riempie il suo riquadro (l'editor, l'anteprima) avrebbe
+   l'anello fuori dal bordo, e il riquadro lo taglierebbe su tutti e quattro i
+   lati: l'anello rientra della sua larghezza e sta dentro. */
+.pane-preview:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 /* Nell'editor l'anello rientrato dello scroller finirebbe sotto i numeri di
@@ -8094,4 +8093,13 @@ textarea.draw-properties-input {
   .lgv-d {
     forced-color-adjust: none;
   }
+}
+
+/* Contenitore e gesti tattili della superficie del grafo (`PLAN-ui/graph.css` 2, 25). */
+.graph {
+  container: graph / inline-size;
+}
+
+.gstage {
+  touch-action: none;
 }

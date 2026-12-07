@@ -22,14 +22,24 @@
 
 use fub_features::graph::{GRAPH_LOCAL_NS, GRAPH_LOCAL_VIEW, GRAPH_NS, GRAPH_VIEW};
 
-/// La metà shell del componente.
+/// La metà shell del componente: pannello, barra e lettura del payload.
 fn metadata_shell() -> String {
-    let path = concat!(
+    let panel = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../apps/client/src/panels/graph.ts"
-    );
-    std::fs::read_to_string(path)
-        .expect("la metà shell del grafo sta in apps/client/src/panels/graph.ts")
+    ))
+    .expect("la metà shell del grafo sta in apps/client/src/panels/graph.ts");
+    let bar = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/client/src/panels/graph-bar.ts"
+    ))
+    .expect("la barra del grafo sta in apps/client/src/panels/graph-bar.ts");
+    let payload = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/client/src/grafo/payload.ts"
+    ))
+    .expect("la lettura del payload sta in apps/client/src/grafo/payload.ts");
+    format!("{panel}\n{bar}\n{payload}")
 }
 
 /// Il `ns` con cui il provider manda i dati è quello che la shell registra.
@@ -145,6 +155,7 @@ fn the_keys_of_the_payload_is_agree_between_the_two_ends() {
         ("edges", "o.edges"),
         ("from", "e.from"),
         ("to", "e.to"),
+        ("assets", "o.assets"),
     ] {
         assert!(
             provider.contains(&format!("\"{letterale}\"")),

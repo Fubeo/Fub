@@ -41,12 +41,12 @@ export function readGraphPayload(payload: unknown): GraphPayload {
     const value = Number(raw);
     if (Number.isSafeInteger(value)) modified[id] = value;
   }
-  const edges = Array.isArray(o.edges)
-    ? o.edges.filter(
-        (e): e is { from: string; to: string } =>
-          !!e && typeof e === "object" && typeof (e as { from?: unknown }).from === "string" && typeof (e as { to?: unknown }).to === "string",
-      )
-    : [];
+  const isEdge = (raw: unknown): raw is { from: string; to: string } => {
+    if (!raw || typeof raw !== "object") return false;
+    const e = raw as { from?: unknown; to?: unknown };
+    return typeof e.from === "string" && typeof e.to === "string";
+  };
+  const edges = Array.isArray(o.edges) ? o.edges.filter(isEdge) : [];
   const known = new Set(nodes);
   const idsOf = (raw: unknown): Set<string> =>
     new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string" && known.has(id)) : []);
