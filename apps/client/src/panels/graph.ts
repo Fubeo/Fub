@@ -46,6 +46,8 @@ import { loadConfig, saveConfig } from "../graph/config";
 import type { Chart } from "../graph/chart";
 import type { SavedLayout } from "../graph/sim/memory";
 import type { PanelCopy, PhysicsPanel } from "../graph/physics-panel";
+import { mountGraphCommands } from "./graph-commands";
+import { mountLocalGraph } from "./graph-local";
 type GraphEngine = typeof import("../graph/lazy");
 
 /// Il namespace con cui il grafo arriva dal provider. È `fub_features::graph::GRAPH_NS`,
@@ -119,6 +121,8 @@ export function mountGraph(lifetime: Lifetime): void {
     if (doc) lastDocument = doc;
   }));
   registerCustomRenderer(GRAPH_NS, renderGraph);
+  mountLocalGraph(lifetime);
+  mountGraphCommands(lifetime);
   // La prima apertura in una sessione costava ~140 ms di pagina ferma (il
   // motore da caricare, l'atlas, le procedure di disegno della WebView da
   // compilare): a riposo la si fa prima, su un grafo invisibile

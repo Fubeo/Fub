@@ -20,7 +20,7 @@
 //! una cosa che un test di questo crate possa dire di una simulazione su canvas.
 //! Presidia che i due capi si stiano parlando.
 
-use fub_features::graph::{GRAPH_NS, GRAPH_VIEW};
+use fub_features::graph::{GRAPH_LOCAL_NS, GRAPH_LOCAL_VIEW, GRAPH_NS, GRAPH_VIEW};
 
 /// La metà shell del componente.
 fn metadata_shell() -> String {
@@ -155,6 +155,86 @@ fn the_keys_of_the_payload_is_agree_between_the_two_ends() {
             shell.contains(accesso),
             "la shell non legge «{accesso}»: il campo «{letterale}» che il provider \
              manda resterebbe non letto"
+        );
+    }
+}
+
+/// La metà shell del grafo locale: pannello + lettura del payload.
+fn metadata_local_shell() -> (String, String) {
+    let panel = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/client/src/panels/graph-local.ts"
+    ))
+    .expect("il pannello del grafo locale sta in apps/client/src/panels/graph-local.ts");
+    let walk = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../apps/client/src/grafo/vicini/walk.ts"
+    ))
+    .expect("la lettura del grafo locale sta in apps/client/src/grafo/vicini/walk.ts");
+    (panel, walk)
+}
+
+/// Il provider del grafo locale: `src/graph.rs` + `src/graph/local.rs`.
+fn metadata_local_provider() -> String {
+    let main = metadata_provider();
+    let local = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/graph/local.rs"
+    ))
+    .expect("il provider locale sta in src/graph/local.rs");
+    format!("{main}\n{local}")
+}
+
+#[test]
+fn the_two_ends_of_local_graph_agree_on_the_namespace() {
+    let (panel, _) = metadata_local_shell();
+    assert!(
+        panel.contains(&format!("\"{GRAPH_LOCAL_NS}\"")),
+        "la shell non registra un renderer per «{GRAPH_LOCAL_NS}»"
+    );
+    assert!(
+        !panel.contains(&format!("\"{GRAPH_LOCAL_VIEW}\"")),
+        "la shell del grafo locale non deve nominare la view «{GRAPH_LOCAL_VIEW}»"
+    );
+    let provider = metadata_local_provider();
+    let letterali = provider.matches(&format!("\"{GRAPH_LOCAL_NS}\"")).count();
+    assert_eq!(
+        letterali, 1,
+        "«{GRAPH_LOCAL_NS}» è scritto {letterali} volte nel provider"
+    );
+}
+
+#[test]
+fn the_keys_of_local_graph_agree_between_the_two_ends() {
+    let (panel, walk) = metadata_local_shell();
+    let provider = metadata_local_provider();
+    for letterale in ["open", "doc", "depth", "direction"] {
+        let quoted = format!("\"{letterale}\"");
+        assert!(
+            panel.contains(&quoted),
+            "panels/graph-local.ts non dichiara il letterale «{letterale}»"
+        );
+        assert!(
+            provider.contains(&quoted),
+            "il provider del grafo locale non dichiara il letterale «{letterale}»"
+        );
+    }
+    for (letterale, accesso) in [
+        ("seed", "payload.seed"),
+        ("total", "payload.total"),
+        ("nodes", "payload.nodes"),
+        ("via", "raw.via"),
+        ("fw", "raw.fw"),
+        ("bw", "raw.bw"),
+        ("groups", "payload.groups"),
+    ] {
+        assert!(
+            provider.contains(&format!("\"{letterale}\"")),
+            "il provider locale non dichiara la chiave «{letterale}»"
+        );
+        assert!(
+            walk.contains(accesso),
+            "grafo/vicini/walk.ts non legge «{accesso}» per «{letterale}»"
         );
     }
 }

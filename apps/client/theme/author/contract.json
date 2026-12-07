@@ -2145,6 +2145,36 @@
     "gcard",
     "gcard-t",
     "gcard-a",
+    "lgv",
+    "lgv-ctl",
+    "lgv-r",
+    "lgv-dir",
+    "lgv-stage",
+    "lgv-svg",
+    "lgv-rings",
+    "lgv-e",
+    "lgv-n",
+    "lgv-d",
+    "lgv-c",
+    "lgv-h",
+    "lgv-l",
+    "lgv-lc",
+    "lgv-lt",
+    "lgv-foot",
+    "lgv-say",
+    "lgv-nw",
+    "lgv-go",
+    "lgv-show",
+    "lgv-path",
+    "lgv-ph",
+    "lgv-x",
+    "lgv-metro",
+    "lgv-st",
+    "lgv-dot",
+    "end",
+    "lgv-t",
+    "here",
+    "lgv-hop",
     "context-menu",
     "menu-at-point",
     "menu-items",
@@ -5006,6 +5036,36 @@
     "gcard": "cornice",
     "gcard-t": "cornice",
     "gcard-a": "cornice",
+    "lgv": "cornice",
+    "lgv-ctl": "cornice",
+    "lgv-r": "cornice",
+    "lgv-dir": "cornice",
+    "lgv-stage": "cornice",
+    "lgv-svg": "cornice",
+    "lgv-rings": "cornice",
+    "lgv-e": "cornice",
+    "lgv-n": "cornice",
+    "lgv-d": "cornice",
+    "lgv-c": "cornice",
+    "lgv-h": "cornice",
+    "lgv-l": "cornice",
+    "lgv-lc": "cornice",
+    "lgv-lt": "cornice",
+    "lgv-foot": "cornice",
+    "lgv-say": "cornice",
+    "lgv-nw": "cornice",
+    "lgv-go": "cornice",
+    "lgv-show": "cornice",
+    "lgv-path": "cornice",
+    "lgv-ph": "cornice",
+    "lgv-x": "cornice",
+    "lgv-metro": "cornice",
+    "lgv-st": "cornice",
+    "lgv-dot": "cornice",
+    "end": "cornice",
+    "lgv-t": "cornice",
+    "here": "cornice",
+    "lgv-hop": "cornice",
     "context-menu": "cornice",
     "menu-at-point": "cornice",
     "menu-items": "cornice",
@@ -11419,6 +11479,81 @@
       ]
     },
     {
+      "name": "graph-local-controls",
+      "part": "graph-vicini",
+      "hooks": [
+        "lgv",
+        "lgv-ctl",
+        "lgv-r",
+        "segm",
+        "lgv-dir"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed"
+      ]
+    },
+    {
+      "name": "graph-local-stage",
+      "part": "graph-vicini",
+      "hooks": [
+        "lgv-stage",
+        "lgv-svg",
+        "lgv-rings",
+        "lgv-e",
+        "lgv-n",
+        "lgv-d",
+        "lgv-c",
+        "lgv-h",
+        "lgv-l",
+        "on",
+        "lgv-lc",
+        "lgv-lt"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused",
+        "pressed"
+      ]
+    },
+    {
+      "name": "graph-local-foot",
+      "part": "graph-vicini",
+      "hooks": [
+        "lgv-foot",
+        "lgv-say",
+        "lgv-nw",
+        "lgv-go",
+        "lgv-show"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed"
+      ]
+    },
+    {
+      "name": "graph-local-metro",
+      "part": "graph-vicini",
+      "hooks": [
+        "lgv-path",
+        "lgv-ph",
+        "lgv-x",
+        "lgv-metro",
+        "lgv-st",
+        "lgv-dot",
+        "end",
+        "lgv-t",
+        "here",
+        "lgv-hop"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "context-menu",
       "part": "menus",
       "hooks": [
@@ -15089,10 +15224,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2859,
+    "hooks": 2889,
     "state_names": 7,
-    "assigned_states": 1303,
-    "components": 399,
+    "assigned_states": 1314,
+    "components": 403,
     "preference_tokens": 224
   }
 }

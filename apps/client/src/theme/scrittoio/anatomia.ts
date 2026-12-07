@@ -30,6 +30,7 @@ import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
 import { GRAPH_BENCH } from "./anatomia/graph-bench";
+import { GRAPH_VICINI } from "./anatomia/graph-vicini";
 import { GRID } from "./anatomia/grid";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
@@ -99,6 +100,7 @@ const DECLARED: readonly PartAnatomy[] = [
   NODES,
   GRAPH,
   GRAPH_BENCH,
+  GRAPH_VICINI,
   MENUS,
   DIAGRAMS,
   LAUNCHER,

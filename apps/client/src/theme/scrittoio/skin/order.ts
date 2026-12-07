@@ -51,6 +51,7 @@ export const ORDER = [
   "nodes",
   "graph",
   "graph-bench",
+  "graph-vicini",
   "menus",
   "diagrams",
   "launcher",

@@ -8,3 +8,14 @@
 .pers-c[aria-checked="true"]::after {
   background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/10px no-repeat;
 }
+
+/* Alone delle etichette del grafo locale e cerchi in colori forzati (`PLAN-ui/vicini.css` 30, 79). */
+.lgv-l {
+  paint-order: stroke;
+}
+
+@media (forced-colors: active) {
+  .lgv-d {
+    forced-color-adjust: none;
+  }
+}
