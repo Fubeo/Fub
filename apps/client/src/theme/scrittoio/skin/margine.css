@@ -245,7 +245,6 @@
   padding: 0 2px 0 4px;
   border-radius: 8px;
   cursor: grab;
-  touch-action: none;
 }
 
 .box-h:hover,
@@ -256,13 +255,13 @@
 .box-grip {
   width: 20px;
   height: 20px;
+  padding: 0;
   flex: none;
   border-radius: 6px;
   display: grid;
   place-items: center;
   color: var(--muted);
   cursor: grab;
-  touch-action: none;
 }
 
 .box-grip > * {
@@ -361,6 +360,11 @@
   padding: 0 4px 6px;
 }
 
+.box .box-b details > summary {
+  margin: 0;
+  padding: 0 6px;
+}
+
 .box[data-up] .box-b {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
   mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
@@ -385,7 +389,6 @@
   z-index: 2;
   cursor: ns-resize;
   outline: 0;
-  touch-action: none;
 }
 
 .box-size::before {

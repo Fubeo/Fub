@@ -36898,9 +36898,6 @@ footer.pane-status .status-focus-exit:hover {
   height: 21px;
   margin: -10.5px 0 0 -10.5px;
   border-radius: 50%;
-  background: conic-gradient(from 32deg, var(--accent) 0 314deg, transparent 314deg);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
 }
 
 /* il giorno scelto: «sei qui», col velo e la tacca */
@@ -37192,7 +37189,6 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0 2px 0 4px;
   border-radius: 8px;
   cursor: grab;
-  touch-action: none;
 }
 
 .box-h:hover,
@@ -37203,13 +37199,13 @@ footer.pane-status .status-focus-exit:hover {
 .box-grip {
   width: 20px;
   height: 20px;
+  padding: 0;
   flex: none;
   border-radius: 6px;
   display: grid;
   place-items: center;
   color: var(--muted);
   cursor: grab;
-  touch-action: none;
 }
 
 .box-grip > * {
@@ -37308,6 +37304,11 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0 4px 6px;
 }
 
+.box .box-b details > summary {
+  margin: 0;
+  padding: 0 6px;
+}
+
 .box[data-up] .box-b {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
   mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
@@ -37332,7 +37333,6 @@ footer.pane-status .status-focus-exit:hover {
   z-index: 2;
   cursor: ns-resize;
   outline: 0;
-  touch-action: none;
 }
 
 .box-size::before {
@@ -37497,7 +37497,7 @@ footer.pane-status .status-focus-exit:hover {
 .d-col:not(:has(> .tile, > .fub-slot))::before { content: attr(data-empty); display: grid; place-items: center; height: 96px; border-radius: 12px; outline: 1.5px dashed var(--border-strong); outline-offset: -2px; color: var(--muted); font-size: 12.5px; }
 .d-col > .tile { border-radius: 12px; background: var(--sheet-2); }
 .d-col > .fub-slot { border-radius: 12px; }
-.d-split { position: absolute; top: 0; bottom: 0; left: calc((100% - 14px) * var(--dsplit, 0.5)); width: 14px; z-index: 2; cursor: col-resize; outline: 0; touch-action: none; }
+.d-split { position: absolute; top: 0; bottom: 0; left: calc((100% - 14px) * var(--dsplit, 0.5)); width: 14px; z-index: 2; cursor: col-resize; outline: 0; }
 .d-split::after { content: ""; position: absolute; top: 8px; bottom: 8px; left: 6px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 140ms var(--ease); }
 .d-split:hover::after { opacity: 0.55; transition-delay: 200ms; }
 .d-split[data-drag]::after, .d-split:focus-visible::after { opacity: 1; transition-delay: 0ms; }
@@ -37621,7 +37621,6 @@ footer.pane-status .status-focus-exit:hover {
 
 @media (forced-colors: active) {
   .rp-bar {
-    forced-color-adjust: none;
     background: linear-gradient(90deg, Highlight var(--rp, 0%), GrayText 0);
   }
   .rp-pill {

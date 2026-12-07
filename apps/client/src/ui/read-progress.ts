@@ -123,6 +123,11 @@ export function readProgressPercent(doc: string, pageCount: number): number {
   return Math.max(1, Math.round(Math.min(1, far / pageCount) * 100));
 }
 
+/// Percentuale letta usando il conteggio pagine noto per `doc` (per il commutatore `.sw-read`).
+export function readProgressForDoc(doc: string): number {
+  return readProgressPercent(doc, pageCountByDoc.get(doc) ?? 0);
+}
+
 /// Applica o rimuove `.rp-bar` dentro `.ph-doc` per un documento.
 export function updateReadProgressHead(phDoc: HTMLElement, doc: string, title: string): void {
   const count = pageCountByDoc.get(doc) ?? 0;
