@@ -419,15 +419,18 @@ body {
 }
 
 #titlebar-left {
+  grid-column: 1;
   justify-self: start;
   overflow: hidden;
 }
 
 #titlebar-right {
+  grid-column: 3;
   justify-self: end;
 }
 
 #titlebar-center {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -885,7 +888,11 @@ body {
   --reach-b: 20px;
 }
 
-#app[data-status-off] #panes {
+/* Sul computer la riga di stato (`footer.pane-status`) sta già dentro `#panes`,
+   che tocca il bordo inferiore della finestra: niente fascia in basso, o
+   `#app` diventerebbe scorrevole di 20 px da programma. */
+#app[data-status-off] #panes,
+#app #panes:has(> footer.pane-status) {
   --reach-b: 0px;
 }
 
@@ -1049,7 +1056,7 @@ body {
   inset: var(--titlebar-h) 0 0 0;
 }
 
-.pane:has(> .pane-head) > .pane-tabs {
+.pane > .pane-tabs:has(~ .pane-head) {
   display: none;
 }
 

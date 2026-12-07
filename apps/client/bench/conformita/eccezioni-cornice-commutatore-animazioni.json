@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "pezzo": "commutatore.esc.hover.esc",
+    "proprieta": "campioni.background-color",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La guardia del moto di Fub vieta le transizioni CSS sui colori nella pelle (`skin/tab-switcher.css`): `.sw-esc:hover` passa subito allo stato d'arrivo senza transizione su background-color.",
+    "riferimento": "skin/tab-switcher.css (.sw-esc), regola 3 del banco del movimento"
+  },
+  {
+    "pezzo": "commutatore.esc.hover.esc",
+    "proprieta": "campioni.color",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La guardia del moto di Fub vieta le transizioni CSS sui colori nella pelle (`skin/tab-switcher.css`): `.sw-esc:hover` passa subito allo stato d'arrivo senza transizione su color.",
+    "riferimento": "skin/tab-switcher.css (.sw-esc), regola 3 del banco del movimento"
+  }
+]

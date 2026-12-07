@@ -298,7 +298,7 @@ export const S_LANCIATORE = [
     id: "save-state",
     title: "Lo stato di salvataggio, aperto: che cosa è successo e che cosa si può fare",
     prepare: async (page) => {
-      await page.focus(".pane.focus .sheet-save");
+      await page.locator("footer.pane-status .status-save, .pane.focus .sheet-save").filter({ visible: true }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".kit-popover .sheet-save-panel");
     },
@@ -321,7 +321,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       await openNote(page, "Guida/Sintassi di Fub.md");
       // Chiuse tutte le linguette del foglio, ciò che resta è il vuoto.
-      const close = page.locator('.pane.focus .pane-head [data-act="pane-close"], .pane.focus .tab-close').filter({ visible: true });
+      const close = page.locator('.pane.focus .pane-head [data-act="pane-close"]:not([disabled]), .pane.focus .tab-close').filter({ visible: true });
       while ((await close.count()) > 0) await close.first().click();
       await page.waitForSelector(".pane.focus .sheet-desk .d-row");
     },
@@ -356,9 +356,13 @@ export const S_LANCIATORE = [
       });
       await openNote(page, "Guida/Sintassi di Fub.md");
       await page.waitForSelector(".pane.focus .sheet-thread:not([hidden]) .sheet-thread-item");
-      // Dal menu della testata il Tab arriva al filo, che si apre in indice.
+      // Dal menu della testata il Tab arriva al filo (saltando il bottone chiudi
+      // della testata nuova), che si apre in indice.
       await page.focus(".pane.focus [data-pane-menu]");
       await page.keyboard.press("Tab");
+      if (await page.locator('.pane.focus .pane-head [data-act="pane-close"]:focus').count()) {
+        await page.keyboard.press("Tab");
+      }
       await page.waitForSelector(".pane.focus .sheet-thread-item:focus-visible");
     },
   },

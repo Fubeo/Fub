@@ -64,8 +64,9 @@ function openFolderOf(target: EventTarget | null, list: HTMLElement): HTMLElemen
 
 /// Aggiorna i puntini `.row-open` sui file aperti dentro `list`.
 export function markOpenRows(list: HTMLElement, snap: OpenDocsSnapshot): void {
-  for (const row of list.querySelectorAll<HTMLElement>(".tree-row[data-path]")) {
-    const path = row.dataset.path;
+  for (const row of list.querySelectorAll<HTMLElement>(".tree-row")) {
+    const li = row.closest<HTMLElement>('li[role="treeitem"]');
+    const path = li?.dataset.page ?? row.dataset.path;
     if (!path) continue;
     const isOpen = snap.open.has(path);
     let mark = row.querySelector<HTMLElement>(":scope > .row-open");
@@ -244,8 +245,16 @@ export function mountExplorerVeil(
     attributeFilter: ["aria-selected", "aria-expanded"],
   });
   life.add(() => observer.disconnect());
-  life.add(on("layout", () => sync(false)));
-  life.add(on("active-doc", () => sync(true)));
+  // `layout` cambia anche ad ogni cambio di scheda: aggiorna i puntini dei
+  // file aperti senza interrompere con `instant: true` la corsa della pastiglia.
+  life.add(on("layout", () => {
+    if (!life.closed) markOpenRows(list, readOpenDocs());
+  }));
+  life.add(on("active-doc", () => {
+    queueMicrotask(() => {
+      if (!life.closed) sync(true);
+    });
+  }));
 
   sync(false);
 

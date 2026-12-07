@@ -309,10 +309,11 @@ export class CommentMargin {
     if (this.#open !== null && !kept.has(this.#open)) this.#open = null;
 
     // La misura: prima il posto (che sposta la carta), poi le righe.
+    const scale = ancestorScale(page);
     const style = getComputedStyle(page);
     const inset = Number.parseFloat(style.paddingLeft) || 0;
     const content = view.dom.getBoundingClientRect();
-    const mode = marginMode(page.clientWidth - 2 * inset, content.width);
+    const mode = marginMode(page.clientWidth - 2 * inset, content.width / scale.x);
     if (mode !== this.#mode) {
       this.#mode = mode;
       page.dataset.richMargin = mode;
@@ -320,45 +321,51 @@ export class CommentMargin {
     }
     layer.dataset.mode = mode;
     const box = page.getBoundingClientRect();
-    const originX = box.left + page.clientLeft - page.scrollLeft;
-    const originY = box.top + page.clientTop - page.scrollTop;
+    const localX = (value: number) => (value - box.left) / scale.x - page.clientLeft + page.scrollLeft;
+    const localY = (value: number) => (value - box.top) / scale.y - page.clientTop + page.scrollTop;
     const text = view.dom.getBoundingClientRect();
     const bottom = endTop(view);
     const tops = notes.map((note) => {
       const y = note.at === null ? bottom : lineTop(view, note.at);
-      return (y ?? bottom ?? text.bottom) - originY;
+      return localY(y ?? bottom ?? text.bottom);
     });
     if (mode === "side") {
-      const left = text.right - originX + NOTE_GAP_PX;
-      const heights = notes.map((note) => this.#drawn.get(note.comment.id)!.note.getBoundingClientRect().height);
+      const left = localX(text.right) + NOTE_GAP_PX;
+      const heights = notes.map((note) => this.#drawn.get(note.comment.id)!.note.getBoundingClientRect().height / scale.y);
       const placed = stackTops(notes.map((_, i) => ({ top: tops[i]!, height: heights[i]! })), NOTE_STEP_PX);
       notes.forEach((note, i) => {
         const drawn = this.#drawn.get(note.comment.id)!;
         drawn.sign.hidden = true;
         drawn.note.hidden = false;
-        drawn.note.style.cssText = `top: ${Math.round(placed[i]!)}px; left: ${Math.round(left)}px; width: ${NOTE_WIDTH_PX}px`;
+        const css = `top: ${Math.round(placed[i]!)}px; left: ${Math.round(left)}px; width: ${NOTE_WIDTH_PX}px`;
+        if (drawn.note.style.cssText !== css) drawn.note.style.cssText = css;
       });
-      return;
+    } else {
+      // Il segno sta al bordo destro del testo, ma mai fuori dalla parte
+      // visibile: con la carta più larga del riquadro resta a portata.
+      const seen = page.scrollLeft + page.clientWidth - SIGN_PX - SIGN_INSET_PX;
+      const signLeft = Math.min(localX(text.right) - SIGN_PX - SIGN_INSET_PX, seen);
+      const signs = stackTops(tops.map((top) => ({ top, height: SIGN_PX })), SIGN_STEP_PX - SIGN_PX);
+      const room = page.clientWidth - 2 * inset;
+      const width = Math.max(160, Math.min(NOTE_WIDTH_PX, room - 16));
+      notes.forEach((note, i) => {
+        const drawn = this.#drawn.get(note.comment.id)!;
+        const open = this.#open === note.comment.id;
+        drawn.sign.hidden = false;
+        drawn.sign.setAttribute("aria-expanded", String(open));
+        const signCss = `top: ${Math.round(signs[i]!)}px; left: ${Math.round(signLeft)}px`;
+        if (drawn.sign.style.cssText !== signCss) drawn.sign.style.cssText = signCss;
+        drawn.note.hidden = !open;
+        if (open) {
+          const left = Math.max(page.scrollLeft + inset, signLeft + SIGN_PX - width);
+          const noteCss = `top: ${Math.round(signs[i]! + SIGN_PX + 4)}px; left: ${Math.round(left)}px; width: ${Math.round(width)}px`;
+          if (drawn.note.style.cssText !== noteCss) drawn.note.style.cssText = noteCss;
+        }
+      });
     }
-    // Il segno sta al bordo destro del testo, ma mai fuori dalla parte
-    // visibile: con la carta più larga del riquadro resta a portata.
-    const seen = page.scrollLeft + page.clientWidth - SIGN_PX - SIGN_INSET_PX;
-    const signLeft = Math.min(text.right - originX - SIGN_PX - SIGN_INSET_PX, seen);
-    const signs = stackTops(tops.map((top) => ({ top, height: SIGN_PX })), SIGN_STEP_PX - SIGN_PX);
-    const room = page.clientWidth - 2 * inset;
-    const width = Math.max(160, Math.min(NOTE_WIDTH_PX, room - 16));
-    notes.forEach((note, i) => {
-      const drawn = this.#drawn.get(note.comment.id)!;
-      const open = this.#open === note.comment.id;
-      drawn.sign.hidden = false;
-      drawn.sign.setAttribute("aria-expanded", String(open));
-      drawn.sign.style.cssText = `top: ${Math.round(signs[i]!)}px; left: ${Math.round(signLeft)}px`;
-      drawn.note.hidden = !open;
-      if (open) {
-        const left = Math.max(page.scrollLeft + inset, signLeft + SIGN_PX - width);
-        drawn.note.style.cssText = `top: ${Math.round(signs[i]! + SIGN_PX + 4)}px; left: ${Math.round(left)}px; width: ${Math.round(width)}px`;
-      }
-    });
+    // Durante la levitazione del foglio il riquadro scala: rimisura finché
+    // torna a riposo per chiudere ogni residuo di sub-pixel.
+    if (page.closest(".pane[data-lev]")) this.schedule();
   }
 
   /// Apre (o chiude) il fumetto `id` dal suo segno, nello stretto.
@@ -555,6 +562,37 @@ function entry(comment: CommentView, slots: ReadonlyMap<string, number>): HTMLEl
   body.className = "rich-margin-text";
   body.textContent = comment.text ?? "";
   return [head, body];
+}
+
+/// Fattore di scala delle trasformazioni CSS su `el` e sui suoi antenati
+/// (es. la levitazione del foglio). A riposo è 1; durante una scala riporta i
+/// rettangoli di viewport alle coordinate locali della pagina.
+function ancestorScale(el: HTMLElement): { readonly x: number; readonly y: number } {
+  let x = 1;
+  let y = 1;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const raw = getComputedStyle(node).transform;
+    if (!raw || raw === "none") continue;
+    let sx = 0;
+    let sy = 0;
+    if (typeof DOMMatrixReadOnly !== "undefined") {
+      const matrix = new DOMMatrixReadOnly(raw);
+      sx = Math.hypot(matrix.a, matrix.b);
+      sy = Math.hypot(matrix.c, matrix.d);
+    } else {
+      const match = raw.match(/^matrix\(([^)]+)\)$/);
+      if (match) {
+        const [a, b, c, d] = match[1]!.split(",").map(Number);
+        if ([a, b, c, d].every(Number.isFinite)) {
+          sx = Math.hypot(a!, b!);
+          sy = Math.hypot(c!, d!);
+        }
+      }
+    }
+    if (sx > 0) x *= sx;
+    if (sy > 0) y *= sy;
+  }
+  return { x, y };
 }
 
 /// L'alto della riga di `pos` sullo schermo, se si vede.

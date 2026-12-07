@@ -10,5 +10,53 @@
     "proprieta": "width",
     "motivo": "Col motore pronto «Cerca un comando…» non porta «Ctrl /»: in VectorCraft quel tasto è «Aggiungi nuovo riempimento», e la ricerca si apre solo dal menu. Nel prototipo la voce col tasto è la più larga; senza, la più larga è «Immagine dal vault…» con «Ctrl I», e il menu (con la voce aperta) è più stretto di 1,16 px. Stili e altezza restano uguali.",
     "riferimento": "editors/spatial/tools/editor/toolbar.ts, la voce «draw.commands.open»: col motore niente tasto"
+  },
+  {
+    "pezzo": "risorse.scheda",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px); le 7 schede dell'ispettore si spartiscono la nuova larghezza (34,86 px invece di 32 px). Altezza e stili restano identici.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "risorse.campioni.intestazione",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le sezioni dell'ispettore sono larghe 244 px invece di 224 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "risorse.campioni.corpo",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): il corpo della sezione campioni è largo 244 px invece di 224 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "risorse.campioni.contenitore",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): il contenitore dei campioni è largo 228 px invece di 208 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "risorse.campioni.fila",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): la fila dei campioni è larga 228 px invece di 208 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "sezione-punto.intestazione",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le intestazioni delle sezioni del Design sono larghe 244 px invece di 224 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "sezione-colore.intestazione",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le intestazioni delle sezioni del Design sono larghe 244 px invece di 224 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
+  },
+  {
+    "pezzo": "sezione-carattere.intestazione",
+    "proprieta": "width",
+    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le intestazioni delle sezioni del Design sono larghe 244 px invece di 224 px.",
+    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
   }
 ]

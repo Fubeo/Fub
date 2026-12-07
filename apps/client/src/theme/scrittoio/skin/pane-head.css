@@ -9,8 +9,12 @@
   border-radius: 12px 12px 0 0;
   background: color-mix(in srgb, var(--sheet) 64%, var(--bg));
   opacity: 1;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
+}
+
+.pane > .pane-head ~ [role="tabpanel"] {
+  border-radius: var(--radius-sheet);
 }
 
 .pane-head {

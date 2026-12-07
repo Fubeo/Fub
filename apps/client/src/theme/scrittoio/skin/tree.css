@@ -165,7 +165,8 @@
 /* Il fuoco da tastiera sta sul `treeitem`, che contiene anche il sottoalbero:
    l'anello attorno a lui cingerebbe l'intera cartella aperta. Lo porta la
    riga, dentro il suo bordo perché il cassetto taglia ciò che sporge. */
-[role="treeitem"]:focus-visible {
+[role="treeitem"]:focus-visible,
+.chevron:focus-visible {
   outline: none;
 }
 [role="treeitem"]:focus-visible > .tree-row,
@@ -564,16 +565,24 @@
   color: var(--danger);
 }
 [role="treeitem"][data-picked] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
   font-weight: inherit;
 }
 
-/* **La cartella scelta**: l'ultima cliccata, dove nasce il prossimo file
-   nuovo (`explorer-chosen.ts`). Lo stesso segno a sinistra della scelta
-   multipla, senza il foglietto sollevato della nota aperta: si sceglie un
-   posto, non si apre un foglio. */
-[role="treeitem"][data-chosen] > .tree-row {
-  box-shadow: inset 2px 0 0 var(--accent);
+/* La scelta multipla (`data-picked`): tacca verticale dritta a sinistra.
+   Una cartella senza pagina propria (`data-chosen`) non dipinge la tacca:
+   solo la nota aperta o la cartella con pagina aperta porta `.sel-glide`
+   (`PLAN-ui/src/tree.css`). */
+[role="treeitem"][data-picked] > .tree-row::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 /* Il nome rifiutato, accanto al campo di rinomina: la frase sotto la riga,

@@ -75,15 +75,18 @@ body {
 }
 
 #titlebar-left {
+  grid-column: 1;
   justify-self: start;
   overflow: hidden;
 }
 
 #titlebar-right {
+  grid-column: 3;
   justify-self: end;
 }
 
 #titlebar-center {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: center;
