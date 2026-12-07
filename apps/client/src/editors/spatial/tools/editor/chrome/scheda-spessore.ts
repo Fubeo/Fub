@@ -129,7 +129,7 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
       life.listen(btn, "contextmenu", (ev) => {
         ev.preventDefault();
         const me = ev as MouseEvent;
-        showContextMenu(me.clientX, me.clientY, [
+        showContextMenu({ x: me.clientX, y: me.clientY }, [
           {
             label: t("draw.cornice.width.use_current"),
             run: () => {

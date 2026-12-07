@@ -163,7 +163,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         run: () => ctx.setSpace("full"),
       },
     ];
-    showContextMenu(r.left, r.top, items);
+    showContextMenu({ x: r.left, y: r.top }, items);
   });
 
   life.listen(zoomBtn, "click", () => {
@@ -174,7 +174,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
       { label: t("draw.zoom.fit_all"), hint: "Shift+1", run: () => ctx.fit() },
     ];
-    showContextMenu(r.left, r.top, items);
+    showContextMenu({ x: r.left, y: r.top }, items);
   });
 
   life.listen(angleBtn, "click", () => {
@@ -269,7 +269,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         },
       },
     ];
-    showContextMenu(r.left, r.top, items);
+    showContextMenu({ x: r.left, y: r.top }, items);
   });
 
   life.add(() => band.remove());

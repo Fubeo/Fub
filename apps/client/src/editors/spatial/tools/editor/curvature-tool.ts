@@ -323,20 +323,26 @@ export function installCurvatureTool(ctx: EditorContext): void {
   // T18: clic centrale apre/chiude il radiale (trascinamento > 6 px sposta il foglio),
   // e pressione lunga 450 ms su dito/penna con anello `.draw-radial-press` (annullata > 8 px).
   let midPress: { readonly x: number; readonly y: number; moved: boolean; readonly cam: typeof ctx.camera } | null = null;
+  let lpTimer: ReturnType<typeof setTimeout> | null = null;
+  let lpRaf = 0;
   let longPress: {
     readonly id: number;
     readonly type: string;
     readonly x: number;
     readonly y: number;
-    readonly timer: ReturnType<typeof setTimeout>;
-    raf: number;
     ring: HTMLDivElement | null;
   } | null = null;
 
   const stopLongPress = () => {
+    if (lpTimer !== null) {
+      clearTimeout(lpTimer);
+      lpTimer = null;
+    }
+    if (lpRaf) {
+      cancelAnimationFrame(lpRaf);
+      lpRaf = 0;
+    }
     if (longPress === null) return;
-    clearTimeout(longPress.timer);
-    if (longPress.raf) cancelAnimationFrame(longPress.raf);
     longPress.ring?.remove();
     longPress = null;
   };
@@ -362,14 +368,15 @@ export function installCurvatureTool(ctx: EditorContext): void {
       const sx = event.clientX;
       const sy = event.clientY;
       const local = localPoint(sx, sy);
-      const timer = setTimeout(() => {
+      lpTimer = setTimeout(() => {
+        lpTimer = null;
         if (longPress === null || longPress.id !== event.pointerId) return;
         const held = { pointerType: longPress.type, pointerId: longPress.id };
         stopLongPress();
         if (ctx.current !== null) cancelGesture();
         ctx.showRadial(sx, sy, held);
       }, 450);
-      const entry = { id: event.pointerId, type: event.pointerType, x: sx, y: sy, timer, raf: 0, ring: null as HTMLDivElement | null };
+      const entry = { id: event.pointerId, type: event.pointerType, x: sx, y: sy, ring: null as HTMLDivElement | null };
       longPress = entry;
       const tick = () => {
         if (longPress !== entry) return;
@@ -386,9 +393,9 @@ export function installCurvatureTool(ctx: EditorContext): void {
         if (entry.ring !== null) {
           entry.ring.style.setProperty("--p", Math.min(1, (p - 0.22) / 0.78).toFixed(3));
         }
-        entry.raf = requestAnimationFrame(tick);
+        lpRaf = requestAnimationFrame(tick);
       };
-      entry.raf = requestAnimationFrame(tick);
+      lpRaf = requestAnimationFrame(tick);
     }
   });
 

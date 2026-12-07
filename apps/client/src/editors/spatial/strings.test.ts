@@ -75,7 +75,7 @@ describe("il catalogo del disegno", () => {
       TOOLS_IT, DESCRIBE_IT, PROPERTIES_IT, EXPORT_IT, ARRANGE_IT, LAYERS_IT, SELECTION_IT, CHROME_IT, COMPLETO_IT, RISORSE_IT, TEMI_IT, COLONNA_IT,
       OPZIONI_CORNICE_IT, SPOSTA_IT, VASSOIO_IT, BANDA_IT, ASTUCCIO_IT, FOGLI_IT, MENU_IT, BARRETTA_IT, INVITI_IT, BARRA_IT, COLORE_IT, RADIALE_IT, CARTA_IT,
     ];
-    const count = areas.reduce((sum, area) => sum + Object.keys(area).length, 0);
+    const count = areas.reduce((sum: number, area) => sum + Object.keys(area).length, 0);
     expect(count).toBe(Object.keys(IT).length);
   });
 

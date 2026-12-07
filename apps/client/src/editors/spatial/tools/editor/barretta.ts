@@ -126,6 +126,7 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
       el.replaceChildren(frag);
     }
 
+    if (!selectionBox) return;
     const size = { w: el.offsetWidth || 220, h: el.offsetHeight || 42 };
     const spot = barrettaSpot(selectionBox, size, area, { nodesMode: input.nodesMode });
     el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;

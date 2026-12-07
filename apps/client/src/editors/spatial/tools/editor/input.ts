@@ -309,7 +309,7 @@ export function installInput(ctx: EditorContext): void {
         detail: t("draw.cornice.radial.more_colors_detail"),
         noFlash: true,
         run: () => {
-          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(null);
+          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(ctx.colorWell.element.querySelector<HTMLButtonElement>("button") ?? ctx.host);
           else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
         },
       },

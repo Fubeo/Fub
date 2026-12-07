@@ -11,6 +11,7 @@ import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { formaConRiempimento } from "../../../motore/stile-forme";
 import { t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
+import { gesture } from "../../edit";
 import { PALETTE, RECENT_COLORS, swatchOf } from "../../palette";
 import { addSwatchOps, documentSwatches } from "../../swatches";
 import { coloriUsatiNelDisegno } from "../colori-usati";
@@ -223,7 +224,7 @@ export function apriColoreDelDisegno(
                   t("draw.cornice.color.swatch_default"),
                   () => ids.next("resource"),
                 );
-                ctx.commit(ops, t("draw.cornice.color.save_swatch"), t("draw.cornice.color.swatch_saved"));
+                ctx.commit({ name: t("draw.cornice.color.save_swatch") }, gesture(ops));
                 rebuild();
               },
             }
