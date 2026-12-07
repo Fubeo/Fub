@@ -468,13 +468,13 @@ describe("la griglia e la pagina, nel Completo", () => {
     mount(doc(`${LAYER}</g>`), { grid: SNAP });
     banco.editor.setTool("rect");
     drag([[13, 17], [30, 40], [59, 61]]);
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="20" y="20" width="40" height="40" fill="none"/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="20" y="20" width="40" height="40" fill="#000000" fill-opacity="0\.14"/);
     drag([[13, 17], [30, 40], [59, 61]], { ctrlKey: true });
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="13" y="17" width="46" height="44" fill="none"/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="13" y="17" width="46" height="44" fill="#000000" fill-opacity="0\.14"/);
     // Nel Semplice non si aggancia.
     banco.editor.setSpace("simple");
     drag([[113, 117], [159, 161]]);
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="113" y="117" width="46" height="44" fill="none"/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="113" y="117" width="46" height="44" fill="#000000" fill-opacity="0\.14"/);
   });
 
   it("trascinare porta sull'incrocio più vicino l'angolo della geometria vicino al punto preso, contorno escluso", () => {

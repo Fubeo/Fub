@@ -117,6 +117,7 @@ import { IDENTITY, type Matrix } from "../scene/matrix";
 import type { SceneOverlay } from "../painter/overlay";
 import type { Camera } from "../../../spatial/camera";
 import type { View } from "../view";
+import type { Riempimento } from "./editor/types";
 import type { DrawKey } from "../strings";
 import type { Page } from "../painter/paint";
 import { NewIds, type Destination } from "./edit";
@@ -377,6 +378,8 @@ export interface DrawEditorOptions {
   /// scrivere, il suo pulsante) senza che la scelta si ricordi. Default
   /// `false`.
   readonly compact?: boolean;
+  /// Riempimento iniziale della sessione per le forme nuove (Piano 8 T23; default `"tinta"`).
+  readonly shapeFill?: Riempimento;
 }
 
 /// Ciò che la finestra «Esporta» chiede al disegno.
@@ -400,6 +403,8 @@ export interface DrawEditor {
   /// Il colore e lo spessore dello strumento di adesso.
   readonly color: string;
   readonly width: number;
+  /// Il riempimento della sessione per le forme nuove (Vuoto, Tinta, Pieno; Piano 8 T23).
+  readonly shapeFill: Riempimento;
   /// Le chiavi degli oggetti selezionati in ordine di documento: l'id, o
   /// `@` e il percorso per un oggetto che non ne ha.
   readonly selection: readonly string[];
@@ -450,6 +455,7 @@ export interface DrawEditor {
   /// Standard, uno a piacere, come lo legge `customColor`.
   setColor(color: string): void;
   setWidth(width: number): void;
+  setShapeFill(fill: Riempimento): void;
   /// Riproduce il disegno coi tempi dei campioni (P12); il file non cambia.
   replay(speed: ReplaySpeed): void;
   /// La griglia: se si vede, se aggancia, e il passo.
@@ -594,6 +600,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     get width() {
       return style().width;
     },
+    get shapeFill() {
+      return ctx.shapeFill;
+    },
     get selection() {
       return ctx.selection;
     },
@@ -681,6 +690,11 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     statoStrumento: (id) => ctx.statoStrumento(id),
     setColor: (color) => setColor(color),
     setWidth,
+    setShapeFill(fill) {
+      if (ctx.disposed) return;
+      ctx.shapeFill = fill;
+      ctx.syncShapeFill?.();
+    },
     replay: (speed) => ctx.replay(speed),
     select,
     deleteSelection,

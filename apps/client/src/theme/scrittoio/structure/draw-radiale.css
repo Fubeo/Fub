@@ -1,0 +1,94 @@
+/* Struttura del menu radiale del disegno (Piano 8). */
+
+/* Il menu radiale: uno strato su tutta la finestra, che prende il tocco
+   fuori dalle voci, e attorno al punto chiesto il disco con otto voci in
+   cerchio. L'anello è un punto, il centro: il disco, le voci e il nome
+   sopra stanno attorno a lui, e lui si ingrandisce quando il menu entra. */
+.draw-radial {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  touch-action: none;
+}
+.draw-radial-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.draw-radial-ring::before {
+  content: "";
+  position: absolute;
+  top: -104px;
+  left: -104px;
+  width: 208px;
+  height: 208px;
+  border-radius: 50%;
+}
+.draw-radial-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 0;
+  border-radius: 50%;
+}
+.draw-radial-center {
+  position: absolute;
+  top: -28px;
+  left: -28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+/* La punta che dice la direzione indicata, sul bordo del centro: in alto,
+   e girata di un ottavo di giro per ogni voce dopo. */
+.draw-radial-center[data-pointing]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -6px 0 0 -6px;
+  border: 6px solid transparent;
+  transform: translateY(-36px);
+}
+.draw-radial-center[data-pointing="ne"]::after {
+  transform: rotate(45deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="e"]::after {
+  transform: rotate(90deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="se"]::after {
+  transform: rotate(135deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="s"]::after {
+  transform: rotate(180deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="sw"]::after {
+  transform: rotate(225deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="w"]::after {
+  transform: rotate(270deg) translateY(-36px);
+}
+.draw-radial-center[data-pointing="nw"]::after {
+  transform: rotate(315deg) translateY(-36px);
+}
+
+.draw-radial-caption {
+  position: absolute;
+  top: -112px;
+  left: 0;
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+.draw-radial-caption:empty {
+  display: none;
+}

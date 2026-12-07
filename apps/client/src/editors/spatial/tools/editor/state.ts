@@ -162,6 +162,7 @@ export interface StateContext {
   strokeOpacity: number;
   fillColor: string | null;
   strokeNone: boolean;
+  syncShapeFill?: () => void;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
   /// Dov'è sceso l'ultimo puntatore, in pixel del foglio: un gesto che parte
@@ -331,7 +332,7 @@ export function installState(ctx: EditorContext): void {
   ctx.penId = DEFAULT_PEN;
   ctx.lastInk = null;
   ctx.inkOpacity = { pen: 1, highlighter: 1 };
-  ctx.shapeFill = "tinta";
+  ctx.shapeFill = options.shapeFill ?? "tinta";
   ctx.fillOpacity = 1;
   ctx.strokeOpacity = 1;
   ctx.fillColor = null;

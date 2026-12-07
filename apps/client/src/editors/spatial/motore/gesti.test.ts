@@ -215,7 +215,7 @@ describe("i vettori dei gesti, sul motore finto", () => {
       editor.stage.setCamera({ scale: gesture.zoom, tx: 0, ty: 0 });
       editor.setTool(gesture.tool as "select" | "rect" | "ellipse" | "line" | "arrow" | "text");
       if (gesture.style !== null) {
-        editor.setColor(gesture.style.stroke);
+        if (gesture.style.fill === null) editor.setShapeFill("vuoto"); editor.setColor(gesture.style.stroke);
         editor.setWidth(gesture.style.width);
       }
       if (gesture.layer !== null) chooseLayer(vector.input, gesture.layer);

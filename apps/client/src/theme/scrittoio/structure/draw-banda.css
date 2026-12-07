@@ -1,0 +1,23 @@
+/* Struttura della banda in fondo alla tavola e del navigatore (Piano 8). */
+
+/* Il navigatore, nell'angolo in basso a destra del foglio. */
+.draw-navigator {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 168px;
+  height: 120px;
+  cursor: pointer;
+  touch-action: none;
+}
+.draw-navigator[hidden],
+.draw-editor[data-bare] .draw-navigator {
+  display: none;
+}
+.draw-navigator-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

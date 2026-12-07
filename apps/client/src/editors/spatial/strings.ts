@@ -19,6 +19,18 @@ import { CHROME_EN, CHROME_IT } from "./strings/chrome";
 // Il Disegno completo: le finestre (K6 T6) e la scheda Risorse (K6 T10).
 import { COLONNA_EN, COLONNA_IT, COMPLETO_EN, COMPLETO_IT, RISORSE_EN, RISORSE_IT, TEMI_EN, TEMI_IT } from "./strings/completo";
 import { OPZIONI_CORNICE_EN, OPZIONI_CORNICE_IT } from "./strings/cornice/opzioni";
+import { SPOSTA_EN, SPOSTA_IT } from "./strings/cornice/sposta";
+import { VASSOIO_EN, VASSOIO_IT } from "./strings/cornice/vassoio";
+import { BANDA_EN, BANDA_IT } from "./strings/cornice/banda";
+import { ASTUCCIO_EN, ASTUCCIO_IT } from "./strings/cornice/astuccio";
+import { FOGLI_EN, FOGLI_IT } from "./strings/cornice/fogli";
+import { MENU_EN, MENU_IT } from "./strings/cornice/menu";
+import { BARRETTA_EN, BARRETTA_IT } from "./strings/cornice/barretta";
+import { INVITI_EN, INVITI_IT } from "./strings/cornice/inviti";
+import { BARRA_EN, BARRA_IT } from "./strings/cornice/barra";
+import { COLORE_EN, COLORE_IT } from "./strings/cornice/colore";
+import { RADIALE_EN, RADIALE_IT } from "./strings/cornice/radiale";
+import { CARTA_EN, CARTA_IT } from "./strings/cornice/carta";
 
 /// Il catalogo italiano, che è anche la forma degli altri. Le voci stanno
 /// per area in `strings/`, ciascuna con il suo inglese accanto; qui si
@@ -36,7 +48,19 @@ const IT = {
   ...RISORSE_IT,
   ...TEMI_IT,
   ...COLONNA_IT,
-  ...OPZIONI_CORNICE_IT
+  ...OPZIONI_CORNICE_IT,
+  ...SPOSTA_IT,
+  ...VASSOIO_IT,
+  ...BANDA_IT,
+  ...ASTUCCIO_IT,
+  ...FOGLI_IT,
+  ...MENU_IT,
+  ...BARRETTA_IT,
+  ...INVITI_IT,
+  ...BARRA_IT,
+  ...COLORE_IT,
+  ...RADIALE_IT,
+  ...CARTA_IT,
 } as const;
 
 /// Una chiave del catalogo del disegno.
@@ -56,7 +80,19 @@ const EN: Record<DrawKey, string> = {
   ...RISORSE_EN,
   ...TEMI_EN,
   ...COLONNA_EN,
-  ...OPZIONI_CORNICE_EN
+  ...OPZIONI_CORNICE_EN,
+  ...SPOSTA_EN,
+  ...VASSOIO_EN,
+  ...BANDA_EN,
+  ...ASTUCCIO_EN,
+  ...FOGLI_EN,
+  ...MENU_EN,
+  ...BARRETTA_EN,
+  ...INVITI_EN,
+  ...BARRA_EN,
+  ...COLORE_EN,
+  ...RADIALE_EN,
+  ...CARTA_EN,
 };
 
 /// Il catalogo del disegno: `t` e `plural` come quelli della shell, sulle

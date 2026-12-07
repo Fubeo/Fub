@@ -19,7 +19,7 @@ export const DRAW: PartAnatomy = {
         "draw-export", "draw-export-text", "draw-rail", "draw-group", "draw-button", "kit-bar-button", "draw-zoom-level", "draw-layer-button",
         "draw-layer-state", "draw-swatch-frame", "draw-swatch", "draw-width-bar", "draw-size-glyph", "draw-pen-choice", "draw-pen-name", "draw-pen-gallery", "draw-pen-gallery-heading", "draw-pen-gallery-list", "draw-pen-gallery-item", "draw-pen-gallery-empty", "draw-pen-gallery-save", "draw-pen-preview", "draw-pen-saved-remove", "draw-pen-size", "draw-eraser-mode", "draw-eraser-mode-name", "draw-title",
         "draw-title-input", "draw-surface", "draw-zoom-box", "draw-navigator", "draw-navigator-sheets",
-        "draw-navigator-shapes", "draw-navigator-view", "draw-engine-line", "draw-engine-point", "draw-engine-point-pieno", "draw-engine-handle", "draw-engine-text", "draw-engine-label", "draw-engine-highlight", "draw-engine-swatch", "draw-engine-swatch-scelto", "draw-arrange", "draw-arrange-input", "draw-arrange-suffix", "draw-page",
+        "draw-navigator-shapes", "draw-navigator-view", "draw-engine-line", "draw-engine-point", "draw-engine-point-pieno", "draw-engine-handle", "draw-engine-text", "draw-engine-label", "draw-engine-highlight", "draw-engine-swatch", "draw-engine-swatch-scelto", "draw-page",
         "draw-sheet-name", "draw-grid", "draw-cursor", "draw-objects",
         "draw-objects-header", "draw-objects-title", "draw-objects-count", "draw-objects-empty",
         "draw-objects-filter", "draw-objects-search", "draw-objects-kind", "draw-objects-status", "draw-objects-tree",
@@ -34,15 +34,14 @@ export const DRAW: PartAnatomy = {
         "draw-access-tree", "draw-access-row", "draw-access-warning", "draw-access-moves", "draw-isolation",
         "draw-isolation-crumb", "draw-isolation-sep", "draw-progress", "draw-progress-label", "draw-progress-stop",
         "draw-describe", "draw-describe-label", "draw-describe-input", "draw-describe-action", "draw-suggestion",
-        "draw-suggestion-icon", "draw-suggestion-off", "draw-link-layer", "draw-link-mark", "draw-radial-ring",
-        "draw-radial-item", "draw-radial-center", "draw-radial-caption", "draw-dock",
+        "draw-suggestion-icon", "draw-suggestion-off", "draw-link-layer", "draw-link-mark", "draw-dock",
         "draw-properties", "draw-properties-header", "draw-properties-lead", "draw-properties-title", "draw-properties-subject",
         "draw-properties-section", "draw-properties-toggle", "draw-properties-body", "draw-properties-field",
         "draw-properties-label", "draw-properties-number", "draw-properties-paint", "draw-properties-input",
         "draw-properties-unit", "draw-properties-switch", "draw-properties-note",
         "draw-properties-error", "draw-properties-actions", "draw-properties-bar", "draw-properties-export",
         "draw-properties-menu", "draw-properties-contrast",
-        "draw-resources-swatches", "draw-resources-corpo", "draw-point-place", "draw-point-coord", "draw-contagocce-copia", "kit-number", "kit-number-box",
+        "draw-resources-swatches", "draw-resources-corpo", "draw-contagocce-copia",
         "draw-recolor-list", "draw-recolor-row", "draw-recolor-current", "draw-recolor-chip", "draw-recolor-code", "draw-recolor-arrow",
         "draw-guide-head", "draw-guide-rule-name", "draw-guide-note", "draw-guide-grid", "draw-guide-row", "draw-guide-swatch",
         "draw-guide-field", "draw-guide-rule",
@@ -60,20 +59,8 @@ export const DRAW: PartAnatomy = {
       name: "vector-surface",
       states: [S("rest")],
       hooks: [
-        "vector-notice", "vector-about", "vector-about-desc", "vector-about-objects", "vector-about-links",
+        "vector-about", "vector-about-desc", "vector-about-objects", "vector-about-links",
         "vector-about-links-title", "vector-about-link", "live-bar", "live-state", "live-follow",
-      ],
-    },
-    {
-      // Il cassetto «Tutti gli strumenti» (K6 T8): un popover del kit con la
-      // ricerca, i gruppi e le caselle degli strumenti.
-      name: "draw-drawer",
-      states: SELECTABLE,
-      hooks: [
-        "kit-popover", "draw-drawer-popover", "draw-drawer", "draw-drawer-head", "draw-drawer-title", "draw-drawer-note",
-        "draw-drawer-field", "draw-drawer-groups", "draw-drawer-group", "draw-drawer-heading", "draw-drawer-grid",
-        "draw-drawer-tool", "draw-drawer-icon", "draw-drawer-name", "draw-drawer-keys", "draw-drawer-empty",
-        "draw-drawer-edit",
       ],
     },
     {
@@ -82,15 +69,6 @@ export const DRAW: PartAnatomy = {
       name: "draw-rulers",
       states: SELECTABLE,
       hooks: ["draw-ruler-x", "draw-ruler-y", "draw-ruler-tick", "draw-ruler-label"],
-    },
-    {
-      // Il menu dello zoom della banda (K6 T11): un popover del kit con le sue voci
-      // e il campo della percentuale. Il popover è `kit-popover`, già nel cassetto.
-      name: "draw-zoom-menu",
-      states: SELECTABLE,
-      hooks: [
-        "draw-zoom-popover", "draw-zoom-body", "draw-zoom-menu", "draw-zoom-item", "draw-zoom-separator", "draw-zoom-field",
-      ],
     },
     {
       name: "pdf-surface",
@@ -109,11 +87,6 @@ export const DRAW: PartAnatomy = {
       name: "transform-section",
       states: [S("rest"), S("focused")],
       hooks: ["draw-transform-grid"],
-    },
-    {
-      name: "color-section",
-      states: [S("rest"), S("focused"), S("disabled")],
-      hooks: ["draw-color", "draw-color-wells", "draw-color-label", "draw-color-active", "draw-color-actions", "kit-color-well", "kit-color-well-button", "kit-color-well-name", "kit-button"],
     },
     {
       // Design › Sfumatura (K6 T15, giro 5): il lato e il tipo, l'angolo, la striscia dei colori, i punti

@@ -123,9 +123,9 @@ export interface CompletoColonna {
 type Layout = readonly (readonly (readonly ToolId[])[])[];
 
 const VECTOR: Layout = [
-  [["select"], ["hand", "zoom"]],
+  [["select"], ["hand", "zoom"], ["eyedropper"]],
   [["pen", "highlighter"], ["eraser"]],
-  [["rect", "ellipse", "line", "arrow"], ["text"]],
+  [["rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow"], ["text"]],
 ];
 
 const PDF: Layout = [

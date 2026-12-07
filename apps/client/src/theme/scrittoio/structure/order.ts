@@ -23,6 +23,18 @@ export const ORDER = [
   "canvas-cards",
   "base-window",
   "draw",
+  "draw-vassoio",
+  "draw-banda",
+  "draw-astuccio",
+  "draw-opzioni",
+  "draw-fogli",
+  "draw-menu",
+  "draw-griglia",
+  "draw-barretta",
+  "draw-inviti",
+  "draw-barra",
+  "draw-colore",
+  "draw-radiale",
   "draw-panels",
 ] as const;
 

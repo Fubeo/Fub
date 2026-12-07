@@ -1,0 +1,26 @@
+/* La barretta contestuale sopra la scelta nel disegno (Piano 8). */
+
+/* La barra della selezione galleggia sul disegno: una pillola col fondo
+   della barra in cima, un filo e un'ombra che la staccano da ciò che
+   copre. */
+.draw-arrange {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
+/* Il campo dell'opacità nella barra della selezione: un numero stretto, di
+   cui si vedono tutte le cifre, e il «%» accanto, in grigio. */
+.draw-arrange-input {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.draw-arrange-suffix {
+  padding-inline: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

@@ -75,7 +75,7 @@ describe("da tastiera", () => {
     key("ArrowDown", { shiftKey: true });
     expect(banco.host.querySelector(".draw-preview rect")).not.toBeNull();
     key(" ");
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="210" y="150" width="100" height="50" fill="none" stroke="#000000" stroke-width="4"\/>/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="210" y="150" width="100" height="50" fill="#000000" fill-opacity="0\.14" stroke="#000000" stroke-width="4"\/>/);
     expect(spoken()).toBe("Rettangolo aggiunto. Il disegno ha 2 oggetti.");
     expect(banco.host.querySelector(".draw-cursor")!.hasAttribute("data-pressed")).toBe(false);
     expect(banco.changes).toHaveLength(1);

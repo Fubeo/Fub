@@ -159,6 +159,7 @@ function prepare(editor: DrawEditor, vector: Vector): void {
   editor.stage.setCamera({ scale: gesture.zoom, tx: 0, ty: 0 });
   editor.setTool(gesture.tool as ToolId);
   if (gesture.style !== null) {
+    if (gesture.style.fill === null) editor.setShapeFill("vuoto");
     editor.setColor(gesture.style.stroke);
     editor.setWidth(gesture.style.width);
   }

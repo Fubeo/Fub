@@ -1,0 +1,72 @@
+/* Struttura del foglio e della barretta sopra la scelta (Piano 8). */
+
+/* Il foglio e la sua barra: la barra della selezione galleggia in cima al
+   foglio, al centro, così quando compare il foglio non si sposta. Va a capo
+   invece di uscire da un foglio stretto. */
+.draw-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.draw-arrange {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  transform: translateX(-50%);
+}
+/* Coi righelli, la barra sta al centro di ciò che si vede, sotto il
+   righello in alto, e i campi di testo e i segni dei collegamenti non
+   escono sopra i righelli. Un righello è largo 24 px, `RULER_PX` di
+   `tools/rulers.ts`. */
+.draw-stage[data-rulers] > .draw-arrange {
+  top: 32px;
+  left: calc(50% + 12px);
+  max-width: calc(100% - 40px);
+}
+/* Accanto alla selezione, la barra parte dall'angolo del foglio e l'editor
+   la sposta dove va (`tools/bar.ts`). Durante un gesto o uno zoom non si
+   vede, ma tiene il suo posto e le sue misure. */
+.draw-stage > .draw-arrange[data-beside],
+.draw-stage[data-rulers] > .draw-arrange[data-beside] {
+  top: 0;
+  left: 0;
+}
+.draw-arrange[data-gesture] {
+  visibility: hidden;
+}
+/* Oltre la sesta, le azioni della barra stanno nel suo «…» (B7). */
+.draw-arrange > [data-more] {
+  display: none;
+}
+/* Il campo dell'opacità della barra: il numero, largo quattro cifre e un
+   poco di più per «Misto», e il «%» accanto, alti come i pulsanti. */
+.draw-arrange-field {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+}
+.draw-arrange-field[hidden] {
+  display: none;
+}
+.draw-arrange-input {
+  box-sizing: border-box;
+  width: 7ch;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.draw-arrange-suffix {
+  flex: none;
+  pointer-events: none;
+}

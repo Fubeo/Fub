@@ -22,14 +22,15 @@ import {
 import * as registry from "./registry";
 
 describe("il registro degli strumenti", () => {
-  it("dà al disegno, nel Completo come nel Semplice, gli strumenti nell'ordine della barra", () => {
-    const ids = [
+  it("dà al disegno nel Completo gli strumenti di base e nel Semplice anche rettangolo arrotondato, poligono, stella e contagocce", () => {
+    const fullIds = ["select", "hand", "zoom", "pen", "highlighter", "eraser", "rect", "ellipse", "line", "arrow", "text"];
+    const simpleIds = [
       "select", "hand", "zoom", "pen", "highlighter", "eraser",
       "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
     ];
-    expect(toolsFor("full").map((tool) => tool.id)).toEqual(ids);
-    expect(toolsFor("simple").map((tool) => tool.id)).toEqual(ids);
-    expect(toolsFor().map((tool) => tool.id), "il Completo è quello di serie").toEqual(ids);
+    expect(toolsFor("full").map((tool) => tool.id)).toEqual(fullIds);
+    expect(toolsFor("simple").map((tool) => tool.id)).toEqual(simpleIds);
+    expect(toolsFor().map((tool) => tool.id), "il Completo è quello di serie").toEqual(fullIds);
     expect(DEFAULT_TOOL).toBe("pen");
     expect(toolSpec("highlighter").shortcut).toBe("Shift-p");
     // La «T» è del Testo, la «I» è del Contagocce (Piano 8 T4).
@@ -38,8 +39,8 @@ describe("il registro degli strumenti", () => {
     // Le tre forme nuove nel Semplice si scelgono dalla famiglia senza scorciatoia propria.
     for (const id of ["roundedRect", "polygon", "star"] as const) expect(toolSpec(id).shortcut).toBe("");
     // Le lettere degli strumenti che se ne sono andati non sono di nessuno
-    // (ADR 0231).
-    for (const key of ["q", "f", "g", "x", "y", "a", "n", "b", "m", "c", "w"]) expect(toolForKey(toolsFor("full"), key), key).toBeNull();
+    // (ADR 0231). Nel Completo `i` è del motore (`motore:eyedropper`).
+    for (const key of ["q", "f", "i", "g", "x", "y", "a", "n", "b", "m", "c", "w"]) expect(toolForKey(toolsFor("full"), key), key).toBeNull();
   });
 
   it("dà alle annotazioni di un PDF penna, evidenziatore e gomma nel Semplice, e note, forme e copertura nel Completo", () => {
@@ -90,7 +91,9 @@ describe("il registro degli strumenti", () => {
     expect(WORKSPACES).toEqual(["full", "simple"]);
     for (const each of WORKSPACES) expect(isWorkspace(each)).toBe(true);
     for (const other of ["Full", "", "essential", 1, null]) expect(isWorkspace(other)).toBe(false);
-    expect(featuresFor("full").size, "Completo non nasconde niente").toBe(FEATURES.length);
+    expect(featuresFor("full").size, "Completo offre tutto tranne gli strumenti solo Semplice").toBe(
+      FEATURES.filter((f) => !f.simpleOnly).length,
+    );
     expect([...featuresFor("simple")]).toEqual([
       "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
       "colors", "gestures", "images", "properties", "export",
