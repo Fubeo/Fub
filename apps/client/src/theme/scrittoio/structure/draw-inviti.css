@@ -32,3 +32,36 @@
 .draw-suggestion-close {
   flex: none;
 }
+
+/* L'invito sul foglio vuoto (Piano 8 T14) e la pastiglia/suggerimento spostamento (T5). */
+.draw-foglio-vuoto {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-pill {
+  position: absolute;
+  z-index: 5;
+  translate: 14px -150%;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-hint {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 12px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -11,12 +11,12 @@ export const DRAW: PartAnatomy = {
       // Il foglio è il disegno, con la sua carta; la griglia, le guide, i
       // righelli, il cursore e i segni dei collegamenti sono di Fub.
       layers: {
-        "draw-surface": "contenuto", "draw-page": "contenuto", "draw-grid": "segno",
+        "draw-surface": "contenuto", "draw-page": "contenuto", "draw-preview": "contenuto", "spatial-painter": "contenuto", "draw-grid": "segno",
         "draw-cursor": "segno", "draw-link-layer": "segno", "draw-link-mark": "segno", "draw-zoom-box": "segno",
         "draw-navigator": "segno",
       },
       hooks: [
-        "draw-export", "draw-export-text", "draw-rail", "draw-group", "draw-button", "kit-bar-button", "draw-zoom-level", "draw-layer-button",
+        "draw-export", "draw-export-text", "draw-editor", "draw-preview", "spatial-painter", "draw-rail", "draw-group", "draw-button", "kit-bar-button", "draw-zoom-level", "draw-layer-button",
         "draw-layer-state", "draw-swatch-frame", "draw-swatch", "draw-width-bar", "draw-size-glyph", "draw-pen-choice", "draw-pen-name", "draw-pen-gallery", "draw-pen-gallery-heading", "draw-pen-gallery-list", "draw-pen-gallery-item", "draw-pen-gallery-empty", "draw-pen-gallery-save", "draw-pen-preview", "draw-pen-saved-remove", "draw-pen-size", "draw-eraser-mode", "draw-eraser-mode-name", "draw-title",
         "draw-title-input", "draw-surface", "draw-zoom-box", "draw-navigator", "draw-navigator-sheets",
         "draw-navigator-shapes", "draw-navigator-view", "draw-engine-line", "draw-engine-point", "draw-engine-point-pieno", "draw-engine-handle", "draw-engine-text", "draw-engine-label", "draw-engine-highlight", "draw-engine-swatch", "draw-engine-swatch-scelto", "draw-page",

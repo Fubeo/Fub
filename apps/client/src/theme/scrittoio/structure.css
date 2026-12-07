@@ -6170,6 +6170,12 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   overflow: visible;
   pointer-events: none;
 }
+/* La carta scura (Piano 8 T19, `svg.css` 11): `invert()` e `hue-rotate()` non
+   passano dal sanificatore della pelle, quindi stanno qui nella struttura. */
+.draw-editor[data-carta="notte"] .draw-preview,
+.draw-editor[data-carta="notte"] .spatial-painter {
+  filter: invert(1) hue-rotate(180deg);
+}
 /* La griglia copre il foglio, sopra la carta e sotto il disegno. Le righe
    cadono a metà dei pixel e restano nitide, anche nei colori forzati: sono
    grigie e trasparenti, e si leggono sulla carta bianca come sul tavolo. */
@@ -6504,7 +6510,10 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   height: 100%;
   min-width: 0;
   min-height: 0;
-  container-type: inline-size;
+  container: pdvw / inline-size;
+  --draw-paper: #ffffff;
+  --draw-ink: #1d1d1b;
+  --draw-paper-edge: var(--border);
 }
 /* La barra in alto (B4) è una barra in una fila del kit (`kit-bar`, che dà
    la fila, i foglietti e i pulsanti): menu, Annulla e Ripeti, la riga delle
@@ -6895,6 +6904,39 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 .draw-suggestion-close {
   flex: none;
+}
+
+/* L'invito sul foglio vuoto (Piano 8 T14) e la pastiglia/suggerimento spostamento (T5). */
+.draw-foglio-vuoto {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-pill {
+  position: absolute;
+  z-index: 5;
+  translate: 14px -150%;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.draw-move-hint {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 12px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 /* ── structure/draw-barra.css ───────────────────────────────────────────── */

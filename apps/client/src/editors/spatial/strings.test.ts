@@ -16,6 +16,18 @@ import { PROPERTIES_IT } from "./strings/properties";
 import { SELECTION_IT } from "./strings/selection";
 import { TOOLS_IT } from "./strings/tools";
 import { OPZIONI_CORNICE_IT } from "./strings/cornice/opzioni";
+import { SPOSTA_IT } from "./strings/cornice/sposta";
+import { VASSOIO_IT } from "./strings/cornice/vassoio";
+import { BANDA_IT } from "./strings/cornice/banda";
+import { ASTUCCIO_IT } from "./strings/cornice/astuccio";
+import { FOGLI_IT } from "./strings/cornice/fogli";
+import { MENU_IT } from "./strings/cornice/menu";
+import { BARRETTA_IT } from "./strings/cornice/barretta";
+import { INVITI_IT } from "./strings/cornice/inviti";
+import { BARRA_IT } from "./strings/cornice/barra";
+import { COLORE_IT } from "./strings/cornice/colore";
+import { RADIALE_IT } from "./strings/cornice/radiale";
+import { CARTA_IT } from "./strings/cornice/carta";
 
 const IT = drawStrings.catalogFor("it");
 const EN = drawStrings.catalogFor("en");
@@ -59,7 +71,10 @@ describe("il catalogo del disegno", () => {
   it("non ripete una chiave in due aree di `strings/`", () => {
     // Nel letterale unico il compilatore rifiutava una chiave doppia; con le
     // aree ricomposte per spread l'ultima vincerebbe in silenzio.
-    const areas = [TOOLS_IT, DESCRIBE_IT, PROPERTIES_IT, EXPORT_IT, ARRANGE_IT, LAYERS_IT, SELECTION_IT, CHROME_IT, COMPLETO_IT, RISORSE_IT, TEMI_IT, COLONNA_IT, OPZIONI_CORNICE_IT];
+    const areas = [
+      TOOLS_IT, DESCRIBE_IT, PROPERTIES_IT, EXPORT_IT, ARRANGE_IT, LAYERS_IT, SELECTION_IT, CHROME_IT, COMPLETO_IT, RISORSE_IT, TEMI_IT, COLONNA_IT,
+      OPZIONI_CORNICE_IT, SPOSTA_IT, VASSOIO_IT, BANDA_IT, ASTUCCIO_IT, FOGLI_IT, MENU_IT, BARRETTA_IT, INVITI_IT, BARRA_IT, COLORE_IT, RADIALE_IT, CARTA_IT,
+    ];
     const count = areas.reduce((sum, area) => sum + Object.keys(area).length, 0);
     expect(count).toBe(Object.keys(IT).length);
   });

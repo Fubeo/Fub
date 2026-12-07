@@ -1,1 +1,53 @@
-/* Il foglio vuoto, la pastiglia e il suggerimento dello spostamento (Piano 8). */
+/* Il foglio vuoto, la pastiglia e il suggerimento dello spostamento (Piano 8 T5, T14). */
+
+.draw-foglio-vuoto {
+  color: var(--muted);
+  font: 13.5px / 1.4 var(--font-ui);
+}
+.draw-foglio-vuoto b {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.draw-foglio-vuoto kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 11.5px var(--font-mono);
+}
+
+.draw-move-pill {
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--draw-smart-guide, var(--accent));
+  color: #ffffff;
+  font: 600 11.5px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-move-hint {
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font: 500 12.5px / 1.2 var(--font-ui);
+}
+.draw-move-hint kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 600 11px / 1 var(--font-mono);
+}
+.draw-move-hint span {
+  color: var(--muted);
+}
+
+@container pdvw (max-width: 470px) {
+  .draw-foglio-vuoto {
+    white-space: normal;
+    max-width: calc(100% - 24px);
+  }
+}

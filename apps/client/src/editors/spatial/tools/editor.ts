@@ -117,6 +117,7 @@ import { IDENTITY, type Matrix } from "../scene/matrix";
 import type { SceneOverlay } from "../painter/overlay";
 import type { Camera } from "../../../spatial/camera";
 import type { View } from "../view";
+import type { PaperSource } from "./editor/carta";
 import type { Riempimento } from "./editor/types";
 import type { DrawKey } from "../strings";
 import type { Page } from "../painter/paint";
@@ -380,6 +381,8 @@ export interface DrawEditorOptions {
   readonly compact?: boolean;
   /// Riempimento iniziale della sessione per le forme nuove (Piano 8 T23; default `"tinta"`).
   readonly shapeFill?: Riempimento;
+  /// Fonte del tono carta giorno/notte (presa dal PDF quando disponibile; Piano 8 T19).
+  readonly paperSource?: PaperSource | null;
 }
 
 /// Ciò che la finestra «Esporta» chiede al disegno.

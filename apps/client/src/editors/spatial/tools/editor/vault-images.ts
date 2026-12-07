@@ -388,7 +388,7 @@ export function installVaultImages(ctx: EditorContext): void {
       } else if (key === "a" && !event.shiftKey) {
         select(currentIndex().units.map((unit) => unit.key));
         announceSelection();
-      } else if (key === "d" && !event.shiftKey && arranges("arrange")) {
+      } else if (key === "d" && !event.shiftKey && (arranges("arrange") || (ctx.workspace === "simple" && folio === undefined && ctx.selection.length > 0 && editable()))) {
         duplicateSelection();
       } else if (key === "g" && has("arrange") && editable()) {
         if (event.shiftKey) ungroupSelection();

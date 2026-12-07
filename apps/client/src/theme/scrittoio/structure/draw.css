@@ -212,6 +212,12 @@
   overflow: visible;
   pointer-events: none;
 }
+/* La carta scura (Piano 8 T19, `svg.css` 11): `invert()` e `hue-rotate()` non
+   passano dal sanificatore della pelle, quindi stanno qui nella struttura. */
+.draw-editor[data-carta="notte"] .draw-preview,
+.draw-editor[data-carta="notte"] .spatial-painter {
+  filter: invert(1) hue-rotate(180deg);
+}
 /* La griglia copre il foglio, sopra la carta e sotto il disegno. Le righe
    cadono a metà dei pixel e restano nitide, anche nei colori forzati: sono
    grigie e trasparenti, e si leggono sulla carta bianca come sul tavolo. */

@@ -191,8 +191,40 @@ export function installArranging(ctx: EditorContext): void {
   /// originali; la selezione passa alle copie, così un secondo Ctrl+D
   /// prosegue la fila.
   function duplicateSelection(): void {
-    const units = arranging("arrange");
-    if (units === null) return;
+    const simpleVector = ctx.workspace === "simple" && ctx.folio === undefined;
+    if (!simpleVector && !has("arrange")) return;
+    if (!editable()) return;
+    const units = selectedUnits();
+    if (units.length === 0) {
+      announce(t("draw.selected.none"));
+      return;
+    }
+    cancelGesture();
+    // Nel Semplice Ctrl+D ripete l'ultima mossa (copia o spostamento; Piano 8 T5).
+    if (simpleVector) {
+      const last = ctx.lastSimpleMove.get();
+      if (last !== null) {
+        ctx.keepLastSimpleMove = true;
+        try {
+          if (last.copia) {
+            const copied = withLabels(units);
+            const arranged = duplicateOps(ctx.engine.model!, copied, last.dx, last.dy, newIds());
+            if (arranged === null) {
+              announce(t("draw.duplicate.foreign"));
+              return;
+            }
+            const label = units.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.other";
+            if (arrange(label, arranged, translated(boundsOf(copied), last.dx, last.dy)) === null) return;
+            announce(`${plural(units.length, "draw.cornice.move.copied.one", "draw.cornice.move.copied.other", { count: units.length })} ${objects()}`);
+          } else {
+            ctx.moveSelection(units, last.dx, last.dy);
+          }
+        } finally {
+          ctx.keepLastSimpleMove = false;
+        }
+        return;
+      }
+    }
     // Con l'aggancio le copie si scostano di passi interi della griglia, e
     // ciò che ci stava sopra ci resta.
     const distance = COPY_STEP_PX / ctx.camera.scale;

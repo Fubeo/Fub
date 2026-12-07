@@ -1,5 +1,27 @@
-// Stringhe della cornice del disegno: inviti (Piano 8).
+// Stringhe della cornice del disegno: inviti del foglio vuoto (Piano 8 T14).
 
-export const INVITI_IT = {} as const;
+export const INVITI_IT = {
+  "draw.cornice.empty.title": "Il foglio è vuoto",
+  "draw.cornice.empty.pick": "Prendi uno strumento {side}",
+  "draw.cornice.empty.side.basso": "qui sotto",
+  "draw.cornice.empty.side.sinistra": "qui a sinistra",
+  "draw.cornice.empty.side.destra": "qui a destra",
+  "draw.cornice.empty.letter.prefix": " (o la sua lettera: ",
+  "draw.cornice.empty.letter.suffix": ")",
+  "draw.cornice.empty.search.lead": "Non lo trovi? ",
+  "draw.cornice.empty.search.tail": " e scrivi che cosa vuoi fare",
+  "draw.cornice.empty.search.full": "Non lo trovi? Cerca, in fondo agli strumenti, e scrivi che cosa vuoi fare",
+} as const;
 
-export const INVITI_EN: Record<keyof typeof INVITI_IT, string> = {};
+export const INVITI_EN: Record<keyof typeof INVITI_IT, string> = {
+  "draw.cornice.empty.title": "The canvas is empty",
+  "draw.cornice.empty.pick": "Pick a tool {side}",
+  "draw.cornice.empty.side.basso": "below",
+  "draw.cornice.empty.side.sinistra": "on the left",
+  "draw.cornice.empty.side.destra": "on the right",
+  "draw.cornice.empty.letter.prefix": " (or its key: ",
+  "draw.cornice.empty.letter.suffix": ")",
+  "draw.cornice.empty.search.lead": "Can't find it? ",
+  "draw.cornice.empty.search.tail": " and type what you want to do",
+  "draw.cornice.empty.search.full": "Can't find it? Search at the end of the tools and type what you want to do",
+};

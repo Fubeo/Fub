@@ -96,17 +96,42 @@ export interface SceneOverlay {
   dispose(): void;
 }
 
+/// I segni della cornice per la sovrapposizione (Piano 8 T7, `svg.css` / `svg-modi.css`).
+export const OVERLAY_STYLE = {
+  boxWidth: 1.5,
+  lassoWidth: 1,
+  lassoDash: [3, 3] as readonly [number, number],
+  gripSize: 9,
+  gripRadius: 2,
+  gripWidth: 1.5,
+  rotorRadius: 5,
+  rotorStemWidth: 1,
+  rotorWidth: 1.5,
+  anchorSize: 7,
+  anchorRadius: 1.5,
+  anchorWidth: 1.5,
+  controlRadius: 3,
+  controlWidth: 1,
+  guideWidth: 1,
+  guideDash: [4, 3] as readonly [number, number],
+  outlineWidth: 1.5,
+  labelFontSize: 11.5,
+  labelPadX: 7,
+  labelPadY: 3,
+  labelRadius: 6,
+} as const;
+
 /// Il lato di una maniglia, in pixel CSS.
-const GRIP = 8;
+const GRIP = OVERLAY_STYLE.gripSize;
 
 /// Il diametro della maniglia che ruota, in pixel CSS.
-const ROTOR = 10;
+const ROTOR = OVERLAY_STYLE.rotorRadius * 2;
 
 /// Il lato del quadratino di un punto di ancoraggio, e il diametro della fine
 /// di una maniglia, in pixel CSS: più piccoli delle maniglie della cornice,
 /// perché un tracciato ne ha tanti.
-const ANCHOR = 6;
-const CONTROL = 5;
+const ANCHOR = OVERLAY_STYLE.anchorSize;
+const CONTROL = OVERLAY_STYLE.controlRadius * 2;
 
 /// Quanto una maniglia sporge dal suo punto, in pixel CSS: la metà della più
 /// grande, quella che ruota.
@@ -114,13 +139,14 @@ export const HANDLE_REACH_PX = Math.max(GRIP, ROTOR) / 2;
 
 /// La scritta: il corpo, il margine attorno, e la distanza dal punto, in
 /// pixel CSS.
-const LABEL_SIZE = 12;
-const LABEL_PAD = 4;
+const LABEL_SIZE = OVERLAY_STYLE.labelFontSize;
+const LABEL_PAD_X = OVERLAY_STYLE.labelPadX;
+const LABEL_PAD_Y = OVERLAY_STYLE.labelPadY;
 const LABEL_GAP = 12;
 
 /// Quanto spazio prende sotto il suo punto una scritta di una riga, in
 /// pixel CSS: la barra della selezione ci si mette sotto.
-export const LABEL_ROOM_PX = LABEL_GAP + LABEL_SIZE + 2 * LABEL_PAD;
+export const LABEL_ROOM_PX = LABEL_GAP + Math.ceil(LABEL_SIZE) + 2 * LABEL_PAD_Y;
 
 /// La punta: quanto sporgono le stanghette del mirino, e la misura più
 /// piccola del contorno sullo schermo, in pixel CSS.
@@ -171,58 +197,62 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     return true;
   };
 
-  const accent = (): string => {
-    if (typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches) return "Highlight";
-    const value = getComputedStyle(canvas).getPropertyValue("--accent").trim();
-    return value === "" ? "Highlight" : value;
+  const forcedColors = (): boolean => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
+
+  const role = (name: string, fallback: string): string => {
+    const value = getComputedStyle(canvas).getPropertyValue(name).trim();
+    return value === "" ? fallback : value;
   };
 
+  const accent = (): string => (forcedColors() ? "Highlight" : role("--accent", "Highlight"));
+
   const paper = (): string => {
-    if (typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches) return "Canvas";
-    const value = getComputedStyle(canvas).getPropertyValue("--bg").trim();
-    return value === "" ? "Canvas" : value;
+    if (forcedColors()) return "Canvas";
+    const sheet = getComputedStyle(canvas).getPropertyValue("--sheet").trim();
+    return sheet !== "" ? sheet : role("--bg", "Canvas");
   };
+
+  const selectionWash = (): string => (forcedColors() ? "transparent" : role("--sel", "rgb(37 99 235 / 0.1)"));
+
+  const smartGuide = (): string => (forcedColors() ? "Highlight" : role("--draw-smart-guide", accent()));
+
+  const labelBg = (): string => (forcedColors() ? "Highlight" : role("--text", accent()));
+
+  const labelFg = (): string => (forcedColors() ? "HighlightText" : paper());
 
   /// Il righello sta sulla carta, che è bianca in tutti e due i temi
   /// (DEC-13): è un righello chiaro anche col tema scuro.
-  const rulerPaper = (): string => (typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches ? "Canvas" : "#ffffff");
-
-  /// Il testo sopra il colore della linea.
-  const onAccent = (): string => {
-    if (typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches) return "HighlightText";
-    const value = getComputedStyle(canvas).getPropertyValue("--accent-contrast").trim();
-    return value === "" ? "HighlightText" : value;
-  };
+  const rulerPaper = (): string => (forcedColors() ? "Canvas" : "#ffffff");
 
   /// Quanto è larga e alta la scritta `text`, col suo margine; prepara il
-  /// carattere, quello dell'interfaccia, che lo strato non eredita.
+  /// carattere monospazio della cornice (`--font-mono`, `svg-modi.css` 70).
   const labelSize = (ctx: CanvasRenderingContext2D, text: string): [number, number] => {
-    const family = getComputedStyle(host).fontFamily;
-    ctx.font = `${LABEL_SIZE}px ${family === "" ? "sans-serif" : family}`;
+    const mono = getComputedStyle(canvas).getPropertyValue("--font-mono").trim();
+    const family = mono !== "" ? mono : getComputedStyle(host).fontFamily || "monospace";
+    ctx.font = `500 ${LABEL_SIZE}px ${family}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    return [Math.ceil(ctx.measureText(text).width) + 2 * LABEL_PAD, LABEL_SIZE + 2 * LABEL_PAD];
+    return [Math.ceil(ctx.measureText(text).width) + 2 * LABEL_PAD_X, Math.ceil(LABEL_SIZE * 1.35) + 2 * LABEL_PAD_Y];
   };
 
   /// La scritta `text`, larga `w` e alta `h` come dice `labelSize`, da
-  /// `left`, `top` sullo schermo, dentro la vista anche vicino a un bordo,
-  /// sul colore della linea.
-  const paintLabel = (ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, text: string, line: string): void => {
+  /// `left`, `top` sullo schermo, dentro la vista anche vicino a un bordo.
+  const paintLabel = (ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, text: string): void => {
     const x = Math.max(0, Math.min(Math.round(left), width - w));
     const y = Math.max(0, Math.min(Math.round(top), height - h));
-    ctx.fillStyle = line;
+    ctx.fillStyle = labelBg();
     ctx.beginPath();
-    if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, 3);
+    if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, OVERLAY_STYLE.labelRadius);
     else ctx.rect(x, y, w, h);
     ctx.fill();
-    ctx.fillStyle = onAccent();
+    ctx.fillStyle = labelFg();
     ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
   };
 
   /// Una scritta sotto `x`, `y` sullo schermo, o centrata lì.
-  const drawLabel = (ctx: CanvasRenderingContext2D, x: number, y: number, text: string, line: string, place: "below" | "center"): void => {
+  const drawLabel = (ctx: CanvasRenderingContext2D, x: number, y: number, text: string, place: "below" | "center"): void => {
     const [w, h] = labelSize(ctx, text);
-    paintLabel(ctx, x - w / 2, place === "below" ? y + LABEL_GAP : y - h / 2, w, h, text, line);
+    paintLabel(ctx, x - w / 2, place === "below" ? y + LABEL_GAP : y - h / 2, w, h, text);
   };
 
   /// Un punto della scena sullo schermo, in pixel CSS.
@@ -279,14 +309,18 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
       ctx.lineTo(...screen(handle.to[0], handle.to[1]));
       ctx.stroke();
     }
+    const guideColor = smartGuide();
+    const selFill = selectionWash();
     ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = OVERLAY_STYLE.boxWidth;
     for (const handle of handles) {
       if (handle.kind === "box") {
         const [a, b, c, d, e, f] = handle.matrix;
         const corner = (x: number, y: number): Point => screen(a * x + c * y + e, b * x + d * y + f);
         const { x, y, width: w, height: h } = handle;
         const corners = [corner(x, y), corner(x + w, y), corner(x + w, y + h), corner(x, y + h)];
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.boxWidth;
         ctx.setLineDash([]);
         ctx.beginPath();
         corners.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
@@ -294,7 +328,9 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
         ctx.stroke();
       } else if (handle.kind === "lasso") {
         if (handle.points.length < 2) continue;
-        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.lassoWidth;
+        ctx.setLineDash([...OVERLAY_STYLE.lassoDash]);
         ctx.beginPath();
         handle.points.forEach(([x, y], i) => {
           const [px, py] = screen(x, y);
@@ -302,14 +338,22 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
           else ctx.lineTo(px, py);
         });
         ctx.closePath();
+        if (selFill !== "transparent") {
+          ctx.fillStyle = selFill;
+          ctx.fill();
+        }
         ctx.stroke();
       } else if (handle.kind === "rotor") {
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.rotorStemWidth;
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(...screen(handle.stem[0], handle.stem[1]));
         ctx.lineTo(...screen(handle.x, handle.y));
         ctx.stroke();
       } else if (handle.kind === "outline") {
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.outlineWidth;
         ctx.setLineDash([]);
         ctx.beginPath();
         for (const part of handle.parts) {
@@ -321,7 +365,9 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
         }
         ctx.stroke();
       } else if (handle.kind === "guide") {
-        ctx.setLineDash(handle.dashed ? [4, 3] : []);
+        ctx.strokeStyle = handle.dashed ? line : guideColor;
+        ctx.lineWidth = OVERLAY_STYLE.guideWidth;
+        ctx.setLineDash(handle.dashed ? [...OVERLAY_STYLE.guideDash] : []);
         ctx.beginPath();
         ctx.moveTo(...crisp(handle.from));
         ctx.lineTo(...crisp(handle.to));
@@ -331,16 +377,23 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     ctx.setLineDash([]);
     const fill = paper();
     ctx.fillStyle = fill;
+    ctx.strokeStyle = line;
     for (const handle of handles) {
       if (handle.kind === "grip") {
         const [px, py] = screen(handle.x, handle.y);
-        // Sul mezzo pixel, perché il bordo di un pixel resti netto.
         const x = Math.round(px - GRIP / 2) + 0.5;
         const y = Math.round(py - GRIP / 2) + 0.5;
-        ctx.fillRect(x, y, GRIP, GRIP);
-        ctx.strokeRect(x, y, GRIP, GRIP);
+        ctx.fillStyle = fill;
+        ctx.lineWidth = OVERLAY_STYLE.gripWidth;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, GRIP, GRIP, OVERLAY_STYLE.gripRadius);
+        else ctx.rect(x, y, GRIP, GRIP);
+        ctx.fill();
+        ctx.stroke();
       } else if (handle.kind === "rotor") {
         const [px, py] = screen(handle.x, handle.y);
+        ctx.fillStyle = fill;
+        ctx.lineWidth = OVERLAY_STYLE.rotorWidth;
         ctx.beginPath();
         ctx.arc(px, py, ROTOR / 2, 0, 2 * Math.PI);
         ctx.fill();
@@ -351,23 +404,31 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
       if (handle.kind === "control") {
         const [px, py] = screen(handle.x, handle.y);
         ctx.fillStyle = line;
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = OVERLAY_STYLE.controlWidth;
         ctx.beginPath();
         ctx.arc(px, py, CONTROL / 2, 0, 2 * Math.PI);
         ctx.fill();
+        ctx.stroke();
       } else if (handle.kind === "anchor") {
         const [px, py] = screen(handle.x, handle.y);
         const x = Math.round(px - ANCHOR / 2) + 0.5;
         const y = Math.round(py - ANCHOR / 2) + 0.5;
         ctx.fillStyle = handle.filled ? line : fill;
-        ctx.fillRect(x, y, ANCHOR, ANCHOR);
-        ctx.strokeRect(x, y, ANCHOR, ANCHOR);
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.anchorWidth;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, ANCHOR, ANCHOR, OVERLAY_STYLE.anchorRadius);
+        else ctx.rect(x, y, ANCHOR, ANCHOR);
+        ctx.fill();
+        ctx.stroke();
       }
     }
     ctx.fillStyle = fill;
     for (const handle of handles) {
       if (handle.kind !== "label") continue;
       const [px, py] = screen(handle.x, handle.y);
-      drawLabel(ctx, px, py, handle.text, line, "below");
+      drawLabel(ctx, px, py, handle.text, "below");
     }
     // La punta sopra ogni altra cosa.
     for (const handle of handles) if (handle.kind === "nib") drawNib(ctx, handle, line, fill);
@@ -407,7 +468,7 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     }
     ctx.stroke();
     ctx.restore();
-    drawLabel(ctx, cx, cy, ruler.text, line, "center");
+    drawLabel(ctx, cx, cy, ruler.text, "center");
   };
 
   /// La punta: il contorno su un filo di carta più largo, perché si veda

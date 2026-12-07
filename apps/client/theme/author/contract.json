@@ -178,6 +178,8 @@
     "segmented--wide",
     "segmented-option",
     "shell-tooltip",
+    "shell-tooltip--lungo",
+    "shell-tooltip-lunga",
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
@@ -1680,6 +1682,8 @@
     "live-card-excerpt-go",
     "draw-export",
     "draw-export-text",
+    "draw-preview",
+    "spatial-painter",
     "draw-group",
     "draw-button",
     "draw-zoom-level",
@@ -1938,6 +1942,9 @@
     "draw-arrange",
     "draw-arrange-input",
     "draw-arrange-suffix",
+    "draw-foglio-vuoto",
+    "draw-move-pill",
+    "draw-move-hint",
     "draw-color",
     "draw-color-wells",
     "draw-color-label",
@@ -2994,6 +3001,8 @@
     "segmented--wide": "cornice",
     "segmented-option": "cornice",
     "shell-tooltip": "cornice",
+    "shell-tooltip--lungo": "cornice",
+    "shell-tooltip-lunga": "cornice",
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
@@ -4496,6 +4505,8 @@
     "live-card-excerpt-go": "contenuto",
     "draw-export": "cornice",
     "draw-export-text": "cornice",
+    "draw-preview": "contenuto",
+    "spatial-painter": "contenuto",
     "draw-group": "cornice",
     "draw-button": "cornice",
     "draw-zoom-level": "cornice",
@@ -4754,6 +4765,9 @@
     "draw-arrange": "cornice",
     "draw-arrange-input": "cornice",
     "draw-arrange-suffix": "cornice",
+    "draw-foglio-vuoto": "cornice",
+    "draw-move-pill": "cornice",
+    "draw-move-hint": "cornice",
     "draw-color": "cornice",
     "draw-color-wells": "cornice",
     "draw-color-label": "cornice",
@@ -5967,7 +5981,9 @@
       "name": "tooltip",
       "part": "controls",
       "hooks": [
-        "shell-tooltip"
+        "shell-tooltip",
+        "shell-tooltip--lungo",
+        "shell-tooltip-lunga"
       ],
       "states": [
         "rest"
@@ -10212,6 +10228,9 @@
       "hooks": [
         "draw-export",
         "draw-export-text",
+        "draw-editor",
+        "draw-preview",
+        "spatial-painter",
         "draw-rail",
         "draw-group",
         "draw-button",
@@ -10643,6 +10662,18 @@
         "focused",
         "disabled",
         "selected"
+      ]
+    },
+    {
+      "name": "draw-inviti",
+      "part": "draw-inviti",
+      "hooks": [
+        "draw-foglio-vuoto",
+        "draw-move-pill",
+        "draw-move-hint"
+      ],
+      "states": [
+        "rest"
       ]
     },
     {
@@ -14079,6 +14110,9 @@
     "shadow-raise",
     "shadow-pop",
     "draw-desk",
+    "draw-smart-guide",
+    "draw-grid",
+    "draw-grid-major",
     "bar-tray",
     "doc-ins",
     "doc-del",
@@ -14747,6 +14781,9 @@
     "elevation-dialog-border",
     "elevation-dialog-shadow",
     "draw-desk",
+    "draw-smart-guide",
+    "draw-grid",
+    "draw-grid-major",
     "bar-tray",
     "graph-node",
     "graph-node-active",
@@ -14922,11 +14959,11 @@
   },
   "counts": {
     "required_roles": 154,
-    "optional_roles": 99,
-    "hooks": 2814,
+    "optional_roles": 102,
+    "hooks": 2821,
     "state_names": 7,
-    "assigned_states": 1299,
-    "components": 396,
-    "preference_tokens": 224
+    "assigned_states": 1300,
+    "components": 397,
+    "preference_tokens": 227
   }
 }

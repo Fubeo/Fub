@@ -523,6 +523,19 @@ progress:indeterminate {
   display: none;
 }
 
+/* la riga lunga (piano/cornice-disegno T14) */
+.shell-tooltip--lungo {
+  white-space: normal;
+  max-width: 250px;
+}
+.shell-tooltip-lunga {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
 /* Un tasto: una pastiglia in grafite, col carattere dell'interfaccia e le
    cifre in colonna. Non il monospazio: è un nome, non codice. */
 kbd,
@@ -20728,33 +20741,46 @@ input.canvas-toolbar-item {
 }
 .draw-surface[data-unbounded],
 .draw-page {
-  background: #ffffff;
+  background: var(--draw-paper, #ffffff);
 }
-/* La carta posa sulla scrivania con un'ombra leggera, uguale nei due temi:
-   la carta è bianca in tutti e due. */
+/* La carta posa sulla scrivania con l'ombra della cornice (`svg.css` 24),
+   e segue il tono giorno/notte di `data-carta` (Piano 8 T19). */
 .draw-page {
+  border-radius: 2px;
   box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 3px rgb(0 0 0 / 0.18);
+    0 0 0 1px var(--draw-paper-edge, var(--border)),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 22px -12px rgb(0 0 0 / 0.16);
+}
+.draw-preview,
+.spatial-painter {
+  color: var(--draw-ink, #1d1d1b);
 }
 /* La griglia di trasparenza (K6 T11): la carta a scacchi, come un foglio che
-   non ha un fondo, anche le tavole. La carta resta bianca nei due temi, e lo
-   scacchiere è fisso come lei. Quadretti di 8 px, con quattro gradienti lineari
-   sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
+   non ha un fondo, anche le tavole. Quadretti di 8 px, con quattro gradienti
+   lineari sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
 /* Il foglio del documento (il suo rettangolo nel disegno) non ha più il riempimento
    bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. */
 .draw-surface[data-transparency] [data-paper] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {
-  background-color: #ffffff;
+  background-color: var(--check-b, #ffffff);
   background-image:
-    linear-gradient(45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(-45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e6e6e6 75%),
-    linear-gradient(-45deg, transparent 75%, #e6e6e6 75%);
+    linear-gradient(45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #e6e6e6) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #e6e6e6) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.draw-editor[data-carta="notte"] .draw-surface[data-transparency] .draw-page {
+  background-color: var(--check-b, #1b221e);
+  background-image:
+    linear-gradient(45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #2a332d) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #2a332d) 75%);
 }
 /* Il nome di una tavola, sul tavolo sopra di lei: quello della tavola
    scelta più scuro. */
@@ -20768,13 +20794,12 @@ input.canvas-toolbar-item {
   font-weight: var(--weight-bold);
 }
 
-/* La griglia: righe grigie e trasparenti, che si vedono sulla carta bianca e
-   sul tavolo di ogni tema. Una ogni cinque è più marcata, per contare. */
+/* La griglia: ruoli della cornice (Piano 8 T7) con riserva per temi di terzi. */
 .draw-grid path {
-  stroke: rgb(128 128 128 / 0.25);
+  stroke: var(--draw-grid, rgb(128 128 128 / 0.25));
 }
 .draw-grid [data-major] {
-  stroke: rgb(128 128 128 / 0.5);
+  stroke: var(--draw-grid-major, rgb(128 128 128 / 0.5));
 }
 
 /* La barra del gruppo isolato, come quella della selezione. Il percorso è
@@ -22400,7 +22425,59 @@ button.draw-isolation-crumb:hover {
 
 /* ── skin/draw-inviti.css ───────────────────────────────────────────────── */
 
-/* Il foglio vuoto, la pastiglia e il suggerimento dello spostamento (Piano 8). */
+/* Il foglio vuoto, la pastiglia e il suggerimento dello spostamento (Piano 8 T5, T14). */
+
+.draw-foglio-vuoto {
+  color: var(--muted);
+  font: 13.5px / 1.4 var(--font-ui);
+}
+.draw-foglio-vuoto b {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.draw-foglio-vuoto kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 11.5px var(--font-mono);
+}
+
+.draw-move-pill {
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--draw-smart-guide, var(--accent));
+  color: #ffffff;
+  font: 600 11.5px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-move-hint {
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font: 500 12.5px / 1.2 var(--font-ui);
+}
+.draw-move-hint kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 600 11px / 1 var(--font-mono);
+}
+.draw-move-hint span {
+  color: var(--muted);
+}
+
+@container pdvw (max-width: 470px) {
+  .draw-foglio-vuoto {
+    white-space: normal;
+    max-width: calc(100% - 24px);
+  }
+}
 
 /* ── skin/draw-barra.css ────────────────────────────────────────────────── */
 

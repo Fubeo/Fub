@@ -44,6 +44,9 @@ import type { DrawSheet } from "../editor";
 import { cellaLivello, type CellaLivello, type LivelloScelto } from "../../livello-corrente";
 import type { EditorContext } from "./context";
 import { checkedGrid } from "./helpers";
+import { createSimpleMoveTracker, type MoveHintHandle, type SimpleMoveTracker } from "./sposta-copia";
+import type { DrawPaperController } from "./carta";
+import type { EmptySheetInviteHandle } from "./foglio-vuoto";
 import type { DrawStyle, Entered, Gesture, Riempimento } from "./types";
 
 /// Ciò che lo stato dell'editor dà agli altri pezzi dell'editor.
@@ -163,6 +166,13 @@ export interface StateContext {
   fillColor: string | null;
   strokeNone: boolean;
   syncShapeFill?: () => void;
+  /// Ultima mossa nel Semplice (Alt copia, Ctrl+D ripete; Piano 8 T5).
+  lastSimpleMove: SimpleMoveTracker;
+  keepLastSimpleMove: boolean;
+  moveFeedback: MoveHintHandle | null;
+  /// Invito del foglio vuoto (Piano 8 T14) e controller carta giorno/notte (T19).
+  emptyInvite: EmptySheetInviteHandle | null;
+  drawPaper: DrawPaperController | null;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
   /// Dov'è sceso l'ultimo puntatore, in pixel del foglio: un gesto che parte
@@ -337,6 +347,11 @@ export function installState(ctx: EditorContext): void {
   ctx.strokeOpacity = 1;
   ctx.fillColor = null;
   ctx.strokeNone = false;
+  ctx.lastSimpleMove = createSimpleMoveTracker();
+  ctx.keepLastSimpleMove = false;
+  ctx.moveFeedback = null;
+  ctx.emptyInvite = null;
+  ctx.drawPaper = null;
   ctx.savedPens = options.pens ?? [];
   ctx.downAt = null;
   ctx.hotGuide = null;

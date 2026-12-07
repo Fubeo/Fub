@@ -24,6 +24,9 @@ import { pannelliTab } from "./chrome/pannelli-tab";
 import { createResourcesPanel, type PannelloRisorse } from "../resources-panel";
 import type { Selezione, Sezioni, TavoleDocumento } from "../../completo/sezioni";
 import type { MotoreDelDisegno } from "../../motore/gesti";
+import { attachDrawPaper } from "./carta";
+import { createEmptySheetInvite } from "./foglio-vuoto";
+import { createMoveFeedback } from "./sposta-copia";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
 import type { Entered, Sheet } from "./types";
@@ -268,6 +271,24 @@ export function installStage(ctx: EditorContext): void {
     ctx.syncDock();
     if (open && focus) resources.element.focus({ preventScroll: true });
   };
+
+  // Carta giorno/notte (T19), invito foglio vuoto (T14) e feedback spostamento (T5),
+  // solo per i disegni (non per il foglio annotazioni di un PDF).
+  if (folio === undefined) {
+    ctx.drawPaper = attachDrawPaper({
+      root,
+      source: options.paperSource ?? null,
+      lifetime: life,
+    });
+    if (!ctx.compact) {
+      const invite = createEmptySheetInvite(stage);
+      ctx.emptyInvite = invite;
+      life.add(() => invite.destroy());
+    }
+    const feedback = createMoveFeedback(stage);
+    ctx.moveFeedback = feedback;
+    life.add(() => feedback.destroy());
+  }
 
   // La carta, la griglia, il painter, poi l'anteprima delle forme, poi lo
   // strato sopra: l'ordine in cui si vedono. La carta è bianca in ogni tema:

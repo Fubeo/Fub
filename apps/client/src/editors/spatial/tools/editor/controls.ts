@@ -543,5 +543,13 @@ export function installControls(ctx: EditorContext): void {
     ctx.showGuides();
     syncTree();
     syncProperties();
+    ctx.emptyInvite?.sync({
+      model: ctx.engine.model,
+      editable: editable(),
+      healthy: ctx.engine.model !== null,
+      workspace: ctx.workspace,
+      engineActive: ctx.options.motore !== undefined,
+      compact: ctx.compact,
+    });
   };
 }
