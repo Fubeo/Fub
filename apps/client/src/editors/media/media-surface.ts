@@ -42,6 +42,8 @@ export interface MediaSurfaceDeps {
   annotate?: {
     available(): boolean;
     run(pdf: string): Promise<void>;
+    /// Crea il file `.fubann` accanto al PDF senza aprire un'altra scheda.
+    create?(pdf: string): Promise<void>;
     enterEditMode?(paneId: string): void;
     watch?(changed: () => void): () => void;
   };

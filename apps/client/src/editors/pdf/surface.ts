@@ -152,6 +152,7 @@ export function mountPdfSurface(
             host: deps.annotationHost,
             initialSource,
             pageSize: (p) => doc?.pages[p - 1] ?? [595, 842],
+            createFile: deps.annotate?.create,
           });
           await annotations.open().catch(() => {});
           if (!active || gen !== loadGen) {

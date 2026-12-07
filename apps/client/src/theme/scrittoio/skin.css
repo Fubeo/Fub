@@ -3794,7 +3794,7 @@ kbd,
 }
 /* L'ispettore non ha margini suoi ai lati: titolo e schede (della cornice)
    portano già `--drawer-pad`, e il contenuto lo riprende qui sotto. */
-.inspector-pane .declared-view-panel {
+.inspector-pane .declared-view-panel:not(.box) {
   padding: 0 var(--drawer-pad) var(--drawer-pad);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -4442,10 +4442,8 @@ kbd,
   padding: 0 0 var(--space-2);
 }
 .declared-view[data-view-id="tasks"] .ui-children > .ui-stack[data-dir="column"] {
-  /* A filo dell'etichetta del gruppo: il rientro dei figli della sezione
-     torna indietro. */
-  margin: 0 calc(var(--space-4) * -1);
-  padding: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
 }
 .declared-view[data-view-id="tasks"] .ui-children > .ui-stack[data-dir="column"]:hover {
@@ -40140,15 +40138,16 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mgroup[data-g="vault"] {
-  flex: none;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
-.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
+.mgroup .mtab[aria-selected="true"]:not(.editing) {
   flex: 0 1 auto;
   min-width: 68px;
 }
 
-.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+.mgroup .mtab[aria-selected="true"] > span {
   min-width: 0;
 }
 
@@ -40212,14 +40211,6 @@ footer.pane-status .status-focus-exit:hover {
 
 .mtabs .mtab[aria-selected="true"] > svg {
   color: var(--accent);
-}
-
-.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
-  padding: 0 7px;
-}
-
-.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
-  display: none;
 }
 
 .mtabs .mtab.drop {
@@ -40294,7 +40285,7 @@ footer.pane-status .status-focus-exit:hover {
   flex: none !important;
 }
 
-.mtabs.tight .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+.mtabs.tight .mgroup .mtab[aria-selected="true"] > span {
   display: none;
 }
 
