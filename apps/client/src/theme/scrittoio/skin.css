@@ -7197,7 +7197,7 @@ kbd,
   pointer-events: none;
 }
 
-.pane:has(> .pane-head) > [role="tabpanel"] {
+.pane > .pane-head ~ [role="tabpanel"] {
   border-radius: var(--radius-sheet);
 }
 

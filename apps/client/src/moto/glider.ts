@@ -11,6 +11,8 @@ import { springValue } from "./value";
 export interface GliderOptions {
   readonly spring?: Spring;
   readonly lifetime: Lifetime;
+  /** Osserva la misura del binario con `ResizeObserver` (di serie `true`). */
+  readonly observe?: boolean;
 }
 
 export interface Glider {
@@ -178,10 +180,10 @@ export function createGlider(
       if (active && currentTarget) to(currentTarget, { instant: true });
     });
   }
-  if (typeof ResizeObserver !== "undefined") {
+  if (options?.observe !== false && typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver((entries) => {
       if (disposed || !pendingTarget) return;
-      const rect = entries[0]?.contentRect;
+      const rect = entries?.[0]?.contentRect;
       const rw = rect ? rect.width : track.offsetWidth;
       const rh = rect ? rect.height : track.offsetHeight;
       if (rw === 0 && rh === 0) return;

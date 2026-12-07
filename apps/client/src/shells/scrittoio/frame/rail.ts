@@ -74,7 +74,7 @@ export function mountRailNotch(lifetime: Lifetime): void {
     glideEl.className = "sel-glide rail-glide";
     glideEl.setAttribute("aria-hidden", "true");
     ribbon.prepend(glideEl);
-    glider = createGlider(ribbon, glideEl, { lifetime });
+    glider = createGlider(ribbon, glideEl, { lifetime, observe: false });
     lifetime.add(() => glideEl?.remove());
   }
 
