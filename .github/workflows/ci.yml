@@ -628,7 +628,7 @@ jobs:
         working-directory: apps/client
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
-        run: npm run bench:verify
+        run: npm run bench:verify -- --workers=4
         working-directory: apps/client
       # Anche con il job verde, se una foto è stata ripresa al secondo scatto
       # (`instabili.json`): così si vede quale scena va resa stabile.
@@ -644,26 +644,48 @@ jobs:
       - name: niente lampo all'avvio
         run: npm run bench:lampo
         working-directory: apps/client
-      # Gli stili calcolati dei pezzi portati da un prototipo, contro quelli
-      # estratti dal prototipo (`bench/conformita/`). Sta qui perché usa lo
-      # stesso palco, lo stesso Chromium e le stesse scene del banco visivo.
+
+  conformita:
+    # Gli stili calcolati e le animazioni dei pezzi portati dal prototipo
+    # girano in parallelo al banco visivo, divisi per luce: così non stanno
+    # in fila dietro le mille foto e col riuso delle baseline non si rifanno.
+    name: conformità al prototipo (${{ matrix.light }})
+    needs: changes
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        light: [dark, light]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+      - run: npm ci
+        working-directory: apps/client
+      - name: il browser del banco visivo, alla revisione che il lock pinna
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/client
       - name: la grafica segue il prototipo
         id: bench_conformita
-        run: npm run bench:conformita
+        run: npm run bench:conformita -- --light=${{ matrix.light }} --workers=3
         working-directory: apps/client
-      # Le animazioni dei pezzi portati, contro quelle del prototipo: tempo
-      # fermo dai due lati, moto pieno e ridotto, nelle due luci
-      # (`bench/conformita/animazioni.mjs`). Stesso palco del passo sopra.
       - name: le animazioni seguono il prototipo
         id: bench_animazioni
         if: ${{ !cancelled() && steps.bench_conformita.outcome != 'skipped' }}
-        run: npm run bench:animazioni
+        run: npm run bench:animazioni -- --light=${{ matrix.light }}
         working-directory: apps/client
       - name: referto della conformità al prototipo
         if: ${{ failure() && (steps.bench_conformita.outcome == 'failure' || steps.bench_animazioni.outcome == 'failure') }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: conformita-${{ github.sha }}
+          name: conformita-${{ matrix.light }}-${{ github.sha }}
           path: apps/client/bench/.output/conformita/
           include-hidden-files: true
 
@@ -696,7 +718,7 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
-        run: npm run bench:a11y -- --light=${{ matrix.light }}
+        run: npm run bench:a11y -- --light=${{ matrix.light }} --workers=4
         working-directory: apps/client
 
   graph:
@@ -779,7 +801,7 @@ jobs:
           include-hidden-files: true
 
   benches:
-    name: banchi del movimento, dei disegni e della griglia
+    name: banchi del movimento
     needs: changes
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
     runs-on: ubuntu-24.04
@@ -815,6 +837,27 @@ jobs:
           name: banco-moto-${{ github.sha }}
           path: apps/client/bench/.output/moto/
           include-hidden-files: true
+
+  benches-extra:
+    name: banchi dei disegni e della griglia
+    needs: changes
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+      - run: npm ci
+        working-directory: apps/client
+      - name: il browser del banco visivo, alla revisione che il lock pinna
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/client
       - name: i disegni si vedono uguali sul foglio, in Lettura e nell'export
         id: bench_fidelity
         if: ${{ !cancelled() }}

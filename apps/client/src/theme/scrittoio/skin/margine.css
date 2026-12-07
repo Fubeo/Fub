@@ -1,0 +1,536 @@
+/* ——— il margine: schede di riquadri (`piano/cornice-margine`, T7) ———
+   Un riquadro è un foglietto: una carta appena più chiara della scrivania,
+   col suo filo; nessuna ombra finché è posato. La testata si prende per
+   spostarlo (al passaggio la figura diventa la maniglia dell'editor: due occhi,
+   che si chiudono quando la tieni); il bordo in basso si trascina per l'altezza. */
+.insp-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 4px;
+  flex: none;
+}
+
+.insp-stack {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 4px 8px 8px;
+}
+
+.insp-head .mtabs {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  gap: 6px;
+  background: none;
+  align-items: center;
+  display: flex;
+}
+
+.insp-head .mtabs + .grow {
+  display: none;
+}
+
+.mgroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  min-width: 0;
+}
+
+.mgroup[data-g="ctx"] {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.mgroup[data-g="vault"] {
+  flex: none;
+}
+
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
+  flex: 0 1 auto;
+  min-width: 68px;
+}
+
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+  min-width: 0;
+}
+
+.mnone {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px 0 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.mtabs .mtab {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  min-width: 28px;
+  flex: none;
+  padding: 0 7px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 500 13px/1 var(--font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  outline-offset: -1px;
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.mtabs .mtab:active {
+  transform: scale(0.97);
+}
+
+.mtabs .mtab > span {
+  display: none;
+}
+
+.mtabs .mtab:hover {
+  color: var(--text);
+}
+
+.mtabs .mtab[aria-selected="true"] {
+  color: var(--text);
+  padding: 0 9px 0 7px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-1);
+}
+
+.mtabs .mtab[aria-selected="true"] > span {
+  display: block;
+  min-width: 0;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mtabs .mtab[aria-selected="true"] > svg {
+  color: var(--accent);
+}
+
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
+  padding: 0 7px;
+}
+
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
+  display: none;
+}
+
+.mtabs .mtab.drop {
+  color: var(--accent);
+  background: var(--sel);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.mtabs .mtab-add {
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+}
+
+.mtabs .mtab.editing {
+  padding: 0 5px 0 2px;
+  gap: 2px;
+  overflow: visible;
+}
+
+.mtab-ico {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.mtab-ico:hover,
+.mtab-ico:focus-visible {
+  background: var(--overlay-active);
+}
+
+.mtab-in {
+  min-width: 34px;
+  max-width: 124px;
+  height: 20px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 500 13px/20px var(--font-ui);
+}
+
+.mtabs .mtab.over,
+.mtabs .mmore[hidden] {
+  display: none;
+}
+
+.mtabs .mmore {
+  gap: 2px;
+  padding: 0 7px 0 4px;
+}
+
+.mtabs .mmore > b {
+  font: 600 11.5px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.mtabs .mmore:hover,
+.mtabs .mmore[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--overlay-hover);
+}
+
+.mtabs.fit .mgroup,
+.mtabs.fit .mtab {
+  flex: none !important;
+}
+
+.mtabs.tight .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+  display: none;
+}
+
+.mstack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+  padding: 0 0 8px;
+}
+
+.box {
+  position: relative;
+  flex: 0 0 auto;
+  height: var(--h, auto);
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: var(--slip, var(--sheet));
+}
+
+.box[data-h="fit"] {
+  height: auto;
+}
+
+.box[data-h="fill"] {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.box-h {
+  flex: none;
+  height: 28px;
+  margin: 2px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px 0 4px;
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.box-h:hover,
+.box-h:has(.box-grip:focus-visible) {
+  background: var(--overlay-hover);
+}
+
+.box-grip {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex: none;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.box-grip > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-state) var(--ease), transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.box-grip > .grip-eyes {
+  opacity: 0;
+}
+
+.box-h:hover .box-grip > svg:not(.grip-eyes),
+.box-grip:focus-visible > svg:not(.grip-eyes),
+.fub-held .box-grip > svg:not(.grip-eyes) {
+  opacity: 0;
+}
+
+.box-h:hover .box-grip > .grip-eyes,
+.box-grip:focus-visible > .grip-eyes,
+.fub-held .box-grip > .grip-eyes {
+  opacity: 1;
+}
+
+.box-grip:hover,
+.box-grip:active,
+.fub-held .box-grip {
+  background: var(--sel);
+  color: var(--accent);
+}
+
+.box-grip:hover > .grip-eyes {
+  transform: scale(1.12);
+}
+
+.grip-eyes {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.grip-eyes .open {
+  stroke-width: 3.4px;
+}
+
+.grip-eyes .held {
+  stroke-width: 1.8px;
+  display: none;
+}
+
+.box-grip:active .grip-eyes .open,
+.fub-held .grip-eyes .open {
+  display: none;
+}
+
+.box-grip:active .grip-eyes .held,
+.fub-held .grip-eyes .held {
+  display: inline;
+}
+
+.box-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.box-n {
+  flex: none;
+  color: var(--muted);
+  font: 500 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.box-more {
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.box-h:hover .box-more,
+.box:focus-within .box-more,
+.box-more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.box-b {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  padding: 0 4px 6px;
+}
+
+.box-b.declared-view[data-view-id="outline"] {
+  padding-left: 16px;
+}
+
+.box .box-b details > summary {
+  margin: 0;
+  padding: 0 6px;
+}
+
+.box[data-up] .box-b {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 100%);
+}
+
+.box[data-down] .box-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 24px), transparent);
+}
+
+.box[data-up][data-down] .box-b {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 24px), transparent);
+}
+
+.box-size {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -5px;
+  height: 10px;
+  z-index: 2;
+  cursor: ns-resize;
+  outline: 0;
+}
+
+.box-size:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 3px;
+}
+
+.box-size::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+
+.box-size:hover::before {
+  opacity: 1;
+  transition-delay: 100ms;
+}
+
+.box[data-sizing] .box-size::before,
+.box-size:focus-visible::before {
+  opacity: 1;
+  background: var(--accent);
+}
+
+.box-size::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 28px;
+  height: 3px;
+  margin-left: -14px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
+}
+
+.box[data-h="fill"] .box-size::after {
+  opacity: 0.7;
+  width: 14px;
+  margin-left: -7px;
+  background: var(--accent);
+}
+
+.box-size:hover::after {
+  opacity: 1;
+  width: 28px;
+  margin-left: -14px;
+  background: var(--muted);
+  transition-delay: 100ms;
+}
+
+.box[data-sizing] .box-size::after,
+.box-size:focus-visible::after {
+  opacity: 1;
+  width: 40px;
+  margin-left: -20px;
+  background: var(--accent);
+}
+
+.mguide {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+.mguide > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.mguide > span {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: 600 11px/1 var(--font-ui);
+  white-space: nowrap;
+  box-shadow: var(--shadow-raise, var(--shadow-2));
+}
+
+.stack-empty {
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.stack-empty b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.context-menu.icon-pick {
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  gap: 2px;
+  min-width: 0;
+  padding: 6px;
+}
+
+.context-menu.icon-pick button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.context-menu.icon-pick button[aria-selected="true"] {
+  background: var(--sel);
+}
+
+:root[data-motion="reduced"] .mtabs .mtab,
+:root[data-motion="reduced"] .box-grip > *,
+:root[data-motion="reduced"] .box-more,
+:root[data-motion="reduced"] .box-size::before,
+:root[data-motion="reduced"] .box-size::after {
+  transition: none;
+}

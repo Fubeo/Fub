@@ -30,11 +30,18 @@ import { registerDiagramIcons } from "./diagram-menu";
 import { registerExportSpaceIcons } from "../export/space";
 import { registerExportToolbarIcons } from "../export/toolbar";
 import { createColorPicker, type ColorPickerText } from "../kit/color/picker";
+import { ensureCalendarIcons } from "./calendar";
+import { ensureDeskIcons } from "./desk-board";
+import { ensureMarginIcons } from "./margin/render";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
 /// Un modulo nuovo che registra icone va aggiunto alla prova e all'elenco.
 const REGISTRARS = [
   "../shells/scrittoio/icons.ts",
+  "../shells/scrittoio/sheets/desk.ts",
+  "./calendar.ts",
+  "./desk-board.ts",
+  "./margin/render.ts",
   "../editors/spatial/icons.ts",
   "../editors/canvas/chrome/icons.ts",
   "../editors/rich/icons.ts",
@@ -98,6 +105,9 @@ describe("i nomi che un tema può ridisegnare", () => {
     registerDiagramIcons();
     registerExportSpaceIcons();
     registerExportToolbarIcons();
+    ensureCalendarIcons();
+    ensureDeskIcons();
+    ensureMarginIcons();
     createColorPicker({
       value: "#000000",
       text: TEXT,

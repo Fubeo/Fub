@@ -604,3 +604,15 @@ pub const PUBLISH_SERVER_URL: &str = "publish.server_url";
 /// La porta della sessione live (ADR 0205): 0 sceglie una porta libera a ogni
 /// sessione, un altro numero la fissa per le reti con regole del firewall.
 pub const LIVE_PORT: &str = "live.port";
+/// Come riaprire un file chiuso: `"spot"` (dove l'avevi lasciato) o `"top"` (dall'inizio).
+pub const FILES_RESUME: &str = "files.resume";
+pub const FILES_RESUME_SPOT: &str = "spot";
+pub const FILES_RESUME_TOP: &str = "top";
+/// Avviso discreto quando la riapertura riprende dal punto lasciato.
+pub const FILES_RESUME_NOTE: &str = "files.resume-note";
+/// Lo stesso file in due riquadri: `"chain"` (con la catena) o `"auto"` (scorrimento legato da sé).
+pub const PANES_LINK: &str = "panes.link";
+pub const PANES_LINK_CHAIN: &str = "chain";
+pub const PANES_LINK_AUTO: &str = "auto";
+/// Barra di avanzamento di lettura nei PDF lunghi (almeno 12 pagine).
+pub const FILES_READ_PROGRESS: &str = "files.read-progress";

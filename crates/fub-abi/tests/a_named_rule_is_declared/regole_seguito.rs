@@ -1147,16 +1147,6 @@ pub(super) fn rules() -> Vec<(&'static str, (Family, &'static str))> {
             ),
         ),
         (
-            "crates/fub-features/src/template.rs::valid_folder",
-            (
-                Family::FolderBoundary,
-                "normalizza la cartella del comando e la valida con una sonda (`{cartella}/_`): \
-                 taglia da entrambi i capi perché qui non c'è un rifiuto accanto a coprirne uno. \
-                 Diverge da `vault_archive` perché là il `/` iniziale è un assoluto da rifiutare \
-                 altrove, qui è cortesia da tollerare qui.",
-            ),
-        ),
-        (
             "crates/fub-features/src/note_types.rs::folder_path",
             (
                 Family::FolderBoundary,

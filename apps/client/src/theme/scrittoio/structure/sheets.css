@@ -767,3 +767,7 @@
   overflow-y: auto;
 }
 
+.desk-view {
+  container: desk / inline-size;
+}
+
