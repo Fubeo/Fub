@@ -1964,14 +1964,6 @@
     "lightbox-error",
     "svg-preview",
     "svg-error",
-    "media-pdf",
-    "media-pdf-toolbar",
-    "media-pdf-search",
-    "media-pdf-page",
-    "media-pdf-spread",
-    "media-pdf-body",
-    "media-pdf-thumbs",
-    "media-pdf-annotations",
     "media-audio",
     "media-video",
     "media-error",
@@ -4860,14 +4852,6 @@
     "lightbox-error": "cornice",
     "svg-preview": "contenuto",
     "svg-error": "cornice",
-    "media-pdf": "contenuto",
-    "media-pdf-toolbar": "cornice",
-    "media-pdf-search": "cornice",
-    "media-pdf-page": "contenuto",
-    "media-pdf-spread": "contenuto",
-    "media-pdf-body": "contenuto",
-    "media-pdf-thumbs": "cornice",
-    "media-pdf-annotations": "contenuto",
     "media-audio": "contenuto",
     "media-video": "contenuto",
     "media-error": "cornice",
@@ -10863,29 +10847,6 @@
       ]
     },
     {
-      "name": "media-pdf",
-      "part": "media",
-      "hooks": [
-        "media-pdf",
-        "media-pdf-toolbar",
-        "media-pdf-search",
-        "kit-bar-field",
-        "kit-options-more",
-        "media-pdf-page",
-        "media-pdf-spread",
-        "media-pdf-body",
-        "media-pdf-thumbs",
-        "media-pdf-annotations"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused",
-        "disabled"
-      ]
-    },
-    {
       "name": "media-player",
       "part": "media",
       "hooks": [
@@ -15163,10 +15124,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2894,
+    "hooks": 2886,
     "state_names": 7,
-    "assigned_states": 1299,
-    "components": 395,
+    "assigned_states": 1294,
+    "components": 394,
     "preference_tokens": 224
   }
 }

@@ -1,7 +1,7 @@
 // Prove per `editors/pdf/doc.ts` (T2): priorità, max 2 in volo, ritiro in coda/volo,
 // risposta vecchia buttata (tag), sessione condivisa e chiusura all'ultimo release.
 import { describe, expect, it, vi } from "vitest";
-import type { PdfEngine } from "../media/pdf-view";
+import type { PdfEngine } from "../media/pdf-engine";
 import { openPdfDoc, PDF_PT, PdfTileError } from "./doc";
 
 interface FakeBitmap {

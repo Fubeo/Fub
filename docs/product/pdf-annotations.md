@@ -6,32 +6,28 @@
 
 ## Il visore dei PDF
 
-Il visore (`apps/client/src/editors/media/pdf-view.ts`) ha in cima la barra
-in una fila del kit, «Strumenti del PDF», che non va mai a capo: in una
-finestra stretta scorre di lato. I suoi foglietti, in ordine:
+Il visore (`apps/client/src/editors/pdf/`) mostra il documento come colonna
+continua di pagine dentro la cornice nuova, con il vassoio in testa
+(`.gbar.pdv-bar`):
 
-- pagina precedente e successiva, spente ai capi del PDF (tutte e due in un
-  PDF di una pagina);
-- le miniature, quando il motore le sa disegnare;
-- il sommario, un elenco a tendina, soltanto se il PDF ne ha uno;
-- la ricerca, il campo con la lente: il numero dei risultati, o «Nessun
-  risultato», si legge nella riga sotto la barra;
-- adatta alla larghezza, due pagine affiancate e colori scuri;
-- «Mostra le annotazioni», quando il PDF ne ha (vedi sotto), e «Annota»,
-  quando c'è, nello stesso foglietto.
+- interruttore delle miniature virtuali a sinistra;
+- campo numerico della pagina corrente e totale (`/ N`);
+- ricerca progressiva nel documento con conteggio corrispondenze e navigazione
+  avanti/indietro;
+- ingrandimento (`-`, percentuale con finestrella per adattamento automatico /
+  larghezza / pagina, cursore logaritmico e scelta della carta chiara, scura o
+  di notte, `+`).
 
-I pulsanti sono figure; il nome si legge nel suggerimento e lo dice il
-lettore di schermo. Tab entra nella barra e ne esce con un passo solo, le
-frecce passano da un controllo all'altro, Home e Fine vanno ai capi. In fondo
-alla barra «…» («Altre azioni del PDF») apre il menu con «Apri con un'altra
-app» e «Copia il link alla pagina», ciascuna soltanto se l'host la offre;
-senza nessuna delle due «…» non c'è.
-
-La pagina che si legge sta nella banda di stato, «Pagina 3 di 12», o «Pagine
-3–4 di 12» con due pagine affiancate, e cambia con la pagina. Un PDF che non
-si apre mostra la sua nota d'errore e nella banda non dice nessuna pagina. La
-riga di stato del visore resta per il caricamento, gli errori e la ricerca, e
-per il lettore di schermo.
+La barra usa un solo punto di Tab con navigazione a frecce tra i controlli;
+nella vista la pagina si sfoglia anche con le frecce destra/sinistra, PagSu/PagGiù,
+Spazio, Home e Fine, e il testo sopra le pagine è selezionabile. Il commutatore
+della cornice passa da **Visualizzazione** a **Modifica**, aprendo l'astuccio
+flottante delle annotazioni. La riga di stato sotto il foglio dice la pagina
+corrente e il conteggio delle annotazioni (`pagina 3 di 12 · 4 annotazioni`).
+Il menu del tasto destro offre copia/cita sulla selezione, «Copia il link alla
+pagina», «Mostra le annotazioni», «Annota» (che porta in Modifica), «Apri nella
+lavagna» (quando esiste già un `.fubann`), «Copia per incorporare», «Apri con
+un'altra app» e «Mostra nella cartella».
 
 Le pagine e le tessere del visore si disegnano fuori dal thread principale
 (#525): un worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`)

@@ -22828,174 +22828,6 @@ button.draw-isolation-crumb:hover {
   line-height: var(--leading-normal);
 }
 
-/* ── Il PDF ──────────────────────────────────────────────────────────────── */
-
-/*
-   La barra di serie in cima, il piano sotto. Non più una pillola sospesa che
-   va a capo: la barra in una fila sta sulla carta, sotto la testata, come
-   quella del documento; le pagine sono fogli posati sul piano un tono sotto.
-   «Pagina N di M» passa nella banda. La superficie e la vista portano la
-   stessa classe: la vista è quella dentro.
-*/
-.media-surface > .media-pdf {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  background: var(--sheet);
-}
-.media-surface > .media-pdf:focus-visible {
-  outline-offset: calc(var(--focus-ring-width) * -2);
-}
-/* La barra del PDF è la barra di serie (`kit-bar`): qui solo ciò che è suo.
-   Non va mai a capo: in una finestra stretta, col sommario e «Annota», la
-   fila scorre di lato. Il sommario è un elenco a tendina largo quanto un
-   titolo corto. */
-.media-pdf-toolbar {
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.media-pdf-toolbar > select.kit-bar-field {
-  flex: 0 1 12rem;
-  min-width: 6rem;
-}
-/* La ricerca: il campo dei campi, con la lente dentro. */
-.media-pdf-search {
-  position: relative;
-  display: inline-flex;
-  flex: 0 1 14rem;
-  align-items: center;
-  min-width: 8rem;
-}
-.media-pdf-search > svg {
-  position: absolute;
-  left: var(--space-4);
-  width: 14px;
-  height: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-.media-pdf-search > .kit-bar-field {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  padding-left: calc(var(--space-4) + 14px + var(--space-3));
-}
-.media-pdf-toolbar > .kit-options-more {
-  margin-inline-start: auto;
-}
-/* La riga di stato si vede col caricamento, gli errori e la ricerca; la
-   pagina la dice la banda, e qui resta per il lettore di schermo
-   (`.sr-only`, della struttura, che la toglie dalla vista). */
-.media-pdf > [role="status"] {
-  margin: var(--space-4) var(--space-5) 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-/* Le miniature stanno a sinistra del piano, in colonna, ciascuna col suo
-   numero; quella della pagina davanti è segnata. */
-.media-pdf-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  background: var(--sheet-2);
-}
-.media-pdf-thumbs {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: none;
-  gap: var(--space-4);
-  overflow: auto;
-  padding: var(--space-5) var(--space-4) var(--space-9);
-  scrollbar-width: thin;
-}
-.media-pdf-thumbs[hidden] {
-  display: none;
-}
-.media-pdf-thumbs > button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: none;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.media-pdf-thumbs > button:hover,
-.media-pdf-thumbs > button:focus-visible {
-  background: var(--overlay-hover);
-  color: var(--text);
-}
-.media-pdf-thumbs > button[aria-current="page"] {
-  background: var(--overlay-active);
-  color: var(--text);
-}
-.media-pdf-thumbs canvas {
-  display: block;
-  width: 96px;
-  min-height: 72px;
-  border-radius: var(--radius-xs);
-  background: var(--sheet);
-  box-shadow: var(--shadow-1);
-}
-/* Il piano scorre nei due versi: una pagina più larga del foglio non si
-   rimpicciolisce, si percorre. */
-.media-pdf-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--space-5) var(--space-7) var(--space-9);
-  color: var(--muted);
-  font-size: var(--text-md);
-  text-align: center;
-  scrollbar-width: thin;
-}
-/* Il piano si raggiunge con Tab: l'anello sta dentro il suo bordo, dove il
-   foglio non lo taglia. */
-.media-pdf-page:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(var(--focus-ring-width) * -2);
-}
-.media-pdf-page canvas {
-  display: block;
-  margin: 0 auto;
-  border-radius: var(--radius-xs);
-  box-shadow: var(--shadow-1);
-}
-.media-pdf-page canvas[hidden] {
-  display: none;
-}
-.media-pdf-page.media-pdf-spread {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--space-6);
-}
-.media-pdf-page.media-pdf-spread canvas {
-  margin: 0;
-}
-/* Le annotazioni sopra la pagina hanno gli angoli del foglio. La loro riga
-   (il PDF cambiato, un file che non si legge) veste come la riga di stato
-   qui sopra, `.media-pdf > [role="status"]`. */
-.media-pdf-annotations {
-  border-radius: var(--radius-xs);
-}
-.media-pdf-page > p {
-  max-width: 34rem;
-  margin: var(--space-9) auto var(--space-5);
-  overflow-wrap: anywhere;
-}
-
 /* ── Suono e filmato ─────────────────────────────────────────────────────── */
 
 /* I comandi sono quelli del sistema: qui si dà loro il posto, al centro della
@@ -23068,8 +22900,7 @@ button.draw-isolation-crumb:hover {
   color: var(--text);
   font-weight: var(--weight-medium);
 }
-.media-error > button,
-.media-pdf-page > button {
+.media-error > button {
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-5);
   border: 0;
@@ -23083,19 +22914,15 @@ button.draw-isolation-crumb:hover {
   cursor: pointer;
 }
 .media-error > button:hover,
-.media-error > button:focus-visible,
-.media-pdf-page > button:hover,
-.media-pdf-page > button:focus-visible {
+.media-error > button:focus-visible {
   background: var(--accent-wash);
   color: var(--accent-soft);
 }
-.media-error > button:active,
-.media-pdf-page > button:active {
+.media-error > button:active {
   background: var(--accent-veil);
   color: var(--accent-soft);
 }
-.media-error > button:disabled,
-.media-pdf-page > button:disabled {
+.media-error > button:disabled {
   background: transparent;
   color: var(--muted);
   opacity: 0.4;

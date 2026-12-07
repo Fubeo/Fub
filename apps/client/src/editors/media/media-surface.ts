@@ -1,10 +1,11 @@
-// La superficie media: una EditorSurface vera per immagini/audio/video/PDF.
+// La superficie media: una EditorSurface vera per immagini, audio e video.
+// (I PDF stanno nella vista dedicata `editors/pdf/surface.ts`, T12/T13.)
 //
 // Si monta dal registro (famiglia `viewer`, vedi integrazione a Main): il
-// documento che arriva qui e' l'id di un allegato, non testo. Legge il
+// documento che arriva qui è l'id di un allegato, non testo. Legge il
 // descrittore e i byte dalla porta, monta la view giusta, rilascia tutto al
 // teardown (handle chiuso, blob revocati, listener staccati). La sorgente
-// binaria non passa dal buffer di testo; la modalita' slide spetta al reso.
+// binaria non passa dal buffer di testo; la modalità slide spetta al reso.
 import type { EditorSurface, SurfaceMode, SurfaceMountContext, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import { pngOf } from "../core/png";
@@ -15,14 +16,13 @@ import { openLifetime } from "../../ui/lifetime";
 import { onLanguage, t, type Key } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
 import { MEDIA_MAX_INLINE_BYTES, mediaKindOfId, type MediaKind, type ResourceDescriptor } from "./media-types";
-import { openResourcePort, readAllResource, type ResourcePort, type ResourceTransport } from "./resource-port";
+import { openResourcePort, type ResourcePort, type ResourceTransport } from "./resource-port";
 import { decodeImage, mountImageView, type ImageView } from "./image-view";
 import { ZOOM_STEP } from "./zoom-view";
 import { mountAudioView, mountVideoView } from "./player-view";
 import type { PdfAnnotationHost } from "../pdf/annotation-session";
-import { pdfIdWithoutFragment, pdfPageFromFragment, pdfWhereText } from "./pdf-ids";
-import type { PdfEngineLoader, PdfView } from "./pdf-view";
-import { lazyPart } from "../../ui/lazy-part";
+import { pdfIdWithoutFragment } from "./pdf-ids";
+import type { PdfEngineLoader } from "./pdf-engine";
 import { openWithChoices, shellOpenWith, type OpenWithHost } from "../../state/external-editors";
 
 export interface MediaSurfaceDeps {
@@ -37,12 +37,8 @@ export interface MediaSurfaceDeps {
   /// diventa un sottomenu. Senza, quelle della shell principale.
   openWith?: OpenWithHost;
   copyText?: (text: string) => Promise<void>;
-  /// «Annota» sul PDF: crea o apre le sue annotazioni. `available` dice se il
-  /// kernel ha il comando, cioè se il vault serve le annotazioni. `watch`
-  /// avvisa quando `available` può essere cambiato (l'elenco dei comandi è
-  /// arrivato o è cambiato) e restituisce lo smontaggio: un PDF montato prima,
-  /// come una scheda ripristinata all'avvio, prende allora «Annota» e le
-  /// annotazioni sopra le pagine.
+  /// «Annota» sul PDF: entra in Modifica nella vista PDF o apre le annotazioni
+  /// nella lavagna (`pdf.annotate`).
   annotate?: {
     available(): boolean;
     run(pdf: string): Promise<void>;
@@ -53,17 +49,14 @@ export interface MediaSurfaceDeps {
   /// riga dell'XMP accanto a `doc`, finché `life` è vivo. Senza, la foto è
   /// sola; con, la riga arriva dopo la foto, che non la aspetta.
   photoData?: { show(root: HTMLElement, doc: string, life: Lifetime): void };
-  /// Le annotazioni del PDF mostrato (`X.pdf.fubann` accanto a `X.pdf`), che
-  /// il visore disegna sopra le pagine in sola lettura. Senza, o con
-  /// `available()` falso (il vault non serve le annotazioni), il visore
-  /// mostra solo il PDF.
+  /// Le annotazioni del PDF mostrato (`X.pdf.fubann` accanto a `X.pdf`).
   annotations?: PdfAnnotationsPort;
   /// Accesso alla collezione delle sessioni documento per lo store vivo delle
   /// annotazioni della nuova vista PDF (T17). Senza, lo store resta in sola lettura.
   annotationHost?: PdfAnnotationHost;
 }
 
-/// Come il visore legge le annotazioni di un PDF: con le porte di lettura
+/// Come il visore PDF legge le annotazioni di un PDF: con le porte di lettura
 /// dell'host e gli eventi dei documenti che la shell ha già.
 export interface PdfAnnotationsPort {
   /// Vero se il vault serve le annotazioni (la feature `draw`).
@@ -75,33 +68,11 @@ export interface PdfAnnotationsPort {
   watch(id: string, changed: () => void): () => void;
 }
 
-type AnnotationsModule = typeof import("./pdf-annotations");
-
-/// Il codice che disegna le annotazioni: si scarica la prima volta che un
-/// PDF ne ha, e una volta.
-let annotationsModule: Promise<AnnotationsModule> | null = null;
-function loadAnnotations(): Promise<AnnotationsModule> {
-  annotationsModule ??= import("./pdf-annotations").catch((error: unknown) => {
-    annotationsModule = null;
-    throw error;
-  });
-  return annotationsModule;
-}
-
-/// L'impronta dei byte del PDF, come la scrive `fub:digest`. `digest` copia
-/// i byte subito: pdf.js se li può tenere dopo.
-async function pdfDigest(bytes: Uint8Array): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
-  let hex = "";
-  for (const byte of hash) hex += byte.toString(16).padStart(2, "0");
-  return `sha256:${hex}`;
-}
-
 const MEDIA_MODES: SurfaceMode[] = [
   { id: "view", label: () => t("mode.reading"), presentation: "surface", contextMode: "reading", looks: ["file"] },
 ];
 
-/** La view per una specie: kind -> profilo montato. `other` e' il fallback. */
+/** La view per una specie: kind -> profilo montato. `other` è il fallback. */
 export function profileForKind(kind: MediaKind): string {
   switch (kind) {
     case "image":
@@ -141,21 +112,12 @@ export function mountMediaSurface(
   let pendingPort: ResourcePort | null = null;
   // La view montata, per il menu del tasto destro.
   let mounted: Mounted = null;
-  /// La pagina chiesta dall'apertura (un link a `x.pdf#page=3`) o da un link
-  /// seguito mentre i byte si leggono ancora: il visore parte da lì.
-  let wantedPage: number | null = context.page ?? null;
 
   function message(key: Key): void {
     if (!active) return;
     status.textContent = t(key);
   }
   life.add(onLanguage(() => message("viewer.unavailable")));
-  // La banda di stato: «Pagina N di M» del PDF, finché una pagina si mostra.
-  const statusListeners = new Set<() => void>();
-  const statusChanged = (): void => {
-    for (const listener of [...statusListeners]) listener();
-  };
-  life.add(onLanguage(statusChanged));
 
   async function load(): Promise<void> {
     const bareId = pdfIdWithoutFragment(context.documentId);
@@ -165,12 +127,6 @@ export function mountMediaSurface(
       message("viewer.unavailable");
       return;
     }
-    // Il visore dei PDF si chiede subito, insieme ai byte: quando sono letti
-    // il suo codice di solito c'è già.
-    if (kind === "pdf") void pdfViewer.load().catch(() => {});
-    // Le annotazioni accanto al PDF si cercano subito, insieme ai byte del
-    // PDF: quando il PDF è letto la risposta di solito c'è già.
-    const marks = kind === "pdf" ? watchAnnotations(bareId) : null;
     let port: ResourcePort | null = null;
     try {
       status.textContent = t("viewer.unavailable");
@@ -191,21 +147,7 @@ export function mountMediaSurface(
       } else {
         const bytes = await port.readAll();
         if (!active) return;
-        // Con le annotazioni l'impronta si prende prima che pdf.js abbia i
-        // byte, e il codice del disegno parte insieme al PDF.
-        let digest: Promise<string> | null = null;
-        if (marks !== null && typeof (await marks.text.then((text) => text, () => null)) === "string") {
-          if (!active) return;
-          digest = pdfDigest(bytes);
-          digest.catch(() => {});
-          void loadAnnotations().catch(() => {});
-        }
-        if (!active) return;
-        mounted = await mountBytes(descriptor, bytes, life, deps, root, context.documentId, wantedPage, statusChanged);
-        if (marks !== null && mounted?.pdf) followAnnotations(mounted.pdf, marks, digest);
-        if (mounted?.pdf) followAvailability(mounted.pdf, bareId, marks !== null);
-        // La prima pagina può arrivare prima della view: la banda la rilegge.
-        statusChanged();
+        mounted = mountBytes(descriptor, bytes, life, deps, root);
       }
       status.remove();
       showPhotoData();
@@ -219,147 +161,6 @@ export function mountMediaSurface(
       if (pendingPort === port) pendingPort = null;
       await port?.close().catch(() => {});
     }
-  }
-
-  /// Le annotazioni di `pdf` mentre il visore è aperto: l'ultima lettura del
-  /// `.fubann` e chi la ridisegna quando il file cambia.
-  interface Marks {
-    readonly port: PdfAnnotationsPort;
-    readonly pdf: string;
-    readonly id: string;
-    /// L'ultima lettura chiesta: un salvataggio ne chiede una nuova.
-    text: Promise<string | null>;
-    /// Chi la porta sulle pagine, quando il visore c'è.
-    redraw: (() => void) | null;
-  }
-
-  /// Comincia a leggere le annotazioni di `pdf` e a seguirne i salvataggi;
-  /// `null` se il vault non le serve.
-  function watchAnnotations(pdf: string): Marks | null {
-    const port = deps.annotations;
-    if (!port?.available()) return null;
-    const id = `${pdf}.fubann`;
-    const read = (): Promise<string | null> => {
-      const text = port.read(id);
-      text.catch(() => {});
-      return text;
-    };
-    const marks: Marks = { port, pdf, id, text: read(), redraw: null };
-    life.add(port.watch(id, () => {
-      if (!active) return;
-      marks.text = read();
-      marks.redraw?.();
-    }));
-    return marks;
-  }
-
-  /// «Annota» e le annotazioni seguono il comando del kernel anche dopo il
-  /// montaggio (IMP-131): una scheda ripristinata all'avvio monta il PDF
-  /// prima che l'elenco dei comandi arrivi, e senza questo restava senza
-  /// «Annota» finché non si chiudeva e riapriva. `following` dice se le
-  /// annotazioni si seguono già.
-  function followAvailability(view: PdfView, pdf: string, following: boolean): void {
-    const watch = deps.annotate?.watch;
-    if (!watch) return;
-    let followed = following;
-    const sync = (): void => {
-      if (!active) return;
-      const annotate = deps.annotate;
-      view.setAnnotate(annotate?.available() ? () => annotate.run(pdf) : null);
-      if (followed) return;
-      const marks = watchAnnotations(pdf);
-      if (marks === null) return;
-      followed = true;
-      followAnnotations(view, marks, null);
-    };
-    life.add(watch(sync));
-    sync();
-  }
-
-  /// Porta le annotazioni sulle pagine di `view`, e ce le riporta a ogni
-  /// salvataggio: vale l'ultima lettura chiesta, e una più vecchia arrivata
-  /// dopo non la copre.
-  function followAnnotations(view: PdfView, marks: Marks, digest: Promise<string> | null): void {
-    let run = 0;
-    let facts: Promise<{ digest: string; pages: number }> | null = null;
-    // L'impronta e le pagine del PDF mostrato, chieste una volta e solo se le
-    // annotazioni dicono di quale versione sono. Senza l'impronta presa
-    // all'apertura (il `.fubann` è nato dopo) il PDF si rilegge.
-    const pdfFacts = (): Promise<{ digest: string; pages: number }> => {
-      facts ??= (async () => {
-        const hash = await (digest ?? readAllResource(deps.transport, marks.pdf).then((read) => pdfDigest(read.bytes)));
-        const pages = await view.pageCount();
-        if (pages === null) throw new Error("PDF without pages");
-        return { digest: hash, pages };
-      })();
-      facts.catch(() => {
-        facts = null;
-      });
-      return facts;
-    };
-    const refresh = async (): Promise<void> => {
-      const token = ++run;
-      const stale = (): boolean => !active || token !== run;
-      const unreadable = (): void => view.setAnnotations(null, t("media.pdf.annotations_unreadable"));
-      let text: string | null;
-      try {
-        text = await marks.text;
-      } catch {
-        if (!stale()) unreadable();
-        return;
-      }
-      if (stale()) return;
-      if (text === null) {
-        view.setAnnotations(null, null);
-        return;
-      }
-      let module: AnnotationsModule;
-      try {
-        module = await loadAnnotations();
-      } catch {
-        if (!stale()) unreadable();
-        return;
-      }
-      if (stale()) return;
-      const read = module.readPdfAnnotations(text, marks.id, marks.pdf);
-      switch (read.kind) {
-        case "foreign":
-          view.setAnnotations(null, t("media.pdf.annotations_foreign"));
-          return;
-        case "unreadable":
-          unreadable();
-          return;
-        case "elsewhere":
-          view.setAnnotations(null, null);
-          return;
-        case "drawn":
-          break;
-      }
-      let line: string | null = null;
-      if (module.needsPdfFacts(read.root)) {
-        try {
-          const pdf = await pdfFacts();
-          if (stale()) return;
-          if (module.annotationsChanged(read.root, pdf)) {
-            line = t("pdf.changed");
-            if (read.root.pages !== null && read.root.pages !== pdf.pages) {
-              line += ` ${t("pdf.changed.pages", { before: read.root.pages, after: pdf.pages })}`;
-            }
-          }
-        } catch {
-          // Senza l'impronta non si sa se il PDF è cambiato: le annotazioni
-          // si disegnano lo stesso, senza riga.
-          if (stale()) return;
-        }
-      }
-      view.setAnnotations(read.layers, line);
-    };
-    marks.redraw = () => void refresh();
-    life.add(() => {
-      marks.redraw = null;
-      run++;
-    });
-    void refresh();
   }
 
   // La riga dei dati di LightCraft, dopo la foto o dopo la frase che dice
@@ -385,23 +186,11 @@ export function mountMediaSurface(
     focus() {
       root.focus();
     },
-    showPage(page: number) {
-      if (!active || !Number.isSafeInteger(page) || page < 1) return;
-      if (mounted?.pdf) void mounted.pdf.goToPage(page).catch(() => {});
-      else if (!mounted) wantedPage = page;
-    },
     contextMenu: (at) => mediaMenu(mounted, at, pdfIdWithoutFragment(context.documentId), deps),
-    // Un PDF dice nella banda la pagina che si legge; le altre specie niente.
     status: {
       counts: false,
-      items: (): readonly SurfaceStatusItem[] => {
-        const where = active ? mounted?.pdf?.where() : null;
-        return where ? [{ id: "page", text: pdfWhereText(where) }] : [];
-      },
-      subscribe(listener) {
-        statusListeners.add(listener);
-        return () => statusListeners.delete(listener);
-      },
+      items: (): readonly SurfaceStatusItem[] => [],
+      subscribe: () => () => {},
     },
     setTheme(theme) {
       root.dataset.theme = theme;
@@ -416,20 +205,13 @@ export function mountMediaSurface(
   };
 }
 
-/// Il visore dei PDF (`pdf-view.ts`): arriva con un `import()` quando si apre
-/// un PDF, fuori dal chunk che le finestre condividono.
-const pdfViewer = lazyPart(() => import("./pdf-view"));
-
-async function mountBytes(
+function mountBytes(
   descriptor: ResourceDescriptor,
   bytes: Uint8Array,
   life: Lifetime,
   deps: MediaSurfaceDeps,
   root: HTMLElement,
-  documentId: string,
-  wantedPage: number | null = null,
-  onPage?: () => void,
-): Promise<Mounted> {
+): Mounted {
   const kind: MediaKind = mediaKindOfId(descriptor.id);
   const openExternal = deps.openExternal ? () => deps.openExternal!(descriptor.id) : undefined;
   switch (kind) {
@@ -449,29 +231,6 @@ async function mountBytes(
       root.append(view.element);
       return { kind, element: view.element };
     }
-    case "pdf": {
-      const { mountPdfView } = await pdfViewer.load();
-      if (life.closed) return null;
-      const page = wantedPage ?? pdfPageFromFragment(documentId);
-      const view = mountPdfView(
-        descriptor,
-        bytes,
-        {
-          loader: deps.pdfLoader,
-          initialPage: page,
-          onOpenExternal: openExternal,
-          onCopyLink:
-            deps.copyText == null
-              ? undefined
-              : (n: number) => deps.copyText!(`${pdfIdWithoutFragment(documentId)}#page=${n}`),
-          onAnnotate: deps.annotate?.available() ? () => deps.annotate!.run(pdfIdWithoutFragment(documentId)) : undefined,
-          onPage,
-        },
-        life,
-      );
-      root.append(view.element);
-      return { kind, element: view.element, pdf: view };
-    }
     default: {
       const box = document.createElement("div");
       box.className = "media-error";
@@ -487,13 +246,12 @@ async function mountBytes(
   }
 }
 
-/// Ciò che la superficie ha montato: la specie e, per immagini e PDF, la view
+/// Ciò che la superficie ha montato: la specie e, per le immagini, la view
 /// con cui il menu agisce.
 export type Mounted = {
   readonly kind: MediaKind;
   readonly element: HTMLElement;
   readonly image?: ImageView;
-  readonly pdf?: PdfView;
 } | null;
 
 /// Il menu del tasto destro sul file mostrato. Sul lettore di audio e video
@@ -538,26 +296,11 @@ export function mediaMenu(mounted: Mounted, at: SurfacePoint | null, id: string,
       },
     );
   }
-  const pdf = mounted.pdf;
-  if (pdf && deps.copyText) {
-    const chosen = window.getSelection();
-    const text = chosen && !chosen.isCollapsed && mounted.element.contains(chosen.anchorNode) ? chosen.toString().trim() : "";
-    if (text) {
-      context.push(
-        { id: "media.pdf.copy", label: t("editor_menu.copy"), run: () => copy(text) },
-        { id: "media.pdf.quote", label: t("media_menu.pdf.quote"), run: () => copy(`${text}\n\n[[${id}#page=${pdf.page()}]]`) },
-      );
-    }
-    context.push({ id: "media.pdf.copy_link", label: t("media.pdf.copy_link"), run: () => copy(`${id}#page=${pdf.page()}`) });
-  }
-  if (pdf && deps.annotate?.available()) {
-    context.push({ id: "media.pdf.annotate", label: t("media.pdf.annotate"), run: () => void deps.annotate!.run(id).catch(() => {}) });
-  }
   if (deps.copyText) context.push({ id: "media.copy_embed", label: t("media_menu.copy_embed"), run: () => copy(`![[${id}]]`) });
   const tail: (SurfaceMenuItem | string)[] = [];
   if (deps.openExternal) tail.push(openWithItem(id, deps.openExternal, deps.openWith ?? shellOpenWith));
   tail.push("shell.explorer.reveal");
-  return { target: { kind: mounted.kind === "pdf" ? "page" : "media", ref: id }, context, note: { kind: "file", id }, tail };
+  return { target: { kind: "media", ref: id }, context, note: { kind: "file", id }, tail };
 }
 
 /// «Apri con un'altra app» sul file mostrato: la voce dell'app di sistema, o

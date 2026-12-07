@@ -46,7 +46,7 @@ import { removeColumnAt } from "./callout";
 import { blockModel } from "./blocks/model";
 import { pdfCardRenderer } from "../../../core/cards/kinds/pdf";
 import { CardCache } from "../../../canvas/card-cache";
-import type { PdfEngine } from "../../../media/pdf-view";
+import type { PdfEngine } from "../../../media/pdf-engine";
 import { currentHints } from "../../../core/hints";
 import { blocksMode } from "./blocks";
 import { blockSelection } from "./blocks/selection";
