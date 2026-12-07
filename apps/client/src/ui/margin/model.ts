@@ -128,7 +128,7 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
     name: null,
     icon: "layers",
     boxes: [
-      { view: "draw.layers", h: "fit" },
+      { view: "draw.layers", h: "fill" },
       { view: "draw.design", h: "fit" },
       { view: "draw.resources", h: "fit" },
       { view: "draw.history", h: "fill" },
