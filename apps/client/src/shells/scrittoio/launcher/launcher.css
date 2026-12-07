@@ -7,10 +7,9 @@
  * suo posto.
  */
 
-/* Intrappola il fuoco, quindi sta su `--z-modal`. Si apre nello stesso punto
-   della pillola, non arriva da un'altra parte: la testa, alta 54, copre la
-   pillola (alta 30, a 5 dal bordo della barra) e il campo prende il suo posto.
-   È la regola del prototipo, «8 px, o la pillola meno 6». */
+/* Intrappola il fuoco, quindi sta su `--z-modal`. Copre tutta la finestra e
+   lascia scoperta la barra in alto (`--titlebar-h` + 4 px, `PLAN-ui/src/overlays.css`
+   riga 34). */
 .launcher-layer {
   position: fixed;
   inset: 0;
@@ -19,13 +18,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: max(8px, env(safe-area-inset-top, 0px)) 16px 16px;
-}
-
-/* La pillola che si è allargata non resta sotto, a far da doppione: torna
-   quando il lanciatore si chiude (`aria-expanded` lo scrive chi lo apre). */
-#pill[aria-expanded="true"] {
-  visibility: hidden;
+  padding: max(calc(var(--titlebar-h, 30px) + 4px), env(safe-area-inset-top, 0px)) 16px 16px;
 }
 
 /* I tasti stanno nella banda, non nel pannello: mentre il lanciatore è aperto
@@ -50,8 +43,7 @@
   z-index: var(--z-modal, 90);
 }
 
-/* L'origine in alto a sinistra è quella della corsa dalla pillola: la posa di
-   partenza (`pillPose`) si misura dall'angolo. */
+/* L'origine in alto al centro è quella di `kin` nel prototipo (`transform-origin: top center`). */
 .launcher {
   position: relative;
   z-index: var(--z-modal, 90);
@@ -61,7 +53,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transform-origin: 0 0;
+  transform-origin: top center;
 }
 
 .launcher-content {
@@ -99,7 +91,7 @@
 .launcher-modes {
   flex: none;
   display: flex;
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
 }
 .launcher-modes > .kit-tab {
@@ -303,18 +295,35 @@
   align-self: center;
 }
 
-/* Il piede c'è solo al telefono: lì porta i controlli di chi tocca e non ha
-   i tasti («Azioni», «Apri nel pannello»). Sul computer i tasti stanno nella
-   banda, e il pannello finisce con l'elenco. */
+/* Il piede: sul computer mostra la riga dei tasti solo con `:root[data-keys="show"]`
+   (D2, `PLAN-ui/src/overlays.css` 38–40); al telefono porta i controlli di chi
+   tocca («Azioni», «Apri nel pannello»). */
 .launcher-foot {
   flex: none;
   display: none;
   align-items: center;
-  justify-content: flex-end;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+:root[data-keys="show"]:not([data-client-shell="mobile"]) .launcher-foot {
+  display: flex;
+}
+:root[data-keys="show"]:not([data-client-shell="mobile"]) .launcher-foot > .launcher-panel {
+  display: none;
+}
+.launcher-keys {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 :root[data-client-shell="mobile"] .launcher-foot {
   display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+:root[data-client-shell="mobile"] .launcher-foot > .launcher-keys {
+  display: none;
 }
 /* Niente da premere: niente piede (lo scrive `launcher.ts` in `data-empty`). */
 :root[data-client-shell="mobile"] .launcher-foot[data-empty] {

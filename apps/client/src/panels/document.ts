@@ -2,27 +2,23 @@
 //
 // Il controller (`state/document-controller.ts`) possiede i riquadri — quale
 // documento mostrano, la superficie montata, il collegamento con la sessione,
-// i comandi — e non disegna. Qui sta ciò che disegna: la striscia delle
-// linguette con i suoi gesti, la barra del riquadro, la barra di
-// formattazione, il banner del conflitto, lo stato vuoto, i divisori e l'albero
-// dei contenitori dentro `#panes`. Il controller la raggiunge soltanto dalla
-// porta `PaneView`, che questo modulo gli consegna in `mountDocument`.
+// i comandi — e non disegna. Qui sta ciò che disegna: la barra di
+// formattazione, il banner del conflitto, gli avvisi, lo stato vuoto, i
+// divisori e l'albero dei contenitori dentro `#panes`, mentre lo stato
+// condiviso dei riquadri sta in `document-frames.ts`, la striscia delle
+// linguette in `document-tabs.ts` e la testata col suo menu in
+// `document-head.ts`. Il controller la raggiunge soltanto dalla porta
+// `PaneView`, che questo modulo gli consegna in `mountDocument`.
 //
 // Chi importava da qui continua a farlo: ciò che è passato al controller è
 // riesportato sotto, con gli stessi nomi.
-import { isFolderPage, pageName } from "../rules/mirrored";
-import { promptText } from "../ui/dialogs";
+import { pageName } from "../rules/mirrored";
+import { activeShell } from "../platform/capabilities";
 import { saveFailedLine } from "./document-save-notice";
 import { openCompare } from "../ui/compare";
-import { pageIcon } from "../state/page-icons";
-import { readPageMark } from "../ui/page-mark";
 import { primaryClicksOnly } from "../ui/primary-clicks";
-import { modeIcon, openModeMenu } from "../state/mode-menu";
-import type { SurfaceMode } from "../editors/core/registry";
-import { FORMAT_ICON, formatKindOf, formatNameOf } from "../ui/format-kind";
-import { iconEl } from "../ui/icons";
 import { api } from "../host/ipc";
-import { emit, on, state } from "../state/store";
+import { on, state } from "../state/store";
 import { documentSessions } from "../state/document-session";
 import { lentTo, unlend } from "../state/lend";
 import { saveStateKey } from "../state/saving";
@@ -31,92 +27,63 @@ import { appPreviewSubject, CRAFT_CONSENT_SETTING, craftServed, forgetConsent, p
 import { openDocument as openRecreated, peekSurfaceIn } from "../state/document-controller";
 import { clearRemovedNotice, dismissSheetNotice, limitedMode, removedNoticeOf, sheetNoticesOf, type SheetNoticeKind } from "../state/sheet-notices";
 import {
-  openIn,
   activateTab,
-  closeTab,
-  moveTab,
-  moveTabToPane,
-  splitWithTab,
-  setPinnedTab,
-  setTabStack,
-  split,
   activeDoc,
   focusPane,
   layout,
   pane as paneState,
   panes as layoutPanes,
   activeTab,
-  tabOverride,
   setSplitSizes,
   MIN_SPLIT_FRACTION,
   type LayoutNode,
   type SplitNode,
-  type Tab,
 } from "../state/layout";
 import { $ } from "../ui/dom";
-import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
+import { closeContextMenu, showContextMenu } from "../ui/menu";
 import { confirm } from "../platform/confirm";
 import { discardBody } from "../state/conflict-keep";
-import { allCommands, ariaBinding, canCreateDrawing, displayBinding, newDrawing, type CommandEntry } from "../ui/commands";
+import { allCommands, canCreateDrawing, displayBinding, newDrawing } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
 import { t, type Key } from "../i18n/strings";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { textButton } from "../kit/button";
-import { setTooltip } from "../ui/tooltip";
-import { distinctiveTails } from "./tab-names";
-import { wireTabDrag } from "./tab-drag";
-import { tabIndexForKey } from "../ui/tab-keys";
-import { createFormatBar, currentToolbarForm, registerFormatIcons, type FormatBar } from "./format-bar";
+import { createFormatBar, currentToolbarForm, registerFormatIcons } from "./format-bar";
 import { createSelectionBubble, type SelectionBubble } from "./selection-bubble";
 import { bubbleWanted, miniBarMode, mountMiniBar } from "./mini-bar";
 import { openEditorMenu, type EditorMenuHost } from "./editor-menu";
-import { notePaneItems } from "./pane-menu";
-import { pickMoveFolders } from "./explorer-rows";
-import { openTitleRename, titleRenameOffered } from "../state/title-rename";
-import { createStandingChip, type StandingChip } from "./standing";
-import { activeShell, platformSupports } from "../platform/capabilities";
-import { writeClipboardText } from "../platform/clipboard";
+import { createStandingChip } from "./standing";
+import { createPaneBar, findPaneScroller } from "./pane-bar";
 import {
-  chooseExport,
-  copyNoteLinks,
-  closeAllAndRelease,
-  closeOthersAndRelease,
-  closeRightAndRelease,
-  closeTabAt,
-  closeUnpinnedAndRelease,
-  describeTab,
-  docTitle,
-  exportWindow,
-  loadPaneTools,
   mountDocumentController,
   nameTab,
-  offeredExports,
-  offeredSourceView,
-  openSourceViewBeside,
   paneBack,
   paneForward,
   paneOf,
-  presentExport,
-  presentPrint,
-  presentSlides,
-  releaseTab,
   renderPane,
   resolveDiscardingMine,
   resolveKeepingMine,
-  runExport,
   selectedMode,
-  setMode,
-  showSourceView,
-  synchronize,
-  toggleRecorder,
   type DocumentDeps,
-  type Pane,
   type PaneElements,
   type PaneView,
   type FileOnly,
   runSlashCommand,
 } from "../state/document-controller";
+import {
+  deps,
+  frameOf,
+  frames,
+  panePanelId,
+  panesEl,
+  paneStatusEl,
+  setDeps,
+  setPanesEl,
+  type PaneFrame,
+} from "./document-frames";
+import { cancelTabReveal, drawTab, focusedTab, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
+import { createModeCurrent, drawToolbar } from "./document-head";
 
 // Ciò che questo modulo esportava e che adesso è del controller: i percorsi
 // di import di chi lo usa non cambiano.
@@ -156,59 +123,10 @@ export {
 } from "../state/document-controller";
 export type { DocumentDeps } from "../state/document-controller";
 
-/// La cornice di un riquadro: i nodi che questa vista ha creato attorno
-/// all'editor. Lo stato del riquadro — cosa mostra, con quale superficie — è
-/// del controller (`Pane`), e da qui lo si legge soltanto.
-interface PaneFrame {
-  id: string;
-  root: HTMLElement;
-  tabsShell: HTMLElement;
-  tabsEl: HTMLElement;
-  contentEl: HTMLElement;
-  tabMenuEl: HTMLButtonElement;
-  toolbarEl: HTMLElement;
-  /// La barra di formattazione, sotto la toolbar: i pulsanti che i plugin
-  /// offrono in `CommandSurface::Toolbar`. Vuota e nascosta senza nessuno.
-  formatBar: FormatBar;
-  /// Il bottone della modalità accesa, figlio del foglio dopo la barra di
-  /// formato: sul computer la modalità la cambia la banda, e il bottone si
-  /// vede solo sul telefono, nel tondo in basso a destra (`mobile.css`).
-  modeCurrent: HTMLButtonElement;
-  /// La bolla di selezione: la barra ristretta, accanto al testo scelto,
-  /// quando la barra del foglio è spenta.
-  selectionBubble: SelectionBubble;
-  conflictEl: HTMLElement;
-  /// Gli altri avvisi della nota, sotto il conflitto (bozza, ricaricato,
-  /// sola lettura, errore di salvataggio, modalità limitata).
-  noticeEl: HTMLElement;
-  /// Lo stato vuoto: cosa fare quando il riquadro non ha tab.
-  emptyEl: HTMLElement;
-  /// Il chip dello stato del documento, accanto al percorso.
-  standing: StandingChip;
-  /// Firma dell'ultima striscia disegnata: un cambio di riquadro non deve
-  /// ricreare tab identiche e togliere il fuoco al loro nodo DOM.
-  tabsSignature: string | null;
-  /// La linguetta da portare in vista al prossimo fotogramma
-  /// (`drawTabOverflow`), e la richiesta di quel fotogramma, se c'è.
-  tabRevealIndex: number;
-  tabRevealFrame: number | null;
-}
-const frames = new Map<string, PaneFrame>();
-let panesEl: HTMLElement;
-let deps: DocumentDeps;
-/// Il gruppo dello stato del documento, trovato una volta: quando il riquadro
-/// che lo ospita viene smontato esce dal documento, e `getElementById` non lo
-/// ritroverebbe più.
-let paneStatusEl: HTMLElement | null = null;
-
-function frameOf(pane: Pane): PaneFrame {
-  return frames.get(pane.id)!;
-}
-
 /// Monta l'area principale con la cornice di questa shell: accende il
 /// controller dei riquadri e gli consegna la vista.
 export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
-  deps = d;
+  setDeps(d);
   lifetime.add(registerFormatIcons());
   // I pulsanti della barra sono comandi: quando l'elenco cambia — un
   // componente acceso o spento — ogni riquadro ridisegna la sua.
@@ -254,7 +172,7 @@ export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
 /// prima stava nel punto da cui adesso arriva la chiamata.
 const view: PaneView = {
   attach: () => {
-    panesEl = $("#panes");
+    setPanesEl($("#panes"));
   },
   createPane,
   releaseFrame: (pane) => {
@@ -262,20 +180,21 @@ const view: PaneView = {
     // Il riquadro si chiude col menu delle modalità aperto: il menu si chiude
     // con lui, perché non sceglierebbe più niente.
     if (r.modeCurrent.getAttribute("aria-expanded") === "true") closeContextMenu();
-    if (r.tabRevealFrame !== null) cancelAnimationFrame(r.tabRevealFrame);
-    r.tabRevealFrame = null;
+    cancelTabReveal(r);
     frameOf(pane).formatBar.destroy();
     frameOf(pane).selectionBubble.destroy();
     frameOf(pane).standing.destroy();
+    frameOf(pane).bar.dispose();
   },
   removePane: (pane) => {
     pane.root.remove();
     frames.delete(pane.id);
   },
   layoutTree,
-  drawTabs: (pane, tabs, active) => drawTab(frameOf(pane), tabs, active),
+  drawTabs: (pane, tabs, active) => drawTab(frameOf(pane), tabs, active, drawEmptyPane),
   drawFocus: (pane, focused) => {
     pane.root.classList.toggle("focus", focused);
+    pane.root.toggleAttribute("data-focus", focused);
   },
   drawViewSurface: (pane, shown) => {
     pane.root.classList.toggle("con-vista", shown);
@@ -355,18 +274,6 @@ function drawFileOnly(host: HTMLElement, file: FileOnly): void {
   if (focused) (host.querySelector<HTMLElement>(`[data-action="${focused}"]`) ?? host).focus();
 }
 
-/// La linguetta col fuoco della tastiera, se il fuoco è su una linguetta — le
-/// frecce della striscia la raggiungono senza attivarla.
-function focusedTab(): { pane: string; index: number } | null {
-  const focused = document.activeElement;
-  if (focused instanceof HTMLElement && focused.matches('.tab[role="tab"]')) {
-    for (const r of frames.values()) {
-      if (r.tabsShell.contains(focused)) return { pane: r.id, index: Number(focused.dataset.index) };
-    }
-  }
-  return null;
-}
-
 /// Mette l'albero dei riquadri dentro `#panes`: i nodi dei riquadri si riusano
 /// e si riappendono, i contenitori delle divisioni si rifanno.
 function layoutTree(tree: LayoutNode): void {
@@ -380,6 +287,10 @@ function layoutTree(tree: LayoutNode): void {
     ? focused.dataset.divider
     : undefined;
   panesEl.replaceChildren(node(tree, "0"));
+  panesEl.dataset.n = String(Object.keys(layout.panes).length);
+  for (const r of frames.values()) {
+    r.bar.bind(findPaneScroller(r.contentEl));
+  }
   if (divider !== undefined) {
     panesEl.querySelector<HTMLElement>(`.pane-divider[data-divider="${CSS.escape(divider)}"]`)?.focus({ preventScroll: true });
   }
@@ -459,12 +370,24 @@ function splitDivider(split: SplitNode, index: number, container: HTMLElement, i
   handle.addEventListener("pointermove", (event) => {
     if (!dragging) return;
     const at = split.dir === "row" ? event.clientX : event.clientY;
-    show(shifted(dragging.start, (at - dragging.origin) / span()));
+    const totalPx = span();
+    const next = shifted(dragging.start, (at - dragging.origin) / totalPx);
+    const pair = next[index - 1]! + next[index]!;
+    const frac = next[index - 1]! / pair;
+    const pairPx = pair * totalPx;
+    const snap = Math.abs(frac - 0.5) * pairPx < 9;
+    handle.toggleAttribute("data-snap", snap);
+    if (snap) {
+      next[index - 1] = pair * 0.5;
+      next[index] = pair * 0.5;
+    }
+    show(next);
   });
   const release = (): void => {
     if (!dragging) return;
     dragging = null;
     delete handle.dataset.dragging;
+    handle.removeAttribute("data-snap");
     setSplitSizes(split, current());
   };
   handle.addEventListener("pointerup", release);
@@ -545,9 +468,11 @@ function createPane(id: string): PaneElements {
   const viewEl = document.createElement("div");
   viewEl.className = "pane-view";
 
-  const toolbarEl = document.createElement("div");
-  toolbarEl.className = "pane-toolbar";
-  toolbarEl.setAttribute("role", "toolbar");
+  const desktop = activeShell().id !== "mobile";
+  const toolbarEl = document.createElement(desktop ? "header" : "div");
+  toolbarEl.className = desktop ? "pane-head" : "pane-toolbar";
+  if (!desktop) toolbarEl.setAttribute("role", "toolbar");
+  root.toggleAttribute("data-focus", id === layout.focus);
 
   const conflictEl = document.createElement("div");
   conflictEl.hidden = true;
@@ -625,6 +550,8 @@ function createPane(id: string): PaneElements {
   emptyEl.hidden = true;
   root.append(emptyEl);
 
+  const bar = createPaneBar(root);
+
   const r: PaneFrame = {
     id,
     root,
@@ -639,6 +566,7 @@ function createPane(id: string): PaneElements {
     conflictEl,
     noticeEl,
     emptyEl,
+    bar,
     standing: createStandingChip(),
     tabsSignature: null,
     tabRevealIndex: -1,
@@ -646,121 +574,6 @@ function createPane(id: string): PaneElements {
   };
   frames.set(id, r);
   return { root, editorEl, viewEl };
-}
-
-/// Il secondo clic di un doppio clic vale solo sul controllo del primo (IMP-013).
-///
-/// Chiusa una scheda con la ×, la vicina (o il «+») scorre sotto il puntatore
-/// prima del secondo clic: il doppio clic sulla × attivava la vicina, o creava
-/// una nota. Un clic che continua una serie (`detail` > 1) e cade su un
-/// controllo diverso da quello della prima pressione non arriva a nessuno, e
-/// nemmeno il suo `dblclick`. Il vuoto della striscia è un controllo anche lui:
-/// il doppio clic lì crea una nota (`tab-strip.ts`), ma solo se ci comincia.
-function sameControlForClickRuns(strip: HTMLElement): void {
-  const controlOf = (target: EventTarget | null): Element =>
-    (target instanceof Element ? target.closest(".tab, .tab-close, .tab-new, [data-tab-menu]") : null) ?? strip;
-  let first: Element = strip;
-  strip.addEventListener("mousedown", (event) => {
-    if (event.detail <= 1) first = controlOf(event.target);
-    // La seconda pressione su un altro controllo non sceglie nemmeno la
-    // parola che le capita sotto.
-    else if (controlOf(event.target) !== first) event.preventDefault();
-  }, { capture: true });
-  const guard = (event: MouseEvent): void => {
-    if (event.detail <= 1 || controlOf(event.target) === first) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  strip.addEventListener("click", guard, { capture: true });
-  strip.addEventListener("dblclick", guard, { capture: true });
-}
-
-function panePanelId(id: string): string {
-  return `pane-${id}-tabpanel`;
-}
-
-function paneTabId(id: string, index: number): string {
-  return `pane-${id}-tab-${index}`;
-}
-
-function focusPaneTab(r: PaneFrame, index: number): void {
-  const tabs = r.tabsShell.querySelectorAll<HTMLElement>(".tab");
-  tabs.forEach((tab, position) => {
-    tab.tabIndex = position === index ? 0 : -1;
-    const close = tab.parentElement?.querySelector<HTMLElement>(".tab-close");
-    if (close) close.tabIndex = tab.tabIndex;
-  });
-  tabs[index]?.focus();
-}
-
-/// Disegna la striscia delle tab di un riquadro.
-function drawTab(r: PaneFrame, tabs: Tab[], active: number): void {
-  // Solo l'identità modifica la struttura: dirty, lingua e selezione
-  // ridipingono gli stessi controlli senza sottrarre il focus.
-  const signature = JSON.stringify(tabs);
-  const focused = document.activeElement;
-  const focusedTab = focused instanceof HTMLElement && r.tabsShell.contains(focused)
-    ? focused.closest(".tab-entry")?.querySelector<HTMLElement>(".tab")
-    : null;
-  const focusedKey = focusedTab?.dataset.key;
-  const focusedIndex = focusedTab ? Number(focusedTab.dataset.index) : -1;
-  const onClose = focused instanceof HTMLElement && focused.matches(".tab-close");
-  if (r.tabsSignature !== signature) {
-    const children = tabs.map((tab, index) => buildTab(r, tab, index));
-    const tabIds = children.map((entry) => entry.querySelector<HTMLElement>(".tab")!.id);
-    r.tabsShell.replaceChildren(r.tabsEl, ...children, r.tabMenuEl);
-    r.tabsSignature = signature;
-    // Una tab con un comando di chiusura non può contenere il suo secondo
-    // controllo: un `<button>` dentro una tab interattiva è HTML invalido e
-    // axe lo segnala come `nested-interactive`. La tab è posseduta dalla
-    // tablist tramite `aria-owns`; il bottone di chiusura resta il suo fratello
-    // nel flusso visivo (`.tab-entry` li tiene in una fila).
-    if (tabIds.length > 0) r.tabsEl.setAttribute("aria-owns", tabIds.join(" "));
-    else r.tabsEl.removeAttribute("aria-owns");
-  }
-  const buttons = [...r.tabsShell.querySelectorAll<HTMLElement>(".tab")];
-  const retained = focusedKey === undefined
-    ? -1
-    : buttons.findIndex((tab) => tab.dataset.key === focusedKey);
-  const roving = retained >= 0
-    ? retained
-    : focusedIndex >= 0 ? Math.min(focusedIndex, tabs.length - 1) : active;
-  // Gli accordi sono gli stessi per ogni linguetta: si leggono una volta per
-  // giro, non una per scheda (`allCommands` interroga ogni comando).
-  const shortcuts = tabShortcuts();
-  // Dove si taglia ogni nome dipende dagli altri della striscia: due che
-  // cominciano uguali tengono a vista la parte che li distingue.
-  const tails = distinctiveTails(tabs.map(tabText));
-  tabs.forEach((tab, index) => paintTab(buttons[index]!, tab, index === active, index === roving, shortcuts, tails[index] ?? null));
-  r.tabsShell.hidden = tabs.length === 0;
-  r.contentEl.hidden = tabs.length === 0;
-  drawEmptyPane(r, tabs.length === 0);
-  const selected =
-    active >= 0
-      ? r.tabsShell.querySelector<HTMLElement>(`[role="tab"][data-index="${active}"]`)
-      : null;
-  if (selected) r.contentEl.setAttribute("aria-labelledby", selected.id);
-  else r.contentEl.removeAttribute("aria-labelledby");
-  r.tabsEl.setAttribute("aria-label", t("document.tab.list"));
-  const activeName = tabs[active] ? nameTab(tabs[active]!) : "";
-  // Il numero del riquadro, non il suo id interno (`pane-2`): è ciò che
-  // distingue due riquadri per chi ascolta.
-  const ordinal = layoutPanes().indexOf(r.id) + 1;
-  r.root.setAttribute(
-    "aria-label",
-    activeName
-      ? `${t("pane.named", { name: activeName })} (${ordinal})`
-      : `${t("pane.empty")} (${ordinal})`,
-  );
-  if (focusedTab && focused && !focused.isConnected) {
-    const replacement = buttons[roving];
-    const control = onClose
-      ? replacement?.parentElement?.querySelector<HTMLElement>(".tab-close")
-      : replacement;
-    (control ?? r.toolbarEl.querySelector<HTMLElement>(":scope > [data-pane-menu]"))
-      ?.focus({ preventScroll: true });
-  }
-  drawTabOverflow(r, tabs, active);
 }
 
 /// Lo stato vuoto del riquadro: i gesti con le loro scorciatoie, e «Nuovo
@@ -809,691 +622,6 @@ function drawEmptyPane(r: PaneFrame, empty: boolean): void {
     actions.append(button);
   }
   r.emptyEl.replaceChildren(title, actions);
-}
-
-/// Costruisce una tab accessibile (U21): nome breve + dirty testuale oltre
-/// colore (`aria-label` "nome · Non salvato"), close "Chiudi nome" come
-/// bottone vero (non span), attiva distinguibile via aria-selected, view con
-/// titolo dichiarato senza fingere file.
-function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
-  const item = document.createElement("div");
-  item.className = "tab-entry";
-  const tab = document.createElement("button");
-  tab.className = "tab";
-  tab.type = "button";
-  tab.id = paneTabId(r.id, index);
-  tab.dataset.key = JSON.stringify(target);
-  tab.dataset.index = String(index);
-  tab.setAttribute("role", "tab");
-  tab.setAttribute("aria-controls", panePanelId(r.id));
-  const name = document.createElement("span");
-  name.className = "tab-name";
-  tab.append(name);
-  const close = document.createElement("button");
-  close.type = "button";
-  close.className = "tab-close";
-  close.dataset.tabId = tab.id;
-  const glyph = iconEl("close");
-  if (glyph) close.append(glyph);
-  const remove = (): void => {
-    if (!tab.isConnected) return;
-    closeTab(r.id, index);
-    void releaseTab(r.id, target);
-  };
-  close.addEventListener("mousedown", (event) => {
-    // Chiudere una tab in secondo piano non deve prima attivarla, né
-    // attivare quella che si sta chiudendo un istante prima di toglierla.
-    // La chiusura resta al `click`: premere e trascinare fuori annulla.
-    event.stopPropagation();
-    event.preventDefault();
-  });
-  close.addEventListener("click", (event) => {
-    event.stopPropagation();
-    event.preventDefault();
-    remove();
-  });
-  // Invio/Spazio sul Chiudi non devono anche attivare la tab: l'attivazione
-  // resta esplicita e resta testabile senza sintesi nativa dei tasti.
-  close.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.stopPropagation();
-      event.preventDefault();
-      close.click();
-      return;
-    }
-    if (
-      event.key === "ArrowLeft" ||
-      event.key === "ArrowRight" ||
-      event.key === "Home" ||
-      event.key === "End"
-    ) {
-      event.stopPropagation();
-    }
-  });
-  tab.addEventListener("click", () => activateTab(r.id, index));
-  tab.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    openTabMenu(r, index, target, event);
-  });
-  tab.addEventListener("keydown", (event) => {
-    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-      event.preventDefault();
-      const box = tab.getBoundingClientRect();
-      openTabMenu(r, index, target, new MouseEvent("contextmenu", {
-        clientX: box.left + box.width / 2, clientY: box.bottom, bubbles: true,
-      }));
-      return;
-    }
-    // Gli accordi con modificatori sono della tastiera globale: spostare la
-    // tab è `shell.tab.move.*`, rimappabile e sotto il presidio dei conflitti.
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Delete") {
-      event.preventDefault();
-      remove();
-      return;
-    }
-    const next = tabIndexForKey(index, event.key, r.tabsShell.querySelectorAll(".tab").length);
-    if (next !== null) {
-      event.preventDefault();
-      focusPaneTab(r, next);
-      return;
-    }
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      tab.click();
-    }
-  });
-  item.append(tab, close);
-  wireTabDrag(r.id, item, index, target, () => void synchronize());
-  return item;
-}
-
-/// Il contestuale di una tab (P06/F21): chiudere, tenere, dividere e dove
-/// sta il file. Le appuntate non si chiudono per sbaglio: «Chiudi le altre» le
-/// tiene. Spostare la scheda si fa trascinando o coi tasti: nel menu quelle
-/// voci si trovano scrivendo, con le pile quando non ce n'è ancora una.
-function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): void {
-  const pinned = target.pinned === true;
-  const paneIds = layoutPanes().filter((id) => id !== r.id);
-  const tabs = paneState(r.id)?.tabs ?? [];
-  const stacks = [...new Set(tabs.map((tab) => tab.stack).filter((name): name is string => !!name))];
-  const chord = (id: string): string | undefined =>
-    displayBinding(allCommands().find((entry) => entry.id === id)?.binding ?? null) || undefined;
-  const doc = target.k === "doc" ? target.doc : null;
-  const hasRight = tabs.some((tab, i) => i > index && !tab.pinned);
-  const hasUnpinned = tabs.some((tab) => !tab.pinned);
-  const closeAlso: MenuItem[] = [
-    ...(hasRight ? [{ label: t("tabmenu.close_also.right"), run: () => void closeRightAndRelease(r.id, index) }] : []),
-    ...(hasUnpinned ? [{ label: t("tabmenu.close_also.unpinned"), run: () => void closeUnpinnedAndRelease(r.id) }] : []),
-    { label: t("tabmenu.close_also.all"), run: () => void closeAllAndRelease(r.id) },
-  ];
-  const stackItems: MenuItem[] = [
-    ...stacks.filter((name) => name !== target.stack).map((name) => ({
-      label: t("tabmenu.to_stack", { stack: name }),
-      run: () => {
-        setTabStack(r.id, index, name);
-        void synchronize();
-      },
-    })),
-    ...(target.stack ? [{
-      label: t("tabmenu.leave_stack"),
-      run: () => {
-        setTabStack(r.id, index, null);
-        void synchronize();
-      },
-    }] : []),
-    {
-      separator: true,
-      label: t("tabmenu.new_stack"),
-      run: async () => {
-        const name = await promptText({ title: t("tabmenu.new_stack"), label: t("tabmenu.stack_name") });
-        if (name?.trim()) {
-          setTabStack(r.id, index, name);
-          void synchronize();
-        }
-      },
-    },
-  ];
-  const moves: MenuItem[] = [
-    ...(index > 0 ? [{
-      label: t("tabmenu.left"),
-      hint: chord("shell.tab.move.left"),
-      run: () => {
-        if (moveTab(r.id, index, index - 1)) void synchronize();
-      },
-    }] : []),
-    ...(index < tabs.length - 1 ? [{
-      label: t("tabmenu.right"),
-      hint: chord("shell.tab.move.right"),
-      run: () => {
-        if (moveTab(r.id, index, index + 1)) void synchronize();
-      },
-    }] : []),
-    // Gli stessi quattro bordi su cui si rilascia una linguetta: il gesto col
-    // mouse ha il suo comando (§18.2).
-    ...(!pinned && tabs.length > 1
-      ? (["left", "right", "top", "bottom"] as const).map((edge) => ({
-          label: t(`tabmenu.move_split.${edge}` as const),
-          run: () => {
-            if (splitWithTab(r.id, index, r.id, edge)) void synchronize();
-          },
-        }))
-      : []),
-    ...(!pinned ? paneIds.map((id) => ({
-      label: t("tabmenu.to_pane", { pane: String(layoutPanes().indexOf(id) + 1) }),
-      run: () => { if (moveTabToPane(r.id, index, id)) void synchronize(); },
-    })) : []),
-  ];
-  showContextMenu(at, [
-    {
-      label: t("tabmenu.close"),
-      hint: chord("shell.tab.close"),
-      run: () => void closeTabAt(r.id, index),
-    },
-    ...(tabs.length > 1 ? [{ label: t("tabmenu.close_others"), run: () => void closeOthersAndRelease(r.id, index) }] : []),
-    { label: t("tabmenu.close_also"), items: closeAlso },
-    {
-      separator: true,
-      label: t("tabmenu.pinned"),
-      choice: "checkbox",
-      checked: pinned,
-      run: () => {
-        setPinnedTab(r.id, index, !pinned);
-        void synchronize();
-      },
-    },
-    ...(doc ? [{
-      label: t("tabmenu.split_right"),
-      hint: chord("shell.pane.split.right"),
-      run: () => {
-        const added = split(r.id, "row");
-        if (added) {
-          openIn(added, doc);
-          void synchronize();
-        }
-      },
-    }, ...(platformSupports("multipleWindows") ? [{
-      label: t("tabmenu.new_window"),
-      run: () => void import("../state/document-windows").then((windows) => windows.openCurrentInNewWindow(doc)),
-    }] : [])] : []),
-    // Le pile compaiono soltanto quando ce n'è una.
-    ...(stacks.length > 0 ? [{ label: t("tabmenu.stacks"), items: stackItems }] : []),
-    ...(doc ? [{
-      separator: true,
-      label: t("tabmenu.copy_path"),
-      run: () => {
-        void writeClipboardText(doc).then(
-          () => notify(t("tabmenu.path_copied", { path: doc }), "info"),
-          () => notify(t("tabmenu.copy_failed"), "guasto"),
-        );
-      },
-    }, {
-      label: t("tabmenu.reveal"),
-      run: () => {
-        activateTab(r.id, index);
-        void synchronize().then(() => allCommands().find((entry) => entry.id === "shell.explorer.reveal")?.run?.());
-      },
-    }] : []),
-  ], {
-    header: { icon: "notes", kind: t("tabmenu.head"), name: describeTab(target).label },
-    searchable: [...moves, ...(stacks.length > 0 ? [] : stackItems.slice(-1))],
-  });
-}
-
-/// Il nome che una linguetta mostra: quello della scheda, la pila e la vista
-/// sorgente. La vista sorgente si dice a vista e al lettore di schermo: lo
-/// stesso documento in due riquadri, una volta disegnato e una volta come
-/// testo, darebbe due schede indistinguibili.
-function tabText(target: Tab): string {
-  const source = tabOverride(target) ? t("document.tab.source_view") : null;
-  return nameTab(target) + (target.stack ? ` [${target.stack}]` : "") + (source ? ` · ${source}` : "");
-}
-
-/// Ridipinge etichette e selezione senza ricreare i controlli. Il nome
-/// accessibile porta anche lo stato non salvato, non soltanto il colore.
-///
-/// `tail` è dove comincia la parte del nome che resta a vista quando la
-/// linguetta è stretta (`tab-names.ts`): la testa si accorcia con l'ellissi,
-/// la coda no. Senza, il nome si taglia alla fine.
-function paintTab(tab: HTMLElement, target: Tab, selected: boolean, tabStop: boolean, shortcuts: string, tail: number | null): void {
-  const described = describeTab(target);
-  tab.classList.toggle("dirty", described.dirty);
-  tab.classList.toggle("tab-view", described.kind === "view");
-  tab.classList.toggle("tab-pinned", target.pinned === true);
-  tab.setAttribute("aria-selected", String(selected));
-  tab.tabIndex = tabStop ? 0 : -1;
-  const source = tabOverride(target) ? t("document.tab.source_view") : null;
-  const name = tab.querySelector<HTMLElement>(".tab-name")!;
-  const text = tabText(target);
-  const head = document.createElement("span");
-  head.className = "tab-name-head";
-  head.textContent = tail === null ? text : text.slice(0, tail);
-  name.replaceChildren(head);
-  if (tail !== null) {
-    const end = document.createElement("span");
-    end.className = "tab-name-tail";
-    end.textContent = text.slice(tail);
-    name.append(end);
-  }
-  // Il formato lo dice la linguetta, non la testata: ogni documento porta in
-  // testa la figura del suo formato, anche la nota. Una nota con `icon:` nel
-  // frontmatter porta invece la sua icona (K9), che dice di più.
-  const kind = target.k === "doc" ? formatKindOf(target.doc) : null;
-  // Un'emoji, o una figura del set (`page-mark.ts`) che sta dove sta la figura
-  // del formato e ne prende la misura e il colore; un `fub:` che questa
-  // versione non conosce vale come nessuna icona, e torna la figura del formato.
-  const written = target.k === "doc" && (kind === "note" || kind === null) ? pageIcon(target.doc) : null;
-  const pageMark = readPageMark(written);
-  const format = pageMark?.kind === "figure" ? iconEl(pageMark.name) : kind && !pageMark ? iconEl(FORMAT_ICON[kind]) : null;
-  if (format) {
-    format.classList.add("tab-format");
-    name.prepend(format);
-  }
-  if (pageMark?.kind === "text") {
-    const mark = document.createElement("span");
-    mark.className = "tab-page-icon";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = pageMark.text;
-    name.prepend(mark);
-  }
-  const pin = target.pinned ? iconEl("pin") : null;
-  if (pin) {
-    pin.classList.add("tab-pin");
-    name.prepend(pin);
-  }
-  setTooltip(tab, (target.k === "doc" ? target.doc : described.label) + (source ? ` · ${source}` : ""));
-  // Si ridipinge a ogni giro: segue gli accordi riconfigurati.
-  tab.setAttribute("aria-keyshortcuts", shortcuts);
-  tab.setAttribute(
-    "aria-label",
-    (target.pinned ? `${t("tabmenu.pinned")} · ` : "") + (described.dirty ? `${described.label} · ${t("save.unsaved")}` : described.label) + (kind && kind !== "note" ? ` · ${formatNameOf(kind)}` : "") + (source ? ` · ${source}` : "") + (target.stack ? ` · ${t("tabmenu.stack", { stack: target.stack })}` : ""),
-  );
-  const close = tab.parentElement!.querySelector<HTMLElement>(".tab-close")!;
-  close.tabIndex = tab.tabIndex;
-  const closeLabel = t("document.tab.close", { doc: described.label });
-  close.setAttribute("aria-label", closeLabel);
-  setTooltip(close, closeLabel);
-}
-
-/// I comandi che agiscono sulla tab col fuoco, oltre ai due tasti della striscia.
-const TAB_COMMANDS = ["shell.tab.move.left", "shell.tab.move.right", "shell.tab.move.pane.previous", "shell.tab.move.pane.next"];
-
-function tabShortcuts(): string {
-  const bound = allCommands().filter((entry) => TAB_COMMANDS.includes(entry.id));
-  return ["Delete", "Shift+F10", ...bound.map((entry) => ariaBinding(entry.binding)).filter(Boolean)].join(" ");
-}
-
-/// L'elenco resta fuori dalla tablist e non viene ricreato a ogni ridisegno.
-///
-/// La linguetta scelta si porta in vista al fotogramma dopo, non qui:
-/// `scrollIntoView` chiede al motore stile e layout aggiornati, e qui si è a
-/// metà di un cambio di scheda, con la superficie vecchia smontata e la nuova
-/// ancora da montare. Nel fotogramma il layout si fa una volta, ed è lo stesso
-/// che l'editor appena montato misura; più disegni nello stesso fotogramma
-/// fanno uno scorrimento solo, verso l'ultima scheda scelta.
-function drawTabOverflow(r: PaneFrame, tabs: Tab[], active: number): void {
-  r.tabMenuEl.hidden = tabs.length <= 1;
-  r.tabMenuEl.setAttribute("aria-label", t("document.tab.list"));
-  setTooltip(r.tabMenuEl, t("document.tab.list"));
-  r.tabRevealIndex = active;
-  if (r.tabRevealFrame !== null) return;
-  r.tabRevealFrame = requestAnimationFrame(() => {
-    r.tabRevealFrame = null;
-    revealSelectedTab(r);
-  });
-}
-
-/// Porta in vista la linguetta col fuoco, o se il fuoco è altrove quella attiva.
-function revealSelectedTab(r: PaneFrame): void {
-  if (!r.tabsShell.isConnected || r.tabsShell.hidden) return;
-  const focused = document.activeElement;
-  const selected = focused instanceof HTMLElement && r.tabsShell.contains(focused)
-    ? focused
-    : r.tabsShell.querySelectorAll<HTMLElement>(".tab")[r.tabRevealIndex];
-  selected?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-}
-
-/// Toolbar per-riquadro (U23-U26): percorso contestuale + modi dichiarati
-/// dalla superficie + menu con azioni esistenti. Usa percorso focus/mode
-/// esistente, mai seconda verità; una sola modalità = nessun segmentato (U24);
-/// mai ricreare EditorView (solo chrome, superficie intatta).
-
-/// Il percorso nella testata, a briciole. Per un documento: la figura della
-/// cartella e il nome del vault, poi le cartelle, poi il nome in
-/// `span.crumb-name`. Il vault e ogni cartella sono pezzi a sé (`data-folder`
-/// col percorso intero, `""` per il vault), così si possono premere; fra un
-/// pezzo e l'altro c'è un segno (`span.crumb-sep`, nascosto al lettore di
-/// schermo), non una «/» scritta. Una vista resta il suo nome, in testo.
-///
-/// Si riscrive soltanto quando il percorso o il nome del vault cambiano.
-function drawCrumbs(crumbs: HTMLElement, path: string, doc: boolean): void {
-  const vault = state.vaultName;
-  if (!doc) {
-    if (crumbs.dataset.path === undefined && crumbs.textContent === path) return;
-    delete crumbs.dataset.path;
-    delete crumbs.dataset.vault;
-    crumbs.textContent = path;
-    return;
-  }
-  if (crumbs.dataset.path === path && crumbs.dataset.vault === vault && crumbs.querySelector(":scope > .crumb-name")) return;
-  crumbs.dataset.path = path;
-  crumbs.dataset.vault = vault;
-  const separator = (): HTMLElement => {
-    const sep = document.createElement("span");
-    sep.className = "crumb-sep";
-    sep.setAttribute("aria-hidden", "true");
-    sep.textContent = "/";
-    return sep;
-  };
-  const pieces: Node[] = [];
-  const figure = iconEl("folder");
-  if (figure) pieces.push(figure);
-  // Un vault senza nome (nessuno aperto, il banco senza radice) non ha la sua
-  // briciola: il percorso parte dalle cartelle.
-  if (vault) {
-    const root = document.createElement("span");
-    root.dataset.folder = "";
-    root.textContent = vault;
-    pieces.push(root, separator());
-  }
-  // La pagina di una cartella (`X/_index.md`) è la cartella stessa: il
-  // percorso finisce sulla cartella, senza il nome interno del file.
-  const page = isFolderPage(path);
-  const parts = (page ? path.slice(0, path.lastIndexOf("/")) : path).split("/");
-  parts.forEach((part, i) => {
-    if (i === parts.length - 1) {
-      const name = document.createElement("span");
-      name.className = "crumb-name";
-      // La nota è la casa e si chiama senza «.md», come nella sua linguetta;
-      // ogni altro file tiene l'estensione, che dice il formato.
-      name.textContent = page || formatKindOf(path) !== "note" ? part : docTitle(part);
-      pieces.push(name);
-      return;
-    }
-    const folder = document.createElement("span");
-    folder.dataset.folder = parts.slice(0, i + 1).join("/");
-    folder.textContent = part;
-    pieces.push(folder, separator());
-  });
-  crumbs.replaceChildren(...pieces);
-}
-
-/// «…» è una figura, non tre caratteri: `more` del set di serie. Se un set
-/// ridotto non l'avesse, restano i tre punti scritti.
-function drawPaneMenuGlyph(menu: HTMLElement): void {
-  if (menu.querySelector(":scope > svg")) return;
-  const glyph = iconEl("more");
-  if (glyph) menu.replaceChildren(glyph);
-  else if (menu.textContent !== "…") menu.textContent = "…";
-}
-function drawToolbar(r: Pane): void {
-  const bar = frameOf(r).toolbarEl;
-  if (!bar.firstElementChild) {
-    // Indietro e avanti nella cronologia del riquadro: i comandi ci sono, qui
-    // diventano visibili.
-    const nav = document.createElement("span");
-    nav.className = "pane-nav";
-    for (const [direction, glyph] of [["back", "←"], ["forward", "→"]] as const) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.nav = direction;
-      button.textContent = glyph;
-      button.addEventListener("click", () => {
-        focusPane(r.id);
-        if (direction === "back") paneBack();
-        else paneForward();
-      });
-      nav.append(button);
-    }
-    const crumbs = document.createElement("span");
-    crumbs.className = "muted";
-    // Una cartella del percorso si preme col puntatore e si apre nell'esplora;
-    // il resto del titolo è della rinomina (`title-rename.ts`).
-    crumbs.addEventListener("click", (event) => {
-      const folder = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-folder]") : null;
-      if (!folder || event.detail === 0 || folder.dataset.folder === undefined) return;
-      emit("reveal-folder", folder.dataset.folder);
-    });
-    // Il posto dello stato del documento (salvataggio, statistiche): lo
-    // occupa soltanto il riquadro col fuoco, vedi `hostPaneStatus`.
-    const status = document.createElement("span");
-    status.className = "pane-status-slot";
-    // I segmenti delle modalità restano nel DOM, ma la cornice non li mostra:
-    // la modalità si sceglie dalla banda, o dal tondo del telefono
-    // (`modeCurrent`, fuori dalla testata).
-    const group = document.createElement("span");
-    group.className = "segmented";
-    group.setAttribute("role", "group");
-    const menu = document.createElement("button");
-    menu.type = "button";
-    menu.dataset.paneMenu = "";
-    menu.setAttribute("aria-haspopup", "menu");
-    menu.addEventListener("click", (event) => openPaneMenu(r, event));
-    // Il formato non sta qui: lo dice la linguetta, con la sua figura.
-    bar.append(nav, crumbs, frameOf(r).standing.element, status, group, menu);
-  }
-  const nav = bar.querySelector<HTMLElement>(":scope > .pane-nav")!;
-  const crumbs = bar.querySelector<HTMLElement>(":scope > .muted")!;
-  const status = bar.querySelector<HTMLElement>(":scope > .pane-status-slot")!;
-  const group = bar.querySelector<HTMLElement>(":scope > .segmented")!;
-  const current = frameOf(r).modeCurrent;
-  const menu = bar.querySelector<HTMLElement>(":scope > [data-pane-menu]")!;
-  const history = paneState(r.id)?.history;
-  for (const button of nav.querySelectorAll<HTMLButtonElement>("button")) {
-    const back = button.dataset.nav === "back";
-    const label = t(back ? "commands.pane.back" : "commands.pane.forward");
-    button.setAttribute("aria-label", label);
-    setTooltip(button, label);
-    button.disabled = back ? !history?.past.length : !history?.future.length;
-  }
-  if (r.id === layout.focus) hostPaneStatus(status);
-  const tab = activeTab(r.id);
-  // Senza una tab non c'è documento di cui dire lo stato né una strada da
-  // ripercorrere a vista: restano il menu del riquadro e lo stato vuoto.
-  status.hidden = tab?.k !== "doc";
-  nav.hidden = !tab;
-  const path = tab?.k === "doc" ? tab.doc : tab?.k === "view" ? nameTab(tab) : "";
-  drawCrumbs(crumbs, path, tab?.k === "doc");
-  setTooltip(crumbs, path);
-  // Si scrive tutto, in parte o per niente: lo dice il documento.
-  frameOf(r).standing.follow(tab?.k === "doc" ? r.surface?.standing ?? null : null);
-  group.setAttribute("aria-label", t("document.toolbar.modes"));
-  drawPaneMenuGlyph(menu);
-  menu.setAttribute("aria-label", t("document.pane.menu"));
-  setTooltip(menu, t("document.pane.menu"));
-  const modes = r.surface && r.surface.modes.length > 1 ? r.surface.modes : [];
-  const active = selectedMode(r);
-  group.hidden = modes.length <= 1;
-  current.hidden = group.hidden;
-  drawModeCurrent(current, active);
-  while (group.children.length > modes.length) group.lastElementChild!.remove();
-  modes.forEach((mode, index) => {
-    let button = group.children[index] as HTMLButtonElement | undefined;
-    if (!button) {
-      const control = document.createElement("button");
-      control.type = "button";
-      control.className = "segmented-option";
-      control.addEventListener("click", () => {
-        focusPane(r.id);
-        void setMode(control.dataset.mode!);
-      });
-      group.append(control);
-      button = control;
-    }
-    button.dataset.mode = mode.id;
-    button.textContent = mode.label();
-    button.setAttribute("aria-pressed", String(active?.id === mode.id));
-  });
-  // La barra segue la superficie e la sua modalità: si ridisegna qui, dove
-  // entrambe sono appena state decise.
-  frameOf(r).formatBar.update(state.commandSpecs);
-  frameOf(r).selectionBubble.update(state.commandSpecs);
-}
-
-/// Il bottone della modalità accesa, che apre la scelta. Il menu è quello di
-/// tutti (`state/mode-menu.ts`): stesso ordine, stesse icone, le scorciatoie
-/// della persona. Sta nel foglio, subito dopo la barra di formato, e non nella
-/// testata, che taglia ciò che sporge: sul telefono è il tondo all'angolo
-/// basso della carta.
-function createModeCurrent(id: string): HTMLButtonElement {
-  const current = document.createElement("button");
-  current.type = "button";
-  current.className = "pane-mode-current";
-  current.setAttribute("aria-haspopup", "menu");
-  current.setAttribute("aria-expanded", "false");
-  current.hidden = true;
-  current.addEventListener("click", () => openModeMenu(current, id));
-  return current;
-}
-
-/// Il bottone della modalità accesa: la sua figura e il suo nome. La figura
-/// si riscrive solo quando cambia, il nome a ogni giro (la lingua può essere
-/// cambiata nel frattempo).
-function drawModeCurrent(current: HTMLButtonElement, active: SurfaceMode | undefined): void {
-  const figure = active ? modeIcon(active) : "";
-  if (current.dataset.icon !== figure || !current.querySelector(":scope > .pane-mode-name")) {
-    const name = document.createElement("span");
-    name.className = "pane-mode-name";
-    const glyph = figure ? iconEl(figure) : null;
-    current.replaceChildren(...(glyph ? [glyph] : []), name);
-    current.dataset.icon = figure;
-  }
-  const label = active?.label() ?? "";
-  current.querySelector(":scope > .pane-mode-name")!.textContent = label;
-  current.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: label }));
-  setTooltip(current, label);
-}
-
-/// Porta lo stato del documento a fuoco — `#pane-status`: il salvataggio e
-/// le view della superficie di stato — nella toolbar del riquadro col fuoco.
-/// È un gruppo solo e si sposta, non si copia: i suoi proprietari
-/// (`drawSave`, `ui/views.ts`) continuano a scrivere sugli stessi nodi.
-function hostPaneStatus(slot: HTMLElement): void {
-  const group = paneStatusEl ??= document.getElementById("pane-status");
-  if (!group) return;
-  if (group.parentElement !== slot) slot.append(group);
-  group.hidden = false;
-}
-
-/// Menu riquadro con sole azioni esistenti (U25). Registratore, slide e
-/// stampa seguono le capacità che la superficie montata dichiara.
-function openPaneMenu(r: Pane, event: MouseEvent): void {
-  // La stampa, le slide e il registratore arrivano con un `import()`: si
-  // chiedono adesso, e quando se ne sceglie uno il codice c'è già.
-  loadPaneTools();
-  const command = (id: string): CommandEntry | undefined => allCommands().find((entry) => entry.id === id);
-  const chord = (id: string): string | undefined => displayBinding(command(id)?.binding ?? null) || undefined;
-  const runCommand = (id: string): void => {
-    focusPane(r.id);
-    void command(id)?.run?.();
-  };
-  const offered = (id: string, label: string): MenuItem[] =>
-    command(id) ? [{ label, hint: chord(id), run: () => runCommand(id) }] : [];
-  const doc = activeDoc(r.id);
-  const surface = r.surface;
-  // Sul telefono la testata non mostra «Si scrive» (`mobile.css`) e la banda
-  // non c'è: lo dice la prima voce di «…», che apre la stessa spiegazione del
-  // chip, accanto a «…». Gli altri stati restano nel chip, dove si vedono. La
-  // condizione è la stessa della regola, la shell del telefono.
-  const standing = doc ? surface?.standing?.current() ?? null : null;
-  const menuButton = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  const writes: MenuItem[] = standing?.kind === "writes" && menuButton && activeShell().id === "mobile"
-    ? [{ label: standing.text, run: () => frameOf(r).standing.openFrom(menuButton) }]
-    : [];
-  // La vista sorgente si chiede a **questo** riquadro, non a quello col fuoco
-  // come farebbe `available`: il menu si apre anche su un riquadro accanto.
-  const sourceView = offeredSourceView(r);
-  const sourceShown = tabOverride(activeTab(r.id)) !== null;
-  const markdownNote = surface?.family === "text" && surface.profile === "markdown";
-  const focusCommand = command("shell.focus.toggle");
-  const sourceItem: MenuItem[] = sourceView ? [{
-    label: t("pane.menu.source_side"),
-    run: () => {
-      focusPane(r.id);
-      void openSourceViewBeside(r.id);
-    },
-  }] : [];
-  const tools: MenuItem[] = [
-    ...(doc && surface?.mountPresentation ? [{ label: t("pane.slides"), run: () => presentSlides(r, doc) }] : []),
-    ...(doc && surface?.insertReferences ? [{
-      label: t(r.disposeRecorder ? "pane.recorder.close" : "pane.recorder.open"),
-      run: () => void toggleRecorder(r, doc),
-    }] : []),
-  ];
-  const closing = [
-    ...offered("shell.tab.close", t("pane.menu.close_tab")).map((item) => ({ ...item, separator: true })),
-    ...offered("shell.pane.close", t("pane.menu.close_pane")),
-  ];
-  const chooseOther = (): void => {
-    focusPane(r.id);
-    void chooseExport(r.id);
-  };
-  // Una nota Markdown ha il menu del prototipo (`pane-menu.ts`): «Esporta in
-  // PDF…» apre lo spazio con le pagine vere e la sua «Stampa…», «Esporta…»
-  // gli altri formati, una volta sola ciascuno (UX-210).
-  const items: MenuItem[] = doc && markdownNote ? notePaneItems({
-    actions: surface?.editorActions,
-    focus: focusCommand ? {
-      label: t("pane.menu.focus"),
-      description: t("pane.menu.focus.desc"),
-      hint: chord("shell.focus.toggle"),
-      run: () => runCommand("shell.focus.toggle"),
-    } : null,
-    // Rinomina e Sposta sono le strade che ci sono già: il campo del titolo
-    // (doppio clic, F2) e il selettore delle cartelle dell'albero (UX-2802).
-    rename: titleRenameOffered() ? () => {
-      focusPane(r.id);
-      if (!openTitleRename(r.id)) notify(t("pane.menu.rename_unavailable"), "info");
-    } : null,
-    move: () => void pickMoveFolders([doc]),
-    copyLink: () => void copyNoteLinks([doc]),
-    exportPdf: surface?.printable ? () => void presentExport(r, doc) : null,
-    exportOther: offeredExports(r).length > 0 ? { formats: offeredExports(r).map((format) => format.label()), run: chooseOther } : null,
-    more: tools,
-    pane: [
-      ...offered("shell.pane.split.right", t("pane.menu.split_right")),
-      ...offered("shell.pane.split.down", t("pane.menu.split_down")),
-      ...sourceItem,
-      ...closing,
-    ],
-  }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther);
-  // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
-  if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
-  showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
-    header: { icon: "layout-dashboard", kind: t("pane.menu.head") },
-    search: true,
-    searchable: sourceView || sourceShown ? [{
-      label: t(sourceShown ? "commands.doc.source.close" : "commands.doc.source.open"),
-      run: () => {
-        focusPane(r.id);
-        void showSourceView(r.id, sourceShown ? null : sourceView);
-      },
-    }] : [],
-  });
-}
-
-/// Il menu ⋯ delle altre superfici: dividere, la sorgente, esportare e
-/// stampare, presentare e registrare, e in fondo le due chiusure.
-function paneItems(r: Pane, doc: string | null | undefined, offered: (id: string, label: string) => MenuItem[], source: MenuItem[], tools: MenuItem[], closing: MenuItem[], chooseOther: () => void): MenuItem[] {
-  const exports: MenuItem[] = [
-    ...offeredExports(r).map((format) => ({
-      label: t("pane.menu.export_as", { what: format.label() }),
-      run: () => {
-        focusPane(r.id);
-        if (r.shown?.k === "doc") void runExport(r.shown.doc, format);
-      },
-    })),
-    ...(exportWindow(r) ? [{ label: t("pane.menu.export_other"), run: chooseOther }] : []),
-  ];
-  return [
-    ...offered("shell.pane.split.right", t("pane.menu.split_right")),
-    ...offered("shell.pane.split.down", t("pane.menu.split_down")),
-    ...source,
-    ...(exports.length > 0 ? [{ separator: true, label: t("pane.menu.export"), items: exports }] : []),
-    ...(doc && r.surface?.printable ? [{ separator: exports.length === 0, label: t("pane.print"), run: () => void presentPrint(r, doc) }] : []),
-    ...tools,
-    ...closing,
-  ];
 }
 
 /// Banner conflitto persistente nel riquadro coinvolto (U59-U60): documento,

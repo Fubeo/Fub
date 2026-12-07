@@ -798,7 +798,7 @@ describe("il testo non salvato resta (#237)", () => {
     await waitFor("l'editor col testo battuto", () => shows(TYPED));
     const layouts = await import("../state/layout");
     const paneId = layouts.layout.focus;
-    const before = layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view));
+    const before = layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell));
     const index = before.indexOf(BENVENUTO);
     const tabOf = (): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>("[role=tab]")]
       .find((tab) => (tab.textContent ?? "").includes("Benvenuto"));
@@ -806,7 +806,7 @@ describe("il testo non salvato resta (#237)", () => {
     // Mentre la finestra chiede, la linguetta c'è, al suo posto, attiva e
     // segnata come non salvata.
     const first = await closeAndAsk();
-    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell))).toEqual(before);
     expect(layouts.pane(paneId)!.active).toBe(index);
     await waitFor("la linguetta segnata", () => tabOf()?.classList.contains("dirty") === true);
     // La finestra dice già che il salvataggio è fallito: il tentativo della
@@ -817,7 +817,7 @@ describe("il testo non salvato resta (#237)", () => {
     await first.closing;
     await settle();
     // «Tienila aperta»: tutto com'era, col testo battuto.
-    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.view))).toEqual(before);
+    expect(layouts.pane(paneId)!.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell))).toEqual(before);
     expect(shows(TYPED)).toBe(true);
     expectAlive(sessions);
 
@@ -1225,7 +1225,7 @@ describe("il testo non salvato resta (#237)", () => {
 describe("la testata del riquadro, prima di Scrittoio 2", () => {
   const NOTA = "Progetti/Fub/Diario.md";
   const panes = () => [...document.querySelectorAll<HTMLElement>(".pane")];
-  const toolbarOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".pane-toolbar")!;
+  const toolbarOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".pane-head, .pane-toolbar")!;
   // Il bottone della modalità è un figlio del foglio, dopo la barra di formato (T3).
   const currentOf = (pane: HTMLElement) => pane.querySelector<HTMLButtonElement>(":scope > .pane-mode-current")!;
   const radios = () => [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
@@ -1330,12 +1330,12 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     // dopo la testata e dopo la barra, e prima del testo.
     const before = (node: Element) => (node.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     const focusables = [...pane.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((node) => node.tabIndex >= 0);
-    expect(focusables.filter((node) => node.closest(".pane-toolbar, .format-bar")).every(before)).toBe(true);
-    expect(focusables.some((node) => node.closest(".pane-toolbar"))).toBe(true);
+    expect(focusables.filter((node) => node.closest(".pane-head, .format-bar")).every(before)).toBe(true);
+    expect(focusables.some((node) => node.closest(".pane-head"))).toBe(true);
     expect(before(pane.querySelector(":scope > .format-bar")!)).toBe(true);
     expect(before(pane.querySelector("[role=tabpanel]")!)).toBe(false);
     // I segmenti restano nel DOM della testata, nascosti dalla cornice.
-    expect(toolbarOf(pane).querySelector(":scope > .segmented")).not.toBeNull();
+    expect(toolbarOf(pane).querySelector(".segmented")).not.toBeNull();
   });
 
   it("chiusa la linguetta a fuoco, l'ultima, il fuoco va a «…» della testata (T3)", async () => {
@@ -1344,58 +1344,69 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     const pane = panes()[0]!;
     const { closeOtherTabs } = await import("./document");
     closeOtherTabs();
-    await waitFor("una linguetta sola", () => pane.querySelectorAll(".pane-tabs .tab").length === 1);
+    await waitFor("una linguetta sola", () => pane.querySelectorAll(".ph-tabs .tab").length === 1);
     // La crocetta della linguetta, premuta da tastiera: la linguetta sparisce
     // col fuoco dentro, e non ce n'è un'altra che lo prenda.
-    const close = pane.querySelector<HTMLButtonElement>(".pane-tabs .tab-close")!;
+    const close = pane.querySelector<HTMLButtonElement>(".ph-tabs .tab-close")!;
     close.focus();
     expect(document.activeElement).toBe(close);
     close.click();
-    await waitFor("il riquadro senza linguette", () => pane.querySelectorAll(".pane-tabs .tab").length === 0);
+    await waitFor("il riquadro senza linguette", () => pane.querySelectorAll(".ph-tabs .tab").length === 0);
     await settle();
     expect(document.activeElement).toBe(toolbarOf(pane).querySelector("[data-pane-menu]"));
   });
 
-  it("le briciole: la cartella disegnata e il vault, le cartelle con `data-folder`, poi il nome", async () => {
-    await start("off", null, { [NOTA]: "# Diario\n" });
+  it("la testata del computer: chip del formato, cartella genitore con `data-folder`, poi il nome", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n", "archivio.xyz": "dati\n" });
     await open(NOTA);
-    const { icon } = await import("../ui/icons");
-    const store = await import("../state/store");
-    const drawn = (which: string) => new DOMParser().parseFromString(icon(which), "image/svg+xml").documentElement.innerHTML;
-    const crumbs = toolbarOf(panes()[0]!).querySelector<HTMLElement>(":scope > .muted")!;
-    // Il vault del banco finto è `/vault`: il nome è la cartella.
-    expect(store.state.vaultName).toBe("vault");
-    expect(crumbs.dataset.path).toBe(NOTA);
-    expect(crumbs.firstElementChild!.tagName.toLowerCase()).toBe("svg");
-    expect(crumbs.firstElementChild!.innerHTML).toBe(drawn("folder"));
-    expect([...crumbs.querySelectorAll<HTMLElement>("[data-folder]")].map((f) => [f.dataset.folder, f.textContent])).toEqual([
-      ["", "vault"],
-      ["Progetti", "Progetti"],
-      ["Progetti/Fub", "Fub"],
-    ]);
-    // Fra i pezzi un segno nascosto al lettore di schermo, non una «/» nel testo
-    // del percorso; la nota si chiama senza «.md».
-    const seps = [...crumbs.querySelectorAll<HTMLElement>(":scope > .crumb-sep")];
-    expect(seps).toHaveLength(3);
-    expect(seps.every((sep) => sep.getAttribute("aria-hidden") === "true")).toBe(true);
-    expect(crumbs.lastElementChild!.className).toBe("crumb-name");
-    expect(crumbs.lastElementChild!.textContent).toBe("Diario");
-    // Il formato non sta più nella testata.
-    expect(toolbarOf(panes()[0]!).querySelector(".pane-format")).toBeNull();
-    // Una nota alla radice: il vault e il nome.
+    const head = toolbarOf(panes()[0]!);
+    expect(head.classList.contains("pane-head")).toBe(true);
+    const chip = () => head.querySelector<HTMLElement>(".ph-chip")!;
+    const dir = () => head.querySelector<HTMLElement>(".ph-dir")!;
+    const name = () => head.querySelector<HTMLElement>(".ph-name")!;
+    expect([chip().dataset.f, chip().textContent, dir().dataset.folder, dir().textContent, name().dataset.path, name().textContent])
+      .toEqual(["md", "MD", "Progetti/Fub", "Fub", NOTA, "Diario"]);
     await open("Benvenuto.md");
-    expect([...crumbs.querySelectorAll<HTMLElement>("[data-folder]")].map((f) => f.dataset.folder)).toEqual([""]);
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Benvenuto");
-    // Un file che non è una nota tiene l'estensione, che dice il formato.
+    expect([dir().textContent, dir().dataset.folder, name().textContent]).toEqual(["", undefined, "Benvenuto"]);
     await open("Lettera.docx");
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Lettera.docx");
-    // Il nome scelto dalla persona arriva dopo: la testata si ridisegna.
-    store.setVaultName("Appunti");
-    expect(crumbs.querySelector("[data-folder='']")!.textContent).toBe("Appunti");
-    // Senza nome il percorso parte dal nome.
-    store.setVaultName("");
-    expect(crumbs.querySelectorAll("[data-folder]")).toHaveLength(0);
-    expect(crumbs.querySelector(".crumb-name")!.textContent).toBe("Lettera.docx");
+    expect([chip().dataset.f, chip().textContent, name().textContent]).toEqual(["docx", "DOCX", "Lettera.docx"]);
+    await open("archivio.xyz");
+    expect([chip().dataset.f, chip().textContent, name().textContent]).toEqual(["xyz", "XYZ", "archivio.xyz"]);
+  });
+
+  it("le pillole nella testata: 1 file nascoste, con 2+ seguono `chrome.tabs`, clic su `.ph-count`, Esc e cambio a caldo (T10)", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n", "Altra.md": "# Altra\n" });
+    const head = panes()[0]!.querySelector<HTMLElement>(".pane-head")!;
+    const count = head.querySelector<HTMLButtonElement>(".ph-count")!;
+    const phTabs = head.querySelector<HTMLElement>(".ph-tabs")!;
+    expect(count.hidden).toBe(true);
+    expect(head.hasAttribute("data-pills")).toBe(false);
+    document.documentElement.dataset.tabs = "head";
+    await open(NOTA);
+    expect([count.hidden, count.textContent, head.hasAttribute("data-pills")]).toEqual([false, "2", false]);
+    count.click();
+    expect([head.hasAttribute("data-pills"), count.getAttribute("aria-expanded")]).toEqual([true, "true"]);
+    phTabs.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect([head.hasAttribute("data-pills"), document.activeElement === count]).toEqual([false, true]);
+    document.documentElement.dataset.tabs = "tabs";
+    window.dispatchEvent(new CustomEvent("fub:chrome-prefs"));
+    expect(head.hasAttribute("data-pills")).toBe(true);
+    document.documentElement.dataset.tabs = "head";
+    window.dispatchEvent(new CustomEvent("fub:chrome-prefs"));
+    expect(head.hasAttribute("data-pills")).toBe(false);
+  });
+
+  it("sul telefono la testata resta `.pane-toolbar` col percorso a briciole", async () => {
+    await start("off", null, { [NOTA]: "# Diario\n" });
+    const caps = await import("../platform/capabilities");
+    caps.declareShell({ id: "mobile", capabilities: caps.MOBILE_CAPABILITIES });
+    const { openDocumentBeside } = await import("./document");
+    await openDocumentBeside(NOTA, "row");
+    await settle();
+    const mobilePane = panes()[1]!;
+    expect(mobilePane.querySelector(".pane-toolbar")).not.toBeNull();
+    expect(mobilePane.querySelector(".pane-head")).toBeNull();
+    expect(mobilePane.querySelector(".pane-toolbar > .muted .crumb-name")?.textContent).toBe("Diario");
   });
 
   it("il formato lo dice la linguetta: la figura per ogni documento, il nome per chi non è una nota", async () => {
@@ -1447,14 +1458,14 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     expect(menu.querySelector(":scope > svg")!.innerHTML).toBe(
       new DOMParser().parseFromString(icon("more"), "image/svg+xml").documentElement.innerHTML,
     );
-    expect(menu.getAttribute("aria-label")).toBe(t("document.pane.menu"));
+    expect(menu.getAttribute("aria-label")).toBe(t("finestra.head.menu"));
     menu.click();
     await settle();
     // Rinomina (il campo del titolo della cornice) e Sposta in… (il
     // selettore dell'albero) aprono il gruppo dei gesti sul file (UX-2802).
     expect([...document.querySelectorAll("#context-menu .menu-label")].map((l) => l.textContent)).toEqual([
       ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "rename", "move", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
-      t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("pane.menu.head"),
+      t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("finestra.status.page_menu"), t("pane.menu.head"),
     ]);
     // I due gruppi del prototipo si vedono col loro nome.
     expect([...document.querySelectorAll("#context-menu .menu-group-label")].map((l) => l.textContent)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
@@ -1465,17 +1476,17 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     await open(FOTO);
     const pane = panes()[0]!;
     await waitFor("l'immagine montata", () => pane.dataset.mode !== undefined && currentOf(pane).hidden);
-    expect(toolbarOf(pane).querySelector<HTMLElement>(":scope > .segmented")!.hidden).toBe(true);
+    expect(toolbarOf(pane).querySelector<HTMLElement>(".segmented")!.hidden).toBe(true);
     const registry = await import("../ui/commands");
     // Si chiudono l'immagine e la nota di benvenuto: il riquadro resta vuoto.
     const close = registry.allCommands().find((entry) => entry.id === "shell.tab.close")!;
-    for (let i = 0; i < 4 && toolbarOf(pane).querySelector(":scope > .muted")!.textContent !== ""; i += 1) {
+    for (let i = 0; i < 4 && toolbarOf(pane).querySelector(".ph-name")!.textContent !== ""; i += 1) {
       await close.run!();
       await settle();
     }
-    expect(toolbarOf(pane).querySelector(":scope > .muted")!.textContent).toBe("");
+    expect(toolbarOf(pane).querySelector(".ph-name")!.textContent).toBe("");
     expect(currentOf(pane).hidden).toBe(true);
-    expect(toolbarOf(pane).querySelector<HTMLElement>(":scope > .pane-nav")!.hidden).toBe(true);
+    expect(toolbarOf(pane).querySelector<HTMLElement>(".ph-count")!.hidden).toBe(true);
   });
 });
 
@@ -1497,7 +1508,7 @@ describe("il cambio di nota fa il suo lavoro una volta", () => {
     await open("Benvenuto.md");
     await open("Altra.md");
     await waitFor("l'editor della nota", () => mountedTextEditors().length > 0);
-    const strip = document.querySelector<HTMLElement>(".pane.focus .pane-tabs")!;
+    const strip = document.querySelector<HTMLElement>(".pane.focus .ph-tabs")!;
     expect(strip.querySelectorAll(".tab")).toHaveLength(2);
     // Ogni ridisegno della striscia riscrive `aria-selected` su ogni linguetta.
     const painted: string[] = [];

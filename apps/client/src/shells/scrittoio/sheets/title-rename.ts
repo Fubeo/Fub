@@ -98,7 +98,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
   let edit: Edit | null = null;
 
   const crumbOf = (bar: HTMLElement): HTMLElement | null =>
-    bar.querySelector<HTMLElement>(":scope > .muted");
+    bar.querySelector<HTMLElement>(":scope > .muted, .ph-name");
   const docOf = (bar: HTMLElement): string | null => {
     const pane = paneIdOf(bar);
     return pane === null ? null : activeDoc(pane);
@@ -350,14 +350,14 @@ export function mountTitleRename(lifetime: Lifetime): void {
     field.input.select();
   };
 
-  const watch = watchParts(lifetime, ".pane-toolbar", { childList: true, subtree: true }, dress);
+  const watch = watchParts(lifetime, ".pane-toolbar, .pane-head", { childList: true, subtree: true }, dress);
   if (!watch) return;
   const panes = watch.parts()[0]?.closest<HTMLElement>("#panes") ?? document.getElementById("panes");
   if (!panes) return;
 
   const titleOf = (target: EventTarget | null): HTMLElement | null =>
-    target instanceof Element ? target.closest<HTMLElement>(`.pane-toolbar > .${TITLE}`) : null;
-  const barOf = (title: HTMLElement): HTMLElement | null => title.closest<HTMLElement>(".pane-toolbar");
+    target instanceof Element ? target.closest<HTMLElement>(`.pane-toolbar > .${TITLE}, .pane-head .${TITLE}`) : null;
+  const barOf = (title: HTMLElement): HTMLElement | null => title.closest<HTMLElement>(".pane-toolbar, .pane-head");
 
   // «Rinomina» del menu «…» del riquadro apre questo stesso campo
   // (`state/title-rename.ts`): una strada sola per il nome.

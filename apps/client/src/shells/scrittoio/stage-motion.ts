@@ -32,7 +32,141 @@ import {
   type MotionState,
 } from "../../moto";
 import type { Lifetime } from "../../ui/lifetime";
+import { activeDoc } from "../../state/layout";
+import { on } from "../../state/store";
 import { byId } from "./frame/dom";
+
+/// I tempi del cambio di file a levitazione (`PLAN-ui/src/sheet.js` riga 100).
+export const LEV = { out: 120, wait: 30, drop: 9, rise: 11, small: 0.974 } as const;
+
+const FALL_EASING = "cubic-bezier(0.4, 0, 1, 1)";
+
+interface ActiveLevitation {
+  readonly view: HTMLElement;
+  readonly interrupt: () => { readonly view: MotionState | null; readonly ghost: MotionState | null };
+}
+
+const activeLevitations = new WeakMap<HTMLElement, ActiveLevitation>();
+
+function clearStaleCmScale(root: ParentNode): void {
+  for (const layer of root.querySelectorAll<HTMLElement>(".cm-layer")) {
+    if (layer.style.transform.startsWith("scale(")) {
+      layer.style.transform = "";
+    }
+  }
+}
+
+/// Fa levitare il foglio nuovo (`view`) sopra la copia di quello vecchio
+/// (`ghost`) dentro lo stesso riquadro (`pane`). Un secondo cambio a metà moto
+/// chiude subito il primo; col moto ridotto è una sfumatura breve (`DURATION.state`).
+export function levitateSheet(
+  pane: HTMLElement,
+  view: HTMLElement,
+  options: { lifetime: Lifetime; ghost?: HTMLElement | null; fromState?: MotionState | null },
+): () => void {
+  const prev = activeLevitations.get(pane);
+  const taken = prev ? prev.interrupt() : null;
+  const prevState = options.fromState ?? taken?.view ?? liveState(view);
+  const prevGhost = taken?.ghost ?? null;
+  if (options.lifetime.closed || !pane.isConnected || !pane.classList.contains("focus")) {
+    options.ghost?.remove();
+    return () => {};
+  }
+
+  if (motionLevel() === "reduced") {
+    options.ghost?.remove();
+    const fade = animate(view, {
+      from: { opacity: 0 },
+      duration: DURATION.state,
+      easing: "ease-out",
+      whenReduced: "fade",
+      lifetime: options.lifetime,
+    });
+    const entry: ActiveLevitation = {
+      view,
+      interrupt: () => {
+        const state = liveState(view);
+        if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
+        fade.cancel();
+        return { view: state, ghost: null };
+      },
+    };
+    activeLevitations.set(pane, entry);
+    void fade.finished.then(() => {
+      if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
+    });
+    return () => {
+      entry.interrupt();
+    };
+  }
+
+  const ghost = options.ghost ?? null;
+  let outMotion: ReturnType<typeof animate> | null = null;
+  let done = false;
+
+  pane.dataset.lev = "";
+  view.classList.add("lev-in");
+
+  if (ghost && view.parentElement) {
+    ghost.classList.remove("pane-editor", "lev-in");
+    ghost.classList.add("sheet-view", "lev-out", "lev-ghost");
+    ghost.setAttribute("inert", "");
+    ghost.setAttribute("aria-hidden", "true");
+    for (const withId of ghost.querySelectorAll("[id]")) withId.removeAttribute("id");
+    view.parentElement.insertBefore(ghost, view);
+    outMotion = animate(ghost, {
+      from: prevGhost
+        ? { y: prevGhost.pose.y, scale: prevGhost.pose.scaleX, opacity: prevGhost.pose.opacity }
+        : { y: 0, scale: 1, opacity: 1 },
+      to: { y: LEV.drop, scale: LEV.small, opacity: 0 },
+      duration: LEV.out,
+      easing: FALL_EASING,
+      whenReduced: "none",
+      lifetime: options.lifetime,
+    });
+    void outMotion.finished.then(() => {
+      ghost.remove();
+    });
+  }
+
+  const inMotion = animate(view, {
+    from: prevState
+      ? { y: prevState.pose.y, scale: prevState.pose.scaleX, opacity: prevState.pose.opacity }
+      : { y: LEV.rise, scale: LEV.small, opacity: 0 },
+    velocity: prevState ? prevState.velocity : { opacity: 0.03 },
+    spring: "snap",
+    delay: prevState ? 0 : LEV.wait,
+    whenReduced: "fade",
+    lifetime: options.lifetime,
+  });
+
+  const finish = (): void => {
+    if (done) return;
+    done = true;
+    if (activeLevitations.get(pane) === entry) activeLevitations.delete(pane);
+    delete pane.dataset.lev;
+    view.classList.remove("lev-in");
+    outMotion?.cancel();
+    inMotion.cancel();
+    ghost?.remove();
+    clearStaleCmScale(pane);
+  };
+
+  const entry: ActiveLevitation = {
+    view,
+    interrupt: () => {
+      const viewState = liveState(view);
+      const ghostState = ghost ? liveState(ghost) : null;
+      finish();
+      return { view: viewState, ghost: ghostState };
+    },
+  };
+
+  activeLevitations.set(pane, entry);
+  options.lifetime.add(finish);
+  void inMotion.finished.then(finish);
+  return finish;
+}
 
 /// Di quanto scorre un cassetto rientrando (px): lo stesso passo dell'affaccio.
 const DRAWER_TRAVEL = 28;
@@ -161,6 +295,7 @@ export function mountStageMotion(lifetime: Lifetime): void {
 
   /// La carta di un foglio rimasto va dal rettangolo che si vedeva a quello nuovo.
   const morph = (el: HTMLElement, was: Box, box: Box): void => {
+    if (bodies.get(el)?.running) return;
     const from = seen(paperOf(was), liveState(el, "::before"));
     const to = paperOf(box);
     papers.get(el)?.cancel();
@@ -220,6 +355,7 @@ export function mountStageMotion(lifetime: Lifetime): void {
     const body = el ? liveState(el) : null;
     const paper = seen(paperOf(was), el ? liveState(el, "::before") : null);
     if (el) {
+      activeLevitations.get(el)?.interrupt();
       bodies.get(el)?.cancel();
       papers.get(el)?.cancel();
       bodies.delete(el);
@@ -327,4 +463,35 @@ export function mountStageMotion(lifetime: Lifetime): void {
   known = new Map([...first].map(([id, { box }]) => [id, box]));
   elements = new Map([...first].map(([id, { el }]) => [id, el]));
   for (const { el } of first.values()) watch(el);
+
+  // Al cambio di file sul riquadro a fuoco (mai al primo disegno), il foglio
+  // nuovo levita sopra quello vecchio (`PLAN.md` T14).
+  const lastDocByPane = new Map<string, string>();
+  for (const id of first.keys()) {
+    const doc = activeDoc(id);
+    if (doc) lastDocByPane.set(id, doc);
+  }
+  lifetime.add(on("active-doc", (doc) => {
+    if (lifetime.closed || !doc) return;
+    const focused = panes.querySelector<HTMLElement>(".pane.focus[data-pane]");
+    if (!focused) return;
+    const paneId = focused.dataset.pane;
+    if (!paneId) return;
+    const prev = lastDocByPane.get(paneId);
+    lastDocByPane.set(paneId, doc);
+    if (prev === undefined || prev === doc) return;
+    // Con la striscia classica a linguette (`.pane-tabs`) il cambio con più
+    // schede è già animato da `tab-strip.ts` (`reveal`); con la testata nuova
+    // (`.pane-head`) invece la levitazione unica del foglio sta qui (`PLAN.md` T14).
+    if (
+      !focused.querySelector(":scope > .pane-head") &&
+      focused.querySelectorAll(".pane-tabs .tab").length > 1
+    ) {
+      return;
+    }
+    const editor = focused.querySelector<HTMLElement>(".pane-editor");
+    if (!editor) return;
+    const ghost = motionLevel() === "reduced" ? null : (editor.cloneNode(false) as HTMLElement);
+    levitateSheet(focused, editor, { lifetime, ghost });
+  }));
 }

@@ -79,13 +79,13 @@ vi.mock("./host/dialog", () => ({
 
 useShellHarness(box);
 
-describe("la menubar applicativa", () => {
-  it("apre File, seleziona una voce, si chiude e si rimonta senza errori", async () => {
+describe("il menu di Fub", () => {
+  it("apre dal marchio, entra in File, seleziona una voce, si chiude e si rimonta senza errori", async () => {
     const first = await mount({});
     const stopFirst = await first.startup;
     await settle();
-    const file = document.querySelector<HTMLButtonElement>("#app-menu > button");
-    if (!file) throw new Error("il menu File non è stato montato");
+    const brand = document.querySelector<HTMLButtonElement>("#brand-menu");
+    if (!brand) throw new Error("il marchio di Fub non è stato montato");
 
     const errors: unknown[] = [];
     const rejections: unknown[] = [];
@@ -101,32 +101,37 @@ describe("la menubar applicativa", () => {
     window.addEventListener("unhandledrejection", onRejection);
     let stopSecond: (() => void) | undefined;
     try {
-      file.click();
+      brand.click();
       const menu = document.getElementById("context-menu");
-      if (!menu) throw new Error("il menu File non si è aperto");
-      menu.querySelector<HTMLButtonElement>("[role=menuitem]")!.click();
+      if (!menu) throw new Error("il menu di Fub non si è aperto");
+      const fileSub = [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+        .find((b) => b.querySelector(".menu-label")?.textContent === "File");
+      if (!fileSub) throw new Error("il sottomenu File manca dal menu di Fub");
+      fileSub.click();
+      await settle();
+      document.querySelector<HTMLButtonElement>(".context-submenu [role=menuitem]")!.click();
       await settle();
       expect(first.host.atGate("openVault").length).toBeGreaterThan(0);
 
-      file.click();
-      expect(file.getAttribute("aria-expanded")).toBe("true");
-      file.click();
-      expect(file.getAttribute("aria-expanded")).toBe("false");
-      file.click();
+      brand.click();
+      expect(brand.getAttribute("aria-expanded")).toBe("true");
+      brand.click();
+      expect(brand.getAttribute("aria-expanded")).toBe("false");
+      brand.click();
       const openMenu = document.getElementById("context-menu");
       expect(openMenu).not.toBeNull();
 
       stopFirst();
       openMenu?.dispatchEvent(new Event("animationend"));
-      file.click();
+      brand.click();
       expect(document.getElementById("context-menu")).toBeNull();
 
       const second = await mount({});
       stopSecond = await second.startup;
       await settle();
-      const secondFile = document.querySelector<HTMLButtonElement>("#app-menu > button");
-      if (!secondFile) throw new Error("il menu File non è stato rimontato");
-      secondFile.click();
+      const secondBrand = document.querySelector<HTMLButtonElement>("#brand-menu");
+      if (!secondBrand) throw new Error("il marchio di Fub non è stato rimontato");
+      secondBrand.click();
       expect(document.getElementById("context-menu")).not.toBeNull();
     } finally {
       const secondMenu = document.getElementById("context-menu");
@@ -429,7 +434,7 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
   /// scelta, il percorso in testa, il testo dell'editor.
   function expectShowing(title: string, text: string): void {
     expect(document.querySelector('.pane.focus .tab[aria-selected="true"]')?.textContent).toContain(title);
-    expect(document.querySelector(".pane.focus .muted")?.textContent).toContain(title);
+    expect(document.querySelector(".pane.focus :is(.pane-head .ph-name, .muted)")?.textContent).toContain(title);
     expect(textToVideo()).toContain(text);
   }
 
@@ -497,8 +502,8 @@ describe("aperture in gara: vince l'ultima chiesta", () => {
     await settle();
     // La scheda è già di Spesa: il percorso dice lo stesso, non Benvenuto.
     expect(document.querySelector('.pane.focus .tab[aria-selected="true"]')?.textContent).toContain("Spesa");
-    expect(document.querySelector(".pane.focus .muted")?.textContent).toContain("Spesa");
-    expect(document.querySelector(".pane.focus .muted")?.textContent).not.toContain("Benvenuto");
+    expect(document.querySelector(".pane.focus .ph-name")?.textContent ?? document.querySelector(".pane.focus .muted")?.textContent).toContain("Spesa");
+    expect(document.querySelector(".pane.focus .ph-name")?.textContent ?? document.querySelector(".pane.focus .muted")?.textContent).not.toContain("Benvenuto");
     unlock();
     await opening;
     await settle();
