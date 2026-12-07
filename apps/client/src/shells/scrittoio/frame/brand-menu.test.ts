@@ -263,21 +263,18 @@ describe("il markup che manca", () => {
     expect(isOpen()).toBe(true);
   });
 
-  it("senza la striscia orizzontale (computer) il marchio apre il menu di Fub con i cinque sottomenu e Alt lo apre da tastiera", () => {
+  it("senza la striscia orizzontale (computer) il marchio apre il menu di Fub, un elenco piatto senza sottomenu, e Alt lo apre da tastiera", () => {
     menu().remove();
     const teardown = mountAppMenu({ run: () => {}, has: () => true });
     try {
       mountBrandMenu(lifetime);
       const items = brandMenuItems();
       const labels = items.map((item) => item.label);
-      expect(labels).toContain("File");
-      expect(labels).toContain("Modifica");
-      expect(labels).toContain("Vista");
-      expect(labels).toContain("Vai");
-      expect(labels).toContain("Strumenti");
+      for (const submenu of ["File", "Modifica", "Vista", "Vai", "Strumenti"]) expect(labels).not.toContain(submenu);
+      expect(items.every((item) => item.icon !== undefined && item.items === undefined && !item.submenu)).toBe(true);
       expect(items.find((i) => i.label === "Cerca o esegui…")?.icon).toBe("search");
       expect(items.find((i) => i.label === "Impostazioni")?.icon).toBe("settings");
-      expect(items.find((i) => i.label === "Aiuto e scorciatoie")?.icon).toBe("info");
+      expect(items.find((i) => i.label === "Aiuto e scorciatoie")?.icon).toBe("help");
 
       brand().click();
       expect(expanded()).toBe("true");

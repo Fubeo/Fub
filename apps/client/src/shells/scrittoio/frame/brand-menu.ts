@@ -11,7 +11,7 @@
 // Il bottone resta nel DOM, ma il fuoco non ci torna mai: ripiega sulla pillola.
 import { t } from "../../../i18n/strings";
 import { state } from "../../../state/store";
-import { appSubmenus, currentMenuHost } from "../../../ui/app-menu";
+import { currentMenuHost } from "../../../ui/app-menu";
 import type { Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu, showContextMenu, type MenuItem } from "../../../ui/menu";
 import { enterSurface, exitSurface } from "../../../ui/motion";
@@ -35,9 +35,14 @@ function shown(el: HTMLElement): boolean {
   return getComputedStyle(el).display !== "none";
 }
 
-/// Costruisce le voci del menu di Fub sul computer (D10, `PLAN-ui/src/menus.js` 3):
-/// voci rapide in cima con le loro icone (solo quelle disponibili adesso), poi
-/// Impostazioni e Aiuto, poi i cinque sottomenu (File, Modifica, Vista, Vai, Strumenti).
+/// Costruisce le voci del menu di Fub sul computer, come `MENUS.app` del
+/// simulatore (`menus.js`): un elenco piatto, ogni voce con la sua icona,
+/// le azioni rapide (solo quelle disponibili adesso), poi Impostazioni e Aiuto.
+/// La scorciatoia si legge solo su «Cerca o esegui…», la porta di tutti gli
+/// altri comandi: niente sottomenu File/Modifica/Vista/Vai/Strumenti (scelta
+/// del manutentore, 2026-12-07). Le due voci del simulatore sui piani di
+/// lavoro («Il piano dell'editor», «I piani di PDF e foto») sono del
+/// prototipo e non esistono nell'app.
 export function brandMenuItems(): MenuItem[] {
   const host = currentMenuHost();
   const hasVault = state.vaultRoot !== "";
@@ -47,15 +52,13 @@ export function brandMenuItems(): MenuItem[] {
     items.push({
       label: t("menu.file.new_note"),
       icon: "compose",
-      hint: readKeys(host?.shortcut?.("shell.note.new") ?? "") || undefined,
       run: () => host?.run("shell.note.new"),
     });
     const drawing = host?.creations?.().find((c) => /disegn|draw/i.test(c.label));
     if (drawing) {
       items.push({
         label: t("finestra.brand.new_drawing"),
-        icon: "format-drawing",
-        hint: drawing.hint,
+        icon: "layers",
         run: () => drawing.run(),
       });
     }
@@ -83,7 +86,7 @@ export function brandMenuItems(): MenuItem[] {
     if (desk) {
       items.push({
         label: t("scrivania.sheet_empty.open_desk"),
-        icon: "dashboard",
+        icon: "desk",
         run: () => desk.run(),
       });
     }
@@ -93,12 +96,11 @@ export function brandMenuItems(): MenuItem[] {
     separator: true,
     label: t("menu.tools.settings"),
     icon: "settings",
-    hint: readKeys(host?.shortcut?.("shell.settings") ?? "") || undefined,
     run: () => document.getElementById("open-settings")?.click(),
   });
   items.push({
     label: t("finestra.brand.help"),
-    icon: "info",
+    icon: "help",
     run: () => {
       const helpBtn = document.getElementById("open-help");
       if (helpBtn) helpBtn.click();
@@ -106,10 +108,6 @@ export function brandMenuItems(): MenuItem[] {
     },
   });
 
-  const submenus = appSubmenus(host);
-  if (submenus.length > 0) {
-    items.push({ ...submenus[0]!, separator: true }, ...submenus.slice(1));
-  }
   return items;
 }
 
@@ -132,6 +130,9 @@ function mountDesktopBrandMenu(lifetime: Lifetime, brand: HTMLButtonElement): vo
     showContextMenu(at, brandMenuItems(), {
       labelledBy: brand.id,
       pointer: !fromKeyboard,
+      // Un elenco corto da scegliere, non da filtrare: la ricerca fra tutti i
+      // comandi è la sua prima voce.
+      search: false,
       onClose: () => {
         open = false;
         brand.setAttribute("aria-expanded", "false");

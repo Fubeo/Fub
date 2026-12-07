@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 673 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 674 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right arrow-up-right backlinks backup base-board base-cards
@@ -134,7 +134,7 @@ gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder 
 grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause grafo-play grafo-restore
 grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-eyes grip-eyes-held
 hand hash heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso
-line line-number link media-dark-pages media-fit-width media-page-next media-page-previous
+layers line line-number link media-dark-pages media-fit-width media-page-next media-page-previous
 media-show-annotations media-thumbnails media-two-pages minus monitor moon more move music nib notes
 open-out outline page-width palette panel-left panel-right pdf-caret-up pdf-fit-page pdf-fit-width
 pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people pin plus

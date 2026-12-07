@@ -80,7 +80,7 @@ vi.mock("./host/dialog", () => ({
 useShellHarness(box);
 
 describe("il menu di Fub", () => {
-  it("apre dal marchio, entra in File, seleziona una voce, si chiude e si rimonta senza errori", async () => {
+  it("apre dal marchio, seleziona una voce, si chiude e si rimonta senza errori", async () => {
     const first = await mount({});
     const stopFirst = await first.startup;
     await settle();
@@ -104,14 +104,13 @@ describe("il menu di Fub", () => {
       brand.click();
       const menu = document.getElementById("context-menu");
       if (!menu) throw new Error("il menu di Fub non si è aperto");
-      const fileSub = [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
-        .find((b) => b.querySelector(".menu-label")?.textContent === "File");
-      if (!fileSub) throw new Error("il sottomenu File manca dal menu di Fub");
-      fileSub.click();
+      expect(menu.querySelector(".context-submenu, [aria-haspopup=menu]")).toBeNull();
+      const settings = [...menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]")]
+        .find((b) => b.querySelector(".menu-label")?.textContent === "Impostazioni");
+      if (!settings) throw new Error("Impostazioni manca dal menu di Fub");
+      settings.click();
       await settle();
-      document.querySelector<HTMLButtonElement>(".context-submenu [role=menuitem]")!.click();
-      await settle();
-      expect(first.host.atGate("openVault").length).toBeGreaterThan(0);
+      expect(document.getElementById("context-menu")).toBeNull();
 
       brand.click();
       expect(brand.getAttribute("aria-expanded")).toBe("true");
