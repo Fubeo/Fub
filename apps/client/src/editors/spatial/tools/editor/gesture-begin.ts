@@ -16,6 +16,10 @@ import { addOp, gesture as asGesture } from "../edit";
 import { newTextElem } from "../text";
 import { touchDialog } from "../touch-dialog";
 import { HIT_PX, INK_KEY, inkCopyKey } from "./constants";
+import { toScene } from "../../view";
+import { applyEyedropperSample, readEyedropperSample, unitInsideSelection } from "../../motore/contagocce-semplice";
+import { lookOps } from "../look";
+import { customColor } from "../palette";
 import type { EditorContext } from "./context";
 import type { Gesture, GestureBase, InkGesture } from "./types";
 import { vistaDelMotore } from "./hand-zoom";
@@ -142,6 +146,41 @@ export function installGestureBegin(ctx: EditorContext): void {
           straight: false,
           ruler: edge,
         };
+      }
+      case "roundedRect":
+      case "polygon":
+      case "star": {
+        const motore = ctx.motoreBegin(base);
+        return motore ?? { ...base, kind: "refused" };
+      }
+      case "eyedropper": {
+        const model = ctx.engine.model;
+        if (model === null || ctx.downAt === null) return { ...base, kind: "refused" };
+        const p = toScene(ctx.camera, ctx.downAt);
+        const tol = HIT_PX[base.pointer] / ctx.camera.scale;
+        const sample = readEyedropperSample(model, ctx.currentIndex(), p, tol);
+        applyEyedropperSample({
+          selection: ctx.selection,
+          isInsideSelection: (unit) => unitInsideSelection(unit, ctx.selection),
+          applyToSelection: (picked) => {
+            const units = ctx.selectedUnits();
+            if (units.length === 0) return;
+            const ids = newIds();
+            const ops = [
+              ...(picked.fill !== "none" ? lookOps(model, units, { fill: picked.fill }, ctx.measureText, ids).ops : []),
+              ...(picked.stroke !== "none" ? lookOps(model, units, { stroke: picked.stroke }, ctx.measureText, ids).ops : []),
+              ...(picked.strokeWidth !== null ? lookOps(model, units, { width: picked.strokeWidth }, ctx.measureText, ids).ops : []),
+            ];
+            if (ops.length > 0) ctx.commit("draw.tool.eyedropper", asGesture(ops));
+          },
+          applyToDrawingStyle: ({ color, fillMode, strokeWidth }) => {
+            if (color !== null && customColor(color) !== null) ctx.setColor(color);
+            ctx.shapeFill = fillMode === "empty" ? "vuoto" : "pieno";
+            if (strokeWidth !== null) ctx.setWidth(strokeWidth);
+          },
+          announce: (msg) => ctx.announce(msg),
+        }, sample);
+        return { ...base, kind: "refused" };
       }
       case "rect":
       case "ellipse":

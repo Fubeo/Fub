@@ -2920,6 +2920,250 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   overflow-x: auto;
 }
 
+/* ── structure/docx.css ─────────────────────────────────────────────────── */
+
+/* Struttura del vassoio d'ufficio e dell'editor dei documenti (`piano/cornice-office`, T5).
+ * Proprietà non ammesse nella pelle sanificata (`container`, `touch-action`,
+ * `mix-blend-mode`, `mask`, `cursor: url(data:...)`, `!important`, combinazioni tra pezzi). */
+
+.of-bar[data-tight] .of-tab[aria-selected="true"]::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+  background: var(--muted);
+  -webkit-mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.of-bar [data-gone] {
+  display: none !important;
+}
+
+.of-bar > .gsep,
+.of-sec > .gsep {
+  margin: 0 4px;
+}
+
+.of-mini .gsep,
+.of-fr .gsep {
+  margin: 0 3px;
+}
+
+.of-fr2[hidden],
+.of-fr > .gb[hidden],
+.of-fr > .gsep[hidden] {
+  display: none;
+}
+
+.of-sec.is-out {
+  pointer-events: none;
+}
+
+.of-row > .grow,
+.dx-stf-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.dx {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container: dxw / inline-size;
+}
+
+.dx-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+  container: pdvs / size;
+}
+
+.dx-stage {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.dx[data-ink="light"] .dx-sels > .dx-r {
+  mix-blend-mode: multiply;
+}
+
+.dx-frame,
+.dx-lsel {
+  touch-action: none;
+}
+
+.dx[data-tool] .dx-stage,
+.dx[data-tool] .dx-stage[data-cur] {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.dx[data-tool="eraser"] .dx-stage[data-cur] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23fff' fill-opacity='.55' stroke='%23222' stroke-width='1.2'/%3E%3C/svg%3E") 9 9, crosshair;
+}
+
+.dx[data-drag] .dx-stage,
+.dx[data-drag] .dx-stage[data-cur],
+.dx[data-drag] .dx-lsel {
+  cursor: grabbing !important;
+}
+
+.dx-flow.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dx-side-all .of-btn {
+  flex: 1;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12.5px;
+}
+
+.dx-stl .of-opt:not(.dx-stl-x) {
+  min-height: 36px;
+}
+
+.dx-stl .of-opt:not(.dx-stl-x) .of-ot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.dx-stl-x .of-ot {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dx-stl-x:hover .of-ot {
+  color: var(--text);
+}
+
+.dx-stf-n .of-in {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.dx-stf .of-in:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.dx-eqf .of-note code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sheet-2);
+  font: 11.5px var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dx-caret {
+    animation-play-state: paused !important;
+  }
+  .dx-load-pg i,
+  .dx-band,
+  .dx-hf,
+  .dx-lsel {
+    animation: none;
+  }
+  .dx-paper,
+  .dx-guide,
+  .dx-load {
+    transition: none;
+  }
+}
+
+:root[data-motion="reduced"] .dx-caret {
+  animation-play-state: paused !important;
+}
+:root[data-motion="reduced"] .dx-load-pg i,
+:root[data-motion="reduced"] .dx-band,
+:root[data-motion="reduced"] .dx-hf,
+:root[data-motion="reduced"] .dx-lsel {
+  animation: none;
+}
+:root[data-motion="reduced"] .dx-paper,
+:root[data-motion="reduced"] .dx-guide,
+:root[data-motion="reduced"] .dx-load {
+  transition: none;
+}
+
+/* ── structure/xlsx.css ─────────────────────────────────────────────────── */
+
+/* Struttura del foglio di calcolo nella cornice (`piano/cornice-office`, T15). */
+
+.xl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container: xlw / inline-size;
+}
+
+.xl [hidden],
+.xl-filter [hidden] {
+  display: none !important;
+}
+
+.grid-surface[data-paint] .grid-viewport {
+  cursor: copy !important;
+}
+
+.xl-gal .of-opt {
+  min-height: 30px;
+}
+
+.xl-filter > .of-in {
+  margin-top: 2px;
+}
+
+.xl-fnl .of-ot {
+  flex: none;
+}
+
+.xl-fnl .of-opt small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xl-zx .of-btn {
+  height: 26px;
+  font-size: 12.5px;
+}
+
+.tree-row.xl-go {
+  cursor: pointer;
+}
+
+.xl-kv > .row-name {
+  flex: none;
+}
+
+.xl-kv > .row-count {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xl-th table {
+  table-layout: fixed;
+}
+
 /* ── structure/ribbons.css ──────────────────────────────────────────────── */
 
 /* Le barre a schede, gli ospiti, i dialoghi del foglio, l'anteprima di stampa. */
@@ -6144,6 +6388,470 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 .spatial-image-slot {
   display: none;
 }
+/* Sopra ogni strato del foglio, un velo vuoto prende il puntatore. Gli
+   strati sotto non lo ricevono mai, ma senza il velo il browser li
+   attraverserebbe forma per forma a ogni movimento per scoprirlo: con
+   cinquantamila forme, cinque millisecondi. Il bersaglio resta il foglio. */
+.draw-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* Il foglio occupa tutta la larghezza: l'anello del fuoco sta dentro, o lo
+   taglierebbe il riquadro che lo contiene. */
+.draw-surface:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-surface[data-tool="text"] {
+  cursor: text;
+}
+.draw-surface[data-tool="select"],
+.draw-surface[data-tool="nodes"],
+.draw-surface[data-tool="builder"],
+.draw-editor[data-readonly] .draw-surface {
+  cursor: default;
+}
+/* Col Costruttore di forme, sopra una regione: il tocco e il trascinamento
+   uniscono. */
+.draw-surface[data-tool="builder"][data-region] {
+  cursor: copy;
+}
+/* Sopra la punta che si vede, il cursore è la punta. */
+.draw-surface[data-nib] {
+  cursor: none;
+}
+/* Sul foglio delle annotazioni, fuori dalla pagina non si scrive: gli
+   strumenti che scrivono lasciano la mira per il cursore normale. */
+.draw-surface[data-off-page]:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="note"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="line"], [data-tool="arrow"], [data-tool="cover"], [data-tool="text"]) {
+  cursor: default;
+}
+/* La Mano prende e trascina la vista; Spazio tenuto la presta a ogni
+   strumento. La Lente ingrandisce. */
+.draw-surface[data-tool="hand"],
+.draw-surface[data-view="grab"] {
+  cursor: grab;
+}
+.draw-surface[data-view="grabbing"] {
+  cursor: grabbing;
+}
+.draw-surface[data-tool="zoom"] {
+  cursor: zoom-in;
+}
+/* Con l'interfaccia nascosta (Ctrl+.) resta il foglio. */
+.draw-editor[data-bare] .draw-header,
+.draw-editor[data-bare] .draw-rail,
+.draw-editor[data-bare] .draw-arrange {
+  display: none;
+}
+/* Il riquadro che la Lente inquadra, sopra il foglio. */
+.draw-zoom-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Sopra una maniglia della cornice, e mentre la si tira: la direzione in cui
+   ridimensiona, o la presa che ruota. */
+.draw-surface[data-grip="ew"] {
+  cursor: ew-resize;
+}
+.draw-surface[data-grip="ns"] {
+  cursor: ns-resize;
+}
+.draw-surface[data-grip="nwse"] {
+  cursor: nwse-resize;
+}
+.draw-surface[data-grip="nesw"] {
+  cursor: nesw-resize;
+}
+.draw-surface[data-grip="rotate"] {
+  cursor: grab;
+}
+.draw-surface[data-grip="rotating"] {
+  cursor: grabbing;
+}
+/* Con lo strumento Tavola, sopra una tavola che si sposta, e con Alt
+   mentre se ne porta una copia; con lo strumento Sfumatura, sopra un capo,
+   un punto o la linea di una sfumatura. */
+.draw-surface[data-grip="move"] {
+  cursor: move;
+}
+.draw-surface[data-grip="copy"] {
+  cursor: copy;
+}
+/* Sopra un righello il cursore è la freccia, anche sopra una maniglia che
+   il righello copre; l'angolo fra i due apre un menu. */
+.draw-surface[data-ruler] {
+  cursor: default;
+}
+.draw-surface[data-ruler="corner"] {
+  cursor: pointer;
+}
+.draw-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+}
+/* Le carte delle tavole sotto il disegno, e i loro nomi sopra. */
+.draw-sheets {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Il nome sta sopra l'angolo della tavola, largo al più quanto lei, e gira
+   col foglio attorno all'angolo. */
+.draw-sheet-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+.draw-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+/* La carta scura (Piano 8 T19, `svg.css` 11): `invert()` e `hue-rotate()` non
+   passano dal sanificatore della pelle, quindi stanno qui nella struttura. */
+.draw-editor[data-carta="notte"] .draw-preview,
+.draw-editor[data-carta="notte"] .spatial-painter {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* La griglia copre il foglio, sopra la carta e sotto il disegno. Le righe
+   cadono a metà dei pixel e restano nitide, anche nei colori forzati: sono
+   grigie e trasparenti, e si leggono sulla carta bianca come sul tavolo. */
+.draw-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+.draw-grid path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1px;
+  shape-rendering: crispEdges;
+}
+/* Su un foglio girato di sbieco le righe e le guide sono oblique: senza
+   l'antialiasing sarebbero a scalini. */
+.draw-grid[data-slanted] path {
+  shape-rendering: auto;
+}
+/* La prova della penna in «Penna e dita»: il dito e la penna disegnano, e il
+   browser non se li prende per scorrere. */
+.draw-touch-pad {
+  touch-action: none;
+}
+/* Il cursore del foglio, che la tastiera muove: un punto senza misura, e il
+   segno attorno lo disegna la pelle. */
+.draw-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-cursor::before,
+.draw-cursor::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.draw-cursor::before {
+  top: -12px;
+  left: -12px;
+  width: 24px;
+  height: 24px;
+}
+.draw-cursor::after {
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+}
+/* La casella che prende la tastiera del Testo del motore (K6 T16): vuota e
+   invisibile, posata sul cursore del testo perché l'IME apra lì la sua
+   finestra. Il testo e il cursore li disegna l'anteprima. */
+.draw-scrittura {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  min-height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  outline: none;
+  pointer-events: none;
+}
+/* I segni dei collegamenti, in uno strato sopra il foglio che non scorre e
+   taglia ai bordi. Un segno sta appena fuori dall'angolo in alto a destra del
+   suo collegamento, così non copre il disegno, e si tocca solo quando lo
+   strato è attivo: con gli altri strumenti il tocco va al foglio. */
+.draw-link-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+.draw-link-mark {
+  position: absolute;
+  top: -30px;
+  left: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  pointer-events: none;
+}
+.draw-link-layer[data-active] > .draw-link-mark {
+  pointer-events: auto;
+}
+/* La barra del gruppo isolato, in basso a sinistra del foglio: il pulsante
+   che esce e il percorso dal livello al gruppo. Un percorso lungo va a capo
+   verso l'alto, e un nome lungo finisce coi puntini; coi righelli la barra
+   non copre quello a sinistra. */
+.draw-isolation {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+}
+.draw-stage[data-rulers] > .draw-isolation {
+  left: 32px;
+  max-width: calc(100% - 40px);
+}
+.draw-isolation-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draw-isolation-path > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.draw-isolation-crumb {
+  display: block;
+  max-width: 12rem;
+  min-height: 44px;
+  overflow: hidden;
+  line-height: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-isolation-sep {
+  flex: none;
+}
+/* La barra di un incolla lungo, in alto al centro del foglio: che cosa fa,
+   quanto manca, e il pulsante che lo interrompe. Un testo lungo finisce coi
+   puntini; coi righelli la barra non copre quello in alto. */
+.draw-progress {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  transform: translateX(-50%);
+}
+.draw-stage[data-rulers] > .draw-progress {
+  top: 32px;
+}
+.draw-progress-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-progress-meter {
+  flex: none;
+  width: 8rem;
+}
+.draw-progress-stop {
+  flex: none;
+  min-height: 44px;
+}
+/* La galleria di «Nuovo disegno» (`draw-new-*`): la geometria che nessun tema
+   cambia. Il nome e la cartella affiancati, le schede e i disegni del vault in
+   griglie che si stringono, l'anteprima ritagliata nel suo riquadro; l'avviso
+   c'è sempre, perché chi legge con una voce lo senta quando il testo arriva, e
+   vuoto non occupa posto. Sul telefono una colonna sola per i campi, due per le
+   schede, e le azioni stanno sopra la barra di sistema. Colori, bordi, spazi e
+   il riquadro stanno nella pelle. */
+.draw-new-fields {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.draw-new-cards {
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+}
+.draw-new-vault {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+.draw-new-image {
+  object-fit: contain;
+}
+.draw-new-alert:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  .draw-new-fields,
+  .draw-new-vault {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .draw-new-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modale .palette-box.draw-new {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+/* «Importa disegno» (`draw-import-*`): la geometria che nessun tema cambia.
+   Il nome e la cartella affiancati, l'anteprima ritagliata nel suo riquadro,
+   l'avviso che c'è sempre e vuoto non occupa posto, come nella galleria di
+   «Nuovo disegno». Sul telefono una colonna sola per i campi, e le azioni
+   stanno sopra la barra di sistema. */
+.draw-import-fields {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.draw-import-image {
+  object-fit: contain;
+}
+.draw-import-alert:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 760px) {
+  .draw-import-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modale .palette-box.draw-import {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+/* «Esporta» (`draw-export-*`): la geometria che nessun tema cambia. Le
+   scelte e l'anteprima prendono l'altezza che la finestra lascia, e dove la
+   finestra è stretta stanno una sopra l'altra. Un campo ha il nome sopra, e
+   sotto il valore con l'unità accanto. Nell'anteprima il
+   disegno sta al suo posto sulla carta, in proporzione alla carta, e i segni
+   sopra, grandi quanto lei; ciò che va oltre la carta non si vede, come nel
+   PDF. */
+.draw-export-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+.draw-export-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.draw-export-field > span:first-child,
+.draw-export-select {
+  grid-column: 1 / -1;
+}
+.draw-export-sheet {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.draw-export-sheet .draw-export-image {
+  position: absolute;
+}
+.draw-export-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .draw-export-layout {
+    grid-template-rows: none;
+  }
+}
+/* La descrizione di un'immagine appena entrata: in fondo al foglio, al
+   centro; sopra la barra del gruppo isolato quando c'è. */
+.draw-describe {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 16px));
+  transform: translateX(-50%);
+}
+.draw-isolation:not([hidden]) ~ .draw-describe {
+  bottom: 72px;
+}
+.draw-describe-label {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.draw-describe-input {
+  box-sizing: border-box;
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 44px;
+}
+.draw-describe-action {
+  flex: none;
+  min-height: 44px;
+}
+.draw-stage[data-rulers] > .draw-link-layer {
+  clip-path: inset(24px 0 0 24px);
+}
+
+/* ── structure/draw-vassoio.css ─────────────────────────────────────────── */
+
+/* Struttura del vassoio e della testa dell'editor del disegno (Piano 8). */
+
 /* FubDraw: l'editor del disegno. La barra in cima va a capo invece di
    scorrere, così su un telefono ogni strumento resta a portata di dito; il
    foglio prende il resto, e i gesti sopra sono suoi: niente scorrimento,
@@ -6156,7 +6864,10 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   height: 100%;
   min-width: 0;
   min-height: 0;
-  container-type: inline-size;
+  container: pdvw / inline-size;
+  --draw-paper: #ffffff;
+  --draw-ink: #1d1d1b;
+  --draw-paper-edge: var(--border);
 }
 /* La barra in alto (B4) è una barra in una fila del kit (`kit-bar`, che dà
    la fila, i foglietti e i pulsanti): menu, Annulla e Ripeti, la riga delle
@@ -6169,6 +6880,48 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 .draw-toolbar {
   flex: 1 1 auto;
 }
+
+/* ── structure/draw-banda.css ───────────────────────────────────────────── */
+
+/* Struttura della banda in fondo alla tavola e del navigatore (Piano 8). */
+
+/* Il navigatore, nell'angolo in basso a destra del foglio. */
+.draw-navigator {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 168px;
+  height: 120px;
+  cursor: pointer;
+  touch-action: none;
+}
+.draw-navigator[hidden],
+.draw-editor[data-bare] .draw-navigator {
+  display: none;
+}
+.draw-navigator-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.draw-banda {
+  flex: none;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.draw-banda-b {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ── structure/draw-astuccio.css ────────────────────────────────────────── */
+
+/* Struttura dell'astuccio e dei pulsanti degli strumenti (Piano 8). */
+
 /* Il cassetto «Tutti gli strumenti» (K6 T8): una griglia di tre colonne uguali,
    ogni voce una riga con icona, nome e tasto. Le colonne non dipendono dal numero
    di voci: un gruppo con tre strumenti ha comunque tre colonne. */
@@ -6235,6 +6988,86 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 12–38). */
+.draw-astuccio {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+.draw-astuccio-scroll,
+.draw-astuccio-tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.draw-astuccio-tail {
+  flex: none;
+}
+.draw-astuccio[data-narrow] {
+  max-width: calc(100% - 24px);
+}
+.draw-astuccio[data-narrow] .draw-astuccio-scroll {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+.draw-astuccio-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.draw-astuccio-cerca {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.draw-astuccio-grande[data-narrow] .draw-astuccio-cerca {
+  width: 44px;
+}
+.draw-astuccio[data-narrow] .draw-astuccio-cerca :is(span, kbd) {
+  display: none;
+}
+.draw-astuccio-fs {
+  position: relative;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+}
+.draw-astuccio-fs-f {
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.draw-astuccio-fs-s {
+  right: 8px;
+  bottom: 8px;
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+}
+
+/* ── structure/draw-opzioni.css ─────────────────────────────────────────── */
+
+/* Struttura della fila delle opzioni, campioni e superficie (Piano 8). */
+
 /* La galleria delle penne: due elenchi in colonna, ogni penna con
    l'anteprima del tratto accanto al nome. */
 .draw-pen-gallery {
@@ -6388,358 +7221,329 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   -webkit-touch-callout: none;
   cursor: crosshair;
 }
-/* Sopra ogni strato del foglio, un velo vuoto prende il puntatore. Gli
-   strati sotto non lo ricevono mai, ma senza il velo il browser li
-   attraverserebbe forma per forma a ogni movimento per scoprirlo: con
-   cinquantamila forme, cinque millisecondi. Il bersaglio resta il foglio. */
-.draw-surface::after {
-  content: "";
+
+/* Struttura della fila delle opzioni e della scheda spessore (Piano 8 T11 + T23). */
+.draw-opzioni {
   position: absolute;
-  inset: 0;
-}
-/* Il foglio occupa tutta la larghezza: l'anello del fuoco sta dentro, o lo
-   taglierebbe il riquadro che lo contiene. */
-.draw-surface:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-surface[data-tool="text"] {
-  cursor: text;
-}
-.draw-surface[data-tool="select"],
-.draw-surface[data-tool="nodes"],
-.draw-surface[data-tool="builder"],
-.draw-editor[data-readonly] .draw-surface {
-  cursor: default;
-}
-/* Col Costruttore di forme, sopra una regione: il tocco e il trascinamento
-   uniscono. */
-.draw-surface[data-tool="builder"][data-region] {
-  cursor: copy;
-}
-/* Sopra la punta che si vede, il cursore è la punta. */
-.draw-surface[data-nib] {
-  cursor: none;
-}
-/* Sul foglio delle annotazioni, fuori dalla pagina non si scrive: gli
-   strumenti che scrivono lasciano la mira per il cursore normale. */
-.draw-surface[data-off-page]:is([data-tool="pen"], [data-tool="highlighter"], [data-tool="note"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="line"], [data-tool="arrow"], [data-tool="cover"], [data-tool="text"]) {
-  cursor: default;
-}
-/* La Mano prende e trascina la vista; Spazio tenuto la presta a ogni
-   strumento. La Lente ingrandisce. */
-.draw-surface[data-tool="hand"],
-.draw-surface[data-view="grab"] {
-  cursor: grab;
-}
-.draw-surface[data-view="grabbing"] {
-  cursor: grabbing;
-}
-.draw-surface[data-tool="zoom"] {
-  cursor: zoom-in;
-}
-/* Con l'interfaccia nascosta (Ctrl+.) resta il foglio. */
-.draw-editor[data-bare] .draw-header,
-.draw-editor[data-bare] .draw-rail,
-.draw-editor[data-bare] .draw-arrange {
-  display: none;
-}
-/* Il navigatore, nell'angolo in basso a destra del foglio. */
-.draw-navigator {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 1;
-  box-sizing: border-box;
-  width: 168px;
-  height: 120px;
-  cursor: pointer;
-  touch-action: none;
-}
-.draw-navigator[hidden],
-.draw-editor[data-bare] .draw-navigator {
-  display: none;
-}
-.draw-navigator-map {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-/* Il riquadro che la Lente inquadra, sopra il foglio. */
-.draw-zoom-box {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-/* Sopra una maniglia della cornice, e mentre la si tira: la direzione in cui
-   ridimensiona, o la presa che ruota. */
-.draw-surface[data-grip="ew"] {
-  cursor: ew-resize;
-}
-.draw-surface[data-grip="ns"] {
-  cursor: ns-resize;
-}
-.draw-surface[data-grip="nwse"] {
-  cursor: nwse-resize;
-}
-.draw-surface[data-grip="nesw"] {
-  cursor: nesw-resize;
-}
-.draw-surface[data-grip="rotate"] {
-  cursor: grab;
-}
-.draw-surface[data-grip="rotating"] {
-  cursor: grabbing;
-}
-/* Con lo strumento Tavola, sopra una tavola che si sposta, e con Alt
-   mentre se ne porta una copia; con lo strumento Sfumatura, sopra un capo,
-   un punto o la linea di una sfumatura. */
-.draw-surface[data-grip="move"] {
-  cursor: move;
-}
-.draw-surface[data-grip="copy"] {
-  cursor: copy;
-}
-/* Sopra un righello il cursore è la freccia, anche sopra una maniglia che
-   il righello copre; l'angolo fra i due apre un menu. */
-.draw-surface[data-ruler] {
-  cursor: default;
-}
-.draw-surface[data-ruler="corner"] {
-  cursor: pointer;
-}
-.draw-page {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  transform-origin: 0 0;
-  forced-color-adjust: none;
-}
-/* Le carte delle tavole sotto il disegno, e i loro nomi sopra. */
-.draw-sheets {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* Il nome sta sopra l'angolo della tavola, largo al più quanto lei, e gira
-   col foglio attorno all'angolo. */
-.draw-sheet-name {
-  position: absolute;
-  top: 0;
-  left: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transform-origin: 0 0;
-}
-.draw-preview {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-/* La griglia copre il foglio, sopra la carta e sotto il disegno. Le righe
-   cadono a metà dei pixel e restano nitide, anche nei colori forzati: sono
-   grigie e trasparenti, e si leggono sulla carta bianca come sul tavolo. */
-.draw-grid {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  forced-color-adjust: none;
-}
-.draw-grid path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1px;
-  shape-rendering: crispEdges;
-}
-/* Su un foglio girato di sbieco le righe e le guide sono oblique: senza
-   l'antialiasing sarebbero a scalini. */
-.draw-grid[data-slanted] path {
-  shape-rendering: auto;
-}
-/* Il menu radiale: uno strato su tutta la finestra, che prende il tocco
-   fuori dalle voci, e attorno al punto chiesto il disco con otto voci in
-   cerchio. L'anello è un punto, il centro: il disco, le voci e il nome
-   sopra stanno attorno a lui, e lui si ingrandisce quando il menu entra. */
-.draw-radial {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-menu);
-  touch-action: none;
-}
-.draw-radial-ring {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-.draw-radial-ring::before {
-  content: "";
-  position: absolute;
-  top: -104px;
-  left: -104px;
-  width: 208px;
-  height: 208px;
-  border-radius: 50%;
-}
-.draw-radial-item {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
-  padding: 0;
-  border-radius: 50%;
-}
-.draw-radial-center {
-  position: absolute;
-  top: -28px;
-  left: -28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-}
-/* La punta che dice la direzione indicata, sul bordo del centro: in alto,
-   e girata di un ottavo di giro per ogni voce dopo. */
-.draw-radial-center[data-pointing]::after {
-  content: "";
-  position: absolute;
-  top: 50%;
+  top: 10px;
   left: 50%;
-  margin: -6px 0 0 -6px;
-  border: 6px solid transparent;
-  transform: translateY(-36px);
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: calc(100% - 20px);
 }
-.draw-radial-center[data-pointing="ne"]::after {
-  transform: rotate(45deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="e"]::after {
-  transform: rotate(90deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="se"]::after {
-  transform: rotate(135deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="s"]::after {
-  transform: rotate(180deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="sw"]::after {
-  transform: rotate(225deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="w"]::after {
-  transform: rotate(270deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="nw"]::after {
-  transform: rotate(315deg) translateY(-36px);
-}
-/* La prova della penna in «Penna e dita»: il dito e la penna disegnano, e il
-   browser non se li prende per scorrere. */
-.draw-touch-pad {
-  touch-action: none;
-}
-.draw-radial-caption {
-  position: absolute;
-  top: -112px;
-  left: 0;
-  max-width: 80vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transform: translate(-50%, -100%);
-}
-.draw-radial-caption:empty {
+.draw-opzioni[hidden] {
   display: none;
 }
-/* Il cursore del foglio, che la tastiera muove: un punto senza misura, e il
-   segno attorno lo disegna la pelle. */
-.draw-cursor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.draw-cursor::before,
-.draw-cursor::after {
-  content: "";
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 50%;
-}
-.draw-cursor::before {
-  top: -12px;
-  left: -12px;
-  width: 24px;
-  height: 24px;
-}
-.draw-cursor::after {
-  top: -3px;
-  left: -3px;
-  width: 6px;
-  height: 6px;
-}
-/* La casella che prende la tastiera del Testo del motore (K6 T16): vuota e
-   invisibile, posata sul cursore del testo perché l'IME apra lì la sua
-   finestra. Il testo e il cursore li disegna l'anteprima. */
-.draw-scrittura {
-  position: absolute;
-  top: 0;
-  left: 0;
+.draw-opzioni-sep {
+  display: inline-block;
+  flex: none;
   width: 1px;
-  min-height: 1px;
-  margin: 0;
+  height: 20px;
+  margin: 0 2px;
+}
+.draw-opzioni-nome,
+.draw-opzioni-lbl,
+.draw-opzioni-wval {
+  white-space: nowrap;
+}
+.draw-opzioni[data-fold] .draw-opzioni-nome,
+.draw-opzioni[data-fold] .draw-opzioni-lbl,
+.draw-opzioni[data-fold] .draw-opzioni-nome + .draw-opzioni-sep {
+  display: none;
+}
+.draw-opzioni-col {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: none;
   padding: 0;
-  border: 0;
-  overflow: hidden;
-  resize: none;
-  opacity: 0;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  outline: none;
-  pointer-events: none;
 }
-/* I segni dei collegamenti, in uno strato sopra il foglio che non scorre e
-   taglia ai bordi. Un segno sta appena fuori dall'angolo in alto a destra del
-   suo collegamento, così non copre il disegno, e si tocca solo quando lo
-   strato è attivo: con gli altri strumenti il tocco va al foglio. */
-.draw-link-layer {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  overflow: clip;
-  pointer-events: none;
+.draw-opzioni-col::before {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
-.draw-link-mark {
-  position: absolute;
-  top: -30px;
-  left: 2px;
+.draw-opzioni-more {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+}
+.draw-opzioni-wbtn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 28px;
+  height: 30px;
+  flex: none;
+}
+.draw-opzioni-wdot {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.draw-opzioni-wdot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+.draw-opzioni-step {
+  display: inline-flex;
+  align-items: center;
   height: 28px;
+}
+.draw-opzioni-step-b {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
   padding: 0;
+}
+.draw-opzioni-step-v {
+  min-width: 26px;
+  text-align: center;
+}
+.draw-opzioni .segm {
+  height: 28px;
+  font-size: 12px;
+}
+.draw-opzioni .segm button {
+  padding: 0 9px;
+}
+
+.draw-spessore-foglio {
+  width: 272px;
+}
+.draw-spessore {
+  display: grid;
+}
+.draw-spessore-carta {
+  position: relative;
+  display: block;
+  height: 108px;
+  overflow: hidden;
+  touch-action: none;
+}
+.draw-spessore-carta > svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-carta > svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+.draw-spessore-num {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  display: flex;
+  align-items: baseline;
+}
+.draw-spessore-num input {
+  width: auto;
+  field-sizing: content;
+  min-width: 1.2ch;
+  max-width: 6ch;
+}
+.draw-spessore-hint {
+  position: absolute;
+  right: 10px;
+  top: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   pointer-events: none;
 }
-.draw-link-layer[data-active] > .draw-link-mark {
-  pointer-events: auto;
+.draw-spessore-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  pointer-events: none;
 }
+.draw-spessore-miei {
+  display: flex;
+  justify-content: space-between;
+}
+.draw-spessore-voce {
+  width: 40px;
+  height: 48px;
+  display: grid;
+  grid-template-rows: 22px 12px;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+}
+.draw-spessore-dot {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.draw-spessore-dot::before {
+  display: block;
+  width: var(--d, 4px);
+  height: var(--d, 4px);
+}
+
+.draw-anello-spessore {
+  position: absolute;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-anello-spessore i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--d, 8px);
+  height: var(--d, 8px);
+  transform: translate(-50%, -50%);
+}
+.draw-anello-spessore span {
+  position: absolute;
+  left: 0;
+  top: calc(var(--d, 8px) / 2 + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* ── structure/draw-fogli.css ───────────────────────────────────────────── */
+
+/* Struttura dei fogli che galleggiano del disegno (Piano 8 T9 + T10). */
+
+.draw-foglio {
+  max-width: none;
+  z-index: 8;
+}
+.draw-foglio-esce {
+  pointer-events: none;
+}
+
+/* ── structure/draw-menu.css ────────────────────────────────────────────── */
+
+/* Struttura del menu del disegno a due piani (Piano 8 T12). */
+
+.draw-menu-foglio {
+  width: 252px;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-gruppo {
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.draw-menu-foglio button > span,
+.draw-menu-gruppo button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-menu-foglio .svz-sub {
+  margin-left: auto;
+  flex: none;
+}
+.draw-menu-gruppo .sec {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.draw-menu-gruppo .sec > span {
+  margin-left: auto;
+}
+.draw-menu-foglio .menu-note {
+  white-space: normal;
+}
+
+/* ── structure/draw-griglia.css ─────────────────────────────────────────── */
+
+/* Struttura del foglio Spazio di lavoro, griglia e guide (Piano 8 T10). */
+
+.draw-piu-foglio {
+  width: 256px;
+}
+.draw-piu {
+  display: flex;
+  flex-direction: column;
+}
+.draw-piu-seg {
+  display: flex;
+  margin-top: 2px;
+}
+.draw-piu-seg > button {
+  flex: 1;
+}
+.draw-piu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.draw-piu-row[hidden] {
+  display: none;
+}
+.draw-piu-label {
+  display: inline-flex;
+  align-items: center;
+}
+.draw-piu-step {
+  display: grid;
+  grid-template-columns: 28px 1fr 28px;
+  align-items: center;
+  width: 112px;
+  height: 28px;
+}
+.draw-piu-step-b {
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.draw-piu-step-v {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.draw-piu-act {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  text-align: left;
+}
+.draw-piu-act > span {
+  flex: 1;
+}
+
+/* ── structure/draw-barretta.css ────────────────────────────────────────── */
+
+/* Struttura del foglio e della barretta sopra la scelta (Piano 8). */
+
 /* Il foglio e la sua barra: la barra della selezione galleggia in cima al
    foglio, al centro, così quando compare il foglio non si sposta. Va a capo
    invece di uscire da un foglio stretto. */
@@ -6810,81 +7614,46 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   flex: none;
   pointer-events: none;
 }
-/* La barra del gruppo isolato, in basso a sinistra del foglio: il pulsante
-   che esce e il percorso dal livello al gruppo. Un percorso lungo va a capo
-   verso l'alto, e un nome lungo finisce coi puntini; coi righelli la barra
-   non copre quello a sinistra. */
-.draw-isolation {
+
+/* La barretta contestuale sopra la scelta (Piano 8 T13). */
+.draw-barretta {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
-  z-index: 1;
+  top: 0;
+  left: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
-  box-sizing: border-box;
-  max-width: calc(100% - 16px);
 }
-.draw-stage[data-rulers] > .draw-isolation {
-  left: 32px;
-  max-width: calc(100% - 40px);
+.draw-barretta[hidden] {
+  display: none;
 }
-.draw-isolation-path {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-  margin: 0;
+.draw-barretta-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
   padding: 0;
-  list-style: none;
 }
-.draw-isolation-path > li {
-  display: flex;
+.draw-barretta-btn:disabled {
+  pointer-events: none;
+}
+.draw-barretta-text {
+  width: auto;
+  display: inline-flex;
   align-items: center;
-  min-width: 0;
 }
-.draw-isolation-crumb {
-  display: block;
-  max-width: 12rem;
-  min-height: 44px;
-  overflow: hidden;
-  line-height: 44px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.draw-barretta-sep {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
 }
-.draw-isolation-sep {
-  flex: none;
-}
-/* La barra di un incolla lungo, in alto al centro del foglio: che cosa fa,
-   quanto manca, e il pulsante che lo interrompe. Un testo lungo finisce coi
-   puntini; coi righelli la barra non copre quello in alto. */
-.draw-progress {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  max-width: calc(100% - 16px);
-  transform: translateX(-50%);
-}
-.draw-stage[data-rulers] > .draw-progress {
-  top: 32px;
-}
-.draw-progress-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.draw-progress-meter {
-  flex: none;
-  width: 8rem;
-}
-.draw-progress-stop {
-  flex: none;
-  min-height: 44px;
-}
+
+/* ── structure/draw-inviti.css ──────────────────────────────────────────── */
+
+/* Struttura dei suggerimenti e degli inviti del disegno (Piano 8). */
+
 /* Il suggerimento breve, sotto il foglio: una riga dell'editor, non un
    riquadro sopra il disegno, e il foglio si accorcia per lei. La lampadina,
    il testo che va a capo, la casella e la croce; stretto, la casella va
@@ -6917,143 +7686,215 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 .draw-suggestion-close {
   flex: none;
 }
-/* La galleria di «Nuovo disegno» (`draw-new-*`): la geometria che nessun tema
-   cambia. Il nome e la cartella affiancati, le schede e i disegni del vault in
-   griglie che si stringono, l'anteprima ritagliata nel suo riquadro; l'avviso
-   c'è sempre, perché chi legge con una voce lo senta quando il testo arriva, e
-   vuoto non occupa posto. Sul telefono una colonna sola per i campi, due per le
-   schede, e le azioni stanno sopra la barra di sistema. Colori, bordi, spazi e
-   il riquadro stanno nella pelle. */
-.draw-new-fields {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-}
-.draw-new-cards {
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-}
-.draw-new-vault {
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-}
-.draw-new-image {
-  object-fit: contain;
-}
-.draw-new-alert:empty {
+
+/* L'invito sul foglio vuoto (Piano 8 T14) e la pastiglia/suggerimento spostamento (T5). */
+.draw-foglio-vuoto {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  z-index: 3;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
 }
-@media (max-width: 760px) {
-  .draw-new-fields,
-  .draw-new-vault {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .draw-new-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .modale .palette-box.draw-new {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
-}
-/* «Importa disegno» (`draw-import-*`): la geometria che nessun tema cambia.
-   Il nome e la cartella affiancati, l'anteprima ritagliata nel suo riquadro,
-   l'avviso che c'è sempre e vuoto non occupa posto, come nella galleria di
-   «Nuovo disegno». Sul telefono una colonna sola per i campi, e le azioni
-   stanno sopra la barra di sistema. */
-.draw-import-fields {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-}
-.draw-import-image {
-  object-fit: contain;
-}
-.draw-import-alert:empty {
+.draw-move-pill {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  z-index: 5;
+  translate: 14px -150%;
+  white-space: nowrap;
+  pointer-events: none;
 }
-@media (max-width: 760px) {
-  .draw-import-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .modale .palette-box.draw-import {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
-}
-/* «Esporta» (`draw-export-*`): la geometria che nessun tema cambia. Le
-   scelte e l'anteprima prendono l'altezza che la finestra lascia, e dove la
-   finestra è stretta stanno una sopra l'altra. Un campo ha il nome sopra, e
-   sotto il valore con l'unità accanto. Nell'anteprima il
-   disegno sta al suo posto sulla carta, in proporzione alla carta, e i segni
-   sopra, grandi quanto lei; ciò che va oltre la carta non si vede, come nel
-   PDF. */
-.draw-export-layout {
-  grid-template-rows: minmax(0, 1fr);
-}
-.draw-export-field {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.draw-export-field > span:first-child,
-.draw-export-select {
-  grid-column: 1 / -1;
-}
-.draw-export-sheet {
-  position: relative;
-  flex: none;
-  overflow: hidden;
-}
-.draw-export-sheet .draw-export-image {
+.draw-move-hint {
   position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 12px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.draw-export-marks {
-  position: absolute;
+
+/* ── structure/draw-barra.css ───────────────────────────────────────────── */
+
+/* Struttura della barra destra del disegno (Piano 8). */
+
+/* ── structure/draw-colore.css ──────────────────────────────────────────── */
+
+/* Struttura della scheda del colore e della ruota arcobaleno (Piano 8 T16). */
+
+.draw-colore-foglio {
+  width: 312px;
+  min-width: 0;
+  max-width: calc(100% - 16px);
+  overscroll-behavior: contain;
+}
+.draw-colore-foglio .kit-color {
+  width: auto;
+  padding: 0;
+}
+.draw-colore-corpo {
+  display: flex;
+  flex-direction: column;
+}
+.draw-colore-fill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kit-color-rb {
+  background: conic-gradient(from 90deg, #d55e00, #e69f00, #f0e442, #009e73, #56b4e9, #0072b2, #cc79a7, #d55e00);
+}
+.kit-color-free-body[hidden] {
+  display: none;
+}
+.kit-color-opacity-box {
+  touch-action: none;
+}
+
+/* ── structure/draw-radiale.css ─────────────────────────────────────────── */
+
+/* Struttura del menu radiale v30c del disegno (Piano 8 T17, T18, T21). */
+
+.draw-radial {
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  z-index: var(--z-menu);
+  touch-action: none;
+  outline: 0;
+}
+.draw-radial-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.draw-radial-svg {
+  position: absolute;
+  left: -160px;
+  top: -160px;
+  width: 320px;
+  height: 320px;
   overflow: visible;
   pointer-events: none;
 }
-@media (max-width: 760px) {
-  .draw-export-layout {
-    grid-template-rows: none;
-  }
-}
-/* La descrizione di un'immagine appena entrata: in fondo al foglio, al
-   centro; sopra la barra del gruppo isolato quando c'è. */
-.draw-describe {
+.draw-radial-item {
   position: absolute;
-  bottom: 8px;
-  left: 50%;
-  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border-radius: 50%;
+}
+.draw-radial-pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+.draw-radial-arc-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+}
+.draw-radial-sw {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.draw-radial-wdot {
+  display: block;
+  width: var(--d, 6px);
+  height: var(--d, 6px);
+}
+.draw-radial-fs {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.draw-radial-center {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   box-sizing: border-box;
-  width: min(36rem, calc(100% - 16px));
-  transform: translateX(-50%);
+  pointer-events: none;
 }
-.draw-isolation:not([hidden]) ~ .draw-describe {
-  bottom: 72px;
+.draw-radial-caption {
+  position: absolute;
+  top: -128px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
 }
-.draw-describe-label {
-  flex: 1 1 100%;
-  min-width: 0;
+.draw-radial-caption:empty {
+  display: none;
 }
-.draw-describe-input {
-  box-sizing: border-box;
-  flex: 1 1 12rem;
-  min-width: 0;
-  min-height: 44px;
+
+/* Immagine ferma, bolla e pillola di scelta (T21). */
+.draw-radial-ghost {
+  position: fixed;
+  z-index: var(--z-menu);
+  pointer-events: none;
 }
-.draw-describe-action {
-  flex: none;
-  min-height: 44px;
+.draw-radial-keep {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 1);
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-.draw-stage[data-rulers] > .draw-link-layer {
-  clip-path: inset(24px 0 0 24px);
+.draw-radial-bub,
+.draw-radial-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.draw-radial-flash {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 2);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* L'anello della pressione lunga (T18, `svg-v28.css:141`: conic-gradient + mask in struttura). */
+.draw-radial-press {
+  position: absolute;
+  z-index: 46;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
+  mask: radial-gradient(circle, transparent 17px, #000000 18px);
 }
 
 /* ── structure/draw-panels.css ──────────────────────────────────────────── */

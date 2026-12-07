@@ -432,7 +432,7 @@ describe("lo spazio di lavoro e la colonna personalizzata", () => {
     mount(SOURCE, { workspace: "simple", onWorkspace });
     expect(banco.host.querySelector<HTMLElement>(".draw-editor")!.dataset.workspace).toBe("simple");
     expect(rail().dataset.size).toBe("large");
-    expect(railNames()).toEqual(["Selezione", "Mano", "Zoom", "Inchiostro", "Evidenziatore", "Gomma", "Rettangolo", "Ellisse", "Linea", "Freccia", "Testo"]);
+    expect(railNames()).toEqual(["Selezione", "Mano", "Zoom", "Contagocce", "Inchiostro", "Evidenziatore", "Gomma", "Rettangolo", "Rettangolo arrotondato", "Ellisse", "Poligono", "Stella", "Linea", "Freccia", "Testo"]);
     expect(fullButton().hidden).toBe(false);
 
     fullButton().click();

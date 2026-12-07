@@ -104,6 +104,8 @@ pub mod craft;
 pub mod craft_render;
 mod custody;
 mod doc_names;
+/// Il contratto del pacchetto dei documenti scambiato tra host e worker (Piano 7 T3).
+pub mod document_package;
 /// I disegni aperti nel motore del disegno e le sei porte lato host (K5).
 mod drawing;
 mod engines;
@@ -191,6 +193,11 @@ pub mod reminders {
 }
 
 pub use config::{config_dir, install_logging, log_path};
+pub use document_package::{
+    cap_missing, DocumentPackageError, DocumentWriteHeader, PackageFormat, PackageMeta,
+    ReadOnlyReason, DOCUMENT_WRITE_HEADER, DRAFT_HEADER, DRAFT_PACKAGE_MAX_BYTES, DRAFT_VERSION,
+    MISSING_MAX, PACKAGE_MAX_BYTES,
+};
 pub use format_source::{FormatSource, PreparedFormatSource};
 pub use jobs::JobHost;
 pub use mount::{mount, Mounted};

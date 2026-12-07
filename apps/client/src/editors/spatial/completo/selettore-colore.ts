@@ -165,3 +165,5 @@ export function voceSelettoreColore(opzioni: {
     },
   };
 }
+
+export { apriColoreDelDisegno } from "../tools/editor/chrome/colore-scheda";

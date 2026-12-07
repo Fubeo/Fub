@@ -640,6 +640,22 @@ export function palette(
     // La scrivania del disegno, attorno alla carta bianca: chiara di giorno,
     // e di notte abbastanza chiara da non far abbagliare la carta.
     "draw-desk": toHex(day ? lch(0.95, 0.004, 260) : lch(0.3, 0.008, 260)),
+    // I segni del disegno nella cornice (piano/cornice-disegno T7): guide sensibili e griglia.
+    "draw-smart-guide": day ? (high ? "#b81450" : "#e2366f") : high ? "#ff8cb0" : "#ff6f9c",
+    "draw-grid": day
+      ? high
+        ? "rgb(29 29 27 / 14%)"
+        : "rgb(29 29 27 / 7%)"
+      : high
+        ? "rgb(255 255 255 / 14%)"
+        : "rgb(255 255 255 / 7%)",
+    "draw-grid-major": day
+      ? high
+        ? "rgb(29 29 27 / 26%)"
+        : "rgb(29 29 27 / 14%)"
+      : high
+        ? "rgb(255 255 255 / 28%)"
+        : "rgb(255 255 255 / 15%)",
 
     // Il vassoio della barra in una fila e della colonna del disegno: appena
     // più chiaro della carta di un campo, perché i suoi bottoni si leggano
@@ -860,7 +876,7 @@ export const COLOR_TOKENS: readonly string[] = Object.keys(palette("light", "nor
 export const OPTIONAL_ROLES: readonly string[] = COLOR_TOKENS.filter(
   (name) => name.startsWith("paper-") || name.startsWith("logo-") || name.startsWith("doc-author-") || name.startsWith("doc-color-") || name.startsWith("doc-tint-") ||
     (CORNICE_ROLES as readonly string[]).includes(name) ||
-    ["doc-ins", "doc-del", "doc-proof-spell", "doc-proof-gram", "doc-find", "doc-find-now", "doc-comment", "draw-desk", "bar-tray", "shadow-sheet", "shadow-sheet-focus", "shadow-raise", "shadow-pop",
+    ["doc-ins", "doc-del", "doc-proof-spell", "doc-proof-gram", "doc-find", "doc-find-now", "doc-comment", "draw-desk", "draw-smart-guide", "draw-grid", "draw-grid-major", "bar-tray", "shadow-sheet", "shadow-sheet-focus", "shadow-raise", "shadow-pop",
       "doc-syntax-near", "doc-ghost", "doc-wavy", "doc-block-hover", "doc-block-selected", "doc-drop-line"].includes(name),
 );
 

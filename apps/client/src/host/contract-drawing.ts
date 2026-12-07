@@ -254,6 +254,8 @@ export interface DrawingStyle {
   stroke: string;
   width: number;
   fill: string | null;
+  fill_opacity?: number;
+  stroke_opacity?: number;
 }
 
 /** Una richiesta di gesto: gli eventi nuovi dall'ultima dello stesso gesto. */

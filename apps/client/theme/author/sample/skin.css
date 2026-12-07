@@ -527,6 +527,19 @@ progress:indeterminate {
   display: none;
 }
 
+/* la riga lunga (piano/cornice-disegno T14) */
+.shell-tooltip--lungo {
+  white-space: normal;
+  max-width: 250px;
+}
+.shell-tooltip-lunga {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
 /* Un tasto: una pastiglia in grafite, col carattere dell'interfaccia e le
    cifre in colonna. Non il monospazio: è un nome, non codice. */
 kbd,
@@ -940,163 +953,6 @@ kbd,
   grid-column: 2;
   color: var(--danger);
   font-size: var(--text-sm);
-}
-
-/* Il selettore del colore. I campioni sono tondi e uguali: il nome lo dicono
-   il suggerimento e la spunta, non la forma. */
-.kit-color {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 248px;
-  padding: var(--space-4);
-}
-.kit-color-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.kit-color-group-title {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-}
-.kit-color-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.kit-color-swatch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-}
-.kit-color-swatch:hover {
-  border-color: var(--outline);
-}
-.kit-color-swatch:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 1px;
-}
-.kit-color-chip {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--text);
-  border-radius: 50%;
-}
-.kit-color-chip.none {
-  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%);
-}
-.kit-color-chip.mixed {
-  background: linear-gradient(90deg, var(--text) 50%, var(--bg-input) 50%);
-}
-.kit-color-check {
-  position: absolute;
-  color: var(--sheet);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  opacity: 0;
-}
-.kit-color-swatch.selected {
-  border-color: var(--accent);
-}
-.kit-color-swatch.selected .kit-color-check {
-  opacity: 1;
-}
-.kit-color-area,
-.kit-color-hue,
-.kit-color-alpha {
-  border-radius: var(--radius-sm);
-}
-.kit-color-hue,
-.kit-color-alpha {
-  height: 12px;
-}
-.kit-color-area:focus-visible,
-.kit-color-hue:focus-visible,
-.kit-color-alpha:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.kit-color-thumb {
-  width: 14px;
-  height: 14px;
-  border: 2px solid #ffffff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #000000;
-}
-.kit-color-code {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-.kit-color-format,
-.kit-color-input {
-  height: var(--control-h);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-control);
-  background: var(--bg-input);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.kit-color-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0 var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-.kit-color-input[aria-invalid="true"] {
-  border-color: var(--danger);
-}
-.kit-color-dropper {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-h);
-  height: var(--control-h);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-}
-.kit-color-dropper:hover {
-  background: var(--bg-hover);
-}
-/* Il pozzo: il colore tondo e il suo nome. */
-.kit-color-well-button {
-  display: inline-flex;
-  gap: var(--space-3);
-  align-items: center;
-  height: var(--control-h);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-control);
-  background: var(--bg-input);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.kit-color-well-button:hover {
-  border-color: var(--text);
-}
-.kit-color-well-button:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 0;
-}
-.kit-color-well.large .kit-color-well-button {
-  height: 44px;
-  font-size: var(--text-base);
-}
-.kit-color-well.large .kit-color-chip {
-  width: 28px;
-  height: 28px;
 }
 
 /* La scelta del carattere: la ricerca in cima, le famiglie sotto, ognuna nel
@@ -2456,6 +2312,404 @@ kbd,
 .kit-reference-point-cell:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* ── skin/kit-colore.css ────────────────────────────────────────────────── */
+
+/* Il selettore del colore del kit e il suo pozzo (Piano 8). */
+
+/* Il selettore del colore. I campioni sono tondi e uguali: il nome lo dicono
+   il suggerimento e la spunta, non la forma. */
+.kit-color {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 248px;
+  padding: var(--space-4);
+}
+.kit-color-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.kit-color-group-title {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+.kit-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kit-color-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+}
+.kit-color-swatch:hover {
+  border-color: var(--outline);
+}
+.kit-color-swatch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.kit-color-chip {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+}
+.kit-color-chip.none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%);
+}
+.kit-color-chip.mixed {
+  background: linear-gradient(90deg, var(--text) 50%, var(--bg-input) 50%);
+}
+.kit-color-check {
+  position: absolute;
+  color: var(--sheet);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  opacity: 0;
+}
+.kit-color-swatch.selected {
+  border-color: var(--accent);
+}
+.kit-color-swatch.selected .kit-color-check {
+  opacity: 1;
+}
+.kit-color-area,
+.kit-color-hue,
+.kit-color-alpha {
+  border-radius: var(--radius-sm);
+}
+.kit-color-hue,
+.kit-color-alpha {
+  height: 12px;
+}
+.kit-color-area:focus-visible,
+.kit-color-hue:focus-visible,
+.kit-color-alpha:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.kit-color-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000000;
+}
+.kit-color-code {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.kit-color-format,
+.kit-color-input {
+  height: var(--control-h);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-color-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.kit-color-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.kit-color-dropper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+.kit-color-dropper:hover {
+  background: var(--bg-hover);
+}
+/* Il pozzo: il colore tondo e il suo nome. */
+.kit-color-well-button {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-color-well-button:hover {
+  border-color: var(--text);
+}
+.kit-color-well-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.kit-color-well.large .kit-color-well-button {
+  height: 44px;
+  font-size: var(--text-base);
+}
+.kit-color-well.large .kit-color-chip {
+  width: 28px;
+  height: 28px;
+}
+
+/* Estensioni cornice del selettore del colore (Piano 8 T16, `svg-v28.css` 4–80). */
+.kit-color-head {
+  display: flex;
+}
+.kit-color-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.kit-color-tab:hover {
+  color: var(--text);
+}
+.kit-color-tab[aria-pressed="true"] {
+  background: var(--chip, var(--bg-elev));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+.kit-color-tab[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.kit-color-tab-dot {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.kit-color-tab-ring {
+  background: transparent;
+  border: 4px solid;
+}
+.kit-color-tab-dot.none {
+  background: linear-gradient(135deg, transparent 44%, var(--danger) 44% 56%, transparent 56%), var(--bg-elev);
+  border-color: transparent;
+}
+.kit-color-swap {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kit-color-swap:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.kit-color-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.kit-color-title b {
+  font-size: 13px;
+  color: var(--text);
+}
+.kit-color-title span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kit-color-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-seg > button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.kit-color-seg > button:hover {
+  color: var(--text);
+}
+.kit-color-seg > button[aria-pressed="true"] {
+  background: var(--chip, var(--bg-elev));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+.kit-color-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.kit-color-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.kit-color-link:hover {
+  text-decoration: underline;
+}
+.kit-color-add .kit-color-chip {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: 13px;
+  line-height: 1;
+}
+.kit-color-free-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-color-rb {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.kit-color-free-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kit-color-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--amber, var(--warning));
+  font-size: 12px;
+}
+.kit-color-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.kit-color-opacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kit-color-opacity-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-input);
+  cursor: ew-resize;
+}
+.kit-color-opacity-box input {
+  width: 3.2ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: right;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: 0;
+}
+.kit-color-opacity-box span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kit-color-opacity-prev {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 9px;
+  background-color: var(--check-a, var(--bg-panel));
+  background-image:
+    linear-gradient(45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-b, var(--bg)) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-b, var(--bg)) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-opacity-prev i {
+  position: absolute;
+  inset: 0;
+}
+.kit-color-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 /* ── skin/link-card.css ─────────────────────────────────────────────────── */
@@ -13719,6 +13973,2153 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--danger);
 }
 
+/* ── skin/ufficio.css ───────────────────────────────────────────────────── */
+
+/* Il vassoio comune degli editor d'ufficio (`piano/cornice-office`, T5). */
+
+.of-bar {
+  gap: 0;
+  overflow: hidden;
+}
+
+.of-left,
+.of-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.of-left {
+  margin-right: 4px;
+}
+
+.of-right {
+  margin-left: 4px;
+}
+
+.of-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+}
+
+.of-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+  opacity: 0;
+}
+
+.of-tab {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 500 13px/1 var(--font-ui);
+  white-space: nowrap;
+  outline-offset: -2px;
+  transition: color var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.of-tab > span {
+  display: none;
+}
+
+.of-tab:hover {
+  color: var(--text);
+}
+
+.of-tab:active {
+  transform: scale(0.97);
+}
+
+.of-tab[aria-selected="true"] {
+  color: var(--text);
+  padding: 0 10px 0 8px;
+}
+
+.of-tab[aria-selected="true"] > svg {
+  color: var(--accent);
+}
+
+.of-tab[aria-selected="true"] > span {
+  display: inline;
+}
+
+.of-tab[data-ctx] > svg {
+  color: var(--g3, var(--accent));
+}
+
+.of-bar[data-tight] .of-tab:not([aria-selected="true"]) {
+  display: none;
+}
+
+.of-bar[data-slim] .of-tab[aria-selected="true"] > span,
+.of-bar[data-slim] .of-left {
+  display: none;
+}
+
+.of-zone {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+}
+
+.of-sec {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 28px;
+}
+
+.of-b {
+  padding: 0 6px;
+}
+
+.of-b.of-t {
+  padding: 0 9px 0 7px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.of-b.of-t > svg {
+  color: var(--muted);
+}
+
+.of-b .of-car {
+  margin: 0 -3px;
+  opacity: 0.7;
+}
+
+.of-b[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.of-b[aria-pressed="true"].of-t > svg {
+  color: var(--accent);
+}
+
+.of-b[data-off] {
+  opacity: 0.36;
+}
+
+.of-b[data-off]:hover {
+  background: none;
+  color: var(--muted);
+}
+
+.of-b[data-off]:active {
+  transform: none;
+}
+
+.of-more[aria-expanded="true"] {
+  background: var(--overlay-active);
+}
+
+.of-gl {
+  width: 16px;
+  text-align: center;
+  font: 600 15px/1 var(--font-reading);
+  color: inherit;
+}
+
+.of-f {
+  width: var(--w);
+  padding: 0 5px 0 9px;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-size: 13px;
+}
+
+.of-f:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.of-f[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: var(--sheet);
+}
+
+.of-fv {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-f > svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.of-split {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border-radius: 7px;
+}
+
+.of-split > .of-b {
+  position: relative;
+  padding: 0 5px 0 6px;
+  border-radius: 7px 3px 3px 7px;
+  min-width: 27px;
+}
+
+.of-split > .of-b > svg,
+.of-split > .of-b > .of-gl {
+  transform: translateY(-2px);
+}
+
+.of-split.of-plain > .of-b > svg,
+.of-split.of-plain > .of-b > .of-gl {
+  transform: none;
+}
+
+.of-cbar {
+  position: absolute;
+  left: 6px;
+  right: 5px;
+  bottom: 5px;
+  height: 3px;
+  border-radius: 1.5px;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 14%);
+}
+
+.of-b[data-nocol] > .of-cbar {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.of-split > .of-arr {
+  min-width: 15px;
+  width: 15px;
+  padding: 0;
+  border-radius: 3px 7px 7px 3px;
+}
+
+.of-split > .of-arr > svg {
+  opacity: 0.7;
+}
+
+.of-say {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.of-say > svg {
+  flex: none;
+}
+
+.of-bar[data-quiet] > .of-say {
+  display: flex;
+}
+
+.of-bar[data-quiet] > .of-left,
+.of-bar[data-quiet] > .of-tabs,
+.of-bar[data-quiet] > .of-ts,
+.of-bar[data-quiet] > .of-zone,
+.of-bar[data-quiet] > .of-more {
+  display: none;
+}
+
+.of-pop {
+  position: absolute;
+  z-index: 50;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-4));
+  color: var(--text);
+  font-size: 13px;
+  outline: 0;
+  user-select: none;
+}
+
+.of-pop hr {
+  border: 0;
+  height: 1px;
+  background: var(--border);
+  margin: 5px 4px;
+}
+
+.of-list {
+  min-width: 188px;
+  max-height: min(420px, calc(100% - 16px));
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 5px;
+  border-radius: 12px;
+}
+
+.of-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.of-opt:hover,
+.of-opt:focus-visible {
+  background: var(--overlay-hover);
+}
+
+.of-opt:active {
+  background: var(--overlay-active);
+}
+
+.of-ot {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.of-opt small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-opt kbd {
+  color: var(--muted);
+  font: 12px/1 var(--font-ui);
+}
+
+.of-ock {
+  flex: none;
+  color: var(--accent);
+  opacity: 0;
+}
+
+.of-opt[aria-selected="true"] .of-ock {
+  opacity: 1;
+}
+
+.of-opt[aria-selected="true"] {
+  background: var(--sel, var(--accent-veil));
+}
+
+.of-colors {
+  width: 222px;
+}
+
+.of-swg {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  padding: 4px;
+}
+
+.of-sw {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  outline-offset: 2px;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.of-sw:hover {
+  transform: scale(1.16);
+}
+
+.of-sw:active {
+  transform: scale(0.94);
+}
+
+.of-sw[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%), 0 0 0 2px var(--sheet), 0 0 0 3.5px var(--accent);
+}
+
+.of-cnone {
+  margin-bottom: 2px;
+}
+
+.of-cnone > .of-sw {
+  width: 18px;
+  flex: none;
+}
+
+.of-sw-none {
+  background:
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 0.8px),
+      var(--danger) calc(50% - 0.8px),
+      var(--danger) calc(50% + 0.8px),
+      transparent calc(50% + 0.8px)
+    ),
+    var(--chip, var(--bg-elev));
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.of-cnone[aria-pressed="true"] {
+  background: var(--sel, var(--accent-veil));
+}
+
+.of-pop.of-zoom {
+  padding: 6px;
+  z-index: 50;
+}
+
+.of-zb {
+  min-width: 52px;
+  padding: 0 6px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.of-form {
+  width: 268px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.of-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.of-in {
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: 13px var(--font-ui);
+  outline: 0;
+  user-select: text;
+  min-width: 0;
+}
+
+.of-in:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: var(--sheet);
+}
+
+textarea.of-in {
+  height: auto;
+  min-height: 58px;
+  padding: 7px 9px;
+  resize: none;
+  line-height: 1.4;
+}
+
+.of-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.of-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font: 500 13px var(--font-ui);
+  color: var(--text);
+  background: var(--overlay-hover);
+  transition: background var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.of-btn:hover {
+  background: var(--overlay-active);
+}
+
+.of-btn:active {
+  transform: scale(0.97);
+}
+
+.of-btn.of-btn-pri {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.of-btn.of-btn-pri:hover {
+  background: var(--accent-soft);
+}
+
+.of-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.of-note {
+  margin: 0;
+  padding: 2px 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.of-tg {
+  padding: 8px;
+}
+
+.of-tgg {
+  display: grid;
+  grid-template-columns: repeat(8, 18px);
+  gap: 3px;
+}
+
+.of-tgg i {
+  height: 18px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  transition: background 60ms linear, box-shadow 60ms linear;
+}
+
+.of-tgg i[data-on] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.of-tgs {
+  margin-top: 7px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-mini {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-4));
+  color: var(--muted);
+}
+
+.of-find {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  z-index: 5;
+  width: min(404px, calc(100% - 24px));
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-4));
+  color: var(--muted);
+}
+
+.of-fr {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+}
+
+.of-fr > svg {
+  flex: none;
+  margin: 0 5px 0 8px;
+}
+
+.of-fi {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: 13px var(--font-ui);
+}
+
+.of-fi::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.of-fn {
+  flex: none;
+  padding: 0 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.of-fn[data-none] {
+  color: var(--danger);
+}
+
+.of-fr2 {
+  margin-top: 3px;
+  padding-top: 3px;
+  box-shadow: 0 -1px 0 var(--border);
+  gap: 4px;
+}
+
+.of-fr2 .of-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+
+.of-dot {
+  display: block;
+  width: var(--s);
+  height: var(--s);
+  margin: 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ── skin/docx.css ──────────────────────────────────────────────────────── */
+
+/* Pelle dell'editor dei documenti di testo (`piano/cornice-office`, T5). */
+
+.dx {
+  --paper: #fff;
+  --ink: #1d1d1b;
+  --rule: rgb(29 29 27 / 26%);
+}
+
+.dx[data-ink="dark"] {
+  --paper: var(--sheet-2);
+  --ink: var(--text);
+  --rule: rgb(228 233 230 / 24%);
+}
+
+.dx-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  outline: 0;
+  padding: 14px 20px 56px;
+}
+
+.dx-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.dx-stage {
+  position: relative;
+  margin: 0 auto;
+  width: calc(var(--pw) * var(--u));
+  height: calc(var(--sh) * var(--u));
+}
+
+.dx[data-paper="white"][data-ink="light"] .dx-stage {
+  --text: #17221b;
+  --muted: #57625b;
+  --border: #d1dad4;
+  --border-strong: #b0bbb3;
+  --accent: #006e46;
+  --accent-wash: #cceeda;
+  --sel: rgb(0 110 70 / 10%);
+  --amber: #d18500;
+  --ins: #007249;
+  --del: #c80c19;
+  --ins-wash: rgb(0 114 73 / 10%);
+  --del-wash: rgb(200 12 25 / 8%);
+  --g3: #984b00;
+  --sheet: #fff;
+  --chip: #fff;
+}
+
+.dx-papers,
+.dx-over,
+.dx-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dx-paper {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--t) * var(--u));
+  height: calc(var(--h) * var(--u));
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 8px 22px -12px rgb(0 0 0 / 16%);
+  transition: background 180ms var(--ease);
+}
+
+.dx[data-ink="dark"] .dx-paper {
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.dx-paper > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.dx-guide {
+  position: absolute;
+  inset: calc(var(--mt) * var(--u)) calc(var(--mr) * var(--u)) calc(var(--mb) * var(--u)) calc(var(--ml) * var(--u));
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px var(--accent);
+  opacity: 0;
+  transition: opacity 500ms var(--ease);
+}
+
+.dx[data-guides] .dx-guide {
+  opacity: 0.5;
+  transition-duration: 120ms;
+}
+
+.dx-stage[data-cur="text"] {
+  cursor: text;
+}
+
+.dx-stage[data-cur="pointer"] {
+  cursor: pointer;
+}
+
+.dx-stage[data-cur="move"] {
+  cursor: move;
+}
+
+.dx-stage[data-cur="default"] {
+  cursor: default;
+}
+
+.dx-r {
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+}
+
+.dx-sels > .dx-r {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 1px;
+}
+
+.dx[data-ink="light"] .dx-sels > .dx-r {
+  background: color-mix(in srgb, var(--accent) 26%, #fff);
+}
+
+.dx:not(:focus-within) .dx-sels > .dx-r {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+
+.dx[data-ink="light"]:not(:focus-within) .dx-sels > .dx-r {
+  background: #e3e6e4;
+}
+
+.dx-caret {
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: dx-blink 1.1s ease-in-out infinite;
+}
+
+.dx-caret[hidden],
+.dx:not(:focus-within) .dx-caret {
+  display: none;
+}
+
+@keyframes dx-blink {
+  0%, 52% { opacity: 1; }
+  62%, 92% { opacity: 0; }
+}
+
+.dx-veil {
+  background: var(--paper);
+  opacity: 0;
+}
+
+.dx-hfz {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dx-hf {
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: dx-in 140ms var(--ease);
+}
+
+.dx-hf > span {
+  position: absolute;
+  left: 6px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--sheet);
+  color: var(--muted);
+  box-shadow: 0 0 0 1px var(--border);
+  font: 500 11px/18px var(--font-ui);
+  white-space: nowrap;
+}
+
+.dx-hf[data-k="hdr"] > span {
+  top: calc(100% + 3px);
+}
+
+.dx-hf[data-k="ftr"] > span {
+  bottom: calc(100% + 3px);
+}
+
+.dx-hf[data-on] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  animation: none;
+}
+
+.dx-hf[data-on] > span {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+@keyframes dx-in {
+  from { opacity: 0; }
+}
+
+.dx-frame {
+  border-radius: 1px;
+  box-shadow: 0 0 0 1.5px var(--accent);
+  pointer-events: auto;
+  cursor: move;
+}
+
+.dx-frame[data-k="tb"] {
+  pointer-events: none;
+}
+
+.dx-frame[data-k="eq"] {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+  cursor: pointer;
+}
+
+.dx-frame > i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  pointer-events: auto;
+  transition: transform var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-frame > i::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.dx-frame > i:hover {
+  transform: scale(1.25);
+}
+
+.dx-frame > [data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.dx-frame > [data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.dx-frame > [data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.dx-frame > [data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.dx-frame > [data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.dx-frame > [data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.dx-frame > [data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.dx-frame > [data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+
+.dx-lsel {
+  border-radius: 4px;
+  outline: 1.25px dashed var(--accent);
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  pointer-events: auto;
+  cursor: move;
+  animation: dx-in 120ms var(--ease);
+}
+
+.dx-lasso {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dx-inkl {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dx[data-tool] .dx-lsel {
+  cursor: move;
+}
+
+.dx-bands {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 12px 0;
+}
+
+.dx-bands[hidden] {
+  display: none;
+}
+
+.dx-band {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 3px 3px 12px;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--text);
+  font-size: 13px;
+  animation: dx-band-in 220ms var(--ease);
+}
+
+.dx-band > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.dx-band > span {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 4px;
+  line-height: 1.35;
+}
+
+.dx-band b {
+  font-weight: 600;
+}
+
+.dx-band[data-k="kept"] {
+  background: color-mix(in srgb, var(--amber, var(--warn)) 15%, var(--sheet));
+}
+
+.dx-band[data-k="kept"] > svg {
+  color: var(--amber, var(--warn));
+}
+
+@keyframes dx-band-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.dx-kept {
+  width: 300px;
+  padding: 6px 8px 4px;
+}
+
+.dx-kept h4 {
+  margin: 0 0 8px;
+  font: 600 13px/1.3 var(--font-ui);
+}
+
+.dx-kept ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dx-kept li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--sheet-2);
+}
+
+.dx-kept li b {
+  font-weight: 550;
+}
+
+.dx-kept li small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dx-kept p {
+  margin: 8px 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dx-load {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms var(--ease), visibility 0s linear 160ms;
+}
+
+.dx[data-loading] .dx-load {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms var(--ease) 120ms, visibility 0s;
+}
+
+.dx[data-loading] .dx-stage {
+  opacity: 0;
+}
+
+.dx-load b {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.dx-load-pg {
+  width: 76px;
+  height: 100px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--border), 0 8px 22px -12px rgb(0 0 0 / 20%);
+}
+
+.dx-load-pg i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  opacity: 0.35;
+  animation: dx-load 1.2s var(--ease) infinite;
+}
+
+.dx-load-pg i:nth-child(1) { width: 62%; height: 6px; margin-bottom: 2px; }
+.dx-load-pg i:nth-child(2) { animation-delay: 90ms; }
+.dx-load-pg i:nth-child(3) { animation-delay: 180ms; }
+.dx-load-pg i:nth-child(4) { width: 84%; animation-delay: 270ms; }
+.dx-load-pg i:nth-child(5) { animation-delay: 360ms; }
+.dx-load-pg i:nth-child(6) { width: 46%; animation-delay: 450ms; }
+
+@keyframes dx-load {
+  40% { opacity: 0.9; }
+}
+
+.dx[data-broken] .dx-body,
+.dx[data-broken] .dx-load {
+  display: none;
+}
+
+.dx-err {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 20px 48px;
+  text-align: center;
+  color: var(--muted);
+  overflow: auto;
+}
+
+.dx-err > svg {
+  color: var(--amber, var(--warn));
+  margin-bottom: 4px;
+}
+
+.dx-err h3 {
+  margin: 0;
+  color: var(--text);
+  font: 600 17px/1.3 var(--font-ui);
+}
+
+.dx-err p {
+  max-width: 430px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.dx-err p b {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.dx-err code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--sheet-2);
+  font: 12px var(--font-mono);
+}
+
+.dx-err-do {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.dx-err small {
+  max-width: 360px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dx-bub {
+  position: absolute;
+  right: max(2px, calc(var(--mr) * var(--u) / 2 - 11px));
+  width: 22px;
+  height: 22px;
+  border-radius: 11px 11px 11px 3px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--amber, var(--warn)) 22%, var(--paper));
+  color: color-mix(in srgb, var(--amber, var(--warn)) 70%, var(--ink));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, var(--warn)) 55%, transparent);
+  font: 600 11px/1 var(--font-ui);
+  pointer-events: auto;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-bub:hover {
+  transform: scale(1.12);
+}
+
+.dx-bub[data-on] {
+  background: var(--amber, var(--warn));
+  color: #1d1d1b;
+}
+
+.dx-bub[data-done] {
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.dx-bub > i {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 9px/13px var(--font-ui);
+  font-style: normal;
+  text-align: center;
+}
+
+.dx-marks[data-paged="false"] .dx-bub {
+  right: 4px;
+}
+
+.dx[data-mode="scrittura"] {
+  --paper: var(--sheet);
+  --ink: var(--text);
+}
+
+.dx[data-mode="scrittura"] .dx-paper {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.dx[data-mode="scrittura"] .dx-guide {
+  display: none;
+}
+
+.dx[data-mode="lettura"] .dx-hfz,
+.dx[data-mode="lettura"] .dx-marks {
+  display: none;
+}
+
+.dx-thread {
+  width: 276px;
+}
+
+.dx-thread > q {
+  display: block;
+  padding-left: 8px;
+  border-left: 2px solid var(--amber, var(--warn));
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+  max-height: 3.9em;
+  overflow: hidden;
+}
+
+.dx-says {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+  scrollbar-width: none;
+  user-select: text;
+}
+
+.dx-say b,
+.dx-re b {
+  font-weight: 600;
+}
+
+.dx-say time,
+.dx-re time {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dx-say p {
+  margin: 1px 0 0;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.dx-say + .dx-say {
+  padding-top: 8px;
+  box-shadow: 0 -1px 0 var(--border);
+}
+
+.dx-card {
+  transition: box-shadow var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease), opacity 160ms var(--ease);
+}
+
+.dx-card[aria-current="true"] {
+  box-shadow: var(--shadow-raise, var(--shadow-1)), inset 2px 0 0 var(--amber, var(--warn));
+}
+
+.dx-card[data-done] {
+  opacity: 0.62;
+}
+
+.dx-card > div:first-of-type,
+.dx-card > q + div {
+  display: flex;
+  align-items: baseline;
+}
+
+.dx-cas {
+  display: inline-flex;
+  gap: 1px;
+  margin: -3px -5px -3px auto;
+  align-self: center;
+  opacity: 0;
+  transition: opacity var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-card:hover .dx-cas,
+.dx-card:focus-within .dx-cas {
+  opacity: 1;
+}
+
+.dx-ca {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state, 90ms) var(--ease), color var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-ca:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.dx-ca[data-dx-acc]:hover {
+  color: var(--ins, var(--accent));
+}
+
+.dx-ca[data-dx-rej]:hover,
+.dx-ca[data-dx-drop]:hover {
+  color: var(--del, var(--danger));
+}
+
+.dx-re {
+  margin-top: 7px;
+  padding: 6px 0 0 9px;
+  box-shadow: inset 2px 0 0 var(--border);
+}
+
+.dx-re p {
+  margin: 1px 0 0;
+  color: var(--muted);
+}
+
+.dx-res {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dx-side-top {
+  padding: 0 9px 4px 10px;
+}
+
+.dx-side-all {
+  display: flex;
+  gap: 6px;
+  padding: 6px 1px 2px;
+}
+
+.dx-stf {
+  width: 304px;
+}
+
+.dx-stf-pv {
+  height: 62px;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.dx-stf-pv > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: font-size 120ms var(--ease), color 120ms var(--ease);
+}
+
+.dx-stf-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.dx-stf-n {
+  flex: none;
+  width: 78px;
+}
+
+.dx-sel {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 26px 0 9px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  appearance: none;
+  background-color: var(--sheet-2);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 10px) 52%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: 13px var(--font-ui);
+  cursor: pointer;
+}
+
+.dx-sel:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.dx-sel:focus-visible,
+.dx-eqi:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.dx-sel option {
+  background: var(--sheet);
+  color: var(--text);
+}
+
+.dx-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.dx-segb {
+  width: 32px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font: 600 14px/1 var(--font-reading);
+  transition: background var(--duration-state, 90ms) var(--ease), color var(--duration-state, 90ms) var(--ease), box-shadow var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-segb:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.dx-segb[aria-pressed="true"] {
+  background: var(--sheet);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.dx-segb b { font-weight: 700; }
+.dx-segb i { font-style: italic; font-weight: 500; }
+
+.dx-caps {
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.dx-stf-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.dx-stf-c > button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-stf-c > button:hover {
+  transform: scale(1.08);
+}
+
+.dx-stf-c > button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.dx-stf-c > button > i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c, var(--text));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%);
+}
+
+.dx-stf-c > button > i[data-auto] {
+  background: linear-gradient(135deg, var(--c, var(--text)) 50%, var(--sheet) 50%);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.dx-eqf {
+  width: 320px;
+}
+
+.dx-eqi {
+  height: auto;
+  min-height: 54px;
+  padding: 7px 9px;
+  font: 13px/1.45 var(--font-mono);
+  resize: none;
+  white-space: pre-wrap;
+}
+
+.dx-eqk {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+
+.dx-eqb {
+  height: 30px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: 15px/1 var(--font-reading);
+  transition: background var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-eqb:hover {
+  background: var(--overlay-hover);
+}
+
+.dx-eqb:active {
+  transform: scale(0.95);
+}
+
+.dx-eqfr {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font: italic 11px/1.05 var(--font-reading);
+}
+
+.dx-eqfr i {
+  padding: 0 3px;
+}
+
+.dx-eqfr i + i {
+  border-top: 1px solid currentColor;
+}
+
+.dx-th {
+  position: relative;
+  height: 216px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+
+.dx-th img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dx-th::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  background: linear-gradient(rgb(255 255 255 / 0%), #fff);
+}
+
+.dx-th[data-broken] {
+  display: grid;
+  place-items: center;
+  background: var(--sheet-2);
+  color: var(--amber, var(--warn));
+}
+
+.dx-th[data-broken]::after {
+  content: none;
+}
+
+@container dxw (max-width: 520px) {
+  .dx-scroll { padding: 10px 10px 48px; }
+  .dx-bands { padding: 6px 8px 0; }
+  .dx-band { flex-wrap: wrap; padding-bottom: 6px; }
+  .dx-band > span { flex-basis: calc(100% - 40px); }
+}
+
+.dx[data-dxk="basso"] .dx-scroll { padding-bottom: 92px; }
+.dx[data-dxk="sinistra"] .dx-scroll { padding-left: 68px; }
+.dx[data-dxk="destra"] .dx-scroll { padding-right: 68px; }
+.dx-body > .dxk { z-index: 5; }
+
+/* ── skin/xlsx.css ──────────────────────────────────────────────────────── */
+
+/* Pelle del foglio di calcolo nella cornice (`piano/cornice-office`, T15). */
+
+.xl {
+  background: var(--sheet);
+  color: var(--text);
+  font: 13px/1.3 var(--font-ui);
+}
+
+.xl-fxb {
+  color: var(--muted);
+}
+
+.xl-fxe {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.xl-fxe [data-fx="no"]:hover {
+  color: var(--danger);
+}
+
+.xl-fxe [data-fx="ok"] {
+  color: var(--accent);
+}
+
+.xl-hbar {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+  pointer-events: none;
+}
+
+.xl-hint {
+  position: absolute;
+  z-index: 8;
+  min-width: 190px;
+  max-width: min(430px, calc(100% - 12px));
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-4));
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.xl-hint code,
+.xl-fnl code,
+.xl-sf code {
+  font: 500 12px/1.4 var(--font-mono);
+  letter-spacing: 0;
+}
+
+.xl-ac {
+  display: flex;
+  flex-direction: column;
+}
+
+.xl-aco {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.xl-aco code {
+  flex: none;
+  color: var(--muted);
+}
+
+.xl-aco code b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.xl-aco small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.xl-aco:hover {
+  background: var(--overlay-hover);
+}
+
+.xl-aco[aria-selected="true"] {
+  background: var(--sel, var(--accent-veil));
+}
+
+.xl-aco[aria-selected="true"] code {
+  color: var(--text);
+}
+
+.xl-sig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px 5px;
+}
+
+.xl-sig code {
+  color: var(--muted);
+  white-space: normal;
+}
+
+.xl-sig code b {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.xl-sig small {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.xl-err {
+  padding: 5px 9px;
+  max-width: 300px;
+  color: var(--danger);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.xl-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  box-shadow: 0 -1px 0 var(--border);
+  position: relative;
+  z-index: 2;
+}
+
+.xl-sheets {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 26px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.xl-sthumb {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 0;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+}
+
+.xl-st {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 24px;
+  padding: 0 11px 0 9px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font: 500 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  outline-offset: -2px;
+  transition: color var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-st:hover {
+  color: var(--text);
+}
+
+.xl-st:active {
+  transform: scale(0.97);
+}
+
+.xl-st[aria-selected="true"] {
+  color: var(--text);
+}
+
+.xl-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.2px var(--border-strong);
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-dot[style] {
+  background: var(--c);
+  box-shadow: none;
+}
+
+.xl-st input {
+  height: 20px;
+  min-width: 48px;
+  padding: 0 5px;
+  border: 0;
+  outline: 0;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--text);
+  font: inherit;
+}
+
+.xl-foot .xl-add {
+  flex: none;
+  height: 24px;
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.xl-stats {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.xl-stats b {
+  margin-left: 3px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+@container xlw (max-width: 520px) {
+  .xl-stats span:not(:last-child) {
+    display: none;
+  }
+}
+
+.xl[data-mode="visualizzazione"] .xl-fxb,
+.xl[data-mode="visualizzazione"] .xl-add {
+  display: none;
+}
+
+.xl-gal {
+  width: 268px;
+  padding: 8px;
+}
+
+.xl-gh {
+  padding: 1px 3px 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.xl-gg {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.xl-gg:last-child {
+  margin-bottom: 0;
+}
+
+.xl-gi {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 5px;
+  border-radius: 8px;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  outline-offset: 2px;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-gi:hover {
+  transform: scale(1.08);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.xl-gi:active {
+  transform: scale(0.95);
+}
+
+.xl-gi[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.xl-gb i {
+  height: 4px;
+  border-radius: 1.5px;
+  background: var(--c);
+}
+
+.xl-gb i:nth-child(1) { width: 100%; }
+.xl-gb i:nth-child(2) { width: 62%; }
+.xl-gb i:nth-child(3) { width: 34%; }
+
+.xl-gs {
+  background: var(--g);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+}
+
+.xl-gt {
+  gap: 2px;
+}
+
+.xl-gt i {
+  height: 4px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--c) 26%, transparent);
+}
+
+.xl-gt i:nth-child(1) {
+  background: var(--c);
+}
+
+.xl-gt i:nth-child(3) {
+  background: color-mix(in srgb, var(--c) 9%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--c) 30%, transparent);
+}
+
+.xl-filter {
+  width: 256px;
+  gap: 4px;
+  padding: 6px;
+}
+
+.xl-filter > hr {
+  margin: 1px 4px;
+}
+
+.xl-fos {
+  display: flex;
+  flex-direction: column;
+  max-height: 196px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.xl-fo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  text-align: left;
+  outline: 0;
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-fo:hover,
+.xl-fo:focus-visible {
+  background: var(--overlay-hover);
+}
+
+.xl-fo > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xl-fo em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.xl-fo > small {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-fo[data-all] {
+  font-weight: 500;
+}
+
+.xl-box {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  transition: background 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+
+.xl-box::after {
+  content: "";
+  position: absolute;
+  left: 4.6px;
+  top: 1.8px;
+  width: 3.6px;
+  height: 7px;
+  border: solid var(--accent-contrast);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(42deg) scale(0);
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1.2);
+}
+
+[aria-checked="true"] > .xl-box,
+[aria-checked="mixed"] > .xl-box {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+[aria-checked="true"] > .xl-box::after {
+  transform: rotate(42deg) scale(1);
+}
+
+[aria-checked="mixed"] > .xl-box::after {
+  left: 3.5px;
+  top: 6.2px;
+  width: 7px;
+  height: 0;
+  border-width: 0 0 1.6px 0;
+  transform: none;
+}
+
+.xl-sym {
+  display: grid;
+  grid-template-columns: repeat(9, 24px);
+  gap: 2px;
+}
+
+.xl-sy {
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text);
+  font: 14px/1 var(--font-ui);
+  outline-offset: -1px;
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-sy:hover,
+.xl-sy:focus-visible {
+  background: var(--overlay-hover);
+}
+
+.xl-zx {
+  margin-top: 5px;
+  padding-top: 6px;
+  box-shadow: 0 -1px 0 var(--border);
+}
+
+.xl-sf {
+  margin: 4px 2px 6px;
+  padding: 7px 10px 8px;
+  border-radius: 9px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+
+.xl-sf code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  user-select: text;
+}
+
+.xl-sf small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.xl-th {
+  height: 216px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  position: relative;
+}
+
+.xl-th table {
+  border-collapse: collapse;
+  margin: 0;
+  font: 6.4px/1.2 var(--font-ui);
+  color: #1d1d1b;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-th td {
+  height: 12px;
+  padding: 0 2.5px;
+  border: 0.5px solid rgb(29 29 27 / 12%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.xl-th::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, transparent 82%, #fff), linear-gradient(transparent 78%, #fff);
+}
+
 /* ── skin/grid.css ──────────────────────────────────────────────────────── */
 
 /* La pelle del foglio di calcolo: la griglia, la barra, le finestre e gli oggetti del foglio. */
@@ -21014,33 +23415,46 @@ input.canvas-toolbar-item {
 }
 .draw-surface[data-unbounded],
 .draw-page {
-  background: #ffffff;
+  background: var(--draw-paper, #ffffff);
 }
-/* La carta posa sulla scrivania con un'ombra leggera, uguale nei due temi:
-   la carta è bianca in tutti e due. */
+/* La carta posa sulla scrivania con l'ombra della cornice (`svg.css` 24),
+   e segue il tono giorno/notte di `data-carta` (Piano 8 T19). */
 .draw-page {
+  border-radius: 2px;
   box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 3px rgb(0 0 0 / 0.18);
+    0 0 0 1px var(--draw-paper-edge, var(--border)),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 22px -12px rgb(0 0 0 / 0.16);
+}
+.draw-preview,
+.spatial-painter {
+  color: var(--draw-ink, #1d1d1b);
 }
 /* La griglia di trasparenza (K6 T11): la carta a scacchi, come un foglio che
-   non ha un fondo, anche le tavole. La carta resta bianca nei due temi, e lo
-   scacchiere è fisso come lei. Quadretti di 8 px, con quattro gradienti lineari
-   sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
+   non ha un fondo, anche le tavole. Quadretti di 8 px, con quattro gradienti
+   lineari sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
 /* Il foglio del documento (il suo rettangolo nel disegno) non ha più il riempimento
    bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. */
 .draw-surface[data-transparency] [data-paper] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {
-  background-color: #ffffff;
+  background-color: var(--check-b, #ffffff);
   background-image:
-    linear-gradient(45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(-45deg, #e6e6e6 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e6e6e6 75%),
-    linear-gradient(-45deg, transparent 75%, #e6e6e6 75%);
+    linear-gradient(45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #e6e6e6) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #e6e6e6) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #e6e6e6) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.draw-editor[data-carta="notte"] .draw-surface[data-transparency] .draw-page {
+  background-color: var(--check-b, #1b221e);
+  background-image:
+    linear-gradient(45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-a, #2a332d) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-a, #2a332d) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-a, #2a332d) 75%);
 }
 /* Il nome di una tavola, sul tavolo sopra di lei: quello della tavola
    scelta più scuro. */
@@ -21054,87 +23468,12 @@ input.canvas-toolbar-item {
   font-weight: var(--weight-bold);
 }
 
-/* La griglia: righe grigie e trasparenti, che si vedono sulla carta bianca e
-   sul tavolo di ogni tema. Una ogni cinque è più marcata, per contare. */
+/* La griglia: ruoli della cornice (Piano 8 T7) con riserva per temi di terzi. */
 .draw-grid path {
-  stroke: rgb(128 128 128 / 0.25);
+  stroke: var(--draw-grid, rgb(128 128 128 / 0.25));
 }
 .draw-grid [data-major] {
-  stroke: rgb(128 128 128 / 0.5);
-}
-
-/* Il menu radiale galleggia come un menu: il disco col fondo, il filo e
-   l'ombra delle superfici che galleggiano. La voce indicata, dal puntatore
-   o dalla direzione del gesto, prende il fondo della scelta e un bordo; una
-   spenta sbiadisce. Nel mezzo, lo strumento di adesso cerchiato del suo
-   colore, con un filo del testo che lo stacca dal fondo anche quando il
-   colore è quello del fondo. */
-.draw-radial-ring::before {
-  border: 1px solid var(--elevation-floating-border);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
-}
-.draw-radial-item {
-  border: 2px solid transparent;
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
-}
-.draw-radial-item:hover,
-.draw-radial-item[data-hot] {
-  border-color: var(--accent);
-  background: var(--bg-active);
-}
-.draw-radial-item[aria-disabled="true"] {
-  opacity: 0.4;
-  cursor: default;
-}
-.draw-radial-item[aria-disabled="true"]:hover {
-  border-color: transparent;
-  background: transparent;
-}
-.draw-radial-center {
-  border: 3px solid var(--radial-color, var(--border));
-  background: var(--bg-input);
-  box-shadow: 0 0 0 1px var(--text);
-  color: var(--text);
-}
-.draw-radial-center[data-pointing]::after {
-  border-bottom-color: var(--accent);
-}
-.draw-radial-caption {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--elevation-floating-border);
-  border-radius: var(--radius-pill);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-
-/* La barra della selezione galleggia sul disegno: una pillola col fondo
-   della barra in cima, un filo e un'ombra che la staccano da ciò che
-   copre. */
-.draw-arrange {
-  gap: var(--space-1);
-  padding: var(--space-1);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-md);
-}
-
-/* Il campo dell'opacità nella barra della selezione: un numero stretto, di
-   cui si vedono tutte le cifre, e il «%» accanto, in grigio. */
-.draw-arrange-input {
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-.draw-arrange-suffix {
-  padding-inline: var(--space-2) var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-sm);
+  stroke: var(--draw-grid-major, rgb(128 128 128 / 0.5));
 }
 
 /* La barra del gruppo isolato, come quella della selezione. Il percorso è
@@ -21244,19 +23583,6 @@ button.draw-isolation-crumb:hover {
 }
 .draw-link-layer[data-active] > .draw-link-mark:hover {
   background: var(--bg-active);
-}
-
-/* La superficie nella shell: l'avviso è informazione, non allarme. Dice com'è
-   il documento (estraneo, in sola lettura, illeggibile) col fondo e il filo
-   dell'informazione, e il testo resta nel colore del testo. */
-.vector-notice {
-  gap: var(--space-2) var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  background: var(--info-wash);
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--info);
-  color: var(--text);
-  font-size: var(--text-sm);
 }
 
 /* Il cursore del foglio: un anello col centro, nero bordato di bianco, che si
@@ -21906,192 +24232,6 @@ button.draw-isolation-crumb:hover {
   padding: 0;
 }
 
-
-
-/* ── K6 · Il cassetto «Tutti gli strumenti» (T8) ────────────────────────── */
-.kit-popover.draw-drawer-popover {
-  padding: 0;
-}
-.draw-drawer-head {
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-6) var(--space-3);
-}
-.draw-drawer-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-.draw-drawer-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-drawer-field {
-  padding: 0 var(--space-6) var(--space-4);
-}
-.draw-drawer-groups {
-  gap: var(--space-5);
-  padding: 0 var(--space-4) var(--space-6);
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-.draw-drawer-group {
-  gap: var(--space-2);
-}
-.draw-drawer-heading {
-  margin: 0;
-  padding: 0 var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
-}
-.draw-drawer-grid {
-  gap: var(--space-1);
-}
-.draw-drawer-tool {
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-tool:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-tool[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-.draw-drawer-tool:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-drawer-icon {
-  color: var(--muted);
-}
-.draw-drawer-tool[aria-pressed="true"] .draw-drawer-icon {
-  color: inherit;
-}
-.draw-drawer-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.draw-drawer-keys {
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-}
-.draw-drawer-empty {
-  margin: 0;
-  padding: var(--space-6);
-  color: var(--muted);
-  text-align: center;
-}
-
-/* Il pulsante «Modifica la colonna…» in fondo al cassetto: un testo del
-   kit, col colore dell'accento e il fuoco del kit. */
-.draw-drawer-edit {
-  align-self: flex-start;
-  margin: 0 var(--space-6) var(--space-6);
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-edit:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-
-/* La scatola del cassetto: una colonna che tiene ferma la testa e il campo
-   (scorrono solo i gruppi), e il nome dello strumento che va a capo. */
-.draw-drawer {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 32px));
-}
-.draw-drawer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* ── K6 · Il menu dello zoom della banda (T11) ───────────────────────────── */
-/* Un popover del kit con le voci del menu di contesto, e sotto il campo della
-   percentuale. Le voci hanno la faccia delle voci del menu: il fondo al passaggio
-   e l'anello del fuoco. */
-/* Il fondo, il raggio e l'ombra sono quelli del menu di contesto: il menu dello
-   zoom sta accanto alle altre scelte della banda. */
-.kit-popover.draw-zoom-popover {
-  min-width: 220px;
-  border-radius: calc(var(--radius-menu) + var(--space-2));
-  background: var(--sheet);
-  box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
-}
-.draw-zoom-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.draw-zoom-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.draw-zoom-item {
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 var(--space-3);
-  border: none;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.draw-zoom-item:hover {
-  background: var(--bg-hover);
-}
-.draw-zoom-item:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-zoom-separator {
-  height: 1px;
-  margin: 0 var(--space-3);
-  background: var(--border);
-}
-.draw-zoom-field {
-  padding: 0 var(--space-3) var(--space-1);
-}
-/* ── K6 · Il punto nella fila delle opzioni (T12) ───────────────────────── */
-.draw-point-place {
-  gap: var(--space-4);
-}
-.kit-number.draw-point-coord {
-  grid-template-columns: auto 5.5rem;
-  column-gap: var(--space-2);
-}
-.draw-point-coord .kit-number-box {
-  height: 28px;
-}
 /* La sezione Allinea (T13, giro 2): le due scelte di «Allinea a» e i gruppi dei pulsanti. */
 .draw-align-to {
   display: flex;
@@ -22123,55 +24263,6 @@ button.draw-isolation-crumb:hover {
 .draw-align-group > .kit-button {
   min-width: 0;
   width: 100%;
-  padding: var(--space-1) var(--space-2);
-  white-space: normal;
-  text-align: center;
-}
-
-/* ── K6 · La sezione Colore del Design (T14, giro 1) ─────────────────────── */
-/* Riempimento e contorno uno sotto l'altro, ognuno col suo nome a sinistra
-   come le righe di Trasforma; il lato attivo ha il bordo accento e il nome in
-   grassetto. Sotto, Scambia, Nessuno e Di serie in una riga. */
-.draw-color {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-block-end: var(--space-2);
-}
-.draw-color-wells {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  align-items: center;
-}
-.draw-color-label {
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-color-label.draw-color-active {
-  font-weight: var(--weight-bold);
-}
-.draw-color-wells .kit-color-well,
-.draw-color-wells .kit-color-well-button {
-  width: 100%;
-  min-width: 0;
-}
-.draw-color-wells .kit-color-well-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.draw-color-wells .draw-color-active .kit-color-well-button {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.draw-color-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-.draw-color-actions > .kit-button {
-  min-width: 0;
   padding: var(--space-1) var(--space-2);
   white-space: normal;
   text-align: center;
@@ -22748,6 +24839,1200 @@ button.draw-isolation-crumb:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* ── skin/draw-vassoio.css ──────────────────────────────────────────────── */
+
+/* Il vassoio, lo zoom e gli avvisi del disegno nella cornice (Piano 8 T6). */
+
+/* La superficie nella shell: l'avviso è informazione, non allarme. Dice com'è
+   il documento (estraneo, in sola lettura, illeggibile) col fondo e il filo
+   dell'informazione, e il testo resta nel colore del testo. */
+.vector-notice {
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--info-wash);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--info);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.draw-vassoio {
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--border);
+}
+.draw-vassoio-what {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-vassoio-cam {
+  gap: 2px;
+}
+.draw-zoom-row {
+  gap: 9px;
+  padding: 0 8px 0 9px;
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-zoom-row kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+}
+.draw-zoom-preset {
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── skin/draw-banda.css ────────────────────────────────────────────────── */
+
+/* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */
+
+/* ── K6 · Il menu dello zoom della banda (T11) ───────────────────────────── */
+.kit-popover.draw-zoom-popover {
+  min-width: 228px;
+  border-radius: calc(var(--radius-menu) + var(--space-2));
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
+}
+.draw-zoom-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.draw-zoom-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.draw-zoom-item {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.draw-zoom-item:hover {
+  background: var(--bg-hover);
+}
+.draw-zoom-item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-zoom-separator {
+  height: 1px;
+  margin: 0 var(--space-3);
+  background: var(--border);
+}
+.draw-zoom-field {
+  padding: 0 var(--space-3) var(--space-1);
+}
+
+/* La banda in fondo alla tavola (`svg-v27.css` 154–162). */
+.draw-banda {
+  gap: 2px;
+  height: 26px;
+  margin: 2px 4px 0;
+  padding: 0 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-banda-b {
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+button.draw-banda-b:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-banda-b b {
+  color: var(--text);
+  font-weight: 500;
+}
+.draw-banda-b.draw-banda-on {
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+}
+.draw-banda-b.draw-banda-on b {
+  color: var(--accent-soft);
+}
+.draw-banda-grow {
+  flex: 1;
+}
+@container pdvw (max-width: 640px) {
+  .draw-banda [data-banda="xy"],
+  .draw-banda [data-banda="nav"] {
+    display: none;
+  }
+}
+
+/* ── skin/draw-astuccio.css ─────────────────────────────────────────────── */
+
+/* L'astuccio del disegno nella cornice (Piano 8 T9, `svg-v27.css` 8–38). */
+
+.draw-astuccio {
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-astuccio-grande .draw-astuccio-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.draw-astuccio-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease);
+}
+.draw-astuccio-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-astuccio-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.draw-astuccio-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-astuccio-freccia {
+  width: 22px;
+  color: var(--muted);
+}
+.draw-astuccio-freccia:disabled {
+  opacity: 0.3;
+}
+.draw-astuccio-cerca {
+  gap: 8px;
+  padding: 0 10px 0 11px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-astuccio-grande .draw-astuccio-cerca {
+  padding: 0 12px 0 13px;
+}
+.draw-astuccio-cerca kbd {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.draw-astuccio-fs-f,
+.draw-astuccio-fs-s {
+  border-radius: 4px;
+}
+.draw-astuccio-fs-f {
+  background: var(--c1);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-fs-none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--sheet);
+}
+.draw-astuccio-fs-s {
+  box-shadow: inset 0 0 0 3.5px var(--c2), 0 0 0 1px var(--border-strong);
+}
+.draw-astuccio-miei .draw-astuccio-btn::after {
+  content: "";
+  border-radius: 50%;
+  background: var(--accent);
+}
+.draw-astuccio-casa {
+  color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: box-shadow 420ms var(--ease, ease), background 420ms var(--ease, ease);
+}
+
+/* ── skin/draw-opzioni.css ──────────────────────────────────────────────── */
+
+/* La fila delle opzioni dello strumento e la scheda dello spessore (Piano 8 T11 + T23). */
+
+/* ── K6 · Il punto nella fila delle opzioni (T12) ───────────────────────── */
+.draw-point-place {
+  gap: var(--space-4);
+}
+.kit-number.draw-point-coord {
+  grid-template-columns: auto 5.5rem;
+  column-gap: var(--space-2);
+}
+.draw-point-coord .kit-number-box {
+  height: 28px;
+}
+
+/* La fila delle opzioni dello strumento (`svg-v27.css` 40–57, 220–222). */
+.draw-opzioni {
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  border-radius: var(--radius-lg, 14px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-opzioni[data-fold] {
+  padding: 4px;
+}
+.draw-opzioni-sep {
+  background: var(--border);
+}
+.draw-opzioni-nome {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.draw-opzioni-lbl {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+}
+.draw-opzioni-col {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.draw-opzioni-col::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-opzioni-col[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.draw-opzioni-more {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  cursor: pointer;
+}
+.draw-opzioni-more:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-opzioni-wbtn {
+  gap: 3px;
+  padding: 0 9px 0 3px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-opzioni-wbtn:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-wdot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+.draw-opzioni-wval {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-opzioni-wval small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.draw-opzioni-step {
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px 4px;
+}
+.draw-opzioni-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.draw-opzioni-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-opzioni-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-opzioni-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
+.draw-spessore-foglio {
+  padding: 8px;
+}
+.draw-spessore {
+  gap: 6px;
+}
+.draw-spessore-carta {
+  border-radius: 9px;
+  background: var(--draw-paper, #ffffff);
+  box-shadow: inset 0 0 0 1px var(--draw-paper-edge, var(--border));
+  cursor: ew-resize;
+}
+.draw-spessore-num {
+  gap: 2px;
+  color: var(--draw-ink, #1d1d1b);
+}
+.draw-spessore-num input {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  outline: 0;
+}
+.draw-spessore-num input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.draw-spessore-num button {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.6;
+  cursor: pointer;
+}
+.draw-spessore-num button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.draw-spessore-hint,
+.draw-spessore-zoom {
+  color: color-mix(in srgb, var(--draw-ink, #1d1d1b) 46%, transparent);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-editor[data-carta="notte"] .draw-spessore-num {
+  color: rgb(255 255 255 / 0.94);
+}
+.draw-editor[data-carta="notte"] .draw-spessore-hint,
+.draw-editor[data-carta="notte"] .draw-spessore-zoom {
+  color: rgb(255 255 255 / 0.5);
+}
+.draw-spessore-h {
+  padding: 4px 2px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-spessore-voce {
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-spessore-voce:hover {
+  background: var(--overlay-hover);
+}
+.draw-spessore-voce[aria-pressed="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.draw-spessore-voce small {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.draw-spessore-voce[aria-pressed="true"] small {
+  color: var(--accent);
+}
+.draw-spessore-dot::before {
+  content: "";
+  border-radius: 50%;
+  background: var(--c, currentColor);
+}
+
+/* Anello live dello spessore (`[` `]`, `svg-v27.css` 83–85). */
+.draw-anello-spessore i {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.draw-anello-spessore span {
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── skin/draw-fogli.css ────────────────────────────────────────────────── */
+
+/* I fogli che galleggiano del disegno: tendina, cassetto e ricerca (Piano 8). */
+
+/* ── K6 · Il cassetto «Tutti gli strumenti» (T8) ────────────────────────── */
+.kit-popover.draw-drawer-popover {
+  padding: 0;
+}
+.draw-drawer-head {
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-6) var(--space-3);
+}
+.draw-drawer-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+.draw-drawer-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-drawer-field {
+  padding: 0 var(--space-6) var(--space-4);
+}
+.draw-drawer-groups {
+  gap: var(--space-5);
+  padding: 0 var(--space-4) var(--space-6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.draw-drawer-group {
+  gap: var(--space-2);
+}
+.draw-drawer-heading {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.draw-drawer-grid {
+  gap: var(--space-1);
+}
+.draw-drawer-tool {
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+.draw-drawer-tool:hover {
+  background: var(--overlay-hover);
+}
+.draw-drawer-tool[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.draw-drawer-tool:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-drawer-icon {
+  color: var(--muted);
+}
+.draw-drawer-tool[aria-pressed="true"] .draw-drawer-icon {
+  color: inherit;
+}
+.draw-drawer-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.draw-drawer-keys {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+}
+.draw-drawer-empty {
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Il pulsante «Modifica la colonna…» in fondo al cassetto: un testo del
+   kit, col colore dell'accento e il fuoco del kit. */
+.draw-drawer-edit {
+  align-self: flex-start;
+  margin: 0 var(--space-6) var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+.draw-drawer-edit:hover {
+  background: var(--overlay-hover);
+}
+.draw-drawer-edit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* La scatola del cassetto: una colonna che tiene ferma la testa e il campo
+   (scorrono solo i gruppi), e il nome dello strumento che va a capo. */
+.draw-drawer {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 32px));
+}
+.draw-drawer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* I fogli che galleggiano del disegno (Piano 8 T9 + T10, `svg-v27.css` 88–142). */
+.draw-foglio {
+  border-radius: var(--radius-menu, 12px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-foglio mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.draw-foglio button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.draw-foglio-esce {
+  opacity: 0;
+  transform: scale(0.98);
+  transition: opacity 140ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+/* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
+
+/* Il menu del disegno a due piani (Piano 8 T12, `svg-v27.css` 95–97, 105–106, 151). */
+
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  padding: 6px;
+  border-radius: var(--radius-menu, 12px);
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.draw-menu-foglio button,
+.draw-menu-gruppo button {
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.draw-menu-foglio button:hover,
+.draw-menu-gruppo button:hover {
+  background: var(--overlay-hover);
+}
+.draw-menu-foglio button:focus-visible,
+.draw-menu-gruppo button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-menu-foglio button[aria-disabled="true"],
+.draw-menu-gruppo button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.draw-menu-foglio button[data-danger="true"],
+.draw-menu-gruppo button[data-danger="true"] {
+  color: var(--danger);
+}
+.draw-menu-foglio kbd,
+.draw-menu-gruppo kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-menu-foglio .svz-sub {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+}
+.draw-menu-gruppo .sec {
+  padding: 0 9px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-menu-gruppo .sec > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+.draw-menu-foglio .menu-note {
+  margin: 4px 0 0;
+  padding: 6px 9px 2px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* ── skin/draw-griglia.css ──────────────────────────────────────────────── */
+
+/* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
+
+.draw-piu-foglio {
+  padding: 10px;
+}
+.draw-piu {
+  gap: 4px;
+}
+.draw-piu-h {
+  margin: 4px 4px 2px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-piu-note {
+  margin: 2px 4px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.draw-piu-row {
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-piu-label {
+  gap: 6px;
+}
+.draw-piu-label kbd {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.draw-piu-step {
+  border-radius: 8px;
+  background: var(--bg-hover);
+  padding: 2px;
+}
+.draw-piu-step-b {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.draw-piu-step-b:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-step-b:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.draw-piu-step-v {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.draw-piu-act {
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease);
+}
+.draw-piu-act:hover {
+  background: var(--overlay-hover);
+}
+.draw-piu-act > b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── skin/draw-barretta.css ─────────────────────────────────────────────── */
+
+/* La barretta contestuale sopra la scelta nel disegno (Piano 8). */
+
+/* La barra della selezione galleggia sul disegno: una pillola col fondo
+   della barra in cima, un filo e un'ombra che la staccano da ciò che
+   copre. */
+.draw-arrange {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-md);
+}
+
+/* Il campo dell'opacità nella barra della selezione: un numero stretto, di
+   cui si vedono tutte le cifre, e il «%» accanto, in grigio. */
+.draw-arrange-input {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.draw-arrange-suffix {
+  padding-inline: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* La barretta contestuale del Semplice sopra la scelta (Piano 8 T13, `svg-modi.css` 58–67). */
+.draw-barretta {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--shadow-3));
+}
+.draw-barretta-btn {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
+}
+.draw-barretta-btn:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-barretta-btn:active {
+  transform: scale(0.95);
+}
+.draw-barretta-btn:disabled {
+  opacity: 0.4;
+}
+.draw-barretta-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-barretta-btn[data-barretta="del"]:hover {
+  color: var(--danger);
+}
+.draw-barretta-text {
+  gap: 6px;
+  padding: 0 11px 0 8px;
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+.draw-barretta-text:hover {
+  color: var(--accent);
+  background: var(--accent-wash);
+}
+.draw-barretta-sep {
+  background: var(--border);
+}
+
+/* ── skin/draw-inviti.css ───────────────────────────────────────────────── */
+
+/* Il foglio vuoto, la pastiglia e il suggerimento dello spostamento (Piano 8 T5, T14). */
+
+.draw-foglio-vuoto {
+  color: var(--muted);
+  font: 13.5px / 1.4 var(--font-ui);
+}
+.draw-foglio-vuoto b {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.draw-foglio-vuoto kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 11.5px var(--font-mono);
+}
+
+.draw-move-pill {
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--draw-smart-guide, var(--accent));
+  color: #ffffff;
+  font: 600 11.5px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-move-hint {
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font: 500 12.5px / 1.2 var(--font-ui);
+}
+.draw-move-hint kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  font: 600 11px / 1 var(--font-mono);
+}
+.draw-move-hint span {
+  color: var(--muted);
+}
+
+@container pdvw (max-width: 470px) {
+  .draw-foglio-vuoto {
+    white-space: normal;
+    max-width: calc(100% - 24px);
+  }
+}
+
+/* ── skin/draw-barra.css ────────────────────────────────────────────────── */
+
+/* La veste dei pannelli laterali e le azioni rapide del Design (Piano 8). */
+
+/* ── skin/draw-colore.css ───────────────────────────────────────────────── */
+
+/* Il colore del disegno, contagocce e campione riempimento/contorno (Piano 8). */
+
+/* ── K6 · La sezione Colore del Design (T14, giro 1) ─────────────────────── */
+/* Riempimento e contorno uno sotto l'altro, ognuno col suo nome a sinistra
+   come le righe di Trasforma; il lato attivo ha il bordo accento e il nome in
+   grassetto. Sotto, Scambia, Nessuno e Di serie in una riga. */
+.draw-color {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+.draw-color-wells {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+.draw-color-label {
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-color-label.draw-color-active {
+  font-weight: var(--weight-bold);
+}
+.draw-color-wells .kit-color-well,
+.draw-color-wells .kit-color-well-button {
+  width: 100%;
+  min-width: 0;
+}
+.draw-color-wells .kit-color-well-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-color-wells .draw-color-active .kit-color-well-button {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.draw-color-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.draw-color-actions > .kit-button {
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+  text-align: center;
+}
+
+/* La scheda del colore della cornice (Piano 8 T16, `svg-v28.css` 4, 81–85). */
+.draw-colore-foglio {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-elev);
+}
+.draw-colore-corpo {
+  gap: 10px;
+}
+.draw-colore-fill-row {
+  gap: 8px;
+}
+
+/* ── skin/draw-radiale.css ──────────────────────────────────────────────── */
+
+/* Il menu radiale v30c del disegno (Piano 8 T17, T18, T21, `svg-v28.css` 93–141). */
+
+.draw-radial {
+  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(20 44 30 / 38%)) drop-shadow(0 2px 3px rgb(20 44 30 / 10%)) drop-shadow(0 8px 10px rgb(20 44 30 / 9%));
+  --tile: var(--bg-elev);
+  --tile-hov: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
+  --well: color-mix(in srgb, var(--bg) 55%, var(--bg-elev));
+}
+:root[data-theme="dark"] .draw-radial {
+  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(255 255 255 / 30%)) drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 9px 12px rgb(0 0 0 / 30%));
+}
+
+.draw-radial-rs {
+  filter: var(--draw-radial-shadow);
+}
+.draw-radial-donut,
+.draw-radial-band,
+.draw-radial-hub-bg {
+  fill: var(--tile);
+}
+.draw-radial-well {
+  fill: var(--well);
+}
+.draw-radial-hw {
+  fill: var(--tile-hov);
+  opacity: 0;
+  transition: opacity var(--state, 120ms) var(--ease, ease);
+}
+.draw-radial-hw-hot {
+  opacity: 1;
+}
+.draw-radial-notch {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.draw-radial-notch-on {
+  opacity: 1;
+}
+
+.draw-radial-item {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
+}
+.draw-radial-item:hover,
+.draw-radial-item[data-hot] {
+  color: var(--text);
+}
+.draw-radial-item[data-on] {
+  color: var(--accent);
+}
+.draw-radial-item:focus-visible,
+.draw-radial-arc-item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.draw-radial-item[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.draw-radial-pin {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.draw-radial-arc-item {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease);
+}
+.draw-radial-arc-item:hover,
+.draw-radial-arc-item[data-hot] {
+  background: var(--tile-hov);
+  color: var(--text);
+}
+.draw-radial-arc-item[data-on] {
+  color: var(--accent);
+}
+.draw-radial-sw {
+  border-radius: 50%;
+  background: var(--c, currentColor);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.draw-radial-sw-none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--tile);
+  box-shadow: inset 0 0 0 1.2px var(--muted);
+}
+.draw-radial-arc-item[data-on] .draw-radial-sw {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.draw-radial-wdot {
+  border-radius: 50%;
+  background: currentColor;
+}
+.draw-radial-plus {
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.draw-radial-fs {
+  border-radius: 50%;
+  background: var(--c1, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--c2, currentColor);
+}
+
+.draw-radial-center {
+  border: 2.5px solid var(--radial-color, var(--border));
+  background: var(--tile);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+
+.draw-radial-caption {
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.draw-radial-warn {
+  color: var(--amber, var(--warning));
+  font-weight: 500;
+}
+
+/* La scelta a gelatina e la pillola di conferma (T21, `svg-v28.css` 134–139). */
+.draw-radial-keep[data-burst="accent"] {
+  --pick: var(--accent-wash);
+  --burst-fill: var(--accent);
+}
+.draw-radial-keep[data-burst="danger"] {
+  --pick: color-mix(in srgb, var(--danger) 34%, var(--bg-elev));
+  --burst-fill: var(--danger);
+}
+.draw-radial-keep[data-burst="text"] {
+  --pick: color-mix(in srgb, var(--text) 34%, var(--bg-elev));
+  --burst-fill: var(--text);
+}
+.draw-radial-keep[data-burst="custom"] {
+  --pick: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
+  --burst-fill: var(--file-burst);
+}
+.draw-radial-bub {
+  fill: var(--pick, var(--accent-wash));
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 8px 12px rgb(0 0 0 / 28%));
+}
+.draw-radial-bloom {
+  fill: var(--burst-fill, var(--accent));
+  filter: blur(3px);
+}
+.draw-radial-flash {
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.draw-radial-flash span {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 /* ── skin/media.css ─────────────────────────────────────────────────────── */

@@ -30,10 +30,14 @@ export type ToolId =
   | "eraser"
   | "note"
   | "rect"
+  | "roundedRect"
   | "ellipse"
+  | "polygon"
+  | "star"
   | "line"
   | "arrow"
   | "text"
+  | "eyedropper"
   | "cover";
 
 /// I profili della famiglia `canvas` che hanno strumenti: il disegno e le
@@ -47,8 +51,10 @@ export type ToolGroup = "pick" | "ink" | "shape" | "text";
 export interface ToolSpec {
   readonly id: ToolId;
   /// Lo spazio da cui c'è, per profilo: nel Semplice c'è anche nel
-  /// Completo. Un profilo che manca non lo offre.
+  /// Completo, salvo `simpleOnly` (strumenti che il Completo prende dal motore).
   readonly spaces: Readonly<Partial<Record<ToolProfile, Workspace>>>;
+  /// Solo nello spazio Semplice (nel Completo lo stesso strumento arriva dal motore).
+  readonly simpleOnly?: true;
   readonly group: ToolGroup;
   /// Il nome di un'icona registrata (`ui/icons.ts`).
   readonly icon: string;
@@ -76,12 +82,18 @@ export const TOOLS: readonly ToolSpec[] = [
   // Le note e la copertura sono soltanto del PDF.
   { id: "note", spaces: { pdf: "full" }, group: "ink", icon: "draw-note", label: "draw.tool.note", description: "draw.tool.note.hint", shortcut: "n" },
   { id: "rect", spaces: SHAPE, group: "shape", icon: "draw-rect", label: "draw.tool.rect", description: "draw.tool.rect.hint", shortcut: "r" },
+  { id: "roundedRect", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-rounded-rect", label: "draw.tool.roundedRect", description: "draw.tool.roundedRect.hint", shortcut: "" },
   { id: "ellipse", spaces: SHAPE, group: "shape", icon: "draw-ellipse", label: "draw.tool.ellipse", description: "draw.tool.ellipse.hint", shortcut: "o" },
+  { id: "polygon", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-polygon", label: "draw.tool.polygon", description: "draw.tool.polygon.hint", shortcut: "" },
+  { id: "star", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-star", label: "draw.tool.star", description: "draw.tool.star.hint", shortcut: "" },
   { id: "line", spaces: SHAPE, group: "shape", icon: "draw-line", label: "draw.tool.line", description: "draw.tool.line.hint", shortcut: "l" },
   { id: "arrow", spaces: SHAPE, group: "shape", icon: "draw-arrow", label: "draw.tool.arrow", description: "draw.tool.arrow.hint", shortcut: "Shift-l" },
   // Il testo è soltanto del disegno: un clic lo crea, e si scrive
   // nell'ispettore.
   { id: "text", spaces: { vector: "simple" }, group: "text", icon: "draw-text", label: "draw.tool.text", description: "draw.tool.text.hint", shortcut: "t" },
+  // Il contagocce nel Semplice (Piano 8 T4): un clic prende riempimento,
+  // contorno e spessore dalla forma toccata.
+  { id: "eyedropper", spaces: { vector: "simple" }, simpleOnly: true, group: "pick", icon: "draw-eyedropper", label: "draw.tool.eyedropper", description: "draw.tool.eyedropper.hint", shortcut: "i" },
   { id: "cover", spaces: { pdf: "full" }, group: "shape", icon: "draw-cover", label: "draw.tool.cover", description: "draw.tool.cover.hint", shortcut: "c" },
 ];
 
@@ -128,8 +140,9 @@ export type Feature =
 export interface FeatureSpec {
   readonly id: Feature;
   readonly label: DrawKey;
-  /// Nello spazio «Semplice»; in «Completo» ci sono tutte.
+  /// Nello spazio «Semplice»; in «Completo» ci sono tutte tranne `simpleOnly`.
   readonly simple?: true;
+  readonly simpleOnly?: true;
 }
 
 /// I comandi, nell'ordine della barra.
@@ -157,7 +170,12 @@ const COMMANDS: readonly FeatureSpec[] = [
 /// poi i comandi.
 export const FEATURES: readonly FeatureSpec[] = [
   ...TOOLS.filter((tool) => !isViewTool(tool.id) && tool.spaces.vector !== undefined).map(
-    (tool): FeatureSpec => ({ id: tool.id as Feature, label: tool.label, ...(tool.spaces.vector === "simple" ? { simple: true } : {}) }),
+    (tool): FeatureSpec => ({
+      id: tool.id as Feature,
+      label: tool.label,
+      ...(tool.spaces.vector === "simple" ? { simple: true } : {}),
+      ...(tool.simpleOnly ? { simpleOnly: true } : {}),
+    }),
   ),
   ...COMMANDS,
 ];
@@ -197,7 +215,9 @@ export function featuresFor(workspace: Workspace = "full", profile: ToolProfile 
   if (profile === "pdf") {
     return new Set(TOOLS.filter((tool) => !isViewTool(tool.id) && offers(tool.spaces.pdf)).map((tool) => tool.id as Feature));
   }
-  return new Set(FEATURES.filter((feature) => workspace === "full" || feature.simple === true).map((feature) => feature.id));
+  return new Set(
+    FEATURES.filter((feature) => (workspace === "simple" ? feature.simple === true : feature.simpleOnly !== true)).map((feature) => feature.id),
+  );
 }
 
 /// Gli strumenti delle parti `features`, nell'ordine della barra: la
@@ -235,13 +255,15 @@ export function toolSpec(id: ToolId): ToolSpec {
 /// Maiuscolo (`shift`), fra quelli di `tools`: prima il suo tasto, poi gli
 /// altri, così un tasto proprio vince sull'alias di un altro.
 export function toolForKey(tools: readonly ToolSpec[], key: string, shift = false): ToolSpec | null {
+  if (!key) return null;
   const pressed = `${shift ? "Shift-" : ""}${key.toLowerCase()}`;
-  return tools.find((tool) => tool.shortcut === pressed) ?? tools.find((tool) => tool.aliases?.includes(pressed)) ?? null;
+  return tools.find((tool) => tool.shortcut !== "" && tool.shortcut === pressed) ?? tools.find((tool) => tool.aliases?.includes(pressed)) ?? null;
 }
 
 /// Un tasto di strumento come si legge, che è anche la forma di
 /// `aria-keyshortcuts`: `Shift-p` è «Shift+P».
 export function toolKeyText(binding: string): string {
+  if (!binding) return "";
   const shift = binding.startsWith("Shift-");
   const letter = (shift ? binding.slice("Shift-".length) : binding).toUpperCase();
   return shift ? `Shift+${letter}` : letter;
@@ -249,7 +271,7 @@ export function toolKeyText(binding: string): string {
 
 /// I tasti di uno strumento per l'elenco dei tasti: il suo, poi gli altri.
 export function toolKeys(spec: ToolSpec): string {
-  return [spec.shortcut, ...(spec.aliases ?? [])].join(" ");
+  return [spec.shortcut, ...(spec.aliases ?? [])].filter(Boolean).join(" ");
 }
 
 /// Una riga dell'elenco dei tasti: i tasti, nella forma delle scorciatoie

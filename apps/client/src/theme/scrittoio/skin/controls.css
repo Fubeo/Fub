@@ -347,6 +347,19 @@ progress:indeterminate {
   display: none;
 }
 
+/* la riga lunga (piano/cornice-disegno T14) */
+.shell-tooltip--lungo {
+  white-space: normal;
+  max-width: 250px;
+}
+.shell-tooltip-lunga {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  opacity: 0.85;
+  line-height: 1.35;
+}
+
 /* Un tasto: una pastiglia in grafite, col carattere dell'interfaccia e le
    cifre in colonna. Non il monospazio: è un nome, non codice. */
 kbd,

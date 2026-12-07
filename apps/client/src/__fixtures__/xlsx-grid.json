@@ -1570,6 +1570,21 @@
         "id": "fub.part",
         "enabled": true,
         "reason": null
+      },
+      {
+        "id": "fub.sheetTabs",
+        "enabled": true,
+        "reason": null
+      },
+      {
+        "id": "fub.filterState",
+        "enabled": true,
+        "reason": null
+      },
+      {
+        "id": "fub.comments",
+        "enabled": true,
+        "reason": null
       }
     ],
     "book": {
@@ -7025,6 +7040,21 @@
         },
         {
           "id": "fub.part",
+          "enabled": true,
+          "reason": null
+        },
+        {
+          "id": "fub.sheetTabs",
+          "enabled": true,
+          "reason": null
+        },
+        {
+          "id": "fub.filterState",
+          "enabled": true,
+          "reason": null
+        },
+        {
+          "id": "fub.comments",
           "enabled": true,
           "reason": null
         }

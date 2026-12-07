@@ -1,0 +1,395 @@
+/* Il selettore del colore del kit e il suo pozzo (Piano 8). */
+
+/* Il selettore del colore. I campioni sono tondi e uguali: il nome lo dicono
+   il suggerimento e la spunta, non la forma. */
+.kit-color {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 248px;
+  padding: var(--space-4);
+}
+.kit-color-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.kit-color-group-title {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+.kit-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kit-color-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+}
+.kit-color-swatch:hover {
+  border-color: var(--outline);
+}
+.kit-color-swatch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.kit-color-chip {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+}
+.kit-color-chip.none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%);
+}
+.kit-color-chip.mixed {
+  background: linear-gradient(90deg, var(--text) 50%, var(--bg-input) 50%);
+}
+.kit-color-check {
+  position: absolute;
+  color: var(--sheet);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  opacity: 0;
+}
+.kit-color-swatch.selected {
+  border-color: var(--accent);
+}
+.kit-color-swatch.selected .kit-color-check {
+  opacity: 1;
+}
+.kit-color-area,
+.kit-color-hue,
+.kit-color-alpha {
+  border-radius: var(--radius-sm);
+}
+.kit-color-hue,
+.kit-color-alpha {
+  height: 12px;
+}
+.kit-color-area:focus-visible,
+.kit-color-hue:focus-visible,
+.kit-color-alpha:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.kit-color-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000000;
+}
+.kit-color-code {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.kit-color-format,
+.kit-color-input {
+  height: var(--control-h);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-color-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.kit-color-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.kit-color-dropper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+.kit-color-dropper:hover {
+  background: var(--bg-hover);
+}
+/* Il pozzo: il colore tondo e il suo nome. */
+.kit-color-well-button {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.kit-color-well-button:hover {
+  border-color: var(--text);
+}
+.kit-color-well-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 0;
+}
+.kit-color-well.large .kit-color-well-button {
+  height: 44px;
+  font-size: var(--text-base);
+}
+.kit-color-well.large .kit-color-chip {
+  width: 28px;
+  height: 28px;
+}
+
+/* Estensioni cornice del selettore del colore (Piano 8 T16, `svg-v28.css` 4–80). */
+.kit-color-head {
+  display: flex;
+}
+.kit-color-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.kit-color-tab:hover {
+  color: var(--text);
+}
+.kit-color-tab[aria-pressed="true"] {
+  background: var(--chip, var(--bg-elev));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+.kit-color-tab[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.kit-color-tab-dot {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.kit-color-tab-ring {
+  background: transparent;
+  border: 4px solid;
+}
+.kit-color-tab-dot.none {
+  background: linear-gradient(135deg, transparent 44%, var(--danger) 44% 56%, transparent 56%), var(--bg-elev);
+  border-color: transparent;
+}
+.kit-color-swap {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kit-color-swap:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.kit-color-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.kit-color-title b {
+  font-size: 13px;
+  color: var(--text);
+}
+.kit-color-title span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kit-color-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-seg > button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.kit-color-seg > button:hover {
+  color: var(--text);
+}
+.kit-color-seg > button[aria-pressed="true"] {
+  background: var(--chip, var(--bg-elev));
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+}
+.kit-color-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.kit-color-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.kit-color-link:hover {
+  text-decoration: underline;
+}
+.kit-color-add .kit-color-chip {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: 13px;
+  line-height: 1;
+}
+.kit-color-free-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-color-rb {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.kit-color-free-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kit-color-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--amber, var(--warning));
+  font-size: 12px;
+}
+.kit-color-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.kit-color-opacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kit-color-opacity-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-input);
+  cursor: ew-resize;
+}
+.kit-color-opacity-box input {
+  width: 3.2ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: right;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: 0;
+}
+.kit-color-opacity-box span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kit-color-opacity-prev {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 9px;
+  background-color: var(--check-a, var(--bg-panel));
+  background-image:
+    linear-gradient(45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-b, var(--bg)) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-b, var(--bg)) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-opacity-prev i {
+  position: absolute;
+  inset: 0;
+}
+.kit-color-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}

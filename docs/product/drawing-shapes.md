@@ -4,12 +4,25 @@
 > tondi.
 > **Risultato:** sapere che cosa ne fa l'editor e come stanno nel file.
 
-L'editor di un [disegno](drawing.md) non disegna più poligoni e stelle e non
-ne cambia più i lati, le punte o gli angoli: lo strumento Poligono, la sezione
-«Forma» delle proprietà e la maniglia degli angoli arrotondati se ne sono
-andati col livello Standard (decisione 0231). I poligoni, le stelle e i
-rettangoli dagli angoli tondi che un file ha già restano dove sono e si
-vedono uguali.
+L'editor di un [disegno](drawing.md) nello spazio **Semplice** offre le tre
+forme aggiuntive — **Rettangolo arrotondato**, **Poligono** e **Stella** — e
+il **Contagocce** (`I`), appoggiandosi al motore del disegno (famiglia `forme`)
+quando il motore è acceso. Le tre forme si raggiungono dalla famiglia del
+rettangolo senza scorciatoia propria; con `Maiusc` la forma nasce regolare
+(quadrato o poligono dritto), con `Alt` parte dal centro, e il raggio degli
+angoli del rettangolo arrotondato non supera metà del lato corto. I valori di
+partenza (`draw.shapes`: raggio `12`, lati `6`, punte `5`; limiti raggio
+`0–400`, lati e punte `3–24`) restano fra una sessione e l'altra. Senza il
+motore del disegno le tre forme restano spente con il motivo del motore, mentre
+le forme già presenti nel file restano visibili e modificabili come sempre. Il
+profilo delle annotazioni PDF non riceve le forme nuove né il contagocce.
+
+Il **Contagocce** (`I`) legge riempimento, contorno e spessore dalla forma
+visibile più in alto sotto il clic (anche dentro un gruppo; ignora oggetti
+bloccati, nascosti o immagini). Se c'è una selezione e il clic cade fuori da
+essa, applica lo stile alla selezione in un solo passo della cronologia;
+altrimenti aggiorna lo stile con cui si disegna. Dopo il clic resta attivo il
+contagocce.
 
 ## Che cosa si fa con loro
 

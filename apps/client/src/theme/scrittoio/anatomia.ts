@@ -22,9 +22,24 @@ import { DOCUMENT_META } from "./anatomia/document-meta";
 import { DOCUMENT_PAGE } from "./anatomia/document-page";
 import { DOCUMENT_ICON } from "./anatomia/document-icon";
 import { DRAW } from "./anatomia/draw";
+import { DRAW_ASTUCCIO } from "./anatomia/draw-astuccio";
+import { DRAW_BANDA } from "./anatomia/draw-banda";
+import { DRAW_BARRA } from "./anatomia/draw-barra";
+import { DRAW_BARRETTA } from "./anatomia/draw-barretta";
+import { DRAW_COLORE } from "./anatomia/draw-colore";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
+import { DRAW_FOGLI } from "./anatomia/draw-fogli";
+import { DRAW_GRIGLIA } from "./anatomia/draw-griglia";
+import { DRAW_INVITI } from "./anatomia/draw-inviti";
+import { DRAW_MENU } from "./anatomia/draw-menu";
+import { DRAW_OPZIONI } from "./anatomia/draw-opzioni";
+import { DRAW_RADIALE } from "./anatomia/draw-radiale";
+import { DRAW_VASSOIO } from "./anatomia/draw-vassoio";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
+import { UFFICIO } from "./anatomia/ufficio";
+import { DOCX } from "./anatomia/docx";
+import { XLSX } from "./anatomia/xlsx";
 import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
@@ -34,6 +49,7 @@ import { GRAPH_VICINI } from "./anatomia/graph-vicini";
 import { GRID } from "./anatomia/grid";
 import { HISTORY } from "./anatomia/history";
 import { KIT } from "./anatomia/kit";
+import { KIT_COLORE } from "./anatomia/kit-colore";
 import { LAUNCHER } from "./anatomia/launcher";
 import { LINK_CARD } from "./anatomia/link-card";
 import { EXPORT } from "./anatomia/export";
@@ -80,6 +96,7 @@ const DECLARED: readonly PartAnatomy[] = [
   FOUNDATION,
   CONTROLS,
   KIT,
+  KIT_COLORE,
   LINK_CARD,
   CORNICE,
   FRAME,
@@ -96,6 +113,9 @@ const DECLARED: readonly PartAnatomy[] = [
   TABELLA,
   MATH,
   EDITORS,
+  UFFICIO,
+  DOCX,
+  XLSX,
   GRID,
   CANVAS,
   CANVAS_CARDS,
@@ -105,6 +125,18 @@ const DECLARED: readonly PartAnatomy[] = [
   TRANSCLUSION,
   LIVE_CARDS,
   DRAW,
+  DRAW_VASSOIO,
+  DRAW_BANDA,
+  DRAW_ASTUCCIO,
+  DRAW_OPZIONI,
+  DRAW_FOGLI,
+  DRAW_MENU,
+  DRAW_GRIGLIA,
+  DRAW_BARRETTA,
+  DRAW_INVITI,
+  DRAW_BARRA,
+  DRAW_COLORE,
+  DRAW_RADIALE,
   MEDIA,
   VASSOIO,
   PDF,

@@ -1,0 +1,9 @@
+/* Struttura dei fogli che galleggiano del disegno (Piano 8 T9 + T10). */
+
+.draw-foglio {
+  max-width: none;
+  z-index: 8;
+}
+.draw-foglio-esce {
+  pointer-events: none;
+}
