@@ -7,12 +7,127 @@ import type {
   QueryExpr,
   UiNode,
 } from "../src/host/contract";
-import { GRAPH_PAYLOAD } from "./fake-ipc-casi";
+import { GRAPH_PAYLOAD, params } from "./fake-ipc-casi";
 
 export interface BenchGraphPayload {
   nodes: readonly string[];
   edges: readonly { from: string; to: string }[];
   groups?: Readonly<Record<string, string>>;
+}
+
+export const CORNICE_LOCAL_SEED = "Progetti/Mostra/Mostra di primavera.md";
+
+/// Vault di prova della cornice (`?grafo=cornice` o `?grafo=locale&grafoVault=cornice`),
+/// fedele a note, cartelle e `LINKS` di `PLAN-ui/vault.js` (T22).
+const CORNICE_NOTES: Readonly<Record<string, string>> = {
+  benvenuto: "Benvenuto.md",
+  idee: "Idee sparse.md",
+  "c-mostra": "Progetti/Mostra/_index.md",
+  mostra: CORNICE_LOCAL_SEED,
+  allestimento: "Progetti/Mostra/Allestimento.md",
+  prestiti: "Progetti/Mostra/Prestiti.md",
+  intervista: "Progetti/Mostra/Intervista alla curatrice.md",
+  visita: "Progetti/Mostra/Visita guidata.md",
+  barche: "Progetti/Mostra/Opere/Le barche.md",
+  ritratto: "Progetti/Mostra/Opere/Ritratto di S..md",
+  veduta: "Progetti/Mostra/Opere/Veduta del porto.md",
+  bando: "Progetti/Bando 2027.md",
+  banco: "Progetti/Il banco che vede.md",
+  anna: "Persone/Anna Bianchi.md",
+  luca: "Persone/Luca Ferri.md",
+  sara: "Persone/Sara Conti.md",
+  riunione: "Riunioni/Riunione del 4 novembre.md",
+  "c-risorse": "Risorse/_index.md",
+  biblioteca: "Risorse/Biblioteca civica.md",
+  fornitori: "Risorse/Fornitori.md",
+  glossario: "Risorse/Glossario.md",
+  letture: "Risorse/Letture.md",
+  d09: "Diario/2026-11-09.md",
+  d12: "Diario/2026-11-12.md",
+  d14: "Diario/2026-11-14.md",
+  d17: "Diario/2026-11-17.md",
+  d18: "Diario/2026-11-18.md",
+  d19: "Diario/2026-11-19.md",
+  d20: "Diario/2026-11-20.md",
+  d21: "Diario/2026-11-21.md",
+  frammenti: "Guida/Frammenti di codice.md",
+  live: "Guida/Live.md",
+  lunga: "Guida/Nota lunga.md",
+  scorciatoie: "Guida/Scorciatoie.md",
+  sintassi: "Guida/Sintassi di Fub.md",
+  "tipo-opera": "Tipi/Opera.md",
+  "tipo-persona": "Tipi/Persona.md",
+  "tipo-progetto": "Tipi/Progetto.md",
+  "tipo-riunione": "Tipi/Riunione.md",
+};
+
+const CORNICE_LINKS: readonly (readonly [keyof typeof CORNICE_NOTES, keyof typeof CORNICE_NOTES])[] = [
+  ["c-mostra", "mostra"],
+  ["mostra", "allestimento"],
+  ["mostra", "barche"],
+  ["mostra", "prestiti"],
+  ["mostra", "biblioteca"],
+  ["mostra", "riunione"],
+  ["mostra", "anna"],
+  ["mostra", "luca"],
+  ["mostra", "tipo-progetto"],
+  ["allestimento", "mostra"],
+  ["riunione", "mostra"],
+  ["anna", "mostra"],
+  ["d09", "mostra"],
+  ["allestimento", "fornitori"],
+  ["allestimento", "biblioteca"],
+  ["allestimento", "veduta"],
+  ["barche", "prestiti"],
+  ["ritratto", "prestiti"],
+  ["prestiti", "biblioteca"],
+  ["prestiti", "luca"],
+  ["sara", "biblioteca"],
+  ["riunione", "anna"],
+  ["riunione", "luca"],
+  ["bando", "allestimento"],
+  ["banco", "sintassi"],
+  ["benvenuto", "sintassi"],
+  ["benvenuto", "frammenti"],
+  ["sintassi", "frammenti"],
+  ["sintassi", "scorciatoie"],
+  ["lunga", "sintassi"],
+  ["live", "letture"],
+  ["d14", "barche"],
+  ["d17", "luca"],
+  ["d18", "allestimento"],
+  ["d19", "banco"],
+  ["d20", "banco"],
+  ["d21", "glossario"],
+  ["idee", "letture"],
+  ["glossario", "benvenuto"],
+  ["fornitori", "prestiti"],
+  ["bando", "tipo-progetto"],
+  ["barche", "tipo-opera"],
+  ["anna", "tipo-persona"],
+  ["riunione", "tipo-riunione"],
+];
+
+function topFolderOf(doc: string): string {
+  const slash = doc.indexOf("/");
+  return slash < 0 ? "" : doc.slice(0, slash);
+}
+
+export const CORNICE_GRAPH_PAYLOAD: BenchGraphPayload = {
+  nodes: Object.values(CORNICE_NOTES),
+  edges: CORNICE_LINKS.map(([from, to]) => ({
+    from: CORNICE_NOTES[from]!,
+    to: CORNICE_NOTES[to]!,
+  })),
+  groups: Object.fromEntries(
+    Object.values(CORNICE_NOTES).map((doc) => [doc, topFolderOf(doc)]),
+  ),
+};
+
+export function isCorniceGraphRequested(search: URLSearchParams = params): boolean {
+  const grafo = search.get("grafo") ?? "";
+  const vault = search.get("grafoVault") ?? "";
+  return grafo.includes("cornice") || vault.includes("cornice");
 }
 
 export const DEFAULT_GRAPH_PAYLOAD: BenchGraphPayload = {
@@ -43,7 +158,8 @@ export const DEFAULT_GRAPH_PAYLOAD: BenchGraphPayload = {
 };
 
 function currentGraph(): BenchGraphPayload {
-  return (GRAPH_PAYLOAD as BenchGraphPayload | null) ?? DEFAULT_GRAPH_PAYLOAD;
+  if (GRAPH_PAYLOAD) return GRAPH_PAYLOAD as BenchGraphPayload;
+  return isCorniceGraphRequested() ? CORNICE_GRAPH_PAYLOAD : DEFAULT_GRAPH_PAYLOAD;
 }
 
 function cmpPath(a: string, b: string): number {
@@ -153,9 +269,11 @@ export function localWalk(
   }
   const all = bfsNeighbors(graph, [seed], direction, depth);
   const sliced = all.slice(0, Math.max(0, limit));
-  const groups: Record<string, string> = { [seed]: folderOf(seed) };
+  const groups: Record<string, string> = {
+    [seed]: graph.groups?.[seed] ?? folderOf(seed),
+  };
   const nodes = sliced.map((item) => {
-    groups[item.doc] = folderOf(item.doc);
+    groups[item.doc] = graph.groups?.[item.doc] ?? folderOf(item.doc);
     return {
       doc: item.doc,
       via: item.via,
@@ -167,12 +285,16 @@ export function localWalk(
   return { seed, depth, direction, nodes, total: all.length, groups };
 }
 
-let localSeed = "Benvenuto.md";
+function defaultLocalSeed(): string {
+  return isCorniceGraphRequested() ? CORNICE_LOCAL_SEED : "Benvenuto.md";
+}
+
+let localSeed = defaultLocalSeed();
 let localDepth: 1 | 2 | 3 = 1;
 let localDirection: LinkDirection = "both";
 
 export function resetGrafoLocalStateForTest(): void {
-  localSeed = "Benvenuto.md";
+  localSeed = defaultLocalSeed();
   localDepth = 1;
   localDirection = "both";
 }

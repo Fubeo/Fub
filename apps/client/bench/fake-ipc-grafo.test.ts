@@ -5,10 +5,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { IndexQuery } from "../src/host/contract";
 import {
   bfsNeighbors,
+  CORNICE_GRAPH_PAYLOAD,
+  CORNICE_LOCAL_SEED,
   DEFAULT_GRAPH_PAYLOAD,
   GRAFO_RESPONSES,
   GRAFO_TREES,
   grafoLocalAction,
+  isCorniceGraphRequested,
   localWalk,
   resetGrafoLocalStateForTest,
   type BenchGraphPayload,
@@ -167,5 +170,34 @@ describe("bench/fake-ipc-grafo", () => {
       expect((r3.payload as { direction: string }).direction).toBe("outbound");
     }
     expect(grafoLocalAction("open", { doc: "Benvenuto.md" })).toBeNull();
+  });
+
+  it("CORNICE_GRAPH_PAYLOAD porta il vault di prova della cornice e la strada Le barche → Riunione del 4 novembre", () => {
+    expect(isCorniceGraphRequested(new URLSearchParams("grafo=cornice"))).toBe(true);
+    expect(isCorniceGraphRequested(new URLSearchParams("grafo=locale&grafoVault=cornice"))).toBe(true);
+    expect(isCorniceGraphRequested(new URLSearchParams("grafo=locale"))).toBe(false);
+    expect(isCorniceGraphRequested(new URLSearchParams(""))).toBe(false);
+
+    expect(CORNICE_GRAPH_PAYLOAD.nodes).toContain(CORNICE_LOCAL_SEED);
+    expect(CORNICE_GRAPH_PAYLOAD.nodes).toContain("Progetti/Mostra/Opere/Le barche.md");
+    expect(CORNICE_GRAPH_PAYLOAD.nodes).toContain("Riunioni/Riunione del 4 novembre.md");
+
+    // Da «Le barche» a «Riunione del 4 novembre» la strada più corta passa per «Mostra di primavera» (2 passi).
+    const walk = bfsNeighbors(
+      CORNICE_GRAPH_PAYLOAD,
+      ["Progetti/Mostra/Opere/Le barche.md"],
+      "both",
+      3,
+    );
+    const dest = walk.find((item) => item.doc === "Riunioni/Riunione del 4 novembre.md");
+    expect(dest).toEqual({
+      doc: "Riunioni/Riunione del 4 novembre.md",
+      via: CORNICE_LOCAL_SEED,
+      depth: 2,
+    });
+
+    // Da «Mostra di primavera» a «Sintassi di Fub» non c'è strada (due componenti distinte come in vault.js).
+    const fromMostra = bfsNeighbors(CORNICE_GRAPH_PAYLOAD, [CORNICE_LOCAL_SEED], "both", 10);
+    expect(fromMostra.some((item) => item.doc === "Guida/Sintassi di Fub.md")).toBe(false);
   });
 });
