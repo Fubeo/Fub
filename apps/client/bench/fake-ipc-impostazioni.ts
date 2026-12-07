@@ -51,7 +51,7 @@ export const DESK = DESK_CASE === null ? null : deskScene(DESK_CASE);
 /// L'ispettore con tutte le schede dell'app vera: solo nelle scene che lo chiedono.
 const FULL_INSPECTOR = params.get("ispettore") === "pieno";
 /// Il grafo locale nell'ispettore: solo nelle scene `?grafo=locale`, così le altre foto non cambiano.
-const LOCAL_GRAPH_SCENE = params.get("grafo") === "locale";
+export const LOCAL_GRAPH_SCENE = params.get("grafo") === "locale";
 
 export const VIEWS: ViewSpec[] = [
   view("outline", "Struttura", "right_sidebar", "struttura", 0),

@@ -24,10 +24,10 @@ export function showGraph(): boolean {
   }
 
   const ok = launchCommand("graph.open");
-  if (created && (pane(created)?.tabs.length ?? 0) === 0) {
-    closePane(created);
-  }
   if (!ok) {
+    if (created && (pane(created)?.tabs.length ?? 0) === 0) {
+      closePane(created);
+    }
     focusPane(origin);
   }
   return ok;

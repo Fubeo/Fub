@@ -148,6 +148,7 @@ import {
 import { createFakeHistoryModel } from "./fake-ipc-history";
 import {
   DESK,
+  LOCAL_GRAPH_SCENE,
   VIEWS,
   command,
   BENCH_COMMANDS,
@@ -612,6 +613,8 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
   // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
   ...(EXPORT_MENU ? [EXPORT_COMMAND_SPEC] : []),
+  // Nelle scene `?grafo=locale` il pulsante «Mostra nel grafo» passa da `graph.open`.
+  ...(LOCAL_GRAPH_SCENE ? [command("graph.open", "Mostra il grafo", "Apre il grafo dei collegamenti del vault.", null)] : []),
 ];
 
 const options: Options = {
@@ -1261,6 +1264,9 @@ export const api: typeof host.module.api = {
     }
     if (PDF_PROFILES !== null && id === "pdf.profiles") {
       return { notify: null, effect: { kind: "custom", ns: "fub.pdf.profiles", payload: PDF_PROFILES }, undo: null, partial: null };
+    }
+    if (id === "graph.open") {
+      return { notify: null, undo: null, partial: null, effect: { kind: "open_view" as const, view: "graph", params: null } };
     }
     // I caratteri del vault per la stampa: il finto non sa leggerli.
     if (id === VAULT_FONTS_COMMAND) {
