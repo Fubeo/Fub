@@ -38,6 +38,8 @@ const SPACE = ["shell.chrome.compact.more", "shell.chrome.compact.less", "shell.
 const LIGHT = "shell.light.toggle";
 const FOCUS = ["shell.pane.focus.left", "shell.pane.focus.right", "shell.pane.focus.up", "shell.pane.focus.down"];
 const ZONE = ["shell.zone.next", "shell.zone.prev"];
+/// Il salto con le lettere (Alt+J), dichiarato per ultimo.
+const JUMP = "shell.jump";
 
 function run(id: string): void {
   void allCommands()
@@ -69,8 +71,8 @@ describe("i comandi che esistono solo nello Scrittoio", () => {
   it("dichiara lo spazio dell'interfaccia e la luce senza accordo, le zone con F6", () => {
     mountShellCommands(lifetime);
     const ids = allCommands().map((entry) => entry.id);
-    expect(ids).toEqual([...SPACE, ...ZONE, LIGHT]);
-    expect(allCommands().map((entry) => entry.binding)).toEqual([null, null, null, "F6", "Shift-F6", null]);
+    expect(ids).toEqual([...SPACE, ...ZONE, LIGHT, JUMP]);
+    expect(allCommands().map((entry) => entry.binding)).toEqual([null, null, null, "F6", "Shift-F6", null, "Alt-j"]);
   });
 
   it("F6 va alla zona seguente, Maiusc+F6 a quella prima", () => {
@@ -85,7 +87,7 @@ describe("i comandi che esistono solo nello Scrittoio", () => {
 
     paneCount = 2;
     const entries = allCommands();
-    expect(entries.map((entry) => entry.id)).toEqual([...SPACE, ...FOCUS, ...ZONE, LIGHT]);
+    expect(entries.map((entry) => entry.id)).toEqual([...SPACE, ...FOCUS, ...ZONE, LIGHT, JUMP]);
     expect(entries.filter((entry) => FOCUS.includes(entry.id)).map((entry) => entry.binding)).toEqual([null, null, null, null]);
 
     for (const id of FOCUS) run(id);

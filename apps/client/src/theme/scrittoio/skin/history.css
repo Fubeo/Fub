@@ -332,7 +332,8 @@
 }
 
 .history-row .history-actions .titlebar-btn {
-  --chrome-btn: 24px;
+  width: 24px;
+  height: 24px;
 }
 
 .history-row.is-folded {

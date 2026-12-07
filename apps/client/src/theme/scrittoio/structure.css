@@ -2931,7 +2931,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   width: 12px;
   height: 12px;
   margin-left: -2px;
-  background: var(--muted);
+  background: var(--muted, currentColor);
   -webkit-mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -3041,15 +3041,6 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   line-height: 1.25;
 }
 
-.dx-stl-x .of-ot {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.dx-stl-x:hover .of-ot {
-  color: var(--text);
-}
-
 .dx-stf-n .of-in {
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -3057,13 +3048,6 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 .dx-stf .of-in:focus-visible {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.dx-eqf .of-note code {
-  padding: 0 3px;
-  border-radius: 4px;
-  background: var(--sheet-2);
-  font: 11.5px var(--font-mono);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6282,30 +6266,30 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 [data-pn] {
-  --pf: var(--pn);
-  --pf2: var(--pn2);
+  --pf: var(--pn, #ffe066);
+  --pf2: var(--pn2, #f0c53e);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) [data-pn] {
-    --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-    --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+    --pf: color-mix(in srgb, var(--pn, #ffe066) 86%, #14110a);
+    --pf2: color-mix(in srgb, var(--pn2, #f0c53e) 86%, #14110a);
   }
 }
 
 :root[data-theme="dark"] [data-pn] {
-  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+  --pf: color-mix(in srgb, var(--pn, #ffe066) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2, #f0c53e) 86%, #14110a);
 }
 
 .pdv:not([data-paper="notte"]) .pdk-n[data-pn] {
-  --pf: var(--pn);
-  --pf2: var(--pn2);
+  --pf: var(--pn, #ffe066);
+  --pf2: var(--pn2, #f0c53e);
 }
 
 .pdv[data-paper="notte"] .pdk-n[data-pn] {
-  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+  --pf: color-mix(in srgb, var(--pn, #ffe066) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2, #f0c53e) 86%, #14110a);
 }
 
 /* ── structure/draw.css ─────────────────────────────────────────────────── */
@@ -6867,7 +6851,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   container: pdvw / inline-size;
   --draw-paper: #ffffff;
   --draw-ink: #1d1d1b;
-  --draw-paper-edge: var(--border);
+  --draw-paper-edge: var(--border, #d1dad4);
 }
 /* La barra in alto (B4) è una barra in una fila del kit (`kit-bar`, che dà
    la fila, i foglietti e i pulsanti): menu, Annulla e Ripeti, la riga delle
@@ -7719,10 +7703,6 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   white-space: nowrap;
   pointer-events: none;
 }
-
-/* ── structure/draw-barra.css ───────────────────────────────────────────── */
-
-/* Struttura della barra destra del disegno (Piano 8). */
 
 /* ── structure/draw-colore.css ──────────────────────────────────────────── */
 

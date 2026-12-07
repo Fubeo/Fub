@@ -1,15 +1,8 @@
 /* Pelle dell'editor dei documenti di testo (`piano/cornice-office`, T5). */
 
-.dx {
-  --paper: #fff;
-  --ink: #1d1d1b;
-  --rule: rgb(29 29 27 / 26%);
-}
-
 .dx[data-ink="dark"] {
   --paper: var(--sheet-2);
   --ink: var(--text);
-  --rule: rgb(228 233 230 / 24%);
 }
 
 .dx-scroll {
@@ -33,24 +26,6 @@
   height: calc(var(--sh) * var(--u));
 }
 
-.dx[data-paper="white"][data-ink="light"] .dx-stage {
-  --text: #17221b;
-  --muted: #57625b;
-  --border: #d1dad4;
-  --border-strong: #b0bbb3;
-  --accent: #006e46;
-  --accent-wash: #cceeda;
-  --sel: rgb(0 110 70 / 10%);
-  --amber: #d18500;
-  --ins: #007249;
-  --del: #c80c19;
-  --ins-wash: rgb(0 114 73 / 10%);
-  --del-wash: rgb(200 12 25 / 8%);
-  --g3: #984b00;
-  --sheet: #fff;
-  --chip: #fff;
-}
-
 .dx-papers,
 .dx-over,
 .dx-marks {
@@ -66,7 +41,7 @@
   top: calc(var(--t) * var(--u));
   height: calc(var(--h) * var(--u));
   border-radius: 2px;
-  background: var(--paper);
+  background: var(--paper, #fff);
   box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 8px 22px -12px rgb(0 0 0 / 16%);
   transition: background 180ms var(--ease);
 }
@@ -132,7 +107,7 @@
 }
 
 .dx:not(:focus-within) .dx-sels > .dx-r {
-  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  background: color-mix(in srgb, var(--ink, #1d1d1b) 13%, transparent);
 }
 
 .dx[data-ink="light"]:not(:focus-within) .dx-sels > .dx-r {
@@ -158,7 +133,7 @@
 }
 
 .dx-veil {
-  background: var(--paper);
+  background: var(--paper, #fff);
   opacity: 0;
 }
 
@@ -233,7 +208,7 @@
   height: 9px;
   margin: -4.5px 0 0 -4.5px;
   border-radius: 2px;
-  background: var(--paper);
+  background: var(--paper, #fff);
   box-shadow: 0 0 0 1.5px var(--accent);
   pointer-events: auto;
   transition: transform var(--duration-state, 90ms) var(--ease);
@@ -421,7 +396,7 @@
   flex-direction: column;
   gap: 7px;
   border-radius: 3px;
-  background: var(--paper);
+  background: var(--paper, #fff);
   box-shadow: 0 0 0 1px var(--border), 0 8px 22px -12px rgb(0 0 0 / 20%);
 }
 
@@ -430,6 +405,9 @@
   border-radius: 2px;
   background: var(--border-strong);
   opacity: 0.35;
+}
+
+.dx-load[aria-busy="true"] .dx-load-pg i {
   animation: dx-load 1.2s var(--ease) infinite;
 }
 
@@ -514,8 +492,8 @@
   border-radius: 11px 11px 11px 3px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--amber, var(--warn)) 22%, var(--paper));
-  color: color-mix(in srgb, var(--amber, var(--warn)) 70%, var(--ink));
+  background: color-mix(in srgb, var(--amber, var(--warn)) 22%, var(--paper, #fff));
+  color: color-mix(in srgb, var(--amber, var(--warn)) 70%, var(--ink, #1d1d1b));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, var(--warn)) 55%, transparent);
   font: 600 11px/1 var(--font-ui);
   pointer-events: auto;
@@ -532,7 +510,7 @@
 }
 
 .dx-bub[data-done] {
-  background: var(--paper);
+  background: var(--paper, #fff);
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
@@ -545,8 +523,8 @@
   height: 13px;
   padding: 0 3px;
   border-radius: 7px;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--ink, #1d1d1b);
+  color: var(--paper, #fff);
   font: 600 9px/13px var(--font-ui);
   font-style: normal;
   text-align: center;
@@ -636,8 +614,7 @@
   opacity: 0.62;
 }
 
-.dx-card > div:first-of-type,
-.dx-card > q + div {
+.dx-card-head {
   display: flex;
   align-items: baseline;
 }
@@ -903,7 +880,7 @@
   padding: 0 3px;
 }
 
-.dx-eqfr i + i {
+.dx-eqfr .dx-eqfr-den {
   border-top: 1px solid currentColor;
 }
 
@@ -954,3 +931,20 @@
 .dx[data-dxk="sinistra"] .dx-scroll { padding-left: 68px; }
 .dx[data-dxk="destra"] .dx-scroll { padding-right: 68px; }
 .dx-body > .dxk { z-index: 5; }
+
+/* Spostate dalla struttura: sono colori e caratteri del tema. */
+.dx-stl-x .of-ot {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dx-stl-x:hover .of-ot {
+  color: var(--text);
+}
+
+.dx-eqf .of-note code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sheet-2);
+  font: 11.5px var(--font-mono);
+}

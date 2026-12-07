@@ -36,6 +36,7 @@ import { createColorPicker, type ColorPickerText } from "../kit/color/picker";
 import { ensureCalendarIcons } from "./calendar";
 import { ensureDeskIcons } from "./desk-board";
 import { ensureMarginIcons } from "./margin/render";
+import { registerHistoryIcons } from "./history-icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
 /// Un modulo nuovo che registra icone va aggiunto alla prova e all'elenco.
@@ -66,6 +67,7 @@ const REGISTRARS = [
   "../export/space.ts",
   "../export/toolbar.ts",
   "./diagram-menu.ts",
+  "./history-icons.ts",
 ];
 
 const sources = import.meta.glob("../**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<
@@ -106,6 +108,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     life.add(useBaseIcons());
     life.add(useRibbonIcons());
     life.add(registerFormatIcons());
+    life.add(registerHistoryIcons());
     commentIcons();
     createMiniBar({ surface: () => null, writing: () => true, focusPane: () => {}, runCommand: () => {} }).destroy();
     transclusionIcons();

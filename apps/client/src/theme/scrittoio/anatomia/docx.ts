@@ -62,6 +62,7 @@ export const DOCX: PartAnatomy = {
         "dx-seg",
         "dx-segb",
         "dx-card",
+        "dx-card-head",
         "dx-ca",
         "dx-cas",
         "dx-bub",
@@ -78,7 +79,7 @@ export const DOCX: PartAnatomy = {
     {
       name: "docx-equation",
       states: REST,
-      hooks: ["dx-eqb", "dx-eqf", "dx-eqfr", "dx-eqi", "dx-eqk"],
+      hooks: ["dx-eqb", "dx-eqf", "dx-eqfr", "dx-eqfr-den", "dx-eqi", "dx-eqk"],
     },
   ],
 };
