@@ -215,15 +215,12 @@ describe("navigazione accessibile dell'esploratore", () => {
     chevron().click();
     await waitFor("la cartella si richiude", () => !noteItem());
 
-    const crumb = document.querySelector<HTMLElement>(".pane.focus .pane-toolbar > .muted")!;
-    expect(crumb.dataset.path).toBe("note/Riunione.md");
-    // Le briciole: la cartella disegnata, il vault, la cartella, il nome.
-    expect(crumb.firstElementChild?.tagName.toLowerCase()).toBe("svg");
-    await waitFor("il nome del vault", () => crumb.querySelector("[data-folder='']")?.textContent === "Appunti");
-    expect([...crumb.querySelectorAll<HTMLElement>("[data-folder]")].map((f) => f.textContent)).toEqual(["Appunti", "note"]);
-    expect(crumb.querySelectorAll(".crumb-sep[aria-hidden='true']")).toHaveLength(2);
-    expect(crumb.querySelector(".crumb-name")?.textContent).toBe("Riunione");
-    const folder = crumb.querySelector<HTMLElement>("[data-folder='note']")!;
+    const head = document.querySelector<HTMLElement>(".pane.focus .pane-head")!;
+    const nameEl = head.querySelector<HTMLElement>(".ph-name")!;
+    expect(nameEl.dataset.path).toBe("note/Riunione.md");
+    expect(nameEl.textContent).toBe("Riunione");
+    expect(head.querySelector<HTMLElement>(".ph-chip")?.textContent).toBe("MD");
+    const folder = head.querySelector<HTMLElement>(".ph-dir[data-folder='note']")!;
     expect(folder.textContent).toBe("note");
     // Due colpi sulla cartella non aprono il campo della rinomina.
     folder.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
@@ -328,24 +325,24 @@ describe("il formato si vede", () => {
     expect(row("Lettera.docx")!.querySelector(".row-icon svg")).not.toBeNull();
     expect(row("Benvenuto.md")!.classList.contains("no-icon")).toBe(true);
     row("Lettera.docx")!.click();
-    const bar = () => document.querySelector<HTMLElement>(".pane.focus .pane-toolbar")!;
-    const name = () => bar().querySelector<HTMLElement>(":scope > .muted .crumb-name")?.textContent;
+    const bar = () => document.querySelector<HTMLElement>(".pane.focus .pane-head")!;
+    const name = () => bar().querySelector<HTMLElement>(".ph-name")?.textContent;
     await waitFor("il Word si apre", () => name() === "Lettera.docx");
-    // Il formato non è più un'etichetta della testata: lo dice la linguetta.
-    expect(bar().querySelector(".pane-format")).toBeNull();
+    // Il formato sta nel chip della testata (.ph-chip).
+    expect(bar().querySelector<HTMLElement>(".ph-chip")?.textContent).toBe("DOCX");
     const tab = () => document.querySelector<HTMLElement>('.pane.focus .tab[aria-selected="true"]')!;
     expect(tab().querySelector("svg.tab-format")).not.toBeNull();
     expect(tab().getAttribute("aria-label")).toContain("Documento .docx");
     // «Salvato» è il bottone dello stato, che ridice la parola nel nome; «…» è
-    // una figura col nome di sempre.
+    // una figura col nome del riquadro.
     const save = bar().querySelector<HTMLButtonElement>(".pane-status-slot button.sheet-save")!;
     await waitFor("lo stato del Word", () => save.dataset.state === "salvato");
     expect(save.textContent).toBe("Salvato");
     expect(save.getAttribute("aria-label")).toContain("Salvato");
-    const menu = bar().querySelector<HTMLButtonElement>(":scope > [data-pane-menu]")!;
+    const menu = bar().querySelector<HTMLButtonElement>("[data-pane-menu]")!;
     expect(menu.textContent).toBe("");
     expect(menu.querySelector(":scope > svg")).not.toBeNull();
-    expect(menu.getAttribute("aria-label")).toBe("Azioni del riquadro");
+    expect(menu.getAttribute("aria-label")).toBe("Riquadro e pagina");
     // Una nota ha la figura della nota nella linguetta, e nessun nome di formato.
     row("Benvenuto.md")!.click();
     await waitFor("la nota si apre", () => name() === "Benvenuto");
@@ -892,7 +889,7 @@ describe("un workspace salvato segue le rinomine", () => {
 
     const applied = await workspaces.applyWorkspace(saved.id, defaultLayout());
     expect(applied?.report.missingDocs).toEqual([]);
-    expect(applied?.layout.panes.main.tabs.map((tab) => tab.k === "doc" ? tab.doc : tab.view))
+    expect(applied?.layout.panes.main.tabs.map((tab) => (tab.k === "doc" ? tab.doc : tab.k === "view" ? tab.view : tab.shell)))
       .toEqual(["note/Lista della spesa.md", "Benvenuto.md"]);
     expect(applied?.layout.panes.main.history?.past).toEqual([{ k: "doc", doc: "note/Lista della spesa.md" }]);
     expect(applied?.report.prunedHistory).toBe(0);

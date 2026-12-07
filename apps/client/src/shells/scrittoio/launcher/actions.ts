@@ -6,9 +6,8 @@
 // lanciatore si chiude e parte un gesto che esiste già (aprire, dividere,
 // rivelare un punto, avviare un comando, copiare un link). Nessuna primitiva
 // nuova: qui si scelgono e si mettono in fila quelle della shell.
-import { copyNoteLinks, focusEditor, openDocument, peekDocument, reveal } from "../../../state/document-controller";
+import { copyNoteLinks, focusEditor, openDocument, openDocumentAside, peekDocument, reveal } from "../../../state/document-controller";
 import { isNoteDoc } from "../../../state/note-cards";
-import { closePane, layout, split } from "../../../state/layout";
 import { setPinned } from "../../../state/organization";
 import { paletteHost } from "../../../state/palette-host";
 import { createPerson } from "../../../state/people";
@@ -20,11 +19,12 @@ import { notesByName } from "../../../host/query";
 import { pickMoveFolders } from "../../../panels/explorer-rows";
 import { t } from "../../../i18n/strings";
 import { childName, pageName } from "../../../rules/mirrored";
-import { allCommands, readBinding } from "../../../ui/commands";
+import { allCommands, readBinding, showSetting } from "../../../ui/commands";
 import { notify } from "../../../ui/notify";
 import { rememberCommand, startCommand } from "../../../ui/palette";
 import type { OpenWay, Reading } from "./model";
 import type { ActionId, Row } from "./sources";
+import { runWorkspaceRow } from "./workspaces-mode";
 
 export type Step =
   /// Si resta aperti, con un'altra domanda.
@@ -57,16 +57,8 @@ export async function openNote(doc: string, way: OpenWay): Promise<void> {
     way = "split";
   }
   if (way === "split") {
-    const added = split(layout.focus, "row");
-    if (added) {
-      try {
-        await openDocument(doc);
-      } catch (error) {
-        closePane(added);
-        throw error;
-      }
-      return;
-    }
+    await openDocumentAside(doc, { gesture: true });
+    return;
   }
   await openDocument(doc);
 }
@@ -145,6 +137,11 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
       return { kind: "run", run: () => startCommand(row.entry, paletteHost) };
     case "action":
       return { kind: "run", run: () => runAction(row.action, row.doc) };
+    case "setting":
+      return { kind: "run", run: () => void showSetting(row.entry.spec.key) };
+    case "workspace-save":
+    case "workspace":
+      return { kind: "run", run: () => void runWorkspaceRow(row) };
   }
 }
 

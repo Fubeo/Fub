@@ -12,11 +12,13 @@ import { mountDocumentPanels } from "./frame/document-panels";
 import { mountDrawerPeek } from "./frame/peek";
 import { mountPill } from "./frame/pill";
 import { mountRailFoot, mountRailNotch } from "./frame/rail";
+import { mountPaneStatus } from "./frame/pane-status";
 import { mountStatusBand } from "./frame/status-band";
 import { mountFrameNav, mountInspectorToggle } from "./frame/titlebar-buttons";
 import { mountVaultChip } from "./frame/vault-chip";
 import { mountWelcome } from "./frame/welcome";
 import { mountFrameIcons } from "./icons";
+import { mountTabSwitcher } from "./tab-switcher/tab-switcher";
 
 export function mountFrame(lifetime: Lifetime): void {
   mountFrameIcons(lifetime);
@@ -28,7 +30,9 @@ export function mountFrame(lifetime: Lifetime): void {
   mountRailFoot(lifetime);
   mountRailNotch(lifetime);
   mountStatusBand(lifetime);
+  mountPaneStatus(lifetime);
   mountDocumentPanels(lifetime);
   mountWelcome(lifetime);
   mountDrawerPeek(lifetime);
+  mountTabSwitcher(lifetime);
 }

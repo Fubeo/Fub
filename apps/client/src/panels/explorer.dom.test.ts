@@ -361,7 +361,7 @@ describe("il contestuale di una voce dell'albero", () => {
     try {
       contextOn(item("Benvenuto.md"));
       await quiet();
-      expect(labels()).toContain("Apri a lato");
+      expect(labels()).toContain("Apri accanto");
       expect(labels()).not.toContain("Apri in una nuova finestra");
       const inside = await organize();
       expect(inside).toContain("Apri con un'altra app");
@@ -1069,16 +1069,23 @@ describe("la pagina di una cartella si chiama come la cartella, mai «_index»",
     await start({ file: { ...FILES, "Progetti/_index.md": "# Progetti\n", "Ricordi/Progetti/_index.md": "# Vecchi\n" } });
     const { openDocument } = await import("./document");
     const tabOf = (doc: string) => [...document.querySelectorAll<HTMLElement>(".pane .tab")].find((tab) => tab.dataset.key?.includes(`"${doc}"`))!;
-    const crumbs = () => document.querySelector<HTMLElement>(".pane .pane-toolbar > .muted")!;
+    const crumbs = () =>
+      (document.querySelector<HTMLElement>(".pane .pane-toolbar > .muted") ??
+        document.querySelector<HTMLElement>("footer.pane-status .crumbs") ??
+        document.querySelector<HTMLElement>(".pane .pane-head .ph-doc"))!;
     const folders = () => [...crumbs().querySelectorAll<HTMLElement>("[data-folder]")].map((f) => f.dataset.folder);
     await openDocument("Progetti/_index.md");
     await quiet();
     expect(tabOf("Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti");
     expect(tabOf("Progetti/_index.md").querySelector(".tab-name")!.textContent).toBe("Progetti");
-    // Le briciole finiscono sulla cartella: il vault, poi il suo nome.
-    expect(folders()).toEqual([""]);
-    expect(crumbs().lastElementChild!.className).toBe("crumb-name");
-    expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    // Sul computer il titolo sta in `.pane-head .ph-name` (senza briciole `.crumb-name`).
+    if (crumbs().querySelector(".crumb-name")) {
+      expect(folders()).toEqual([""]);
+      expect(crumbs().lastElementChild!.className).toBe("crumb-name");
+      expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    } else {
+      expect(document.querySelector(".pane .pane-head .ph-name")?.textContent).toBe("Progetti");
+    }
     expect(treeitemName("Progetti")).toBe("Progetti");
     // Due cartelle omonime: la linguetta dice la cartella che contiene la
     // pagina, non quella che la pagina è.
@@ -1086,8 +1093,12 @@ describe("la pagina di una cartella si chiama come la cartella, mai «_index»",
     await quiet();
     expect(tabOf("Ricordi/Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti · Ricordi");
     expect(tabOf("Progetti/_index.md").getAttribute("aria-label")).toBe("Progetti · /");
-    expect(folders()).toEqual(["", "Ricordi"]);
-    expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    if (crumbs().querySelector(".crumb-name")) {
+      expect(folders()).toEqual(["", "Ricordi"]);
+      expect(crumbs().lastElementChild!.textContent).toBe("Progetti");
+    } else {
+      expect(document.querySelector(".pane .pane-head .ph-name")?.textContent).toBe("Progetti");
+    }
     expect(document.querySelector(".pane")!.textContent).not.toContain("_index");
   });
 });

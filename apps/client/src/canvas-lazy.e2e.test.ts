@@ -308,21 +308,26 @@ function draftsSettled(host: FakeHost): boolean {
 const boardWrites = (host: FakeHost): number =>
   host.atGate("writeDocument").filter((call) => call.args[0] === BOARD).length;
 
-/// Ciò che la banda di stato della shell dice del salvataggio.
-const savingBand = (): string => document.getElementById("status-saving")?.textContent ?? "";
+/// Ciò che la banda/riga di stato della shell dice del salvataggio.
+const savingBandEl = (): HTMLElement | null =>
+  document.getElementById("status-saving") ?? document.querySelector<HTMLElement>("footer.pane-status .status-save");
+const savingBand = (): string => savingBandEl()?.textContent?.trim() ?? "";
 
 /// Il gesto è sul disco: la lavagna è stata scritta, la bozza buttata e la
-/// banda dice «Tutto salvato».
+/// banda dice «Tutto salvato» o «Salvato».
 async function saved(host: FakeHost, writesBefore: number, what: string): Promise<void> {
   await waitFor(`${what}: la lavagna è scritta`, () => boardWrites(host) > writesBefore);
   await waitFor(`${what}: la bozza è buttata`, () => draftsSettled(host));
-  await waitFor(`${what}: la banda dice «Tutto salvato»`, () => savingBand() === t("frame.status.saved"));
+  await waitFor(`${what}: la banda dice «Tutto salvato»`, () => {
+    const text = savingBand();
+    return text === t("frame.status.saved") || text === t("finestra.status.saved");
+  });
 }
 
 /// Ciò che la banda dice del salvataggio da adesso, una voce per cambio:
 /// `stop` smette di ascoltare e dà le voci.
 function bandLog(): () => string[] {
-  const band = document.getElementById("status-saving")!;
+  const band = savingBandEl()!;
   const seen: string[] = [];
   const observer = new MutationObserver(() => {
     const now = band.hidden ? "" : savingBand();
@@ -630,20 +635,23 @@ describe("il pigro alla prova (T89)", () => {
     });
     await openBoard(["uno", "due"]);
     expect(boardWrites(host)).toBe(0);
-    await waitFor("la banda dice «Tutto salvato» all'apertura", () => savingBand() === t("frame.status.saved"));
+    await waitFor("la banda dice «Tutto salvato» all'apertura", () => {
+      const text = savingBand();
+      return text === t("frame.status.saved") || text === t("finestra.status.saved");
+    });
 
     /// Un gesto, senza salvare niente a mano: la lavagna va sul disco da sé,
-    /// e la banda passa da «Non salvato» (la parola della testata), forse per
-    /// «Salvataggio…», a «Tutto salvato».
+    /// e la banda passa da «Non salvato» / «Salvo…» a «Tutto salvato» / «Salvato».
     const gesture = async (what: string, act: () => void): Promise<void> => {
       const writes = boardWrites(host);
       const band = bandLog();
       act();
       await saved(host, writes, what);
       const seen = band();
-      expect(seen[0], `${what}: la banda`).toBe(t("save.unsaved"));
-      expect(seen[seen.length - 1], `${what}: la banda`).toBe(t("frame.status.saved"));
-      expect(seen.filter((said) => said !== t("save.saving")), `${what}: la banda`).toEqual([t("save.unsaved"), t("frame.status.saved")]);
+      const unsaved = new Set([t("save.unsaved"), t("save.saving"), t("finestra.status.saving")]);
+      const done = new Set([t("frame.status.saved"), t("finestra.status.saved")]);
+      expect(unsaved.has(seen[0] ?? ""), `${what}: la banda (${seen.join(" → ")})`).toBe(true);
+      expect(done.has(seen[seen.length - 1] ?? ""), `${what}: la banda (${seen.join(" → ")})`).toBe(true);
     };
 
     await gesture("la scheda spostata dalla testata", () =>

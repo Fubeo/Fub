@@ -1,0 +1,16 @@
+[
+  {
+    "pezzo": "binario.bottone.hover.bottone",
+    "proprieta": "campioni.background-color",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La guardia del moto di Fub vieta le transizioni CSS sui colori nella pelle (`skin/frame.css`): solo `transform` e `opacity` si animano in CSS; sfondo e inchiostro di `.rail-btn:hover` passano subito allo stato d'arrivo.",
+    "riferimento": "skin/frame.css (.rail-btn), regola 3 del banco del movimento"
+  },
+  {
+    "pezzo": "binario.bottone.hover.bottone",
+    "proprieta": "campioni.color",
+    "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
+    "motivo": "La guardia del moto di Fub vieta le transizioni CSS sui colori nella pelle (`skin/frame.css`): solo `transform` e `opacity` si animano in CSS; sfondo e inchiostro di `.rail-btn:hover` passano subito allo stato d'arrivo.",
+    "riferimento": "skin/frame.css (.rail-btn), regola 3 del banco del movimento"
+  }
+]

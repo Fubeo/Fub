@@ -118,7 +118,7 @@ describe("chiudere linguette e superfici", () => {
     }));
     await settle();
     expect(document.activeElement).toBe(
-      document.querySelector('.pane-toolbar button[aria-haspopup="menu"]'),
+      document.querySelector(".pane-head [data-pane-menu]"),
     );
   });
 
@@ -475,7 +475,7 @@ describe("i tasti del mouse sulla striscia delle schede", () => {
     press(tabs()[0]!, 0, 2);
     const plus = document.querySelector(".pane .tab-new");
     if (plus) press(plus, 0, 2);
-    const strip = document.querySelector(".pane .pane-tabs")!;
+    const strip = document.querySelector(".pane .ph-tabs")!;
     press(strip, 0, 2);
     strip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, detail: 2 }));
     await settle();

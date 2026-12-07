@@ -183,6 +183,14 @@ aperti; col dito il sottomenu si apre al posto del menu, con la voce per
 tornare. Scegliere un'app Craft per un documento che ha una scheda aperta lo
 presta all'app ([Il prestito](craft-files.md#il-prestito)).
 
+## Le pillole dei file aperti
+
+Sul computer i file aperti di un riquadro vivono come pillole nella testata (`.ph-tabs`), senza una barra separata delle linguette. Con un solo file aperto non compaiono né il numero né le pillole. Con `chrome.tabs = "head"` (predefinito) la fila è chiusa e si apre o richiude cliccando sul numero `.ph-count` (o premendo Esc dentro le pillole); con `chrome.tabs = "tabs"` è sempre aperta. La scelta del clic vale solo per quel riquadro finché non cambia l'impostazione. Sul telefono e nella finestra documento resta la striscia `.pane-tabs`.
+
+## Pagina nel menu del riquadro
+
+Zoom (ingrandisci, riduci, ripristina) e adattamento della carta (larghezza e pagina intera, dove la superficie li offre) stanno nel sottomenu «Pagina» dentro il menu `⋯` del riquadro (`pane-menu.ts` e il ramo generico di `openPaneMenu`).
+
 ## Dove si trova
 
 - `apps/client/src/panels/explorer.ts`, `explorer-selection.ts` e

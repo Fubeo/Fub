@@ -4,6 +4,8 @@ import { VECTOR_PROFILE } from "../editors/core/component-surfaces";
 import { type SurfaceScrollLink } from "../editors/core/registry";
 import { offersContext, offersMode, offersReadingToggle } from "../editors/core/surface-modes";
 import { discardDescription } from "./conflict-keep";
+import { paneMax } from "./chrome-prefs";
+import { canSplit } from "./layout-limits";
 import {
   openIn,
   closePane,
@@ -38,6 +40,7 @@ import { COMMENT_ACTION } from "../editors/text/profiles/markdown/comments/discu
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
+import { unmountShellTabFromPane } from "./shell-tabs";
 import { t } from "../i18n/strings";
 import { openLifetime } from "../ui/lifetime";
 import { panes, view } from "./document-controller-state";
@@ -392,6 +395,10 @@ export function loadLiveCommands(): Promise<void> {
 /// divide.
 function splitPane(dir: "row" | "col"): void {
   const toSplit = layout.focus;
+  if (!canSplit(layout)) {
+    notify(t("finestra.panes.max_reached", { max: String(paneMax()) }));
+    return;
+  }
   const current = activeDoc(toSplit);
   const newItem = split(toSplit, dir);
   if (!newItem) return;
@@ -408,6 +415,7 @@ async function closeCurrentPane(): Promise<void> {
   // nessuno che le guardi, e allora si smonta una view o si mette in salvo un buffer.
   for (const tab of tabs) {
     if (tab.k === "view") unmountViewFromPane(tab.view, id);
+    else if (tab.k === "shell") unmountShellTabFromPane(id);
     else await dismissIfUnwatched(tab.doc);
   }
   await focusShownAfter(synchronize(), origin);

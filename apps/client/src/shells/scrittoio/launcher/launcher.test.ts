@@ -90,6 +90,7 @@ vi.mock("../../../host/query", () => ({
     world.namedAsked.push(text);
     return world.named;
   },
+  settings: async () => [],
 }));
 // La data dell'anteprima: anche questa la decide il test.
 vi.mock("../../../state/note-facts", () => ({
@@ -107,23 +108,22 @@ vi.mock("../../../host/ipc", () => ({
       world.log.push(`invoke ${id} ${JSON.stringify(args)}`);
       return { notify: "fatto", effect: { kind: "navigate", doc: "Da modello.md" }, undo: null };
     },
+    setSetting: async (key: string, value: unknown) => {
+      world.log.push(`setSetting ${key} ${JSON.stringify(value)}`);
+    },
   },
 }));
 vi.mock("../../../state/document-controller", () => ({
-  openDocument: async (doc: string) => {
-    if (world.openFails) throw new Error("disco pieno");
+  openDocument: async (doc: string) => { if (world.openFails) throw new Error("disco pieno"); world.log.push(`open ${doc}`); },
+  openDocumentAside: async (doc: string) => {
+    world.log.push("split p0 row");
+    if (world.openFails) { world.log.push(`close pane ${world.split ?? "p1"}`); throw new Error("disco pieno"); }
     world.log.push(`open ${doc}`);
   },
-  reveal: async (doc: string, location: { span: { start: number; end: number } }) => {
-    world.log.push(`reveal ${doc} ${location.span.start}`);
-  },
+  reveal: async (doc: string, location: { span: { start: number; end: number } }) => { world.log.push(`reveal ${doc} ${location.span.start}`); },
   focusEditor: () => world.log.push("focus editor"),
-  copyNoteLinks: async (docs: string[]) => {
-    world.log.push(`copy links ${docs.join(",")}`);
-  },
-  peekDocument: async (doc: string) => {
-    world.log.push(`peek ${doc}`);
-  },
+  copyNoteLinks: async (docs: string[]) => { world.log.push(`copy links ${docs.join(",")}`); },
+  peekDocument: async (doc: string) => { world.log.push(`peek ${doc}`); },
 }));
 vi.mock("../../../state/organization", () => ({
   setPinned: async (doc: string, pinned: boolean) => {
@@ -520,14 +520,13 @@ describe("il campo è un combobox, l'elenco un listbox", () => {
     }
   });
 
-  it("la superficie è un dialogo con un nome, e la pillola dice che è aperto", () => {
+  it("la superficie è un dialogo con un nome, senza legarsi alla pillola", () => {
     launcher.open("all");
     expect(surface()!.getAttribute("role")).toBe("dialog");
     expect(surface()!.getAttribute("aria-modal")).toBe("true");
     expect(surface()!.getAttribute("aria-label")).toBe("launcher.label");
-    expect(document.getElementById("pill")!.getAttribute("aria-expanded")).toBe("true");
-    launcher.close();
     expect(document.getElementById("pill")!.hasAttribute("aria-expanded")).toBe(false);
+    launcher.close();
   });
 });
 
@@ -576,9 +575,12 @@ describe("i modi", () => {
   it("la fila è cliccabile, e porta scritto il prefisso di ogni modo", () => {
     launcher.open("all");
     const tabs = [...document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')];
-    expect(tabs).toHaveLength(7);
-    expect(tabs.map((tab) => tab.querySelector(".launcher-mode-tile")?.textContent ?? "")).toEqual(["", ">", "#", "@", "/", "?", ":"]);
+    expect(tabs).toHaveLength(9);
+    expect(tabs.map((tab) => tab.querySelector(".launcher-mode-tile")?.textContent ?? "")).toEqual(["", ">", ",", "|", "#", "@", "/", "?", ":"]);
     tabs[2]!.click();
+    expect(selectedMode()).toContain("finestra.launcher.mode.settings");
+    expect(world.asked[world.asked.length - 1]![0]).toBe("settings");
+    tabs[4]!.click();
     expect(selectedMode()).toContain("launcher.mode.tags");
     expect(world.asked[world.asked.length - 1]![0]).toBe("tags");
     expect(document.activeElement).toBe(field());
@@ -587,11 +589,11 @@ describe("i modi", () => {
   it("nessuna linguetta è una fermata del Tab, nemmeno dopo un Tab o un clic sulla fila", () => {
     launcher.open("all");
     const stops = (): number[] => [...document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')].map((tab) => tab.tabIndex);
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1]);
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
     press(field(), "Tab");
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1]);
-    (document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')[3] as HTMLElement).click();
-    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1]);
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
+    (document.querySelectorAll<HTMLElement>('.launcher-modes [role="tab"]')[4] as HTMLElement).click();
+    expect(stops()).toEqual([-1, -1, -1, -1, -1, -1, -1, -1, -1]);
   });
 
   it("il modo si dice: letto col campo, annunciato quando cambia", () => {
@@ -1523,7 +1525,7 @@ describe("la corsa dalla pillola", () => {
     });
   }
 
-  it("esce dalla pillola intera: larga quanto lei, e mai schiacciata", () => {
+  it("all'apertura scende sul velo da -6 px e scala 0,975, senza dipendere dalla pillola", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("system");
@@ -1531,14 +1533,10 @@ describe("la corsa dalla pillola", () => {
     launcher.open("commands");
     const grown = driver.plays.find((play) => play.el === surface())!;
     const first = grown.keyframes[0]!;
-    // Con l'origine nell'angolo comincia dove comincia la pillola, larga
-    // quanto lei, ed è ancora trasparente.
-    expect(String(first.transform)).toContain(`translate(${PILL.left - PLACE.left}px, ${PILL.top - PLACE.top}px)`);
+    expect(String(first.transform)).toContain("translate(0px, -6px)");
     expect(first.opacity).toBe(0);
     const all = scales(grown.keyframes);
-    // Il moto scrive le scale con quattro decimali.
-    expect(all[0]![0]).toBeCloseTo(PILL.width / PLACE.width, 3);
-    expect(all.length).toBeGreaterThan(4);
+    expect(all[0]![0]).toBeCloseTo(0.975, 3);
     for (const [wide, tall] of all) expect(tall).toBe(wide);
     // Ciò che sta dentro non ha una corsa sua: si muove con la superficie.
     expect(driver.plays.every((play) => play.el === surface() || play.el === veil())).toBe(true);
@@ -1550,7 +1548,7 @@ describe("la corsa dalla pillola", () => {
     expect(veil().getAttribute("style")).toBeNull();
   });
 
-  it("chiudendo torna alla pillola un'immagine: la superficie vera è già via", () => {
+  it("chiudendo sfuma un'immagine: la superficie vera è già via", () => {
     const driver = createManualDriver();
     setMotionDriver(driver);
     setMotionPreference("system");
@@ -1565,31 +1563,13 @@ describe("la corsa dalla pillola", () => {
     expect(ghost.hasAttribute("inert")).toBe(true);
     expect(ghost.querySelector("[id]")).toBeNull();
     const leaving = driver.plays.slice(before).find((play) => play.el === ghost)!;
-    const end = String(leaving.keyframes[leaving.keyframes.length - 1]!.transform);
-    expect(end).toContain(`translate(${PILL.left - PLACE.left}px, ${PILL.top - PLACE.top}px)`);
-    // Anche tornando la misura è una sola: l'immagine rimpicciolisce intera.
-    const all = scales(leaving.keyframes);
-    expect(all[all.length - 1]![0]).toBeCloseTo(PILL.width / PLACE.width, 3);
-    for (const [wide, tall] of all) expect(tall).toBe(wide);
+    const end = leaving.keyframes[leaving.keyframes.length - 1]!;
+    expect(end.opacity).toBe(0);
 
     driver.advance(2000);
     expect(document.querySelector(".launcher")).toBeNull();
     expect(document.querySelector(".launcher-veil")).toBeNull();
     expect(activeMotions()).toBe(0);
-  });
-
-  it("si vede subito: l'opacità arriva prima della misura", () => {
-    const driver = createManualDriver();
-    setMotionDriver(driver);
-    setMotionPreference("system");
-    fakeBoxes();
-    launcher.open("commands");
-    const grown = driver.plays.find((play) => play.el === surface())!;
-    // A un decimo di secondo (sei campioni) la superficie è quasi piena,
-    // mentre la scala è ancora in viaggio.
-    const early = grown.keyframes[6]!;
-    expect(Number(early.opacity)).toBeGreaterThan(0.8);
-    expect(scales([early])[0]![0]).toBeLessThan(0.9);
   });
 
   it("riaperto a metà dell'uscita non resta niente di troppo", () => {
@@ -2029,7 +2009,7 @@ describe("l'anteprima accanto all'elenco", () => {
     launcher.open("all");
     vi.advanceTimersByTime(PREVIEW_DELAY_MS);
     await settle();
-    tabAt(6).click();
+    tabAt(8).click();
     expect(pane().hidden).toBe(true);
     expect(page().childNodes).toHaveLength(0);
     tabAt(0).click();
@@ -2350,12 +2330,11 @@ describe("i tasti nella banda di stato", () => {
     document.body.insertAdjacentHTML("beforeend", '<footer id="status-band"><div id="status-hints" class="status-hints"></div></footer>');
   });
 
-  /// I tasti che il pannello scrive da sé, fuori dal quadro di un comando
-  /// (dove la scorciatoia è un dato, come nel prototipo): nessuno.
-  const panelKeys = (): number =>
-    surface()!.querySelectorAll(".launcher-hints, .launcher-hint, .launcher-key, .launcher-head kbd, .launcher-results kbd, .launcher-foot kbd").length;
+  /// I tasti scritti nel piede del lanciatore (visibili sul computer solo con
+  /// `:root[data-keys="show"]`).
+  const footKeys = (): number => surface()!.querySelectorAll(".launcher-foot .launcher-keys kbd").length;
 
-  it("aperto, il lanciatore dice i suoi tasti alla banda e non nel pannello", () => {
+  it("aperto, il lanciatore dice i suoi tasti alla banda e li prepara nel piede", () => {
     world.answer = () => listed([note("Uno.md")]);
     launcher.open("all");
     const context = currentHints();
@@ -2364,7 +2343,7 @@ describe("i tasti nella banda di stato", () => {
     expect(bandSays()).toContain("Mod-Enter launcher.hint.split");
     expect(bandSays()).toContain("Tab launcher.hint.actions");
     expect(bandSays()).toContain("Escape launcher.hint.close");
-    expect(panelKeys()).toBe(0);
+    expect(footKeys()).toBeGreaterThan(0);
     // La banda si alza sopra il velo finché il lanciatore è aperto.
     expect(document.getElementById("status-band")!.hasAttribute("data-launcher")).toBe(true);
   });
@@ -2377,7 +2356,7 @@ describe("i tasti nella banda di stato", () => {
     expect(bandSays()).toContain("Enter launcher.hint.run");
     expect(bandSays()).not.toContain("launcher.hint.split");
     expect(bandSays()).toContain("> launcher.hint.commands");
-    expect(panelKeys()).toBe(0);
+    expect(footKeys()).toBeGreaterThan(0);
   });
 
   it("senza una riga da scegliere la banda non dice che cosa fa Invio", () => {

@@ -1,0 +1,8 @@
+[
+  {
+    "pezzo": "pannelli.carta",
+    "proprieta": "box-shadow",
+    "motivo": "Nell'app --shadow-sheet usa sharpLayers (strati netti senza sfocatura) perché su WebKitGTK senza GPU le ombre sfocate grandi rallentano la finestra; il prototipo usa la sfocatura CSS.",
+    "riferimento": "PLAN.md T1/T6, tabella «Differenze forzate dal prototipo»"
+  }
+]
