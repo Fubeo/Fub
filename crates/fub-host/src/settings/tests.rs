@@ -652,16 +652,18 @@ fn motion_spec_default(webview: Option<Webview>) -> String {
     default
 }
 
-/// Sulla WebKitGTK che sfarfalla (dalla 2.54.0, senza limite superiore
-/// finché nessuna versione corretta è verificata) le animazioni partono
-/// ridotte; sulla 2.52 e su ogni webview non dichiarata seguono il sistema.
+/// Sulla WebKitGTK che sfarfalla (2.54.0 e 2.54.1) le animazioni partono
+/// ridotte; sulla 2.52, dalla 2.54.2 in poi e su ogni webview non dichiarata
+/// seguono il sistema.
 #[test]
 fn motion_starts_reduced_only_on_the_flickering_webkitgtk() {
-    for faulty in ["2.54.0", "2.54.3", "2.55.1", "2.56.0", "3.0.0"] {
+    for faulty in ["2.54.0", "2.54.1"] {
         let webview = Webview::webkitgtk(faulty).expect("una versione");
         assert_eq!(motion_spec_default(Some(webview)), "reduced", "{faulty}");
     }
-    for sound in ["2.52.3", "2.53.90", "2.50.0", "2.44.1"] {
+    for sound in [
+        "2.52.3", "2.53.90", "2.50.0", "2.44.1", "2.54.2", "2.54.3", "2.56.0", "3.0.0",
+    ] {
         let webview = Webview::webkitgtk(sound).expect("una versione");
         assert_eq!(motion_spec_default(Some(webview)), "", "{sound}");
     }

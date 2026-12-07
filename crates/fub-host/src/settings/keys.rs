@@ -344,10 +344,13 @@ impl Webview {
     }
 
     /// Questa webview ha il difetto che fa sfarfallare le animazioni
-    /// ([`WEBKITGTK_FLICKER_FROM`])?
+    /// ([`WEBKITGTK_FLICKER_FROM`], fino a [`WEBKITGTK_FLICKER_UNTIL`] escluso)?
     pub fn flickers_after_animations(self) -> bool {
         match self {
-            Self::WebKitGtk(major, minor, micro) => (major, minor, micro) >= WEBKITGTK_FLICKER_FROM,
+            Self::WebKitGtk(major, minor, micro) => {
+                let version = (major, minor, micro);
+                (WEBKITGTK_FLICKER_FROM..WEBKITGTK_FLICKER_UNTIL).contains(&version)
+            }
         }
     }
 }
@@ -361,12 +364,16 @@ impl Webview {
 /// Impostazioni → Aspetto → Animazioni = «ridotte» lo sfarfallio sparisce
 /// (verificato su Debian 13, WebKitGTK 2.54, 2026-11-16).
 ///
-/// L'intervallo è aperto in alto: nessuna versione corretta è ancora
-/// verificata. Il giorno che una lo è, si aggiunge qui un limite superiore
-/// escluso (per esempio `WEBKITGTK_FLICKER_UNTIL = (2, 54, 4)`) e
-/// [`Webview::flickers_after_animations`] lo confronta; i test di questo file
-/// dicono quale versione resta difettosa e quale no.
+/// Il limite superiore, escluso, è [`WEBKITGTK_FLICKER_UNTIL`]; i test di
+/// `settings/tests.rs` dicono quale versione resta difettosa e quale no.
 pub const WEBKITGTK_FLICKER_FROM: (u32, u32, u32) = (2, 54, 0);
+
+/// **La prima WebKitGTK corretta**, esclusa dall'intervallo difettoso: il
+/// compositore Skia è corretto dalla 2.54.2
+/// (`docs/misure/2026-11-19-linux-fotogrammi-vecchi.md`), e con la 2.54.3 di
+/// Debian 13 (`2.54.3-1~deb13u1`) il manutentore non vede più sfarfallio
+/// nell'app vera (2026-12-07).
+pub const WEBKITGTK_FLICKER_UNTIL: (u32, u32, u32) = (2, 54, 2);
 
 pub(super) static WEBVIEW: std::sync::OnceLock<Webview> = std::sync::OnceLock::new();
 
