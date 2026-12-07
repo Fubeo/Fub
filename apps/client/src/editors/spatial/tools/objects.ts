@@ -691,8 +691,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   const windowOf = (virtual: boolean): number[] => {
     if (!virtual) return rows.map((_, index) => index);
     const first = Math.max(0, Math.floor(scroller.scrollTop / ROW_PX) - OVERSCAN);
-    const viewportCap = Math.max(ROW_PX * 12, (typeof window !== "undefined" ? window.innerHeight : 0) || 1200);
-    const visible = Math.ceil(Math.min(scroller.clientHeight || ROW_PX * 12, viewportCap) / ROW_PX);
+    const visible = Math.ceil(Math.min(scroller.clientHeight || ROW_PX * 12, Math.max(ROW_PX * 12, (typeof window !== "undefined" ? window.innerHeight : 0) || 1200)) / ROW_PX);
     const last = Math.min(rows.length - 1, first + visible + 2 * OVERSCAN);
     const indices: number[] = [];
     for (let index = first; index <= last; index++) indices.push(index);

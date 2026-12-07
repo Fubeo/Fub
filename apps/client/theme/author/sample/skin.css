@@ -36712,6 +36712,9 @@ footer.pane-status .status-focus-exit:hover {
   letter-spacing: -0.005em;
   color: var(--text);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cal-title span {
@@ -36720,8 +36723,10 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .cal-now {
+  flex: none;
+  white-space: nowrap;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 6px;
   color: var(--muted);
   font-size: 12px;

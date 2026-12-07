@@ -54,7 +54,7 @@ import { existingRecentNotes } from "../../../state/recent";
 import { on, state } from "../../../state/store";
 import { identifier } from "../../../ui/a11y";
 import { allCommands, displayBinding, type CommandEntry } from "../../../ui/commands";
-import { icon, registerIcon } from "../../../ui/icons";
+import { iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { startCommand } from "../../../ui/palette";
@@ -228,7 +228,7 @@ export function mountDesk(lifetime: Lifetime): void {
     const name = document.createElement("span");
     name.className = "d-name";
     name.textContent = pageName(doc);
-    button.append(icon("note"), name);
+    button.append(iconEl("note") ?? "", name);
     if (note !== "") {
       const more = document.createElement("small");
       more.textContent = note;
@@ -307,7 +307,7 @@ export function mountDesk(lifetime: Lifetime): void {
         button.type = "button";
         button.className = gesture.primary ? "d-act primary" : "d-act";
         button.dataset.key = `command:${gesture.id}`;
-        button.append(icon(gesture.icon), document.createTextNode(gesture.label));
+        button.append(iconEl(gesture.icon) ?? "", document.createTextNode(gesture.label));
         if (gesture.chord) {
           const kbd = document.createElement("kbd");
           kbd.textContent = gesture.chord;
@@ -354,7 +354,7 @@ export function mountDesk(lifetime: Lifetime): void {
       openDeskBtn.type = "button";
       openDeskBtn.className = "d-link e-desk";
       openDeskBtn.dataset.key = "view:desk";
-      openDeskBtn.append(icon("desk"), document.createTextNode(t("scrivania.sheet_empty.open_desk")));
+      openDeskBtn.append(iconEl("desk") ?? "", document.createTextNode(t("scrivania.sheet_empty.open_desk")));
       life.listen(openDeskBtn, "click", () => {
         if (!here(desk)) return;
         const paneId = paneIdOf(desk.part);

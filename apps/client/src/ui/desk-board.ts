@@ -9,7 +9,7 @@ import { reducedMotion } from "../theme/reduced-motion";
 import { calendarGrid, type CalendarPayload } from "./calendar";
 import { allCommands, displayBinding, type CommandEntry } from "./commands";
 import { customRenderer, NO_RENDER_CONTEXT, registerCustomRenderer, type OnAction } from "./custom";
-import { icon, registerIcon } from "./icons";
+import { iconEl, registerIcon } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { edgeDrag, gripEyes, liftDrag, liftStep, type EdgeSnapCandidate } from "./lift";
 import { showContextMenu, type MenuItem } from "./menu";
@@ -198,7 +198,7 @@ function makeActionButton(
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = primary ? "d-act primary" : "d-act";
-  btn.append(icon(iconName), document.createTextNode(label));
+  btn.append(iconEl(iconName) ?? "", document.createTextNode(label));
   if (cmd?.binding) {
     const binding = displayBinding(cmd.binding);
     if (binding) {
@@ -242,7 +242,7 @@ function renderTileBody(
       h.className = "d-card-h";
       const b = document.createElement("b");
       b.textContent = String(item.title ?? "");
-      h.append(icon("note"), b);
+      h.append(iconEl("note") ?? "", b);
       btn.append(h);
       if (typeof item.excerpt === "string" && item.excerpt.trim()) {
         const p = document.createElement("span");
@@ -292,7 +292,7 @@ function renderTileBody(
       const folder = String(item.folder || t("scrivania.vault"));
       sm.textContent = mtime > 0 ? `${relativeTime(mtime)} · ${folder}` : folder;
       if (mtime > 0) setTooltip(sm, exactTime(mtime));
-      btn.append(icon("note"), name, sm);
+      btn.append(iconEl("note") ?? "", name, sm);
       const doc = String(item.doc ?? "");
       const openRef = item.open as ActionRef | undefined;
       life.listen(btn, "click", (e) => {
@@ -339,7 +339,7 @@ function renderTileBody(
           box.className = "row-box";
           if (done) {
             box.dataset.on = "";
-            box.append(icon("check"));
+            box.append(iconEl("check") ?? "");
           }
 
           const name = document.createElement("span");
@@ -420,7 +420,7 @@ function renderTileBody(
     pick.setAttribute("aria-expanded", "false");
     const pickTitle = document.createElement("b");
     pickTitle.textContent = chosen?.title ?? t("scrivania.base.none");
-    pick.append(icon("type"), pickTitle, icon("caret-down"));
+    pick.append(iconEl("type") ?? "", pickTitle, iconEl("caret-down") ?? "");
     life.listen(pick, "click", (e) => {
       e.stopPropagation();
       const items: MenuItem[] = [
@@ -649,7 +649,7 @@ export function renderDeskBoard(
       chip.type = "button";
       chip.className = "d-chip";
       chip.dataset.deskShow = h.tile;
-      chip.append(icon(tileIcon(h.tile)), document.createTextNode(tileTitle(h.tile)));
+      chip.append(iconEl(tileIcon(h.tile)) ?? "", document.createTextNode(tileTitle(h.tile)));
       lifetime.listen(chip, "click", () => {
         const col = colEls[1].offsetHeight < colEls[0].offsetHeight ? 1 : 0;
         onAction(h.show[col]!, []);
@@ -802,7 +802,7 @@ export function renderDeskBoard(
       grip.setAttribute("aria-label", t("scrivania.tile.grip_label", { name }));
       grip.setAttribute("aria-haspopup", "menu");
       setTooltip(grip, t("scrivania.tile.grip_tip"));
-      grip.append(icon(tileIcon(tile.tile)), gripEyes());
+      grip.append(iconEl(tileIcon(tile.tile)) ?? "", gripEyes());
 
       const b = document.createElement("b");
       b.className = "box-t";
@@ -830,7 +830,7 @@ export function renderDeskBoard(
       moreBtn.setAttribute("aria-expanded", "false");
       moreBtn.setAttribute("aria-label", t("scrivania.tile.more_label", { name }));
       setTooltip(moreBtn, t("scrivania.tile.more_tip"));
-      moreBtn.append(icon("more"));
+      moreBtn.append(iconEl("more") ?? "");
       lifetime.listen(moreBtn, "click", (e) => {
         e.stopPropagation();
         openTileMenu(el, moreBtn);
