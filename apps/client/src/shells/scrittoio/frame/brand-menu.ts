@@ -120,19 +120,13 @@ function mountDesktopBrandMenu(lifetime: Lifetime, brand: HTMLButtonElement): vo
       closeContextMenu();
       return;
     }
-    const rect = brand.getBoundingClientRect();
-    const at = new MouseEvent("click", {
-      clientX: rect.left,
-      clientY: rect.bottom + BRAND_GAP,
-    });
     open = true;
     brand.setAttribute("aria-expanded", "true");
-    showContextMenu(at, brandMenuItems(), {
+    // Una tendina sotto il marchio, come `.context-menu` del simulatore: non
+    // il menu del posto (`menu-at-point`, largo 316 e con la ricerca).
+    showContextMenu(brand, brandMenuItems(), {
       labelledBy: brand.id,
       pointer: !fromKeyboard,
-      // Un elenco corto da scegliere, non da filtrare: la ricerca fra tutti i
-      // comandi è la sua prima voce.
-      search: false,
       onClose: () => {
         open = false;
         brand.setAttribute("aria-expanded", "false");
