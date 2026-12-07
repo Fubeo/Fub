@@ -12,7 +12,7 @@ La vista `calendar` del componente `fub.template` emette un nodo `fub:calendar`
 (con il suo albero di ripiego per le shell che non lo disegnano). Ogni giorno
 che ha una nota del giorno appare come un foglietto sulla scrivania, con
 l'angolo piegato e una, due o tre righe in base alla lunghezza del file (oltre
-500 e oltre 900 byte). Oggi porta l'anello con lo spiraglio; il giorno aperto
+500 e oltre 900 byte). Il giorno corrente porta l'anello con lo spiraglio; il giorno aperto
 nel foglio a fuoco è in grassetto; i giorni con compiti mostrano la casella
 (rossa se in ritardo, ambra se aperta, grigia se tutti i compiti letti sono
 fatti).

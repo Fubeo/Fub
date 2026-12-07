@@ -292,6 +292,8 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const more = document.createElement("button");
     more.type = "button";
     more.className = "mtab mmore";
+    more.setAttribute("role", "tab");
+    more.setAttribute("aria-selected", "false");
     more.dataset.more = gKey;
     more.tabIndex = -1;
     more.hidden = true;

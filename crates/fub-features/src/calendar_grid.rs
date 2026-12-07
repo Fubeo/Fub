@@ -8,7 +8,9 @@ use fub_abi::error::PluginError;
 use fub_abi::locale::{civil_from_days, days_from_civil, days_in_month};
 use fub_abi::query::{DueBound, QueryExpr, QueryPredicate};
 use fub_abi::rules::tasks::iso_day;
-use fub_abi::traits::{Excerpts, FolderScope, IndexQuery, IndexResult, Page, PropertySelect, ReadApi, VaultEntry};
+use fub_abi::traits::{
+    Excerpts, FolderScope, IndexQuery, IndexResult, Page, PropertySelect, ReadApi, VaultEntry,
+};
 use fub_abi::ui::ActionRef;
 use fub_abi::DocId;
 use serde_json::{json, Value};
@@ -96,7 +98,10 @@ pub(crate) fn iso_week(day: i64) -> i64 {
 
 fn title_of(id: &DocId) -> String {
     let name = id.as_str().rsplit('/').next().unwrap_or(id.as_str());
-    name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name).to_string()
+    name.rsplit_once('.')
+        .map(|(stem, _)| stem)
+        .unwrap_or(name)
+        .to_string()
 }
 
 fn lines_for_size(size: u64) -> u8 {
@@ -126,12 +131,14 @@ fn daily_entries_map(host: &dyn ReadApi, folder: &str) -> HashMap<String, VaultE
     map
 }
 
+type RevisionedTasks = Vec<(DueTask, Option<String>)>;
+
 fn read_tasks_in_range(
     host: &dyn ReadApi,
     min: i64,
     max: Option<i64>,
     limit: u32,
-) -> Result<(Vec<(DueTask, Option<String>)>, usize), PluginError> {
+) -> Result<(RevisionedTasks, usize), PluginError> {
     let matching = QueryExpr::of(QueryPredicate::TaskDue {
         min: Some(DueBound {
             date: iso_day(min),

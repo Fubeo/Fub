@@ -23,7 +23,7 @@ const SHEET_PATHS = [
 const BOX_PATH = "M13.5 4.5H7.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-5.5";
 
 let iconsRegistered = false;
-function ensureCalendarIcons(): void {
+export function ensureCalendarIcons(): void {
   if (iconsRegistered) return;
   iconsRegistered = true;
   const defs: ReadonlyArray<readonly [string, readonly string[]]> = [
@@ -336,6 +336,7 @@ export function calendarGrid(
 
     const wk = document.createElement("span");
     wk.className = "cal-wk";
+    wk.setAttribute("role", "rowheader");
     wk.setAttribute("aria-label", t("calendario.settimana", { n: week.week }));
     wk.textContent = String(week.week);
     row.append(wk);

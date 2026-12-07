@@ -838,12 +838,11 @@ fn inserted_properties_leave_the_template_mark_behind() {
 
 #[test]
 fn calendar_grid_november_2026_monday_and_sunday() {
-    let host_mon = MemoryHost::new()
-        .with_locale(Locale {
-            language: "it".into(),
-            first_day_of_week: fub_abi::locale::Weekday::Monday,
-            ..Locale::default()
-        });
+    let host_mon = MemoryHost::new().with_locale(Locale {
+        language: "it".into(),
+        first_day_of_week: fub_abi::locale::Weekday::Monday,
+        ..Locale::default()
+    });
     let actions = crate::calendar_grid::GridActions {
         day: CALENDAR_OPEN,
         toggle: CALENDAR_TOGGLE,
@@ -860,12 +859,11 @@ fn calendar_grid_november_2026_monday_and_sunday() {
     assert_eq!(grid_mon.weeks[0].days[6].date, "2026-11-01");
     assert!(!grid_mon.weeks[0].days[6].out);
 
-    let host_sun = MemoryHost::new()
-        .with_locale(Locale {
-            language: "en".into(),
-            first_day_of_week: fub_abi::locale::Weekday::Sunday,
-            ..Locale::default()
-        });
+    let host_sun = MemoryHost::new().with_locale(Locale {
+        language: "en".into(),
+        first_day_of_week: fub_abi::locale::Weekday::Sunday,
+        ..Locale::default()
+    });
     let grid_sun = crate::calendar_grid::month_grid(&host_sun, 2026, 11, today, &actions).unwrap();
     assert_eq!(grid_sun.weeks.len(), 5);
     assert_eq!(grid_sun.weeks[0].days[0].date, "2026-11-01");
@@ -903,7 +901,10 @@ fn calendar_grid_note_lines_and_unserved_index() {
         .expect("manca 2023-11-03");
     assert_eq!(d3.lines, 2, "600 byte -> 2 righe");
     assert!(d3.note.is_some());
-    assert!(grid.tasks_unserved, "MemoryHost senza indice TaskDue -> tasks_unserved");
+    assert!(
+        grid.tasks_unserved,
+        "MemoryHost senza indice TaskDue -> tasks_unserved"
+    );
 }
 
 #[test]

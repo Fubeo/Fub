@@ -30,26 +30,58 @@ import {
 } from "./gesti-scrittura.mjs";
 import { EXPORT_NARROW, FAILURES, NOTE_NARROW, SEARCH } from "./misure.mjs";
 
+const MARGIN_TAB_FOR_VIEW = {
+  outline: "n1",
+  history: "n1",
+  backlinks: "n2",
+  properties: "n2",
+  "graph.local": "n3",
+  calendar: "v1",
+  tasks: "v1",
+  tags: "v2",
+  queries: "v2",
+};
+
 /// Apre una scheda dell'ispettore anche quando non ci sta nella barra e sta
-/// nel menu «Altre schede» (`ui/inspector-tabs.ts`).
+/// nel menu «Altre schede» (`ui/inspector-tabs.ts` o `ui/margin/tabs.ts`).
 async function openInspectorTab(page, viewId) {
-  const tab = page.locator(`#right-pane .inspector-tab[data-view-id="${viewId}"]`);
-  if (await tab.isVisible()) return tab.click();
-  const name = await tab.getAttribute("aria-label");
-  await page.click("#right-pane .inspector-more");
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  const legacy = page.locator(`#right-pane .inspector-tab[data-view-id="${viewId}"]`);
+  if ((await legacy.count()) > 0) {
+    if (await legacy.isVisible()) return legacy.click();
+    const name = await legacy.getAttribute("aria-label");
+    await page.click("#right-pane .inspector-more");
+    return page.getByRole("menuitem", { name, exact: true }).click();
+  }
+  const box = page.locator(`#right-pane .box[data-box="${viewId}"]`);
+  if (await box.isVisible()) return;
+  const tabId = MARGIN_TAB_FOR_VIEW[viewId];
+  if (tabId) {
+    const tab = page.locator(`#right-pane .mtab[data-mtab="${tabId}"]`);
+    if (await tab.isVisible()) {
+      await tab.click();
+    } else {
+      const name = await tab.getAttribute("aria-label");
+      const group = tabId.startsWith("v") ? "vault" : "ctx";
+      await page.click(`#right-pane .mgroup[data-g="${group}"] .mmore`);
+      await page.getByRole("menuitem", { name, exact: true }).click();
+    }
+    await box.waitFor({ state: "visible" });
+  }
 }
 
 /// La garanzia della barra, non solo la foto: nessuna scheda in vista sotto i
 /// 24 px del bersaglio minimo, e niente che esca dal pozzetto.
 async function checkInspectorBar(page) {
   const faults = await page.evaluate(() => {
-    const tray = document.querySelector("#right-pane .inspector-tabs");
+    const tray = document.querySelector("#right-pane .inspector-tabs") ?? document.querySelector("#right-pane .mtabs");
     const edge = tray.getBoundingClientRect();
     const found = [];
-    for (const el of tray.querySelectorAll(".inspector-tab:not([hidden]), .inspector-more:not([hidden])")) {
+    const sel = tray.classList.contains("mtabs")
+      ? ".mtab:not(.over):not([hidden]), .mmore:not([hidden])"
+      : ".inspector-tab:not([hidden]), .inspector-more:not([hidden])";
+    for (const el of tray.querySelectorAll(sel)) {
       const box = el.getBoundingClientRect();
-      const name = el.dataset.viewId ?? "altre";
+      const name = el.dataset.viewId ?? el.dataset.mtab ?? "altre";
       if (box.width < 24 || box.height < 24) found.push(`${name}: ${box.width}×${box.height}`);
       if (box.right > edge.right + 0.5) found.push(`${name} esce dal pozzetto`);
     }
@@ -451,7 +483,7 @@ export const S_CORNICE = [
     id: "inspector",
     title: "L'ispettore, sulla seconda scheda",
     prepare: async (page) => {
-      await page.click("#right-pane .inspector-tab >> nth=1");
+      await page.click("#right-pane :is(.inspector-tab, .mtab:not(.mmore)) >> nth=1");
       // Nella scheda aperta: anche la Struttura, nascosta, ha le sue voci («In entrata»).
       await page.waitForSelector(
         "#right-pane .declared-view-panel:not([hidden]) :is(.ui-list-item, .ui-empty-state)",
@@ -476,12 +508,15 @@ export const S_CORNICE = [
       if (state === "senza-nota") {
         const close = page.locator('.pane.focus .pane-head [data-act="pane-close"]:not([disabled]), .pane.focus .tab-close').filter({ visible: true });
         while ((await close.count()) > 0) await close.first().click();
-        await page.waitForSelector('#right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
+        await page.waitForSelector('#right-pane .mgroup[data-g="ctx"] .mnone, #right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
+      } else {
+        await page.waitForSelector("#right-pane .declared-view-panel:not([hidden])");
       }
-      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden])");
       await checkInspectorBar(page);
       if (state === "altre") {
-        await page.click("#right-pane .inspector-more");
+        const more = page.locator("#right-pane :is(.inspector-more, .mmore):not([hidden])").first();
+        if (await more.isVisible()) await more.click();
+        else await page.click("#right-pane .madd");
         await page.waitForSelector("#context-menu [role=menuitem]");
       }
     },
@@ -500,21 +535,22 @@ export const S_CORNICE = [
     prepare: async (page) => {
       await page.evaluate((w) => document.documentElement.style.setProperty("--inspector-w", w), width);
       await openInspectorTab(page, "calendar");
-      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) .ui-table button");
-      await page.focus('#right-pane .ui-table button[data-key="2026-11-11"]');
+      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) :is(.cal-day, .ui-table button)");
+      await page.focus('#right-pane :is(.cal-day[data-day="2026-11-11"], .ui-table button[data-key="2026-11-11"])');
       await page.keyboard.press("Shift");
       // La garanzia, non solo la foto: nessun contenitore della colonna
       // scorre di lato e il sabato finisce dentro la colonna.
       const overflow = await page.evaluate(() => {
         const pane = document.querySelector("#right-pane");
-        const table = pane.querySelector(".declared-view-panel:not([hidden]) .ui-table");
+        const grid = pane.querySelector(".declared-view-panel:not([hidden]) :is(.cal-grid, .ui-table)");
         const right = pane.getBoundingClientRect().right;
         const found = [];
-        for (let el = table.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
+        for (let el = grid.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
           const scrolls = getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth;
           if (scrolls) found.push(`${el.tagName.toLowerCase()}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
         }
-        const last = table.querySelector("thead th:last-child").getBoundingClientRect().right;
+        const lastEl = grid.querySelector(".cal-dow > :last-child, thead th:last-child");
+        const last = lastEl.getBoundingClientRect().right;
         if (last > right + 0.5) found.push(`sabato a ${last}, colonna fino a ${right}`);
         return found;
       });

@@ -641,6 +641,11 @@ export default defineConfig({
           // il budget. Chiuso verso il basso: importa soltanto moduli che
           // stanno nei loro chunk (`shell-shared`, `transfer-notes`, `host`,
           // `state`, `strings`, `notify`, `a11y`).
+          // Il margine destro, il calendario, la Scrivania e il kit del
+          // sollevamento (`ui/margin/`, `ui/calendar.ts`, `ui/desk-board.ts`,
+          // `ui/lift.ts`): cambiano con la cornice del margine e da soli tengono
+          // il chunk condiviso della shell (`search`) sotto il budget.
+          if (/\/src\/ui\/(lift|calendar|desk-board|margin\/[a-z-]+)\.ts$/.test(id)) return "margin-desk";
           if (/\/src\/panels\/activity\.ts$/.test(id)) return "activity";
           // Ciò che la shell divide con le Impostazioni e la pagina dei
           // componenti: la cartella dei temi, Marcuzzo, i profili e i permessi

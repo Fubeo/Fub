@@ -107,6 +107,7 @@ pub(in crate::dashboard) fn strings(language: &str) -> Vec<(&'static str, &'stat
                 "The Base shown in the “Base” tile: the path of its file (`.base`) in the vault.",
             ),
         ),
+        (S_BAD_COLUMN, pick("Colonna non valida", "Invalid column")),
     ];
     // Il mese col suo anno: la frase intera per lingua, perché l'ordine delle
     // due parti non è lo stesso dappertutto.
@@ -177,4 +178,3 @@ pub(super) const WEEKDAY_KEYS: [&str; 7] = [
 // ---------------------------------------------------------------------------
 // L'ordine
 // ---------------------------------------------------------------------------
-

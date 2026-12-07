@@ -479,6 +479,16 @@ const CALLERS: &[(&str, &str, &str)] = &[
         "the tasks e2e bench, with the search index behind the view",
     ),
     (
+        "crates/fub-features/tests/dashboard_e2e.rs",
+        "fub_features::SEARCH_ID",
+        "the desk e2e bench, with the search index behind today's tasks and calendar",
+    ),
+    (
+        "crates/fub-features/tests/template_e2e.rs",
+        "fub_features::SEARCH_ID",
+        "the calendar e2e bench, with the search index behind the calendar view",
+    ),
+    (
         "crates/fub-features/examples/search.rs",
         "SEARCH_ID",
         "the search session",

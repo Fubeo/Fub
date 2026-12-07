@@ -22,6 +22,9 @@
   letter-spacing: -0.005em;
   color: var(--text);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cal-title span {
@@ -30,8 +33,10 @@
 }
 
 .cal-now {
+  flex: none;
+  white-space: nowrap;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 6px;
   color: var(--muted);
   font-size: 12px;
@@ -72,7 +77,6 @@
   place-items: center;
   color: var(--muted);
   font: 400 9px/1 var(--font-mono);
-  opacity: 0.75;
 }
 
 .cal-day {
@@ -109,7 +113,6 @@
   color: var(--muted);
 }
 
-.cal-day[data-out] .n,
 .cal-day[data-out] .tk {
   opacity: 0.55;
 }
@@ -208,9 +211,6 @@
   height: 21px;
   margin: -10.5px 0 0 -10.5px;
   border-radius: 50%;
-  background: conic-gradient(from 32deg, var(--accent) 0 314deg, transparent 314deg);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
 }
 
 /* il giorno scelto: «sei qui», col velo e la tacca */

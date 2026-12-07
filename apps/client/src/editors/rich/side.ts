@@ -150,7 +150,11 @@ function relist(
 ): void {
   const mutate = () => {
     list.replaceChildren(...order);
-    if (empty !== null) remark(list).textContent = empty;
+    if (empty !== null) {
+      const msg = remark(list);
+      msg.setAttribute("role", "listitem");
+      msg.textContent = empty;
+    }
   };
   if (!moving || list.getClientRects().length === 0) return mutate();
   const before = new Set(list.children);

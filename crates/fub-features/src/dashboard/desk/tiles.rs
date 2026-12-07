@@ -182,10 +182,7 @@ fn pinned(host: &dyn ReadApi, entries: &VaultEntries<'_>) -> Result<TileData, Pl
         ui_items.push(note_row(&doc, folder(&doc), format!("pinned:{path}")));
     }
     let fallback = if total == 0 {
-        vec![empty(
-            S_PINNED_NONE,
-            Some(Text::key(S_PINNED_NONE_DETAIL)),
-        )]
+        vec![empty(S_PINNED_NONE, Some(Text::key(S_PINNED_NONE_DETAIL)))]
     } else {
         rows(ui_items, total)
     };
@@ -361,7 +358,10 @@ fn is_base(host: &dyn ReadApi, id: &DocId) -> bool {
         .is_some_and(|format| format.descriptor.id == BASE_FORMAT)
 }
 
-pub(super) fn bases_among(entries: &[VaultEntry], mut is_base: impl FnMut(&DocId) -> bool) -> Vec<DocId> {
+pub(super) fn bases_among(
+    entries: &[VaultEntry],
+    mut is_base: impl FnMut(&DocId) -> bool,
+) -> Vec<DocId> {
     let mut answered: HashMap<(Option<&str>, bool), bool> = HashMap::new();
     let mut bases: Vec<DocId> = entries
         .iter()

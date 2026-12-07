@@ -14,6 +14,7 @@ export const ORDER = [
   "window",
   "rail",
   "sheets",
+  "margine",
   "frame-states",
   "grid",
   "ribbons",

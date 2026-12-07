@@ -28,8 +28,8 @@
 
 use fub_abi::error::PluginError;
 use fub_abi::settings::{SettingKind, SettingSpec, SettingValue};
-use fub_abi::traits::{HostApi, ReadApi, ViewInstance, ViewSpec, ViewSurface};
 use fub_abi::text::Text;
+use fub_abi::traits::{HostApi, ReadApi, ViewInstance, ViewSpec, ViewSurface};
 use fub_abi::ui::{ActionRef, Intent, UiAction, UiKind, UiNode, UiValue, ViewUpdate};
 use serde_json::json;
 
@@ -98,6 +98,7 @@ const S_RECENT_NONE: &str = "desk.recent.none";
 const S_TASKS_NONE: &str = "desk.tasks.none";
 const S_TASKS_UNSERVED: &str = "desk.tasks.unserved";
 const S_TASKS_FAILED: &str = "desk.tasks.failed";
+const S_BAD_COLUMN: &str = "desk.error.bad_column";
 const S_TILE_FAILED: &str = "desk.tile.failed";
 const S_TASKS_UNREAD: &str = "desk.tasks.unread";
 const S_BASE_CHOOSE: &str = "desk.base.choose";
@@ -196,18 +197,16 @@ pub fn settings() -> Vec<SettingSpec> {
     ]
 }
 
-/// Le stringhe della Scrivania, da unire al catalogo del componente.
-
 mod layout;
 mod strings;
-mod tile_tasks;
-mod tiles;
 #[cfg(test)]
 mod tests;
+mod tile_tasks;
+mod tiles;
 
+use layout::{columns, move_tile, write_columns};
 pub use layout::{moved, shown_tiles};
 pub(super) use strings::strings;
-use layout::{columns, move_tile, write_columns};
 use tiles::{shown_month, tile_data, today, TileData, VaultEntries};
 
 /// La Scrivania intera: nodo `Custom` `fub:desk` con il proprio albero di
@@ -239,13 +238,12 @@ fn render_with_notice(
 
     let mut per_tile: std::collections::HashMap<Tile, TileData> = std::collections::HashMap::new();
     for &(tile, _, _) in &flat {
-        let built = tile_data(tile, host, &entries, today, &mut tasks_slot).unwrap_or_else(|_| {
-            TileData {
+        let built =
+            tile_data(tile, host, &entries, today, &mut tasks_slot).unwrap_or_else(|_| TileData {
                 n: None,
                 data: json!({ "failed": true }),
                 fallback: vec![UiNode::text(Text::key(S_TILE_FAILED))],
-            }
-        });
+            });
         per_tile.insert(tile, built);
     }
 
@@ -342,13 +340,8 @@ fn desk_payload(
     let folder = crate::daily_note::daily_folder(host);
     let format = crate::daily_note::daily_format(host);
     let ext = crate::formats::new_note_extension(host)?;
-    let path = crate::daily_note::daily_path(
-        &folder,
-        &format,
-        &today_iso,
-        locale.language_base(),
-        &ext,
-    );
+    let path =
+        crate::daily_note::daily_path(&folder, &format, &today_iso, locale.language_base(), &ext);
     let daily_doc = fub_abi::DocId::new(&path);
     let daily = if host.document_revision(&daily_doc).is_ok() {
         let title = path
@@ -445,7 +438,9 @@ fn frame(
     let count = targets.len();
     let moves: Vec<ActionRef> = targets
         .iter()
-        .map(|&(col, to)| ActionRef::with(A_MOVE, json!({ P_TILE: tile.id(), P_COL: col, P_TO: to })))
+        .map(|&(col, to)| {
+            ActionRef::with(A_MOVE, json!({ P_TILE: tile.id(), P_COL: col, P_TO: to }))
+        })
         .collect();
     let hide = ActionRef::with(A_HIDE, json!({ P_TILE: tile.id() }));
     let mut fallback = Vec::new();
@@ -503,7 +498,6 @@ fn frame(
     )
 }
 
-
 fn parse_col(payload: &serde_json::Value) -> Result<Option<usize>, PluginError> {
     let Some(val) = payload.get(P_COL) else {
         return Ok(None);
@@ -514,7 +508,7 @@ fn parse_col(payload: &serde_json::Value) -> Result<Option<usize>, PluginError> 
     match val.as_u64() {
         Some(0) => Ok(Some(0)),
         Some(1) => Ok(Some(1)),
-        _ => Err(PluginError::BadArgs(Text::from("invalid column"))),
+        _ => Err(PluginError::BadArgs(Text::key(S_BAD_COLUMN))),
     }
 }
 
@@ -640,4 +634,3 @@ pub(super) fn action(
         root: render(instance, host)?,
     })
 }
-

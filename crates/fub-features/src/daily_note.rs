@@ -77,7 +77,7 @@ pub(crate) const WEEKDAYS_EN: [&str; 7] = [
 /// Ripulisce e valida una cartella di destinazione: mai risalite, mai spazio
 /// macchina, mai vuota. Restituisce `None` se non valida.
 pub(crate) fn clean_folder(raw: &str) -> Option<String> {
-    let folder = raw.trim().trim_matches('/').to_string();
+    let folder = fub_abi::rules::folders::normalized(raw.trim()).to_string();
     let probe = format!("{folder}/_");
     if folder.is_empty() || check_name(&probe, Naming::New).is_err() {
         return None;

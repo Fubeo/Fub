@@ -1393,9 +1393,7 @@ fn the_calendar_view_emits_custom_node_with_fallback_buttons() {
     fn count_buttons(node: &fub_abi::ui::UiNode) -> usize {
         match &node.kind {
             fub_abi::ui::UiKind::Button { .. } => 1,
-            fub_abi::ui::UiKind::Stack { children, .. } => {
-                children.iter().map(count_buttons).sum()
-            }
+            fub_abi::ui::UiKind::Stack { children, .. } => children.iter().map(count_buttons).sum(),
             fub_abi::ui::UiKind::Table { rows, .. } => rows.iter().map(count_buttons).sum(),
             fub_abi::ui::UiKind::Row { cells, .. } => cells.iter().map(count_buttons).sum(),
             _ => 0,

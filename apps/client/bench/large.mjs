@@ -815,8 +815,15 @@ async function selectRun(page, fixture, at = null) {
   // Scrittoio, che si apre dopo la misura. Il pannello si aggiorna quando la
   // pagina ha tempo: si guarda dopo la coda. Poi si torna alla scheda di
   // prima, perché la corsa che si ripete trovi l'ispettore com'era.
-  const shownTab = await page.evaluate(() => document.querySelector('.inspector-tab[aria-selected="true"]')?.id ?? null);
-  await page.click(`.inspector-tab[id$="${DESIGN_TAB}"]`);
+  const legacyTab = await page.locator(`.inspector-tab[id$="${DESIGN_TAB}"]`).count();
+  let shownTab = null;
+  if (legacyTab > 0) {
+    shownTab = await page.evaluate(() => document.querySelector('.inspector-tab[aria-selected="true"]')?.id ?? null);
+    await page.click(`.inspector-tab[id$="${DESIGN_TAB}"]`);
+  } else {
+    const box = page.locator('#right-pane .box[data-box="draw.design"]');
+    if (!(await box.isVisible())) await page.click('#right-pane .mtab[data-mtab="s1"]');
+  }
   await frames(page, 2);
   const props = (await probe(page, "read")).props;
   if (shownTab !== null && !shownTab.endsWith(DESIGN_TAB)) {

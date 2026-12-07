@@ -61,10 +61,23 @@ export async function scegliPrimo(page) {
 /// L'ellisse scelta dalla sua riga nella scheda Livelli, che vale con
 /// qualunque strumento; poi torna la scheda di prima (e il cassetto
 /// dell'ispettore chiuso, sotto i 960 px) e il mouse esce dal foglio.
+async function apriVistaDisegno(page, viewId) {
+  const legacy = page.locator(`.inspector-tab[data-view-id="${viewId}"]`);
+  if ((await legacy.count()) > 0) return legacy.click();
+  const box = page.locator(`#right-pane .box[data-box="${viewId}"]`);
+  if (!(await box.isVisible())) {
+    const tabId = viewId === "draw.accessibility" ? "s2" : "s1";
+    await page.click(`#right-pane .mtab[data-mtab="${tabId}"]`);
+  }
+  await box.waitFor({ state: "visible" });
+  await box.scrollIntoViewIfNeeded();
+}
+
 export async function sceltaDaiLivelli(page) {
   const id = await page.evaluate(() => document.querySelector(".draw-editor .draw-surface ellipse[data-scene-id]")?.dataset.sceneId ?? null);
   if (id === null) throw new Error("l'ellisse del disegno non c'è");
   const primaScheda = await page.evaluate(() => document.querySelector('.inspector-tab[aria-selected="true"]')?.dataset.viewId ?? null);
+  const primaMtab = await page.evaluate(() => document.querySelector('#right-pane .mtab[aria-selected="true"]')?.dataset.mtab ?? null);
   const cassettoChiuso = await page.evaluate(() => window.innerWidth < 960 && document.querySelector('#toggle-inspector[aria-pressed="true"]') === null);
   await schedaLivelli(page);
   await page.click(`.draw-objects-tree .draw-object[data-key="${id}"] .draw-object-label`);
@@ -72,6 +85,7 @@ export async function sceltaDaiLivelli(page) {
     throw new Error("la riga dell'ellisse nei Livelli non la sceglie");
   });
   if (primaScheda !== null && primaScheda !== "draw.layers") await page.click(`.inspector-tab[data-view-id="${primaScheda}"]`);
+  else if (primaMtab !== null && primaMtab !== "s1") await page.click(`#right-pane .mtab[data-mtab="${primaMtab}"]`);
   if (cassettoChiuso) {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="false"]');
@@ -294,7 +308,7 @@ export async function openSezioneDesign(page, selettore) {
     await page.keyboard.press("Control+a");
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
-    await page.click('.inspector-tab[data-view-id="draw.design"]');
+    await apriVistaDisegno(page, "draw.design");
     await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
     await page.waitForFunction(() => {
       const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
@@ -349,7 +363,7 @@ export async function schedaLivelli(page) {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
   }
-  await page.click('.inspector-tab[data-view-id="draw.layers"]');
+  await apriVistaDisegno(page, "draw.layers");
   await page.waitForSelector('.draw-objects-tree .draw-object[aria-level="1"]');
 }
 
@@ -402,11 +416,11 @@ export async function openSezioneConUno(page, selettore, sceglie = scegliPrimo) 
   await openDrawing(page);
   await sceglie(page);
   if (await page.evaluate(() => window.innerWidth >= 960)) {
-    await page.click('.inspector-tab[data-view-id="draw.design"]');
+    await apriVistaDisegno(page, "draw.design");
   } else {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
-    await page.click('.inspector-tab[data-view-id="draw.design"]');
+    await apriVistaDisegno(page, "draw.design");
   }
   await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
   await page.waitForFunction(() => {
@@ -474,7 +488,7 @@ export async function openCampioni(page) {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
   }
-  await page.click('.inspector-tab[data-view-id="draw.resources"]');
+  await apriVistaDisegno(page, "draw.resources");
   await page.waitForSelector("#surface-panel-draw-resources:not([hidden]) .draw-resources-swatches .kit-color-swatch");
   await page.locator("#surface-panel-draw-resources .draw-resources-swatches .kit-color-swatch").nth(2).click();
   await page.waitForSelector('#surface-panel-draw-resources .kit-color-swatch[aria-pressed="true"]');
@@ -510,7 +524,7 @@ export async function openSezioniTesto(page) {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
   }
-  await page.click('.inspector-tab[data-view-id="draw.design"]');
+  await apriVistaDisegno(page, "draw.design");
   await page.waitForSelector("#surface-panel-draw-design:not([hidden]) .draw-type .kit-font-button");
   await page.locator("#surface-panel-draw-design .draw-type").scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
@@ -697,7 +711,7 @@ export async function openSezionePunto(page) {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
   }
-  await page.click('.inspector-tab[data-view-id="draw.design"]');
+  await apriVistaDisegno(page, "draw.design");
   const sezione = '#surface-panel-draw-design:not([hidden]) .draw-properties-section[data-section="anchor"]';
   await page.waitForSelector(`${sezione} .draw-properties-segment:not([aria-disabled])`);
   // La sezione sta sotto Proprietà e Documento: la si porta in vista, come chi scorre.
@@ -772,7 +786,7 @@ export async function focusWorkspaceButton(page) {
 /// della scheda è quello che si vede, con i campioni del documento.
 export async function openRisorse(page) {
   await openDrawing(page);
-  await page.click('.inspector-tab[data-view-id="draw.resources"]');
+  await apriVistaDisegno(page, "draw.resources");
   await page.waitForSelector('#surface-panel-draw-resources:not([hidden]) .draw-resources');
 }
 
@@ -801,7 +815,7 @@ export async function openDesignoScelto(page) {
 /// Apre il disegno e la scheda Design dell'ispettore, senza nulla scelto (K6 T10).
 export async function openDesignoVuoto(page) {
   await openDrawing(page);
-  await page.click('.inspector-tab[data-view-id="draw.design"]');
+  await apriVistaDisegno(page, "draw.design");
   await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
 }
 

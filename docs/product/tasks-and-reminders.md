@@ -373,7 +373,7 @@ di riquadri:
   testuali o oltre 1 MiB);
 - **Recenti**: le ultime note cambiate, la più recente in cima;
 - **I compiti del giorno**: i compiti aperti in ritardo e i compiti con
-  scadenza oggi (`📅`, vedi «La scadenza nel testo»), spuntabili sul posto con
+  scadenza nel giorno corrente (`📅`, vedi «La scadenza nel testo»), spuntabili sul posto con
   `desk.toggle`, con la nota da cui vengono. I conteggi di testata (`late`,
   `today_open`) si calcolano anche se il riquadro è tolto. Li trova la ricerca
   (`TaskDue`, quindi una nota con soli compiti già fatti non compare): con la
