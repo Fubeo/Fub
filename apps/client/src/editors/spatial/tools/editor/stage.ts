@@ -221,7 +221,7 @@ export function installStage(ctx: EditorContext): void {
       { id: "history", title: () => t("draw.chrome.tab.history"), icon: "draw-history", pieces: [piece(historyPanel.element, () => has("history"), (open) => ctx.showHistory(open, false))] },
       { id: "accessibility", title: () => t("draw.chrome.tab.accessibility"), icon: "draw-access", pieces: [piece(accessPanel.element, () => has("accessibility"), (open) => ctx.showAccess(open, false))] },
     ],
-    tail: [...extraTail, suggestions.element, surfaceHint, live],
+    tail: [suggestions.element, ...extraTail, surfaceHint, live],
   });
 
   // Tab e Maiusc+Tab come VectorCraft. Il dock si nasconde con lo stile: `hidden` lo

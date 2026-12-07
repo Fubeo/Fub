@@ -226,18 +226,22 @@ export function installOperations(ctx: EditorContext): void {
 
   function undo(): void {
     if (!editable()) return;
-    ctx.cancelGesture();
-    ctx.lastSimpleMove.clear();
-    if (!history.canUndo) return;
-    replay(history.undo(ctx.engine), "undo");
+    oneRound(() => {
+      ctx.cancelGesture();
+      ctx.lastSimpleMove.clear();
+      if (!history.canUndo) return;
+      replay(history.undo(ctx.engine), "undo");
+    });
   }
   ctx.undo = undo;
 
   function redo(): void {
     if (!editable()) return;
-    ctx.cancelGesture();
-    if (!history.canRedo) return;
-    replay(history.redo(ctx.engine), "redo");
+    oneRound(() => {
+      ctx.cancelGesture();
+      if (!history.canRedo) return;
+      replay(history.redo(ctx.engine), "redo");
+    });
   }
   ctx.redo = redo;
 
