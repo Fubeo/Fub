@@ -44636,6 +44636,10 @@ footer.pane-status .status-focus-exit:hover {
 .d-act.primary:hover { background: var(--accent-soft); }
 .d-act.primary > .ico { color: inherit; }
 .d-act kbd { margin-left: 4px; color: var(--muted); font: 500 11px/1 var(--font-mono); }
+/* Sul pulsante principale il grigio della scorciatoia sparisce sull'accento
+   (contrasto 1,1:1): prende il colore del testo, come l'icona. Il simulatore
+   lo lascia grigio; qui vince il contrasto (banco di accessibilità). */
+.d-act.primary kbd { color: inherit; }
 
 /* due colonne indipendenti: ognuna è una pila di riquadri, come il margine */
 .d-board { position: relative; display: flex; align-items: flex-start; gap: 14px; }
