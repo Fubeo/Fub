@@ -13,6 +13,7 @@ import { setTooltip } from "../tooltip";
 import { mountMarginBoxes } from "./boxes";
 import { mountMarginTabs } from "./tabs";
 import {
+  BOX_MAX,
   BOX_MIN,
   currentTab,
   defaultLayout,
@@ -98,6 +99,11 @@ function setBoxHeight(box: HTMLElement, h: BoxHeight): void {
   } else {
     box.style.removeProperty("--h");
   }
+  const size = box.querySelector<HTMLElement>(":scope > i.box-size");
+  if (size) {
+    const val = typeof h === "number" ? Math.max(BOX_MIN, Math.round(h)) : Math.max(BOX_MIN, Math.round(box.offsetHeight || BOX_MIN));
+    size.setAttribute("aria-valuenow", String(val));
+  }
 }
 
 function decorateBox(panel: HTMLElement, life: Lifetime): void {
@@ -163,6 +169,9 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
     size.className = "box-size";
     size.setAttribute("role", "separator");
     size.setAttribute("aria-orientation", "horizontal");
+    size.setAttribute("aria-valuemin", String(BOX_MIN));
+    size.setAttribute("aria-valuemax", String(BOX_MAX));
+    size.setAttribute("aria-valuenow", String(BOX_MIN));
     size.tabIndex = 0;
     size.setAttribute("aria-label", t("margine.altezzaLabel", { name: titleText }));
     setTooltip(size, t("margine.altezzaTip"));

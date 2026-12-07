@@ -847,6 +847,10 @@ export function renderDeskBoard(
       sizeHandle.className = "box-size";
       sizeHandle.setAttribute("role", "separator");
       sizeHandle.setAttribute("aria-orientation", "horizontal");
+      sizeHandle.setAttribute("aria-valuemin", String(BOX_MIN));
+      sizeHandle.setAttribute("aria-valuemax", String(BOX_MAX));
+      const initH = sizes.h[tile.tile];
+      sizeHandle.setAttribute("aria-valuenow", String(typeof initH === "number" ? Math.round(initH) : BOX_MIN));
       sizeHandle.tabIndex = 0;
       sizeHandle.setAttribute("aria-label", t("scrivania.tile.size_label", { name }));
       setTooltip(sizeHandle, t("scrivania.tile.size_tip"));

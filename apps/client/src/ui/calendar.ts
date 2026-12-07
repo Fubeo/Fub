@@ -336,6 +336,7 @@ export function calendarGrid(
 
     const wk = document.createElement("span");
     wk.className = "cal-wk";
+    wk.setAttribute("role", "rowheader");
     wk.setAttribute("aria-label", t("calendario.settimana", { n: week.week }));
     wk.textContent = String(week.week);
     row.append(wk);

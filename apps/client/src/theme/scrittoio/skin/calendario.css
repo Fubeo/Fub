@@ -72,7 +72,6 @@
   place-items: center;
   color: var(--muted);
   font: 400 9px/1 var(--font-mono);
-  opacity: 0.75;
 }
 
 .cal-day {
@@ -109,7 +108,6 @@
   color: var(--muted);
 }
 
-.cal-day[data-out] .n,
 .cal-day[data-out] .tk {
   opacity: 0.55;
 }

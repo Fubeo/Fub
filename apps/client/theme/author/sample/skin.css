@@ -36762,7 +36762,6 @@ footer.pane-status .status-focus-exit:hover {
   place-items: center;
   color: var(--muted);
   font: 400 9px/1 var(--font-mono);
-  opacity: 0.75;
 }
 
 .cal-day {
@@ -36799,7 +36798,6 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
 }
 
-.cal-day[data-out] .n,
 .cal-day[data-out] .tk {
   opacity: 0.55;
 }
@@ -37333,6 +37331,12 @@ footer.pane-status .status-focus-exit:hover {
   z-index: 2;
   cursor: ns-resize;
   outline: 0;
+}
+
+.box-size:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 3px;
 }
 
 .box-size::before {

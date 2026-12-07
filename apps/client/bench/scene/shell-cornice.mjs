@@ -509,8 +509,9 @@ export const S_CORNICE = [
         const close = page.locator('.pane.focus .pane-head [data-act="pane-close"]:not([disabled]), .pane.focus .tab-close').filter({ visible: true });
         while ((await close.count()) > 0) await close.first().click();
         await page.waitForSelector('#right-pane .mgroup[data-g="ctx"] .mnone, #right-pane .inspector-tab[data-view-id="outline"][hidden]', { state: "attached" });
+      } else {
+        await page.waitForSelector("#right-pane .declared-view-panel:not([hidden])");
       }
-      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden])");
       await checkInspectorBar(page);
       if (state === "altre") {
         const more = page.locator("#right-pane :is(.inspector-more, .mmore):not([hidden])").first();
@@ -534,21 +535,22 @@ export const S_CORNICE = [
     prepare: async (page) => {
       await page.evaluate((w) => document.documentElement.style.setProperty("--inspector-w", w), width);
       await openInspectorTab(page, "calendar");
-      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) .ui-table button");
-      await page.focus('#right-pane .ui-table button[data-key="2026-11-11"]');
+      await page.waitForSelector("#right-pane .declared-view-panel:not([hidden]) :is(.cal-day, .ui-table button)");
+      await page.focus('#right-pane :is(.cal-day[data-day="2026-11-11"], .ui-table button[data-key="2026-11-11"])');
       await page.keyboard.press("Shift");
       // La garanzia, non solo la foto: nessun contenitore della colonna
       // scorre di lato e il sabato finisce dentro la colonna.
       const overflow = await page.evaluate(() => {
         const pane = document.querySelector("#right-pane");
-        const table = pane.querySelector(".declared-view-panel:not([hidden]) .ui-table");
+        const grid = pane.querySelector(".declared-view-panel:not([hidden]) :is(.cal-grid, .ui-table)");
         const right = pane.getBoundingClientRect().right;
         const found = [];
-        for (let el = table.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
+        for (let el = grid.parentElement; el && el !== pane.parentElement; el = el.parentElement) {
           const scrolls = getComputedStyle(el).overflowX !== "visible" && el.scrollWidth > el.clientWidth;
           if (scrolls) found.push(`${el.tagName.toLowerCase()}.${el.className}: ${el.scrollWidth} > ${el.clientWidth}`);
         }
-        const last = table.querySelector("thead th:last-child").getBoundingClientRect().right;
+        const lastEl = grid.querySelector(".cal-dow > :last-child, thead th:last-child");
+        const last = lastEl.getBoundingClientRect().right;
         if (last > right + 0.5) found.push(`sabato a ${last}, colonna fino a ${right}`);
         return found;
       });

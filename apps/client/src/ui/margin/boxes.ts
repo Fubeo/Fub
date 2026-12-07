@@ -419,9 +419,18 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
   });
 
   lifetime.listen(stack, "click", (e) => {
-    const more = e.target instanceof Element ? e.target.closest<HTMLElement>(".box-more") : null;
-    const box = more?.closest<HTMLElement>(".box[data-box]");
-    if (more && box) openBoxMenu(box, more);
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+    const more = target.closest<HTMLElement>(".box-more");
+    const box = target.closest<HTMLElement>(".box[data-box]");
+    if (more && box) {
+      openBoxMenu(box, more);
+      return;
+    }
+    const grip = target.closest<HTMLElement>(".box-grip");
+    if (grip && box && e.detail === 0) {
+      openBoxMenu(box, grip);
+    }
   });
 
   lifetime.listen(addBtn, "click", () => openAddMenu(addBtn, false));
@@ -438,12 +447,6 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       if (isEditableTarget(target)) return;
       e.preventDefault();
       stepBox(viewId, e.key === "ArrowUp" ? -1 : 1);
-      return;
-    }
-
-    if (target.closest(".box-grip") && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      openBoxMenu(box, target as HTMLElement);
       return;
     }
 
