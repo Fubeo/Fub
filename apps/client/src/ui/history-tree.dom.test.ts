@@ -105,7 +105,10 @@ describe("ui/history-tree (Piano 4 T9)", () => {
 
     // Invio sul pulsante Ripristina resta suo: non apre la versione
     onAction.mockClear();
-    const restoreBtn = oldRow.querySelector<HTMLButtonElement>("[data-hrestore]")!;
+    const restoreBtn = oldRow.querySelector<HTMLElement>("[data-hrestore]")!;
+    // Niente controllo annidato: la riga è già un pulsante.
+    expect(restoreBtn.tabIndex).toBe(-1);
+    expect(restoreBtn.getAttribute("aria-hidden")).toBe("true");
     const enterOnRestore = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     restoreBtn.dispatchEvent(enterOnRestore);
     expect(enterOnRestore.defaultPrevented).toBe(false);

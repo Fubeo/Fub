@@ -226,8 +226,10 @@ export const S_CORNICE = [
     title: "Le preferenze: il gruppo «App esterne», con le anteprime fatte dalle app, il peso massimo e l'albero",
     query: "craft=1",
     prepare: async (page) => {
-      await openSettingsPage(page, "file");
-      await page.waitForSelector('#settings-body .setting-row[data-setting-key="craft.tree-show-xmp"]');
+      // Il gruppo sta nella pagina «Componenti» (`settings-layout-pagine.ts`),
+      // non più in «File».
+      await openSettingsPage(page, "componenti");
+      await page.waitForSelector('#settings-body .setting-row[data-setting-key="craft.cli-previews"]');
       await page.$eval('.setting-row[data-setting-key="craft.editor-paths"]', (row) => row.scrollIntoView({ block: "start" }));
     },
   },

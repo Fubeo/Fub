@@ -95,6 +95,16 @@ fn render() -> String {
         );
     }
 
+    // Lo specchio è uno per tutte le piattaforme, quello di Linux: la resa
+    // della webview (`specs.rs`) si dichiara solo dove c'è WebKitGTK. Altrove
+    // la riga si aggiunge qui, uguale a come la dichiara Linux, così il test
+    // dice la stessa cosa su Windows e non solo sulla macchina di chi rigenera.
+    if !cfg!(target_os = "linux") {
+        collected
+            .entry(fub_host::settings::APPEARANCE_RENDERING.to_owned())
+            .or_insert(("choice", "machine", String::new()));
+    }
+
     let mut out = String::from(HEADER);
     out.push_str("\nexport const SETTINGS_KEYS = {\n");
     for (key, (kind, scope, group)) in collected {

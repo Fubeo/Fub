@@ -275,9 +275,11 @@
   display: flex;
   justify-content: space-between;
   margin-top: -3px;
-  color: var(--muted);
+  /* Il simulatore (`graph.css` 79) dà `--muted` all'85 %: sulla plancia chiara
+     (#fcfefd) già `--muted` pieno sta a 4,4:1, sotto il 4,5 del testo piccolo.
+     Un poco di `--text` dentro lo porta sopra, in entrambe le luci. */
+  color: color-mix(in srgb, var(--muted) 85%, var(--text));
   font-size: 11px;
-  opacity: 0.85;
 }
 
 .phase {

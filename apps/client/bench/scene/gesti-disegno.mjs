@@ -67,7 +67,10 @@ async function apriVistaDisegno(page, viewId) {
   const box = page.locator(`#right-pane .box[data-box="${viewId}"]`);
   if (!(await box.isVisible())) {
     const tabId = viewId === "draw.accessibility" ? "s2" : "s1";
-    await page.click(`#right-pane .mtab[data-mtab="${tabId}"]`);
+    // Un clic sulla scheda già scelta ne apre il nome da cambiare
+    // (`ui/margin/tabs.ts`): si clicca solo quando serve cambiarla.
+    const tab = page.locator(`#right-pane .mtab[data-mtab="${tabId}"]`);
+    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   }
   await box.waitFor({ state: "visible" });
   await box.scrollIntoViewIfNeeded();

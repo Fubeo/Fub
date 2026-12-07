@@ -42,6 +42,8 @@ function safeCapture(el: HTMLElement, pointerId: number): void {
   }
 }
 
+const CONTROLS = "button, input, select, textarea, a[href], [role=button], [role=slider], [role=radio], [role=tab], [contenteditable]";
+
 function insideOverlay(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(".glegend, .gp-pill") !== null;
 }
@@ -265,6 +267,12 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
   });
 
   lifetime.listen(stage, "keydown", (e) => {
+    // I tasti del grafo valgono sul grafo, non sui controlli sopra di lui: la
+    // legenda, la plancia, la pastiglia della strada tengono Invio, Spazio e
+    // frecce come ogni pulsante o cursore. Il simulatore (`graph.js` 528) non
+    // guarda dove cade il tasto, e Invio su un gruppo della legenda non lo
+    // isolava.
+    if (e.target !== stage && e.target instanceof Element && e.target.closest(CONTROLS)) return;
     const s = chart.state();
     const k = e.key;
     const dir = ARROW_DIRS[k];

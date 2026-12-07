@@ -654,10 +654,77 @@ async function inspectKeyboard(page) {
         // Il campo numerico del kit è un `input` dentro la sua scatola, con
         // l'unità e le frecce: l'anello lo dipinge la scatola, con
         // `:has(> input:focus-visible)`, attorno a tutto il campo.
-        const box = el.parentElement?.classList.contains("kit-number-box") ? el.parentElement : null;
+        // Lo stesso per un campo dentro la sua etichetta (`.gfilter` del
+        // grafo, la lente e il campo): l'anello è dell'etichetta, `:focus-within`.
+        const wrapper = el.parentElement;
+        const box =
+          wrapper && (wrapper.classList.contains("kit-number-box") || (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
+            ? wrapper
+            : null;
         const boxIndicator =
           box !== null &&
           hasIndicator(getComputedStyle(box), getComputedStyle(box, "::before"), getComputedStyle(box, "::after"));
+        // Un cursore (`input[type=range]`) disegna l'anello sulla sua manopola,
+        // `::-webkit-slider-thumb`, che `getComputedStyle` non sa leggere:
+        // conta una regola della pelle che dà un'ombra o un contorno alla
+        // manopola di questo cursore quando ha il fuoco.
+        const thumbIndicator =
+          el.tagName === "INPUT" &&
+          el.type === "range" &&
+          [...document.styleSheets, ...document.adoptedStyleSheets].some((sheet) => {
+            let rules;
+            try {
+              rules = sheet.cssRules;
+            } catch {
+              return false;
+            }
+            const walk = (list) =>
+              [...list].some((rule) => {
+                if (rule.cssRules && !rule.selectorText) return walk(rule.cssRules);
+                if (!rule.selectorText || !/box-shadow|outline/.test(rule.style?.cssText ?? "")) return false;
+                return rule.selectorText.split(",").some((part) => {
+                  const at = part.indexOf("::-webkit-slider-thumb");
+                  if (at < 0 || !part.includes(":focus")) return false;
+                  try {
+                    return el.matches(part.slice(0, at).trim());
+                  } catch {
+                    return false;
+                  }
+                });
+              });
+            return walk(rules);
+          });
+        // Un nodo SVG non ha anello: il fuoco lo disegna il tratto di un suo
+        // pezzo (`.lgv-n:focus-visible .lgv-d` nel grafo locale). Conta una
+        // regola `:focus-visible <pezzo>` che combacia con l'elemento, con un
+        // pezzo presente dentro di lui e un tratto, un anello o un'ombra.
+        const svgPartIndicator =
+          el instanceof SVGElement &&
+          [...document.styleSheets, ...document.adoptedStyleSheets].some((sheet) => {
+            let rules;
+            try {
+              rules = sheet.cssRules;
+            } catch {
+              return false;
+            }
+            const walk = (list) =>
+              [...list].some((rule) => {
+                if (rule.cssRules && !rule.selectorText) return walk(rule.cssRules);
+                if (!rule.selectorText || !/(^|[\s;])(stroke|outline|box-shadow)/.test(rule.style?.cssText ?? "")) return false;
+                return rule.selectorText.split(",").some((part) => {
+                  const at = part.indexOf(":focus-visible ");
+                  if (at < 0) return false;
+                  try {
+                    const head = part.slice(0, at + ":focus-visible".length).trim();
+                    const tail = part.slice(at + ":focus-visible ".length).trim();
+                    return el.matches(head) && tail !== "" && el.querySelector(tail) !== null;
+                  } catch {
+                    return false;
+                  }
+                });
+              });
+            return walk(rules);
+          });
         const descendantId = el.getAttribute("aria-activedescendant");
         const descendant = descendantId ? document.getElementById(descendantId) : null;
         // Un composito col discendente attivo mostra il fuoco su di lui (la
@@ -685,7 +752,7 @@ async function inspectKeyboard(page) {
             });
           })();
         const indicator =
-          (el.matches(":focus-visible") && (hasIndicator(style, pseudo, after) || rowIndicator || boxIndicator || descendantIndicator || markIndicator)) ||
+          (el.matches(":focus-visible") && (hasIndicator(style, pseudo, after) || rowIndicator || boxIndicator || thumbIndicator || svgPartIndicator || descendantIndicator || markIndicator)) ||
           (el.tagName === "IFRAME" && shellIndicator);
         // I fatti del combobox, per l'eccezione della finestra modale: solo
         // per un campo combobox senza un indicatore suo.

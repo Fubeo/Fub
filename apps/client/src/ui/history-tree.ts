@@ -399,11 +399,15 @@ export function renderHistoryTree(
       if (!head && v.restore) {
         const actions = docObj.createElement("span");
         actions.className = "history-actions";
-        const btn = docObj.createElement("button");
-        btn.type = "button";
+        // Il simulatore (`history.js` 116) mette qui un `<button>`, ma la riga
+        // è già un pulsante e un controllo dentro un controllo i lettori di
+        // schermo non lo sanno dire. Resta la scorciatoia del mouse; da
+        // tastiera e a voce si ripristina dalla versione aperta (Invio sulla
+        // riga), che ha il suo «Ripristina».
+        const btn = docObj.createElement("span");
         btn.className = "titlebar-btn";
         btn.dataset.hrestore = String(v.ts);
-        btn.setAttribute("aria-label", t("history.restoreVersionOf", { when }));
+        btn.setAttribute("aria-hidden", "true");
         setTooltip(btn, t("history.restore"));
         const ico = iconEl("version-restore");
         if (ico) btn.append(ico);

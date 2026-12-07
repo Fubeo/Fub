@@ -229,6 +229,15 @@ describe("grafo/gestures", () => {
     stage.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true }));
     expect(state.focus).toBe(1);
 
+    // Invio su un pulsante sopra il grafo resta del pulsante.
+    const button = document.createElement("button");
+    stage.append(button);
+    const onButton = new KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
+    button.dispatchEvent(onButton);
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(calls.pick).not.toHaveBeenCalled();
+    button.remove();
+
     stage.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     expect(calls.pick).toHaveBeenCalledWith("b.md", false);
 
