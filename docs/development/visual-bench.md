@@ -405,3 +405,27 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
+
+### Cronologia ad albero (`shell-cronologia`, `mappa-cronologia*`)
+
+La Cronologia ad albero ha sei scene in
+[`bench/scene/shell-cronologia.mjs`](../../apps/client/bench/scene/shell-cronologia.mjs),
+alimentate dal modello vivo di
+[`bench/fake-ipc-history.ts`](../../apps/client/bench/fake-ipc-history.ts):
+`cronologia-albero` (albero a corsie nel margine con rami, testo conservato,
+piega e fuoco da tastiera su una riga), `cronologia-anteprima` (anteprima in
+pagina con banda superiore e testata della nota), `cronologia-confronto`
+(confronto a blocchi con segni `.dif-add`, `.dif-chg` e `.dif-del > .dif-gone`),
+`cronologia-stretta` (anteprima nella finestra stretta a 800×800),
+`cronologia-vuota` (`?cronologia=vuota`) e `cronologia-binario`
+(`?cronologia=binario`).
+
+La conformità al prototipo sta in due mappe:
+
+- `cronologia` (`bench/conformita/mappa-cronologia.mjs`) — righe dell'albero nel
+  margine, riga testa, passaggio, binari SVG, pallino della testa, contatore
+  delle parole e riga piegata
+- `cronologia-anteprima` (`bench/conformita/mappa-cronologia-anteprima.mjs`) —
+  banda superiore dell'anteprima, bottoni, segni del confronto a blocchi e
+  animazioni di entrata di banda e pagina (`cronologia-anteprima-animazioni.json`)
+

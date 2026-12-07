@@ -2915,6 +2915,33 @@
     "onboarding-profile-note",
     "onboarding-extra",
     "onboarding-trouble",
+    "is-version-preview",
+    "version-preview",
+    "preview-banner",
+    "preview-banner-btn",
+    "is-primary",
+    "is-icon",
+    "version-preview-page",
+    "dif-add",
+    "dif-chg",
+    "dif-del",
+    "dif-gone",
+    "version-preview-cannot-show",
+    "box",
+    "history-tree",
+    "history-row",
+    "is-folded",
+    "day",
+    "lbl",
+    "history-rails",
+    "live",
+    "head",
+    "halo",
+    "kept",
+    "history-delta",
+    "p",
+    "m",
+    "history-actions",
     "fub-lift",
     "fub-lift-c",
     "fub-lift-tags",
@@ -2926,7 +2953,6 @@
     "home",
     "more",
     "to",
-    "box",
     "cal",
     "cal-head",
     "cal-title",
@@ -5777,6 +5803,33 @@
     "onboarding-profile-note": "cornice",
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
+    "is-version-preview": "cornice",
+    "version-preview": "cornice",
+    "preview-banner": "cornice",
+    "preview-banner-btn": "cornice",
+    "is-primary": "cornice",
+    "is-icon": "cornice",
+    "version-preview-page": "cornice",
+    "dif-add": "cornice",
+    "dif-chg": "cornice",
+    "dif-del": "cornice",
+    "dif-gone": "cornice",
+    "version-preview-cannot-show": "cornice",
+    "box": "cornice",
+    "history-tree": "cornice",
+    "history-row": "cornice",
+    "is-folded": "cornice",
+    "day": "cornice",
+    "lbl": "cornice",
+    "history-rails": "cornice",
+    "live": "cornice",
+    "head": "cornice",
+    "halo": "cornice",
+    "kept": "cornice",
+    "history-delta": "cornice",
+    "p": "cornice",
+    "m": "cornice",
+    "history-actions": "cornice",
     "fub-lift": "cornice",
     "fub-lift-c": "cornice",
     "fub-lift-tags": "cornice",
@@ -5788,7 +5841,6 @@
     "home": "cornice",
     "more": "cornice",
     "to": "cornice",
-    "box": "cornice",
     "cal": "cornice",
     "cal-head": "cornice",
     "cal-title": "cornice",
@@ -13289,6 +13341,106 @@
       ]
     },
     {
+      "name": "preview-banner",
+      "part": "history",
+      "hooks": [
+        "pane",
+        "is-version-preview",
+        "format-bar",
+        "version-preview",
+        "preview-banner",
+        "grow"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "preview-banner-btn",
+      "part": "history",
+      "hooks": [
+        "preview-banner-btn",
+        "is-primary",
+        "is-icon"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused"
+      ]
+    },
+    {
+      "name": "version-preview-page",
+      "part": "history",
+      "hooks": [
+        "version-preview-page",
+        "dif-add",
+        "dif-chg",
+        "dif-del",
+        "dif-gone",
+        "version-preview-cannot-show"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-row",
+      "part": "history",
+      "hooks": [
+        "box",
+        "history-tree",
+        "history-row",
+        "is-folded",
+        "day",
+        "lbl"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused",
+        "selected"
+      ]
+    },
+    {
+      "name": "history-rails",
+      "part": "history",
+      "hooks": [
+        "history-rails",
+        "live",
+        "head",
+        "halo",
+        "kept"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-delta",
+      "part": "history",
+      "hooks": [
+        "history-delta",
+        "p",
+        "m"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-actions",
+      "part": "history",
+      "hooks": [
+        "history-actions",
+        "titlebar-btn"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "document-column",
       "part": "fogli-stretti",
       "hooks": [
@@ -15002,10 +15154,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2860,
+    "hooks": 2886,
     "state_names": 7,
-    "assigned_states": 1270,
-    "components": 389,
+    "assigned_states": 1283,
+    "components": 396,
     "preference_tokens": 224
   }
 }

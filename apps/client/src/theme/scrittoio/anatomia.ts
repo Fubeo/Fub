@@ -30,6 +30,7 @@ import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
 import { GRID } from "./anatomia/grid";
+import { HISTORY } from "./anatomia/history";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
 import { LINK_CARD } from "./anatomia/link-card";
@@ -119,6 +120,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,
+  HISTORY,
   FOGLI_STRETTI,
   SOLLEVAMENTO,
   CALENDARIO,
