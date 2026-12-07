@@ -736,7 +736,8 @@ describe("la vista sorgente di una scheda", () => {
 // della banda è un bottone che dice la modalità del riquadro a fuoco e apre lo
 // stesso menu del tondo del telefono.
 describe("la modalità si sceglie dalla banda", () => {
-  const button = () => document.getElementById("status-mode") as HTMLButtonElement;
+  const button = () =>
+    (document.getElementById("status-mode") ?? document.querySelector("footer.pane-status .status-mode")) as HTMLButtonElement;
   const name = () => button().querySelector(".status-mode-name")?.textContent;
   const radios = () => [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
   const labelOf = (item: Element) => item.querySelector(".menu-label")?.textContent;

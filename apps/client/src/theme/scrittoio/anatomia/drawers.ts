@@ -47,7 +47,7 @@ export const DRAWERS: PartAnatomy = {
     {
       name: "space-strip",
       states: [S("rest"), S("hover"), S("selected"), S("focused")],
-      hooks: ["space-strip", "space-well", "space-chip", "space-chip-icon", "space-chip-name", "add", "space-title", "clickable"],
+      hooks: ["space-strip", "space-well", "thumb", "space-chip", "space-chip-icon", "space-chip-name", "add", "space-title", "clickable"],
     },
     // Segnalibri e workspace: pannelli del cassetto con le righe della palette.
     {

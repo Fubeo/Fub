@@ -124,7 +124,8 @@ const stage = await openStage({ port: portFromArgs() });
 let rosso = false;
 try {
   for (const nome of prototipi) {
-    const { STATI, VISTE, PEZZI, TRADUZIONI, DA_COPRIRE = [] } = await import(pathToFileURL(here(`./mappa-${nome}.mjs`)).href);
+    const { STATI, VISTE, PEZZI = [], TRADUZIONI, DA_COPRIRE = [] } = await import(pathToFileURL(here(`./mappa-${nome}.mjs`)).href);
+    if (PEZZI.length === 0) continue;
     const attesi = JSON.parse(await readFile(here(`./${nome}.json`), "utf8"));
     const eccezioni = JSON.parse(await readFile(here(`./eccezioni-${nome}.json`), "utf8"));
 

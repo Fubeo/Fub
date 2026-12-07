@@ -9,6 +9,7 @@ import { mountDesk } from "./sheets/desk";
 import { mountHeadingThread } from "./sheets/heading-thread";
 import { mountLinkCards } from "./sheets/link-card";
 import { mountLinkDrag } from "./sheets/link-drag";
+import { mountPaneDrag } from "./sheets/pane-drag";
 import { mountSaveState } from "./sheets/save-state";
 import { mountTabDrop } from "./sheets/tab-drop";
 import { mountTabStrips } from "./sheets/tab-strip";
@@ -23,4 +24,5 @@ export function mountSheets(lifetime: Lifetime): void {
   mountHeadingThread(lifetime);
   mountLinkCards(lifetime);
   mountLinkDrag(lifetime);
+  mountPaneDrag(lifetime);
 }

@@ -196,7 +196,7 @@ const statiDi = (voce) => (voce.stati ?? LUCI).filter((s) => !luce || s.startsWi
 async function estraiPrototipo({ nome, mappa }) {
   const { PROTOTIPO, STATI, TRADUZIONI, ANIMAZIONI } = mappa;
   const rev = opzione("rev") ?? `origin/${PROTOTIPO.ramo}`;
-  const radice = PROTOTIPO.radice ?? "#win";
+  const radice = PROTOTIPO.radiceAnimazioni ?? PROTOTIPO.radice ?? "#win";
   const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: here(".") }).trim();
   const radiceRepo = git("rev-parse", "--show-toplevel");
   const commit = git("rev-parse", `${rev}^{commit}`);
@@ -205,7 +205,11 @@ async function estraiPrototipo({ nome, mappa }) {
     const tar = execFileSync("git", ["archive", commit, PROTOTIPO.file.split("/")[0]], { cwd: radiceRepo, maxBuffer: 1 << 28 });
     execFileSync("tar", ["-x", "-C", temp], { input: tar });
     const sorgente = join(temp, PROTOTIPO.file);
-    const sha256 = createHash("sha256").update(await readFile(sorgente)).digest("hex");
+    const raw = await readFile(sorgente);
+    const sha256 = createHash("sha256").update(raw).digest("hex");
+    if (!/charset\s*=/i.test(raw.subarray(0, 1024).toString("utf8"))) {
+      await writeFile(sorgente, Buffer.concat([Buffer.from('<meta charset="utf-8">\n'), raw]));
+    }
     const browser = await chromium.launch({
       args: ["--font-render-hinting=none", "--disable-lcd-text", "--force-color-profile=srgb"],
     });
@@ -224,9 +228,13 @@ async function estraiPrototipo({ nome, mappa }) {
             try {
               const page = await context.newPage();
               await page.goto(pathToFileURL(sorgente).href);
-              await page.click(`[data-set="light"][data-v="${stato.prototipo.luce}"]`);
-              await page.click(`[data-set="width"][data-v="${stato.prototipo.larghezza}"]`);
-              await page.click(`[data-set="motion"][data-v="${moto}"]`);
+              if (PROTOTIPO.comandi) {
+                await PROTOTIPO.comandi(page, { ...stato.prototipo, moto });
+              } else {
+                await page.click(`[data-set="light"][data-v="${stato.prototipo.luce}"]`);
+                await page.click(`[data-set="width"][data-v="${stato.prototipo.larghezza}"]`);
+                await page.click(`[data-set="motion"][data-v="${moto}"]`);
+              }
               await page.evaluate(fermoNellaPagina);
               if (voce.prototipo.prepara) await voce.prototipo.prepara(page);
               await page.evaluate(fermoNellaPagina);

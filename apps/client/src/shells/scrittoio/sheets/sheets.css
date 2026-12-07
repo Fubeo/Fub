@@ -55,12 +55,14 @@
   flex: 0 1000 auto;
   margin-right: auto;
 }
-.pane-toolbar > .muted[hidden] {
+.pane-toolbar > .muted[hidden],
+.pane-head .ph-name[hidden] {
   display: none;
 }
 /* Il campo prende il posto del titolo, e a differenza del titolo non sparisce
    quando il foglio è stretto: finché si rinomina sono le modalità a cedere. */
-.pane-toolbar > .sheet-title-edit {
+.pane-toolbar > .sheet-title-edit,
+.pane-head .sheet-title-edit {
   display: flex;
   flex: 1 0 0;
   align-items: center;

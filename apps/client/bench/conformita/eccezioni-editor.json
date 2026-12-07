@@ -153,21 +153,9 @@
   },
   {
     "pezzo": "avviso.superficie",
-    "proprieta": "background-color",
-    "motivo": "L'etichetta rovesciata è il modello delle superfici rovesciate di Fub: fondo --text (rgb(23, 34, 27), di notte rgb(228, 233, 230)); il prototipo scrive a mano #1b2620 (di notte #e9efeb), due colori fuori dalla sua tavolozza. Così l'avviso segue il tema e il contrasto alto.",
-    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
-  },
-  {
-    "pezzo": "avviso.superficie",
-    "proprieta": "color",
-    "motivo": "Sul fondo --text l'inchiostro è --sheet (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come in ogni superficie rovesciata di Fub; il prototipo scrive a mano #eef3f0 (di notte #142019).",
-    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
-  },
-  {
-    "pezzo": "avviso.testo",
-    "proprieta": "color",
-    "motivo": "Il testo dell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)) invece dei colori scritti a mano dal prototipo (#eef3f0, di notte #142019): vedi avviso.superficie.",
-    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); docs/architecture/shell-behaviours.md («Avvisi»)"
+    "proprieta": "padding",
+    "motivo": "La cornice nuova (`piano/cornice-finestra`, `skin/notices.css`) unifica gli avvisi con `padding: 8px 8px 8px 14px` (verificato dal banco `cornice-avvisi`) invece di `9px 10px 9px 14px` del prototipo precedente dell'editor.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/notices.css (.toast-f), bench/conformita/mappa-cornice-avvisi.mjs"
   },
   {
     "pezzo": "avviso.azione",
@@ -176,10 +164,10 @@
     "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast .toast-action)"
   },
   {
-    "pezzo": "avviso.codice",
-    "proprieta": "color",
-    "motivo": "Il codice nell'avviso eredita l'inchiostro --sheet dell'etichetta rovesciata (rgb(252, 254, 253), di notte rgb(19, 28, 22)), come il prototipo eredita il suo (color: inherit) ma dai colori scritti a mano (#eef3f0, di notte #142019): vedi avviso.testo.",
-    "riferimento": "PLAN.md, «Dal prototipo» (i colori si prendono dal tema; un token senza equivalente si confronta crudo); apps/client/src/theme/scrittoio/skin/centres.css (.toast-text code)"
+    "pezzo": "avviso.azione",
+    "proprieta": "line-height",
+    "motivo": "La cornice nuova (`skin/notices.css`) lascia il pulsante azione dell'avviso alto 24 px con l'interlinea ereditata (18,85 px) invece di 18,125 px del prototipo precedente dell'editor.",
+    "riferimento": "apps/client/src/theme/scrittoio/skin/notices.css (.toast-f button), bench/conformita/mappa-cornice-avvisi.mjs"
   },
   {
     "pezzo": "avviso.codice",

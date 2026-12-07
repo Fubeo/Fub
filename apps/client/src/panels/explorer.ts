@@ -34,6 +34,7 @@ import {
   LEVEL_PAGE,
   childName,
   folderNoteCandidates,
+  folderNoteIn,
   folderNoteOf,
   orderedNames,
   pageName,
@@ -703,6 +704,7 @@ function renderFileList(only: string | null = null): void {
   const focusedEntry = focused?.closest<HTMLElement>('li[role="treeitem"]') ?? null;
   let toRestore = focusedEntry?.dataset.path;
   const onChevron = focused?.matches("button.chevron");
+  const hadFocusVisible = focused?.matches(":focus-visible") ?? false;
   const nearby = focusedEntry ? neighbours(focusedEntry) : [];
 
   if (only === null || !patchFolder(only)) rebuildTree();
@@ -739,14 +741,23 @@ function renderFileList(only: string | null = null): void {
   paintThumbnails();
   // Righe ridisegnate: un blocco già fuori dalla colonna rimisura le note.
   dropOffersChanged();
-  if (toRestore !== undefined) {
-    const row = entry(toRestore);
-    const control = onChevron
-      ? row?.querySelector<HTMLElement>(":scope > .tree-row > .chevron:not(:disabled)")
-      : null;
-    (control ?? row)?.focus();
-  } else {
-    fallback?.focus();
+  // Se `patchFolder` ha lasciato al suo posto il nodo che aveva già il fuoco,
+  // non richiamiamo `.focus()`: su un clic col mouse un `.focus()` da codice
+  // accenderebbe `:focus-visible` sulla freccia o sulla riga della cartella.
+  const keepCurrent =
+    focused !== null && focused.isConnected && fileListEl.contains(focused) && focusedEntry?.dataset.path === toRestore;
+  if (!keepCurrent) {
+    const focusOpts = { preventScroll: true, focusVisible: hadFocusVisible } as FocusOptions;
+    if (toRestore !== undefined) {
+      const row = entry(toRestore);
+      const control =
+        onChevron && hadFocusVisible
+          ? row?.querySelector<HTMLElement>(":scope > .tree-row > .chevron:not(:disabled)")
+          : null;
+      (control ?? row)?.focus(focusOpts);
+    } else {
+      fallback?.focus(focusOpts);
+    }
   }
 }
 
@@ -909,11 +920,16 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const row = folderRow(sub);
     li.appendChild(row);
     const open = state.expanded.has(sub.path);
+    const subPage = folderNoteIn(sub.path, state.handledExtensions, view.existing, legacyPages);
     // Il ruolo sta sul `<li>` e non sulla riga, perché il `<li>` è ciò che
     // contiene anche il sottoalbero: un `treeitem` che non contiene il proprio
     // gruppo è un albero che, letto, risulta piatto. Il **nome** viene invece
     // dalla riga, o sarebbe la cartella più tutte le note che ci stanno dentro.
     treeEntry(li, row, sub.path);
+    if (subPage) {
+      li.dataset.page = subPage;
+      if (subPage === state.currentDoc) li.setAttribute("aria-selected", "true");
+    }
     // `aria-expanded` solo su ciò che ha qualcosa da aprire: una cartella vuota
     // è una foglia, e annunciarla «compressa» prometterebbe un contenuto che
     // non c'è. Che una cartella possa essere vuota è nuovo (§14.3): prima una
@@ -1191,7 +1207,8 @@ function markActive(): void {
   for (const li of fileListEl.querySelectorAll<HTMLElement>(
     'li[role="treeitem"][aria-selected="true"]',
   )) {
-    if (li.dataset.path !== state.currentDoc && li.dataset.picked === undefined) li.removeAttribute("aria-selected");
+    const isCurrent = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+    if (!isCurrent && li.dataset.picked === undefined) li.removeAttribute("aria-selected");
   }
   for (const row of pinnedListEl.querySelectorAll<HTMLElement>(".tree-row.note")) {
     if (row.dataset.path === state.currentDoc) row.setAttribute("aria-current", "true");
@@ -1202,12 +1219,13 @@ function markActive(): void {
   try {
     const esc = CSS.escape(state.currentDoc);
     const li = fileListEl.querySelector<HTMLElement>(
-      `li[role="treeitem"][data-path="${esc}"]`,
+      `li[role="treeitem"][data-path="${esc}"], li[role="treeitem"][data-page="${esc}"]`,
     );
     if (li) li.setAttribute("aria-selected", "true");
   } catch {
     for (const li of treeEntries()) {
-      if (li.dataset.path === state.currentDoc) li.setAttribute("aria-selected", "true");
+      const on = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+      if (on) li.setAttribute("aria-selected", "true");
       else li.removeAttribute("aria-selected");
     }
   }

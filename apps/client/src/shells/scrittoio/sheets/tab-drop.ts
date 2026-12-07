@@ -104,7 +104,7 @@ export function mountTabDrop(lifetime: Lifetime): void {
   /// Il foglio senza la sua striscia: le zone si misurano sul corpo.
   const bodyOf = (frame: HTMLElement): { left: number; top: number; width: number; height: number } => {
     const whole = frame.getBoundingClientRect();
-    const strip = frame.querySelector<HTMLElement>(".pane-tabs")?.getBoundingClientRect();
+    const strip = frame.querySelector<HTMLElement>(".ph-tabs, .pane-tabs")?.getBoundingClientRect();
     const top = strip ? Math.max(whole.top, strip.bottom) : whole.top;
     return { left: whole.left, top, width: whole.width, height: Math.max(0, whole.top + whole.height - top) };
   };
@@ -119,7 +119,7 @@ export function mountTabDrop(lifetime: Lifetime): void {
     const frame = frameOf(event.target);
     const target = frame ? paneIdOf(frame) : null;
     if (!frame || !target) return null;
-    if (event.target instanceof Element && event.target.closest(".pane-tabs")) {
+    if (event.target instanceof Element && event.target.closest(".pane-tabs, .ph-tabs")) {
       return { target, zone: "strip", frame };
     }
     const zone = zoneOf(bodyOf(frame), event.clientX, event.clientY);
@@ -158,7 +158,7 @@ export function mountTabDrop(lifetime: Lifetime): void {
   /// Il riquadro della striscia sotto una nota dell'albero in volo, o `null`.
   const noteStrip = (event: DragEvent): string | null => {
     if (flight || !event.dataTransfer?.types?.includes(NOTE_DRAG_TYPE)) return null;
-    if (!(event.target instanceof Element) || !event.target.closest(".pane-tabs")) return null;
+    if (!(event.target instanceof Element) || !event.target.closest(".pane-tabs, .ph-tabs")) return null;
     const frame = frameOf(event.target);
     return frame ? paneIdOf(frame) : null;
   };

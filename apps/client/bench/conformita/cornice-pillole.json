@@ -1,0 +1,322 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-pillole` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-pillole",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "pillole.fila": {
+      "chiaro-1100": {
+        "prototipo": ".pane[data-focus] .pane-head[data-pills] .ph-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "height": "24px",
+          "margin-left": "3px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane[data-focus] .pane-head[data-pills] .ph-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "height": "24px",
+          "margin-left": "3px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".pane[data-focus] .pane-head[data-pills] .ph-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "height": "24px",
+          "margin-left": "3px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".pane[data-focus] .pane-head[data-pills] .ph-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "height": "24px",
+          "margin-left": "3px"
+        },
+        "fub": {}
+      }
+    },
+    "pillole.voce": {
+      "chiaro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.897801 0.915992 0.903859)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.11744 0.151636 0.12893)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11.5px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.897801 0.915992 0.903859)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11.5px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.11744 0.151636 0.12893)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11.5px"
+        },
+        "fub": {}
+      }
+    },
+    "pillole.attiva": {
+      "chiaro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.837013 0.857082 0.843796)",
+          "color": "rgb(23, 34, 27)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.1759 0.208998 0.187115)",
+          "color": "rgb(228, 233, 230)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.837013 0.857082 0.843796)",
+          "color": "rgb(23, 34, 27)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.1759 0.208998 0.187115)",
+          "color": "rgb(228, 233, 230)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      }
+    },
+    "pillole.chiudi": {
+      "chiaro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab .ph-tx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "color(srgb 0.837013 0.857082 0.843796)",
+          "color": "rgb(87, 98, 91)",
+          "opacity": "0"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab .ph-tx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "color(srgb 0.1759 0.208998 0.187115)",
+          "color": "rgb(158, 167, 161)",
+          "opacity": "0"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab .ph-tx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "color(srgb 0.837013 0.857082 0.843796)",
+          "color": "rgb(87, 98, 91)",
+          "opacity": "0"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".pane[data-focus] .ph-tab .ph-tx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "background-color": "color(srgb 0.1759 0.208998 0.187115)",
+          "color": "rgb(158, 167, 161)",
+          "opacity": "0"
+        },
+        "fub": {}
+      }
+    },
+    "pillole.tabs.attiva": {
+      "chiaro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.837013 0.857082 0.843796)",
+          "color": "rgb(23, 34, 27)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      },
+      "scuro-1100": {
+        "prototipo": ".pane[data-focus] .ph-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "20px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "color(srgb 0.1759 0.208998 0.187115)",
+          "color": "rgb(228, 233, 230)",
+          "font-weight": "600"
+        },
+        "fub": {}
+      }
+    }
+  }
+}
