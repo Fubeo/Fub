@@ -90,7 +90,10 @@
   white-space: nowrap;
   overflow: hidden;
   outline-offset: -1px;
-  transition: transform var(--duration-state) var(--ease);
+  transition:
+    color var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .mtabs .mtab:active {
@@ -240,6 +243,7 @@
   padding: 0 2px 0 4px;
   border-radius: 8px;
   cursor: grab;
+  transition: background var(--duration-state) var(--ease);
 }
 
 .box-h:hover,
@@ -257,6 +261,9 @@
   place-items: center;
   color: var(--muted);
   cursor: grab;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
 }
 
 .box-grip > * {

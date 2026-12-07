@@ -268,12 +268,16 @@ describe("il markup che manca", () => {
     const teardown = mountAppMenu({ run: () => {}, has: () => true });
     try {
       mountBrandMenu(lifetime);
-      const labels = brandMenuItems().map((item) => item.label);
+      const items = brandMenuItems();
+      const labels = items.map((item) => item.label);
       expect(labels).toContain("File");
       expect(labels).toContain("Modifica");
       expect(labels).toContain("Vista");
       expect(labels).toContain("Vai");
       expect(labels).toContain("Strumenti");
+      expect(items.find((i) => i.label === "Cerca o esegui…")?.icon).toBe("search");
+      expect(items.find((i) => i.label === "Impostazioni")?.icon).toBe("settings");
+      expect(items.find((i) => i.label === "Aiuto e scorciatoie")?.icon).toBe("info");
 
       brand().click();
       expect(expanded()).toBe("true");

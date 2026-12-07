@@ -110,6 +110,9 @@
 .context-menu .menu-items [role^="menuitem"] {
   line-height: inherit;
 }
+.context-menu .menu-icon {
+  transition: color var(--duration-state) var(--ease);
+}
 .context-menu .menu-lit .menu-icon {
   color: var(--accent-soft);
 }

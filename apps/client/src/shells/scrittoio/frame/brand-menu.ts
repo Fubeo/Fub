@@ -36,8 +36,8 @@ function shown(el: HTMLElement): boolean {
 }
 
 /// Costruisce le voci del menu di Fub sul computer (D10, `PLAN-ui/src/menus.js` 3):
-/// voci rapide in cima (solo quelle disponibili adesso), poi Impostazioni e Aiuto,
-/// poi i cinque sottomenu (File, Modifica, Vista, Vai, Strumenti).
+/// voci rapide in cima con le loro icone (solo quelle disponibili adesso), poi
+/// Impostazioni e Aiuto, poi i cinque sottomenu (File, Modifica, Vista, Vai, Strumenti).
 export function brandMenuItems(): MenuItem[] {
   const host = currentMenuHost();
   const hasVault = state.vaultRoot !== "";
@@ -46,6 +46,7 @@ export function brandMenuItems(): MenuItem[] {
   if (hasVault) {
     items.push({
       label: t("menu.file.new_note"),
+      icon: "compose",
       hint: readKeys(host?.shortcut?.("shell.note.new") ?? "") || undefined,
       run: () => host?.run("shell.note.new"),
     });
@@ -53,6 +54,7 @@ export function brandMenuItems(): MenuItem[] {
     if (drawing) {
       items.push({
         label: t("finestra.brand.new_drawing"),
+        icon: "format-drawing",
         hint: drawing.hint,
         run: () => drawing.run(),
       });
@@ -62,16 +64,27 @@ export function brandMenuItems(): MenuItem[] {
   const searchCmd = hasVault ? "shell.switcher" : "shell.palette";
   items.push({
     label: t("finestra.brand.search"),
+    icon: "search",
     hint: readKeys(host?.shortcut?.(searchCmd) ?? "") || undefined,
     run: () => host?.run(searchCmd),
   });
 
   if (hasVault) {
-    const graph = host?.views?.().find((v) => /grafo|graph/i.test(v.label));
+    const views = host?.views?.() ?? [];
+    const graph = views.find((v) => /grafo|graph/i.test(v.label));
     if (graph) {
       items.push({
         label: t("finestra.brand.graph"),
+        icon: "graph",
         run: () => graph.run(),
+      });
+    }
+    const desk = views.find((v) => /scrivania|desk/i.test(v.label));
+    if (desk) {
+      items.push({
+        label: t("scrivania.sheet_empty.open_desk"),
+        icon: "dashboard",
+        run: () => desk.run(),
       });
     }
   }
@@ -79,10 +92,13 @@ export function brandMenuItems(): MenuItem[] {
   items.push({
     separator: true,
     label: t("menu.tools.settings"),
+    icon: "settings",
+    hint: readKeys(host?.shortcut?.("shell.settings") ?? "") || undefined,
     run: () => document.getElementById("open-settings")?.click(),
   });
   items.push({
     label: t("finestra.brand.help"),
+    icon: "info",
     run: () => {
       const helpBtn = document.getElementById("open-help");
       if (helpBtn) helpBtn.click();
