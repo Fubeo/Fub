@@ -68,7 +68,7 @@ describe("editors/pdf/tools: il segno si vede mentre si tira", () => {
     shapesDown(f.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, f.at.hit);
     f.at.hit = { pageIndex: 0, x: 60, y: 50 };
     f.move();
-    expect(f.drafts.at(-1)).toMatchObject({ k: "rect", x: 10, y: 10, w: 50, h: 40 });
+    expect(f.drafts[f.drafts.length - 1]).toMatchObject({ k: "rect", x: 10, y: 10, w: 50, h: 40 });
     f.up();
     expect(f.committed).toHaveLength(1);
 
@@ -77,10 +77,10 @@ describe("editors/pdf/tools: il segno si vede mentre si tira", () => {
     coverDown(g.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, g.at.hit);
     g.at.hit = { pageIndex: 0, x: 11, y: 11 };
     g.move();
-    expect(g.drafts.at(-1)).toBeNull();
+    expect(g.drafts[g.drafts.length - 1]).toBeNull();
     g.up();
     expect(g.committed).toHaveLength(0);
-    expect(g.drafts.at(-1)).toBeNull();
+    expect(g.drafts[g.drafts.length - 1]).toBeNull();
   });
 
   it("la forma presa dalla penna ferma diventa la voce del PDF che somiglia", () => {
