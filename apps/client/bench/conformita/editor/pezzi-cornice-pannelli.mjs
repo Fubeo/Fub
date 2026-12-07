@@ -4,76 +4,8 @@ import { BASE } from "../confronto.mjs";
 import { ALLINEAMENTO, DIMENSIONI, LARGHI } from "./comuni.mjs";
 
 export const PEZZI_CORNICE_PANNELLI = [
-  // ── la cornice: barra del titolo (T82) e banda (T14) ────────────────────
-  // Aggiunti dal controllo del 2026-11-21. Il binario, il cassetto e le
-  // linguette del prototipo vengono dal prototipo dello Scrittoio 2, e qui
-  // non si confrontano.
-  {
-    id: "cornice.barra",
-    vista: "cornice",
-    prototipo: ".tbar",
-    app: "#topbar",
-    proprieta: ["height", "padding", "gap", "font", "color"],
-  },
-  {
-    id: "cornice.pillola",
-    vista: "cornice",
-    prototipo: ".pill",
-    app: "#pill",
-    proprieta: [...BASE, "height", ...ALLINEAMENTO],
-  },
-  {
-    // Solo largo: a 700 px l'app nasconde il testo della pillola e lascia
-    // l'icona, il prototipo lo tiene (referto 2026-11-21-conformita-editor).
-    id: "cornice.pillola-testo",
-    vista: "cornice",
-    stati: LARGHI,
-    prototipo: ".pill-text",
-    app: "#pill-title",
-    proprieta: ["font", "color", "white-space", "text-overflow"],
-  },
-  {
-    id: "cornice.vault",
-    vista: "cornice",
-    prototipo: ".vault",
-    app: "#vault-chip",
-    proprieta: [...BASE, "height", ...ALLINEAMENTO],
-  },
-  {
-    id: "cornice.pulsante",
-    vista: "cornice",
-    prototipo: ".tbar-r .ib:not(#insp-btn)",
-    app: "#activity-button",
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
-  {
-    id: "banda.fascia",
-    vista: "cornice",
-    prototipo: ".band",
-    app: "#status-band",
-    proprieta: ["height", "padding", "gap", "font", "color", "white-space"],
-  },
-  {
-    id: "banda.salvato",
-    vista: "cornice",
-    prototipo: ".band .ok::before",
-    app: "#status-saving::before",
-    proprieta: [...DIMENSIONI, "border-radius", "background-color", "margin-right"],
-  },
-  {
-    id: "banda.modo",
-    vista: "cornice",
-    prototipo: ".modeb",
-    app: "#status-mode",
-    proprieta: [...BASE, "height", ...ALLINEAMENTO],
-  },
-  {
-    id: "banda.modo-freccia",
-    vista: "cornice",
-    prototipo: ".modeb .car",
-    app: "#status-mode .status-mode-arrow",
-    proprieta: ["color", ...DIMENSIONI],
-  },
+  // I pezzi `cornice.*`, `banda.*` e `suggerimenti.*` sono passati a
+  // `mappa-cornice-finestra.mjs` (T7) e `mappa-cornice-stato.mjs` (T11).
 
   // ── la barra di formato (T11) ───────────────────────────────────────────
   // Aggiunti dal controllo del 2026-11-21.
@@ -308,22 +240,6 @@ export const PEZZI_CORNICE_PANNELLI = [
     prototipo: ".tl-b.k-green",
     app: '.base-tl-bar:not([data-inverted="true"]):not([data-clip-start="true"]):not([data-clip-end="true"])',
     proprieta: [...BASE, "height", "top", "white-space"],
-  },
-
-  // ── la riga dei suggerimenti (T14): #383 ─────────────────────────────────
-  {
-    id: "suggerimenti.riga",
-    vista: "suggerimenti",
-    prototipo: ".hint",
-    app: "#status-hints",
-    proprieta: [...BASE, ...ALLINEAMENTO, "text-align", "white-space", "overflow-x", "text-overflow", "flex-grow", "flex-shrink", "flex-basis", "min-width"],
-  },
-  {
-    id: "suggerimenti.tasto",
-    vista: "suggerimenti",
-    prototipo: ".hint kbd",
-    app: "#status-hints .status-hints-key",
-    proprieta: [...BASE, "white-space"],
   },
 
 ];

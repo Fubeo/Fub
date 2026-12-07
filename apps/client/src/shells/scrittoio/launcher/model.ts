@@ -8,17 +8,19 @@
 // dentro ci stanno le note per nome, il testo delle note e i titoli della nota
 // aperta. Tab non cambia modo: mostra le azioni della riga (`actions.ts`).
 
-/// I modi. `all` è «Tutto»; `line` è «Riga», col prefisso `:`.
-export type Mode = "all" | "commands" | "tags" | "people" | "blocks" | "help" | "line";
+/// I modi. `all` è «Tutto»; `settings` è «Impostazioni» (`,`); `workspaces` è «Workspace» (`|`); `line` è «Riga» (`:`).
+export type Mode = "all" | "commands" | "settings" | "workspaces" | "tags" | "people" | "blocks" | "help" | "line";
 
 /// I modi nell'ordine in cui la fila li mostra.
-export const MODES: readonly Mode[] = ["all", "commands", "tags", "people", "blocks", "help", "line"];
+export const MODES: readonly Mode[] = ["all", "commands", "settings", "workspaces", "tags", "people", "blocks", "help", "line"];
 
 /// Il carattere che, scritto per primo, porta in un modo. «Tutto» non ne ha:
 /// si torna lì togliendo il prefisso, o cancellando a campo vuoto.
 export const PREFIX: Readonly<Record<Mode, string | null>> = {
   all: null,
   commands: ">",
+  settings: ",",
+  workspaces: "|",
   tags: "#",
   people: "@",
   blocks: "/",
@@ -81,31 +83,6 @@ export function openWay(keys: Modifiers): OpenWay {
   if (keys.altKey) return "peek";
   if (keys.shiftKey) return "tab";
   return "here";
-}
-
-/// Un rettangolo sullo schermo, in px.
-export interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-/// Sotto questa scala la corsa dalla pillola non parte: da una pillola ridotta
-/// a un'icona la superficie non nasce come un punto.
-export const SMALLEST_SCALE = 0.6;
-
-/// La posa da cui la superficie parte (e a cui torna) rispetto al suo riposo,
-/// con l'origine nell'angolo in alto a sinistra: larga quanto la pillola,
-/// centrata su di lei e col bordo alto sul suo. La scala è una sola per i due
-/// assi: ciò che la superficie contiene rimpicciolisce, non si schiaccia.
-export function pillPose(pill: Box, place: Box): { x: number; y: number; scale: number } {
-  const scale = Math.min(1, Math.max(SMALLEST_SCALE, pill.width / place.width));
-  return {
-    x: pill.left + pill.width / 2 - (place.left + (place.width * scale) / 2),
-    y: pill.top - place.top,
-    scale,
-  };
 }
 
 /// La finestra più piccola in cui l'anteprima ha il suo posto accanto

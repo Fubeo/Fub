@@ -206,10 +206,13 @@ describe("il menu File e la palette", () => {
   it("offrono «Importa disegno…» dopo «Nuovo ▸»; il file scelto dal disco diventa un disegno nella radice, che si apre", async () => {
     const host = await start(VAULT, [drawingCreateSpec()]);
     const picked = catchPicker();
-    document.querySelector<HTMLButtonElement>("#app-menu-0")!.click();
-    const labels = menuLabels();
+    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
+    const labels = await submenuLabels("File");
     expect(labels.indexOf("Importa disegno…")).toBe(labels.indexOf("Nuovo") + 1);
-    await choose("Importa disegno…");
+    const importBtn = [...document.querySelectorAll<HTMLButtonElement>(".context-submenu button")]
+      .find((b) => labelOf(b) === "Importa disegno…")!;
+    importBtn.click();
+    await settle();
     // La scelta si apre nel gesto, e chiede i file dei due programmi.
     expect(picked).toHaveLength(1);
     expect(picked[0]!.accept).toContain(".drawio");
@@ -247,9 +250,10 @@ describe("il menu File e la palette", () => {
 
   it("senza il comando dei disegni non c'è né la voce né il comando", async () => {
     await start(VAULT, []);
-    document.querySelector<HTMLButtonElement>("#app-menu-0")!.click();
-    expect(menuLabels()).not.toContain("Importa disegno…");
-    expect(menuLabels()).toContain("Nuova nota");
+    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
+    const labels = await submenuLabels("File");
+    expect(labels).not.toContain("Importa disegno…");
+    expect(labels).toContain("Nuova nota");
     const { allCommands } = await import("./ui/commands");
     expect(allCommands().map((command) => command.id)).not.toContain("shell.draw.import");
   });

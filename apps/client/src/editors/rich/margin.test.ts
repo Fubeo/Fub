@@ -267,4 +267,35 @@ describe("dove stanno i fumetti", () => {
     margin.destroy();
     expect(page.querySelector(".rich-margin")).toBeNull();
   });
+
+  it("divide per la scala di un antenato trasformato (es. levitazione)", () => {
+    const scale = 0.974;
+    const { e } = engine(BLOCKS, COMMENTS);
+    const pane = document.createElement("div");
+    pane.style.transform = `matrix(${scale}, 0, 0, ${scale}, 0, 11)`;
+    const page = document.createElement("div");
+    Object.defineProperty(page, "clientWidth", { configurable: true, value: 1400 });
+    const desk = document.createElement("div");
+    page.append(desk);
+    pane.append(page);
+    document.body.append(pane);
+    const margin = new CommentMargin({ desk, goTo: () => {} });
+    const view = new EditorView(desk, { state: EditorState.create({ doc: e.state.doc, plugins: [commentMarginPlugin(margin)] }) });
+    views.push(view);
+    view.coordsAtPos = (pos: number) => ({ top: 11 + pos * 10 * scale, bottom: 11 + (pos * 10 + 10) * scale, left: 0, right: 0 });
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this === page) return { top: 11, left: 0, right: 1400 * scale, bottom: 800, width: 1400 * scale, height: 789, x: 0, y: 11, toJSON: () => ({}) } as DOMRect;
+      if (this.classList.contains("rich-margin-note")) return { top: 0, left: 0, right: 0, bottom: 50 * scale, width: 0, height: 50 * scale, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      if (this === view.dom) return { top: 11, left: 0, right: 600 * scale, bottom: 9000 * scale, width: 600 * scale, height: 9000 * scale, x: 0, y: 11, toJSON: () => ({}) } as DOMRect;
+      return real.call(this);
+    });
+    margin.setEnabled(true);
+    margin.draw();
+    const anchors = anchorsOf(e.state.doc);
+    expect(top(page, 1)).toBe(anchors.get(1)!.start! * 10);
+    expect(top(page, 2)).toBe(anchors.get(2)!.start! * 10);
+    expect(left(page, 1)).toBe(600 + 16);
+    margin.destroy();
+  });
 });

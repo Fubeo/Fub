@@ -7,13 +7,14 @@
 ## Che cos'è
 
 Lo spazio comandi è il **lanciatore**: una sola superficie per aprire una nota,
-cercare nel testo, lanciare un comando e inserire un blocco. Si apre con
-`Ctrl O` (il comando «Vai alla nota»), con la pillola della barra del titolo,
-con il comando «Cerca nel vault dal lanciatore» e con il menu «Cerca fra tutti
-i comandi» di un menu contestuale.
+cercare nel testo, lanciare un comando, cambiare un'impostazione e inserire un
+blocco. Si apre con `Ctrl O` (il comando «Vai alla nota»), con il comando
+«Cerca nel vault dal lanciatore» e con il menu «Cerca fra tutti i comandi» di
+un menu contestuale.
 
-Il lanciatore nasce dalla pillola: il suo campo si allarga sul posto nel campo
-di ricerca, e la pillola sparisce finché il lanciatore è aperto. Il campo tiene
+Il lanciatore copre tutta la finestra con un velo che lascia scoperta la barra
+in alto (`--titlebar-h` + 4 px): non nasce più dalla pillola, ma scende sul
+velo. Il campo tiene
 sempre il fuoco; in fondo al campo il segno **Esc** chiude col puntatore, come
 il tasto. Sotto il campo c'è la fila dei modi: ogni modo porta il suo prefisso
 in un quadratino davanti al nome («Tutto» porta la lente), e il modo scelto ha
@@ -29,19 +30,20 @@ comando non sta nella riga: la dice l'anteprima, e chi usa un lettore di schermo
 la sente col nome. Il titolo di un gruppo («Recenti», «Note») resta in cima
 mentre l'elenco scorre.
 
-I tasti non stanno nel lanciatore: li dice la **banda di stato** in fondo alla
-finestra, che resta visibile sopra il velo e cambia con la riga attiva (Invio
-apre una nota, esegue un comando, inserisce un blocco; Tab mostra le azioni di
-una nota; e così via). La banda li pubblica dopo la stessa pausa breve delle
-altre parti dell'editor, e una finestra stretta lascia fuori, intere, le voci
-che non ci stanno.
+I suggerimenti dei tasti compaiono nel piede del lanciatore solo quando
+l'impostazione «Suggerimenti di tasti» (`chrome.keys`) è su «Mostra i tasti»
+(`data-keys="show"`); di serie (`min`) la riga resta nascosta. Le voci cambiano
+con la riga attiva (Invio apre una nota, esegue un comando, apre un'impostazione
+o inserisce un blocco; Ctrl-Invio su un interruttore lo commuta sul posto; Tab
+mostra le azioni di una nota).
 
 ## I modi
 
 | Modo | Prefisso | Che cosa elenca |
 |---|---|---|
-| Tutto | nessuno | i file per nome, il testo delle note e i titoli della nota aperta |
+| Tutto | nessuno | i file per nome, il testo delle note, i titoli della nota aperta e le impostazioni |
 | Comandi | `>` | i comandi del registro e le viste |
+| Impostazioni | `,` | le voci di configurazione (Invio apre in Impostazioni; Ctrl-Invio commuta un interruttore sul posto) |
 | Etichette | `#` | le etichette del vault, con quante note le portano |
 | Persone | `@` | le note della cartella delle persone; una persona che non c'è si crea |
 | Blocchi | `/` | i blocchi che il «/» della nota aperta sa inserire, con «Testo» in testa |
@@ -98,7 +100,12 @@ Con un testo Tutto mostra tre gruppi, nell'ordine:
   (persona, comando, blocco, tasto; `#` per titoli ed etichette);
 - **Nel testo**: le note in cui il testo compare nel contenuto, con l'estratto e
   il punto del primo riscontro (le note già elencate non si ripetono);
-- **Titoli**: i titoli della nota aperta che contengono il testo.
+- **Titoli**: i titoli della nota aperta che contengono il testo;
+- **Impostazioni**: da due caratteri in su, fino a quattro voci di configurazione
+  che somigliano al testo. Invio apre la pagina delle Impostazioni su quella
+  voce; Ctrl-Invio su un interruttore lo accende o lo spegne sul posto senza
+  chiudere il lanciatore (su una voce che non è un interruttore apre le
+  Impostazioni come Invio).
 
 Un gruppo che non ha righe non compare. Un elenco lungo si ferma a 200 righe e
 dice quante sono in tutto. Una sintassi di ricerca a metà (per esempio una
@@ -216,6 +223,8 @@ Il codice è in `apps/client/src/shells/scrittoio/launcher/`:
 
 - `model.ts`: i modi, il prefisso, il gesto di apertura;
 - `sources.ts`: che cosa elenca ciascun modo;
+- `settings-mode.ts`: il modo `,` delle impostazioni (lettura, ricerca, anteprima e commutazione sul posto);
+- `workspaces-mode.ts`: il modo `|` dei workspace salvati (salva la disposizione corrente, carica con avviso «Annulla» che ripristina la disposizione di prima, rinomina sul posto e anteprima `.wsv-card` dei riquadri);
 - `actions.ts`: che cosa fa una riga scelta, le azioni di Tab, la creazione;
 - `commands.ts`: i comandi che aprono il lanciatore;
 - `preview.ts`: l'anteprima;

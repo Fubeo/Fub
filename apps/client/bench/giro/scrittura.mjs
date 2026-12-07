@@ -192,7 +192,7 @@ function incolla(pagina, testo) {
 
 /// Il suggerimento della banda: dice i tasti del momento.
 function suggerimento(pagina) {
-  return pagina.locator("#status-band .status-hints").innerText();
+  return pagina.locator(":is(#status-band, footer.pane-status) .status-hints").innerText();
 }
 
 /// Sceglie col mouse una voce del completamento di CodeMirror (vedi sopra).
@@ -258,7 +258,7 @@ const slashAttivita = {
     await testoCon(host, NUOVA, (t) => /^- \[ \] Comprare i biglietti$/m.test(t), "il compito non c'è");
     const contesto = await pagina.getAttribute(".pane.focus .format-bar-context", "data-block");
     verifica(contesto === "task", `la barra di formato è sul blocco «${contesto}», non sul compito`);
-    await pagina.waitForFunction(() => document.querySelector("#status-band .status-hints")?.textContent?.includes("Ctrl+Enter spunta"), null, { timeout: 3000 })
+    await pagina.waitForFunction(() => document.querySelector(":is(#status-band, footer.pane-status) .status-hints")?.textContent?.includes("Ctrl+Enter spunta"), null, { timeout: 3000 })
       .catch(async () => verifica(false, `la banda dice «${await suggerimento(pagina)}»`));
   },
 };
@@ -322,7 +322,7 @@ const grassettoEAnnulla = {
     await pagina.keyboard.type("Si parte in treno");
     await salvato(pagina);
     await scegliParola(pagina, "treno", true);
-    await pagina.waitForFunction(() => document.querySelector("#status-band .status-hints")?.textContent?.includes("Ctrl+B"));
+    await pagina.waitForFunction(() => document.querySelector(":is(#status-band, footer.pane-status) .status-hints")?.textContent?.includes("Ctrl+B"));
     await pagina.keyboard.press("Control+b");
     await salvato(pagina);
   },
@@ -600,7 +600,7 @@ const spostaDaTastiera = {
     const { x, y } = await centroDi(pagina, RIGA);
     await pagina.mouse.click(x, y);
     await pagina.keyboard.press("Escape");
-    await pagina.waitForFunction(() => document.querySelector("#status-band .status-hints")?.textContent?.includes("Ctrl+D"));
+    await pagina.waitForFunction(() => document.querySelector(":is(#status-band, footer.pane-status) .status-hints")?.textContent?.includes("Ctrl+D"));
     await pagina.keyboard.press("Control+Shift+ArrowDown");
     await salvato(pagina);
   },
@@ -653,7 +653,7 @@ const modalitaLettura = {
     await chooseMode(pagina, "reading");
   },
   async controlla(pagina) {
-    const modo = await pagina.locator("#status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
     verifica(modo.includes("Lettura"), `la banda dice «${modo}»`);
     const scrivibile = await pagina.evaluate(() =>
       [...document.querySelectorAll(".pane.focus .pane-editor .cm-content")].some(
@@ -672,7 +672,7 @@ const modalitaSorgente = {
   },
   async controlla(pagina) {
     await pagina.waitForSelector('.pane.focus .pane-editor .cm-line:has-text("# Benvenuto in Fub")');
-    const modo = await pagina.locator("#status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
     verifica(modo.includes("Sorgente"), `la banda dice «${modo}»`);
     await chooseMode(pagina, "live_preview");
   },
@@ -1048,8 +1048,8 @@ const concentrazione = {
     await pagina.waitForSelector("#app[data-focus-mode]");
   },
   async controlla(pagina) {
-    await pagina.waitForSelector("#status-focus-exit:not([hidden])");
-    const esci = await pagina.locator("#status-focus-exit").innerText();
+    await pagina.waitForSelector(":is(#status-focus-exit, footer.pane-status .status-focus-exit):not([hidden])");
+    const esci = await pagina.locator(":is(#status-focus-exit, footer.pane-status .status-focus-exit)").innerText();
     verifica(esci.includes("Esci dalla concentrazione"), `il bottone della banda dice «${esci}»`);
   },
 };
@@ -1064,7 +1064,7 @@ const concentrazioneEsc = {
     await pagina.waitForSelector("#app:not([data-focus-mode])");
   },
   async controlla(pagina) {
-    await pagina.waitForSelector("#status-focus-exit", { state: "hidden" });
+    await pagina.waitForSelector(":is(#status-focus-exit, footer.pane-status .status-focus-exit)", { state: "hidden" });
     const nelTesto = await pagina.evaluate(() => document.activeElement?.closest(".pane.focus .cm-content") !== null);
     verifica(nelTesto, "uscendo dalla concentrazione il fuoco non è nel testo");
   },
@@ -1087,7 +1087,7 @@ const inglese = {
     await chooseMode(pagina, "live_preview", "Writing");
     await pagina.click(".pane.focus .pane-editor .cm-content .cm-line >> nth=2");
     // A riposo la banda dice i tasti della scrittura.
-    await pagina.waitForFunction(() => document.querySelector("#status-band .status-hints")?.textContent?.includes("inserts a block"));
+    await pagina.waitForFunction(() => document.querySelector(":is(#status-band, footer.pane-status) .status-hints")?.textContent?.includes("inserts a block"));
     this.tasti = await suggerimento(pagina);
     await rigaInFondo(pagina);
     await pagina.keyboard.press("Enter");
@@ -1095,7 +1095,7 @@ const inglese = {
   },
   async controlla(pagina) {
     verifica(!/inserisce|persone|seleziona/.test(this.tasti), `la banda parla ancora italiano: «${this.tasti}»`);
-    const modo = await pagina.locator("#status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
     verifica(modo.includes("Writing"), `la modalità si chiama «${modo}»`);
     const vuota = await pagina.locator(".slash-panel").innerText();
     verifica(vuota.includes("Search all commands"), `il «/» non offre la ricerca in inglese: «${vuota}»`);
@@ -1111,7 +1111,7 @@ const ingleseTorna = {
     await riparti(pagina, giro, "");
   },
   async controlla(pagina) {
-    const modo = await pagina.locator("#status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
     verifica(modo.includes("Scrittura"), `la modalità si chiama «${modo}»`);
   },
 };

@@ -1,0 +1,14 @@
+[
+  {
+    "pezzo": "finestra.barra",
+    "proprieta": "display",
+    "motivo": "La struttura di Fub tiene #topbar in grid a tre colonne perché la shell mobile (mobile/mobile.css) usa la colonna centrale per la pillola (#titlebar-center); sul computer le due ali si allineano a sinistra e a destra come nel prototipo.",
+    "riferimento": "PLAN.md T7 («Differenze forzate», mobile/mobile.css)"
+  },
+  {
+    "pezzo": "finestra.menu",
+    "proprieta": "border-radius",
+    "motivo": "Il foglietto .context-menu è condiviso con i menu dell'editor (skin/menus.css, calc(var(--radius-menu) + var(--space-2)) = 14px) ed è già bloccato dal banco di conformità dell'editor.",
+    "riferimento": "PLAN.md T7, PLAN-ui/src/overlays.css:1"
+  }
+]

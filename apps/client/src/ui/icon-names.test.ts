@@ -51,6 +51,7 @@ const REGISTRARS = [
   "../editors/text/profiles/markdown/blocks/to-board.ts",
   "../editors/text/profiles/markdown/live-cards.ts",
   "../panels/format-bar.ts",
+  "../panels/document-head.ts",
   "../panels/mini-bar.ts",
   "../kit/color/picker.ts",
   "../export/space.ts",

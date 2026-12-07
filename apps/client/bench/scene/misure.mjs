@@ -40,15 +40,15 @@ export const PHONE = { width: 390, height: 844 };
 export const KIT_WINDOW = { width: 1280, height: 960 };
 /// La finestra in cui, con l'albero aperto e l'ispettore chiuso, il foglio è
 /// largo 700 px: la misura «700 px» del prototipo della barra dei fogli.
-export const SHEET_700 = { width: 1016, height: 800 };
+export const SHEET_700 = { width: 996, height: 800 };
 /// La finestra in cui, senza l'albero e l'ispettore, il foglio è largo
 /// 1248 px: la misura «piena» del prototipo.
-export const SHEET_FULL = { width: 1308, height: 800 };
+export const SHEET_FULL = { width: 1304, height: 800 };
 /// La stessa larghezza per gli stati della griglia sulla cartella grande, un
-/// po' più alta: a 1308×800 il riquadro della griglia finisce a mezzo pixel
+/// po' più alta: a 1304×800 il riquadro della griglia finisce a mezzo pixel
 /// sugli angoli tondi del foglio, e su questi angoli Chromium dava a ogni
 /// scatto un antialiasing diverso di un livello (la scena non stava mai ferma).
-export const SHEET_FULL_GRID = { width: 1308, height: 820 };
+export const SHEET_FULL_GRID = { width: 1304, height: 820 };
 /// La nota nella finestra minima del computer (`minWidth` e un'altezza da
 /// prototipo): la misura «700 px» del prototipo di Scrittoio 2, che sul
 /// computer non si può avere.
