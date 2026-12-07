@@ -67,6 +67,12 @@ const solo = opzione("only");
 const soloViste = opzione("viste")?.split(",").filter(Boolean);
 const soloPrototipo = opzione("prototipo");
 const ancheAttese = process.argv.includes("--attese");
+const workersArg = opzione("workers");
+const WORKERS = workersArg === undefined ? 1 : Number(workersArg);
+if (!Number.isInteger(WORKERS) || WORKERS < 1) {
+  console.error(`--workers=${workersArg}: vuole un intero >= 1`);
+  process.exit(2);
+}
 if (luce && luce !== "dark" && luce !== "light") {
   console.error(`--light vuole dark o light, non «${luce}»`);
   process.exit(2);
@@ -155,6 +161,7 @@ try {
     const mancanti = [];
     let confronti = 0;
 
+    const compiti = [];
     for (const [idVista, vista] of Object.entries(VISTE)) {
       // Una vista coi soli pezzi che attendono non apre la scena: può non
       // esserci ancora.
@@ -173,6 +180,16 @@ try {
         if (luce && stato.luce !== luce) continue;
         const pezzi = scelti.filter((p) => p.vista === idVista && (p.stati ?? vista.stati).includes(idStato));
         if (pezzi.length === 0) continue;
+        compiti.push({ idVista, vista, scena, idStato, stato, pezzi, index: compiti.length });
+      }
+    }
+
+    const risultati = new Array(compiti.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < compiti.length) {
+        const { idVista, vista, scena, idStato, stato, pezzi, index } = compiti[cursor++];
+        const esitoCompito = { errori: [], differenze: [], mancanti: [], confronti: 0, statiFatti: [] };
         const page = await openPage(stage.browser, stato.luce);
         try {
           await page.setViewportSize(stato.finestra);
@@ -198,21 +215,30 @@ try {
             // solo col puntatore sopra (le maniglie accese) sparirebbe prima.
             if (pezzo.gesto) await riposo(page);
             const esito = confrontaPezzo(pezzo, idStato, atteso, trovati);
-            differenze.push(...esito.differenze);
-            mancanti.push(...esito.mancanti);
-            confronti += proprieta.length;
-            statiFatti.add(`${pezzo.id} ${idStato}`);
+            esitoCompito.differenze.push(...esito.differenze);
+            esitoCompito.mancanti.push(...esito.mancanti);
+            esitoCompito.confronti += proprieta.length;
+            esitoCompito.statiFatti.push(`${pezzo.id} ${idStato}`);
           }
         } catch (errore) {
           // Una vista che non si apre (una `page.goto` oltre i 30 s a PC
           // carico, una scena che non si ferma) è rossa da sola: le altre si
           // leggono lo stesso, e il referto dice quale vista manca invece di
           // perdere i confronti già fatti (corsa del 2026-11-29, carico 100).
-          errori.push(`vista «${idVista}» in ${idStato}: ${String(errore?.message ?? errore).split("\n")[0]}`);
+          esitoCompito.errori.push(`vista «${idVista}» in ${idStato}: ${String(errore?.message ?? errore).split("\n")[0]}`);
         } finally {
           await page.context().close();
         }
+        risultati[index] = esitoCompito;
       }
+    };
+    await Promise.all(Array.from({ length: Math.min(WORKERS, compiti.length) }, worker));
+    for (const r of risultati) {
+      errori.push(...r.errori);
+      differenze.push(...r.differenze);
+      mancanti.push(...r.mancanti);
+      confronti += r.confronti;
+      for (const k of r.statiFatti) statiFatti.add(k);
     }
 
     // Le eccezioni che non coprono più niente sono rosse solo se la corsa
