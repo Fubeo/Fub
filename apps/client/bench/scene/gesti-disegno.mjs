@@ -807,7 +807,7 @@ export async function openDesignoVuoto(page) {
 
 export async function openDrawingStanding(page, ask) {
   await openDrawing(page);
-  const chip = ".pane.focus .pane-toolbar .pane-standing:not([hidden]) .pane-standing-chip";
+  const chip = ".pane.focus :is(.pane-head, .pane-toolbar) .pane-standing:not([hidden]) .pane-standing-chip";
   await page.waitForSelector(chip);
   await page.click(chip);
   await page.waitForSelector(".pane-standing-panel .pane-standing-title");

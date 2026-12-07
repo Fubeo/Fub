@@ -32,10 +32,13 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   moto ridotto non si muove niente, né il velo né la scatola, come ogni
   superficie e come nel prototipo. Le guardie sono
   `kit/dialog.test.ts`, `ui/dialogs.test.ts` e `ui/motion.test.ts`.
-- **Avvisi.** I toast si impilano in basso al centro, 14 px sopra la banda di
-  stato (al più tre visibili), col formato `.toast` del prototipo «Fub, la
-  cornice nuova» (fondo dell'inchiostro del tema e testo del foglio; azioni verdi
-  alte 24 px; punto rosso a sinistra per un guasto, `skin/centres.css`). Un tasto,
+- **Avvisi e campanella.** Sul computer la campanella (`#notify-button.status-notice`,
+  `skin/notices.css`) raccoglie lavori in corso (con anello `.at-ring` determinato o
+  rotella indeterminata `data-at="ind"`), puntino ambra `.at-dot` se il guardiano è
+  spento e storico `.av-menu` (`#activity-button` resta sul telefono). I toast `.toast-f`
+  stanno in alto a destra sotto la barra (`--ink-*`, al più tre visibili); quelli che
+  aspettano una scelta (`.is-card`) restano finché non si sceglie o chiude e cedono
+  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un tasto,
   un nome o una riga dentro la frase è un pezzo tipizzato (`noticeCode`, `withCode`
   in `ui/notify.ts`), reso come `code` anche nello storico, mai HTML. Portano
   azioni e «Annulla» quando l'esito dichiara `outcome.undo` (cestinare più note
@@ -50,7 +53,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   storico); per cambio da fuori e conflitto compare a galla solo se la nota non
   si vede. Un avviso di **lettura** (zoom, dimensione del testo) riusa il suo
   `slot` senza entrare nello storico né nei non letti, restando annunciato allo
-  screen reader. Un vault senza watcher lo dice in testa al centro con «Riapri il
+  screen reader. Un vault senza watcher lo dice in testa al centro (`.at-pin`) con «Riapri il
   vault», che salva il sospeso, chiude e riapre il vault nell'host.
 - **Scrittura.** La barra di formato ha tre forme (`editor.toolbar`:
   `compatta`, `completa`, `nascosta`; `chrome.formatbar.visible` spento da
@@ -90,7 +93,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   con «· N documenti» quando sono più d'uno; a riposo dice «Tutto salvato»,
   come il prototipo. Così un errore non si legge mai come «da salvare».
 - **Le scorciatoie si leggono allo stesso modo.** Menu, riga dei
-  suggerimenti, lanciatore, palette e pillola scrivono le scorciatoie dal
+  suggerimenti, lanciatore e palette scrivono le scorciatoie dal
   catalogo `ui/spoken-keys.ts` (`readBinding`/`readKeys` in `ui/key-reading.ts`
   usa «↵», la riga dei suggerimenti «Invio»/«Enter»): «Ctrl O», «Ctrl Maiusc ↑»,
   «Canc». La forma col «+» (`displayBinding`) resta a Preferenze, tooltip e
@@ -284,9 +287,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **I comandi sul posto non prendono il fuoco.** Un pulsante della cornice
   che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
   col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
-  luce nel piede del binario, lo zoom al 100% e «Adatta larghezza» / «Pagina
-  intera» nella banda di stato, e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna). Lo
+  luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
+  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
@@ -376,14 +378,14 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   accenti né maiuscole, le voci di tutti gli altri menu, ciascuna col nome del
   suo menu e la sua scorciatoia. Non ha un elenco proprio: legge quelli dei
   menu.
-- **La striscia del marchio** (`frame/brand-menu.ts`). Entra di lato dal
-  marchio come ogni menu aperto da un pulsante (140 ms) ed esce sfumando
-  (90 ms), con le stesse regole di tutte le superfici (`ui/motion.ts`); col moto
-  ridotto c'è e basta, in entrata e in uscita. Esc la chiude dovunque sia il
-  fuoco (prima la tendina aperta da una sua voce, o una finestra modale), e la
-  chiude anche un clic altrove, pure su chi ferma il suo clic, come la pillola
-  che apre lo spazio comandi. Dove aperta arriverebbe sopra la pillola, la
-  pillola si toglie finché lei resta aperta: «Cerca» è fra le sue voci.
+- **La barra in alto e il menu di Fub** (`frame/brand-menu.ts`, `ui/app-menu.ts`).
+  Sul computer la barra (`#topbar`, alta `--titlebar-h`) tiene il chip del vault
+  e le frecce della cronologia a sinistra (senza pillola centrale né menubar
+  orizzontale); il marchio `#brand-menu` sta in cima al binario (`#rail`) e al
+  clic o al tasto `Alt` apre un menu unico con le voci rapide (Nuova nota,
+  Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
+  dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
+  Sul telefono il marchio e la pillola restano quelli della cornice mobile.
 - **Menu che si chiudono da soli** (`ui/menu-dismiss.ts`). Un menu contestuale
   o a tendina si chiude alla pressione fuori di lui, ascoltata in cattura, così
   lo chiude anche un clic su chi lo ferma (la freccia di una cartella); una
@@ -391,16 +393,14 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   aperto lo richiude col suo clic. Una scorciatoia che esegue un comando
   (Ctrl+N, Ctrl+W, Ctrl+Z fuori dal foglio) chiude il menu prima di agire
   (`ui/keyboard.ts`); un accordo che nessuno prende lo lascia aperto.
-- **I centri della barra.** Attività e Notifiche scendono sotto il loro
-  bottone col bordo destro allineato al suo (`--dock-right`, misurato da
+- **La campanella della barra.** Sul computer la campanella (`.status-notice`)
+  apre un pannello unico con i lavori in corso in cima, poi gli avvisi e la riga
+  dell'osservatore del vault quando non è attivo (`--dock-right`, misurato da
   `ui/notify.ts` e riletto quando la finestra cambia larghezza); dove la
-  finestra non basta si fermano al margine. Ne sta aperto uno alla volta:
-  aprirne uno chiude l'altro, e il fuoco torna al bottone dell'altro solo se
-  stava dentro di lui.
-- **Un nome per il campo centrale.** La pillola, il suo suggerimento e lo
-  spazio comandi che apre si chiamano «Cerca o esegui un comando»; il suo modo
-  dei comandi si chiama «Esegui un comando», nel comando, nel menu Modifica e
-  nel segnaposto.
+  finestra non basta si ferma al margine.
+- **Un nome per il lanciatore.** Il comando che apre lo spazio comandi si chiama
+  «Cerca o esegui un comando»; il suo modo dei comandi si chiama «Esegui un
+  comando», nel comando, nel menu Modifica e nel segnaposto.
 - **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
   `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o
@@ -444,3 +444,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   salvato, che rimuove la bozza); cestino, spostamento o comando chiesti in Fub
   mostrano solo l'avviso del gesto (con «Annulla» se offerto, o toast «Ricrea»
   senza «da fuori»); una rinomina o spostamento aggiorna la linguetta senza avviso.
+- **Preferenze della cornice.** `applyChromePrefs` (`state/chrome-prefs.ts`, da
+  `desktop-shell.ts`) imposta `data-tabs` (`chrome.tabs`) e `data-keys`
+  (`chrome.keys`) su `:root`, `data-status-off` su `#app`, espone `paneMax()`
+  (`chrome.panes.max`, `2–8`, di serie `4`) ed emette `fub:chrome-prefs` al
+  cambio; valori invalidi tornano al predefinito senza riscrivere il file.
+- **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
+- **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso.
+- **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Altre viste») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.

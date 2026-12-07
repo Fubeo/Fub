@@ -138,6 +138,48 @@ function holdLightness(start: Oklch, backgrounds: readonly string[], target: num
   return l;
 }
 
+/**
+ * I 26 ruoli facoltativi della cornice (`piano/cornice-finestra`, T1), dal
+ * prototipo `tokens.css` / `dark.css`. Un tema di terzi può non dichiararli:
+ * chi li legge scrive sempre la sua riserva (`var(--page, var(--bg))`, …).
+ *
+ * Non portati dal prototipo (6):
+ * - `--guide`, `--sheet-ring`, `--raise-ring`: l'app disegna gli anelli dentro le ombre;
+ * - `--shadow-tongue`: è dei disegni del piano Scrivania;
+ * - `--graph-node`: è del piano del grafo (già ruolo obbligatorio della serie);
+ * - `--svr-shadow`: è del piano del disegno.
+ * (`--head-bg`, `--pill` e `--pill-on` non sono token: restano `color-mix` nella pelle.)
+ */
+export const CORNICE_ROLES = [
+  "page",
+  "chip",
+  "sel",
+  "block",
+  "slip",
+  "ins",
+  "del",
+  "ins-wash",
+  "del-wash",
+  "chg-wash",
+  "ink-bg",
+  "ink-fg",
+  "ink-accent",
+  "ink-muted",
+  "ink-warning",
+  "ink-danger",
+  "g1",
+  "g2",
+  "g3",
+  "g4",
+  "g5",
+  "g6",
+  "g7",
+  "g8",
+  "check-a",
+  "check-b",
+] as const;
+export type CorniceRole = (typeof CORNICE_ROLES)[number];
+
 /** I colori del logo che seguono il tema: la cartella e i suoi fogli (D26). */
 export const LOGO_ROLES = [
   "logo-cartella",
@@ -244,14 +286,13 @@ function popShadow(light: Light): string {
     : "0 0 0 1px rgb(255 255 255 / 7%), 0 18px 48px -8px rgb(0 0 0 / 70%)";
 }
 
-/// L'ombra del foglio appoggiato sulla scrivania (`--shadow-sheet`, e
-/// `--shadow-sheet-focus` per quello col fuoco, un passo più fondo): un
-/// contatto stretto, una penombra corta e una lunga. I due strati larghi hanno
-/// lo spread negativo, così l'ombra scende sotto il foglio e si vede ai fianchi
-/// senza salire sopra la linguetta. Di giorno l'inchiostro di `shadow()`, di
-/// notte il nero, più fondo perché la scrivania è già quasi nera; col
-/// contrasto alto gli stessi valori. Niente filo di luce: sotto il 10 % non si
-/// vede, sopra è un bordo che si interrompe alla linguetta.
+/// L'ombra del foglio appoggiato sulla scrivania (`--shadow-sheet`, dal
+/// prototipo `tokens.css` / `dark.css`, e `--shadow-sheet-focus` per quello
+/// col fuoco, invariata): a riposo un anello netto di 1 px, poi di giorno
+/// contatto e due penombre in inchiostro verde scuro (`20 44 30`), di notte
+/// un anello bianco al 4 % e un'ombra fonda nera. Gli strati larghi hanno lo
+/// spread negativo, così l'ombra scende sotto il foglio senza salire sopra la
+/// linguetta. Col contrasto alto gli stessi valori.
 ///
 /// **Senza sfocatura.** Ogni strato sfumato è scritto come una pila di ombre
 /// nette (`sharpLayers`): la stessa sfumatura, a gradini di tre pixel al più.
@@ -261,12 +302,18 @@ function popShadow(light: Light): string {
 /// sposta, che lo strato suo della carta non risparmia; le ombre nette non
 /// costano niente.
 function sheetShadow(light: Light, focus: boolean): string {
-  const ink = light === "light" ? "24 28 44" : "0 0 0";
-  const [contact, short, long] = focus ? (light === "light" ? [9, 10, 18] : [45, 50, 66]) : light === "light" ? [8, 8, 14] : [40, 45, 60];
-  const layers: readonly SoftLayer[] = focus
-    ? [[1, 3, 0, contact], [3, 10, -1, short], [10, 20, -6, long]]
-    : [[1, 2, 0, contact], [2, 8, -1, short], [8, 16, -6, long]];
-  return layers.flatMap((layer) => sharpLayers(layer, ink)).join(", ");
+  if (focus) {
+    const ink = light === "light" ? "24 28 44" : "0 0 0";
+    const [contact, short, long] = light === "light" ? [9, 10, 18] : [45, 50, 66];
+    const layers: readonly SoftLayer[] = [[1, 3, 0, contact], [3, 10, -1, short], [10, 20, -6, long]];
+    return layers.flatMap((layer) => sharpLayers(layer, ink)).join(", ");
+  }
+  const ring = light === "light" ? "0 0 0 1px rgb(20 44 30 / 4.5%)" : "0 0 0 1px rgb(255 255 255 / 4%)";
+  const ink = light === "light" ? "20 44 30" : "0 0 0";
+  const layers: readonly SoftLayer[] = light === "light"
+    ? [[1, 2, 0, 5], [8, 22, -10, 14], [24, 48, -26, 20]]
+    : [[10, 30, -12, 60]];
+  return [ring, ...layers.flatMap((layer) => sharpLayers(layer, ink))].join(", ");
 }
 
 /// Uno strato d'ombra sfumato: scostamento verticale, sfocatura, spread (px)
@@ -665,13 +712,44 @@ export function palette(
     // Il logo: la cartella nella tinta, sui fondi dove sta il marchio (la
     // barra) e le Informazioni (il rialzo). Facoltativi anche questi.
     ...logoColors(light, level, hue, [bg, raise]),
+
+    // La cornice (`CORNICE_ROLES`, piano `cornice-finestra` T1): 26 ruoli
+    // facoltativi dal prototipo. Un tema di terzi può non dichiararli; chi li
+    // legge porta la sua riserva. Col contrasto alto i valori fissi restano gli
+    // stessi, come le ombre e i segni di oggi.
+    page: day ? sheet2 : "#050b07",
+    chip: day ? raise : bgActive,
+    sel: veil(accent, day ? 10 : 15),
+    block: veil(accent, day ? 4.5 : 6),
+    slip: composed(accent, day ? 4.5 : 6, bg),
+    ins: docLink,
+    del: docDanger,
+    "ins-wash": veil(docLink, day ? 10 : 14),
+    "del-wash": veil(docDanger, day ? 8 : 12),
+    "chg-wash": veil(warning, day ? 10 : 14),
+    "ink-bg": day ? "#1b2620" : "#e9efeb",
+    "ink-fg": day ? "#eef3f0" : "#142019",
+    "ink-accent": day ? "#8fe0b5" : "#006e46",
+    "ink-muted": day ? "#afb6b2" : "#545e58",
+    "ink-warning": day ? "#f0b357" : "#7d4d00",
+    "ink-danger": day ? "#ff8f86" : "#b0111a",
+    g1: contentColors["doc-color-green"]!,
+    g2: contentColors["doc-color-blue"]!,
+    g3: contentColors["doc-color-orange"]!,
+    g4: contentColors["doc-color-purple"]!,
+    g5: contentColors["doc-color-pink"]!,
+    g6: contentColors["doc-color-brown"]!,
+    g7: day ? "#5d6b00" : "#c2cb72",
+    g8: day ? "#1f6f73" : "#7fcdd1",
+    "check-a": day ? "#e6ebe7" : "#2a332d",
+    "check-b": day ? "#ffffff" : "#1b221e",
   };
 }
 
 /// Il velo come lo vede chi guarda: per i presidi che misurano una coppia il
 /// cui fondo è un velo.
 export function composedOn(veilValue: string, background: string): string {
-  const match = veilValue.match(/^rgb\((\d+) (\d+) (\d+) \/ (\d+)%\)$/);
+  const match = veilValue.match(/^rgb\((\d+) (\d+) (\d+) \/ (\d+(?:\.\d+)?)%\)$/);
   if (!match) return veilValue;
   const hex = `#${[match[1], match[2], match[3]].map((value) => Number(value).toString(16).padStart(2, "0")).join("")}`;
   return composed(hex, Number(match[4]), background);
@@ -770,13 +848,18 @@ export const COLOR_TOKENS: readonly string[] = Object.keys(palette("light", "nor
 /**
  * I ruoli che la serie dichiara e che un tema può non dichiarare: i segni
  * sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un
- * file (`--paper-*`), i colori del logo (`--logo-*`), la scrivania del disegno (`--draw-desk`), il vassoio della barra in una fila (`--bar-tray`), l'ombra del foglio (`--shadow-sheet`, `--shadow-sheet-focus`), il rialzo più basso (`--shadow-raise`) e ciò che si apre sopra tutto (`--shadow-pop`). Facoltativi perché un ruolo obbligatorio nuovo farebbe
- * rifiutare ogni tema `theme-2` di oggi; chi non li dichiara ha il ripiego di
- * `structure.css`, e le loro coppie si contano solo quando ci sono
- * (`THEME_2_OPTIONAL_PAIRS`).
+ * file (`--paper-*`), i colori del logo (`--logo-*`), i 26 ruoli della cornice
+ * (`CORNICE_ROLES`), la scrivania del disegno (`--draw-desk`), il vassoio
+ * della barra in una fila (`--bar-tray`), l'ombra del foglio (`--shadow-sheet`,
+ * `--shadow-sheet-focus`), il rialzo più basso (`--shadow-raise`) e ciò che si
+ * apre sopra tutto (`--shadow-pop`). Facoltativi perché un ruolo obbligatorio
+ * nuovo farebbe rifiutare ogni tema `theme-2` di oggi; chi non li dichiara ha
+ * il ripiego di `structure.css` o la riserva nella regola, e le loro coppie si
+ * contano solo quando ci sono (`THEME_2_OPTIONAL_PAIRS`).
  */
 export const OPTIONAL_ROLES: readonly string[] = COLOR_TOKENS.filter(
   (name) => name.startsWith("paper-") || name.startsWith("logo-") || name.startsWith("doc-author-") || name.startsWith("doc-color-") || name.startsWith("doc-tint-") ||
+    (CORNICE_ROLES as readonly string[]).includes(name) ||
     ["doc-ins", "doc-del", "doc-proof-spell", "doc-proof-gram", "doc-find", "doc-find-now", "doc-comment", "draw-desk", "bar-tray", "shadow-sheet", "shadow-sheet-focus", "shadow-raise", "shadow-pop",
       "doc-syntax-near", "doc-ghost", "doc-wavy", "doc-block-hover", "doc-block-selected", "doc-drop-line"].includes(name),
 );

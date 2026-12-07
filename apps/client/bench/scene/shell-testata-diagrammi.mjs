@@ -30,14 +30,14 @@ export const S_TESTATA = [
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await openLive(page, [], "top");
-      await page.waitForSelector('#status-hints[data-context="text"]');
+      await page.waitForSelector(':is(#status-hints, footer.pane-status .status-hints)[data-context="text"]');
       if (context === "selection") {
         for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
       } else {
         await page.keyboard.press("Escape");
         await page.waitForSelector(".pane.focus .cm-fub-block-selected");
       }
-      await page.waitForSelector(`#status-hints[data-context="${context}"] .status-hints-item`);
+      await page.waitForSelector(`:is(#status-hints, footer.pane-status .status-hints)[data-context="${context}"] .status-hints-item`);
     },
   })),
   // La testata in Scrittura e in Lettura (T6, E3, riga «La testata» del

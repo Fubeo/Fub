@@ -41,21 +41,24 @@
   --z-drag: 95;
 
   /* La cornice al passo 0 di `chrome.compactness`. */
-  --titlebar-h: 40px;
-  --chrome-btn: 28px;
-  --win-ctrl-w: 46px;
-  --rail-w: 44px;
+  --titlebar-h: 30px;
+  --chrome-btn: 24px;
+  --win-ctrl-w: 24px;
+  --rail-w: 40px;
   --rail-icon: 18px;
-  --rail-target: 32px;
+  --rail-target: 28px;
   --drawer-icon: 16px;
-  --tree-indent: 16px;
+  --tree-indent: 14px;
   --drawer-pad: 12px;
-  --drawer-head-h: 36px;
-  --sidebar-w: 264px;
+  --drawer-head-h: 44px;
+  --sidebar-w: 248px;
   --sidebar-min: 208px;
-  --inspector-w: 264px;
+  --inspector-w: 284px;
   --inspector-min: 248px;
   --status-h: 32px;
+  /* Le misure di riferimento del telefono (D8: restano ferme). */
+  --mobile-top-ref: 40px;
+  --mobile-rail-ref: 44px;
 
   /* I fogli: fermi a ogni passo. */
   --sheet-gap: 8px;
@@ -68,7 +71,7 @@
      l'elenco in fondo le nomina tutte. */
   --tab-min: 132px;
   --tab-max: 220px;
-  --sheet-head-h: 40px;
+  --sheet-head-h: 30px;
   --format-bar-h: 36px;
   --tab-fillet: 8px;
   --tab-air: 4px;
@@ -416,15 +419,18 @@ body {
 }
 
 #titlebar-left {
+  grid-column: 1;
   justify-self: start;
   overflow: hidden;
 }
 
 #titlebar-right {
+  grid-column: 3;
   justify-self: end;
 }
 
 #titlebar-center {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -570,6 +576,46 @@ body {
   display: none;
 }
 
+/* La campanella: `transform-box` dell'anello indeterminato (`attivita.css` 11). */
+.status-notice[data-at="ind"] .at-bar {
+  transform-box: fill-box;
+}
+
+.av-menu .at-job progress {
+  appearance: none;
+}
+.av-menu .at-job progress::-webkit-progress-bar {
+  background: var(--chip, #ecefec);
+  border-radius: 2px;
+}
+.av-menu .at-job progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 2px;
+  transition: inline-size 400ms linear;
+}
+.av-menu .at-job progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 2px;
+}
+.av-menu .at-job progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+/* Lo scambiatore dei file aperti (T16, switcher.css 4, 54): container `sw`
+   senza `backdrop-filter`; sotto 640 px sparisce l'anteprima a destra. */
+.sw-veil {
+  container: sw / inline-size;
+}
+@container sw (max-width: 640px) {
+  .sw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sw-prev,
+  .sw-note {
+    display: none;
+  }
+}
+
 /* ── structure/rail.css ─────────────────────────────────────────────────── */
 
 /* Il corpo: il binario, i cassetti, l'ispettore, il divisore. */
@@ -602,14 +648,19 @@ body {
 }
 
 #views-ribbon {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  overflow: hidden auto;
+  overflow: hidden;
   scrollbar-width: none;
+}
+
+#views-ribbon > [data-rail-overflow] {
+  display: none;
 }
 
 /* `panels/rail.ts` porta le icone fuori da `#rail-shell`, in coda alla barra:
@@ -630,6 +681,11 @@ body {
   width: var(--rail-target);
   height: var(--rail-target);
   flex: none;
+}
+
+.rail #rail-foot .rail-btn {
+  width: var(--chrome-btn, 24px);
+  height: var(--chrome-btn, 24px);
 }
 
 .rail .rail-btn svg {
@@ -832,8 +888,65 @@ body {
   --reach-b: 20px;
 }
 
-#app[data-status-off] #panes {
+/* Sul computer la riga di stato (`footer.pane-status`) sta già dentro `#panes`,
+   che tocca il bordo inferiore della finestra: niente fascia in basso, o
+   `#app` diventerebbe scorrevole di 20 px da programma. */
+#app[data-status-off] #panes,
+#app #panes:has(> footer.pane-status) {
   --reach-b: 0px;
+}
+
+/* Con la riga di stato del riquadro (T11), #panes impila i fogli e la riga
+   sotto di essi; quando la riga è spenta o galleggiante il foglio tiene gli
+   8 px in fondo come i fianchi (`tabs.css` 53–54). */
+#panes:has(> footer.pane-status) {
+  flex-direction: column;
+  padding-bottom: var(--reach-b);
+}
+
+#panes:has(> footer.pane-status:is([data-fit="none"], [data-fit="float"])),
+#app[data-status-off] #panes:has(> footer.pane-status) {
+  padding-bottom: calc(var(--sheet-gap) + var(--reach-b));
+}
+
+#panes > footer.pane-status {
+  flex: 0 0 var(--line, var(--titlebar-h));
+  min-width: 0;
+  pointer-events: auto;
+  container: stato / inline-size;
+}
+
+#panes > footer.pane-status[data-fit="none"],
+#app[data-status-off] footer.pane-status,
+#app[data-welcome] footer.pane-status,
+#app[data-export] footer.pane-status {
+  display: none;
+}
+
+@container stato (max-width: 620px) {
+  .status-hints {
+    display: none;
+  }
+}
+
+@container stato (max-width: 520px) {
+  .crumbs button:not(.cur),
+  .crumbs i,
+  .status-words {
+    display: none;
+  }
+  .status-save {
+    min-width: 0;
+  }
+  .status-save span {
+    display: none;
+  }
+}
+
+/* Senza le due righe in fondo, le colonne finiscono dove finisce il foglio (tabs.css 53–54). */
+#sidebar,
+#right-pane {
+  padding-bottom: 8px;
 }
 
 #panes > * {
@@ -841,6 +954,10 @@ body {
   min-width: 0;
   min-height: 0;
   pointer-events: auto;
+}
+
+#panes > .dz-prev {
+  pointer-events: none;
 }
 
 #panes:has(> .onboarding:not([hidden])) > .pane,
@@ -930,9 +1047,17 @@ body {
 }
 
 /* Senza linguette non c'è carta da raccordare: il segnaposto prende tutto il
-   riquadro. */
-.pane:has(> .pane-tabs[hidden])::before {
+   riquadro (tranne sul computer dove `.pane-head` sta sopra la carta). */
+.pane:not(:has(> .pane-head)):has(> .pane-tabs[hidden])::before {
   inset: 0;
+}
+
+.pane:has(> .pane-head)::before {
+  inset: var(--titlebar-h) 0 0 0;
+}
+
+.pane > .pane-tabs:has(~ .pane-head) {
+  display: none;
 }
 
 /* La sagoma di un foglio chiuso (`stage-motion.ts`): ferma sul rettangolo
@@ -1209,6 +1334,61 @@ body {
 .pane-toolbar > .media-recorder {
   flex: 0 1 auto;
   order: 3;
+}
+
+/* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
+   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+.pane-head {
+  touch-action: none;
+}
+
+.pane-head > .ph-l > .pane-standing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.pane-head > .ph-l > .pane-standing[hidden] {
+  display: none;
+}
+
+@container pane (max-width: 430px) {
+  .ph-dir {
+    display: none;
+  }
+  .ph-dir:not(:empty) + .ph-name::before {
+    content: none;
+  }
+}
+
+@container pane (max-width: 350px) {
+  .pane-head [data-act="split"] {
+    display: none;
+  }
+}
+
+/* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
+.ph-tabs[data-more-l] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px);
+  mask-image: linear-gradient(90deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-r] {
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 22px);
+  mask-image: linear-gradient(270deg, transparent, #000 22px);
+}
+.ph-tabs[data-more-l][data-more-r] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+
+@container pane (max-width: 540px) {
+  .pane-head[data-pills] .ph-dir,
+  .pane-head[data-pills] .ph-name {
+    display: none;
+  }
+  .pane-head[data-pills] .ph-doc {
+    padding-right: 5px;
+  }
 }
 
 .pane-status-slot {
@@ -1531,6 +1711,22 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 #app[data-welcome] #views-ribbon {
   visibility: hidden;
+}
+
+/* La scheda del workspace coi colori forzati (T17, PLAN-ui/src/ws.css 42–46). */
+@media (forced-colors: active) {
+  .wsv-p {
+    border-color: Canvas;
+    forced-color-adjust: none;
+    background: Canvas padding-box;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .wsv-p[data-on] {
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+  .wsv-l {
+    background: GrayText;
+  }
 }
 
 /* Il binario resta a sinistra: lo stesso spazio a destra tiene il benvenuto

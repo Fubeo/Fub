@@ -39,6 +39,14 @@ import { allCommands, listedCommands, NOTE_FROM_TEMPLATE, paletteCommands, type 
 import { filterCommands, orderCommands, paletteHistoryForTest, viewEntries } from "../../../ui/palette";
 import { filterByText, linePlace, lineTarget, type Mode } from "./model";
 import { homonymPlaces, rankedNames } from "./names";
+import {
+  loadSettings,
+  searchSettings,
+  settingRow,
+  settingsForAll,
+  type SettingRow,
+} from "./settings-mode";
+import { workspaceRows, type WorkspaceRow } from "./workspaces-mode";
 
 /// Il comando del kernel che crea una nota da un modello: lo stesso id che
 /// decide se il menu «Nuovo» offre «Nota da un modello…». Il lanciatore non
@@ -81,7 +89,9 @@ export type Row =
   | { kind: "create-person"; key: string; name: string }
   | { kind: "block"; key: string; entry: CommandEntry }
   | { kind: "help"; key: string; entry: CommandEntry }
-  | { kind: "action"; key: string; action: ActionId; doc: string; title: string; keys: string | null };
+  | { kind: "action"; key: string; action: ActionId; doc: string; title: string; keys: string | null }
+  | SettingRow
+  | WorkspaceRow;
 
 export interface Listing {
   rows: Row[];
@@ -312,9 +322,12 @@ async function everything(text: string): Promise<Listing> {
     if (!(error instanceof SearchSyntaxError)) throw error;
     syntax = error.message;
   }
-  // I titoli sono un gruppo in più: se l'indice non li dà, le note restano
-  // dove sono, e chi cerca una nota non perde il suo risultato per un titolo.
-  const headings = doc ? await headingRows(doc, written).catch(() => []) : [];
+  // I titoli e le impostazioni sono gruppi in più: se una porta non risponde,
+  // le note restano dove sono.
+  const [headings, matchedSettings] = await Promise.all([
+    doc ? headingRows(doc, written).catch(() => []) : Promise.resolve([]),
+    settingsForAll(written).catch(() => []),
+  ]);
 
   const assemble = (found: readonly string[]): Row[] => {
     const names = rankedNames([...docs, ...byFile], found, written);
@@ -330,6 +343,10 @@ async function everything(text: string): Promise<Listing> {
     if (headings.length > 0) {
       rows.push(group("headings", t("launcher.group.headings")));
       rows.push(...headings);
+    }
+    if (matchedSettings.length > 0) {
+      rows.push(group("settings", t("finestra.launcher.group.settings")));
+      rows.push(...matchedSettings);
     }
     return rows;
   };
@@ -375,6 +392,15 @@ function commands(text: string): Listing {
   const kept = filterCommands(entries, text);
   if (kept.length === 0) return nothing(t("launcher.note.commands.none", { query: text.trim() }));
   return listed(kept.map((entry) => ({ kind: "command", key: `c:${entry.id}`, entry })));
+}
+
+async function settingsMode(text: string): Promise<Listing> {
+  const all = await loadSettings();
+  if (all.length === 0) return nothing(t("finestra.launcher.settings.empty"));
+  const written = text.trim();
+  const kept = searchSettings(all, written);
+  if (kept.length === 0) return nothing(t("finestra.launcher.settings.none", { query: written }));
+  return capped([group("settings", t("finestra.launcher.group.settings")), ...kept.map(settingRow)]);
 }
 
 async function tags(text: string): Promise<Listing> {
@@ -468,6 +494,12 @@ export function listing(mode: Mode, text: string): Listing | Promise<Listing> {
       return everything(text);
     case "commands":
       return commands(text);
+    case "settings":
+      return settingsMode(text);
+    case "workspaces": {
+      const rows = workspaceRows(text);
+      return listed([group("workspaces", t("finestra.launcher.group.workspaces")), ...rows]);
+    }
     case "tags":
       return tags(text);
     case "people":
@@ -484,5 +516,5 @@ export function listing(mode: Mode, text: string): Listing | Promise<Listing> {
 /// I modi che rispondono senza aspettare nessuno: non trattengono le battute
 /// e non hanno un'attesa da dire.
 export function answersAtOnce(mode: Mode): boolean {
-  return mode === "commands" || mode === "blocks" || mode === "help" || mode === "line";
+  return mode === "commands" || mode === "workspaces" || mode === "blocks" || mode === "help" || mode === "line";
 }

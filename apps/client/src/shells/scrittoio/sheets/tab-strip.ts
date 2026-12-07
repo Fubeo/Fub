@@ -71,7 +71,7 @@ function identityOf(key: string | undefined): string {
 }
 
 function stripOf(node: EventTarget | null): HTMLElement | null {
-  return node instanceof Element ? node.closest<HTMLElement>(".pane-tabs") : null;
+  return node instanceof Element ? node.closest<HTMLElement>(".pane-tabs, .ph-tabs") : null;
 }
 
 function paneOf(strip: HTMLElement): HTMLElement | null {
@@ -87,7 +87,7 @@ export function mountTabStrips(lifetime: Lifetime): void {
   const watched = new WeakSet<HTMLElement>();
   const plus = new WeakMap<HTMLElement, HTMLButtonElement>();
 
-  const strips = (): HTMLElement[] => [...panes.querySelectorAll<HTMLElement>(".pane-tabs")];
+  const strips = (): HTMLElement[] => [...panes.querySelectorAll<HTMLElement>(".pane-tabs, .ph-tabs")];
 
   // --- Il «+» -------------------------------------------------------------
 
@@ -108,6 +108,7 @@ export function mountTabStrips(lifetime: Lifetime): void {
   /// Il «+» della striscia: uno per striscia, sempre lo stesso nodo, rimesso
   /// prima dell'elenco ogni volta che la vista rifà i figli.
   const ensurePlus = (strip: HTMLElement): void => {
+    if (strip.classList.contains("ph-tabs")) return;
     let button = plus.get(strip);
     if (!button) {
       button = document.createElement("button");
@@ -226,6 +227,7 @@ export function mountTabStrips(lifetime: Lifetime): void {
     const pane = paneOf(strip);
     const panel = pane ? [...pane.children].find((child) => child.getAttribute("role") === "tabpanel") : null;
     if (!(panel instanceof HTMLElement) || panel.hidden) return;
+    if (pane?.querySelector(":scope > .pane-head")) return;
     animate(panel, {
       from: { x: direction * CONTENT_SHIFT, opacity: 0 },
       duration: DURATION.short,

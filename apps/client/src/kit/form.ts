@@ -121,6 +121,30 @@ export interface FormChoiceHandle {
   value(): string;
 }
 
+/// Le frecce di un gruppo `radiogroup` di pulsanti: destra/giù avanzano,
+/// sinistra/su tornano indietro, Home/End vanno agli estremi, con il fuoco che
+/// segue la scelta. Condivisa fra `formChoice` e `createSegm`.
+export function radioKeys(
+  buttons: readonly HTMLButtonElement[],
+  choose: (index: number) => void,
+  lifetime?: Lifetime,
+): void {
+  if (buttons.length === 0) return;
+  buttons.forEach((button, index) => {
+    listen(button, lifetime, "keydown", (event) => {
+      let next: number | null = null;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % buttons.length;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + buttons.length) % buttons.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = buttons.length - 1;
+      if (next === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      choose(next);
+    });
+  });
+}
+
 /// Una scelta a segmenti: un gruppo `radiogroup` di pulsanti, uno acceso. Le
 /// frecce passano alla scelta accanto, e il fuoco va con loro, come in un
 /// gruppo di radio.
@@ -165,13 +189,8 @@ export function formChoice(options: FormChoiceOptions): FormChoiceHandle {
   };
   buttons.forEach((button, index) => {
     listen(button, options.lifetime, "click", () => choose(index));
-    listen(button, options.lifetime, "keydown", (event) => {
-      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-      if (step === 0) return;
-      event.preventDefault();
-      choose((index + step + buttons.length) % buttons.length);
-    });
   });
+  radioKeys(buttons, choose, options.lifetime);
   paint();
 
   const element = formRow(name, group);

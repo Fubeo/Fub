@@ -213,6 +213,8 @@ export interface NotifyOptions {
   /// sei passi di zoom sono un valore, non sei notizie. Il lettore di schermo
   /// lo annuncia lo stesso, a ogni passo.
   readonly slot?: string;
+  /// L'avviso aspetta una scelta: resta finché non si sceglie o si chiude.
+  readonly persist?: boolean;
 }
 
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
@@ -231,7 +233,7 @@ export function notify(
     said = history[0]!;
   }
   announce(said);
-  const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot);
+  const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot, options.persist);
   redraw();
   if (!toast) return { withdraw: () => {}, rewrite: () => {} };
   holders.set(toast, (holders.get(toast) ?? 0) + 1);
@@ -499,7 +501,7 @@ export const TOAST_STACK_LIMIT = 3;
 /// Un avviso con un **posto** (`slot`, vedi [`NotifyOptions`]) riscrive il
 /// toast che tiene già quel posto, dov'è nella pila: testo, tono e gesti
 /// nuovi, tempo che riparte, nessuna entrata in scena.
-function show(notice: Notice, actions: readonly NoticeAction[], slot?: string): HTMLElement | null {
+function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, persist?: boolean): HTMLElement | null {
   if (open || !hasDom()) return null;
   const stack = toastStack();
   if (slot !== undefined) {
@@ -531,7 +533,9 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string): 
     return newest;
   }
   const toast = document.createElement("div");
-  toast.className = "toast";
+  const waiting = Boolean(persist) || actions.length > 0;
+  toast.className = waiting ? "toast toast-f is-card" : "toast toast-f";
+  if (waiting) toast.dataset.persist = "1";
   if (slot !== undefined) toast.dataset["slot"] = slot;
   // Gli annunci passano dalla regione viva persistente (`announce`): una
   // regione inserita nel DOM insieme al suo testo molti lettori non la
@@ -561,12 +565,19 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string): 
   toast.append(close);
   stack.appendChild(toast);
   enterSurface(toast);
-  // Oltre il limite esce il più vecchio, senza gesto: ciò che diceva sta nello
-  // storico, e il conto lo ricorda.
-  const toasts = stack.querySelectorAll<HTMLElement>(".toast");
-  for (let i = 0; i < toasts.length - TOAST_STACK_LIMIT; i += 1) {
-    dismissToast(toasts[i]!);
-    evicted += 1;
+  // Oltre il limite esce prima il più vecchio che non aspetta una scelta;
+  // ciò che diceva resta nello storico, e il conto lo ricorda.
+  const toasts = [...stack.querySelectorAll<HTMLElement>(".toast")];
+  let excess = toasts.length - TOAST_STACK_LIMIT;
+  if (excess > 0) {
+    const order = [
+      ...toasts.filter((item) => item !== toast && item.dataset.persist !== "1"),
+      ...toasts.filter((item) => item !== toast && item.dataset.persist === "1"),
+    ];
+    for (let i = 0; i < excess && i < order.length; i += 1) {
+      dismissToast(order[i]!);
+      evicted += 1;
+    }
   }
   armToast(toast, notice);
   drawMore(stack);
@@ -599,7 +610,7 @@ function toastStack(): HTMLElement {
   if (existing) return existing;
   const stack = document.createElement("div");
   stack.id = "toasts";
-  stack.className = "toast-stack";
+  stack.className = "toast-stack toasts";
   document.body.appendChild(stack);
   return stack;
 }
@@ -627,7 +638,7 @@ function drawMore(stack: HTMLElement): void {
 /// suo tempo.
 function armToast(toast: HTMLElement, notice: Notice): void {
   disarm(toast);
-  if (notice.tone === "guasto") return;
+  if (notice.tone === "guasto" || toast.dataset.persist === "1") return;
   const arm = () => {
     disarm(toast);
     toastTimers.set(toast, window.setTimeout(() => dismissToast(toast), TOAST_DURATION_MS));
@@ -662,6 +673,7 @@ function dismissToast(toast: HTMLElement): void {
   const others = stack ? [...stack.querySelectorAll<HTMLElement>(".toast")].filter((other) => other !== toast) : [];
   // L'immagine sta nel `body`, fuori dalla pila: resta sopra i fogli come la
   // pila da cui viene.
+  toast.dataset.leaving = "";
   toast.style.zIndex = "var(--z-toast)";
   exitGhost(toast, { duration: DURATION.swap, easing: "ease-in" });
   flip(others, () => {
@@ -687,6 +699,7 @@ function announce(notice: Notice): void {
     document.body.appendChild(live);
   }
   const region = live;
+  region.setAttribute("aria-live", notice.tone === "guasto" ? "assertive" : "polite");
   // Svuotare e riscrivere al giro dopo: lo stesso testo due volte di fila è
   // un secondo avviso, e va annunciato di nuovo.
   region.textContent = "";
@@ -694,6 +707,74 @@ function announce(notice: Notice): void {
     region.textContent = notice.tone === "guasto" ? `${t("notices.problem")}: ${lineOf(notice)}` : lineOf(notice);
   }, 30);
 }
+
+export interface BellRingState {
+  readonly mode: "none" | "det" | "ind";
+  readonly fraction?: number;
+}
+
+let bellRing: BellRingState = { mode: "none" };
+let bellJobsRenderer: ((list: HTMLElement) => boolean) | null = null;
+
+/// Aggiorna l'anello intorno alla campanella (`PLAN-ui/src/attivita.js` 109–119).
+export function syncBellRing(next: BellRingState): void {
+  bellRing = next;
+  if (!hasDom()) return;
+  const button = document.getElementById("notify-button");
+  if (button) applyBellRing(button);
+  if (open) redraw();
+}
+
+/// Registra chi disegna i lavori in corso in cima al pannello della campanella.
+export function registerBellJobs(renderer: (list: HTMLElement) => boolean): () => void {
+  bellJobsRenderer = renderer;
+  if (open) redraw();
+  return () => {
+    if (bellJobsRenderer === renderer) bellJobsRenderer = null;
+  };
+}
+
+function applyBellRing(button: HTMLElement): void {
+  let ring = button.querySelector<SVGSVGElement>(":scope > .at-ring");
+  if (bellRing.mode === "none") {
+    ring?.remove();
+    button.removeAttribute("data-at");
+    button.removeAttribute("aria-busy");
+    return;
+  }
+  if (!ring) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    ring = document.createElementNS(svgNS, "svg");
+    ring.setAttribute("class", "at-ring");
+    ring.setAttribute("viewBox", "0 0 24 24");
+    ring.setAttribute("aria-hidden", "true");
+    const trk = document.createElementNS(svgNS, "circle");
+    trk.setAttribute("class", "at-trk");
+    trk.setAttribute("cx", "12");
+    trk.setAttribute("cy", "12");
+    trk.setAttribute("r", "10.75");
+    const bar = document.createElementNS(svgNS, "circle");
+    bar.setAttribute("class", "at-bar");
+    bar.setAttribute("cx", "12");
+    bar.setAttribute("cy", "12");
+    bar.setAttribute("r", "10.75");
+    bar.setAttribute("pathLength", "100");
+    ring.append(trk, bar);
+    button.prepend(ring);
+  }
+  button.dataset.at = bellRing.mode;
+  if (bellRing.mode === "ind") button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
+  const bar = ring.querySelector<SVGCircleElement>(".at-bar");
+  if (!bar) return;
+  if (bellRing.mode === "det") {
+    const pct = Math.max(3, Math.min(100, (bellRing.fraction ?? 0) * 100));
+    bar.style.setProperty("stroke-dasharray", `${pct.toFixed(1)} 100`);
+  } else {
+    bar.style.removeProperty("stroke-dasharray");
+  }
+}
+
 function redraw(): void {
   if (!hasDom()) return;
   const button = document.getElementById("notify-button");
@@ -709,23 +790,51 @@ function redraw(): void {
         : t("notices.title");
     drawCountButton(button, "bell", label, unreadCount);
     setTooltip(button, label);
+    button.dataset.n = String(unreadCount);
     button.classList.toggle("ha-novita", unreadCount > 0);
     button.setAttribute("aria-expanded", String(open));
+    let badge = button.querySelector<HTMLElement>(":scope > .n");
+    if (unreadCount > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "n";
+        badge.setAttribute("aria-hidden", "true");
+        button.append(badge);
+      }
+      badge.textContent = String(unreadCount);
+      badge.hidden = false;
+    } else if (badge) {
+      badge.remove();
+    }
+    let dot = button.querySelector<HTMLElement>(":scope > .at-dot");
+    if (watcherOff) {
+      if (!dot) {
+        dot = document.createElement("span");
+        dot.className = "at-dot";
+        dot.setAttribute("aria-hidden", "true");
+        button.append(dot);
+      }
+    } else if (dot) {
+      dot.remove();
+    }
+    applyBellRing(button);
   }
 
   const panel = document.getElementById("notify-panel");
   if (!panel) return;
+  panel.classList.add("av-menu");
   showPanel(panel, open);
   if (!open) return;
 
   const list = panel.querySelector("#notify-list");
   if (!(list instanceof HTMLElement)) return;
   list.replaceChildren();
+  const hasJobs = bellJobsRenderer ? bellJobsRenderer(list) : false;
   // U66: watcher assente = indicazione persistente in testa al centro, finché
   // il segnale resta. Non è un avviso raggruppato: rileggerla non la duplica,
   // chiuderla non si può — sparisce solo quando il rilevamento torna.
   if (watcherOff) list.appendChild(watcherNote());
-  if (history.length === 0 && !watcherOff) {
+  if (history.length === 0 && !watcherOff && !hasJobs) {
     const empty = document.createElement("li");
     empty.className = "muted";
     empty.textContent = t("notices.none");
@@ -738,11 +847,11 @@ function redraw(): void {
 }
 
 /// La riga watcher: testo esistente, tooltip sullo stesso fatto (C05: il nome
-/// resta nel controllo). Solo hook esistenti (`muted`): nessuna nuova classe.
+/// resta nel controllo).
 function watcherNote(): HTMLLIElement {
   const note = document.createElement("li");
-  note.className = "muted";
-  const text = document.createElement("span");
+  note.className = "at-pin muted";
+  const text = document.createElement("p");
   text.textContent = notifyText("notices.watcher_off");
   note.appendChild(text);
   const reopen = reopenVault;
@@ -750,7 +859,7 @@ function watcherNote(): HTMLLIElement {
     // Il gesto che il testo nomina, accanto al testo.
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "toast-action";
+    button.className = "toast-action av-a";
     button.textContent = t("notices.reopen");
     setTooltip(button, t("notices.reopen.hint"));
     button.addEventListener("click", () => {
@@ -762,21 +871,31 @@ function watcherNote(): HTMLLIElement {
 }
 /// Una riga dello storico con dettagli senza console (U65): testo, ora, e i
 /// dettagli già nella riga — `title` ridice il testo integrale quando è
-/// ellissato, mai la console. Solo hook esistenti.
+/// ellissato, mai la console.
 function noticeRow(notice: Notice): HTMLLIElement {
   const row = document.createElement("li");
+  row.className = "av-row";
   row.dataset.tone = notice.tone;
-  const text = document.createElement("span");
-  text.className = "notify-testo";
+  const text = document.createElement("p");
+  text.className = "notify-testo av-t";
   drawText(text, notice);
   setTooltip(text, lineOf(notice));
+  const foot = document.createElement("div");
+  foot.className = "av-f";
   const time = document.createElement("span");
-  time.className = "muted notify-ora";
+  time.className = "muted notify-ora av-w";
   // Nella lingua che la shell parla, non in quella del sistema; i secondi
   // nel suggerimento.
   time.textContent = relativeTime(notice.when);
   setTooltip(time, exactTime(notice.when));
-  row.append(text, time);
+  foot.append(time);
+  if (notice.times > 1) {
+    const times = document.createElement("span");
+    times.className = "av-x";
+    times.textContent = `×${notice.times}`;
+    foot.append(times);
+  }
+  row.append(text, foot);
   return row;
 }
 

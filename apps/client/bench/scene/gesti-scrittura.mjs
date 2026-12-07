@@ -12,8 +12,14 @@ import {
 /// strada ai comandi che non passa dal lanciatore.
 export async function chooseFromViewMenu(page, label) {
   await page.click("#brand-menu");
-  await page.click("#app-menu > button >> nth=2");
-  await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
+  const vista = page.locator('#context-menu [role="menuitem"]:has-text("Vista")');
+  if (await vista.isVisible().catch(() => false)) {
+    await vista.hover();
+    await page.click(`[role="menuitem"]:has-text("${label}")`);
+  } else {
+    await page.click("#app-menu > button >> nth=2");
+    await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
+  }
   await page.waitForSelector("#context-menu", { state: "detached" });
 }
 
@@ -38,7 +44,7 @@ export async function previewShowsActiveRow(page) {
 /// la strada che non dipende da una scorciatoia riconfigurabile. Il prefisso
 /// `>` sceglie il modo dei comandi, come farebbe chi scrive.
 export async function runScrittoioCommand(page, title) {
-  await page.click("#pill");
+  await page.keyboard.press("Control+o");
   await page.waitForSelector(".launcher-input:focus");
   await page.fill(".launcher-input", `>${title}`);
   const row = `.launcher-row:has-text("${title}")`;
@@ -66,7 +72,8 @@ export const MODE_LABELS = { live_preview: "Scrittura", source: "Sorgente", read
 /// nel DOM ma non si vedono, e Playwright non clicca ciò che non si vede.
 export async function chooseMode(page, mode, label = MODE_LABELS[mode]) {
   if (await page.isVisible(`.pane.focus[data-mode="${mode}"]`)) return;
-  if (await page.isVisible("#status-mode")) await page.click("#status-mode");
+  const modeBtn = page.locator("#status-mode, footer.pane-status .status-mode").first();
+  if (await modeBtn.isVisible()) await modeBtn.click();
   else await page.click(".pane.focus > .pane-mode-current");
   await page.click(`#context-menu [role="menuitemradio"]:has-text("${label}")`);
   await page.waitForSelector(`.pane.focus[data-mode="${mode}"]`);
@@ -988,9 +995,15 @@ export async function expectWordPainted(page, word) {
 }
 
 export async function settleLive(page, bottom) {
+  await page.waitForFunction(() => !document.querySelector(".pane[data-lev]"));
   await page.waitForFunction(() => !["non_salvato", "in_corso"].includes(document.querySelector("#save-state")?.dataset.state ?? ""));
   await page.waitForFunction(() => !document.querySelector('.pane.focus .pane-editor .cm-content [data-state="loading"]'));
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    const { findTextEditorOrThrow } = await import("/src/editors/text/test-support.ts");
+    const host = document.querySelector(".pane.focus .pane-editor .cm-editor")?.parentElement;
+    if (host) findTextEditorOrThrow(host).requestMeasure();
+  });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   if (!bottom) {
     await page.evaluate(async () => {

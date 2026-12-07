@@ -208,6 +208,28 @@ export function toggleWorkspacesPanel(): void {
   if (toggleInSidePanel("sidebar", ensurePanel())) void refreshWorkspacesPanel();
 }
 
+/// Ascolta gli eventi di ciclo di vita dei workspace (rinomine di note e cambio
+/// vault) anche senza il pannello laterale (T17).
+export function mountWorkspacesEvents(parent: Lifetime): Teardown {
+  const life = openLifetime();
+  const dispose = () => {
+    if (life.closed) return;
+    life.close();
+    currentId = null;
+    lastLoadedId = null;
+  };
+  parent.add(dispose);
+  life.add(onEvent("document_renamed", (e) => {
+    renameInWorkspaces(e.from, e.to);
+  }));
+  life.add(on("vault", () => {
+    currentId = null;
+    void loadWorkspaces();
+  }));
+  void loadWorkspaces();
+  return dispose;
+}
+
 /// Monta il pannello dei workspace **nel registro dei pannelli**. I workspace
 /// vivono nella macchina e non nel vault, e il pannello ne mostra nomi e
 /// conteggi: nessun evento del kernel lo fa invecchiare, la maschera è vuota, e

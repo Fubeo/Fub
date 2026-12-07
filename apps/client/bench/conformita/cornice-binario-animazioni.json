@@ -1,0 +1,791 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai cornice-binario` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+ "prototipo": "cornice-binario",
+ "ramo": "piano/cornice-finestra",
+ "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "binario.bottone.hover": {
+   "chiaro-1100": {
+    "pieno": {
+     "elementi": {
+      "bottone": {
+       "prototipo": ".rail-main .rail-btn[aria-pressed=\"false\"]",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "bottone": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "bottone": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.004)",
+          "color": "rgb(84, 95, 88)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.01)",
+          "color": "rgb(70, 81, 74)"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.02)",
+          "color": "rgb(61, 72, 65)"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.027)",
+          "color": "rgb(52, 63, 56)"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.035)",
+          "color": "rgb(40, 51, 44)"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.04)",
+          "color": "rgb(36, 47, 40)"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.043)",
+          "color": "rgb(32, 43, 36)"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.047)",
+          "color": "rgb(27, 38, 31)"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.047)",
+          "color": "rgb(26, 37, 30)"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(24, 35, 28)"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(23, 34, 27, 0.05)",
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "bottone": {
+       "prototipo": ".rail-main .rail-btn[aria-pressed=\"false\"]",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "bottone": []
+     },
+     "fine": 0,
+     "finestre": {
+      "bottone": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(23, 34, 27, 0.05)",
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1100": {
+    "pieno": {
+     "elementi": {
+      "bottone": {
+       "prototipo": ".rail-main .rail-btn[aria-pressed=\"false\"]",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "bottone": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "bottone": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.004)",
+          "color": "rgb(161, 170, 164)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.02)",
+          "color": "rgb(176, 184, 179)"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.027)",
+          "color": "rgb(187, 194, 189)"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.04)",
+          "color": "rgb(196, 203, 198)"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.05)",
+          "color": "rgb(209, 215, 211)"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.055)",
+          "color": "rgb(214, 220, 216)"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.06)",
+          "color": "rgb(218, 224, 220)"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.067)",
+          "color": "rgb(223, 229, 225)"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.067)",
+          "color": "rgb(225, 230, 227)"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(227, 232, 229)"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(228, 233, 230, 0.07)",
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "bottone": {
+       "prototipo": ".rail-main .rail-btn[aria-pressed=\"false\"]",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "bottone": []
+     },
+     "fine": 0,
+     "finestre": {
+      "bottone": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "bottone": {
+         "rect": [
+          122,
+          328.859375,
+          28,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "bottone": {
+       "proprieta": {
+        "background-color": "rgba(228, 233, 230, 0.07)",
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}

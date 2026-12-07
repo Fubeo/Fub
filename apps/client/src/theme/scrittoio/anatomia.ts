@@ -14,6 +14,7 @@ import { CANVAS } from "./anatomia/canvas";
 import { CANVAS_CARDS } from "./anatomia/canvas-cards";
 import { CENTRES } from "./anatomia/centres";
 import { CONTROLS } from "./anatomia/controls";
+import { CORNICE } from "./anatomia/cornice";
 import { DIAGRAMS } from "./anatomia/diagrams";
 import { DOCUMENT } from "./anatomia/document";
 import { DOCUMENT_BLOCKS } from "./anatomia/document-blocks";
@@ -41,6 +42,8 @@ import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
 import { NODES } from "./anatomia/nodes";
+import { NOTICES } from "./anatomia/notices";
+import { PANE_HEAD } from "./anatomia/pane-head";
 import { RICH } from "./anatomia/rich";
 import { SEARCH } from "./anatomia/search";
 import { SETTINGS } from "./anatomia/settings";
@@ -50,6 +53,7 @@ import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
 import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
+import { TAB_SWITCHER } from "./anatomia/tab-switcher";
 import { TABELLA } from "./anatomia/tabella";
 import { TREE } from "./anatomia/tree";
 import { TRANSCLUSION } from "./anatomia/transclusion";
@@ -66,11 +70,13 @@ const DECLARED: readonly PartAnatomy[] = [
   CONTROLS,
   KIT,
   LINK_CARD,
+  CORNICE,
   FRAME,
   DRAWERS,
   TREE,
   SEARCH,
   SHEETS,
+  PANE_HEAD,
   DOCUMENT,
   DOCUMENT_PAGE,
   DOCUMENT_ICON,
@@ -94,7 +100,9 @@ const DECLARED: readonly PartAnatomy[] = [
   MENUS,
   DIAGRAMS,
   LAUNCHER,
+  TAB_SWITCHER,
   CENTRES,
+  NOTICES,
   EXPORT,
   EXPORT_PAGINA,
   EXPORT_MOTO,

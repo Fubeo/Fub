@@ -321,7 +321,7 @@ export const S_TELEFONO = [
         // «parti chiuse», per lo spazio di una misura sola: nello stesso giro
         // il tipo torna quello vero, e la foto non lo vede.
         await page.waitForFunction(() => {
-          const chip = document.querySelector(".pane.focus .pane-toolbar .pane-standing-chip");
+          const chip = document.querySelector(".pane.focus :is(.pane-head, .pane-toolbar) .pane-standing-chip");
           const standing = chip?.parentElement;
           if (!(chip instanceof HTMLElement) || !(standing instanceof HTMLElement) || standing.hidden) return false;
           if (standing.dataset.standing !== "writes" || chip.getClientRects().length !== 0) return false;
@@ -437,7 +437,7 @@ export const S_TELEFONO = [
       title: "Il telefono: il lanciatore, dalla pillola",
       viewport: PHONE,
       prepare: async (page) => {
-        await page.click("#pill");
+        await page.keyboard.press("Control+o");
         await page.waitForSelector(".launcher-input:focus");
       },
     },
@@ -446,7 +446,7 @@ export const S_TELEFONO = [
       title: "Il telefono: il lanciatore col prefisso dei comandi, la scorciatoia a destra e nessuna anteprima",
       viewport: PHONE,
       prepare: async (page) => {
-        await page.click("#pill");
+        await page.keyboard.press("Control+o");
         await page.waitForSelector(".launcher-input:focus");
         await page.fill(".launcher-input", ">");
         await page.waitForSelector(".launcher-row-meta[data-mono]");
