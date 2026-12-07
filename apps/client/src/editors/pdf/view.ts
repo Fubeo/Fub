@@ -280,6 +280,8 @@ function handleScrollKey(state: PdfViewState, e: KeyboardEvent): void {
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
     return;
   }
+  // Su un pulsante della barra Spazio e Invio lo premono, non scorrono.
+  if (target?.closest("button, select, a[href]")) return;
 
   const behavior: ScrollBehavior = motionLevel() === "reduced" ? "auto" : "smooth";
   const scroll = state.els.scroll;
