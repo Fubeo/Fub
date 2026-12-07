@@ -24,15 +24,10 @@ export const S11_IDLE_REPS = 8;
 /// Sotto quest'altezza da scorrere, in px, la pagina adattata quasi non
 /// scorre (una finestra molto alta) e il referto lo dice.
 const S11_MIN_RANGE_PX = 200;
-const S11_VIEW = ".pane.focus .media-pdf-page";
-const S11_CANVAS = `${S11_VIEW} canvas`;
-/// I pulsanti della barra del visore (`pdf-view.ts`): il primo gruppo è
-/// «Pagina precedente» e «Pagina successiva»; quello con tre interruttori è
-/// «Adatta alla larghezza», «Due pagine» e «Colori scuri», in quest'ordine.
-/// Per posto e non per nome: il nome è nella lingua dell'interfaccia.
-const S11_NEXT = ".pane.focus .media-pdf-toolbar > .media-pdf-group:first-child > button:nth-child(2)";
-const S11_PREVIOUS = ".pane.focus .media-pdf-toolbar > .media-pdf-group:first-child > button:nth-child(1)";
-const S11_FIT = ".pane.focus .media-pdf-toolbar > .media-pdf-group:has(> button[aria-pressed]:nth-child(3)) > button:first-child";
+const S11_VIEW = ".pane.focus .pdv-scroll";
+const S11_CANVAS = ".pane.focus .pdv-page canvas.pdv-base";
+const S11_ZOOM = ".pane.focus .pdv-bar .pdv-zoom";
+const S11_FIT_WIDTH = '.pane.focus .pdv-zp .pdv-zf[data-zm="width"]';
 
 /// Lo scenario. `deps` porta gli attrezzi di `run.mjs`: `openByName`,
 /// `pause`, `waitMs` (l'attesa dopo un gesto), `gesture` e `measuredScroll`.
@@ -40,40 +35,45 @@ export async function s11(session, { openByName, pause, waitMs, gesture, measure
   // Il PDF non ha un testo da aspettare: si aspetta la tela della pagina.
   await openByName(session, BIG_PDF.name, "");
   await session.waitFor("const canvas = document.querySelector(arguments[0]); return !!canvas && canvas.width > 0;", [S11_CANVAS], 60_000);
-  // «Adatta alla larghezza» è un interruttore: si preme solo se è spento, e
-  // un clic perso (la macchina carica, la barra ancora in arrivo) si ripete.
+  // «Adatta alla larghezza» sta nella finestrella dello zoom: si apre, si preme se spenta, poi si richiude.
+  await session.click(S11_ZOOM);
+  await session.waitFor("return !!document.querySelector(arguments[0]);", [S11_FIT_WIDTH], 5_000);
   const fitted = "return document.querySelector(arguments[0])?.getAttribute('aria-pressed') === 'true';";
-  for (let attempt = 1; !(await session.execute(fitted, [S11_FIT])); attempt++) {
-    await session.click(S11_FIT);
-    try {
-      await session.waitFor(fitted, [S11_FIT], 5_000);
-    } catch (error) {
-      if (attempt === 3) throw error;
-    }
+  if (!(await session.execute(fitted, [S11_FIT_WIDTH]))) {
+    await session.click(S11_FIT_WIDTH);
+    await session.waitFor(fitted, [S11_FIT_WIDTH], 5_000);
   }
+  await session.click(S11_ZOOM);
   await pause(2_000);
   const range = await session.execute("const view = document.querySelector(arguments[0]); return view ? view.scrollHeight - view.clientHeight : 0;", [S11_VIEW]);
-  // Il passo che porta in fondo alla pagina in `S11_SCROLL_STEPS` fotogrammi.
-  const px = Math.max(1, Math.ceil(range / S11_SCROLL_STEPS));
+  // Il passo che percorre la colonna in `S11_SCROLL_STEPS` fotogrammi.
+  const px = Math.max(1, Math.ceil(Math.min(range, 1600) / S11_SCROLL_STEPS));
   await session.execute(RECORDER_SCRIPT);
   const scroll = await measuredScroll(session, S11_SCROLL_STEPS, px, S11_VIEW);
   if (!scroll) throw new Error("il PDF non ha la pagina");
-  // Le pagine: una avanti e una indietro fuori dalla misura (il motore
-  // carica i caratteri alla prima resa), poi avanti e indietro misurate.
-  await session.click(S11_NEXT);
+  // Le pagine: una avanti e una indietro con le frecce destra/sinistra fuori dalla misura,
+  // poi avanti e indietro misurate.
+  const pressArrow = async (key) => {
+    await session.execute(
+      "const el = document.querySelector(arguments[0]); if (el) { el.focus(); el.dispatchEvent(new KeyboardEvent('keydown', { key: arguments[1], bubbles: true, cancelable: true })); }",
+      [S11_VIEW, key],
+    );
+  };
+  await pressArrow("ArrowRight");
   await pause(waitMs);
-  await session.click(S11_PREVIOUS);
+  await pressArrow("ArrowLeft");
   await pause(waitMs);
   await session.execute(FINE_RECORDER_SCRIPT);
   const idle = await gesture(session, S11_IDLE_REPS, async () => {});
   let turned = 0;
   const pages = await gesture(session, S11_PAGE_REPS * 2, async () => {
-    await session.click(turned < S11_PAGE_REPS ? S11_NEXT : S11_PREVIOUS);
+    await pressArrow(turned < S11_PAGE_REPS ? "ArrowRight" : "ArrowLeft");
     turned += 1;
   });
-  // La riga di stato dice «Pagina n di N» nella lingua dell'interfaccia:
-  // se ne legge solo il primo numero, che dopo il ritorno è di nuovo 1.
-  const back = await session.execute("const status = document.querySelector('.pane.focus .media-pdf [role=status]'); return Number(/\\d+/.exec(status?.textContent ?? '')?.[0] ?? NaN);");
+  // La pagina corrente dal campo del vassoio o dalla riga di stato del foglio.
+  const back = await session.execute(
+    "const inp = document.querySelector('.pane.focus .pdv-pg input'); if (inp) return Number(inp.value); const status = document.querySelector('.pane.focus footer.pane-status .status-words'); return Number(/\\d+/.exec(status?.textContent ?? '')?.[0] ?? NaN);",
+  );
   const blocked = pages.fineBlocked ?? null;
   const notes = [
     `scorrimento: ${range} px di pagina in ${S11_SCROLL_STEPS} passi da ${px} px per verso; fotogrammi ${scroll.frames?.median ?? "—"}/${scroll.frames?.p95 ?? "—"}/${scroll.frames?.max ?? "—"} ms (mediana/p95/max), persi ${scroll.frames?.lost ?? "—"}; thread occupato p95 ${scroll.busy.p95} ms, max ${scroll.busy.max} ms, in tutto ${scroll.busy.totalMs} ms; CPU web ${scroll.cpu?.webview ?? "—"} %`,

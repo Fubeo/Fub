@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="Bando.pdf">
+  <title>Colori dei foglietti</title>
+  <g id="p0001" fub:page="1" fub:page-size="612 792">
+    <text id="n1" x="60" y="100" font-size="12" fub:note="Giallo" fub:note-color="yellow"/>
+    <text id="n2" x="120" y="100" font-size="12" fub:note="Menta" fub:note-color="mint"/>
+    <text id="n3" x="180" y="100" font-size="12" fub:note="Rosa" fub:note-color="pink"/>
+    <text id="n4" x="240" y="100" font-size="12" fub:note="Azzurro" fub:note-color="blue"/>
+    <text id="n5" x="300" y="100" font-size="12" fub:note="Lilla" fub:note-color="lilac"/>
+    <text id="n6" x="360" y="100" font-size="12" fub:note="Pesca" fub:note-color="peach"/>
+    <text id="n7" x="420" y="100" font-size="12" fub:note="Senza colore"/>
+  </g>
+</svg>

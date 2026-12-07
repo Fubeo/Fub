@@ -22,6 +22,7 @@ export const ORDER = [
   "canvas",
   "canvas-cards",
   "base-window",
+  "pdf",
   "draw",
   "draw-panels",
   "graph",

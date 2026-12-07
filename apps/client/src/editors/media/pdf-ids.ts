@@ -1,7 +1,7 @@
 // Gli indirizzi dei PDF e la riga «Pagina N di M»: ciò che il controllo dei
 // documenti, il registro degli editor e il visore leggono senza il visore. Sta
-// fuori da `pdf-view.ts` perché il visore arriva con un `import()` soltanto
-// quando si apre un PDF; `pdf-view.ts` li riesporta.
+// fuori da `pdf-engine.ts` e `editors/pdf/` perché il motore e la vista arrivano
+// con un `import()` soltanto quando si apre un PDF.
 import { t } from "../../i18n/strings";
 
 /** Il frammento `#page=3` / `?page=3` di un DocId: 1-based, come i lettori. */

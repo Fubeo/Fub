@@ -21,13 +21,11 @@ use lopdf::{dictionary, Dictionary, Document, IncrementalDocument, Object, Objec
 
 use super::geometry::Geometry;
 use super::page::{self, real};
+use super::sheets::NoteColor;
 
 /// La misura dell'icona di una nota che non mostra testo, in punti come si
 /// vedono.
 const ICON: f64 = 20.0;
-
-/// Il giallo delle note, quello dell'evidenziatore (`#f0e442`).
-const NOTE_COLOR: [f64; 3] = [240.0 / 255.0, 228.0 / 255.0, 66.0 / 255.0];
 
 /// La versione che le annotazioni chiedono: i livelli sono del PDF 1.5.
 const VERSION: (u32, u32) = (1, 5);
@@ -48,6 +46,8 @@ pub(super) struct NoteMark {
     /// Vero se la nota non mostra testo sulla pagina: allora ha un'icona,
     /// altrimenti la nota è il riquadro del suo testo.
     pub(super) icon: bool,
+    /// Il colore del foglietto (`/C` e riempimento dell'icona).
+    pub(super) color: NoteColor,
 }
 
 /// Il PDF che si sta annotando.
@@ -263,14 +263,15 @@ pub(super) fn note_annotations(
         } else {
             (back.bounds(note.rect), 4_i64)
         };
-        let appearance = note_appearance(doc, &area, note.icon);
+        let rgb = note.color.rgb();
+        let appearance = note_appearance(doc, &area, note.icon, rgb);
         let mut dict = dictionary! {
             "Type" => "Annot",
             "Subtype" => "Text",
             "Rect" => area.iter().map(|v| real(*v)).collect::<Vec<_>>(),
             "Contents" => text(&note.body),
             "F" => flags,
-            "C" => NOTE_COLOR.iter().map(|v| real(*v)).collect::<Vec<_>>(),
+            "C" => rgb.iter().map(|v| real(*v)).collect::<Vec<_>>(),
             "Name" => "Note",
             "Open" => false,
             "P" => page,
@@ -293,17 +294,21 @@ pub(super) fn note_annotations(
 
 /// L'aspetto di una nota: l'icona, o niente sopra il testo, che il disegno
 /// mostra già.
-fn note_appearance(doc: &mut Document, area: &[f64; 4], icon: bool) -> ObjectId {
-    let (bbox, content): ([f64; 4], &[u8]) = if icon {
+fn note_appearance(doc: &mut Document, area: &[f64; 4], icon: bool, rgb: [f64; 3]) -> ObjectId {
+    let (bbox, content): ([f64; 4], Vec<u8>) = if icon {
+        let [r, g, b] = rgb;
         (
             [0.0, 0.0, ICON, ICON],
-            b"q 1 w 0.2 0.2 0.2 RG 0.941 0.894 0.259 rg 2.5 1.5 15 17 re B \
-              5.5 14 m 14.5 14 l 5.5 10.5 m 14.5 10.5 l 5.5 7 m 11.5 7 l S Q\n",
+            format!(
+                "q 1 w 0.2 0.2 0.2 RG {r:.3} {g:.3} {b:.3} rg 2.5 1.5 15 17 re B \
+                 5.5 14 m 14.5 14 l 5.5 10.5 m 14.5 10.5 l 5.5 7 m 11.5 7 l S Q\n"
+            )
+            .into_bytes(),
         )
     } else {
-        ([0.0, 0.0, area[2] - area[0], area[3] - area[1]], b"")
+        ([0.0, 0.0, area[2] - area[0], area[3] - area[1]], Vec::new())
     };
-    page::stream(doc, page::form(bbox, Dictionary::new()), content)
+    page::stream(doc, page::form(bbox, Dictionary::new()), &content)
 }
 
 /// Il catalogo del PDF.
@@ -422,12 +427,14 @@ mod tests {
                     body: "Primo\nsecondo".into(),
                     name: Some("o1".into()),
                     icon: false,
+                    color: NoteColor::Yellow,
                 },
                 NoteMark {
                     rect: [300.0, 400.0, 304.0, 412.0],
                     body: "Solo corpo".into(),
                     name: Some("o1".into()),
                     icon: true,
+                    color: NoteColor::Pink,
                 },
             ],
         );

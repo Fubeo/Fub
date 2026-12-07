@@ -18,7 +18,7 @@ import type {
 } from "../../host/contract";
 import type { EditorChangeOrigin, TextOperation } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
-import type { PdfEngineLoader } from "../media/pdf-view";
+import type { PdfEngineLoader } from "../media/pdf-engine";
 import type { GridPosition } from "./model";
 import type { GridRefusal } from "./refusals";
 

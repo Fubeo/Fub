@@ -5963,6 +5963,107 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   flex-wrap: wrap;
 }
 
+/* ── structure/pdf.css ──────────────────────────────────────────────────── */
+
+/* Proprietà strutturali della vista PDF e dell'astuccio che il sanificatore
+ * della pelle non ammette (`container`, `contain`, `mix-blend-mode`,
+ * `-webkit-user-select`, `touch-action`, `stroke-opacity`). */
+
+.pdv {
+  container: pdvw / inline-size;
+}
+
+.pdv-stage {
+  container: pdvs / size;
+}
+
+.pdv-page {
+  contain: strict;
+}
+
+.pdv-marks {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .pdv-marks {
+  mix-blend-mode: normal;
+}
+
+.pdv-text {
+  -webkit-user-select: text;
+}
+
+.pdv-eoc {
+  -webkit-user-select: none;
+}
+
+.pdv-hi,
+.pdv-live[data-k="hi"] {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .pdv-hi,
+.pdv[data-paper="notte"] .pdv-live[data-k="hi"] {
+  mix-blend-mode: normal;
+}
+
+.pdv[data-mode="modifica"] .pdv-scroll {
+  touch-action: none;
+}
+
+.pdv[data-mode="modifica"] .pdv-text {
+  -webkit-user-select: none;
+}
+
+.pdk,
+.pdk-grip {
+  touch-action: none;
+}
+
+.pdk-nt {
+  -webkit-user-select: text;
+}
+
+.ink-live[data-pen="highlighter"] {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .ink-live[data-pen="highlighter"],
+.dx[data-ink="dark"] .ink-live[data-pen="highlighter"] {
+  mix-blend-mode: normal;
+}
+
+.ink-sw[data-pen="highlighter"] path {
+  stroke-opacity: 0.8;
+}
+
+[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-pn] {
+    --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+    --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+  }
+}
+
+:root[data-theme="dark"] [data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}
+
+.pdv:not([data-paper="notte"]) .pdk-n[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+.pdv[data-paper="notte"] .pdk-n[data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}
+
 /* ── structure/draw.css ─────────────────────────────────────────────────── */
 
 /* L'editor dei disegni. */
@@ -7936,28 +8037,6 @@ textarea.draw-properties-input {
 .pdf-page-count {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-/* Le annotazioni nel visore dei PDF: ogni pagina sta nel suo posto, largo
-   quanto il canvas, e lo strato delle annotazioni gli sta sopra, grande
-   quanto lui, in sola lettura: i clic lo attraversano. Una pelle non lo
-   sposta, perché i tratti cadono dove li mette «Annota». */
-.media-pdf-sheet {
-  position: relative;
-  display: block;
-  width: fit-content;
-  margin: 0 auto;
-}
-.media-pdf-spread > .media-pdf-sheet {
-  margin: 0;
-}
-.media-pdf-annotations {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  user-select: none;
 }
 /* Nel foglio stretto (non nella finestra: due fogli affiancati sono stretti
    anche in una finestra larga) accanto non c'è posto per tutti e due, e la
