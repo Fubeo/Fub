@@ -511,12 +511,13 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
       {
         id: "tabs",
         title: "settings.section.finestra.tabs.title",
-        items: [{ key: "chrome.tabs", form: "segmented", live: true, attende: "piano/cornice-finestra" }],
+        items: [{ key: "chrome.tabs", form: "segmented", live: true }],
       },
       {
         id: "panes",
         title: "settings.section.finestra.panes.title",
         items: [
+          { key: "chrome.panes.max", form: "step", live: true },
           { key: "panes.link", form: "segmented", live: true, attende: "piano/cornice-margine" },
           { key: "files.resume", form: "segmented", live: true, attende: "piano/cornice-margine" },
           { key: "files.resume-note", form: "switch", live: true, attende: "piano/cornice-margine" },
@@ -526,7 +527,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
       {
         id: "keys",
         title: "settings.section.finestra.keys.title",
-        items: [{ key: "chrome.keys", form: "segmented", live: true, attende: "piano/cornice-finestra" }],
+        items: [{ key: "chrome.keys", form: "segmented", live: true }],
       },
       {
         id: "window",

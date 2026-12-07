@@ -24,6 +24,7 @@ export const SETTINGS: PartAnatomy = {
       hooks: [
         "settings-nav",
         "settings-tabs",
+        "settings-tab-glide",
         "settings-tab-group",
         "settings-tab-group-title",
         "settings-tab",

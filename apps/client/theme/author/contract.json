@@ -2692,6 +2692,7 @@
     "settings-main",
     "settings-nav",
     "settings-tabs",
+    "settings-tab-glide",
     "settings-tab-group",
     "settings-tab-group-title",
     "settings-tab",
@@ -5463,6 +5464,7 @@
     "settings-main": "cornice",
     "settings-nav": "cornice",
     "settings-tabs": "cornice",
+    "settings-tab-glide": "cornice",
     "settings-tab-group": "cornice",
     "settings-tab-group-title": "cornice",
     "settings-tab": "cornice",
@@ -12699,6 +12701,7 @@
       "hooks": [
         "settings-nav",
         "settings-tabs",
+        "settings-tab-glide",
         "settings-tab-group",
         "settings-tab-group-title",
         "settings-tab",
@@ -14656,7 +14659,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2769,
+    "hooks": 2770,
     "state_names": 7,
     "assigned_states": 1267,
     "components": 382,

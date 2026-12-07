@@ -34032,10 +34032,23 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .settings-tabs {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--space-1);
+}
+
+.settings-tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: 0 0;
 }
 
 /* Il posto dove si è, nell'indice, è un foglietto sollevato come la nota
@@ -34044,6 +34057,8 @@ footer.pane-status .status-focus-exit:hover {
  * barra. Lo stato si legge da `aria-selected`, che è ciò che il lettore di
  * schermo annuncia. */
 .settings-tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-4);

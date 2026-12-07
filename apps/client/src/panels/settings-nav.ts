@@ -3,7 +3,10 @@
 // con il conto delle voci modificate e i contrassegni durante la ricerca.
 import type { SettingEntry } from "../host/contract";
 import { t } from "../i18n/strings";
+import { createGlider, type Glider } from "../moto/glider";
+import { SOFT } from "../moto/spring";
 import { iconEl } from "../ui/icons";
+import { openLifetime, type Lifetime } from "../ui/lifetime";
 import {
   SETTINGS_GROUPS,
   SETTINGS_PAGES,
@@ -97,13 +100,28 @@ export interface NavRenderState {
   readonly searchMatches?: ReadonlyMap<string, number> | null;
 }
 
+const navGliders = new WeakMap<HTMLElement, { readonly glider: Glider; readonly life: Lifetime }>();
+
+/// Smonta la guida della colonna di navigazione delle impostazioni.
+export function disposeSettingsNav(tabsEl: HTMLElement): void {
+  const entry = navGliders.get(tabsEl);
+  if (!entry) return;
+  entry.glider.dispose();
+  entry.life.close();
+  navGliders.delete(tabsEl);
+}
+
 /// Costruisce o aggiorna la colonna di navigazione dentro `tabsEl`.
 /// Mantiene i bottoni stabili quando esistono già, così il fuoco da tastiera
 /// non cade quando cambiano solo i contatori o la selezione.
 export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): void {
   const existing = tabsEl.querySelector<HTMLElement>(".settings-tab-group");
   if (!existing) {
-    const groups: HTMLElement[] = [];
+    disposeSettingsNav(tabsEl);
+    const glide = document.createElement("i");
+    glide.className = "settings-tab-glide";
+    glide.setAttribute("aria-hidden", "true");
+    const groups: HTMLElement[] = [glide];
     for (const group of SETTINGS_GROUPS) {
       const box = document.createElement("div");
       box.className = "settings-tab-group";
@@ -146,6 +164,9 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
       groups.push(box);
     }
     tabsEl.replaceChildren(...groups);
+    const life = openLifetime();
+    const glider = createGlider(tabsEl, glide, { spring: SOFT, lifetime: life });
+    navGliders.set(tabsEl, { glider, life });
   }
 
   // Aggiorna testi (cambio lingua), visibilità, selezione e contatori.
@@ -192,6 +213,11 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
     }
     box.hidden = !anyVisible;
   }
+
+  const activeBtn = tabsEl.querySelector<HTMLButtonElement>(
+    'button.settings-tab[aria-selected="true"]:not([hidden])',
+  );
+  navGliders.get(tabsEl)?.glider.to(activeBtn);
 }
 
 /// Tutti i bottoni pagina visibili dentro la colonna, nell'ordine di lettura.
