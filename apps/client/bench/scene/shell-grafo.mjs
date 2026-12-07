@@ -105,7 +105,16 @@ export const S_GRAFO = [
       // mostra `.lgv-metro` mentre il grafo grande affiancato mostra `.gp-pill`.
       const notePane = page.locator(".pane:has(.pane-editor)").first();
       if ((await notePane.count()) > 0) {
-        await notePane.click({ position: { x: 24, y: 24 } });
+        // Fino a 1100 px il margine è un cassetto sopra i fogli: il suo velo
+        // prende il click, e scegliere un altro riquadro lo chiude. Il fuoco
+        // passa al riquadro della nota da tastiera e il cassetto si riapre.
+        if (await page.isVisible("#inspector-scrim")) {
+          await notePane.focus();
+          await page.locator("#right-pane").waitFor({ state: "hidden" });
+          await openLocalGraphTab(page);
+        } else {
+          await notePane.click({ position: { x: 24, y: 24 } });
+        }
         await page.waitForSelector("#right-pane .lgv-path:not([hidden]) .lgv-metro");
       }
       await page.waitForSelector(".gp-pill");
