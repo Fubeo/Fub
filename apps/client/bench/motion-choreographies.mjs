@@ -595,12 +595,14 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "preferences",
-    title: "Preferenze: la finestra sale sul suo velo, e se ne va con lui",
-    sources: ["src/shells/scrittoio/preferences/scrim.ts", "src/ui/motion.ts"],
+    title: "Preferenze: si aprono in una scheda a tutto foglio e se ne vanno con lei",
+    sources: ["src/panels/settings-tab.ts", "src/shells/scrittoio/preferences/scrim.ts", "src/ui/motion.ts"],
     scene: "startup",
     act: (page) => press(page, "#open-settings"),
     arrived: has("#settings-body .setting-row"),
-    undo: (page) => page.keyboard.press("Escape"),
+    // Una scheda, non una finestra: Esc non la chiude (nel simulatore Esc
+    // svuota la ricerca o annulla un campo), la chiude la sua crocetta.
+    undo: (page) => press(page, "#settings-close"),
     returned: has("#settings-panel[hidden]"),
     exit: true,
   },

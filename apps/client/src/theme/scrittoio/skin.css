@@ -29044,13 +29044,13 @@ h6.ui-heading {
   margin-left: calc(var(--space-3) + 8px);
 }
 
+/* Solo il fondo scorre, come `.tree-row` del simulatore (fub-simulatore.html,
+   riga 433): il colore della voce corrente cambia di colpo. */
 .ui-row.clickable,
 .ui-list-item.clickable,
 .ui-tree-label.clickable {
   cursor: pointer;
-  transition:
-    background var(--duration-state) var(--ease),
-    color var(--duration-state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .ui-row.clickable:hover,
 .ui-list-item.clickable:hover,
