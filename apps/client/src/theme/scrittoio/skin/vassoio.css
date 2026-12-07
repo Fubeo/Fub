@@ -94,6 +94,11 @@
   color: var(--text);
   font: inherit;
 }
+.gfilter input:focus-visible {
+  outline: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
 .gfilter input::placeholder {
   color: var(--muted);
 }

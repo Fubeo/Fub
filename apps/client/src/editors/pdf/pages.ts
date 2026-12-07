@@ -12,7 +12,7 @@ import {
   type PdfAnchor,
   type PdfPageSize,
 } from "./layout";
-import { renderPageMarks } from "./marks";
+import { renderPageMarks, revokePageBackdrop } from "./marks";
 import type { PdfPageRec, PdfTileRec, PdfViewState } from "./state";
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -61,6 +61,7 @@ export function freePage(rec: PdfPageRec): void {
     rec.breq = null;
   }
   clearPageTiles(rec);
+  revokePageBackdrop(rec);
   rec.base.width = 0;
   rec.base.height = 0;
   rec.el.remove();

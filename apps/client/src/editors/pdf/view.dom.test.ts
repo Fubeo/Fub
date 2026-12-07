@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openLifetime } from "../../ui/lifetime";
+import { mountFrameIcons } from "../../shells/scrittoio/icons";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfDocEvent, PdfDocState, PdfTileHandle } from "./doc";
 import { mountPdfView } from "./view";
@@ -166,5 +168,47 @@ describe("editors/pdf/view", () => {
 
     handle.destroy();
     session.dispose();
+  });
+
+  it("mostra lo sfondo sicuro .fubann con blob: URL revocato allo smontaggio e disegna le icone della ricerca", () => {
+    const life = openLifetime();
+    mountFrameIcons(life);
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const fake = makeFakeDoc("ready");
+    const fubann = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="manuale.pdf">
+      <g id="p0001" fub:page="1" fub:page-size="595 842">
+        <path id="evidenziato" fub:tool="highlighter" d="M60 88 L332 88 L332 118 L60 118 Z" fill="#f0e442" fill-opacity="0.4"/>
+      </g>
+    </svg>`;
+    const session = createAnnotationSession({
+      pdfId: "Libri/manuale.pdf",
+      initialSource: fubann,
+    });
+
+    const handle = mountPdfView(host, {
+      title: "manuale.pdf",
+      documentId: "Libri/manuale.pdf",
+      doc: fake.doc,
+      annotations: session,
+      openExternal: null,
+      retry: () => {},
+    });
+
+    const backdrop = host.querySelector<HTMLImageElement>('.pdv-page[data-n="1"] img.pdv-backdrop');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop!.src).toMatch(/^blob:/);
+    expect(backdrop!.src).not.toContain("<svg");
+
+    expect(host.querySelector('[data-pdv="prev"] svg')?.getAttribute("data-icon")).toBe("pdf-caret-up");
+    expect(host.querySelector('[data-pdv="next"] svg')?.getAttribute("data-icon")).toBe("caret-down");
+
+    const blobUrl = backdrop!.src;
+    handle.destroy();
+    expect(revokeSpy).toHaveBeenCalledWith(blobUrl);
+    revokeSpy.mockRestore();
+    session.dispose();
+    life.close();
   });
 });

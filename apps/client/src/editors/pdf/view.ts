@@ -115,7 +115,7 @@ function buildDom(title: string): PdfViewElements {
 
   const prevBtn = makeBtn("prev", "pdf-caret-up", t("pdf.find.prev"), "pdv-fb");
   prevBtn.hidden = true;
-  const nextBtn = makeBtn("next", "chevron-down", t("pdf.find.next"), "pdv-fb");
+  const nextBtn = makeBtn("next", "caret-down", t("pdf.find.next"), "pdv-fb");
   nextBtn.hidden = true;
 
   const grow = document.createElement("span");

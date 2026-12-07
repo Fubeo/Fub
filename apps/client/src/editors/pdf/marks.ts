@@ -159,16 +159,42 @@ function ensureLayer(state: PdfViewState, rec: PdfPageRec, hi: boolean): SVGSVGE
   return svg;
 }
 
+interface BackdropBlob {
+  readonly svg: string;
+  readonly url: string;
+}
+
+const backdropBlobs = new WeakMap<PdfPageRec, BackdropBlob>();
+
+/// Revoca l'eventuale `blob:` URL dello sfondo sicuro associato a `rec`.
+export function revokePageBackdrop(rec: PdfPageRec): void {
+  const prev = backdropBlobs.get(rec);
+  if (!prev) return;
+  backdropBlobs.delete(rec);
+  if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(prev.url);
+}
+
 function syncBackdrop(state: PdfViewState, rec: PdfPageRec): void {
   const store = state.annotations?.store;
   const pageSize = state.doc.pages[rec.i];
-  const url = store ? store.backdrop(rec.i + 1, pageSize) : null;
-  if (!url) {
+  const svg = store ? store.backdrop(rec.i + 1, pageSize) : null;
+  if (!svg) {
+    revokePageBackdrop(rec);
     if (rec.backdrop) {
       rec.backdrop.remove();
       rec.backdrop = null;
     }
     return;
+  }
+  const prev = backdropBlobs.get(rec);
+  let url = prev && prev.svg === svg ? prev.url : "";
+  if (!url) {
+    if (prev && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(prev.url);
+    url =
+      typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
+        : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    backdropBlobs.set(rec, { svg, url });
   }
   if (!rec.backdrop) {
     const img = document.createElement("img");

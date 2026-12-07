@@ -68,6 +68,7 @@ export const PDF: PartAnatomy = {
         "pdv-pt",
         "pdv-text",
         "pdv-eoc",
+        "pdv-backdrop",
         "pdv-hi",
         "pdv-ann",
         "pdv-live",
