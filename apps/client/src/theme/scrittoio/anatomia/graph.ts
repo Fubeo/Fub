@@ -18,7 +18,7 @@ export const GRAPH: PartAnatomy = {
     {
       name: "graph-stage",
       states: [S("rest"), S("hover"), S("focused")],
-      hooks: ["gbody", "gstage", "glegend", "gmeter", "graph-state", "graph-status"],
+      hooks: ["gbody", "gstage", "glegend", "gmeter", "gp-pill", "gp-t", "gp-n", "graph-state", "graph-status"],
     },
     {
       name: "graph-list",

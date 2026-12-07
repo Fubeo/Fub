@@ -6,6 +6,7 @@ import type { GrafoChart } from "../grafo/chart";
 import { loadConf } from "../grafo/config";
 import { attachGraphGestures } from "../grafo/gestures";
 import type { NodeMeta } from "../grafo/paint/types";
+import { createPathView, type PathView } from "../grafo/path-view";
 import { readGraphPayload } from "../grafo/payload";
 import { errorText } from "../host/errors";
 import { onLanguage, t } from "../i18n/strings";
@@ -20,7 +21,7 @@ import { Lifetime } from "../ui/lifetime";
 import { notify } from "../ui/notify";
 import { Race } from "../ui/race";
 import { warmups } from "../ui/warmup";
-import { createGraphBar } from "./graph-bar";
+import { createGraphBar, SEED } from "./graph-bar";
 import { createBenchLive, type BenchLive } from "./graph-bench-live";
 import { mountGraphCommands } from "./graph-commands";
 import { createGraphLegend } from "./graph-legend";
@@ -140,6 +141,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
 
   let chart: GrafoChart | null = null;
   let live: BenchLive | null = null;
+  let pathView: PathView | null = null;
   let currentSay = "";
   let lastGroupNames: readonly string[] = [];
   let listPage = 0;
@@ -170,7 +172,10 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       onFilterInput: (q) => chart?.setFilter(q),
       onShuffle: () => chart?.shuffle(),
       onZoom: (factor) => chart?.zoomBy(factor, undefined, undefined, true),
-      onFit: () => chart?.fitAll(true),
+      onFit: () => {
+        if (pathView) pathView.layer.frame = false;
+        chart?.fitAll(true);
+      },
       focusStage: () => stage.focus({ preventScroll: true }),
     },
     life,
@@ -387,6 +392,17 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
         created.setSeed(data.local?.seed ?? lastDocument);
         created.setOpen(openDocuments());
 
+        pathView = createPathView({
+          stage,
+          chart: created,
+          isLocalScope: () => data.local !== null,
+          switchToAllScope: () => act(SEED, { [DOC]: "" }),
+          seedNote: () => data.local?.seed ?? lastDocument,
+          lifetime: life,
+        });
+        created.setPath(pathView.layer);
+        pathView.onRebuild();
+
         stage.removeAttribute("aria-busy");
         setCenterState(data.nodes.length === 0 ? "empty" : "none");
 
@@ -402,7 +418,15 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
         });
         body.append(live.element);
 
-        attachGraphGestures({ stage, chart: created }, life);
+        attachGraphGestures(
+          {
+            stage,
+            chart: created,
+            onPathTo: (index) => pathView?.pathTo(index),
+            onClearPath: () => pathView?.clear() ?? false,
+          },
+          life,
+        );
       } catch (err) {
         if (disposed) return;
         stage.removeAttribute("aria-busy");

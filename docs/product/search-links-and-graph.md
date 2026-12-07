@@ -317,6 +317,8 @@ I nodi scalano con lo zoom e le etichette hanno una memoria di lato e opacità p
 
 Il ritmo dei fotogrammi segue `appearance.frame-rate` tramite `createFramePacer`, tenendo fisso il passo della fisica. La configurazione del grafo sta nella preferenza locale v3 (`fub.graph.conf.v3`), migrata automaticamente dalla v2.
 
+La **strada più corta** fra due note si calcola dall'indice (`neighbors` senza badare al verso, ricostruita su `via` nell'ordine del kernel) e si accende dalla palette (`Grafo: strada verso…`), dal grafo locale (linea di metro con «Mostra nel grafo») o con Maiusc+clic / Maiusc+Invio su un nodo del grafo grande: spegne gli altri nodi, anima gli archi da A a B, inquadra il percorso e mostra la pillola in alto con i passi e il tasto per toglierla (`Esc`).
+
 La modularizzazione del renderer è tracciata nell'issue
 [#12](https://github.com/Fubeo/Fub/issues/12). La prova di scala e durata è
 nell'issue [#6](https://github.com/Fubeo/Fub/issues/6).

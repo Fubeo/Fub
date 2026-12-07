@@ -1,7 +1,7 @@
 // Strada più corta nel grafo grande: strato di disegno, inquadratura, pillola `.gp-pill`
 // e gesto Maiusc+clic / Maiusc+Invio (portato da `PLAN-ui/src/vicini.js` 321–399, Piano 5 T20).
 
-import { plural, t } from "../i18n/strings";
+import { onLanguage, plural, t } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
 import { reducedMotion } from "../theme/reduced-motion";
 import { iconEl } from "../ui/icons";
@@ -355,6 +355,11 @@ export function createPathView(options: PathViewOptions): PathView {
   };
 
   lifetime.add(onPathChange(() => apply()));
+  lifetime.add(
+    onLanguage(() => {
+      if (currentPath()) renderPill();
+    }),
+  );
 
   const pathTo = (index: number) => {
     const s = chart.state();

@@ -306,6 +306,80 @@
   cursor: crosshair;
 }
 
+/* La pillola della strada più corta nel grafo grande (`PLAN-ui/vicini.css` 65–73, 83). */
+.gp-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  height: 30px;
+  padding: 0 3px 0 10px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: 500 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+}
+
+.gp-pill > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.gp-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.gp-t b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.gp-n {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gp-n::before {
+  content: "·";
+  margin-right: 7px;
+}
+
+.gp-pill button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  transition: background var(--duration-state, 90ms) var(--ease),
+    color var(--duration-state, 90ms) var(--ease);
+}
+
+.gp-pill button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .gp-pill {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* Stati centrati di caricamento, vuoto ed errore (D4). */
 .graph-state {
   position: absolute;
