@@ -100,7 +100,7 @@ fn move_head_updates_pointer_and_persists_across_reopen() {
 fn schema_v1_migrates_to_linear_parents_and_latest_non_kept_head() {
     let mut host = MemoryHost::new();
     let doc = id("a.md");
-    let dir = fresh_dir(&doc, &mut host).unwrap();
+    let dir = fresh_dir(&doc, &host).unwrap();
 
     let b1 = b"uno";
     let b2 = b"scartato";
