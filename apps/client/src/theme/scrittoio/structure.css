@@ -1056,7 +1056,7 @@ body {
   inset: var(--titlebar-h) 0 0 0;
 }
 
-.pane:has(> .pane-head) > .pane-tabs {
+.pane > .pane-tabs:has(~ .pane-head) {
   display: none;
 }
 

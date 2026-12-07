@@ -498,6 +498,7 @@ class HandlesView {
     this.grip.className = "cm-fub-block-grip";
     this.grip.setAttribute("aria-haspopup", "menu");
     this.grip.setAttribute("aria-expanded", "false");
+    this.grip.setAttribute("aria-label", liveStrings.t("blocks.grip.hint"));
     // I due occhi, e gli stessi socchiusi mentre il blocco è in mano: le
     // figure sono fra le icone della shell, e un tema le può ridisegnare.
     for (const [name, className] of [["grip-eyes", "cm-fub-block-grip-eyes"], ["grip-eyes-held", "cm-fub-block-grip-held"]] as const) {
