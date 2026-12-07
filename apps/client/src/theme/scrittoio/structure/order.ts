@@ -17,6 +17,8 @@ export const ORDER = [
   "margine",
   "frame-states",
   "grid",
+  "docx",
+  "xlsx",
   "ribbons",
   "rich",
   "canvas",

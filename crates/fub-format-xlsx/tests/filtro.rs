@@ -1,0 +1,204 @@
+//! Prove del comando composto di sola lettura `fub.filterState` e del giro
+//! completo di `data.filter` / `data.filterBy` (Piano 7 T48).
+
+mod common;
+
+use common::{command, give, open, part, sheet, Package};
+use fub_abi::{GridBytesProvider, GridJournal, Revision};
+use fub_format_xlsx::grid::XlsxGridProvider;
+use serde_json::{json, Value as Json};
+
+fn read_filter(
+    provider: &mut XlsxGridProvider,
+    instance: &str,
+    rev: &Revision,
+    column: Option<&str>,
+) -> Json {
+    let params = match column {
+        Some(col) => json!({ "column": col }).to_string(),
+        None => "{}".to_string(),
+    };
+    let out = give(
+        provider,
+        instance,
+        rev,
+        command("fub.filterState", &params, "A1"),
+    )
+    .expect("fub.filterState");
+    serde_json::from_str(out.result.as_deref().expect("result json")).expect("valid json")
+}
+
+#[test]
+fn filter_state_senza_filtro_da_range_null() {
+    let pkg = Package {
+        sheets: vec![sheet(
+            "Dati",
+            r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Nome</t></is></c></row></sheetData>"#,
+        )],
+        ..Default::default()
+    };
+    let bytes = pkg.bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+
+    let state = read_filter(&mut provider, &session.instance, &session.revision, None);
+    assert_eq!(state["range"], Json::Null);
+    assert_eq!(state["active"], json!([]));
+    assert_eq!(state["rows"], Json::Null);
+
+    let unchanged = provider
+        .bytes_to_write(&session.instance, session.revision.clone())
+        .expect("bytes_to_write");
+    assert_eq!(unchanged, bytes);
+}
+
+#[test]
+fn filter_state_legge_conteggi_numeric_e_fa_giro_completo() {
+    let custom = r#"<item xmlns="urn:fub:test">filtro</item>"#;
+    let body = concat!(
+        r#"<sheetData>"#,
+        r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Voce</t></is></c><c r="B1" t="inlineStr"><is><t>Citta</t></is></c><c r="C1" t="inlineStr"><is><t>Importo</t></is></c></row>"#,
+        r#"<row r="2"><c r="A2" t="inlineStr"><is><t>a</t></is></c><c r="B2" t="inlineStr"><is><t>Roma</t></is></c><c r="C2"><v>10</v></c></row>"#,
+        r#"<row r="3"><c r="A3" t="inlineStr"><is><t>b</t></is></c><c r="B3" t="inlineStr"><is><t>Milano</t></is></c><c r="C3"><v>20</v></c></row>"#,
+        r#"<row r="4"><c r="A4" t="inlineStr"><is><t>c</t></is></c><c r="B4" t="inlineStr"><is><t>Roma</t></is></c><c r="C4"><v>30</v></c></row>"#,
+        r#"<row r="5"><c r="A5" t="inlineStr"><is><t>d</t></is></c><c r="C5"><v>40</v></c></row>"#,
+        r#"<row r="6"><c r="A6" t="inlineStr"><is><t>e</t></is></c><c r="B6" t="inlineStr"><is><t>Torino</t></is></c><c r="C6"><v>50</v></c></row>"#,
+        r#"<row r="7"><c r="A7" t="inlineStr"><is><t>f</t></is></c><c r="B7" t="inlineStr"><is><t>Milano</t></is></c><c r="C7"><v>60</v></c></row>"#,
+        r#"<row r="8"><c r="A8" t="inlineStr"><is><t>g</t></is></c><c r="B8" t="inlineStr"><is><t>Roma</t></is></c><c r="C8"><v>70</v></c></row>"#,
+        r#"<row r="9"><c r="A9" t="inlineStr"><is><t>h</t></is></c><c r="B9" t="inlineStr"><is><t>Torino</t></is></c><c r="C9"><v>80</v></c></row>"#,
+        r#"<row r="10"><c r="A10" t="inlineStr"><is><t>i</t></is></c><c r="B10" t="inlineStr"><is><t>Milano</t></is></c><c r="C10"><v>90</v></c></row>"#,
+        r#"</sheetData>"#,
+        r#"<autoFilter ref="A1:C10"/>"#,
+    );
+    let pkg = Package {
+        sheets: vec![sheet("Dati", body)],
+        parts: vec![(
+            "customXml/item1.xml",
+            "application/xml",
+            custom.as_bytes().to_vec(),
+        )],
+        workbook_rels: vec![(
+            "rCust1",
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml",
+            "../customXml/item1.xml",
+        )],
+        ..Default::default()
+    };
+    let bytes = pkg.bytes();
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+
+    // Senza colonna: rettangolo, nessuna attiva, 9 di 9.
+    let base = read_filter(&mut provider, &session.instance, &session.revision, None);
+    assert_eq!(base["range"], "A1:C10");
+    assert_eq!(base["active"], json!([]));
+    assert_eq!(base["rows"], json!({ "shown": 9, "total": 9 }));
+
+    // Colonna B: testi ripetuti + una cella vuota, numeric = false.
+    let col_b = read_filter(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        Some("B"),
+    );
+    assert_eq!(col_b["column"]["header"], "Citta");
+    assert_eq!(col_b["column"]["numeric"], false);
+    assert_eq!(
+        col_b["column"]["blanks"],
+        json!({ "shown": true, "count": 1 })
+    );
+    let vals_b = col_b["column"]["values"].as_array().expect("values array");
+    assert_eq!(vals_b.len(), 3);
+    assert!(vals_b.contains(&json!({ "text": "Roma", "shown": true, "count": 3 })));
+    assert!(vals_b.contains(&json!({ "text": "Milano", "shown": true, "count": 3 })));
+    assert!(vals_b.contains(&json!({ "text": "Torino", "shown": true, "count": 2 })));
+
+    // Colonna C: solo numeri -> numeric = true, nessun blanks.
+    let col_c = read_filter(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        Some("C"),
+    );
+    assert_eq!(col_c["column"]["header"], "Importo");
+    assert_eq!(col_c["column"]["numeric"], true);
+    assert!(col_c["column"].get("blanks").is_none());
+
+    // Le letture non toccano i byte del pacchetto né il giornale.
+    let unchanged = provider
+        .bytes_to_write(&session.instance, session.revision.clone())
+        .expect("bytes_to_write before command");
+    assert_eq!(unchanged, bytes);
+
+    // Applica filtro su colonna B: solo Roma (3 righe visibili su 9).
+    let out_apply = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command(
+            "data.filterBy",
+            r#"{"column":"B","values":["Roma"],"blanks":false}"#,
+            "B1",
+        ),
+    )
+    .expect("data.filterBy apply");
+    let saved_apply = provider
+        .bytes_to_write(&session.instance, out_apply.commit.revision)
+        .expect("bytes_to_write after apply");
+    assert_eq!(part(&saved_apply, "customXml/item1.xml"), custom);
+    let xml_apply = part(&saved_apply, "xl/worksheets/sheet1.xml");
+    assert!(
+        xml_apply.contains("autoFilter") && xml_apply.contains("filterColumn"),
+        "atteso autoFilter + filterColumn in sheet1.xml: {xml_apply}"
+    );
+
+    let (mut reopened, s2) = open(&saved_apply, &GridJournal::default());
+    let state2 = read_filter(&mut reopened, &s2.instance, &s2.revision, Some("B"));
+    assert_eq!(state2["active"], json!(["B"]));
+    assert_eq!(state2["rows"], json!({ "shown": 3, "total": 9 }));
+    assert_eq!(
+        state2["column"]["blanks"],
+        json!({ "shown": false, "count": 1 })
+    );
+    let vals2 = state2["column"]["values"].as_array().expect("values2");
+    assert!(vals2.contains(&json!({ "text": "Roma", "shown": true, "count": 3 })));
+    assert!(vals2.contains(&json!({ "text": "Milano", "shown": false, "count": 3 })));
+
+    // Cancella il criterio della colonna B -> tutte e 9 le righe visibili.
+    let out_clear = give(
+        &mut reopened,
+        &s2.instance,
+        &s2.revision,
+        command("data.filterBy", r#"{"column":"B","clear":true}"#, "B1"),
+    )
+    .expect("data.filterBy clear");
+    let saved_clear = reopened
+        .bytes_to_write(&s2.instance, out_clear.commit.revision)
+        .expect("bytes_to_write after clear");
+    assert_eq!(part(&saved_clear, "customXml/item1.xml"), custom);
+
+    let (mut reopened2, s3) = open(&saved_clear, &GridJournal::default());
+    let state3 = read_filter(&mut reopened2, &s3.instance, &s3.revision, None);
+    assert_eq!(state3["active"], json!([]));
+    assert_eq!(state3["rows"], json!({ "shown": 9, "total": 9 }));
+
+    // Spegne completamente il filtro automatico con data.filter.
+    let out_off = give(
+        &mut reopened2,
+        &s3.instance,
+        &s3.revision,
+        command("data.filter", "{}", "A1"),
+    )
+    .expect("data.filter off");
+    let saved_off = reopened2
+        .bytes_to_write(&s3.instance, out_off.commit.revision)
+        .expect("bytes_to_write after filter off");
+    assert_eq!(part(&saved_off, "customXml/item1.xml"), custom);
+    let xml_off = part(&saved_off, "xl/worksheets/sheet1.xml");
+    assert!(
+        !xml_off.contains("autoFilter"),
+        "autoFilter dovrebbe essere rimosso: {xml_off}"
+    );
+
+    let (mut reopened3, s4) = open(&saved_off, &GridJournal::default());
+    let state4 = read_filter(&mut reopened3, &s4.instance, &s4.revision, None);
+    assert_eq!(state4["range"], Json::Null);
+}

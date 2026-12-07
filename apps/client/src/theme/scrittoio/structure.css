@@ -2920,6 +2920,250 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   overflow-x: auto;
 }
 
+/* ── structure/docx.css ─────────────────────────────────────────────────── */
+
+/* Struttura del vassoio d'ufficio e dell'editor dei documenti (`piano/cornice-office`, T5).
+ * Proprietà non ammesse nella pelle sanificata (`container`, `touch-action`,
+ * `mix-blend-mode`, `mask`, `cursor: url(data:...)`, `!important`, combinazioni tra pezzi). */
+
+.of-bar[data-tight] .of-tab[aria-selected="true"]::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+  background: var(--muted);
+  -webkit-mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.of-bar [data-gone] {
+  display: none !important;
+}
+
+.of-bar > .gsep,
+.of-sec > .gsep {
+  margin: 0 4px;
+}
+
+.of-mini .gsep,
+.of-fr .gsep {
+  margin: 0 3px;
+}
+
+.of-fr2[hidden],
+.of-fr > .gb[hidden],
+.of-fr > .gsep[hidden] {
+  display: none;
+}
+
+.of-sec.is-out {
+  pointer-events: none;
+}
+
+.of-row > .grow,
+.dx-stf-row > .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.dx {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container: dxw / inline-size;
+}
+
+.dx-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+  container: pdvs / size;
+}
+
+.dx-stage {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.dx[data-ink="light"] .dx-sels > .dx-r {
+  mix-blend-mode: multiply;
+}
+
+.dx-frame,
+.dx-lsel {
+  touch-action: none;
+}
+
+.dx[data-tool] .dx-stage,
+.dx[data-tool] .dx-stage[data-cur] {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.dx[data-tool="eraser"] .dx-stage[data-cur] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Ccircle cx='9' cy='9' r='7' fill='%23fff' fill-opacity='.55' stroke='%23222' stroke-width='1.2'/%3E%3C/svg%3E") 9 9, crosshair;
+}
+
+.dx[data-drag] .dx-stage,
+.dx[data-drag] .dx-stage[data-cur],
+.dx[data-drag] .dx-lsel {
+  cursor: grabbing !important;
+}
+
+.dx-flow.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dx-side-all .of-btn {
+  flex: 1;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12.5px;
+}
+
+.dx-stl .of-opt:not(.dx-stl-x) {
+  min-height: 36px;
+}
+
+.dx-stl .of-opt:not(.dx-stl-x) .of-ot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.dx-stl-x .of-ot {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dx-stl-x:hover .of-ot {
+  color: var(--text);
+}
+
+.dx-stf-n .of-in {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.dx-stf .of-in:focus-visible {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.dx-eqf .of-note code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sheet-2);
+  font: 11.5px var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dx-caret {
+    animation-play-state: paused !important;
+  }
+  .dx-load-pg i,
+  .dx-band,
+  .dx-hf,
+  .dx-lsel {
+    animation: none;
+  }
+  .dx-paper,
+  .dx-guide,
+  .dx-load {
+    transition: none;
+  }
+}
+
+:root[data-motion="reduced"] .dx-caret {
+  animation-play-state: paused !important;
+}
+:root[data-motion="reduced"] .dx-load-pg i,
+:root[data-motion="reduced"] .dx-band,
+:root[data-motion="reduced"] .dx-hf,
+:root[data-motion="reduced"] .dx-lsel {
+  animation: none;
+}
+:root[data-motion="reduced"] .dx-paper,
+:root[data-motion="reduced"] .dx-guide,
+:root[data-motion="reduced"] .dx-load {
+  transition: none;
+}
+
+/* ── structure/xlsx.css ─────────────────────────────────────────────────── */
+
+/* Struttura del foglio di calcolo nella cornice (`piano/cornice-office`, T15). */
+
+.xl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container: xlw / inline-size;
+}
+
+.xl [hidden],
+.xl-filter [hidden] {
+  display: none !important;
+}
+
+.grid-surface[data-paint] .grid-viewport {
+  cursor: copy !important;
+}
+
+.xl-gal .of-opt {
+  min-height: 30px;
+}
+
+.xl-filter > .of-in {
+  margin-top: 2px;
+}
+
+.xl-fnl .of-ot {
+  flex: none;
+}
+
+.xl-fnl .of-opt small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xl-zx .of-btn {
+  height: 26px;
+  font-size: 12.5px;
+}
+
+.tree-row.xl-go {
+  cursor: pointer;
+}
+
+.xl-kv > .row-name {
+  flex: none;
+}
+
+.xl-kv > .row-count {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xl-th table {
+  table-layout: fixed;
+}
+
 /* ── structure/ribbons.css ──────────────────────────────────────────────── */
 
 /* Le barre a schede, gli ospiti, i dialoghi del foglio, l'anteprima di stampa. */

@@ -1,0 +1,570 @@
+// Il vassoio comune d'ufficio `.of-bar` (documento Word/ODT e foglio XLSX/ODS, Piano 7 T9).
+// Porting tipato di `ofBar` (`PLAN-ui/src/office.js:90-220`) con contratto
+// `OfficeBarController` stabile per l'aggancio da `piano/cornice-barra-fluttuante` (T15-T16).
+import { animate, motionLevel } from "../../moto";
+import { iconEl } from "../../ui/icons";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { showContextMenu, type MenuItem } from "../../ui/menu";
+import { notify } from "../../ui/notify";
+import { officeText } from "./strings";
+
+export const OF_TIGHT = 520;
+export const OF_SLIM = 380;
+
+export interface OfficeControlSpec<S = Record<string, unknown>> {
+  readonly id: string;
+  readonly name: string;
+  readonly key?: string;
+  readonly icon?: string;
+  readonly glyph?: string;
+  readonly gcls?: string;
+  readonly text?: string;
+  readonly pri?: number;
+  readonly plain?: boolean;
+  readonly cls?: string;
+  readonly label?: boolean;
+  readonly w?: number;
+  readonly on?: (st: S) => boolean;
+  readonly off?: (st: S) => string | false | null | undefined;
+  readonly val?: (st: S) => string;
+  readonly color?: (st: S) => string | null | undefined;
+  readonly fig?: (st: S) => string;
+  readonly when?: (st: S) => boolean;
+  readonly run?: (btn: HTMLElement, ev?: Event) => void;
+  readonly open?: (btn: HTMLElement, ev?: Event) => void;
+  readonly arrow?: (btn: HTMLElement) => void;
+  readonly menu?: (st: S) => readonly MenuItem[];
+}
+
+export type OfficeItemSpec<S = Record<string, unknown>> = "|" | OfficeControlSpec<S>;
+
+export interface OfficeSectionSpec<S = Record<string, unknown>> {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly key?: string;
+  readonly ctx?: boolean;
+  readonly when?: (st: S) => boolean;
+  readonly items: readonly OfficeItemSpec<S>[];
+}
+
+export interface OfficeBarSpec<S = Record<string, unknown>> {
+  readonly label: string;
+  readonly left?: readonly OfficeItemSpec<S>[];
+  readonly sections: readonly OfficeSectionSpec<S>[];
+  readonly right?: readonly OfficeItemSpec<S>[];
+  readonly state?: () => S;
+  readonly onSection?: (sectionId: string) => void;
+  readonly lifetime?: Lifetime;
+}
+
+export interface OfficeBarController<S = Record<string, unknown>> {
+  readonly el: HTMLElement;
+  sync(): void;
+  fit(): void;
+  setSection(id: string, animate?: boolean): void;
+  place(animate?: boolean): void;
+  say(textOrHtml: string): void;
+  readonly section: string;
+  btn(id: string): HTMLElement | null;
+  readonly st: S;
+  destroy(): void;
+}
+
+export function createOfficeBar<S = Record<string, unknown>>(
+  spec: OfficeBarSpec<S>,
+): OfficeBarController<S> {
+  const life = openLifetime();
+  spec.lifetime?.add(() => life.close());
+
+  const doc = document;
+  const el = doc.createElement("div");
+  el.className = "gbar of-bar";
+  el.setAttribute("role", "toolbar");
+  el.setAttribute("aria-label", spec.label);
+
+  const byId = new Map<string, OfficeControlSpec<S>>();
+  let curSec: OfficeSectionSpec<S> = spec.sections[0]!;
+  let secEl: HTMLElement | null = null;
+  let tight = false;
+  let lastW = 0;
+  let st: S = (spec.state ? spec.state() : ({} as S));
+
+  const buildControl = (item: OfficeItemSpec<S>): HTMLElement => {
+    if (item === "|") {
+      const sep = doc.createElement("i");
+      sep.className = "gsep";
+      return sep;
+    }
+    byId.set(item.id, item);
+    const pri = String(item.pri ?? 5);
+
+    const makeFigure = (): Element | null => {
+      if (item.icon) {
+        const ic = iconEl(item.icon);
+        if (ic) return ic;
+      }
+      if (item.glyph) {
+        const gl = doc.createElement("span");
+        gl.className = item.gcls ? `of-gl ${item.gcls}` : "of-gl";
+        gl.textContent = item.glyph;
+        return gl;
+      }
+      return null;
+    };
+
+    if (item.arrow) {
+      const wrap = doc.createElement("span");
+      wrap.className = "of-split";
+      wrap.dataset.pri = pri;
+
+      const main = doc.createElement("button");
+      main.type = "button";
+      main.className = "gb of-b";
+      main.dataset.c = item.id;
+      main.setAttribute("aria-label", item.name);
+      main.dataset.tip = item.key ? `${item.name}|${item.key}` : item.name;
+      const fig = makeFigure();
+      if (fig) main.append(fig);
+      if (item.color) {
+        const bar = doc.createElement("i");
+        bar.className = "of-cbar";
+        main.append(bar);
+      }
+
+      const arr = doc.createElement("button");
+      arr.type = "button";
+      arr.className = "gb of-arr";
+      arr.dataset.c = item.id;
+      arr.dataset.arrow = "1";
+      arr.setAttribute("aria-haspopup", "dialog");
+      arr.setAttribute("aria-expanded", "false");
+      arr.setAttribute("aria-label", `${item.name}: ${officeText("chooseColor")}`);
+      arr.textContent = "▾";
+
+      wrap.append(main, arr);
+      return wrap;
+    }
+
+    const btn = doc.createElement("button");
+    btn.type = "button";
+    btn.dataset.c = item.id;
+    btn.dataset.pri = pri;
+    btn.setAttribute("aria-label", item.name);
+    btn.dataset.tip = item.key ? `${item.name}|${item.key}` : item.name;
+
+    if (item.label) {
+      btn.className = item.cls ? `gb ${item.cls}` : "gb";
+      btn.setAttribute("aria-haspopup", "dialog");
+      btn.setAttribute("aria-expanded", "false");
+      const val = doc.createElement("span");
+      val.className = "of-fv";
+      btn.append(val);
+      return btn;
+    }
+
+    btn.className = item.text ? "gb of-b of-t" : "gb of-b";
+    if (item.on) btn.setAttribute("aria-pressed", "false");
+    if (item.menu || item.open) {
+      btn.setAttribute("aria-haspopup", "true");
+      btn.setAttribute("aria-expanded", "false");
+    }
+    const fig = makeFigure();
+    if (fig) btn.append(fig);
+    if (item.text) {
+      const span = doc.createElement("span");
+      span.textContent = item.text;
+      btn.append(span);
+    }
+    if (item.val) {
+      const val = doc.createElement("span");
+      val.className = "of-fv";
+      btn.append(val);
+    }
+    if (item.menu && !item.plain) {
+      const caret = doc.createElement("span");
+      caret.className = "of-car";
+      caret.setAttribute("aria-hidden", "true");
+      caret.textContent = "▾";
+      btn.append(caret);
+    }
+    return btn;
+  };
+
+  // Costruzione struttura principale
+  const leftEl = doc.createElement("div");
+  leftEl.className = "of-left";
+  for (const item of spec.left ?? []) leftEl.append(buildControl(item));
+
+  const tabsEl = doc.createElement("div");
+  tabsEl.className = "of-tabs";
+  tabsEl.setAttribute("role", "tablist");
+  tabsEl.setAttribute("aria-label", officeText("sections"));
+
+  const thumbEl = doc.createElement("i");
+  thumbEl.className = "of-thumb";
+  thumbEl.setAttribute("aria-hidden", "true");
+  tabsEl.append(thumbEl);
+
+  for (const s of spec.sections) {
+    const tb = doc.createElement("button");
+    tb.type = "button";
+    tb.className = "of-tab";
+    tb.setAttribute("role", "tab");
+    tb.setAttribute("aria-selected", "false");
+    tb.dataset.sec = s.id;
+    if (s.ctx) tb.dataset.ctx = "";
+    tb.dataset.tip = s.key ? `${s.name}|${s.key}` : s.name;
+    tb.tabIndex = -1;
+    const ic = iconEl(s.icon);
+    if (ic) tb.append(ic);
+    const lb = doc.createElement("span");
+    lb.textContent = s.name;
+    tb.append(lb);
+    tabsEl.append(tb);
+  }
+
+  const tsSep = doc.createElement("i");
+  tsSep.className = "gsep of-ts";
+
+  const zoneEl = doc.createElement("div");
+  zoneEl.className = "of-zone";
+
+  const moreBtn = doc.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "gb of-more";
+  moreBtn.dataset.more = "";
+  moreBtn.hidden = true;
+  moreBtn.setAttribute("aria-haspopup", "menu");
+  moreBtn.setAttribute("aria-expanded", "false");
+  moreBtn.setAttribute("aria-label", officeText("more"));
+  moreBtn.dataset.tip = officeText("moreTip");
+  moreBtn.textContent = "…";
+
+  const sayEl = doc.createElement("span");
+  sayEl.className = "of-say";
+
+  const rightEl = doc.createElement("div");
+  rightEl.className = "of-right";
+  for (const item of spec.right ?? []) rightEl.append(buildControl(item));
+
+  el.append(leftEl, tabsEl, tsSep, zoneEl, moreBtn, sayEl, rightEl);
+
+  const tabOf = (id: string): HTMLButtonElement | null =>
+    tabsEl.querySelector<HTMLButtonElement>(`.of-tab[data-sec="${CSS.escape(id)}"]`);
+
+  const place = (anim = false): void => {
+    const b = tabOf(curSec.id);
+    if (!b) return;
+    const width = Math.max(0, b.offsetWidth);
+    const left = b.offsetLeft;
+    if (width === 0) return;
+    thumbEl.style.setProperty("width", `${width}px`);
+    thumbEl.style.setProperty("transform", `translateX(${left}px)`);
+    if (anim && motionLevel() !== "reduced") {
+      animate(thumbEl, {
+        from: { opacity: 0.85 },
+        spring: "snap",
+        whenReduced: "none",
+        lifetime: life,
+      });
+    }
+  };
+
+  const isVisibleNode = (n: Element): boolean =>
+    !(n as HTMLElement).hidden && !n.hasAttribute("data-gone");
+
+  const cleanSeps = (box: HTMLElement): void => {
+    let last: "sep" | "c" | null = null;
+    let seen = false;
+    const kids = [...box.children] as HTMLElement[];
+    for (const n of kids) {
+      if (n.classList.contains("gsep")) {
+        n.hidden = !seen || last === "sep";
+        if (!n.hidden) last = "sep";
+      } else if (isVisibleNode(n)) {
+        seen = true;
+        last = "c";
+      }
+    }
+    for (let i = kids.length - 1; i >= 0; i--) {
+      const n = kids[i]!;
+      if (!isVisibleNode(n)) continue;
+      if (n.classList.contains("gsep")) n.hidden = true;
+      else break;
+    }
+  };
+
+  const fit = (): void => {
+    if (!secEl) return;
+    const list = [...secEl.querySelectorAll<HTMLElement>(":scope > [data-pri]:not([data-gone])")];
+    for (const n of list) n.hidden = false;
+    cleanSeps(secEl);
+    moreBtn.hidden = true;
+    const avail = zoneEl.clientWidth;
+    if (avail <= 0 || secEl.offsetWidth <= avail + 0.5) return;
+
+    moreBtn.hidden = false;
+    const ordered = list
+      .map((n, i) => ({ n, pri: Number(n.dataset.pri || "5"), i }))
+      .sort((a, b) => a.pri - b.pri || b.i - a.i);
+
+    for (const entry of ordered) {
+      entry.n.hidden = true;
+      cleanSeps(secEl);
+      if (secEl.offsetWidth <= avail + 0.5) break;
+    }
+    for (const entry of ordered.filter((o) => o.n.hidden).reverse()) {
+      entry.n.hidden = false;
+      cleanSeps(secEl);
+      if (secEl.offsetWidth > avail + 0.5) {
+        entry.n.hidden = true;
+        cleanSeps(secEl);
+      }
+    }
+  };
+
+  const sync = (): void => {
+    st = spec.state ? spec.state() : ({} as S);
+    let moved = false;
+
+    for (const b of el.querySelectorAll<HTMLElement>("[data-c]")) {
+      const c = byId.get(b.dataset.c ?? "");
+      if (!c) continue;
+      if (c.when) {
+        const top = b.parentElement?.classList.contains("of-split") ? b.parentElement : b;
+        const gone = !c.when(st);
+        if (top.hasAttribute("data-gone") !== gone) {
+          top.toggleAttribute("data-gone", gone);
+          moved = true;
+        }
+      }
+      const why = c.off ? c.off(st) : "";
+      if (b.dataset.arrow !== undefined) {
+        b.toggleAttribute("data-off", Boolean(why));
+        continue;
+      }
+      if (c.on) b.setAttribute("aria-pressed", String(Boolean(c.on(st))));
+      b.toggleAttribute("data-off", Boolean(why));
+      b.setAttribute("aria-disabled", String(Boolean(why)));
+      b.dataset.tip = `${c.name}${why ? `: ${why}` : c.key ? `|${c.key}` : ""}`;
+
+      if (c.val) {
+        const v = c.val(st);
+        const fv = b.querySelector<HTMLElement>(".of-fv");
+        if (fv && fv.textContent !== v) fv.textContent = v;
+      }
+      if (c.color) {
+        const v = c.color(st);
+        const cbar = b.querySelector<HTMLElement>(".of-cbar");
+        if (cbar) {
+          if (v) cbar.style.setProperty("background", v);
+          else cbar.style.removeProperty("background");
+        }
+        b.toggleAttribute("data-nocol", !v);
+      }
+    }
+
+    if (moved && secEl) fit();
+
+    for (const s of spec.sections) {
+      const tb = tabOf(s.id);
+      if (!tb) continue;
+      const show = !s.when || s.when(st);
+      if (tb.hidden === show) {
+        tb.hidden = !show;
+        if (!show && curSec === s && spec.sections[0]) {
+          setSection(spec.sections[0].id, true);
+        }
+        place(false);
+      }
+    }
+  };
+
+  const setSection = (id: string, anim = true): void => {
+    const next = spec.sections.find((s) => s.id === id) ?? spec.sections[0];
+    if (!next) return;
+    if (curSec === next && secEl) return;
+
+    const prevIndex = spec.sections.indexOf(curSec);
+    const nextIndex = spec.sections.indexOf(next);
+    const dir = prevIndex >= 0 ? Math.sign(nextIndex - prevIndex) || 1 : 1;
+    const old = secEl;
+    curSec = next;
+
+    for (const b of tabsEl.querySelectorAll<HTMLButtonElement>(".of-tab")) {
+      const on = b.dataset.sec === next.id;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+
+    const fresh = doc.createElement("div");
+    fresh.className = "of-sec";
+    fresh.dataset.sec = next.id;
+    fresh.setAttribute("role", "group");
+    fresh.setAttribute("aria-label", next.name);
+    for (const item of next.items) fresh.append(buildControl(item));
+
+    zoneEl.append(fresh);
+    secEl = fresh;
+    el.dataset.sec = next.id;
+
+    if (old) old.remove();
+
+    sync();
+    fit();
+    place(anim);
+
+    if (anim && motionLevel() !== "reduced") {
+      animate(fresh, {
+        from: { x: 14 * dir, opacity: 0 },
+        spring: "snap",
+        whenReduced: "fade",
+        lifetime: life,
+      });
+    }
+    spec.onSection?.(next.id);
+  };
+
+  const trigger = (c: OfficeControlSpec<S> | undefined, b: HTMLElement, ev?: Event, fromMore = false): void => {
+    if (!c) return;
+    const why = c.off ? c.off(st) : "";
+    if (why) {
+      notify(`${c.name}: ${why}.`, "info");
+      return;
+    }
+    if (b.dataset.arrow !== undefined || (fromMore && c.arrow)) {
+      c.arrow?.(b);
+      return;
+    }
+    if (c.menu) {
+      showContextMenu(b, c.menu(st));
+      return;
+    }
+    if (c.open) {
+      c.open(b, ev);
+      return;
+    }
+    c.run?.(b, ev);
+    sync();
+  };
+
+  life.listen(el, "click", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+    const tb = target.closest<HTMLElement>(".of-tab");
+    if (tb && tb.dataset.sec) {
+      if (tight && tb.getAttribute("aria-selected") === "true") {
+        const items: MenuItem[] = spec.sections
+          .filter((s) => !s.when || s.when(st))
+          .map((s) => ({
+            label: s.name,
+            checked: s === curSec,
+            run: () => setSection(s.id, true),
+          }));
+        showContextMenu(tb, items);
+      } else {
+        setSection(tb.dataset.sec, true);
+      }
+      return;
+    }
+    if (target.closest("[data-more]") && secEl) {
+      const hiddenControls = [...secEl.querySelectorAll<HTMLElement>(":scope > [data-pri]:not([data-gone])")]
+        .filter((n) => n.hidden)
+        .map((n) => {
+          const cid = n.dataset.c ?? n.querySelector<HTMLElement>("[data-c]")?.dataset.c;
+          return cid ? byId.get(cid) : undefined;
+        })
+        .filter((c): c is OfficeControlSpec<S> => c !== undefined);
+
+      showContextMenu(
+        moreBtn,
+        hiddenControls.map((c) => ({
+          label: c.name,
+          checked: c.on ? Boolean(c.on(st)) : undefined,
+          disabled: Boolean(c.off && c.off(st)),
+          run: () => trigger(c, moreBtn, undefined, true),
+        })),
+      );
+      return;
+    }
+    const ctrlBtn = target.closest<HTMLElement>("[data-c]");
+    if (ctrlBtn && ctrlBtn.dataset.c) {
+      trigger(byId.get(ctrlBtn.dataset.c), ctrlBtn, e);
+    }
+  });
+
+  // I clic col mouse sui pulsanti del vassoio non rubano il fuoco/selezione al documento.
+  life.listen(el, "mousedown", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest("button") && !target.closest("input")) e.preventDefault();
+  });
+
+  life.listen(tabsEl, "keydown", (e) => {
+    const ke = e as KeyboardEvent;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ke.key)) return;
+    const list = [...tabsEl.querySelectorAll<HTMLButtonElement>(".of-tab:not([hidden])")];
+    if (list.length <= 1) return;
+    const cur = list.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    const nextIdx =
+      ke.key === "Home"
+        ? 0
+        : ke.key === "End"
+          ? list.length - 1
+          : (cur + (ke.key === "ArrowRight" ? 1 : list.length - 1)) % list.length;
+    ke.preventDefault();
+    ke.stopPropagation();
+    const targetBtn = list[nextIdx]!;
+    if (targetBtn.dataset.sec) setSection(targetBtn.dataset.sec, true);
+    targetBtn.focus();
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      if (!w || w === lastW) return;
+      lastW = w;
+      tight = w < OF_TIGHT;
+      el.toggleAttribute("data-tight", tight);
+      el.toggleAttribute("data-slim", w < OF_SLIM);
+      fit();
+      place(false);
+    });
+    ro.observe(el);
+    life.add(() => ro.disconnect());
+  }
+
+  const say = (textOrHtml: string): void => {
+    const quiet = textOrHtml.length > 0;
+    if (quiet) sayEl.innerHTML = textOrHtml;
+    else sayEl.replaceChildren();
+    if (el.hasAttribute("data-quiet") === quiet) return;
+    el.toggleAttribute("data-quiet", quiet);
+    if (!quiet) {
+      fit();
+      place(false);
+    }
+  };
+
+  if (spec.sections[0]) setSection(spec.sections[0].id, false);
+
+  return {
+    el,
+    sync,
+    fit,
+    setSection,
+    place,
+    say,
+    get section() {
+      return curSec.id;
+    },
+    btn: (id) => el.querySelector<HTMLElement>(`[data-c="${CSS.escape(id)}"]:not([data-arrow])`),
+    get st() {
+      return st;
+    },
+    destroy() {
+      life.close();
+      el.remove();
+    },
+  };
+}
