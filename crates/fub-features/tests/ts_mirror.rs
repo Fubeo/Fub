@@ -1727,7 +1727,9 @@ fn drawing_samples() -> Value {
     let style = DrawingStyle {
         stroke: "#000000".into(),
         width: 4.0,
-        fill: Some("#ffffff".into()), fill_opacity: Some(0.14), stroke_opacity: Some(1.0),
+        fill: Some("#ffffff".into()),
+        fill_opacity: Some(0.14),
+        stroke_opacity: Some(1.0),
     };
     let frame = DrawingFrame {
         matrix: [0.5, 0.25, -0.25, 0.5, 10.0, 20.0],
