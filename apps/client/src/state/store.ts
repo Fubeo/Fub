@@ -49,6 +49,8 @@ export interface Signals {
   /// dice quando, e la parte che serve la legge chi disegna da `state/layout.ts`
   /// — che è la verità, non una copia che passa di qui.
   layout: [];
+  /// I gruppi di scorrimento legato fra riquadri sono cambiati (`panes.link` o catena).
+  "scroll-links": [];
   /// Il kernel ha detto **quali** view sono invecchiate dopo la pubblicazione
   /// del contesto (`ViewSpec.follows`). Il verso è questo, e non una chiamata
   /// diretta, perché chi pubblica il contesto è il pannello del documento e

@@ -89,10 +89,28 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///
 /// - `words` è la regola delle parole: la usano le statistiche (contare) e il
 ///   versioning (il conto fra due versioni); non nomina nessuna feature.
+/// - `due_tasks` legge i compiti con scadenza in un giorno o in un intervallo
+///   (usato dalla pagina del giorno e dal calendario di `template` e dalla
+///   Scrivania di `dashboard`) e offre la spunta difensiva condivisa.
+/// - `daily_note` tiene le regole del nome e della cartella della nota del
+///   giorno: `template` la crea con `note.daily`, mentre sia il calendario sia
+///   la Scrivania la riconoscono nel mese; una regola sola che nessuna delle due
+///   possiede da sola.
+/// - `calendar_grid` costruisce i dati di un mese coi suoi compiti, disegnati
+///   dal calendario (`template`) e dalla Scrivania (`dashboard`) con le azioni
+///   di ognuno.
 ///
 /// Un modulo condiviso resta sotto la stessa domanda degli altri: se nominasse
 /// una feature, l'accoppiamento passerebbe da lui.
-const SHARED: &[&str] = &["formats", "note_types", "property_kinds", "words"];
+const SHARED: &[&str] = &[
+    "formats",
+    "note_types",
+    "property_kinds",
+    "words",
+    "due_tasks",
+    "daily_note",
+    "calendar_grid",
+];
 
 /// La riga senza i nomi dei moduli condivisi, che sono vocabolario dichiarato.
 fn without_shared(row: &str) -> String {

@@ -208,9 +208,20 @@ mod desk {
         vault.put("a.md", "# A\n");
         let ws = vault.open();
         let tree = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom {
+            ns,
+            payload: root_payload,
+            fallback: root_fallback,
+        } = &tree.kind
+        else {
+            panic!("atteso nodo Custom fub:desk");
+        };
+        assert_eq!(ns, "fub:desk");
+        assert_eq!(root_payload["v"], 1);
+        assert!(!root_fallback.is_empty());
         assert_eq!(
             frames(&tree),
-            ["pinned", "recent", "tasks", "base", "month"]
+            ["pinned", "tasks", "base", "recent", "month"]
         );
         let blob = words(&tree);
         assert!(blob.contains("Nessuna nota appuntata"), "{blob}");
@@ -235,6 +246,7 @@ mod desk {
         assert_eq!(payload["frame"], "desk:pinned");
         assert_eq!(payload["at"], 0);
         assert_eq!(payload["moves"].as_array().map(Vec::len), Some(5));
+        assert_eq!(payload["moves"][1]["payload"]["col"], 0);
         assert_eq!(payload["moves"][1]["payload"]["to"], 1);
         // Il primo non sale: «Sposta giù» e «Togli».
         assert_eq!(fallback.len(), 2, "{fallback:?}");
@@ -247,14 +259,17 @@ mod desk {
         let tree = act(&mut ws, moving("month", 0));
         assert_eq!(
             frames(&tree),
-            ["month", "pinned", "recent", "tasks", "base"]
+            ["pinned", "tasks", "base", "month", "recent"]
         );
-        assert_eq!(tiles(&ws), ["month", "pinned", "recent", "tasks", "base"]);
-        // Oltre la fine si ferma in fondo, e un id sconosciuto non tocca niente.
+        assert_eq!(
+            tiles(&ws),
+            ["pinned", "tasks", "base", "|", "month", "recent"]
+        );
+        // Oltre la fine si ferma in fondo alla sua colonna, e un id sconosciuto non tocca niente.
         let tree = act(&mut ws, moving("month", 99));
         assert_eq!(
             frames(&tree),
-            ["pinned", "recent", "tasks", "base", "month"]
+            ["pinned", "tasks", "base", "recent", "month"]
         );
         assert!(matches!(
             ws.view_action(&instance(), moving("meteo", 0)).unwrap(),
@@ -267,8 +282,42 @@ mod desk {
         let tree = reopened.render_view(&instance()).unwrap();
         assert_eq!(
             frames(&tree),
-            ["pinned", "base", "recent", "tasks", "month"]
+            ["pinned", "base", "tasks", "recent", "month"]
         );
+    }
+
+    #[test]
+    fn spostare_fra_colonne_scrive_il_separatore_e_legge_valori_senza_separatore() {
+        let vault = Vault::new();
+        let mut ws = vault.open();
+        let tree = act(
+            &mut ws,
+            UiAction::new("desk.move")
+                .with_payload(serde_json::json!({ "tile": "recent", "col": 0, "to": 1 })),
+        );
+        assert_eq!(
+            tiles(&ws),
+            ["pinned", "recent", "tasks", "base", "|", "month"]
+        );
+        assert_eq!(
+            frames(&tree),
+            ["pinned", "recent", "tasks", "base", "month"]
+        );
+
+        // Un valore vecchio senza "|" mette `pinned` a sinistra e `month` a destra
+        // senza riscrivere l'impostazione finché nessuno sposta niente.
+        ws.set_setting(
+            DESK_TILES_KEY,
+            SettingValue::List(vec!["month".into(), "pinned".into()]),
+        )
+        .unwrap();
+        let legacy = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &legacy.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["cols"][0][0]["tile"], "pinned");
+        assert_eq!(payload["cols"][1][0]["tile"], "month");
+        assert_eq!(tiles(&ws), ["month", "pinned"]);
     }
 
     #[test]
@@ -313,7 +362,7 @@ mod desk {
             &mut ws,
             UiAction::new("desk.show").with_payload(serde_json::json!({"tile": "month"})),
         );
-        assert_eq!(tiles(&ws), ["month"]);
+        assert_eq!(tiles(&ws), ["|", "month"]);
     }
 
     #[test]
@@ -331,7 +380,7 @@ mod desk {
         )
         .unwrap();
         let tree = ws.render_view(&instance()).unwrap();
-        assert_eq!(frames(&tree), ["month", "pinned"]);
+        assert_eq!(frames(&tree), ["pinned", "month"]);
     }
 
     #[test]
@@ -459,6 +508,72 @@ mod desk {
             ["z.md", "a.md", "b.md", "c.md", "d.md", "e.md", "f.md", "g.md"]
         );
         assert_eq!(recent(&ws.render_view(&instance()).unwrap()), first);
+    }
+
+    #[cfg(feature = "search")]
+    #[test]
+    fn payload_riquadri_recent_tasks_e_head_anche_con_tasks_nascosto() {
+        let vault = Vault::new();
+        let mut ws = vault.open();
+        let initial = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &initial.kind else {
+            panic!("atteso fub:desk");
+        };
+        let today_iso = payload["head"]["today"].as_str().unwrap().to_string();
+        let late_iso = "2020-01-10";
+
+        vault.put(
+            "Progetto.md",
+            &format!(
+                "- [ ] In ritardo 📅 {late_iso}\n- [ ] Oggi aperto 📅 {today_iso}\n- [x] Oggi fatto 📅 {today_iso}\n"
+            ),
+        );
+        ws = vault.open();
+        ws.register_core_feature(fub_features::SEARCH_ID, fub_features::SEARCH_ID)
+            .expect("search");
+        let dir = ws.plugin_data_dir(fub_features::SEARCH_ID).expect("dir");
+        let index = fub_features::SearchIndex::open(&dir).expect("index");
+        ws.register_index_provider(fub_features::SEARCH_ID, Box::new(index))
+            .expect("provider");
+        ws.reindex().expect("reindex");
+
+        let root = ws.render_view(&instance()).unwrap();
+        let UiKind::Custom { payload, .. } = &root.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["head"]["late"], 1);
+        assert_eq!(payload["head"]["today_open"], 1);
+        // `recent` ha `mtime` come stringa e `n` = righe mostrate.
+        let recent_tile = payload["cols"][1]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tile"] == "recent")
+            .unwrap();
+        assert_eq!(recent_tile["n"], 1);
+        assert!(recent_tile["data"]["items"][0]["mtime"].is_string());
+
+        // `tasks` ha 1 in ritardo, 2 oggi (1 aperto + 1 fatto) e n = 2.
+        let tasks_tile = payload["cols"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tile"] == "tasks")
+            .unwrap();
+        assert_eq!(tasks_tile["n"], 2);
+        assert_eq!(tasks_tile["data"]["late"].as_array().unwrap().len(), 1);
+        assert_eq!(tasks_tile["data"]["today"].as_array().unwrap().len(), 2);
+
+        // Nascondere `tasks` mantiene `head.late` e `head.today_open` popolati.
+        let after_hide = act(
+            &mut ws,
+            UiAction::new("desk.hide").with_payload(serde_json::json!({ "tile": "tasks" })),
+        );
+        let UiKind::Custom { payload, .. } = &after_hide.kind else {
+            panic!("atteso fub:desk");
+        };
+        assert_eq!(payload["head"]["late"], 1);
+        assert_eq!(payload["head"]["today_open"], 1);
     }
 
     /// La misura di un ridisegno della Scrivania su un vault grande: è il

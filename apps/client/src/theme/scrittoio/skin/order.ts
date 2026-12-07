@@ -65,6 +65,11 @@ export const ORDER = [
   "welcome",
   "history",
   "fogli-stretti",
+  "sollevamento",
+  "calendario",
+  "margine",
+  "scrivania",
+  "legato",
   "motion",
 ] as const;
 

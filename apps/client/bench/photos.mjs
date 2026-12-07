@@ -4,6 +4,7 @@
 //     node bench/photos.mjs              # verifica: rosso se qualcosa è cambiato
 //     node bench/photos.mjs --update   # riscrive le baseline
 //     node bench/photos.mjs --only=kit,mini-barra-colore   # solo quelle scene
+//     node bench/photos.mjs --workers=4                    # più pagine in parallelo nello stesso browser
 //
 // Una foto diversa dalla baseline, o una scena che non arriva allo scatto, si
 // rifà una volta in una pagina nuova: se il secondo scatto è uguale, è
@@ -107,6 +108,13 @@ const DIFF_THRESHOLD = 0.001;
 
 const update = process.argv.includes("--update");
 
+const workersArg = process.argv.find((arg) => arg.startsWith("--workers="))?.slice("--workers=".length);
+const WORKERS = workersArg === undefined ? 1 : Number(workersArg);
+if (!Number.isInteger(WORKERS) || WORKERS < 1) {
+  console.error(`--workers=${workersArg}: vuole un intero >= 1`);
+  process.exit(2);
+}
+
 /// Le scene chieste con `--only=a,b`: per riprovare una scena sola senza
 /// fotografarle tutte. Un id sconosciuto ferma tutto, invece di dare un verde
 /// su zero foto.
@@ -154,22 +162,40 @@ async function main() {
   if (update) await mkdir(SET.baseline, { recursive: true });
 
   const stage = await openStage();
-  const report = [];
+  const jobs = [];
+  for (const light of LIGHTS) {
+    for (const scene of SET.scenes) {
+      jobs.push({ light, scene, index: jobs.length });
+    }
+  }
+  const report = new Array(jobs.length);
 
   try {
-    for (const light of LIGHTS) {
-      const page = await openPage(stage.browser, light);
-      for (const scene of SET.scenes) {
-        // La finestra è della scena: chi ne chiede una stretta non la lascia
-        // in eredità a quella dopo.
-        await page.setViewportSize(scene.viewport ?? WINDOW);
-        const first = await aPhoto(page, scene, light, stage.base);
-        report.push(
-          needsSecondShot(first, { update }) ? await secondShot(stage, scene, light, first) : first,
-        );
+    let cursor = 0;
+    const worker = async () => {
+      let currentLight = null;
+      let page = null;
+      try {
+        while (cursor < jobs.length) {
+          const job = jobs[cursor++];
+          if (job.light !== currentLight) {
+            if (page) await page.context().close();
+            currentLight = job.light;
+            page = await openPage(stage.browser, currentLight);
+          }
+          // La finestra è della scena: chi ne chiede una stretta non la lascia
+          // in eredità a quella dopo.
+          await page.setViewportSize(job.scene.viewport ?? WINDOW);
+          const first = await aPhoto(page, job.scene, job.light, stage.base);
+          report[job.index] = needsSecondShot(first, { update })
+            ? await secondShot(stage, job.scene, job.light, first)
+            : first;
+        }
+      } finally {
+        if (page) await page.context().close();
       }
-      await page.context().close();
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(WORKERS, jobs.length) }, worker));
   } finally {
     await stage.close();
   }

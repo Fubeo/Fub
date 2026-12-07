@@ -44,20 +44,21 @@ import type { DraftInfo } from "../../../host/contract";
 import { errorText } from "../../../host/errors";
 import { existingDocuments, unsavedDrafts, vaultHealth } from "../../../host/query";
 import { onLanguage, t, type Key } from "../../../i18n/strings";
-import { textButton } from "../../../kit";
 import { pageName } from "../../../rules/mirrored";
-import { openDocument } from "../../../state/document-controller";
+import { openDocument, openDocumentBeside } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { CASE_KEY, caseOf, toRecover } from "../../../state/drafts";
-import { focusPane, layout } from "../../../state/layout";
+import { focusPane, layout, openViewIn } from "../../../state/layout";
 import { paletteHost } from "../../../state/palette-host";
 import { existingRecentNotes } from "../../../state/recent";
 import { on, state } from "../../../state/store";
 import { identifier } from "../../../ui/a11y";
 import { allCommands, displayBinding, type CommandEntry } from "../../../ui/commands";
+import { iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { startCommand } from "../../../ui/palette";
+import { primaryView } from "../../../ui/primary-views";
 import { Race } from "../../../ui/race";
 import { TEMPLATE_COMMAND } from "../launcher/sources";
 import { paneIdOf, watchParts } from "./panes";
@@ -73,16 +74,29 @@ const HEALTH = 5;
 /// Quanti problemi si chiedono all'indice per trovare quelle note.
 const HEALTH_WINDOW = 200;
 
-/// Quante note da riprendere: abbastanza per ritrovare il filo, non un elenco.
-const RECENT = 6;
+/// Quante note da riprendere e quante appuntate nel foglio vuoto della cornice.
+const RECENT = 5;
+const PINNED = 4;
 
-/// I gesti per cominciare, nell'ordine in cui si leggono. `label` è la frase
-/// che la vista usa già per quel gesto; senza, vale il titolo del comando.
-const ACTIONS: readonly { id: string; label: Key | null }[] = [
-  { id: NEW_NOTE, label: "commands.note.new" },
-  { id: DAILY_NOTE, label: null },
-  { id: TEMPLATE_COMMAND, label: null },
-  { id: OPEN_NOTE, label: "pane.empty.open" },
+let deskIconReady = false;
+export function ensureEmptyDeskIcon(): void {
+  if (deskIconReady) return;
+  deskIconReady = true;
+  try {
+    registerIcon("desk", [
+      "M4.5 5.5h6.5v6.5H4.5zM13 5.5h6.5v4.5H13zM13 12h6.5v6.5H13zM4.5 14h6.5v4.5H4.5z",
+    ]);
+  } catch {
+    // Già registrata.
+  }
+}
+
+/// I gesti per cominciare, nell'ordine in cui si leggono.
+const ACTIONS: readonly { id: string; label: Key; icon: string; primary?: boolean }[] = [
+  { id: NEW_NOTE, label: "scrivania.acts.new", icon: "compose", primary: true },
+  { id: DAILY_NOTE, label: "scrivania.acts.daily", icon: "calendar" },
+  { id: TEMPLATE_COMMAND, label: "scrivania.acts.template", icon: "template" },
+  { id: OPEN_NOTE, label: "scrivania.acts.open", icon: "search" },
 ];
 
 interface Facts {
@@ -171,76 +185,89 @@ export function mountDesk(lifetime: Lifetime): void {
     startCommand(entry, paletteHost);
   };
 
-  const open = (desk: Desk, doc: string): void => {
+  const open = (desk: Desk, doc: string, beside = false): void => {
     if (!here(desk)) return;
-    openDocument(doc).catch((error: unknown) => {
+    const call = beside ? openDocumentBeside(doc, "row") : openDocument(doc);
+    call.catch((error: unknown) => {
       if (!lifetime.closed) notify(t("preview.open_failed", { page: doc, reason: errorText(error) }), "guasto");
     });
   };
 
   // --- il disegno -----------------------------------------------------------
 
-  const actions = (): { id: string; text: string }[] => {
-    const found: { id: string; text: string }[] = [];
+  const formatTodayEyebrow = (): string => {
+    const now = new Date();
+    const dow = (now.getDay() + 6) % 7;
+    const dayName = t(`calendario.giorno.${dow}` as Key);
+    const monthName = t(`calendario.mese.${now.getMonth() + 1}` as Key);
+    const cap = dayName ? dayName.charAt(0).toUpperCase() + dayName.slice(1) : dayName;
+    return `${cap} ${now.getDate()} ${monthName}`;
+  };
+
+  const actions = (): { id: string; label: string; icon: string; primary: boolean; chord: string | null }[] => {
+    const found: { id: string; label: string; icon: string; primary: boolean; chord: string | null }[] = [];
     for (const action of ACTIONS) {
       const entry = command(action.id);
       if (!entry) continue;
-      const label = action.label ? t(action.label) : entry.title;
-      const chord = displayBinding(entry.binding ?? null);
-      found.push({ id: action.id, text: chord ? `${label} (${chord})` : label });
+      found.push({
+        id: action.id,
+        label: t(action.label),
+        icon: action.icon,
+        primary: Boolean(action.primary),
+        chord: displayBinding(entry.binding ?? null),
+      });
     }
     return found;
   };
 
   const row = (desk: Desk, life: Lifetime, kind: string, doc: string, note: string): HTMLElement => {
-    const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "sheet-desk-row";
+    button.className = "d-row";
     button.dataset.key = `${kind}:${doc}`;
     const name = document.createElement("span");
-    name.className = "sheet-desk-name";
+    name.className = "d-name";
     name.textContent = pageName(doc);
-    button.append(name);
+    button.append(iconEl("note") ?? "", name);
     if (note !== "") {
-      const more = document.createElement("span");
-      more.className = "sheet-desk-note";
+      const more = document.createElement("small");
       more.textContent = note;
       button.append(more);
     }
-    life.listen(button, "click", () => open(desk, doc));
-    item.append(button);
-    return item;
+    life.listen(button, "click", (event) => open(desk, doc, event.ctrlKey || event.metaKey));
+    return button;
   };
 
   const group = (kind: string, label: string, rows: HTMLElement[]): HTMLElement | null => {
     if (rows.length === 0) return null;
-    const box = document.createElement("div");
-    box.className = "sheet-desk-group";
+    const box = document.createElement("section");
+    box.className = "e-group";
     box.dataset.kind = kind;
-    box.setAttribute("role", "group");
-    const title = document.createElement("div");
-    title.className = "sheet-desk-label";
-    title.id = identifier("sheet-desk-label");
-    title.textContent = label;
-    box.setAttribute("aria-labelledby", title.id);
-    const list = document.createElement("ul");
-    list.className = "sheet-desk-list";
-    list.append(...rows);
-    box.append(title, list);
+    const heading = document.createElement("h2");
+    heading.id = identifier("sheet-desk-label");
+    heading.textContent = label;
+    box.setAttribute("aria-labelledby", heading.id);
+    box.append(heading, ...rows);
     return box;
   };
 
   const paint = (desk: Desk): void => {
+    ensureEmptyDeskIcon();
     const gestures = actions();
     const drafts = facts.drafts.map((draft) => ({ doc: draft.doc, note: t(CASE_KEY[caseOf(draft)]) }));
+    const hasDeskView = Boolean(primaryView("desk"));
+    const eyebrowText = formatTodayEyebrow();
     const signature = JSON.stringify([
+      eyebrowText,
       gestures,
-      t("sheet.desk.actions"),
-      t("sheet.desk.recent"),
-      t("explorer.pinned"),
-      t("sheet.desk.drafts"),
-      t("sheet.desk.health"),
+      hasDeskView,
+      t("scrivania.sheet_empty.title"),
+      t("scrivania.acts.group"),
+      t("scrivania.sheet_empty.drafts"),
+      t("scrivania.sheet_empty.recent"),
+      t("scrivania.sheet_empty.pinned"),
+      t("scrivania.sheet_empty.health"),
+      t("scrivania.sheet_empty.open_desk"),
       facts.health,
       facts.recent,
       facts.pinned,
@@ -255,54 +282,90 @@ export function mountDesk(lifetime: Lifetime): void {
     const life = openLifetime();
     desk.life = life;
 
-    const parts: HTMLElement[] = [];
+    const scroller = document.createElement("div");
+    scroller.className = "d-scroll";
+    const page = document.createElement("article");
+    page.className = "e-page";
+    page.dataset.flip = "";
+
+    const eyebrow = document.createElement("p");
+    eyebrow.className = "d-eyebrow";
+    eyebrow.textContent = eyebrowText;
+
+    const titleEl = document.createElement("h1");
+    titleEl.className = "e-title";
+    titleEl.textContent = t("scrivania.sheet_empty.title");
+    page.append(eyebrow, titleEl);
+
     if (gestures.length > 0) {
       const bar = document.createElement("div");
-      bar.className = "sheet-desk-actions";
+      bar.className = "d-acts";
       bar.setAttribute("role", "group");
-      bar.setAttribute("aria-label", t("sheet.desk.actions"));
-      gestures.forEach((gesture, index) => {
-        const button = textButton({
-          label: gesture.text,
-          kind: index === 0 ? "primary" : "normal",
-          onPress: () => run(desk, gesture.id),
-          lifetime: life,
-        });
+      bar.setAttribute("aria-label", t("scrivania.acts.group"));
+      for (const gesture of gestures) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = gesture.primary ? "d-act primary" : "d-act";
         button.dataset.key = `command:${gesture.id}`;
+        button.append(iconEl(gesture.icon) ?? "", document.createTextNode(gesture.label));
+        if (gesture.chord) {
+          const kbd = document.createElement("kbd");
+          kbd.textContent = gesture.chord;
+          button.append(kbd);
+        }
+        life.listen(button, "click", () => run(desk, gesture.id));
         bar.append(button);
-      });
-      parts.push(bar);
+      }
+      page.append(bar);
     }
+
     const groups = [
       group(
         "draft",
-        t("sheet.desk.drafts"),
+        t("scrivania.sheet_empty.drafts"),
         drafts.map((draft) => row(desk, life, "draft", draft.doc, draft.note)),
       ),
       group(
-        "health",
-        t("sheet.desk.health"),
-        facts.health.map((issue) => row(desk, life, "health", issue.doc, issue.note)),
-      ),
-      group(
         "recent",
-        t("sheet.desk.recent"),
-        facts.recent.map((doc) => row(desk, life, "recent", doc, folderOf(doc))),
+        t("scrivania.sheet_empty.recent"),
+        facts.recent.map((doc) => row(desk, life, "recent", doc, folderOf(doc) || t("scrivania.vault"))),
       ),
       group(
         "pinned",
-        t("explorer.pinned"),
-        facts.pinned.map((doc) => row(desk, life, "pinned", doc, folderOf(doc))),
+        t("scrivania.sheet_empty.pinned"),
+        facts.pinned.map((doc) => row(desk, life, "pinned", doc, folderOf(doc) || t("scrivania.vault"))),
+      ),
+      group(
+        "health",
+        t("scrivania.sheet_empty.health"),
+        facts.health.map((issue) => row(desk, life, "health", issue.doc, issue.note)),
       ),
     ].filter((each): each is HTMLElement => each !== null);
+
     if (groups.length > 0) {
       const shelf = document.createElement("div");
-      shelf.className = "sheet-desk-groups";
+      shelf.className = "e-groups";
       shelf.append(...groups);
-      parts.push(shelf);
+      page.append(shelf);
     }
-    desk.root.replaceChildren(...parts);
-    if (desk.root.hidden !== (parts.length === 0)) desk.root.hidden = parts.length === 0;
+
+    if (hasDeskView) {
+      const openDeskBtn = document.createElement("button");
+      openDeskBtn.type = "button";
+      openDeskBtn.className = "d-link e-desk";
+      openDeskBtn.dataset.key = "view:desk";
+      openDeskBtn.append(iconEl("desk") ?? "", document.createTextNode(t("scrivania.sheet_empty.open_desk")));
+      life.listen(openDeskBtn, "click", () => {
+        if (!here(desk)) return;
+        const paneId = paneIdOf(desk.part);
+        if (paneId) openViewIn(paneId, "desk");
+      });
+      page.append(openDeskBtn);
+    }
+
+    scroller.append(page);
+    desk.root.replaceChildren(scroller);
+    if (desk.root.hidden) desk.root.hidden = false;
 
     // Chi era dentro con la tastiera ci resta: sulla stessa riga se c'è ancora,
     // altrimenti sulla prima cosa che si può premere.
@@ -333,7 +396,7 @@ export function mountDesk(lifetime: Lifetime): void {
       if (lifetime.closed || state.vaultRoot !== vault) return;
       facts = {
         recent: recent.slice(0, RECENT),
-        pinned: pinned.filter((doc) => existing.has(doc)),
+        pinned: pinned.filter((doc) => existing.has(doc)).slice(0, PINNED),
         // Una bozza si recupera aprendo la sua nota: lì il testo è già rientrato
         // nel buffer (`recoverDrafts`), ed è per questo che il buffer è sporco.
         // Una bozza che non è rientrata non ha niente da mostrare aprendola.
@@ -362,7 +425,7 @@ export function mountDesk(lifetime: Lifetime): void {
 
   const make = (part: HTMLElement): Desk => {
     const root = document.createElement("div");
-    root.className = "sheet-desk";
+    root.className = "sheet-desk desk-view empty";
     const own = openLifetime();
     const desk: Desk = { part, root, own, life: null, drawn: null, held: null, pressing: false };
     // Il riquadro prende il fuoco appena lo si tocca, e ridisegna il vuoto:
