@@ -6,7 +6,7 @@
 
 ## Contesto
 
-Il visore dei PDF oggi si appoggia a `pdf.js` nel worker del browser e non può
+Il visore dei PDF si appoggia inizialmente a `pdf.js` nel worker del browser e non può
 salvare annotazioni dentro il PDF né estrarre il testo nell'indice di ricerca
 del vault sul lato nativo. Come valutato nella prova del motore
 ([ADR 0247](0247-la-prova-del-motore-del-pdf.md)) e sulla base comune dei

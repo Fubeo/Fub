@@ -22,7 +22,6 @@
   box-shadow: var(--shadow-pop);
   color: var(--muted);
   user-select: none;
-  touch-action: none;
 }
 
 .pdk-g {
@@ -38,7 +37,6 @@
   display: grid;
   place-items: center;
   cursor: grab;
-  touch-action: none;
 }
 
 .pdk-grip::before {
@@ -522,7 +520,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
-  -webkit-user-select: text;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--pni) 30%, transparent) transparent;
 }
@@ -589,13 +586,8 @@
   mask-size: 12px;
 }
 
-.ink-live[data-pen="highlighter"] {
-  mix-blend-mode: multiply;
-}
-
 .pdv[data-paper="notte"] .ink-live[data-pen="highlighter"],
 .dx[data-ink="dark"] .ink-live[data-pen="highlighter"] {
-  mix-blend-mode: normal;
   opacity: 0.34;
 }
 
@@ -667,10 +659,6 @@
 .ink-sw {
   display: block;
   overflow: visible;
-}
-
-.ink-sw[data-pen="highlighter"] path {
-  stroke-opacity: 0.8;
 }
 
 .ink-sw[data-pen="marker"] path {

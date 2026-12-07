@@ -1,0 +1,71 @@
+/* Proprietà strutturali della vista PDF e dell'astuccio che il sanificatore
+ * della pelle non ammette (`container`, `contain`, `mix-blend-mode`,
+ * `-webkit-user-select`, `touch-action`, `stroke-opacity`). */
+
+.pdv {
+  container: pdvw / inline-size;
+}
+
+.pdv-stage {
+  container: pdvs / size;
+}
+
+.pdv-page {
+  contain: strict;
+}
+
+.pdv-marks {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .pdv-marks {
+  mix-blend-mode: normal;
+}
+
+.pdv-text {
+  -webkit-user-select: text;
+}
+
+.pdv-eoc {
+  -webkit-user-select: none;
+}
+
+.pdv-hi,
+.pdv-live[data-k="hi"] {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .pdv-hi,
+.pdv[data-paper="notte"] .pdv-live[data-k="hi"] {
+  mix-blend-mode: normal;
+}
+
+.pdv[data-mode="modifica"] .pdv-scroll {
+  touch-action: none;
+}
+
+.pdv[data-mode="modifica"] .pdv-text {
+  -webkit-user-select: none;
+}
+
+.pdk,
+.pdk-grip {
+  touch-action: none;
+}
+
+.pdk-nt {
+  -webkit-user-select: text;
+}
+
+.ink-live[data-pen="highlighter"] {
+  mix-blend-mode: multiply;
+}
+
+.pdv[data-paper="notte"] .ink-live[data-pen="highlighter"],
+.dx[data-ink="dark"] .ink-live[data-pen="highlighter"] {
+  mix-blend-mode: normal;
+}
+
+.ink-sw[data-pen="highlighter"] path {
+  stroke-opacity: 0.8;
+}

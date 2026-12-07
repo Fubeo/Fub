@@ -4,7 +4,6 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  container: pdvw / inline-size;
 }
 .pdv-body {
   flex: 1;
@@ -16,7 +15,6 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  container: pdvs / size;
 }
 .pdv-scroll {
   position: absolute;
@@ -301,7 +299,6 @@
   position: absolute;
   background: #fff;
   isolation: isolate;
-  contain: strict;
   border-radius: 2px;
   box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px -12px rgb(0 0 0 / 0.16);
 }
@@ -342,7 +339,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  mix-blend-mode: multiply;
 }
 .pdv-marks i {
   position: absolute;
@@ -352,9 +348,6 @@
 .pdv-marks i.on {
   background: #ffab3d;
   box-shadow: 0 0 0 1px #e58a00;
-}
-.pdv[data-paper="notte"] .pdv-marks {
-  mix-blend-mode: normal;
 }
 .pdv[data-paper="notte"] .pdv-marks i {
   background: rgb(238 177 84 / 0.3);
@@ -376,7 +369,6 @@
   color: transparent;
   cursor: text;
   user-select: text;
-  -webkit-user-select: text;
 }
 .pdv-text span,
 .pdv-text br {
@@ -394,7 +386,6 @@
   z-index: 0;
   cursor: default;
   user-select: none;
-  -webkit-user-select: none;
 }
 .pdv-text[data-sel] .pdv-eoc {
   top: 0;
@@ -413,13 +404,8 @@
   overflow: hidden;
   pointer-events: none;
 }
-.pdv-hi,
-.pdv-live[data-k="hi"] {
-  mix-blend-mode: multiply;
-}
 .pdv[data-paper="notte"] .pdv-hi,
 .pdv[data-paper="notte"] .pdv-live[data-k="hi"] {
-  mix-blend-mode: normal;
   opacity: 0.34;
 }
 .pdv-live {
@@ -432,13 +418,11 @@
 
 /* Cursori in Modifica */
 .pdv[data-mode="modifica"] .pdv-scroll {
-  touch-action: none;
   cursor: crosshair;
 }
 .pdv[data-mode="modifica"] .pdv-text {
   pointer-events: none;
   user-select: none;
-  -webkit-user-select: none;
 }
 .pdv[data-mode="modifica"][data-tool="select"] .pdv-scroll {
   cursor: default;
