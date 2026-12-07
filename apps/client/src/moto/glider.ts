@@ -75,6 +75,8 @@ export function createGlider(
   let painting = false;
   let targetW = 0;
   let targetH = 0;
+  /// Dove sta andando la pastiglia: l'ultimo bersaglio misurato.
+  let goal: { target: HTMLElement | null; x: number; y: number; w: number; h: number } = { target: null, x: 0, y: 0, w: 0, h: 0 };
 
   const paint = (): void => {
     if (painting || disposed) return;
@@ -155,6 +157,12 @@ export function createGlider(
     glide.style.transformOrigin = "0 0";
     if (glide.style.width !== `${tw}px`) glide.style.width = `${tw}px`;
     if (glide.style.height !== `${th}px`) glide.style.height = `${th}px`;
+    // Lo stesso bersaglio, nello stesso punto: chi si riallinea al suo stato
+    // (una vista che ripete il valore appena scelto) non tronca a metà la
+    // corsa in volo. Se il bersaglio si è mosso, il salto resta.
+    const same = active && target === goal.target && tx === goal.x && ty === goal.y && tw === goal.w && th === goal.h;
+    goal = { target, x: tx, y: ty, w: tw, h: th };
+    if (same) return;
     const snap = !active || callOptions?.instant === true || motionLevel() === "reduced" || motionDriver().instant;
     active = true;
     glide.style.opacity = "1";
@@ -183,11 +191,16 @@ export function createGlider(
   if (options?.observe !== false && typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver((entries) => {
       if (disposed || !pendingTarget) return;
-      const rect = entries?.[0]?.contentRect;
-      const rw = rect ? rect.width : track.offsetWidth;
-      const rh = rect ? rect.height : track.offsetHeight;
+      // La stessa scatola di `to` (`offsetWidth`, bordi e imbottitura
+      // compresi): con `contentRect` un binario imbottito sembrerebbe sempre
+      // ridimensionato, e ogni avviso farebbe saltare la pastiglia a metà corsa.
+      const entry = entries?.[0];
+      const border = entry?.borderBoxSize?.[0];
+      const rect = entry?.contentRect;
+      const rw = border ? border.inlineSize : rect ? rect.width : track.offsetWidth;
+      const rh = border ? border.blockSize : rect ? rect.height : track.offsetHeight;
       if (rw === 0 && rh === 0) return;
-      const resized = lastTrackW >= 0 && (Math.abs(rw - lastTrackW) > 0.5 || Math.abs(rh - lastTrackH) > 0.5);
+      const resized = lastTrackW >= 0 && (Math.abs(rw - lastTrackW) > 1 || Math.abs(rh - lastTrackH) > 1);
       lastTrackW = rw;
       lastTrackH = rh;
       if (!active || resized) to(pendingTarget, { instant: true });

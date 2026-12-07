@@ -220,8 +220,12 @@ export function createBenchLive(options: BenchLiveOptions): BenchLive {
       root.dataset.cur = chart.state().tool;
       bench.sync();
       if (!reducedMotion()) {
+        // Il simulatore (`graph-edit.js` 172) dà all'opacità `o01(v * 1.6)`:
+        // piena al 62,5 % della molla. Arrivare a 1,6 fa la stessa retta,
+        // perché ogni fotogramma tiene l'opacità fra 0 e 1.
         animate(bench.element, {
           from: { x: 28, opacity: 0 },
+          to: { opacity: 1.6 },
           spring: "wide",
           whenReduced: "none",
           lifetime: ownLife,

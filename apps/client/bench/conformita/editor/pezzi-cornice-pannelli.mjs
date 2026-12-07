@@ -61,27 +61,10 @@ export const PEZZI_CORNICE_PANNELLI = [
     app: "#right-pane",
     proprieta: ["width", "padding", "background-color"],
   },
-  {
-    id: "ispettore.schede",
-    vista: "ispettore",
-    prototipo: ".itabs",
-    app: ".inspector-tabs",
-    proprieta: [...BASE, "height"],
-  },
-  {
-    id: "ispettore.scheda-scelta",
-    vista: "ispettore",
-    prototipo: '.itabs button[aria-selected="true"]',
-    app: '.inspector-tab[aria-selected="true"]',
-    proprieta: [...BASE, "height"],
-  },
-  {
-    id: "ispettore.scheda",
-    vista: "ispettore",
-    prototipo: '.itabs button[aria-selected="false"]',
-    app: '.inspector-tab[aria-selected="false"]',
-    proprieta: [...BASE, "height"],
-  },
+  // Le schede dell'ispettore (`ispettore.schede`, `.scheda-scelta`,
+  // `.scheda`) non si confrontano più con questo prototipo: il margine nuovo
+  // (2026-12) è quello del simulatore, con le schede `#mtabs .mtab`, e il
+  // prototipo dell'editor ha ancora le vecchie `.itabs`.
 
   // ── la Sorgente (T5) ────────────────────────────────────────────────────
   // Aggiunta dal controllo del 2026-11-21: il carattere del file.

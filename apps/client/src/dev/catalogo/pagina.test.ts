@@ -159,7 +159,9 @@ async function openSettings(developer: boolean, extra: SettingEntry[] = []): Pro
     </section>`;
   teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-  await vi.waitFor(() => expect(document.querySelector('[data-setting-key="developer.mode"]')).not.toBeNull());
+  // Le Impostazioni si aprono sulla pagina «Temi», dove sta il bottone: la
+  // modalità sviluppatore sta in «Avanzate» e qui non si vede.
+  await vi.waitFor(() => expect(document.querySelector('[data-settings-page-head="temi"]')).not.toBeNull());
 }
 
 const catalogButton = () => document.querySelector<HTMLButtonElement>('[data-dev-action="catalog"]');
@@ -384,9 +386,9 @@ describe("la pagina «Tutti i componenti»", { timeout: 30_000 }, () => {
     box.slow = late.promise;
     const clicked = catalogButton()!;
     clicked.click();
-    // Un'altra scheda e di nuovo Aspetto: il bottone del clic non c'è più.
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="about"]')!.click();
-    document.querySelector<HTMLButtonElement>('#settings-tabs [data-tab="settings"]')!.click();
+    // Un'altra pagina e di nuovo «Temi»: il bottone del clic non c'è più.
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="colore"]')!.click();
+    document.querySelector<HTMLButtonElement>('#settings-tabs [data-settings-page="temi"]')!.click();
     await vi.waitFor(() => expect([clicked.isConnected, catalogButton() !== null]).toEqual([false, true]));
     late.open();
     await settle();

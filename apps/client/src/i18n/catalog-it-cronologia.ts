@@ -13,7 +13,6 @@ export const IT_CRONOLOGIA = {
   "history.wordsReadOnly": "{n} parole · sola lettura",
   "history.compareNow": "Confronta con adesso",
   "history.restore": "Ripristina",
-  "history.restoreVersionOf": "Ripristina la versione di {when}",
   "history.closePreview": "Chiudi l'anteprima",
   "history.close": "Chiudi",
   "history.restoredToast": "Sei tornato alla versione di {when}. Quello che c'era dopo resta nel suo ramo.",

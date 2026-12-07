@@ -95,14 +95,26 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     // Avviso «Annulla» mostrato quando undo è nel payload
     expect(notifyFn).toHaveBeenCalledTimes(1);
 
-    // Invio su una riga non-testa manda open
+    // Invio su una riga non-testa è un click, come su un pulsante vero, e manda open
     const oldRow = host.querySelector<HTMLElement>(`[data-hv="${base - 20 * M}"]`)!;
+    const clicks = vi.fn();
+    oldRow.addEventListener("click", clicks);
     oldRow.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(clicks).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ action: "history.open", payload: { ts: base - 20 * M } }, []);
 
-    // Pulsante Ripristina manda restore senza attivare open
+    // Invio sul pulsante Ripristina resta suo: non apre la versione
     onAction.mockClear();
-    const restoreBtn = oldRow.querySelector<HTMLButtonElement>("[data-hrestore]")!;
+    const restoreBtn = oldRow.querySelector<HTMLElement>("[data-hrestore]")!;
+    // Niente controllo annidato: la riga è già un pulsante.
+    expect(restoreBtn.tabIndex).toBe(-1);
+    expect(restoreBtn.getAttribute("aria-hidden")).toBe("true");
+    const enterOnRestore = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    restoreBtn.dispatchEvent(enterOnRestore);
+    expect(enterOnRestore.defaultPrevented).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+
+    // Pulsante Ripristina manda restore senza attivare open
     restoreBtn.click();
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ action: "history.restore", payload: { ts: base - 20 * M } }, []);

@@ -40,6 +40,14 @@ fn live() -> isize {
     LIVE.with(Cell::get)
 }
 
+/// La memoria viva senza l'ultima risposta, che il modulo tiene finché non
+/// arriva la prossima: un giro che finisce con «no open canvas has handle N»
+/// la allunga di un byte a ogni cifra in più di N (a 10, 100, 1000…), e non è
+/// una perdita.
+fn held() -> isize {
+    live() - result_len() as isize
+}
+
 // SAFETY: ogni metodo passa la richiesta così com'è a `System`, che rispetta
 // il contratto di `GlobalAlloc`; il conto non tocca la memoria data.
 unsafe impl GlobalAlloc for Counting {
@@ -378,14 +386,14 @@ fn ten_thousand_ink_rounds_leave_no_memory_behind() {
         expect_code(Abi.ink_layers(handle), "handle");
     };
     round();
-    let after_first = live();
+    let after_first = held();
     for _ in 1..10_000 {
         round();
     }
     assert_eq!(
-        live(),
+        held(),
         after_first,
         "la memoria viva è cambiata di {} byte in 10 000 giri",
-        live() - after_first
+        held() - after_first
     );
 }

@@ -221,24 +221,6 @@ export const DA_COPRIRE = [
     proprieta: ["width", "padding", "background-color"],
     perche: "controllo del 2026-11-21: l'ispettore largo 264 su fondo pieno, senza margini interni",
   },
-  {
-    id: "ispettore.schede",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["margin", "border-radius", "background-color", "height"],
-    perche: "controllo del 2026-11-21: le schede dell'ispettore alte 30, angoli da 8, su un altro fondo",
-  },
-  {
-    id: "ispettore.scheda-scelta",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["border-radius", "box-shadow", "background-color", "height"],
-    perche: "controllo del 2026-11-21: la scheda scelta alta 26, angoli da 6, ombra e fondo diversi",
-  },
-  {
-    id: "ispettore.scheda",
-    escluso: FUORI_DAL_FOGLIO,
-    proprieta: ["border-radius", "height"],
-    perche: "controllo del 2026-11-21: le schede alte 26 con angoli da 6",
-  },
   // ── controllo del 2026-11-28, parte 2 (`editor/da-coprire-parte-2.mjs`) ──
   ...DA_COPRIRE_PARTE_2,
   // ── controllo del 2026-11-28: tabelle e fogli, diagramma, commenti, menu

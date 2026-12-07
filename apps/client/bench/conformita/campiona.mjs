@@ -53,12 +53,13 @@ export const PUNTI = [0, 0.25, 0.5, 0.75, 1];
 /// cursore che lampeggia): non è del gesto. Dal lato dell'app prende anche il
 /// tempo del moto col motore manuale.
 export async function riposoNellaPagina({ motore }) {
-  const stato = { ambiente: new Set(document.getAnimations()), driver: null, moto: null, nate: new Map(), inizio: 0 };
+  const stato = { ambiente: new Set(document.getAnimations()), driver: null, moto: null, nate: new Map(), inizio: 0, cicliARiposo: 0 };
   if (motore) {
     const moto = await import("/src/moto/index.ts");
     stato.driver = moto.createManualDriver();
     stato.moto = moto;
     moto.setMotionDriver(stato.driver);
+    stato.cicliARiposo = moto.activeMotions();
   }
   window.__fubAnimazioni = stato;
   return stato.ambiente.size;
@@ -74,7 +75,12 @@ export function corseNellaPagina({ radice, elementi }) {
   const base = !radice ? document : contenitore;
   const nuove = () => document.getAnimations().filter((a) => !stato.ambiente.has(a));
   if (stato.driver) {
-    for (let i = 0; i < 30 && nuove().length === 0; i += 1) stato.driver.advance(1000 / 60);
+    // Un valore a molla del moto (la pastiglia di `createGlider`) batte
+    // sull'orologio del moto senza fotogrammi chiave: è nato quando i cicli
+    // iscritti superano quelli a riposo, e lo zero è lì, non 30 fotogrammi
+    // dopo, quando la molla è già ferma.
+    const cicli = () => stato.moto.activeMotions() > stato.cicliARiposo;
+    for (let i = 0; i < 30 && nuove().length === 0 && !cicli(); i += 1) stato.driver.advance(1000 / 60);
     stato.inizio = stato.driver.now();
   }
   const vive = nuove();

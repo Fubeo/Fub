@@ -12,12 +12,6 @@
     "riferimento": "editors/spatial/tools/editor/toolbar.ts, la voce «draw.commands.open»: col motore niente tasto"
   },
   {
-    "pezzo": "risorse.scheda",
-    "proprieta": "width",
-    "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px); le 7 schede dell'ispettore si spartiscono la nuova larghezza (34,86 px invece di 32 px). Altezza e stili restano identici.",
-    "riferimento": "structure/foundation.css (--inspector-w: 284px), piano/cornice-finestra"
-  },
-  {
     "pezzo": "risorse.campioni.intestazione",
     "proprieta": "width",
     "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le sezioni dell'ispettore sono larghe 244 px invece di 224 px.",

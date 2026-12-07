@@ -373,6 +373,8 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
       cmpBtn.className = "preview-banner-btn";
       cmpBtn.dataset.action = "toggle";
       cmpBtn.setAttribute("aria-pressed", String(preview.compare));
+      // Stretta, la riga nasconde la scritta (`history.css`): il nome resta.
+      cmpBtn.setAttribute("aria-label", t("history.compareNow"));
       const ico = iconEl("compare");
       if (ico) cmpBtn.append(ico);
       const lbl = docObj.createElement("span");
@@ -387,6 +389,7 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     restoreBtn.type = "button";
     restoreBtn.className = "preview-banner-btn is-primary";
     restoreBtn.dataset.action = "restore";
+    restoreBtn.setAttribute("aria-label", t("history.restore"));
     const rIco = iconEl("version-restore");
     if (rIco) restoreBtn.append(rIco);
     const rLbl = docObj.createElement("span");
@@ -428,6 +431,13 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     // Corpo pagina `.version-preview-page`
     const page = docObj.createElement("article");
     page.className = "version-preview-page";
+    // La pagina scorre e non ha controlli: senza un fermo di Tab, da tastiera
+    // non si potrebbe leggere oltre lo schermo.
+    page.tabIndex = 0;
+    // `document`, non un'altra `region`: il riquadro attorno è già la regione
+    // con questo nome, e due punti di riferimento uguali non si distinguono.
+    page.setAttribute("role", "document");
+    page.setAttribute("aria-label", t("history.versionOf", { when }));
 
     if (preview.kind !== "text") {
       const notice = docObj.createElement("p");

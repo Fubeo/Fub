@@ -33,10 +33,25 @@ export function createGraphLegend(
     counts: readonly number[],
     only: number | null,
   ): void => {
+    // Gli stessi gruppi con gli stessi numeri: si aggiorna solo chi è premuto.
+    // Ridisegnare toglierebbe di mezzo il pulsante che ha il fuoco (quello
+    // appena premuto da tastiera) e lo lascerebbe cadere sul corpo.
+    const same =
+      element.childElementCount > 0 &&
+      names.length === lastNames.length &&
+      names.every((name, i) => name === lastNames[i] && (counts[i] ?? 0) === (lastCounts[i] ?? 0));
     lastNames = names;
     lastCounts = counts;
     lastOnly = only;
     element.setAttribute("aria-label", t("grafo.legend.label"));
+    if (same) {
+      for (const btn of element.querySelectorAll<HTMLButtonElement>("button[data-leg]")) {
+        const i = Number(btn.dataset.leg);
+        btn.setAttribute("aria-pressed", String(only === i));
+        btn.toggleAttribute("data-dim", only !== null && only !== i);
+      }
+      return;
+    }
 
     const fmt = new Intl.NumberFormat(resolvedLanguage());
     const buttons: HTMLButtonElement[] = [];
@@ -89,6 +104,8 @@ export function createGraphLegend(
   life.add(
     onLanguage(() => {
       if (!life.closed && lastNames.length > 0) {
+        // I numeri si scrivono nella lingua nuova: si ridisegna da capo.
+        element.replaceChildren();
         paint(lastNames, lastCounts, lastOnly);
       } else if (!life.closed) {
         element.setAttribute("aria-label", t("grafo.legend.label"));

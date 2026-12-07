@@ -158,4 +158,59 @@ describe("createGlider", () => {
       globalThis.ResizeObserver = RealRO;
     }
   });
+
+  it("ripetere il bersaglio in volo, anche «instant», non tronca la corsa", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const { life, track, glide, a, b } = setup();
+    const glider = createGlider(track, glide, { lifetime: life });
+
+    glider.to(a);
+    glider.to(b);
+    driver.advance(16);
+    const inVolo = glide.style.transform;
+    expect(inVolo).not.toBe("translate(68px, 2px)");
+
+    // La vista si riallinea allo stato e ripete il valore appena scelto.
+    glider.to(b, { instant: true });
+    expect(glide.style.transform).toBe(inVolo);
+
+    driver.advance(600);
+    expect(glide.style.transform).toBe("translate(68px, 2px)");
+    life.close();
+  });
+
+  it("un binario con bordi e imbottitura non sembra ridimensionato a ogni avviso di ResizeObserver", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const { life, track, glide, a, b } = setup();
+    Object.defineProperty(track, "offsetWidth", { configurable: true, get: () => 200 });
+    Object.defineProperty(track, "offsetHeight", { configurable: true, get: () => 32 });
+    const callbacks: ResizeObserverCallback[] = [];
+    const RealRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { callbacks.push(cb); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const glider = createGlider(track, glide, { lifetime: life });
+      glider.to(a);
+      glider.to(b);
+      driver.advance(16);
+      const inVolo = glide.style.transform;
+
+      // Il contenuto è 4 px più stretto della scatola: non è un ridimensionamento.
+      const entry = {
+        contentRect: { width: 196, height: 28 },
+        borderBoxSize: [{ inlineSize: 200, blockSize: 32 }],
+      } as unknown as ResizeObserverEntry;
+      for (const cb of callbacks) cb([entry], {} as ResizeObserver);
+      expect(glide.style.transform).toBe(inVolo);
+      life.close();
+    } finally {
+      globalThis.ResizeObserver = RealRO;
+    }
+  });
 });

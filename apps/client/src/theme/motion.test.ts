@@ -183,8 +183,13 @@ describe("niente moto infinito, salvo il lavoro in corso", () => {
     // (`skin/tabella.css`, il prototipo `.tg-cut`). Il tratteggio che gira dice
     // che il taglio aspetta di essere incollato, come in ogni foglio di
     // calcolo, e smette con lui: a taglio chiuso il riquadro è `hidden`, e col
-    // moto ridotto sta fermo. Nessun altro selettore entra da questa porta.
-    const exceptions = new Set([".cm-editor .cm-content .tb-grid .tb-cut"]);
+    // moto ridotto sta fermo.
+    //
+    // E il cursore disegnato dell'editor dei documenti (`skin/docx.css`,
+    // `.dx-caret`): sta al posto del cursore di sistema, che lampeggia, e
+    // sparisce quando l'editor perde il fuoco. Nessun altro selettore entra da
+    // questa porta.
+    const exceptions = new Set([".cm-editor .cm-content .tb-grid .tb-cut", ".dx-caret"]);
     const looping = [...SKIN.matchAll(/([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}/g)].map((m) => m[1]!.trim());
     expect(looping.length, "il presidio legge davvero le regole").toBeGreaterThan(0);
     expect(

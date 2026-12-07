@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "pezzo": "grafo.plancia",
+    "proprieta": "background-color",
+    "stati": ["chiaro-760", "scuro-760"],
+    "motivo": "Con la cornice nuova (binario da 40 px, margini a cassetto chiusi) a 760 px il foglio del grafo è largo 704 px: sopra i 640 del `@container graph`, la plancia sta accanto al disegno col fondo `--sheet-2`, come nel simulatore. Nel prototipo, con la cornice di allora, il foglio scende sotto i 640 e la plancia si appoggia sul bordo col fondo `--sheet`. Le regole della plancia sono le stesse del simulatore.",
+    "riferimento": "skin/graph-bench.css (`.gbench` e `@container graph (max-width: 640px)`), simulatore graph.css righe 39–40; structure/foundation.css (--rail-w: 40px)"
+  }
+]

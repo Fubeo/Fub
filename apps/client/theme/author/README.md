@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3288 hook**, **7 stati** (1409 assegnazioni su 426 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3290 hook**, **7 stati** (1409 assegnazioni su 426 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2674 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2676 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (176 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (438 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 673 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 675 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right arrow-up-right backlinks backup base-board base-cards
@@ -72,8 +72,8 @@ base-sigma base-sliders base-sort base-sort-asc base-sort-desc base-table base-t
 board book box-add briefcase bulb calendar canvas-connect canvas-find-next canvas-find-previous
 canvas-finger canvas-lasso canvas-ruler canvas-text caret-down caret-left caret-right caret-up check
 chevron chevron-up clock close cloud code collection command comment comment-check comment-send
-component compose copy copy-equation copy-html copy-image copy-latex copy-markdown copy-text cover
-cursor cut dashboard day-new desk diagram-down diagram-enlarge diagram-export diagram-mark
+compare component compose copy copy-equation copy-html copy-image copy-latex copy-markdown copy-text
+cover cursor cut dashboard day-new desk diagram-down diagram-enlarge diagram-export diagram-mark
 diagram-right dock-bottom dock-left dock-right draw-access draw-access-info draw-access-warning
 draw-add-fill draw-add-stroke draw-align draw-align-bottom draw-align-center draw-align-left
 draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end draw-anchor-middle
@@ -151,8 +151,8 @@ rc-rev-next rc-rev-previous rc-rev-reject rc-rev-reject-all rc-row-after rc-row-
 rc-row-down rc-row-up rc-spacing rc-split rc-styles rc-table rc-toc rc-track rc-undo rc-wrap
 rc-wrap-behind rc-wrap-front rc-wrap-inline rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect
 redo replay restore ring search settings shapes sliders sort split square star stats sticky stop sun
-sync tag target task tasks template transclusion-open trash type typeface undo vault view warning
-zoom-in
+sync tag target task tasks template transclusion-open trash type typeface undo vault version-restore
+view warning zoom-in
 ```
 
 ## Limiti e pubblicazione

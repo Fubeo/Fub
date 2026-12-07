@@ -1,17 +1,14 @@
 /* Il menu radiale v30c del disegno (Piano 8 T17, T18, T21, `svg-v28.css` 93–141). */
 
 .draw-radial {
-  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(20 44 30 / 38%)) drop-shadow(0 2px 3px rgb(20 44 30 / 10%)) drop-shadow(0 8px 10px rgb(20 44 30 / 9%));
   --tile: var(--bg-elev);
-  --tile-hov: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
-  --well: color-mix(in srgb, var(--bg) 55%, var(--bg-elev));
-}
-:root[data-theme="dark"] .draw-radial {
-  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(255 255 255 / 30%)) drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 9px 12px rgb(0 0 0 / 30%));
 }
 
 .draw-radial-rs {
-  filter: var(--draw-radial-shadow);
+  filter: drop-shadow(0 0 0.6px rgb(20 44 30 / 38%)) drop-shadow(0 2px 3px rgb(20 44 30 / 10%)) drop-shadow(0 8px 10px rgb(20 44 30 / 9%));
+}
+:root[data-theme="dark"] .draw-radial-rs {
+  filter: drop-shadow(0 0 0.6px rgb(255 255 255 / 30%)) drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 9px 12px rgb(0 0 0 / 30%));
 }
 .draw-radial-donut,
 .draw-radial-band,
@@ -19,10 +16,10 @@
   fill: var(--tile);
 }
 .draw-radial-well {
-  fill: var(--well);
+  fill: color-mix(in srgb, var(--bg) 55%, var(--bg-elev));
 }
 .draw-radial-hw {
-  fill: var(--tile-hov);
+  fill: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
   opacity: 0;
   transition: opacity var(--state, 120ms) var(--ease, ease);
 }
@@ -78,7 +75,7 @@
 }
 .draw-radial-arc-item:hover,
 .draw-radial-arc-item[data-hot] {
-  background: var(--tile-hov);
+  background: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
   color: var(--text);
 }
 .draw-radial-arc-item[data-on] {
@@ -142,20 +139,26 @@
   --burst-fill: var(--accent);
 }
 .draw-radial-keep[data-burst="danger"] {
-  --pick: color-mix(in srgb, var(--danger) 34%, var(--bg-elev));
   --burst-fill: var(--danger);
 }
 .draw-radial-keep[data-burst="text"] {
-  --pick: color-mix(in srgb, var(--text) 34%, var(--bg-elev));
   --burst-fill: var(--text);
 }
 .draw-radial-keep[data-burst="custom"] {
-  --pick: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
   --burst-fill: var(--file-burst);
 }
 .draw-radial-bub {
   fill: var(--pick, var(--accent-wash));
   filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 8px 12px rgb(0 0 0 / 28%));
+}
+.draw-radial-keep[data-burst="danger"] .draw-radial-bub {
+  fill: color-mix(in srgb, var(--danger) 34%, var(--bg-elev));
+}
+.draw-radial-keep[data-burst="text"] .draw-radial-bub {
+  fill: color-mix(in srgb, var(--text) 34%, var(--bg-elev));
+}
+.draw-radial-keep[data-burst="custom"] .draw-radial-bub {
+  fill: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
 }
 .draw-radial-bloom {
   fill: var(--burst-fill, var(--accent));

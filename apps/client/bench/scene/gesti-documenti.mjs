@@ -2,6 +2,14 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import { chooseMode, openFromTree, openNote } from "./gesti-scrittura.mjs";
 
+/// Apre le Impostazioni sulla pagina `id` (`panels/settings-layout.ts`): le
+/// righe stanno ciascuna nella sua pagina, e la prima che si apre è «Temi».
+export async function openSettingsPage(page, id) {
+  await page.click("#open-settings");
+  await page.click(`#settings-tabs button[data-settings-page="${id}"]`);
+  await page.waitForSelector(`#settings-tabs button[data-settings-page="${id}"][aria-selected="true"]`);
+}
+
 /// Le finestre principali che le scene della finestra documento tengono
 /// aperte, una per contesto: la successiva riusa quella che c'è.
 export const MAIN_WINDOWS = new WeakMap();
