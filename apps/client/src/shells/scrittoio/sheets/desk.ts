@@ -79,7 +79,7 @@ const RECENT = 5;
 const PINNED = 4;
 
 let deskIconReady = false;
-function ensureEmptyDeskIcon(): void {
+export function ensureEmptyDeskIcon(): void {
   if (deskIconReady) return;
   deskIconReady = true;
   try {

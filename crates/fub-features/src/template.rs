@@ -75,11 +75,11 @@ pub const TEMPLATES_FOLDER_KEY: &str = "template.folder";
 /// La cartella dei modelli quando nessuno ha scelto: `Templates`, nella radice,
 /// come il disegno (`draw.templates`) e Obsidian.
 pub const TEMPLATES_FOLDER_DEFAULT: &str = "Templates";
-pub use crate::daily_note::{DAILY_FOLDER_KEY, DAILY_FORMAT_DEFAULT, DAILY_FORMAT_KEY};
 use crate::daily_note::{
     clean_folder, daily_folder, daily_format, daily_name, daily_path, FOLDER_DAILY, MONTHS_EN,
     MONTHS_IT, WEEKDAYS_EN, WEEKDAYS_IT,
 };
+pub use crate::daily_note::{DAILY_FOLDER_KEY, DAILY_FORMAT_DEFAULT, DAILY_FORMAT_KEY};
 /// Il modello della giornaliera quando `daily.template` è vuoto: questo nome
 /// nella cartella dei modelli. Senza estensione: la sceglie
 /// `files.new-note-extension`, come per le note.

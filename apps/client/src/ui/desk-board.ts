@@ -26,7 +26,7 @@ const SPLIT_MAX = 0.7;
 const COMPACT_H = 168;
 
 let iconsReady = false;
-function ensureDeskIcons(): void {
+export function ensureDeskIcons(): void {
   if (iconsReady) return;
   iconsReady = true;
   const defs: ReadonlyArray<readonly [string, readonly string[]]> = [

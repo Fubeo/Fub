@@ -30,7 +30,7 @@ import {
 } from "./model";
 
 let boxAddRegistered = false;
-function ensureMarginIcons(): void {
+export function ensureMarginIcons(): void {
   if (boxAddRegistered) return;
   boxAddRegistered = true;
   try {

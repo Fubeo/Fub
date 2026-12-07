@@ -41,22 +41,38 @@ fn resume_settings_defaults_machine_persistence_and_validation() {
     {
         let mut m = mounted(&root, &machine);
         let ws = &mut m.workspace;
-        assert_eq!(ws.setting(RESUME).unwrap(), SettingValue::Text("spot".into()));
+        assert_eq!(
+            ws.setting(RESUME).unwrap(),
+            SettingValue::Text("spot".into())
+        );
         assert_eq!(ws.setting(RESUME_NOTE).unwrap(), SettingValue::Toggle(true));
 
-        ws.set_setting(RESUME, SettingValue::Text("top".into())).unwrap();
-        ws.set_setting(RESUME_NOTE, SettingValue::Toggle(false)).unwrap();
+        ws.set_setting(RESUME, SettingValue::Text("top".into()))
+            .unwrap();
+        ws.set_setting(RESUME_NOTE, SettingValue::Toggle(false))
+            .unwrap();
 
         // Valori invalidi rifiutati senza cambiare lo stato.
-        assert!(ws.set_setting(RESUME, SettingValue::Text("middle".into())).is_err());
+        assert!(ws
+            .set_setting(RESUME, SettingValue::Text("middle".into()))
+            .is_err());
         assert!(ws.set_setting(RESUME, SettingValue::Toggle(true)).is_err());
-        assert_eq!(ws.setting(RESUME).unwrap(), SettingValue::Text("top".into()));
+        assert_eq!(
+            ws.setting(RESUME).unwrap(),
+            SettingValue::Text("top".into())
+        );
     }
 
     // Scritte nel file della macchina, non in quello del vault.
     let machine_text = std::fs::read_to_string(&machine).expect("file macchina");
-    assert!(machine_text.contains(&format!("\"{RESUME}\"")), "{machine_text}");
-    assert!(machine_text.contains(&format!("\"{RESUME_NOTE}\"")), "{machine_text}");
+    assert!(
+        machine_text.contains(&format!("\"{RESUME}\"")),
+        "{machine_text}"
+    );
+    assert!(
+        machine_text.contains(&format!("\"{RESUME_NOTE}\"")),
+        "{machine_text}"
+    );
     let vault_file = root.join(".fub").join("settings.json");
     if let Ok(vault_text) = std::fs::read_to_string(&vault_file) {
         assert!(!vault_text.contains(RESUME), "{vault_text}");
@@ -93,13 +109,25 @@ fn panes_link_defaults_machine_persistence_and_validation() {
     {
         let mut m = mounted(&root, &machine);
         let ws = &mut m.workspace;
-        assert_eq!(ws.setting(PANES_LINK).unwrap(), SettingValue::Text("chain".into()));
-        ws.set_setting(PANES_LINK, SettingValue::Text("auto".into())).unwrap();
-        assert!(ws.set_setting(PANES_LINK, SettingValue::Text("maybe".into())).is_err());
-        assert_eq!(ws.setting(PANES_LINK).unwrap(), SettingValue::Text("auto".into()));
+        assert_eq!(
+            ws.setting(PANES_LINK).unwrap(),
+            SettingValue::Text("chain".into())
+        );
+        ws.set_setting(PANES_LINK, SettingValue::Text("auto".into()))
+            .unwrap();
+        assert!(ws
+            .set_setting(PANES_LINK, SettingValue::Text("maybe".into()))
+            .is_err());
+        assert_eq!(
+            ws.setting(PANES_LINK).unwrap(),
+            SettingValue::Text("auto".into())
+        );
     }
     let machine_text = std::fs::read_to_string(&machine).expect("file macchina");
-    assert!(machine_text.contains(&format!("\"{PANES_LINK}\"")), "{machine_text}");
+    assert!(
+        machine_text.contains(&format!("\"{PANES_LINK}\"")),
+        "{machine_text}"
+    );
     let reopened = mounted(&root, &machine);
     assert_eq!(
         reopened.workspace.setting(PANES_LINK).unwrap(),
@@ -114,12 +142,22 @@ fn read_progress_defaults_and_persists_in_machine_settings() {
     {
         let mut m = mounted(&root, &machine);
         let ws = &mut m.workspace;
-        assert_eq!(ws.setting(READ_PROGRESS).unwrap(), SettingValue::Toggle(true));
-        ws.set_setting(READ_PROGRESS, SettingValue::Toggle(false)).unwrap();
-        assert_eq!(ws.setting(READ_PROGRESS).unwrap(), SettingValue::Toggle(false));
+        assert_eq!(
+            ws.setting(READ_PROGRESS).unwrap(),
+            SettingValue::Toggle(true)
+        );
+        ws.set_setting(READ_PROGRESS, SettingValue::Toggle(false))
+            .unwrap();
+        assert_eq!(
+            ws.setting(READ_PROGRESS).unwrap(),
+            SettingValue::Toggle(false)
+        );
     }
     let machine_text = std::fs::read_to_string(&machine).expect("file macchina");
-    assert!(machine_text.contains(&format!("\"{READ_PROGRESS}\"")), "{machine_text}");
+    assert!(
+        machine_text.contains(&format!("\"{READ_PROGRESS}\"")),
+        "{machine_text}"
+    );
     let reopened = mounted(&root, &machine);
     assert_eq!(
         reopened.workspace.setting(READ_PROGRESS).unwrap(),

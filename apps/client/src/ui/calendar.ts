@@ -23,7 +23,7 @@ const SHEET_PATHS = [
 const BOX_PATH = "M13.5 4.5H7.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-5.5";
 
 let iconsRegistered = false;
-function ensureCalendarIcons(): void {
+export function ensureCalendarIcons(): void {
   if (iconsRegistered) return;
   iconsRegistered = true;
   const defs: ReadonlyArray<readonly [string, readonly string[]]> = [

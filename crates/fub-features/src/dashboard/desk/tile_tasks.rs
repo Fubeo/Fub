@@ -120,7 +120,7 @@ pub(super) fn collect(host: &dyn ReadApi, today: i64) -> TasksCollected {
 
     let unread = unread_today + unread_late;
     let mut docs: BTreeSet<DocId> = BTreeSet::new();
-    for doc in today_docs.into_iter().chain(late_docs.into_iter()) {
+    for doc in today_docs.into_iter().chain(late_docs) {
         docs.insert(doc);
     }
 
