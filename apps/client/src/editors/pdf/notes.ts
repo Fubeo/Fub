@@ -3,7 +3,7 @@
 import { t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import { hit as hitMark, PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfNoteColorIt } from "./annotations";
-import { PDF_HAND } from "./hand";
+import { notifyHandChange, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
 import type { Lifetime } from "../../ui/lifetime";
 import type { PdfViewState } from "./state";
@@ -61,8 +61,11 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const bar = state.mode === "edit" ? 60 : 8;
   const padL = PDF_HAND.side === "sinistra" ? bar : 8;
   const padR = PDF_HAND.side === "destra" ? bar : 8;
-  const left = clamp(x + PDF_NOTE * zp + 8, padL, Math.max(padL, cw - w - padR));
-  const top = clamp(y - 8, 8, Math.max(8, ch - h - 8));
+  // A destra del segno se ci sta, altrimenti a sinistra (come il simulatore).
+  const s = PDF_NOTE * zp;
+  const right = x + s + 8 + w <= cw - padR || x - 8 - w < padL;
+  const left = clamp(right ? x + s + 8 : x - 8 - w, padL, Math.max(padL, cw - w - padR));
+  const top = clamp(y - 4, 8, Math.max(8, ch - h - 8));
   open.el.style.setProperty("left", `${Math.round(left)}px`);
   open.el.style.setProperty("top", `${Math.round(top)}px`);
 }
@@ -154,6 +157,16 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     textarea.spellcheck = false;
     textarea.value = initialText;
     el.append(textarea);
+    // Cresce col testo fino a 260 px, poi scorre (come il simulatore).
+    const area = textarea;
+    const grow = (): void => {
+      area.style.height = "auto";
+      area.style.height = `${Math.min(260, area.scrollHeight)}px`;
+      const cur = OPEN_NOTES.get(state);
+      if (cur) placeNote(state, cur);
+    };
+    area.addEventListener("input", grow);
+    queueMicrotask(grow);
 
     const footer = document.createElement("div");
     footer.className = "pdk-nf";
@@ -167,14 +180,19 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       btn.setAttribute(PDF_NOTE_COLOR_ATTR, c);
       btn.setAttribute("aria-pressed", String(c === color));
       btn.setAttribute("aria-label", t(key));
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
         const cur = OPEN_NOTES.get(state);
         if (!cur) return;
         cur.color = c;
+        // Il colore scelto è anche quello del prossimo foglietto.
+        PDF_HAND.style.note.c = c;
+        notifyHandChange();
         el.setAttribute(PDF_NOTE_COLOR_ATTR, c);
         for (const sib of footer.querySelectorAll<HTMLButtonElement>("[data-c]")) {
           sib.setAttribute("aria-pressed", String(sib.dataset.c === c));
         }
+        // Col mouse si torna a scrivere; dalla tastiera si resta sui colori.
+        if (e.detail && textarea) textarea.focus({ preventScroll: true });
       });
       footer.append(btn);
     }
@@ -192,6 +210,9 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
       e.stopPropagation();
       closeNote(state);
       state.els.scroll.focus({ preventScroll: true });
+    } else {
+      // Gli altri tasti restano al foglietto: Spazio su un colore non scorre il PDF.
+      e.stopPropagation();
     }
   };
   el.addEventListener("keydown", onKeyDown);

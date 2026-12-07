@@ -17,6 +17,8 @@ const TEXT_CACHE_LIMIT = 64;
 /// precedente se arriva una seconda richiesta concorrente: tenendo la concorrenza
 /// a 1 ogni tessera parte in ordine di priorità senza mai annullare le sorelle.
 const MAX_IN_FLIGHT = 1;
+/// Quante misure di pagina si chiedono insieme all'apertura.
+const SIZE_BATCH = 32;
 
 export type PdfDocState = "loading" | "ready" | "failed" | "password";
 export type PdfDocEvent = "state" | "sizes" | "outline";
@@ -225,7 +227,8 @@ function pump(s: Session): void {
 function destroySession(s: Session): void {
   if (s.closed) return;
   s.closed = true;
-  SESSIONS.delete(s.key);
+  // Una sessione fallita e già sostituita da «Riprova» non toglie la nuova.
+  if (SESSIONS.get(s.key) === s) SESSIONS.delete(s.key);
   for (const item of s.queue) {
     item.dead = true;
     item.resolve(null);
@@ -254,11 +257,16 @@ function startSession(s: Session, open: () => Promise<PdfEngine>): void {
       const sizes: [number, number][] = [];
       let maxW = 0;
       try {
-        for (let i = 0; i < engine.pageCount; i++) {
-          const [w, h] = await engine.pageSize(i);
+        // Le misure arrivano a gruppi: ognuna è un giro col worker di pdf.js,
+        // e una alla volta un PDF di qualche centinaio di pagine apriva lento.
+        for (let from = 0; from < engine.pageCount; from += SIZE_BATCH) {
+          const to = Math.min(engine.pageCount, from + SIZE_BATCH);
+          const batch = await Promise.all(Array.from({ length: to - from }, (_, k) => engine.pageSize(from + k)));
           if (s.closed) return;
-          sizes.push([w, h]);
-          if (w > maxW) maxW = w;
+          for (const [w, h] of batch) {
+            sizes.push([w, h]);
+            if (w > maxW) maxW = w;
+          }
         }
       } catch (err) {
         if (s.closed) return;
@@ -290,6 +298,12 @@ function startSession(s: Session, open: () => Promise<PdfEngine>): void {
 
 export function openPdfDoc(key: string, open: () => Promise<PdfEngine>): PdfDoc {
   let s = SESSIONS.get(key);
+  // Una sessione fallita non si riusa: chi la riapre («Riprova») vuole un
+  // nuovo tentativo. Chi la tiene ancora la libera quando passa alla nuova.
+  if (s?.state === "failed") {
+    SESSIONS.delete(key);
+    s = undefined;
+  }
   if (!s) {
     s = {
       key,

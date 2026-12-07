@@ -53,6 +53,19 @@ export function outlineRows(items: readonly PdfOutlineItem[], depth = 0, out: Pd
   return out;
 }
 
+/**
+ * Riduce la famiglia che pdf.js dà a un testo (`"sans-serif"`, `"monospace"`,
+ * il nome del font…) alla chiave che lo strato di testo sa misurare:
+ * `m` monospaziato, `s` senza grazie, `r` con grazie. Senza questa riduzione
+ * la misura cadeva sempre sul serif e la selezione non combaciava col testo.
+ */
+export function pdfFontKey(family: string): "m" | "s" | "r" {
+  const f = family.toLowerCase();
+  if (/mono|courier|consol|menlo/.test(f)) return "m";
+  if (/sans|arial|helvet|verdana|tahoma|calibri|segoe/.test(f)) return "s";
+  return "r";
+}
+
 /** Una voce del testo di una pagina PDF, in punti dall'angolo in alto a sinistra. */
 export interface PdfEngineTextItem {
   readonly s: string;
@@ -385,7 +398,7 @@ export function makePdfJsLoader(
             y: ty - h,
             w: Math.max(0, raw.width ?? 0),
             h,
-            f: styles[raw.fontName ?? ""]?.fontFamily ?? raw.fontName ?? "",
+            f: pdfFontKey(styles[raw.fontName ?? ""]?.fontFamily ?? raw.fontName ?? ""),
             eol: Boolean(raw.hasEOL),
             a: Math.atan2(b, a),
           });

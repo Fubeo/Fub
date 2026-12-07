@@ -102,6 +102,18 @@ function ensureSettingSubscription(): void {
   );
 }
 
+/**
+ * La pagina (da 1) a cui è arrivata una superficie a pagine, come il lettore
+ * PDF (`PdfEditorSurface.pages`): la pillola dice «Ripreso a pagina N» come
+ * il simulatore (`legato.js`, `rpPill`). `null` per le altre superfici.
+ */
+function pagedCurrent(surface: object): number | null {
+  const pages = (surface as { pages?: { current?: unknown } }).pages;
+  if (!pages || typeof pages.current !== "function") return null;
+  const page: unknown = pages.current();
+  return typeof page === "number" && Number.isFinite(page) ? page : null;
+}
+
 export function onResumed(listener: (spot: ResumedSpot) => void): () => void {
   listeners.add(listener);
   return () => {
@@ -237,8 +249,9 @@ export function arriveSpots(): void {
         return;
       }
       link.follow(target);
+      const pdfPage = pagedCurrent(surface);
       for (const fn of listeners) {
-        fn({ paneId, doc, point: target });
+        fn({ paneId, doc, point: target, pdfPage });
       }
     };
     rafId = requestAnimationFrame(attempt);

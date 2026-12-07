@@ -159,6 +159,13 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
   const byPage = new Map<number, PdfFindMatch[]>();
   let list: PdfFindMatch[] = [];
   let current: PdfFindMatch | null = null;
+  /// Porta il risultato a circa un quinto dall'alto, non solo la sua pagina
+  /// in cima (come il simulatore): a zoom alto la parola resterebbe fuori.
+  const goToHit = (hit: PdfFindMatch): void => {
+    const pageH = state.doc.pages[hit.page]?.[1] ?? 0;
+    const topPct = hit.rects[0]?.topPct ?? 0;
+    goToPage(state, hit.page + 1, Math.max(0, (topPct / 100) * pageH));
+  };
 
   const paintPageMarks = (rec: PdfPageRec): void => {
     rec.marks.replaceChildren();
@@ -228,7 +235,7 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
       const rec = state.pages.get(m.page) ?? state.parked.get(m.page);
       if (rec) paintPageMarks(rec);
     }
-    if (current) goToPage(state, current.page + 1);
+    if (current) goToHit(current);
     updateUi();
   };
 
@@ -263,7 +270,7 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
         rebuildList();
         if (!current) {
           current = hits[0]!;
-          goToPage(state, pageIndex + 1);
+          goToHit(current);
         }
         const rec = state.pages.get(pageIndex) ?? state.parked.get(pageIndex);
         if (rec) paintPageMarks(rec);
