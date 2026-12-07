@@ -332,7 +332,9 @@ const ricercaEInEntrata = {
     // cartella».
     await pagina.click(`${risultato} .hit-title`);
     await pagina.waitForSelector(aFuoco(NOME_SINTASSI));
-    await pagina.click('.inspector-tab[data-view-id="backlinks"]');
+    const legacyBacklinks = pagina.locator('.inspector-tab[data-view-id="backlinks"]');
+    if ((await legacyBacklinks.count()) > 0) await legacyBacklinks.click();
+    else await pagina.click('#right-pane .mtab[data-mtab="n2"]');
     await pagina.waitForSelector('#view-panel-backlinks [data-key="incoming"] .ui-list-item');
   },
   async controlla(pagina, host) {

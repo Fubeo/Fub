@@ -1,0 +1,442 @@
+// Le schede del margine (`piano/cornice-margine`, T10):
+// due gruppi (file a sinistra, Vault a destra), luce scorrevole `.thumb`,
+// raccoglitore `⋯N` quando lo spazio non basta, modifica sul posto di nome e
+// figura, menu contestuale, riordino e cancellazione con Annulla.
+import { t, type Key } from "../../i18n/strings";
+import { createGlider, type Glider } from "../../moto/glider";
+import { iconEl } from "../icons";
+import { openLifetime, type Lifetime } from "../lifetime";
+import { showContextMenu, type MenuItem } from "../menu";
+import { notify } from "../notify";
+import { setTooltip } from "../tooltip";
+import {
+  defaultLayout,
+  movedTab,
+  picked,
+  renamedTab,
+  TAB_ICONS,
+  TAB_NAME_MAX,
+  withIcon,
+  withoutTab,
+  withTab,
+  type MarginGroup,
+  type MarginLayout,
+  type MarginTab,
+} from "./model";
+
+export interface MarginTabsOptions {
+  readonly container: HTMLElement;
+  readonly lifetime: Lifetime;
+  readonly getLayout: () => MarginLayout;
+  readonly setLayout: (next: MarginLayout) => void;
+  readonly getFileGroup: () => MarginGroup | null;
+  readonly onOpenAddMenu?: (anchor: HTMLElement, keyboard: boolean) => void;
+}
+
+export interface MarginTabsHandle {
+  sync(fileGroup: MarginGroup | null, activeTab: MarginTab | null, animate?: boolean): void;
+  focus(): boolean;
+  startNewTab(group: MarginGroup): void;
+}
+
+export function marginTabLabel(tab: MarginTab): string {
+  if (tab.name !== null) return tab.name;
+  const key = `margine.tab.${tab.id}` as Key;
+  const translated = t(key);
+  return translated === key ? tab.id : translated;
+}
+
+export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
+  const { container, lifetime, getLayout, setLayout, getFileGroup, onOpenAddMenu } = options;
+
+  let thumbEl = container.querySelector<HTMLElement>(":scope > .thumb");
+  if (!thumbEl) {
+    thumbEl = document.createElement("i");
+    thumbEl.className = "thumb";
+    thumbEl.setAttribute("aria-hidden", "true");
+    container.prepend(thumbEl);
+  }
+  const glider: Glider = createGlider(container, thumbEl, { lifetime });
+
+  let editingTabId: string | null = null;
+  let lastSig = "";
+  let renderLife: Lifetime | null = null;
+  lifetime.add(() => {
+    renderLife?.close();
+    renderLife = null;
+  });
+
+  const placeThumb = (instant: boolean): void => {
+    const selected = container.querySelector<HTMLElement>('.mtab[aria-selected="true"]:not(.over)');
+    glider.to(selected, { instant });
+  };
+
+  const fitTabs = (): void => {
+    const groups = container.querySelectorAll<HTMLElement>(".mgroup");
+    if (groups.length === 0) return;
+    container.classList.remove("tight");
+    for (const btn of container.querySelectorAll<HTMLElement>(".mtab.over")) {
+      btn.classList.remove("over");
+    }
+    for (const more of container.querySelectorAll<HTMLElement>(".mmore")) {
+      more.hidden = true;
+    }
+
+    const avail = container.clientWidth;
+    if (avail <= 0) return;
+
+    container.classList.add("fit");
+    const overflowed = (): boolean => container.scrollWidth > avail + 1;
+
+    for (const gKey of ["ctx", "vault"] as const) {
+      const grp = container.querySelector<HTMLElement>(`.mgroup[data-g="${gKey}"]`);
+      if (!grp) continue;
+      const moreBtn = grp.querySelector<HTMLButtonElement>(".mmore");
+      const btns = [...grp.querySelectorAll<HTMLButtonElement>(".mtab:not(.mmore)")];
+      const hidden: HTMLButtonElement[] = [];
+      for (let i = btns.length - 1; i >= 0 && overflowed(); i--) {
+        const candidate = btns[i]!;
+        if (candidate.getAttribute("aria-selected") === "true") continue;
+        candidate.classList.add("over");
+        hidden.push(candidate);
+        if (moreBtn) {
+          moreBtn.hidden = false;
+          const b = moreBtn.querySelector("b");
+          if (b) b.textContent = String(hidden.length);
+        }
+      }
+    }
+
+    if (overflowed()) {
+      container.classList.add("tight");
+    }
+    container.classList.remove("fit");
+    placeThumb(true);
+  };
+
+  const openIconPicker = (anchor: HTMLElement, tab: MarginTab): void => {
+    const items: MenuItem[] = TAB_ICONS.map((iconName) => ({
+      label: iconName,
+      icon: iconName,
+      selected: tab.icon === iconName,
+      run: () => {
+        setLayout(withIcon(getLayout(), tab.id, iconName));
+      },
+    }));
+    showContextMenu(anchor, items, { label: t("margine.tab.rinomina") });
+  };
+
+  const startEdit = (tab: MarginTab, btn: HTMLButtonElement): void => {
+    editingTabId = tab.id;
+    btn.classList.add("editing");
+    btn.replaceChildren();
+
+    const icoBtn = document.createElement("button");
+    icoBtn.type = "button";
+    icoBtn.className = "mtab-ico";
+    icoBtn.setAttribute("aria-label", tab.icon);
+    const svg = iconEl(tab.icon) ?? iconEl("outline");
+    if (svg) icoBtn.append(svg);
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "mtab-in";
+    input.maxLength = TAB_NAME_MAX;
+    input.value = marginTabLabel(tab);
+    input.setAttribute("aria-label", t("margine.tab.rinomina"));
+
+    btn.append(icoBtn, input);
+
+    const editLife = openLifetime();
+    renderLife?.add(() => editLife.close());
+
+    let finished = false;
+    const finish = (commit: boolean): void => {
+      if (finished) return;
+      finished = true;
+      editingTabId = null;
+      editLife.close();
+      if (commit) {
+        const raw = input.value.trim();
+        const defKey = `margine.tab.${tab.id}` as Key;
+        const nextName = raw.length === 0 || raw === t(defKey) ? null : raw;
+        setLayout(renamedTab(getLayout(), tab.id, nextName));
+      } else {
+        lastSig = "";
+        setLayout(getLayout());
+      }
+    };
+
+    editLife.listen(icoBtn, "click", (e) => {
+      e.stopPropagation();
+      openIconPicker(icoBtn, tab);
+    });
+    editLife.listen(input, "keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    editLife.listen(input, "blur", () => {
+      // Se il fuoco è andato sul bottone icona, non chiudere subito.
+      if (document.activeElement === icoBtn) return;
+      finish(true);
+    });
+
+    input.focus();
+    input.select();
+  };
+
+  const openTabMenu = (tab: MarginTab, anchor: HTMLElement, btn: HTMLButtonElement): void => {
+    const layout = getLayout();
+    const siblings = layout.tabs.filter((x) => x.group === tab.group);
+    const idx = siblings.findIndex((x) => x.id === tab.id);
+
+    const items: MenuItem[] = [
+      {
+        label: t("margine.tab.rinomina"),
+        run: () => startEdit(tab, btn),
+      },
+      ...(onOpenAddMenu
+        ? [
+            {
+              label: t("margine.aggiungiRiquadro"),
+              run: () => onOpenAddMenu(anchor, false),
+            },
+          ]
+        : []),
+      {
+        label: t("margine.menu.up"),
+        separator: true,
+        disabled: idx <= 0,
+        run: () => setLayout(movedTab(getLayout(), tab.id, idx - 1)),
+      },
+      {
+        label: t("margine.menu.down"),
+        disabled: idx < 0 || idx >= siblings.length - 1,
+        run: () => setLayout(movedTab(getLayout(), tab.id, idx + 1)),
+      },
+      {
+        label: t("margine.tab.nuova"),
+        separator: true,
+        run: () => startNewTab(tab.group),
+      },
+      {
+        label: t("margine.tab.elimina"),
+        danger: true,
+        disabled: siblings.length < 2,
+        run: () => {
+          const prev = getLayout();
+          const next = withoutTab(prev, tab.id);
+          if (next === prev) return;
+          setLayout(next);
+          notify(t("margine.tab.elimina"), "info", {
+            label: t("margine.tab.ripristina"),
+            run: () => setLayout(prev),
+          });
+        },
+      },
+      {
+        label: t("margine.tab.ripristina"),
+        separator: true,
+        run: () => setLayout(defaultLayout()),
+      },
+    ];
+    showContextMenu(anchor, items, { label: marginTabLabel(tab) });
+  };
+
+  const startNewTab = (group: MarginGroup): void => {
+    const { layout: next, id } = withTab(getLayout(), group, t("margine.tab.nuova"), "note");
+    setLayout(picked(next, id));
+    const btn = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`);
+    const created = getLayout().tabs.find((x) => x.id === id);
+    if (btn && created) startEdit(created, btn);
+  };
+
+  const makeTabButton = (tab: MarginTab, selected: boolean, life: Lifetime): HTMLButtonElement => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mtab";
+    btn.setAttribute("role", "tab");
+    btn.dataset.mtab = tab.id;
+    btn.setAttribute("aria-selected", String(selected));
+    btn.tabIndex = selected ? 0 : -1;
+    const label = marginTabLabel(tab);
+    btn.setAttribute("aria-label", label);
+    setTooltip(btn, label);
+    const svg = iconEl(tab.icon) ?? iconEl("outline");
+    if (svg) btn.append(svg);
+    const span = document.createElement("span");
+    span.textContent = label;
+    btn.append(span);
+
+    life.listen(btn, "click", () => {
+      if (editingTabId === tab.id) return;
+      if (selected && tab.group !== "vault") {
+        startEdit(tab, btn);
+        return;
+      }
+      setLayout(picked(getLayout(), tab.id));
+    });
+    life.listen(btn, "contextmenu", (e) => {
+      e.preventDefault();
+      openTabMenu(tab, btn, btn);
+    });
+    return btn;
+  };
+
+  const makeMoreButton = (gKey: "ctx" | "vault", life: Lifetime): HTMLButtonElement => {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "mtab mmore";
+    more.setAttribute("role", "tab");
+    more.setAttribute("aria-selected", "false");
+    more.dataset.more = gKey;
+    more.tabIndex = -1;
+    more.hidden = true;
+    more.setAttribute("aria-haspopup", "menu");
+    more.setAttribute("aria-expanded", "false");
+    const svg = iconEl("more");
+    if (svg) more.append(svg);
+    const count = document.createElement("b");
+    more.append(count);
+
+    life.listen(more, "click", () => {
+      const grp = more.closest<HTMLElement>(".mgroup");
+      if (!grp) return;
+      const hiddenIds = [...grp.querySelectorAll<HTMLButtonElement>(".mtab.over")]
+        .map((b) => b.dataset.mtab)
+        .filter((id): id is string => Boolean(id));
+      const layout = getLayout();
+      const items: MenuItem[] = hiddenIds
+        .map((id) => layout.tabs.find((x) => x.id === id))
+        .filter((x): x is MarginTab => Boolean(x))
+        .map((tab) => ({
+          label: marginTabLabel(tab),
+          icon: tab.icon,
+          run: () => setLayout(picked(getLayout(), tab.id)),
+        }));
+      if (items.length > 0) showContextMenu(more, items, { label: t("margine.schede") });
+    });
+    return more;
+  };
+
+  // Navigazione da tastiera tra le schede e riordino con Ctrl+Shift+←/→
+  lifetime.listen(container, "keydown", (e) => {
+    if (editingTabId !== null) return;
+    const target = e.target instanceof Element ? e.target.closest<HTMLButtonElement>(".mtab[data-mtab]") : null;
+    if (!target) return;
+    const tabId = target.dataset.mtab;
+    if (!tabId) return;
+
+    if (e.ctrlKey && e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const layout = getLayout();
+      const tab = layout.tabs.find((x) => x.id === tabId);
+      if (!tab) return;
+      const sibs = layout.tabs.filter((x) => x.group === tab.group);
+      const idx = sibs.findIndex((x) => x.id === tabId);
+      const nextIdx = e.key === "ArrowLeft" ? idx - 1 : idx + 1;
+      if (nextIdx < 0 || nextIdx >= sibs.length) return;
+      e.preventDefault();
+      setLayout(movedTab(layout, tabId, nextIdx));
+      container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tabId}"]`)?.focus();
+      return;
+    }
+
+    const allBtns = [...container.querySelectorAll<HTMLButtonElement>(".mtab[data-mtab]:not(.over)")];
+    const idx = allBtns.indexOf(target);
+    if (idx < 0) return;
+    let next: HTMLButtonElement | undefined;
+    if (e.key === "ArrowRight") next = allBtns[(idx + 1) % allBtns.length];
+    else if (e.key === "ArrowLeft") next = allBtns[(idx - 1 + allBtns.length) % allBtns.length];
+    else if (e.key === "Home") next = allBtns[0];
+    else if (e.key === "End") next = allBtns[allBtns.length - 1];
+    else return;
+
+    e.preventDefault();
+    const nextId = next?.dataset.mtab;
+    if (nextId) {
+      setLayout(picked(getLayout(), nextId));
+      container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${nextId}"]`)?.focus();
+    }
+  });
+
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => fitTabs());
+    ro.observe(container);
+    lifetime.add(() => ro.disconnect());
+  }
+
+  const sync = (
+    fileGroup: MarginGroup | null,
+    activeTab: MarginTab | null,
+    animateThumb = true,
+  ): void => {
+    if (editingTabId !== null) return;
+    const layout = getLayout();
+    const sig = `${fileGroup ?? ""}|${activeTab?.id ?? ""}|${layout.tabs.map((x) => `${x.id}:${x.group}:${x.name ?? ""}:${x.icon}`).join(",")}`;
+    if (sig === lastSig) return;
+    lastSig = sig;
+
+    renderLife?.close();
+    const life = openLifetime();
+    renderLife = life;
+
+    // Preserva `.thumb` in cima al container.
+    for (const child of [...container.children]) {
+      if (child !== thumbEl) child.remove();
+    }
+
+    const ctxGroup = document.createElement("div");
+    ctxGroup.className = "mgroup";
+    ctxGroup.dataset.g = "ctx";
+    ctxGroup.setAttribute("role", "presentation");
+
+    const ctxTabs = fileGroup ? layout.tabs.filter((tab) => tab.group === fileGroup) : [];
+    if (!fileGroup || ctxTabs.length === 0) {
+      const none = document.createElement("span");
+      none.className = "mnone";
+      none.textContent = t("margine.nessunFile");
+      ctxGroup.append(none);
+    } else {
+      for (const tab of ctxTabs) {
+        ctxGroup.append(makeTabButton(tab, activeTab?.id === tab.id, life));
+      }
+      ctxGroup.append(makeMoreButton("ctx", life));
+    }
+    container.append(ctxGroup);
+
+    const spacer = document.createElement("span");
+    spacer.className = "grow";
+    spacer.setAttribute("role", "presentation");
+    container.append(spacer);
+
+    const vaultGroup = document.createElement("div");
+    vaultGroup.className = "mgroup";
+    vaultGroup.dataset.g = "vault";
+    vaultGroup.setAttribute("role", "presentation");
+    for (const tab of layout.tabs.filter((tab) => tab.group === "vault")) {
+      vaultGroup.append(makeTabButton(tab, activeTab?.id === tab.id, life));
+    }
+    vaultGroup.append(makeMoreButton("vault", life));
+    container.append(vaultGroup);
+
+    fitTabs();
+    placeThumb(!animateThumb);
+  };
+
+  const focus = (): boolean => {
+    const activeBtn =
+      container.querySelector<HTMLButtonElement>('.mtab[aria-selected="true"]') ??
+      container.querySelector<HTMLButtonElement>(".mtab[data-mtab]");
+    if (!activeBtn) return false;
+    activeBtn.focus();
+    return true;
+  };
+
+  void getFileGroup;
+  return { sync, focus, startNewTab };
+}

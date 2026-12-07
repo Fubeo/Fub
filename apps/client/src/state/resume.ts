@@ -1,0 +1,264 @@
+// Riprendere da dove eri (`piano/cornice-margine`, T9): ricorda per ogni file
+// del vault il punto di lettura (`SurfaceScrollPoint`, LRU di al più 400 voci)
+// e riporta lì una superficie montata da capo quando `files.resume === "spot"`.
+import type { SurfaceScrollPoint } from "../editors/core/registry";
+import { api } from "../host/ipc";
+import { onEvent } from "./kernel";
+import { settings } from "../host/query";
+import { settingTouches } from "./setting-change";
+import { openLifetime, type Lifetime } from "../ui/lifetime";
+import { panes } from "./document-controller-state";
+
+export const RESUME_SPOTS_KEY = "resume.spots";
+export const RESUME_MAX_SPOTS = 400;
+const RESUME_SETTING_KEY = "files.resume";
+const SCROLL_DEBOUNCE_MS = 160;
+const SAVE_DEBOUNCE_MS = 2000;
+const MAX_ARRIVE_FRAMES = 10;
+
+export interface ResumedSpot {
+  readonly paneId: string;
+  readonly doc: string;
+  readonly point: SurfaceScrollPoint;
+  readonly pdfPage?: number | null;
+}
+
+type ResumeMode = "spot" | "top";
+
+const spots = new Map<string, SurfaceScrollPoint>();
+const pendingArrival = new Map<string, string>();
+const listeners = new Set<(spot: ResumedSpot) => void>();
+
+let resumeMode: ResumeMode = "spot";
+let dirty = false;
+let generation = 0;
+let watchLife: Lifetime | null = null;
+let saveLife: Lifetime | null = null;
+let settingHooked = false;
+
+function isValidPoint(raw: unknown): raw is SurfaceScrollPoint {
+  if (!raw || typeof raw !== "object") return false;
+  const p = raw as Partial<SurfaceScrollPoint>;
+  return (
+    typeof p.offset === "number" &&
+    Number.isFinite(p.offset) &&
+    typeof p.top === "number" &&
+    Number.isFinite(p.top)
+  );
+}
+
+function recordSpot(doc: string, point: SurfaceScrollPoint): void {
+  if (!isValidPoint(point)) return;
+  const prev = spots.get(doc);
+  if (prev && prev.offset === point.offset && prev.top === point.top) return;
+  spots.delete(doc);
+  spots.set(doc, { offset: point.offset, top: point.top });
+  while (spots.size > RESUME_MAX_SPOTS) {
+    const oldest = spots.keys().next().value;
+    if (oldest === undefined) break;
+    spots.delete(oldest);
+  }
+  dirty = true;
+  scheduleSave();
+}
+
+function scheduleSave(): void {
+  if (saveLife) return;
+  const life = openLifetime();
+  saveLife = life;
+  const id = setTimeout(() => {
+    if (saveLife === life) saveLife = null;
+    life.close();
+    void flushSpots().catch(() => {});
+  }, SAVE_DEBOUNCE_MS);
+  life.add(() => clearTimeout(id));
+}
+
+function cancelSaveTimer(): void {
+  saveLife?.close();
+  saveLife = null;
+}
+
+async function rereadResumeSetting(): Promise<void> {
+  try {
+    const entry = (await settings()).find((e) => e.spec.key === RESUME_SETTING_KEY);
+    if (!entry) return;
+    resumeMode = entry.value === "top" ? "top" : "spot";
+  } catch {
+    // Mantiene l'ultimo valore letto.
+  }
+}
+
+function ensureSettingSubscription(): void {
+  if (settingHooked) return;
+  settingHooked = true;
+  const life = openLifetime();
+  life.add(
+    onEvent("setting_changed", ({ key }) => {
+      if (settingTouches(key, (k) => k === RESUME_SETTING_KEY)) {
+        void rereadResumeSetting();
+      }
+    }),
+  );
+}
+
+export function onResumed(listener: (spot: ResumedSpot) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function captureOpenSpots(): void {
+  for (const r of panes.values()) {
+    if (r.shown?.k !== "doc" || !r.surface?.scrollLink) continue;
+    const pt = r.surface.scrollLink.point();
+    if (pt) recordSpot(r.shown.doc, pt);
+  }
+}
+
+export async function flushSpots(): Promise<void> {
+  cancelSaveTimer();
+  if (!dirty) return;
+  dirty = false;
+  const payload = {
+    v: 1,
+    spots: [...spots.entries()].map(([doc, pt]) => [doc, { offset: pt.offset, top: pt.top }]),
+  };
+  await api.setViewState(RESUME_SPOTS_KEY, payload);
+}
+
+export async function loadSpots(): Promise<void> {
+  ensureSettingSubscription();
+  const mine = ++generation;
+  cancelSaveTimer();
+  watchLife?.close();
+  watchLife = null;
+  spots.clear();
+  pendingArrival.clear();
+  dirty = false;
+
+  await rereadResumeSetting();
+  let raw: unknown = null;
+  try {
+    raw = await api.viewState(RESUME_SPOTS_KEY);
+  } catch {
+    raw = null;
+  }
+  if (mine !== generation) return;
+  if (!raw || typeof raw !== "object") return;
+  const obj = raw as { v?: unknown; spots?: unknown };
+  if (obj.v !== 1 || !Array.isArray(obj.spots)) return;
+  for (const entry of obj.spots) {
+    if (!Array.isArray(entry) || entry.length < 2) continue;
+    const [doc, pt] = entry as [unknown, unknown];
+    if (typeof doc !== "string" || doc.length === 0 || !isValidPoint(pt)) continue;
+    spots.delete(doc);
+    spots.set(doc, { offset: pt.offset, top: pt.top });
+    if (spots.size > RESUME_MAX_SPOTS) {
+      const oldest = spots.keys().next().value;
+      if (oldest !== undefined) spots.delete(oldest);
+    }
+  }
+}
+
+export function expectArrival(
+  paneId: string,
+  doc: string,
+  explicitPage: number | null,
+): void {
+  if (explicitPage !== null) {
+    pendingArrival.delete(paneId);
+    return;
+  }
+  pendingArrival.set(paneId, doc);
+}
+
+export function dropPendingResume(paneId: string): void {
+  pendingArrival.delete(paneId);
+}
+
+export function arriveSpots(): void {
+  watchLife?.close();
+  const life = openLifetime();
+  watchLife = life;
+
+  for (const [paneId, r] of panes.entries()) {
+    if (r.shown?.k !== "doc" || !r.surface?.scrollLink) continue;
+    const doc = r.shown.doc;
+    const link = r.surface.scrollLink;
+    const surface = r.surface;
+    let debounceLife: Lifetime | null = null;
+    life.add(() => {
+      debounceLife?.close();
+      debounceLife = null;
+    });
+
+    life.add(
+      link.onScroll(() => {
+        // Se l'utente scorre intanto, interrompe una ripresa in corso.
+        pendingArrival.delete(paneId);
+        debounceLife?.close();
+        const dl = openLifetime();
+        debounceLife = dl;
+        const tid = setTimeout(() => {
+          if (debounceLife === dl) debounceLife = null;
+          dl.close();
+          if (r.shown?.k !== "doc" || r.shown.doc !== doc || r.surface !== surface) return;
+          const pt = link.point();
+          if (pt) recordSpot(doc, pt);
+        }, SCROLL_DEBOUNCE_MS);
+        dl.add(() => clearTimeout(tid));
+      }),
+    );
+
+    const expectedDoc = pendingArrival.get(paneId);
+    if (expectedDoc !== doc) continue;
+    pendingArrival.delete(paneId);
+    if (resumeMode !== "spot") continue;
+    const target = spots.get(doc);
+    if (!target) continue;
+    if (target.offset === 0 && target.top === 0) continue;
+
+    let tries = 0;
+    let cancelled = false;
+    let rafId = 0;
+    life.add(() => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+    });
+    const attempt = (): void => {
+      rafId = 0;
+      if (cancelled) return;
+      if (r.shown?.k !== "doc" || r.shown.doc !== doc || r.surface !== surface) return;
+      if (!link.point() && tries < MAX_ARRIVE_FRAMES) {
+        tries += 1;
+        rafId = requestAnimationFrame(attempt);
+        return;
+      }
+      link.follow(target);
+      for (const fn of listeners) {
+        fn({ paneId, doc, point: target });
+      }
+    };
+    rafId = requestAnimationFrame(attempt);
+  }
+}
+
+/** Solo per i test: azzera lo stato interno del modulo. */
+export function _resetResumeForTest(mode: ResumeMode = "spot"): void {
+  cancelSaveTimer();
+  watchLife?.close();
+  watchLife = null;
+  spots.clear();
+  pendingArrival.clear();
+  listeners.clear();
+  resumeMode = mode;
+  dirty = false;
+  generation += 1;
+}
+
+/** Solo per i test: legge il punto memorizzato per `doc`. */
+export function _spotForTest(doc: string): SurfaceScrollPoint | undefined {
+  return spots.get(doc);
+}
