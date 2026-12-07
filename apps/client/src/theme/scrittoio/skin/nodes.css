@@ -147,6 +147,9 @@ h6.ui-heading {
   text-transform: none;
   list-style: none;
   cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
 }
 .ui-section > summary::-webkit-details-marker {
   display: none;
@@ -269,6 +272,9 @@ h6.ui-heading {
 .ui-list-item.clickable,
 .ui-tree-label.clickable {
   cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
 }
 .ui-row.clickable:hover,
 .ui-list-item.clickable:hover,
@@ -443,6 +449,9 @@ h6.ui-heading {
   line-height: var(--leading-tight);
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
 }
 .ui-tab-button:hover {
   background: var(--overlay-hover);

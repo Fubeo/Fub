@@ -69,11 +69,27 @@ export const DRAWERS: PartAnatomy = {
       states: [S("rest"), S("selected"), S("focused")],
       hooks: ["views-status", "declared-view-panel", "box", "declared-view", "ui-stack", "ui-text", "views-modal"],
     },
-    // La vista «Compiti» nell'ispettore: compiti a due piani, gruppi in maiuscoletto.
+    // Le viste dell'ispettore destro: Compiti, Tag, Ricerche salvate, Collegamenti.
     {
       name: "tasks-view",
-      states: [S("rest"), S("hover"), S("focused")],
-      hooks: ["declared-view", "ui-section", "ui-children", "ui-stack", "ui-checkbox", "ui-field-label", "ui-badge", "ui-button", "intent-primary"],
+      states: [S("rest"), S("hover"), S("pressed"), S("focused")],
+      hooks: [
+        "declared-view",
+        "ui-section",
+        "ui-children",
+        "ui-stack",
+        "ui-checkbox",
+        "ui-field",
+        "ui-field-label",
+        "ui-badge",
+        "ui-button",
+        "ui-list",
+        "ui-list-item",
+        "ui-list-item-subtitle",
+        "ui-tree-label",
+        "intent-primary",
+        "intent-danger",
+      ],
     },
   ],
 };
