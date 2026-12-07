@@ -2875,6 +2875,31 @@
     "onboarding-profile-note",
     "onboarding-extra",
     "onboarding-trouble",
+    "version-preview",
+    "preview-banner",
+    "preview-banner-btn",
+    "is-primary",
+    "is-icon",
+    "version-preview-page",
+    "dif-add",
+    "dif-chg",
+    "dif-del",
+    "dif-gone",
+    "version-preview-cannot-show",
+    "history-tree",
+    "history-row",
+    "is-folded",
+    "day",
+    "lbl",
+    "history-rails",
+    "live",
+    "head",
+    "halo",
+    "kept",
+    "history-delta",
+    "p",
+    "m",
+    "history-actions",
     "cm-cursorLayer",
     "sheet-ghost",
     "pane-body",
@@ -5601,6 +5626,31 @@
     "onboarding-profile-note": "cornice",
     "onboarding-extra": "cornice",
     "onboarding-trouble": "cornice",
+    "version-preview": "cornice",
+    "preview-banner": "cornice",
+    "preview-banner-btn": "cornice",
+    "is-primary": "cornice",
+    "is-icon": "cornice",
+    "version-preview-page": "cornice",
+    "dif-add": "cornice",
+    "dif-chg": "cornice",
+    "dif-del": "cornice",
+    "dif-gone": "cornice",
+    "version-preview-cannot-show": "cornice",
+    "history-tree": "cornice",
+    "history-row": "cornice",
+    "is-folded": "cornice",
+    "day": "cornice",
+    "lbl": "cornice",
+    "history-rails": "cornice",
+    "live": "cornice",
+    "head": "cornice",
+    "halo": "cornice",
+    "kept": "cornice",
+    "history-delta": "cornice",
+    "p": "cornice",
+    "m": "cornice",
+    "history-actions": "cornice",
     "cm-cursorLayer": "segno",
     "sheet-ghost": "cornice",
     "pane-body": "cornice",
@@ -13009,6 +13059,100 @@
       ]
     },
     {
+      "name": "preview-banner",
+      "part": "history",
+      "hooks": [
+        "version-preview",
+        "preview-banner"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "preview-banner-btn",
+      "part": "history",
+      "hooks": [
+        "preview-banner-btn",
+        "is-primary",
+        "is-icon"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused"
+      ]
+    },
+    {
+      "name": "version-preview-page",
+      "part": "history",
+      "hooks": [
+        "version-preview-page",
+        "dif-add",
+        "dif-chg",
+        "dif-del",
+        "dif-gone",
+        "version-preview-cannot-show"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-row",
+      "part": "history",
+      "hooks": [
+        "history-tree",
+        "history-row",
+        "is-folded",
+        "day",
+        "lbl"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused",
+        "selected"
+      ]
+    },
+    {
+      "name": "history-rails",
+      "part": "history",
+      "hooks": [
+        "history-rails",
+        "live",
+        "head",
+        "halo",
+        "kept"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-delta",
+      "part": "history",
+      "hooks": [
+        "history-delta",
+        "p",
+        "m"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
+      "name": "history-actions",
+      "part": "history",
+      "hooks": [
+        "history-actions"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "document-column",
       "part": "fogli-stretti",
       "hooks": [
@@ -14531,10 +14675,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2724,
+    "hooks": 2749,
     "state_names": 7,
-    "assigned_states": 1281,
-    "components": 385,
+    "assigned_states": 1294,
+    "components": 392,
     "preference_tokens": 224
   }
 }

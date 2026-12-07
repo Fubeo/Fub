@@ -63,6 +63,7 @@ export const ORDER = [
   "settings",
   "settings-gruppi",
   "welcome",
+  "history",
   "fogli-stretti",
   "motion",
 ] as const;
