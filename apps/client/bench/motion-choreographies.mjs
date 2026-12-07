@@ -1428,4 +1428,8 @@ export const UNCOVERED = [
     source: "src/panels/graph-bench-live.ts",
     reason: "il banco dal vivo del grafo è coperto dalle prove dedicate (graph-bench-live.test.ts)",
   },
+  {
+    source: "src/kit/pen-case/pen-case.ts",
+    reason: "l'astuccio flottante è coperto dalle prove del kit (pen-case.dom.test.ts)",
+  },
 ];
