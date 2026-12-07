@@ -3,7 +3,7 @@
 Pagina sorella di [lo strato dei motori](motori.md) per le regole comuni ai
 motori della famiglia Craft integrati sotto `vendor/` (fogli, documenti,
 disegni e PDF), come stabilito in
-[ADR 0252](../decisions/0252-una-base-per-i-motori-craft.md).
+[ADR 0253](../decisions/0253-una-base-per-i-motori-craft.md).
 
 ## Le librerie comuni dei motori
 
@@ -35,7 +35,7 @@ Un motore come PdfCraft tiene il documento aperto in un buffer condiviso
 
 ## Il motore dei PDF
 
-Secondo [ADR 0253](../decisions/0253-pdfcraft-al-posto-di-pdfjs.md), il
+Secondo [ADR 0254](../decisions/0254-pdfcraft-al-posto-di-pdfjs.md), il
 passaggio da `pdf.js` a PdfCraft si articola su due componenti distinti dietro
 la stessa interfaccia `PdfEngine` della vista:
 

@@ -1,4 +1,4 @@
-# 0252 — Una base comune per i motori Craft
+# 0253 — Una base comune per i motori Craft
 
 - **Stato:** accolta
 - **Data:** 2026-12-06

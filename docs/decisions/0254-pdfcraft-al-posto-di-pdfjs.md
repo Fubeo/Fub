@@ -1,4 +1,4 @@
-# 0253 — PdfCraft al posto di pdf.js
+# 0254 — PdfCraft al posto di pdf.js
 
 - **Stato:** accolta
 - **Data:** 2026-12-06
@@ -10,7 +10,7 @@ Il visore dei PDF si appoggia inizialmente a `pdf.js` nel worker del browser e n
 salvare annotazioni dentro il PDF né estrarre il testo nell'indice di ricerca
 del vault sul lato nativo. Come valutato nella prova del motore
 ([ADR 0247](0247-la-prova-del-motore-del-pdf.md)) e sulla base comune dei
-motori Craft ([ADR 0252](0252-una-base-per-i-motori-craft.md)), PdfCraft
+motori Craft ([ADR 0253](0253-una-base-per-i-motori-craft.md)), PdfCraft
 permette un solo motore Rust per resa a tessere, testo e salvataggio
 incrementale.
 
