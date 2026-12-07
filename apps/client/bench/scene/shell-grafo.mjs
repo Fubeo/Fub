@@ -15,6 +15,15 @@ async function openGraph(page) {
 }
 
 async function openLocalGraphTab(page) {
+  await showLocalGraphBox(page);
+  await page.waitForSelector("#right-pane .lgv .lgv-n");
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+}
+
+/// Apre il margine e la scheda col riquadro del grafo locale.
+async function showLocalGraphBox(page) {
   const rightPane = page.locator("#right-pane");
   if (!(await rightPane.isVisible())) {
     await page.click("#toggle-inspector");
@@ -34,10 +43,6 @@ async function openLocalGraphTab(page) {
     }
     await box.waitFor({ state: "visible" });
   }
-  await page.waitForSelector("#right-pane .lgv .lgv-n");
-  await page.evaluate(
-    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-  );
 }
 
 export const S_GRAFO = [
@@ -105,17 +110,16 @@ export const S_GRAFO = [
       // mostra `.lgv-metro` mentre il grafo grande affiancato mostra `.gp-pill`.
       const notePane = page.locator(".pane:has(.pane-editor)").first();
       if ((await notePane.count()) > 0) {
-        // Fino a 1100 px il margine è un cassetto sopra i fogli: il suo velo
-        // prende il click, e scegliere un altro riquadro lo chiude. Il fuoco
-        // passa al riquadro della nota da tastiera e il cassetto si riapre.
-        if (await page.isVisible("#inspector-scrim")) {
-          await notePane.focus();
-          await page.locator("#right-pane").waitFor({ state: "hidden" });
-          await page.click("#toggle-inspector");
-          await page.locator("#right-pane").waitFor({ state: "visible" });
-        } else {
-          await notePane.click({ position: { x: 24, y: 24 } });
-        }
+        // Il fuoco passa al riquadro della nota da tastiera, non con un
+        // click: in alto a sinistra del riquadro ora c'è la sua testata (il
+        // click aprirebbe il commutatore delle schede), e fino a 1100 px il margine è un
+        // cassetto il cui velo prende il click. Scegliere un altro riquadro
+        // chiude il cassetto; poi il margine torna (o resta) sulla scheda del
+        // grafo locale: ogni riquadro ricorda la sua.
+        const drawer = await page.isVisible("#inspector-scrim");
+        await notePane.focus();
+        if (drawer) await page.locator("#right-pane").waitFor({ state: "hidden" });
+        await showLocalGraphBox(page);
         await page.waitForSelector("#right-pane .lgv-path:not([hidden]) .lgv-metro");
       }
       await page.waitForSelector(".gp-pill");
