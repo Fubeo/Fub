@@ -626,3 +626,132 @@ fn asking_for_a_version_that_never_existed_says_so() {
         Err(PluginError::BadArgs(_))
     ));
 }
+
+#[test]
+fn word_delta_is_computed_on_snapshot_and_keep() {
+    let mut host = MemoryHost::new();
+    let store = VersionStore::open(&mut host).unwrap();
+    let doc = id("a.md");
+
+    let v1 = store
+        .snapshot(&doc, b"pane burro marmellata", &mut host)
+        .unwrap()
+        .unwrap();
+    assert_eq!(v1.delta, Some(WordDelta { add: 3, del: 0 }));
+
+    host.advance(1_000);
+    let v2 = store
+        .snapshot(&doc, b"pane olio sale pepe", &mut host)
+        .unwrap()
+        .unwrap();
+    assert_eq!(v2.delta, Some(WordDelta { add: 3, del: 2 }));
+
+    host.advance(1_000);
+    let kept = store
+        .keep(&doc, b"pane olio miele", "bozza", &mut host)
+        .unwrap();
+    assert_eq!(kept.delta, Some(WordDelta { add: 1, del: 2 }));
+
+    // Contenuto non UTF-8: nessun bilancio parole.
+    let bin = id("img.bin");
+    let b1 = store
+        .snapshot(&bin, &[0xff, 0xfe, 0x00, 0x01], &mut host)
+        .unwrap()
+        .unwrap();
+    assert_eq!(b1.delta, None);
+}
+
+#[test]
+fn branch_tip_survives_hourly_thinning_and_expires_past_horizon() {
+    let specs = settings();
+    let mut host = MemoryHost::new().with_value(
+        specs[1].clone(),
+        fub_abi::settings::SettingValue::Number(5.0), // 5 giorni di orizzonte
+    );
+    let store = VersionStore::open(&mut host).unwrap();
+    let doc = id("a.md");
+
+    let root = store.snapshot(&doc, b"radice", &mut host).unwrap().unwrap();
+    host.advance(10 * MS_MINUTE);
+    let tip = store
+        .snapshot(&doc, b"punta del ramo", &mut host)
+        .unwrap()
+        .unwrap();
+    // Torniamo alla radice e creiamo un secondo ramo nella stessa ora.
+    store.move_head(&doc, root.ts, &mut host).unwrap();
+    host.advance(10 * MS_MINUTE);
+    let _other = store
+        .snapshot(&doc, b"altra strada", &mut host)
+        .unwrap()
+        .unwrap();
+
+    // Dopo 2 giorni: nella fascia oraria ci sono `tip` e `other` nella stessa ora,
+    // ma `tip` è una punta di ramo e resta viva.
+    host.advance(2 * MS_DAY);
+    let _now_v = store.snapshot(&doc, b"oggi", &mut host).unwrap().unwrap();
+    let ids: Vec<u64> = store.list(&doc).into_iter().map(|v| v.ts).collect();
+    assert!(
+        ids.contains(&tip.ts),
+        "la punta del ramo sopravvive al diradamento orario entro l'orizzonte"
+    );
+
+    // Oltre l'orizzonte (6 giorni dopo `tip`): la punta del ramo scade (D1),
+    // mentre la testa corrente non si pota mai.
+    host.advance(5 * MS_DAY);
+    let head_now = store
+        .snapshot(&doc, b"molto dopo", &mut host)
+        .unwrap()
+        .unwrap();
+    let ids_after: Vec<u64> = store.list(&doc).into_iter().map(|v| v.ts).collect();
+    assert!(
+        !ids_after.contains(&tip.ts),
+        "oltre l'orizzonte la punta del ramo viene potata (D1)"
+    );
+    assert!(ids_after.contains(&head_now.ts));
+}
+
+#[test]
+fn pruning_reparents_children_and_recomputes_delta() {
+    let specs = settings();
+    let mut host = MemoryHost::new().with_value(
+        specs[0].clone(),
+        fub_abi::settings::SettingValue::Number(60.0), // 1 versione per ora
+    );
+    let store = VersionStore::open(&mut host).unwrap();
+    let doc = id("a.md");
+
+    // Tre versioni dentro lo stesso slot da 60 minuti: la prima è radice,
+    // la seconda verrà potata al terzo salvataggio, la terza diventa figlia
+    // della prima (o radice se anche la prima cade) con delta ricalcolato.
+    let _v1 = store
+        .snapshot(&doc, b"uno due", &mut host)
+        .unwrap()
+        .unwrap();
+    host.advance(10_000);
+    let v2 = store
+        .snapshot(&doc, b"uno due tre", &mut host)
+        .unwrap()
+        .unwrap();
+    host.advance(10_000);
+    let v3 = store
+        .snapshot(&doc, b"uno quattro cinque", &mut host)
+        .unwrap()
+        .unwrap();
+    // Passa 1 ora e salviamo v4 in un nuovo slot: v2 era nello stesso slot di v3
+    // quindi v2 è stata potata e v3 ha il genitore e il delta coerenti.
+    host.advance(2 * MS_HOUR);
+    let _v4 = store
+        .snapshot(&doc, b"uno quattro cinque sei", &mut host)
+        .unwrap()
+        .unwrap();
+
+    let list = store.list(&doc);
+    assert!(!list.iter().any(|v| v.ts == v2.ts), "v2 è stata potata");
+    let kept_v3 = list.iter().find(|v| v.ts == v3.ts).unwrap();
+    // Se v1 è stata potata insieme a v2, v3 è radice e il delta conta le sue 3 parole.
+    if kept_v3.parent.is_none() {
+        assert_eq!(kept_v3.delta, Some(WordDelta { add: 3, del: 0 }));
+    } else {
+        assert_eq!(kept_v3.delta, Some(WordDelta { add: 2, del: 1 }));
+    }
+}

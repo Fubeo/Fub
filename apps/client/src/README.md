@@ -26,7 +26,7 @@ Una riga per cartella di primo livello. La mappa completa con aree e prove è in
   stabilizzatore), adattatore DOM.
 - `kit/` — le primitive: button, dialog, field, popover, tabs, splitter,
   tool-rail. Niente stato globale, niente host.
-- `graph/` — Graph View 2.0: motore a forze, pittore, interazione.
+- `grafo/` — Grafo della cornice: motore, disegno, memoria etichette, vicini e strada.
 - `host/` — l'unica cucitura verso Tauri: `ipc.ts`, `contract.ts`,
   `dialog.ts` e l'host finto dei test.
 - `moto/` — i motori del movimento: keyframe, easing, gesti, livelli.

@@ -664,6 +664,13 @@ export function hasPlugin(info: VaultInfo, id: string): boolean {
   return info.plugins.some((p) => p.id === id && p.trust !== "revoked");
 }
 
+// Parole aggiunte e tolte rispetto al genitore (rispecchia
+// `fub_features::versioning::WordDelta`).
+export interface WordDelta {
+  add: number;
+  del: number;
+}
+
 // Una versione salvata (rispecchia fub_features::versioning::VersionRef).
 export interface VersionRef {
   // Istante dello snapshot in millisecondi UNIX: è anche la sua identità.
@@ -679,6 +686,10 @@ export interface VersionRef {
   // Perché la versione è stata conservata a mano (`version.keep`): c'è solo
   // sui testi messi in salvo, mai sulle fotografie del disco.
   note?: string;
+  // `ts` della versione da cui questa nasce (assente sulla radice).
+  parent?: number;
+  // Bilancio parole rispetto a `parent` (assente su radice, binari o vecchi store).
+  delta?: WordDelta;
 }
 
 export interface BacklinkRef {

@@ -260,6 +260,17 @@ describe("la riga nella banda", () => {
     expect(element.hasAttribute(HINTS_PENDING_ATTRIBUTE)).toBe(false);
   });
 
+  it("rende una voce senza tasti (keys: []) senza kbd e senza spazio iniziale", async () => {
+    mountHintsRow(life, band, end);
+    await settle();
+    const hints = source();
+    context = { id: "grafo", items: [{ keys: [], say: "Benvenuto · 4 collegamenti" }] };
+    hints.changed(true);
+    vi.advanceTimersByTime(HINTS_PAUSE_MS * 2);
+    expect(row().querySelectorAll("kbd").length).toBe(0);
+    expect(text()).toBe("Benvenuto · 4 collegamenti");
+  });
+
   it("un contesto senza voci lascia la riga al suo posto, vuota", async () => {
     mountHintsRow(life, band, end);
     await settle();

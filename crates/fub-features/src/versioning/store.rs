@@ -3,7 +3,7 @@
 
 use super::*;
 
-pub(super) const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(1);
+pub(super) const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(2);
 
 pub(super) const INDEX_FILE: &str = "versions.json";
 pub(super) const METADATA_FILE: &str = "meta.json";
@@ -101,6 +101,46 @@ impl Retention {
 /// oltre la quale nemmeno il client tiene intera in memoria una risorsa.
 pub const MAX_VERSION_BYTES: u64 = 64 * 1024 * 1024;
 
+/// Oltre 4 MiB non si calcola il bilancio delle parole (`WordDelta`).
+pub(super) const DELTA_MAX_BYTES: usize = 4 * 1024 * 1024;
+
+/// Differenza di parole rispetto al genitore (`piano/cronologia-albero`, T1/T3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WordDelta {
+    pub add: u32,
+    pub del: u32,
+}
+
+/// Calcola il bilancio di parole fra il blob del genitore (se c'è) e `new_bytes`.
+///
+/// Rende `None` se uno dei due supera [`DELTA_MAX_BYTES`], se non è UTF-8 o se
+/// il blob del genitore non si legge. Per una radice (`parent == None`), `add`
+/// sono tutte le parole di `new_bytes` e `del` è 0.
+pub(super) fn compute_delta(
+    dir: &str,
+    id: &DocId,
+    parent: Option<u64>,
+    new_bytes: &[u8],
+    host: &dyn fub_abi::traits::DataRead,
+) -> Option<WordDelta> {
+    if new_bytes.len() > DELTA_MAX_BYTES {
+        return None;
+    }
+    let new_text = std::str::from_utf8(new_bytes).ok()?;
+    let Some(parent_ts) = parent else {
+        let add = crate::words::count_words(new_text).min(u32::MAX as usize) as u32;
+        return Some(WordDelta { add, del: 0 });
+    };
+    let parent_path = blob(dir, &snapshot_name(parent_ts, id.as_str()));
+    let parent_bytes = host.data_read(&parent_path).ok()??;
+    if parent_bytes.len() > DELTA_MAX_BYTES {
+        return None;
+    }
+    let parent_text = std::str::from_utf8(&parent_bytes).ok()?;
+    let (add, del) = crate::words::word_delta(parent_text, new_text);
+    Some(WordDelta { add, del })
+}
+
 /// Una versione salvata.
 ///
 /// Non è più `Copy` da quando porta la [`nota`](VersionRef::note): una stringa
@@ -134,6 +174,12 @@ pub struct VersionRef {
     /// la versione resta, la nota no.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Istante (`ts`) della versione genitore nell'albero. Assente per una radice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<u64>,
+    /// Differenza di parole rispetto al genitore. Assente quando non calcolata.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta: Option<WordDelta>,
 }
 
 impl VersionRef {
@@ -156,23 +202,73 @@ pub(super) struct DocVersions {
     /// Quando il documento è stato cancellato, se lo è stato. È il tombstone:
     /// serve a sapere che a un certo istante quel file *non* c'era più.
     pub(super) deleted_at: Option<u64>,
+    /// L'istante della testa (`head`) nell'albero delle versioni.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) head: Option<u64>,
     /// Dalla più vecchia alla più recente.
     pub(super) versions: Vec<VersionRef>,
 }
 
 impl DocVersions {
     /// La versione più recente **fotografata dal disco**: l'ultima senza nota.
-    ///
-    /// È lei, e non semplicemente l'ultima, a rappresentare lo stato del file.
-    /// Un testo conservato ([`VersionStore::keep`]) è più recente ma non è mai
-    /// stato sul disco: confrontarci il dedup farebbe rifotografare un disco
-    /// immutato, e chiamarlo «versione attuale» mentirebbe.
     pub(super) fn latest_on_disk(&self) -> Option<&VersionRef> {
         self.versions
             .iter()
             .rev()
             .find(|version| !version.is_kept())
     }
+
+    /// La testa dell'albero: la versione nominata da `head` se esiste,
+    /// altrimenti [`latest_on_disk`](Self::latest_on_disk).
+    pub(super) fn head_ref(&self) -> Option<&VersionRef> {
+        self.head
+            .and_then(|ts| self.versions.iter().find(|v| v.ts == ts))
+            .or_else(|| self.latest_on_disk())
+    }
+}
+
+/// Normalizza `versions` e calcola la testa secondo le regole dello schema 1 e 2.
+/// Non scrive nulla su disco.
+pub(super) fn normalize_doc(
+    versions: &mut [VersionRef],
+    schema: Option<u32>,
+    head: Option<u64>,
+) -> Option<u64> {
+    let schema = schema.unwrap_or(1);
+    if schema <= 1 {
+        let mut last_photo: Option<u64> = None;
+        for v in versions.iter_mut() {
+            v.parent = last_photo;
+            if !v.is_kept() {
+                last_photo = Some(v.ts);
+            }
+        }
+        return last_photo;
+    }
+
+    // Schema >= 2.
+    let existing: HashSet<u64> = versions.iter().map(|v| v.ts).collect();
+    let resolved_head = head
+        .filter(|ts| existing.contains(ts))
+        .or_else(|| versions.iter().rev().find(|v| !v.is_kept()).map(|v| v.ts));
+
+    let mut prev_photo: Option<u64> = None;
+    for v in versions.iter_mut() {
+        if let Some(p) = v.parent {
+            if p >= v.ts {
+                v.parent = None;
+            } else if !existing.contains(&p) {
+                v.parent = match resolved_head {
+                    Some(h) if h < v.ts => Some(h),
+                    _ => prev_photo,
+                };
+            }
+        }
+        if !v.is_kept() {
+            prev_photo = Some(v.ts);
+        }
+    }
+    resolved_head
 }
 
 /// L'indice **come si legge**: possiede i suoi documenti, perché chi lo legge
@@ -184,7 +280,7 @@ pub(super) struct Index {
     /// cartella (vedi [`Inner::register_fingerprints`]). Manca negli indici
     /// scritti prima: vale `false`, e il primo `open` lo fa.
     #[serde(default)]
-    registered: bool,
+    pub(super) registered: bool,
     pub(super) docs: BTreeMap<String, DocVersions>,
 }
 
@@ -291,13 +387,12 @@ impl Serialize for PlanDocs<'_> {
 pub(super) struct Meta {
     pub(super) doc_id: String,
     pub(super) deleted_at: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) schema: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) head: Option<u64>,
     /// Le impronte **registrate** di ogni versione della cartella, scritte
-    /// quando la versione nasce. Sono ciò che rende la ricostruzione
-    /// dell'indice un confronto e non un'autocertificazione: un blob alterato
-    /// dopo la sua scrittura non si fa passare per sano ricalcolandogli
-    /// l'impronta. Manca nelle cartelle scritte prima che esistesse (e
-    /// `#[serde(default)]` le legge lo stesso): lì la ricostruzione ricalcola
-    /// dai byte, come faceva, e il primo salvataggio le registra.
+    /// quando la versione nasce.
     #[serde(default)]
     pub(super) versions: Vec<VersionRef>,
 }
@@ -369,10 +464,18 @@ impl VersionStore {
         let (docs, registered, from_index) = match load_index(host) {
             Some(index) => (index.docs, index.registered, true),
             None => {
+                // Indice 1 con `registered: false`: prima registra le impronte
+                // nei `meta.json`, poi ricostruisce e scrive l'indice 2.
+                if let Some(legacy) = load_legacy_unregistered_index(host) {
+                    let mut tmp = Inner {
+                        docs: legacy.docs,
+                        batch: false,
+                        registered: false,
+                    };
+                    tmp.register_fingerprints(host);
+                }
                 let rebuilt = rebuild_from_store(host)?;
                 if !rebuilt.is_empty() {
-                    // Ripubblica il derivato quando possibile. Se il cache non
-                    // si può scrivere, i lettori ricostruiscono dagli snapshot.
                     if let Err(error) = write_index(&rebuilt, true, host) {
                         host.emit(Event::Trouble {
                             severity: Severity::Warning,
@@ -389,9 +492,6 @@ impl VersionStore {
                         if rebuilt.len() == 1 { "o" } else { "i" }
                     );
                 }
-                // Un indice ricostruito dai byte non ha impronte che valga la
-                // pena registrare: le ha ricalcolate lui, e metterle nel
-                // `meta.json` le farebbe passare per quelle della scrittura.
                 (rebuilt, true, false)
             }
         };
@@ -498,17 +598,15 @@ impl VersionStore {
         }
         let mut inner = self.inner.lock().expect("mutex");
         let hash = Fnv1a::hash(source);
+        let size = source.len() as u64;
         let dir_doc = inner.dir_for(id, host)?;
 
+        let mut head_ts: Option<u64> = None;
         if let Some(doc) = inner.docs.get(id.as_str()) {
-            // Il confronto è con l'ultima fotografia del disco: un testo
-            // conservato non conta, né per farsi uguagliare né per coprirla.
-            if doc.latest_on_disk().is_some_and(|v| v.hash == hash) {
-                // Niente di nuovo da salvare — ma ci hanno chiesto di
-                // fotografare una nota VIVA: se portava un tombstone
-                // (cestinata e ripristinata con lo stesso identico contenuto)
-                // il tombstone se ne va comunque, o "il vault al tempo T" la
-                // crederebbe cancellata per sempre.
+            let current_head = doc.head_ref();
+            head_ts = current_head.map(|v| v.ts);
+            // Regola 1: uguale alla testa (impronta e misura).
+            if current_head.is_some_and(|v| v.hash == hash && v.size == size) {
                 if doc.deleted_at.is_some() {
                     let mut restored = doc.clone();
                     restored.deleted_at = None;
@@ -516,22 +614,45 @@ impl VersionStore {
                 }
                 return Ok(None);
             }
+            // Regola 2: uguale a un'altra versione (dalla più recente, testi
+            // conservati compresi, con byte verificati leggendo il blob).
+            for candidate in doc.versions.iter().rev() {
+                if Some(candidate.ts) == head_ts {
+                    continue;
+                }
+                if candidate.hash != hash || candidate.size != size {
+                    continue;
+                }
+                let path = blob(&doc.dir, &snapshot_name(candidate.ts, id.as_str()));
+                if let Ok(Some(bytes)) = host.data_read(&path) {
+                    if bytes.as_slice() == source {
+                        let mut moved = doc.clone();
+                        moved.head = Some(candidate.ts);
+                        moved.deleted_at = None;
+                        inner.apply(plan_of(id, moved), id, host)?;
+                        return Ok(None);
+                    }
+                }
+            }
         }
 
+        // Regola 3: blob nuovo, versione nuova con `parent = testa`, testa = lei.
         let ts = inner.free_ts(id, host);
         host.data_write(&blob(&dir_doc, &snapshot_name(ts, id.as_str())), source)?;
 
+        let delta = compute_delta(&dir_doc, id, head_ts, source, host);
         let version = VersionRef {
             ts,
             hash,
-            size: source.len() as u64,
+            size,
             note: None,
+            parent: head_ts,
+            delta,
         };
         let mut doc = inner.docs.get(id.as_str()).cloned().unwrap_or_default();
         doc.dir = dir_doc;
+        doc.head = Some(ts);
         doc.versions.push(version.clone());
-        // Una nota che torna in vita non è più morta: il tombstone se ne va, o
-        // "il vault al tempo T" la crederebbe cancellata per sempre.
         doc.deleted_at = None;
 
         // La potatura decide **prima** e cancella **dopo**: `prune` tocca solo
@@ -611,13 +732,17 @@ impl VersionStore {
         let path = blob(&dir_doc, &snapshot_name(ts, id.as_str()));
         host.data_write(&path, source)?;
 
+        let mut doc = inner.docs.get(id.as_str()).cloned().unwrap_or_default();
+        let parent = doc.head_ref().map(|v| v.ts);
+        let delta = compute_delta(&dir_doc, id, parent, source, host);
         let version = VersionRef {
             ts,
             hash: Fnv1a::hash(source),
             size: source.len() as u64,
             note: Some(note),
+            parent,
+            delta,
         };
-        let mut doc = inner.docs.get(id.as_str()).cloned().unwrap_or_default();
         doc.dir = dir_doc.clone();
         doc.versions.push(version.clone());
         // Le versioni con la nota non si potano, ma le altre sì: un `keep` è
@@ -766,6 +891,44 @@ impl VersionStore {
             .docs
             .get(id.as_str())
             .is_some_and(|d| d.deleted_at.is_some())
+    }
+
+    /// Sposta la testa dell'albero di `id` sulla versione `ts` (T1).
+    /// Non scrive nulla se la testa è già su `ts`.
+    pub fn move_head(
+        &self,
+        id: &DocId,
+        ts: u64,
+        host: &mut dyn HostApi,
+    ) -> Result<(), PluginError> {
+        let mut inner = self.inner.lock().expect("mutex");
+        let doc = inner.docs.get(id.as_str()).ok_or_else(|| {
+            PluginError::BadArgs(Text::message(
+                NO_VERSIONS,
+                vec![Arg::text(DOC, id.as_str())],
+            ))
+        })?;
+        if !doc.versions.iter().any(|v| v.ts == ts) {
+            return Err(PluginError::BadArgs(Text::message(
+                NO_SUCH_VERSION,
+                vec![Arg::timestamp(WHEN, ts), Arg::text(DOC, id.as_str())],
+            )));
+        }
+        if doc.head_ref().map(|v| v.ts) == Some(ts) && doc.head == Some(ts) {
+            return Ok(());
+        }
+        let mut moved = doc.clone();
+        moved.head = Some(ts);
+        inner.apply(plan_of(id, moved), id, host)
+    }
+
+    /// L'istante della testa dell'albero per `id`, se ha versioni.
+    pub fn head(&self, id: &DocId) -> Option<u64> {
+        let inner = self.inner.lock().expect("mutex");
+        inner
+            .docs
+            .get(id.as_str())
+            .and_then(|d| d.head_ref().map(|v| v.ts))
     }
 
     /// Le versioni di un documento, dalla più recente alla più vecchia.

@@ -1,7 +1,7 @@
 import { searchForWorkspaceRoot, type Rollup } from "vite";
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
-import { readdirSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { canvasWasm } from "./build/canvas-wasm.mjs";
 import { completoBoundaries, completoChunk, completoPreload } from "./build/completo-chunks.mjs";
 import { SKIN_GROUP_TARGET, skinGroups } from "./build/skin-split.mjs";
@@ -43,6 +43,9 @@ const SWITCHABLE_FILE = "switchable-chunks.json";
 /// acceso e si apre un loro file (piano K2, D-1).
 const NOT_AT_STARTUP: readonly { readonly what: string; readonly chunk?: RegExp; readonly module?: RegExp }[] = [
   { what: "pdfjs", module: /\/node_modules\/pdfjs-dist\// },
+  // La nuova vista PDF arriva con un `import()` da `COMPONENT_EDITORS[UI_MEDIA]`
+  // solo quando il componente `fub.pdf` è acceso e si apre un PDF (T12).
+  { what: "editors/pdf", module: /\/src\/editors\/pdf\// },
   { what: "editors/canvas", module: /\/src\/editors\/canvas\// },
   // L'ospite delle schede (il contratto, le specie e la porta per scrivere
   // dentro una scheda): arriva con la lavagna, e `document-controller.ts`
@@ -312,6 +315,13 @@ export default defineConfig({
       // quella cartella e nient'altro del repository.
       allow: [
         searchForWorkspaceRoot(process.cwd()),
+        ...(() => {
+          try {
+            return [realpathSync(fileURLToPath(new URL("./node_modules", import.meta.url)))];
+          } catch {
+            return [];
+          }
+        })(),
         fileURLToPath(new URL("../../crates/fub-features/templates", import.meta.url)),
         // Sotto Vitest, anche gli altri disegni del corpus che
         // `src/editors/spatial/corpus-open.test.ts` apre: quelli di altri
@@ -401,6 +411,7 @@ export default defineConfig({
           // pagina del motore: senza la regola finivano nel chunk condiviso
           // della shell, oltre la soglia.
           if (/\/src\/panels\/((settings[^/]*|components-page|about|vault-rename)\.ts|settings-motore\.generated\.json)$/.test(id)) return "settings-panel";
+          if (/\/src\/shells\/scrittoio\/preferences\/(anteprima|scene)\//.test(id)) return "settings-panel";
           // I campi dei moduli del kit (`kit/form.ts` con il campo di testo, il
           // campo numerico e le quantità che legge): li usano le impostazioni
           // del motore, le finestre dei disegni e i dialoghi. Nel chunk

@@ -45,6 +45,8 @@ mod cronologia;
 pub mod export;
 // Le cartelle di prova dei test d'integrazione, anche per quelli interni.
 #[cfg(test)]
+extern crate self as fub_format_xlsx;
+#[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod common;
 pub mod display;

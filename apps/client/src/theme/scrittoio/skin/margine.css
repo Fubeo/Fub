@@ -14,6 +14,8 @@
 .insp-stack {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden auto;
   padding: 4px 8px 8px;
 }
@@ -48,15 +50,16 @@
 }
 
 .mgroup[data-g="vault"] {
-  flex: none;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
-.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
+.mgroup .mtab[aria-selected="true"]:not(.editing) {
   flex: 0 1 auto;
   min-width: 68px;
 }
 
-.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+.mgroup .mtab[aria-selected="true"] > span {
   min-width: 0;
 }
 
@@ -120,14 +123,6 @@
 
 .mtabs .mtab[aria-selected="true"] > svg {
   color: var(--accent);
-}
-
-.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
-  padding: 0 7px;
-}
-
-.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
-  display: none;
 }
 
 .mtabs .mtab.drop {
@@ -202,16 +197,16 @@
   flex: none !important;
 }
 
-.mtabs.tight .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
+.mtabs.tight .mgroup .mtab[aria-selected="true"] > span {
   display: none;
 }
 
 .mstack {
   position: relative;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 100%;
   padding: 0 0 8px;
 }
 
@@ -360,7 +355,7 @@
   padding: 0 4px 6px;
 }
 
-.box-b.declared-view[data-view-id="outline"] {
+.box-b[data-view-id="outline"] {
   padding-left: 16px;
 }
 

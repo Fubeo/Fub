@@ -13,7 +13,7 @@
 import type { GridBook, GridCellStyle, GridCommandState, GridDialog, GridSheetView, GridTable } from "../../../host/contract";
 import { openDialog, type DialogActionKind, type DialogHandle } from "../../../kit";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import type { PdfEngineLoader } from "../../media/pdf-view";
+import type { PdfEngineLoader } from "../../media/pdf-engine";
 import type { GridRun } from "../engine";
 import { DIALOGS } from "./catalog";
 import { readResult } from "./result";

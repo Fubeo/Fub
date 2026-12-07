@@ -37,11 +37,17 @@ import { DRAW_RADIALE } from "./anatomia/draw-radiale";
 import { DRAW_VASSOIO } from "./anatomia/draw-vassoio";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
+import { UFFICIO } from "./anatomia/ufficio";
+import { DOCX } from "./anatomia/docx";
+import { XLSX } from "./anatomia/xlsx";
 import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
+import { GRAPH_BENCH } from "./anatomia/graph-bench";
+import { GRAPH_VICINI } from "./anatomia/graph-vicini";
 import { GRID } from "./anatomia/grid";
+import { HISTORY } from "./anatomia/history";
 import { KIT } from "./anatomia/kit";
 import { KIT_COLORE } from "./anatomia/kit-colore";
 import { LAUNCHER } from "./anatomia/launcher";
@@ -51,6 +57,9 @@ import { EXPORT_PAGINA } from "./anatomia/export-pagina";
 import { EXPORT_MOTO } from "./anatomia/export-moto";
 import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
+import { VASSOIO } from "./anatomia/vassoio";
+import { PDF } from "./anatomia/pdf";
+import { ASTUCCIO } from "./anatomia/astuccio";
 import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
@@ -60,6 +69,10 @@ import { PANE_HEAD } from "./anatomia/pane-head";
 import { RICH } from "./anatomia/rich";
 import { SEARCH } from "./anatomia/search";
 import { SETTINGS } from "./anatomia/settings";
+import { SETTINGS_CAMPI } from "./anatomia/settings-campi";
+import { SETTINGS_PAGINE } from "./anatomia/settings-pagine";
+import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
+import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
 import { SOLLEVAMENTO } from "./anatomia/sollevamento";
@@ -72,6 +85,7 @@ import { CALENDARIO } from "./anatomia/calendario";
 import { MARGINE } from "./anatomia/margine";
 import { SCRIVANIA } from "./anatomia/scrivania";
 import { LEGATO } from "./anatomia/legato";
+import { JUMP } from "./anatomia/jump";
 import type { Layer, PartAnatomy, ShellComponent } from "./anatomia/types";
 import type { ContentGate } from "../../ui/sanitize-css";
 
@@ -99,6 +113,9 @@ const DECLARED: readonly PartAnatomy[] = [
   TABELLA,
   MATH,
   EDITORS,
+  UFFICIO,
+  DOCX,
+  XLSX,
   GRID,
   CANVAS,
   CANVAS_CARDS,
@@ -121,8 +138,13 @@ const DECLARED: readonly PartAnatomy[] = [
   DRAW_COLORE,
   DRAW_RADIALE,
   MEDIA,
+  VASSOIO,
+  PDF,
+  ASTUCCIO,
   NODES,
   GRAPH,
+  GRAPH_BENCH,
+  GRAPH_VICINI,
   MENUS,
   DIAGRAMS,
   LAUNCHER,
@@ -134,14 +156,20 @@ const DECLARED: readonly PartAnatomy[] = [
   EXPORT_MOTO,
   DRAW_DIALOGS,
   SETTINGS,
+  SETTINGS_CAMPI,
+  SETTINGS_PAGINE,
+  SETTINGS_ANTEPRIMA,
+  SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,
+  HISTORY,
   FOGLI_STRETTI,
   SOLLEVAMENTO,
   CALENDARIO,
   MARGINE,
   SCRIVANIA,
   LEGATO,
+  JUMP,
   MOTION,
 ];
 

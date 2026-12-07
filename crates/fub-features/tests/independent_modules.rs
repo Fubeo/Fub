@@ -87,6 +87,8 @@ const ROOT: &[&str] = &["lib.rs", "inventory.rs"];
 ///   Dipende solo da `fub_abi` e non nomina nessuna feature: è vocabolario, non
 ///   un accoppiamento fra due feature.
 ///
+/// - `words` è la regola delle parole: la usano le statistiche (contare) e il
+///   versioning (il conto fra due versioni); non nomina nessuna feature.
 /// - `due_tasks` legge i compiti con scadenza in un giorno o in un intervallo
 ///   (usato dalla pagina del giorno e dal calendario di `template` e dalla
 ///   Scrivania di `dashboard`) e offre la spunta difensiva condivisa.
@@ -104,6 +106,7 @@ const SHARED: &[&str] = &[
     "formats",
     "note_types",
     "property_kinds",
+    "words",
     "due_tasks",
     "daily_note",
     "calendar_grid",

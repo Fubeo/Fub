@@ -81,3 +81,11 @@ export function readingToggleTarget(
     ?? writing(defaultMode)
     ?? modes.find((mode) => mode.contextMode !== "reading");
 }
+
+/// Controlla che una modalità chiesta a una superficie sia fra quelle
+/// dichiarate dalla superficie stessa.
+export function requireMode(modes: readonly SurfaceMode[], mode: string): void {
+  if (!modes.some((candidate) => candidate.id === mode)) {
+    throw new RangeError(`surface mode ${mode} is not supported`);
+  }
+}

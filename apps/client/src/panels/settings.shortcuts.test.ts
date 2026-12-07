@@ -71,7 +71,7 @@ async function openShortcuts(): Promise<void> {
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-  document.querySelector<HTMLButtonElement>('[data-tab="shortcuts"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-settings-page="scorciatoie"]')!.click();
   await vi.waitFor(() => {
     expect(document.querySelector('#settings-body .setting-row[data-setting-key="keys.uno"]')).not.toBeNull();
   });
@@ -140,6 +140,8 @@ describe("una scorciatoia fra le righe sciolte (IMP-026)", () => {
       </section>`;
     mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-settings-page="avanzate"]')).not.toBeNull());
+    document.querySelector<HTMLButtonElement>('[data-settings-page="avanzate"]')!.click();
     const selector = '#settings-body .setting-row[data-setting-key="keys.shell.pane.focus.left"]';
     await vi.waitFor(() => expect(document.querySelector(selector)).not.toBeNull());
     const input = document.querySelector<HTMLInputElement>(`${selector} input[type=text]`)!;

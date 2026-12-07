@@ -6,46 +6,49 @@
 
 ## Il visore dei PDF
 
-Il visore (`apps/client/src/editors/media/pdf-view.ts`) ha in cima la barra
-in una fila del kit, «Strumenti del PDF», che non va mai a capo: in una
-finestra stretta scorre di lato. I suoi foglietti, in ordine:
+Il visore (`apps/client/src/editors/pdf/`) mostra il documento come colonna
+continua di pagine dentro la cornice nuova, con il vassoio in testa
+(`.gbar.pdv-bar`):
 
-- pagina precedente e successiva, spente ai capi del PDF (tutte e due in un
-  PDF di una pagina);
-- le miniature, quando il motore le sa disegnare;
-- il sommario, un elenco a tendina, soltanto se il PDF ne ha uno;
-- la ricerca, il campo con la lente: il numero dei risultati, o «Nessun
-  risultato», si legge nella riga sotto la barra;
-- adatta alla larghezza, due pagine affiancate e colori scuri;
-- «Mostra le annotazioni», quando il PDF ne ha (vedi sotto), e «Annota»,
-  quando c'è, nello stesso foglietto.
+- interruttore delle miniature virtuali a sinistra;
+- campo numerico della pagina corrente e totale (`/ N`);
+- ricerca progressiva nel documento con conteggio corrispondenze e navigazione
+  avanti/indietro;
+- ingrandimento (`-`, percentuale con finestrella per adattamento automatico /
+  larghezza / pagina, cursore logaritmico e scelta della carta chiara, scura o
+  di notte, `+`).
 
-I pulsanti sono figure; il nome si legge nel suggerimento e lo dice il
-lettore di schermo. Tab entra nella barra e ne esce con un passo solo, le
-frecce passano da un controllo all'altro, Home e Fine vanno ai capi. In fondo
-alla barra «…» («Altre azioni del PDF») apre il menu con «Apri con un'altra
-app» e «Copia il link alla pagina», ciascuna soltanto se l'host la offre;
-senza nessuna delle due «…» non c'è.
+La barra usa un solo punto di Tab con navigazione a frecce tra i controlli;
+nella vista la pagina si sfoglia anche con le frecce destra/sinistra, PagSu/PagGiù,
+Spazio, Home e Fine, e il testo sopra le pagine è selezionabile. Il commutatore
+della cornice passa da **Visualizzazione** a **Modifica**, aprendo l'astuccio
+flottante delle annotazioni. La riga di stato sotto il foglio dice la pagina
+corrente e il conteggio delle annotazioni (`pagina 3 di 12 · 4 annotazioni`).
+Il menu del tasto destro offre copia/cita sulla selezione, «Copia il link alla
+pagina», «Mostra le annotazioni», «Annota» (che porta in Modifica), «Apri nella
+lavagna» (quando esiste già un `.fubann`), «Copia per incorporare», «Apri con
+un'altra app» e «Mostra nella cartella».
 
-La pagina che si legge sta nella banda di stato, «Pagina 3 di 12», o «Pagine
-3–4 di 12» con due pagine affiancate, e cambia con la pagina. Un PDF che non
-si apre mostra la sua nota d'errore e nella banda non dice nessuna pagina. La
-riga di stato del visore resta per il caricamento, gli errori e la ricerca, e
-per il lettore di schermo.
+Nel margine destro compaiono i tre riquadri del PDF: **Indice** (sommario
+cliccabile fino a 500 voci con evidenziazione della sezione corrente),
+**Annotazioni** (segni, forme e foglietti raggruppati per pagina con salto
+diretto al punto annotato) e **Proprietà del documento** (pagine, formato in
+millimetri con riconoscimento A4, numero di annotazioni, file e cartella).
 
-Le pagine del visore si disegnano fuori dal thread principale (#525): un
-worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`) apre lo
-stesso PDF con il suo pdf.js, disegna la pagina in un `OffscreenCanvas` e la
-manda come `ImageBitmap`, che il visore mette in un canvas `bitmaprenderer`;
-la pagina di prima resta finché la nuova non c'è. Il worker nasce alla prima
-pagina chiesta, e quella pagina, finché il worker apre il PDF, si disegna nel
-thread principale. Una pagina che il worker non disegna si disegna nel thread
-principale; una WebView senza `OffscreenCanvas` o `bitmaprenderer`, un worker
-senza font, che non apre il PDF entro 20 secondi, che tiene una pagina più di
-10 secondi o che cade lasciano tutto al thread principale, come prima. Una
-WebView che non sa disegnare nel worker lo scopre una volta: fino al riavvio
-gli altri PDF non aprono il worker. Chiuso il PDF, il worker si chiude subito,
-anche a metà apertura, e una pagina arrivata tardi si butta.
+Le pagine e le tessere del visore si disegnano fuori dal thread principale
+(#525): un worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`)
+apre lo stesso PDF con il suo pdf.js, disegna la pagina o la tessera chiesta in
+un `OffscreenCanvas` (con ritiro su `cancel`) e la manda come `ImageBitmap`, che
+il visore mette in un canvas `bitmaprenderer`; la pagina di prima resta finché
+la nuova non c'è. Il worker nasce alla prima pagina o tessera chiesta, e quella
+finché il worker apre il PDF si disegna nel thread principale. Una pagina o
+tessera che il worker non disegna si disegna nel thread principale; una WebView
+senza `OffscreenCanvas` o `bitmaprenderer`, un worker senza font, che non apre
+il PDF entro 20 secondi, che tiene una pagina o tessera più di 10 secondi o che
+cade lasciano tutto al thread principale, come prima. Una WebView che non sa
+disegnare nel worker lo scopre una volta: fino al riavvio gli altri PDF non
+aprono il worker. Chiuso il PDF, il worker si chiude subito, anche a metà
+apertura, e una pagina o tessera arrivata tardi si butta.
 
 Del cambio di pagina, nel thread principale resta la consegna dell'immagine
 pronta al compositor di WebKit, qualche millisecondo per una pagina grande.
@@ -63,6 +66,23 @@ che serve soprattutto alle scansioni. Le misure sono in
 [La pagina del PDF disegnata in un worker](../misure/2026-11-20-linux-pdf-pagina-worker.md#la-memoria).
 Miniature, schede vive, lavagna, stampa ed esportazione disegnano ancora nel
 thread principale.
+
+Quando la vista PDF scrive annotazioni sul file `.fubann` affiancato, passa
+dalla stessa `DocumentSession` condivisa con la lavagna: un gesto modifica il
+file tramite `SceneEngine` con gli stessi elementi della lavagna, le modifiche
+di un altro foglio si sincronizzano senza entrare nell'annulla locale, e gli
+elementi sconosciuti restano intatti nello sfondo sicuro (`<img>` da `blob:`).
+
+### L'astuccio flottante nella vista PDF
+
+Passando alla modalità **Modifica** (o scegliendo **Annota** dal menu contestuale),
+compare l'astuccio flottante condiviso (`apps/client/src/kit/pen-case/`), posizionabile
+a sinistra, a destra o in basso. Gli strumenti disponibili sono Selezione (`V`),
+Mano (`H`), Zoom (`Z`), Penna (`P` con le sei punte del motore d'inchiostro),
+Evidenziatore (`M`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`L`),
+Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
+per singolo foglio. Su un vault di sola lettura la modalità **Modifica** resta
+accessibile ma gli strumenti di scrittura sono spenti con spiegazione accessibile.
 
 ### Le annotazioni nel visore
 

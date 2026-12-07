@@ -5,6 +5,7 @@ import type { CommandSpec } from "../host/contract";
 import type { EditorSurface } from "../editors/core/registry";
 import { mountMarkdownSurface } from "../editors/text/profiles/markdown/surface";
 import { mediaMenu, type Mounted } from "../editors/media/media-surface";
+import { pdfMenu } from "../editors/pdf/menu";
 import type { GridEngine } from "../editors/grid/engine";
 import { gridContextMenu } from "../editors/grid/menu";
 import { composeEditorMenu, type ComposedEditorMenu, type EditorMenuHost } from "../panels/editor-menu";
@@ -95,11 +96,9 @@ function fileCase(place: string, doc: string, kind: "image" | "pdf" = "image"): 
   return {
     place,
     open() {
-      const element = document.createElement("div");
-      const mounted = (kind === "pdf" ? { kind, element, pdf: { page: () => 2 } } : { kind, element }) as Mounted;
-      const raw = mediaMenu(mounted, null, doc, {
+      const deps = {
         transport: { open: async () => Promise.reject(new Error("niente")), read_chunk: async () => new ArrayBuffer(0), close: async () => {} },
-        assetUrl: (handle) => handle,
+        assetUrl: (handle: string) => handle,
         copyText: async () => {},
         openExternal: () => {},
         openWith: {
@@ -108,9 +107,23 @@ function fileCase(place: string, doc: string, kind: "image" | "pdf" = "image"): 
             { id: "photocraft", name: "PhotoCraft", opens: ["png"], installed: true, running: true },
             { id: "lightcraft", name: "LightCraft", opens: ["png"], installed: false, running: false },
           ],
-          open: async (_doc, editor) => ({ editor, how: "new_process" }),
+          open: async (_doc: string, editor: string) => ({ editor, how: "new_process" as const }),
         },
-      });
+      };
+      const raw =
+        kind === "pdf"
+          ? pdfMenu(
+              {
+                pageAt: () => 2,
+                selection: () => null,
+                annotationsShown: () => true,
+                toggleAnnotations: () => {},
+              },
+              null,
+              doc,
+              deps,
+            )
+          : mediaMenu({ kind, element: document.createElement("div") } as Mounted, null, doc, deps);
       if (!raw) throw new Error(`nessun menu per ${place}`);
       const surface = { contextMenu: () => raw } as unknown as EditorSurface;
       return { menu: composeEditorMenu(raw, hostOf(surface)), miniBar: false, close: () => {} };

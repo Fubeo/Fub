@@ -17,11 +17,14 @@ export const ORDER = [
   "margine",
   "frame-states",
   "grid",
+  "docx",
+  "xlsx",
   "ribbons",
   "rich",
   "canvas",
   "canvas-cards",
   "base-window",
+  "pdf",
   "draw",
   "draw-vassoio",
   "draw-banda",
@@ -36,6 +39,7 @@ export const ORDER = [
   "draw-colore",
   "draw-radiale",
   "draw-panels",
+  "graph",
 ] as const;
 
 export type StructurePart = (typeof ORDER)[number];

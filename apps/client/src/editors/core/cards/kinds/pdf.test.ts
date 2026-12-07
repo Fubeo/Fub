@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
-import { makePdfJsLoader, PDFJS_VERSION, type PdfEngine, type PdfJsModule } from "../../../media/pdf-view";
+import { makePdfJsLoader, PDFJS_VERSION, type PdfEngine, type PdfJsModule } from "../../../media/pdf-engine";
 import { CardCache } from "../../../canvas/card-cache";
 import { snapshotPart, type CardContext, type CardMode, type CardView } from "../contract";
 import type { CanvasNode } from "../../../canvas/model";

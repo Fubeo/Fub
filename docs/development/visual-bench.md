@@ -405,3 +405,32 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
+- `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`
+
+### Prove della tela del grafo (`bench:grafo-tela`)
+
+Il banco della tela (`npm run bench:grafo-tela`, con `-- --port=<n>` e `-- --only=g1,g5`, sorgente in [`bench/conformita/tela.mjs`](../../apps/client/bench/conformita/tela.mjs)) legge la sonda solo-banco `window.bench.grafo` (`bench/fake-ipc-grafo.ts`) sul grafo `?grafo=cornice` e ripete le sei prove di `PLAN-ui/prove/scena-grafo2.mjs`: `g1` (trascinamento a otto dello snodo principale: lampeggianti ≤ 1, cambi di lato ≤ 14), `g2` (`labelDensity = 0,9`, otto + 24 passi di rotella), `g3` (spostamento di un palmo: lampeggianti = 0), `g4` (`temperature = 40`, respiro continuo 6 s con `inMoto === true`), `g5` (`labelDensity = 0,15`, vicini accesi sul passaggio e spenti all'uscita: `b > a` e `c <= a`) e `g6` (carico di prova da «Modifica» › «Motore» senza errori di pagina e con ritorno pulito al numero iniziale di nodi). Il referto va in `bench/.output/conformita/grafo-tela.json`.
+
+### Cronologia ad albero (`shell-cronologia`, `mappa-cronologia*`)
+
+La Cronologia ad albero ha sei scene in
+[`bench/scene/shell-cronologia.mjs`](../../apps/client/bench/scene/shell-cronologia.mjs),
+alimentate dal modello vivo di
+[`bench/fake-ipc-history.ts`](../../apps/client/bench/fake-ipc-history.ts):
+`cronologia-albero` (albero a corsie nel margine con rami, testo conservato,
+piega e fuoco da tastiera su una riga), `cronologia-anteprima` (anteprima in
+pagina con banda superiore e testata della nota), `cronologia-confronto`
+(confronto a blocchi con segni `.dif-add`, `.dif-chg` e `.dif-del > .dif-gone`),
+`cronologia-stretta` (anteprima nella finestra stretta a 800×800),
+`cronologia-vuota` (`?cronologia=vuota`) e `cronologia-binario`
+(`?cronologia=binario`).
+
+La conformità al prototipo sta in due mappe:
+
+- `cronologia` (`bench/conformita/mappa-cronologia.mjs`) — righe dell'albero nel
+  margine, riga testa, passaggio, binari SVG, pallino della testa, contatore
+  delle parole e riga piegata
+- `cronologia-anteprima` (`bench/conformita/mappa-cronologia-anteprima.mjs`) —
+  banda superiore dell'anteprima, bottoni, segni del confronto a blocchi e
+  animazioni di entrata di banda e pagina (`cronologia-anteprima-animazioni.json`)
+

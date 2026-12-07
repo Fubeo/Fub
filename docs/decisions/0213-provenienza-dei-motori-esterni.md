@@ -4,7 +4,7 @@
 - **Data:** 2026-10-21
 - **Ambito:** sicurezza
 - **Sostituisce:** —
-- **Sostituita da:** —
+- **Sostituita da:** allargata da [0255](0255-documenti-con-wordcraft-nel-worker.md) (un proprietario in più)
 
 ## Contesto
 

@@ -290,7 +290,7 @@ il fuoco al nodo con la sua stessa chiave (il bottone che l'ha aperta). Una
 shell che non conosce il `ns` disegna il solo `fallback`. Non è privilegiato.
 La domanda è stato del momento: il provider la tiene in memoria e non nello
 stato di vista, che sopravvive al riavvio. La usano Cronologia, Cestino,
-«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono).
+«Versioni sincronizzate» e «Pubblicazione». Riga che si apre: [`fub.disclosure`](../development/plugin-authoring.md#voci-che-si-aprono). Cronologia ad albero (`fub:history-tree`, non privilegiato, con `fallback` dichiarativo): [Store delle versioni](versioning-store.md#nodo-custom-fubhistory-tree).
 
 ## Barra di formattazione e azioni dell'editor
 
@@ -508,7 +508,7 @@ finestre è di `crates/fub-format-xlsx/src/grid.rs`; la fixture
 
 `resource_write` deposita byte grezzi, coi parametri nella testata
 `x-fub-resource-write`; il contratto intero (campi, `reuse: "same-content"`,
-ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md).
+ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md). Il pacchetto dei documenti (`.docx`, `.odt`, `.rtf`, `.doc`) scambiato fra host e worker: [Il pacchetto dei documenti](document-package.md).
 
 ## Percorsi
 

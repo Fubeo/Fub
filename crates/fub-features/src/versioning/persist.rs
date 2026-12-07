@@ -308,6 +308,8 @@ fn write_metadata(
     let metadata = Meta {
         doc_id: id.to_string(),
         deleted_at: doc.deleted_at,
+        schema: Some(2),
+        head: doc.head,
         versions: doc.versions.clone(),
     };
     let raw = serde_json::to_vec(&metadata).map_err(|and| {
@@ -355,9 +357,10 @@ pub(super) fn write_index(
 pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Vec<String> {
     let now = host.now_unix_millis();
     let policy = Retention::read(host);
+    let head_ts = doc.head_ref().map(|v| v.ts);
+    let has_children: HashSet<u64> = doc.versions.iter().filter_map(|v| v.parent).collect();
     let mut kept: Vec<VersionRef> = Vec::with_capacity(doc.versions.len());
     let mut fasce_seen: Vec<(u8, u64)> = Vec::new();
-    let mut disk_seen = false;
     // Dalla più recente: dentro ogni fascia vince la più recente.
     for v in doc.versions.iter().rev() {
         // Un testo conservato a mano (`VersionStore::keep`) non si pota mai,
@@ -368,16 +371,23 @@ pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Ve
             kept.push(v.clone());
             continue;
         }
+        // La testa corrente non si pota mai (anche oltre l'orizzonte) e non
+        // occupa il posto di nessuna fascia.
+        if Some(v.ts) == head_ts {
+            kept.push(v.clone());
+            continue;
+        }
         let eta = now.saturating_sub(v.ts);
-        // La più recente fotografia del disco non si pota mai: è la versione
-        // che rappresenta lo stato attuale della nota, anche se la nota è
-        // ferma da un anno.
-        let key = if !disk_seen {
-            disk_seen = true;
-            None
-        } else if policy.horizon.is_some_and(|horizon| eta >= horizon) {
-            continue; // oltre l'orizzonte: non si conserva
-        } else if eta < BAND_ALL {
+        if policy.horizon.is_some_and(|horizon| eta >= horizon) {
+            continue; // oltre l'orizzonte: non si conserva (punte dei rami comprese, D1)
+        }
+        // Una punta di ramo (nessun figlio, testa esclusa) non si dirada nelle
+        // fasce e non occupa posto; sparisce solo oltre l'orizzonte.
+        if !has_children.contains(&v.ts) {
+            kept.push(v.clone());
+            continue;
+        }
+        let key = if eta < BAND_ALL {
             (policy.interval > 0).then(|| (0, v.ts / policy.interval))
         } else if eta < BAND_HOURLY {
             Some((1, v.ts / MS_HOUR))
@@ -398,6 +408,31 @@ pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Ve
     }
 
     let kept_timestamps: HashSet<u64> = kept.iter().map(|t| t.ts).collect();
+    let old_parents: BTreeMap<u64, Option<u64>> =
+        doc.versions.iter().map(|v| (v.ts, v.parent)).collect();
+    for v in &mut kept {
+        let mut cur = v.parent;
+        while let Some(p) = cur {
+            if kept_timestamps.contains(&p) {
+                break;
+            }
+            cur = old_parents
+                .get(&p)
+                .copied()
+                .flatten()
+                .filter(|&anc| anc < p);
+        }
+        if cur != v.parent {
+            v.parent = cur;
+            let v_path = blob(&doc.dir, &snapshot_name(v.ts, id.as_str()));
+            v.delta = host
+                .data_read(&v_path)
+                .ok()
+                .flatten()
+                .and_then(|bytes| compute_delta(&doc.dir, id, cur, &bytes, host));
+        }
+    }
+
     let advanced: Vec<String> = doc
         .versions
         .iter()
@@ -461,14 +496,14 @@ pub(super) fn relocate(
     to: &DocId,
     host: &mut dyn HostApi,
 ) -> Result<Relocation, PluginError> {
-    // Dove sta ogni contenuto adesso: la storia che arriva è ancora sotto la
-    // sua cartella e col nome che le dava il path vecchio, quella che c'era già
-    // sta sotto una cartella tutta sua.
-    let mut candidate: Vec<(String, VersionRef)> = doc
+    // Dove sta ogni contenuto adesso: teniamo traccia della provenienza (`true` = `from`,
+    // `false` = `existing`) per rimappare `parent` e `head` dopo eventuali slittamenti di `ts`.
+    let mut candidate: Vec<(bool, String, VersionRef)> = doc
         .versions
         .iter()
         .map(|v| {
             (
+                true,
                 blob(&doc.dir, &snapshot_name(v.ts, from.as_str())),
                 v.clone(),
             )
@@ -477,49 +512,63 @@ pub(super) fn relocate(
     if let Some(existing) = existing {
         candidate.extend(existing.versions.iter().map(|v| {
             (
+                false,
                 blob(&existing.dir, &snapshot_name(v.ts, to.as_str())),
                 v.clone(),
             )
         }));
     }
-    // Ordinamento stabile: a parità di istante la storia che arriva viene
-    // prima, ed è quella che si tiene il suo `ts`.
-    candidate.sort_by_key(|(_, v)| v.ts);
-    let indexed: HashSet<String> = candidate.iter().map(|(origin, _)| origin.clone()).collect();
+    candidate.sort_by_key(|(_, _, v)| v.ts);
+    let indexed: HashSet<String> = candidate
+        .iter()
+        .map(|(_, origin, _)| origin.clone())
+        .collect();
 
-    // La storia unita, decisa senza toccare il disco: chi resta, con quale `ts`.
-    let mut merged: Vec<(String, VersionRef)> = Vec::with_capacity(candidate.len());
+    let mut from_map: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut existing_map: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut merged: Vec<(bool, String, VersionRef)> = Vec::with_capacity(candidate.len());
     let mut to_remove: Vec<String> = Vec::new();
-    for (origin, mut v) in candidate {
+    for (is_from, origin, mut v) in candidate {
+        let old_ts = v.ts;
         match merged.last_mut() {
-            // Stesso istante e stesso contenuto: è la stessa fotografia
-            // arrivata da due storie, non due versioni. Se una delle due porta
-            // la nota di un testo conservato, la nota resta.
-            Some((_, u)) if u.ts == v.ts && u.hash == v.hash => {
+            Some((_, _, u)) if u.ts == v.ts && u.hash == v.hash => {
                 if u.note.is_none() {
                     u.note = v.note.take();
+                }
+                if is_from {
+                    from_map.insert(old_ts, u.ts);
+                } else {
+                    existing_map.insert(old_ts, u.ts);
                 }
                 to_remove.push(origin);
                 continue;
             }
-            // Stesso istante ma contenuti diversi: sono due fotografie davvero
-            // distinte, e `ts` è l'identità di una versione. Slitta di un
-            // millisecondo — sparire in silenzio è ciò che non deve fare.
-            Some((_, u)) if v.ts <= u.ts => v.ts = u.ts + 1,
+            Some((_, _, u)) if v.ts <= u.ts => v.ts = u.ts + 1,
             _ => {}
         }
-        merged.push((origin, v));
+        if is_from {
+            from_map.insert(old_ts, v.ts);
+        } else {
+            existing_map.insert(old_ts, v.ts);
+        }
+        merged.push((is_from, origin, v));
     }
+    for (is_from, _, v) in &mut merged {
+        if let Some(p) = v.parent {
+            let map = if *is_from { &from_map } else { &existing_map };
+            v.parent = map.get(&p).copied();
+        }
+    }
+    let remapped_head = doc
+        .head_ref()
+        .map(|v| v.ts)
+        .and_then(|ts| from_map.get(&ts).copied());
 
-    // La cartella che sopravvive è quella della storia che arriva. Una sola
-    // cartella per documento non è un vezzo: `rebuild_from_store` si fida di
-    // `meta.json`, e due cartelle che dichiarano lo stesso `doc_id` si
-    // sovrascriverebbero a vicenda, con una delle due storie persa in silenzio.
     let preferred = match (doc.dir.is_empty(), existing) {
         (true, Some(existing)) => existing.dir.clone(),
         _ => doc.dir.clone(),
     };
-    let lands_on_indexed = merged.iter().any(|(origin, v)| {
+    let lands_on_indexed = merged.iter().any(|(_, origin, v)| {
         let destination = blob(&preferred, &snapshot_name(v.ts, to.as_str()));
         destination != *origin && indexed.contains(&destination)
     });
@@ -532,7 +581,7 @@ pub(super) fn relocate(
     let mut versions: Vec<VersionRef> = Vec::with_capacity(merged.len());
     let mut destinations: Vec<String> = Vec::with_capacity(merged.len());
     let mut copies: Vec<(usize, Vec<u8>)> = Vec::new();
-    for (origin, v) in merged {
+    for (_, origin, v) in merged {
         let destination = blob(&dir, &snapshot_name(v.ts, to.as_str()));
         let copy = if destination != origin {
             let Some(bytes) = host.data_read(&origin)? else {
@@ -605,11 +654,13 @@ pub(super) fn relocate(
     // nome sia finito nella lista.
     to_remove.retain(|p| !destinations.contains(p));
 
+    let head = normalize_doc(&mut versions, Some(2), remapped_head);
     Ok(Relocation {
         doc: DocVersions {
             dir,
             // Il documento è vivo: è appena arrivato qui con un rename.
             deleted_at: None,
+            head,
             versions,
         },
         to_remove,
@@ -658,6 +709,14 @@ pub(super) fn load_index(host: &dyn ReadApi) -> Option<Index> {
     let raw = host.data_read(INDEX_FILE).ok()??;
     let index: Index = serde_json::from_slice(&raw).ok()?;
     (index.schema_version == SCHEMA_VERSION).then_some(index)
+}
+
+/// Legge un indice di schema 1 non ancora registrato (`registered: false`), così
+/// `open` può salvare le impronte nei `meta.json` prima della migrazione a 2.
+pub(super) fn load_legacy_unregistered_index(host: &dyn ReadApi) -> Option<Index> {
+    let raw = host.data_read(INDEX_FILE).ok()??;
+    let index: Index = serde_json::from_slice(&raw).ok()?;
+    (index.schema_version == SchemaVersion::new(1) && !index.registered).then_some(index)
 }
 
 pub(super) fn read_index(host: &dyn ReadApi) -> Result<BTreeMap<String, DocVersions>, PluginError> {
@@ -776,14 +835,18 @@ pub(super) fn rebuild_from_store(
                 hash: Fnv1a::hash(&bytes),
                 size: bytes.len() as u64,
                 note: None,
+                parent: None,
+                delta: None,
             });
         }
         versions.sort_by_key(|v| v.ts);
+        let head = normalize_doc(&mut versions, metadata.schema, metadata.head);
         docs.insert(
             metadata.doc_id,
             DocVersions {
                 dir: dir.to_string(),
                 deleted_at: metadata.deleted_at,
+                head,
                 versions,
             },
         );
