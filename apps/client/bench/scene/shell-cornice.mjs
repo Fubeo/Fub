@@ -2,6 +2,7 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import {
   openContentSections,
+  openSettingsPage,
   openCraft,
   openDesk,
   openExportBlockMenu,
@@ -225,7 +226,7 @@ export const S_CORNICE = [
     title: "Le preferenze: il gruppo «App esterne», con le anteprime fatte dalle app, il peso massimo e l'albero",
     query: "craft=1",
     prepare: async (page) => {
-      await page.click("#open-settings");
+      await openSettingsPage(page, "file");
       await page.waitForSelector('#settings-body .setting-row[data-setting-key="craft.tree-show-xmp"]');
       await page.$eval('.setting-row[data-setting-key="craft.editor-paths"]', (row) => row.scrollIntoView({ block: "start" }));
     },
@@ -323,12 +324,11 @@ export const S_CORNICE = [
     id: "prefs-appearance",
     title: "Le preferenze: carattere, accento e spazio dell'interfaccia, coi controlli dello Scrittoio",
     prepare: async (page) => {
-      // La cima dell'aspetto, con l'anteprima, è già la scena «settings»: qui
-      // le righe che lo Scrittoio veste coi suoi controlli, più in basso.
-      await page.click("#open-settings");
+      // La pagina «Colore», con l'accento che lo Scrittoio veste coi suoi
+      // campioni; carattere e spazio hanno le loro pagine e i controlli
+      // della mappa (`settings-layout.ts`).
+      await openSettingsPage(page, "colore");
       await page.waitForSelector("#settings-body .prefs-accent");
-      await page.waitForSelector("#settings-body .prefs-space");
-      await page.$eval('.setting-row[data-setting-key="appearance.font"]', (row) => row.scrollIntoView({ block: "start" }));
     },
   },
   {
@@ -338,7 +338,7 @@ export const S_CORNICE = [
       // Il tema di serie non dichiara voci: le dichiara la scena, da fuori,
       // una per specie di controllo (`window.bench.themeSettings`).
       await page.evaluate(() => window.bench.themeSettings?.());
-      await page.click("#open-settings");
+      await openSettingsPage(page, "temi");
       await page.waitForSelector("#prefs-theme-title");
       await page.waitForSelector(".prefs-theme-entries > *");
       await page.$eval(".prefs-theme", (block) => block.scrollIntoView({ block: "start" }));
@@ -796,7 +796,7 @@ export const S_CORNICE = [
     id: "typewriter",
     title: "La macchina da scrivere: la riga del cursore a metà del foglio",
     prepare: async (page) => {
-      await page.click("#open-settings");
+      await openSettingsPage(page, "scrivi");
       await page.click('#settings-body .setting-row[data-setting-key="editor.typewriter"] input[role=switch]');
       await page.waitForSelector('#settings-body .setting-row[data-setting-key="editor.typewriter"] input[role=switch]:checked');
       await page.click("#settings-close");

@@ -323,12 +323,7 @@ export function renderHistoryTree(
             renderRows();
           };
           foldRow.addEventListener("click", expand);
-          foldRow.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              expand();
-            }
-          });
+          pressAsClick(foldRow);
 
           list.append(foldRow);
           lastDay = formatVersionDay(oldest.ts, nowMs);
@@ -430,12 +425,7 @@ export function renderHistoryTree(
         onAction(v.open, []);
       };
       rowEl.addEventListener("click", activate);
-      rowEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          activate();
-        }
-      });
+      pressAsClick(rowEl);
 
       list.append(rowEl);
       lastDay = day;
@@ -469,6 +459,18 @@ export function renderHistoryTree(
     }
     list.remove();
   };
+}
+
+/// Invio e Spazio su una riga-pulsante fanno ciò che fa un pulsante vero: un
+/// click, che chi ascolta la riga (o una prova di accessibilità) vede come
+/// quello del mouse. Solo sulla riga stessa: il tasto premuto sul pulsante
+/// «Ripristina» dentro di lei resta suo e non apre la versione.
+function pressAsClick(row: HTMLElement): void {
+  row.addEventListener("keydown", (ev) => {
+    if (ev.target !== row || (ev.key !== "Enter" && ev.key !== " ")) return;
+    ev.preventDefault();
+    row.click();
+  });
 }
 
 let registered = false;

@@ -1,6 +1,6 @@
 // I gesti delle scene: il disegno, la Lavagna, i PDF.
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
-import { closeSidebarDrawer } from "./gesti-documenti.mjs";
+import { closeSidebarDrawer, openSettingsPage } from "./gesti-documenti.mjs";
 
 /// Apre il disegno dei connettori e aspetta che sia dipinto, col fuoco sulla
 /// tela.
@@ -153,8 +153,7 @@ export async function openTavolozza(page) {
 /// Impostazioni › Scorciatoie con la sezione «Disegno completo» aperta e
 /// portata in cima.
 export async function openDrawingKeys(page) {
-  await page.click("#open-settings");
-  await page.click('#settings-tabs button[data-settings-page="scorciatoie"]');
+  await openSettingsPage(page, "scorciatoie");
   await page.waitForSelector("#settings-body details.drawing-keys > summary");
   await page.click("#settings-body details.drawing-keys > summary");
   await page.waitForSelector('#settings-body .setting-row[data-setting-key="draw.keys:draw.path.reverse"]');
@@ -165,7 +164,7 @@ export async function openDrawingKeys(page) {
 /// Impostazioni con il riquadro «Motore del disegno» aperto, la categoria
 /// «Guide e griglia» aperta e il riquadro portato in cima.
 export async function openEnginePrefs(page) {
-  await page.click("#open-settings");
+  await openSettingsPage(page, "componenti");
   const riquadro = '#settings-body details[data-details-key="drawing-engine"]';
   await page.waitForSelector(`${riquadro} > summary`);
   await page.click(`${riquadro} > summary`);
