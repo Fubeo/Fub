@@ -9,7 +9,16 @@ use fub_sdk::testing::MemoryHost;
 /// Le celle di ogni settimana del calendario, come testo: un bottone è la
 /// sua etichetta (con `*` se ha la giornaliera), un testo è sé stesso.
 fn weeks(root: &UiNode) -> (String, Vec<String>, Vec<Vec<String>>) {
-    let UiKind::Stack { children, .. } = &root.kind else {
+    let inner = match &root.kind {
+        UiKind::Custom { ns, fallback, .. } => {
+            assert_eq!(ns, "fub:calendar", "il calendario usa il nodo custom");
+            fallback
+                .first()
+                .expect("il calendario porta il proprio albero di ripiego")
+        }
+        _ => root,
+    };
+    let UiKind::Stack { children, .. } = &inner.kind else {
         panic!("una colonna: barra e mese")
     };
     let UiKind::Stack { children: bar, .. } = &children[0].kind else {
@@ -824,5 +833,109 @@ fn inserted_properties_leave_the_template_mark_behind() {
             ("tags".to_string(), r#"["riunione"]"#.to_string()),
             ("stato".to_string(), r#""da fare""#.to_string()),
         ]
+    );
+}
+
+#[test]
+fn calendar_grid_november_2026_monday_and_sunday() {
+    let host_mon = MemoryHost::new().with_locale(Locale {
+        language: "it".into(),
+        first_day_of_week: fub_abi::locale::Weekday::Monday,
+        ..Locale::default()
+    });
+    let actions = crate::calendar_grid::GridActions {
+        day: CALENDAR_OPEN,
+        toggle: CALENDAR_TOGGLE,
+        prev: CALENDAR_PREV,
+        next: CALENDAR_NEXT,
+        today: CALENDAR_TODAY,
+    };
+    let today = fub_abi::locale::days_from_civil(2026, 11, 15);
+    let grid_mon = crate::calendar_grid::month_grid(&host_mon, 2026, 11, today, &actions).unwrap();
+    assert_eq!(grid_mon.weeks.len(), 6);
+    assert_eq!(grid_mon.weeks[0].week, 44);
+    assert_eq!(grid_mon.weeks[0].days[0].date, "2026-10-26");
+    assert!(grid_mon.weeks[0].days[0].out);
+    assert_eq!(grid_mon.weeks[0].days[6].date, "2026-11-01");
+    assert!(!grid_mon.weeks[0].days[6].out);
+
+    let host_sun = MemoryHost::new().with_locale(Locale {
+        language: "en".into(),
+        first_day_of_week: fub_abi::locale::Weekday::Sunday,
+        ..Locale::default()
+    });
+    let grid_sun = crate::calendar_grid::month_grid(&host_sun, 2026, 11, today, &actions).unwrap();
+    assert_eq!(grid_sun.weeks.len(), 5);
+    assert_eq!(grid_sun.weeks[0].days[0].date, "2026-11-01");
+    assert!(!grid_sun.weeks[0].days[0].out);
+    assert_eq!(grid_sun.weeks[4].days[1].date, "2026-11-30");
+    assert!(!grid_sun.weeks[4].days[1].out);
+    assert!(grid_sun.weeks[4].days[2].out);
+}
+
+fn parsed_model(id: &str, source: &str) -> fub_abi::model::DocumentModel {
+    use fub_abi::FormatProvider as _;
+    fub_format_markdown::MarkdownProvider::new()
+        .parse(&source.into(), &fub_abi::ParseContext::obsidian(id))
+        .unwrap()
+}
+
+#[test]
+fn calendar_grid_note_lines_and_unserved_index() {
+    let long_body = "a".repeat(600);
+    let host = MemoryHost::new().with_document("Daily/2023-11-03.md", &long_body);
+    let actions = crate::calendar_grid::GridActions {
+        day: CALENDAR_OPEN,
+        toggle: CALENDAR_TOGGLE,
+        prev: CALENDAR_PREV,
+        next: CALENDAR_NEXT,
+        today: CALENDAR_TODAY,
+    };
+    let today = fub_abi::locale::days_from_civil(2023, 11, 14);
+    let grid = crate::calendar_grid::month_grid(&host, 2023, 11, today, &actions).unwrap();
+    let d3 = grid
+        .weeks
+        .iter()
+        .flat_map(|w| w.days.iter())
+        .find(|d| d.date == "2023-11-03")
+        .expect("manca 2023-11-03");
+    assert_eq!(d3.lines, 2, "600 byte -> 2 righe");
+    assert!(d3.note.is_some());
+    assert!(
+        grid.tasks_unserved,
+        "MemoryHost senza indice TaskDue -> tasks_unserved"
+    );
+}
+
+#[test]
+fn calendar_toggle_changed_task_refuses_without_writing() {
+    let body = "- [ ] Testo nuovo 📅 2023-11-14\n";
+    let mut host = MemoryHost::new()
+        .with_instance(CALENDAR_VIEW)
+        .with_document("Nota.md", body)
+        .with_model("Nota.md", parsed_model("Nota.md", body));
+    let stale = crate::due_tasks::TaskRef {
+        doc: DocId::new("Nota.md"),
+        at: 0,
+        symbol: Some(' '),
+        text: "Testo vecchio".into(),
+        revision: None,
+    };
+    let update = calendar_action(
+        UiAction::new(CALENDAR_TOGGLE).with_payload(stale.to_payload()),
+        &mut host,
+    )
+    .unwrap();
+    let ViewUpdate::Replace { root } = update else {
+        panic!("un rifiuto ridisegna col proprio avviso");
+    };
+    let UiKind::Custom { ns, payload, .. } = root.kind else {
+        panic!("nodo custom");
+    };
+    assert_eq!(ns, "fub:calendar");
+    assert_eq!(payload["notice"], "changed");
+    assert_eq!(
+        fub_abi::VaultRead::read_document(&host, &DocId::new("Nota.md")).unwrap(),
+        "- [ ] Testo nuovo 📅 2023-11-14\n"
     );
 }

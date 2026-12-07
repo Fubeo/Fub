@@ -42,8 +42,8 @@ flowchart LR
 | [Vault e file](product/vault-and-files.md) | che cosa Fub legge, scrive e conserva |
 | [Operazioni sul vault](product/vault-operazioni.md) | note, cartelle, cattura, import/export |
 | [Recupero e versioni](product/vault-recupero-e-versioni.md) | cestino, rinomine, versioni, snapshot |
-| [Explorer e cartelle](product/explorer-and-folders.md) | l'albero, le appuntate, gli spazi |
-| [Editor e anteprima](product/editor-and-preview.md), [la barra di formato](product/editor-toolbar.md) e [le formule](product/editor-math.md); [la griglia dei fogli](product/grid-editor.md) | le superfici di scrittura; la barra sopra il foglio e le sue forme; la formula che si modifica toccandola; le celle di una cartella di Excel |
+| [Explorer e cartelle](product/explorer-and-folders.md) e [il margine](product/margin.md) | l'albero, le appuntate, gli spazi e la barra destra a riquadri |
+| [Editor e anteprima](product/editor-and-preview.md), [riquadri e lettura](product/panes-and-reading.md), [la barra di formato](product/editor-toolbar.md) e [le formule](product/editor-math.md); [la griglia dei fogli](product/grid-editor.md) | le superfici di scrittura; la ripresa del punto di lettura; la barra sopra il foglio e le sue forme; la formula che si modifica toccandola; le celle di una cartella di Excel |
 | [Scrittura](product/editor-writing.md), [Link, sbirciata e pagine incorporate](product/editor-links.md) e [I commenti nel testo](product/editor-comments.md) | le modalità di una nota, i livelli di presenza, la riga dei suggerimenti e la concentrazione; il clic su un link, la sbirciata, l'incolla degli indirizzi e le pagine web; il passo commentato |
 | [Blocchi](product/editor-blocks.md), [Colori, colonne, persone e date](product/editor-note-extras.md), [Sposta in…](product/editor-move-to.md) e [Tabelle](product/editor-tables.md) | i blocchi di Scrittura; colori, ripiegabili, colonne, indice, persone e date nel file; un blocco in un'altra nota; i gesti delle tabelle in note, documenti e fogli |
 | [Tasto destro, mini-barra e «/»](product/editor-menus.md), [i menu dell'albero e delle schede](product/tree-and-tab-menus.md) e [i diagrammi](product/editor-diagrams.md) | i menu degli editor, dell'esploratore e del riquadro; il disegno Mermaid, il suo menu e i tasti del blocco |
@@ -55,7 +55,7 @@ flowchart LR
 | [File delle app Craft](product/craft-files.md) | disegni, immagini e foto delle app Craft |
 | [La lavagna](product/lavagna.md) | schede, fili, inchiostro ed estratti nei file `.canvas` |
 | [Ricerca, link e grafo](product/search-links-and-graph.md), [spazio comandi (Ctrl O)](product/command-space.md) | trovare, seguire e comandare dalla tastiera |
-| [Compiti](product/tasks-and-reminders.md) | i compiti del vault per scadenza, e come si spuntano |
+| [Compiti](product/tasks-and-reminders.md) e [Calendario](product/calendar.md) | i compiti del vault per scadenza, la Scrivania e il mese di foglietti |
 | [Importare ed esportare](product/import-and-export.md) ed [Esporta in PDF](product/pdf-export.md) | dentro e fuori dal vault; le pagine vere di una nota e la stampa |
 | [Plugin ed estensioni](product/plugins-and-extensions.md) | come Fub cresce |
 | [Budget prestazionali](product/performance-budget.md) | i numeri e i gate della CI |

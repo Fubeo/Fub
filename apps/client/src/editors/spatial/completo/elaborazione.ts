@@ -171,6 +171,11 @@ function disegna(contesto: ContestoSezione, azioni: AzioniElaborazione): () => v
           azioni.esegui(voce.id, voce.valori);
         });
       });
+      // Da tastiera uno spento non fa clic.
+      vita.listen(control, "keydown", (event) => {
+        if ((event.key !== "Enter" && event.key !== " ") || control.getAttribute("aria-disabled") !== "true") return;
+        event.preventDefault();
+      });
       fila.append(control);
       return control;
     });

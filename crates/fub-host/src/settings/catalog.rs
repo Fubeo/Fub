@@ -815,7 +815,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              ogni salvataggio. Si sceglie e si scollega da «Temi installati».",
         );
     it = super::catalog_chrome::chrome_it(it);
-    it = super::catalog_math::editor_math_it(it);
+    it = super::catalog_legato::legato_it(super::catalog_math::editor_math_it(it));
     it = super::catalog_tree::tree_it(it);
     it = super::subgroups::subgroups_it(it);
     for level in fub_kernel::log::Level::ALL {
@@ -1561,7 +1561,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
              the theme at every save. It is chosen and unlinked under «Installed themes».",
         );
     en = super::catalog_chrome::chrome_en(en);
-    en = super::catalog_math::editor_math_en(en);
+    en = super::catalog_legato::legato_en(super::catalog_math::editor_math_en(en));
     en = super::catalog_tree::tree_en(en);
     en = super::subgroups::subgroups_en(en);
     for level in fub_kernel::log::Level::ALL {
