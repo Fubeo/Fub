@@ -61,7 +61,10 @@ pub(super) fn compute_retroactive_deltas(
                 .flatten()
                 .and_then(|bytes| compute_delta(dir, doc, v.parent, &bytes, host))
         };
-        cache.lock().expect("delta cache").insert(key, computed_delta);
+        cache
+            .lock()
+            .expect("delta cache")
+            .insert(key, computed_delta);
         resolved.insert(v.ts, computed_delta);
     }
     resolved
@@ -280,7 +283,9 @@ pub(super) fn custom_tree_node(
     let rows: Vec<HistoryRowPayload> = versions
         .iter()
         .map(|v| {
-            let delta = v.delta.or_else(|| retroactive.get(&v.ts).copied().flatten());
+            let delta = v
+                .delta
+                .or_else(|| retroactive.get(&v.ts).copied().flatten());
             HistoryRowPayload {
                 ts: v.ts,
                 parent: v.parent,

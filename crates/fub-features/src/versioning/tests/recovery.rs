@@ -510,7 +510,10 @@ fn restore_moves_head_and_undo_points_to_previous_head() {
 
     // Una modifica successiva si innesta su v1, lasciando v2→v3 come ramo.
     host.advance(1_000);
-    let v4 = store.snapshot(&doc, b"ramo-nuovo", &mut host).unwrap().unwrap();
+    let v4 = store
+        .snapshot(&doc, b"ramo-nuovo", &mut host)
+        .unwrap()
+        .unwrap();
     assert_eq!(v4.parent, Some(v1.ts));
     assert_eq!(v2.parent, Some(v1.ts));
     assert_eq!(store.head(&doc), Some(v4.ts));

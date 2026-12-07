@@ -61,9 +61,7 @@ fn keep_attaches_to_head_without_moving_it() {
 
     let v1 = store.snapshot(&doc, b"uno", &mut host).unwrap().unwrap();
     host.advance(1_000);
-    let kept = store
-        .keep(&doc, b"scartato", "bozza", &mut host)
-        .unwrap();
+    let kept = store.keep(&doc, b"scartato", "bozza", &mut host).unwrap();
     assert_eq!(kept.parent, Some(v1.ts));
     assert_eq!(kept.note.as_deref(), Some("bozza"));
     assert_eq!(store.head(&doc), Some(v1.ts));

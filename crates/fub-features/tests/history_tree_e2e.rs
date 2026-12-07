@@ -36,7 +36,10 @@ fn extract_payload(node: &fub_abi::ui::UiNode) -> Value {
         fallback,
     } = &node.kind
     else {
-        panic!("atteso nodo Custom {HISTORY_TREE_NS}, ottenuto {:?}", node.kind);
+        panic!(
+            "atteso nodo Custom {HISTORY_TREE_NS}, ottenuto {:?}",
+            node.kind
+        );
     };
     assert_eq!(ns, HISTORY_TREE_NS);
     assert!(

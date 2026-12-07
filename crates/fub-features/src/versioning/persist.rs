@@ -416,7 +416,11 @@ pub(super) fn prune(doc: &mut DocVersions, id: &DocId, host: &dyn HostApi) -> Ve
             if kept_timestamps.contains(&p) {
                 break;
             }
-            cur = old_parents.get(&p).copied().flatten().filter(|&anc| anc < p);
+            cur = old_parents
+                .get(&p)
+                .copied()
+                .flatten()
+                .filter(|&anc| anc < p);
         }
         if cur != v.parent {
             v.parent = cur;
@@ -515,7 +519,10 @@ pub(super) fn relocate(
         }));
     }
     candidate.sort_by_key(|(_, _, v)| v.ts);
-    let indexed: HashSet<String> = candidate.iter().map(|(_, origin, _)| origin.clone()).collect();
+    let indexed: HashSet<String> = candidate
+        .iter()
+        .map(|(_, origin, _)| origin.clone())
+        .collect();
 
     let mut from_map: BTreeMap<u64, u64> = BTreeMap::new();
     let mut existing_map: BTreeMap<u64, u64> = BTreeMap::new();
