@@ -145,13 +145,22 @@ describe("grafo/gestures", () => {
     stage.dispatchEvent(pe("pointerup", { clientX: 240, clientY: 150 }));
     expect(state.w.vx[0]).toBe(0);
 
-    // Modifica: pin + select
+    // Modifica: trascinare seleziona ma NON fissa; doppio clic NON fissa; tasto centrale sul nodo fissa/libera
     state.mode = "modifica";
     state.reduced = false;
     stage.dispatchEvent(pe("pointerdown", { clientX: 200, clientY: 150 }));
     stage.dispatchEvent(pe("pointermove", { clientX: 220, clientY: 150 }));
     stage.dispatchEvent(pe("pointerup", { clientX: 220, clientY: 150 }));
-    expect(calls.pin).toHaveBeenCalledWith("a.md", true);
+    expect(calls.pin).not.toHaveBeenCalled();
+    expect(calls.select).toHaveBeenCalledWith("a.md");
+
+    stage.dispatchEvent(new MouseEvent("dblclick", { clientX: 200, clientY: 150, bubbles: true }));
+    expect(calls.pin).not.toHaveBeenCalled();
+
+    // Tasto centrale (rotella) su un nodo in Modifica: pin/unpin + select
+    stage.dispatchEvent(pe("pointerdown", { clientX: 200, clientY: 150, button: 1 }));
+    stage.dispatchEvent(pe("pointerup", { clientX: 200, clientY: 150, button: 1 }));
+    expect(calls.pin).toHaveBeenCalledWith("a.md");
     expect(calls.select).toHaveBeenCalledWith("a.md");
 
     nowSpy.mockRestore();
