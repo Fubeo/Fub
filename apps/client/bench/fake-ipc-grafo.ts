@@ -1,4 +1,5 @@
 // Il grafo, la domanda `neighbors` e la vista `graph.local` nel finto host del banco (T12).
+import type { GraphChart } from "../src/grafo/chart";
 import type {
   IndexQuery,
   IndexResult,
@@ -355,3 +356,103 @@ export const GRAFO_RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery)
     };
   },
 };
+
+export interface BenchGrafoSnapshot {
+  readonly n: number;
+  readonly hot: boolean;
+  readonly hub: {
+    readonly i: number;
+    readonly x: number;
+    readonly y: number;
+    readonly deg: number;
+    readonly title: string;
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  } | null;
+  readonly labels: readonly {
+    readonly i: number;
+    readonly a: number;
+    readonly on: boolean;
+    readonly side: number;
+  }[];
+}
+
+export interface BenchGrafoProbe {
+  ready(): Promise<void>;
+  snapshot(): BenchGrafoSnapshot | null;
+  setLabelDensity(v: number): void;
+  setTemperature(v: number): void;
+  selectPath(from: string, to: string): Promise<boolean>;
+}
+
+/// Sonda di sola lettura solo-banco (`window.bench.grafo`, T23): legge il chart
+/// vivo da `activeGraphChart()` di `panels/graph.ts` caricato in differita, così
+/// i test puri del finto non tirano dentro il DOM della shell.
+export function createBenchGrafoProbe(): BenchGrafoProbe {
+  let getChart: (() => GraphChart | null) | null = null;
+  const loading = import("../src/panels/graph")
+    .then((mod) => {
+      getChart = mod.activeGraphChart;
+    })
+    .catch(() => {});
+
+  return {
+    ready: () => loading,
+    snapshot(): BenchGrafoSnapshot | null {
+      const chart = getChart?.() ?? null;
+      if (!chart) return null;
+      const st = chart.state();
+      const stage = document.querySelector(".gstage")?.getBoundingClientRect() ?? null;
+      let hub: BenchGrafoSnapshot["hub"] = null;
+      if (stage && st.world.n > 0) {
+        let best = 0;
+        for (let i = 1; i < st.world.n; i++) {
+          if ((st.meta[i]?.deg ?? 0) > (st.meta[best]?.deg ?? 0)) best = i;
+        }
+        hub = {
+          i: best,
+          x: stage.left + (st.sx[best] ?? 0),
+          y: stage.top + (st.sy[best] ?? 0),
+          deg: st.meta[best]?.deg ?? 0,
+          title: st.meta[best]?.title ?? "",
+          left: stage.left,
+          top: stage.top,
+          width: stage.width,
+          height: stage.height,
+        };
+      }
+      const labels: { i: number; a: number; on: boolean; side: number }[] = [];
+      for (const [i, v] of st.labels.lab) {
+        labels.push({ i, a: v.a, on: v.on, side: v.side });
+      }
+      return {
+        n: st.world.n,
+        hot: st.hot,
+        hub,
+        labels,
+      };
+    },
+    setLabelDensity(v: number): void {
+      const chart = getChart?.() ?? null;
+      if (!chart) return;
+      const st = chart.state();
+      st.conf.graphics.labelDensity = v;
+      st.labels.labDirty = true;
+      chart.kick(0);
+    },
+    setTemperature(v: number): void {
+      const chart = getChart?.() ?? null;
+      if (!chart) return;
+      const st = chart.state();
+      st.conf.physics.temperature = v;
+      chart.kick(0);
+    },
+    async selectPath(from: string, to: string): Promise<boolean> {
+      const { selectPath } = await import("../src/grafo/path");
+      const found = await selectPath(from, to);
+      return found !== null;
+    },
+  };
+}

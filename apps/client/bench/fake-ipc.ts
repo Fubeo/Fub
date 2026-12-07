@@ -81,7 +81,7 @@ import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
 import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
-import { GRAFO_RESPONSES, GRAFO_TREES, grafoLocalAction } from "./fake-ipc-grafo";
+import { createBenchGrafoProbe, GRAFO_RESPONSES, GRAFO_TREES, grafoLocalAction, type BenchGrafoProbe } from "./fake-ipc-grafo";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
@@ -792,6 +792,8 @@ declare global {
       finestra: (stato: "finestra" | "caricamento" | "errore") => Promise<void>;
       /// Solo nello Scrittoio: dichiara le voci di un tema (vedi sotto).
       themeSettings?: () => Promise<void>;
+      /// Sonda del grafo per le prove della tela `g1`–`g6` (T23).
+      grafo?: BenchGrafoProbe;
     };
   }
 }
@@ -842,6 +844,7 @@ globalThis.window.bench = {
   calls: host.calls,
   light: LIGHT,
   finestra: (stato: "finestra" | "caricamento" | "errore") => benchFinestra(stato),
+  grafo: createBenchGrafoProbe(),
 };
 
 /// La finestra «Sposta tracciato» del banco (K6 T6), aperta sul disegno
