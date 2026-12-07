@@ -307,3 +307,6 @@ pageLayout.pageSetup	modifica	{sheet?, orientation?: portrait|landscape, paper?:
 fub.pasteFrom	modifica	{source: "A1:B2", sourceSheet?: "s1", at?: "C3", what?: all|formulas|values|formats|comments|validation|allExceptBorders|columnWidths|formulasAndNumberFormats|valuesAndNumberFormats, move?: bool}
 fub.copyHtml	legge	{range?} → {range, text, html?}
 fub.part	legge	{part?: "Budget!A1:E7"} → {found: true, kind: active|sheet|range|name|table, sheet, range} | {found: false, parts: [{kind, name}]}
+fub.sheetTabs	legge	{} → {sheets: [{id, color}]}
+fub.filterState	legge	{column?: "B"} → {range, active, rows, column?}
+fub.comments	legge	{} → {comments: [{sheet, cell, author, text, replies, resolved}]}

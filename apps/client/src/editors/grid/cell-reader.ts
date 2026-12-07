@@ -14,14 +14,14 @@
 // formato del foglio (`display`), e un valore non ricalcolato lo dice
 // (`stale`).
 import type { GridBytesCell, GridBytesSession, GridBytesWindow } from "../../host/contract";
-import { GRID_BYTES_PROTOCOL_VERSION, GRID_FAMILY } from "../../host/contract";
 import { isErrorKind } from "../../host/errors";
 import type { CellReading, CellValueReader } from "../text/profiles/markdown/cell-value";
 import { sheetPartAnswer, type SheetCardPort } from "./card";
 import type { GridHost } from "./engine";
 import { mergeAnchor, parseCellA1 } from "./merges";
 import type { GridPosition } from "./model";
-import { validateBytesSession, validateBytesWindow } from "./workbook";
+import { openReadOnlyGrid } from "./sola-lettura";
+import { validateBytesWindow } from "./workbook";
 
 /// Il comando del provider che dice dove sta una parte.
 const PART_COMMAND = "fub.part";
@@ -73,7 +73,7 @@ async function readCells(port: CellReaderPort, path: string, parts: readonly str
   };
   let opened: { surface: string; session: GridBytesSession } | null;
   try {
-    opened = await openSession(port, path);
+    opened = await openReadOnlyGrid(port, path);
   } catch (error) {
     return all(isErrorKind(error, "not_found") ? { state: "missing" } : { state: "unavailable" });
   }
@@ -106,34 +106,6 @@ async function readCells(port: CellReaderPort, path: string, parts: readonly str
     void port.host.closeGridBytes(surface, session.instance).catch(() => {});
   }
   return answers;
-}
-
-/// Apre la sessione di sola lettura del file; `null` se il file non c'è. Una
-/// base vecchia (`conflict`) si riprova una volta con quella di adesso.
-async function openSession(port: CellReaderPort, path: string): Promise<{ surface: string; session: GridBytesSession } | null> {
-  for (let attempt = 0; ; attempt++) {
-    const source = await port.source(path);
-    if (source === null) return null;
-    const surface = (await port.host.listGridSurfaces()).find((candidate) =>
-      candidate.family === GRID_FAMILY
-      && candidate.protocol_version === GRID_BYTES_PROTOCOL_VERSION
-      && candidate.format === source.format);
-    if (!surface) throw new Error("no grid surface for the cell value");
-    let session: GridBytesSession;
-    try {
-      session = await port.host.openGridBytes(surface.id, path, source.journal, source.base);
-    } catch (error) {
-      if (attempt === 0 && isErrorKind(error, "conflict")) continue;
-      throw error;
-    }
-    try {
-      validateBytesSession(session);
-    } catch (error) {
-      void port.host.closeGridBytes(surface.id, session.instance).catch(() => {});
-      throw error;
-    }
-    return { surface: surface.id, session };
-  }
 }
 
 /// Dove sta la cella della parte: la risposta di `fub.part` (la prima cella

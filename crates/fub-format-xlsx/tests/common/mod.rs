@@ -3,7 +3,14 @@
 
 #![allow(dead_code)]
 
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
+
+use fub_abi::{
+    GridBytesProvider, GridBytesSession, GridCellKey, GridCommand, GridCommandOutcome,
+    GridCommandRequest, GridJournal, PluginError, Revision,
+};
+use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
+use gridcraft_core::{CellRef, Value};
 
 pub const NS: &str = r#"xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -235,4 +242,62 @@ pub fn soffice(
         std::thread::sleep(std::time::Duration::from_millis(100));
     };
     assert!(status.success(), "LibreOffice: {status}");
+}
+
+pub fn key(sheet: &str, a1: &str) -> GridCellKey {
+    let cell = CellRef::parse(a1).unwrap();
+    GridCellKey {
+        sheet: sheet.into(),
+        row: format!("r{}", cell.row),
+        column: format!("c{}", cell.col),
+    }
+}
+
+pub fn open(bytes: &[u8], journal: &GridJournal) -> (XlsxGridProvider, GridBytesSession) {
+    let mut provider = XlsxGridProvider::new();
+    let session = provider
+        .open(XLSX_GRID_SURFACE, bytes, Revision::of_bytes(bytes), journal)
+        .unwrap();
+    (provider, session)
+}
+
+pub fn command(id: &str, params: &str, at: &str) -> GridCommand {
+    GridCommand {
+        id: id.into(),
+        params: params.into(),
+        sheet: "s1".into(),
+        selection: at.into(),
+        active: at.split(':').next().unwrap().into(),
+    }
+}
+
+pub fn give(
+    provider: &mut XlsxGridProvider,
+    instance: &str,
+    revision: &Revision,
+    command: GridCommand,
+) -> Result<GridCommandOutcome, PluginError> {
+    provider.command(
+        instance,
+        GridCommandRequest {
+            revision: revision.clone(),
+            command,
+        },
+    )
+}
+
+pub fn value(bytes: &[u8], sheet: usize, a1: &str) -> Value {
+    let read = fub_format_xlsx::read(bytes).unwrap();
+    read.workbook.sheets[sheet].value(CellRef::parse(a1).unwrap())
+}
+
+pub fn part(bytes: &[u8], name: &str) -> String {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut text = String::new();
+    archive
+        .by_name(name)
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    text
 }

@@ -1,0 +1,71 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearTwinCacheForTests,
+  loadTwin,
+  normalizeFontFamily,
+  resolveTwin,
+  TWIN_FONT_TABLE,
+} from "./twins";
+
+describe("editors/documenti/fonts/twins (Piano 7 T8)", () => {
+  beforeEach(() => {
+    clearTwinCacheForTests();
+  });
+
+  it("normalizza nomi e mappa tutte e 6 le famiglie della tabella escludendo varianti diverse", () => {
+    expect(normalizeFontFamily("  'Times   New Roman'  ")).toBe("times new roman");
+    expect(normalizeFontFamily('"Calibri"')).toBe("calibri");
+    expect(Object.keys(TWIN_FONT_TABLE).sort()).toEqual([
+      "arial",
+      "calibri",
+      "cambria",
+      "courier new",
+      "helvetica",
+      "times new roman",
+    ]);
+
+    expect(resolveTwin("Calibri")).toEqual({
+      requested: "Calibri",
+      twinFamily: "Carlito",
+      file: "Carlito-Regular.ttf",
+      fellBackToRegular: false,
+    });
+    expect(resolveTwin("Cambria", true, false)?.file).toBe("Caladea-Bold.ttf");
+    expect(resolveTwin("Arial", false, true)?.file).toBe("LiberationSans-Italic.ttf");
+    expect(resolveTwin("Helvetica", true, true)?.file).toBe("LiberationSans-BoldItalic.ttf");
+    expect(resolveTwin("  'Times   New Roman'  ")?.twinFamily).toBe("Liberation Serif");
+    expect(resolveTwin("Courier New", true, false)?.file).toBe("LiberationMono-Bold.ttf");
+
+    // Varianti escluse: nessuna corrispondenza metrica garantita.
+    expect(resolveTwin("Calibri Light")).toBeNull();
+    expect(resolveTwin("Arial Narrow")).toBeNull();
+    expect(resolveTwin("Unknown Font")).toBeNull();
+  });
+
+  it("deduplica chiamate concorrenti in un solo fetch e recupera dopo un errore di rete", async () => {
+    let resolveFetch!: (res: Response) => void;
+    const fetcher = vi.fn<typeof fetch>(
+      () => new Promise<Response>((resolve) => { resolveFetch = resolve; }),
+    );
+
+    const p1 = loadTwin("Calibri", false, false, fetcher);
+    const p2 = loadTwin("calibri", false, false, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith("/fonts/documenti/Carlito-Regular.ttf");
+
+    resolveFetch(new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }));
+    const [b1, b2] = await Promise.all([p1, p2]);
+    expect(Array.from(b1 ?? [])).toEqual([1, 2, 3, 4]);
+    expect(Array.from(b2 ?? [])).toEqual([1, 2, 3, 4]);
+
+    // Errore di rete -> torna null, non avvelena la cache, tentativo dopo riesce.
+    const flaky = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(new Response(new Uint8Array([9, 8]), { status: 200 }));
+
+    expect(await loadTwin("Cambria", false, false, flaky)).toBeNull();
+    const recovered = await loadTwin("Cambria", false, false, flaky);
+    expect(Array.from(recovered ?? [])).toEqual([9, 8]);
+    expect(flaky).toHaveBeenCalledTimes(2);
+  });
+});

@@ -91,10 +91,10 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 
 - Dependencies point toward `fub-abi` (`cargo test -p fub-abi --test dependency_invariant`). Crates: [`repo.md`](docs/map/repo.md); graph: [`overview.md`](docs/architecture/overview.md). Solve problems in the owning component, not the most convenient layer.
 - `esempi/*-wasm`, `tools/varco-wasm`: outside the workspace on purpose (wasm targets); `fub-wasm-host` tests build the examples from source.
-- **Generic ports before new IPC:** `query_index` (data), `list_commands`/`invoke_command` (actions), `list_views`/`render_view`/`view_action` (views: declarative `UiNode` tree, not DOM). No IPC/WASM call per keystroke; no DOM, JS callbacks or CodeMirror objects across the contract.
+- **Generic ports before new IPC:** `query_index` (data), `list_commands`/`invoke_command` (actions), `list_views`/`render_view`/`view_action` (views: declarative `UiNode` tree, not DOM). No IPC call per keystroke; no WASM call per keystroke except inside the documents worker (ADR 0252); no DOM, JS callbacks or CodeMirror objects across the contract.
 - **Frontend** (`apps/client/src/`):
   - `host/` is the seam: only `host/ipc.ts`, `host/dialog.ts` import `@tauri-apps`; panels use that interface, never `invoke`. CodeMirror stays inside the text editor package.
-  - One `DocumentSession` per document owns buffer and save/draft queues; each pane has its own `EditorSurface` (cursor, scroll, focus, local undo). Changes synced from another surface aren't keystrokes in local undo.
+  - One `DocumentSession` per document owns buffer and save/draft queues; each pane has its own `EditorSurface` (cursor, scroll, focus, local undo). Changes synced from another surface aren't keystrokes in local undo. The documents editor keeps one engine session and one undo history per document; each pane sends its own selection with every command (ADR 0252).
 
 ## Rules by kind of change
 

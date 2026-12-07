@@ -10,7 +10,7 @@ import type { GridPalette } from "../grid/palette/commands";
 import type { GridActiveCellSource } from "../grid/compact";
 import { t, type Key } from "../../i18n/strings";
 import { currentTheme } from "../../theme/theme";
-import type { PdfEngineLoader } from "../media/pdf-view";
+import type { PdfEngineLoader } from "../media/pdf-engine";
 import { GRID_FAMILY, GRID_PROFILE } from "./component-surfaces";
 import type { GridDialog } from "../../host/contract";
 import { adaptedPaper } from "../../theme/content-look";

@@ -135,7 +135,9 @@ mod tests {
     fn write_header_rejects_unknown_fields_and_non_numeric_base() {
         assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42"}"#).is_ok());
         assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"abc"}"#).is_err());
-        assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42","extra":1}"#).is_err());
+        assert!(
+            DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42","extra":1}"#).is_err()
+        );
         assert!(DocumentWriteHeader::parse_json(r#"{"id":"  ","base":"42"}"#).is_err());
     }
 

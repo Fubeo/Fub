@@ -80,7 +80,7 @@
 1967 crates/fub-format-rich/src/projection.rs
 1712 crates/fub-format-rich/src/unproject.rs
 1685 crates/fub-format-rich/tests/odt.rs
-2373 crates/fub-format-xlsx/src/grid.rs
+2341 crates/fub-format-xlsx/src/grid.rs
 1576 crates/fub-host/src/automation.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs

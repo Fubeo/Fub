@@ -1,0 +1,63 @@
+/* Struttura del foglio di calcolo nella cornice (`piano/cornice-office`, T15). */
+
+.xl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container: xlw / inline-size;
+}
+
+.xl [hidden],
+.xl-filter [hidden] {
+  display: none !important;
+}
+
+.grid-surface[data-paint] .grid-viewport {
+  cursor: copy !important;
+}
+
+.xl-gal .of-opt {
+  min-height: 30px;
+}
+
+.xl-filter > .of-in {
+  margin-top: 2px;
+}
+
+.xl-fnl .of-ot {
+  flex: none;
+}
+
+.xl-fnl .of-opt small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xl-zx .of-btn {
+  height: 26px;
+  font-size: 12.5px;
+}
+
+.tree-row.xl-go {
+  cursor: pointer;
+}
+
+.xl-kv > .row-name {
+  flex: none;
+}
+
+.xl-kv > .row-count {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xl-th table {
+  table-layout: fixed;
+}

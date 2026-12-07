@@ -508,21 +508,7 @@ finestre è di `crates/fub-format-xlsx/src/grid.rs`; la fixture
 
 `resource_write` deposita byte grezzi, coi parametri nella testata
 `x-fub-resource-write`; il contratto intero (campi, `reuse: "same-content"`,
-ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md).
-
-## Il pacchetto dei documenti
-
-L'host scambia con il worker del motore documenti i byte del pacchetto `.docx`
-(conversione in memoria per `.odt`, `.rtf`, `.doc`), tenendo il file sul disco
-e i controlli di preservazione dentro l'host (`crates/fub-host/src/document_package.rs`,
-specchio in `apps/client/src/host/contract-documents.ts` e fixture
-`apps/client/src/__fixtures__/document-package.json`):
-
-- **`PackageMeta`**: `{ v: 1, format: "docx" | "odt" | "rtf" | "doc", readonly: "import" | "protected" | "lossy" | null, missing: string[], lang: string | null, body_only: boolean, size: number }`. `missing` è limitato a 64 voci (oltre, chiude con `…`); `lang` vuota vale `null`.
-- **`DocumentWriteHeader`** (testata HTTP `x-fub-document-write`): `{ id, base, vault?, open?, create }`, con `base` revisione `u64` scritta come stringa decimale; campi sconosciuti rifiutati.
-- **Limiti**: pacchetto massimo `256 MiB` (`PACKAGE_MAX_BYTES`), bozza di recupero massima `64 MiB` (`DRAFT_PACKAGE_MAX_BYTES`, testata `fub-docx-pacchetto`, versione `1`).
-- **Errori tipati (`DocumentPackageError`, tag `kind`)**: `conflict { current }`, `locked { reason }`, `too_large { limit }`, `unreadable_package`, `lossy { parts }`, `exists`. Un `kind` sconosciuto degrada lato client a `unreadable_package`.
-- **`DocumentText::Package`** (`"package"`): affianca `"source"` e `"grid_journal"` per i documenti aperti come pacchetto.
+ricevuta, errori e limiti) sta in [Depositare un file](resource-write.md). I byte di una tessera della vista Mappa (`map_tile`): [Le tessere delle mappe](map-tiles.md). Il pacchetto dei documenti (`.docx`, `.odt`, `.rtf`, `.doc`) scambiato fra host e worker: [Il pacchetto dei documenti](document-package.md).
 
 ## Percorsi
 

@@ -12,6 +12,10 @@ import {
   createMarksMotion,
   copyMarkOf,
   enterValues,
+  FLASH_DURATION_MS,
+  FLASH_MAX_AREAS,
+  FLASH_PEAK_OPACITY,
+  flashAreas,
   GLIDE,
   GLIDE_QUICK,
   selectionMotion,
@@ -780,4 +784,34 @@ describe("le due preferenze della griglia (griglia T9)", () => {
       life.close();
     });
   }
+
+  it("flashAreas (Piano 7 T41) accende al massimo 60 aree con curva (1-t)^2 in 720 ms, non accumula e tace col moto ridotto", () => {
+    const life = openLifetime();
+    const layer = document.createElement("div");
+    document.body.append(layer);
+
+    // Moto ridotto: nessun nodo
+    setMotionPreference("reduced");
+    flashAreas(layer, [{ x: 0, y: 0, w: 40, h: 20 }], life);
+    expect(layer.querySelectorAll(".grid-flash")).toHaveLength(0);
+
+    // Moto pieno: tetto 60 aree + nessun accumulo sullo stesso rettangolo
+    setMotionPreference("system");
+    const many = Array.from({ length: 75 }, (_, i) => ({ x: i * 10, y: 0, w: 8, h: 8 }));
+    flashAreas(layer, many, life);
+    expect(layer.querySelectorAll(".grid-flash")).toHaveLength(FLASH_MAX_AREAS);
+
+    // Re-flash dello stesso rettangolo riparte senza creare duplicati
+    driver.advance(0.36);
+    flashAreas(layer, [{ x: 0, y: 0, w: 8, h: 8 }], life);
+    expect(layer.querySelectorAll(".grid-flash")).toHaveLength(FLASH_MAX_AREAS);
+    const first = layer.querySelector<HTMLElement>(".grid-flash")!;
+    expect(Number(first.style.getPropertyValue("opacity"))).toBeCloseTo(FLASH_PEAK_OPACITY, 2);
+
+    // Dopo 720 ms tutti i lampi spariscono
+    driver.advance(FLASH_DURATION_MS / 1000 + 0.05);
+    expect(layer.querySelectorAll(".grid-flash")).toHaveLength(0);
+    life.close();
+    layer.remove();
+  });
 });
