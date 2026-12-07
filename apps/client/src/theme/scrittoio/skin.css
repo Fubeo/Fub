@@ -2816,7 +2816,9 @@ kbd,
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: transform var(--duration-state) var(--ease);
+  transition:
+    background var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .brand-mark:hover,
@@ -2826,7 +2828,7 @@ kbd,
 }
 
 .brand-mark:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 /* Il glifo del marchio è il disegno: la forma minima (`marcuzzo-24.svg`) a
@@ -2839,6 +2841,11 @@ kbd,
 .brand-logo {
   width: 22px;
   height: 22px;
+  transition: transform var(--duration-state) var(--ease);
+}
+
+.brand-mark:hover .brand-logo {
+  transform: scale(1.04);
 }
 
 /* ── Il logo ────────────────────────────────────────────────────────────────
@@ -28509,6 +28516,9 @@ h6.ui-heading {
    della riga del kit. */
 .context-menu .menu-items [role^="menuitem"] {
   line-height: inherit;
+}
+.context-menu .menu-icon {
+  transition: color var(--duration-state) var(--ease);
 }
 .context-menu .menu-lit .menu-icon {
   color: var(--accent-soft);
