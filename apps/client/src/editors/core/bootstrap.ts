@@ -31,9 +31,6 @@ import type { BaseDocumentWrites } from "../base/data";
 import { createTextEngine } from "../text/engine";
 import { createPlainTextProfile } from "../text/profiles/plain-text";
 import { mountMediaSurface, profileForKind, type MediaSurfaceDeps } from "../media/media-surface";
-import { pdfAnnotationsPort } from "../pdf/annotations-port";
-import { mountPdfSurface } from "../pdf/surface";
-import { PDF_FRAME } from "../pdf/switch";
 import { isErrorKind } from "../../host/errors";
 import { mediaKindOfId, mimeOfId } from "../media/media-types";
 import { mountSvgSurface, SVG_PROFILE } from "../text/profiles/svg";
@@ -948,13 +945,12 @@ export function createDocumentSurfaceRegistry(
   return registry;
 }
 
-/// Il visore di immagini, audio, video e PDF: senza le porte dei media dice
+/// Il visore di immagini, audio e video: senza le porte dei media dice
 /// soltanto che non può mostrare il file.
 function mountViewer(options: SurfaceBootstrapOptions, profile: string, context: SurfaceMountContext): EditorSurface {
   if (!options.media) return staticSurface("viewer", profile, context, "viewer.unavailable");
   const deps: MediaSurfaceDeps = {
     ...options.media,
-    pdfLoader: options.media.pdfLoader ?? loadPdf,
     // I dati di LightCraft sotto la foto, solo col componente «File delle
     // app Craft» acceso: spento, il kernel non elenca `craft.photo` e la
     // foto non chiede niente; acceso dopo, la riga arriva da sola
@@ -963,14 +959,7 @@ function mountViewer(options: SurfaceBootstrapOptions, profile: string, context:
       show: (root, doc, life) =>
         showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
     },
-    // Le annotazioni sopra le pagine del PDF, solo quando il vault le serve
-    // (il comando «Annota» c'è): lette con la porta delle risorse, rilette
-    // agli eventi dei documenti.
-    annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
   };
-  if (profile === MEDIA_PDF_PROFILE && PDF_FRAME) {
-    return mountPdfSurface(context, deps);
-  }
   return mountMediaSurface(profile, context, deps);
 }
 
@@ -1341,7 +1330,7 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
     }),
   }],
   // Il lettore PDF (`fub.pdf`): soltanto il profilo PDF del visore, con
-  // pdf.js e il suo worker. Immagini, audio e video sono del nucleo.
+  // la nuova vista PDF, pdf.js e il suo worker. Immagini, audio e video sono del nucleo.
   [UI_MEDIA]: [{
     id: MEDIA_PDF_PART,
     registration: (options) => ({
@@ -1350,8 +1339,22 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       defaultProfile: MEDIA_PDF_PROFILE,
       factory: {
         load: async () => {
-          await pdfEngineLoader();
-          return { mount: (profile, context) => mountViewer(options, profile, context) };
+          const [, { mountPdfSurface }, { pdfAnnotationsPort }] = await Promise.all([
+            pdfEngineLoader(),
+            import("../pdf/surface"),
+            import("../pdf/annotations-port"),
+          ]);
+          return {
+            mount: (profile, context) => {
+              if (!options.media) return staticSurface("viewer", profile, context, "viewer.unavailable");
+              const deps: MediaSurfaceDeps = {
+                ...options.media,
+                pdfLoader: options.media.pdfLoader ?? loadPdf,
+                annotations: options.media.annotations ?? pdfAnnotationsPort(options.media),
+              };
+              return mountPdfSurface(context, deps);
+            },
+          };
         },
       },
     }),

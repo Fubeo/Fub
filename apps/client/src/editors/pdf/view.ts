@@ -178,6 +178,7 @@ function buildDom(title: string): PdfViewElements {
 
   const stateEl = document.createElement("div");
   stateEl.className = "pdv-state";
+  stateEl.setAttribute("role", "status");
   stateEl.hidden = true;
 
   stage.append(scroll, live, hbar, stateEl);

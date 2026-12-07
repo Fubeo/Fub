@@ -1,4 +1,4 @@
-// Superficie EditorSurface della nuova vista PDF dietro l'interruttore `PDF_FRAME` (T5).
+// Superficie EditorSurface della nuova vista PDF nella cornice (T5, T12).
 import { t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
 import { lazyPart } from "../../ui/lazy-part";
@@ -7,6 +7,7 @@ import type {
   SurfaceMode,
   SurfaceMountContext,
   SurfaceScrollLink,
+  SurfaceStatus,
 } from "../core/registry";
 import type { MediaSurfaceDeps } from "../media/media-surface";
 import { pdfIdWithoutFragment, pdfPageFromFragment } from "../media/pdf-ids";
@@ -81,6 +82,7 @@ export function mountPdfSurface(
   let active = true;
   let doc: PdfDoc | null = null;
   let view: PdfViewHandle | null = null;
+  let pdfStatus: SurfaceStatus | null = null;
   let annotations: PdfAnnotationSession | null = null;
   let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
   let currentMode: PdfModeId = "view";
@@ -160,8 +162,8 @@ export function mountPdfSurface(
           initialPage: wantedPage,
         });
         view.setMode(currentMode);
-        const st = createPdfStatus(view.state);
-        life.add(st.subscribe(emitStatus));
+        pdfStatus = createPdfStatus(view.state, null, life);
+        life.add(pdfStatus.subscribe(emitStatus));
         life.add(
           view.state.onEvent("page", (idx) => {
             const p = idx + 1;
@@ -229,7 +231,7 @@ export function mountPdfSurface(
     status: {
       counts: false,
       items() {
-        return view ? createPdfStatus(view.state).items() : [];
+        return pdfStatus ? pdfStatus.items() : [];
       },
       subscribe(listener) {
         statusListeners.add(listener);

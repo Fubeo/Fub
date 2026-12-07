@@ -1,5 +1,6 @@
 // Il vassoio del PDF: campo pagina, navigazione, barretta di scorrimento orizzontale (T6).
 // Portato da `PLAN-ui/src/pdf-view.js` (righe 276-310, 514-524).
+import { rovingToolbar } from "../../kit/toolbar-keys";
 import { motionLevel } from "../../moto/level";
 import type { Lifetime } from "../../ui/lifetime";
 import { pageAt, PDV } from "./layout";
@@ -28,8 +29,17 @@ export function parsePageInput(raw: string, totalPages: number): number | null {
 }
 
 export function wireBar(state: PdfViewState, life: Lifetime): PdfBarHandle {
-  const { root, scroll, hbar, pgIn } = state.els;
+  const { root, bar, scroll, hbar, pgIn } = state.els;
   const thumb = hbar.firstElementChild as HTMLElement | null;
+  const roving = rovingToolbar(
+    bar,
+    {
+      controls: () => [...bar.querySelectorAll<HTMLElement>("button, input")],
+      onEscape: () => scroll.focus({ preventScroll: true }),
+    },
+    life,
+  );
+  roving.refresh();
 
   const updateGoButtons = (): void => {
     const n = state.doc.pageCount;
@@ -203,6 +213,10 @@ export function wireBar(state: PdfViewState, life: Lifetime): PdfBarHandle {
   life.add(state.onEvent("state", () => {
     syncPage();
     syncHbar();
+    roving.refresh();
+  }));
+  life.add(state.onEvent("zoom", () => {
+    roving.refresh();
   }));
 
   syncPage();
