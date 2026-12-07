@@ -7,6 +7,7 @@ import type { PdfMark, PdfMarkChange } from "../annotations";
 import { PDF_HAND } from "../hand";
 import { pageX } from "../layout";
 import { markLayer } from "../marks";
+import { openNote } from "../notes";
 import type { PdfViewState } from "../state";
 import type { PdfPointHit, PdfToolContext } from "./context";
 import { markHitAt } from "./eraser";
@@ -321,6 +322,8 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
       return;
     }
     setSelection(ctx.state, { page1Based, ids: [found.id] });
+    // Un foglietto preso con un clic si apre (`pdkPick` del simulatore).
+    if (found.k === "note") openNote(ctx.state, page1Based, found.id);
     return;
   }
 
