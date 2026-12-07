@@ -1,94 +1,137 @@
-/* Struttura del menu radiale del disegno (Piano 8). */
+/* Struttura del menu radiale v30c del disegno (Piano 8 T17, T18, T21). */
 
-/* Il menu radiale: uno strato su tutta la finestra, che prende il tocco
-   fuori dalle voci, e attorno al punto chiesto il disco con otto voci in
-   cerchio. L'anello è un punto, il centro: il disco, le voci e il nome
-   sopra stanno attorno a lui, e lui si ingrandisce quando il menu entra. */
 .draw-radial {
   position: fixed;
   inset: 0;
   z-index: var(--z-menu);
   touch-action: none;
+  outline: 0;
 }
 .draw-radial-ring {
   position: absolute;
   width: 0;
   height: 0;
 }
-.draw-radial-ring::before {
-  content: "";
+.draw-radial-svg {
   position: absolute;
-  top: -104px;
-  left: -104px;
-  width: 208px;
-  height: 208px;
-  border-radius: 50%;
+  left: -160px;
+  top: -160px;
+  width: 320px;
+  height: 320px;
+  overflow: visible;
+  pointer-events: none;
 }
 .draw-radial-item {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
   padding: 0;
   border-radius: 50%;
 }
+.draw-radial-pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  pointer-events: none;
+}
+.draw-radial-arc-item {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+}
+.draw-radial-sw {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.draw-radial-wdot {
+  display: block;
+  width: var(--d, 6px);
+  height: var(--d, 6px);
+}
+.draw-radial-fs {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
 .draw-radial-center {
   position: absolute;
-  top: -28px;
-  left: -28px;
+  top: -22px;
+  left: -22px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
 }
-/* La punta che dice la direzione indicata, sul bordo del centro: in alto,
-   e girata di un ottavo di giro per ogni voce dopo. */
-.draw-radial-center[data-pointing]::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin: -6px 0 0 -6px;
-  border: 6px solid transparent;
-  transform: translateY(-36px);
-}
-.draw-radial-center[data-pointing="ne"]::after {
-  transform: rotate(45deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="e"]::after {
-  transform: rotate(90deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="se"]::after {
-  transform: rotate(135deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="s"]::after {
-  transform: rotate(180deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="sw"]::after {
-  transform: rotate(225deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="w"]::after {
-  transform: rotate(270deg) translateY(-36px);
-}
-.draw-radial-center[data-pointing="nw"]::after {
-  transform: rotate(315deg) translateY(-36px);
-}
-
 .draw-radial-caption {
   position: absolute;
-  top: -112px;
+  top: -128px;
   left: 0;
+  display: flex;
+  align-items: center;
   max-width: 80vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   transform: translate(-50%, -100%);
+  pointer-events: none;
 }
 .draw-radial-caption:empty {
   display: none;
+}
+
+/* Immagine ferma, bolla e pillola di scelta (T21). */
+.draw-radial-ghost {
+  position: fixed;
+  z-index: var(--z-menu);
+  pointer-events: none;
+}
+.draw-radial-keep {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 1);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.draw-radial-bub,
+.draw-radial-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.draw-radial-flash {
+  position: fixed;
+  z-index: calc(var(--z-menu) + 2);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* L'anello della pressione lunga (T18, `svg-v28.css:141`: conic-gradient + mask in struttura). */
+.draw-radial-press {
+  position: absolute;
+  z-index: 46;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
+  mask: radial-gradient(circle, transparent 17px, #000000 18px);
 }

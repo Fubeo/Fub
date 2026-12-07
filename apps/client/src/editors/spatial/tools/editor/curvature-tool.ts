@@ -320,6 +320,105 @@ export function installCurvatureTool(ctx: EditorContext): void {
     ctx.showRadial(event.clientX, event.clientY, { pointerType: "pen", pointerId: event.pointerId });
   });
 
+  // T18: clic centrale apre/chiude il radiale (trascinamento > 6 px sposta il foglio),
+  // e pressione lunga 450 ms su dito/penna con anello `.draw-radial-press` (annullata > 8 px).
+  let midPress: { readonly x: number; readonly y: number; moved: boolean; readonly cam: typeof ctx.camera } | null = null;
+  let longPress: {
+    readonly id: number;
+    readonly type: string;
+    readonly x: number;
+    readonly y: number;
+    readonly timer: ReturnType<typeof setTimeout>;
+    raf: number;
+    ring: HTMLDivElement | null;
+  } | null = null;
+
+  const stopLongPress = () => {
+    if (longPress === null) return;
+    clearTimeout(longPress.timer);
+    if (longPress.raf) cancelAnimationFrame(longPress.raf);
+    longPress.ring?.remove();
+    longPress = null;
+  };
+  life.add(stopLongPress);
+
+  life.listen(surface, "pointerdown", (event) => {
+    if (event.button === 1 && has("gestures") && editable()) {
+      if (ctx.radial !== null) {
+        event.preventDefault();
+        ctx.radial.close();
+        return;
+      }
+      midPress = { x: event.clientX, y: event.clientY, moved: false, cam: { ...ctx.camera } };
+      return;
+    }
+    if (event.button === 0 && (event.pointerType === "touch" || event.pointerType === "pen") && radialHere() && ctx.radial === null && ctx.pressed === null) {
+      if (longPress !== null) {
+        // Secondo dito: annulla la pressione lunga.
+        stopLongPress();
+        return;
+      }
+      const t0 = performance.now();
+      const sx = event.clientX;
+      const sy = event.clientY;
+      const local = localPoint(sx, sy);
+      const timer = setTimeout(() => {
+        if (longPress === null || longPress.id !== event.pointerId) return;
+        const held = { pointerType: longPress.type, pointerId: longPress.id };
+        stopLongPress();
+        if (ctx.current !== null) cancelGesture();
+        ctx.showRadial(sx, sy, held);
+      }, 450);
+      const entry = { id: event.pointerId, type: event.pointerType, x: sx, y: sy, timer, raf: 0, ring: null as HTMLDivElement | null };
+      longPress = entry;
+      const tick = () => {
+        if (longPress !== entry) return;
+        const p = (performance.now() - t0) / 450;
+        if (p > 0.22 && entry.ring === null) {
+          const el = surface.ownerDocument.createElement("div");
+          el.className = "draw-radial-press";
+          el.setAttribute("aria-hidden", "true");
+          el.style.left = `${Math.round(local.x)}px`;
+          el.style.top = `${Math.round(local.y)}px`;
+          surface.append(el);
+          entry.ring = el;
+        }
+        if (entry.ring !== null) {
+          entry.ring.style.setProperty("--p", Math.min(1, (p - 0.22) / 0.78).toFixed(3));
+        }
+        entry.raf = requestAnimationFrame(tick);
+      };
+      entry.raf = requestAnimationFrame(tick);
+    }
+  });
+
+  life.listen(surface, "pointermove", (event) => {
+    if (midPress !== null && !midPress.moved && Math.hypot(event.clientX - midPress.x, event.clientY - midPress.y) > 6) {
+      midPress.moved = true;
+    }
+    if (longPress !== null && event.pointerId === longPress.id && Math.hypot(event.clientX - longPress.x, event.clientY - longPress.y) > 8) {
+      stopLongPress();
+    }
+  });
+
+  life.listen(surface, "pointerup", (event) => {
+    if (midPress !== null && event.button === 1) {
+      const m = midPress;
+      midPress = null;
+      if (!m.moved) {
+        if (ctx.camera.tx !== m.cam.tx || ctx.camera.ty !== m.cam.ty) ctx.setCamera(m.cam);
+        ctx.showRadial(m.x, m.y, null);
+      }
+    }
+    if (longPress !== null && event.pointerId === longPress.id) {
+      stopLongPress();
+    }
+  });
+  life.listen(surface, "pointercancel", () => {
+    midPress = null;
+    stopLongPress();
+  });
+
   /// La curva della pressione di adesso, rifatta quando la si cambia.
   let penCurve: { readonly of: PenCurve; readonly apply: (pressure: number) => number } | null = null;
   /// La pressione della penna sulla curva di chi disegna, se il livello la

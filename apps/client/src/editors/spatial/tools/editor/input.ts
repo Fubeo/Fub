@@ -14,7 +14,10 @@ import { holdsFilters, visibleBox } from "../effects";
 import { MIN_SIZE } from "../frame";
 import { lineBeyond } from "../grid";
 import { toolCommand } from "./chrome/commands";
-import { openRadial, type Radial, type RadialItem, type RadialPointer } from "../radial";
+import { openRadial, type Radial, type RadialItem, type RadialOuterItem, type RadialPointer } from "../radial";
+import { currentRadial, currentWidths, saveRadial } from "../../preferences";
+import { placeInRadialSlot, toggleRadialPin } from "./radiale-voci";
+import { formatWidthWithUnit } from "./spessore";
 import { nextTurn, normalTurn, panned, turnBy, turnTo, zoomAt } from "../../view";
 import type { Unit } from "../hit";
 import { isLight, PALETTE, swatchOf } from "../palette";
@@ -216,27 +219,55 @@ export function installInput(ctx: EditorContext): void {
 
   /// Le otto voci, dall'alto in senso orario: in alto annulla e in basso
   /// ripete; a destra gli strumenti di prima, il più recente in orizzontale;
-  /// a sinistra, allo stesso modo, i colori.
+  /// a sinistra, allo stesso modo, i colori. Le caselle fissate (`draw.radial`)
+  /// tengono il loro posto.
   const radialItems = (): (RadialItem | null)[] => {
-    // Gli strumenti, Annulla e Ripeti vengono dal catalogo dei comandi.
-    const fromCatalog = (id: string): RadialItem | null => {
+    const radialPrefs = currentRadial();
+    const wsPins = radialPrefs.pins[ctx.workspace];
+    const wsSlots = radialPrefs.slots[ctx.workspace];
+    const fromCatalog = (id: string, extra: Partial<RadialItem> = {}): RadialItem | null => {
       const command = ctx.command(id);
       if (command === null) return null;
-      return { label: command.label, ...(command.icon === undefined ? {} : { icon: command.icon }), ...(command.hint === undefined ? {} : { hint: command.hint }), disabled: command.disabled, run: command.run };
+      return {
+        label: command.label,
+        ...(command.icon === undefined ? {} : { icon: command.icon }),
+        ...(command.hint === undefined ? {} : { hint: command.hint }),
+        disabled: command.disabled,
+        run: command.run,
+        ...extra,
+      };
     };
-    const toolItem = (id: ToolId | undefined): RadialItem | null => {
+    const toolItem = (id: ToolId | undefined, slot: string): RadialItem | null => {
       if (id === undefined) return null;
       const item = fromCatalog(toolCommand(id));
-      // Dal radiale lo strumento si prende come dalla colonna, col suo tasto.
-      return item === null ? null : { ...item, hint: toolKeyText(toolSpec(id).shortcut), run: () => pickTool(id) };
+      if (item === null) return null;
+      return {
+        ...item,
+        slot,
+        pinned: wsPins[slot] === true,
+        active: id === ctx.tool,
+        flash: [item.label, ""],
+        hint: toolKeyText(toolSpec(id).shortcut),
+        run: () => {
+          const next = placeInRadialSlot(currentRadial(), ctx.workspace, "t", id);
+          if (next.placed) saveRadial(next.state);
+          pickTool(id);
+        },
+      };
     };
-    const colorItem = (code: string | undefined): RadialItem | null =>
+    const colorItem = (code: string | undefined, slot: string): RadialItem | null =>
       code === undefined
         ? null
         : {
             label: t("draw.radial.color", { color: colorName(code) }),
             swatch: { color: code },
+            slot,
+            pinned: wsPins[slot] === true,
+            active: code.toLowerCase() === style().color.toLowerCase(),
+            flash: [colorName(code), ""],
             run: () => {
+              const next = placeInRadialSlot(currentRadial(), ctx.workspace, "c", code);
+              if (next.placed) saveRadial(next.state);
               setColor(code);
               announce(t("draw.announce.color", { color: colorName(code) }));
             },
@@ -244,27 +275,157 @@ export function installInput(ctx: EditorContext): void {
     const [tool1, tool2, tool3] = threeOf(ctx.recentTools, FILL_TOOLS, ctx.tool, (id) => ctx.tools.some((spec) => spec.id === id));
     const palette = PALETTE.map((swatch) => swatch.color);
     const [color1, color2, color3] = threeOf(ctx.recentColors, palette, style().color, (code) => swatchOf(code) !== null || has("colors"));
+
+    const pickSlotTool = (slot: string, slotIdx: 0 | 1 | 2, fallback: ToolId | undefined): ToolId | undefined => {
+      if (wsPins[slot]) {
+        const candidate = wsSlots.tools[slotIdx] as ToolId;
+        if (ctx.tools.some((spec) => spec.id === candidate)) return candidate;
+      }
+      return fallback;
+    };
+    const pickSlotColor = (slot: string, slotIdx: 0 | 1 | 2, fallback: string | undefined): string | undefined =>
+      wsPins[slot] ? wsSlots.colors[slotIdx] : fallback;
+
     return [
-      fromCatalog("draw.undo"),
-      toolItem(tool2),
-      toolItem(tool1),
-      toolItem(tool3),
-      fromCatalog("draw.redo"),
-      colorItem(color3),
-      colorItem(color1),
-      colorItem(color2),
+      fromCatalog("draw.undo", { stay: true, why: t("draw.cornice.radial.undo_why") }),
+      toolItem(pickSlotTool("t1", 1, tool2), "t1"),
+      toolItem(pickSlotTool("t0", 0, tool1), "t0"),
+      toolItem(pickSlotTool("t2", 2, tool3), "t2"),
+      fromCatalog("draw.redo", { stay: true, why: t("draw.cornice.radial.redo_why") }),
+      colorItem(pickSlotColor("c2", 2, color3), "c2"),
+      colorItem(pickSlotColor("c0", 0, color1), "c0"),
+      colorItem(pickSlotColor("c1", 1, color2), "c1"),
     ];
+  };
+
+  const radialOuterArcs = (): { readonly leftArc: RadialOuterItem[]; readonly rightArc: RadialOuterItem[] } => {
+    const full = ctx.workspace === "full";
+    const curColor = style().color.toLowerCase();
+    const leftArc: RadialOuterItem[] = [
+      {
+        key: "more",
+        kind: "more",
+        label: t("draw.cornice.radial.more_colors"),
+        detail: t("draw.cornice.radial.more_colors_detail"),
+        noFlash: true,
+        run: () => {
+          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(null);
+          else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
+        },
+      },
+    ];
+    if (full) {
+      leftArc.push({
+        key: "none",
+        kind: "color",
+        color: "none",
+        label: t("draw.cornice.radial.color_none"),
+        active: ctx.strokeNone,
+        flash: [t("draw.cornice.radial.color_none"), ""],
+        run: () => {
+          ctx.strokeNone = true;
+          ctx.syncPenOptions();
+        },
+      });
+    }
+    PALETTE.forEach((sw, i) => {
+      const nm = t(sw.label);
+      leftArc.push({
+        key: `o${i}`,
+        kind: "color",
+        color: sw.color,
+        label: nm,
+        detail: sw.color.toUpperCase(),
+        active: sw.color.toLowerCase() === curColor,
+        flash: [nm, ""],
+        run: () => {
+          setColor(sw.color);
+          announce(t("draw.announce.color", { color: nm }));
+        },
+      });
+    });
+    if (full) {
+      leftArc.push({
+        key: "fs",
+        kind: "fs",
+        stay: true,
+        label: t("draw.cornice.radial.fs_toggle"),
+        detail: t(ctx.fillColor !== null ? "draw.cornice.radial.fs_fill" : "draw.cornice.radial.fs_stroke"),
+        fillColor: ctx.fillColor ?? style().color,
+        strokeColor: ctx.strokeNone ? "none" : style().color,
+        run: () => {
+          const prevFill = ctx.fillColor ?? style().color;
+          ctx.fillColor = ctx.fillColor === null ? style().color : null;
+          if (prevFill) ctx.syncPenOptions();
+        },
+      });
+    }
+
+    const widthsPrefs = currentWidths();
+    const unit = widthsPrefs.unit[ctx.workspace];
+    const curW = style().width;
+    const rightArc: RadialOuterItem[] = widthsPrefs.mine.map((w, i) => {
+      const formatted = formatWidthWithUnit(w, unit);
+      return {
+        key: `w${i}`,
+        kind: "width",
+        widthPx: w,
+        label: t("draw.cornice.radial.width", { size: formatted }),
+        active: Math.abs(w - curW) < 0.05,
+        detail: Math.abs(w - curW) < 0.05 ? t("draw.cornice.radial.in_use") : undefined,
+        flash: [t("draw.cornice.radial.width", { size: formatted }), ""],
+        run: () => {
+          ctx.setWidth(w);
+          ctx.syncPenOptions();
+        },
+      };
+    });
+
+    return { leftArc, rightArc };
   };
 
   /// Apre il menu radiale in `x`, `y` sullo schermo. Un gesto a metà del
   /// puntatore che lo apre si annulla.
   function showRadial(x: number, y: number, held: RadialPointer | null, keyboard = false): void {
     if (ctx.current !== null) cancelGesture();
+    const { leftArc, rightArc } = radialOuterArcs();
     ctx.radial = openRadial(x, y, radialItems(), {
       label: t("draw.radial"),
       center: { icon: toolIcon(ctx.tool), color: style().color },
       held,
       keyboard,
+      leftArc,
+      rightArc,
+      onPin: (slot) => {
+        const next = toggleRadialPin(currentRadial(), ctx.workspace, slot);
+        saveRadial(next);
+        showRadial(x, y, null, true);
+      },
+      onStepWidth: (dir) => {
+        const list = currentWidths().mine;
+        if (list.length === 0) return;
+        const cur = style().width;
+        let idx = list.findIndex((w) => Math.abs(w - cur) < 0.05);
+        if (idx < 0) idx = 2;
+        const nextW = list[Math.max(0, Math.min(list.length - 1, idx + dir))]!;
+        ctx.setWidth(nextW);
+        ctx.syncPenOptions();
+        showRadial(x, y, null, true);
+      },
+      onSwapTarget: ctx.workspace === "full"
+        ? (invert) => {
+            if (invert) {
+              const prevFill = ctx.fillColor ?? style().color;
+              const prevStroke = style().color;
+              ctx.fillColor = prevStroke;
+              setColor(prevFill);
+            } else {
+              ctx.fillColor = ctx.fillColor === null ? style().color : null;
+            }
+            ctx.syncPenOptions();
+            showRadial(x, y, null, true);
+          }
+        : undefined,
       // Il clic destro che il sistema manda dietro al tasto della penna.
       onRelease: (at) => {
         if (held?.pointerType === "pen") ctx.radialLift = at;
@@ -323,6 +484,7 @@ export function installInput(ctx: EditorContext): void {
   /// La rotella e il pizzico del trackpad, sul foglio e sul campo del testo.
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
+    if (ctx.radial !== null) return;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1;
     const dx = event.deltaX * unit;
     const dy = event.deltaY * unit;

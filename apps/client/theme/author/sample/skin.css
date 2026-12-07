@@ -23168,55 +23168,184 @@ button.draw-banda-b:hover {
 
 /* ── skin/draw-radiale.css ──────────────────────────────────────────────── */
 
-/* Il menu radiale del disegno (Piano 8). */
+/* Il menu radiale v30c del disegno (Piano 8 T17, T18, T21, `svg-v28.css` 93–141). */
 
-/* Il menu radiale galleggia come un menu: il disco col fondo, il filo e
-   l'ombra delle superfici che galleggiano. La voce indicata, dal puntatore
-   o dalla direzione del gesto, prende il fondo della scelta e un bordo; una
-   spenta sbiadisce. Nel mezzo, lo strumento di adesso cerchiato del suo
-   colore, con un filo del testo che lo stacca dal fondo anche quando il
-   colore è quello del fondo. */
-.draw-radial-ring::before {
-  border: 1px solid var(--elevation-floating-border);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
+.draw-radial {
+  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(20 44 30 / 38%)) drop-shadow(0 2px 3px rgb(20 44 30 / 10%)) drop-shadow(0 8px 10px rgb(20 44 30 / 9%));
+  --tile: var(--bg-elev);
+  --tile-hov: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
+  --well: color-mix(in srgb, var(--bg) 55%, var(--bg-elev));
 }
+:root[data-theme="dark"] .draw-radial {
+  --draw-radial-shadow: drop-shadow(0 0 0.6px rgb(255 255 255 / 30%)) drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 9px 12px rgb(0 0 0 / 30%));
+}
+
+.draw-radial-rs {
+  filter: var(--draw-radial-shadow);
+}
+.draw-radial-donut,
+.draw-radial-band,
+.draw-radial-hub-bg {
+  fill: var(--tile);
+}
+.draw-radial-well {
+  fill: var(--well);
+}
+.draw-radial-hw {
+  fill: var(--tile-hov);
+  opacity: 0;
+  transition: opacity var(--state, 120ms) var(--ease, ease);
+}
+.draw-radial-hw-hot {
+  opacity: 1;
+}
+.draw-radial-notch {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.draw-radial-notch-on {
+  opacity: 1;
+}
+
 .draw-radial-item {
-  border: 2px solid transparent;
+  border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--muted);
   cursor: pointer;
+  transition: color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
 }
 .draw-radial-item:hover,
 .draw-radial-item[data-hot] {
-  border-color: var(--accent);
-  background: var(--bg-active);
+  color: var(--text);
+}
+.draw-radial-item[data-on] {
+  color: var(--accent);
+}
+.draw-radial-item:focus-visible,
+.draw-radial-arc-item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -1px;
 }
 .draw-radial-item[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
-.draw-radial-item[aria-disabled="true"]:hover {
-  border-color: transparent;
+.draw-radial-pin {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.draw-radial-arc-item {
+  border: 0;
+  border-radius: 50%;
   background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease);
 }
+.draw-radial-arc-item:hover,
+.draw-radial-arc-item[data-hot] {
+  background: var(--tile-hov);
+  color: var(--text);
+}
+.draw-radial-arc-item[data-on] {
+  color: var(--accent);
+}
+.draw-radial-sw {
+  border-radius: 50%;
+  background: var(--c, currentColor);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.draw-radial-sw-none {
+  background: linear-gradient(135deg, transparent 45%, var(--danger) 45% 55%, transparent 55%), var(--tile);
+  box-shadow: inset 0 0 0 1.2px var(--muted);
+}
+.draw-radial-arc-item[data-on] .draw-radial-sw {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.draw-radial-wdot {
+  border-radius: 50%;
+  background: currentColor;
+}
+.draw-radial-plus {
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.draw-radial-fs {
+  border-radius: 50%;
+  background: var(--c1, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--c2, currentColor);
+}
+
 .draw-radial-center {
-  border: 3px solid var(--radial-color, var(--border));
-  background: var(--bg-input);
-  box-shadow: 0 0 0 1px var(--text);
+  border: 2.5px solid var(--radial-color, var(--border));
+  background: var(--tile);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
   color: var(--text);
 }
-.draw-radial-center[data-pointing]::after {
-  border-bottom-color: var(--accent);
-}
+
 .draw-radial-caption {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--elevation-floating-border);
-  border-radius: var(--radius-pill);
-  background: var(--elevation-floating-surface);
-  box-shadow: var(--elevation-floating-shadow);
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
   color: var(--text);
-  font-size: var(--text-sm);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.draw-radial-warn {
+  color: var(--amber, var(--warning));
+  font-weight: 500;
+}
+
+/* La scelta a gelatina e la pillola di conferma (T21, `svg-v28.css` 134–139). */
+.draw-radial-keep[data-burst="accent"] {
+  --pick: var(--accent-wash);
+  --burst-fill: var(--accent);
+}
+.draw-radial-keep[data-burst="danger"] {
+  --pick: color-mix(in srgb, var(--danger) 34%, var(--bg-elev));
+  --burst-fill: var(--danger);
+}
+.draw-radial-keep[data-burst="text"] {
+  --pick: color-mix(in srgb, var(--text) 34%, var(--bg-elev));
+  --burst-fill: var(--text);
+}
+.draw-radial-keep[data-burst="custom"] {
+  --pick: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
+  --burst-fill: var(--file-burst);
+}
+.draw-radial-bub {
+  fill: var(--pick, var(--accent-wash));
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%)) drop-shadow(0 8px 12px rgb(0 0 0 / 28%));
+}
+.draw-radial-bloom {
+  fill: var(--burst-fill, var(--accent));
+  filter: blur(3px);
+}
+.draw-radial-flash {
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop, var(--elevation-floating-shadow));
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.draw-radial-flash span {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 /* ── skin/media.css ─────────────────────────────────────────────────────── */
