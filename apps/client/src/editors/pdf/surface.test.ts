@@ -82,4 +82,37 @@ describe("editors/pdf/surface", () => {
     await vi.waitFor(() => expect(parent.querySelector(".pdv-fail")).toBeNull());
     surface.destroy();
   });
+
+  it("«Mostra le annotazioni» spento nasconde i segni anche sulle pagine montate dopo", async () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+    const transport: ResourceTransport = {
+      open: async () =>
+        ({ id: "Libri/a.pdf", mime: "application/pdf", len: bytes.byteLength, handle: "h1", revision: "1" }) as unknown as Awaited<
+          ReturnType<ResourceTransport["open"]>
+        >,
+      read_chunk: async () => bytes,
+      close: async () => {},
+    };
+    const engine = { pageCount: 1, pageSize: async () => [595, 842] as const, destroy: () => {} } as unknown as PdfEngine;
+    const surface = mountPdfSurface(
+      { paneId: "p1", documentId: "Libri/a.pdf", formatId: "pdf", parent },
+      { transport, assetUrl: (h) => h, pdfLoader: async () => engine },
+    );
+    await vi.waitFor(() => expect(parent.querySelector(".pdv-page")).not.toBeNull());
+    const toggle = () => {
+      const item = (surface.contextMenu!(null)?.context ?? []).find(
+        (i) => typeof i !== "string" && i.id === "pdf.menu.show_annotations",
+      ) as { run: () => void; checked?: boolean };
+      item.run();
+    };
+    toggle();
+    // L'attributo sta sul contenitore della vista: ogni pagina, anche futura, lo eredita.
+    const holder = parent.querySelector<HTMLElement>(".pdv")!.parentElement!;
+    expect(holder.dataset.segni).toBe("nascosti");
+    toggle();
+    expect(holder.dataset.segni).toBeUndefined();
+    surface.destroy();
+  });
 });

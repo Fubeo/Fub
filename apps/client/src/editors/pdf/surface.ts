@@ -322,12 +322,11 @@ export function mountPdfSurface(
           annotationsShown: () => annotationsVisible,
           toggleAnnotations() {
             annotationsVisible = !annotationsVisible;
-            if (view) {
-              for (const rec of view.state.pages.values()) {
-                if (rec.hi) rec.hi.style.display = annotationsVisible ? "" : "none";
-                if (rec.ann) rec.ann.style.display = annotationsVisible ? "" : "none";
-              }
-            }
+            // Un attributo sul contenitore, non lo stile di ogni pagina: così
+            // valgono anche le pagine montate dopo scorrendo e lo sfondo dei
+            // segni di altre app.
+            if (annotationsVisible) delete root.dataset.segni;
+            else root.dataset.segni = "nascosti";
           },
           annotate() {
             if (!deps.annotate?.available()) return null;

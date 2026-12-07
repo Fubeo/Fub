@@ -5,6 +5,7 @@ import {
   isPdfPasswordError,
   makePdfJsLoader,
   outlineRows,
+  pdfFontKey,
   PDFJS_VERSION,
   type PdfJsModule,
 } from "./pdf-engine";
@@ -131,5 +132,16 @@ describe("il testo della pagina da pdf.js (T45)", () => {
     expect(isPdfPasswordError(Object.assign(new Error("x"), { name: "PasswordException" }))).toBe(true);
     expect(isPdfPasswordError(new Error("PasswordException"))).toBe(false);
     expect(isPdfPasswordError(null)).toBe(false);
+  });
+});
+
+describe("pdfFontKey", () => {
+  it("riduce la famiglia di pdf.js alla chiave che lo strato di testo misura", () => {
+    expect(pdfFontKey("monospace")).toBe("m");
+    expect(pdfFontKey("Courier New")).toBe("m");
+    expect(pdfFontKey("sans-serif")).toBe("s");
+    expect(pdfFontKey("Helvetica")).toBe("s");
+    expect(pdfFontKey("serif")).toBe("r");
+    expect(pdfFontKey("")).toBe("r");
   });
 });

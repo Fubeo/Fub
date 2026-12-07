@@ -293,6 +293,10 @@ function handleScrollKey(state: PdfViewState, e: KeyboardEvent): void {
   } else if (e.key === "ArrowRight") {
     e.preventDefault();
     goToPage(state, Math.min(state.doc.pageCount, state.cur + 2));
+  } else if (target?.closest("button, [role=\"menu\"]")) {
+    // Su un pulsante o in un menu Spazio e frecce su/giù restano suoi
+    // (Spazio lo preme, le frecce ci si muovono), come nel simulatore.
+    return;
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     scroll.scrollBy({ top: -64, behavior });
