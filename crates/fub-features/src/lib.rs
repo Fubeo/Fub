@@ -148,6 +148,11 @@ pub mod template;
 pub mod trash;
 #[cfg(feature = "versioning")]
 pub mod versioning;
+// La regola delle parole: la usano le statistiche (contare) e il versioning
+// (il conto fra due versioni); non nomina nessuna feature.
+#[cfg(any(feature = "stats", feature = "versioning"))]
+#[allow(dead_code)]
+mod words;
 
 #[cfg(feature = "backlinks")]
 pub use backlinks::{
@@ -246,7 +251,7 @@ pub use template::{
 #[cfg(feature = "trash")]
 pub use trash::{TrashView, TRASH_ID, TRASH_VIEW};
 #[cfg(feature = "versioning")]
-pub use versioning::{VersionRef, VersionStore, VersioningHandler, VERSIONING_ID};
+pub use versioning::{VersionRef, VersionStore, VersioningHandler, WordDelta, VERSIONING_ID};
 
 // I documenti di un indice che **non tiene niente per documento**: la base,
 // il disegno e il correttore rispondono a domande che non leggono le note

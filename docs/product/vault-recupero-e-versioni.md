@@ -159,13 +159,16 @@ del bottone. Esc vale come «Annulla» e riporta il fuoco su «Ripristina». La
 domanda non si ricorda: l'anteprima aperta torna al riavvio, la domanda no, e
 la cronologia si riapre con il solo bottone.
 
-Quando riesce, il ripristino è una scrittura normale: fotografa prima il
-contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
-esiste una versione precedente, il comando dichiara anche il ripristino inverso.
-Dopo un «Sì, ripristina» il pannello lo offre come «Annulla», accanto alla
-riga «Ripristinata la versione del …»: esegue quel ripristino inverso, non un
-meccanismo suo, e torna al contenuto che il disco aveva prima. L'offerta vale
-finché la nota resta quella del ripristino: una scrittura dopo la toglie.
+Quando riesce, il ripristino è una scrittura normale: non cancella niente —
+ciò che c'era dopo resta in un ramo della cronologia — e sposta la versione
+corrente su quella scelta. Se poi si continua a scrivere, la nuova versione si
+innesta lì, formando un ramo accanto a quello precedente. Quando esiste una
+versione precedente, il comando dichiara anche il ripristino inverso verso la
+versione corrente di prima. Dopo un «Sì, ripristina» il pannello lo offre come
+«Annulla», accanto alla riga «Ripristinata la versione del …»: esegue quel
+ripristino inverso, non un meccanismo suo, e torna alla versione di prima.
+L'offerta vale finché la nota resta quella del ripristino: una scrittura dopo
+la toglie.
 
 Una versione può anche nascere a mano, con `version.keep`: conserva un testo
 dato (`doc`, `text`, `note`) senza toccare il file, con una nota obbligatoria
@@ -199,6 +202,19 @@ Un file oltre 64 MiB non ha versioni: il versioning non lo apre e non lo
 copia, e una scrittura su di lui passa senza fotografia, come a versioning
 spento. Per la stessa ragione il ripristino rifiuta di sostituire una nota
 cresciuta oltre quel limite, e il pannello non la legge per confrontarla.
+
+### L'albero, l'anteprima nella pagina e i rami
+
+Il pannello della Cronologia (`fub:history-tree`) mostra le versioni come un
+albero a corsie: la linea viva a sinistra con l'indicatore «sei qui» sulla
+testa corrente e i rami laterali accanto quando si riparte da una versione
+precedente. Tre o più versioni consecutive sulla linea viva senza note né rami
+si piegano in una sola riga apribile con un clic. Selezionando una versione
+passata, l'anteprima si apre direttamente al posto della nota con una banda
+superiore (confronto a blocchi con la versione attuale, ripristino, copia del
+testo e chiusura con `Esc`); dopo un ripristino un avviso offre «Annulla» per
+tornare subito alla testa precedente, mentre alla prima biforcazione della
+sessione un avviso spiega che la versione successiva resta nel proprio ramo.
 
 I file dello store e le loro regole di scrittura sono in
 [versioning-store.md](../reference/versioning-store.md).

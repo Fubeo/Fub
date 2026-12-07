@@ -154,7 +154,7 @@ export async function openTavolozza(page) {
 /// portata in cima.
 export async function openDrawingKeys(page) {
   await page.click("#open-settings");
-  await page.click('#settings-tabs button[data-tab="shortcuts"]');
+  await page.click('#settings-tabs button[data-settings-page="scorciatoie"]');
   await page.waitForSelector("#settings-body details.drawing-keys > summary");
   await page.click("#settings-body details.drawing-keys > summary");
   await page.waitForSelector('#settings-body .setting-row[data-setting-key="draw.keys:draw.path.reverse"]');

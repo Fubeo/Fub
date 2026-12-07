@@ -34820,6 +34820,21 @@ footer.pane-status .status-focus-exit:hover {
   line-height: var(--leading-normal);
 }
 
+/* In linguetta a tutto foglio (`piano/cornice-impostazioni`, T14): niente
+ * finestra modale, niente bordi né ombra. */
+.settings-panel[data-surface="tab"] {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--sheet);
+}
+
 .settings-scrim {
   background: var(--scrim);
 }
@@ -34865,6 +34880,77 @@ footer.pane-status .status-focus-exit:hover {
   transform: scale(0.96);
 }
 
+/* --- gruppi e pagine della colonna (T6) ----------------------------------- */
+
+.settings-tab-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-4);
+}
+
+.settings-tab-group:last-child {
+  margin-bottom: 0;
+}
+
+.settings-tab-group-title {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.settings-tab-count {
+  margin-inline-start: auto;
+  min-width: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- testata della pagina (T6) -------------------------------------------- */
+
+.settings-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-page-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.settings-page-lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.settings-from {
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+}
+
+.setting-row[data-flash="true"] {
+  background: var(--accent-soft);
+  border-radius: var(--radius-control);
+}
+
 .settings-layout {
   grid-area: 1 / 1 / -1 / -1;
   min-height: 0;
@@ -34889,10 +34975,23 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .settings-tabs {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   gap: var(--space-1);
+}
+
+.settings-tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: 0 0;
 }
 
 /* Il posto dove si è, nell'indice, è un foglietto sollevato come la nota
@@ -34901,6 +35000,8 @@ footer.pane-status .status-focus-exit:hover {
  * barra. Lo stato si legge da `aria-selected`, che è ciò che il lettore di
  * schermo annuncia. */
 .settings-tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -35248,6 +35349,249 @@ footer.pane-status .status-focus-exit:hover {
   padding-left: var(--space-6);
   padding-right: var(--space-6);
 }
+
+
+/* --- note, stato e vuoto ---------------------------------------------------- */
+
+.settings-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 72ch;
+  font-size: var(--text-sm);
+}
+
+.settings-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-7);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-11) var(--space-8);
+  color: var(--muted);
+  text-align: center;
+}
+
+.settings-empty-text {
+  font-size: var(--text-md);
+}
+
+/* I tasti che un vault propone: una scelta da fare, non un allarme. Per
+ * questo il fondo è quello dell'accento e non quello dell'avviso; dentro, le
+ * righe proposte e le due risposte, senza altre cornici. */
+.settings-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius-control);
+  background: var(--accent-wash);
+}
+
+.settings-banner .setting-row {
+  align-items: center;
+  padding: var(--space-3) 0;
+}
+
+.settings-banner .setting-text {
+  padding-top: 0;
+}
+
+.settings-banner kbd {
+  padding: 1px var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.settings-banner .settings-actions {
+  margin-top: var(--space-4);
+}
+
+/* --- finestra stretta -------------------------------------------------------
+ *
+ * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
+ * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
+ * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
+ * il testo della sua riga. */
+@media (max-width: 900px) {
+  .settings-layout {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+
+  .settings-toolbar {
+    padding-left: var(--space-8);
+  }
+
+  .settings-scroll {
+    padding: var(--space-7) var(--space-8) var(--space-9);
+  }
+
+  .setting-row {
+    column-gap: var(--space-6);
+  }
+
+  .setting-slider {
+    width: 132px;
+  }
+}
+
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-nav {
+    padding: 52px var(--space-5) var(--space-4);
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-tabs {
+    flex-direction: row;
+  }
+
+  .settings-tab {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .settings-toc {
+    display: none;
+  }
+
+  .settings-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .settings-toolbar[hidden] + .settings-scroll {
+    margin-top: 0;
+  }
+
+  .settings-scroll {
+    padding: var(--space-6) var(--space-6) var(--space-9);
+  }
+
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-text {
+    padding-top: 0;
+  }
+
+  .setting-control {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .setting-segmented {
+    justify-content: flex-start;
+  }
+
+  .setting-list,
+  .setting-chips,
+  .setting-list-add,
+  .setting-features,
+  .setting-features-group {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .setting-field-error {
+    text-align: left;
+  }
+}
+
+
+/* Chi ha chiesto meno movimento: niente freccia che ruota, niente pressione. */
+@media (prefers-reduced-motion: reduce) {
+  .settings-details > summary::before {
+    transition: none;
+  }
+
+  .settings-close:active,
+  .settings-btn:active,
+  .settings-star:active {
+    transform: none;
+  }
+}
+
+/* Colori forzati: fondi e ombre spariscono. Scheda, sezione e filtro correnti
+ * prendono un bordo vero; il cursore perde il riempimento (era un'ombra) e
+ * tiene binario e pollice nei colori del sistema; il velo si confonde col
+ * fondo, quindi la finestra si stacca con un bordo. Il passo e il campione
+ * scelti prendono un anello. */
+@media (forced-colors: active) {
+  .settings-panel {
+    border-color: CanvasText;
+  }
+
+  .settings-tab[aria-selected="true"],
+  .settings-toc-link[aria-current="true"],
+  .settings-filter[aria-pressed="true"],
+  .setting-row .setting-segmented > button[aria-checked="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+
+  .settings-btn,
+  .setting-segmented {
+    border: 1px solid ButtonText;
+  }
+
+  .setting-slider::-webkit-slider-runnable-track {
+    background: CanvasText;
+  }
+
+  .setting-slider::-webkit-slider-thumb {
+    box-sizing: border-box;
+    border: 2px solid CanvasText;
+    border-radius: var(--radius-pill);
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .setting-row[data-modified="true"] > .setting-text > label::before,
+  .setting-row[data-modified="true"] > .setting-text > .setting-label::before,
+  .settings-toc-badge::before,
+  .settings-toc-link[aria-current="true"]::before {
+    background: Highlight;
+  }
+
+  .settings-card > .setting-row[data-issue] {
+    outline: 1px solid CanvasText;
+  }
+
+  .prefs-space-step[aria-checked="true"],
+  .prefs-swatch[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .prefs-space-step[aria-checked="true"] .prefs-space-stop {
+    border-color: Highlight;
+    background: Highlight;
+  }
+}
+
+/* ── skin/settings-campi.css ────────────────────────────────────────────── */
+
+/* I campi e i controlli delle preferenze (`piano/cornice-impostazioni`, T2). */
 
 /* --- la riga ----------------------------------------------------------------
  *
@@ -35662,232 +36006,6 @@ footer.pane-status .status-focus-exit:hover {
   font-family: var(--font-mono);
 }
 
-/* --- lo spazio dell'interfaccia ----------------------------------------------
- *
- * Cinque passi in fila, ognuno una finestra in piccolo: la cornice è nel tono
- * della scocca, il foglio nel suo, le righe di testo nell'inchiostro tenue. Il
- * passo scelto ha il contorno e la velatura della matita blu, e sotto la
- * figura il punto pieno: si riconosce anche senza colore. */
-/* Le voci dei caratteri: come i passi dello spazio, un contorno che si
- * accende sulla scelta. Il carattere lo mette la voce stessa. */
-.prefs-font {
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-}
-
-.prefs-font:hover {
-  background: var(--overlay-hover);
-}
-
-.prefs-font:active {
-  background: var(--overlay-active);
-}
-
-.prefs-font[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-
-.prefs-font:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.prefs-space-step {
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-}
-
-.prefs-space-step:hover {
-  background: var(--overlay-hover);
-}
-
-.prefs-space-step:active {
-  background: var(--overlay-active);
-}
-
-.prefs-space-step[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-
-.prefs-space-step:disabled {
-  background: transparent;
-  opacity: 0.4;
-}
-
-.prefs-space-figure {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: var(--border-strong);
-}
-
-.prefs-space-bar,
-.prefs-space-side,
-.prefs-space-foot {
-  background: var(--bg-chrome);
-}
-
-.prefs-space-sheet {
-  background-color: var(--sheet);
-  color: var(--muted);
-}
-
-.prefs-space-stop {
-  border: 2px solid var(--outline);
-  border-radius: var(--radius-pill);
-  background: transparent;
-}
-
-.prefs-space-step[aria-checked="true"] .prefs-space-stop {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.prefs-space-end {
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
-/* --- l'accento ----------------------------------------------------------------
- *
- * I campioni sono dischi pieni; il colore lo scrive la shell, calcolato dalla
- * ricetta. Quello scelto ha un anello d'inchiostro staccato dal disco e il
- * segno dentro: l'anello e il segno, non la tinta, dicono la scelta. */
-.prefs-swatch {
-  border: none;
-  border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 1px var(--overlay-active);
-}
-
-.prefs-swatch:hover {
-  box-shadow:
-    0 0 0 2px var(--bg-elev),
-    0 0 0 3px var(--border-strong);
-}
-
-.prefs-swatch[aria-checked="true"] {
-  box-shadow:
-    0 0 0 2px var(--bg-elev),
-    0 0 0 4px var(--text);
-}
-
-.prefs-swatch:disabled {
-  opacity: 0.4;
-}
-
-.prefs-swatch--custom .prefs-swatch-mark {
-  border-radius: var(--radius-pill);
-  background: var(--bg-elev);
-  color: var(--text);
-}
-
-.prefs-hue {
-  border: none;
-  border-radius: var(--radius-pill);
-}
-
-.prefs-hue::-webkit-slider-thumb {
-  border: 2px solid var(--bg-elev);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-1);
-}
-
-.prefs-hue::-moz-range-thumb {
-  border: 2px solid var(--bg-elev);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-1);
-}
-
-.prefs-hue:disabled {
-  opacity: 0.4;
-}
-
-.prefs-hue-value {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-/* --- le voci del tema ---------------------------------------------------------
- *
- * Le righe che il tema montato dichiara stanno in una scheda sul secondo tono,
- * come ogni cosa che non è della shell. */
-.prefs-theme-entries {
-  padding: 0 var(--space-6);
-  border-radius: var(--radius-control);
-  background: var(--sheet-2);
-}
-
-/* Senza un fratello anonimo a sinistra di `+` o `~`: il perché è in `theme/fratelli.test.ts`. */
-.prefs-theme-entries > :nth-child(n + 2 of :where(:not([hidden]))) {
-  border-top: 1px solid var(--border);
-}
-
-/* --- l'anteprima dell'aspetto ------------------------------------------------
- *
- * Una finestra in piccolo coi token veri: la scrivania, un cassetto con una
- * riga scelta e un bottone, un foglio col carattere e il corpo di lettura. */
-.prefs-preview {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-}
-
-.prefs-preview-side {
-  border-right: 1px solid var(--border);
-  background: var(--bg-panel);
-  font-size: var(--text-sm);
-}
-
-.prefs-preview-row {
-  border-radius: var(--radius-chip);
-  color: var(--muted);
-}
-
-.prefs-preview-row--selected {
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
-}
-
-.prefs-preview-action {
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-.prefs-preview-sheet {
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background: var(--sheet);
-  box-shadow: var(--shadow-2);
-  color: var(--doc-fg);
-  font-family: var(--font-reading);
-  font-size: var(--text-reading);
-  line-height: var(--leading-relaxed);
-}
-
-.prefs-preview-title {
-  margin-bottom: var(--space-2);
-  color: var(--doc-heading);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-}
-
-.prefs-preview-link {
-  color: var(--doc-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 
 /* --- esiti: in salvataggio, rifiutata, in conflitto ------------------------- */
 
@@ -36043,6 +36161,155 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--accent);
 }
 
+
+/* --- controlli della mappa: cards, pick, step, dipendenze (T7) ------------ */
+
+.setting-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.setting-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.setting-card:hover {
+  background: var(--bg-hover);
+}
+
+.setting-card[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.setting-card-art {
+  display: block;
+  height: 44px;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--bg-chrome);
+  border: 1px solid var(--border);
+}
+
+.setting-card-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.setting-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 160px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.setting-pick:hover {
+  background: var(--bg-hover);
+}
+
+.setting-pick-arrow {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.setting-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.setting-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.setting-step-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.setting-step-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.setting-step-input {
+  width: 56px;
+  padding: 2px var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-step-unit {
+  padding-inline-end: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.setting-row[data-dep-off="true"] {
+  opacity: 0.55;
+}
+
+.setting-dep-note {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.settings-section--togs .settings-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-5);
+}
+
+.settings-section--bare .setting-text {
+  display: none;
+}
+
+@container settings (max-width: 640px) {
+  .settings-section--togs .settings-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── skin/settings-pagine.css ───────────────────────────────────────────── */
+
+/* Le pagine delle preferenze: Componenti, Informazioni, profili (`piano/cornice-impostazioni`, T2). */
+
 /* --- componenti, profili, permessi ------------------------------------------ */
 
 /* In testa a una scheda il nome del componente, un gradino più forte. */
@@ -36150,171 +36417,6 @@ footer.pane-status .status-focus-exit:hover {
   font-size: var(--text-sm);
 }
 
-/* --- note, stato e vuoto ---------------------------------------------------- */
-
-.settings-note {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-width: 72ch;
-  font-size: var(--text-sm);
-}
-
-.settings-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-7);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-11) var(--space-8);
-  color: var(--muted);
-  text-align: center;
-}
-
-.settings-empty-text {
-  font-size: var(--text-md);
-}
-
-/* I tasti che un vault propone: una scelta da fare, non un allarme. Per
- * questo il fondo è quello dell'accento e non quello dell'avviso; dentro, le
- * righe proposte e le due risposte, senza altre cornici. */
-.settings-banner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-7);
-  border-radius: var(--radius-control);
-  background: var(--accent-wash);
-}
-
-.settings-banner .setting-row {
-  align-items: center;
-  padding: var(--space-3) 0;
-}
-
-.settings-banner .setting-text {
-  padding-top: 0;
-}
-
-.settings-banner kbd {
-  padding: 1px var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-xs);
-  background: var(--bg-elev);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.settings-banner .settings-actions {
-  margin-top: var(--space-4);
-}
-
-/* --- finestra stretta -------------------------------------------------------
- *
- * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
- * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
- * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
- * il testo della sua riga. */
-@media (max-width: 900px) {
-  .settings-layout {
-    grid-template-columns: 196px minmax(0, 1fr);
-  }
-
-  .settings-toolbar {
-    padding-left: var(--space-8);
-  }
-
-  .settings-scroll {
-    padding: var(--space-7) var(--space-8) var(--space-9);
-  }
-
-  .setting-row {
-    column-gap: var(--space-6);
-  }
-
-  .setting-slider {
-    width: 132px;
-  }
-}
-
-@media (max-width: 760px) {
-  .settings-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .settings-nav {
-    padding: 52px var(--space-5) var(--space-4);
-    overflow-x: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .settings-tabs {
-    flex-direction: row;
-  }
-
-  .settings-tab {
-    width: auto;
-    white-space: nowrap;
-  }
-
-  .settings-toc {
-    display: none;
-  }
-
-  .settings-toolbar {
-    flex-wrap: wrap;
-    height: auto;
-    padding: var(--space-4) var(--space-6);
-  }
-
-  .settings-toolbar[hidden] + .settings-scroll {
-    margin-top: 0;
-  }
-
-  .settings-scroll {
-    padding: var(--space-6) var(--space-6) var(--space-9);
-  }
-
-  .setting-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .setting-text {
-    padding-top: 0;
-  }
-
-  .setting-control {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .setting-segmented {
-    justify-content: flex-start;
-  }
-
-  .setting-list,
-  .setting-chips,
-  .setting-list-add,
-  .setting-features,
-  .setting-features-group {
-    align-items: flex-start;
-    justify-content: flex-start;
-  }
-
-  .setting-field-error {
-    text-align: left;
-  }
-}
 
 /* Informazioni: Marcuzzo intero (`marcuzzo.svg`, D26) a 48 px, accanto alla
  * versione; i suoi colori sono quelli del marchio (skin/frame.css). La riga
@@ -36331,76 +36433,6 @@ footer.pane-status .status-focus-exit:hover {
   height: 48px;
 }
 
-/* Chi ha chiesto meno movimento: niente freccia che ruota, niente pressione. */
-@media (prefers-reduced-motion: reduce) {
-  .settings-details > summary::before {
-    transition: none;
-  }
-
-  .settings-close:active,
-  .settings-btn:active,
-  .settings-star:active {
-    transform: none;
-  }
-}
-
-/* Colori forzati: fondi e ombre spariscono. Scheda, sezione e filtro correnti
- * prendono un bordo vero; il cursore perde il riempimento (era un'ombra) e
- * tiene binario e pollice nei colori del sistema; il velo si confonde col
- * fondo, quindi la finestra si stacca con un bordo. Il passo e il campione
- * scelti prendono un anello. */
-@media (forced-colors: active) {
-  .settings-panel {
-    border-color: CanvasText;
-  }
-
-  .settings-tab[aria-selected="true"],
-  .settings-toc-link[aria-current="true"],
-  .settings-filter[aria-pressed="true"],
-  .setting-row .setting-segmented > button[aria-checked="true"] {
-    outline: 2px solid CanvasText;
-    outline-offset: -2px;
-  }
-
-  .settings-btn,
-  .setting-segmented {
-    border: 1px solid ButtonText;
-  }
-
-  .setting-slider::-webkit-slider-runnable-track {
-    background: CanvasText;
-  }
-
-  .setting-slider::-webkit-slider-thumb {
-    box-sizing: border-box;
-    border: 2px solid CanvasText;
-    border-radius: var(--radius-pill);
-    background: Highlight;
-    box-shadow: none;
-  }
-
-  .setting-row[data-modified="true"] > .setting-text > label::before,
-  .setting-row[data-modified="true"] > .setting-text > .setting-label::before,
-  .settings-toc-badge::before,
-  .settings-toc-link[aria-current="true"]::before {
-    background: Highlight;
-  }
-
-  .settings-card > .setting-row[data-issue] {
-    outline: 1px solid CanvasText;
-  }
-
-  .prefs-space-step[aria-checked="true"],
-  .prefs-swatch[aria-checked="true"] {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-
-  .prefs-space-step[aria-checked="true"] .prefs-space-stop {
-    border-color: Highlight;
-    background: Highlight;
-  }
-}
 
 /* --- la pagina «Componenti» -------------------------------------------------
  *
@@ -36881,6 +36913,380 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--accent-contrast);
 }
 
+
+/* --- Componenti e Informazioni (T8) --------------------------------------- */
+
+.about-brand {
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.components-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* --- Scorciatoie: tasti fissi e pillole kbd (T10) ------------------------- */
+
+.settings-key-fixed {
+  opacity: 0.85;
+}
+
+.settings-key-caps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.settings-key-cap {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-chrome);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+/* ── skin/settings-anteprima.css ────────────────────────────────────────── */
+
+/* L'anteprima dell'aspetto nelle preferenze (`piano/cornice-impostazioni`, T2). */
+
+/* --- lo spazio dell'interfaccia ----------------------------------------------
+ *
+ * Cinque passi in fila, ognuno una finestra in piccolo: la cornice è nel tono
+ * della scocca, il foglio nel suo, le righe di testo nell'inchiostro tenue. Il
+ * passo scelto ha il contorno e la velatura della matita blu, e sotto la
+ * figura il punto pieno: si riconosce anche senza colore. */
+/* Le voci dei caratteri: come i passi dello spazio, un contorno che si
+ * accende sulla scelta. Il carattere lo mette la voce stessa. */
+.prefs-font {
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+}
+
+.prefs-font:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-font:active {
+  background: var(--overlay-active);
+}
+
+.prefs-font[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-font:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.prefs-space-step {
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+
+.prefs-space-step:hover {
+  background: var(--overlay-hover);
+}
+
+.prefs-space-step:active {
+  background: var(--overlay-active);
+}
+
+.prefs-space-step[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.prefs-space-step:disabled {
+  background: transparent;
+  opacity: 0.4;
+}
+
+.prefs-space-figure {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--border-strong);
+}
+
+.prefs-space-bar,
+.prefs-space-side,
+.prefs-space-foot {
+  background: var(--bg-chrome);
+}
+
+.prefs-space-sheet {
+  background-color: var(--sheet);
+  color: var(--muted);
+}
+
+.prefs-space-stop {
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+.prefs-space-step[aria-checked="true"] .prefs-space-stop {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.prefs-space-end {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* --- l'accento ----------------------------------------------------------------
+ *
+ * I campioni sono dischi pieni; il colore lo scrive la shell, calcolato dalla
+ * ricetta. Quello scelto ha un anello d'inchiostro staccato dal disco e il
+ * segno dentro: l'anello e il segno, non la tinta, dicono la scelta. */
+.prefs-swatch {
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--overlay-active);
+}
+
+.prefs-swatch:hover {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 3px var(--border-strong);
+}
+
+.prefs-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--bg-elev),
+    0 0 0 4px var(--text);
+}
+
+.prefs-swatch:disabled {
+  opacity: 0.4;
+}
+
+.prefs-swatch--custom .prefs-swatch-mark {
+  border-radius: var(--radius-pill);
+  background: var(--bg-elev);
+  color: var(--text);
+}
+
+.prefs-hue {
+  border: none;
+  border-radius: var(--radius-pill);
+}
+
+.prefs-hue::-webkit-slider-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue::-moz-range-thumb {
+  border: 2px solid var(--bg-elev);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-1);
+}
+
+.prefs-hue:disabled {
+  opacity: 0.4;
+}
+
+.prefs-hue-value {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- le voci del tema ---------------------------------------------------------
+ *
+ * Le righe che il tema montato dichiara stanno in una scheda sul secondo tono,
+ * come ogni cosa che non è della shell. */
+.prefs-theme-entries {
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-control);
+  background: var(--sheet-2);
+}
+
+/* Senza un fratello anonimo a sinistra di `+` o `~`: il perché è in `theme/fratelli.test.ts`. */
+.prefs-theme-entries > :nth-child(n + 2 of :where(:not([hidden]))) {
+  border-top: 1px solid var(--border);
+}
+
+/* --- l'anteprima dell'aspetto ------------------------------------------------
+ *
+ * Una finestra in piccolo coi token veri: la scrivania, un cassetto con una
+ * riga scelta e un bottone, un foglio col carattere e il corpo di lettura. */
+.prefs-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.prefs-preview-side {
+  border-right: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--text-sm);
+}
+
+.prefs-preview-row {
+  border-radius: var(--radius-chip);
+  color: var(--muted);
+}
+
+.prefs-preview-row--selected {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-action {
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.prefs-preview-sheet {
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-reading);
+  line-height: var(--leading-relaxed);
+}
+
+.prefs-preview-title {
+  margin-bottom: var(--space-2);
+  color: var(--doc-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.prefs-preview-link {
+  color: var(--doc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+/* --- Anteprima dal vivo e scene (T9/T12) ---------------------------------- */
+
+.pv-panel {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-chrome);
+}
+
+.pv-stage {
+  transition: opacity 200ms var(--ease);
+}
+
+.pw-win {
+  display: grid;
+  grid-template-columns: 20px 64px minmax(0, 1fr);
+  gap: var(--space-2);
+  height: 112px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.pw-rail,
+.pw-side,
+.pw-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--bg-chrome);
+}
+
+.pw-sheet {
+  background: var(--bg-elev);
+}
+
+.pw-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.pw-dot--on {
+  background: var(--accent);
+}
+
+.pw-row,
+.pw-line {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.pw-row--on {
+  background: var(--accent-soft);
+}
+
+.pw-line--h {
+  width: 55%;
+  height: 8px;
+  background: var(--muted);
+}
+
+.pw-head,
+.pw-tray {
+  height: 10px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.pw-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 0;
+}
+
+.pv-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.pv-stage [data-pv-hl="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── skin/settings-temi.css ─────────────────────────────────────────────── */
+
+/* I temi e la diagnosi nelle preferenze (`piano/cornice-impostazioni`, T2). */
+
 /* ── La diagnosi di un tema rifiutato ──────────────────────────────────────
    Una riga per motivo, in quattro colonne che si leggono come una tabella:
    il file, riga:colonna, il codice, il perché. Il filo rosso a sinistra dice
@@ -36949,6 +37355,27 @@ footer.pane-status .status-focus-exit:hover {
   .tema-diagnosi-perche {
     grid-column: 1 / -1;
   }
+}
+
+
+/* --- Striscia del tema attivo sulle pagine Colore, Testo, Spazio (T11) ---- */
+
+.prefs-theme-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-chrome);
+  font-size: var(--text-xs);
+}
+
+.prefs-theme-strip-name {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
 }
 
 /* ── skin/settings-gruppi.css ───────────────────────────────────────────── */
@@ -37448,6 +37875,379 @@ footer.pane-status .status-focus-exit:hover {
 .onboarding-profile > .onboarding-profile-note {
   margin-top: 0;
   font-size: var(--text-sm);
+}
+
+/* ── skin/history.css ───────────────────────────────────────────────────── */
+
+/* La cronologia ad albero e l'anteprima della versione nella pagina
+ * (`piano/cronologia-albero`, T6, portato da `PLAN-ui/history.css` e `embed.css`). */
+
+.pane.is-version-preview .format-bar {
+  visibility: hidden;
+}
+
+.version-preview {
+  position: absolute;
+  inset: var(--version-preview-top, 0px) 0 0 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--sheet);
+  border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+  overflow: hidden;
+}
+
+.preview-banner {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  height: 34px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px 0 12px;
+  border-radius: 10px;
+  background: var(--accent-wash);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.preview-banner > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.preview-banner b {
+  font-weight: 600;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-banner small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-banner .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview-banner-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--text);
+  flex: none;
+  cursor: pointer;
+  transition:
+    background var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
+}
+
+.preview-banner-btn:hover {
+  background: var(--overlay-hover);
+}
+
+.preview-banner-btn:active {
+  transform: scale(0.97);
+}
+
+.preview-banner-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.preview-banner-btn[aria-pressed="true"] {
+  background: var(--overlay-active);
+}
+
+.preview-banner-btn.is-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.preview-banner-btn.is-primary:hover {
+  background: var(--accent-soft);
+}
+
+.preview-banner-btn.is-icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.preview-banner-btn.is-icon:hover {
+  color: var(--text);
+}
+
+.version-preview-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 60px max(96px, calc((100% - var(--content-width) - 200px) / 2 + 96px)) 120px
+    max(104px, calc((100% - var(--content-width) - 200px) / 2 + 104px));
+  color: var(--doc-fg);
+  user-select: text;
+}
+
+.version-preview-page > pre {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-control);
+  background: var(--sheet-2);
+  color: var(--doc-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.version-preview-page .dif-add,
+.version-preview-page .dif-chg,
+.version-preview-page .dif-del {
+  margin-left: -12px;
+  padding-left: 12px;
+  border-radius: 4px 6px 6px 4px;
+}
+
+.version-preview-page .dif-add {
+  background: var(--ins-wash);
+  box-shadow: inset 3px 0 0 var(--ins);
+}
+
+.version-preview-page .dif-chg {
+  background: var(--chg-wash);
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.version-preview-page .dif-del {
+  background: var(--del-wash);
+  box-shadow: inset 3px 0 0 var(--del);
+}
+
+.version-preview-page .dif-del > .dif-gone {
+  text-decoration: line-through;
+  text-decoration-color: var(--del);
+  opacity: 0.75;
+}
+
+.version-preview-cannot-show {
+  margin: 24px auto;
+  max-width: 420px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --- la cronologia ad albero ---------------------------------------------- */
+
+.history-tree {
+  display: flex;
+  flex-direction: column;
+}
+
+.history-row {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 2px;
+  margin-left: 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  outline-offset: -2px;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease);
+}
+
+.box .history-row {
+  margin-left: 2px;
+}
+
+.history-row:hover,
+.history-row[data-view] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.history-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.history-row[data-head] {
+  background: var(--sel);
+  color: var(--text);
+}
+
+.history-row svg.history-rails {
+  flex: none;
+  height: 28px;
+  overflow: visible;
+}
+
+.history-rails path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.history-rails path.live {
+  stroke: var(--muted);
+}
+
+.history-rails circle {
+  fill: var(--bg);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.history-rails circle.live {
+  fill: var(--muted);
+  stroke: var(--muted);
+}
+
+.history-rails circle.head {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.history-rails circle.halo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+.history-rails circle.kept {
+  stroke: var(--amber);
+  fill: var(--amber);
+}
+
+.history-row time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  flex: none;
+}
+
+.history-row .day {
+  font-size: 12px;
+  flex: none;
+}
+
+.history-row .lbl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.history-row .lbl b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.history-row .history-delta {
+  flex: none;
+  font: 500 11px / 1 var(--font-mono);
+  display: inline-flex;
+  gap: 5px;
+}
+
+.history-row .history-delta .p {
+  color: var(--ins);
+}
+
+.history-row .history-delta .m {
+  color: var(--del);
+}
+
+.history-row .history-actions {
+  display: none;
+  gap: 0;
+  margin-right: -2px;
+}
+
+.history-row:hover .history-actions,
+.history-row:focus-within .history-actions {
+  display: inline-flex;
+}
+
+.history-row:hover .history-delta,
+.history-row:focus-within .history-delta {
+  display: none;
+}
+
+.history-row .history-actions .titlebar-btn {
+  --chrome-btn: 24px;
+}
+
+.history-row.is-folded {
+  cursor: pointer;
+  font-size: 12px;
+}
+
+@container pane (max-width: 940px) {
+  .version-preview-page {
+    padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
+    padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
+  }
+}
+
+@container pane (max-width: 620px) {
+  .version-preview-page {
+    padding-right: 24px;
+    padding-left: 40px;
+  }
+}
+
+@container pane (max-width: 560px) {
+  .preview-banner small,
+  .preview-banner .preview-banner-btn:not(.is-icon) span {
+    display: none;
+  }
+  .preview-banner .preview-banner-btn:not(.is-icon) {
+    padding: 0 7px;
+  }
+}
+
+:root[data-motion="reduced"] .preview-banner-btn,
+:root[data-motion="reduced"] .history-row {
+  transition: none;
 }
 
 /* ── skin/fogli-stretti.css ─────────────────────────────────────────────── */
@@ -38275,7 +39075,7 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0 4px 6px;
 }
 
-.box-b.declared-view[data-view-id="outline"] {
+.box-b[data-view-id="outline"] {
   padding-left: 16px;
 }
 
@@ -38632,6 +39432,103 @@ footer.pane-status .status-focus-exit:hover {
 .sw-read {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+
+/* ── skin/jump.css ──────────────────────────────────────────────────────── */
+
+/* ——— Salta a ciò che vedi (`piano/cornice-impostazioni`, T5) ——— */
+.jump-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+}
+
+.jump-mark {
+  position: absolute;
+  height: 16px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-bg, var(--text));
+  color: var(--ink-fg, var(--bg));
+  font: 650 10.5px / 1 var(--font-ui);
+  letter-spacing: 0.03em;
+  box-shadow: 0 0 0 1.5px var(--bg), 0 3px 8px -3px rgb(0 0 0 / 40%);
+  opacity: 0;
+  transform: translateY(2px) scale(0.92);
+  transition: opacity 110ms var(--ease), transform 140ms var(--ease);
+}
+
+.jump-layer[data-on] .jump-mark {
+  opacity: 1;
+  transform: none;
+}
+
+.jump-mark i {
+  font-style: normal;
+}
+
+.jump-mark i[data-done] {
+  color: var(--ink-accent, var(--accent));
+}
+
+.jump-layer[data-on] .jump-mark[data-off] {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.jump-layer[data-no] {
+  animation: jump-no 180ms var(--ease);
+}
+
+@keyframes jump-no {
+  30% {
+    transform: translateX(-2px);
+  }
+  70% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes jump-dim {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+:root[data-motion="reduced"] .jump-mark,
+:root[data-motion="reduced"] .jump-layer[data-on] .jump-mark[data-off] {
+  transition: none;
+  transform: none;
+}
+
+:root[data-motion="reduced"] .jump-layer[data-no] {
+  animation: jump-dim 180ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jump-mark,
+  .jump-layer[data-on] .jump-mark[data-off] {
+    transition: none;
+    transform: none;
+  }
+  .jump-layer[data-no] {
+    animation: jump-dim 180ms linear;
+  }
+}
+
+@media (forced-colors: active) {
+  .jump-mark {
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+  .jump-mark i[data-done] {
+    color: HighlightText;
+    text-decoration: underline;
+  }
 }
 
 /* ── skin/motion.css ────────────────────────────────────────────────────── */

@@ -33,12 +33,31 @@ indice scritto prima, e alla prima apertura il versioning copia nel `meta.json`
 di ogni cartella le impronte che l'indice ricorda — quelle della scrittura —
 poi riscrive l'indice con `registered: true`. Si fa una volta sola e solo da un
 indice che c'è: un indice ricostruito dai byte non registra le impronte che ha
-appena ricalcolato. Il primo salvataggio le registra comunque. Ogni nuova versione
-pota le altre per fasce: sotto le 24 ore tutte, o una per `versioning.interval`
-minuti; una per ora fino a 7 giorni, una per giorno fino a `versioning.retention`
-giorni (90 di serie, 0 nessun limite). Oltre resta solo la più recente. Le due
-impostazioni non sono `program_writable`: abbassarle cancella versioni. Ogni `VersionRef`
-nell'indice registra la dimensione in byte e l'impronta FNV-1a del contenuto.
+appena ricalcolato. Il primo salvataggio le registra comunque. Ogni nuova versione pota le altre per fasce: sotto le 24 ore tutte, o una per
+`versioning.interval` minuti; una per ora fino a 7 giorni, una per giorno fino
+a `versioning.retention` giorni (90 di serie, 0 nessun limite). La testa
+corrente e i testi conservati (`version.keep`) non si potano mai e non occupano
+posto nelle fasce; le punte dei rami (versioni senza figli, testa esclusa) non
+si diradano nelle fasce ma rispettano l'orizzonte `versioning.retention`. I
+figli di una versione potata risalgono all'antenato più vicino rimasto (o
+diventano radici) e ricalcolano il proprio `delta` dai blob prima di scrivere
+il piano. Il bilancio parole `delta` (`{ add, del }`) si calcola alla nascita
+su testi UTF-8 fino a 4 MiB (`DELTA_MAX_BYTES`); oltre, o per file binari o
+genitori illeggibili, resta assente. Le due impostazioni non sono
+`program_writable`: abbassarle cancella versioni. Ogni `VersionRef` nell'indice e nel `meta.json` registra la dimensione in byte,
+l'impronta FNV-1a del contenuto e, dallo schema 2, i campi facoltativi `parent`
+(istante `ts` della versione da cui nasce, assente sulla radice) e `delta`
+(`{ add, del }`: parole aggiunte e tolte rispetto al genitore, assente per
+radici senza confronto, binari o versioni di schema 1). Ogni `meta.json` porta
+inoltre `schema: 2` e `head` (l'istante della versione corrente, replicato
+nell'indice). I `meta.json` scritti con schema 1 si leggono senza scrivere su
+disco normalizzando i genitori in catena lineare e la testa sull'ultima
+fotografia; la prima scrittura del documento li riscrive con schema 2. Quando
+uno snapshot coincide con una versione esistente (verifica byte-per-byte del
+blob, testi conservati compresi), la testa si sposta lì senza creare duplicati;
+una nuova modifica si innesta sulla testa corrente, formando un ramo se la
+testa non era l'ultima versione cronologica. `version.keep` aggancia il testo
+conservato alla testa senza spostarla.
 Gli snapshot conservano i byte originali, anche per allegati binari, senza
 convertire BOM o terminatori di riga. Nessuno snapshot supera 64 MiB
 (`MAX_VERSION_BYTES`): la dimensione di un file si legge dall'anagrafe prima di
@@ -127,3 +146,17 @@ in-place preserva l'identità ma un errore può lasciare i byte modificati.
 Quando riesce, il ripristino è una scrittura normale: fotografa prima il
 contenuto sostituito e, se il contenuto cambia, crea una nuova versione; quando
 esiste una versione precedente, il comando dichiara anche il ripristino inverso.
+
+## Nodo Custom `fub:history-tree`
+
+Quando c'è un documento attivo con almeno una versione, il pannello Cronologia
+emette un nodo `UiKind::Custom` con `ns` `fub:history-tree` (`HISTORY_TREE_NS`)
+e la vista dichiarativa classica come `fallback`. Il payload porta `{ doc, head?,
+versions, preview?, undo? }`: ogni riga in `versions` (dalla più recente) ha
+`ts`, `parent?`, `note?`, `add?`, `del?`, `open` (`ActionRef` `preview`) e
+`restore?` (`ActionRef` `restore_now`, assente sulla testa); `preview` è
+presente solo se l'anteprima aperta non è la testa e porta `kind`
+(`"text" | "binary" | "too_large"`), `text?`, `current?`, `words?`, `compare`,
+`added?`, `removed?`, `close`, `toggle?`, `restore`, `copy?`; `undo` porta
+`{ ts, action }` finché il ripristino è annullabile. Una shell che non conosce
+`fub:history-tree` disegna il solo `fallback`. Non è privilegiato.

@@ -282,6 +282,8 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // Sceglie la nota di arrivo e accende la strada più corta nel grafo.
     // **Senza accordo**: si lancia dalla palette o dal grafo locale.
     ("shell.graph.path", None),
+    // Salta a ciò che vedi (`piano/cornice-impostazioni`, T5).
+    ("shell.jump", Some("Alt-j")),
 ];
 
 /// Le chiavi di configurazione che hanno un gesto loro, e che nel form generico

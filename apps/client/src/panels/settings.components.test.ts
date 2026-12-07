@@ -4,6 +4,7 @@ import type { FakeHost } from "../host/fake";
 import type { BundleInfo, InstalledPluginInfo, SettingEntry, SettingValue, ThemeInfo } from "../host/contract";
 import { state } from "../state/store";
 import { permissionKey } from "../ui/permissions";
+import { pageIdForEntry } from "./settings-nav";
 
 const box = vi.hoisted(() => ({
   host: null as FakeHost | null,
@@ -174,7 +175,7 @@ async function openComponents(): Promise<void> {
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-  document.querySelector<HTMLButtonElement>('button[data-tab="components"]')!.click();
+  document.querySelector<HTMLButtonElement>('button[data-settings-page="componenti"]')!.click();
   await vi.waitFor(() => {
     expect(document.querySelector("#settings-body #installed-enabled-41, #settings-body button")).not.toBeNull();
   });
@@ -215,7 +216,7 @@ function theme(id: string, lights: Array<"light" | "dark">): ThemeInfo {
   };
 }
 
-async function openSettings(entries: SettingEntry[], themes: ThemeInfo[] = [], host?: FakeHost): Promise<void> {
+async function openSettings(entries: SettingEntry[], themes: ThemeInfo[] = [], host?: FakeHost, pageId?: string): Promise<void> {
   document.body.innerHTML = `
     <button id="open-settings"></button>
     <section id="settings-panel" hidden>
@@ -229,8 +230,11 @@ async function openSettings(entries: SettingEntry[], themes: ThemeInfo[] = [], h
   box.host = host ?? createFakeHost({ settings: entries });
   mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
   document.querySelector<HTMLButtonElement>("#open-settings")!.click();
+  const targetPage = pageId ?? (themes.length > 0 ? "temi" : entries[0] ? pageIdForEntry(entries[0]) : "temi");
+  await vi.waitFor(() => expect(document.querySelector(`button[data-settings-page="${targetPage}"]`)).not.toBeNull());
+  document.querySelector<HTMLButtonElement>(`button[data-settings-page="${targetPage}"]`)!.click();
   await vi.waitFor(() => {
-    expect(document.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(document.querySelector('[role="radiogroup"], [data-profile-scope]')).not.toBeNull();
   });
 }
 
@@ -541,7 +545,7 @@ describe("settings profile boundary", () => {
     vi.spyOn(host.module.api, "settingsProfiles").mockResolvedValue({ active: "Default", names: ["Default"] });
     vi.spyOn(host.module.api, "exportSettingsProfile").mockResolvedValue(payload);
     const imported = vi.spyOn(host.module.api, "importSettingsProfile").mockResolvedValue(undefined);
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host);
+    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host, "avanzate");
 
     const machine = document.querySelector<HTMLElement>('[data-profile-scope="machine"]')!;
     expect(machine.querySelector("[role=heading]")?.textContent).toBe("Profili delle impostazioni della macchina");
@@ -560,7 +564,7 @@ describe("settings profile boundary", () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     const host = createFakeHost({ settings: entries });
     vi.spyOn(host.module.api, "settingsProfiles").mockResolvedValue({ active: "Default", names: ["Default", "Lavoro"] });
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host);
+    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host, "avanzate");
 
     const machine = document.querySelector<HTMLElement>('[data-profile-scope="machine"]')!;
     expect(machine.textContent).toContain("Attivo: Predefinito");
@@ -577,7 +581,7 @@ describe("settings profile boundary", () => {
     const host = createFakeHost({ settings: entries });
     vi.spyOn(host.module.api, "settingsProfiles").mockResolvedValue({ active: "Default", names: ["Default", "Lavoro"] });
     vi.spyOn(host.module.api, "switchSettingsProfile").mockRejectedValue({ kind: "bad_args", message: "unknown profile `Lavoro`" });
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host);
+    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host, "avanzate");
 
     const machine = document.querySelector<HTMLElement>('[data-profile-scope="machine"]')!;
     [...machine.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Cambia profilo")!.click();
@@ -590,7 +594,7 @@ describe("settings profile boundary", () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     const host = createFakeHost({ settings: entries });
     vi.spyOn(host.module.api, "settingsProfiles").mockRejectedValue({ kind: "internal", message: "il registro dei profili non si legge" });
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host);
+    await openSettings(entries, [theme("fub.serie", ["light", "dark"])], host, "avanzate");
 
     const machine = document.querySelector<HTMLElement>('[data-profile-scope="machine"]')!;
     await vi.waitFor(() => expect(machine.textContent).toContain(
@@ -605,8 +609,7 @@ describe("radiogroup del tema e della luce", () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     await openSettings(entries, [theme("fub.serie", ["light", "dark"])]);
 
-    const groups = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')];
-    const catalog = groups[1]!;
+    const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const radios = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1]);
     expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
@@ -629,7 +632,7 @@ describe("radiogroup del tema e della luce", () => {
     expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
 
     await vi.waitFor(() => {
-      const current = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')][1]!;
+      const current = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
       const currentRadios = [...current.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
       expect(currentRadios.filter((radio) => radio.tabIndex === 0)).toHaveLength(1);
       expect(currentRadios.filter((radio) => radio.getAttribute("aria-checked") === "true")).toHaveLength(1);
@@ -643,7 +646,7 @@ describe("radiogroup del tema e della luce", () => {
       theme("org.fub.paper", ["light", "dark"]),
     ]);
 
-    const catalog = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')][1]!;
+    const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const radios = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     const paperDark = radios.find(
       (radio) =>
@@ -670,7 +673,7 @@ describe("radiogroup del tema e della luce", () => {
     expect(box.themeId).toBe("fub.serie");
     expect(entries[0]!.value).toBe("light");
 
-    const currentCatalog = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')][1]!;
+    const currentCatalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const currentPaperDark = [...currentCatalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
       (radio) =>
         radio.dataset.themeId === "org.fub.paper" && radio.dataset.themeLight === "dark",
@@ -696,7 +699,7 @@ describe("radiogroup del tema e della luce", () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     await openSettings(entries, [theme("fub.serie", ["light", "dark"])]);
 
-    const catalog = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')][1]!;
+    const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const dark = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
       (radio) => radio.dataset.themeLight === "dark",
     )!;
@@ -766,7 +769,10 @@ describe("la riga di un componente da aprire", () => {
     mountSettings({ openVault: async () => {}, reloadProvider: box.reloadProvider });
   }
   const panel = () => document.querySelector<HTMLElement>("#settings-panel")!;
-  const tabOf = (name: string) => document.querySelector<HTMLElement>(`button[data-tab="${name}"]`)!;
+  const tabOf = (name: string) =>
+    document.querySelector<HTMLElement>(
+      `button[data-settings-page="${name === "components" ? "componenti" : name === "settings" ? "temi" : name}"]`,
+    )!;
   const searchSwitch = () => document.querySelector<HTMLInputElement>('[data-focus-key="switch:fub.search"]');
 
   it("a pannello chiuso apre la scheda «Componenti» con la riga a fuoco e segnata", async () => {
@@ -790,8 +796,8 @@ describe("la riga di un componente da aprire", () => {
     box.host = createFakeHost({ settings: entries });
     mountPanel();
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-    await vi.waitFor(() => expect(document.querySelectorAll('[role="radiogroup"]').length).toBeGreaterThan(1));
-    const catalog = [...document.querySelectorAll<HTMLElement>('[role="radiogroup"]')][1]!;
+    await vi.waitFor(() => expect(document.querySelector('[data-theme-catalog]')).not.toBeNull());
+    const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
       .find((radio) => radio.dataset.themeLight === "dark")!
       .click();

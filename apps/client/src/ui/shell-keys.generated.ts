@@ -129,6 +129,7 @@ export const SHELL_KEYS = {
   "shell.zone.prev": "Shift-F6",
   "shell.graph.mode": null,
   "shell.graph.path": null,
+  "shell.jump": "Alt-j",
 } as const satisfies Record<string, string | null>;
 
 /// L'id di un comando della shell: uno di quelli in tabella, e nessun altro.
