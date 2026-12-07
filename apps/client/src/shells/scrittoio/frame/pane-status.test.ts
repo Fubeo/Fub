@@ -17,6 +17,8 @@ const world = vi.hoisted(() => ({
   commands: [] as { id: string; run?: () => void }[],
   modeMenuOpened: 0,
   menusClosed: 0,
+  lang: "it",
+  langListeners: new Set<() => void>(),
 }));
 
 vi.mock("../../../panels/document-head", () => ({
@@ -32,8 +34,21 @@ vi.mock("../../../state/kernel", () => ({
 }));
 
 vi.mock("../../../i18n/strings", () => ({
-  t: (key: string) => key,
-  onLanguage: () => () => {},
+  t: (key: string, args?: Record<string, string | number>) => {
+    if (key === "grafo.count.summary" && args) {
+      return world.lang === "en"
+        ? `${args.notes} notes · ${args.links} links`
+        : `${args.notes} note · ${args.links} collegamenti`;
+    }
+    if (key === "grafo.mode.explore") return world.lang === "en" ? "Explore" : "Esplora";
+    if (key === "grafo.mode.edit") return world.lang === "en" ? "Edit" : "Modifica";
+    return key;
+  },
+  resolvedLanguage: () => world.lang,
+  onLanguage: (fn: () => void) => {
+    world.langListeners.add(fn);
+    return () => world.langListeners.delete(fn);
+  },
 }));
 
 vi.mock("../../../state/layout", () => ({
@@ -62,12 +77,16 @@ vi.mock("../../../state/document-session", () => ({
   },
 }));
 
-vi.mock("../../../state/mode-menu", () => ({
-  modeIcon: () => "pencil",
-  openModeMenu: () => {
-    world.modeMenuOpened++;
-  },
-}));
+vi.mock("../../../state/mode-menu", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../state/mode-menu")>();
+  return {
+    modeIcon: () => "pencil",
+    graphModeSummary: actual.graphModeSummary,
+    openModeMenu: () => {
+      world.modeMenuOpened++;
+    },
+  };
+});
 
 vi.mock("../../../ui/menu", () => ({
   closeContextMenu: () => {
@@ -85,6 +104,7 @@ vi.mock("../../../ui/tooltip", () => ({
   setTooltip: () => {},
 }));
 
+import { registerGraphPane } from "../../../panels/graph-pane";
 import { emit, state } from "../../../state/store";
 import { mountPaneStatus } from "./pane-status";
 
@@ -130,6 +150,8 @@ beforeEach(() => {
   world.commands = [];
   world.modeMenuOpened = 0;
   world.menusClosed = 0;
+  world.lang = "it";
+  world.langListeners.clear();
   life = openLifetime();
 });
 
@@ -217,5 +239,67 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(sheets).toContain("container: stato / inline-size");
     expect(sheets).toContain("@container stato (max-width: 620px)");
     expect(sheets).toContain("@container stato (max-width: 520px)");
+  });
+
+  it("sul riquadro del grafo mostra conto, selettore Esplora/Modifica e cede al documento (T24)", () => {
+    const panesEl = document.getElementById("panes")!;
+    const graphPaneEl = document.createElement("section");
+    graphPaneEl.className = "pane";
+    graphPaneEl.dataset.pane = "p3";
+    const graphHost = document.createElement("div");
+    graphPaneEl.append(graphHost);
+    panesEl.append(graphPaneEl);
+    world.docs.set("p3", null);
+
+    const gp = registerGraphPane(graphHost, {
+      setMode: (mode) => gp.update({ mode }),
+      note: () => null,
+    });
+
+    try {
+      const footer = mountPaneStatus(life)!;
+      const words = footer.querySelector<HTMLElement>(".status-words")!;
+      const modeBtn = footer.querySelector<HTMLButtonElement>(".status-mode")!;
+
+      // Sul documento p1 restano le parole e la modalità della nota.
+      expect(words.textContent).toBe("42 parole");
+      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Scrittura");
+
+      // Il fuoco passa al grafo p3 prima che arrivi il conto (count === null):
+      // .status-words resta nascosto e il selettore mostra Esplora.
+      world.layout.focus = "p3";
+      emit("layout", undefined);
+      expect(words.hidden).toBe(true);
+      expect(words.textContent).toBe("");
+      expect(modeBtn.hidden).toBe(false);
+      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Esplora");
+
+      // Il clic apre il menu modalità.
+      modeBtn.click();
+      expect(world.modeMenuOpened).toBe(1);
+
+      // Arriva il conto e cambia la modalità in Modifica.
+      gp.update({ count: { notes: 34, links: 44 } });
+      expect(words.hidden).toBe(false);
+      expect(words.textContent).toBe("34 note · 44 collegamenti");
+
+      gp.update({ mode: "modifica" });
+      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Modifica");
+
+      // Cambio lingua col grafo a fuoco: aggiorna sia la modalità sia il conto.
+      world.lang = "en";
+      for (const fn of world.langListeners) fn();
+      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Edit");
+      expect(words.textContent).toBe("34 notes · 44 links");
+
+      // Il fuoco torna al documento p1: torna senza scorie alle parole e alle modalità della nota.
+      world.layout.focus = "p1";
+      emit("active-doc", "Progetti/Mostra.md");
+      expect(words.hidden).toBe(false);
+      expect(words.textContent).toBe("42 parole");
+      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Scrittura");
+    } finally {
+      gp.dispose();
+    }
   });
 });
