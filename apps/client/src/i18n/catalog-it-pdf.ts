@@ -50,7 +50,34 @@ export const IT_PDF = {
   "pdf.signed.locked": "Firmato · non si può annotare",
   "pdf.signed.certified_notice": "Questo PDF è certificato: non si può annotare senza invalidare la firma.",
 
-  // Menu contestuale (le chiavi media.open_external, media.pdf.copy_link, media.pdf.outline, media.pdf.annotate si riusano)
+  // Menu contestuale (le chiavi media.open_external, media.pdf.copy_link, media.pdf.annotate si riusano)
   "pdf.menu.show_annotations": "Mostra le annotazioni",
   "pdf.menu.open_in_canvas": "Apri nella lavagna",
+
+  // Riquadri del margine (T15)
+  "pdf.box.outline": "Indice",
+  "pdf.box.notes": "Annotazioni",
+  "pdf.box.info": "Proprietà del documento",
+  "pdf.box.loading": "Apro il documento…",
+  "pdf.box.loading.help": "Quando è pronto, questo riquadro lo segue.",
+  "pdf.box.loading.outline_help": "Se ha un sommario, le sue voci compaiono qui e portano alla pagina.",
+  "pdf.box.failed": "Il documento non si è aperto.",
+  "pdf.box.failed.outline_help": "Riprova dal foglio: qui compare il suo sommario.",
+  "pdf.box.outline.empty": "Questo PDF non ha un sommario.",
+  "pdf.box.notes.empty": "Nessuna annotazione.",
+  "pdf.box.notes.empty_help": "Passa a Modifica e prendi una penna dall'astuccio: ciò che segni compare qui, pagina per pagina.",
+  "pdf.box.info.pages": "Pagine",
+  "pdf.box.info.format": "Formato",
+  "pdf.box.info.annotations": "Annotazioni",
+  "pdf.box.info.file": "File",
+  "pdf.box.info.folder": "Cartella",
+  "pdf.box.info.vault": "Vault",
+  "pdf.ann.pen": "Penna",
+  "pdf.ann.hi": "Evidenziatore",
+  "pdf.ann.rect": "Rettangolo",
+  "pdf.ann.ellipse": "Ellisse",
+  "pdf.ann.line": "Linea",
+  "pdf.ann.arrow": "Freccia",
+  "pdf.ann.cover": "Copertura",
+  "pdf.ann.note": "Foglietto",
 } as const;

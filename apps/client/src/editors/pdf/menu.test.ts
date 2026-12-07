@@ -21,14 +21,12 @@ function idsOf(items: readonly (SurfaceMenuItem | string)[] | undefined): string
 }
 
 describe("editors/pdf/menu", () => {
-  it("costruisce le voci nell'ordine esatto con selezione, sommario e Annota", () => {
+  it("costruisce le voci nell'ordine esatto con selezione e Annota (senza sottomenu Sommario, T15)", () => {
     const copied: string[] = [];
     const toggleAnnotations = vi.fn();
-    const goChapter = vi.fn();
     const source: PdfMenuSource = {
       pageAt: () => 7,
       selection: () => "Testo scelto",
-      outline: () => [{ title: "Capitolo 1", page: 1, depth: 0, go: goChapter }],
       annotationsShown: () => true,
       toggleAnnotations,
     };
@@ -49,7 +47,6 @@ describe("editors/pdf/menu", () => {
       "media.pdf.copy",
       "media.pdf.quote",
       "media.pdf.copy_link",
-      "media.pdf.outline",
       "pdf.menu.show_annotations",
       "media.pdf.annotate",
       "media.copy_embed",
@@ -65,11 +62,10 @@ describe("editors/pdf/menu", () => {
     expect(toggleAnnotations).toHaveBeenCalledTimes(1);
   });
 
-  it("omette Copia/Cita, Sommario e Annota quando non applicabili", () => {
+  it("omette Copia/Cita e Annota quando non applicabili", () => {
     const source: PdfMenuSource = {
       pageAt: () => 2,
       selection: () => null,
-      outline: () => null,
       annotationsShown: () => false,
       toggleAnnotations: () => {},
     };
@@ -87,7 +83,6 @@ describe("editors/pdf/menu", () => {
     const source: PdfMenuSource = {
       pageAt: () => 1,
       selection: () => null,
-      outline: () => null,
       annotationsShown: () => true,
       toggleAnnotations: () => {},
       annotate: () => ({ canEdit: true, hasSidecar: false, enterEditMode, openInCanvas }),
@@ -107,7 +102,6 @@ describe("editors/pdf/menu", () => {
     const source: PdfMenuSource = {
       pageAt: () => 1,
       selection: () => null,
-      outline: () => null,
       annotationsShown: () => true,
       toggleAnnotations: () => {},
       annotate: () => ({ canEdit: true, hasSidecar: true, enterEditMode, openInCanvas }),
@@ -131,7 +125,6 @@ describe("editors/pdf/menu", () => {
     const withSidecar: PdfMenuSource = {
       pageAt: () => 1,
       selection: () => null,
-      outline: () => null,
       annotationsShown: () => true,
       toggleAnnotations: () => {},
       annotate: () => ({ canEdit: false, hasSidecar: true, enterEditMode: vi.fn(), openInCanvas }),

@@ -392,7 +392,7 @@ export function layoutView(state: PdfViewState, anchor?: PdfAnchor | null): void
   syncPages(state);
 }
 
-export function goToPage(state: PdfViewState, page1Based: number): void {
+export function goToPage(state: PdfViewState, page1Based: number, yPt = 0): void {
   if (!state.laid || state.layout.pages.length === 0) {
     state.keep = { page: Math.max(0, page1Based - 1), rx: 0, ry: 0 };
     return;
@@ -400,7 +400,12 @@ export function goToPage(state: PdfViewState, page1Based: number): void {
   const index = clamp(Math.floor(page1Based) - 1, 0, state.layout.pages.length - 1);
   const box = state.layout.pages[index];
   if (!box) return;
-  state.els.scroll.scrollTop = Math.max(0, box.top - PDV.TOP);
+  const pageSize = state.doc.pages[index];
+  const scale = pageSize && pageSize[0] > 0 ? box.width / pageSize[0] : state.zoom;
+  const ch = state.ch || state.els.scroll.clientHeight || 600;
+  const offset = yPt > 0 ? ch * 0.22 : index > 0 ? PDV.GAP : PDV.TOP;
+  const maxTop = Math.max(0, state.layout.totalHeight - ch);
+  state.els.scroll.scrollTop = clamp(box.top + yPt * scale - offset, 0, maxTop);
   syncPages(state);
 }
 

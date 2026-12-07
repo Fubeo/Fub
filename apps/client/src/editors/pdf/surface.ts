@@ -18,6 +18,7 @@ import { findFocus } from "./find";
 import { pageAt } from "./layout";
 import { announceStoreNotices } from "./marks";
 import { pdfMenu } from "./menu";
+import { createPdfPanels } from "./outline";
 import { retoneAll } from "./paper";
 import { createPdfStatus } from "./status";
 import type { PdfModeId } from "./state";
@@ -92,6 +93,7 @@ export function mountPdfSurface(
   const statusListeners = new Set<() => void>();
   const pageListeners = new Set<() => void>();
   const scrollListeners = new Set<() => void>();
+  const viewReadyListeners = new Set<() => void>();
   let followingScroll = false;
 
   const emitStatus = (): void => {
@@ -100,6 +102,20 @@ export function mountPdfSurface(
   const emitPages = (): void => {
     for (const l of [...pageListeners]) l();
   };
+  const emitViewReady = (): void => {
+    for (const l of [...viewReadyListeners]) l();
+  };
+
+  const panels = createPdfPanels(
+    {
+      getState: () => view?.state ?? null,
+      onReady(listener) {
+        viewReadyListeners.add(listener);
+        return () => viewReadyListeners.delete(listener);
+      },
+    },
+    life,
+  );
 
   let loadGen = 0;
 
@@ -178,6 +194,7 @@ export function mountPdfSurface(
       }
       emitStatus();
       emitPages();
+      emitViewReady();
     } catch {
       if (!active || gen !== loadGen) return;
     } finally {
@@ -226,6 +243,7 @@ export function mountPdfSurface(
     profile: "media-pdf",
     surfaceId: context.paneId,
     modes: PDF_MODES,
+    panels,
     pages,
     scrollLink,
     status: {
@@ -274,7 +292,6 @@ export function mountPdfSurface(
             if (!sel || sel.isCollapsed || !root.contains(sel.anchorNode)) return null;
             return sel.toString().trim() || null;
           },
-          outline: () => null,
           annotationsShown: () => annotationsVisible,
           toggleAnnotations() {
             annotationsVisible = !annotationsVisible;

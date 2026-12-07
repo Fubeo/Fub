@@ -88,7 +88,6 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "media.loading": "Loading {id}…",
 "media.pdf.page_failed": "PDF page failed: {reason}",
 "media.pdf.copy_link": "Copy page link",
-"media.pdf.outline": "Contents",
 "media.pdf.no_engine": "PDF engine not loaded.",
 "media.pdf.empty": "PDF {id} is empty.",
 "media.pdf.page": "Page {page} of {count}",

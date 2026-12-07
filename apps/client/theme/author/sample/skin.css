@@ -24354,6 +24354,103 @@ button.draw-isolation-crumb:hover {
   font-weight: 600;
 }
 
+/* Riquadri del PDF nel margine (Indice, Annotazioni, Proprietà del documento, T15) */
+.pdv-box-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 0 4px;
+}
+.pdv-box-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.pdv-box-row,
+.pdv-box-kv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+.pdv-box-row {
+  cursor: pointer;
+  transition:
+    background var(--duration-state, 90ms) var(--ease),
+    color var(--duration-state, 90ms) var(--ease);
+}
+.pdv-box-row:hover {
+  background: var(--overlay-hover);
+}
+.pdv-box-row[aria-current="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 500;
+}
+.pdv-box-row[data-depth="1"] {
+  padding-left: 20px;
+}
+.pdv-box-row[data-depth="2"] {
+  padding-left: 32px;
+}
+.pdv-box-row[data-depth="3"] {
+  padding-left: 44px;
+}
+.pdv-box-row svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.pdv-box-row[aria-current="true"] svg {
+  color: var(--accent);
+}
+.pdv-box-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdv-box-val {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdv-box-row[aria-current="true"] .pdv-box-val {
+  color: var(--accent);
+}
+.pdv-box-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pdv-box-empty b {
+  color: var(--text);
+  font-weight: 500;
+}
+
 /* ── skin/astuccio.css ──────────────────────────────────────────────────── */
 
 /* La pelle dell'astuccio, dei foglietti e dell'inchiostro comune (T18).

@@ -7,15 +7,6 @@ import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import type { SurfacePoint } from "../core/registry";
 import { openWithItem, type MediaSurfaceDeps } from "../media/media-surface";
 
-export const PDF_OUTLINE_LIMIT = 80;
-
-export interface PdfOutlineMenuRow {
-  readonly title: string;
-  readonly page: number;
-  readonly depth: number;
-  readonly go: () => void;
-}
-
 export interface PdfAnnotateActions {
   readonly canEdit: boolean;
   readonly hasSidecar: boolean;
@@ -26,7 +17,6 @@ export interface PdfAnnotateActions {
 export interface PdfMenuSource {
   pageAt(at: SurfacePoint | null): number;
   selection(): string | null;
-  outline(): readonly PdfOutlineMenuRow[] | null;
   annotationsShown(): boolean;
   toggleAnnotations(): void;
   annotate?(): PdfAnnotateActions | null;
@@ -67,21 +57,7 @@ export function pdfMenu(
     });
   }
 
-  // 3. «Sommario» (sottomenu fino a PDF_OUTLINE_LIMIT, solo se presente)
-  const outline = source.outline();
-  if (outline && outline.length > 0) {
-    context.push({
-      id: "media.pdf.outline",
-      label: t("media.pdf.outline"),
-      items: outline.slice(0, PDF_OUTLINE_LIMIT).map((row, idx): SurfaceMenuItem => ({
-        id: `media.pdf.outline.${idx}`,
-        label: row.depth > 0 ? `${"  ".repeat(Math.min(row.depth, 4))}${row.title}` : row.title,
-        run: row.go,
-      })),
-    });
-  }
-
-  // 4. «Mostra le annotazioni» (voce spuntabile, scelta D7)
+  // 3. «Mostra le annotazioni» (voce spuntabile, scelta D7; il sommario sta nel riquadro Indice, T15)
   context.push({
     id: "pdf.menu.show_annotations",
     label: t("pdf.menu.show_annotations"),

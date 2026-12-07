@@ -2056,6 +2056,13 @@
     "pdv-tsc",
     "pdv-tsp",
     "pdv-th",
+    "pdv-box-list",
+    "pdv-box-sub",
+    "pdv-box-row",
+    "pdv-box-kv",
+    "pdv-box-name",
+    "pdv-box-val",
+    "pdv-box-empty",
     "pdk",
     "pdk-g",
     "pdk-grip",
@@ -4944,6 +4951,13 @@
     "pdv-tsc": "cornice",
     "pdv-tsp": "cornice",
     "pdv-th": "cornice",
+    "pdv-box-list": "cornice",
+    "pdv-box-sub": "cornice",
+    "pdv-box-row": "cornice",
+    "pdv-box-kv": "cornice",
+    "pdv-box-name": "cornice",
+    "pdv-box-val": "cornice",
+    "pdv-box-empty": "cornice",
     "pdk": "cornice",
     "pdk-g": "cornice",
     "pdk-grip": "cornice",
@@ -11087,6 +11101,26 @@
       ]
     },
     {
+      "name": "pdf-margin-boxes",
+      "part": "pdf",
+      "hooks": [
+        "pdv-box-list",
+        "pdv-box-sub",
+        "pdv-box-row",
+        "pdv-box-kv",
+        "pdv-box-name",
+        "pdv-box-val",
+        "pdv-box-empty"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "pen-case",
       "part": "astuccio",
       "hooks": [
@@ -15124,10 +15158,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 99,
-    "hooks": 2886,
+    "hooks": 2893,
     "state_names": 7,
-    "assigned_states": 1294,
-    "components": 394,
+    "assigned_states": 1299,
+    "components": 395,
     "preference_tokens": 224
   }
 }

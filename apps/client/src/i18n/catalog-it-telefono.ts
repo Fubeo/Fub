@@ -86,7 +86,6 @@ export const IT_TELEFONO = {
 "media.loading": "Carico {id}…",
 "media.pdf.page_failed": "Pagina PDF non disponibile: {reason}",
 "media.pdf.copy_link": "Copia il link alla pagina",
-"media.pdf.outline": "Sommario",
 "media.pdf.no_engine": "Motore PDF non caricato.",
 "media.pdf.empty": "Il PDF {id} è vuoto.",
 "media.pdf.page": "Pagina {page} di {count}",

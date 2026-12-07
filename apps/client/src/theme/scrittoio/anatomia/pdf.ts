@@ -81,5 +81,19 @@ export const PDF: PartAnatomy = {
         "pdv-th",
       ],
     },
+    {
+      name: "pdf-margin-boxes",
+      layer: "cornice",
+      states: INTERACTIVE,
+      hooks: [
+        "pdv-box-list",
+        "pdv-box-sub",
+        "pdv-box-row",
+        "pdv-box-kv",
+        "pdv-box-name",
+        "pdv-box-val",
+        "pdv-box-empty",
+      ],
+    },
   ],
 };

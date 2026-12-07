@@ -29,6 +29,12 @@ pagina», «Mostra le annotazioni», «Annota» (che porta in Modifica), «Apri 
 lavagna» (quando esiste già un `.fubann`), «Copia per incorporare», «Apri con
 un'altra app» e «Mostra nella cartella».
 
+Nel margine destro compaiono i tre riquadri del PDF: **Indice** (sommario
+cliccabile fino a 500 voci con evidenziazione della sezione corrente),
+**Annotazioni** (segni, forme e foglietti raggruppati per pagina con salto
+diretto al punto annotato) e **Proprietà del documento** (pagine, formato in
+millimetri con riconoscimento A4, numero di annotazioni, file e cartella).
+
 Le pagine e le tessere del visore si disegnano fuori dal thread principale
 (#525): un worker (`pdf-render-worker.ts`, la regola in `pdf-render-serve.ts`)
 apre lo stesso PDF con il suo pdf.js, disegna la pagina o la tessera chiesta in

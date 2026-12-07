@@ -116,7 +116,6 @@ function fileCase(place: string, doc: string, kind: "image" | "pdf" = "image"): 
               {
                 pageAt: () => 2,
                 selection: () => null,
-                outline: () => null,
                 annotationsShown: () => true,
                 toggleAnnotations: () => {},
               },
