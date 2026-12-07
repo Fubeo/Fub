@@ -9,6 +9,7 @@ export const DOCX: PartAnatomy = {
       name: "docx-stage",
       states: [S("rest"), S("hover"), S("focused"), S("selected")],
       layers: {
+        dx: "contenuto",
         "dx-sel": "segno",
         "dx-sels": "segno",
         "dx-caret": "segno",

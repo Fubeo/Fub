@@ -1,5 +1,5 @@
 /** L'anatomia del pezzo `skin/xlsx.css`: barra formula, fogli, filtro e gallerie del foglio di calcolo (`piano/cornice-office`, T15). */
-import { REST, S, SELECTABLE, type PartAnatomy } from "./types";
+import { S, SELECTABLE, type PartAnatomy } from "./types";
 
 export const XLSX: PartAnatomy = {
   part: "xlsx",

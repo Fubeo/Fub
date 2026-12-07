@@ -1,5 +1,5 @@
 /** L'anatomia del pezzo `skin/ufficio.css`: vassoio, schede e popover comuni a docx e xlsx (`piano/cornice-office`, T5). */
-import { REST, S, SELECTABLE, type PartAnatomy } from "./types";
+import { S, SELECTABLE, type PartAnatomy } from "./types";
 
 export const UFFICIO: PartAnatomy = {
   part: "ufficio",
