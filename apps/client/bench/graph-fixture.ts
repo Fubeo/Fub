@@ -1,8 +1,8 @@
-import type { GraphData } from "../src/graph/sim/types";
-
 export type GraphFixtureNodeCount = 2_000 | 10_000;
 
-export interface GraphFixture extends GraphData {
+export interface GraphFixture {
+  readonly nodes: string[];
+  readonly edges: { from: string; to: string }[];
   readonly digest: string;
 }
 

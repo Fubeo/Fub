@@ -149,6 +149,7 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     let capturedItems: readonly MenuItem[] = [];
     vi.spyOn(menuMod, "showContextMenu").mockImplementation((_anchor, items) => {
       capturedItems = items;
+      return { update: () => {} };
     });
     const promptSpy = vi.spyOn(dialogsMod, "promptText").mockResolvedValue("tag:lavoro; path:diario");
 
@@ -182,6 +183,7 @@ describe("panels/graph-bar (Piano 5 T18)", () => {
     let capturedItems: readonly MenuItem[] = [];
     vi.spyOn(menuMod, "showContextMenu").mockImplementation((_anchor, items) => {
       capturedItems = items;
+      return { update: () => {} };
     });
 
     const life = new Lifetime();

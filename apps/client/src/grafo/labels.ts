@@ -1,5 +1,5 @@
 // Memoria e disposizione delle etichette del grafo (portato da `PLAN-ui/graph.js`, T5).
-// Nessuna dipendenza dal DOM né da `apps/client/src/graph/`.
+// Nessuna dipendenza dal DOM.
 
 export const LAB_GRACE = 2400;
 export const LAB_MOVE = 900;

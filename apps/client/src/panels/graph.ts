@@ -70,7 +70,7 @@ function openDocuments(): Set<string> {
     const p = pane(id);
     if (!p) continue;
     for (const tab of p.tabs) {
-      if (tab.k === "doc") out.add(tab.id);
+      if (tab.k === "doc") out.add(tab.doc);
     }
   }
   return out;

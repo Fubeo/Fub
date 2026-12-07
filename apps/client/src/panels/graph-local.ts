@@ -612,7 +612,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     else skel.onAction({ action: OPEN, payload: { [DOC]: id } }, []);
   };
 
-  life.listen(svg, "click", (ev) => {
+  life.listen(svg, "click", (ev: MouseEvent) => {
     const g = ev.target instanceof Element ? ev.target.closest<SVGGElement>(".lgv-n") : null;
     const id = g?.dataset.lgvId;
     if (!id || !skel.walk) return;
@@ -623,7 +623,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     openNote(id, ev.ctrlKey || ev.metaKey);
   });
 
-  life.listen(svg, "pointerover", (ev) => {
+  life.listen(svg, "pointerover", (ev: PointerEvent) => {
     const g = ev.target instanceof Element ? ev.target.closest<SVGGElement>(".lgv-n") : null;
     if (g?.dataset.lgvId) setTmp(g.dataset.lgvId);
   });
@@ -633,7 +633,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     setTmp(focused?.dataset.lgvId ?? null);
   });
 
-  life.listen(svg, "focusin", (ev) => {
+  life.listen(svg, "focusin", (ev: FocusEvent) => {
     const g = ev.target instanceof Element ? ev.target.closest<SVGGElement>(".lgv-n") : null;
     if (g?.dataset.lgvId) {
       skel.focus = g.dataset.lgvId;
@@ -654,7 +654,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     }, 0);
   });
 
-  life.listen(svg, "keydown", (ev) => {
+  life.listen(svg, "keydown", (ev: KeyboardEvent) => {
     const cur = skel.focus ? nodes.get(skel.focus) : undefined;
     if (!cur || !skel.walk) return;
     const dir = ARROW_DIRS[ev.key];
