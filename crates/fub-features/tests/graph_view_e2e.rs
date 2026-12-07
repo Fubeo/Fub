@@ -510,4 +510,72 @@ fn an_attachment_has_its_own_folder_and_date_a_missing_one_hangs() {
     assert!(p["groups"].get("manca.png").is_none());
     assert!(p["modified"].get("manca.png").is_none());
     assert_eq!(p["missing"], serde_json::json!(["manca.png"]));
+    assert_eq!(p["assets"], serde_json::json!(["foto.png"]));
+}
+
+#[test]
+fn local_graph_view_e2e_reports_directions_groups_and_actions() {
+    use fub_abi::model::DocId;
+    use fub_abi::session::ViewContext;
+    use fub_features::{GRAPH_LOCAL_NS, GRAPH_LOCAL_VIEW};
+    use fub_kernel::MAIN_PANE;
+
+    let vault = Vault::new();
+    std::fs::create_dir_all(vault.root.join("sub")).unwrap();
+    vault.put("A.md", "vedi [[sub/B]] e ![[foto.png]]\n");
+    vault.put("sub/B.md", "torna a [[A]] e vai a [[C]]\n");
+    vault.put("C.md", "foglia\n");
+    vault.put("foto.png", "xx");
+    let mut ws = vault.open();
+    ws.set_active_context(Some(
+        ViewContext::new(MAIN_PANE).with_doc(Some(DocId::new("A.md"))),
+    ));
+
+    let inst = ViewInstance::only(GRAPH_LOCAL_VIEW);
+    let root = ws.render_view(&inst).unwrap();
+    let UiKind::Custom { ns, payload, .. } = root.kind else {
+        panic!("atteso Custom {GRAPH_LOCAL_NS}");
+    };
+    assert_eq!(ns, GRAPH_LOCAL_NS);
+    assert_eq!(payload["seed"], "A.md");
+    assert_eq!(payload["depth"], 1);
+    assert_eq!(payload["direction"], "both");
+    assert_eq!(payload["total"], 1);
+    assert_eq!(payload["groups"]["A.md"], "");
+    assert_eq!(payload["groups"]["sub/B.md"], "sub");
+    let nodes = payload["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0]["doc"], "sub/B.md");
+    assert_eq!(nodes[0]["fw"], true);
+    assert_eq!(nodes[0]["bw"], true);
+
+    // Profondità 2 raggiunge anche C.md (escludendo sempre foto.png).
+    let ViewUpdate::Replace { root } = ws
+        .view_action(
+            &inst,
+            UiAction::new("depth").with_payload(serde_json::json!({ "depth": 2 })),
+        )
+        .unwrap()
+    else {
+        panic!("atteso Replace");
+    };
+    let UiKind::Custom { payload, .. } = root.kind else {
+        panic!("atteso Custom");
+    };
+    assert_eq!(payload["depth"], 2);
+    assert_eq!(payload["total"], 2);
+
+    // Azione open naviga.
+    let nav = ws
+        .view_action(
+            &inst,
+            UiAction::new("open").with_payload(serde_json::json!({ "doc": "C.md" })),
+        )
+        .unwrap();
+    assert_eq!(
+        nav,
+        ViewUpdate::Navigate {
+            doc_id: "C.md".into()
+        }
+    );
 }

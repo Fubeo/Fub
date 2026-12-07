@@ -18,6 +18,7 @@ import { switchLight, turnLight } from "./frame/light";
 import { focusNeighbour, type Direction } from "./pane-focus";
 import { spaceBy } from "./space";
 import { stepZone } from "./zones";
+import { closeJump, toggleJump } from "./jump/jump";
 
 export function mountShellCommands(lifetime: Lifetime): void {
   const declare = (command: ShellCommand): void => {
@@ -107,4 +108,17 @@ export function mountShellCommands(lifetime: Lifetime): void {
     layer: "global",
     run: toggleLight,
   });
+
+  declare({
+    id: "shell.jump",
+    title: "commands.jump.title",
+    description: "commands.jump.description",
+    layer: "global",
+    inFields: true,
+    inModals: true,
+    run: () => {
+      toggleJump({ ownLetter: "j" });
+    },
+  });
+  lifetime.add(closeJump);
 }

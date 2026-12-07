@@ -80,7 +80,7 @@ const SURFACES: readonly (readonly [string, SurfaceMotion])[] = [
   // elemento posato su una frazione di pixel un pixel più in là, e lo stato
   // d'arrivo non sarebbe più quello del moto ridotto.
   [
-    ".dock-panel, .graph-panel-popover",
+    ".dock-panel",
     { from: { y: -4, opacity: 0 }, to: { y: -2, scale: 0.98, opacity: 0 }, spring: "snap", leave: "swap" },
   ],
   // Il menu del tasto destro entra con `enterAtPoint` (`ui/menu-enter.ts`) ed

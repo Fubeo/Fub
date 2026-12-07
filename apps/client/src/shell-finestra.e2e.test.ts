@@ -188,6 +188,55 @@ describe("il pannello delle impostazioni", () => {
       });
     }
   });
+
+  it("si apre in una linguetta della shell, non duplica e lascia funzionare Ctrl+N (T14)", async () => {
+    const mounted = await mount(VAULT);
+    const stop = await mounted.startup;
+    await settle();
+    try {
+      const open = document.querySelector<HTMLButtonElement>("#open-settings")!;
+      const close = document.querySelector<HTMLButtonElement>("#settings-close")!;
+      const panel = document.querySelector<HTMLElement>("#settings-panel")!;
+      const scrim = document.querySelector<HTMLElement>(".settings-scrim");
+
+      open.click();
+      await settle();
+      expect(panel.hidden).toBe(false);
+      expect(panel.dataset.surface).toBe("tab");
+      expect(panel.getAttribute("aria-modal")).toBeNull();
+      expect(panel.closest(".pane-view")).not.toBeNull();
+      expect(scrim?.hidden ?? true).toBe(true);
+
+      const { layout } = await import("./state/layout");
+      const countSettingsTabs = () =>
+        Object.values(layout.panes).reduce(
+          (n, p) => n + p.tabs.filter((t) => t.k === "shell" && t.shell === "settings").length,
+          0,
+        );
+      expect(countSettingsTabs()).toBe(1);
+
+      // Riaprire porta davanti la stessa linguetta senza duplicarla.
+      open.click();
+      await settle();
+      expect(countSettingsTabs()).toBe(1);
+
+      // Senza finestra modale, Ctrl+N continua a creare una nota.
+      const creates = () => mounted.host.atGate("invokeCommand").filter((call) => call.args[0] === "note.create").length;
+      const beforeCreates = creates();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, bubbles: true, cancelable: true }));
+      await waitFor("la nuova nota con Ctrl+N", () => creates() > beforeCreates);
+
+      // Riaprire e chiudere riporta il pannello nascosto e chiude la linguetta.
+      open.click();
+      await settle();
+      expect(panel.hidden).toBe(false);
+      close.click();
+      expect(panel.hidden).toBe(true);
+      expect(countSettingsTabs()).toBe(0);
+    } finally {
+      stop();
+    }
+  });
 });
 
 describe("la pagina «Componenti» con la sola tastiera", () => {
@@ -229,7 +278,7 @@ describe("la pagina «Componenti» con la sola tastiera", () => {
     focus("#open-settings");
     press("Enter");
     await settle();
-    focus('#settings-tabs button[data-tab="components"]');
+    focus('#settings-tabs button[data-settings-page="componenti"]');
     press("Enter");
     await waitFor("la pagina", () => document.querySelector('[data-profile="studio"]') !== null);
     expect(pressed("studio")).toBe(true);

@@ -81,13 +81,13 @@ import { CORPUS, OUTPUT, RESOURCES } from "./corpus";
 import { EXPORT_FONTS, exportFontsOutcome, exportFontsWriter, VAULT_FONTS_COMMAND } from "./export-fonts-fixture";
 import { GiroWorkbook, giroResources } from "./giro-fixture";
 import { CellWorkbook, type CellPorts } from "./fake-ipc-celle";
+import { createBenchGrafoProbe, GRAFO_RESPONSES, GRAFO_TREES, grafoLocalAction, type BenchGrafoProbe } from "./fake-ipc-grafo";
 import {
   GraphBenchMetadata,
   ConnectorsBenchMetadata,
   TreeBenchMetadata,
   LargeBenchMetadata,
   params,
-  GRAPH_PAYLOAD,
   TREE,
   TREE_ARRIVALS,
   LIVE,
@@ -131,7 +131,6 @@ import {
   TRASH_FULL,
   HISTORY_EMPTY,
   VERSIONING_SWITCH,
-  historyRow,
   trashEmptyNode,
   trashWithThree,
   LIVE_DRAWS,
@@ -146,8 +145,10 @@ import {
   NEW_VAULT,
   COMPONENTS_START,
 } from "./fake-ipc-disegno";
+import { createFakeHistoryModel } from "./fake-ipc-history";
 import {
   DESK,
+  LOCAL_GRAPH_SCENE,
   VIEWS,
   command,
   BENCH_COMMANDS,
@@ -200,6 +201,14 @@ import {
 } from "./fake-ipc-scenografia";
 export { LIGHT } from "./fake-ipc-disegno";
 
+const FAKE_HISTORY = createFakeHistoryModel(HISTORY_EMPTY || undefined);
+function historyDocId(value: unknown): string {
+  if (typeof value === "object" && value !== null && "doc" in value && typeof (value as { doc: unknown }).doc === "string") {
+    return (value as { doc: string }).doc;
+  }
+  return "Progetti/Fub.md";
+}
+
 /// La Base delle scene `base-*` (`?base=1`, T15; `?base=venti`, T16;
 /// `?base=calendario`, T17; `?base=tempo`, T34; `?base=nota`, T18, la stessa
 /// di `1` incorporata nella nota della Live, con la voce «Base» del «/»):
@@ -244,6 +253,7 @@ const GIRO_WORKBOOK = GIRO_EDITOR && WORKBOOK_DOC !== null
   : null;
 
 const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResult>> = {
+  ...GRAFO_RESPONSES,
   render_preview: (q) => {
     const doc = (q as { doc: string }).doc;
     const html = OUTPUT[doc] ?? plainHtml(CORPUS[doc] ?? "");
@@ -490,63 +500,7 @@ const TREES: Record<string, UiNode> = {
       { label: "Modificata", value: "19 agosto 2026" },
     ],
   },
-  // Le forme sono quelle del provider `history` (fub-features): righe
-  // leggere che si aprono (`fub.disclosure`), e i gesti nell'anteprima della
-  // versione scelta, che parte dal confronto con la nota attuale.
-  history: HISTORY_EMPTY === "vuota" ? {
-    node: "empty_state",
-    title: "Nessuna versione.",
-    detail: "La prima nasce quando salvi una modifica a questa nota, e poi una a ogni salvataggio.",
-    action: null,
-  } : HISTORY_EMPTY === "spenta" ? {
-    node: "stack",
-    dir: "column",
-    gap: 2,
-    children: [
-      {
-        node: "empty_state",
-        title: "Il versioning è spento.",
-        detail: "Finché è spento non nasce nessuna versione. Si riaccende in Impostazioni › Vault, alla voce «Versioning».",
-        action: null,
-      },
-      { node: "button", key: "open_settings", label: "Apri le Impostazioni", intent: "neutral", action: { action: "open_settings", payload: null } },
-    ],
-  } : {
-    node: "stack",
-    dir: "column",
-    gap: 1,
-    children: [
-      { node: "text", content: "Versioni: 4" },
-      {
-        node: "list",
-        items: [
-          historyRow("0", "19/08/2026 09:12", "Versione attuale", false),
-          historyRow("1", "18/08/2026 17:40", "+22 byte", true),
-          historyRow("2", "18/08/2026 11:02", "+1.139 byte", false),
-          historyRow("3", "12/08/2026 11:05", "Prima versione · 2.251 byte", false),
-        ],
-      },
-      {
-        node: "section", title: "Versione del 18/08/2026 17:40", collapsed: false, key: "preview:1", children: [
-          { node: "stack", dir: "row", gap: 4, children: [
-            { node: "button", label: "Ripristina", intent: "primary", action: { action: "restore", payload: 1 } },
-            { node: "button", label: "Mostra il testo", intent: "neutral", action: { action: "show_text", payload: 1 } },
-            { node: "button", label: "Copia il testo", intent: "neutral", action: { action: "copy", payload: 1 } },
-            { node: "button", label: "Chiudi l'anteprima", intent: "neutral", action: { action: "close_preview", payload: null } },
-          ] },
-          { node: "stack", dir: "column", gap: 0, children: [
-            { node: "text", content: "Rispetto a questa versione, la nota attuale ha 2 righe in più e 1 in meno." },
-            { node: "text", content: "… 4 righe uguali" },
-            { node: "text", content: "  ## Testo" },
-            { node: "stack", dir: "row", gap: 1, children: [{ node: "badge", label: "−", intent: "danger" }, { node: "text", content: "Prosa normale, con **grassetto** e *corsivo*." }] },
-            { node: "stack", dir: "row", gap: 1, children: [{ node: "badge", label: "+", intent: "primary" }, { node: "text", content: "Prosa normale, con **grassetto**, *corsivo*, ~~barrato~~." }] },
-            { node: "stack", dir: "row", gap: 1, children: [{ node: "badge", label: "+", intent: "primary" }, { node: "text", content: "Un apice^ e una nota a piè di pagina[^1]." }] },
-            { node: "text", content: "  " },
-          ] },
-        ],
-      },
-    ],
-  },
+  // La Cronologia viva è servita da `FAKE_HISTORY` (`bench/fake-ipc-history.ts`).
   // La forma di `fub_features::tags` (`list_body`): ogni riga è la voce e la
   // sua spunta per la scelta multipla, col nome «Seleziona #tag».
   tags: {
@@ -579,31 +533,7 @@ const TREES: Record<string, UiNode> = {
     detail: "Ciò che si cestina resta qui finché non lo si svuota.",
     action: null,
   },
-  graph: {
-    node: "custom",
-    ns: "fub:graph",
-    payload: GRAPH_PAYLOAD ?? {
-      nodes: [
-        "Benvenuto.md",
-        "Guida/Sintassi di Fub.md",
-        "Guida/Frammenti di codice.md",
-        "Diario/2026-08-19.md",
-        "Progetti/Il banco che vede.md",
-        "Progetti/Archivio/Prima idea.md",
-      ],
-      edges: [
-        { from: "Benvenuto.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Benvenuto.md", to: "Guida/Frammenti di codice.md" },
-        { from: "Progetti/Il banco che vede.md", to: "Guida/Sintassi di Fub.md" },
-        { from: "Diario/2026-08-19.md", to: "Progetti/Il banco che vede.md" },
-        { from: "Progetti/Archivio/Prima idea.md", to: "Progetti/Il banco che vede.md" },
-      ],
-      // Per cartella, come `groups_for` di `fub_features::graph`: il banco vede la legenda.
-      groups: { "Benvenuto.md": "", "Guida/Sintassi di Fub.md": "Guida", "Guida/Frammenti di codice.md": "Guida", "Diario/2026-08-19.md": "Diario",
-        "Progetti/Il banco che vede.md": "Progetti", "Progetti/Archivio/Prima idea.md": "Progetti/Archivio" },
-    },
-    fallback: [{ node: "text", content: "Il grafo, per chi non sa disegnarlo." }],
-  },
+  ...GRAFO_TREES,
   // La pagina del tipo (T33) in fondo a `Tipi/Libro.md`: la forma è quella
   // di `fub_features::properties` (`note_type_page`), un gruppo col conto e
   // le proprietà in evidenza del tipo. Solo nella scena `?live=tipo-pagina`.
@@ -683,6 +613,8 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
   // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
   ...(EXPORT_MENU ? [EXPORT_COMMAND_SPEC] : []),
+  // Nelle scene `?grafo=locale` il pulsante «Mostra nel grafo» passa da `graph.open`.
+  ...(LOCAL_GRAPH_SCENE ? [command("graph.open", "Mostra il grafo", "Apre il grafo dei collegamenti del vault.", null)] : []),
 ];
 
 const options: Options = {
@@ -815,6 +747,8 @@ declare global {
       finestra: (stato: "finestra" | "caricamento" | "errore") => Promise<void>;
       /// Solo nello Scrittoio: dichiara le voci di un tema (vedi sotto).
       themeSettings?: () => Promise<void>;
+      /// Sonda del grafo per le prove della tela `g1`–`g6` (T23).
+      grafo?: BenchGrafoProbe;
     };
   }
 }
@@ -865,6 +799,7 @@ globalThis.window.bench = {
   calls: host.calls,
   light: LIGHT,
   finestra: (stato: "finestra" | "caricamento" | "errore") => benchFinestra(stato),
+  grafo: createBenchGrafoProbe(),
 };
 
 /// La finestra «Sposta tracciato» del banco (K6 T6), aperta sul disegno
@@ -1330,6 +1265,9 @@ export const api: typeof host.module.api = {
     if (PDF_PROFILES !== null && id === "pdf.profiles") {
       return { notify: null, effect: { kind: "custom", ns: "fub.pdf.profiles", payload: PDF_PROFILES }, undo: null, partial: null };
     }
+    if (id === "graph.open") {
+      return { notify: null, undo: null, partial: null, effect: { kind: "open_view" as const, view: "graph", params: null } };
+    }
     // I caratteri del vault per la stampa: il finto non sa leggerli.
     if (id === VAULT_FONTS_COMMAND) {
       if (!EXPORT_FONTS_SCENE) return { ...exportFontsOutcome(), effect: { ...exportFontsOutcome().effect, payload: { ...EXPORT_FONTS, caratteri: [] } } };
@@ -1420,6 +1358,7 @@ export const api: typeof host.module.api = {
   listCommands: async (vault) => inShellLanguage(await behind.listCommands(vault)),
   renderView: (view, instance, params) => {
     if (view === "desk" && DESK) return Promise.resolve(DESK.tree(instance ?? "main"));
+    if (view === "history") return Promise.resolve(FAKE_HISTORY.render(historyDocId(params)));
     if (view === "stats") return statsView();
     const tree = (view === "trash" ? liveTrash() : undefined) ?? treeOf(view);
     return tree ? Promise.resolve(tree) : behind.renderView(view, instance, params);
@@ -1431,7 +1370,12 @@ export const api: typeof host.module.api = {
   // segna scelto il titolo a cui si è andati, e il banco del moto vede la
   // sagoma della voce scelta scorrere.
   viewAction: async (view, instance, params, action, payload, fields) => {
+    if (view === "graph.local") {
+      const root = grafoLocalAction(action, payload);
+      if (root) return { kind: "replace" as const, root };
+    }
     if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload) };
+    if (view === "history") return FAKE_HISTORY.action(historyDocId(payload ?? params), action, payload);
     if (view === "calendar") return CALENDAR_BENCH.act(action, payload);
     const live = view === "trash" ? await liveTrashAction(action, payload) : undefined;
     if (live) return live;
@@ -1439,11 +1383,6 @@ export const api: typeof host.module.api = {
     // distrugge le sue tre voci, che le foto conoscono.
     if (view === "trash" && TRASH_FULL && (action === "empty" || action === "cancel" || action === "empty_confirm")) {
       return { kind: "replace" as const, root: trashWithThree(action === "empty") };
-    }
-    // «Apri le Impostazioni» della Cronologia spenta: lo stesso intento del
-    // provider `history`.
-    if (view === "history" && action === "open_settings") {
-      return { kind: "custom" as const, ns: "fub.settings.open", payload: { key: "versioning.enabled" } };
     }
     const tree = treeOf(view);
     if (!tree) return behind.viewAction(view, instance, params, action, payload, fields);

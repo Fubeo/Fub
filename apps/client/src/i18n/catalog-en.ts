@@ -11,7 +11,15 @@ import { EN_FINESTRA } from "./catalog-en-finestra";
 import { EN_TELEFONO } from "./catalog-en-telefono";
 import { EN_LAVAGNA } from "./catalog-en-lavagna";
 import { EN_MENU } from "./catalog-en-menu";
+import { EN_IMPOSTAZIONI } from "./catalog-en-impostazioni";
+import { EN_IMPOSTAZIONI_CAMPI } from "./catalog-en-impostazioni-campi";
+import { EN_IMPOSTAZIONI_PAGINE } from "./catalog-en-impostazioni-pagine";
+import { EN_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-en-impostazioni-anteprima";
+import { EN_IMPOSTAZIONI_TEMI } from "./catalog-en-impostazioni-temi";
+import { EN_SCORCIATOIE } from "./catalog-en-scorciatoie";
 import { EN_TIPI } from "./catalog-en-tipi";
+import { EN_GRAFO } from "./catalog-en-grafo";
+import { EN_CRONOLOGIA } from "./catalog-en-cronologia";
 import { EN_CALENDARIO } from "./catalog-en-calendario";
 import { EN_MARGINE } from "./catalog-en-margine";
 import { EN_LEGATO } from "./catalog-en-legato";
@@ -28,7 +36,15 @@ export const EN: Record<Key, string> = {
   ...EN_TELEFONO,
   ...EN_LAVAGNA,
   ...EN_MENU,
+  ...EN_IMPOSTAZIONI,
+  ...EN_IMPOSTAZIONI_CAMPI,
+  ...EN_IMPOSTAZIONI_PAGINE,
+  ...EN_IMPOSTAZIONI_ANTEPRIMA,
+  ...EN_IMPOSTAZIONI_TEMI,
+  ...EN_SCORCIATOIE,
   ...EN_TIPI,
+  ...EN_GRAFO,
+  ...EN_CRONOLOGIA,
   ...EN_CALENDARIO,
   ...EN_MARGINE,
   ...EN_LEGATO,

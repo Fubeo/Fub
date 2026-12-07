@@ -411,6 +411,7 @@ export default defineConfig({
           // pagina del motore: senza la regola finivano nel chunk condiviso
           // della shell, oltre la soglia.
           if (/\/src\/panels\/((settings[^/]*|components-page|about|vault-rename)\.ts|settings-motore\.generated\.json)$/.test(id)) return "settings-panel";
+          if (/\/src\/shells\/scrittoio\/preferences\/(anteprima|scene)\//.test(id)) return "settings-panel";
           // I campi dei moduli del kit (`kit/form.ts` con il campo di testo, il
           // campo numerico e le quantità che legge): li usano le impostazioni
           // del motore, le finestre dei disegni e i dialoghi. Nel chunk

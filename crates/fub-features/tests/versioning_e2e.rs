@@ -146,10 +146,19 @@ fn restoring_a_version_is_itself_undoable() {
 
     assert_eq!(ws.read_source(&notes).unwrap(), "quella buona\n");
     let versions = store.list(&notes);
-    assert_eq!(versions.len(), 3, "il ripristino stesso è una versione");
+    assert_eq!(
+        versions.len(),
+        2,
+        "tornare a una versione sposta la testa senza duplicare"
+    );
+    assert_eq!(
+        store.head(&notes),
+        Some(old.ts),
+        "la testa ora sta sulla versione ripristinata"
+    );
     // Quindi si può annullare il ripristino: la versione rovinata è ancora lì.
     assert_eq!(
-        version(&mut ws, &store, &notes, versions[1].ts),
+        version(&mut ws, &store, &notes, versions[0].ts),
         "quella che ho rovinato\n"
     );
 }

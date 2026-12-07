@@ -18,12 +18,13 @@ export function mountScrim(lifetime: Lifetime, panel: HTMLElement): void {
   // Il velo sfuma col pannello; della sua uscita resta un'immagine, e il velo
   // vero se ne va subito, così non ferma più i clic.
   const sync = (first = false): void => {
-    if (scrim.hidden === panel.hidden) return;
-    if (panel.hidden && !first) exitGhost(scrim, { duration: DURATION.swap, easing: "ease-in", lifetime });
-    scrim.hidden = panel.hidden;
+    const shouldHide = panel.hidden || panel.dataset.surface === "tab";
+    if (scrim.hidden === shouldHide) return;
+    if (shouldHide && !first) exitGhost(scrim, { duration: DURATION.swap, easing: "ease-in", lifetime });
+    scrim.hidden = shouldHide;
     if (!scrim.hidden && !first) animate(scrim, { from: { opacity: 0 }, duration: DURATION.short, whenReduced: "fade", lifetime });
   };
-  follow(lifetime, panel, () => sync(), { attributes: ["hidden"] });
+  follow(lifetime, panel, () => sync(), { attributes: ["hidden", "data-surface"] });
   sync(true);
 
   // Chiude un gesto cominciato e finito sul velo: chi seleziona un testo nella

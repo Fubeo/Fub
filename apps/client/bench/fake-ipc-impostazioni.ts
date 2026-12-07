@@ -50,6 +50,8 @@ export const DESK = DESK_CASE === null ? null : deskScene(DESK_CASE);
 
 /// L'ispettore con tutte le schede dell'app vera: solo nelle scene che lo chiedono.
 const FULL_INSPECTOR = params.get("ispettore") === "pieno";
+/// Il grafo locale nell'ispettore: solo nelle scene `?grafo=locale`, così le altre foto non cambiano.
+export const LOCAL_GRAPH_SCENE = params.get("grafo") === "locale";
 
 export const VIEWS: ViewSpec[] = [
   view("outline", "Struttura", "right_sidebar", "struttura", 0),
@@ -57,6 +59,7 @@ export const VIEWS: ViewSpec[] = [
   view("properties", "Proprietà", "right_sidebar", "properties", 2),
   // Nasce chiusa come quella vera: la scheda la deve aprire lo stesso.
   view("history", "Cronologia", "right_sidebar", "history", 3, false),
+  ...(LOCAL_GRAPH_SCENE ? [view("graph.local", "Grafo locale", "right_sidebar", "graph", 4)] : []),
   view("stats", "Statistiche", "status_bar", null, 0),
   view("tags", "Tag", "left_sidebar", "tag", 0),
   view("graph", "Grafo", "main", "graph", 0),

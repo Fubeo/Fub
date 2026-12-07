@@ -82,5 +82,6 @@ Nuove decisioni usano il [template](template.md).
 | [0249 — Fub porta l'orologio di GTK3 alla frequenza dello schermo nel modo GL](0249-orologio-gtk-allo-schermo.md) | accolta | host | — |
 | [0250 — Il disegno completo apre tutto il motore, a famiglie pigre, con l'interfaccia di Fub](0250-il-disegno-completo-sul-motore.md) | proposta | host | — |
 | [0251 — I sottolivelli sono livelli annidati in un livello](0251-sottolivelli-nel-formato-della-scena.md) | accolta | contratto | — |
+| [0252 — La mappa delle impostazioni nel client e lo specchio dell'host](0252-mappa-delle-impostazioni.md) | accolta | interfaccia | — |
 | [0253 — Una base comune per i motori Craft](0253-una-base-per-i-motori-craft.md) | accolta | motori | — |
 | [0254 — PdfCraft al posto di pdf.js](0254-pdfcraft-al-posto-di-pdfjs.md) | accolta | motori | — |

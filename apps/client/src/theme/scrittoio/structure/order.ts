@@ -25,6 +25,7 @@ export const ORDER = [
   "pdf",
   "draw",
   "draw-panels",
+  "graph",
 ] as const;
 
 export type StructurePart = (typeof ORDER)[number];
