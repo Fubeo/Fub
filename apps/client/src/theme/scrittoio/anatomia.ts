@@ -29,6 +29,7 @@ import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
+import { GRAPH_BENCH } from "./anatomia/graph-bench";
 import { GRID } from "./anatomia/grid";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
@@ -97,6 +98,7 @@ const DECLARED: readonly PartAnatomy[] = [
   MEDIA,
   NODES,
   GRAPH,
+  GRAPH_BENCH,
   MENUS,
   DIAGRAMS,
   LAUNCHER,

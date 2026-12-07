@@ -50,6 +50,7 @@ export const ORDER = [
   "media",
   "nodes",
   "graph",
+  "graph-bench",
   "menus",
   "diagrams",
   "launcher",

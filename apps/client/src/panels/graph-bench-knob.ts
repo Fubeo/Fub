@@ -95,13 +95,16 @@ export function wireKnobs(
   spec: (key: string) => KnobSpec | undefined,
   onInput: (key: string, value: number) => void,
   lifetime: Lifetime,
+  onCommit?: (key: string, value: number) => void,
 ): (key: string, value: number) => void {
   const put = (el: HTMLElement, o: KnobSpec, v: number): void => {
     const p = o01(knobPos(o, v));
+    const d = o01(knobPos(o, o.def));
     const track = el.querySelector<HTMLElement>(".knob-t");
     const out = el.querySelector<HTMLOutputElement>("output");
     const input = el.querySelector<HTMLInputElement>("input");
     track?.style.setProperty("--p", p.toFixed(4));
+    track?.style.setProperty("--d", d.toFixed(4));
     if (out) out.textContent = knobFmt(o, v);
     if (input) input.value = String(Math.round(p * 1000));
     el.toggleAttribute("data-moved", Math.abs(v - o.def) > 1e-9);
@@ -124,6 +127,18 @@ export function wireKnobs(
     onInput(k, v);
   });
 
+  lifetime.listen(box, "change", (ev) => {
+    const target = ev.target;
+    if (!(target instanceof HTMLInputElement) || target.type !== "range") return;
+    const el = target.closest<HTMLElement>(".knob");
+    const k = el?.dataset.knob;
+    if (!el || !k) return;
+    const o = spec(k);
+    if (!o) return;
+    const v = knobVal(o, Number(target.value) / 1000);
+    if (onCommit) onCommit(k, v);
+  });
+
   lifetime.listen(box, "dblclick", (ev) => {
     const el = ev.target instanceof Element ? ev.target.closest<HTMLElement>(".knob") : null;
     const k = el?.dataset.knob;
@@ -132,7 +147,8 @@ export function wireKnobs(
     if (!o) return;
     ev.preventDefault();
     put(el, o, o.def);
-    onInput(k, o.def);
+    if (onCommit) onCommit(k, o.def);
+    else onInput(k, o.def);
   });
 
   lifetime.listen(box, "pointerdown", (ev) => {
