@@ -17,6 +17,7 @@ export interface GestureHost {
 
 interface DownState {
   i: number;
+  middlePin: number;
   x: number;
   y: number;
   cx: number;
@@ -136,8 +137,9 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
 
     if (e.button === 1 || (e.button === 0 && e.shiftKey && fieldMode)) {
       e.preventDefault();
+      const middlePin = e.button === 1 && s.mode === "modifica" ? hit(x, y) : -1;
       safeCapture(stage, e.pointerId);
-      down = { i: -1, x, y, cx: s.cam.x, cy: s.cam.y, moved: false, tool: false, track: [[x, y, performance.now()]] };
+      down = { i: -1, middlePin, x, y, cx: s.cam.x, cy: s.cam.y, moved: false, tool: false, track: [[x, y, performance.now()]] };
       s.down = true;
       return;
     }
@@ -146,14 +148,14 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
       safeCapture(stage, e.pointerId);
       if (s.tool === "wave") { triggerShock(s, x, y); chart.kick(0.5); return; }
       setToolField(s, x, y, true);
-      down = { i: -1, x, y, cx: s.cam.x, cy: s.cam.y, moved: true, tool: true, track: [[x, y, performance.now()]] };
+      down = { i: -1, middlePin: -1, x, y, cx: s.cam.x, cy: s.cam.y, moved: true, tool: true, track: [[x, y, performance.now()]] };
       s.down = true;
       chart.kick(0.3);
       return;
     }
     const i = hit(x, y);
     safeCapture(stage, e.pointerId);
-    down = { i, x, y, cx: s.cam.x, cy: s.cam.y, moved: false, tool: false, track: [[x, y, performance.now()]] };
+    down = { i, middlePin: -1, x, y, cx: s.cam.x, cy: s.cam.y, moved: false, tool: false, track: [[x, y, performance.now()]] };
     s.down = true;
   });
 
@@ -176,10 +178,10 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
       const id = s.meta[d.i]?.id;
       s.w.drag = -1;
       if (s.mode === "modifica") {
-        if (id) {
-          chart.pin(id, true);
-          chart.select(id);
-        }
+        if (id) chart.select(id);
+        s.w.vx[d.i] = 0;
+        s.w.vy[d.i] = 0;
+        chart.kick(0.3);
       } else if (!s.reduced) {
         const a = d.track[0];
         const b = d.track[d.track.length - 1];
@@ -200,7 +202,13 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
     }
 
     if (!d.moved) {
-      if (d.i >= 0) {
+      if (d.middlePin >= 0) {
+        const id = s.meta[d.middlePin]?.id;
+        if (id && s.mode === "modifica") {
+          chart.pin(id);
+          chart.select(id);
+        }
+      } else if (d.i >= 0) {
         const id = s.meta[d.i]?.id;
         if (!id) return;
         if (s.mode === "modifica") chart.select(id);
@@ -246,17 +254,14 @@ export function attachGraphGestures(host: GestureHost, lifetime: Lifetime): void
     { passive: false },
   );
 
+  lifetime.listen(stage, "auxclick", (e) => {
+    if (e.button === 1 && !insideOverlay(e.target)) e.preventDefault();
+  });
+
   lifetime.listen(stage, "dblclick", (e) => {
     if (insideOverlay(e.target) || isFieldMode()) return;
-    const s = chart.state();
     const [x, y] = at(e);
-    const i = hit(x, y);
-    if (i >= 0) {
-      const id = s.meta[i]?.id;
-      if (s.mode === "modifica" && id) chart.pin(id);
-    } else {
-      chart.fitAll(true);
-    }
+    if (hit(x, y) < 0) chart.fitAll(true);
   });
 
   lifetime.listen(stage, "keydown", (e) => {
