@@ -28,6 +28,10 @@ import { IT_IMPOSTAZIONI_ANTEPRIMA } from "./catalog-it-impostazioni-anteprima";
 import { IT_IMPOSTAZIONI_TEMI } from "./catalog-it-impostazioni-temi";
 import { IT_SCORCIATOIE } from "./catalog-it-scorciatoie";
 import { IT_TIPI } from "./catalog-it-tipi";
+import { IT_CALENDARIO } from "./catalog-it-calendario";
+import { IT_MARGINE } from "./catalog-it-margine";
+import { IT_LEGATO } from "./catalog-it-legato";
+import { IT_SCRIVANIA } from "./catalog-it-scrivania";
 
 /// Il catalogo italiano. È anche la **forma** del catalogo: le altre lingue
 /// devono avere le sue chiavi, tutte, o non compilano.
@@ -45,6 +49,10 @@ export const IT = {
   ...IT_IMPOSTAZIONI_TEMI,
   ...IT_SCORCIATOIE,
   ...IT_TIPI,
+  ...IT_CALENDARIO,
+  ...IT_MARGINE,
+  ...IT_LEGATO,
+  ...IT_SCRIVANIA,
 } as const;
 
 /// Una chiave del catalogo della shell.

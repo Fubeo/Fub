@@ -329,6 +329,8 @@ export function numberField(options: NumberFieldOptions): NumberField {
     setDisabled(disabled) {
       input.disabled = disabled;
       element.classList.toggle("disabled", disabled);
+      if (disabled) unit.setAttribute("aria-disabled", "true");
+      else unit.removeAttribute("aria-disabled");
     },
     focus: () => input.focus(),
   };

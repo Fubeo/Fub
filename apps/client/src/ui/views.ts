@@ -63,10 +63,18 @@ import { pageName } from "../rules/mirrored";
 import { embeddedViewsDiscovered, setEmbeddedViewHost } from "./embedded-views";
 import { dropOffersChanged, offerDropTargets, type SurfaceDropDocument, type SurfaceDropOffer, type SurfaceRect } from "../editors/core/registry";
 import { registerDeskRenderer } from "./desk";
+import { registerDeskBoardRenderer } from "./desk-board";
+import { registerCalendarRenderer } from "./calendar";
+import { platformSupports } from "../platform/capabilities";
+import { buildMargin } from "./margin/render";
 
 // I riquadri della Scrivania si trascinano e si spostano da tastiera: la riga
 // di comandi che la view dichiara (`fub:desk-tile`) la disegna `ui/desk.ts`.
 registerDeskRenderer();
+// La Scrivania a due colonne della cornice (`fub:desk`) la disegna `ui/desk-board.ts`.
+registerDeskBoardRenderer();
+// Il calendario della cornice (`fub:calendar`) lo disegna `ui/calendar.ts`.
+registerCalendarRenderer();
 
 const viewsLeftEl = $("#views-left");
 const viewsRightEl = $("#views-right");
@@ -1037,10 +1045,16 @@ export function showSurfacePanels(panels: readonly HTMLElement[], covers: readon
 
 /// Sceglie la scheda dell'ispettore costruito adesso, come un clic.
 let selectTab: (viewId: string) => boolean = () => false;
+let focusMarginHandle: () => boolean = () => false;
 
 /// Porta in vista la scheda `viewId`, se l'ispettore ce l'ha; `false` se no.
 export function selectInspectorTab(viewId: string): boolean {
   return selectTab(viewId);
+}
+
+/// Porta il fuoco sulla scheda scelta del margine (desktop); `false` sul telefono.
+export function focusMargin(): boolean {
+  return focusMarginHandle();
 }
 
 /// Ogni giro dell'ispettore ha il suo numero: una lettura arrivata tardi non
@@ -1051,6 +1065,7 @@ function buildInspector(): void {
   const round = (inspectorRound += 1);
   stopFollowing();
   stopFollowing = () => {};
+  focusMarginHandle = () => false;
   const all = [...viewsRightEl.querySelectorAll<HTMLElement>(".declared-view-panel")];
   // Prima le schede della nota, poi quelle del vault (`inspector-tabs.ts`).
   const panels = orderByGroup(all.filter((p) => surfacePanels.includes(p) || !coveredViews.has(p.dataset.viewId ?? "")));
@@ -1062,6 +1077,23 @@ function buildInspector(): void {
     p.removeAttribute("role");
     p.removeAttribute("aria-labelledby");
   }
+  const rightPane = document.getElementById("right-pane");
+  if (platformSupports("finePointer") && rightPane && rightPane.contains(viewsRightEl)) {
+    const handle = buildMargin({
+      pane: rightPane,
+      stack: viewsRightEl,
+      panels,
+      surfacePanels,
+      round,
+      isCurrentRound: () => inspectorRound === round,
+      onShown: (panel) => drawOpenedTab(panel),
+    });
+    selectTab = handle.open;
+    focusMarginHandle = handle.focus;
+    stopFollowing = handle.teardown;
+    return;
+  }
+  if (rightPane) delete rightPane.dataset.margin;
   // Rimuove tablist e titolo del giro precedente, se ci sono.
   viewsRightEl.querySelector(".inspector-tabs")?.remove();
   viewsRightEl.querySelector(".inspector-title")?.remove();

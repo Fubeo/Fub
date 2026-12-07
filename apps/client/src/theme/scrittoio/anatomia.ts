@@ -53,11 +53,16 @@ import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
 import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
+import { SOLLEVAMENTO } from "./anatomia/sollevamento";
 import { TAB_SWITCHER } from "./anatomia/tab-switcher";
 import { TABELLA } from "./anatomia/tabella";
 import { TREE } from "./anatomia/tree";
 import { TRANSCLUSION } from "./anatomia/transclusion";
 import { WELCOME } from "./anatomia/welcome";
+import { CALENDARIO } from "./anatomia/calendario";
+import { MARGINE } from "./anatomia/margine";
+import { SCRIVANIA } from "./anatomia/scrivania";
+import { LEGATO } from "./anatomia/legato";
 import { JUMP } from "./anatomia/jump";
 import type { Layer, PartAnatomy, ShellComponent } from "./anatomia/types";
 import type { ContentGate } from "../../ui/sanitize-css";
@@ -115,6 +120,11 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_GRUPPI,
   WELCOME,
   FOGLI_STRETTI,
+  SOLLEVAMENTO,
+  CALENDARIO,
+  MARGINE,
+  SCRIVANIA,
+  LEGATO,
   JUMP,
   MOTION,
 ];

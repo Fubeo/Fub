@@ -92,9 +92,18 @@ pub mod componenti;
 pub mod dashboard;
 #[cfg(feature = "draw")]
 pub mod draw;
-// I compiti che scadono in un giorno: la pagina del giorno e la Scrivania.
+// I compiti che scadono in un giorno o in un intervallo: calendario e Scrivania.
 #[cfg(any(feature = "template", feature = "dashboard"))]
+#[allow(dead_code)]
 mod due_tasks;
+// Le regole del nome e della cartella della giornaliera: condivise fra `template` e `dashboard`.
+#[cfg(any(feature = "template", feature = "dashboard"))]
+#[allow(dead_code)]
+mod daily_note;
+// La griglia del mese coi compiti: condivisa fra il calendario (`template`) e la Scrivania (`dashboard`).
+#[cfg(any(feature = "template", feature = "dashboard"))]
+#[allow(dead_code)]
+mod calendar_grid;
 // Ogni feature ne usa una parte, e una build parziale lascia spento il resto.
 #[allow(dead_code)]
 mod formats;

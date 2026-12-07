@@ -368,18 +368,23 @@ serve per cominciare la giornata. Si apre dallo spazio dei comandi
 («Scrivania»), dal menu Vista e dal suo bottone nel binario a sinistra. È fatta
 di riquadri:
 
-- **Appuntate**: le note appuntate, nello stesso ordine della barra laterale;
+- **Appuntate**: le note appuntate, nello stesso ordine della barra laterale,
+  con l'estratto del primo paragrafo fino a 96 caratteri (saltato per file non
+  testuali o oltre 1 MiB);
 - **Recenti**: le ultime note cambiate, la più recente in cima;
-- **I compiti del giorno**: i compiti aperti la cui scadenza (`📅`, vedi «La
-  scadenza nel testo») è la data del giorno, con la nota da cui vengono. Li
-  trova la ricerca: con la ricerca spenta il riquadro lo dice, e gli altri
-  funzionano;
+- **I compiti del giorno**: i compiti aperti in ritardo e i compiti con
+  scadenza nel giorno corrente (`📅`, vedi «La scadenza nel testo»), spuntabili sul posto con
+  `desk.toggle`, con la nota da cui vengono. I conteggi di testata (`late`,
+  `today_open`) si calcolano anche se il riquadro è tolto. Li trova la ricerca
+  (`TaskDue`, quindi una nota con soli compiti già fatti non compare): con la
+  ricerca spenta il riquadro lo dice, e gli altri funzionano;
 - **Base**: una Base scelta dalla tendina del riquadro, mostrata intera. Se la
   Base scelta viene spostata o cancellata, il riquadro dice quale era e ne fa
   scegliere un'altra;
-- **Il mese**: il mese corrente, con le settimane che cominciano dal primo
-  giorno della lingua scelta. Un giorno apre la sua nota del giorno, e la crea
-  se non c'è, come il calendario.
+- **Il mese**: il mese navigabile (memorizzato nello stato di vista
+  `desk.month`), con le settimane che cominciano dal primo giorno della lingua
+  scelta e i dati di `fub:calendar`. Un giorno apre la sua nota del giorno, e la
+  crea se non c'è, come il calendario.
 
 Ogni riquadro si toglie con la sua ×, e torna con i bottoni di «Rimetti:» in
 fondo alla pagina. Un riquadro si sposta trascinandolo per la maniglia (i sei
@@ -387,13 +392,17 @@ punti in testa), oppure con **Ctrl Maiusc ↑** e **Ctrl Maiusc ↓** quando il
 fuoco è nel riquadro; al tocco, dove non si trascina, in testa ci sono le
 frecce su e giù. In una finestra stretta i riquadri stanno in colonna.
 
-L'ordine e i riquadri tolti sono un'impostazione **del vault**
-(`desk.tiles`), e così la Base scelta (`desk.base`): due vault hanno due
-Scrivanie. Si vedono anche nelle impostazioni, nel gruppo «Scrivania».
+L'ordine a due colonne e i riquadri tolti sono un'impostazione **del vault**
+(`desk.tiles`, con `"|"` a separare la colonna di sinistra da quella di destra;
+un elenco precedente senza `"|"` mette ogni riquadro nella sua colonna di
+serie, senza riscrivere il valore finché non si sposta un riquadro), e così la
+Base scelta (`desk.base`): due vault hanno due Scrivanie. Si vedono anche nelle
+impostazioni, nel gruppo «Scrivania».
 
-La pagina è dichiarata da `crates/fub-features/src/dashboard/desk.rs`, con la
-sua prova in `crates/fub-features/tests/dashboard_e2e.rs`; la maniglia, il
-trascinamento e i tasti li disegna la shell in `apps/client/src/ui/desk.ts`.
+La pagina è dichiarata da `crates/fub-features/src/dashboard/desk.rs` come nodo
+`fub:desk` con il proprio albero di ripiego, con la sua prova in
+`crates/fub-features/tests/dashboard_e2e.rs`; la maniglia, il trascinamento e
+i tasti li disegna la shell in `apps/client/src/ui/desk.ts`.
 
 ## Il componente
 
