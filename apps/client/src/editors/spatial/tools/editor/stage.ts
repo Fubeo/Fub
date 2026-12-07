@@ -27,6 +27,7 @@ import type { MotoreDelDisegno } from "../../motore/gesti";
 import { attachDrawPaper } from "./carta";
 import { createBarretta } from "./barretta";
 import { createDrawBanda } from "./chrome/banda";
+import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
 import { createEmptySheetInvite } from "./foglio-vuoto";
 import { createMoveFeedback } from "./sposta-copia";
@@ -293,6 +294,9 @@ export function installStage(ctx: EditorContext): void {
       const invite = createEmptySheetInvite(stage);
       ctx.emptyInvite = invite;
       life.add(() => invite.destroy());
+      ctx.openDrawColorSheet = (anchor) => {
+        apriColoreDelDisegno(ctx, anchor);
+      };
       ctx.toolOptionsRow = createToolOptionsRow({
         host: stage,
         ctx,

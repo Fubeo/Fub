@@ -7372,7 +7372,36 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 
 /* ── structure/draw-colore.css ──────────────────────────────────────────── */
 
-/* Struttura del selettore del colore del disegno (Piano 8). */
+/* Struttura della scheda del colore e della ruota arcobaleno (Piano 8 T16). */
+
+.draw-colore-foglio {
+  width: 312px;
+  min-width: 0;
+  max-width: calc(100% - 16px);
+  overscroll-behavior: contain;
+}
+.draw-colore-foglio .kit-color {
+  width: auto;
+  padding: 0;
+}
+.draw-colore-corpo {
+  display: flex;
+  flex-direction: column;
+}
+.draw-colore-fill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kit-color-rb {
+  background: conic-gradient(from 90deg, #d55e00, #e69f00, #f0e442, #009e73, #56b4e9, #0072b2, #cc79a7, #d55e00);
+}
+.kit-color-free-body[hidden] {
+  display: none;
+}
+.kit-color-opacity-box {
+  touch-action: none;
+}
 
 /* ── structure/draw-radiale.css ─────────────────────────────────────────── */
 

@@ -36,7 +36,9 @@
 
 import { Context, WHITE, type Role } from "../scene/analysis";
 import { elementChildren, readHead, writtenOf, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../scene/model";
+import type { Op } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
+import { homeOf } from "./resources";
 import { paint, type Paint, type Rgb } from "../scene/values";
 import { NS_SVG, SVG_NS } from "../scene/xml";
 import { t } from "../strings";
@@ -492,4 +494,33 @@ export function freshSwatchName(swatches: readonly Named[], base: string): strin
 /// Il colore `#rrggbb` di un ripiego; `null` per `none`.
 function hexOf(value: Paint): string | null {
   return value === "none" ? null : `#${value.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/// Crea le operazioni per aggiungere un campione colore `<linearGradient fub:role="swatch">`
+/// in un solo passo della cronologia (Piano 8 T16: consentito anche dal Semplice).
+export function addSwatchOps(
+  model: DocumentModel,
+  color: string,
+  baseName: string,
+  newId: () => string,
+): { readonly ops: readonly Op[]; readonly id: string; readonly name: string } {
+  const existing = documentSwatches(model);
+  const name = freshSwatchName(existing, baseName);
+  const id = newId();
+  const home = homeOf(model);
+  const hex = color.toLowerCase();
+  const ops: Op[] = [
+    ...home.prelude,
+    {
+      op: "add",
+      parent: home.parent,
+      pos: { last: true },
+      elem: {
+        tag: "linearGradient",
+        attrs: { id, "fub:role": "swatch", "fub:name": name, gradientUnits: "userSpaceOnUse" },
+        children: [{ tag: "stop", attrs: { "stop-color": hex } }],
+      },
+    },
+  ];
+  return { ops, id, name };
 }

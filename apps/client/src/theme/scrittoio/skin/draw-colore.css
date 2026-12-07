@@ -48,3 +48,16 @@
   white-space: normal;
   text-align: center;
 }
+
+/* La scheda del colore della cornice (Piano 8 T16, `svg-v28.css` 4, 81–85). */
+.draw-colore-foglio {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-elev);
+}
+.draw-colore-corpo {
+  gap: 10px;
+}
+.draw-colore-fill-row {
+  gap: 8px;
+}
