@@ -6,7 +6,7 @@ import { POP_ENTER } from "../../kit/pop-enter";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
-import type { Lifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { PDF_PT } from "./doc";
 import { anchorAt, PDV, PDV_STEPS, resolveZoom, type PdfAnchor, type PdfZoomFit } from "./layout";
 import { layoutView, syncPages } from "./pages";
@@ -131,14 +131,14 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
     }
   };
 
+  let popLife: Lifetime | null = null;
   const closePop = (): void => {
     if (!pop) return;
     pop.remove();
     pop = null;
-    if (popOutside) {
-      window.removeEventListener("pointerdown", popOutside, true);
-      popOutside = null;
-    }
+    popLife?.close();
+    popLife = null;
+    popOutside = null;
     zoomBtn.setAttribute("aria-expanded", "false");
   };
 
@@ -288,7 +288,8 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
       const node = e.target as Node | null;
       if (node && !el.contains(node) && !zoomBtn.contains(node)) closePop();
     };
-    window.addEventListener("pointerdown", popOutside, true);
+    popLife = openLifetime();
+    popLife.listen(window, "pointerdown", popOutside, { capture: true });
 
     if (kb) {
       const target = el.querySelector<HTMLElement>('[aria-pressed="true"]') ?? range;

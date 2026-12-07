@@ -69,3 +69,30 @@
 .ink-sw[data-pen="highlighter"] path {
   stroke-opacity: 0.8;
 }
+
+[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-pn] {
+    --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+    --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+  }
+}
+
+:root[data-theme="dark"] [data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}
+
+.pdv:not([data-paper="notte"]) .pdk-n[data-pn] {
+  --pf: var(--pn);
+  --pf2: var(--pn2);
+}
+
+.pdv[data-paper="notte"] .pdk-n[data-pn] {
+  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
+  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
+}

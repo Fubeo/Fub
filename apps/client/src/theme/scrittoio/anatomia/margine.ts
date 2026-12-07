@@ -32,7 +32,6 @@ export const MARGINE: PartAnatomy = {
         "box-n",
         "box-more",
         "box-b",
-        "declared-view",
         "box-size",
         "grip-eyes",
         "grow",

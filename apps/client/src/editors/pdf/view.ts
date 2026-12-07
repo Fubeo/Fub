@@ -216,6 +216,7 @@ function renderStateOverlay(state: PdfViewState): void {
     box.replaceChildren();
     const wrap = document.createElement("div");
     wrap.className = "pdv-wait";
+    wrap.setAttribute("aria-busy", "true");
     wrap.append(document.createElement("i"));
     const span = document.createElement("span");
     span.textContent = t("pdf.state.loading");
@@ -432,12 +433,11 @@ export function mountPdfView(parent: HTMLElement, options: PdfViewOptions): PdfV
 
   // Annotazioni: ridisegna su cambio store o cambio carta
   if (state.annotations) {
-    life.add(
-      state.annotations.store.subscribe(() => {
-        for (const rec of state.pages.values()) renderPageMarks(state, rec);
-        state.emit("ann", null);
-      }),
-    );
+    const onAnn = (): void => {
+      for (const rec of state.pages.values()) renderPageMarks(state, rec);
+      state.emit("ann", null);
+    };
+    life.add(state.annotations.store.subscribe(onAnn));
   }
   life.add(
     state.onEvent("tone", () => {

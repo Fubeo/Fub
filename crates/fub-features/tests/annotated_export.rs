@@ -684,9 +684,14 @@ fn note_colors_export_with_matching_c_and_icon_appearance() {
             .unwrap()
             .as_stream()
             .unwrap();
-        let raw = form.decompressed_content().unwrap_or_else(|_| form.content.clone());
+        let raw = form
+            .decompressed_content()
+            .unwrap_or_else(|_| form.content.clone());
         let text = String::from_utf8_lossy(&raw);
         let fill = format!("{:.3} {:.3} {:.3} rg", rgb[0], rgb[1], rgb[2]);
-        assert!(text.contains(&fill), "{name}: aspetto senza «{fill}»: {text}");
+        assert!(
+            text.contains(&fill),
+            "{name}: aspetto senza «{fill}»: {text}"
+        );
     }
 }

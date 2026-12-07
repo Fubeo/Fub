@@ -4,7 +4,7 @@ import type { PenId } from "../../ink/pens";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
-import type { Lifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { POP_ENTER } from "../pop-enter";
 import { FLYOUT_HOLD_MS } from "../tool-rail";
 import { usePenCaseIcons } from "./icons";
@@ -209,6 +209,7 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
     return dim > 0 && dim < PDK_FOLD;
   };
 
+  let popLife: Lifetime | null = null;
   const closePop = (): void => {
     if (!pop) return;
     pop.remove();
@@ -218,10 +219,9 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
       popAnchor.removeAttribute("aria-expanded");
       popAnchor = null;
     }
-    if (popOutside) {
-      window.removeEventListener("pointerdown", popOutside, true);
-      popOutside = null;
-    }
+    popLife?.close();
+    popLife = null;
+    popOutside = null;
   };
 
   const placePop = (el: HTMLElement, anchor: HTMLElement, side: PenCaseSide): void => {
@@ -423,7 +423,8 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
       const node = e.target as Node | null;
       if (node && !el.contains(node) && !anchor.contains(node)) closePop();
     };
-    window.addEventListener("pointerdown", popOutside, true);
+    popLife = openLifetime();
+    popLife.listen(window, "pointerdown", popOutside, { capture: true });
 
     if (kb) {
       const focusTarget = el.querySelector<HTMLElement>('[aria-pressed="true"], button');

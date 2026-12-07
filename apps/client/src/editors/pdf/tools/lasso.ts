@@ -332,6 +332,7 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
     const svg = markLayer(ctx.state, rec, false);
     loopEl = document.createElementNS(SVG_NS, "path");
     loopEl.setAttribute("class", "ink-loop");
+    loopEl.setAttribute("aria-busy", "true");
     loopEl.setAttribute("d", `M${hit.x.toFixed(2)} ${hit.y.toFixed(2)}`);
     svg.append(loopEl);
   }

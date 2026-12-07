@@ -1,5 +1,5 @@
 // Contesto condiviso degli strumenti dell'astuccio PDF (T19).
-import type { Lifetime } from "../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { PdfAnnotationSession } from "../annotation-session";
 import { pageX } from "../layout";
 import type { PdfViewState } from "../state";
@@ -57,14 +57,12 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
   ): (() => void) => {
     activeCancel?.();
     const target = state.els.scroll;
+    const dragLife = openLifetime();
     let done = false;
     const finish = (cancelled: boolean): void => {
       if (done) return;
       done = true;
-      target.removeEventListener("pointermove", onMove);
-      target.removeEventListener("pointerup", onUp);
-      target.removeEventListener("pointercancel", onCancel);
-      window.removeEventListener("keydown", onKey, true);
+      dragLife.close();
       if (activeCancel === cancel) activeCancel = null;
       onEnd(cancelled);
     };
@@ -84,10 +82,10 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
     } catch {
       // Ambienti di prova
     }
-    target.addEventListener("pointermove", onMove);
-    target.addEventListener("pointerup", onUp);
-    target.addEventListener("pointercancel", onCancel);
-    window.addEventListener("keydown", onKey, true);
+    dragLife.listen(target, "pointermove", onMove);
+    dragLife.listen(target, "pointerup", onUp);
+    dragLife.listen(target, "pointercancel", onCancel);
+    dragLife.listen(window, "keydown", onKey, { capture: true });
     return cancel;
   };
 

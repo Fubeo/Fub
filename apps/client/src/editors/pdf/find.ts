@@ -270,7 +270,12 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
         updateUi();
       }
       if (k % FIND_YIELD_EVERY === FIND_YIELD_EVERY - 1) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await new Promise<void>((resolve) => {
+          yieldTimer = setTimeout(() => {
+            yieldTimer = null;
+            resolve();
+          }, 0);
+        });
         if (disposed || !state.on || run !== myRun) return;
       }
     }
@@ -278,6 +283,8 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
     busy = false;
     updateUi();
   };
+
+  let yieldTimer: ReturnType<typeof setTimeout> | null = null;
 
   const clear = (): void => {
     if (debounceTimer !== null) {
@@ -290,6 +297,7 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
 
   const onInput = (): void => {
     if (debounceTimer !== null) clearTimeout(debounceTimer);
+    if (yieldTimer !== null) clearTimeout(yieldTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
       void search(findIn.value);
@@ -330,6 +338,7 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
     disposed = true;
     run += 1;
     if (debounceTimer !== null) clearTimeout(debounceTimer);
+    if (yieldTimer !== null) clearTimeout(yieldTimer);
     findIn.removeEventListener("input", onInput);
     findIn.removeEventListener("keydown", onFindKeyDown);
     prevBtn?.removeEventListener("click", onPrevClick);

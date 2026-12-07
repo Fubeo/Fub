@@ -29,7 +29,6 @@ export const ASTUCCIO: PartAnatomy = {
         "pdk-c",
         "pdk-s",
         "pdk-sd",
-        "pdk-n",
         "pdk-note",
         "pdk-nh",
         "pdk-nb",

@@ -492,7 +492,7 @@
   align-items: center;
   gap: 10px;
 }
-.pdv-wait i {
+.pdv-wait[aria-busy="true"] i {
   width: 14px;
   height: 14px;
   border-radius: 50%;

@@ -358,32 +358,7 @@
 [data-pn="lilla"] { --pn: #dccbff; --pn2: #bfa6f5; --pni: #3a2470; }
 [data-pn="pesca"] { --pn: #ffd0a6; --pn2: #f5b07a; --pni: #6b3410; }
 
-[data-pn] {
-  --pf: var(--pn);
-  --pf2: var(--pn2);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) [data-pn] {
-    --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-    --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
-  }
-}
-
-:root[data-theme="dark"] [data-pn] {
-  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
-}
-
-.pdv:not([data-paper="notte"]) .pdk-n[data-pn] {
-  --pf: var(--pn);
-  --pf2: var(--pn2);
-}
-
-.pdv[data-paper="notte"] .pdk-n[data-pn] {
-  --pf: color-mix(in srgb, var(--pn) 86%, #14110a);
-  --pf2: color-mix(in srgb, var(--pn2) 86%, #14110a);
-}
+/* I token `--pf`/`--pf2` di `[data-pn]` stanno in `structure/pdf.css`. */
 
 .pdk-dot.pdk-leaf {
   width: 17px;
@@ -665,7 +640,7 @@
   opacity: 0.9;
 }
 
-.ink-loop {
+.ink-loop[aria-busy="true"] {
   fill: color-mix(in srgb, var(--accent) 7%, transparent);
   stroke: var(--accent);
   stroke-width: 1.25;

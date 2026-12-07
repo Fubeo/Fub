@@ -1,7 +1,7 @@
 // Strato testo selezionabile delle pagine PDF (T11).
 // Portato da `PLAN-ui/src/pdf-view.js` (righe 315-352): gli span si posano in punti
 // sulle pagine ferme visibili e `.pdv-eoc` impedisce che la selezione scappi nel vuoto tra le righe.
-import type { Lifetime } from "../../ui/lifetime";
+import { Lifetime } from "../../ui/lifetime";
 import { PDV_FAM, pdvMeas } from "./measure";
 import type { PdfPageRec, PdfViewState } from "./state";
 
@@ -74,18 +74,15 @@ function installSelectionGuard(): () => void {
       prev = range.cloneRange();
     };
 
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("pointerup", onUp);
-    window.addEventListener("blur", onBlur);
-    document.addEventListener("keyup", onKeyUp);
-    document.addEventListener("selectionchange", onSelectionChange);
+    const guardLife = new Lifetime();
+    guardLife.listen(document, "pointerdown", onDown);
+    guardLife.listen(document, "pointerup", onUp);
+    guardLife.listen(window, "blur", onBlur);
+    guardLife.listen(document, "keyup", onKeyUp);
+    guardLife.listen(document, "selectionchange", onSelectionChange);
 
     selWatchStop = () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("pointerup", onUp);
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("keyup", onKeyUp);
-      document.removeEventListener("selectionchange", onSelectionChange);
+      guardLife.close();
     };
   }
 
