@@ -1604,6 +1604,45 @@ body {
   overflow-y: auto;
 }
 
+.desk-view {
+  container: desk / inline-size;
+}
+
+/* Il contenitore delle impostazioni (T6): vive nella struttura perché la pelle
+   sanificata non ammette la proprietà `container`. */
+.settings-panel {
+  container: settings / inline-size;
+}
+
+.pane-view > .settings-panel {
+  display: grid;
+}
+
+/* ── structure/margine.css ──────────────────────────────────────────────── */
+
+/* Proprietà strutturali del margine, della scrivania, del calendario e della
+ * barra di lettura che il sanificatore della pelle non ammette (`mask`,
+ * `touch-action`, `forced-color-adjust`). */
+
+.box-h,
+.box-grip,
+.box-size,
+.d-split {
+  touch-action: none;
+}
+
+.cal-day[data-today] .n::before {
+  background: conic-gradient(from 32deg, var(--accent) 0 314deg, transparent 314deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1.1px));
+}
+
+@media (forced-colors: active) {
+  .rp-bar {
+    forced-color-adjust: none;
+  }
+}
+
 /* ── structure/frame-states.css ─────────────────────────────────────────── */
 
 /* La banda di stato, i menu sopra gli avvisi, il benvenuto, l'adattamento, il cassetto che si affaccia, la concentrazione, la barra del kit. */

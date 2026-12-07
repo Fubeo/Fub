@@ -42,8 +42,8 @@ export async function renderAbout(): Promise<HTMLElement[]> {
   source.target = "_blank";
   source.rel = "noopener noreferrer";
   source.textContent = t("about.source");
-  // Marcuzzo, il logo (D26), accanto alla versione.
-  versionRow.classList.add("about-version");
+  // Marcuzzo, il logo (D26), accanto alla versione (`about-brand` T8).
+  versionRow.classList.add("about-version", "about-brand");
   versionRow.append(marcuzzoElement("about-logo marcuzzo"), versionText, source);
   about.body.append(versionRow);
 

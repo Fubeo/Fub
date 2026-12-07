@@ -38,6 +38,7 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
     "M15.05 12a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0M16 12a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0-1.6 0",
   ],
   "grip-eyes-held": ["M4.5 11.1q2.55 2.4 5.1 0", "M14.4 11.1q2.55 2.4 5.1 0"],
+  desk: ["M4.5 5.5h6.5v6.5H4.5zM13 5.5h6.5v4.5H13zM13 12h6.5v6.5H13zM4.5 14h6.5v4.5H4.5z"],
 };
 
 /** Registra le figure della cornice per la vita che riceve. */

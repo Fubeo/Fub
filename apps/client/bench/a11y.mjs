@@ -4,6 +4,7 @@
 //     node bench/a11y.mjs
 //     node bench/a11y.mjs --light=dark    # una luce sola, come la CI in due job
 //     node bench/a11y.mjs --scene=a,b     # solo le scene nominate, per provarle
+//     node bench/a11y.mjs --workers=4     # più pagine in parallelo nello stesso browser
 //
 // Una scansione strutturale non basta: il nome può esserci ma il fuoco non
 // arrivare mai, un controllo può avere un ruolo valido ma non reagire a Invio,
@@ -46,6 +47,12 @@ const NAMED = process.argv.find((arg) => arg.startsWith("--scene="))?.slice("--s
 const unknown = NAMED?.filter((id) => !SCENE.some((s) => s.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`--scene=: ${unknown.join(", ")} non sono scene`);
 
+const workersArg = process.argv.find((arg) => arg.startsWith("--workers="))?.slice("--workers=".length);
+const WORKERS = workersArg === undefined ? 1 : Number(workersArg);
+if (!Number.isInteger(WORKERS) || WORKERS < 1) {
+  throw new Error(`--workers=${workersArg}: vuole un intero >= 1`);
+}
+
 /// Che cosa si esamina, e dove va il referto.
 const SET = {
   scenes: NAMED === undefined ? SCENE : SCENE.filter((s) => NAMED.includes(s.id)),
@@ -68,25 +75,44 @@ async function main() {
 
   const axeSource = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
   const stage = await openStage();
-  const report = [];
+  const jobs = [];
+  for (const light of RUN_LIGHTS) {
+    for (const scene of SET.scenes) {
+      jobs.push({ light, scene, index: jobs.length });
+    }
+  }
+  const report = new Array(jobs.length);
 
   try {
-    for (const light of RUN_LIGHTS) {
-      const page = await openPage(stage.browser, light);
+    let cursor = 0;
+    const worker = async () => {
+      let currentLight = null;
+      let page = null;
       let size = WINDOW;
-      for (const scene of SET.scenes) {
-        // La finestra è della scena, e chi ne chiede una stretta non la lascia
-        // in eredità a quella dopo. Si tocca solo quando cambia: un elenco che
-        // non ne dichiara nessuna gira come ha sempre girato.
-        const wanted = scene.viewport ?? WINDOW;
-        if (wanted.width !== size.width || wanted.height !== size.height) {
-          await page.setViewportSize(wanted);
-          size = wanted;
+      try {
+        while (cursor < jobs.length) {
+          const job = jobs[cursor++];
+          if (job.light !== currentLight) {
+            if (page) await page.context().close();
+            currentLight = job.light;
+            page = await openPage(stage.browser, currentLight);
+            size = WINDOW;
+          }
+          // La finestra è della scena, e chi ne chiede una stretta non la lascia
+          // in eredità a quella dopo. Si tocca solo quando cambia: un elenco che
+          // non ne dichiara nessuna gira come ha sempre girato.
+          const wanted = job.scene.viewport ?? WINDOW;
+          if (wanted.width !== size.width || wanted.height !== size.height) {
+            await page.setViewportSize(wanted);
+            size = wanted;
+          }
+          report[job.index] = await aScene(page, job.scene, job.light, stage.base, axeSource);
         }
-        report.push(await aScene(page, scene, light, stage.base, axeSource));
+      } finally {
+        if (page) await page.context().close();
       }
-      await page.context().close();
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(WORKERS, jobs.length) }, worker));
   } finally {
     await stage.close();
   }

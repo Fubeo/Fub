@@ -75,25 +75,17 @@ pub const TEMPLATES_FOLDER_KEY: &str = "template.folder";
 /// La cartella dei modelli quando nessuno ha scelto: `Templates`, nella radice,
 /// come il disegno (`draw.templates`) e Obsidian.
 pub const TEMPLATES_FOLDER_DEFAULT: &str = "Templates";
-/// Vuota: la cartella di serie la sceglie [`fub_abi::rules::folders::daily`]
-/// (il diario che c'è, se no il nome nella lingua), perché un default fisso
-/// non può seguire né la lingua né il vault.
-const FOLDER_DAILY: &str = "";
+use crate::daily_note::{
+    clean_folder, daily_folder, daily_format, daily_name, daily_path, FOLDER_DAILY, MONTHS_EN,
+    MONTHS_IT, WEEKDAYS_EN, WEEKDAYS_IT,
+};
+pub use crate::daily_note::{DAILY_FOLDER_KEY, DAILY_FORMAT_DEFAULT, DAILY_FORMAT_KEY};
 /// Il modello della giornaliera quando `daily.template` è vuoto: questo nome
 /// nella cartella dei modelli. Senza estensione: la sceglie
 /// `files.new-note-extension`, come per le note.
 const DAILY_TEMPLATE_NAME: &str = "Daily";
-/// Cartella delle giornaliere decisa nelle impostazioni (vault: viaggia con le
-/// note, come il formato delle date delle proprietà).
-pub const DAILY_FOLDER_KEY: &str = "daily.folder";
 /// Template delle giornaliere deciso nelle impostazioni.
 pub const DAILY_TEMPLATE_KEY: &str = "daily.template";
-/// Il nome della giornaliera dentro la sua cartella: token `YYYY`, `YY`,
-/// `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`, `dddd`, `ddd`, testo fra `[…]`
-/// letterale; una `/` fa una sottocartella.
-pub const DAILY_FORMAT_KEY: &str = "daily.format";
-/// Il nome di sempre: ordinabile, e quello che `note.daily` accetta come data.
-pub const DAILY_FORMAT_DEFAULT: &str = "YYYY-MM-DD";
 /// Formato di `note.insert_datetime`: `date`, `time` o `datetime`.
 pub const DATE_FORMAT_KEY: &str = "insert.date-format";
 /// Orologio a 12 o 24 ore per l'inserimento dell'ora.
@@ -171,6 +163,8 @@ const CALENDAR_TODAY: &str = "calendar.today";
 const CALENDAR_WEEK: &str = "calendar.week";
 /// Il gesto su un giorno: apre la sua giornaliera, o la crea.
 const CALENDAR_OPEN: &str = "calendar.open";
+/// Il gesto su un compito nel calendario: lo spunta difensivamente.
+const CALENDAR_TOGGLE: &str = "calendar.toggle";
 /// La chiave dello stato di vista: il mese mostrato, come `anno*12 + mese-1`.
 const SHOWN: &str = "shown";
 const E_NO_TEMPLATE: &str = "e_no_template";
@@ -258,8 +252,7 @@ use marks::{strip_marks, unmarked_properties};
 pub use marks::{MARKS_DEFAULT, MARKS_KEY};
 use merge::merge;
 use names::{
-    daily_folder, daily_format, daily_template, folder_arg, insert_format, random,
-    templates_folder, unique, N_UNTITLED,
+    daily_template, folder_arg, insert_format, random, templates_folder, unique, N_UNTITLED,
 };
 #[cfg(test)]
 use names::{format_moment, random_name, unique_name};
@@ -274,126 +267,9 @@ use view::{calendar, calendar_action};
 /// nasce — più il rifiuto dello spazio macchina, che è nostro e non di un
 /// filesystem.
 fn valid_folder(raw: &str) -> Result<String, PluginError> {
-    let folder = raw.trim().trim_matches('/').to_string();
-    let probe = format!("{folder}/_");
-    if folder.is_empty() || check_name(&probe, Naming::New).is_err() {
-        return Err(PluginError::BadArgs(Text::message(
-            E_BAD_FOLDER,
-            vec![Arg::text(A_VALUE, raw)],
-        )));
-    }
-    Ok(folder)
-}
-
-const MONTHS_IT: [&str; 12] = [
-    "gennaio",
-    "febbraio",
-    "marzo",
-    "aprile",
-    "maggio",
-    "giugno",
-    "luglio",
-    "agosto",
-    "settembre",
-    "ottobre",
-    "novembre",
-    "dicembre",
-];
-const MONTHS_EN: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-const WEEKDAYS_IT: [&str; 7] = [
-    "lunedì",
-    "martedì",
-    "mercoledì",
-    "giovedì",
-    "venerdì",
-    "sabato",
-    "domenica",
-];
-const WEEKDAYS_EN: [&str; 7] = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-];
-
-/// Il nome della giornaliera di `date` (già valida, `YYYY-MM-DD`) nel formato
-/// dichiarato. I nomi di mesi e giorni sono nella lingua di chi legge
-/// (italiano o, per ogni altra, inglese); un token più lungo vince sul più
-/// corto, e `[…]` protegge il testo che somiglia a un token.
-fn daily_name(format: &str, date: &str, language: &str) -> String {
-    let year: i32 = date[..4].parse().unwrap_or_default();
-    let month: u8 = date[5..7].parse().unwrap_or(1);
-    let day: u8 = date[8..10].parse().unwrap_or(1);
-    let weekday = fub_abi::traits::CivilTime {
-        year,
-        month,
-        day,
-        hour: 0,
-        minute: 0,
-        second: 0,
-    }
-    .weekday()
-    .iso();
-    let (months, weekdays) = if language == "it" {
-        (MONTHS_IT, WEEKDAYS_IT)
-    } else {
-        (MONTHS_EN, WEEKDAYS_EN)
-    };
-    let month_name = months[usize::from(month.clamp(1, 12)) - 1];
-    let weekday_name = weekdays[usize::from(weekday.clamp(1, 7)) - 1];
-    let short = |name: &str| name.chars().take(3).collect::<String>();
-    let mut out = String::new();
-    let mut rest = format;
-    while let Some(c) = rest.chars().next() {
-        if c == '[' {
-            if let Some(end) = rest.find(']') {
-                out.push_str(&rest[1..end]);
-                rest = &rest[end + 1..];
-                continue;
-            }
-        }
-        let value = [
-            ("YYYY", format!("{year:04}")),
-            ("YY", format!("{:02}", year.rem_euclid(100))),
-            ("MMMM", month_name.to_string()),
-            ("MMM", short(month_name)),
-            ("MM", format!("{month:02}")),
-            ("M", month.to_string()),
-            ("DD", format!("{day:02}")),
-            ("D", day.to_string()),
-            ("dddd", weekday_name.to_string()),
-            ("ddd", short(weekday_name)),
-        ]
-        .into_iter()
-        .find(|(token, _)| rest.starts_with(token));
-        match value {
-            Some((token, value)) => {
-                out.push_str(&value);
-                rest = &rest[token.len()..];
-            }
-            None => {
-                out.push(c);
-                rest = &rest[c.len_utf8()..];
-            }
-        }
-    }
-    out
+    clean_folder(raw).ok_or_else(|| {
+        PluginError::BadArgs(Text::message(E_BAD_FOLDER, vec![Arg::text(A_VALUE, raw)]))
+    })
 }
 
 #[cfg(test)]

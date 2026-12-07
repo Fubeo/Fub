@@ -1,0 +1,94 @@
+/* ——— Salta a ciò che vedi (`piano/cornice-impostazioni`, T5) ——— */
+.jump-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+}
+
+.jump-mark {
+  position: absolute;
+  height: 16px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-bg, var(--text));
+  color: var(--ink-fg, var(--bg));
+  font: 650 10.5px / 1 var(--font-ui);
+  letter-spacing: 0.03em;
+  box-shadow: 0 0 0 1.5px var(--bg), 0 3px 8px -3px rgb(0 0 0 / 40%);
+  opacity: 0;
+  transform: translateY(2px) scale(0.92);
+  transition: opacity 110ms var(--ease), transform 140ms var(--ease);
+}
+
+.jump-layer[data-on] .jump-mark {
+  opacity: 1;
+  transform: none;
+}
+
+.jump-mark i {
+  font-style: normal;
+}
+
+.jump-mark i[data-done] {
+  color: var(--ink-accent, var(--accent));
+}
+
+.jump-layer[data-on] .jump-mark[data-off] {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.jump-layer[data-no] {
+  animation: jump-no 180ms var(--ease);
+}
+
+@keyframes jump-no {
+  30% {
+    transform: translateX(-2px);
+  }
+  70% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes jump-dim {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+:root[data-motion="reduced"] .jump-mark,
+:root[data-motion="reduced"] .jump-layer[data-on] .jump-mark[data-off] {
+  transition: none;
+  transform: none;
+}
+
+:root[data-motion="reduced"] .jump-layer[data-no] {
+  animation: jump-dim 180ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jump-mark,
+  .jump-layer[data-on] .jump-mark[data-off] {
+    transition: none;
+    transform: none;
+  }
+  .jump-layer[data-no] {
+    animation: jump-dim 180ms linear;
+  }
+}
+
+@media (forced-colors: active) {
+  .jump-mark {
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: 0 0 0 1px Canvas;
+  }
+  .jump-mark i[data-done] {
+    color: HighlightText;
+    text-decoration: underline;
+  }
+}
