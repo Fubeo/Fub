@@ -24,8 +24,10 @@ export const ORDER = [
   "canvas",
   "canvas-cards",
   "base-window",
+  "pdf",
   "draw",
   "draw-panels",
+  "graph",
 ] as const;
 
 export type StructurePart = (typeof ORDER)[number];

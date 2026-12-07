@@ -1,0 +1,30 @@
+/* La struttura del grafo: sole dichiarazioni non ammesse dal sanificatore
+ * della pelle (`url("data:…")`, `paint-order`, `forced-color-adjust`,
+ * `container`, `touch-action`). Il resto sta in `skin/graph*.css`. */
+
+/* La spunta del preset scelto nella plancia (`PLAN-ui/graph.css` 67).
+ * La geometria sta in `skin/graph-bench.css`, e `[data-moved]::after` in pelle
+ * la sostituisce col punto per specificità e cascata. */
+.pers-c[aria-checked="true"]::after {
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/10px no-repeat;
+}
+
+/* Alone delle etichette del grafo locale e cerchi in colori forzati (`PLAN-ui/vicini.css` 30, 79). */
+.lgv-l {
+  paint-order: stroke;
+}
+
+@media (forced-colors: active) {
+  .lgv-d {
+    forced-color-adjust: none;
+  }
+}
+
+/* Contenitore e gesti tattili della superficie del grafo (`PLAN-ui/graph.css` 2, 25). */
+.graph {
+  container: graph / inline-size;
+}
+
+.gstage {
+  touch-action: none;
+}

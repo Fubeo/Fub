@@ -442,7 +442,7 @@ cambia: l'embed si legge e si scrive com'è; la pastiglia: `inline-embed.ts`.
 
 La scheda PDF è quella della lavagna (`editors/core/cards/kinds/pdf.ts`). Il
 testo della pagina in vista lo stende pdf.js (`renderText` del motore in
-`editors/media/pdf-view.ts`) in uno strato trasparente sopra la pagina,
+`editors/media/pdf-engine.ts`) in uno strato trasparente sopra la pagina,
 `canvas-card-pdf-text`, quando il puntatore o il fuoco arrivano sulla scheda;
 si sceglie solo nella scheda attiva della nota, e sulla lavagna resta inerte.
 La pagina ricordata sta nell'ospite della superficie (`LiveCards`), per file

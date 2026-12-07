@@ -66,12 +66,13 @@ prova sono nella tabella qui sotto.
 | i pannelli | `src/panels/` | explorer, ricerca, grafo, impostazioni, menu «/» |
 | la shell | `src/ui/` | registro comandi, palette, menu, `UiNode`, sanificatore |
 | le primitive | `src/kit/` | pulsanti, campi, popover, barra multifunzione |
+| l'astuccio | `src/kit/pen-case/` | astuccio flottante condiviso (penne, evidenziatore, forme, foglietti) per PDF e documenti |
 | il moto | `src/moto/` | molle, FLIP, gesti, i tre livelli di movimento |
 | il tema | `src/theme/` | la serie `theme-2`: foglio, pelle, anatomia, contrasti |
 | gli editor | `src/editors/` | testo (CodeMirror), ricco (ProseMirror), fogli, media, lavagna, disegni |
 | le schede | `src/editors/core/cards/` | l'ospite delle schede: il contratto (`contract.ts`), le specie (`kinds/`) e la porta per scriverci dentro (`editor-port.ts`); lo usa la lavagna, senza copie (`structure.test.ts`) |
 | l'inchiostro caldo | `src/ink/` | la copia TypeScript di `fub-ink`, tenuta uguale da una fixture |
-| il grafo | `src/graph/` | il motore fisico e il pittore della Graph View |
+| il grafo | `src/grafo/` | il motore fisico, il disegno, la memoria etichette, i vicini e la strada della Graph View |
 | le regole | `src/rules/` | le regole di ricerca e sintassi lato shell, gemelle di Rust |
 | le tabelle | `src/tabella/` | le tabelle Markdown come griglie |
 | la finestra | `src/shells/scrittoio/` | cornice, lanciatore, fogli, preferenze |
@@ -114,7 +115,7 @@ parse (`crates/fub-kernel/tests/write_atomicity.rs`).
 | GridCraft v0.11.1 | `vendor/gridcraft/` (10 crate) | `fub-format-xlsx` |
 | VectorCraft v0.20.0 | `vendor/vectorcraft/` (20 crate); le prove in `tools/motori-prova/vettori/` | `fub-disegno` |
 | PhotoCraft, LightCraft | `tools/motori-prova/foto/`, `luce/` | le prove di K7 e K8 |
-| PdfCraft | `tools/motori-prova/pdf/` | le prove; il client usa pdf.js (`editors/media/pdf-view.ts`) |
+| PdfCraft | `tools/motori-prova/pdf/` | le prove; il client usa pdf.js (`editors/media/pdf-engine.ts`, vista in `editors/pdf/`) |
 
 Fuori dai motori, `vendor/whatwg-entities/` tiene la tabella delle entità
 nominate della specifica HTML (CC BY 4.0), da cui il client genera quella che

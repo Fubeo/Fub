@@ -127,6 +127,8 @@ export const SHELL_KEYS = {
   "shell.pane.focus.down": null,
   "shell.zone.next": "F6",
   "shell.zone.prev": "Shift-F6",
+  "shell.graph.mode": null,
+  "shell.graph.path": null,
   "shell.jump": "Alt-j",
 } as const satisfies Record<string, string | null>;
 

@@ -5,11 +5,9 @@
 // il worker non c'è, se non sa disegnare o se cade; il visore mette la pagina
 // in un canvas `bitmaprenderer`, e senza resta a `renderPage`.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../i18n/strings";
-import { Lifetime } from "../../ui/lifetime";
 import { openPdfRenderWorker, PDF_RENDER_WORKER_MAX_BYTES, PdfRenderUnavailable, type RenderWorkerLike } from "./pdf-render-client";
 import { pdfRenderer, type PdfRenderReply, type PdfRenderRequest, type RenderCanvas, type RendererPdfJs } from "./pdf-render-serve";
-import { makePdfJsLoader, mountPdfView, PDFJS_VERSION, type PdfEngine, type PdfJsModule } from "./pdf-view";
+import { makePdfJsLoader, PDFJS_VERSION, type PdfJsModule } from "./pdf-engine";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -399,137 +397,5 @@ describe("il motore e le pagine in immagine", () => {
     await vi.waitFor(() => expect(silent.postMessage).toHaveBeenCalled());
     engine.destroy();
     expect(silent.terminate).toHaveBeenCalled();
-  });
-});
-
-describe("il visore e le pagine in immagine", () => {
-  const lives: Lifetime[] = [];
-  afterEach(() => {
-    for (const life of lives.splice(0)) life.close();
-    document.body.replaceChildren();
-    vi.restoreAllMocks();
-  });
-
-  function engine(extra: Partial<PdfEngine>): PdfEngine {
-    return {
-      pageCount: 2,
-      search: async () => [],
-      renderPage: vi.fn(async () => {}),
-      pageSize: async () => [600, 800] as const,
-      renderArea: async () => true,
-      destroy: () => {},
-      ...extra,
-    };
-  }
-
-  async function mount(loaded: PdfEngine) {
-    const life = new Lifetime();
-    lives.push(life);
-    const view = mountPdfView({ id: "manuale.pdf", mime: "application/pdf" } as never, new Uint8Array([1]), { loader: async () => loaded }, life);
-    document.body.append(view.element);
-    await settle();
-    await settle();
-    await settle();
-    return view.element.querySelector<HTMLCanvasElement>(".media-pdf-page canvas")!;
-  }
-
-  it("mette l'immagine del motore nel canvas, alla misura della pagina", async () => {
-    const transfer = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
-      kind === "bitmaprenderer" ? { transferFromImageBitmap: transfer } : null) as never);
-    const image = bitmap(1200, 1600);
-    const loaded = engine({ renderBitmap: vi.fn(async () => image) });
-    const canvas = await mount(loaded);
-    expect(transfer).toHaveBeenCalledWith(image);
-    expect(loaded.renderPage).not.toHaveBeenCalled();
-    expect([canvas.width, canvas.height]).toEqual([1200, 1600]);
-    expect([canvas.style.width, canvas.style.height]).toEqual(["600px", "800px"]);
-  });
-
-  it("una pagina superata non tocca il canvas", async () => {
-    const transfer = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
-      kind === "bitmaprenderer" ? { transferFromImageBitmap: transfer } : null) as never);
-    const canvas = await mount(engine({ renderBitmap: vi.fn(async () => null) }));
-    expect(transfer).not.toHaveBeenCalled();
-    expect(canvas.style.width).toBe("");
-  });
-
-  /// Un motore che tiene in mano misure e pagine: le si danno quando lo dice il test.
-  function heldEngine(slowSize: number | null) {
-    let releaseSize!: () => void;
-    const sizeGate = new Promise<void>((resolve) => { releaseSize = resolve; });
-    const asked: { index: number; scale: number; give(image: ImageBitmap | null): void }[] = [];
-    const loaded = engine({
-      pageCount: 5,
-      pageSize: async (index: number) => {
-        if (index === slowSize) await sizeGate;
-        return [600, 800] as const;
-      },
-      renderBitmap: vi.fn((index: number, scale: number) => new Promise<ImageBitmap | null>((give) => asked.push({ index, scale, give }))),
-    });
-    return { loaded, asked, releaseSize };
-  }
-
-  async function mountView(loaded: PdfEngine) {
-    const life = new Lifetime();
-    lives.push(life);
-    const view = mountPdfView({ id: "manuale.pdf", mime: "application/pdf" } as never, new Uint8Array([1]), { loader: async () => loaded }, life);
-    document.body.append(view.element);
-    await settle();
-    await settle();
-    return view;
-  }
-
-  it("una pagina lasciata mentre si misura non chiede l'immagine e non scavalca quella dopo", async () => {
-    const transfer = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
-      kind === "bitmaprenderer" ? { transferFromImageBitmap: transfer } : null) as never);
-    const { loaded, asked, releaseSize } = heldEngine(4);
-    const view = await mountView(loaded);
-    await vi.waitFor(() => expect(asked).toHaveLength(1));
-    asked[0]!.give(bitmap(600, 800));
-    // La 5 misura piano; intanto si va alla 3, che si misura subito.
-    void view.goToPage(5);
-    const third = view.goToPage(3);
-    await vi.waitFor(() => expect(asked).toHaveLength(2));
-    releaseSize();
-    await settle();
-    await settle();
-    expect(asked.map((ask) => ask.index)).toEqual([0, 2]);
-    const image = bitmap(600, 800);
-    asked[1]!.give(image);
-    await third;
-    expect(transfer).toHaveBeenLastCalledWith(image);
-  });
-
-  it("una pagina fatta con lo zoom di prima non si mette nel canvas", async () => {
-    const transfer = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) =>
-      kind === "bitmaprenderer" ? { transferFromImageBitmap: transfer } : null) as never);
-    const { loaded, asked } = heldEngine(null);
-    const view = await mountView(loaded);
-    await vi.waitFor(() => expect(asked).toHaveLength(1));
-    // «Adatta alla larghezza» mentre la pagina a zoom 1 è ancora nel worker.
-    view.element.querySelector<HTMLButtonElement>(`button[aria-label="${t("media.pdf.fit_width")}"]`)!.click();
-    await vi.waitFor(() => expect(asked).toHaveLength(2));
-    const fitted = bitmap(900, 1200);
-    asked[1]!.give(fitted);
-    await settle();
-    const old = bitmap(600, 800);
-    asked[0]!.give(old);
-    await settle();
-    expect(transfer).toHaveBeenCalledTimes(1);
-    expect(transfer).toHaveBeenLastCalledWith(fitted);
-    expect(old.close).toHaveBeenCalled();
-  });
-
-  it("senza `bitmaprenderer` disegna con `renderPage`", async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => null);
-    const renderBitmap = vi.fn(async () => bitmap(1, 1));
-    const loaded = engine({ renderBitmap });
-    await mount(loaded);
-    expect(renderBitmap).not.toHaveBeenCalled();
-    expect(loaded.renderPage).toHaveBeenCalled();
   });
 });

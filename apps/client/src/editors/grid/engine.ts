@@ -18,7 +18,7 @@ import { type TextOperation } from "../core/text-operation";
 import { gridJournalEntry, gridJournalText, parseGridJournal, recordGridJournal } from "../../state/grid-journal";
 import { adapter, type Adapter, type Paper } from "../../theme/adapt";
 import type { Theme } from "../../theme/theme";
-import type { PdfEngineLoader } from "../media/pdf-view";
+import type { PdfEngineLoader } from "../media/pdf-engine";
 import type { Spring } from "../../moto/spring";
 import { t, onLanguage, resolvedLanguage } from "../../i18n/strings";
 import { textButton, type TabsHandle } from "../../kit";

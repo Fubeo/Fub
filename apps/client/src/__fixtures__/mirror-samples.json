@@ -1454,7 +1454,12 @@
       "ts": 2,
       "hash": "7",
       "size": 5,
-      "note": "Testo scartato"
+      "note": "Testo scartato",
+      "parent": 1,
+      "delta": {
+        "add": 12,
+        "del": 4
+      }
     }
   ],
   "DocumentMatch": [

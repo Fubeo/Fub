@@ -1,0 +1,630 @@
+// L'astuccio flottante condiviso (`.pdk`), portato da `PLAN-ui/src/pdf-tools.js` (T19).
+// Non conosce né PDF né catalogo testi: riceve testo, stato e callback da chi lo monta.
+import type { PenId } from "../../ink/pens";
+import { animate } from "../../moto/animate";
+import { motionLevel } from "../../moto/level";
+import { iconEl } from "../../ui/icons";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { POP_ENTER } from "../pop-enter";
+import { FLYOUT_HOLD_MS } from "../tool-rail";
+import { usePenCaseIcons } from "./icons";
+
+export type PenCaseSide = "sinistra" | "basso" | "destra";
+export type PenCaseTool =
+  | "select"
+  | "hand"
+  | "zoom"
+  | "pen"
+  | "hi"
+  | "eraser"
+  | "lasso"
+  | "rect"
+  | "ellipse"
+  | "line"
+  | "arrow"
+  | "note"
+  | "cover";
+export type PenCaseGroup = "pen" | "hi" | "shape" | "note" | "cover";
+
+export interface PenCaseText {
+  readonly toolbar: string;
+  readonly move: string;
+  readonly sideTitle: string;
+  readonly sides: Readonly<Record<PenCaseSide, string>>;
+  readonly undo: string;
+  readonly redo: string;
+  readonly stylePen: string;
+  readonly styleColorWidth: string;
+  readonly styleColor: string;
+  readonly styleNone: string;
+  readonly groupColor: string;
+  readonly groupWidth: string;
+  readonly groupPen: string;
+  readonly familyNav: string;
+  readonly familyShape: string;
+  readonly familyMore: (name: string) => string;
+  readonly tools: Readonly<Record<PenCaseTool, string>>;
+  readonly pens: Readonly<Record<PenId, string>>;
+  readonly colors: Readonly<Record<string, string>>;
+}
+
+export interface PenCaseSnapshot {
+  readonly tool: PenCaseTool;
+  readonly nav: "hand" | "zoom";
+  readonly shape: "rect" | "ellipse" | "line" | "arrow";
+  readonly side: PenCaseSide;
+  readonly penKind: PenId;
+  readonly color: string | null;
+  readonly width: number | null;
+  readonly group: PenCaseGroup | null;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly writable: boolean;
+}
+
+export interface PenCaseOptions {
+  readonly stage: HTMLElement;
+  readonly text: PenCaseText;
+  readonly read: () => PenCaseSnapshot;
+  readonly onTool: (tool: PenCaseTool) => void;
+  readonly onSide: (side: PenCaseSide) => void;
+  readonly onPenKind: (pen: PenId) => void;
+  readonly onColor: (color: string) => void;
+  readonly onWidth: (width: number) => void;
+  readonly onUndo: () => void;
+  readonly onRedo: () => void;
+  readonly life: Lifetime;
+}
+
+export interface PenCaseHandle {
+  readonly element: HTMLDivElement;
+  paint(): void;
+  show(visible: boolean): void;
+  closePop(): void;
+}
+
+export const PDK_FOLD = 532;
+
+const TOOL_ICON: Readonly<Record<PenCaseTool, string>> = {
+  select: "cursor",
+  hand: "hand",
+  zoom: "zoom-in",
+  pen: "nib",
+  hi: "highlighter",
+  eraser: "eraser",
+  lasso: "lasso",
+  rect: "rect",
+  ellipse: "ellipse",
+  line: "line",
+  arrow: "arrow-up-right",
+  note: "sticky",
+  cover: "cover",
+};
+
+const PEN_ICON: Readonly<Record<PenId, string>> = {
+  ballpoint: "pen-biro",
+  fountain: "nib",
+  brush: "pen-brush",
+  marker: "pen-marker",
+  pencil: "pencil",
+  calligraphy: "pen-calli",
+  highlighter: "highlighter",
+};
+
+const PEN_KINDS: readonly PenId[] = ["ballpoint", "fountain", "brush", "marker", "pencil", "calligraphy"];
+const INK_COLORS = ["#1c1f1e", "#d2332b", "#1f6fd0", "#1d8a4e", "#e07a12", "#7d4cc2"];
+const HI_COLORS = ["#ffe45c", "#a8ee9a", "#ffb3d0", "#9fdcff", "#ffc98a"];
+const COVER_COLORS = ["carta", "#1c1f1e"];
+const NOTE_COLORS = ["giallo", "menta", "rosa", "azzurro", "lilla", "pesca"];
+const WIDTHS: Readonly<Record<PenCaseGroup, readonly number[] | null>> = {
+  pen: [0.75, 1.25, 2, 3],
+  hi: [8, 12, 18],
+  shape: [1, 2, 3.5, 6],
+  note: null,
+  cover: null,
+};
+
+const SIDE_ICONS: readonly (readonly [PenCaseSide, string])[] = [
+  ["sinistra", "dock-left"],
+  ["basso", "dock-bottom"],
+  ["destra", "dock-right"],
+];
+
+const DRAW_TOOLS: ReadonlySet<string> = new Set([
+  "pen", "hi", "eraser", "lasso", "shape", "note", "cover", "style",
+]);
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function makeSep(extra = ""): HTMLElement {
+  const i = document.createElement("i");
+  i.className = extra ? `pdk-sep ${extra}` : "pdk-sep";
+  i.setAttribute("aria-hidden", "true");
+  return i;
+}
+
+function makeBtn(key: string, extra = ""): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = extra ? `pdk-b ${extra}` : "pdk-b";
+  b.dataset.pdk = key;
+  return b;
+}
+
+function makeGroup(children: HTMLElement[], extra = ""): HTMLSpanElement {
+  const g = document.createElement("span");
+  g.className = extra ? `pdk-g ${extra}` : "pdk-g";
+  g.append(...children);
+  return g;
+}
+
+export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
+  const { stage, text, read, life } = options;
+  life.add(usePenCaseIcons());
+
+  const dock = document.createElement("div");
+  dock.className = "pdk";
+  dock.hidden = true;
+  dock.setAttribute("role", "toolbar");
+  dock.setAttribute("aria-label", text.toolbar);
+
+  const grip = document.createElement("button");
+  grip.type = "button";
+  grip.className = "pdk-grip";
+  grip.setAttribute("aria-label", text.move);
+  grip.setAttribute("aria-haspopup", "dialog");
+
+  const histGroup = makeGroup([makeBtn("undo"), makeBtn("redo")], "pdk-hist");
+  const navGroup = makeGroup([makeBtn("select"), makeBtn("nav", "pdk-fam")]);
+  const inkGroup = makeGroup([makeBtn("pen"), makeBtn("hi"), makeBtn("eraser"), makeBtn("lasso")]);
+  const shapeGroup = makeGroup([makeBtn("shape", "pdk-fam"), makeBtn("note"), makeBtn("cover")]);
+  const styleGroup = makeGroup([makeBtn("style", "pdk-style")]);
+
+  dock.append(
+    grip,
+    histGroup,
+    makeSep("pdk-hist"),
+    navGroup,
+    makeSep(),
+    inkGroup,
+    makeSep(),
+    shapeGroup,
+    makeSep(),
+    styleGroup,
+  );
+  stage.append(dock);
+
+  let pop: HTMLDivElement | null = null;
+  let popKind: "style" | "side" | "family-nav" | "family-shape" | null = null;
+  let popAnchor: HTMLElement | null = null;
+  let popOutside: ((e: PointerEvent) => void) | null = null;
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
+  let held = false;
+  let dragged = false;
+
+  const isFolded = (side: PenCaseSide): boolean => {
+    const dim = side === "basso" ? stage.clientWidth : stage.clientHeight;
+    return dim > 0 && dim < PDK_FOLD;
+  };
+
+  let popLife: Lifetime | null = null;
+  const closePop = (): void => {
+    if (!pop) return;
+    pop.remove();
+    pop = null;
+    popKind = null;
+    if (popAnchor) {
+      popAnchor.removeAttribute("aria-expanded");
+      popAnchor = null;
+    }
+    popLife?.close();
+    popLife = null;
+    popOutside = null;
+  };
+
+  const placePop = (el: HTMLElement, anchor: HTMLElement, side: PenCaseSide): void => {
+    const s = stage.getBoundingClientRect();
+    const dk = dock.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    const w = el.offsetWidth || 180;
+    const h = el.offsetHeight || 80;
+    const x =
+      side === "basso"
+        ? a.left + a.width / 2 - s.left - w / 2
+        : side === "sinistra"
+          ? dk.right - s.left + 8
+          : dk.left - s.left - 8 - w;
+    const y =
+      side === "basso"
+        ? dk.top - s.top - 8 - h
+        : a.top + a.height / 2 - s.top - h / 2;
+    el.style.setProperty("left", `${clamp(x, 8, Math.max(8, (s.width || 600) - w - 8))}px`);
+    el.style.setProperty("top", `${clamp(y, 8, Math.max(8, (s.height || 400) - h - 8))}px`);
+    if (motionLevel() !== "reduced") {
+      animate(el, {
+        from: { opacity: 0, scale: 0.96 },
+        to: { opacity: 1, scale: 1 },
+        duration: POP_ENTER.ms,
+        easing: POP_ENTER.easing,
+      });
+    }
+  };
+
+  const openPop = (
+    kind: "style" | "side" | "family-nav" | "family-shape",
+    anchor: HTMLElement,
+    kb: boolean,
+  ): void => {
+    if (pop && popKind === kind) {
+      closePop();
+      return;
+    }
+    closePop();
+    const snap = read();
+    if (kind === "style" && !snap.group) return;
+
+    const el = document.createElement("div");
+    el.className = "pdk-pop";
+    el.dataset.kind = kind;
+    el.setAttribute("role", "dialog");
+
+    if (kind === "side") {
+      el.setAttribute("aria-label", text.sideTitle);
+      const row = document.createElement("div");
+      row.className = "pdk-row";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", text.sideTitle);
+      for (const [side, iconName] of SIDE_ICONS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pdk-sd";
+        b.dataset.side = side;
+        b.setAttribute("aria-pressed", String(snap.side === side));
+        b.setAttribute("aria-label", text.sides[side]);
+        const svg = iconEl(iconName);
+        if (svg) b.append(svg);
+        b.addEventListener("click", () => {
+          options.onSide(side);
+          closePop();
+          paint();
+        });
+        row.append(b);
+      }
+      el.append(row);
+    } else if (kind === "family-nav" || kind === "family-shape") {
+      const items: PenCaseTool[] =
+        kind === "family-nav"
+          ? ["hand", "zoom"]
+          : ["rect", "ellipse", "line", "arrow", ...(isFolded(snap.side) ? (["note", "cover"] as PenCaseTool[]) : [])];
+      el.setAttribute("aria-label", kind === "family-nav" ? text.familyNav : text.familyShape);
+      const row = document.createElement("div");
+      row.className = "pdk-row";
+      row.setAttribute("role", "group");
+      for (const tool of items) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pdk-k";
+        b.dataset.famTool = tool;
+        b.setAttribute("aria-pressed", String(snap.tool === tool));
+        b.setAttribute("aria-label", text.tools[tool]);
+        const svg = iconEl(TOOL_ICON[tool]);
+        if (svg) b.append(svg);
+        b.addEventListener("click", () => {
+          options.onTool(tool);
+          closePop();
+          paint();
+        });
+        row.append(b);
+      }
+      el.append(row);
+    } else {
+      // kind === "style"
+      const g = snap.group!;
+      el.setAttribute("aria-label", text.groupColor);
+      if (g === "pen") {
+        const kindsRow = document.createElement("div");
+        kindsRow.className = "pdk-row pdk-kinds";
+        kindsRow.setAttribute("role", "group");
+        kindsRow.setAttribute("aria-label", text.groupPen);
+        for (const pk of PEN_KINDS) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "pdk-k";
+          b.dataset.pen = pk;
+          b.setAttribute("aria-pressed", String(snap.penKind === pk));
+          b.setAttribute("aria-label", text.pens[pk]);
+          const svg = iconEl(PEN_ICON[pk]);
+          if (svg) b.append(svg);
+          const dot = document.createElement("i");
+          dot.className = "pdk-kd";
+          b.append(dot);
+          b.addEventListener("click", () => {
+            options.onPenKind(pk);
+            paint();
+            openPop("style", anchor, false);
+          });
+          kindsRow.append(b);
+        }
+        el.append(kindsRow);
+      }
+
+      const cols = g === "hi" ? HI_COLORS : g === "cover" ? COVER_COLORS : g === "note" ? NOTE_COLORS : INK_COLORS;
+      const colRow = document.createElement("div");
+      colRow.className = "pdk-row";
+      colRow.setAttribute("role", "group");
+      colRow.setAttribute("aria-label", text.groupColor);
+      for (const c of cols) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pdk-c";
+        b.dataset.c = c;
+        if (g === "note") b.dataset.pn = c;
+        else b.style.setProperty("--c", c === "carta" ? "#ffffff" : c);
+        b.setAttribute("aria-pressed", String(snap.color === c));
+        b.setAttribute("aria-label", text.colors[c] ?? c);
+        b.addEventListener("click", () => {
+          options.onColor(c);
+          paint();
+          for (const sibling of colRow.querySelectorAll<HTMLButtonElement>("[data-c]")) {
+            sibling.setAttribute("aria-pressed", String(sibling.dataset.c === c));
+          }
+        });
+        colRow.append(b);
+      }
+      el.append(colRow);
+
+      const widths = WIDTHS[g];
+      if (widths) {
+        const wRow = document.createElement("div");
+        wRow.className = "pdk-row";
+        wRow.setAttribute("role", "group");
+        wRow.setAttribute("aria-label", text.groupWidth);
+        for (const s of widths) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "pdk-s";
+          b.dataset.s = String(s);
+          b.setAttribute("aria-pressed", String(snap.width === s));
+          b.setAttribute("aria-label", `${s} pt`);
+          const bar = document.createElement("i");
+          bar.style.setProperty("height", `${Math.min(14, g === "hi" ? s * 0.8 : Math.max(1, s * 1.5))}px`);
+          b.append(bar);
+          b.addEventListener("click", () => {
+            options.onWidth(s);
+            paint();
+            for (const sibling of wRow.querySelectorAll<HTMLButtonElement>("[data-s]")) {
+              sibling.setAttribute("aria-pressed", String(Number(sibling.dataset.s) === s));
+            }
+          });
+          wRow.append(b);
+        }
+        el.append(wRow);
+      }
+    }
+
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closePop();
+        anchor.focus({ preventScroll: true });
+      }
+    });
+
+    pop = el;
+    popKind = kind;
+    popAnchor = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+    stage.append(el);
+    placePop(el, anchor, snap.side);
+
+    popOutside = (e: PointerEvent) => {
+      const node = e.target as Node | null;
+      if (node && !el.contains(node) && !anchor.contains(node)) closePop();
+    };
+    popLife = openLifetime();
+    popLife.listen(window, "pointerdown", popOutside, { capture: true });
+
+    if (kb) {
+      const focusTarget = el.querySelector<HTMLElement>('[aria-pressed="true"], button');
+      focusTarget?.focus({ preventScroll: true });
+    }
+  };
+
+  const paint = (): void => {
+    const snap = read();
+    dock.dataset.side = snap.side;
+    for (const btn of dock.querySelectorAll<HTMLButtonElement>("[data-pdk]")) {
+      const key = btn.dataset.pdk ?? "";
+      btn.replaceChildren();
+      if (key === "undo" || key === "redo") {
+        const svg = iconEl(key);
+        if (svg) btn.append(svg);
+        btn.setAttribute("aria-label", key === "undo" ? text.undo : text.redo);
+        btn.disabled = key === "undo" ? !snap.canUndo : !snap.canRedo;
+      } else if (key === "style") {
+        const dot = document.createElement("i");
+        dot.className = snap.group === "note" ? "pdk-dot pdk-leaf" : "pdk-dot";
+        if (snap.group === "note" && snap.color) {
+          dot.dataset.pn = snap.color;
+        } else if (snap.color) {
+          dot.style.setProperty("--c", snap.color === "carta" ? "#ffffff" : snap.color);
+        }
+        btn.append(dot);
+        btn.disabled = !snap.group || !snap.writable;
+        btn.setAttribute(
+          "aria-label",
+          snap.group === "pen"
+            ? text.stylePen
+            : snap.group && WIDTHS[snap.group]
+              ? text.styleColorWidth
+              : snap.group
+                ? text.styleColor
+                : text.styleNone,
+        );
+      } else {
+        const fam = key === "nav" || key === "shape";
+        const tool: PenCaseTool =
+          key === "nav"
+            ? snap.nav
+            : key === "shape"
+              ? isFolded(snap.side) && (snap.tool === "note" || snap.tool === "cover")
+                ? snap.tool
+                : snap.shape
+              : (key as PenCaseTool);
+        const iconName = tool === "pen" ? PEN_ICON[snap.penKind] : TOOL_ICON[tool];
+        const svg = iconEl(iconName);
+        if (svg) btn.append(svg);
+        if (fam) {
+          const more = document.createElement("i");
+          more.className = "pdk-more";
+          btn.append(more);
+          btn.setAttribute("aria-haspopup", "menu");
+          btn.setAttribute("aria-label", text.familyMore(text.tools[tool]));
+        } else {
+          btn.setAttribute("aria-label", text.tools[tool]);
+        }
+        btn.setAttribute("aria-pressed", String(snap.tool === tool));
+        btn.disabled = !snap.writable && DRAW_TOOLS.has(key);
+      }
+    }
+  };
+
+  // Clic sulla barra
+  const onClick = (e: MouseEvent): void => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest(".pdk-grip")) {
+      if (dragged) {
+        dragged = false;
+        return;
+      }
+      openPop("side", grip, e.detail === 0);
+      return;
+    }
+    const btn = target?.closest<HTMLButtonElement>("[data-pdk]");
+    if (!btn || btn.disabled) return;
+    if (held) {
+      held = false;
+      return;
+    }
+    const key = btn.dataset.pdk ?? "";
+    const snap = read();
+    const kb = e.detail === 0;
+    if (key === "undo") {
+      options.onUndo();
+    } else if (key === "redo") {
+      options.onRedo();
+    } else if (key === "style") {
+      openPop("style", btn, kb);
+    } else if (key === "nav" || key === "shape") {
+      const shown = key === "nav" ? snap.nav : snap.shape;
+      if (snap.tool === shown) {
+        openPop(key === "nav" ? "family-nav" : "family-shape", btn, kb);
+      } else {
+        options.onTool(shown);
+        closePop();
+        paint();
+      }
+    } else if (snap.tool === key && (key === "pen" || key === "hi" || key === "note" || key === "cover")) {
+      openPop("style", btn, kb);
+    } else {
+      options.onTool(key as PenCaseTool);
+      closePop();
+      paint();
+    }
+  };
+
+  // Pressione lunga (FLYOUT_HOLD_MS) e tasto destro sulle famiglie
+  const onPointerDown = (e: PointerEvent): void => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest(".pdk-grip") && e.button === 0) {
+      dragged = false;
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      const onMove = (m: PointerEvent): void => {
+        if (!dragged && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
+        dragged = true;
+        closePop();
+        dock.dataset.drag = "";
+        const s = stage.getBoundingClientRect();
+        const f = s.width > 0 ? (m.clientX - s.left) / s.width : 0.5;
+        const side: PenCaseSide = f < 0.25 ? "sinistra" : f > 0.75 ? "destra" : "basso";
+        options.onSide(side);
+        paint();
+      };
+      const onUp = (): void => {
+        grip.removeEventListener("pointermove", onMove);
+        grip.removeEventListener("pointerup", onUp);
+        grip.removeEventListener("pointercancel", onUp);
+        delete dock.dataset.drag;
+      };
+      try {
+        grip.setPointerCapture(e.pointerId);
+      } catch {
+        // Test environment
+      }
+      grip.addEventListener("pointermove", onMove);
+      grip.addEventListener("pointerup", onUp);
+      grip.addEventListener("pointercancel", onUp);
+      return;
+    }
+
+    const famBtn = target?.closest<HTMLButtonElement>(".pdk-fam");
+    if (!famBtn || e.button !== 0) return;
+    held = false;
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      held = true;
+      const k = famBtn.dataset.pdk === "nav" ? "family-nav" : "family-shape";
+      openPop(k, famBtn, false);
+    }, FLYOUT_HOLD_MS);
+    const cancelHold = (): void => {
+      if (holdTimer !== null) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      famBtn.removeEventListener("pointerup", cancelHold);
+      famBtn.removeEventListener("pointercancel", cancelHold);
+      famBtn.removeEventListener("pointerleave", cancelHold);
+    };
+    famBtn.addEventListener("pointerup", cancelHold);
+    famBtn.addEventListener("pointercancel", cancelHold);
+    famBtn.addEventListener("pointerleave", cancelHold);
+  };
+
+  const onContextMenu = (e: MouseEvent): void => {
+    const famBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>(".pdk-fam");
+    if (!famBtn) return;
+    e.preventDefault();
+    const k = famBtn.dataset.pdk === "nav" ? "family-nav" : "family-shape";
+    openPop(k, famBtn, false);
+  };
+
+  dock.addEventListener("click", onClick);
+  dock.addEventListener("pointerdown", onPointerDown);
+  dock.addEventListener("contextmenu", onContextMenu);
+
+  life.add(() => {
+    if (holdTimer !== null) clearTimeout(holdTimer);
+    closePop();
+    dock.removeEventListener("click", onClick);
+    dock.removeEventListener("pointerdown", onPointerDown);
+    dock.removeEventListener("contextmenu", onContextMenu);
+    dock.remove();
+  });
+
+  paint();
+
+  return {
+    element: dock,
+    paint,
+    show(visible: boolean) {
+      dock.hidden = !visible;
+      if (!visible) closePop();
+      else paint();
+    },
+    closePop,
+  };
+}

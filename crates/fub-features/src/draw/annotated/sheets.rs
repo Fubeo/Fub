@@ -79,6 +79,45 @@ pub(super) enum Annotates {
     Other,
 }
 
+/// I sei colori di un foglietto di nota (`fub:note-color`), nel formato `.fubann`.
+/// Un valore mancante o sconosciuto vale `Yellow`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum NoteColor {
+    #[default]
+    Yellow,
+    Mint,
+    Pink,
+    Blue,
+    Lilac,
+    Peach,
+}
+
+impl NoteColor {
+    pub(super) fn from_attr(value: &str) -> Self {
+        match value {
+            "yellow" => Self::Yellow,
+            "mint" => Self::Mint,
+            "pink" => Self::Pink,
+            "blue" => Self::Blue,
+            "lilac" => Self::Lilac,
+            "peach" => Self::Peach,
+            _ => Self::Yellow,
+        }
+    }
+
+    /// Colore RGB (0..1) della carta del foglietto in luce chiara.
+    pub(super) const fn rgb(self) -> [f64; 3] {
+        match self {
+            Self::Yellow => [255.0 / 255.0, 224.0 / 255.0, 102.0 / 255.0],
+            Self::Mint => [185.0 / 255.0, 236.0 / 255.0, 201.0 / 255.0],
+            Self::Pink => [255.0 / 255.0, 194.0 / 255.0, 209.0 / 255.0],
+            Self::Blue => [191.0 / 255.0, 227.0 / 255.0, 255.0 / 255.0],
+            Self::Lilac => [220.0 / 255.0, 203.0 / 255.0, 255.0 / 255.0],
+            Self::Peach => [255.0 / 255.0, 208.0 / 255.0, 166.0 / 255.0],
+        }
+    }
+}
+
 /// Una nota di una pagina.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Note {
@@ -90,6 +129,8 @@ pub(super) struct Note {
     /// Vero se la nota mostra un testo sulla pagina; senza, nel PDF ha
     /// un'icona.
     pub(super) drawn: bool,
+    /// Il colore del foglietto (`fub:note-color`), giallo di serie.
+    pub(super) color: NoteColor,
     /// L'id che la nota ha nella copia marcata.
     mark: String,
 }
@@ -246,10 +287,15 @@ impl<'a> Sheets<'a> {
                     if !drawn {
                         show(source, node, note, &mut page.edits);
                     }
+                    let color = node
+                        .attribute((NS_FUB, "note-color"))
+                        .map(NoteColor::from_attr)
+                        .unwrap_or_default();
                     page.notes.push(Note {
                         id: node.attribute("id").map(str::to_string),
                         body: note.body.clone(),
                         drawn,
+                        color,
                         mark,
                     });
                 }

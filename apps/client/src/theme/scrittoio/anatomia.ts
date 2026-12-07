@@ -32,7 +32,10 @@ import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
 import { FRAME } from "./anatomia/frame";
 import { GRAPH } from "./anatomia/graph";
+import { GRAPH_BENCH } from "./anatomia/graph-bench";
+import { GRAPH_VICINI } from "./anatomia/graph-vicini";
 import { GRID } from "./anatomia/grid";
+import { HISTORY } from "./anatomia/history";
 import { KIT } from "./anatomia/kit";
 import { LAUNCHER } from "./anatomia/launcher";
 import { LINK_CARD } from "./anatomia/link-card";
@@ -41,6 +44,9 @@ import { EXPORT_PAGINA } from "./anatomia/export-pagina";
 import { EXPORT_MOTO } from "./anatomia/export-moto";
 import { LIVE_CARDS } from "./anatomia/live-cards";
 import { MEDIA } from "./anatomia/media";
+import { VASSOIO } from "./anatomia/vassoio";
+import { PDF } from "./anatomia/pdf";
+import { ASTUCCIO } from "./anatomia/astuccio";
 import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
 import { MOTION } from "./anatomia/motion";
@@ -106,8 +112,13 @@ const DECLARED: readonly PartAnatomy[] = [
   LIVE_CARDS,
   DRAW,
   MEDIA,
+  VASSOIO,
+  PDF,
+  ASTUCCIO,
   NODES,
   GRAPH,
+  GRAPH_BENCH,
+  GRAPH_VICINI,
   MENUS,
   DIAGRAMS,
   LAUNCHER,
@@ -125,6 +136,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,
+  HISTORY,
   FOGLI_STRETTI,
   SOLLEVAMENTO,
   CALENDARIO,
