@@ -13114,6 +13114,7 @@
       "name": "menu-item",
       "part": "menus",
       "hooks": [
+        "kit-row",
         "menu-label",
         "menu-hint",
         "menu-description",
