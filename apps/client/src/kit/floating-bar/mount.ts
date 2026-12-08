@@ -103,7 +103,6 @@ export function mountFloatingBar(
   const hub = deps.hub ?? floatingBarHub;
   const subscribeLanguage = deps.onLanguage ?? defaultOnLanguage;
   const life = openLifetime();
-  deps.lifetime?.add(() => life.close());
 
   const doc = adapter.el.ownerDocument;
   const st = hub.getStore(adapter.key, adapter.favKey, adapter.defaults, () => adapter.defaultTabs());
@@ -1048,6 +1047,10 @@ export function mountFloatingBar(
     favBtn.remove();
     libBtn.remove();
     ribEl.remove();
+    // Spenta a editor aperto (la colonna al suo posto) non resta niente che la CSS della barra legga.
+    for (const name of ["v61", "fb", "svbSlim", "svbCompact"]) delete bar.dataset[name];
+    for (const name of ["fb", "fbLib", "fbLibNarrow", "fbCustomizing", "fbPinned", "fbRibLabels"]) delete adapter.el.dataset[name];
+    adapter.el.style.removeProperty("--fb7-lib-top");
   };
 
   const controller: MountedFloatingBar = {
@@ -1124,6 +1127,10 @@ export function mountFloatingBar(
   };
 
   LIVE_FLOATING_BARS.add(controller);
+  // La vita di chi ospita la barra (l'editor) la smonta per intero, non chiude solo i suoi ascolti:
+  // altrimenti l'elenco globale terrebbe vivo l'editor chiuso con tutto il suo DOM (R1 lo vedeva
+  // come memoria che cresce a ogni giro) e, spenta a editor aperto, i suoi pulsanti resterebbero.
+  deps.lifetime?.add(destroy);
   sync();
   return controller;
 }
