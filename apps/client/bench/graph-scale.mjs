@@ -212,6 +212,10 @@ async function installProbe(page) {
       state.longtasks.length = 0;
       state.interaction.length = 0;
       state.pointerCaptures.length = 0;
+      // Il registro delle chiamate dell'host finto cresce a ogni giro (la
+      // tavolozza, la plancia): è strumento del banco, non memoria di Fub, e
+      // senza svuotarlo la coda dell'heap salirebbe a ogni finestra.
+      window.bench?.calls?.splice(0);
     };
     Object.defineProperty(window, "__graphScaleProbe", { value: Object.freeze({
       begin: () => { state.active = true; state.interaction.length = 0; state.pointerCaptures.length = 0; },
