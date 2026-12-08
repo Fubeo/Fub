@@ -66,6 +66,12 @@ vi.mock("../theme/theme", () => ({
     const entry = box.entries.find((candidate) => candidate.spec.key === "appearance.theme");
     if (entry) entry.value = light;
   },
+  currentThemeOptions: () => ({ themeId: box.preview?.id ?? box.themeId, options: [] }),
+  themeChoices: () => ({ light: box.themeLight }),
+  effectiveTheme: (choice: string, dark: boolean) => choice || (dark ? "dark" : "light"),
+  currentTheme: () => document.documentElement.dataset.theme ?? "light",
+  currentContrast: () => "normal",
+  themeSwatch: () => ({}),
   themeCatalog: async () => box.themes,
   themeRejections: () => [],
   reloadThemeCatalog: async () => box.themes,
@@ -607,10 +613,12 @@ describe("settings profile boundary", () => {
 describe("radiogroup del tema e della luce", () => {
   it("mantiene il roving e attiva frecce, Home e End nel catalogo", async () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])]);
+    await openSettings(entries, [theme("org.fub.paper", ["light", "dark"])]);
 
+    // Una card per tema: Scrittoio, sempre primo, e il tema installato.
     const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const radios = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((radio) => radio.dataset.themeId)).toEqual(["fub.serie", "org.fub.paper"]);
     expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1]);
     expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
 
@@ -642,15 +650,14 @@ describe("radiogroup del tema e della luce", () => {
   it("prova senza persistere, annulla al tema precedente e applica solo su richiesta", async () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     await openSettings(entries, [
-      theme("fub.serie", ["light", "dark"]),
-      theme("org.fub.paper", ["light", "dark"]),
+      theme("org.fub.paper", ["dark"]),
     ]);
 
     const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const radios = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
     const paperDark = radios.find(
       (radio) =>
-        radio.dataset.themeId === "org.fub.paper" && radio.dataset.themeLight === "dark",
+        radio.dataset.themeId === "org.fub.paper",
     )!;
     paperDark.click();
 
@@ -676,7 +683,7 @@ describe("radiogroup del tema e della luce", () => {
     const currentCatalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const currentPaperDark = [...currentCatalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
       (radio) =>
-        radio.dataset.themeId === "org.fub.paper" && radio.dataset.themeLight === "dark",
+        radio.dataset.themeId === "org.fub.paper",
     )!;
     currentPaperDark.click();
     await vi.waitFor(() =>
@@ -697,11 +704,11 @@ describe("radiogroup del tema e della luce", () => {
 
   it("annulla una preview quando il pannello viene chiuso", async () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
-    await openSettings(entries, [theme("fub.serie", ["light", "dark"])]);
+    await openSettings(entries, [theme("org.fub.paper", ["dark"])]);
 
     const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     const dark = [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
-      (radio) => radio.dataset.themeLight === "dark",
+      (radio) => radio.dataset.themeId === "org.fub.paper",
     )!;
     dark.click();
     await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
@@ -791,7 +798,7 @@ describe("la riga di un componente da aprire", () => {
   it("a pannello aperto su un'altra scheda cambia scheda e annulla l'anteprima del tema", async () => {
     const entries = [choiceEntry("appearance.theme", "light", ["light", "dark"])];
     box.entries = entries;
-    box.themes = [theme("fub.serie", ["light", "dark"])];
+    box.themes = [theme("org.fub.paper", ["dark"])];
     document.documentElement.dataset.theme = box.themeLight;
     box.host = createFakeHost({ settings: entries });
     mountPanel();
@@ -799,7 +806,7 @@ describe("la riga di un componente da aprire", () => {
     await vi.waitFor(() => expect(document.querySelector('[data-theme-catalog]')).not.toBeNull());
     const catalog = document.querySelector<HTMLElement>('[data-theme-catalog]')!;
     [...catalog.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
-      .find((radio) => radio.dataset.themeLight === "dark")!
+      .find((radio) => radio.dataset.themeId === "org.fub.paper")!
       .click();
     await vi.waitFor(() => expect(box.preview).not.toBeNull());
 
