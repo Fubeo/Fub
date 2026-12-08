@@ -55,6 +55,9 @@ export interface ControlsContext {
   /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
   /// o dopo il fotogramma dentro `panelsAfterPaint`.
   syncSelectionPanels: () => void;
+  /// Al rilascio: i pannelli rimandati dalla pressione, se aspettano ancora,
+  /// si aggiornano subito, così dopo il gesto mostrano già la scelta.
+  flushPanels: () => void;
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
@@ -453,25 +456,30 @@ export function installControls(ctx: EditorContext): void {
   let panelsDue = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelPanels = (): void => {
+    if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
+    if (panelsTimer !== null) clearTimeout(panelsTimer);
+    panelsFrame = null;
+    panelsTimer = null;
+  };
+  const flushPanels = (): void => {
+    cancelPanels();
+    if (panelsDue && !life.closed) readFirst(() => {
+      syncSidePanels();
+      syncTree();
+    });
+  };
+  ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
     if (panelsFrame !== null || panelsTimer !== null) return;
     // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è dipinto.
     panelsFrame = requestAnimationFrame(() => {
       panelsFrame = null;
-      panelsTimer = setTimeout(() => {
-        panelsTimer = null;
-        if (panelsDue && !life.closed) readFirst(() => {
-          syncSidePanels();
-          syncTree();
-        });
-      }, 0);
+      panelsTimer = setTimeout(flushPanels, 0);
     });
   };
-  life.add(() => {
-    if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
-    if (panelsTimer !== null) clearTimeout(panelsTimer);
-  });
+  life.add(cancelPanels);
   ctx.syncSelectionPanels = (): void => {
     if (panelsHeld > 0) {
       panelsAfterFrame();
