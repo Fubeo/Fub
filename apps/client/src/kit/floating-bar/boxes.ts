@@ -207,6 +207,17 @@ function pickButton(
     if (item.disabled) return;
     callbacks.onRunItem(item, btn, boxId);
   });
+  // Spento resta raggiungibile (il suggerimento dice perché), ma Invio e
+  // Spazio si fermano qui, prima che il browser ne faccia un clic.
+  if (item.disabled) {
+    const stop = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    lifetime.listen(btn, "keydown", stop);
+    lifetime.listen(btn, "keyup", stop);
+  }
   return btn;
 }
 

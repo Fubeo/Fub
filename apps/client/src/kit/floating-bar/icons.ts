@@ -2,8 +2,9 @@
 // da `svg-k6.js`) con i loro tracciati: griglia 24, tratto tondo, lo stesso
 // costrutto di `ui/icons.ts`. Si registrano solo quelle che l'app non disegna
 // già (un nome già disegnato resta il suo).
-// Differenza imposta dall'app: `svx-rot` nel simulatore non è disegnata (cade sul
-// foglio `note`); qui è la figura di Ruota del disegno (`draw-rotate`).
+// Differenza imposta dall'app: `svx-rot` e `svx-dup` nel simulatore non sono
+// disegnate (cadono sul foglio `note`); qui sono le figure di Ruota e Duplica
+// del disegno (`draw-rotate`, `draw-duplicate`).
 
 import { icon, registerIcon } from "../../ui/icons";
 
@@ -48,12 +49,25 @@ const FIGURE: Readonly<Record<string, readonly string[]>> = {
   "layers": ["M12 4.25l7.75 4.1L12 12.45 4.25 8.35z", "M4.25 12.2L12 16.3l7.75-4.1", "M4.25 16L12 20.1l7.75-4.1"],
   "text": ["M6.25 7.5V5.75h11.5V7.5", "M12 5.75v12.5", "M9.5 18.25h5"],
   "hand": ["M8.5 12.5V6.75a1.5 1.5 0 0 1 3 0V11", "M11.5 10.5V5.5a1.5 1.5 0 0 1 3 0v5", "M14.5 10.75V7a1.5 1.5 0 0 1 3 0v6.75c0 3.6-2.4 6-5.75 6-2.6 0-4-1.2-5.25-3.25l-2-3.4a1.4 1.4 0 0 1 2.3-1.6l1.7 2"],
+  "box": ["M6.75 5h10.5A1.75 1.75 0 0 1 19 6.75v10.5A1.75 1.75 0 0 1 17.25 19H6.75A1.75 1.75 0 0 1 5 17.25V6.75A1.75 1.75 0 0 1 6.75 5z", "M8.75 9h6.5", "M12 9v6.5"],
+  "al-top": ["M5 5.5h14", "M12 19V9.5M8.75 12.75L12 9.5l3.25 3.25"],
+  "al-bottom": ["M5 18.5h14", "M12 5v9.5M8.75 11.25L12 14.5l3.25-3.25"],
+  "al-left": ["M5 6.5h14M5 10.25h9M5 14h14M5 17.75h7"],
+  "al-center": ["M5 6.5h14M7.5 10.25h9M5 14h14M8.5 17.75h7"],
+  "al-right": ["M5 6.5h14M10 10.25h9M5 14h14M12 17.75h7"],
+  "al-mid": ["M5 12h14", "M12 4.5v4M10 6.75l2 2 2-2M12 19.5v-4M10 17.25l2-2 2 2"],
+  "lock": ["M7.75 10.75h8.5a2.25 2.25 0 0 1 2.25 2.25v4.5a2.25 2.25 0 0 1-2.25 2.25h-8.5A2.25 2.25 0 0 1 5.5 17.5V13a2.25 2.25 0 0 1 2.25-2.25z", "M8.5 10.75V8.25a3.5 3.5 0 0 1 7 0v2.5", "M12 14.15a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 0 0 0-2.2z"],
+  "unlock": ["M7.75 10.75h8.5a2.25 2.25 0 0 1 2.25 2.25v4.5a2.25 2.25 0 0 1-2.25 2.25h-8.5A2.25 2.25 0 0 1 5.5 17.5V13a2.25 2.25 0 0 1 2.25-2.25z", "M8.5 10.75V8.25a3.5 3.5 0 0 1 6.8-1.15", "M12 14.15a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 0 0 0-2.2z"],
+  "max": ["M9.25 6.75h5.5a2.5 2.5 0 0 1 2.5 2.5v5.5a2.5 2.5 0 0 1-2.5 2.5h-5.5a2.5 2.5 0 0 1-2.5-2.5v-5.5a2.5 2.5 0 0 1 2.5-2.5z"],
+  "replace": ["M5 8.5h10.5M12.75 5.75L15.5 8.5l-2.75 2.75", "M19 15.5H8.5M11.25 12.75L8.5 15.5l2.75 2.75"],
+  "filter": ["M5 7.5h14M8 12h8M10.75 16.5h2.5"],
   "menu": ["M5 7.5h14", "M5 12h14", "M5 16.5h14"],
 };
 
 /// I nomi che la barra chiede e che un'altra figura dell'app già disegna.
 const ALIAS: Readonly<Record<string, string>> = {
   "svx-rot": "draw-rotate",
+  "svx-dup": "draw-duplicate",
 };
 
 /// Registra le figure della barra che mancano. Si chiama a ogni montaggio:

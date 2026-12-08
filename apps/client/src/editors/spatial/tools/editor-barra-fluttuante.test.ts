@@ -100,3 +100,36 @@ describe("la barra fluttuante del disegno", () => {
     closeContextMenu();
   });
 });
+
+describe("i comandi della scelta nella barra fluttuante", () => {
+  const tile = (id: string): HTMLButtonElement | null => banco.host.querySelector<HTMLButtonElement>(`[data-fb-id="${id}"]`);
+  // La scheda aperta si ricorda fra un montaggio e l'altro: si torna a «Disegna».
+  const disegna = (): void => {
+    [...header().querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === "Disegna")?.click();
+  };
+
+  it("ci sono le voci del simulatore: «Seleziona tutto» sceglie, le altre senza scelta sono spente", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    disegna();
+    const tutto = tile("cmd:select.all");
+    expect(tutto).not.toBeNull();
+    expect(tutto!.getAttribute("aria-label")).toBe("Seleziona tutto");
+    expect(tile("cmd:edit.duplicate")?.getAttribute("aria-disabled")).toBe("true");
+    tutto!.click();
+    expect(banco.editor.selection.length).toBeGreaterThan(0);
+  });
+
+  it("Invio e Spazio su una voce spenta non fanno clic", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    disegna();
+    const duplica = tile("cmd:edit.duplicate")!;
+    expect(duplica.getAttribute("aria-disabled")).toBe("true");
+    for (const tasto of ["Enter", " "]) {
+      for (const tipo of ["keydown", "keyup"]) {
+        const evento = new KeyboardEvent(tipo, { key: tasto, bubbles: true, cancelable: true });
+        duplica.dispatchEvent(evento);
+        expect(evento.defaultPrevented).toBe(true);
+      }
+    }
+  });
+});
