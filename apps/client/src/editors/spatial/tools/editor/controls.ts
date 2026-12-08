@@ -501,6 +501,8 @@ export function installControls(ctx: EditorContext): void {
   ctx.syncControls = syncControls;
 
   const syncEverything = (): void => {
+    // Lo strumento o la sola lettura possono cambiare ciò che la riga dei suggerimenti dice.
+    ctx.suggerimentiCambiati?.();
     const canEdit = editable();
     const now = style();
     root.toggleAttribute("data-readonly", !canEdit);

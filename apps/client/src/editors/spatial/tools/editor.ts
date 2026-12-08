@@ -179,6 +179,7 @@ import { installVaultImages } from "./editor/vault-images";
 import { installLife } from "./editor/life";
 import { installGestiMotore, type MotoreDelDisegno } from "../motore/gesti";
 import { installFilaMotore } from "./editor/chrome/fila-motore";
+import { installSuggerimenti } from "./editor/suggerimenti";
 import type { DrawingToolState } from "../../../host/contract";
 import type { SpazioSalvato } from "./saved-workspaces";
 
@@ -544,6 +545,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   // La fila di Fub sul foglio si toglie e torna quando cambia lo strumento del
   // motore: `sceltaMotore` non passa da `syncControls`.
   ctx.life.add(ctx.ascoltaStrumentoMotore(() => ctx.toolOptionsRow?.sync()));
+  // La riga dei suggerimenti della banda: dopo i gesti del motore (stato e strumento).
+  installSuggerimenti(ctx);
   installCurvatureTool(ctx);
   installSheetCursor(ctx);
   installInput(ctx);

@@ -42,6 +42,7 @@ import type { StylingContext } from "./styling";
 import type { SheetCursorContext } from "./sheet-cursor";
 import type { ToolbarContext } from "./toolbar";
 import type { FilaMotoreContext } from "./chrome/fila-motore";
+import type { SuggerimentiContext } from "./suggerimenti";
 import type { ToolingContext } from "./tooling";
 import type { TreeContext } from "./tree";
 import type { VaultImagesContext } from "./vault-images";
@@ -61,7 +62,8 @@ export interface EditorContext extends
     ArrangingContext, SelectionCommandsContext, InkShapeContext,
     LayersGridContext, KeysContext, ClipboardCommandsContext, VaultImagesContext, CropImageContext, LifeContext, RailContext, PenOptionsContext,
     StatusContext, HandZoomContext, BareContext, OutlineContext, CommandSearchContext, NavigatorContext, CommandsContext,
-    WorkspaceContext, NibContext, ReplayContext, RulerContext, GestiMotoreContext, FilaMotoreContext, SpaziPitturaContext {
+    WorkspaceContext, NibContext, ReplayContext, RulerContext, GestiMotoreContext, FilaMotoreContext, SpaziPitturaContext,
+    SuggerimentiContext {
   readonly host: HTMLElement;
   readonly initial: SceneEngine;
   readonly owner: Lifetime;

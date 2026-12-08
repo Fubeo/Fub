@@ -312,6 +312,26 @@ macchina, per tutti i disegni. La curva vale soltanto per la penna, l'unica
 che misura la pressione. Il tratto scritto nel file ha la pressione già
 curvata, quella che si è vista, così chi lo apre altrove lo vede uguale.
 
+## La riga dei suggerimenti
+
+Col fuoco nel disegno, la riga dei
+suggerimenti della banda dice i tasti utili adesso, come nel prototipo
+(`tools/editor/suggerimenti.ts`, porta `editors/core/hints.ts`):
+
+| Che cosa si sta facendo | Che cosa dice la riga |
+| --- | --- |
+| un tracciato aperto con la Penna | «Invio finisci · ⌫ togli l'ultimo punto · un clic sul primo punto chiude» |
+| i punti (Selezione diretta) | «Canc togli il punto · trascina un punto per spostarlo» |
+| coi tasti di VectorCraft (Completo col motore) | «V selezione · A punti · P penna · Ctrl senza agganci · Ctrl Y contorni» |
+| coi tasti di Fub | «V scegli · R rettangolo · E gomma · # griglia · Ctrl E torna a guardare» |
+
+Una voce c'è solo se il suo tasto fa davvero quella cosa: la lettera di uno
+strumento solo se lo strumento c'è (di Fub, o pronto nel motore); Invio e ⌫
+del tracciato solo se lo strumento li prende (`claims_keys`); Canc dei punti
+solo con punti scelti; «torna a guardare» coi tasti che la persona ha dato
+alla Lettura. In un campo dove si scrive, in sola lettura e senza il fuoco
+la riga lascia la parola agli altri.
+
 ## Nel file
 
 L'angolo della vista, i tocchi e il menu non entrano nel file. Un tratto
