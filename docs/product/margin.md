@@ -16,8 +16,20 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
 - **a sinistra**, le schede del file a fuoco (note `.md`, disegni `.svg`,
   documenti `.docx`, lavagne `.canvas`, ecc.): cambiano automaticamente quando
   cambia il tipo di file nel riquadro a fuoco;
-- **a destra**, le schede del **Vault** (Calendario, Compiti, Tag, Query):
-  restano sempre visibili nello stesso posto, indipendentemente dal file aperto.
+- **a destra**, le schede del **Vault**: «Agenda» (Calendario e Compiti) e
+  «Tag e ricerche» (Tag e Ricerche salvate). Restano sempre visibili nello
+  stesso posto, indipendentemente dal file aperto.
+
+I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
+«Legami», «Grafo»); una scheda rinominata tiene il suo nome.
+
+Nei riquadri dei Tag e delle Ricerche salvate ogni voce è una riga sola, come
+nel prototipo: figura, nome e conteggio. La riga intera cerca il tag o esegue
+la ricerca; la spunta per scegliere più tag ed «Elimina» di una ricerca
+compaiono al passaggio del puntatore (la spunta resta visibile finché c'è una
+scelta). Il modulo per salvare una ricerca nuova sta nella sezione chiusa
+«Nuova ricerca». I Compiti si dividono in Scaduti, Oggi, Questa settimana, Più
+avanti e Senza data.
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —

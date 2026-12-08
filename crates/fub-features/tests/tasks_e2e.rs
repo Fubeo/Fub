@@ -7,7 +7,7 @@
 //! disco, indice di ricerca vero, comando di spunta vero, e un orologio e un
 //! locale che la prova sceglie.
 //!
-//! Prova ciò che la vista promette: i quattro gruppi, i casi limite (una scadenza
+//! Prova ciò che la vista promette: i cinque gruppi, i casi limite (una scadenza
 //! assente, una data che non esiste, un compito annidato o in una citazione, un
 //! compito ricorrente, una nota in sola lettura), la spunta che rifiuta di
 //! scrivere su un compito che la nota non ha più in quella posizione, il giorno
@@ -274,7 +274,7 @@ fn the_check_is_a_command_of_the_registry() {
 }
 
 #[test]
-fn the_open_tasks_of_the_vault_fall_in_four_groups() {
+fn the_open_tasks_of_the_vault_fall_in_five_groups() {
     let vault = seeded_vault();
     let clock = Fixed(Arc::new(AtomicU64::new(0)));
     friday_night(&clock);
@@ -289,7 +289,7 @@ fn the_open_tasks_of_the_vault_fall_in_four_groups() {
                 vec!["Figlio".to_string(), "Chiamare Anna".to_string()],
             ),
             (
-                "Questa settimana".to_string(),
+                "Oggi".to_string(),
                 vec![
                     "Dentro una citazione".to_string(),
                     "Pagare la bolletta".to_string(),
@@ -428,11 +428,11 @@ fn the_day_moves_at_midnight_of_the_users_zone() {
     let vault = Vault::new();
     vault.put("Oggi.md", "- [ ] Pagare la bolletta 📅 2026-11-13\n");
     let clock = Fixed(Arc::new(AtomicU64::new(0)));
-    // 23:30 a UTC+2: il 13 è ancora oggi, e la scadenza del 13 è questa settimana.
+    // 23:30 a UTC+2: il 13 è ancora oggi, e la scadenza del 13 è di oggi.
     friday_night(&clock);
     let ws = vault.open(&clock, locale(120, Weekday::Monday));
     let before = ws.render_view(&instance()).unwrap();
-    assert_eq!(groups(&before)[0].0, "Questa settimana");
+    assert_eq!(groups(&before)[0].0, "Oggi");
 
     // Mezz'ora dopo sono le 00:00 del 14 a UTC+2: il giorno di chi guarda è
     // cambiato, e il compito del 13 è scaduto. Lo stesso workspace, con l'orologio
