@@ -227,24 +227,30 @@ describe("il «+» dell'albero", () => {
   });
 });
 
-describe("il menu File", () => {
-  it("offre «Nuovo ▸» dopo «Nuova nota», col disegno dentro se il kernel ha il comando, e apre il modulo proprio", async () => {
+/// Le voci del menu di Fub, aperto dal marchio.
+function brandMenuLabels(): string[] {
+  document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
+  return [...(document.getElementById("context-menu")?.querySelectorAll("button") ?? [])].map(labelOf);
+}
+
+describe("il menu di Fub", () => {
+  it("offre «Nuovo disegno» dopo «Nuova nota» se il kernel ha il comando, e apre il modulo proprio", async () => {
     await start(VAULT, [drawingCreateSpec()]);
     const opened = await registerForm();
-    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
-    const labels = await submenuLabels("File");
-    expect(labels.indexOf("Nuovo")).toBe(labels.indexOf("Nuova nota") + 1);
-    expect(await submenuLabels("Nuovo")).toEqual(["Nota", "Disegno (.svg)", "Cartella"]);
-    await chooseInSubmenu("Disegno (.svg)");
+    const labels = brandMenuLabels();
+    expect(labels.indexOf("Nuovo disegno")).toBe(labels.indexOf("Nuova nota") + 1);
+    [...document.getElementById("context-menu")!.querySelectorAll<HTMLButtonElement>("button")]
+      .find((b) => labelOf(b) === "Nuovo disegno")!
+      .click();
+    await settle();
     expect(opened).toEqual([{}]);
   });
 
   it("non lo offre se il kernel non dichiara il comando", async () => {
     await start(VAULT, []);
-    document.querySelector<HTMLButtonElement>("#brand-menu")!.click();
-    const labels = await submenuLabels("File");
+    const labels = brandMenuLabels();
     expect(labels).toContain("Nuova nota");
-    expect(await submenuLabels("Nuovo")).toEqual(["Nota", "Cartella"]);
+    expect(labels).not.toContain("Nuovo disegno");
   });
 });
 

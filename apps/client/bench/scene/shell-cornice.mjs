@@ -23,10 +23,10 @@ import {
   waitForGraphToSettle,
 } from "./gesti-documenti.mjs";
 import {
-  chooseFromViewMenu,
   chooseMode,
   openLive,
   openNote,
+  runScrittoioCommand,
   settleLive,
 } from "./gesti-scrittura.mjs";
 import { EXPORT_NARROW, FAILURES, NOTE_NARROW, SEARCH } from "./misure.mjs";
@@ -607,11 +607,12 @@ export const S_CORNICE = [
     id: "concentration",
     title: "La concentrazione: i cassetti ritirati, la scrivania spenta, il foglio al centro",
     prepare: async (page) => {
-      // Dal menu Vista, la strada che non dipende da un accordo. Il primo
+      // Dal lanciatore in modo comandi (il menu di Fub non ha più sottomenu), la
+      // strada che non dipende da un accordo. Il primo
       // ingresso dice come si esce, con un avviso: lo si chiude, perché la
       // foto è della stanza e non dell'istruzione.
       await openNote(page, "Guida/Sintassi di Fub.md");
-      await chooseFromViewMenu(page, "Modalità concentrazione");
+      await runScrittoioCommand(page, "Modalità concentrazione");
       await page.waitForSelector("#app[data-focus-mode]");
       await page.evaluate(() => document.querySelectorAll(".toast-close").forEach((close) => close.click()));
       await page.waitForSelector("#toasts", { state: "detached", timeout: 15_000 });
