@@ -52,6 +52,9 @@ export interface ControlsContext {
   /// accessibilità, descrizioni, schede dell'ispettore) rimandati a dopo il
   /// fotogramma: la pressione che sceglie un oggetto dipinge prima la scelta.
   panelsAfterPaint: <T>(run: () => T) => T;
+  /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
+  /// o dopo il fotogramma dentro `panelsAfterPaint`.
+  syncSelectionPanels: () => void;
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
@@ -469,6 +472,14 @@ export function installControls(ctx: EditorContext): void {
     if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
     if (panelsTimer !== null) clearTimeout(panelsTimer);
   });
+  ctx.syncSelectionPanels = (): void => {
+    if (panelsHeld > 0) {
+      panelsAfterFrame();
+      return;
+    }
+    syncTree();
+    syncProperties();
+  };
   ctx.panelsAfterPaint = <T,>(run: () => T): T => {
     panelsHeld++;
     try {
