@@ -82,7 +82,10 @@ export function floatingBarIconName(name: string): string {
 }
 
 /// L'SVG di una figura della barra, o una casella vuota se nessuno la disegna.
-export function floatingBarIcon(name: string): string {
+/// `size` è il secondo argomento di `ic(nome, px)` del simulatore, dove la
+/// figura non ha la misura di serie.
+export function floatingBarIcon(name: string, size?: number): string {
   const svg = icon(floatingBarIconName(name));
-  return svg || `<span class="ico" data-ico="${name}" aria-hidden="true"></span>`;
+  if (!svg) return `<span class="ico" data-ico="${name}" aria-hidden="true"></span>`;
+  return size === undefined ? svg : svg.replace(/ width="\d+" height="\d+"/, ` width="${size}" height="${size}"`);
 }

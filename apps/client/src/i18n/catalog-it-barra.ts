@@ -158,7 +158,7 @@ export const IT_BARRA = {
   "barra.svg.short.lasso": "Lazo",
   "barra.svg.short.magicWand": "Bacchetta",
   "barra.svg.short.pen": "Penna",
-  "barra.svg.short.smart_pen": "Penna guidata",
+  "barra.svg.short.smart_pen": "Smart",
   "barra.svg.short.curvature": "Curve",
   "barra.svg.short.pencil": "Matita",
   "barra.svg.short.paintbrush": "Pennello",

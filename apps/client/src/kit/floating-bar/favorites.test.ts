@@ -108,6 +108,37 @@ describe("kit/floating-bar/favorites + dock-swatch (T7)", () => {
     life.close();
   });
 
+  it("il bottone del preferito ha il markup del simulatore: figura in .svb-ic, nome in .fav-btn-lbl, tip «nome|tasto», spento ma suggeribile", () => {
+    const life = openLifetime();
+    const hub = createFloatingBarStoreHub({ read: () => Promise.resolve(null), write: () => Promise.resolve() });
+    const on: FloatingBarItem = { ...makeItem("on"), short: "Su", key: "Ctrl Z", on: true };
+    const off: FloatingBarItem = { ...makeItem("off"), disabled: true, disabledReason: "niente da annullare" };
+    const val: FloatingBarItem = { ...makeItem("val"), val: "3 pt" };
+    const dock = document.createElement("div");
+    document.body.append(dock);
+    const adapter = makeAdapter([on, off, val], dock);
+    const st = hub.getStore("svg-full", "svg", ["on", "off", "val"], () => adapter.defaultTabs());
+    const onRunItem = vi.fn();
+    createFavoritesDock({
+      dockEl: dock, adapter, store: st, hub, onMutate: vi.fn(), onRunItem,
+      onOpenCustomize: vi.fn(), onSideChange: vi.fn(), lifetime: life,
+    });
+    const b = (id: string) => dock.querySelector<HTMLButtonElement>(`.fav-btn[data-fb-id="${id}"]`)!;
+    expect(b("on").querySelector(":scope > .svb-ic > svg")).not.toBeNull();
+    expect(b("on").querySelector(":scope > .fav-btn-lbl")?.textContent).toBe("Su");
+    expect(b("on").getAttribute("aria-pressed")).toBe("true");
+    expect(b("on").dataset.tip).toBe("Strumento on|Ctrl Z");
+    expect(b("off").disabled).toBe(false);
+    expect(b("off").getAttribute("aria-disabled")).toBe("true");
+    expect(b("off").dataset.tip).toBe("Strumento off: niente da annullare");
+    b("off").click();
+    expect(onRunItem).not.toHaveBeenCalled();
+    expect(b("val").classList.contains("fav-val")).toBe(true);
+    expect(b("val").textContent).toBe("3 pt");
+    expect(dock.querySelector(".fav-ic, .fav-lb, .fav-v")).toBeNull();
+    life.close();
+  });
+
   it("mostra .fb7-fav-style sul dock acceso, passa al ripiego .svb-util-swatch a dock spento e posiziona il popover dentro i limiti", () => {
     const life = openLifetime();
     const host = document.createElement("div");

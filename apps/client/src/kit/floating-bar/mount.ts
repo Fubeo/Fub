@@ -135,7 +135,7 @@ export function mountFloatingBar(
   addTabBtn.setAttribute("aria-haspopup", "menu");
   addTabBtn.setAttribute("aria-label", t("barra.personalizza.nuova_scheda"));
   addTabBtn.dataset.tip = t("barra.personalizza.nuova_scheda");
-  addTabBtn.innerHTML = floatingBarIcon("plus");
+  addTabBtn.innerHTML = floatingBarIcon("plus", 14);
   catsEl.append(addTabBtn);
 
   const utilEl = doc.createElement("span");
@@ -153,7 +153,7 @@ export function mountFloatingBar(
   favBtn.className = "gb svb-favbtn";
   favBtn.dataset.fb = "favbar";
   favBtn.setAttribute("aria-label", t("barra.preferiti.barra"));
-  favBtn.innerHTML = floatingBarIcon("pin");
+  favBtn.innerHTML = floatingBarIcon("pin", 15);
 
   const libBtn = doc.createElement("button");
   libBtn.type = "button";
@@ -163,7 +163,7 @@ export function mountFloatingBar(
   libBtn.setAttribute("aria-expanded", "false");
   const libLabel = doc.createElement("span");
   libLabel.textContent = t("barra.libreria.titolo");
-  libBtn.innerHTML = floatingBarIcon("library");
+  libBtn.innerHTML = floatingBarIcon("library", 14);
   libBtn.append(libLabel);
   libBtn.setAttribute("aria-label", t("barra.libreria.nome"));
   libBtn.dataset.tip = t("barra.libreria.nome");
@@ -204,7 +204,7 @@ export function mountFloatingBar(
   ribAddBtn.setAttribute("aria-haspopup", "menu");
   ribAddBtn.setAttribute("aria-label", t("barra.rib.aggiungi"));
   ribAddBtn.dataset.tip = t("barra.rib.aggiungi");
-  ribAddBtn.innerHTML = floatingBarIcon("plus");
+  ribAddBtn.innerHTML = floatingBarIcon("plus", 14);
 
   const ribEnd = doc.createElement("div");
   ribEnd.className = "svb-rib-end";
@@ -216,7 +216,7 @@ export function mountFloatingBar(
   ribMenuBtn.setAttribute("aria-expanded", "false");
   ribMenuBtn.setAttribute("aria-label", t("barra.rib.azioni"));
   ribMenuBtn.dataset.tip = t("barra.rib.azioni");
-  ribMenuBtn.innerHTML = floatingBarIcon("more");
+  ribMenuBtn.innerHTML = floatingBarIcon("more", 15);
   ribEnd.append(ribMenuBtn);
 
   ribEl.append(boxesHost, moreBtnEl, ribAddBtn, ribEnd);
@@ -457,7 +457,7 @@ export function mountFloatingBar(
   /// L'icona di una scheda (`fub-barre.js` `tabIconHtml`): la sua, o quella
   /// dello strumento acceso, o del primo, o la griglia.
   const tabIconHtml = (tab: FloatingBarTabConfig): string => {
-    if (tab.icon) return floatingBarIcon(tab.icon);
+    if (tab.icon) return floatingBarIcon(tab.icon, 15);
     const mods = modulesMap();
     for (const box of tab.boxes) {
       const data = resolveBoxData(box, mods, adapter);
@@ -466,7 +466,7 @@ export function mountFloatingBar(
       if (act?.icon) return act.icon;
       if (data.items[0]?.icon) return data.items[0].icon;
     }
-    return floatingBarIcon("grid");
+    return floatingBarIcon("grid", 15);
   };
   /// Una scheda ha lo strumento acceso (il puntino sotto la scheda).
   const tabHasActive = (tab: FloatingBarTabConfig): boolean => {
@@ -631,7 +631,7 @@ export function mountFloatingBar(
       const add = doc.createElement("button");
       add.type = "button";
       add.dataset.fbEmptyAdd = "1";
-      add.innerHTML = floatingBarIcon("plus");
+      add.innerHTML = floatingBarIcon("plus", 13);
       const addLbl = doc.createElement("span");
       addLbl.textContent = t("barra.rib.aggiungi_riquadro");
       add.append(addLbl);

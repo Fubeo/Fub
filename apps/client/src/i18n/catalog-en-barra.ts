@@ -160,7 +160,7 @@ export const EN_BARRA: Record<keyof typeof IT_BARRA, string> = {
   "barra.svg.short.lasso": "Lasso",
   "barra.svg.short.magicWand": "Wand",
   "barra.svg.short.pen": "Pen",
-  "barra.svg.short.smart_pen": "Smart pen",
+  "barra.svg.short.smart_pen": "Smart",
   "barra.svg.short.curvature": "Curves",
   "barra.svg.short.pencil": "Pencil",
   "barra.svg.short.paintbrush": "Brush",

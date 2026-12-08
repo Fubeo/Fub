@@ -86,7 +86,7 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
   info.className = "fb7-edit-info";
   const badge = doc.createElement("span");
   badge.className = "fb7-edit-badge";
-  badge.innerHTML = floatingBarIcon("sparkle");
+  badge.innerHTML = floatingBarIcon("sparkle", 12);
   const badgeLbl = doc.createElement("span");
   badgeLbl.textContent = t("barra.modifica.attiva");
   badge.append(badgeLbl);
@@ -101,7 +101,7 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
     const b = doc.createElement("button");
     b.type = "button";
     b.className = cls;
-    b.innerHTML = floatingBarIcon(icon);
+    b.innerHTML = floatingBarIcon(icon, 13);
     const l = doc.createElement("span");
     l.textContent = label;
     b.append(l);

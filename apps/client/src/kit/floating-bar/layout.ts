@@ -84,12 +84,12 @@ function paintMorePill(
   for (const entry of overflowBoxes.slice(0, 3)) {
     const chip = doc.createElement("i");
     chip.className = "svb-ms-ic";
-    chip.innerHTML = entry.data.mod.icon ? floatingBarIcon(entry.data.mod.icon) : entry.data.items[0]?.icon ?? floatingBarIcon("grid");
+    chip.innerHTML = floatingBarIcon(entry.data.mod.icon || "grid", 12);
     stack.append(chip);
   }
   const ic = doc.createElement("span");
   ic.className = "svb-more-ic";
-  ic.innerHTML = floatingBarIcon("more");
+  ic.innerHTML = floatingBarIcon("more", 13);
   ic.hidden = overflowBoxes.length > 0;
   topEl.append(stack, ic);
 
@@ -100,7 +100,7 @@ function paintMorePill(
   cnt.textContent = `+${overflowBoxes.length > 0 ? overflowBoxes.length : totalCount}`;
   const chv = doc.createElement("span");
   chv.className = "svb-more-chv";
-  chv.innerHTML = floatingBarIcon("caret-down");
+  chv.innerHTML = floatingBarIcon("caret-down", 10);
   sub.append(cnt, chv);
 
   moreBtnEl.replaceChildren(topEl, sub);

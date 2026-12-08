@@ -139,14 +139,14 @@ function applyItemCssVars(el: HTMLElement, item: FloatingBarItem): void {
 }
 
 /** Il tip delle voci come nel simulatore: nome, poi motivo o scorciatoia dopo `|`. */
-function itemTip(item: FloatingBarItem): string {
+export function itemTip(item: FloatingBarItem): string {
   const name = item.fullLabel ?? item.label;
   if (item.disabledReason) return `${name}: ${item.disabledReason}`;
   return item.key ? `${name}|${item.key}` : name;
 }
 
 /** `renderIconInner` del simulatore (`fub-barre.js:506-517`). */
-function iconInner(doc: Document, item: FloatingBarItem, isTile: boolean): HTMLElement | null {
+export function iconInner(doc: Document, item: FloatingBarItem, isTile: boolean): HTMLElement | null {
   if (item.isFs && item.fsHtml !== undefined) {
     const s = doc.createElement("span");
     s.className = "svb-ic svb-fs-in";
@@ -166,7 +166,7 @@ function iconInner(doc: Document, item: FloatingBarItem, isTile: boolean): HTMLE
     const v = doc.createElement("span");
     v.textContent = item.val;
     s.append(v);
-    s.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+    s.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down", 11));
     return s;
   }
   const s = doc.createElement("span");
@@ -239,7 +239,8 @@ function pinButton(
   const label = pinned ? t("barra.preferiti.rimuovi") : t("barra.preferiti.aggiungi");
   pin.setAttribute("aria-label", label);
   pin.dataset.tip = label;
-  pin.innerHTML = floatingBarIcon("pin");
+  // `fub-barre.js:2261,2276,2328`: 11 px sulle tessere e sulle righe, 12 sulle pastiglie.
+  pin.innerHTML = floatingBarIcon("pin", cls === "svb-pin" ? 12 : 11);
   lifetime.listen(pin, "click", (e) => {
     e.stopPropagation();
     callbacks.onTogglePin?.(item.id);
@@ -318,7 +319,7 @@ function renderRow(
     v.className = "svb-pi-val";
     v.textContent = item.val;
     btn.append(v);
-    btn.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+    btn.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down", 11));
     btn.lastElementChild?.classList.add("svb-pi-car");
   } else {
     const lbl = doc.createElement("span");
@@ -456,7 +457,7 @@ export function renderBoxElement(
   more.setAttribute("aria-label", t("barra.riquadro.altre", { titolo: title }));
   const moreN = doc.createElement("b");
   more.append(moreN);
-  more.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+  more.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down", 9));
   if (data.extraItems.length > 0) {
     moreN.textContent = `+${data.extraItems.length}`;
     lifetime.listen(more, "click", () => {
@@ -473,7 +474,7 @@ export function renderBoxElement(
   menu.setAttribute("aria-expanded", "false");
   menu.setAttribute("aria-label", t("barra.riquadro.azioni", { titolo: title }));
   menu.dataset.tip = t("barra.riquadro.azioni_tip");
-  menu.innerHTML = floatingBarIcon("more");
+  menu.innerHTML = floatingBarIcon("more", 12);
   const openMenu = (anchor: HTMLElement): void => {
     if (callbacks.onOpenBoxMenu) {
       callbacks.onOpenBoxMenu(boxId, anchor);
