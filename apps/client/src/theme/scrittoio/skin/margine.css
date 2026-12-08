@@ -654,6 +654,69 @@
   display: none;
 }
 
+/* I Collegamenti nel margine: righe del prototipo (`.tree-row.two`), non le
+   schede del cassetto. Figura del documento, nome in inchiostro e la frase che
+   lo cita sotto, su una riga sola; le parti hanno il titolo piccolo del
+   prototipo (`.sub`), non il maiuscoletto delle sezioni. */
+.box-b[data-view-id="backlinks"] .ui-section > summary {
+  min-height: 26px;
+  padding: 0 2px 5px 8px;
+  align-items: flex-end;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item,
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle) {
+  min-height: 26px;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  column-gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle) {
+  min-height: 44px;
+  align-content: start;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:hover,
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle):hover {
+  background: var(--bg-hover);
+  box-shadow: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:active {
+  background: var(--bg-active);
+  transform: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item-subtitle {
+  display: block;
+  margin-top: 1px;
+  padding-left: 0;
+  overflow: hidden;
+  border-left: 0;
+  font-size: 12px;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 :root[data-motion="reduced"] .mtabs .mtab,
 :root[data-motion="reduced"] .box-grip > *,
 :root[data-motion="reduced"] .box-more,

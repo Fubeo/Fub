@@ -15187,7 +15187,8 @@
         "ui-checkbox",
         "ui-button",
         "ui-text-input",
-        "clickable"
+        "clickable",
+        "ui-section"
       ],
       "states": [
         "rest"

@@ -55,6 +55,7 @@ export const MARGINE: PartAnatomy = {
         "ui-button",
         "ui-text-input",
         "clickable",
+        "ui-section",
       ],
     },
   ],

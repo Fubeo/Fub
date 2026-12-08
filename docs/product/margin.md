@@ -29,7 +29,10 @@ la ricerca; la spunta per scegliere più tag ed «Elimina» di una ricerca
 compaiono al passaggio del puntatore (la spunta resta visibile finché c'è una
 scelta). Il modulo per salvare una ricerca nuova sta nella sezione chiusa
 «Nuova ricerca». I Compiti si dividono in Scaduti, Oggi, Questa settimana, Più
-avanti e Senza data.
+avanti e Senza data. Nei Collegamenti ogni nota che cita quella aperta è una
+riga con la sua figura, il nome e, sotto, la frase che la cita su una riga
+sola; i titoli delle parti (In entrata, Dalle proprietà, In uscita) sono
+piccoli come nel prototipo.
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —
