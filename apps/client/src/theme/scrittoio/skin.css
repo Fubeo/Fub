@@ -43663,6 +43663,8 @@ footer.pane-status .status-focus-exit:hover {
  *   `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
  * - `backdrop-filter` tolto (la pelle non lo ammette);
  * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
+ * - `.svv-cam` (lo zoom, `svg.css` 19–21) lo costruisce la barra del disegno; la
+ *   `.svv-split` no: un disegno dell'app non ha la sorgente accanto;
  * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
  *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
  */
@@ -43673,6 +43675,8 @@ footer.pane-status .status-focus-exit:hover {
 .gb[aria-expanded="true"], .gb[aria-pressed="true"] { background: var(--overlay-active); color: var(--text); }
 .gb:disabled { opacity: 0.36; pointer-events: none; }
 .gb b { font-weight: 500; color: var(--text); text-transform: capitalize; }
+.svv-cam { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+@container pdvw (max-width: 470px) { .svv-cam [data-svv="in"], .svv-cam [data-svv="out"], .svv-cam .gsep { display: none; } }
 .gsep { width: 1px; height: 18px; background: var(--border); margin: 0 5px; flex: none; }
 :root { /* da sheet-light.css (--shadow-pop) */ /* da sheet-light.css:98 (--focus-ring) */ --fb7-guide: color-mix(in srgb, var(--accent) 16%, transparent); --fb7-sheet-ring: color-mix(in srgb, var(--text) 4.5%, transparent);
 }
@@ -43712,6 +43716,13 @@ footer.pane-status .status-focus-exit:hover {
 }
 .draw-editor[data-fb="on"] .draw-header > .svb-sep-a {
   order: 3;
+}
+.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom {
+  min-width: 44px;
+  padding: 0 5px;
+}
+.draw-editor[data-fb="on"] .draw-header > .svv-cam {
+  order: 5;
 }
 .draw-editor[data-fb="on"] .draw-header > .svb-sep-b {
   order: 6;

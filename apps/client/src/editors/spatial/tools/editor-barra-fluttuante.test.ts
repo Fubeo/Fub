@@ -133,3 +133,25 @@ describe("i comandi della scelta nella barra fluttuante", () => {
     }
   });
 });
+
+describe("lo zoom nella barra in alto", () => {
+  it("c'è come nel simulatore: Ingrandisci cambia la percentuale, che segue la camera", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    const cam = header().querySelector<HTMLElement>(".svv-cam");
+    expect(cam).not.toBeNull();
+    const nomi = [...cam!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    expect(nomi).toEqual(["Rimpicciolisci", "Zoom", "Ingrandisci", "Adatta"]);
+    const misura = cam!.querySelector<HTMLButtonElement>('[data-svv="zoom"]')!;
+    const prima = misura.textContent;
+    cam!.querySelector<HTMLButtonElement>('[data-svv="in"]')!.click();
+    return Promise.resolve().then(() => {
+      expect(misura.textContent).not.toBe(prima);
+      expect(misura.textContent).toMatch(/%/);
+    });
+  });
+
+  it("spenta la barra, lo zoom se ne va con lei", () => {
+    mount(SOURCE, { barra: "colonna" });
+    expect(header().querySelector(".svv-cam")).toBeNull();
+  });
+});

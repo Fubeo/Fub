@@ -17,7 +17,10 @@
 //   compatta né nel disegno dentro un documento, che stanno in un riquadro piccolo
 //   e tengono la colonna.
 
+import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import { showContextMenu } from "../../../../../ui/menu";
+import { ZOOM_STEP } from "../constants";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import type { Feature, ToolId } from "../../registry";
 import { t } from "../../../strings";
@@ -247,6 +250,69 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     },
     life,
   );
+  montaCamera(ctx, life);
+}
+
+/// Lo zoom nella barra in alto (`.svv-cam` di `svg-view.js` 179–182, messo dopo le utilità da
+/// `svg-barra.css` con `order: 5`): Rimpicciolisci, la percentuale che apre le misure,
+/// Ingrandisci e Adatta. Con la barra fluttuante la fila delle opzioni, dove stava lo zoom, è
+/// nascosta. «Sorgente accanto» del simulatore non c'è: un disegno dell'app non ha la sorgente.
+function montaCamera(ctx: EditorContext, life: Lifetime): void {
+  const doc = ctx.root.ownerDocument;
+  const cam = doc.createElement("span");
+  cam.className = "svv-cam";
+  const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: () => void): HTMLButtonElement => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = "gb";
+    b.dataset.svv = chiave;
+    b.tabIndex = -1;
+    if (figura !== null) b.innerHTML = floatingBarIcon(figura);
+    const nomina = (): void => {
+      b.setAttribute("aria-label", tBarra(nome));
+      b.dataset.tip = tasto === "" ? tBarra(nome) : `${tBarra(nome)}|${tasto}`;
+    };
+    nomina();
+    ctx.relabels.push(nomina);
+    life.add(() => {
+      const i = ctx.relabels.indexOf(nomina);
+      if (i >= 0) ctx.relabels.splice(i, 1);
+    });
+    life.listen(b, "click", () => run());
+    return b;
+  };
+  const fuori = bottone("out", "barra.svg.cam.out", "min", "Ctrl −", () => ctx.zoomBy(1 / ZOOM_STEP));
+  const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", () => {
+    const r = misura.getBoundingClientRect();
+    showContextMenu({ x: r.left, y: r.bottom }, [
+      { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
+      { label: "100 %", hint: "Ctrl 1", run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
+      { label: tBarra("barra.svg.cam.fit"), hint: "Maiusc 1", run: () => ctx.fit() },
+    ]);
+  });
+  misura.classList.add("pdv-zoom");
+  misura.setAttribute("aria-haspopup", "menu");
+  const dentro = bottone("in", "barra.svg.cam.in", "plus", "Ctrl +", () => ctx.zoomBy(ZOOM_STEP));
+  const sep = doc.createElement("i");
+  sep.className = "gsep";
+  const adatta = bottone("fit", "barra.svg.cam.fit", "fit", "Maiusc 1", () => ctx.fit());
+  adatta.setAttribute("aria-keyshortcuts", "Shift+1");
+  cam.append(fuori, misura, dentro, sep, adatta);
+  // La percentuale è quella della fila delle opzioni (`view.ts`, `showZoom`): si segue lei.
+  const percento = (): void => {
+    misura.textContent = ctx.zoomText();
+  };
+  percento();
+  const segui = new MutationObserver(percento);
+  segui.observe(ctx.zoomLevel, { childList: true, characterData: true, subtree: true });
+  // Nel DOM dove sta alla vista (fra i due separatori), così le frecce lo percorrono in ordine.
+  const dopo = ctx.header.querySelector(":scope > .svb-sep-b");
+  ctx.header.insertBefore(cam, dopo);
+  life.add(() => {
+    segui.disconnect();
+    cam.remove();
+  });
 }
 
 interface ComandoScelta {
