@@ -434,7 +434,11 @@ export async function touchFormula(page, gesture) {
       if (!/\\begin\{pmatrix\}\s*1\s*&\s*0\s*\\\\\s*&\s*1\s*\\\\\s*&\s*\\end\{pmatrix\}/.test(doc)) throw new Error(`la matrice non è quella attesa: ${doc}`);
       await page.waitForSelector(`.cm-fub-mx-block ${ready}`);
     }
+    // Il puntatore lascia il foglio: le maniglie del blocco sotto il clic se
+    // ne vanno alla misura dopo, al fotogramma. Senza aspettarlo la foto le
+    // prendeva a volte ancora accese («+ ⋮⋮» accanto al blocco $$).
     await page.mouse.move(0, 0);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.waitForFunction(() => document.getAnimations().length === 0);
     return;
   }
