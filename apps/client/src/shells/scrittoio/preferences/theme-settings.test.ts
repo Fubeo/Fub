@@ -207,6 +207,12 @@ describe("le impostazioni del tema", () => {
     expect(block()!.previousElementSibling?.querySelector("[data-theme-id]")).not.toBeNull();
   });
 
+  it("sulla pagina «Temi» senza catalogo, sotto la testata della pagina", async () => {
+    body.innerHTML = '<header class="settings-page-head" data-settings-page-head="temi"></header><section class="settings-section"></section>';
+    await mount(fakeSource());
+    expect(block()!.previousElementSibling?.getAttribute("data-settings-page-head")).toBe("temi");
+  });
+
   it("una voce diversa dal predefinito lo dice, e ha il suo «azzera»", async () => {
     await mount(fakeSource());
     expect(entryRow("paper.grain").dataset.modified).toBe("true");

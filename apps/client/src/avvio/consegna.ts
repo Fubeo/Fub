@@ -211,8 +211,22 @@ async function consegnaStrato(el: HTMLElement, { tema, vita }: ConsegnaOpzioni):
   await corse.strato.finished;
   corse.marchio?.cancel();
   el.remove();
-  await corse.cascata?.finished;
+  if (corse.cascata) {
+    await corse.cascata.finished;
+    rimisura();
+  }
   pulisci();
+}
+
+/// A cascata finita le regioni sono tornate alla loro scala, ma chi si è
+/// misurato mentre era più piccolo non lo sa: una scala che finisce non fa
+/// scattare né `ResizeObserver` né un evento. CodeMirror, montato durante la
+/// cascata, terrebbe i suoi strati (cursore, selezione) compensati per 0,98,
+/// cioè disegnati il 2% più grandi, fino al primo ridimensionamento. Un
+/// `resize` della finestra è il segnale che tutti già ascoltano per rimisurarsi
+/// (CodeMirror compreso, senza che l'avvio lo conosca), e arriva una volta sola.
+function rimisura(): void {
+  window.dispatchEvent(new Event("resize"));
 }
 
 /// Le corse del passaggio: la dissolvenza dello strato, la stretta del marchio

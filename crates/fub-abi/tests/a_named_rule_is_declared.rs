@@ -310,14 +310,27 @@ fn gesture(row: &str) -> Option<Gesture> {
     }
     // `composed(` è il gesto **comodo** della NFC da quando la forma composta ha
     // un nome (difetto 0140): chi normalizza la chiama, e chi non la chiama non
-    // normalizza. `.nfc()` resta perché è ciò che `composed` stessa fa.
-    if row.contains(".nfc()") || row.contains(".nfd()") || row.contains("composed(") {
+    // normalizza. `.nfc()` resta perché è ciò che `composed` stessa fa. Conta
+    // solo la parola intera: `reads_composed(` (i comandi «composti» del foglio
+    // di calcolo) non normalizza niente.
+    if row.contains(".nfc()") || row.contains(".nfd()") || calls_word(row, "composed(") {
         return Some(Gesture::Nfc);
     }
     match BOUNDARY.iter().any(|a| row.contains(a)) {
         true => Some(Gesture::Boundary),
         false => None,
     }
+}
+
+/// Vero se `row` chiama `word` come identificatore intero, non come coda di un
+/// nome più lungo.
+fn calls_word(row: &str, word: &str) -> bool {
+    row.match_indices(word).any(|(at, _)| {
+        !row[..at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    })
 }
 
 /// Le regole viste nei sorgenti: chiave `file::function` → i gesti che mostra,
