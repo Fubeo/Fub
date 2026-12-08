@@ -700,6 +700,9 @@ jobs:
       matrix:
         light: [dark, light]
     runs-on: ubuntu-24.04
+    # Un giro intero sta sotto i dieci minuti: un percorso del Tab che non
+    # finisce non tiene più un runner per sei ore.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Vite compila il nucleo della lavagna in .wasm quando serve la pagina

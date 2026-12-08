@@ -2,6 +2,7 @@
 // Mostra una lettera su ogni controllo visibile della finestra: batti la lettera
 // per arrivarci (clic su bottoni/link, fuoco con cursore in fondo sui campi).
 import { t } from "../../../i18n/strings";
+import { composingKey } from "../../../kit/ime";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import { closeTooltip } from "../../../ui/tooltip";
@@ -238,7 +239,7 @@ export function openJump(options: JumpOpenOptions = {}): boolean {
     "keydown",
     (e: KeyboardEvent) => {
       if (active !== session) return;
-      if (e.isComposing) return;
+      if (composingKey(e)) return;
       if (["Alt", "Control", "Meta", "Shift", "AltGraph"].includes(e.key)) return;
       if (e.repeat) {
         e.preventDefault();

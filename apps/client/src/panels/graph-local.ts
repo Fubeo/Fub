@@ -634,7 +634,10 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     setTmp(focused?.dataset.lgvId ?? null);
   });
 
-  life.listen(svg, "focusin", (ev: FocusEvent) => {
+  // focusin/focusout sul riquadro HTML, non sull'elemento SVG: Chromium rende
+  // raggiungibile col Tab un elemento SVG che ha ascoltatori di fuoco, e il
+  // Tab si fermava sul disegno vuoto prima del nodo (banco accessibilità).
+  life.listen(stage, "focusin", (ev: FocusEvent) => {
     const g = ev.target instanceof Element ? ev.target.closest<SVGGElement>(".lgv-n") : null;
     if (g?.dataset.lgvId) {
       skel.focus = g.dataset.lgvId;
@@ -647,7 +650,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
   life.add(() => {
     if (focusOutTimer !== undefined) clearTimeout(focusOutTimer);
   });
-  life.listen(svg, "focusout", () => {
+  life.listen(stage, "focusout", () => {
     if (focusOutTimer !== undefined) clearTimeout(focusOutTimer);
     focusOutTimer = setTimeout(() => {
       focusOutTimer = undefined;
@@ -680,10 +683,20 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
       if (best) best.g.focus();
     } else if (ev.key === "Home") {
       nodes.get(skel.walk.seed)?.g.focus();
-    } else if (ev.key === "Enter" && ev.shiftKey) {
-      if (skel.focus && skel.focus !== skel.walk.seed) void selectPath(skel.walk.seed, skel.focus);
     } else if (ev.key === "Enter" || ev.key === " ") {
-      if (skel.focus) openNote(skel.focus, ev.ctrlKey || ev.metaKey);
+      // Un nodo è un `role="button"`: Invio e Spazio producono il suo clic, e
+      // il clic fa il resto (apre la nota, con Maiusc la strada), come per un
+      // pulsante vero. Così chi ascolta i clic li vede anche da tastiera.
+      cur.g.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          shiftKey: ev.shiftKey,
+          ctrlKey: ev.ctrlKey,
+          metaKey: ev.metaKey,
+          altKey: ev.altKey,
+        }),
+      );
     } else {
       return;
     }

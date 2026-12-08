@@ -15,7 +15,7 @@
   container: pdvw / inline-size;
   --draw-paper: #ffffff;
   --draw-ink: #1d1d1b;
-  --draw-paper-edge: var(--border);
+  --draw-paper-edge: var(--border, #d1dad4);
 }
 /* La barra in alto (B4) è una barra in una fila del kit (`kit-bar`, che dà
    la fila, i foglietti e i pulsanti): menu, Annulla e Ripeti, la riga delle

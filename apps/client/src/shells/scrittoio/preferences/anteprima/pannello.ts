@@ -13,7 +13,9 @@ export interface PreviewPanelHandle {
 }
 
 export function createPreviewPanel(initialScene: string, initialValues: PreviewValues): PreviewPanelHandle {
-  const panel = document.createElement("aside");
+  // Un `div`: l'anteprima è un'immagine sola (`role="img"`), e un `aside`
+  // non può prendere quel ruolo (axe, `aria-allowed-role`).
+  const panel = document.createElement("div");
   panel.className = "pv-panel";
   panel.setAttribute("role", "img");
   panel.setAttribute("aria-label", t("settings.preview.label"));

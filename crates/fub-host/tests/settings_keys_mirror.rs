@@ -7,6 +7,19 @@
 //! che nessuna voce sparisca o cambi tipo in silenzio.
 //!
 //! Rigenera con: `UPDATE_MIRROR=1 cargo test -p fub-host --test settings_keys_mirror`
+//!
+//! Lo specchio è quello della build di serie: gira solo con le feature del
+//! `default` che dichiarano impostazioni (`draw`, `engine-drawing`,
+//! `drawing-complete`, `craft`, `xlsx`). In una variante ridotta (il job
+//! «varianti di feature» della CI) quelle chiavi mancano per costruzione, e il
+//! confronto con il file di serie fallirebbe senza che nulla sia rotto.
+#![cfg(all(
+    feature = "draw",
+    feature = "engine-drawing",
+    feature = "drawing-complete",
+    feature = "craft",
+    feature = "xlsx"
+))]
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -80,6 +93,16 @@ fn render() -> String {
                 group,
             ),
         );
+    }
+
+    // Lo specchio è uno per tutte le piattaforme, quello di Linux: la resa
+    // della webview (`specs.rs`) si dichiara solo dove c'è WebKitGTK. Altrove
+    // la riga si aggiunge qui, uguale a come la dichiara Linux, così il test
+    // dice la stessa cosa su Windows e non solo sulla macchina di chi rigenera.
+    if !cfg!(target_os = "linux") {
+        collected
+            .entry(fub_host::settings::APPEARANCE_RENDERING.to_owned())
+            .or_insert(("choice", "machine", String::new()));
     }
 
     let mut out = String::from(HEADER);

@@ -159,8 +159,11 @@ describe("panels/graph-local (Piano 5 T16)", () => {
     svg.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(seed);
 
-    // Invio apre il nodo a fuoco
+    // Invio apre il nodo a fuoco, passando dal suo clic come un pulsante vero
+    const clicks: EventTarget[] = [];
+    seed.addEventListener("click", (ev) => clicks.push(ev.target!));
     svg.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(clicks).toEqual([seed]);
     expect(onAction).toHaveBeenCalledWith({ action: "open", payload: { doc: "Progetti/Mostra.md" } }, []);
 
     dispose();

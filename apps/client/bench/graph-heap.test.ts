@@ -56,13 +56,28 @@ describe("graph heap sampling", () => {
       required: true,
       pass: false,
       reason: "tail heap did not stabilize within the hard oracle",
-      policy: { maxSlopeBytesPerWindow: 65_536, maxMonotonicIncreases: 6 },
+      policy: { maxSlopeBytesPerWindow: 65_536, maxMonotonicIncreases: 6, minIncreaseBytes: 16_384 },
       measured: {
         windows: 8,
         series: trendSeries.slice(-8),
         slopeBytesPerWindow: 100_000,
         monotonicIncreaseCount: 7,
       },
+    });
+  });
+
+  it("non conta come passo monotono la crescita lenta del codice compilato, ma sì una perdita costante", () => {
+    // Serie misurata sul banco 10k: piccoli aumenti dovuti al JIT dopo GC.
+    const jit = [52689296, 52696468, 52700380, 52711248, 52724300, 52728136, 52735240, 52775308];
+    const series = [...Array(8).fill(jit[0]), ...jit];
+    expect(heapStability(CONFIG, series)).toMatchObject({ pass: true, measured: { monotonicIncreaseCount: 1 } });
+
+    // 20 KiB trattenuti a ogni finestra: pendenza sotto il limite, ma ogni
+    // passo supera la soglia e la coda resta rossa.
+    const leak = Array.from({ length: CONFIG.soakWindows }, (_, index) => BASE_HEAP + index * 20_480);
+    expect(heapStability(CONFIG, leak)).toMatchObject({
+      pass: false,
+      measured: { slopeBytesPerWindow: 20_480, monotonicIncreaseCount: 7 },
     });
   });
 });

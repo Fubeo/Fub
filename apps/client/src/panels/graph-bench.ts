@@ -604,6 +604,9 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
       ph.className = "phase";
       ph.dataset.phase = "";
       ph.hidden = true;
+      // La didascalia nasce qui, con la vita della plancia: `setTooltip` poi
+      // ne cambia solo il testo, e alla chiusura non restano ascoltatori.
+      subLife.add(attachTooltip(ph, ""));
       name?.append(ph);
     }
     const ends = doc.createElement("span");
@@ -1222,6 +1225,7 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
     pauseBtn.className = "gbtn icon";
     pauseBtn.dataset.gact = "pause";
     pauseBtn.setAttribute("aria-pressed", "false");
+    subLife.add(attachTooltip(pauseBtn, t("grafo.bench.pause.tip")));
 
     const stepBtn = doc.createElement("button");
     stepBtn.type = "button";
@@ -1263,6 +1267,7 @@ export function createGraphBench(host: BenchHost, lifetime: Lifetime): GraphBenc
     unpinBtn.type = "button";
     unpinBtn.className = "gbtn";
     unpinBtn.dataset.gact = "unpin";
+    subLife.add(attachTooltip(unpinBtn, t("grafo.bench.unpin.tip.zero")));
     const unpinIco = makeIcon("pin");
     if (unpinIco) unpinBtn.append(unpinIco);
     unpinBtn.append(doc.createTextNode(t("grafo.bench.unpin")));
