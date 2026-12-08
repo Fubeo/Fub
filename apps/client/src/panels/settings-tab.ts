@@ -75,6 +75,12 @@ export function mountSettingsShellTab(
   const homeNext = panelEl.nextSibling;
   let mounted = false;
   let mountPromise: Promise<void> | null = null;
+  /// Chi ha aperto la scheda e aspetta che il riquadro la monti: la shell la
+  /// monta quando ridisegna il riquadro, non dentro `bridge.open`.
+  const waiting: Array<() => void> = [];
+  const wake = (): void => {
+    for (const resolve of waiting.splice(0)) resolve();
+  };
 
   const restoreHome = (): void => {
     panelEl.hidden = true;
@@ -100,6 +106,7 @@ export function mountSettingsShellTab(
       host.append(panelEl);
       panelEl.hidden = false;
       mountPromise = callbacks.onMount(tabLife);
+      wake();
       tabLife.add(() => {
         mounted = false;
         mountPromise = null;
@@ -109,10 +116,12 @@ export function mountSettingsShellTab(
     },
   });
   lifetime.add(unregister);
+  lifetime.add(wake);
 
   return {
     async open(): Promise<void> {
-      bridge.open(SETTINGS_SHELL_TAB_ID);
+      const opening = bridge.open(SETTINGS_SHELL_TAB_ID);
+      if (opening && !mounted && !lifetime.closed) await new Promise<void>((resolve) => waiting.push(resolve));
       if (mountPromise) await mountPromise;
     },
     close(): void {

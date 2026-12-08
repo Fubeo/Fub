@@ -229,6 +229,15 @@ describe("grafo/gestures", () => {
     stage.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true }));
     expect(state.focus).toBe(1);
 
+    // Invio su un pulsante sopra il grafo resta del pulsante.
+    const button = document.createElement("button");
+    stage.append(button);
+    const onButton = new KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
+    button.dispatchEvent(onButton);
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(calls.pick).not.toHaveBeenCalled();
+    button.remove();
+
     stage.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     expect(calls.pick).toHaveBeenCalledWith("b.md", false);
 
@@ -236,6 +245,11 @@ describe("grafo/gestures", () => {
     expect(calls.onPathTo).toHaveBeenCalledWith(1);
 
     state.mode = "modifica";
+    // Ctrl+Maiusc+P è la tavolozza dell'app: passa oltre il grafo.
+    const palette = new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true, cancelable: true });
+    stage.dispatchEvent(palette);
+    expect(palette.defaultPrevented).toBe(false);
+    expect(calls.pin).not.toHaveBeenCalled();
     stage.dispatchEvent(new KeyboardEvent("keydown", { key: "p", cancelable: true }));
     expect(calls.pin).toHaveBeenCalledWith("b.md");
 

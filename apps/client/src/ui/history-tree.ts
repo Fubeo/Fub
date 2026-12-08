@@ -323,12 +323,7 @@ export function renderHistoryTree(
             renderRows();
           };
           foldRow.addEventListener("click", expand);
-          foldRow.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              expand();
-            }
-          });
+          pressAsClick(foldRow);
 
           list.append(foldRow);
           lastDay = formatVersionDay(oldest.ts, nowMs);
@@ -404,11 +399,15 @@ export function renderHistoryTree(
       if (!head && v.restore) {
         const actions = docObj.createElement("span");
         actions.className = "history-actions";
-        const btn = docObj.createElement("button");
-        btn.type = "button";
+        // Il simulatore (`history.js` 116) mette qui un `<button>`, ma la riga
+        // è già un pulsante e un controllo dentro un controllo i lettori di
+        // schermo non lo sanno dire. Resta la scorciatoia del mouse; da
+        // tastiera e a voce si ripristina dalla versione aperta (Invio sulla
+        // riga), che ha il suo «Ripristina».
+        const btn = docObj.createElement("span");
         btn.className = "titlebar-btn";
         btn.dataset.hrestore = String(v.ts);
-        btn.setAttribute("aria-label", t("history.restoreVersionOf", { when }));
+        btn.setAttribute("aria-hidden", "true");
         setTooltip(btn, t("history.restore"));
         const ico = iconEl("version-restore");
         if (ico) btn.append(ico);
@@ -430,12 +429,7 @@ export function renderHistoryTree(
         onAction(v.open, []);
       };
       rowEl.addEventListener("click", activate);
-      rowEl.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") {
-          ev.preventDefault();
-          activate();
-        }
-      });
+      pressAsClick(rowEl);
 
       list.append(rowEl);
       lastDay = day;
@@ -469,6 +463,18 @@ export function renderHistoryTree(
     }
     list.remove();
   };
+}
+
+/// Invio e Spazio su una riga-pulsante fanno ciò che fa un pulsante vero: un
+/// click, che chi ascolta la riga (o una prova di accessibilità) vede come
+/// quello del mouse. Solo sulla riga stessa: il tasto premuto sul pulsante
+/// «Ripristina» dentro di lei resta suo e non apre la versione.
+function pressAsClick(row: HTMLElement): void {
+  row.addEventListener("keydown", (ev) => {
+    if (ev.target !== row || (ev.key !== "Enter" && ev.key !== " ")) return;
+    ev.preventDefault();
+    row.click();
+  });
 }
 
 let registered = false;

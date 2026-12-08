@@ -140,6 +140,42 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
   }),
+  Object.freeze({
+    target: /button\.mtab(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "la scheda del margine cambia fondo e colore in un passo di stato, anche quando cambia la luce, come `.mtabs .mtab` del simulatore (fub-simulatore.html, riga 624)",
+  }),
+  Object.freeze({
+    target: /button\.box-grip(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "la maniglia del riquadro del margine cambia fondo e colore in 120 ms, anche quando cambia la luce, come `.box-grip` del simulatore (fub-simulatore.html, riga 650)",
+  }),
+  Object.freeze({
+    target: /div\.history-row(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "la riga della cronologia cambia fondo e colore in un passo di stato, anche quando cambia la luce, come `.hrow` del simulatore (fub-simulatore.html, riga 826)",
+  }),
+  Object.freeze({
+    target: /details\.ui-section(?:\.[\w-]+)?(?::nth-child\(\d+\))? > summary(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "il titolo di una sezione che si piega cambia colore in un passo di stato, come `.sec.fold` del simulatore (fub-simulatore.html, riga 429)",
+  }),
+  Object.freeze({
+    target: /^#brand-menu$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il marchio che apre il menu di Fub prende il fondo in un passo di stato, come `.brand-mark` del simulatore (fub-simulatore.html, riga 203)",
+  }),
+  Object.freeze({
+    target: /label\.[\w.-]*switch[\w.-]*(?::nth-child\(\d+\))? > input(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il binario dell'interruttore passa al colore d'accento in 160 ms, come `.tog i` del simulatore (fub-simulatore.html, riga 993)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

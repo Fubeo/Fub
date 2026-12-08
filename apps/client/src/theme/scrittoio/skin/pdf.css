@@ -24,6 +24,13 @@
   scrollbar-width: none;
   outline: none;
 }
+/* Il palco è una fermata del Tab (le frecce scorrono): da tastiera si vede
+   dove sta il fuoco, un anello dentro il bordo. Il simulatore non lo
+   disegna; qui lo chiede il banco di accessibilità. */
+.pdv-scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
 .pdv-space {
   position: relative;
   min-height: 100%;
