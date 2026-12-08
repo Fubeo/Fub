@@ -20,6 +20,8 @@ import {
   toolSpec,
 } from "./registry";
 import * as registry from "./registry";
+import indiceCompleto from "../completo/indice.generated.json";
+import { formaSempliceSpec } from "../motore/strumenti-semplice";
 
 describe("il registro degli strumenti", () => {
   it("dà al disegno nel Completo gli strumenti di base e nel Semplice anche rettangolo arrotondato, poligono, stella e contagocce", () => {
@@ -85,6 +87,21 @@ describe("il registro degli strumenti", () => {
     // Ogni strumento del disegno è una parte, tranne quelli della vista
     // (Selezione, Mano e Lente), che ci sono sempre.
     for (const tool of TOOLS) expect(FEATURES.some((feature) => feature.id === tool.id), tool.id).toBe(!isViewTool(tool.id) && tool.spaces.vector !== undefined);
+  });
+
+  it("ogni strumento solo Semplice nomina lo strumento del motore che lo sostituisce nel Completo, e quello c'è", () => {
+    const engineTools = new Set(
+      collectEngineTools(indiceCompleto),
+    );
+    const only = TOOLS.filter((tool) => tool.simpleOnly);
+    expect(only.map((tool) => tool.id)).toEqual(["roundedRect", "polygon", "star", "eyedropper"]);
+    for (const tool of only) {
+      const engineTool = tool.simpleOnly!.engineTool;
+      expect(engineTools.has(engineTool), `${tool.id} → ${engineTool}`).toBe(true);
+      // Le forme solo Semplice disegnano già con quello strumento del motore.
+      const shape = formaSempliceSpec(tool.id);
+      if (shape) expect(shape.engineId, tool.id).toBe(engineTool);
+    }
   });
 
   it("offre lo spazio Completo con tutte le parti, e il Semplice con quelle per disegnare a mano", () => {
@@ -157,3 +174,15 @@ describe("il registro degli strumenti", () => {
     for (const tool of TOOLS) expect(icon(tool.icon), tool.icon).toBe("");
   });
 });
+
+/// Gli id degli strumenti del motore che l'indice del Completo elenca.
+function collectEngineTools(node: unknown, into: string[] = []): string[] {
+  if (Array.isArray(node)) for (const each of node) collectEngineTools(each, into);
+  else if (node && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    const call = record.chiamata as Record<string, unknown> | undefined;
+    if (record.fonte === "strumento" && typeof call?.strumento === "string") into.push(call.strumento);
+    for (const value of Object.values(record)) collectEngineTools(value, into);
+  }
+  return into;
+}
