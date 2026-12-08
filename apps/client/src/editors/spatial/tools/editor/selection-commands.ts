@@ -213,8 +213,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
         run: () => renameSelection(),
       });
     }
-    const unlockable = canEdit && model !== null && flagged(model, isolatedNode(), "locked").length > 0;
-    const showable = canEdit && model !== null && flagged(model, isolatedNode(), "hidden").length > 0;
+    const locked = canEdit && model !== null ? flagged(model, isolatedNode(), "locked").length : 0;
+    const hidden = canEdit && model !== null ? flagged(model, isolatedNode(), "hidden").length : 0;
+    const unlockable = locked > 0;
+    const showable = hidden > 0;
     const flags: MenuItem[] = [
       {
         label: t("draw.lock"),
@@ -249,7 +251,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     }];
     const isolated = isolatedNode();
     if (isolated !== null) isolate.push({ label: t(isolated.details?.role === "symbol" ? "draw.isolate.exit.symbol" : "draw.isolate.exit"), hint: "Esc", run: () => leaveIsolation(false) });
-    return { none, canEdit, clipboard, styles, selectAllItem, invert, similar, rename, flags, unflags, isolate };
+    return { none, canEdit, clipboard, styles, selectAllItem, invert, similar, rename, flags, unflags, isolate, locked, hidden };
   };
 
   /// Le voci della selezione avanzata tutte in fila, per il menu della barra.
@@ -296,8 +298,9 @@ export function installSelectionCommands(ctx: EditorContext): void {
   };
 
   /// Il menu del clic destro sul foglio. Senza niente di scelto le sole voci
-  /// che adesso fanno qualcosa: incollare, scegliere tutto, vedere tutto il
-  /// disegno.
+  /// che adesso fanno qualcosa, come nel simulatore: uscire dal gruppo
+  /// isolato, incollare, scegliere tutto o il contrario, sbloccare e mostrare
+  /// tutto col numero degli oggetti, la griglia, vedere tutto il disegno.
   /// Con una selezione Taglia, Copia e Incolla stanno nella riga in cima, poi
   /// le sue voci, nell'ordine del simulatore: duplicare, eliminare, l'ordine,
   /// l'allineamento, raggruppare; lo stile e i simili in un sottomenu;
@@ -308,10 +311,30 @@ export function installSelectionCommands(ctx: EditorContext): void {
     const searchable = [parts.invert, ...parts.rename, ...parts.unflags].map((item) => ({ ...item, separator: false }));
     if (parts.none) {
       const [, , paste, inPlace] = parts.clipboard;
+      const isolated = isolatedNode();
+      const leave: MenuItem[] = isolated === null ? [] : [parts.isolate[parts.isolate.length - 1]!].map((item) => ({ ...item, separator: false }));
+      const [unlockAll, showAll] = parts.unflags;
+      const counted: MenuItem[] = [
+        ...(parts.locked > 0 ? [{ ...unlockAll!, label: t("draw.unlock_all.count", { count: parts.locked }), hint: displayBinding("Mod-Shift-l") }] : []),
+        ...(parts.hidden > 0 ? [{ ...showAll!, label: t("draw.show_all.count", { count: parts.hidden }), hint: displayBinding("Mod-Shift-h") }] : []),
+      ];
+      const grid: MenuItem[] = has("grid")
+        ? [{ label: t("draw.grid.show"), separator: true, choice: "checkbox", checked: ctx.grid.shown, hint: "#", run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) }]
+        : [];
+      const items = [
+        ...leave,
+        { ...paste!, separator: true },
+        inPlace!,
+        { ...parts.selectAllItem, separator: true },
+        { ...parts.invert, separator: false },
+        ...counted,
+        ...grid,
+        { label: t("draw.fit"), separator: true, hint: displayBinding("Shift-1"), run: () => ctx.fit() },
+      ].filter((item) => !item.disabled);
       return {
-        items: [paste!, inPlace!, { ...parts.selectAllItem, separator: false }, { label: t("draw.fit"), hint: displayBinding("Shift-1"), run: () => ctx.fit() }].filter((item) => !item.disabled),
+        items: items.map((item, at) => (at === 0 ? { ...item, separator: false } : item)),
         clipboard: [],
-        searchable,
+        searchable: [...parts.rename, ...parts.unflags.filter((item) => item.disabled)].map((item) => ({ ...item, separator: false })),
       };
     }
     const arranging = arrangeParts();

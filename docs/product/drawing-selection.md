@@ -131,12 +131,16 @@ la freccia in mano e, dalla tastiera, `Maiusc+F10` o il tasto del menu, sotto
 la selezione, aprono invece un menu più corto. Con la freccia il tasto
 destro su un oggetto che non è scelto prima lo sceglie.
 
-- Senza niente di scelto restano le sole voci che adesso fanno qualcosa:
-  **Incolla** (`Ctrl+V`), **Incolla nello stesso punto** (`Ctrl+Maiusc+V`),
-  **Seleziona tutto** (`Ctrl+A`), **Mostra tutto il disegno** (`Maiusc+1`) e
+- Senza niente di scelto restano le sole voci che adesso fanno qualcosa,
+  come nel simulatore: **Esci dal gruppo** (`Esc`) in cima dentro un gruppo
+  isolato, **Incolla** (`Ctrl+V`), **Incolla nello stesso punto**
+  (`Ctrl+Maiusc+V`), **Seleziona tutto** (`Ctrl+A`), **Inverti la
+  selezione**, **Sblocca tutto** e **Mostra tutto** col numero degli oggetti
+  fra parentesi quando ce ne sono, **Mostra la griglia** (`#`, da spuntare,
+  con la parte della griglia), **Mostra tutto il disegno** (`Maiusc+1`) e
   **Menu radiale** ([Disegni, vista, gesti e menu
   radiale](drawing-view.md#il-menu-radiale)). A chi legge soltanto restano
-  Seleziona tutto e Mostra tutto il disegno.
+  Seleziona tutto, Inverti la selezione, la griglia e Mostra tutto il disegno.
 - Con una selezione, Taglia, Copia e Incolla stanno nella riga dei pulsanti
   in cima; sotto, nell'ordine del simulatore, **Duplica** (`Ctrl+D`),
   **Elimina** (`Canc`, in rosso), **Ordine** e **Allinea e distribuisci** in
@@ -148,7 +152,8 @@ destro su un oggetto che non è scelto prima lo sceglie.
   disporre ci sono col livello che ha «Disponi» e col disegno che si scrive.
 
 Il resto, Incolla nello stesso punto con una selezione, Inverti la
-selezione, Rinomina, Sblocca tutto e Mostra tutto, si trova scrivendo, come dice il piede «Scrivi per trovare altro».
+selezione con una selezione, Rinomina, Sblocca tutto e Mostra tutto quando
+non si vedono, si trova scrivendo, come dice il piede «Scrivi per trovare altro».
 
 - **Seleziona tutto** (`Ctrl+A`) e **Inverti la selezione**, che sceglie
   tutto il resto: di un gruppo con dentro un oggetto scelto, gli altri oggetti
