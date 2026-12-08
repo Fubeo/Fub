@@ -254,6 +254,18 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
 
   paintMorePill(moreBtnEl, overflowBoxes, overflowItemsCount);
 
+  // Filetti corti solo fra riquadri visibili (`fub-barre.js:2046-2051`): il
+  // primo visibile non ne ha, quelli nascosti perdono il segno.
+  let seenVisible = false;
+  for (const bx of boxElements) {
+    if (bx.hidden) {
+      delete bx.dataset.v64Sep;
+      continue;
+    }
+    bx.dataset.v64Sep = seenVisible ? "true" : "false";
+    seenVisible = true;
+  }
+
   if (ctx.animate && motionLevel() !== "reduced" && !moreBtnEl.hidden) {
     const moreRect = moreBtnEl.getBoundingClientRect();
     for (const bx of boxElements) {

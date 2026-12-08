@@ -127,6 +127,11 @@ describe("kit/floating-bar/layout (T8)", () => {
     });
     expect(resNarrow.density).toBe(2);
     expect(resNarrow.autoFoldedIds.length + resNarrow.overflowBoxIds.length).toBeGreaterThan(0);
+    // Filetti solo fra riquadri visibili: il primo visibile senza, i nascosti senza segno.
+    const visibili = boxes.filter((b) => !b.el.hidden).map((b) => b.el.dataset.v64Sep);
+    expect(visibili[0]).toBe("false");
+    expect(visibili.slice(1).every((v) => v === "true")).toBe(true);
+    for (const b of boxes) if (b.el.hidden) expect(b.el.dataset.v64Sep).toBeUndefined();
 
     // Recupero simmetrico (1280 px) -> torna tutto a density 0, nessun autoFold, nessun overflow
     const wideBounds = computeFreeBounds({
@@ -155,6 +160,7 @@ describe("kit/floating-bar/layout (T8)", () => {
     expect(resWide.autoFoldedIds).toEqual([]);
     expect(resWide.overflowBoxIds).toEqual([]);
     expect(moreBtn.hidden).toBe(true);
+    expect(boxes.map((b) => b.el.dataset.v64Sep)).toEqual(["false", "true", "true"]);
     life.close();
   });
 
