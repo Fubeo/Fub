@@ -53,8 +53,9 @@ export interface ToolSpec {
   /// Lo spazio da cui c'è, per profilo: nel Semplice c'è anche nel
   /// Completo, salvo `simpleOnly` (strumenti che il Completo prende dal motore).
   readonly spaces: Readonly<Partial<Record<ToolProfile, Workspace>>>;
-  /// Solo nello spazio Semplice (nel Completo lo stesso strumento arriva dal motore).
-  readonly simpleOnly?: true;
+  /// Solo nello spazio Semplice: nel Completo lo stesso lavoro lo fa lo
+  /// strumento del motore che nomina (`engineTool`, un id del suo indice).
+  readonly simpleOnly?: { readonly engineTool: string };
   readonly group: ToolGroup;
   /// Il nome di un'icona registrata (`ui/icons.ts`).
   readonly icon: string;
@@ -82,10 +83,10 @@ export const TOOLS: readonly ToolSpec[] = [
   // Le note e la copertura sono soltanto del PDF.
   { id: "note", spaces: { pdf: "full" }, group: "ink", icon: "draw-note", label: "draw.tool.note", description: "draw.tool.note.hint", shortcut: "n" },
   { id: "rect", spaces: SHAPE, group: "shape", icon: "draw-rect", label: "draw.tool.rect", description: "draw.tool.rect.hint", shortcut: "r" },
-  { id: "roundedRect", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-rounded-rect", label: "draw.tool.roundedRect", description: "draw.tool.roundedRect.hint", shortcut: "" },
+  { id: "roundedRect", spaces: { vector: "simple" }, simpleOnly: { engineTool: "roundedRectangle" }, group: "shape", icon: "draw-rounded-rect", label: "draw.tool.roundedRect", description: "draw.tool.roundedRect.hint", shortcut: "" },
   { id: "ellipse", spaces: SHAPE, group: "shape", icon: "draw-ellipse", label: "draw.tool.ellipse", description: "draw.tool.ellipse.hint", shortcut: "o" },
-  { id: "polygon", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-polygon", label: "draw.tool.polygon", description: "draw.tool.polygon.hint", shortcut: "" },
-  { id: "star", spaces: { vector: "simple" }, simpleOnly: true, group: "shape", icon: "draw-star", label: "draw.tool.star", description: "draw.tool.star.hint", shortcut: "" },
+  { id: "polygon", spaces: { vector: "simple" }, simpleOnly: { engineTool: "polygon" }, group: "shape", icon: "draw-polygon", label: "draw.tool.polygon", description: "draw.tool.polygon.hint", shortcut: "" },
+  { id: "star", spaces: { vector: "simple" }, simpleOnly: { engineTool: "star" }, group: "shape", icon: "draw-star", label: "draw.tool.star", description: "draw.tool.star.hint", shortcut: "" },
   { id: "line", spaces: SHAPE, group: "shape", icon: "draw-line", label: "draw.tool.line", description: "draw.tool.line.hint", shortcut: "l" },
   { id: "arrow", spaces: SHAPE, group: "shape", icon: "draw-arrow", label: "draw.tool.arrow", description: "draw.tool.arrow.hint", shortcut: "Shift-l" },
   // Il testo è soltanto del disegno: un clic lo crea, e si scrive
@@ -93,7 +94,7 @@ export const TOOLS: readonly ToolSpec[] = [
   { id: "text", spaces: { vector: "simple" }, group: "text", icon: "draw-text", label: "draw.tool.text", description: "draw.tool.text.hint", shortcut: "t" },
   // Il contagocce nel Semplice (Piano 8 T4): un clic prende riempimento,
   // contorno e spessore dalla forma toccata.
-  { id: "eyedropper", spaces: { vector: "simple" }, simpleOnly: true, group: "pick", icon: "draw-eyedropper", label: "draw.tool.eyedropper", description: "draw.tool.eyedropper.hint", shortcut: "i" },
+  { id: "eyedropper", spaces: { vector: "simple" }, simpleOnly: { engineTool: "eyedropper" }, group: "pick", icon: "draw-eyedropper", label: "draw.tool.eyedropper", description: "draw.tool.eyedropper.hint", shortcut: "i" },
   { id: "cover", spaces: { pdf: "full" }, group: "shape", icon: "draw-cover", label: "draw.tool.cover", description: "draw.tool.cover.hint", shortcut: "c" },
 ];
 
