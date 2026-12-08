@@ -152,7 +152,7 @@ export function mountFloatingBar(
   favBtn.type = "button";
   favBtn.className = "gb svb-favbtn";
   favBtn.dataset.fb = "favbar";
-  favBtn.setAttribute("aria-label", t("barra.menu.mostra_preferiti"));
+  favBtn.setAttribute("aria-label", t("barra.preferiti.barra"));
   favBtn.innerHTML = floatingBarIcon("pin");
 
   const libBtn = doc.createElement("button");
@@ -165,8 +165,8 @@ export function mountFloatingBar(
   libLabel.textContent = t("barra.libreria.titolo");
   libBtn.innerHTML = floatingBarIcon("library");
   libBtn.append(libLabel);
-  libBtn.setAttribute("aria-label", t("barra.libreria.titolo"));
-  libBtn.dataset.tip = t("barra.libreria.titolo");
+  libBtn.setAttribute("aria-label", t("barra.libreria.nome"));
+  libBtn.dataset.tip = t("barra.libreria.nome");
 
   bar.append(catsEl, utilEl, sepA, sepB, favBtn, libBtn);
 
@@ -1016,9 +1016,9 @@ export function mountFloatingBar(
   life.add(
     subscribeLanguage(() => {
       libLabel.textContent = t("barra.libreria.titolo");
-      libBtn.setAttribute("aria-label", t("barra.libreria.titolo"));
-      libBtn.dataset.tip = t("barra.libreria.titolo");
-      favBtn.setAttribute("aria-label", t("barra.menu.mostra_preferiti"));
+      libBtn.setAttribute("aria-label", t("barra.libreria.nome"));
+      libBtn.dataset.tip = t("barra.libreria.nome");
+      favBtn.setAttribute("aria-label", t("barra.preferiti.barra"));
       catsEl.setAttribute("aria-label", t("barra.schede"));
       addTabBtn.setAttribute("aria-label", t("barra.personalizza.nuova_scheda"));
       sync();

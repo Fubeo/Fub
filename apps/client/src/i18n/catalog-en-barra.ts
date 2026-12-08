@@ -4,6 +4,8 @@ import type { IT_BARRA } from "./catalog-it-barra";
 export const EN_BARRA: Record<keyof typeof IT_BARRA, string> = {
   // Shared engine (T1)
   "barra.libreria.titolo": "Library",
+  "barra.libreria.nome": "Function library",
+  "barra.preferiti.barra": "Favorites bar",
   "barra.libreria.cerca": "Search commands…",
   "barra.libreria.chiudi": "Close library",
   "barra.libreria.categorie": "By category",

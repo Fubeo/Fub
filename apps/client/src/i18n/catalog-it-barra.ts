@@ -2,6 +2,8 @@
 export const IT_BARRA = {
   // Motore condiviso (T1)
   "barra.libreria.titolo": "Libreria",
+  "barra.libreria.nome": "Libreria delle funzioni",
+  "barra.preferiti.barra": "Barra preferiti",
   "barra.libreria.cerca": "Cerca comandi…",
   "barra.libreria.chiudi": "Chiudi libreria",
   "barra.libreria.categorie": "Per categoria",
