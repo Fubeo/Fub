@@ -847,13 +847,24 @@ export async function openDesignoScelto(page) {
   await page.click(SELEZIONE_DELLA_ROTAIA);
   const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
   if (!foglio) throw new Error("il foglio del disegno non c'è");
-  await page.mouse.click(foglio.x + 30, foglio.y + 30);
-  await page.keyboard.press("Control+a");
-  // Il titolo del pannello dice la selezione, non «Il disegno».
-  await page.waitForFunction(() => {
-    const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
-    return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
-  });
+  // Il titolo del pannello dice la selezione, non «Il disegno». Sotto carico il
+  // motore può arrivare fra il clic e Ctrl+A e prendersi i tasti dopo: se in
+  // 5 s la selezione non c'è, il gesto si ripete (al più tre volte).
+  const scelto = () =>
+    page.evaluate(() => {
+      const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
+      return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
+    });
+  for (let prova = 0; prova < 3; prova += 1) {
+    await page.mouse.click(foglio.x + 30, foglio.y + 30);
+    await page.keyboard.press("Control+a");
+    const fine = Date.now() + 5000;
+    while (Date.now() < fine) {
+      if (await scelto()) return;
+      await page.waitForTimeout(100);
+    }
+  }
+  throw new Error("Ctrl+A non sceglie il disegno");
 }
 
 /// Apre il disegno e la scheda Design dell'ispettore, senza nulla scelto (K6 T10).
