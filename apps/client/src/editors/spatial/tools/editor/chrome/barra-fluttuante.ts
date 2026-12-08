@@ -20,10 +20,12 @@
 import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { showContextMenu } from "../../../../../ui/menu";
+import { readBinding } from "../../../../../ui/commands";
+import { apriMenuDisegno } from "./commands";
 import { ZOOM_STEP } from "../constants";
 import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
-import type { Feature, ToolId } from "../../registry";
+import { toolKeyText, type Feature, type ToolId } from "../../registry";
 import { t } from "../../../strings";
 import { COLONNA_IT } from "../../../strings/completo";
 import { t as tBarra, type Key } from "../../../../../i18n/strings";
@@ -116,6 +118,21 @@ export function installBarraFluttuante(ctx: EditorContext): void {
     montaBarra(ctx, montata);
   };
   ctx.life.add(() => montata?.close());
+  // La barra prende al montaggio il suo posto salvato (`svg-full` o `svg-simple`) e i moduli
+  // dello spazio: passando fra Completo e Semplice si rimonta, altrimenti i ripiani restano
+  // quelli dell'altro spazio (vuoti, perché le sue voci qui non ci sono).
+  const setSpace = ctx.setSpace;
+  ctx.setSpace = (next, toolbar) => {
+    const prima = ctx.workspace;
+    setSpace(next, toolbar);
+    if (montata === null || ctx.disposed || ctx.workspace === prima) return;
+    montata.close();
+    montata = openLifetime();
+    montaBarra(ctx, montata);
+  };
+  ctx.life.add(() => {
+    ctx.setSpace = setSpace;
+  });
   ctx.barra = ctx.options.barra ?? "colonna";
   ctx.setBarra = (barra) => {
     if (ctx.disposed || barra === ctx.barra) return;
@@ -145,9 +162,17 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
   const grip = doc.createElement("button");
   grip.type = "button";
   grip.className = "pdk-grip";
-  grip.setAttribute("aria-label", tBarra("pen_case.move"));
   grip.setAttribute("aria-haspopup", "dialog");
-  grip.dataset.tip = tBarra("pen_case.move");
+  const nominaManiglia = (): void => {
+    grip.setAttribute("aria-label", tBarra("pen_case.move"));
+    grip.dataset.tip = tBarra("pen_case.move");
+  };
+  nominaManiglia();
+  ctx.relabels.push(nominaManiglia);
+  life.add(() => {
+    const i = ctx.relabels.indexOf(nominaManiglia);
+    if (i >= 0) ctx.relabels.splice(i, 1);
+  });
   dock.append(grip);
   ctx.stage.append(dock);
   life.add(() => dock.remove());
@@ -183,6 +208,11 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
   life.add(ctx.ascoltaStrumentoMotore(avvisa));
 
   const offerto = (id: ToolId): boolean => ctx.tools.some((spec) => spec.id === id);
+  // Il tasto dello strumento di Fub nel suggerimento (`T.k` del simulatore), come nella colonna.
+  const tastoDi = (id: ToolId): string => {
+    const tasto = ctx.tools.find((spec) => spec.id === id)?.shortcut ?? "";
+    return tasto === "" ? "" : toolKeyText(tasto);
+  };
   const ultimaVoce = new Map<ToolId, string>();
   const voci = new Set<string>();
 
@@ -218,6 +248,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
       on: ctx.motoreTool === null && ctx.tool === fub && scelta === raw,
       disabled: false,
       label: nomeVoce(camel(raw), t(ctx.toolLabel(fub))),
+      key: tastoDi(fub),
       icon: ctx.toolIcon(fub),
       run: () => {
         ultimaVoce.set(fub, raw);
@@ -230,15 +261,18 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
   const comando = (id: string): SvgToolResolution | null => {
     switch (id) {
       case "act:undo":
-        return { on: false, disabled: !ctx.undoable(), icon: "undo", label: ctx.undoButton.getAttribute("aria-label") ?? undefined, key: "Ctrl Z", run: () => ctx.undo() };
+        return { on: false, disabled: !ctx.undoable(), icon: "undo", label: ctx.undoButton.getAttribute("aria-label") ?? undefined, key: readBinding("Mod-z"), run: () => ctx.undo() };
       case "act:redo":
-        return { on: false, disabled: !ctx.redoable(), icon: "redo", label: ctx.redoButton.getAttribute("aria-label") ?? undefined, key: "Ctrl Maiusc Z", run: () => ctx.redo() };
+        return { on: false, disabled: !ctx.redoable(), icon: "redo", label: ctx.redoButton.getAttribute("aria-label") ?? undefined, key: readBinding("Mod-Shift-z"), run: () => ctx.redo() };
+      // Nomi e tasti di `svbResolve` (svg-barra.js); i tasti sono quelli dell'editor (`#` e `%` del
+      // menu Griglia, Ctrl+Y dei contorni). «Guide sensibili» del simulatore non c'è: le guide
+      // intelligenti dell'app non si spengono, e la voce non compare.
       case "tog:grid":
-        return { on: ctx.grid.shown, disabled: false, icon: "gridlines", run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) };
+        return { on: ctx.grid.shown, disabled: false, icon: "gridlines", label: tBarra("barra.svg.tog.grid"), fullLabel: tBarra("barra.svg.tog.grid"), key: "#", run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) };
       case "tog:snap":
-        return { on: ctx.grid.snap, disabled: false, icon: "magnet", run: () => ctx.changeGrid({ ...ctx.grid, snap: !ctx.grid.snap }) };
+        return { on: ctx.grid.snap, disabled: false, icon: "magnet", label: tBarra("barra.svg.tog.snap"), fullLabel: tBarra("barra.svg.tog.snap_full"), key: "%", run: () => ctx.changeGrid({ ...ctx.grid, snap: !ctx.grid.snap }) };
       case "tog:outline":
-        return { on: ctx.outline, disabled: false, icon: "eye", run: () => ctx.setOutline(!ctx.outline) };
+        return { on: ctx.outline, disabled: false, icon: "eye", label: tBarra("barra.svg.tog.outline"), fullLabel: tBarra("barra.svg.tog.outline_full"), key: readBinding("Mod-y"), run: () => ctx.setOutline(!ctx.outline) };
       case "cmd:edit.clear":
         return { on: false, disabled: ctx.selection.length === 0, icon: "trash", label: tBarra("barra.svg.cmd.edit_clear"), run: () => ctx.deleteSelection() };
       default:
@@ -277,7 +311,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
         };
       },
       onSearch: () => ctx.searchCommands(),
-      onMenu: (anchor) => ctx.openMenu(anchor as HTMLButtonElement, ctx.drawMenuItems()),
+      onMenu: (anchor) => apriMenuDisegno(ctx, anchor as HTMLButtonElement),
       // Le esclusioni sono ingombri dentro il foglio (miniature, sorgente): il gruppo di destra
       // dell'intestazione sta sopra la barra e spingeva il ripiano a metà larghezza.
       exclusions: () => [],
@@ -303,6 +337,7 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   const cam = doc.createElement("span");
   cam.className = "svv-cam";
   const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: () => void): HTMLButtonElement => {
+    // `tasto` è la scorciatoia (`Mod-1`): si legge di nuovo a ogni cambio di lingua.
     const b = doc.createElement("button");
     b.type = "button";
     b.className = "gb";
@@ -311,7 +346,7 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
     if (figura !== null) b.innerHTML = floatingBarIcon(figura);
     const nomina = (): void => {
       b.setAttribute("aria-label", tBarra(nome));
-      b.dataset.tip = tasto === "" ? tBarra(nome) : `${tBarra(nome)}|${tasto}`;
+      b.dataset.tip = tasto === "" ? tBarra(nome) : `${tBarra(nome)}|${readBinding(tasto)}`;
     };
     nomina();
     ctx.relabels.push(nomina);
@@ -322,22 +357,23 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
     life.listen(b, "click", () => run());
     return b;
   };
-  const fuori = bottone("out", "barra.svg.cam.out", "min", "Ctrl −", () => ctx.zoomBy(1 / ZOOM_STEP));
+  // I tasti, nella forma che si legge, sono quelli dell'editor (`vault-images.ts`): Ctrl −, Ctrl +, Ctrl 1.
+  const fuori = bottone("out", "barra.svg.cam.out", "min", "Mod--", () => ctx.zoomBy(1 / ZOOM_STEP));
   const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", () => {
     const r = misura.getBoundingClientRect();
     showContextMenu({ x: r.left, y: r.bottom }, [
       { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: "Ctrl 1", run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: "100 %", hint: readBinding("Mod-1"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
-      { label: tBarra("barra.svg.cam.fit"), hint: "Maiusc 1", run: () => ctx.fit() },
+      { label: tBarra("barra.svg.cam.fit"), hint: readBinding("Shift-1"), run: () => ctx.fit() },
     ]);
   });
   misura.classList.add("pdv-zoom");
   misura.setAttribute("aria-haspopup", "menu");
-  const dentro = bottone("in", "barra.svg.cam.in", "plus", "Ctrl +", () => ctx.zoomBy(ZOOM_STEP));
+  const dentro = bottone("in", "barra.svg.cam.in", "plus", "Mod-+", () => ctx.zoomBy(ZOOM_STEP));
   const sep = doc.createElement("i");
   sep.className = "gsep";
-  const adatta = bottone("fit", "barra.svg.cam.fit", "fit", "Maiusc 1", () => ctx.fit());
+  const adatta = bottone("fit", "barra.svg.cam.fit", "fit", "Shift-1", () => ctx.fit());
   adatta.setAttribute("aria-keyshortcuts", "Shift+1");
   cam.append(fuori, misura, dentro, sep, adatta);
   // La percentuale è quella della fila delle opzioni (`view.ts`, `showZoom`): si segue lei.

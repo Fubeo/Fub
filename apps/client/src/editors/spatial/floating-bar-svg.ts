@@ -20,6 +20,8 @@ export interface SvgToolResolution {
   readonly disabled: boolean;
   readonly reason?: string;
   readonly label?: string;
+  /** Il nome lungo, dove il simulatore ne ha uno (`fullLabel`); senza, `label`. */
+  readonly fullLabel?: string;
   readonly key?: string;
   readonly icon?: string;
   readonly run: (anchor: HTMLElement) => void;
@@ -297,7 +299,7 @@ export function mountSvgFloatingBar(
       group: groupForItem(id),
       label: baseLabel,
       short: shortLabelFor(id, baseLabel),
-      fullLabel: baseLabel,
+      fullLabel: res.fullLabel ?? baseLabel,
       key: res.key ?? "",
       icon: iconHtml(res.icon ?? "shapes"),
       on: res.on,
@@ -386,7 +388,7 @@ export function mountSvgFloatingBar(
         vars: fsVars(preview),
         label: t("barra.svg.style.label"),
         shortLabel: t("barra.svg.style.short"),
-        tip: t("barra.svg.style.label"),
+        tip: t("barra.svg.style.tip"),
         disabled: isReadOnly(),
         run: (anchor) => preview.openPicker(anchor),
       };

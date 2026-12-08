@@ -76,6 +76,43 @@ describe("la barra fluttuante del disegno", () => {
     expect(dock.dataset.favLabels).toBe("off");
   });
 
+  it("la scelta del lato si chiude come nel simulatore: di nuovo la maniglia, Esc, un clic fuori", () => {
+    mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
+    const grip = banco.host.querySelector<HTMLButtonElement>(".pdk-grip")!;
+    const pop = (): HTMLElement | null => banco.host.querySelector<HTMLElement>(".pdk-pop");
+    grip.click();
+    expect(pop()).not.toBeNull();
+    expect(grip.getAttribute("aria-expanded")).toBe("true");
+    // La stessa maniglia la chiude (`pdkPop`: `was === kind`).
+    grip.click();
+    expect(grip.hasAttribute("aria-expanded")).toBe(false);
+    // Esc chiude e rimette il fuoco sulla maniglia.
+    grip.click();
+    const aperto = pop()!;
+    aperto.querySelector<HTMLElement>("[data-side-choice]")!.focus();
+    aperto.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(grip.hasAttribute("aria-expanded")).toBe(false);
+    expect(document.activeElement).toBe(grip);
+    // Un clic fuori chiude; uno dentro no.
+    grip.click();
+    pop()!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(grip.getAttribute("aria-expanded")).toBe("true");
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(grip.hasAttribute("aria-expanded")).toBe(false);
+  });
+
+  it("passando a Semplice la barra prende i ripiani di Semplice, e tornando quelli del Completo", () => {
+    mount(SOURCE, { barra: "fluttuante", workspace: "full" });
+    const schede = (): string[] => [...header().querySelectorAll<HTMLElement>('[role="tab"]')].map((one) => one.textContent ?? "");
+    expect(schede()).toContain("Testo e vista");
+    banco.editor.setSpace("simple");
+    expect(schede()).toContain("Testo e aiuti");
+    expect(schede()).not.toContain("Testo e vista");
+    expect(banco.host.querySelectorAll(".pdk")).toHaveLength(1);
+    banco.editor.setSpace("full");
+    expect(schede()).toContain("Testo e vista");
+  });
+
   it("senza la richiesta resta la colonna", () => {
     mount(SOURCE, { onExport: () => {} });
     expect(shown(".draw-rail")).toBe(true);
@@ -149,6 +186,19 @@ describe("i comandi della scelta nella barra fluttuante", () => {
     expect(tile("cmd:edit.duplicate")?.getAttribute("aria-disabled")).toBe("true");
     tutto!.click();
     expect(banco.editor.selection.length).toBeGreaterThan(0);
+  });
+
+  it("griglia, aggancio e contorni hanno i nomi e i tasti del simulatore", () => {
+    mount(SOURCE, { barra: "fluttuante", workspace: "full" });
+    [...header().querySelectorAll<HTMLElement>('[role="tab"]')].find((one) => one.textContent === "Testo e vista")?.click();
+    const voce = (id: string): [string | null, string | undefined] => [tile(id)?.getAttribute("aria-label") ?? null, tile(id)?.dataset.tip];
+    expect(voce("tog:grid")).toEqual(["Griglia", "Griglia|#"]);
+    expect(voce("tog:snap")).toEqual(["Aggancia alla griglia", "Aggancia alla griglia|%"]);
+    expect(voce("tog:outline")[0]).toBe("Solo i contorni");
+    expect(voce("tog:outline")[1]).toMatch(/^Solo i contorni\|(Ctrl|⌘).*Y$/);
+    // Le guide sensibili del simulatore l'app non le spegne: la voce non c'è.
+    expect(tile("tog:guides")).toBeNull();
+    disegna();
   });
 
   it("Invio e Spazio su una voce spenta non fanno clic", () => {

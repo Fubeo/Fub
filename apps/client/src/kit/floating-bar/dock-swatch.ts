@@ -13,7 +13,8 @@ import type { DockSide, FloatingBarDockStyleSpec } from "./types";
 
 export interface DockSwatchController {
   sync(spec: FloatingBarDockStyleSpec | null, favOn: boolean, side: DockSide): void;
-  openSidePopover(anchor: HTMLElement): void;
+  /** Apre la scelta del lato; sulla stessa maniglia già aperta la chiude (`pdkPop`). `kb`: aperta dalla tastiera, il fuoco va al lato scelto. */
+  openSidePopover(anchor: HTMLElement, kb?: boolean): void;
   closePopover(): void;
   destroy(): void;
 }
@@ -55,6 +56,15 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
   let popEl: HTMLElement | null = null;
   let popOpen = false;
   let cancelExit: (() => void) | null = null;
+  // Chi ha aperto il riquadro (`v.popBy` del simulatore) e l'ascolto del clic fuori.
+  let popBy: HTMLElement | null = null;
+  let offOutside: (() => void) | null = null;
+  const releaseAnchor = (): void => {
+    offOutside?.();
+    offOutside = null;
+    popBy?.removeAttribute("aria-expanded");
+    popBy = null;
+  };
 
   if (dockEl) {
     sepEl = doc.createElement("i");
@@ -94,6 +104,7 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
   utilEl.prepend(utilBtn);
 
   const removePopoverNow = (): void => {
+    releaseAnchor();
     popEl?.remove();
     popEl = null;
     popOpen = false;
@@ -103,6 +114,7 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
   const closePopover = (): void => {
     if (!popEl || !popOpen) return;
     popOpen = false;
+    releaseAnchor();
     const node = popEl;
     cancelExit = exitInterruptible(
       node,
@@ -124,9 +136,12 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
     );
   };
 
-  const openSidePopover = (anchor: HTMLElement): void => {
+  const openSidePopover = (anchor: HTMLElement, kb = false): void => {
+    // Come `pdkPop`: la stessa maniglia sul riquadro aperto lo chiude.
+    const again = popOpen && popBy === anchor;
     cancelExit?.();
     removePopoverNow();
+    if (again) return;
 
     // Come `pdkPopFill(v)` con `kind === 'side'` del simulatore (pdf-tools.js): la fila dei tre
     // lati con le icone, poi l'aspetto della barra dei preferiti e le sue azioni.
@@ -248,6 +263,24 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
     pop.dataset.flippedY = String(placed.flippedY);
 
     playSpringPose(pop, "bloom", { scale: 0.94, opacity: 0 }, { scale: 1, opacity: 1 }, lifetime);
+
+    popBy = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+    // Esc chiude e torna alla maniglia; un clic fuori (non sulla maniglia, che fa da sé) chiude.
+    pop.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      closePopover();
+      anchor.focus({ preventScroll: true });
+    });
+    const outside = (e: Event): void => {
+      const target = e.target instanceof Node ? e.target : null;
+      if (target && (pop.contains(target) || anchor.contains(target))) return;
+      closePopover();
+    };
+    doc.addEventListener("pointerdown", outside, true);
+    offOutside = () => doc.removeEventListener("pointerdown", outside, true);
+    if (kb) pop.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
   };
 
   const sync = (spec: FloatingBarDockStyleSpec | null, favOn: boolean, _side: DockSide): void => {

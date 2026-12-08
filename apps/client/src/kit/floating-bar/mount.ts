@@ -356,7 +356,7 @@ export function mountFloatingBar(
     const dockEl = adapter.dock;
     life.listen(dockEl, "click", (e) => {
       const grip = e.target instanceof Element ? e.target.closest<HTMLElement>(".pdk-grip") : null;
-      if (grip && dockEl.contains(grip)) dockSwatch.openSidePopover(grip);
+      if (grip && dockEl.contains(grip)) dockSwatch.openSidePopover(grip, (e as MouseEvent).detail === 0);
     });
   }
 
