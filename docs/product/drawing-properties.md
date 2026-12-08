@@ -31,6 +31,29 @@ scelta della vista, come la griglia: non entra nel file e si ricorda su
 questa macchina. Chi monta l'editor la legge e la sceglie in `grid.panel`,
 con `grid`, `setGrid` e `onGridChange`.
 
+## In cima al pannello
+
+Sopra le sezioni il pannello ha una testa che cambia con la selezione
+(`apps/client/src/editors/spatial/tools/editor/chrome/design-testa.ts`).
+
+- **Con una selezione**, le azioni rapide: Duplica; Raggruppa (da due oggetti
+  in su) o Separa (un gruppo da solo); Allinea al centro (da due in su); In
+  primo piano; Ruota…, che porta il fuoco al campo della rotazione (o gira di
+  90° dove il campo non c'è); Blocca e Nascondi. Sotto, «Scegli quelli uguali»
+  (stesso tipo, stesso riempimento e stesso contorno, saltando bloccati e
+  quelli che non si scelgono) e «Inverti la scelta»; poi «Tutto per questa scelta», che apre il
+  menu della selezione e dice quante voci ha. Accanto a ogni azione c'è il suo
+  tasto, quello vero della mappa dei tasti.
+- **Senza selezione**, il foglio: le misure della pagina, quanti oggetti si
+  possono scegliere e i colori usati, dal più usato. Un clic su un colore apre
+  i campioni (gli altri colori del disegno e la tavolozza) e lo cambia
+  ovunque, riempimenti e contorni, in un solo passo di Annulla; gli oggetti
+  bloccati restano come sono e l'annuncio lo dice. Sotto, «Comodità» apre tre
+  scorciatoie da ricordare.
+
+La testa non c'è in sola lettura. Le azioni passano dagli stessi comandi
+della barra e del menu: niente di nuovo da annullare o da salvare.
+
 ## Le sezioni
 
 Il pannello ha in cima ciò di cui parla, «Rettangolo», «3 oggetti» o «Il

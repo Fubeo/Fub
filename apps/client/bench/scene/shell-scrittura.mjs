@@ -755,7 +755,12 @@ export const S_SCRITTURA = [
       await openLive(page, [], "top");
       await page.waitForFunction(() => {
         const cards = [...document.querySelectorAll(".pane.focus .pane-editor .live-card")];
-        return cards.length >= 4 && cards.every((card) => card.dataset.cardState !== "loading");
+        // Anche la pagina del contratto disegnata, non «Apro…»: la scheda
+        // smette di caricare prima che il PDF abbia la sua pagina, e sul
+        // runner la foto prendeva a volte la carta vuota.
+        const pages = [...document.querySelectorAll('.pane.focus .pane-editor .live-card:not([data-card-display="row"]) .canvas-card-pdf')];
+        return cards.length >= 4 && cards.every((card) => card.dataset.cardState !== "loading")
+          && pages.every((pdf) => pdf.dataset.cardState === "content");
       });
       if (scroll === "bottom") {
         // In fondo con ogni scheda disegnata e misurata, come le schede vive:

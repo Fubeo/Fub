@@ -1,0 +1,171 @@
+// @vitest-environment happy-dom
+// La testa del Design (`svzQuick` e `svzDesignNone` del simulatore): con una
+// scelta le azioni rapide, senza il foglio coi suoi colori; un colore si
+// cambia ovunque in un passo di Annulla, saltando gli oggetti bloccati.
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import { closeContextMenu } from "../../../../../ui/menu";
+import { SceneEngine } from "../../../scene/engine";
+import { doc } from "../../../scene/test-support";
+import { createDrawEditor, type DrawChange, type DrawEditor } from "../../editor";
+import { LAYER } from "../../test-support";
+import { countUsable } from "./design-testa";
+
+const RECT = (id: string, fill: string, extra = ""): string => `<rect id="${id}" x="${id.length * 7}" y="10" width="20" height="20" fill="${fill}"${extra}/>`;
+const BODY =
+  `${RECT("oa", "#d55e00")}${RECT("ob", "#d55e00")}${RECT("oc", "#0072b2", ' stroke="#d55e00"')}` +
+  `<g id="og">${RECT("od", "#0072b2")}</g>${RECT("oe", "#d55e00", ' fub:locked="true"')}`;
+
+let host: HTMLElement;
+let owner: Lifetime;
+let editor: DrawEditor;
+let changes: DrawChange[];
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  owner = openLifetime();
+  changes = [];
+});
+
+afterEach(() => {
+  closeContextMenu();
+  for (const open of document.querySelectorAll(".context-menu")) open.remove();
+  owner.close();
+  host.remove();
+});
+
+function mount(): void {
+  editor = createDrawEditor(host, SceneEngine.open(doc(`${LAYER}${BODY}</g>`)), owner, { onChange: (change) => changes.push(change) });
+  host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Proprietà"]')!.click();
+}
+
+const testa = (): HTMLElement => host.querySelector<HTMLElement>(".draw-properties .draw-design-testa")!;
+const control = (key: string): HTMLButtonElement | null => testa().querySelector<HTMLButtonElement>(`[data-design-testa="${key}"]`);
+const keys = (): string[] => [...testa().querySelectorAll<HTMLElement>("[data-design-testa]")].map((each) => each.dataset.designTesta!);
+
+describe("la testa del Design senza niente di scelto", () => {
+  it("dice il foglio, quanti oggetti ha e i colori usati, in cima al pannello", () => {
+    mount();
+    const block = testa();
+    expect(block.hidden).toBe(false);
+    expect(block.parentElement!.classList.contains("draw-properties-scroll")).toBe(true);
+    expect(block.parentElement!.firstElementChild).toBe(block);
+    expect(block.textContent).toContain("Il foglio");
+    const objects = [...block.querySelectorAll(".draw-design-testa-kv")].find((row) => row.textContent!.startsWith("Oggetti"))!;
+    // Quelli che si scelgono, come nel simulatore: il bloccato no.
+    expect(objects.querySelector("b")!.textContent).toBe("4");
+    // Il più usato per primo: il vermiglio riempie tre rettangoli e ne contorna uno.
+    const rows = [...block.querySelectorAll<HTMLElement>(".draw-design-testa-crow")];
+    expect(rows.map((row) => row.querySelector("code")!.textContent)).toEqual(["#d55e00", "#0072b2"]);
+    expect(rows[0]!.querySelector("span")!.textContent).toBe("3 riempimenti · 1 contorno");
+    expect(rows[0]!.getAttribute("aria-label")).toBe("Cambia #d55e00 ovunque: 3 riempimenti · 1 contorno");
+  });
+
+  it("un colore cambia ovunque in un passo, tranne sugli oggetti bloccati, e Annulla lo rimette", () => {
+    mount();
+    control("color #d55e00")!.click();
+    const sheet = document.querySelector<HTMLElement>(".draw-design-ricolora")!;
+    expect(sheet).not.toBeNull();
+    expect(sheet.textContent).toContain("Cambia #d55e00 in…");
+    // Fra i campioni non c'è il colore da cambiare; c'è l'altro del disegno.
+    expect(sheet.querySelector('[data-color="#d55e00"]')).toBeNull();
+    sheet.querySelector<HTMLButtonElement>('[data-color="#0072b2"]')!.click();
+    expect(document.querySelector(".draw-design-ricolora")).toBeNull();
+    expect(changes).toHaveLength(1);
+    const text = editor.engine.text;
+    expect(text).toContain('id="oa" x="14" y="10" width="20" height="20" fill="#0072b2"');
+    expect(text).toContain('stroke="#0072b2"');
+    // Il bloccato resta com'era.
+    expect(text).toMatch(/id="oe"[^>]*fill="#d55e00"/);
+    expect(testa().querySelectorAll(".draw-design-testa-crow")).toHaveLength(2);
+    editor.undo();
+    expect(editor.engine.text).toMatch(/id="oa"[^>]*fill="#d55e00"/);
+  });
+
+  it("le comodità si aprono e si chiudono, e il fuoco resta sul pulsante", () => {
+    mount();
+    const tips = control("tips")!;
+    tips.focus();
+    tips.click();
+    expect(control("tips")!.getAttribute("aria-expanded")).toBe("true");
+    expect(testa().querySelector(".draw-design-testa-shb")).not.toBeNull();
+    expect(document.activeElement).toBe(control("tips"));
+    control("tips")!.click();
+    expect(testa().querySelector(".draw-design-testa-shb")).toBeNull();
+  });
+});
+
+describe("le azioni rapide sulla scelta", () => {
+  it("con due oggetti: Raggruppa e Allinea al centro, e quanti sono", () => {
+    mount();
+    editor.select(["oa", "ob"]);
+    expect(testa().textContent).toContain("2 oggetti");
+    expect(keys()).toEqual(["duplicate", "group", "align", "front", "rotate", "lock", "hide", "same", "invert", "all"]);
+    control("group")!.click();
+    expect(editor.engine.text).toMatch(/<g id="[^"]+">\s*<rect id="oa"/);
+    // Il gruppo appena fatto, scelto da solo: adesso si separa.
+    expect(editor.selection).toHaveLength(1);
+    expect(keys()).toContain("ungroup");
+    expect(keys()).not.toContain("group");
+  });
+
+  it("un oggetto solo: niente Raggruppa né Allinea; un gruppo si separa", () => {
+    mount();
+    editor.select(["oa"]);
+    expect(keys()).toEqual(["duplicate", "front", "rotate", "lock", "hide", "same", "invert", "all"]);
+    editor.select(["og"]);
+    expect(keys()).toContain("ungroup");
+  });
+
+  it("«Scegli quelli uguali» vuole lo stesso tipo, riempimento e contorno", () => {
+    mount();
+    editor.select(["oa"]);
+    control("same")!.click();
+    // «oc» ha un altro riempimento; «oe» è bloccato e non si sceglie.
+    expect([...editor.selection].sort()).toEqual(["oa", "ob"]);
+  });
+
+  it("«Inverti la scelta» sceglie tutto il resto", () => {
+    mount();
+    editor.select(["oa", "ob"]);
+    control("invert")!.click();
+    expect(editor.selection).not.toContain("oa");
+    expect(editor.selection).toContain("oc");
+    expect(editor.selection).toContain("og");
+  });
+
+  it("«Tutto per questa scelta» apre il menu della selezione e conta le sue voci", () => {
+    mount();
+    editor.select(["oa"]);
+    const all = control("all")!;
+    const count = Number(all.querySelector("b")!.textContent);
+    expect(count).toBeGreaterThan(3);
+    expect(all.getAttribute("aria-label")).toBe(`Tutto per questa scelta: ${count} comandi`);
+    all.click();
+    expect(document.querySelector(".context-menu")).not.toBeNull();
+  });
+
+  it("Blocca blocca la scelta, in un passo", () => {
+    mount();
+    editor.select(["oa"]);
+    control("lock")!.click();
+    expect(editor.engine.text).toMatch(/id="oa"[^>]*fub:locked="true"/);
+    expect(changes).toHaveLength(1);
+  });
+});
+
+describe("countUsable", () => {
+  it("conta le voci che si usano, dentro i sottomenu, non quelle spente", () => {
+    const run = (): void => undefined;
+    expect(
+      countUsable([
+        { label: "a", run },
+        { label: "b", run, disabled: true },
+        { label: "c", items: [{ label: "d", run }, { label: "e", run }] },
+        { label: "f", items: async () => [] },
+      ]),
+    ).toBe(3);
+  });
+});

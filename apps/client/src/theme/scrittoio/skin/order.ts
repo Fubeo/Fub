@@ -62,6 +62,7 @@ export const ORDER = [
   "draw-inviti",
   "draw-colore",
   "draw-radiale",
+  "draw-design",
   "media",
   "vassoio",
   "pdf",

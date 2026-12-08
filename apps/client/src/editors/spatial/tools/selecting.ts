@@ -88,19 +88,31 @@ export function hasLikeness(model: DocumentModel, index: SceneIndex, chosen: rea
   return chosen.some((unit) => likenessOf(model, index, unit, by) !== null);
 }
 
-/// Gli oggetti simili a `chosen` per `by`, `chosen` compresi, in ordine di
-/// documento; `null` se nessuno di `chosen` ha qualcosa da confrontare.
-export function similarTo(model: DocumentModel, index: SceneIndex, chosen: readonly Unit[], by: Likeness): Unit[] | null {
+/// «Scegli quelli uguali» del Design: stesso tipo, stesso riempimento e
+/// stesso contorno, tutti e tre insieme.
+export const SAME: readonly Likeness[] = ["kind", "fill", "stroke"];
+
+/// La chiave di `unit` per tutti i `by` insieme; `null` se non ne ha nessuna.
+function likenessKey(model: DocumentModel, index: SceneIndex, unit: Unit, by: readonly Likeness[]): string | null {
+  const parts = by.map((each) => likenessOf(model, index, unit, each));
+  return parts.every((part) => part === null) ? null : parts.map((part) => part ?? "").join("\u0000");
+}
+
+/// Gli oggetti simili a `chosen` per `by` (uno o più criteri insieme),
+/// `chosen` compresi, in ordine di documento; `null` se nessuno di `chosen`
+/// ha qualcosa da confrontare.
+export function similarTo(model: DocumentModel, index: SceneIndex, chosen: readonly Unit[], by: Likeness | readonly Likeness[]): Unit[] | null {
+  const all: readonly Likeness[] = typeof by === "string" ? [by] : by;
   const wanted = new Set<string>();
   for (const unit of chosen) {
-    const key = likenessOf(model, index, unit, by);
+    const key = likenessKey(model, index, unit, all);
     if (key !== null) wanted.add(key);
   }
   if (wanted.size === 0) return null;
   const containers = chosen.some((unit) => CONTAINERS.has(unit.role));
   const pool = by === "layer" ? index.units : allUnits(index).filter((unit) => containers || !CONTAINERS.has(unit.role));
   return pool.filter((unit) => {
-    const key = likenessOf(model, index, unit, by);
+    const key = likenessKey(model, index, unit, all);
     return key !== null && wanted.has(key);
   });
 }

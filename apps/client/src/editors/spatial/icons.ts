@@ -112,6 +112,7 @@ const PROPERTIES: Readonly<Record<string, readonly string[]>> = {
 /// l'occhio sbarrato.
 const OBJECTS: Readonly<Record<string, readonly string[]>> = {
   "draw-lock": ["M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"],
+  "draw-eye-off": ["M6.6 8.1C4.6 9.6 3.5 12 3.5 12s3.1 5.75 8.5 5.75c1.55 0 2.9-.45 4.05-1.15", "M10.1 6.45c.6-.13 1.25-.2 1.9-.2 5.4 0 8.5 5.75 8.5 5.75s-.8 1.5-2.3 2.95", "M4.75 4.75l14.5 14.5"],
   "draw-hidden": ["M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z", "M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0", "M4 4l16 16"],
 };
 

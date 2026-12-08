@@ -28,6 +28,7 @@ import { BARRA_IT } from "./strings/cornice/barra";
 import { COLORE_IT } from "./strings/cornice/colore";
 import { RADIALE_IT } from "./strings/cornice/radiale";
 import { CARTA_IT } from "./strings/cornice/carta";
+import { DESIGN_IT } from "./strings/cornice/design";
 
 const IT = drawStrings.catalogFor("it");
 const EN = drawStrings.catalogFor("en");
@@ -73,7 +74,7 @@ describe("il catalogo del disegno", () => {
     // aree ricomposte per spread l'ultima vincerebbe in silenzio.
     const areas = [
       TOOLS_IT, DESCRIBE_IT, PROPERTIES_IT, EXPORT_IT, ARRANGE_IT, LAYERS_IT, SELECTION_IT, CHROME_IT, COMPLETO_IT, RISORSE_IT, TEMI_IT, COLONNA_IT,
-      OPZIONI_CORNICE_IT, SPOSTA_IT, VASSOIO_IT, BANDA_IT, ASTUCCIO_IT, FOGLI_IT, MENU_IT, BARRETTA_IT, INVITI_IT, BARRA_IT, COLORE_IT, RADIALE_IT, CARTA_IT,
+      OPZIONI_CORNICE_IT, SPOSTA_IT, VASSOIO_IT, BANDA_IT, ASTUCCIO_IT, FOGLI_IT, MENU_IT, BARRETTA_IT, INVITI_IT, BARRA_IT, COLORE_IT, RADIALE_IT, CARTA_IT, DESIGN_IT,
     ];
     const count = areas.reduce((sum: number, area) => sum + Object.keys(area).length, 0);
     expect(count).toBe(Object.keys(IT).length);
