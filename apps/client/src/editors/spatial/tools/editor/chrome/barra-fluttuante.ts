@@ -68,8 +68,8 @@ const FUB_DA_BARRA: Readonly<Record<string, ToolId>> = {
 /// Il nome della voce della barra: quello del prototipo (`SVK6[id].n`), anche quando la voce
 /// ricade su uno strumento di Fub. Penna, Matita, Inchiostro e Pennello finiscono tutti
 /// sull'Inchiostro di Fub, ma nella barra restano quattro voci col loro nome. La colonna tiene
-/// i nomi lunghi dell'indice («Strumento Selezione») dove starebbero accanto a uno di Fub che si
-/// chiama uguale; nella barra la voce è una sola, e prende il nome corto.
+/// i nomi lunghi («Strumento Selezione», «Gomma (Completo)») dove starebbero accanto a uno di
+/// Fub che si chiama uguale; nella barra la voce è una sola, e prende il nome corto.
 const NOME_IN_BARRA: Readonly<Record<string, Key>> = {
   selection: "barra.svg.name.selection",
   directSelection: "barra.svg.name.directSelection",
@@ -77,6 +77,10 @@ const NOME_IN_BARRA: Readonly<Record<string, Key>> = {
   lasso: "barra.svg.name.lasso",
   blobBrush: "barra.svg.name.blobBrush",
   ink: "barra.svg.name.ink",
+  rectangle: "barra.svg.name.rectangle",
+  ellipse: "barra.svg.name.ellipse",
+  eraser: "barra.svg.name.eraser",
+  type: "barra.svg.name.type",
 };
 
 function nomeVoce(motore: string, altrimenti: string): string {

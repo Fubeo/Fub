@@ -112,5 +112,9 @@ describe("gli strumenti del motore nella barra fluttuante", () => {
     expect(nome("paintbrush")).toBe("Pennello");
     expect(nome("ink")).toBe("Inchiostro");
     expect(nome("blobBrush")).toBe("Pennello tondo");
+    // Gli strumenti del Completo che nella colonna si chiamano «X (Completo)»: nella barra no.
+    expect(nome("rectangle")).toBe("Rettangolo");
+    expect(nome("eraser")).toBe("Gomma");
+    expect(nome("type")).toBe("Testo");
   });
 });
