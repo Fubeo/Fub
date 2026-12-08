@@ -12,7 +12,7 @@ import { createDrawEditor, type DrawEditorOptions, type DrawPlace } from "./edit
 import { rasterize } from "./png";
 import { LAYER } from "./test-support";
 import { closeRadial } from "./radial";
-import type { Workspace } from "./registry";
+import { TOOLS, type Workspace } from "./registry";
 import { MOUSE, SOURCE, banco, dialog, drag, key, mount, pointer, size, spoken, surface } from "./editor-test-support";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
@@ -357,14 +357,11 @@ describe("il catalogo dei comandi", () => {
   it("il Completo raggiunge tutto ciò che raggiunge il Semplice, e in più le funzioni che il Semplice non ha", () => {
     const full = reach("full");
     const simple = reach("simple");
-    // Nel Piano 8 (T4) `roundedRect`, `polygon`, `star` ed `eyedropper` sono `simpleOnly`:
-    // nel Completo sono sostituiti dagli strumenti omonimi del motore WASM (`motore:*`).
-    const simpleOnly = new Set([
-      "comando draw.tool.roundedRect",
-      "comando draw.tool.polygon",
-      "comando draw.tool.star",
-      "comando draw.tool.eyedropper",
-    ]);
+    // Gli strumenti solo Semplice: nel Completo li sostituisce lo strumento
+    // del motore che il catalogo nomina (`simpleOnly.engineTool`, provato in
+    // `registry.test.ts`).
+    const simpleOnly = new Set(TOOLS.filter((tool) => tool.simpleOnly).map((tool) => `comando draw.tool.${tool.id}`));
+    expect(simpleOnly.size).toBeGreaterThan(0);
     expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what))).toEqual([]);
     const more = [...full].filter((what) => !simple.has(what));
     for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "campo grid", "comando draw.unlink"]) {

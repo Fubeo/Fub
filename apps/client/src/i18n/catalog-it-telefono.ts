@@ -597,6 +597,7 @@ export const IT_TELEFONO = {
 "format_bar.insert": "Inserisci",
 "format_bar.insert.hint": "Inserisci un blocco sotto il cursore",
 "format_bar.insert.search": "Cerca un blocco…",
+"format_bar.insert.note": "Gli stessi blocchi del «/», coi nomi scritti. Si inseriscono sotto il blocco del cursore.",
 "format_bar.insert.menu": "Inserisci un blocco",
 "format_bar.context.announce": "Strumenti del blocco: {name}",
 "mini_bar.label": "Formato della selezione",

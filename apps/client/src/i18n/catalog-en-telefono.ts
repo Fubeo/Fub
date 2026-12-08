@@ -587,6 +587,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "format_bar.insert": "Insert",
 "format_bar.insert.hint": "Insert a block below the cursor",
 "format_bar.insert.search": "Search for a block…",
+"format_bar.insert.note": "The same blocks as «/», with their names written out. They go below the block with the cursor.",
 "format_bar.insert.menu": "Insert a block",
 "format_bar.context.announce": "Block tools: {name}",
 "mini_bar.label": "Selection format",
