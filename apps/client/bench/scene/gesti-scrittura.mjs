@@ -8,21 +8,6 @@ import {
   openRibbon,
 } from "./gesti-documenti.mjs";
 
-/// Sceglie una voce del menu Vista dello Scrittoio, aperto dal marchio: la
-/// strada ai comandi che non passa dal lanciatore.
-export async function chooseFromViewMenu(page, label) {
-  await page.click("#brand-menu");
-  const vista = page.locator('#context-menu [role="menuitem"]:has-text("Vista")');
-  if (await vista.isVisible().catch(() => false)) {
-    await vista.hover();
-    await page.click(`[role="menuitem"]:has-text("${label}")`);
-  } else {
-    await page.click("#app-menu > button >> nth=2");
-    await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
-  }
-  await page.waitForSelector("#context-menu", { state: "detached" });
-}
-
 /// Aspetta che l'anteprima del lanciatore mostri la nota della riga attiva. La
 /// resa parte dopo una sosta (`PREVIEW_DELAY_MS`) e fino ad allora resta quella
 /// di prima, o il vuoto: una foto scattata prima sarebbe di un'altra riga.
