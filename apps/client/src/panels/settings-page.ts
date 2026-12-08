@@ -90,6 +90,7 @@ async function renderSection(
   allEntries: readonly SettingEntry[],
   snapshot: FormSnapshot,
   includeThemeExtras: boolean,
+  pageTitle: string,
 ): Promise<HTMLElement | null> {
   if (section.custom === "profiles") {
     return renderProfiles(index);
@@ -119,8 +120,19 @@ async function renderSection(
 
   const title = section.title ? t(section.title) : (conMotore?.spec.group || "");
   const hint = section.hint ? t(section.hint) : undefined;
-  const parts = sectionBlock(title || section.id, index, { hint });
-  if (!title) parts.head.hidden = true;
+  // Senza titolo suo, la sezione si chiama come la pagina: è il nome che
+  // leggono l'indice, il lettore di schermo e la domanda di «Ripristina
+  // gruppo», mai l'id della mappa.
+  const name = title || pageTitle;
+  const parts = sectionBlock(name, index, { hint });
+  if (!title) {
+    // Una sezione senza titolo non ha testata da leggere, ma «Ripristina
+    // gruppo» deve restare raggiungibile: la testata si mostra solo quando
+    // c'è qualcosa da ripristinare, col titolo nascosto (resta il nome
+    // accessibile della sezione).
+    parts.section.dataset.untitled = "";
+    parts.head.querySelector<HTMLElement>(".settings-section-title")!.hidden = true;
+  }
   parts.section.dataset.sectionId = section.id;
   if (section.lay === "togs") parts.section.classList.add("settings-section--togs");
   if (section.lay === "bare") parts.section.classList.add("settings-section--bare");
@@ -129,8 +141,9 @@ async function renderSection(
   const entries = present.map((p) => p.entry);
   const changed = entries.filter(isModified);
   markModified(parts, changed.length);
-  const reset = groupReset({ title: title || section.id, rows: entries }, changed);
+  const reset = groupReset({ title: name, rows: entries }, changed);
   if (reset) parts.head.append(reset);
+  if (!title) parts.head.hidden = !reset;
 
   for (const { entry, item } of present) {
     const el = await renderMappedEntry(entry, item, snapshot);
@@ -177,7 +190,7 @@ export async function renderPage(
     nodes.push(...(await renderComponents()));
     // Sezioni dei componenti montati dalla mappa (es. `fub.draw`, `fub.search`, ecc.).
     for (const section of page.sections) {
-      const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, false);
+      const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, false, t(page.title));
       if (rendered) {
         sectionIndex++;
         nodes.push(rendered);
@@ -199,7 +212,7 @@ export async function renderPage(
     nodes.push(preview.element);
   }
   for (const section of page.sections) {
-    const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, isThemes);
+    const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, isThemes, t(page.title));
     if (rendered) {
       sectionIndex++;
       nodes.push(rendered);

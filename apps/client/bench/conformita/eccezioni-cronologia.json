@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "pezzo": "cronologia.delta-piu",
+    "proprieta": "color",
+    "stati": [
+      "chiaro-1100"
+    ],
+    "motivo": "Nel chiaro, sulla riga della testa (e su quella della versione aperta) il velo `--sel` sopra il margine porta `--ins` a 4,2:1, sotto il 4,5:1 del banco di contrasto e tastiera: la pelle lo mescola all'85 % col testo e lo tiene sopra soglia. Nello scuro resta il colore del simulatore.",
+    "riferimento": "skin/history.css (.history-row[data-head] .history-delta), simulatore history.css righe 19 e 33; bench/a11y.mjs"
+  },
+  {
+    "pezzo": "cronologia.delta-meno",
+    "proprieta": "color",
+    "stati": [
+      "chiaro-1100"
+    ],
+    "motivo": "Nel chiaro, sulla riga della testa (e su quella della versione aperta) il velo `--sel` sopra il margine porta `--del` a 4,2:1, sotto il 4,5:1 del banco di contrasto e tastiera: la pelle lo mescola all'85 % col testo e lo tiene sopra soglia. Nello scuro resta il colore del simulatore.",
+    "riferimento": "skin/history.css (.history-row[data-head] .history-delta), simulatore history.css righe 19 e 33; bench/a11y.mjs"
+  }
+]

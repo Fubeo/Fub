@@ -131,6 +131,11 @@
   user-select: text;
 }
 
+.version-preview-page:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .version-preview-page > pre {
   margin: 0;
   padding: var(--space-4) var(--space-5);
@@ -315,6 +320,21 @@
   color: var(--del);
 }
 
+/* Differenza dal simulatore (`history.css` 19, 33), solo nel chiaro: sulla
+   riga della testa il velo `--sel` (e quello della versione aperta) sopra il
+   margine (`--slip`) porta `--ins`/`--del` a 4,2:1, sotto il 4,5:1 del banco di
+   contrasto. Un 15 % del testo li scurisce e li tiene sopra soglia; nello scuro
+   i colori del simulatore passano già e restano quelli. */
+:root:not([data-theme="dark"]) .history-row[data-head] .history-delta .p,
+:root:not([data-theme="dark"]) .history-row[data-view] .history-delta .p {
+  color: color-mix(in srgb, var(--ins) 85%, var(--text));
+}
+
+:root:not([data-theme="dark"]) .history-row[data-head] .history-delta .m,
+:root:not([data-theme="dark"]) .history-row[data-view] .history-delta .m {
+  color: color-mix(in srgb, var(--del) 85%, var(--text));
+}
+
 .history-row .history-actions {
   display: none;
   gap: 0;
@@ -332,7 +352,8 @@
 }
 
 .history-row .history-actions .titlebar-btn {
-  --chrome-btn: 24px;
+  width: 24px;
+  height: 24px;
 }
 
 .history-row.is-folded {

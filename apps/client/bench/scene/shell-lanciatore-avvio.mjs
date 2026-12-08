@@ -1,6 +1,6 @@
 // La shell: la Base nella nota, il lanciatore e l'avvio.
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
-import { waitForEmbeddedBase } from "./gesti-documenti.mjs";
+import { openSettingsPage, waitForEmbeddedBase } from "./gesti-documenti.mjs";
 import {
   chooseFromViewMenu,
   drawWholeLive,
@@ -114,7 +114,7 @@ export const S_LANCIATORE = [
     prepare: async (page) => {
       // La strada vera più corta: «Ripristina gruppo» nelle preferenze. Da
       // tastiera, perché l'anello dica dove cadrebbe un Invio di slancio.
-      await page.click("#open-settings");
+      await openSettingsPage(page, "colore");
       await page.waitForSelector("#settings-body .setting-row");
       await page.focus(".settings-section-reset");
       await page.keyboard.press("Enter");

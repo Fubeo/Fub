@@ -1,6 +1,6 @@
 // I gesti delle scene: il disegno, la Lavagna, i PDF.
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
-import { closeSidebarDrawer } from "./gesti-documenti.mjs";
+import { closeSidebarDrawer, openSettingsPage } from "./gesti-documenti.mjs";
 
 /// Apre il disegno dei connettori e aspetta che sia dipinto, col fuoco sulla
 /// tela.
@@ -67,10 +67,18 @@ async function apriVistaDisegno(page, viewId) {
   const box = page.locator(`#right-pane .box[data-box="${viewId}"]`);
   if (!(await box.isVisible())) {
     const tabId = viewId === "draw.accessibility" ? "s2" : "s1";
-    await page.click(`#right-pane .mtab[data-mtab="${tabId}"]`);
+    // Un clic sulla scheda già scelta ne apre il nome da cambiare
+    // (`ui/margin/tabs.ts`): si clicca solo quando serve cambiarla.
+    const tab = page.locator(`#right-pane .mtab[data-mtab="${tabId}"]`);
+    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   }
   await box.waitFor({ state: "visible" });
-  await box.scrollIntoViewIfNeeded();
+  // Si porta in vista la testata del riquadro, non tutto il riquadro: il Design
+  // è più alto del margine, e «tutto in vista» non si può avere. Lo scorrimento
+  // dipendeva allora da quanto il pannello era cresciuto al momento del gesto
+  // (i Livelli sopra c'erano o no nella foto); la testata già in vista non
+  // scorre niente.
+  await box.locator(":scope > .box-h").evaluate((head) => head.scrollIntoView({ block: "nearest" }));
 }
 
 export async function sceltaDaiLivelli(page) {
@@ -153,8 +161,7 @@ export async function openTavolozza(page) {
 /// Impostazioni › Scorciatoie con la sezione «Disegno completo» aperta e
 /// portata in cima.
 export async function openDrawingKeys(page) {
-  await page.click("#open-settings");
-  await page.click('#settings-tabs button[data-settings-page="scorciatoie"]');
+  await openSettingsPage(page, "scorciatoie");
   await page.waitForSelector("#settings-body details.drawing-keys > summary");
   await page.click("#settings-body details.drawing-keys > summary");
   await page.waitForSelector('#settings-body .setting-row[data-setting-key="draw.keys:draw.path.reverse"]');
@@ -165,7 +172,7 @@ export async function openDrawingKeys(page) {
 /// Impostazioni con il riquadro «Motore del disegno» aperto, la categoria
 /// «Guide e griglia» aperta e il riquadro portato in cima.
 export async function openEnginePrefs(page) {
-  await page.click("#open-settings");
+  await openSettingsPage(page, "componenti");
   const riquadro = '#settings-body details[data-details-key="drawing-engine"]';
   await page.waitForSelector(`${riquadro} > summary`);
   await page.click(`${riquadro} > summary`);

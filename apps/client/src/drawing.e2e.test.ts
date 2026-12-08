@@ -219,7 +219,8 @@ function drawWorkspace(value: string, source: "default" | "vault" = "vault"): Se
 
 /// Gli strumenti della colonna del Semplice, coi primi delle tendine: la
 /// colonna di serie.
-const COLUMN_TOOLS = ["select", "hand", "pen", "eraser", "rect", "text"];
+/// Il contagocce sta con la mano: sono del gruppo «prendi» (Piano 8 T4).
+const COLUMN_TOOLS = ["select", "hand", "eyedropper", "pen", "eraser", "rect", "text"];
 /// La colonna del Completo col motore acceso: solo gli strumenti di
 /// VectorCraft, i primi di ogni casella, e «Tutti gli strumenti» in fondo.
 const COLUMN_TOOLS_COMPLETO = ["motore:selection", "motore:directSelection", "motore:lasso", "motore:pen", "motore:pencil", "motore:eraser", "motore:rectangle", "motore:type", "motore:rotate", "motore:width", "motore:shapeBuilder", "motore:gradient", "motore:eyedropper", "motore:hand", "all"];

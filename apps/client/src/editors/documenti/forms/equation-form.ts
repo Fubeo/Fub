@@ -75,6 +75,7 @@ export function createEquationForm(opts: DocEquationFormOptions): HTMLElement {
       const a = doc.createElement("i");
       a.textContent = "a";
       const b = doc.createElement("i");
+      b.className = "dx-eqfr-den";
       b.textContent = "b";
       fr.append(a, b);
       btn.append(fr);

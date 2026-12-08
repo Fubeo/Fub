@@ -60,7 +60,6 @@ export const ORDER = [
   "draw-griglia",
   "draw-barretta",
   "draw-inviti",
-  "draw-barra",
   "draw-colore",
   "draw-radiale",
   "media",

@@ -15,7 +15,6 @@ export const EN_CRONOLOGIA: Record<keyof typeof IT_CRONOLOGIA, string> = {
   "history.wordsReadOnly": "{n} words · read-only",
   "history.compareNow": "Compare with current",
   "history.restore": "Restore",
-  "history.restoreVersionOf": "Restore version from {when}",
   "history.closePreview": "Close preview",
   "history.close": "Close",
   "history.restoredToast": "Restored version from {when}. What came after stays in its branch.",
