@@ -20,7 +20,8 @@
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import type { Feature, ToolId } from "../../registry";
-import { t, type DrawKey } from "../../../strings";
+import { t } from "../../../strings";
+import { t as tBarra, type Key } from "../../../../../i18n/strings";
 import type { EditorContext } from "../context";
 import type { BarraDisegno } from "../state";
 
@@ -195,7 +196,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
       case "tog:outline":
         return { on: ctx.outline, disabled: false, icon: "eye", run: () => ctx.setOutline(!ctx.outline) };
       case "cmd:edit.clear":
-        return { on: false, disabled: ctx.selection.length === 0, icon: "trash", label: ctx.deleteButton.getAttribute("aria-label") ?? undefined, run: () => ctx.deleteSelection() };
+        return { on: false, disabled: ctx.selection.length === 0, icon: "trash", label: tBarra("barra.svg.cmd.edit_clear"), run: () => ctx.deleteSelection() };
       default:
         return comandoSelezione(id);
     }
@@ -208,7 +209,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     const voce = COMANDI_SCELTA[id];
     if (voce === undefined || !ctx.has(voce.funzione)) return null;
     const spenta = !ctx.editable() || (voce.serveScelta && ctx.selection.length === 0);
-    return { on: false, disabled: spenta, icon: voce.icona, label: t(voce.nome), run: () => voce.esegui(ctx) };
+    return { on: false, disabled: spenta, icon: voce.icona, label: tBarra(voce.nome), run: () => voce.esegui(ctx) };
   };
 
   mountSvgFloatingBar(
@@ -249,34 +250,34 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
 }
 
 interface ComandoScelta {
-  readonly nome: DrawKey;
+  readonly nome: Key;
   readonly icona: string;
   readonly funzione: Feature;
   readonly serveScelta: boolean;
   readonly esegui: (ctx: EditorContext) => void;
 }
 
-/// I `cmd:` della barra del simulatore (`SVB_CMD_META`) sui comandi dell'editor. Le icone sono
-/// quelle del simulatore; «Scegli uguali» sceglie per riempimento, la prima somiglianza del menu.
+/// I `cmd:` della barra del simulatore (`SVB_CMD_META`) sui comandi dell'editor, con i nomi e le
+/// icone del simulatore; «Scegli uguali» sceglie per riempimento, la prima somiglianza del menu.
 const COMANDI_SCELTA: Readonly<Record<string, ComandoScelta>> = {
-  "cmd:select.all": { nome: "draw.select.all", icona: "max", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.selectAll() },
-  "cmd:select.inverse": { nome: "draw.select.invert", icona: "replace", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.invertSelection() },
-  "cmd:select.same.appearance": { nome: "draw.select.same_fill", icona: "filter", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.selectSimilar("fill") },
-  "cmd:edit.duplicate": { nome: "draw.duplicate", icona: "svx-dup", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.duplicateSelection() },
-  "cmd:object.group": { nome: "draw.group", icona: "box", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.groupSelection() },
-  "cmd:object.ungroup": { nome: "draw.ungroup", icona: "layers", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.ungroupSelection() },
-  "cmd:object.arrange.bringToFront": { nome: "draw.order.front", icona: "al-top", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("front") },
-  "cmd:object.arrange.bringForward": { nome: "draw.order.forward", icona: "caret-up", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("forward") },
-  "cmd:object.arrange.sendBackward": { nome: "draw.order.backward", icona: "caret-down", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("backward") },
-  "cmd:object.arrange.sendToBack": { nome: "draw.order.back", icona: "al-bottom", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("back") },
-  "cmd:align.horizontalLeft": { nome: "draw.align.left", icona: "al-left", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("left") },
-  "cmd:align.horizontalCenter": { nome: "draw.align.center", icona: "al-center", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("center") },
-  "cmd:align.horizontalRight": { nome: "draw.align.right", icona: "al-right", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("right") },
-  "cmd:align.verticalTop": { nome: "draw.align.top", icona: "al-top", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("top") },
-  "cmd:align.verticalCenter": { nome: "draw.align.middle", icona: "al-mid", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("middle") },
-  "cmd:align.verticalBottom": { nome: "draw.align.bottom", icona: "al-bottom", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("bottom") },
-  "cmd:object.lock": { nome: "draw.lock", icona: "lock", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.flagSelection("locked") },
-  "cmd:object.hide": { nome: "draw.hide", icona: "eyeoff", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.flagSelection("hidden") },
-  "cmd:object.unlockAll": { nome: "draw.unlock_all", icona: "unlock", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.unflagAll("locked") },
-  "cmd:object.showAll": { nome: "draw.show_all", icona: "eye", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.unflagAll("hidden") },
+  "cmd:select.all": { nome: "barra.svg.cmd.select_all", icona: "max", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.selectAll() },
+  "cmd:select.inverse": { nome: "barra.svg.cmd.select_inverse", icona: "replace", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.invertSelection() },
+  "cmd:select.same.appearance": { nome: "barra.svg.cmd.select_same", icona: "filter", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.selectSimilar("fill") },
+  "cmd:edit.duplicate": { nome: "barra.svg.cmd.edit_duplicate", icona: "svx-dup", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.duplicateSelection() },
+  "cmd:object.group": { nome: "barra.svg.cmd.object_group", icona: "box", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.groupSelection() },
+  "cmd:object.ungroup": { nome: "barra.svg.cmd.object_ungroup", icona: "layers", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.ungroupSelection() },
+  "cmd:object.arrange.bringToFront": { nome: "barra.svg.cmd.bring_to_front", icona: "al-top", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("front") },
+  "cmd:object.arrange.bringForward": { nome: "barra.svg.cmd.bring_forward", icona: "caret-up", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("forward") },
+  "cmd:object.arrange.sendBackward": { nome: "barra.svg.cmd.send_backward", icona: "caret-down", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("backward") },
+  "cmd:object.arrange.sendToBack": { nome: "barra.svg.cmd.send_to_back", icona: "al-bottom", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.orderSelection("back") },
+  "cmd:align.horizontalLeft": { nome: "barra.svg.cmd.align_left", icona: "al-left", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("left") },
+  "cmd:align.horizontalCenter": { nome: "barra.svg.cmd.align_hcenter", icona: "al-center", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("center") },
+  "cmd:align.horizontalRight": { nome: "barra.svg.cmd.align_right", icona: "al-right", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("right") },
+  "cmd:align.verticalTop": { nome: "barra.svg.cmd.align_top", icona: "al-top", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("top") },
+  "cmd:align.verticalCenter": { nome: "barra.svg.cmd.align_vcenter", icona: "al-mid", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("middle") },
+  "cmd:align.verticalBottom": { nome: "barra.svg.cmd.align_bottom", icona: "al-bottom", funzione: "arrange", serveScelta: true, esegui: (ctx) => ctx.alignSelection("bottom") },
+  "cmd:object.lock": { nome: "barra.svg.cmd.object_lock", icona: "lock", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.flagSelection("locked") },
+  "cmd:object.hide": { nome: "barra.svg.cmd.object_hide", icona: "eyeoff", funzione: "selection", serveScelta: true, esegui: (ctx) => ctx.flagSelection("hidden") },
+  "cmd:object.unlockAll": { nome: "barra.svg.cmd.unlock_all", icona: "unlock", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.unflagAll("locked") },
+  "cmd:object.showAll": { nome: "barra.svg.cmd.show_all", icona: "eye", funzione: "selection", serveScelta: false, esegui: (ctx) => ctx.unflagAll("hidden") },
 };
