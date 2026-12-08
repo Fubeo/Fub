@@ -61,6 +61,17 @@ export const S_DISEGNO = [
     query: "connectors=6",
     prepare: openDrawing,
   },
+  // La barra fluttuante del simulatore (`fub-barre.js`, `chrome/barra-fluttuante.ts`), come
+  // l'app la dà di serie: il banco parte con la colonna (`fake-ipc.ts`), `?barra=fluttuante` la accende.
+  {
+    id: "draw-barra",
+    title: "Il disegno con la barra fluttuante",
+    query: "connectors=6&barra=fluttuante",
+    prepare: async (page) => {
+      await openDrawing(page);
+      await page.waitForSelector(".draw-editor .svb-rib");
+    },
+  },
   // Il chip del motore del disegno (K5 T23, `?drawing=`, vedi `fake-ipc.ts`):
   // acceso con due parti che restano come sono, spento con «Accendi…», fermo
   // con «Riprova»; il chip premuto, col suo riquadro aperto (scene «2a», «3»

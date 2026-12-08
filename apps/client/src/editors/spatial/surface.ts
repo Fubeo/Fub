@@ -67,12 +67,14 @@ import { DrawingFonts, markupFonts, vaultFontsOf, type FontNotes, type VaultFont
 import { VECTOR_EXPORTS, VECTOR_MODES, VECTOR_PROFILE } from "./modes";
 import {
   currentGrid,
+  currentBarra,
   currentPreciseCursors,
   currentRecentColors,
   currentSuggested,
   currentWorkspace,
   readExportMemory,
   readGrid,
+  readBarra,
   readPreciseCursors,
   readRecentColors,
   readSavedPens,
@@ -80,6 +82,7 @@ import {
   currentSavedPens,
   saveExportMemory,
   saveGrid,
+  saveBarra,
   savePreciseCursors,
   saveRecentColors,
   saveSuggested,
@@ -357,6 +360,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   let preciseCursors = currentPreciseCursors();
   /// Chi disegna l'ha già scelta qui: la lettura non la riporta indietro.
   let preciseCursorsChosen = false;
+  /// Barra fluttuante o colonna (≡ › «Barra fluttuante»): l'ultima lettura, finché non arriva questa.
+  let barra = currentBarra();
+  let barraChosen = false;
   /// Chi disegna ha già scelto la griglia qui: la lettura non la riporta
   /// indietro.
   let gridChosen = false;
@@ -571,7 +577,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         ? { chrome: cardChrome(), compact: true, workspace: cardWorkspace }
         : {
           chrome: made,
-          barra: "fluttuante",
+          barra,
+          onBarraChange: (next) => {
+            barraChosen = true;
+            return saveBarra(next).then((ok) => {
+              if (ok) barra = next;
+              return ok;
+            });
+          },
           workspace: workspace.workspace,
           space: workspace.space,
           toolbar: columnOf(workspace),
@@ -966,6 +979,11 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (life.closed || gridChosen) return;
     grid = next;
     editor?.setGrid(next);
+  });
+  void readBarra().then((next) => {
+    if (life.closed || barraChosen) return;
+    barra = next;
+    editor?.setBarra(next);
   });
   void readPreciseCursors().then((next) => {
     if (life.closed || preciseCursorsChosen) return;

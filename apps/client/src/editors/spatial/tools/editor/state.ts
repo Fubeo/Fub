@@ -53,6 +53,9 @@ import type { ToolOptionsRowHandle } from "./chrome/fila-opzioni";
 import type { DrawStyle, Entered, Gesture, Riempimento } from "./types";
 
 /// Ciò che lo stato dell'editor dà agli altri pezzi dell'editor.
+
+/// Dove stanno gli strumenti del disegno: barra fluttuante o colonna.
+export type BarraDisegno = "fluttuante" | "colonna";
 export interface StateContext {
   life: Lifetime;
   profile: ToolProfile;
@@ -183,6 +186,12 @@ export interface StateContext {
   /// La barra fluttuante del disegno (`chrome/barra-fluttuante.ts`), se montata: si ridipinge
   /// a ogni `syncControls` e toglie dalla testata il gruppo di destra.
   barraFluttuante: { sync(): void } | null;
+  /// Dove stanno gli strumenti adesso (`DrawEditorOptions.barra`, poi «Barra fluttuante» nel menu ≡).
+  barra: BarraDisegno;
+  /// Monta o smonta la barra fluttuante a editor aperto (`chrome/barra-fluttuante.ts`).
+  setBarra: (barra: BarraDisegno) => void;
+  /// La voce «Barra fluttuante» del menu ≡: scrive la scelta (`onBarraChange`) e, se riesce, la applica.
+  chooseBarra: (barra: BarraDisegno) => void;
   openDrawColorSheet?: (anchor: HTMLElement) => void;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
@@ -367,6 +376,9 @@ export function installState(ctx: EditorContext): void {
   ctx.toolOptionsRow = null;
   ctx.barretta = null;
   ctx.barraFluttuante = null;
+  ctx.barra = "colonna";
+  ctx.setBarra = () => {};
+  ctx.chooseBarra = () => {};
   ctx.savedPens = options.pens ?? [];
   ctx.downAt = null;
   ctx.hotGuide = null;

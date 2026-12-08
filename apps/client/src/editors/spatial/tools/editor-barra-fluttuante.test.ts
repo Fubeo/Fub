@@ -3,6 +3,7 @@
 // sostituisce colonna e fila di sinistra, toglie «Esporta» dalla testata (sta nel menu ≡),
 // lascia alla testata un solo punto di Tab, e solo il disegno da scrivania la chiede.
 import { describe, expect, it } from "vitest";
+import { closeContextMenu } from "../../../ui/menu";
 import { SOURCE, banco, key, mount } from "./editor-test-support";
 
 const header = (): HTMLElement => banco.host.querySelector<HTMLElement>('.draw-header[role="toolbar"]')!;
@@ -53,5 +54,49 @@ describe("la barra fluttuante del disegno", () => {
     mount(SOURCE, { barra: "fluttuante", compact: true, onExport: () => {} });
     expect(banco.host.querySelector(".pdk")).toBeNull();
     expect(banco.host.querySelector<HTMLElement>(".draw-editor")!.dataset.fb).toBeUndefined();
+  });
+
+  it("spenta a editor aperto torna la colonna, senza resti; riaccesa torna la barra", () => {
+    mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
+    const editor = banco.host.querySelector<HTMLElement>(".draw-editor")!;
+    banco.editor.setBarra("colonna");
+    expect(shown(".draw-rail")).toBe(true);
+    expect(banco.host.querySelector(".pdk")).toBeNull();
+    expect(banco.host.querySelector(".svb-rib, .svb-cats")).toBeNull();
+    expect(editor.dataset.fb).toBeUndefined();
+    banco.editor.setBarra("fluttuante");
+    expect(shown(".draw-rail")).toBe(false);
+    expect(shown(".pdk")).toBe(true);
+    expect(editor.dataset.fb).toBe("on");
+  });
+
+  it("la voce del menu ≡ scrive la scelta e cambia solo se la scrittura riesce", async () => {
+    const scelte: string[] = [];
+    let riesce = false;
+    mount(SOURCE, { barra: "fluttuante", onExport: () => {}, onBarraChange: (barra) => {
+      scelte.push(barra);
+      return Promise.resolve(riesce);
+    } });
+    const voce = (): HTMLButtonElement => {
+      const open = document.querySelectorAll<HTMLElement>(".context-menu");
+      return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.querySelector(".menu-label")?.textContent === "Barra fluttuante")!;
+    };
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+    banco.host.querySelector<HTMLButtonElement>('[data-fb-u="menu"]')!.click();
+    expect(voce().getAttribute("aria-checked")).toBe("true");
+    voce().click();
+    await settle();
+    expect(scelte).toEqual(["colonna"]);
+    expect(shown(".pdk")).toBe(true);
+    riesce = true;
+    banco.host.querySelector<HTMLButtonElement>('[data-fb-u="menu"]')!.click();
+    voce().click();
+    await settle();
+    expect(shown(".pdk")).toBe(false);
+    expect(shown(".draw-rail")).toBe(true);
+    closeContextMenu();
+    banco.host.querySelector<HTMLButtonElement>('.draw-top button[aria-label="Disegno"]')!.click();
+    expect(voce().getAttribute("aria-checked")).toBe("false");
+    closeContextMenu();
   });
 });

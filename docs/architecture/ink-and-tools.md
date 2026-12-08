@@ -308,6 +308,15 @@ FubDraw è il primo consumatore e non il proprietario.
   di un PDF, la scheda di una nota e il disegno dentro un documento tengono la
   colonna; la scelta della colonna (`draw.toolbar`) vale lì, e sulla scrivania
   la colonna resta dietro la barra.
+- Barra o colonna, sulla scrivania, lo sceglie chi disegna: ≡ › «Barra
+  fluttuante», accesa di serie come nel simulatore. La scelta sta nello stato di
+  vista della macchina (`draw.barra`: `"fluttuante"` o `"colonna"`,
+  `editors/spatial/preferences.ts`), vale per i disegni che si aprono dopo e
+  cambia anche quello aperto (`DrawEditor.setBarra`): la barra si smonta per
+  intero (pulsanti, preferiti a lato, attributi `data-fb*`) e colonna e testata
+  tornano come prima. Conta solo se la scrittura riesce. Il banco dei fake parte
+  con la colonna (le scene e la conformità al prototipo K6 la usano);
+  `?barra=fluttuante` dà la barra (scena `draw-barra`).
 
 Restano del prodotto il livello di destinazione, gli id, gli annunci per lo screen reader, il passo di annulla e il formato della scena.
 

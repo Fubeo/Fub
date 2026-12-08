@@ -17,11 +17,12 @@
 //   compatta né nel disegno dentro un documento, che stanno in un riquadro piccolo
 //   e tengono la colonna.
 
-import type { Lifetime } from "../../../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import type { ToolId } from "../../registry";
 import { t } from "../../../strings";
 import type { EditorContext } from "../context";
+import type { BarraDisegno } from "../state";
 
 /// Gli strumenti della barra che hanno un nome diverso nel motore.
 const MOTORE_DA_BARRA: Readonly<Record<string, string>> = {
@@ -61,14 +62,47 @@ function camel(id: string): string {
   return MOTORE_DA_BARRA[id] ?? id.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
-/// La barra va montata in questo editor?
-export function vuoleBarraFluttuante(ctx: EditorContext): boolean {
-  return ctx.options.barra === "fluttuante" && ctx.folio === undefined && ctx.options.compact !== true;
+/// La barra va montata in questo editor, scelta `barra` la sua forma?
+function vuoleBarraFluttuante(ctx: EditorContext, barra: BarraDisegno | undefined): boolean {
+  return barra === "fluttuante" && ctx.folio === undefined && ctx.options.compact !== true;
 }
 
+/// Monta la barra se l'editor la vuole e dà `ctx.setBarra`, che la monta o la smonta a editor aperto
+/// («Barra fluttuante» nel menu ≡): smontata, colonna e testata tornano come prima.
 export function installBarraFluttuante(ctx: EditorContext): void {
-  if (!vuoleBarraFluttuante(ctx)) return;
-  const life: Lifetime = ctx.life;
+  let montata: Lifetime | null = null;
+  const applica = (barra: BarraDisegno): void => {
+    const vuole = vuoleBarraFluttuante(ctx, barra);
+    if (vuole === (montata !== null)) return;
+    if (montata !== null) {
+      montata.close();
+      montata = null;
+      return;
+    }
+    montata = openLifetime();
+    montaBarra(ctx, montata);
+  };
+  ctx.life.add(() => montata?.close());
+  ctx.barra = ctx.options.barra ?? "colonna";
+  ctx.setBarra = (barra) => {
+    if (ctx.disposed || barra === ctx.barra) return;
+    ctx.barra = barra;
+    applica(barra);
+    ctx.syncControls();
+  };
+  ctx.chooseBarra = (barra) => {
+    if (ctx.disposed || barra === ctx.barra) return;
+    const scritta = ctx.options.onBarraChange?.(barra) ?? Promise.resolve(true);
+    void scritta.then((ok) => {
+      if (!ok || ctx.disposed) return;
+      ctx.setBarra(barra);
+      ctx.announce(t(barra === "fluttuante" ? "draw.barra.fluttuante.on" : "draw.barra.fluttuante.off"));
+    });
+  };
+  applica(ctx.barra);
+}
+
+function montaBarra(ctx: EditorContext, life: Lifetime): void {
   const doc = ctx.root.ownerDocument;
 
   const dock = doc.createElement("div");
@@ -90,6 +124,9 @@ export function installBarraFluttuante(ctx: EditorContext): void {
     syncRail(editable);
     avvisa();
   };
+  life.add(() => {
+    ctx.syncRail = syncRail;
+  });
   // Storia, selezione e stile passano da `syncControls`, che chiama `barraFluttuante.sync`
   // (i moduli si prendono `syncControls` al montaggio: avvolgerlo non basterebbe).
   ctx.barraFluttuante = { sync: avvisa };

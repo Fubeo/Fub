@@ -386,6 +386,9 @@ export interface DrawEditorOptions {
   /// (`surface.ts`); il foglio di un PDF, la scheda e il disegno dentro un documento
   /// tengono la colonna, che sta nel loro riquadro.
   readonly barra?: "fluttuante" | "colonna";
+  /// Scrive la scelta della voce «Barra fluttuante» (menu ≡) e dice se è riuscita: solo allora
+  /// la barra si monta o si smonta. Senza, la scelta vale subito.
+  readonly onBarraChange?: (barra: "fluttuante" | "colonna") => Promise<boolean>;
   /// Riempimento iniziale della sessione per le forme nuove (Piano 8 T23; default `"tinta"`).
   readonly shapeFill?: Riempimento;
   /// Fonte del tono carta giorno/notte (presa dal PDF quando disponibile; Piano 8 T19).
@@ -476,6 +479,8 @@ export interface DrawEditor {
   /// Un'altra scelta dei cursori di precisione, da chi monta l'editor: non si scrive e non torna a
   /// `onPreciseCursorsChange`.
   setPreciseCursors(on: boolean): void;
+  /// Barra fluttuante o colonna, a editor aperto (la lettura della scelta, `draw.barra`); non scrive.
+  setBarra(barra: "fluttuante" | "colonna"): void;
   /// Altri colori recenti, da chi monta l'editor: non tornano a
   /// `onColorsChange`.
   setRecentColors(colors: readonly string[]): void;
@@ -627,6 +632,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       return redoable();
     },
     stage,
+    setBarra(next) {
+      ctx.setBarra(next);
+    },
     setPreciseCursors(next) {
       if (ctx.disposed) return;
       ctx.preciseCursors = next;
