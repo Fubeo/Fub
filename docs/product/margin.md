@@ -23,7 +23,8 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
 I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
 «Legami», «Grafo»); una scheda rinominata tiene il suo nome. Un secondo clic
 sulla scheda attiva (o «Rinomina» nel suo menu) la modifica sul posto: la
-figura diventa un bottone che apre le figure, il nome un campo. Il campo resta
+figura diventa un bottone che apre le figure in una griglia da sei, il nome
+un campo. Il campo resta
 aperto mentre si sceglie la figura; nome e figura si salvano insieme con Invio,
 uscendo dal campo o con un gesto altrove, ed Esc lascia tutto com'era.
 
