@@ -209,8 +209,8 @@ function fsVars(p: { stroke: string; fill: string; hasStroke: boolean; hasFill: 
   return { "--c1": p.hasFill ? p.fill : "transparent", "--c2": p.hasStroke ? p.stroke : "transparent" };
 }
 
-function iconHtml(name: string): string {
-  return floatingBarIcon(name);
+function iconHtml(name: string, size?: number): string {
+  return floatingBarIcon(name, size);
 }
 
 function escapeAttr(value: string): string {
@@ -366,9 +366,9 @@ export function mountSvgFloatingBar(
       const menuLabel = escapeAttr(t("barra.svg.util.menu"));
       return {
         html:
-          `<button type="button" class="gb" data-fb-u="search" aria-haspopup="dialog" aria-label="${searchLabel}" data-tip="${searchLabel}|Ctrl /">${iconHtml("search")}</button>`
+          `<button type="button" class="gb" data-fb-u="search" aria-haspopup="dialog" aria-label="${searchLabel}" data-tip="${searchLabel}|Ctrl /">${iconHtml("search", 15)}</button>`
           + (isFull()
-            ? `<button type="button" class="gb" data-fb-u="menu" aria-haspopup="menu" aria-label="${menuLabel}" data-tip="${menuLabel}">${iconHtml("menu")}</button>`
+            ? `<button type="button" class="gb" data-fb-u="menu" aria-haspopup="menu" aria-label="${menuLabel}" data-tip="${menuLabel}">${iconHtml("menu", 15)}</button>`
             : ""),
       };
     },
