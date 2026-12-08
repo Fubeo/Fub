@@ -94,8 +94,9 @@ function savedLight(): Theme {
 
 // --- la finestrina --------------------------------------------------------
 
-/// I token di un tema installato che la finestrina usa, e il suo nome là.
-/// Scrittoio non ne ha bisogno: i suoi colori stanno nella pelle.
+/// I token del tema che la finestrina usa, e il suo nome là. La pelle non
+/// dichiara colori suoi (`theme/structure.test.ts`): li scrive sempre il
+/// codice, da Scrittoio e poi dal tema installato, che copre quelli che ha.
 const WINDOW_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["bg", "--p-bg"],
   ["bg-hover", "--p-bar"],
@@ -115,13 +116,13 @@ export function themeWindow(id: string, light: Theme): HTMLElement {
   const win = document.createElement("span");
   win.className = "thw";
   win.dataset.light = light;
-  if (currentContrast() === "high") win.dataset.contrast = "high";
-  if (id !== SERIES_THEME_ID) {
-    const swatch = themeSwatch(id, light);
-    for (const [token, name] of WINDOW_TOKENS) {
-      const value = swatch[token];
-      if (value) win.style.setProperty(name, value);
-    }
+  const contrast = currentContrast();
+  if (contrast === "high") win.dataset.contrast = "high";
+  const series = themeSwatch(SERIES_THEME_ID, light, contrast);
+  const own = id === SERIES_THEME_ID ? {} : themeSwatch(id, light, contrast);
+  for (const [token, name] of WINDOW_TOKENS) {
+    const value = own[token] ?? series[token];
+    if (value) win.style.setProperty(name, value);
   }
   const rail = RAIL_ICONS.map((name, index) => `<i${index === 0 ? ' class="thw-on"' : ""}>${icon(name)}</i>`).join("");
   win.innerHTML =

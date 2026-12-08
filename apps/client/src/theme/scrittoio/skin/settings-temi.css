@@ -324,7 +324,7 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 24%, transparent);
 }
 
-.th-sw i + i {
+.th-sw > i:not(:first-child) {
   margin-left: -4px;
 }
 
@@ -360,7 +360,7 @@
   padding: 11px 14px;
 }
 
-.th-layers > li + li {
+.th-layers > li:not(:first-child) {
   border-top: 1px solid var(--border);
 }
 
@@ -463,45 +463,14 @@
 /* --- La finestrina: Fub in miniatura (48 × 30 em) -------------------------
    Da `.pw` del simulatore, senza le varianti che servono solo all'Anteprima
    (cornice di sistema, densità, camera, barre segnate, legno). Un tema
-   installato porta i suoi colori come `--p-*` scritti dal codice. */
+   installato porta i suoi colori come `--p-*` scritti dal codice, e
+   così Scrittoio: la pelle non dichiara colori suoi. */
 
 .thw {
-  --p-bg: #e7efe9;
-  --p-bar: #dbe5dd;
-  --p-sheet: #fcfefd;
-  --p-tray: #f3f7f4;
-  --p-line: #cdd7d0;
-  --p-mute: #a9b6ad;
-  --p-ink: #17221b;
-  --p-acc: #006e46;
-  --p-sel: color-mix(in srgb, var(--p-acc) 14%, transparent);
-  --p-wash: #cceeda;
-  --p-r: 0.9em;
-  --dg: 0.8em;
   position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
-}
-
-.thw[data-light="dark"] {
-  --p-bg: #08110b;
-  --p-bar: #111c15;
-  --p-sheet: #131c16;
-  --p-tray: #1b241e;
-  --p-line: #29332d;
-  --p-mute: #46534a;
-  --p-ink: #e4e9e6;
-}
-
-.thw[data-contrast="high"] {
-  --p-line: #84928a;
-  --p-mute: #6b7870;
-}
-
-.thw[data-light="dark"][data-contrast="high"] {
-  --p-line: #6a776f;
-  --p-mute: #8c9990;
 }
 
 .thw-in {
@@ -548,7 +517,7 @@
 }
 
 .thw-rail i.thw-on {
-  background: var(--p-sel);
+  background: color-mix(in srgb, var(--p-acc) 14%, transparent);
   color: var(--p-acc);
 }
 
@@ -561,7 +530,7 @@
   width: 10.4em;
   display: flex;
   flex-direction: column;
-  gap: var(--dg);
+  gap: 0.8em;
   padding: 0.9em 0.9em 0 0.8em;
 }
 
@@ -616,7 +585,7 @@
   margin-left: 1em;
   border-radius: 0.15em;
   background: var(--p-acc);
-  box-shadow: 0 0 0 0.42em var(--p-sel);
+  box-shadow: 0 0 0 0.42em color-mix(in srgb, var(--p-acc) 14%, transparent);
   opacity: 1;
 }
 
@@ -695,7 +664,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--p-r);
+  border-radius: 0.9em;
   background: var(--p-sheet);
   box-shadow:
     0 0 0 0.08em var(--p-line),
@@ -732,7 +701,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--dg);
+  gap: 0.8em;
   padding: 1.9em 3.4em 0;
 }
 

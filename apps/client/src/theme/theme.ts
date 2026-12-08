@@ -986,13 +986,16 @@ export function themeTrust(id: string): "core" | "community" | "development" {
 const SWATCH_VALUE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([0-9a-z.%\s,/+-]*\))$/i;
 
 /**
- * I token colore di un tema installato in una luce, letti dal foglio che il
- * catalogo ha già validato: la figura della galleria li usa per somigliargli.
- * Solo valori colore semplici, la prima dichiarazione di ogni nome; un tema
- * che eredita il foglio dalla serie (o che non c'è) non ne dà nessuno.
+ * I token colore di un tema in una luce, letti dal foglio che il catalogo ha
+ * già validato (per Scrittoio, dal suo foglio di serie nel contrasto dato): la
+ * figura della galleria li usa per somigliargli. Solo valori colore semplici,
+ * la prima dichiarazione di ogni nome; un tema installato che eredita il
+ * foglio dalla serie (o che non c'è) non ne dà nessuno.
  */
-export function themeSwatch(id: string, light: Theme): Readonly<Record<string, string>> {
-  const sheet = catalogPayloads.get(`${id}:${light}`)?.sheet ?? "";
+export function themeSwatch(id: string, light: Theme, contrast: ContrastLevel = "normal"): Readonly<Record<string, string>> {
+  const sheet = id === SERIES_THEME_ID
+    ? SCRITTOIO_SERIES.sheet(light, contrast)
+    : catalogPayloads.get(`${id}:${light}`)?.sheet ?? "";
   const out: Record<string, string> = {};
   for (const match of sheet.matchAll(/--([a-z0-9-]+)\s*:\s*([^;{}]+)/gi)) {
     const name = match[1]!.toLowerCase();
