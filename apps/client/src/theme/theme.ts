@@ -982,6 +982,26 @@ export function themeTrust(id: string): "core" | "community" | "development" {
   return info?.trust === "development" ? "development" : "community";
 }
 
+/** Un colore semplice di un foglio: niente `url()`, niente `var()`. */
+const SWATCH_VALUE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([0-9a-z.%\s,/+-]*\))$/i;
+
+/**
+ * I token colore di un tema installato in una luce, letti dal foglio che il
+ * catalogo ha già validato: la figura della galleria li usa per somigliargli.
+ * Solo valori colore semplici, la prima dichiarazione di ogni nome; un tema
+ * che eredita il foglio dalla serie (o che non c'è) non ne dà nessuno.
+ */
+export function themeSwatch(id: string, light: Theme): Readonly<Record<string, string>> {
+  const sheet = catalogPayloads.get(`${id}:${light}`)?.sheet ?? "";
+  const out: Record<string, string> = {};
+  for (const match of sheet.matchAll(/--([a-z0-9-]+)\s*:\s*([^;{}]+)/gi)) {
+    const name = match[1]!.toLowerCase();
+    const value = match[2]!.trim();
+    if (!(name in out) && SWATCH_VALUE.test(value)) out[name] = value;
+  }
+  return out;
+}
+
 /** L'identità effettivamente scelta, non solo la luce che le appartiene. */
 export function currentThemeId(): string {
   return selectedThemeId;
@@ -1027,11 +1047,14 @@ export async function previewTheme(id: string, light: Theme, contrast?: Contrast
 }
 
 
-/** Seleziona un tema e persiste insieme il suo id e la luce esplicita. */
+/** Seleziona un tema e persiste insieme il suo id e la luce. `""` (come il
+ * sistema) vale per un tema installato solo se offre la luce del sistema di
+ * adesso: la galleria lo applica senza cambiare la scelta della luce. */
 export async function selectTheme(id: string, light: Theme | ""): Promise<void> {
   if (id !== SERIES_THEME_ID) {
     const info = installedThemes.find((theme) => theme.manifest.id === id);
-    if (!info || !info.manifest.lights.includes(light as Theme)) {
+    const wanted = light || effectiveTheme("", mediaMatches(DARK_QUERY, false));
+    if (!info || !info.manifest.lights.includes(wanted)) {
       throw new Error(t("errors.theme.unavailable"));
     }
   }

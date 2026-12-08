@@ -193,6 +193,15 @@ selezione effimera senza IPC di scrittura: `cancelThemePreview`, la chiusura
 delle Impostazioni o un'applicazione esplicita terminano la preview. Solo
 `selectTheme` persiste la scelta.
 
+La galleria della pagina Temi (`panels/settings-temi-galleria.ts`) mostra
+Scrittoio e i temi installati come schede con una finestrina dipinta coi token
+del tema (`themeSwatch` legge i colori dal foglio già validato del catalogo).
+Scegliere una scheda apre la preview nella luce salvata, o nella prima che il
+tema offre; la barra sotto la galleria dice cosa si sta provando, con Annulla e
+Applica. Se il tema in uso non offre la luce scelta, una barra lo dice e
+propone di passare all'altra. Sotto, «Gli strati» elenca i quattro livelli
+(frammenti CSS, regolazioni, tema, Fub) con i rimandi alle loro pagine.
+
 `setting_changed` porta la chiave cambiata, e il backend ne manda uno per
 chiave (anche un cambio di profilo). Ogni ascoltatore della shell rilegge le
 impostazioni solo per le chiavi che legge: il tema per quelle di `reread`
