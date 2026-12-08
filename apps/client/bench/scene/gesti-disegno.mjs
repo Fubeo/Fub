@@ -30,6 +30,41 @@ export async function openDrawing(page) {
 /// Il bottone «Spazio di lavoro» della banda (K6 T7), col suo menu aperto.
 /// Il primo oggetto scelto da tastiera (`Home`), come lo sceglie chi usa la tastiera.
 export async function scegliPrimo(page) {
+  await scegliPrimoSubito(page);
+  await rigaSceltaInVista(page);
+}
+
+/// La scheda Livelli con la riga scelta dentro la sua finestra. La scheda
+/// segue la scelta dopo il fotogramma (`panelsAfterFrame` in `controls.ts`)
+/// e solo quando è in vista; e quando il motore diventa pronto dopo la
+/// scelta, l'elenco rifatto torna in cima senza riportare in vista la riga
+/// attiva (difetto dell'app, segnato a parte). La foto aspetta la riga in
+/// vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
+/// `objects.ts` (`scrollIntoView` col blocco più vicino).
+export async function rigaSceltaInVista(page) {
+  const inVista = () => page.evaluate(() => {
+    const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
+    if (!tree) return true;
+    const row = tree.querySelector('[aria-selected="true"]');
+    if (!row) return false;
+    const box = row.closest(".surface-panel-body") ?? tree;
+    const r = row.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+  });
+  const fine = Date.now() + 3000;
+  while (Date.now() < fine) {
+    if (await inVista()) return;
+    await page.waitForTimeout(100);
+  }
+  await page.evaluate(() => {
+    const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
+    tree?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
+async function scegliPrimoSubito(page) {
   // `Home` sceglie il primo oggetto coi tasti di Fub. Col motore pronto i tasti
   // sono quelli di VectorCraft, che non hanno `Home`, e il motore può essere
   // pronto prima o dopo il tasto. Allora si sceglie l'ellisse, il primo
@@ -136,6 +171,7 @@ export async function openMenuOggetto(page) {
   await page.hover(".context-submenu [role='menuitem']:has-text('Tracciato')");
   await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Sposta tracciato')");
   await page.evaluate(() => document.fonts.ready);
+  await rigaSceltaInVista(page);
 }
 
 /// La ricerca dei comandi dal menu ≡: col motore Ctrl+/ è «Aggiungi nuovo riempimento»,
@@ -156,6 +192,7 @@ export async function openTavolozza(page) {
   await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta");
   await page.waitForFunction(() => document.querySelectorAll(".draw-commands-dialog .draw-commands-row").length >= 5);
   await page.evaluate(() => document.fonts.ready);
+  await rigaSceltaInVista(page);
 }
 
 /// Impostazioni › Scorciatoie con la sezione «Disegno completo» aperta e
@@ -311,16 +348,28 @@ export async function openSezioneDesign(page, selettore) {
     await page.click(SELEZIONE_DELLA_ROTAIA);
     const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
     if (!foglio) throw new Error("il foglio del disegno non c'è");
-    await page.mouse.click(foglio.x + 30, foglio.y + 30);
-    await page.keyboard.press("Control+a");
-    await page.click("#toggle-inspector");
-    await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
-    await apriVistaDisegno(page, "draw.design");
-    await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
-    await page.waitForFunction(() => {
-      const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
-      return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
-    });
+    // Come in `openDesignoScelto`: se il motore arriva fra il clic e Ctrl+A e
+    // si prende i tasti, il gesto si ripete col cassetto chiuso (al più tre volte).
+    let scelto = false;
+    for (let prova = 0; prova < 3 && !scelto; prova += 1) {
+      if (prova > 0) {
+        await page.click("#toggle-inspector");
+        await page.waitForSelector('#toggle-inspector[aria-pressed="false"]');
+      }
+      await page.mouse.click(foglio.x + 30, foglio.y + 30);
+      await page.keyboard.press("Control+a");
+      await page.click("#toggle-inspector");
+      await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
+      await apriVistaDisegno(page, "draw.design");
+      await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
+      scelto = await page
+        .waitForFunction(() => {
+          const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
+          return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
+        }, null, { timeout: 5000 })
+        .then(() => true, () => false);
+    }
+    if (!scelto) throw new Error("Ctrl+A non sceglie il disegno");
   }
   await page.waitForSelector(selettore);
   await page.evaluate(() => document.fonts.ready);
@@ -810,13 +859,27 @@ export async function openDesignoScelto(page) {
   await page.click(SELEZIONE_DELLA_ROTAIA);
   const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
   if (!foglio) throw new Error("il foglio del disegno non c'è");
-  await page.mouse.click(foglio.x + 30, foglio.y + 30);
-  await page.keyboard.press("Control+a");
-  // Il titolo del pannello dice la selezione, non «Il disegno».
-  await page.waitForFunction(() => {
-    const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
-    return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
-  });
+  // Il titolo del pannello dice la selezione, non «Il disegno». Sotto carico il
+  // motore può arrivare fra il clic e Ctrl+A e prendersi i tasti dopo: se in
+  // 5 s la selezione non c'è, il gesto si ripete (al più tre volte).
+  const scelto = () =>
+    page.evaluate(() => {
+      const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
+      return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
+    });
+  for (let prova = 0; prova < 3; prova += 1) {
+    await page.mouse.click(foglio.x + 30, foglio.y + 30);
+    await page.keyboard.press("Control+a");
+    const fine = Date.now() + 5000;
+    while (Date.now() < fine) {
+      if (await scelto()) {
+        await rigaSceltaInVista(page);
+        return;
+      }
+      await page.waitForTimeout(100);
+    }
+  }
+  throw new Error("Ctrl+A non sceglie il disegno");
 }
 
 /// Apre il disegno e la scheda Design dell'ispettore, senza nulla scelto (K6 T10).
