@@ -236,8 +236,8 @@ export function wirePaper(state: PdfViewState, life: Lifetime): void {
 
 /// La carta di un disegno (`svvPaper` di `svg-view.js` 502–504): scura quando lo è quella
 /// dei PDF. Nel tema chiaro è la carta di notte dei PDF con il suo bordo; nel tema scuro il
-/// foglio del tema, col bordo di sempre.
-export function drawPaperTone(): { readonly paper: RgbTriple | string; readonly edge: string } | null {
+/// foglio del tema col bordo di sempre, che dà la pelle (`null`).
+export function drawPaperTone(): { readonly paper: RgbTriple | string | null; readonly edge: string | null } | null {
   if (!pdfPaperNight()) return null;
-  return isAppDark() ? { paper: "var(--sheet-2)", edge: "var(--border)" } : { paper: PDV_NIGHT.paper, edge: PDV_NIGHT.edge };
+  return isAppDark() ? { paper: null, edge: null } : { paper: PDV_NIGHT.paper, edge: PDV_NIGHT.edge };
 }

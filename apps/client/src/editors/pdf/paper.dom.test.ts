@@ -87,6 +87,13 @@ describe("editors/pdf/paper", () => {
     setPaperMode("chiara");
     expect(root.dataset.carta).toBe("giorno");
     expect(root.style.getPropertyValue("--draw-paper")).toBe("");
+    // Nel tema scuro la carta di notte la dà la pelle: niente sull'elemento.
+    document.documentElement.dataset.theme = "dark";
+    setPaperMode("scura");
+    expect(root.dataset.carta).toBe("notte");
+    expect(root.style.getPropertyValue("--draw-paper")).toBe("");
+    expect(root.style.getPropertyValue("--draw-paper-edge")).toBe("");
+    setPaperMode("chiara");
     life.close();
     setPaperMode("scura");
     expect(root.dataset.carta).toBe("giorno");
