@@ -6241,6 +6241,10 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   -webkit-user-select: none;
 }
 
+[data-segni="nascosti"] :is(.pdv-hi, .pdv-ann, .pdv-backdrop) {
+  display: none;
+}
+
 .pdv-hi,
 .pdv-live[data-k="hi"] {
   mix-blend-mode: multiply;

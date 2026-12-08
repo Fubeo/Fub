@@ -4,7 +4,7 @@ import type { PdfDoc, PdfTextItem, PdfTileHandle } from "./doc";
 import { findFocus } from "./find";
 import { mountPdfView } from "./view";
 
-function makeSearchDoc(pagesText: readonly string[]): PdfDoc {
+function makeSearchDoc(pagesText: readonly string[], y = 100): PdfDoc {
   const pages: [number, number][] = pagesText.map(() => [595, 842]);
   return {
     key: "find.pdf",
@@ -17,7 +17,7 @@ function makeSearchDoc(pagesText: readonly string[]): PdfDoc {
     async text(index: number): Promise<readonly PdfTextItem[]> {
       const s = pagesText[index] ?? "";
       if (!s) return [];
-      return [{ s, x: 40, y: 100, w: 200, h: 12, f: "r", eol: true, a: 0 }];
+      return [{ s, x: 40, y, w: 200, h: 12, f: "r", eol: true, a: 0 }];
     },
     tile(): PdfTileHandle {
       return { promise: Promise.resolve(null), cancel: () => {} };
@@ -82,6 +82,35 @@ describe("editors/pdf/find", () => {
     view.state.els.findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(document.activeElement).toBe(view.state.els.scroll);
 
+    view.destroy();
+  });
+
+  it("porta in vista la parola trovata, non solo la cima della sua pagina", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const pages = Array.from({ length: 10 }, (_, i) => (i === 4 ? "in fondo alla pagina chiave" : "Testo"));
+    const view = mountPdfView(host, {
+      title: "find.pdf",
+      documentId: "Libri/find.pdf",
+      doc: makeSearchDoc(pages, 760),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    findFocus(view.state);
+    view.state.els.findIn.value = "chiave";
+    view.state.els.findIn.dispatchEvent(new Event("input"));
+    view.state.els.findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 40));
+
+    const box = view.state.layout.pages[4]!;
+    const scale = box.width / 595;
+    const ch = view.state.ch || view.state.els.scroll.clientHeight || 600;
+    // La parola (a 760 pt) finisce a circa un quinto dall'alto della vista.
+    const want = Math.min(box.top + 760 * scale - ch * 0.22, Math.max(0, view.state.layout.totalHeight - ch));
+    // (il riquadro del segno parte un filo sopra la riga: tolleranza di pochi px)
+    expect(Math.abs(view.state.els.scroll.scrollTop - want)).toBeLessThan(4);
+    expect(view.state.els.scroll.scrollTop).toBeGreaterThan(box.top);
     view.destroy();
   });
 

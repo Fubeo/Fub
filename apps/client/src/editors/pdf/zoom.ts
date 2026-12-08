@@ -335,8 +335,11 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
       e.preventDefault();
       stepZoom(-1);
     } else if (e.key === "0") {
+      // Come nel simulatore: Ctrl 0 riporta al 100 %, non all'adattamento.
       e.preventDefault();
-      setFit("auto");
+      markGesture();
+      applyZoomNow(state, PDF_PT, state.cw / 2, state.ch / 2);
+      persistZoom();
     }
   };
   root.addEventListener("keydown", onKeyDown);

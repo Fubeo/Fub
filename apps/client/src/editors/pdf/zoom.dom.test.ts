@@ -34,6 +34,30 @@ describe("editors/pdf/zoom", () => {
     expect(sliderToZoom(t)).toBeCloseTo(z, 3);
   });
 
+  it("Spazio e frecce su/giù su un pulsante restano al pulsante; sulle pagine scorrono", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, {
+      title: "zoom.pdf",
+      documentId: "Libri/zoom.pdf",
+      doc: makeDoc(),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    const onButton = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    view.state.els.zoomBtn.dispatchEvent(onButton);
+    expect(onButton.defaultPrevented).toBe(false);
+    const down = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
+    view.state.els.zoomBtn.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(false);
+
+    const onPages = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    view.state.els.scroll.dispatchEvent(onPages);
+    expect(onPages.defaultPrevented).toBe(true);
+    view.destroy();
+  });
+
   it("apre la finestrella dello zoom, cambia adattamento/tacca, risponde a Ctrl+/- e si chiude con Esc", () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -72,6 +96,11 @@ describe("editors/pdf/zoom", () => {
     const before = view.state.zoom;
     view.state.els.root.dispatchEvent(new KeyboardEvent("keydown", { key: "+", ctrlKey: true, bubbles: true }));
     expect(view.state.zoom).toBeGreaterThan(before);
+
+    // Ctrl 0 riporta al 100 %, come nel simulatore (non all'adattamento)
+    view.state.els.root.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true, bubbles: true }));
+    expect(zoomBtn.textContent).toBe("100 %");
+    expect(view.state.fit).toBe("none");
 
     // zoomTo diretto (per l'astuccio)
     zoomTo(view.state, 1.5 * PDF_PT, 200, 150);

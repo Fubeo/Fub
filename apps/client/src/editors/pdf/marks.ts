@@ -3,7 +3,7 @@
 // con sfondo `<img>` sicuro per gli elementi `.fubann` sconosciuti (`store.backdrop(page)`).
 import { t } from "../../i18n/strings";
 import { notify } from "../../ui/notify";
-import { PDF_NOTE_COLOR_ATTR, type PdfMark } from "./annotations";
+import { PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfMarkDraft } from "./annotations";
 import type { BackdropNotice } from "./backdrop";
 import type { PdfPageRec, PdfViewState } from "./state";
 
@@ -116,7 +116,11 @@ function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
       fill: tintColor(state, it.c || "carta"),
       "data-id": it.id || "",
     };
-    if (it.c === "carta") attrs.class = "pdk-cv";
+    if (it.c === "carta") {
+      attrs.class = "pdk-cv";
+      // Il tratteggio si vede solo in Modifica, quando il CSS dà il bordo.
+      attrs["stroke-dasharray"] = "3 3";
+    }
     return svgEl("rect", attrs);
   }
 
@@ -134,7 +138,7 @@ function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
     svgEl("path", { class: "pdk-n0", d: PDK_LEAF, transform: "translate(0 .7)" }),
     svgEl("path", { class: "pdk-n1", d: PDK_LEAF }),
     svgEl("path", { class: "pdk-n2", d: "M18.5 12.5h-4.25a1.75 1.75 0 0 0-1.75 1.75v4.25z" }),
-    svgEl("path", { class: "pdk-n3", d: "M5 6.4h10M5 9.9h6" }),
+    svgEl("path", { class: "pdk-n3", d: "M5 6.4h10M5 9.9h6", "stroke-linecap": "round" }),
   );
   return g;
 }
@@ -206,6 +210,30 @@ function syncBackdrop(state: PdfViewState, rec: PdfPageRec): void {
     rec.el.insertBefore(img, rec.marks);
   }
   if (rec.backdrop.src !== url) rec.backdrop.src = url;
+}
+
+/// Il segno che si sta tirando (`.pdk-draft`): lo stesso nodo che avrà a
+/// segno posato, sullo strato della sua pagina, al posto di `prev`. Senza la
+/// pagina in vista toglie `prev` e risponde `null`.
+export function showDraftMark(
+  state: PdfViewState,
+  pageIndex: number,
+  mark: PdfMarkDraft,
+  prev: SVGElement | null,
+): SVGElement | null {
+  const rec = state.pages.get(pageIndex);
+  if (!rec) {
+    prev?.remove();
+    return null;
+  }
+  const node = buildMarkNode(state, { ...mark, id: "" });
+  node.classList.add("pdk-draft");
+  if (prev?.isConnected) prev.replaceWith(node);
+  else {
+    prev?.remove();
+    ensureLayer(state, rec, mark.k === "hi").append(node);
+  }
+  return node;
 }
 
 /// Esporta l'accesso allo strato SVG (`.pdv-hi` o `.pdv-ann`) della pagina `rec` (T19).

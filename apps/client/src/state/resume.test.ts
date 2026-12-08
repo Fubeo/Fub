@@ -114,7 +114,27 @@ describe("state/resume (T9)", () => {
       paneId: "main",
       doc: "Note/B.md",
       point: { offset: 300, top: 8 },
+      pdfPage: null,
     });
+    stop();
+  });
+
+  it("dice a che pagina è arrivata una superficie a pagine (il PDF), per «Ripreso a pagina N»", () => {
+    const p = fakePane("main", "Libri/C.pdf", { offset: 6, top: 3000 });
+    let page = 1;
+    p.follow.mockImplementation((pt: SurfaceScrollPoint) => {
+      page = pt.offset + 1;
+    });
+    (p.runtime.surface as unknown as { pages: { current(): number } }).pages = { current: () => page };
+    panes.set("main", p.runtime);
+    captureOpenSpots();
+
+    const notified = vi.fn();
+    const stop = onResumed(notified);
+    expectArrival("main", "Libri/C.pdf", null);
+    arriveSpots();
+    vi.advanceTimersByTime(50);
+    expect(notified).toHaveBeenCalledWith(expect.objectContaining({ doc: "Libri/C.pdf", pdfPage: 7 }));
     stop();
   });
 
