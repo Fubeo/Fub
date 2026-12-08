@@ -5,7 +5,7 @@ export const MENUS: PartAnatomy = {
   part: "menus",
   layer: "cornice",
   components: [
-    { name: "context-menu", states: [S("rest")], hooks: ["context-menu", "menu-at-point", "menu-items", "menu-glide", "menu-lit", "menu-separator", "menu-group", "menu-group-label", "menu-empty", "menu-title"] },
+    { name: "context-menu", states: [S("rest")], hooks: ["context-menu", "menu-at-point", "menu-tiles", "menu-items", "menu-glide", "menu-lit", "menu-separator", "menu-group", "menu-group-label", "menu-empty", "menu-title"] },
     { name: "menu-head", states: [S("rest")], hooks: ["menu-head", "menu-head-kind", "menu-head-name"] },
     { name: "menu-field", states: [S("rest"), S("focused")], hooks: ["menu-field", "menu-field-input", "menu-field-pointer"] },
     { name: "menu-clipboard", states: [S("rest"), S("hover"), S("focused"), S("pressed")], hooks: ["menu-clipboard", "menu-clipboard-glide", "menu-quick", "menu-pressed"] },
