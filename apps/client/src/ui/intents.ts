@@ -6,7 +6,8 @@
 // il giorno che la si dimentica, un comando naviga e una view no.
 import type { CommandEffect, ViewUpdate } from "../host/contract";
 import { t } from "../i18n/strings";
-import { openDocument, openFromView, reveal, runEditorAction } from "../state/document-controller";
+import { openDocument, openFromView } from "../state/document-controller-open";
+import { reveal, runEditorAction } from "../state/document-controller-modes";
 import { EDITOR_ACTION_NS, editorActionOf, editorActionParams } from "../editors/core/editor-actions";
 import { state } from "../state/store";
 import { searchFor } from "../state/search-port";

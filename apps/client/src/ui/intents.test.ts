@@ -6,9 +6,11 @@ vi.mock("./notify", () => ({
   notify: (message: string, tone?: string) => notified.push([message, tone]),
 }));
 const editorRuns = vi.hoisted(() => ({ calls: [] as string[], outcome: "done" as "done" | "nothing" | "unavailable" }));
-vi.mock("../state/document-controller", () => ({
+vi.mock("../state/document-controller-open", () => ({
   openDocument: vi.fn(),
   openFromView: vi.fn(),
+}));
+vi.mock("../state/document-controller-modes", () => ({
   reveal: vi.fn(),
   runEditorAction: (action: string) => {
     editorRuns.calls.push(action);
