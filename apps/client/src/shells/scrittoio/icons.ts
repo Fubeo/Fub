@@ -16,6 +16,8 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
     "M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4",
   ],
   moon: ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"],
+  // `icons.js` del simulatore: tre fogli impilati, per «Nuovo disegno».
+  layers: ["M12 4.25l7.75 4.1L12 12.45 4.25 8.35z", "M4.25 12.2L12 16.3l7.75-4.1", "M4.25 16L12 20.1l7.75-4.1"],
   help: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8", "M12 17h.01"],
   "caret-down": ["M7 10l5 5 5-5"],
   plus: ["M12 5v14M5 12h14"],

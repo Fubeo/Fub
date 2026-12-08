@@ -8,21 +8,6 @@ import {
   openRibbon,
 } from "./gesti-documenti.mjs";
 
-/// Sceglie una voce del menu Vista dello Scrittoio, aperto dal marchio: la
-/// strada ai comandi che non passa dal lanciatore.
-export async function chooseFromViewMenu(page, label) {
-  await page.click("#brand-menu");
-  const vista = page.locator('#context-menu [role="menuitem"]:has-text("Vista")');
-  if (await vista.isVisible().catch(() => false)) {
-    await vista.hover();
-    await page.click(`[role="menuitem"]:has-text("${label}")`);
-  } else {
-    await page.click("#app-menu > button >> nth=2");
-    await page.click(`#context-menu [role=menuitem]:has-text("${label}")`);
-  }
-  await page.waitForSelector("#context-menu", { state: "detached" });
-}
-
 /// Aspetta che l'anteprima del lanciatore mostri la nota della riga attiva. La
 /// resa parte dopo una sosta (`PREVIEW_DELAY_MS`) e fino ad allora resta quella
 /// di prima, o il vuoto: una foto scattata prima sarebbe di un'altra riga.
@@ -1079,8 +1064,9 @@ export async function drawWholeLive(page) {
 }
 
 /// L'altezza e lo scorrimento della nota fermi per due fotogrammi, e nessuna
-/// scheda che legge ancora il suo file.
-function liveSettled(page) {
+/// scheda che legge ancora il suo file. Le scene la chiamano anche dopo un
+/// gesto che cambia l'altezza delle schede (un foglio che si accende).
+export function liveSettled(page) {
   return page.evaluate(async () => {
     const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
     if (!scroller) throw new Error("la nota a fuoco non ha lo scorrimento di CodeMirror");
