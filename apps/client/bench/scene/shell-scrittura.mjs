@@ -502,6 +502,23 @@ export const S_SCRITTURA = [
         // e i numeri): la foto aspetta la nota ferma, non il primo
         // fotogramma dopo il clic.
         await liveSettled(page);
+        // Il clic porta la scheda in vista, ma dove la lascia dipende da
+        // quando il foglio acceso prende la sua altezza: fra una corsa e
+        // l'altra la nota stava 70 px più su o più giù. La foto mette la
+        // testata della scheda sempre allo stesso punto della finestra.
+        const active = `.pane.focus .pane-editor .live-card[data-card-active="true"]`;
+        for (let tries = 0; ; tries += 1) {
+          const off = await page.evaluate(([selector, top]) => {
+            const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+            const card = document.querySelector(selector);
+            const delta = Math.round(card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top);
+            scroller.scrollTop += delta;
+            return delta;
+          }, [active, 200]);
+          await liveSettled(page);
+          if (Math.abs(off) <= 1) break;
+          if (tries >= 5) throw new Error("la scheda attiva non resta ferma nella finestra");
+        }
       }
     },
   })),
