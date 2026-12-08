@@ -1,6 +1,5 @@
-// Il banco di questa feature vive con lei: senza la cargo feature `properties`
-// (§16.3) il modulo non è compilato, e un test che lo nomina non avrebbe un
-// soggetto.
+// Il banco vive con la feature: senza la cargo feature `properties` (§16.3) il
+// modulo non è compilato, e un test che lo nomina non avrebbe un soggetto.
 #![cfg(feature = "properties")]
 //! Il pannello proprietà end-to-end attraverso il kernel vero: frontmatter
 //! lessicale, tipi dichiarati, vista globale e rinomina reversibile.
@@ -103,11 +102,10 @@ fn fields(tree: &UiNode) -> Vec<(String, &'static str)> {
                     }
                 }
             }
-            UiKind::Stack { children, .. } => children.iter().for_each(|c| walk(c, out)),
-            UiKind::List { items } => items.iter().for_each(|c| walk(c, out)),
-            UiKind::Form { children, .. } | UiKind::Section { children, .. } => {
-                children.iter().for_each(|c| walk(c, out))
-            }
+            UiKind::Stack { children: c, .. }
+            | UiKind::List { items: c }
+            | UiKind::Form { children: c, .. }
+            | UiKind::Section { children: c, .. } => c.iter().for_each(|n| walk(n, out)),
             _ => {}
         }
     }
@@ -120,11 +118,10 @@ fn and_empty_state(tree: &UiNode) -> bool {
     fn walk(node: &UiNode) -> bool {
         match &node.kind {
             UiKind::EmptyState { .. } => true,
-            UiKind::Stack { children, .. } => children.iter().any(walk),
-            UiKind::List { items } => items.iter().any(walk),
-            UiKind::Form { children, .. } | UiKind::Section { children, .. } => {
-                children.iter().any(walk)
-            }
+            UiKind::Stack { children: c, .. }
+            | UiKind::List { items: c }
+            | UiKind::Form { children: c, .. }
+            | UiKind::Section { children: c, .. } => c.iter().any(walk),
             _ => false,
         }
     }
@@ -204,11 +201,10 @@ fn empty_title(tree: &UiNode) -> Option<String> {
     walk(tree)
 }
 
-/// Un PDF o un'immagine che nessun formato rivendica: il pannello si disegna e
-/// dice che il file non ha proprietà, in modalità strutturata e sorgente,
-/// invece di fallire a ogni ridisegno (`read_model` risponde `NotFound`,
-/// `read_document` rifiuta i byte non UTF-8). Niente modulo per aggiungere:
-/// non c'è un frontmatter dove scriverle.
+/// Un PDF o un'immagine che nessun formato rivendica: il pannello dice che il
+/// file non ha proprietà, strutturato e sorgente, invece di fallire a ogni
+/// ridisegno (`read_model` dà `NotFound`, `read_document` rifiuta i byte non
+/// UTF-8). Niente modulo per aggiungere: non c'è un frontmatter dove scriverle.
 #[test]
 fn a_file_without_a_format_says_it_has_no_properties() {
     let vault = Vault::new();
