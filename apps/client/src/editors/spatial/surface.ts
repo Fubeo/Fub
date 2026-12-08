@@ -61,6 +61,7 @@ import type { EditorRange, EditorSelections, EditorSurface, SelectedText, Surfac
 import type { EditorChange } from "../core/text-operation";
 import { imageInfo, svgSize } from "../media/image-view";
 import { mountZoomView, type ZoomView } from "../media/zoom-view";
+import { drawPaperTone, holdPaper, onPaperChange } from "../pdf/paper";
 import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type LinkTargets, type OutlineNode } from "./describe";
 import { familyKey } from "./fonts/faces";
 import { DrawingFonts, markupFonts, vaultFontsOf, type FontNotes, type VaultFontPort } from "./fonts/vault";
@@ -568,6 +569,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     const editorLifetime = openLifetime();
     const drawing = openMotore();
     const made = compact ? null : inspectorChrome();
+    if (made !== null) holdPaper(editorLifetime);
     // Il livello corrente è del disegno: gli altri riquadri sullo stesso
     // documento, e l'editor rimontato, ritrovano lo stesso.
     const session = documentSessions.get(context.documentId);
@@ -592,6 +594,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           onWorkspaceChange: notifyWorkspace,
           spazioSalvato: savedLayout,
           onToolbar: saveToolbar,
+          // La carta è quella dei PDF (giorno, notte, orario: `svvPaper` del simulatore).
+          paperSource: { isNight: drawPaperTone, onChange: onPaperChange },
         }),
       grid,
       onGridChange: (next) => {
