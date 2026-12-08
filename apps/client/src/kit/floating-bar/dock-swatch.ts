@@ -4,6 +4,7 @@
 // Porting fedele di `PLAN-ui/src/fub-barre.js:326-356, 3704-3717`.
 import { t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
+import { usePenCaseIcons } from "../pen-case/icons";
 import { floatingBarIconName } from "./icons";
 import type { Lifetime } from "../../ui/lifetime";
 import { computePopoverPlacement, type FreeStageBounds, type RectBox } from "./collision";
@@ -44,6 +45,8 @@ function applyVars(el: HTMLElement, vars: Readonly<Record<string, string>> | und
 export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchController {
   const { dockEl, utilEl, lifetime } = opts;
   const doc = utilEl.ownerDocument;
+  // Le figure dei tre lati (`dock-left`, `dock-bottom`, `dock-right`) sono dell'astuccio.
+  lifetime.add(usePenCaseIcons());
 
   let sepEl: HTMLElement | null = null;
   let dockBtn: HTMLButtonElement | null = null;
