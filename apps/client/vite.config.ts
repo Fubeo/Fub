@@ -588,13 +588,14 @@ export default defineConfig({
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
           // viste, non con l'editor. Chiuso verso il basso come la resa.
           // I menu (`ui/menu.ts` con la sua entrata, le note, le voci tenute,
-          // il segno della pagina e le righe, i riquadri e le etichette del
+          // il segno della pagina, la scelta della figura che `menu.ts`
+          // riesporta, e le righe, i riquadri e le etichette del
           // kit che dispone): li aprono la shell, i pannelli e le viste. Senza
           // regola Rollup li metteva in un chunk condiviso che nominava dal
           // primo modulo, e il nome cambiava quando ci finiva altro (le modalità
           // dell'editor di testo, la voce che si apre): la guardia delle viste
           // e della resa, che lo ammette per nome, non lo riconosceva più.
-          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
+          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark|icon-picker)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
           if (/\/src\/ui\/(node|node-tick|format-kind|drag-types|custom|tab-keys|date-field|disclosure)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
