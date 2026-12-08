@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createAnnotationStore } from "./annotations";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
-import { closeNote, openNote } from "./notes";
+import { PDF_HAND } from "./hand";
+import { closeNote, noteAt, openNote } from "./notes";
 import { mountPdfView } from "./view";
 
 function makeDoc(): PdfDoc {
@@ -70,5 +71,72 @@ describe("editors/pdf/notes", () => {
     closeNote(view.state);
     view.destroy();
     session.dispose();
+  });
+
+  it("in Modifica: un colore scelto col mouse torna a scrivere, resta per il prossimo foglietto, e i tasti restano al foglietto", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const seed = createAnnotationStore({
+      source: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`,
+      fubannId: "Libri/notes.pdf.fubann",
+      pdfId: "Libri/notes.pdf",
+      writable: true,
+    });
+    seed.add(1, { k: "note", c: "giallo", x: 50, y: 60, text: "Appunto" });
+    const session = createAnnotationSession({
+      pdfId: "Libri/notes.pdf",
+      // Un host qualsiasi rende la sessione scrivibile: senza, niente Modifica.
+      host: {
+        retain: () => () => {},
+        readForSurface: async () => {
+          throw new Error("not found");
+        },
+        attachSurface: () => () => {},
+        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        flush: async () => true,
+      },
+      initialSource: seed.text(),
+    });
+    const view = mountPdfView(host, {
+      title: "notes.pdf",
+      documentId: "Libri/notes.pdf",
+      doc: makeDoc(),
+      annotations: session,
+      openExternal: null,
+      retry: () => {},
+    });
+    view.setMode("edit");
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    const dialog = host.querySelector<HTMLElement>(".pdk-note")!;
+    const area = dialog.querySelector("textarea")!;
+    const swatches = [...dialog.querySelectorAll<HTMLButtonElement>(".pdk-nc")];
+    const other = swatches.find((b) => b.dataset.c !== "giallo")!;
+
+    other.focus();
+    other.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(document.activeElement).toBe(area);
+    expect(PDF_HAND.style.note.c).toBe(other.dataset.c);
+
+    // Dalla tastiera (detail 0) si resta sui colori, e Spazio non arriva alla vista.
+    other.focus();
+    other.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(document.activeElement).toBe(other);
+    const space = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    other.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+
+    closeNote(view.state, true);
+    PDF_HAND.style.note.c = "giallo";
+    view.destroy();
+    session.dispose();
+  });
+
+  it("trova il foglietto più in alto sotto il punto, e solo i foglietti", () => {
+    const pen = { id: "p", k: "pen" as const, c: "#1c1f1e", s: 2, pts: [0, 0, 40, 40] };
+    const under = { id: "n1", k: "note" as const, c: "giallo", x: 10, y: 10, text: "" };
+    const over = { id: "n2", k: "note" as const, c: "rosa", x: 14, y: 14, text: "" };
+    expect(noteAt([under, over, pen], 20, 20, 2)?.id).toBe("n2");
+    expect(noteAt([under, pen], 300, 300, 2)).toBeNull();
+    expect(noteAt([pen], 20, 20, 2)).toBeNull();
   });
 });

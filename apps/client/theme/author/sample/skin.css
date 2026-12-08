@@ -27759,11 +27759,51 @@ button.draw-banda-b:hover {
   pointer-events: none;
 }
 
+/* Ciò che si è disegnato (`.pdk-*` di `pdf.css` del simulatore, spostato
+   così com'è): il foglietto della nota con le sue tre carte e le righe, il
+   segno che la gomma sta per togliere e quello che si sta tirando. Il
+   tratteggio e le punte tonde stanno negli attributi SVG (`marks.ts`): il
+   filtro dei temi non ammette `stroke-dasharray` né `stroke-linecap`. */
+.pdk-n {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pdk-n0 {
+  fill: #1d1a10;
+  opacity: 0.1;
+}
+.pdk-n1 {
+  fill: var(--pf);
+  stroke: var(--pf2);
+  stroke-width: 0.6;
+}
+.pdk-n2 {
+  fill: var(--pf2);
+}
+.pdk-n3 {
+  fill: none;
+  stroke: var(--pni);
+  stroke-width: 1.1;
+  opacity: 0.5;
+}
+.pdk-out {
+  opacity: 0.18;
+}
+.pdk-draft {
+  opacity: 0.86;
+}
+.pdv[data-mode="modifica"] .pdk-cv {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
 /* Cursori in Modifica */
 .pdv[data-mode="modifica"] .pdv-scroll {
   cursor: crosshair;
 }
-.pdv[data-mode="modifica"] .pdv-text {
+.pdv[data-mode="modifica"] .pdv-text,
+.pdv[data-mode="modifica"] .pdk-n {
   pointer-events: none;
   user-select: none;
 }
@@ -31871,6 +31911,37 @@ h6.ui-heading {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* **Il menu dei blocchi** («+ Inserisci», `menu-tiles`): il `.m` del
+   prototipo con le figure in un riquadro da 34 (`.ic.tile`), filettato e
+   d'accento sulla voce accesa, e la spiegazione sotto il nome, su una riga che
+   si taglia, anche accanto alla sintassi. Alto al più 440, come `.m`. */
+.context-menu.menu-tiles {
+  max-height: min(440px, 70vh);
+}
+.context-menu.menu-tiles .menu-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+}
+.context-menu.menu-tiles .menu-lit .menu-icon {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent-soft);
+}
+/* La nota del piede va a capo, come `.m-foot`. */
+.context-menu.menu-tiles .menu-foot {
+  white-space: normal;
+}
+.context-menu.menu-tiles .menu-text > .menu-description {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* **Il segno della scelta** chiude la riga, a destra: la spunta d'accento,
