@@ -454,18 +454,27 @@ export function installControls(ctx: EditorContext): void {
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
   let panelsDue = false;
+  /// L'albero aspetta il suo compito, dopo quello dei pannelli.
+  let treeDue = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
+  let treeTimer: ReturnType<typeof setTimeout> | null = null;
   const cancelPanels = (): void => {
     if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
     if (panelsTimer !== null) clearTimeout(panelsTimer);
+    if (treeTimer !== null) clearTimeout(treeTimer);
     panelsFrame = null;
     panelsTimer = null;
+    treeTimer = null;
   };
+  /// Porta subito pannelli e albero alla scelta di adesso, se aspettano.
   const flushPanels = (): void => {
     cancelPanels();
-    if (panelsDue && !life.closed) readFirst(() => {
-      syncSidePanels();
+    const panels = panelsDue;
+    const tree = panels || treeDue;
+    treeDue = false;
+    if (tree && !life.closed) readFirst(() => {
+      if (panels) syncSidePanels();
       syncTree();
     });
   };
@@ -473,10 +482,25 @@ export function installControls(ctx: EditorContext): void {
   const panelsAfterFrame = (): void => {
     panelsDue = true;
     if (panelsFrame !== null || panelsTimer !== null) return;
-    // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è dipinto.
+    // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
+    // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
+    // insieme superavano i 50 ms, e un tasto o un clic arrivato nel mezzo
+    // aspettava tutto (issue #588).
     panelsFrame = requestAnimationFrame(() => {
       panelsFrame = null;
-      panelsTimer = setTimeout(flushPanels, 0);
+      panelsTimer = setTimeout(() => {
+        panelsTimer = null;
+        if (!panelsDue || life.closed) return;
+        treeDue = true;
+        readFirst(syncSidePanels);
+        if (treeTimer !== null) return;
+        treeTimer = setTimeout(() => {
+          treeTimer = null;
+          if (!treeDue || life.closed) return;
+          treeDue = false;
+          readFirst(() => syncTree());
+        }, 0);
+      }, 0);
     });
   };
   life.add(cancelPanels);
