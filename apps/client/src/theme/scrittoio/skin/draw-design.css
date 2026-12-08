@@ -8,12 +8,14 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* Il prototipo (`.svz-qah span`) schiarisce la nota con `opacity: 0.85`: sul
+   fondo chiaro del pannello il grigio scendeva a 3,78:1, sotto il 4,5:1 del
+   banco dell'accessibilità. La nota resta `--muted` pieno (5,09:1). */
 .draw-design-testa-h span {
   font-weight: 400;
   font-size: 11.5px;
   letter-spacing: 0;
   text-transform: none;
-  opacity: 0.85;
 }
 .draw-design-testa-b {
   border-radius: 8px;
