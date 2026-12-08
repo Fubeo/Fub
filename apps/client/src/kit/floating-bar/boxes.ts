@@ -307,7 +307,8 @@ function renderRow(
     v.className = "svb-pi-val";
     v.textContent = item.val;
     btn.append(v);
-    btn.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down").replace("<svg", '<svg class="svb-pi-car"'));
+    btn.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+    btn.lastElementChild?.classList.add("svb-pi-car");
   } else {
     const lbl = doc.createElement("span");
     lbl.className = "svb-row-lbl";
@@ -320,9 +321,29 @@ function renderRow(
   return row;
 }
 
-/** Gli «occhi» della maniglia (`lift.js:140`). */
-const GRIP_EYES =
-  '<svg class="grip-eyes" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="open" d="M4.8 8h.01M11.2 8h.01"/><path class="held" d="M3 7.4q1.7 1.6 3.4 0M9.6 7.4q1.7 1.6 3.4 0"/></svg>';
+/** Gli «occhi» della maniglia (`lift.js:140`), costruiti nodo per nodo: le
+ * due figure (`open`, `held`) le alterna il CSS, quindi non passano dal
+ * costrutto delle icone. */
+function gripEyes(doc: Document): SVGSVGElement {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(NS, "svg");
+  svg.setAttribute("class", "grip-eyes");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const [cls, d] of [
+    ["open", "M4.8 8h.01M11.2 8h.01"],
+    ["held", "M3 7.4q1.7 1.6 3.4 0M9.6 7.4q1.7 1.6 3.4 0"],
+  ] as const) {
+    const path = doc.createElementNS(NS, "path");
+    path.setAttribute("class", cls);
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
 
 function wireRovingKeys(container: HTMLElement, lifetime: Lifetime): void {
   const buttons = () =>
@@ -398,7 +419,7 @@ export function renderBoxElement(
   grip.className = "fbx-grip";
   grip.setAttribute("aria-label", t("barra.riquadro.sposta", { titolo: title }));
   grip.setAttribute("aria-haspopup", "menu");
-  grip.innerHTML = GRIP_EYES;
+  grip.append(gripEyes(doc));
   const tt = doc.createElement("b");
   tt.className = "fbx-t";
   const tl = doc.createElement("span");

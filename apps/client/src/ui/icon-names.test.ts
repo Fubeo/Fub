@@ -36,6 +36,7 @@ import { createColorPicker, type ColorPickerText } from "../kit/color/picker";
 import { ensureCalendarIcons } from "./calendar";
 import { ensureDeskIcons } from "./desk-board";
 import { ensureMarginIcons } from "./margin/render";
+import { ensureFloatingBarIcons } from "../kit/floating-bar/icons";
 import { registerHistoryIcons } from "./history-icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
@@ -68,6 +69,7 @@ const REGISTRARS = [
   "../export/toolbar.ts",
   "./diagram-menu.ts",
   "./history-icons.ts",
+  "../kit/floating-bar/icons.ts",
 ];
 
 const sources = import.meta.glob("../**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<
@@ -120,6 +122,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureCalendarIcons();
     ensureDeskIcons();
     ensureMarginIcons();
+    ensureFloatingBarIcons();
     createColorPicker({
       value: "#000000",
       text: TEXT,
