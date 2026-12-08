@@ -21,6 +21,7 @@ import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { showContextMenu } from "../../../../../ui/menu";
 import { ZOOM_STEP } from "../constants";
+import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import type { Feature, ToolId } from "../../registry";
 import { t } from "../../../strings";
@@ -165,11 +166,15 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
       // Con il motore spento (o lo strumento non ancora pronto) vale lo strumento di Fub che fa
       // la stessa cosa, se c'è: la voce resta usabile invece di spegnersi.
       const ripiego = s !== null && s.famiglia !== "pronta" && FUB_DA_BARRA[raw] !== undefined && offerto(FUB_DA_BARRA[raw]!);
-      if (s !== null && s.famiglia !== "assente" && !ripiego) {
+      // Come la colonna (`casellaMotore`): la famiglia non ancora portata, in arrivo o in
+      // errore non spegne la voce, perché è sceglierla che la porta (o la riprova); il nome dice
+      // lo stato. Spenta, la voce non si potrebbe mai accendere.
+      if (s !== null && !ripiego) {
+        const casella = casellaMotore(motore, s);
         return {
           on: ctx.motoreTool === motore,
-          disabled: s.famiglia !== "pronta",
-          label: s.nome,
+          disabled: false,
+          label: casella.label,
           icon: s.icona,
           run: () => ctx.sceltaMotore(motore),
         };
