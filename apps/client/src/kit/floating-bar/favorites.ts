@@ -65,7 +65,10 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
     opts.onOpenCustomize(addBtnEl);
   });
 
-  dockEl.prepend(railEl, addBtnEl);
+  // La maniglia del simulatore (`.pdk-grip`, se il dock ne ha una) resta in testa.
+  const grip = dockEl.querySelector<HTMLElement>(":scope > .pdk-grip");
+  if (grip) grip.after(railEl, addBtnEl);
+  else dockEl.prepend(railEl, addBtnEl);
 
   const moveItem = (id: string, delta: -1 | 1): void => {
     const idx = store.items.indexOf(id);

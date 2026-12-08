@@ -112,6 +112,14 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
   const dock = doc.createElement("div");
   dock.className = "pdk svk";
   dock.setAttribute("role", "toolbar");
+  // La maniglia del simulatore (`svkMake`, svg-tools.js): apre la scelta del lato del dock.
+  const grip = doc.createElement("button");
+  grip.type = "button";
+  grip.className = "pdk-grip";
+  grip.setAttribute("aria-label", tBarra("pen_case.move"));
+  grip.setAttribute("aria-haspopup", "dialog");
+  grip.dataset.tip = tBarra("pen_case.move");
+  dock.append(grip);
   ctx.stage.append(dock);
   life.add(() => dock.remove());
 

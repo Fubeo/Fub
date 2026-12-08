@@ -44,6 +44,21 @@ describe("la barra fluttuante del disegno", () => {
     expect(banco.host.querySelector(".pdk")).toBeNull();
   });
 
+  it("la maniglia del dock sta in testa e apre la scelta del lato, come nel simulatore", () => {
+    mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
+    const dock = banco.host.querySelector<HTMLElement>(".pdk")!;
+    const grip = dock.firstElementChild as HTMLElement;
+    expect(grip.className).toBe("pdk-grip");
+    expect(grip.getAttribute("aria-label")).toBe("Sposta l'astuccio");
+    grip.click();
+    const pop = banco.host.querySelector<HTMLElement>(".pdk-pop")!;
+    expect([...pop.querySelectorAll("[data-side-choice]")].map((b) => (b as HTMLElement).dataset.sideChoice)).toEqual([
+      "sinistra",
+      "destra",
+      "basso",
+    ]);
+  });
+
   it("senza la richiesta resta la colonna", () => {
     mount(SOURCE, { onExport: () => {} });
     expect(shown(".draw-rail")).toBe(true);

@@ -302,7 +302,8 @@ FubDraw è il primo consumatore e non il proprietario.
   sinistra la barra fluttuante del simulatore (`fbAttachSvg`):
   `tools/editor/chrome/barra-fluttuante.ts` collega l'adattatore
   `editors/spatial/floating-bar-svg.ts` al kit `kit/floating-bar/`. Schede in
-  testata, ripiano con i riquadri, barra dei preferiti a lato (`.pdk`); «Esporta»
+  testata, ripiano con i riquadri, barra dei preferiti a lato (`.pdk`, con la maniglia
+  `.pdk-grip` che apre la scelta del lato: sinistra, destra o in basso); «Esporta»
   esce dalla testata (sta nel menu ≡) e la testata resta un solo punto di Tab
   dalla prima scheda. F6 va dalla tela alla testata e ai preferiti. Il foglio
   di un PDF, la scheda di una nota e il disegno dentro un documento tengono la

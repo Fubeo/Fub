@@ -345,6 +345,14 @@ export function mountFloatingBar(
     },
     lifetime: life,
   });
+  // La maniglia del dock apre la scelta del lato, come `pdkPop(v, grip, 'side')` del simulatore.
+  if (adapter.dock) {
+    const dockEl = adapter.dock;
+    life.listen(dockEl, "click", (e) => {
+      const grip = e.target instanceof Element ? e.target.closest<HTMLElement>(".pdk-grip") : null;
+      if (grip && dockEl.contains(grip)) dockSwatch.openSidePopover(grip);
+    });
+  }
 
   const library = createFloatingBarLibrary({
     hostEl: adapter.el,
