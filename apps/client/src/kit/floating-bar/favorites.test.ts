@@ -133,6 +133,17 @@ describe("kit/floating-bar/favorites + dock-swatch (T7)", () => {
     expect(b("off").dataset.tip).toBe("Strumento off: niente da annullare");
     b("off").click();
     expect(onRunItem).not.toHaveBeenCalled();
+    // Spenta, Invio e Spazio non diventano un clic del browser (il banco di accessibilità lo conta).
+    for (const key of ["Enter", " "]) {
+      for (const type of ["keydown", "keyup"]) {
+        const ev = new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
+        b("off").dispatchEvent(ev);
+        expect(ev.defaultPrevented).toBe(true);
+      }
+    }
+    const tasto = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    b("on").dispatchEvent(tasto);
+    expect(tasto.defaultPrevented).toBe(false);
     expect(b("val").classList.contains("fav-val")).toBe(true);
     expect(b("val").textContent).toBe("3 pt");
     expect(dock.querySelector(".fav-ic, .fav-lb, .fav-v")).toBeNull();

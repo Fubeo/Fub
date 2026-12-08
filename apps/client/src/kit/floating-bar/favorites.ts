@@ -10,7 +10,7 @@ import {
   removeFavoriteItem,
   type FloatingBarStoreHub,
 } from "./store";
-import { iconInner, itemTip } from "./boxes";
+import { fermaTastiSpento, iconInner, itemTip } from "./boxes";
 import type {
   DockSide,
   FloatingBarAdapter,
@@ -223,6 +223,7 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
         if (item.disabled) return;
         opts.onRunItem(item, btn);
       });
+      if (item.disabled) fermaTastiSpento(btn, (type, fn) => btn.addEventListener(type, fn));
       railEl.append(btn);
     }
   };
