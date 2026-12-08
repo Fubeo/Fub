@@ -6,7 +6,7 @@ import type { MenuItem } from "../../../../ui/menu";
 import { keyOf } from "../../describe";
 import { plural, t, type DrawKey } from "../../strings";
 import { gesture as asGesture } from "../edit";
-import { nodeOf } from "../arrange";
+import { isGroup, nodeOf } from "../arrange";
 import { repenOps, type Repen } from "../repen";
 import { screenBox, toScreen } from "../../view";
 import type { Unit } from "../hit";
@@ -269,13 +269,40 @@ export function installSelectionCommands(ctx: EditorContext): void {
   };
   ctx.selectionItems = selectionItems;
 
+  /// Le voci per disporre ciò che è scelto, come nel simulatore: duplicare ed
+  /// eliminare, l'ordine e l'allineamento in un sottomenu, raggruppare, o
+  /// separare il gruppo scelto da solo. Ci sono col disegno che si scrive e
+  /// la parte «Disponi» del livello.
+  const arrangeParts = (): MenuItem[] => {
+    if (!has("arrange") || !editable()) return [];
+    const units = selectedUnits();
+    const lone = units.length === 1 ? units[0]! : null;
+    const regroup: MenuItem = lone !== null && isGroup(lone)
+      ? { label: t("draw.ungroup"), hint: displayBinding("Mod-Shift-g"), run: () => ctx.ungroupSelection() }
+      : {
+          label: t("draw.group"),
+          hint: displayBinding("Mod-g"),
+          disabled: units.length < 2,
+          ...(units.length < 2 ? { description: t("draw.group.few") } : {}),
+          run: () => ctx.groupSelection(),
+        };
+    return [
+      { label: t("draw.duplicate"), hint: displayBinding("Mod-d"), run: () => ctx.duplicateSelection() },
+      { label: t("draw.delete.short"), hint: displayBinding("Delete"), danger: true, run: () => ctx.deleteSelection() },
+      { label: t("draw.order"), separator: true, submenu: true, items: ctx.orderItems() },
+      { label: t("draw.align"), submenu: true, items: ctx.alignItems() },
+      regroup,
+    ];
+  };
+
   /// Il menu del clic destro sul foglio. Senza niente di scelto le sole voci
   /// che adesso fanno qualcosa: incollare, scegliere tutto, vedere tutto il
   /// disegno.
   /// Con una selezione Taglia, Copia e Incolla stanno nella riga in cima, poi
-  /// le sue voci:
-  /// lo stile, i simili in un sottomenu, bloccare, nascondere, isolare. Il
-  /// resto si trova scrivendo.
+  /// le sue voci, nell'ordine del simulatore: duplicare, eliminare, l'ordine,
+  /// l'allineamento, raggruppare; lo stile e i simili in un sottomenu;
+  /// mostrare la selezione; bloccare, nascondere, isolare. Il resto si trova
+  /// scrivendo.
   const pointMenu = (): PointMenu => {
     const parts = selectionParts();
     const searchable = [parts.invert, ...parts.rename, ...parts.unflags].map((item) => ({ ...item, separator: false }));
@@ -287,9 +314,17 @@ export function installSelectionCommands(ctx: EditorContext): void {
         searchable,
       };
     }
+    const arranging = arrangeParts();
     const items: MenuItem[] = [
-      ...parts.styles.map((item, at) => (at === 0 ? { ...item, separator: false } : item)),
-      { label: t("draw.select.same"), separator: parts.styles.length > 0, submenu: true, items: parts.similar.map((item) => ({ ...item, separator: false })) },
+      ...arranging,
+      ...parts.styles.map((item, at) => (at === 0 ? { ...item, separator: arranging.length > 0 } : item)),
+      {
+        label: t("draw.select.same"),
+        separator: parts.styles.length === 0 && arranging.length > 0,
+        submenu: true,
+        items: parts.similar.map((item) => ({ ...item, separator: false })),
+      },
+      { label: t("draw.fit.selection"), separator: true, hint: displayBinding("Shift-2"), run: () => ctx.fitSelection() },
       ...parts.flags,
       ...parts.isolate,
     ];

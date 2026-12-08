@@ -138,9 +138,14 @@ destro su un oggetto che non è scelto prima lo sceglie.
   radiale](drawing-view.md#il-menu-radiale)). A chi legge soltanto restano
   Seleziona tutto e Mostra tutto il disegno.
 - Con una selezione, Taglia, Copia e Incolla stanno nella riga dei pulsanti
-  in cima; sotto, lo stile, **Seleziona
-  simili** in un sottomenu, Blocca, Nascondi, Isola il gruppo, Esci dal
-  gruppo dentro un gruppo isolato, e Menu radiale: sempre meno di nove voci.
+  in cima; sotto, nell'ordine del simulatore, **Duplica** (`Ctrl+D`),
+  **Elimina** (`Canc`, in rosso), **Ordine** e **Allinea e distribuisci** in
+  un sottomenu con le voci della barra, **Raggruppa** (`Ctrl+G`, spenta con
+  un oggetto solo, e dice perché) o **Separa** (`Ctrl+Maiusc+G`) col gruppo
+  scelto da solo; poi lo stile, **Seleziona simili** in un sottomenu,
+  **Mostra la selezione** (`Maiusc+2`), Blocca, Nascondi, Isola il gruppo,
+  Esci dal gruppo dentro un gruppo isolato, e Menu radiale. Le voci per
+  disporre ci sono col livello che ha «Disponi» e col disegno che si scrive.
 
 Il resto, Incolla nello stesso punto con una selezione, Inverti la
 selezione, Rinomina, Sblocca tutto e Mostra tutto, si trova scrivendo, come dice il piede «Scrivi per trovare altro».

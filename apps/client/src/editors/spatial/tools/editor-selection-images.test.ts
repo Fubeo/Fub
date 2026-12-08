@@ -361,22 +361,52 @@ describe("la selezione avanzata, nel Completo", () => {
     closeContextMenu();
   });
 
-  it("con una selezione il tasto destro dà gli appunti in cima e le sue voci, sempre sotto nove", () => {
+  it("con una selezione il tasto destro dà gli appunti in cima e le azioni del simulatore: disporre, lo stile, mostrare, bloccare", async () => {
     mount(SET);
     banco.editor.setTool("select");
     rightClick(60, 20);
     expect(banco.editor.selection).toEqual([B]);
     const row = document.querySelector<HTMLElement>("#context-menu .menu-clipboard")!;
     expect([...row.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual(["Taglia", "Copia", "Incolla"]);
-    const labels = menu().map(labelOf);
-    expect(labels).toEqual(["Copia lo stile", "Incolla lo stile", "Seleziona simili", "Blocca", "Nascondi", "Isola il gruppo", "Menu radiale"]);
-    expect(labels.length).toBeLessThan(9);
+    expect(menu().map(labelOf)).toEqual([
+      "Duplica",
+      "Elimina",
+      "Ordine",
+      "Allinea e distribuisci",
+      "Raggruppa",
+      "Copia lo stile",
+      "Incolla lo stile",
+      "Seleziona simili",
+      "Mostra la selezione",
+      "Blocca",
+      "Nascondi",
+      "Isola il gruppo",
+      "Menu radiale",
+    ]);
+    // Un oggetto solo non fa un gruppo, e la voce dice perché; Elimina si
+    // distingue.
+    expect(item("Raggruppa").getAttribute("aria-disabled")).toBe("true");
+    expect(item("Raggruppa").querySelector(".menu-description")!.textContent).toBe("Per un gruppo servono almeno due oggetti.");
+    expect(item("Elimina").classList.contains("danger")).toBe(true);
+    expect(item("Duplica").getAttribute("aria-keyshortcuts")).toBe("Ctrl+D");
+    // L'ordine sta in un sottomenu, con le voci della barra.
+    item("Ordine").click();
+    await vi.waitFor(() => expect(document.querySelector(".context-submenu")).not.toBeNull());
+    expect(menu().map(labelOf)).toEqual(["Porta in primo piano", "Porta avanti", "Porta indietro", "Porta in secondo piano"]);
     closeContextMenu();
+    // Il gruppo scelto da solo si separa, e Duplica duplica.
+    rightClick(20, 70);
+    expect(banco.editor.selection).toEqual([G]);
+    expect(menu().map(labelOf)).toContain("Separa");
+    expect(menu().map(labelOf)).not.toContain("Raggruppa");
+    item("Duplica").click();
+    expect(banco.editor.selection).toHaveLength(1);
+    expect(banco.editor.selection).not.toEqual([G]);
+    banco.editor.undo();
     // Dentro un gruppo, con l'uscita.
     doubleTap(20, 70);
     rightClick(20, 70);
     expect(menu().map(labelOf)).toContain("Esci dal gruppo");
-    expect(menu().length).toBeLessThan(9);
     closeContextMenu();
   });
 
