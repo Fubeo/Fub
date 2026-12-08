@@ -46,17 +46,34 @@ describe("la barra fluttuante del disegno", () => {
 
   it("la maniglia del dock sta in testa e apre la scelta del lato, come nel simulatore", () => {
     mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
-    const dock = banco.host.querySelector<HTMLElement>(".pdk")!;
-    const grip = dock.firstElementChild as HTMLElement;
+    const grip = banco.host.querySelector<HTMLElement>(".pdk")!.firstElementChild as HTMLElement;
     expect(grip.className).toBe("pdk-grip");
     expect(grip.getAttribute("aria-label")).toBe("Sposta l'astuccio");
     grip.click();
     const pop = banco.host.querySelector<HTMLElement>(".pdk-pop")!;
     expect([...pop.querySelectorAll("[data-side-choice]")].map((b) => (b as HTMLElement).dataset.sideChoice)).toEqual([
       "sinistra",
-      "destra",
       "basso",
+      "destra",
     ]);
+    // Come `fbGripExtraHtml`: l'aspetto dei preferiti e le azioni.
+    expect(pop.querySelector(".pdk-pop-lbl")?.textContent).toBe("Aspetto");
+    expect([...pop.querySelectorAll(".svb-grip-act")].map((b) => b.textContent)).toEqual([
+      "Personalizza barra e preferiti…",
+      "Nascondi barra",
+    ]);
+    const dock = banco.host.querySelector<HTMLElement>(".pdk")!;
+    pop.querySelector<HTMLButtonElement>('[data-fav-labels="true"]')!.click();
+    expect(dock.dataset.favLabels).toBe("on");
+    pop.querySelectorAll<HTMLButtonElement>(".svb-grip-act")[1]!.click();
+    expect(dock.hidden).toBe(true);
+    expect(banco.host.querySelector(".pdk-pop")).toBeNull();
+    // Lo stato della barra è condiviso: si rimette com'era per le prove dopo.
+    banco.host.querySelector<HTMLButtonElement>('[data-fb="favbar"]')!.click();
+    expect(dock.hidden).toBe(false);
+    dock.querySelector<HTMLButtonElement>(".pdk-grip")!.click();
+    banco.host.querySelector<HTMLButtonElement>('.pdk-pop [data-fav-labels="false"]')!.click();
+    expect(dock.dataset.favLabels).toBe("off");
   });
 
   it("senza la richiesta resta la colonna", () => {

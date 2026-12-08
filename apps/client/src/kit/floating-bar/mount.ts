@@ -343,6 +343,12 @@ export function mountFloatingBar(
       void hub.setDockSide(side);
       relayout(true);
     },
+    favExtras: {
+      getLabels: () => st.favLabels,
+      setLabels: (on) => setFavLabels(on),
+      customize: (anchor) => cust.openModal(anchor, "fav"),
+      hide: () => setFavOn(false),
+    },
     lifetime: life,
   });
   // La maniglia del dock apre la scelta del lato, come `pdkPop(v, grip, 'side')` del simulatore.
