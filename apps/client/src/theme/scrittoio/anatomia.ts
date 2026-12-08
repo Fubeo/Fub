@@ -25,6 +25,7 @@ import { DRAW } from "./anatomia/draw";
 import { DRAW_ASTUCCIO } from "./anatomia/draw-astuccio";
 import { DRAW_BANDA } from "./anatomia/draw-banda";
 import { DRAW_BARRETTA } from "./anatomia/draw-barretta";
+import { DRAW_DESIGN } from "./anatomia/draw-design";
 import { DRAW_COLORE } from "./anatomia/draw-colore";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAW_FOGLI } from "./anatomia/draw-fogli";
@@ -132,6 +133,7 @@ const DECLARED: readonly PartAnatomy[] = [
   DRAW_MENU,
   DRAW_GRIGLIA,
   DRAW_BARRETTA,
+  DRAW_DESIGN,
   DRAW_INVITI,
   DRAW_COLORE,
   DRAW_RADIALE,

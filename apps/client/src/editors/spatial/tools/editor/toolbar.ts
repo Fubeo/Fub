@@ -28,6 +28,7 @@ import { BAR_FEATURES, IMAGE_BINDING, ZOOM_STEP } from "./constants";
 import { azioniVoci } from "./chrome/commands";
 import { installPenOptions } from "./chrome/pen-options";
 import { installRail } from "./chrome/rail";
+import { createDesignTesta, type DesignTestaHandle } from "./chrome/design-testa";
 import type { EditorContext } from "./context";
 import type { PanelReading } from "./types";
 
@@ -100,6 +101,8 @@ export interface ToolbarContext {
   auditTimer: number | undefined;
   accessPanel: AccessPanel;
   panel: Properties;
+  /// In cima al Design: le azioni rapide sulla scelta, o il foglio e i suoi colori.
+  designTesta: DesignTestaHandle;
   /// Ciò che il pannello mostra: si ridisegna quando cambia il disegno, la
   /// selezione, la vista o il livello.
   panelShown: {
@@ -550,10 +553,12 @@ export function installToolbar(ctx: EditorContext): void {
   });
   ctx.panel = panel;
   panel.element.hidden = true;
+  ctx.designTesta = createDesignTesta(ctx, life);
   ctx.panelShown = null;
   ctx.ratioLock = null;
   relabels.push(() => {
     panel.relabel();
+    ctx.designTesta.relabel();
     ctx.panelShown = null;
     ctx.syncProperties();
   });

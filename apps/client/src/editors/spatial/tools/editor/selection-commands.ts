@@ -45,6 +45,11 @@ export interface SelectionCommandsContext {
   unflagAll: (flag: Flag) => void;
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
+  /// Sceglie gli oggetti simili a quelli scelti, per uno o più criteri
+  /// insieme (`SAME`: «Scegli quelli uguali» del Design).
+  selectSimilar: (by: Likeness | readonly Likeness[]) => void;
+  /// Sceglie tutto il resto.
+  invertSelection: () => void;
   pointMenu: () => PointMenu;
   /// Ripenna i tratti a penna scelti con `change`, in un passo di Annulla
   /// (P10). Falso, e non dice niente, se fra gli scelti non ce n'è uno.
@@ -89,9 +94,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
     select(inverseOf(currentIndex(), selectedUnits()).map((unit) => unit.key));
     announceSelection();
   };
+  ctx.invertSelection = invertSelection;
 
   /// Sceglie gli oggetti simili a quelli scelti per `by`, a ogni profondità.
-  const selectSimilar = (by: Likeness): void => {
+  const selectSimilar = (by: Likeness | readonly Likeness[]): void => {
     const model = ctx.engine.model;
     const similar = model === null ? null : similarTo(model, currentIndex(), selectedUnits(), by);
     if (similar === null) {
@@ -102,6 +108,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     select(similar.map((unit) => unit.key));
     announceSelection();
   };
+  ctx.selectSimilar = selectSimilar;
 
   /// Blocca o nasconde gli oggetti scelti, in un passo: non si scelgono più,
   /// o non si vedono più, e la selezione si svuota.
