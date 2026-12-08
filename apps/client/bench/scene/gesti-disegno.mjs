@@ -73,7 +73,12 @@ async function apriVistaDisegno(page, viewId) {
     if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   }
   await box.waitFor({ state: "visible" });
-  await box.scrollIntoViewIfNeeded();
+  // Si porta in vista la testata del riquadro, non tutto il riquadro: il Design
+  // è più alto del margine, e «tutto in vista» non si può avere. Lo scorrimento
+  // dipendeva allora da quanto il pannello era cresciuto al momento del gesto
+  // (i Livelli sopra c'erano o no nella foto); la testata già in vista non
+  // scorre niente.
+  await box.locator(":scope > .box-h").evaluate((head) => head.scrollIntoView({ block: "nearest" }));
 }
 
 export async function sceltaDaiLivelli(page) {
