@@ -15707,6 +15707,8 @@
       "hooks": [
         "draw-body",
         "draw-editor",
+        "draw-header",
+        "draw-opzioni",
         "fav-add",
         "fb7-ebtn",
         "fb7-edit-acts",
@@ -15732,7 +15734,6 @@
         "fbx-tl",
         "fbx-ts",
         "free",
-        "gbar",
         "spring-hold",
         "svb-add-tab",
         "svb-head",

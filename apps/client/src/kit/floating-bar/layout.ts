@@ -2,6 +2,7 @@
 // con popup `.svb-more-pop` e FLIP orizzontale (`PLAN.md` T8).
 // Porting fedele di `PLAN-ui/src/fub-barre.js` righe 1392-1558 e 1856-2220.
 import { t } from "../../i18n/strings";
+import { floatingBarIcon } from "./icons";
 import { motionLevel } from "../../moto";
 import type { Lifetime } from "../../ui/lifetime";
 import type { ResolvedBoxData } from "./boxes";
@@ -66,28 +67,43 @@ function paintMorePill(
     return;
   }
 
+  // Markup del simulatore (`fub-barre.js:277-279`, `2077-2082`): la pila con le icone dei
+  // riquadri raccolti e il conto sotto.
   const doc = moreBtnEl.ownerDocument;
   moreBtnEl.dataset.stack = "on";
   moreBtnEl.hidden = false;
-  moreBtnEl.setAttribute("aria-label", `${t("barra.altro.etichetta")} (+${totalCount})`);
+  const names = overflowBoxes.map((e) => e.data.mod.shortTitle ?? e.data.mod.title).join(", ");
+  const label = names ? `${t("barra.altro.etichetta")}: ${names}` : `${t("barra.altro.etichetta")} (+${totalCount})`;
+  moreBtnEl.setAttribute("aria-label", label);
+  moreBtnEl.dataset.tip = label;
 
-  const icons = doc.createElement("span");
-  icons.className = "svb-more-ics";
-  icons.setAttribute("aria-hidden", "true");
+  const topEl = doc.createElement("span");
+  topEl.className = "svb-more-top";
+  const stack = doc.createElement("span");
+  stack.className = "svb-more-stack";
   for (const entry of overflowBoxes.slice(0, 3)) {
-    const firstItem = entry.data.items[0];
-    if (!firstItem) continue;
-    const chip = doc.createElement("span");
-    chip.className = "svb-more-ic";
-    chip.innerHTML = firstItem.icon;
-    icons.append(chip);
+    const chip = doc.createElement("i");
+    chip.className = "svb-ms-ic";
+    chip.innerHTML = entry.data.mod.icon ? floatingBarIcon(entry.data.mod.icon) : entry.data.items[0]?.icon ?? floatingBarIcon("grid");
+    stack.append(chip);
   }
+  const ic = doc.createElement("span");
+  ic.className = "svb-more-ic";
+  ic.innerHTML = floatingBarIcon("more");
+  ic.hidden = overflowBoxes.length > 0;
+  topEl.append(stack, ic);
 
-  const badge = doc.createElement("span");
-  badge.className = "svb-more-n";
-  badge.textContent = `+${totalCount}`;
+  const sub = doc.createElement("span");
+  sub.className = "svb-more-sub";
+  const cnt = doc.createElement("span");
+  cnt.className = "svb-more-cnt";
+  cnt.textContent = `+${overflowBoxes.length > 0 ? overflowBoxes.length : totalCount}`;
+  const chv = doc.createElement("span");
+  chv.className = "svb-more-chv";
+  chv.innerHTML = floatingBarIcon("caret-down");
+  sub.append(cnt, chv);
 
-  moreBtnEl.replaceChildren(icons, badge);
+  moreBtnEl.replaceChildren(topEl, sub);
 }
 
 /**
@@ -112,7 +128,17 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
   const overflowBoxes: { el: HTMLElement; data: ResolvedBoxData }[] = [];
   let overflowItemsCount = 0;
 
-  const fits = (): boolean => ribEl.scrollWidth <= maxW + 1;
+  // Come il simulatore (`fub-barre.js:1885-1890`): la fascia dei riquadri ha `overflow: hidden`,
+  // quindi lo `scrollWidth` della barra non vede ciò che sborda: si sommano le larghezze.
+  const sc = ribEl.querySelector<HTMLElement>(".svb-rib-scroll");
+  const scCs = sc ? getComputedStyle(sc) : null;
+  const scPad = scCs ? (parseFloat(scCs.paddingLeft) || 0) + (parseFloat(scCs.paddingRight) || 0) : 0;
+  const fits = (): boolean => {
+    if (!sc || !sc.clientWidth) return ribEl.scrollWidth <= maxW + 1;
+    let sum = 0;
+    for (const b of boxElements) if (!b.hidden) sum += b.offsetWidth;
+    return sum <= sc.clientWidth - scPad + 1;
+  };
 
   const applyStages = (): void => {
     // Stadio 0 / Stadio 5 (recupero simmetrico): azzera tutte le degradazioni
@@ -208,7 +234,7 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
 
     // Stadio 6 (emergenza < 340 px): cap interno ai bottoni del primo riquadro
     if (first && !fits()) {
-      const buttons = [...first.querySelectorAll<HTMLElement>(".fbx-b button")].reverse();
+      const buttons = [...first.querySelectorAll<HTMLElement>(".fbx-body > .svb-tile, .fbx-body > .svb-row")].reverse();
       for (const btn of buttons) {
         if (fits()) break;
         if (buttons.length - overflowItemsCount <= 1) break;

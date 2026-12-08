@@ -176,6 +176,7 @@ import { installLayersGrid } from "./editor/layers-grid";
 import { installKeys } from "./editor/keys";
 import { installClipboardCommands } from "./editor/clipboard-commands";
 import { installVaultImages } from "./editor/vault-images";
+import { installBarraFluttuante } from "./editor/chrome/barra-fluttuante";
 import { installLife } from "./editor/life";
 import { installGestiMotore, type MotoreDelDisegno } from "../motore/gesti";
 import { installFilaMotore } from "./editor/chrome/fila-motore";
@@ -379,6 +380,12 @@ export interface DrawEditorOptions {
   /// scrivere, il suo pulsante) senza che la scelta si ricordi. Default
   /// `false`.
   readonly compact?: boolean;
+  /// Gli strumenti in una barra fluttuante come nel simulatore (`"fluttuante"`: schede in
+  /// testata, ripiano, preferiti a lato; `chrome/barra-fluttuante.ts`) o nella colonna
+  /// (`"colonna"`). Default `"colonna"`: la barra la chiede il disegno da scrivania
+  /// (`surface.ts`); il foglio di un PDF, la scheda e il disegno dentro un documento
+  /// tengono la colonna, che sta nel loro riquadro.
+  readonly barra?: "fluttuante" | "colonna";
   /// Riempimento iniziale della sessione per le forme nuove (Piano 8 T23; default `"tinta"`).
   readonly shapeFill?: Riempimento;
   /// Fonte del tono carta giorno/notte (presa dal PDF quando disponibile; Piano 8 T19).
@@ -557,6 +564,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   installKeys(ctx);
   installClipboardCommands(ctx);
   installVaultImages(ctx);
+  installBarraFluttuante(ctx);
   installLife(ctx);
   const {
     has, following, style, history, root, surface, labelSurface, suggestions, panel, cursorMark, boardsNow, editable, newIds, showGrid,

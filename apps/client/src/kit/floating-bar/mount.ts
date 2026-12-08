@@ -16,6 +16,8 @@ import {
   type RectBox,
 } from "./collision";
 import { createCustomizeController } from "./customize";
+import { showContextMenu, type MenuItem } from "../../ui/menu";
+import { ensureFloatingBarIcons, floatingBarIcon } from "./icons";
 import { createDockStyleSwatch } from "./dock-swatch";
 import { createFavoritesDock } from "./favorites";
 import { createMorePopoverController, layoutRibbon } from "./layout";
@@ -110,10 +112,17 @@ export function mountFloatingBar(
   bar.dataset.v61 = "on";
   bar.dataset.fb = "on";
 
-  // ── 1. Segnaposti nella barra superiore (`fub-barre.js:188-356`)
+  // ── 1. Barra superiore (`fub-barre.js:188-248`): schede ferme + pastiglia
+  // elastica + «+» (dentro le schede) + utilità + preferiti + Libreria.
+  ensureFloatingBarIcons();
+  adapter.el.dataset.fbCustomizing = "false";
+  adapter.el.dataset.fbLib = "closed";
+  adapter.el.dataset.fbLibNarrow = "false";
+
   const catsEl = doc.createElement("div");
   catsEl.className = "svb-cats";
   catsEl.setAttribute("role", "tablist");
+  catsEl.setAttribute("aria-label", t("barra.schede"));
 
   const thumbEl = doc.createElement("i");
   thumbEl.className = "svb-thumb";
@@ -123,45 +132,95 @@ export function mountFloatingBar(
   const addTabBtn = doc.createElement("button");
   addTabBtn.type = "button";
   addTabBtn.className = "svb-add-tab";
-  addTabBtn.textContent = "+";
+  addTabBtn.dataset.fbAddTab = "1";
+  addTabBtn.setAttribute("aria-haspopup", "menu");
   addTabBtn.setAttribute("aria-label", t("barra.personalizza.nuova_scheda"));
+  addTabBtn.dataset.tip = t("barra.personalizza.nuova_scheda");
+  addTabBtn.innerHTML = floatingBarIcon("plus");
+  catsEl.append(addTabBtn);
 
-  const utilEl = doc.createElement("div");
+  const utilEl = doc.createElement("span");
   utilEl.className = "svb-util";
+
+  const sepA = doc.createElement("i");
+  sepA.className = "gsep svb-sep svb-sep-a";
+  const sepB = doc.createElement("i");
+  sepB.className = "gsep svb-sep svb-sep-b";
+
+  // Il bottone con la puntina mostra e nasconde la barra dei preferiti (nel
+  // simulatore `data-fb="favbar"`); la barra si fissa con Ctrl+F1.
+  const favBtn = doc.createElement("button");
+  favBtn.type = "button";
+  favBtn.className = "gb svb-favbtn";
+  favBtn.dataset.fb = "favbar";
+  favBtn.setAttribute("aria-label", t("barra.menu.mostra_preferiti"));
+  favBtn.innerHTML = floatingBarIcon("pin");
 
   const libBtn = doc.createElement("button");
   libBtn.type = "button";
-  libBtn.className = "gb svb-lib-btn";
+  libBtn.className = "svb-lib-btn";
+  libBtn.dataset.fbLib = "1";
+  libBtn.setAttribute("aria-pressed", "false");
   libBtn.setAttribute("aria-expanded", "false");
-  libBtn.textContent = t("barra.libreria.titolo");
+  const libLabel = doc.createElement("span");
+  libLabel.textContent = t("barra.libreria.titolo");
+  libBtn.innerHTML = floatingBarIcon("library");
+  libBtn.append(libLabel);
+  libBtn.setAttribute("aria-label", t("barra.libreria.titolo"));
+  libBtn.dataset.tip = t("barra.libreria.titolo");
 
-  const pinBtn = doc.createElement("button");
-  pinBtn.type = "button";
-  pinBtn.className = "gb svb-pin-btn";
-  pinBtn.setAttribute("aria-pressed", String(st.pinned));
-  pinBtn.setAttribute("aria-label", t("barra.menu.barra_fissa"));
-  pinBtn.dataset.tip = t("barra.menu.barra_fissa");
-  pinBtn.textContent = "📌";
-
-  bar.append(catsEl, addTabBtn, utilEl, pinBtn, libBtn);
+  bar.append(catsEl, utilEl, sepA, sepB, favBtn, libBtn);
 
   // ── 2. Ripiano `.svb-rib.svb-v64` (dopo `adapter.ribAfter`)
   const ribEl = doc.createElement("div");
   ribEl.className = "svb-rib svb-v64";
+  ribEl.dataset.boxes = "on";
+  ribEl.dataset.v61 = "on";
   ribEl.dataset.v64 = "on";
-  ribEl.setAttribute("role", "toolbar");
+  ribEl.dataset.ribLabels = st.ribLabels ? "on" : "off";
+  ribEl.dataset.pinned = String(st.pinned);
+  ribEl.setAttribute("role", "region");
+  ribEl.setAttribute("aria-label", t("barra.rib.regione"));
   ribEl.hidden = !st.pinned || !st.openTab;
 
+  // Struttura del simulatore (`fub-barre.js:266-288`): scorrimento dei riquadri, pila «oltre il
+  // bordo», «+» per aggiungere un riquadro, menu della barra, guida della larghezza.
   const boxesHost = doc.createElement("div");
-  boxesHost.className = "svb-boxes";
+  boxesHost.className = "svb-rib-scroll";
 
   const moreBtnEl = doc.createElement("button");
   moreBtnEl.type = "button";
   moreBtnEl.className = "svb-more-pill";
+  moreBtnEl.dataset.svbMore = "1";
   moreBtnEl.setAttribute("aria-haspopup", "dialog");
+  moreBtnEl.setAttribute("aria-expanded", "false");
+  // Nome di partenza: `paintMorePill` lo completa coi riquadri raccolti.
+  moreBtnEl.setAttribute("aria-label", t("barra.altro.etichetta"));
   moreBtnEl.hidden = true;
 
-  ribEl.append(boxesHost, moreBtnEl);
+  const ribAddBtn = doc.createElement("button");
+  ribAddBtn.type = "button";
+  ribAddBtn.className = "svb-rib-add";
+  ribAddBtn.dataset.fbRibAdd = "1";
+  ribAddBtn.setAttribute("aria-haspopup", "menu");
+  ribAddBtn.setAttribute("aria-label", t("barra.rib.aggiungi"));
+  ribAddBtn.dataset.tip = t("barra.rib.aggiungi");
+  ribAddBtn.innerHTML = floatingBarIcon("plus");
+
+  const ribEnd = doc.createElement("div");
+  ribEnd.className = "svb-rib-end";
+  const ribMenuBtn = doc.createElement("button");
+  ribMenuBtn.type = "button";
+  ribMenuBtn.className = "svb-rib-act svb-rib-menu";
+  ribMenuBtn.dataset.svbBarmenu = "1";
+  ribMenuBtn.setAttribute("aria-haspopup", "menu");
+  ribMenuBtn.setAttribute("aria-expanded", "false");
+  ribMenuBtn.setAttribute("aria-label", t("barra.rib.azioni"));
+  ribMenuBtn.dataset.tip = t("barra.rib.azioni");
+  ribMenuBtn.innerHTML = floatingBarIcon("more");
+  ribEnd.append(ribMenuBtn);
+
+  ribEl.append(boxesHost, moreBtnEl, ribAddBtn, ribEnd);
   adapter.ribAfter.after(ribEl);
 
   // Stato di runtime locale all'istanza
@@ -255,6 +314,8 @@ export function mountFloatingBar(
     onOpenTab: (tabId) => openTab(tabId),
     lifetime: life,
   });
+  // Come nel simulatore: barra, fascia di personalizzazione, ripiano.
+  ribEl.before(cust.bannerEl);
 
   const favDock = adapter.dock
     ? createFavoritesDock({
@@ -294,17 +355,7 @@ export function mountFloatingBar(
     isFavorite: (id) => st.items.includes(adapter.normId ? adapter.normId(id) : id),
     findItemLocation,
     onRunItem: (item, btn) => runItem(item, btn),
-    onToggleFavorite: (id) => {
-      if (favDock) {
-        favDock.toggleFavorite(id);
-      } else {
-        cust.pushUndo("toggle-fav");
-        if (st.items.includes(id)) removeFavoriteItem(st, id);
-        else addFavoriteItem(st, id);
-        void hub.saveStore(st);
-        sync();
-      }
-    },
+    onToggleFavorite: (id) => toggleFavorite(id),
     onLocateItem: (id) => locateItem(id),
     onAddItemToBar: (id) => {
       const targetTab = st.tabs.find((tb) => tb.id === st.openTab) ?? st.tabs[0];
@@ -326,6 +377,8 @@ export function mountFloatingBar(
     onStartDragItem: (itemId, ev) => cust.startExternalItemDrag(itemId, ev),
     onOpenChange: (open) => {
       libBtn.setAttribute("aria-expanded", String(open));
+      libBtn.setAttribute("aria-pressed", String(open));
+      adapter.el.dataset.fbLib = open ? "open" : "closed";
       relayout(true);
     },
     lifetime: life,
@@ -388,6 +441,29 @@ export function mountFloatingBar(
     thumbEl.style.setProperty("transform", `translateX(${activeHead.offsetLeft}px)`);
   };
 
+  /// L'icona di una scheda (`fub-barre.js` `tabIconHtml`): la sua, o quella
+  /// dello strumento acceso, o del primo, o la griglia.
+  const tabIconHtml = (tab: FloatingBarTabConfig): string => {
+    if (tab.icon) return floatingBarIcon(tab.icon);
+    const mods = modulesMap();
+    for (const box of tab.boxes) {
+      const data = resolveBoxData(box, mods, adapter);
+      if (!data) continue;
+      const act = [...data.items, ...data.extraItems].find((it) => !it.isAction && it.on);
+      if (act?.icon) return act.icon;
+      if (data.items[0]?.icon) return data.items[0].icon;
+    }
+    return floatingBarIcon("grid");
+  };
+  /// Una scheda ha lo strumento acceso (il puntino sotto la scheda).
+  const tabHasActive = (tab: FloatingBarTabConfig): boolean => {
+    const mods = modulesMap();
+    return tab.boxes.some((box) => {
+      const data = resolveBoxData(box, mods, adapter);
+      return data !== null && [...data.items, ...data.extraItems].some((it) => !it.isAction && it.on === true);
+    });
+  };
+
   const renderTabsHead = (): void => {
     const tabs = allTabs();
     const heads: HTMLElement[] = [];
@@ -398,10 +474,22 @@ export function mountFloatingBar(
       btn.setAttribute("role", "tab");
       btn.dataset.tabId = tab.id;
       if (tab.ctx) btn.dataset.ctx = "true";
+      btn.dataset.svbHead = tab.id;
       const isOpen = st.openTab === tab.id && !ribEl.hidden;
+      btn.dataset.hasActive = String(tabHasActive(tab));
       btn.setAttribute("aria-selected", String(isOpen));
+      btn.setAttribute("aria-haspopup", "true");
+      btn.setAttribute("aria-expanded", String(isOpen));
+      btn.setAttribute("aria-label", tab.name);
+      btn.dataset.tip = tab.name;
       btn.dataset.active = String(isOpen);
-      btn.textContent = tab.name;
+      const ic = doc.createElement("span");
+      ic.className = "svb-ic";
+      ic.innerHTML = tabIconHtml(tab);
+      const lbl = doc.createElement("span");
+      lbl.className = "svb-lbl";
+      lbl.textContent = tab.name;
+      btn.append(ic, lbl);
 
       btn.addEventListener("click", () => {
         if (st.openTab === tab.id && !ribEl.hidden && !st.pinned) {
@@ -415,7 +503,18 @@ export function mountFloatingBar(
       });
       heads.push(btn);
     }
-    catsEl.replaceChildren(thumbEl, ...heads);
+    // Le schede rinascono a ogni giro: quella col fuoco (le frecce aprono la scheda
+    // accanto) lo ritrova, con lo stesso posto nel giro del Tab, invece di lasciarlo al corpo.
+    const focused = doc.activeElement instanceof HTMLElement && catsEl.contains(doc.activeElement)
+      ? doc.activeElement.dataset.tabId
+      : undefined;
+    const tabStops = new Map([...catsEl.querySelectorAll<HTMLElement>(".svb-head")].map((h) => [h.dataset.tabId, h.getAttribute("tabindex")]));
+    for (const h of heads) {
+      const was = tabStops.get(h.dataset.tabId);
+      if (was !== undefined && was !== null) h.setAttribute("tabindex", was);
+    }
+    catsEl.replaceChildren(thumbEl, ...heads, addTabBtn);
+    if (focused !== undefined) heads.find((h) => h.dataset.tabId === focused)?.focus();
     addTabBtn.hidden = !cust.isCustomizing();
     placeThumb();
   };
@@ -442,19 +541,94 @@ export function mountFloatingBar(
     dockSwatch.sync(adapter.dockStyle?.() ?? null, st.favOn, hub.getDockSide());
   };
 
+  const toggleFavorite = (id: string): void => {
+    if (favDock) {
+      favDock.toggleFavorite(id);
+      return;
+    }
+    cust.pushUndo("toggle-fav");
+    if (st.items.includes(id)) removeFavoriteItem(st, id);
+    else addFavoriteItem(st, id);
+    void hub.saveStore(st);
+    sync();
+  };
+
+  /** Il «+» della fascia: i riquadri che la scheda aperta non ha ancora. */
+  const openAddBoxMenu = (anchor: HTMLElement): void => {
+    const tab = st.tabs.find((tb) => tb.id === st.openTab);
+    if (!tab) return;
+    const have = new Set(tab.boxes.map((b) => b.id));
+    const items: MenuItem[] = adapter
+      .modules()
+      .filter((m) => !have.has(m.id))
+      .map((m) => ({ label: m.title, run: () => void addBox(m.id, tab.id) }));
+    if (items.length === 0) items.push({ label: t("barra.rib.niente_da_aggiungere"), disabled: true });
+    showContextMenu(anchor, items);
+  };
+
+  // Gli ascoltatori dei riquadri vivono quanto il disegno che li ha costruiti: a ogni ridisegno
+  // si chiude la vita vecchia, altrimenti ogni `sync` lascerebbe appesi i nodi tolti.
+  let boxesLife = openLifetime();
+  life.add(() => boxesLife.close());
+
+  // Firma dell'ultimo disegno dei riquadri e dati più freschi per riquadro: un `sync` che non
+  // cambia niente di visibile (succede a ogni mossa del puntatore) non ricostruisce i nodi, e i
+  // clic leggono comunque la voce risolta per ultima.
+  let boxesSig = "";
+  const freshData = new Map<string, ResolvedBoxData>();
+  const freshItem = (item: FloatingBarItem, boxId: string): FloatingBarItem => {
+    const data = freshData.get(boxId);
+    return data?.items.find((it) => it.id === item.id) ?? data?.extraItems.find((it) => it.id === item.id) ?? item;
+  };
+
   const renderBoxes = (): void => {
+    const activeTab = allTabs().find((tb) => tb.id === st.openTab);
+    const mods = modulesMap();
+    const customizing = cust.isCustomizing();
+    const datas = activeTab ? activeTab.boxes.map((boxCfg) => resolveBoxData(boxCfg, mods, adapter)) : [];
+    freshData.clear();
+    for (const d of datas) if (d) freshData.set(d.config.id, d);
+    // `JSON.stringify` salta le funzioni (`run`): restano solo i dati che si vedono.
+    const sig = JSON.stringify([
+      activeTab?.id ?? null,
+      activeTab?.ctx ?? null,
+      customizing,
+      st.ribLabels,
+      st.items,
+      activeTab?.boxes.map((b) => lastDeckItem.get(b.id) ?? null) ?? [],
+      datas,
+    ]);
+    if (sig === boxesSig) return;
+    boxesSig = sig;
+
+    boxesLife.close();
+    boxesLife = openLifetime();
     boxesHost.replaceChildren();
     boxDataByEl.clear();
     boxElements = [];
 
-    const activeTab = allTabs().find((tb) => tb.id === st.openTab);
     if (!activeTab) return;
+    ribAddBtn.hidden = activeTab.ctx === true;
 
-    const mods = modulesMap();
-    const customizing = cust.isCustomizing();
-
+    if (activeTab.boxes.length === 0) {
+      const empty = doc.createElement("div");
+      empty.className = "fbx-tab-empty";
+      const msg = doc.createElement("span");
+      msg.textContent = t("barra.rib.vuota");
+      const add = doc.createElement("button");
+      add.type = "button";
+      add.dataset.fbEmptyAdd = "1";
+      add.innerHTML = floatingBarIcon("plus");
+      const addLbl = doc.createElement("span");
+      addLbl.textContent = t("barra.rib.aggiungi_riquadro");
+      add.append(addLbl);
+      add.addEventListener("click", () => openAddBoxMenu(add));
+      empty.append(msg, add);
+      boxesHost.append(empty);
+      return;
+    }
     activeTab.boxes.forEach((boxCfg, idx) => {
-      const data = resolveBoxData(boxCfg, mods, adapter);
+      const data = datas[idx];
       if (!data) return;
       const bx = renderBoxElement(
         data,
@@ -463,9 +637,10 @@ export function mountFloatingBar(
           customizing,
           lastUsedId: lastDeckItem.get(boxCfg.id),
           isFirst: idx === 0,
+          isPinned: (id) => st.items.includes(adapter.normId ? adapter.normId(id) : id),
         },
         {
-          onRunItem: (item, btn, boxId) => runItem(item, btn, boxId),
+          onRunItem: (item, btn, boxId) => runItem(freshItem(item, boxId), btn, boxId),
           onOpenFolderPop: (anchor, items, title, boxId) => {
             morePop.open(anchor, [{ title, items }], "box", boxId);
           },
@@ -478,8 +653,9 @@ export function mountFloatingBar(
             sync();
           },
           onBoxWidthChange: (boxId, w) => setBoxWidth(boxId, w),
+          onTogglePin: (id) => toggleFavorite(id),
         },
-        life,
+        boxesLife,
       );
 
       const head = bx.querySelector<HTMLElement>(".fbx-h");
@@ -502,7 +678,10 @@ export function mountFloatingBar(
     adapter.el.dataset.fb = isActive ? "on" : "off";
     adapter.el.dataset.fbPinned = String(st.pinned);
     adapter.el.dataset.fbRibLabels = String(st.ribLabels);
-    pinBtn.setAttribute("aria-pressed", String(st.pinned));
+    ribEl.dataset.pinned = String(st.pinned);
+    ribEl.dataset.ribLabels = st.ribLabels ? "on" : "off";
+    favBtn.setAttribute("aria-pressed", String(st.favOn));
+    favBtn.dataset.tip = st.favOn ? t("barra.preferiti.nascondi") : t("barra.menu.mostra_preferiti");
 
     if (!isActive) {
       ribEl.hidden = true;
@@ -510,6 +689,15 @@ export function mountFloatingBar(
       if (library.isOpen()) library.close(false);
       if (cust.isCustomizing()) cust.setCustomizing(false);
       return;
+    }
+
+    // `fitBar` del simulatore (`fub-barre.js:496-503`): se le schede non entrano, prima si
+    // stringono, poi perdono le etichette (e la Libreria resta solo icona).
+    bar.removeAttribute("data-svb-slim");
+    bar.removeAttribute("data-svb-compact");
+    if (catsEl.clientWidth) {
+      if (catsEl.scrollWidth > catsEl.clientWidth + 1) bar.dataset.svbSlim = "true";
+      if (catsEl.scrollWidth > catsEl.clientWidth + 1) bar.dataset.svbCompact = "true";
     }
 
     const editorRect = adapter.el.getBoundingClientRect();
@@ -735,7 +923,21 @@ export function mountFloatingBar(
 
   // ── 4. Eventi, tastiera, ResizeObserver e cambio lingua
   life.listen(libBtn, "click", () => library.toggle(true));
-  life.listen(pinBtn, "click", () => setPinned(!st.pinned));
+  life.listen(ribAddBtn, "click", () => openAddBoxMenu(ribAddBtn));
+  life.listen(ribMenuBtn, "click", () => {
+    ribMenuBtn.setAttribute("aria-expanded", "true");
+    showContextMenu(
+      ribMenuBtn,
+      [
+        { label: t("barra.menu.barra_fissa"), choice: "checkbox", checked: st.pinned, run: () => setPinned(!st.pinned) },
+        { label: t("barra.menu.mostra_nomi"), choice: "checkbox", checked: st.ribLabels, run: () => setRibLabels(!st.ribLabels) },
+        { label: t("barra.menu.personalizza"), separator: true, run: () => cust.setCustomizing(true) },
+        { label: t("barra.libreria.titolo"), run: () => library.open(false, true) },
+      ],
+      { onClose: () => ribMenuBtn.setAttribute("aria-expanded", "false") },
+    );
+  });
+  life.listen(favBtn, "click", () => setFavOn(!st.favOn));
   life.listen(addTabBtn, "click", () => {
     cust.pushUndo("add-tab");
     st.seq += 1;
@@ -814,8 +1016,11 @@ export function mountFloatingBar(
 
   life.add(
     subscribeLanguage(() => {
-      libBtn.textContent = t("barra.libreria.titolo");
-      pinBtn.setAttribute("aria-label", t("barra.menu.barra_fissa"));
+      libLabel.textContent = t("barra.libreria.titolo");
+      libBtn.setAttribute("aria-label", t("barra.libreria.titolo"));
+      libBtn.dataset.tip = t("barra.libreria.titolo");
+      favBtn.setAttribute("aria-label", t("barra.menu.mostra_preferiti"));
+      catsEl.setAttribute("aria-label", t("barra.schede"));
       addTabBtn.setAttribute("aria-label", t("barra.personalizza.nuova_scheda"));
       sync();
     }),
@@ -837,9 +1042,10 @@ export function mountFloatingBar(
     LIVE_FLOATING_BARS.delete(controller);
     life.close();
     catsEl.remove();
-    addTabBtn.remove();
     utilEl.remove();
-    pinBtn.remove();
+    sepA.remove();
+    sepB.remove();
+    favBtn.remove();
     libBtn.remove();
     ribEl.remove();
   };

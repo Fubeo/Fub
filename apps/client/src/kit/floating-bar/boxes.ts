@@ -5,6 +5,8 @@
 // Porting fedele di `PLAN-ui/src/fub-barre.js` righe 404-460, 758-815, 1560-1855, 2522-2598.
 import { t } from "../../i18n/strings";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { showContextMenu, type MenuItem } from "../../ui/menu";
+import { floatingBarIcon } from "./icons";
 import type {
   BoxSizeMode,
   BoxView,
@@ -37,6 +39,8 @@ export interface BoxRenderCallbacks {
   readonly onRemoveBox: (boxId: string) => void;
   readonly onBoxWidthChange: (boxId: string, width: BoxWidth) => void;
   readonly onOpenBoxMenu?: (boxId: string, anchor: HTMLElement) => void;
+  /** Copia o toglie la voce dai preferiti (le puntine `svb-tile-pin`/`svb-row-pin`). */
+  readonly onTogglePin?: (itemId: string) => void;
 }
 
 export interface BoxRenderOptions {
@@ -44,14 +48,14 @@ export interface BoxRenderOptions {
   readonly customizing: boolean;
   readonly lastUsedId?: string;
   readonly isFirst: boolean;
+  /** La voce è già fra i preferiti. */
+  readonly isPinned?: (itemId: string) => boolean;
   readonly autoFolded?: boolean;
   readonly resizeStepPx?: number;
   readonly minW?: number;
   readonly maxW?: number;
 }
 
-const SIZE_ORDER: readonly BoxSizeMode[] = ["auto", "open", "fold"];
-const VIEW_ORDER: readonly BoxView[] = ["tiles", "rows", "icons", "folder"];
 
 /** Porting fedele di `resolveBoxData` (`fub-barre.js:404-439`). */
 export function resolveBoxData(
@@ -127,11 +131,6 @@ export function deckTopItems(
   return { top, rest };
 }
 
-function nextInCycle<T>(list: readonly T[], current: T): T {
-  const index = list.indexOf(current);
-  return list[(index + 1) % list.length]!;
-}
-
 function applyItemCssVars(el: HTMLElement, item: FloatingBarItem): void {
   if (!item.cssVars) return;
   for (const [key, value] of Object.entries(item.cssVars)) {
@@ -139,11 +138,53 @@ function applyItemCssVars(el: HTMLElement, item: FloatingBarItem): void {
   }
 }
 
-function createItemButton(
+/** Il tip delle voci come nel simulatore: nome, poi motivo o scorciatoia dopo `|`. */
+function itemTip(item: FloatingBarItem): string {
+  const name = item.fullLabel ?? item.label;
+  if (item.disabledReason) return `${name}: ${item.disabledReason}`;
+  return item.key ? `${name}|${item.key}` : name;
+}
+
+/** `renderIconInner` del simulatore (`fub-barre.js:506-517`). */
+function iconInner(doc: Document, item: FloatingBarItem, isTile: boolean): HTMLElement | null {
+  if (item.isFs && item.fsHtml !== undefined) {
+    const s = doc.createElement("span");
+    s.className = "svb-ic svb-fs-in";
+    s.innerHTML = item.fsHtml;
+    return s;
+  }
+  if (item.customHtml) {
+    const s = doc.createElement("span");
+    s.className = "svb-ic";
+    s.innerHTML = item.customHtml;
+    return s;
+  }
+  if (item.val !== undefined) {
+    if (!isTile) return null;
+    const s = doc.createElement("span");
+    s.className = "svb-tile-val";
+    const v = doc.createElement("span");
+    v.textContent = item.val;
+    s.append(v);
+    s.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+    return s;
+  }
+  const s = doc.createElement("span");
+  s.className = "svb-ic";
+  s.setAttribute("aria-hidden", "true");
+  s.innerHTML = item.icon;
+  if (item.hasColor) {
+    const bar = doc.createElement("i");
+    bar.className = "of-cbar";
+    s.append(bar);
+  }
+  return s;
+}
+
+function pickButton(
   doc: Document,
   item: FloatingBarItem,
   cls: string,
-  showLabel: boolean,
   boxId: string,
   callbacks: BoxRenderCallbacks,
   lifetime: Lifetime,
@@ -152,51 +193,136 @@ function createItemButton(
   btn.type = "button";
   btn.className = cls;
   btn.dataset.fbId = item.id;
-  if (item.on) btn.setAttribute("aria-pressed", "true");
+  btn.dataset.svbPick = item.id;
+  btn.setAttribute("aria-pressed", String(item.on === true));
+  btn.setAttribute("aria-disabled", String(item.disabled === true));
+  if (item.hasColor && !item.color) btn.dataset.nocol = "true";
   if (item.opensPop) btn.setAttribute("aria-haspopup", "menu");
-  if (item.disabled) {
-    btn.disabled = true;
-    btn.dataset.disabled = "true";
-    if (item.disabledReason) btn.dataset.tip = item.disabledReason;
-  } else {
-    btn.dataset.tip = item.key ? `${item.fullLabel ?? item.label} (${item.key})` : item.fullLabel ?? item.label;
-  }
+  if (item.disabled) btn.dataset.disabled = "true";
   btn.setAttribute("aria-label", item.fullLabel ?? item.label);
-  if (item.val !== undefined) btn.dataset.hasVal = "true";
-  if (item.opensPop) btn.dataset.hasArrow = "true";
+  btn.dataset.tip = itemTip(item);
   applyItemCssVars(btn, item);
-
-  if (item.customHtml) {
-    btn.innerHTML = item.customHtml;
-  } else {
-    const iconSpan = doc.createElement("span");
-    iconSpan.className = "v64-ic";
-    iconSpan.setAttribute("aria-hidden", "true");
-    iconSpan.innerHTML = item.icon;
-    btn.append(iconSpan);
-
-    if (showLabel) {
-      const labelSpan = doc.createElement("span");
-      labelSpan.className = "v64-lb";
-      labelSpan.textContent = item.short ?? item.label;
-      btn.append(labelSpan);
-    }
-
-    if (item.val !== undefined) {
-      const valSpan = doc.createElement("span");
-      valSpan.className = "v64-val";
-      valSpan.textContent = item.val;
-      btn.append(valSpan);
-    }
-  }
-
+  if (item.hasColor) btn.style.setProperty("--fb-col", item.color || "transparent");
   lifetime.listen(btn, "click", () => {
-    if (btn.disabled) return;
+    if (item.disabled) return;
     callbacks.onRunItem(item, btn, boxId);
   });
-
   return btn;
 }
+
+function pinButton(
+  doc: Document,
+  item: FloatingBarItem,
+  cls: string,
+  pinned: boolean,
+  callbacks: BoxRenderCallbacks,
+  lifetime: Lifetime,
+): HTMLButtonElement | null {
+  if (!callbacks.onTogglePin) return null;
+  const pin = doc.createElement("button");
+  pin.type = "button";
+  pin.className = cls;
+  pin.dataset.svbPin = item.id;
+  pin.tabIndex = -1;
+  pin.setAttribute("aria-pressed", String(pinned));
+  const label = pinned ? t("barra.preferiti.rimuovi") : t("barra.preferiti.aggiungi");
+  pin.setAttribute("aria-label", label);
+  pin.dataset.tip = label;
+  pin.innerHTML = floatingBarIcon("pin");
+  lifetime.listen(pin, "click", (e) => {
+    e.stopPropagation();
+    callbacks.onTogglePin?.(item.id);
+  });
+  return pin;
+}
+
+/** `renderV64Tile` del simulatore (`fub-barre.js:2302-2316`). */
+function renderTile(
+  doc: Document,
+  item: FloatingBarItem,
+  boxId: string,
+  idx: number,
+  pinned: boolean,
+  callbacks: BoxRenderCallbacks,
+  lifetime: Lifetime,
+): HTMLElement {
+  const tile = doc.createElement("div");
+  tile.className = "svb-tile";
+  tile.dataset.active = String(item.on === true);
+  tile.dataset.pinned = String(pinned);
+  if (item.opensPop) tile.dataset.hasArrow = "true";
+  if (item.val !== undefined) tile.dataset.hasVal = "true";
+  tile.dataset.svbDrag = item.id;
+  tile.dataset.fbxBox = boxId;
+  tile.dataset.svbZone = "main";
+  tile.dataset.svbIdx = String(idx);
+  tile.dataset.v64Name = item.fullLabel ?? item.label;
+  const btn = pickButton(doc, item, "svb-tile-btn", boxId, callbacks, lifetime);
+  const inner = iconInner(doc, item, true);
+  if (item.val !== undefined) {
+    if (inner) btn.append(inner);
+  } else {
+    const box = doc.createElement("span");
+    box.className = "svb-tile-ic";
+    if (item.hasColor && !item.color) box.dataset.nocol = "true";
+    if (inner) box.append(inner);
+    btn.append(box);
+  }
+  const lbl = doc.createElement("span");
+  lbl.className = "svb-tile-lbl";
+  lbl.textContent = item.short ?? item.label;
+  btn.append(lbl);
+  tile.append(btn);
+  const pin = pinButton(doc, item, "svb-tile-pin", pinned, callbacks, lifetime);
+  if (pin) tile.append(pin);
+  return tile;
+}
+
+/** `renderV64Row` del simulatore (`fub-barre.js:2317-2331`): righe e solo icone. */
+function renderRow(
+  doc: Document,
+  item: FloatingBarItem,
+  boxId: string,
+  idx: number,
+  pinned: boolean,
+  callbacks: BoxRenderCallbacks,
+  lifetime: Lifetime,
+): HTMLElement {
+  const row = doc.createElement("div");
+  row.className = "svb-row";
+  row.dataset.active = String(item.on === true);
+  row.dataset.pinned = String(pinned);
+  if (item.opensPop) row.dataset.hasArrow = "true";
+  if (item.val !== undefined) row.dataset.hasVal = "true";
+  row.dataset.svbDrag = item.id;
+  row.dataset.fbxBox = boxId;
+  row.dataset.svbZone = "main";
+  row.dataset.svbIdx = String(idx);
+  row.dataset.v64Name = item.fullLabel ?? item.label;
+  const btn = pickButton(doc, item, "svb-row-btn", boxId, callbacks, lifetime);
+  const inner = iconInner(doc, item, false);
+  if (inner) btn.append(inner);
+  if (item.val !== undefined) {
+    const v = doc.createElement("span");
+    v.className = "svb-pi-val";
+    v.textContent = item.val;
+    btn.append(v);
+    btn.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down").replace("<svg", '<svg class="svb-pi-car"'));
+  } else {
+    const lbl = doc.createElement("span");
+    lbl.className = "svb-row-lbl";
+    lbl.textContent = item.short ?? item.label;
+    btn.append(lbl);
+  }
+  row.append(btn);
+  const pin = pinButton(doc, item, "svb-row-pin", pinned, callbacks, lifetime);
+  if (pin) row.append(pin);
+  return row;
+}
+
+/** Gli «occhi» della maniglia (`lift.js:140`). */
+const GRIP_EYES =
+  '<svg class="grip-eyes" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="open" d="M4.8 8h.01M11.2 8h.01"/><path class="held" d="M3 7.4q1.7 1.6 3.4 0M9.6 7.4q1.7 1.6 3.4 0"/></svg>';
 
 function wireRovingKeys(container: HTMLElement, lifetime: Lifetime): void {
   const buttons = () =>
@@ -229,6 +355,12 @@ function wireRovingKeys(container: HTMLElement, lifetime: Lifetime): void {
   });
 }
 
+/**
+ * Un riquadro `.fbx` come lo costruisce il simulatore nel ramo v64 (`fub-barre.js:2333-2357`):
+ * `.v64-open` con intestazione (maniglia, titolo, «altre voci», menu), corpo con le voci e la
+ * cartella `.v64-folder` col mazzo. I comandi di personalizzazione (vista, cartella, rimuovi)
+ * stanno nel menu del riquadro, come nel simulatore, non più in pulsanti di testo.
+ */
 export function renderBoxElement(
   data: ResolvedBoxData,
   opts: BoxRenderOptions,
@@ -236,208 +368,211 @@ export function renderBoxElement(
   lifetime: Lifetime,
 ): HTMLElement {
   const doc = document;
+  const boxId = data.config.id;
+  const title = data.mod.title;
   const box = doc.createElement("section");
   box.className = "fbx";
-  box.dataset.fbxId = data.config.id;
+  box.dataset.fbxId = boxId;
+  box.dataset.fbxTitle = title;
   box.dataset.view = data.view;
   const effView: BoxView = opts.autoFolded ? "folder" : data.effView;
   box.dataset.effView = effView;
   const folded = effView === "folder";
-  if (folded) box.dataset.folded = "true";
+  box.dataset.folded = String(folded);
   if (opts.autoFolded) box.dataset.autoFold = "true";
   if (opts.isFirst) box.dataset.first = "true";
   if (typeof data.config.w === "number") {
-    box.dataset.w = "custom";
+    box.dataset.w = "px";
     box.style.setProperty("--fbx-w", `${Math.round(data.config.w)}px`);
   }
-  box.setAttribute("aria-label", data.mod.title);
+  box.setAttribute("aria-label", title);
 
-  // Intestazione `.fbx-h` con controlli protetti sotto modifica
-  const head = doc.createElement("div");
+  const open = doc.createElement("div");
+  open.className = "v64-open";
+
+  // Intestazione
+  const head = doc.createElement("header");
   head.className = "fbx-h";
-
-  const title = doc.createElement("span");
-  title.className = "fbx-t";
-  title.textContent = data.mod.shortTitle ?? data.mod.title;
-  head.append(title);
-
-  const custBar = doc.createElement("span");
-  custBar.className = "fbx-cust";
-  if (!opts.customizing) custBar.setAttribute("inert", "");
-
-  const szBtn = doc.createElement("button");
-  szBtn.type = "button";
-  szBtn.className = "fbx-cust-sz";
-  szBtn.tabIndex = opts.customizing ? 0 : -1;
-  szBtn.textContent = data.config.size === "fold" ? t("barra.riquadro.espandi") : t("barra.riquadro.compatta");
-  szBtn.setAttribute("aria-label", szBtn.textContent);
-  lifetime.listen(szBtn, "click", () => {
-    callbacks.onCycleSize(data.config.id, nextInCycle(SIZE_ORDER, data.config.size));
-  });
-
-  const vwBtn = doc.createElement("button");
-  vwBtn.type = "button";
-  vwBtn.className = "fbx-cust-vw";
-  vwBtn.tabIndex = opts.customizing ? 0 : -1;
-  const viewLabelKey =
-    effView === "tiles"
-      ? "barra.riquadro.vista.tessere"
-      : effView === "rows"
-        ? "barra.riquadro.vista.righe"
-        : effView === "icons"
-          ? "barra.riquadro.vista.icone"
-          : "barra.riquadro.vista.cartella";
-  vwBtn.textContent = t(viewLabelKey);
-  vwBtn.setAttribute("aria-label", vwBtn.textContent);
-  lifetime.listen(vwBtn, "click", () => {
-    callbacks.onCycleView(data.config.id, nextInCycle(VIEW_ORDER, effView));
-  });
-
-  const rmBtn = doc.createElement("button");
-  rmBtn.type = "button";
-  rmBtn.className = "fbx-cust-rm";
-  rmBtn.tabIndex = opts.customizing ? 0 : -1;
-  rmBtn.textContent = "×";
-  rmBtn.setAttribute("aria-label", t("barra.riquadro.rimuovi"));
-  lifetime.listen(rmBtn, "click", () => {
-    callbacks.onRemoveBox(data.config.id);
-  });
-
-  custBar.append(szBtn, vwBtn, rmBtn);
-  head.append(custBar);
-
-  lifetime.listen(head, "dblclick", () => {
-    if (!opts.customizing) return;
-    callbacks.onCycleSize(data.config.id, folded ? "open" : "fold");
-  });
-
-  box.append(head);
-
-  // Corpo del riquadro
-  const body = doc.createElement("div");
-  body.className = "fbx-b";
-  body.setAttribute("role", "group");
-  body.setAttribute("aria-label", data.mod.title);
-
-  const allItems = [...data.items, ...data.extraItems];
-
-  if (allItems.length === 0) {
-    body.dataset.empty = "true";
-  } else if (folded) {
-    // Vista `folder` — mazzo 6+1
-    const folder = doc.createElement("div");
-    folder.className = "v64-folder";
-    const { top, rest } = deckTopItems(allItems, opts.lastUsedId, 3);
-    folder.dataset.deckN = String(top.length);
-
-    const deckTop = doc.createElement("div");
-    deckTop.className = "v64-deck-top";
-    for (const item of top) {
-      deckTop.append(
-        createItemButton(doc, item, "v64-deck-ic", false, data.config.id, callbacks, lifetime),
-      );
-    }
-    folder.append(deckTop);
-
-    // Mai "+0": il bottone del mazzo compare solo se ci sono voci restanti.
-    if (rest.length > 0) {
-      const more = doc.createElement("button");
-      more.type = "button";
-      more.className = "v64-deck-more";
-      more.setAttribute("aria-haspopup", "menu");
-      more.setAttribute("aria-label", `${t("barra.riquadro.apri_cartella")}: ${data.mod.title} (+${rest.length})`);
-
-      const stack = doc.createElement("span");
-      stack.className = "v64-deck-cards";
-      stack.setAttribute("aria-hidden", "true");
-      for (let i = 0; i < Math.min(3, rest.length); i++) {
-        const card = doc.createElement("i");
-        card.className = "v64-deck-card";
-        stack.append(card);
-      }
-
-      const badge = doc.createElement("span");
-      badge.className = "v64-deck-n";
-      badge.textContent = `+${rest.length}`;
-
-      more.append(stack, badge);
-      lifetime.listen(more, "click", () => {
-        callbacks.onOpenFolderPop(more, allItems, data.mod.title, data.config.id);
-      });
-      folder.append(more);
-    }
-
-    body.append(folder);
-  } else {
-    const grid = doc.createElement("div");
-    grid.className =
-      data.view === "tiles" ? "v64-tiles" : data.view === "rows" ? "v64-rows" : "v64-icons";
-    const btnCls =
-      data.view === "tiles" ? "v64-tile" : data.view === "rows" ? "v64-row" : "v64-ico";
-    const showLabel = data.view === "rows" || (data.view === "tiles" && opts.ribLabels);
-    for (const item of data.items) {
-      grid.append(createItemButton(doc, item, btnCls, showLabel, data.config.id, callbacks, lifetime));
-    }
-    if (data.extraItems.length > 0) {
-      const extraBtn = doc.createElement("button");
-      extraBtn.type = "button";
-      extraBtn.className = "v64-extra";
-      extraBtn.setAttribute("aria-haspopup", "menu");
-      extraBtn.setAttribute("aria-label", `${data.mod.title} (+${data.extraItems.length})`);
-      extraBtn.textContent = `+${data.extraItems.length}`;
-      lifetime.listen(extraBtn, "click", () => {
-        callbacks.onOpenFolderPop(extraBtn, data.extraItems, data.mod.title, data.config.id);
-      });
-      grid.append(extraBtn);
-    }
-    body.append(grid);
+  const grip = doc.createElement("button");
+  grip.type = "button";
+  grip.className = "fbx-grip";
+  grip.setAttribute("aria-label", t("barra.riquadro.sposta", { titolo: title }));
+  grip.setAttribute("aria-haspopup", "menu");
+  grip.innerHTML = GRIP_EYES;
+  const tt = doc.createElement("b");
+  tt.className = "fbx-t";
+  const tl = doc.createElement("span");
+  tl.className = "fbx-tl";
+  tl.textContent = title;
+  tt.append(tl);
+  if (data.mod.shortTitle && data.mod.shortTitle !== title) {
+    const ts = doc.createElement("span");
+    ts.className = "fbx-ts";
+    ts.textContent = data.mod.shortTitle;
+    tt.append(ts);
   }
+  const live = doc.createElement("em");
+  live.className = "v64-live";
+  live.dataset.v64Live = "";
+  live.setAttribute("aria-hidden", "true");
+  const more = doc.createElement("button");
+  more.type = "button";
+  more.className = "fbx-more";
+  more.dataset.fbxMore = boxId;
+  more.setAttribute("aria-haspopup", "dialog");
+  more.setAttribute("aria-expanded", "false");
+  more.setAttribute("aria-label", t("barra.riquadro.altre", { titolo: title }));
+  const moreN = doc.createElement("b");
+  more.append(moreN);
+  more.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down"));
+  if (data.extraItems.length > 0) {
+    moreN.textContent = `+${data.extraItems.length}`;
+    lifetime.listen(more, "click", () => {
+      callbacks.onOpenFolderPop(more, data.extraItems, title, boxId);
+    });
+  } else {
+    more.hidden = true;
+  }
+  const menu = doc.createElement("button");
+  menu.type = "button";
+  menu.className = "fbx-menu";
+  menu.dataset.fbxMenu = boxId;
+  menu.setAttribute("aria-haspopup", "menu");
+  menu.setAttribute("aria-expanded", "false");
+  menu.setAttribute("aria-label", t("barra.riquadro.azioni", { titolo: title }));
+  menu.dataset.tip = t("barra.riquadro.azioni_tip");
+  menu.innerHTML = floatingBarIcon("more");
+  const openMenu = (anchor: HTMLElement): void => {
+    if (callbacks.onOpenBoxMenu) {
+      callbacks.onOpenBoxMenu(boxId, anchor);
+      return;
+    }
+    openBoxMenu(anchor, data, effView, callbacks);
+  };
+  lifetime.listen(menu, "click", () => openMenu(menu));
+  lifetime.listen(grip, "click", () => {
+    if (opts.customizing) return;
+    openMenu(grip);
+  });
+  head.append(grip, tt, live, more, menu);
 
+  lifetime.listen(head, "dblclick", (e) => {
+    if ((e.target as Element | null)?.closest("button")) return;
+    callbacks.onCycleSize(boxId, folded ? "auto" : "fold");
+  });
+
+  // Corpo
+  const body = doc.createElement("div");
+  body.className = "fbx-body";
+  body.dataset.view = data.view;
+  body.dataset.effView = data.view;
+  body.dataset.fbxDrop = boxId;
+  body.setAttribute("role", "group");
+  body.setAttribute("aria-label", title);
+  const pinnedOf = (id: string): boolean => opts.isPinned?.(id) ?? false;
+  if (data.items.length === 0) {
+    const empty = doc.createElement("span");
+    empty.className = "fbx-empty-drop";
+    empty.textContent = t("barra.riquadro.trascina_qui");
+    body.append(empty);
+  } else {
+    data.items.forEach((item, idx) => {
+      body.append(
+        data.view === "tiles"
+          ? renderTile(doc, item, boxId, idx, pinnedOf(item.id), callbacks, lifetime)
+          : renderRow(doc, item, boxId, idx, pinnedOf(item.id), callbacks, lifetime),
+      );
+    });
+  }
   wireRovingKeys(body, lifetime);
-  box.append(body);
 
-  // Maniglia di ridimensionamento (attiva solo in modifica)
-  const resizeHandle = doc.createElement("button");
-  resizeHandle.type = "button";
-  resizeHandle.className = "fbx-rz";
-  resizeHandle.setAttribute("aria-label", t("barra.riquadro.ridimensiona"));
-  resizeHandle.tabIndex = opts.customizing ? 0 : -1;
-  if (!opts.customizing) resizeHandle.setAttribute("inert", "");
+  // Cartella: il mazzo con le prime tre voci e la pila «+N»
+  const folder = doc.createElement("div");
+  folder.className = "v64-folder";
+  folder.dataset.fbxCap = boxId;
+  const allItems = [...data.items, ...data.extraItems];
+  const { top, rest } = deckTopItems(allItems, opts.lastUsedId, 3);
+  const deck = doc.createElement("div");
+  deck.className = "v64-deck-grid";
+  deck.dataset.deckN = String(rest.length > 0 ? 4 : Math.max(1, top.length));
+  for (const item of top) {
+    const b = pickButton(doc, item, "v64-deck-ic", boxId, callbacks, lifetime);
+    b.dataset.v64Name = item.fullLabel ?? item.label;
+    b.dataset.active = String(item.on === true);
+    b.dataset.tip = itemTip(item).replace("|", ": ");
+    const inner = iconInner(doc, item, false);
+    if (inner) b.append(inner);
+    deck.append(b);
+  }
+  // Mai «+0»: la pila compare solo se ci sono voci restanti.
+  if (rest.length > 0) {
+    const pile = doc.createElement("button");
+    pile.type = "button";
+    pile.className = "v64-deck-more";
+    pile.dataset.fbxExplode = boxId;
+    pile.dataset.v64Name = `${title} (+${rest.length})`;
+    pile.setAttribute("aria-haspopup", "dialog");
+    pile.setAttribute("aria-expanded", "false");
+    pile.setAttribute("aria-label", `${t("barra.riquadro.apri_cartella")}: ${title} (+${rest.length})`);
+    pile.dataset.tip = `${title} · +${rest.length}`;
+    for (const c of ["v64-deck-c v64-deck-c3", "v64-deck-c v64-deck-c2"]) {
+      const card = doc.createElement("span");
+      card.className = c;
+      pile.append(card);
+    }
+    const n = doc.createElement("span");
+    n.className = "v64-deck-c1";
+    n.textContent = `+${rest.length}`;
+    pile.append(n);
+    lifetime.listen(pile, "click", () => {
+      callbacks.onOpenFolderPop(pile, allItems, title, boxId);
+    });
+    deck.append(pile);
+  }
+  folder.append(deck);
 
-  const stepPx = opts.resizeStepPx ?? 48;
-  const minW = opts.minW ?? 96;
-  const maxW = opts.maxW ?? 520;
-
-  lifetime.listen(resizeHandle, "pointerdown", (e) => {
-    if (!opts.customizing) return;
-    const pe = e as PointerEvent;
-    const hostEl = box.parentElement ?? doc.body;
-    startBoxResize(
-      box,
-      pe,
-      { minW, maxW, stepPx, hostEl, onCommit: (w) => callbacks.onBoxWidthChange(data.config.id, w) },
-      lifetime,
-    );
-  });
-
-  lifetime.listen(resizeHandle, "dblclick", () => {
-    if (!opts.customizing) return;
-    callbacks.onBoxWidthChange(data.config.id, "fit");
-  });
-
-  lifetime.listen(resizeHandle, "keydown", (e) => {
-    if (!opts.customizing) return;
-    const ke = e as KeyboardEvent;
-    if (!ke.shiftKey || (ke.key !== "ArrowLeft" && ke.key !== "ArrowRight")) return;
-    ke.preventDefault();
-    const cur = typeof data.config.w === "number" ? data.config.w : Math.max(minW, Math.round(box.offsetWidth || minW));
-    const delta = ke.key === "ArrowRight" ? stepPx : -stepPx;
-    const snapped = Math.max(minW, Math.min(maxW, Math.round((cur + delta) / stepPx) * stepPx));
-    callbacks.onBoxWidthChange(data.config.id, snapped);
-  });
-
-  box.append(resizeHandle);
+  open.append(head, body, folder);
+  box.append(open);
   return box;
+}
+
+/** Il menu del riquadro (simulatore: «Tipo di riquadro, priorità, sposta»). */
+function openBoxMenu(
+  anchor: HTMLElement,
+  data: ResolvedBoxData,
+  effView: BoxView,
+  callbacks: BoxRenderCallbacks,
+): void {
+  const boxId = data.config.id;
+  const views: readonly [BoxView, Parameters<typeof t>[0]][] = [
+    ["tiles", "barra.riquadro.vista.tessere"],
+    ["rows", "barra.riquadro.vista.righe"],
+    ["icons", "barra.riquadro.vista.icone"],
+    ["folder", "barra.riquadro.vista.cartella"],
+  ];
+  const items: MenuItem[] = views.map(([view, key], i) => ({
+    label: t(key),
+    choice: "radio",
+    checked: effView === view,
+    group: i === 0 ? t("barra.riquadro.tipo") : undefined,
+    heading: i === 0,
+    run: () => callbacks.onCycleView(boxId, view),
+  }));
+  if (typeof data.config.w === "number") {
+    items.push({
+      label: t("barra.riquadro.adatta"),
+      separator: true,
+      run: () => callbacks.onBoxWidthChange(boxId, "fit"),
+    });
+  }
+  items.push({
+    label: t("barra.riquadro.rimuovi"),
+    danger: true,
+    separator: true,
+    run: () => callbacks.onRemoveBox(boxId),
+  });
+  anchor.setAttribute("aria-expanded", "true");
+  showContextMenu(anchor, items, { onClose: () => anchor.setAttribute("aria-expanded", "false") });
 }
 
 export interface StartBoxResizeOptions {

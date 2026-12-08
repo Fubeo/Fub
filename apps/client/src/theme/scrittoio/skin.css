@@ -45789,7 +45789,7 @@ footer.pane-status .status-focus-exit:hover {
  * Portata da `fub-simulatore.html`, `svg-barra.css` (con la base `.gb` di `graph.css`)
  * dallo script di porta, senza riscriverla.
  * Differenze imposte dall'app (lo script di porta le applica tutte, e solo queste):
- * - `.svv`, `.svv-bar`, `.svv-body`, `.svv-stage` -> `.draw-editor`, `.draw-header`,
+ * - `.svv`, `.svv-bar` (e `.gbar`, la barra comune del prototipo), `.svv-body`, `.svv-stage` -> `.draw-editor`, `.draw-header`,
  *   `.draw-body`, `.draw-surface`: la vista dei disegni costruisce questi nodi;
  * - `.svv[data-mode="modifica"]` -> `.draw-editor[data-fb="on"]`: l'app non ha
  *   il modo «lettura» della vista, la barra è accesa quando il kit scrive `data-fb`;
@@ -45798,44 +45798,31 @@ footer.pane-status .status-focus-exit:hover {
  * - «Solo icone»: `[data-rib-labels="off"]` sul ripiano diventa
  *   `[data-fb-rib-labels="false"]` sulla vista, dove il kit lo scrive;
  * - `--state` -> `--duration-state`, `--svb-focus` -> `--focus-ring`,
- *   `--svb-pop-shadow` -> `--shadow-pop`; `--guide` e `--sheet-ring` diventano
- *   `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
+ *   `--svb-pop-shadow` e `--svb-rib-shadow` -> `--shadow-pop`; `--guide` e `--sheet-ring`
+ *   diventano `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
+ * - la pelle non dichiara token (`structure.test.ts`): i colori propri del prototipo
+ *   (`--hairline`, `--muted-soft`, `--sel-strong`, `--v64-bg`) si scrivono sul posto coi
+ *   ruoli dell'app (`--border`, `--muted`, `--accent`, `--sheet`) e lo stesso dosaggio della
+ *   luce chiara anche nella scura, dove il prototipo ha numeri suoi un poco diversi; le
+ *   misure della densità (`--tl-w`, `--ic-w` …) stanno in `structure/floating-bar.css`;
  * - `backdrop-filter` tolto (la pelle non lo ammette);
  * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
  * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
  *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
  */
 
-:root {
-  --fb7-hairline: color-mix(in srgb, var(--border) 62%, transparent);
-  --fb7-muted-soft: color-mix(in srgb, var(--muted) 78%, transparent);
-  --fb7-sel-strong: color-mix(in srgb, var(--accent) 16%, transparent);
-  --svb-rib-shadow:
-    0 0 0 1px rgb(20 44 30 / 8%),
-    0 6px 18px -6px rgb(20 44 30 / 13%),
-    0 18px 40px -14px rgb(20 44 30 / 17%);
-}
-:root[data-theme="dark"] {
-  --fb7-hairline: rgb(228 233 230 / 10%);
-  --fb7-muted-soft: color-mix(in srgb, var(--muted) 74%, transparent);
-  --fb7-sel-strong: rgb(82 196 141 / 23%);
-  --svb-rib-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%),
-    0 10px 28px -6px rgb(0 0 0 / 54%),
-    0 22px 48px -12px rgb(0 0 0 / 62%);
-}
 .draw-editor:not([data-fb="on"]) .svb-lib-btn,
 .draw-editor:not([data-fb="on"]) .fb7-edit-banner,
 .draw-editor:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
-.gbar[data-v61="on"] .svb-head {
+.draw-header[data-v61="on"] .svb-head {
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
   gap: 6px;
 }
-.gbar[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
+.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -45847,21 +45834,21 @@ footer.pane-status .status-focus-exit:hover {
   background: var(--accent);
   opacity: 0.8;
 }
-.gbar[data-v61="on"] .svb-head.spring-hold {
+.draw-header[data-v61="on"] .svb-head.spring-hold {
   color: var(--accent) !important;
   background: var(--sel) !important;
   box-shadow: inset 0 0 0 1.5px var(--accent) !important;
 }
-.gbar[data-v61="on"] .svb-add-tab {
+.draw-header[data-v61="on"] .svb-add-tab {
   width: 26px;
   height: 26px;
   border-radius: 8px;
   opacity: 0.82;
 }
-.gbar[data-v61="on"] .svb-add-tab:hover {
+.draw-header[data-v61="on"] .svb-add-tab:hover {
   opacity: 1;
 }
-.gbar[data-fb="on"] > .svb-lib-btn {
+.draw-header[data-fb="on"] > .svb-lib-btn {
   order: 12;
   flex: none;
   height: 28px;
@@ -45875,32 +45862,32 @@ footer.pane-status .status-focus-exit:hover {
   font: 560 12px/1 var(--font-ui);
   color: var(--text);
   background: var(--sheet-2);
-  box-shadow: inset 0 0 0 1px var(--fb7-hairline);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
   white-space: nowrap;
   transition: background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease), transform 90ms var(--ease);
 }
-.gbar[data-fb="on"] > .svb-lib-btn:hover {
+.draw-header[data-fb="on"] > .svb-lib-btn:hover {
   background: var(--overlay-hover);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.gbar[data-fb="on"] > .svb-lib-btn:active {
+.draw-header[data-fb="on"] > .svb-lib-btn:active {
   transform: scale(0.96);
 }
-.gbar[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
+.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
   background: var(--sel);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--fb7-guide);
 }
-.gbar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
-.gbar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
+.draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
   width: 28px;
   padding: 0;
 }
-.gbar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
-.gbar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
+.draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
   display: none;
 }
-:not([data-fb-customizing="true"]) > .gbar .svb-add-tab,
+:not([data-fb-customizing="true"]) > .draw-header .svb-add-tab,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .fbx-menu,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .v64-fld-menu,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-tile-pin,
@@ -45908,10 +45895,10 @@ footer.pane-status .status-focus-exit:hover {
 :not([data-fb-customizing="true"]) .fav-add {
   display: none !important;
 }
-[data-fb-customizing="true"] > .gbar .svb-head:not([data-ctx="true"]) {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]) {
   cursor: grab;
 }
-[data-fb-customizing="true"] > .gbar .svb-head:not([data-ctx="true"]):active {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active {
   cursor: grabbing;
 }
 [data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h {
@@ -46027,49 +46014,12 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-undo-cnt[hidden] {
   display: none;
 }
-.svb-v64 {
-  --v64-bg: color-mix(in srgb, var(--sheet) 94%, transparent);
-  --bx-px: 10px;
-  --tl-w: 46px;
-  --tl-pad: 4px;
-  --tl-gap: 4px;
-  --rw-gap: 8px;
-  --rw-pad: 7px;
-  --ic-w: 28px;
-  --ic-gap: 3px;
-  --lbl-max: 62px;
-  --t-ls: 0.065em;
-}
-.svb-v64[data-density="1"] {
-  --bx-px: 7px;
-  --tl-w: 41px;
-  --tl-pad: 3px;
-  --tl-gap: 2px;
-  --rw-gap: 4px;
-  --rw-pad: 5px;
-  --ic-w: 27px;
-  --ic-gap: 2px;
-  --lbl-max: 54px;
-  --t-ls: 0.045em;
-}
-.svb-v64[data-density="2"] {
-  --bx-px: 5px;
-  --tl-w: 37px;
-  --tl-pad: 2px;
-  --tl-gap: 2px;
-  --rw-gap: 2px;
-  --rw-pad: 4px;
-  --ic-w: 26px;
-  --ic-gap: 1px;
-  --lbl-max: 48px;
-  --t-ls: 0.03em;
-}
 .svb-rib.svb-v64 {
   padding: 6px 7px 6px 9px;
   gap: 2px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--sheet) 93%, transparent);
-  box-shadow: var(--svb-rib-shadow);
+  box-shadow: var(--shadow-pop);
   width: max-content;
   max-width: calc(100% - 20px);
 }
@@ -46079,7 +46029,7 @@ footer.pane-status .status-focus-exit:hover {
   right: auto;
   border-radius: 14px;
   background: color-mix(in srgb, var(--sheet) 94%, transparent);
-  box-shadow: var(--svb-rib-shadow);
+  box-shadow: var(--shadow-pop);
 }
 .svb-rib.svb-v64[data-pinned="true"] {
   position: absolute;
@@ -46088,7 +46038,18 @@ footer.pane-status .status-focus-exit:hover {
   margin: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--sheet) 93%, transparent);
-  box-shadow: var(--svb-rib-shadow);
+  box-shadow: var(--shadow-pop);
+}
+/* App: la barra sostituisce la colonna degli strumenti, che resta nascosta: la griglia del corpo
+   perde la sua prima colonna, sennò il foglio finisce nella colonna «auto» e diventa largo zero. */
+.draw-editor[data-fb="on"] > .draw-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+/* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
+   delle opzioni dello strumento scende in basso, sopra l'astuccio (16 + 38 + 8 px). */
+.draw-editor[data-fb="on"] .draw-opzioni {
+  top: auto;
+  bottom: 62px;
 }
 .draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body {
   margin-right: 328px;
@@ -46120,7 +46081,7 @@ footer.pane-status .status-focus-exit:hover {
   top: 14px;
   bottom: 14px;
   width: 1px;
-  background: var(--fb7-hairline);
+  background: color-mix(in srgb, var(--border) 62%, transparent);
 }
 .svb-rib.svb-v64 .svb-rib-menu {
   position: relative;
@@ -46207,7 +46168,7 @@ footer.pane-status .status-focus-exit:hover {
   top: 10px;
   bottom: 10px;
   width: 1px;
-  background: var(--fb7-hairline);
+  background: color-mix(in srgb, var(--border) 62%, transparent);
   pointer-events: none;
 }
 .svb-rib.svb-v64 .fbx[data-drop="on"],
@@ -46292,7 +46253,7 @@ footer.pane-status .status-focus-exit:hover {
   font: 600 9.5px/1 var(--font-ui);
   letter-spacing: var(--t-ls);
   text-transform: uppercase;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   white-space: nowrap;
 }
 .svb-v64[data-density="2"] .fbx-t,
@@ -46875,7 +46836,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fb7-locate-pulse {
   animation: fb7LocateHalo 900ms var(--ease) 2;
-  background: var(--fb7-sel-strong) !important;
+  background: color-mix(in srgb, var(--accent) 16%, transparent) !important;
   color: var(--accent) !important;
   border-radius: 8px;
 }
@@ -46985,7 +46946,7 @@ footer.pane-status .status-focus-exit:hover {
   gap: 10px;
   padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .svb-more-pop[data-v64="on"] .svb-more-title {
   display: inline-flex;
@@ -47119,7 +47080,7 @@ footer.pane-status .status-focus-exit:hover {
   width: 1px;
   height: 18px;
   margin: 0 3px;
-  background: var(--fb7-hairline);
+  background: color-mix(in srgb, var(--border) 62%, transparent);
   flex: none;
 }
 .pdk[data-side="sinistra"] .fb7-fav-sep,
@@ -47242,7 +47203,7 @@ footer.pane-status .status-focus-exit:hover {
   max-width: calc(100% - 20px);
   border-radius: 14px;
   background: var(--sheet);
-  box-shadow: var(--svb-rib-shadow);
+  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
   z-index: 22;
@@ -47283,7 +47244,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-lib-count {
   font: 550 10.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-lib-head-acts {
   display: inline-flex;
@@ -47316,7 +47277,7 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-lib-input-wrap {
   position: relative;
@@ -47326,7 +47287,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-lib-search-ic {
   position: absolute;
   left: 9px;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   pointer-events: none;
   display: inline-grid;
   place-items: center;
@@ -47351,7 +47312,7 @@ footer.pane-status .status-focus-exit:hover {
   box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--sel);
 }
 .fb7-lib-search::placeholder {
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-lib-search::-webkit-search-cancel-button,
 .fb7-lib-search::-webkit-search-decoration {
@@ -47384,7 +47345,7 @@ footer.pane-status .status-focus-exit:hover {
   padding: 2px;
   border-radius: 8px;
   background: var(--sheet-2);
-  box-shadow: inset 0 0 0 1px var(--fb7-hairline);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-mode-pill {
   position: absolute;
@@ -47420,7 +47381,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-mode-badge {
   font: 600 9.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-mode-seg button[aria-selected="true"] .fb7-mode-badge {
   color: var(--accent);
@@ -47468,7 +47429,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-recents {
   flex: none;
   padding: 7px 10px 8px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -47480,7 +47441,7 @@ footer.pane-status .status-focus-exit:hover {
   font: 620 9.5px/1 var(--font-ui);
   letter-spacing: 0.065em;
   text-transform: uppercase;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   padding: 0 2px;
 }
 .fb7-rec-row {
@@ -47538,7 +47499,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-cat + .fb7-cat {
   margin-top: 2px;
   padding-top: 2px;
-  border-top: 1px solid var(--fb7-hairline);
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-cat[data-open="true"] {
   background: var(--bg-elev);
@@ -47573,7 +47534,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fb7-drag-grip {
   display: none;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   place-items: center;
   flex: none;
   transition: color 110ms;
@@ -47590,7 +47551,7 @@ footer.pane-status .status-focus-exit:hover {
   height: 16px;
   display: inline-grid;
   place-items: center;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   flex: none;
   transition: transform 180ms var(--ease), color 120ms;
 }
@@ -47632,7 +47593,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-cat-cnt {
   font: 500 10.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   flex: none;
 }
 .fb7-cat-where {
@@ -47647,7 +47608,7 @@ footer.pane-status .status-focus-exit:hover {
   text-overflow: ellipsis;
 }
 .fb7-cat-where.fb7-is-lib {
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   font-weight: 480;
 }
 .fb7-cat-acts {
@@ -47722,7 +47683,7 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 6px;
   font: 600 10px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   display: inline-flex;
   align-items: center;
   transition: background 100ms, color 100ms;
@@ -47740,7 +47701,7 @@ footer.pane-status .status-focus-exit:hover {
   gap: 1px;
   margin: 0 4px 6px 14px;
   padding-left: 8px;
-  border-left: 1px solid var(--fb7-hairline);
+  border-left: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-cat[data-open="true"] .fb7-cat-items {
   display: flex;
@@ -47786,7 +47747,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fb7-item[data-active="true"]:hover,
 .fb7-item[data-active="true"][data-kb="true"] {
-  background: var(--fb7-sel-strong);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .fb7-item[data-disabled="true"] {
   opacity: 0.45;
@@ -47846,7 +47807,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fb7-item-where {
   font: 460 10.5px/1.25 var(--font-ui);
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -47870,11 +47831,11 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fb7-item-kbd {
   font: 500 10px/1 var(--font-mono);
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   padding: 2px 4.5px;
   border-radius: 4.5px;
   background: var(--sheet-2);
-  box-shadow: inset 0 0 0 1px var(--fb7-hairline);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
   flex: none;
 }
 .fb7-item-acts {
@@ -47919,7 +47880,7 @@ footer.pane-status .status-focus-exit:hover {
 .fb7-lib-foot {
   flex: none;
   padding: 8px 10px;
-  border-top: 1px solid var(--fb7-hairline);
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   display: flex;
   align-items: center;
   gap: 6px;

@@ -28,7 +28,7 @@
   max-width: calc(100% - 20px);
   border-radius: 14px;
   background: var(--sheet);
-  box-shadow: var(--svb-rib-shadow);
+  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
   z-index: 22;
@@ -69,7 +69,7 @@
 .fb7-lib-count {
   font: 550 10.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-lib-head-acts {
   display: inline-flex;
@@ -102,7 +102,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-lib-input-wrap {
   position: relative;
@@ -112,7 +112,7 @@
 .fb7-lib-search-ic {
   position: absolute;
   left: 9px;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   pointer-events: none;
   display: inline-grid;
   place-items: center;
@@ -137,7 +137,7 @@
   box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 3px var(--sel);
 }
 .fb7-lib-search::placeholder {
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-lib-search::-webkit-search-cancel-button,
 .fb7-lib-search::-webkit-search-decoration {
@@ -170,7 +170,7 @@
   padding: 2px;
   border-radius: 8px;
   background: var(--sheet-2);
-  box-shadow: inset 0 0 0 1px var(--fb7-hairline);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-mode-pill {
   position: absolute;
@@ -206,7 +206,7 @@
 .fb7-mode-badge {
   font: 600 9.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
 .fb7-mode-seg button[aria-selected="true"] .fb7-mode-badge {
   color: var(--accent);
@@ -254,7 +254,7 @@
 .fb7-recents {
   flex: none;
   padding: 7px 10px 8px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -266,7 +266,7 @@
   font: 620 9.5px/1 var(--font-ui);
   letter-spacing: 0.065em;
   text-transform: uppercase;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   padding: 0 2px;
 }
 .fb7-rec-row {
@@ -324,7 +324,7 @@
 .fb7-cat + .fb7-cat {
   margin-top: 2px;
   padding-top: 2px;
-  border-top: 1px solid var(--fb7-hairline);
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-cat[data-open="true"] {
   background: var(--bg-elev);
@@ -359,7 +359,7 @@
 }
 .fb7-drag-grip {
   display: none;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   place-items: center;
   flex: none;
   transition: color 110ms;
@@ -376,7 +376,7 @@
   height: 16px;
   display: inline-grid;
   place-items: center;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   flex: none;
   transition: transform 180ms var(--ease), color 120ms;
 }
@@ -418,7 +418,7 @@
 .fb7-cat-cnt {
   font: 500 10.5px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   flex: none;
 }
 .fb7-cat-where {
@@ -433,7 +433,7 @@
   text-overflow: ellipsis;
 }
 .fb7-cat-where.fb7-is-lib {
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   font-weight: 480;
 }
 .fb7-cat-acts {
@@ -508,7 +508,7 @@
   border-radius: 6px;
   font: 600 10px/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   display: inline-flex;
   align-items: center;
   transition: background 100ms, color 100ms;
@@ -526,7 +526,7 @@
   gap: 1px;
   margin: 0 4px 6px 14px;
   padding-left: 8px;
-  border-left: 1px solid var(--fb7-hairline);
+  border-left: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .fb7-cat[data-open="true"] .fb7-cat-items {
   display: flex;
@@ -572,7 +572,7 @@
 }
 .fb7-item[data-active="true"]:hover,
 .fb7-item[data-active="true"][data-kb="true"] {
-  background: var(--fb7-sel-strong);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .fb7-item[data-disabled="true"] {
   opacity: 0.45;
@@ -632,7 +632,7 @@
 }
 .fb7-item-where {
   font: 460 10.5px/1.25 var(--font-ui);
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -656,11 +656,11 @@
 }
 .fb7-item-kbd {
   font: 500 10px/1 var(--font-mono);
-  color: var(--fb7-muted-soft);
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
   padding: 2px 4.5px;
   border-radius: 4.5px;
   background: var(--sheet-2);
-  box-shadow: inset 0 0 0 1px var(--fb7-hairline);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
   flex: none;
 }
 .fb7-item-acts {
@@ -705,7 +705,7 @@
 .fb7-lib-foot {
   flex: none;
   padding: 8px 10px;
-  border-top: 1px solid var(--fb7-hairline);
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   display: flex;
   align-items: center;
   gap: 6px;

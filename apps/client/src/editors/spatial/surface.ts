@@ -571,6 +571,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         ? { chrome: cardChrome(), compact: true, workspace: cardWorkspace }
         : {
           chrome: made,
+          barra: "fluttuante",
           workspace: workspace.workspace,
           space: workspace.space,
           toolbar: columnOf(workspace),
@@ -1104,12 +1105,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le
-    // opzioni. Il resto del giro (l'ispettore, la banda) è della shell.
+    // opzioni e, con la barra fluttuante, la barra dei preferiti a lato (`.pdk`;
+    // la colonna allora è nascosta e il giro la salta). Il resto del giro
+    // (l'ispettore, la banda) è della shell.
     zone(step) {
       if (drawHost.hidden || editor === null) return false;
       const root = editor.element;
       const canvas = root.querySelector<HTMLElement>(".draw-surface");
-      const zones = [canvas, root.querySelector<HTMLElement>(".draw-rail"), root.querySelector<HTMLElement>(".draw-header")].filter(
+      const zones = [canvas, root.querySelector<HTMLElement>(".draw-rail"), root.querySelector<HTMLElement>(".draw-header"), root.querySelector<HTMLElement>(".pdk")].filter(
         (zone): zone is HTMLElement => zone !== null && zone.closest("[hidden]") === null,
       );
       const at = zones.findIndex((zone) => zone.contains(document.activeElement));

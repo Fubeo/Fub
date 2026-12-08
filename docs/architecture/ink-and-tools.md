@@ -297,6 +297,17 @@ FubDraw è il primo consumatore e non il proprietario.
   `tools/editor/input.ts` le dà le frecce di `kit/toolbar-keys.ts`, con un
   solo punto di Tab dal menu a «Esporta». La colonna degli strumenti veste
   `kit-rail`.
+- Il disegno da scrivania (`editors/spatial/surface.ts`, opzione `barra:
+  "fluttuante"` di `createDrawEditor`) monta al posto di colonna e fila di
+  sinistra la barra fluttuante del simulatore (`fbAttachSvg`):
+  `tools/editor/chrome/barra-fluttuante.ts` collega l'adattatore
+  `editors/spatial/floating-bar-svg.ts` al kit `kit/floating-bar/`. Schede in
+  testata, ripiano con i riquadri, barra dei preferiti a lato (`.pdk`); «Esporta»
+  esce dalla testata (sta nel menu ≡) e la testata resta un solo punto di Tab
+  dalla prima scheda. F6 va dalla tela alla testata e ai preferiti. Il foglio
+  di un PDF, la scheda di una nota e il disegno dentro un documento tengono la
+  colonna; la scelta della colonna (`draw.toolbar`) vale lì, e sulla scrivania
+  la colonna resta dietro la barra.
 
 Restano del prodotto il livello di destinazione, gli id, gli annunci per lo screen reader, il passo di annulla e il formato della scena.
 

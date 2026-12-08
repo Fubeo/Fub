@@ -488,7 +488,7 @@
 }
 .fb7-locate-pulse {
   animation: fb7LocateHalo 900ms var(--ease) 2;
-  background: var(--fb7-sel-strong) !important;
+  background: color-mix(in srgb, var(--accent) 16%, transparent) !important;
   color: var(--accent) !important;
   border-radius: 8px;
 }
@@ -598,7 +598,7 @@
   gap: 10px;
   padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--fb7-hairline);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 .svb-more-pop[data-v64="on"] .svb-more-title {
   display: inline-flex;
@@ -732,7 +732,7 @@
   width: 1px;
   height: 18px;
   margin: 0 3px;
-  background: var(--fb7-hairline);
+  background: color-mix(in srgb, var(--border) 62%, transparent);
   flex: none;
 }
 .pdk[data-side="sinistra"] .fb7-fav-sep,

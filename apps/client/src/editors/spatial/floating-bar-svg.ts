@@ -3,8 +3,8 @@
 // `SVB_FULL_TO_SIMPLE` / `SVB_SIMPLE_TO_FULL` (`PLAN-ui/src/svg-barra.js` 6–65).
 
 import { t } from "../../i18n/strings";
-import { icon as shellIcon } from "../../ui/icons";
 import type { Lifetime } from "../../ui/lifetime";
+import { floatingBarIcon } from "../../kit/floating-bar/icons";
 import { mountFloatingBar, type MountedFloatingBar } from "../../kit/floating-bar/mount";
 import type {
   FloatingBarAdapter,
@@ -198,9 +198,19 @@ const SVG_SHORT_KEY: Readonly<Record<string, string>> = {
   "tool:drop": "barra.svg.short.eyedropper",
 };
 
+/// I quadratini di riempimento e contorno (`svg-barra.js:100-111` e `fub-barre.js:4436-4446` del
+/// simulatore): coppia nel Completo, pallino nel Semplice; i colori arrivano da `--c1`/`--c2`.
+function fsInner(p: { hasStroke: boolean; hasFill: boolean }, full: boolean): string {
+  if (!full) return '<i class="svb-fs-dot"></i>';
+  return `<i class="svz-fs-f"${p.hasFill ? "" : ' data-none=""'}></i><i class="svz-fs-s"${p.hasStroke ? "" : ' data-none=""'}></i>`;
+}
+
+function fsVars(p: { stroke: string; fill: string; hasStroke: boolean; hasFill: boolean }): Record<string, string> {
+  return { "--c1": p.hasFill ? p.fill : "transparent", "--c2": p.hasStroke ? p.stroke : "transparent" };
+}
+
 function iconHtml(name: string): string {
-  const svg = shellIcon(name);
-  return svg || `<span class="ico" data-ico="${name}" aria-hidden="true"></span>`;
+  return floatingBarIcon(name);
 }
 
 function escapeAttr(value: string): string {
@@ -270,11 +280,8 @@ export function mountSvgFloatingBar(
         fullLabel: t("barra.svg.style.label"),
         icon: iconHtml("drop"),
         isFs: true,
-        customHtml: '<span class="fb7-fs"><i class="fb7-fs-fill"></i><i class="fb7-fs-stroke"></i></span>',
-        cssVars: {
-          "--c": preview.hasStroke ? preview.stroke : "transparent",
-          "--b": preview.hasFill ? preview.fill : "transparent",
-        },
+        fsHtml: fsInner(preview, isFull()),
+        cssVars: fsVars(preview),
         disabled: isReadOnly(),
         isAction: true,
         opensPop: true,
@@ -372,12 +379,11 @@ export function mountSvgFloatingBar(
     dockStyle: () => {
       const preview = stylePreview();
       return {
-        swatchKind: "dual",
-        html: '<span class="fb7-fs"><i class="fb7-fs-fill"></i><i class="fb7-fs-stroke"></i></span>',
-        vars: {
-          "--c": preview.hasStroke ? preview.stroke : "transparent",
-          "--b": preview.hasFill ? preview.fill : "transparent",
-        },
+        swatchKind: isFull() ? "pair" : "dot",
+        html: isFull() ? `<span class="fb7-sw-box">${fsInner(preview, true)}</span>` : fsInner(preview, false),
+        fallbackHtml: fsInner(preview, isFull()),
+        fallbackCls: "svb-fs",
+        vars: fsVars(preview),
         label: t("barra.svg.style.label"),
         shortLabel: t("barra.svg.style.short"),
         tip: t("barra.svg.style.label"),

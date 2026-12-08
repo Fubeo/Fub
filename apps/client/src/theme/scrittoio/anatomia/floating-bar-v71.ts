@@ -12,6 +12,7 @@ export const FLOATING_BAR_V71: PartAnatomy = {
         "draw-body",
         "draw-editor",
         "draw-header",
+        "draw-opzioni",
         "fav-add",
         "fb7-ebtn",
         "fb7-edit-acts",

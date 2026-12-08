@@ -565,10 +565,14 @@ export function installControls(ctx: EditorContext): void {
     // Il foglietto di destra senza niente dentro (senza «Esporta», come in una
     // scheda della nota, e col titolo nel pannello) non si vede: vuoto
     // resterebbe una lista sottile in fondo alla barra.
-    ctx.topEnd.hidden = ![...ctx.topEnd.children].some((child) => !(child as HTMLElement).hidden);
+    // Con la barra fluttuante «Esporta» sta nel suo menu ≡: il gruppo resta solo se ospita il titolo.
+    const soloTitolo = ctx.barraFluttuante !== null && ctx.titleField.parentElement !== ctx.topEnd;
+    ctx.topEnd.hidden = soloTitolo || ![...ctx.topEnd.children].some((child) => !(child as HTMLElement).hidden);
     titleInput.disabled = !canEdit;
     if (document.activeElement !== titleInput) titleInput.value = currentTitle();
     syncLayers();
+    // Prima del giro delle frecce: la barra ridisegna i suoi pulsanti, che entrano nel giro.
+    ctx.barraFluttuante?.sync();
     ctx.toolbarFocus.sync(null);
     syncArrange();
     ctx.drawBanda?.sync();

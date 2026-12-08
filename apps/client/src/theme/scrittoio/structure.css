@@ -9028,6 +9028,45 @@ textarea.draw-properties-input {
   touch-action: none;
 }
 
+/* Le misure della densità del ripiano v64 (`svg-barra.css` del simulatore): geometria, non
+   colore, per questo stanno nella struttura e non nella pelle. */
+.svb-v64 {
+  --bx-px: 10px;
+  --tl-w: 46px;
+  --tl-pad: 4px;
+  --tl-gap: 4px;
+  --rw-gap: 8px;
+  --rw-pad: 7px;
+  --ic-w: 28px;
+  --ic-gap: 3px;
+  --lbl-max: 62px;
+  --t-ls: 0.065em;
+}
+.svb-v64[data-density="1"] {
+  --bx-px: 7px;
+  --tl-w: 41px;
+  --tl-pad: 3px;
+  --tl-gap: 2px;
+  --rw-gap: 4px;
+  --rw-pad: 5px;
+  --ic-w: 27px;
+  --ic-gap: 2px;
+  --lbl-max: 54px;
+  --t-ls: 0.045em;
+}
+.svb-v64[data-density="2"] {
+  --bx-px: 5px;
+  --tl-w: 37px;
+  --tl-pad: 2px;
+  --tl-gap: 2px;
+  --rw-gap: 2px;
+  --rw-pad: 4px;
+  --ic-w: 26px;
+  --ic-gap: 1px;
+  --lbl-max: 48px;
+  --t-ls: 0.03em;
+}
+
 /* ── structure/graph.css ────────────────────────────────────────────────── */
 
 /* La struttura del grafo: sole dichiarazioni non ammesse dal sanificatore

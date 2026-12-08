@@ -180,6 +180,9 @@ export interface StateContext {
   drawBanda: DrawBandaHandle | null;
   toolOptionsRow: ToolOptionsRowHandle | null;
   barretta: BarrettaHandle | null;
+  /// La barra fluttuante del disegno (`chrome/barra-fluttuante.ts`), se montata: si ridipinge
+  /// a ogni `syncControls` e toglie dalla testata il gruppo di destra.
+  barraFluttuante: { sync(): void } | null;
   openDrawColorSheet?: (anchor: HTMLElement) => void;
   /// Le penne salvate da chi disegna (`draw.pens`), della macchina.
   savedPens: readonly SavedPen[];
@@ -363,6 +366,7 @@ export function installState(ctx: EditorContext): void {
   ctx.drawBanda = null;
   ctx.toolOptionsRow = null;
   ctx.barretta = null;
+  ctx.barraFluttuante = null;
   ctx.savedPens = options.pens ?? [];
   ctx.downAt = null;
   ctx.hotGuide = null;

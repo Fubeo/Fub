@@ -4,6 +4,7 @@
 // modale `.svb-cust` accessibile e azioni del menu presa (`PLAN.md` T10).
 // Porting fedele di `PLAN-ui/src/fub-barre.js` righe 161-181, 669-691, 2601-3350, 3611-3689.
 import { t } from "../../i18n/strings";
+import { floatingBarIcon } from "./icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import {
   MAX_UNDO,
@@ -71,48 +72,62 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
   let activeDragCleanup: (() => void) | null = null;
 
   // ── 1. Banner `.fb7-edit-banner` (animato `0fr -> 1fr` via CSS sotto data-fb-customizing)
+  // Markup del simulatore (`fub-barre.js:251-263`): l'interno `.fb7-edit-inner` è quello che la
+  // griglia `0fr → 1fr` chiude e apre.
   const bannerEl = doc.createElement("div");
   bannerEl.className = "fb7-edit-banner";
-  bannerEl.setAttribute("role", "region");
+  bannerEl.setAttribute("role", "status");
+  bannerEl.setAttribute("aria-live", "polite");
   bannerEl.setAttribute("aria-label", t("barra.modifica.attiva"));
 
   const bannerInner = doc.createElement("div");
-  bannerInner.className = "fb7-edit-banner-in";
-
+  bannerInner.className = "fb7-edit-inner";
+  const info = doc.createElement("div");
+  info.className = "fb7-edit-info";
+  const badge = doc.createElement("span");
+  badge.className = "fb7-edit-badge";
+  badge.innerHTML = floatingBarIcon("sparkle");
+  const badgeLbl = doc.createElement("span");
+  badgeLbl.textContent = t("barra.modifica.attiva");
+  badge.append(badgeLbl);
   const msgEl = doc.createElement("span");
-  msgEl.className = "fb7-edit-msg";
+  msgEl.className = "fb7-edit-hint";
   msgEl.textContent = t("barra.modifica.avviso");
+  info.append(badge, msgEl);
 
-  const undoBtn = doc.createElement("button");
-  undoBtn.type = "button";
-  undoBtn.className = "fb7-edit-btn";
+  const acts = doc.createElement("div");
+  acts.className = "fb7-edit-acts";
+  const actBtn = (cls: string, icon: string, label: string): HTMLButtonElement => {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.innerHTML = floatingBarIcon(icon);
+    const l = doc.createElement("span");
+    l.textContent = label;
+    b.append(l);
+    return b;
+  };
+  const undoBtn = actBtn("fb7-ebtn", "undo", t("barra.modifica.annulla"));
   undoBtn.dataset.fb7Undo = "1";
-  const undoLabel = doc.createElement("span");
-  undoLabel.textContent = t("barra.modifica.annulla");
+  undoBtn.disabled = true;
   const undoCntEl = doc.createElement("span");
   undoCntEl.className = "fb7-undo-cnt";
-  undoCntEl.textContent = "0";
-  undoBtn.append(undoLabel, " ", undoCntEl);
-
-  const resetBtn = doc.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.className = "fb7-edit-btn";
+  undoCntEl.hidden = true;
+  undoBtn.append(undoCntEl);
+  const resetBtn = actBtn("fb7-ebtn", "restore", t("barra.modifica.ripristina"));
   resetBtn.dataset.fb7Reset = "1";
-  resetBtn.textContent = t("barra.modifica.ripristina");
-
-  const doneBtn = doc.createElement("button");
-  doneBtn.type = "button";
-  doneBtn.className = "fb7-edit-done";
+  const doneBtn = actBtn("fb7-ebtn fb7-primary", "check", t("barra.modifica.fine"));
   doneBtn.dataset.fb7Done = "1";
-  doneBtn.textContent = t("barra.modifica.fine");
+  acts.append(undoBtn, resetBtn, doneBtn);
 
-  bannerInner.append(msgEl, undoBtn, resetBtn, doneBtn);
+  bannerInner.append(info, acts);
   bannerEl.append(bannerInner);
   hostEl.prepend(bannerEl);
 
   const paintBanner = (): void => {
     const count = undoStack.size();
     undoCntEl.textContent = String(count);
+    undoCntEl.hidden = count === 0;
     undoBtn.disabled = count === 0;
   };
 
