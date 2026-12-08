@@ -156,10 +156,17 @@ async function open(options: {
 }
 
 const installButton = () => document.querySelector<HTMLButtonElement>('[data-dev-action="install"]');
+/// Una voce per tema installato e luce, «Nome · luce · fiducia»: la card è
+/// una per tema, con una finestrina per luce. Scrittoio, sempre primo, no.
 const catalogOptions = () =>
-  [...document.querySelectorAll<HTMLButtonElement>("[data-theme-catalog] [role=radio]")].map(
-    (radio) => radio.textContent,
-  );
+  [...document.querySelectorAll<HTMLButtonElement>("[data-theme-catalog] [role=radio]")]
+    .filter((card) => card.dataset.themeId !== "fub.serie")
+    .flatMap((card) =>
+      [...card.querySelectorAll<HTMLElement>(".thw")].map(
+        (win) =>
+          `${card.querySelector(".th-name b")!.textContent} · ${win.dataset.light === "dark" ? "scuro" : "chiaro"} · ${card.querySelector(".th-tr")!.textContent}`,
+      ),
+    );
 const dialog = () => document.querySelector<HTMLElement>(".kit-dialog");
 const diagnoses = () => [...document.querySelectorAll<HTMLElement>(".tema-diagnosi")];
 const gates = (gate: string) => box.host!.calls.filter((call) => call.gate === gate).map((call) => call.args);
@@ -182,8 +189,10 @@ describe("installare un tema da una cartella", () => {
 
     await open({ developer: true });
     expect(installButton()?.textContent).toBe("Installa da cartella…");
-    // Senza temi installati il blocco c'è lo stesso: è da qui che se ne installa uno.
-    expect(document.querySelector("[data-theme-catalog]")!.textContent).toContain("Nessun tema installato");
+    // Senza temi installati la galleria c'è lo stesso, con Scrittoio: è da qui
+    // che se ne installa uno.
+    expect(document.querySelector('[data-theme-catalog] [data-theme-id="fub.serie"]')).not.toBeNull();
+    expect(catalogOptions()).toEqual([]);
   });
 
   it("il tema installato entra in «Temi installati» con la fiducia «Della comunità»", async () => {

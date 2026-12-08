@@ -2,34 +2,24 @@
 import { api } from "../host/ipc";
 import { confirm } from "../platform/confirm";
 import { settings } from "../host/query";
-import type { SettingEntry, ThemeInfo, SettingScope } from "../host/contract";
+import type { SettingEntry, SettingScope } from "../host/contract";
 import { state } from "../state/store";
-import { notify } from "../ui/notify";
-import { TRUST_LABELS } from "../ui/permissions";
 import { SETTINGS_WITH_THEIR_OWN_GESTURE } from "../ui/shell-ids.generated";
 import { errorText } from "../host/errors";
 import { LANGUAGE_KEY, t } from "../i18n/strings";
 import {
   MOTION_KEY,
   THEME_KEY,
-  cancelThemePreview,
-  currentThemeId,
-  currentThemePreview,
-  previewTheme,
   refreshThemeLink,
-  selectTheme,
   themeCatalog,
 } from "../theme/theme";
 import { setTooltip } from "../ui/tooltip";
 import {
   DEVELOPER_MODE_KEY,
-  installFolderButton,
-  linkFolderButton,
   renderDiagnosis,
   renderLinkedFolder,
   themeDiagnoses,
 } from "./theme-folder";
-import { loadCatalogPage } from "../dev/catalogo/carica";
 import {
   CSS_SNIPPETS_KEY,
   DEFAULT_CSS_SNIPPETS,
@@ -49,9 +39,7 @@ import {
   formRows,
   formSnapshots,
   groupEntries,
-  installRadioGroup,
   markModified,
-  openedLifetime,
   render,
   rowSignature,
   schemaOf,
@@ -64,6 +52,7 @@ import { row } from "./settings-vault";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { openableDetails } from "./settings-components";
 import { openSubgroup, subgroupEnd, subgroupOrder } from "./settings-subgroups";
+import { renderThemeCatalog } from "./settings-temi-galleria";
 
 // --- la scheda delle impostazioni -------------------------------------------
 
@@ -128,7 +117,7 @@ export async function renderForm(): Promise<HTMLElement[]> {
       // Con la modalità sviluppatore il blocco c'è anche senza temi
       // installati: è da lì che se ne installa uno.
       const developer = entries.some((entry) => entry.spec.key === DEVELOPER_MODE_KEY && entry.value === true);
-      if (themes.length > 0 || developer) blocks.push(renderThemeCatalog(themes, developer));
+      blocks.push(renderThemeCatalog(themes, developer));
       // La cartella collegata si chiede all'host a ogni disegno: è lui che la
       // guarda, e la storia dei rimontaggi resta in `theme/theme.ts`.
       const link = developer ? await refreshThemeLink().catch(() => null) : null;
@@ -168,7 +157,7 @@ export async function renderThemeExtras(entries: readonly SettingEntry[]): Promi
   const themes = await themeCatalog().catch(() => []);
   const developer = entries.some((entry) => entry.spec.key === DEVELOPER_MODE_KEY && entry.value === true);
   const blocks: HTMLElement[] = [];
-  if (themes.length > 0 || developer) blocks.push(renderThemeCatalog(themes, developer));
+  blocks.push(renderThemeCatalog(themes, developer));
   const link = developer ? await refreshThemeLink().catch(() => null) : null;
   const owner = settingsLifetime;
   if (link !== null && owner) blocks.push(renderLinkedFolder({ lifetime: owner, rerender: render }, link));
@@ -513,187 +502,4 @@ export async function renderProfiles(index: number): Promise<HTMLElement> {
     inside.append(duplicateRow, json, transfer, row("muted", t("settings.profiles.frame_hint")));
   }
   return parts.section;
-}
-
-export function renderThemeCatalog(themes: ThemeInfo[], developer: boolean): HTMLElement {
-  const panel = document.createElement("div");
-  panel.className = "setting-row setting-block";
-  panel.dataset.themeCatalog = "";
-  const text = blockHead(
-    panel,
-    t("settings.themes.title"),
-    t(themes.length > 0 ? "settings.themes.preview_hint" : "settings.themes.none_installed"),
-  );
-  panel.dataset.search = normalizeSearch([
-    t("settings.themes.title"),
-    t("settings.themes.preview_hint"),
-    ...themes.map((theme) => `${theme.manifest.name} ${theme.manifest.id}`),
-  ].join(" "));
-
-  const control = document.createElement("div");
-  control.className = "th-grid";
-  control.setAttribute("role", "radiogroup");
-  control.setAttribute("aria-label", t("settings.themes.title"));
-
-  const currentPreview = currentThemePreview();
-  const renderedId = currentPreview?.id ?? currentThemeId();
-  const renderedLight =
-    currentPreview?.light ??
-    (document.documentElement.dataset.theme === "light" ? "light" : "dark");
-
-  const labels = new Map<string, string>();
-  for (const theme of themes) {
-    for (const light of theme.manifest.lights) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "th-card";
-      const lightLabel = t(
-        light === "dark" ? "settings.themes.light.dark" : "settings.themes.light.light",
-      );
-      const label = t("settings.themes.option", {
-        name: theme.manifest.name,
-        light: lightLabel,
-      });
-      const isSelected = renderedId === theme.manifest.id && renderedLight === light;
-      const isPreview =
-        currentPreview !== null &&
-        currentPreview.id === theme.manifest.id &&
-        currentPreview.light === light;
-
-      button.dataset.themeId = theme.manifest.id;
-      button.dataset.themeLight = light;
-      button.setAttribute("role", "radio");
-      button.setAttribute("aria-checked", String(isSelected));
-
-      const fig = document.createElement("span");
-      fig.className = "th-fig";
-      fig.dataset.light = light;
-      fig.setAttribute("aria-hidden", "true");
-      fig.innerHTML =
-        '<span class="th-fig-rail"><i class="th-fig-dot th-fig-dot--on"></i><i class="th-fig-dot"></i><i class="th-fig-dot"></i></span>' +
-        '<span class="th-fig-side"><i class="th-fig-row th-fig-row--on"></i><i class="th-fig-row"></i><i class="th-fig-row"></i></span>' +
-        '<span class="th-fig-sheet"><i class="th-fig-line th-fig-line--h"></i><i class="th-fig-line"></i><i class="th-fig-line"></i></span>';
-
-      const nameRow = document.createElement("span");
-      nameRow.className = "th-name";
-      const titleEl = document.createElement("b");
-      titleEl.textContent = label;
-      nameRow.append(titleEl);
-      if (isPreview) button.dataset.themePreview = "true";
-
-      const sep = document.createElement("span");
-      sep.className = "th-sep";
-      sep.setAttribute("aria-hidden", "true");
-      sep.textContent = " · ";
-
-      const tags = document.createElement("span");
-      tags.className = "th-tags";
-      tags.textContent = t(TRUST_LABELS[theme.trust]);
-
-      button.append(fig, nameRow, sep, tags);
-      labels.set(theme.manifest.id + ":" + light, label);
-      control.append(button);
-    }
-  }
-
-  const actions = document.createElement("div");
-  actions.className = "settings-actions";
-  const applyButton = document.createElement("button");
-  applyButton.type = "button";
-  applyButton.className = "settings-btn settings-btn--primary";
-  applyButton.textContent = t("settings.themes.apply");
-  const cancelButton = document.createElement("button");
-  cancelButton.type = "button";
-  cancelButton.className = "settings-btn";
-  cancelButton.textContent = t("settings.themes.cancel_preview");
-  const status = row("setting-source", "");
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
-
-  const refreshPreviewState = (): void => {
-    const preview = currentThemePreview();
-    applyButton.disabled = preview === null;
-    cancelButton.disabled = preview === null;
-    status.textContent = preview
-      ? t("settings.themes.preview_active", {
-          theme: labels.get(preview.id + ":" + preview.light) ?? preview.id,
-        })
-      : t("settings.themes.preview_none");
-  };
-
-  installRadioGroup(control, (button) => {
-    const id = button.dataset.themeId!;
-    const light = button.dataset.themeLight as "light" | "dark";
-    void previewTheme(id, light)
-      .then(refreshPreviewState)
-      .catch((error: unknown) => {
-        notify(t("settings.themes.preview_failed", { reason: errorText(error) }), "guasto");
-        void render();
-      });
-  });
-
-  applyButton.addEventListener("click", () => {
-    const preview = currentThemePreview();
-    if (!preview) return;
-    void write(() => selectTheme(preview.id, preview.light));
-  });
-  cancelButton.addEventListener("click", () => {
-    void write(() => cancelThemePreview());
-  });
-  if (themes.length > 0) actions.append(applyButton, cancelButton);
-  // Il gesto di chi scrive un tema; l'host lo rifiuta comunque a chiave spenta.
-  if (developer) {
-    const owner = settingsLifetime;
-    if (owner) {
-      const host = { lifetime: owner, rerender: render };
-      actions.append(installFolderButton(host), linkFolderButton(host), catalogPageButton());
-    }
-  }
-  refreshPreviewState();
-
-  if (themes.length > 0) {
-    text.append(
-      row(
-        "setting-source",
-        t("settings.themes.source", {
-          ids: themes.map((theme) => theme.manifest.id).join(", "),
-        }),
-      ),
-    );
-    panel.append(control);
-  }
-  panel.append(actions);
-  if (themes.length > 0) panel.append(status);
-  return panel;
-}
-
-/// Il bottone che apre «Tutti i componenti» (`dev/catalogo/pagina.ts`): la
-/// pagina arriva con un `import()` (`dev/catalogo/carica.ts`), così non pesa
-/// su chi non scrive temi.
-/// Vive quanto l'apertura del pannello: chiuse le impostazioni (anche da un
-/// `vault_closed`), si chiude anche lei.
-function catalogPageButton(): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "settings-btn";
-  button.dataset.devAction = "catalog";
-  button.textContent = t("settings.themes.catalog");
-  button.addEventListener("click", () => {
-    // L'apertura del pannello di questo clic. Quando la pagina arriva, si apre
-    // solo se il pannello è ancora quello e il bottone ancora lì: chiuse (e
-    // magari riaperte) le Impostazioni, o cambiata scheda, il clic è vecchio.
-    const owner = openedLifetime;
-    if (!owner) return;
-    const current = (): boolean => owner === openedLifetime && !owner.closed && button.isConnected;
-    loadCatalogPage()
-      .then((page) => {
-        if (current()) page.openCatalogPage(owner);
-      })
-      .catch((error: unknown) => {
-        if (current()) {
-          notify(t("commands.failed", { command: t("settings.themes.catalog"), reason: errorText(error) }), "guasto");
-        }
-      });
-  });
-  return button;
 }

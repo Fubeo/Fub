@@ -18,6 +18,18 @@ rivalida il fascio; un tema che rifiuta resta fuori dal catalogo, e Aspetto
 mostra i motivi così come li scrive `validateThemeBundle`, una riga per
 motivo (file, riga:colonna, codice, perché).
 
+## La galleria della pagina Temi
+
+La galleria (`panels/settings-temi-galleria.ts`) mostra Scrittoio e i temi
+installati come schede con una finestrina dipinta coi token del tema:
+`themeSwatch` legge i colori dal foglio già validato del catalogo, e per
+Scrittoio dal suo foglio di serie nella luce e nel contrasto della scheda.
+Scegliere una scheda apre la preview nella luce salvata, o nella prima che il
+tema offre; la barra sotto la galleria dice cosa si sta provando, con Annulla e
+Applica. Se il tema in uso non offre la luce scelta, una barra lo dice e
+propone di passare all'altra. Sotto, «Gli strati» elenca i quattro livelli
+(frammenti CSS, regolazioni, tema, Fub) con i rimandi alle loro pagine.
+
 ## Installare da una cartella
 
 Installare un tema da una cartella sono tre comandi della sola shell

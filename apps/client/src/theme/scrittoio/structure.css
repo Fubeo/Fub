@@ -1613,6 +1613,12 @@ body {
   container: settings / inline-size;
 }
 
+/* La finestrina della galleria dei temi: le sue misure sono in em, 1/48 della
+   sua larghezza (`cqw` nella pelle). Per lo stesso motivo sta qui. */
+.thw {
+  container-type: inline-size;
+}
+
 .pane-view > .settings-panel {
   display: grid;
 }

@@ -280,7 +280,7 @@ function moveTab(current: number, key: string, count: number): number | null {
 
 export { installRadioGroup, settleRadioGroup } from "./settings-radio";
 
-function selectTab(next: SettingsTab, focus: boolean): void {
+export function selectTab(next: SettingsTab, focus: boolean): void {
   const target = resolvePageId(next);
   const owner = settingsLifetime;
   void changeTab(target).then(() => {

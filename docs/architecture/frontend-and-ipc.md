@@ -191,7 +191,8 @@ Per i temi, la selezione autorevole passa dalla porta settings; la cache browser
 è soltanto bootstrap del primo fotogramma. `previewTheme` monta invece una
 selezione effimera senza IPC di scrittura: `cancelThemePreview`, la chiusura
 delle Impostazioni o un'applicazione esplicita terminano la preview. Solo
-`selectTheme` persiste la scelta.
+`selectTheme` persiste la scelta. La galleria della pagina Temi apre e chiude
+la preview così: [Le porte dei temi](../reference/theme-ipc.md#la-galleria-della-pagina-temi).
 
 `setting_changed` porta la chiave cambiata, e il backend ne manda uno per
 chiave (anche un cambio di profilo). Ogni ascoltatore della shell rilegge le

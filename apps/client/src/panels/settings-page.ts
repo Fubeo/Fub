@@ -33,6 +33,8 @@ import { DRAW_ENGINE_SETTING, motoreVisibile } from "./settings-motore";
 import { pageById, pageIdForEntry } from "./settings-nav";
 import { renderShortcuts } from "./settings-shortcuts";
 import { renderThemeStrip } from "./settings-temi";
+import { renderThemeLayers } from "./settings-temi-galleria";
+import { themeCatalog } from "../theme/theme";
 import { renderAbout, renderVault, row } from "./settings-vault";
 import { openSubgroup, subgroupOrder } from "./settings-subgroups";
 import {
@@ -44,6 +46,7 @@ import {
   rowSignature,
   schemaOf,
   sectionBlock,
+  selectTab,
 } from "./settings";
 
 /// La testata di una pagina: titolo e frase di presentazione (`.settings-page-head`).
@@ -94,6 +97,14 @@ async function renderSection(
 ): Promise<HTMLElement | null> {
   if (section.custom === "profiles") {
     return renderProfiles(index);
+  }
+  if (section.custom === "layers") {
+    const parts = sectionBlock(section.title ? t(section.title) : pageTitle, index, {
+      hint: section.hint ? t(section.hint) : undefined,
+    });
+    parts.section.dataset.sectionId = section.id;
+    renderThemeLayers(parts, allEntries, await themeCatalog().catch(() => []));
+    return parts.section;
   }
   const present: Array<{ entry: SettingEntry; item?: LayoutItem }> = [];
   for (const item of section.items) {
@@ -203,7 +214,7 @@ export async function renderPage(
   // Pagine di configurazione (inclusa `temi`, che usa il catalogo di oggi fino a T11).
   const isThemes = page.id === "temi";
   if (page.strip) {
-    nodes.push(await renderThemeStrip());
+    nodes.push(await renderThemeStrip(() => selectTab("temi", false)));
   }
   if (page.scene) {
     const values: Record<string, unknown> = {};
