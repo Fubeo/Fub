@@ -207,16 +207,13 @@ function pickButton(
     if (item.disabled) return;
     callbacks.onRunItem(item, btn, boxId);
   });
-  if (item.disabled) fermaTastiSpento(btn, (type, fn) => lifetime.listen(btn, type, fn));
+  if (item.disabled) fermaTastiSpento((type, fn) => lifetime.listen(btn, type, fn));
   return btn;
 }
 
 /// Una voce spenta resta raggiungibile (il suggerimento dice perché), ma Invio e
 /// Spazio si fermano qui, prima che il browser ne faccia un clic.
-export function fermaTastiSpento(
-  btn: HTMLButtonElement,
-  listen: (type: "keydown" | "keyup", fn: (event: KeyboardEvent) => void) => void,
-): void {
+export function fermaTastiSpento(listen: (type: "keydown" | "keyup", fn: (event: KeyboardEvent) => void) => void): void {
   const stop = (event: KeyboardEvent) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();

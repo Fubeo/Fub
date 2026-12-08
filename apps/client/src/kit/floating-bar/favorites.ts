@@ -223,7 +223,7 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
         if (item.disabled) return;
         opts.onRunItem(item, btn);
       });
-      if (item.disabled) fermaTastiSpento(btn, (type, fn) => btn.addEventListener(type, fn));
+      if (item.disabled) fermaTastiSpento((type, fn) => btn.addEventListener(type, fn));
       railEl.append(btn);
     }
   };
