@@ -36,6 +36,8 @@ export const EN_MARGINE = {
   "margine.tab.v2": "Tags & searches",
   "margine.tab.nuova": "New tab",
   "margine.tab.rinomina": "Rename tab",
+  "margine.tab.figura": "Change icon",
+  "margine.tab.nome": "Tab name",
   "margine.tab.elimina": "Delete tab",
   "margine.tab.ripristina": "Reset default tabs",
 } as const;

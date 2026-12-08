@@ -114,41 +114,60 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     placeThumb(true);
   };
 
-  const openIconPicker = (anchor: HTMLElement, tab: MarginTab): void => {
+  const openIconPicker = (anchor: HTMLElement, current: string, pick: (icon: string) => void): void => {
     const items: MenuItem[] = TAB_ICONS.map((iconName) => ({
       label: iconName,
       icon: iconName,
-      selected: tab.icon === iconName,
-      run: () => {
-        setLayout(withIcon(getLayout(), tab.id, iconName));
-      },
+      selected: current === iconName,
+      run: () => pick(iconName),
     }));
-    showContextMenu(anchor, items, { label: t("margine.tab.rinomina") });
+    showContextMenu(anchor, items, { label: t("margine.tab.figura") });
   };
 
+  // La scheda si modifica dov'è, come nel prototipo (`editTab` del simulatore):
+  // il bottone lascia il posto a uno `span` (un campo dentro un `<button>` non si
+  // scrive in tutti i motori), la figura diventa un bottone che apre le figure,
+  // il nome un campo. Nome e figura si salvano insieme: Invio, uscire dal campo
+  // o un gesto altrove confermano; Esc lascia tutto com'era.
   const startEdit = (tab: MarginTab, btn: HTMLButtonElement): void => {
+    if (editingTabId !== null) return;
     editingTabId = tab.id;
-    btn.classList.add("editing");
-    btn.replaceChildren();
+    const box = document.createElement("span");
+    box.className = "mtab editing";
+    box.dataset.mtab = tab.id;
+    box.setAttribute("aria-selected", btn.getAttribute("aria-selected") ?? "true");
 
     const icoBtn = document.createElement("button");
     icoBtn.type = "button";
     icoBtn.className = "mtab-ico";
-    icoBtn.setAttribute("aria-label", tab.icon);
-    const svg = iconEl(tab.icon) ?? iconEl("outline");
-    if (svg) icoBtn.append(svg);
+    icoBtn.setAttribute("aria-label", t("margine.tab.figura"));
+    icoBtn.setAttribute("aria-haspopup", "menu");
+    let icon = tab.icon;
+    const paintIcon = (): void => {
+      const svg = iconEl(icon) ?? iconEl("outline");
+      icoBtn.replaceChildren(...(svg ? [svg] : []));
+    };
+    paintIcon();
 
     const input = document.createElement("input");
     input.type = "text";
     input.className = "mtab-in";
     input.maxLength = TAB_NAME_MAX;
     input.value = marginTabLabel(tab);
-    input.setAttribute("aria-label", t("margine.tab.rinomina"));
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", t("margine.tab.nome"));
 
-    btn.append(icoBtn, input);
+    box.append(icoBtn, input);
+    btn.replaceWith(box);
 
     const editLife = openLifetime();
     renderLife?.add(() => editLife.close());
+
+    // Il menu delle figure vive fuori dalla scheda: chi ci clicca o ci porta il
+    // fuoco sta ancora modificando.
+    const inside = (node: EventTarget | Node | null): boolean =>
+      node instanceof Node && (box.contains(node) || (document.getElementById("context-menu")?.contains(node) ?? false));
 
     let finished = false;
     const finish = (commit: boolean): void => {
@@ -156,23 +175,36 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       finished = true;
       editingTabId = null;
       editLife.close();
+      lastSig = "";
       if (commit) {
         const raw = input.value.trim();
         const defKey = `margine.tab.${tab.id}` as Key;
         const nextName = raw.length === 0 || raw === t(defKey) ? null : raw;
-        setLayout(renamedTab(getLayout(), tab.id, nextName));
+        let next = renamedTab(getLayout(), tab.id, nextName);
+        if (icon !== tab.icon) next = withIcon(next, tab.id, icon);
+        setLayout(next);
       } else {
-        lastSig = "";
         setLayout(getLayout());
+      }
+      if (!box.isConnected || document.activeElement === document.body || inside(document.activeElement)) {
+        container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
       }
     };
 
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
-      openIconPicker(icoBtn, tab);
+      openIconPicker(icoBtn, icon, (picked) => {
+        icon = picked;
+        paintIcon();
+        input.focus();
+      });
     });
-    editLife.listen(input, "keydown", (e) => {
-      if (e.key === "Enter") {
+    editLife.listen(box, "keydown", (e) => {
+      // La tastiera della scheda (frecce, riordino) non deve muoversi mentre si scrive.
+      e.stopPropagation();
+      if (e.key === "Enter" && e.target === input) {
+        // Senza preventDefault l'Invio arriverebbe anche alla scheda appena
+        // ridisegnata, e la riaprirebbe.
         e.preventDefault();
         finish(true);
       } else if (e.key === "Escape") {
@@ -180,11 +212,22 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         finish(false);
       }
     });
-    editLife.listen(input, "blur", () => {
-      // Se il fuoco è andato sul bottone icona, non chiudere subito.
-      if (document.activeElement === icoBtn) return;
-      finish(true);
+    // Durante `focusout` il fuoco non è ancora arrivato: si guarda dopo.
+    editLife.listen(box, "focusout", () => {
+      const timer = setTimeout(() => {
+        if (!finished && !inside(document.activeElement)) finish(true);
+      }, 0);
+      editLife.add(() => clearTimeout(timer));
     });
+    // Un gesto altrove conferma, come uscire dal campo.
+    editLife.listen(
+      document,
+      "pointerdown",
+      (e) => {
+        if (!inside(e.target)) finish(true);
+      },
+      { capture: true },
+    );
 
     input.focus();
     input.select();

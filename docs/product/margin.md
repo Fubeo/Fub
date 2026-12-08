@@ -21,7 +21,11 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
   stesso posto, indipendentemente dal file aperto.
 
 I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
-«Legami», «Grafo»); una scheda rinominata tiene il suo nome.
+«Legami», «Grafo»); una scheda rinominata tiene il suo nome. Un secondo clic
+sulla scheda attiva (o «Rinomina» nel suo menu) la modifica sul posto: la
+figura diventa un bottone che apre le figure, il nome un campo. Il campo resta
+aperto mentre si sceglie la figura; nome e figura si salvano insieme con Invio,
+uscendo dal campo o con un gesto altrove, ed Esc lascia tutto com'era.
 
 Nei riquadri dei Tag e delle Ricerche salvate ogni voce è una riga sola, come
 nel prototipo: figura, nome e conteggio. La riga intera cerca il tag o esegue

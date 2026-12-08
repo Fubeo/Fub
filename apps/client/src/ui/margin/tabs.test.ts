@@ -66,4 +66,78 @@ describe("ui/margin/tabs (T10)", () => {
 
     life.close();
   });
+
+  it("il campo del nome resta aperto finché si sceglie la figura, e nome e figura si salvano insieme", async () => {
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      setLayout: (next) => {
+        layout = next;
+        tabs.sync("nota", currentTab(layout, "nota"), true);
+      },
+      getFileGroup: () => "nota",
+    });
+    tabs.sync("nota", currentTab(layout, "nota"), false);
+    const n1 = container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n1"]')!;
+    n1.click();
+    const box = container.querySelector<HTMLElement>(".mtab.editing")!;
+    // Un campo dentro un <button> non si scrive in ogni motore.
+    expect(box.tagName).toBe("SPAN");
+    const input = box.querySelector<HTMLInputElement>(".mtab-in")!;
+    expect(document.activeElement).toBe(input);
+    input.value = "Appunti";
+
+    // Il gesto sulla figura toglie il fuoco al campo: la modifica resta aperta.
+    const ico = box.querySelector<HTMLButtonElement>(".mtab-ico")!;
+    ico.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    ico.focus();
+    ico.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(box.isConnected).toBe(true);
+    const menu = document.getElementById("context-menu")!;
+    const option = [...menu.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes("tag"))!;
+    option.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    option.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(box.isConnected).toBe(true);
+    expect(layout.tabs.find((x) => x.id === "n1")?.icon).not.toBe("tag");
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const saved = layout.tabs.find((x) => x.id === "n1")!;
+    expect(saved.name).toBe("Appunti");
+    expect(saved.icon).toBe("tag");
+    expect(container.querySelector(".mtab.editing")).toBeNull();
+    life.close();
+  });
+
+  it("Esc lascia nome e figura com'erano; un gesto fuori conferma", async () => {
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      setLayout: (next) => {
+        layout = next;
+        tabs.sync("nota", currentTab(layout, "nota"), true);
+      },
+      getFileGroup: () => "nota",
+    });
+    tabs.sync("nota", currentTab(layout, "nota"), false);
+    container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n1"]')!.click();
+    let input = container.querySelector<HTMLInputElement>(".mtab.editing .mtab-in")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(layout.tabs.find((x) => x.id === "n1")?.name).toBeNull();
+
+    container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n1"]')!.click();
+    input = container.querySelector<HTMLInputElement>(".mtab.editing .mtab-in")!;
+    input.value = "Fuori";
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(layout.tabs.find((x) => x.id === "n1")?.name).toBe("Fuori");
+    life.close();
+  });
 });

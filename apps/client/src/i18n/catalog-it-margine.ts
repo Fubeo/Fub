@@ -36,6 +36,8 @@ export const IT_MARGINE = {
   "margine.tab.v2": "Tag e ricerche",
   "margine.tab.nuova": "Nuova scheda",
   "margine.tab.rinomina": "Rinomina scheda",
+  "margine.tab.figura": "Cambia figura",
+  "margine.tab.nome": "Nome della scheda",
   "margine.tab.elimina": "Elimina scheda",
   "margine.tab.ripristina": "Ripristina le schede di serie",
 } as const;
