@@ -490,7 +490,8 @@ export function installCurvatureTool(ctx: EditorContext): void {
           drawShape(g);
           break;
         case "select":
-          if (g.from === null) selectStart(g, toPoint(samples[0]!));
+          // La scelta si dipinge subito; i pannelli accanto la seguono dopo il fotogramma.
+          if (g.from === null) ctx.panelsAfterPaint(() => selectStart(g, toPoint(samples[0]!)));
           g.end = toPoint(samples[samples.length - 1]!);
           selectUpdate(g);
           break;
