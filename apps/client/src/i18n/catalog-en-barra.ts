@@ -33,6 +33,8 @@ export const EN_BARRA: Record<keyof typeof IT_BARRA, string> = {
   "barra.dock.solo_icone": "Icons only",
   "barra.dock.con_nomi": "With labels",
   "barra.dock.lato": "Position",
+  "barra.dock.dove": "Where the bar sits",
+  "barra.dock.aspetto_barra": "Favorites bar appearance",
   "barra.dock.sinistra": "Left",
   "barra.dock.destra": "Right",
   "barra.dock.basso": "Bottom",

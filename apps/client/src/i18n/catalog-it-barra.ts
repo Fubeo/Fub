@@ -31,6 +31,8 @@ export const IT_BARRA = {
   "barra.dock.solo_icone": "Solo icone",
   "barra.dock.con_nomi": "Con nomi",
   "barra.dock.lato": "Posizione",
+  "barra.dock.dove": "Dove sta la barra",
+  "barra.dock.aspetto_barra": "Aspetto della barra preferiti",
   "barra.dock.sinistra": "A sinistra",
   "barra.dock.destra": "A destra",
   "barra.dock.basso": "In basso",

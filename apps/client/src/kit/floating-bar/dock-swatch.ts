@@ -139,7 +139,7 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
     const row = doc.createElement("div");
     row.className = "pdk-row";
     row.setAttribute("role", "group");
-    row.setAttribute("aria-label", t("pen_case.side.title"));
+    row.setAttribute("aria-label", t("barra.dock.dove"));
 
     const curSide = opts.getDockSide();
     const choices: readonly [DockSide, string, "barra.dock.sinistra" | "barra.dock.destra" | "barra.dock.basso"][] = [
@@ -157,7 +157,12 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
       btn.setAttribute("aria-label", t(key));
       btn.dataset.tip = t(key);
       const svg = iconEl(iconName);
-      if (svg) btn.append(svg);
+      if (svg) {
+        // `ic(i, 20)` del simulatore: le figure dei lati sono di 20 px.
+        svg.setAttribute("width", "20");
+        svg.setAttribute("height", "20");
+        btn.append(svg);
+      }
       btn.addEventListener("click", () => {
         opts.onSelectSide(side);
         closePopover();
@@ -176,7 +181,7 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
       const seg = doc.createElement("div");
       seg.className = "pdk-pop-seg";
       seg.setAttribute("role", "group");
-      seg.setAttribute("aria-label", t("barra.dock.aspetto"));
+      seg.setAttribute("aria-label", t("barra.dock.aspetto_barra"));
       const labels = extras.getLabels();
       for (const [on, key] of [
         [false, "barra.dock.solo_icone"],
