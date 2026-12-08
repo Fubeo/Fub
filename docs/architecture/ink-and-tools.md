@@ -309,6 +309,13 @@ FubDraw è il primo consumatore e non il proprietario.
   di un PDF, la scheda di una nota e il disegno dentro un documento tengono la
   colonna; la scelta della colonna (`draw.toolbar`) vale lì, e sulla scrivania
   la colonna resta dietro la barra.
+- La barra prende al montaggio il posto salvato del suo spazio (`svg-full` o
+  `svg-simple`): cambiando spazio a editor aperto (`setSpace`) si rimonta. Il
+  menu ≡ della barra e quello della colonna sono lo stesso
+  (`apriMenuDisegno` in `tools/editor/chrome/commands.ts`). La scelta del lato
+  si chiude con la stessa maniglia, con Esc (il fuoco torna alla maniglia) o con
+  un clic fuori (`kit/floating-bar/dock-swatch.ts`). Spenta o rimontata, la
+  barra toglie dalla tela i suoi `--fb-inset-*`.
 - Barra o colonna, sulla scrivania, lo sceglie chi disegna: ≡ › «Barra
   fluttuante», accesa di serie come nel simulatore. La scelta sta nello stato di
   vista della macchina (`draw.barra`: `"fluttuante"` o `"colonna"`,
