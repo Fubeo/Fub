@@ -147,4 +147,51 @@ describe("la sovrapposizione nella cornice (Piano 8 T7)", () => {
     expect(calls.some((c) => c.op === "fillText" && c.fillStyle === "HighlightText")).toBe(true);
     life.close();
   });
+
+  it("con l'osservatore non legge lo stile nel fotogramma: rilegge i colori dopo, e se il tema è cambiato ridisegna (issue #576)", () => {
+    vi.useFakeTimers();
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    let notify = (): void => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 300 });
+    Object.defineProperty(host, "clientHeight", { value: 200 });
+    document.body.append(host);
+    const life = openLifetime();
+    const overlay = createOverlay(host, life);
+    const canvas = host.querySelector<HTMLCanvasElement>("canvas")!;
+    canvas.style.setProperty("--accent", "#1d4f91");
+    notify();
+    overlay.setHandles([{ kind: "box", x: 10, y: 10, width: 50, height: 40, matrix: IDENTITY }]);
+    overlay.flush();
+    const lastStroke = () => calls.filter((c) => c.op === "stroke").pop()?.strokeStyle;
+    expect(lastStroke()).toBe("#1d4f91");
+
+    // Il tema cambia: il disegno dopo usa ancora i colori di prima, senza
+    // leggere lo stile…
+    canvas.style.setProperty("--accent", "#e2366f");
+    const reads = vi.spyOn(window, "getComputedStyle");
+    overlay.flush();
+    expect(reads).not.toHaveBeenCalled();
+    expect(lastStroke()).toBe("#1d4f91");
+    // …e dopo il fotogramma li rilegge e chiede un disegno nuovo.
+    vi.runOnlyPendingTimers();
+    expect(reads).toHaveBeenCalled();
+    overlay.flush();
+    expect(lastStroke()).toBe("#e2366f");
+
+    life.close();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 });

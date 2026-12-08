@@ -1055,7 +1055,21 @@ export function showSurfacePanels(panels: readonly HTMLElement[], covers: readon
   for (const el of surfacePanels) if (!panels.includes(el)) el.remove();
   surfacePanels = panels;
   coveredViews = new Set(covers);
-  viewsRightEl.append(...panels);
+  // Solo i pannelli nuovi entrano, ciascuno dopo il suo precedente; quelli
+  // già al loro posto restano attaccati. Un `append` di tutti li staccava e
+  // rimetteva a ogni giro (ogni pannello del disegno che arriva in ritardo),
+  // e il riquadro perdeva fuoco e scorrimento.
+  let prev: HTMLElement | null = null;
+  for (const el of panels) {
+    const inPlace =
+      el.parentNode === viewsRightEl &&
+      (prev === null || (prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    if (!inPlace) {
+      if (prev) prev.after(el);
+      else viewsRightEl.append(el);
+    }
+    prev = el;
+  }
   buildInspector();
 }
 

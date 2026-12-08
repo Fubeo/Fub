@@ -634,7 +634,7 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     setTmp(focused?.dataset.lgvId ?? null);
   });
 
-  // focusin/focusout sul riquadro HTML, non sull'<svg>: Chromium rende
+  // focusin/focusout sul riquadro HTML, non sull'elemento SVG: Chromium rende
   // raggiungibile col Tab un elemento SVG che ha ascoltatori di fuoco, e il
   // Tab si fermava sul disegno vuoto prima del nodo (banco accessibilità).
   life.listen(stage, "focusin", (ev: FocusEvent) => {

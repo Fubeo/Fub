@@ -541,6 +541,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   // La fila delle opzioni dello strumento del motore: dopo i gesti (stato e cambio
   // di strumento) e dopo la testata (la sua riga).
   installFilaMotore(ctx);
+  // La fila di Fub sul foglio si toglie e torna quando cambia lo strumento del
+  // motore: `sceltaMotore` non passa da `syncControls`.
+  ctx.life.add(ctx.ascoltaStrumentoMotore(() => ctx.toolOptionsRow?.sync()));
   installCurvatureTool(ctx);
   installSheetCursor(ctx);
   installInput(ctx);

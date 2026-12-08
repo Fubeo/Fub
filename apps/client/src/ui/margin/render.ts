@@ -351,6 +351,10 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     const visibleIds = new Set<string>();
     const boxes = tab ? shownBoxes(tab, available) : [];
 
+    // I riquadri si spostano solo se non sono già al loro posto: un
+    // `append` di un nodo già nella pila lo stacca e lo rimette, e il
+    // riquadro perde il fuoco e lo scorrimento del suo corpo a ogni giro.
+    let prev: HTMLElement | null = null;
     for (const b of boxes) {
       const panel = panelByView.get(b.view);
       if (!panel) continue;
@@ -359,7 +363,16 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       const body = panel.querySelector<HTMLElement>(":scope > .box-b");
       if (body) body.hidden = false;
       setBoxHeight(panel, b.h);
-      stack.append(panel);
+      // In ordine basta che venga dopo il precedente: i pannelli nascosti in
+      // mezzo non si vedono e non contano.
+      const inPlace =
+        panel.parentNode === stack &&
+        (prev === null || (prev.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      if (!inPlace) {
+        if (prev) prev.after(panel);
+        else stack.prepend(panel);
+      }
+      prev = panel;
       boxEdges(panel);
       onShown(panel);
     }
@@ -391,7 +404,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
           tab ? t("margine.schedaVuota.dettaglio") : t("margine.nessunFile.dettaglio"),
         ),
       );
-      stack.append(emptyEl!);
+      if (emptyEl!.parentNode !== stack) stack.append(emptyEl!);
     }
   };
 

@@ -23,7 +23,7 @@ Le fixture ammesse hanno digest `eeeacc27` per 2k/seed 6 e `abcf614b` per
 | Lifecycle 10k | initial e 8 finestre **Riscalda** completano nello stesso mount: 9 × 120 frame, di cui 960 nel soak | report con tutte le finestre | automatico, hard |
 | Causalità | l'azione **Riscalda** produce il campione successivo senza rAF sintetico del banco | interazione riuscita e campione completo | automatico, hard |
 | Teardown | resource delta totale e per tipo è `0`; cleanup di pagina, contesto, browser e server riesce | `resourceDelta` e `cleanup` del report | automatico, hard |
-| Heap prolungato | 16 finestre complete dopo GC; prime 8 warm-up, ultime 8 con incrementi monotoni `< 7` e slope `≤ 65536 B/window` | serie completa + `soak.stability` | automatico, hard |
+| Heap prolungato | 16 finestre complete dopo GC; prime 8 warm-up, ultime 8 con incrementi monotoni `< 7` (solo aumenti oltre `16384 B`) e slope `≤ 65536 B/window` | serie completa + `soak.stability` | automatico, hard |
 | Frame time 2k | p95 `≤ 25 ms`, max `≤ 50 ms`, total `≤ 10 s` | 120 frame iniziali | review-only, non CI-enforced |
 | Frame time 10k | initial p95 `≤ 35 ms`, max `≤ 50 ms`, total soak `≤ 60 s` | initial e referto completo | review-only, non CI-enforced |
 | Coerenza visuale | le scene correnti coincidono con le baseline Linux | `npm run bench:verify` | automatico, hard |

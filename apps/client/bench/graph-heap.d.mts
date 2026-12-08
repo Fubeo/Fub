@@ -18,6 +18,7 @@ export type HeapStabilityPolicy = {
   measurementWindows: number;
   maxSlopeBytesPerWindow: number;
   maxMonotonicIncreases: number;
+  minIncreaseBytes: number;
 };
 
 export type HeapStabilityResult = {

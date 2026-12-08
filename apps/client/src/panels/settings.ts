@@ -1065,6 +1065,7 @@ function refreshSectionHead(section: HTMLElement, group: Group): void {
   const changed = group.rows.filter(isModified);
   markModified({ section, head, body: head }, changed.length);
   const reset = groupReset(group, changed);
+  if (section.dataset.untitled !== undefined) head.hidden = !reset;
   if (reset) {
     head.append(reset);
     if (resetHadFocus) reset.focus({ preventScroll: true });

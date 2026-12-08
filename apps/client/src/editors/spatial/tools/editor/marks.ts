@@ -315,8 +315,7 @@ export function installMarks(ctx: EditorContext): void {
     if (keys !== ctx.noticed) {
       ctx.noticed = keys;
       ctx.followSelection();
-      ctx.syncTree();
-      ctx.syncProperties();
+      ctx.syncSelectionPanels();
       options.onSelectionChange?.();
     }
     if (null !== ctx.noticedBoard) {

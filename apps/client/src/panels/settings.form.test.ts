@@ -223,6 +223,32 @@ describe("il form generico", () => {
     await vi.waitFor(() => expect(document.querySelector("#settings-body .settings-section-head button")).toBeNull());
   });
 
+  it("in una sezione senza titolo «Ripristina gruppo» resta raggiungibile, e la testata sparisce quando non serve", async () => {
+    const contrast = (value: string, source: SettingEntry["source"]) => entry(
+      "appearance.contrast",
+      { kind: "choice", default: "normal", options: [{ value: "normal", label: "Normale" }, { value: "high", label: "Alto" }] },
+      value,
+      source,
+      "",
+    );
+    await openPanel([contrast("high", "machine")]);
+    const section = () => document.querySelector<HTMLElement>('#settings-body .settings-section[data-section-id="light"]')!;
+    const head = () => section().querySelector<HTMLElement>(":scope > .settings-section-head")!;
+    expect(head().hidden).toBe(false);
+    expect(head().querySelector<HTMLElement>(".settings-section-title")!.hidden).toBe(true);
+    // Il nome è quello della pagina, mai l'id della mappa: lo legge l'indice.
+    expect(head().querySelector(".settings-section-title")!.textContent).toBe("Colore e luce");
+    const reset = head().querySelector<HTMLButtonElement>(".settings-section-reset")!;
+    reset.focus();
+    expect(document.activeElement).toBe(reset);
+    reset.click();
+    await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledWith("appearance.contrast"));
+
+    await openPanel([contrast("normal", "default")]);
+    expect(head().hidden).toBe(true);
+    expect(head().querySelector(".settings-section-reset")).toBeNull();
+  });
+
   it("se l'utente ci ripensa, il gruppo resta com'era", async () => {
     fake.confirm.mockResolvedValue(false);
     await openPanel([toggle("editor.spellcheck", false, "machine")]);

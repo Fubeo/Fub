@@ -151,7 +151,10 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   };
 
   const sync = () => {
-    const show = optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact);
+    // Con uno strumento del motore scelto (la Selezione del Completo) la fila è
+    // la sua, nella testata: quella dello strumento di Fub di prima (la penna)
+    // non resta sul foglio.
+    const show = !ctx.motoreTool && optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact);
     el.hidden = !show;
     if (!show) {
       closePopups();

@@ -428,10 +428,15 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     giveFocusBack();
   }
 
-  /// Accanto alla scelta del tema: dopo il catalogo dei temi quando c'è, sennò
-  /// dopo la riga della luce.
+  /// Accanto alla scelta del tema: dopo il catalogo dei temi quando c'è; sulla
+  /// pagina «Temi» senza catalogo (nessun tema installato oltre quello di
+  /// serie) sotto la sua testata, come la sezione del tema montato nel
+  /// simulatore (`settings-data.js`, pagina `temi`); sennò dopo la riga della luce.
   function place(): boolean {
-    const anchor = body.querySelector("[data-theme-id]")?.closest<HTMLElement>(".setting-block") ?? rowFor(body, THEME_KEY);
+    const anchor =
+      body.querySelector("[data-theme-id]")?.closest<HTMLElement>(".setting-block") ??
+      body.querySelector<HTMLElement>(':scope > [data-settings-page-head="temi"]') ??
+      rowFor(body, THEME_KEY);
     const wanted = (current?.entries.length ?? 0) > 0 || readFailure !== null;
     if (!anchor || !wanted) {
       if (block.isConnected) block.remove();

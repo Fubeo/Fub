@@ -92,12 +92,21 @@ export function mountDocumentPanels(lifetime: Lifetime): void {
     // La stessa superficie avvisa a ogni battuta: le schede si rifanno
     // soltanto quando cambia quali sono.
     if (list.length === shown.length && list.every((panel, i) => shown[i]!.panel === panel) && covers.join("\n") === covered) return;
-    clear();
+    // Le schede che restano tengono il loro pannello montato: rifarle tutte
+    // quando ne arriva una in ritardo (le Risorse del disegno) le staccava e
+    // rimontava, e il riquadro sotto il puntatore o col fuoco spariva.
+    const kept = new Map(shown.map((each) => [each.panel, each] as const));
     covered = covers.join("\n");
     shown = list.map((panel) => {
+      const old = kept.get(panel);
+      if (old) {
+        kept.delete(panel);
+        return old;
+      }
       const { el, title, body } = frame(panel);
       return { panel, el, title, unmount: panel.mount(body) };
     });
+    for (const gone of kept.values()) gone.unmount();
     showSurfacePanels(shown.map((each) => each.el), covers);
   };
 

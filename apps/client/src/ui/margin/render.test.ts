@@ -38,6 +38,38 @@ describe("ui/margin/render (T7)", () => {
     vi.restoreAllMocks();
   });
 
+  it("un nuovo giro non stacca i riquadri già al loro posto: il fuoco dentro resta", async () => {
+    const calendar = makePanel("calendar", "Calendario", "calendar", "vault");
+    const tasks = makePanel("tasks", "Compiti", "task", "vault");
+    stack.append(calendar, tasks);
+    const handle = buildMargin({
+      pane,
+      stack,
+      panels: [calendar, tasks],
+      surfacePanels: [],
+      round: 1,
+      isCurrentRound: () => true,
+      onShown: () => {},
+    });
+    expect(handle.open("calendar")).toBe(true);
+    const field = document.createElement("input");
+    tasks.querySelector(".declared-view")!.append(field);
+    field.focus();
+
+    const removed: Node[] = [];
+    const watch = new MutationObserver((ms) => ms.forEach((m) => removed.push(...m.removedNodes)));
+    watch.observe(stack, { childList: true });
+    expect(handle.open("tasks")).toBe(true);
+    await Promise.resolve();
+    watch.disconnect();
+
+    expect(removed).toEqual([]);
+    expect(document.activeElement).toBe(field);
+    const visible = [...stack.children].filter((el) => !(el as HTMLElement).hidden && el.classList.contains("box"));
+    expect(visible).toEqual([calendar, tasks]);
+    handle.teardown();
+  });
+
   it("builds insp-head, mtabs, stack-box, mguide, and decorates panels as .box with grip and size separator", () => {
     const outline = makePanel("outline", "Struttura", "outline", "note");
     const history = makePanel("history", "Cronologia", "history", "note");

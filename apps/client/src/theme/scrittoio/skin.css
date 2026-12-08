@@ -43574,17 +43574,18 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--del);
 }
 
-/* Differenza dal simulatore (`history.css` 19, 33): sulla riga della testa il
-   velo `--sel` (e quello della versione aperta) sopra il margine (`--slip`) porta `--ins`/`--del` a 4,2:1 nel
-   chiaro, sotto il 4,5:1 del banco di contrasto. Un 15 % del testo li scurisce
-   (nello scuro li schiarisce) e li tiene sopra soglia in entrambe le luci. */
-.history-row[data-head] .history-delta .p,
-.history-row[data-view] .history-delta .p {
+/* Differenza dal simulatore (`history.css` 19, 33), solo nel chiaro: sulla
+   riga della testa il velo `--sel` (e quello della versione aperta) sopra il
+   margine (`--slip`) porta `--ins`/`--del` a 4,2:1, sotto il 4,5:1 del banco di
+   contrasto. Un 15 % del testo li scurisce e li tiene sopra soglia; nello scuro
+   i colori del simulatore passano già e restano quelli. */
+:root:not([data-theme="dark"]) .history-row[data-head] .history-delta .p,
+:root:not([data-theme="dark"]) .history-row[data-view] .history-delta .p {
   color: color-mix(in srgb, var(--ins) 85%, var(--text));
 }
 
-.history-row[data-head] .history-delta .m,
-.history-row[data-view] .history-delta .m {
+:root:not([data-theme="dark"]) .history-row[data-head] .history-delta .m,
+:root:not([data-theme="dark"]) .history-row[data-view] .history-delta .m {
   color: color-mix(in srgb, var(--del) 85%, var(--text));
 }
 

@@ -47,6 +47,26 @@ describe("fila delle opzioni dello strumento (Piano 8 T11 + T23)", () => {
     expect(optsVisibleForTool("pen", true, true)).toBe(false);
   });
 
+  it("con uno strumento del motore scelto la fila della penna di prima non resta sul foglio", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const ctx = fakeCtx({ tool: "pen", motoreTool: null });
+    const life = openLifetime();
+    const row = createToolOptionsRow({ host, ctx, lifetime: life });
+    row.sync();
+    expect(row.element.hidden).toBe(false);
+
+    // La Selezione del Completo: `ctx.tool` resta la penna.
+    ctx.motoreTool = "selection";
+    row.sync();
+    expect(row.element.hidden).toBe(true);
+
+    ctx.motoreTool = null;
+    row.sync();
+    expect(row.element.hidden).toBe(false);
+    life.close();
+  });
+
   it("mostra il .segm Riempimento Vuoto/Tinta/Pieno per le 5 forme e aggiorna ctx.shapeFill", () => {
     const host = document.createElement("div");
     document.body.append(host);

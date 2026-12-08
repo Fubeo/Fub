@@ -42,7 +42,7 @@ function surface(ids: readonly string[], covers?: readonly string[]) {
   const live = new Set<string>();
   const listeners = new Set<() => void>();
   const asks = new Set<(id: string) => void>();
-  let list: SurfacePanel[] = ids.map((id) => ({
+  const make = (id: string): SurfacePanel => ({
     id,
     icon: "comment",
     title: () => `scheda ${id}`,
@@ -51,7 +51,8 @@ function surface(ids: readonly string[], covers?: readonly string[]) {
       host.textContent = id;
       return () => live.delete(id);
     },
-  }));
+  });
+  let list: SurfacePanel[] = ids.map(make);
   const panels: SurfacePanels = {
     list: () => list,
     subscribe(listener) {
@@ -73,6 +74,9 @@ function surface(ids: readonly string[], covers?: readonly string[]) {
     asks,
     drop: () => {
       list = [];
+    },
+    add: (id: string) => {
+      list = [...list, make(id)];
     },
   };
 }
@@ -132,6 +136,24 @@ describe("le schede del documento", () => {
     one.tell();
     emit("layout");
     expect(world.shown).toHaveLength(before);
+  });
+
+  it("una scheda che arriva in ritardo non rimonta quelle che ci sono già", () => {
+    const one = surface(["draw.design", "draw.layers"]);
+    world.panes.set("p1", one.pane);
+    mountDocumentPanels(life);
+    const [design, layers] = last();
+    const unmounted: string[] = [];
+    const live = one.live;
+    const del = live.delete.bind(live);
+    live.delete = (id: string) => (unmounted.push(id), del(id));
+    one.add("draw.resources");
+    one.tell();
+    expect(last().map((el) => el.dataset.viewId)).toEqual(["draw.design", "draw.layers", "draw.resources"]);
+    expect(last()[0]).toBe(design);
+    expect(last()[1]).toBe(layers);
+    expect(unmounted).toEqual([]);
+    expect([...one.live]).toEqual(["draw.design", "draw.layers", "draw.resources"]);
   });
 
   it("due riquadri con due documenti: le schede cambiano col fuoco, e ognuna si smonta", () => {

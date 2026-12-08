@@ -8,6 +8,14 @@ export const HEAP_STABILITY = Object.freeze({
   measurementWindows: 8,
   maxSlopeBytesPerWindow: 65_536,
   maxMonotonicIncreases: 6,
+  // Sotto questa soglia un aumento tra due finestre non conta come passo
+  // monotono: dopo GC il motore JavaScript continua per decine di finestre a
+  // ottimizzare codice già caldo (spazio del codice compilato, qualche KiB per
+  // finestra, misurato con le istantanee dell'heap tra le finestre 8 e 12),
+  // e con la sola regola «nessun aumento» quel rumore bocciava la coda. Una
+  // perdita vera di oggetti (un grafo, una plancia, un ascoltatore per giro)
+  // supera la soglia a ogni finestra o la pendenza.
+  minIncreaseBytes: 16_384,
 });
 
 const unsupported = (sample) => sample !== null && typeof sample === "object"
@@ -65,7 +73,7 @@ export const heapStability = (config, series) => {
   const measured = series.slice(-HEAP_STABILITY.measurementWindows);
   const slope = linearSlope(measured);
   const increases = measured.slice(1).reduce(
-    (count, value, index) => count + (value > measured[index] ? 1 : 0),
+    (count, value, index) => count + (value - measured[index] > HEAP_STABILITY.minIncreaseBytes ? 1 : 0),
     0,
   );
   const pass =

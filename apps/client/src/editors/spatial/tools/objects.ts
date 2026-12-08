@@ -62,6 +62,7 @@ import { identifier, stableIdentifier } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
 import { ensureDrawIcons } from "../icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { trackScroll } from "../../../ui/scroll-metrics";
 import { MAX_LAYER_NAME } from "./layers";
 import { cleanName, NAME_MAX } from "./naming";
 import { composingKey } from "../../../kit/ime";
@@ -332,6 +333,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   search.setAttribute("aria-controls", tree.id);
   kindSelect.setAttribute("aria-controls", tree.id);
   scroller.append(tree);
+  const metrics = trackScroll(scroller, life);
   element.setAttribute("aria-labelledby", heading.id);
   element.append(header, filterBar, status, empty, scroller);
 
@@ -690,8 +692,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   /// Le righe da disegnare: tutte, o quelle che si vedono e l'attiva.
   const windowOf = (virtual: boolean): number[] => {
     if (!virtual) return rows.map((_, index) => index);
-    const first = Math.max(0, Math.floor(scroller.scrollTop / ROW_PX) - OVERSCAN);
-    const visible = Math.ceil(Math.min(scroller.clientHeight || ROW_PX * 12, Math.max(ROW_PX * 12, (typeof window !== "undefined" ? window.innerHeight : 0) || 1200)) / ROW_PX);
+    const first = Math.max(0, Math.floor(metrics.top() / ROW_PX) - OVERSCAN);
+    const visible = Math.ceil(Math.min(metrics.height() || ROW_PX * 12, Math.max(ROW_PX * 12, (typeof window !== "undefined" ? window.innerHeight : 0) || 1200)) / ROW_PX);
     const last = Math.min(rows.length - 1, first + visible + 2 * OVERSCAN);
     const indices: number[] = [];
     for (let index = first; index <= last; index++) indices.push(index);
@@ -733,9 +735,9 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     if (index < 0) return;
     if (rows.length > VIRTUAL_AFTER) {
       const top = index * ROW_PX;
-      const height = scroller.clientHeight;
-      if (top < scroller.scrollTop) scroller.scrollTop = top;
-      else if (height > 0 && top + ROW_PX > scroller.scrollTop + height) scroller.scrollTop = top + ROW_PX - height;
+      const height = metrics.height();
+      if (top < metrics.top()) metrics.scrollTo(top);
+      else if (height > 0 && top + ROW_PX > metrics.top() + height) metrics.scrollTo(top + ROW_PX - height);
       render();
     } else {
       tree.querySelector(`[data-index="${index}"]`)?.scrollIntoView?.({ block: "nearest" });
@@ -819,7 +821,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   };
 
   /// Le righe che stanno in una pagina dell'albero.
-  const page = (): number => Math.max(1, Math.floor((scroller.clientHeight || ROW_PX * 10) / ROW_PX) - 1);
+  const page = (): number => Math.max(1, Math.floor((metrics.height() || ROW_PX * 10) / ROW_PX) - 1);
 
   /// La voce di chiave `key` fra quelle di adesso, anche senza riga.
   const entryOf = (key: string): TreeEntry | null => {
@@ -1192,9 +1194,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     scrollFrame = 0;
     if (drag === null) return;
     const speed = edgeSpeed(drag.y);
-    const before = scroller.scrollTop;
-    if (speed !== 0) scroller.scrollTop = before + speed;
-    if (scroller.scrollTop === before) return;
+    if (speed === 0 || !metrics.scrollBy(speed)) return;
     if (rows.length > VIRTUAL_AFTER) render();
     scrollFrame = requestAnimationFrame(scrollStep);
     trackDrag(drag.x, drag.y);
