@@ -48,6 +48,13 @@ export interface ControlsContext {
   rootText: (role: "title" | "desc") => string;
   currentTitle: () => string;
   syncControls: () => void;
+  /// Esegue `run` con i pannelli accanto al foglio (oggetti, proprietà,
+  /// accessibilità, descrizioni, schede dell'ispettore) rimandati a dopo il
+  /// fotogramma: la pressione che sceglie un oggetto dipinge prima la scelta.
+  panelsAfterPaint: <T>(run: () => T) => T;
+  /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
+  /// o dopo il fotogramma dentro `panelsAfterPaint`.
+  syncSelectionPanels: () => void;
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
@@ -237,7 +244,9 @@ export function installControls(ctx: EditorContext): void {
         layersButton.title = label;
       }
     }
-    syncTree();
+    // Dentro la pressione che sceglie, l'albero degli oggetti aspetta il fotogramma.
+    if (panelsHeld > 0) panelsAfterFrame();
+    else syncTree();
   }
   ctx.syncLayers = syncLayers;
   // Un altro editor sullo stesso disegno sceglie un altro livello: il
@@ -426,6 +435,60 @@ export function installControls(ctx: EditorContext): void {
   ctx.syncInsert = () => {
     insertGroup.hidden = !ctx.insertsImages(ctx.features) || ctx.completoMotore?.()?.conMotore?.() === true;
   };
+  /// I pannelli accanto al foglio. Le schede dell'ispettore seguono gli
+  /// strumenti offerti.
+  const syncSidePanels = (): void => {
+    panelsDue = false;
+    ctx.chrome.refresh?.();
+    syncAccess();
+    syncDescriptions();
+    syncProperties();
+  };
+
+  /// Quanti giri di `panelsAfterPaint` sono aperti, e se i pannelli aspettano
+  /// il loro giro dopo il fotogramma. Nel disegno grande aggiornarli dentro la
+  /// pressione (righe, attributi, il ricalcolo dello stile che si portano
+  /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
+  let panelsHeld = 0;
+  let panelsDue = false;
+  let panelsFrame: number | null = null;
+  let panelsTimer: ReturnType<typeof setTimeout> | null = null;
+  const panelsAfterFrame = (): void => {
+    panelsDue = true;
+    if (panelsFrame !== null || panelsTimer !== null) return;
+    // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è dipinto.
+    panelsFrame = requestAnimationFrame(() => {
+      panelsFrame = null;
+      panelsTimer = setTimeout(() => {
+        panelsTimer = null;
+        if (panelsDue && !life.closed) readFirst(() => {
+          syncSidePanels();
+          syncTree();
+        });
+      }, 0);
+    });
+  };
+  life.add(() => {
+    if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
+    if (panelsTimer !== null) clearTimeout(panelsTimer);
+  });
+  ctx.syncSelectionPanels = (): void => {
+    if (panelsHeld > 0) {
+      panelsAfterFrame();
+      return;
+    }
+    syncTree();
+    syncProperties();
+  };
+  ctx.panelsAfterPaint = <T,>(run: () => T): T => {
+    panelsHeld++;
+    try {
+      return run();
+    } finally {
+      panelsHeld--;
+    }
+  };
+
   const syncControls = (): void => readFirst(syncEverything);
   ctx.syncControls = syncControls;
 
@@ -484,11 +547,8 @@ export function installControls(ctx: EditorContext): void {
     syncHistory();
     accessButton.hidden = !has("accessibility");
     if (accessButton.hidden && !accessPanel.element.hidden) showAccess(false);
-    // Le schede dell'ispettore seguono gli strumenti offerti.
-    ctx.chrome.refresh?.();
-    syncAccess();
-    syncDescriptions();
-    syncProperties();
+    if (panelsHeld > 0) panelsAfterFrame();
+    else syncSidePanels();
     // Il titolo sta nelle proprietà del documento (B6); senza il pannello,
     // nella barra in alto, come prima.
     const titleHome = has("properties") ? panel.lead : ctx.topEnd;

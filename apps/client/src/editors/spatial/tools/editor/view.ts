@@ -197,8 +197,24 @@ export function installView(ctx: EditorContext): void {
   /// hanno letto; `null` se va riletta.
   let rounds = 0;
   let surfaceBox: { readonly w: number; readonly h: number } | null = null;
+  /// L'ultima misura del foglio, scritta dal `ResizeObserver`, che la legge
+  /// dopo il layout, quando non costa; `null` finché non risponde (in
+  /// happy-dom mai: lì si legge sempre) e dopo `rereadSize`. Un cambio di misura da fuori
+  /// arriva all'osservatore prima che il fotogramma si dipinga, e lui rifà
+  /// inquadratura, griglia e barra.
+  let known: { readonly w: number; readonly h: number } | null = null;
+  let observed = false;
 
-  const readSurface = (): { readonly w: number; readonly h: number } => ({ w: surface.clientWidth, h: surface.clientHeight });
+  /// Leggerla dal DOM dopo che il gesto ha scritto nella pagina costa un
+  /// ricalcolo dello stile intero, che con le regole `:has()` del tema non è
+  /// poco (issue #576). Dopo `rereadSize` la si rilegge una volta, e vale
+  /// finché l'osservatore non ne porta una nuova.
+  const readSurface = (): { readonly w: number; readonly h: number } => {
+    if (known !== null) return known;
+    const size = { w: surface.clientWidth, h: surface.clientHeight };
+    if (observed) known = size;
+    return size;
+  };
 
   /// La misura del foglio in pixel: quella letta all'inizio del giro, se ce
   /// n'è uno, o quella di adesso.
@@ -225,6 +241,7 @@ export function installView(ctx: EditorContext): void {
   /// dentro un giro, la rilegge.
   const rereadSize = (): void => {
     surfaceBox = null;
+    known = null;
   };
   ctx.rereadSize = rereadSize;
 
@@ -521,8 +538,10 @@ export function installView(ctx: EditorContext): void {
   // Il primo inquadramento aspetta che il foglio abbia una misura.
   if (typeof ResizeObserver !== "undefined") {
     const sizeObserver = new ResizeObserver(() => {
+      observed = true;
+      known = { w: surface.clientWidth, h: surface.clientHeight };
       if (!ctx.placed) fit();
-      else folio?.view?.(ctx.camera, surface.clientWidth, surface.clientHeight);
+      else folio?.view?.(ctx.camera, known.w, known.h);
       showGrid();
       ctx.placeBar();
       if (ctx.panelPending && root.clientWidth > 0) ctx.showPanelByDefault();
