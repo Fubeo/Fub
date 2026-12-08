@@ -795,6 +795,36 @@ pub(crate) fn serialize_block(
 mod tests {
     use super::*;
 
+    /// Un elenco nel campo di una proprietà sta su una riga e, riletto, ridà
+    /// lo stesso elenco: l'`<input>` toglie gli a capo, e lo YAML a blocchi
+    /// tornava indietro come il testo `- mostra- tema`.
+    #[test]
+    fn a_list_shows_on_one_line_and_reads_back_the_same() {
+        use fub_abi::model::PropertyScalar as S;
+        let cases = [
+            (
+                vec![S::Text("mostra".into()), S::Text("tema".into())],
+                "[mostra, tema]",
+            ),
+            (
+                vec![S::Text("a, b".into()), S::Text("c".into())],
+                r#"["a, b","c"]"#,
+            ),
+            (vec![S::Text("42".into())], r#"["42"]"#),
+            (vec![S::Number(3.0), S::Bool(true)], "[3.0, true]"),
+            (vec![], "[]"),
+        ];
+        for (items, shown) in cases {
+            let text = show_list(&items);
+            assert_eq!(text, shown);
+            assert!(!text.contains('\n'));
+            let back = parse_yaml_value(&text);
+            let wanted: Vec<serde_json::Value> =
+                items.iter().map(view::scalar_to_json_for_test).collect();
+            assert_eq!(back, serde_json::Value::Array(wanted), "{text}");
+        }
+    }
+
     #[test]
     fn serializes_empty_holds_the_delimiters() {
         let s = serialize_block(&serde_json::Map::new()).unwrap();

@@ -676,12 +676,35 @@ pub(super) fn show_date(date: &fub_abi::model::PropertyDate) -> String {
     )
 }
 
+/// Un elenco su una riga sola, in YAML a flusso: `[mostra, tema]`.
+///
+/// Il campo che lo mostra è un `<input>`, che non tiene gli a capo: lo YAML a
+/// blocchi (`- mostra\n- tema`) vi diventava `- mostra- tema`, e correggere il
+/// campo salvava quel testo al posto dell'elenco. La forma senza virgolette si
+/// usa solo se, riletta da [`super::parse_yaml_value`], ridà lo stesso elenco;
+/// altrimenti ogni voce va fra virgolette (JSON, che è YAML valido).
 pub(super) fn show_list(items: &[fub_abi::model::PropertyScalar]) -> String {
     let vals: Vec<serde_json::Value> = items.iter().map(scalar_to_json).collect();
-    match serde_yaml_ng::to_string(&vals) {
-        Ok(s) => s.trim().to_string(),
-        Err(_) => String::new(),
+    let plain = vals
+        .iter()
+        .map(|v| match v {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let plain = format!("[{plain}]");
+    let wanted = serde_json::Value::Array(vals);
+    if super::parse_yaml_value(&plain) == wanted {
+        plain
+    } else {
+        serde_json::to_string(&wanted).unwrap_or_default()
     }
+}
+
+#[cfg(test)]
+pub(super) fn scalar_to_json_for_test(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {
+    scalar_to_json(s)
 }
 
 fn scalar_to_json(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {

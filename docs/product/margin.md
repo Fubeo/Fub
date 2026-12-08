@@ -34,7 +34,7 @@ riga con la sua figura, il nome e, sotto, la frase che la cita su una riga
 sola; i titoli delle parti (In entrata, Dalle proprietà, In uscita) sono
 piccoli come nel prototipo. Nelle Proprietà ogni proprietà è una riga: chiave
 a sinistra e valore accanto, che si corregge sul posto (il campo mostra la
-cornice solo quando lo si tocca); «Rimuovi» compare al passaggio e il modulo
+cornice solo quando lo si tocca; un elenco vi sta su una riga, `[mostra, tema]`, e si corregge nella stessa forma); «Rimuovi» compare al passaggio e il modulo
 per una proprietà nuova sta nella sezione chiusa «Nuova proprietà».
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
