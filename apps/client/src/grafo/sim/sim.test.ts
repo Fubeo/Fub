@@ -145,6 +145,8 @@ describe("grafo/sim", () => {
     }
   });
 
+  // Calcolo puro: 22 mondi da 400 passi per forma, ~4 s da solo; sotto la CI carica
+  // supera i 5 s di Vitest. Stesso margine della prova «caso» sotto.
   it("estremi: ogni manopola ai due capi su tutte le forme resta finita", () => {
     const ends: Record<string, [number, number]> = {
       repulsion: [100, 20000],
@@ -174,7 +176,7 @@ describe("grafo/sim", () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it("caso: 120 prove casuali con agitazione, vortice, strumenti e scosse restano finite", () => {
     const r = rnd(99);
