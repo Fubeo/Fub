@@ -699,7 +699,19 @@ fn scalar_to_json(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {
     }
 }
 
+/// Il modulo per una proprietà nuova, in una sezione chiusa: nel prototipo il
+/// riquadro mostra solo le proprietà, e il modulo sempre aperto pesava più di
+/// loro. Una proprietà si aggiunge anche dalla testata della nota.
 fn add_form(doc: &DocId) -> UiNode {
+    UiNode::new(UiKind::Section {
+        title: Text::key(ADD_SECTION),
+        collapsed: true,
+        children: vec![add_form_fields(doc)],
+    })
+    .with_key(ADD_SECTION)
+}
+
+fn add_form_fields(doc: &DocId) -> UiNode {
     UiNode::new(UiKind::Form {
         children: vec![
             UiNode::new(UiKind::TextInput {

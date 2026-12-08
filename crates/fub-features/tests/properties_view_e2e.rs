@@ -105,7 +105,9 @@ fn fields(tree: &UiNode) -> Vec<(String, &'static str)> {
             }
             UiKind::Stack { children, .. } => children.iter().for_each(|c| walk(c, out)),
             UiKind::List { items } => items.iter().for_each(|c| walk(c, out)),
-            UiKind::Form { children, .. } => children.iter().for_each(|c| walk(c, out)),
+            UiKind::Form { children, .. } | UiKind::Section { children, .. } => {
+                children.iter().for_each(|c| walk(c, out))
+            }
             _ => {}
         }
     }
@@ -120,7 +122,9 @@ fn and_empty_state(tree: &UiNode) -> bool {
             UiKind::EmptyState { .. } => true,
             UiKind::Stack { children, .. } => children.iter().any(walk),
             UiKind::List { items } => items.iter().any(walk),
-            UiKind::Form { children, .. } => children.iter().any(walk),
+            UiKind::Form { children, .. } | UiKind::Section { children, .. } => {
+                children.iter().any(walk)
+            }
             _ => false,
         }
     }

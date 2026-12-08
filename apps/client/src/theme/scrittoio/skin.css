@@ -44767,10 +44767,12 @@ footer.pane-status .status-focus-exit:hover {
    schede del cassetto. Figura del documento, nome in inchiostro e la frase che
    lo cita sotto, su una riga sola; le parti hanno il titolo piccolo del
    prototipo (`.sub`), non il maiuscoletto delle sezioni. */
-.box-b[data-view-id="backlinks"] .ui-section > summary {
+.box-b[data-view-id="backlinks"] .ui-section > summary,
+.box-b[data-view-id="properties"] .ui-section > summary {
   min-height: 26px;
-  padding: 0 2px 5px 8px;
-  align-items: flex-end;
+  padding: 4px 2px 2px 8px;
+  align-items: center;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
@@ -44824,6 +44826,85 @@ footer.pane-status .status-focus-exit:hover {
   line-height: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Le Proprietà nel margine: righe del prototipo, chiave a sinistra in grafite
+   e valore accanto. Il valore resta un campo (si corregge sul posto), ma senza
+   cornice finché non lo si tocca; «Rimuovi» compare al passaggio. I tre modi
+   in testa sono sommessi come gli interruttori dei Tag. */
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:first-child > .ui-button {
+  min-height: 22px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:first-child > .ui-button.intent-primary {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) {
+  min-height: 26px;
+  align-items: center;
+  gap: 6px !important;
+  padding: 0 8px;
+  border-radius: 8px;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child):hover {
+  background: var(--bg-hover);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) > :first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  column-gap: 6px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) .ui-field-label {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) :is(input:not([type="checkbox"]), select) {
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) :is(input:not([type="checkbox"]), select):is(:hover, :focus) {
+  border-color: var(--border);
+  background: var(--sheet);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) > .ui-button {
+  min-height: 22px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child):is(:hover, :focus-within) > .ui-button {
+  opacity: 1;
 }
 
 :root[data-motion="reduced"] .mtabs .mtab,

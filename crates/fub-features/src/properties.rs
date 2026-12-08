@@ -125,6 +125,8 @@ const EMPTY_NO_FORMAT: &str = "empty_no_format";
 const ADD_KEY_LABEL: &str = "add_key_label";
 const ADD_VALUE_LABEL: &str = "add_value_label";
 const ADD_SUBMIT: &str = "add_submit";
+/// La sezione, chiusa, che tiene il modulo per una proprietà nuova.
+const ADD_SECTION: &str = "add_section";
 const REMOVE_LABEL: &str = "remove_label";
 const E_EMPTY_KEY: &str = "e_empty_key";
 const AND_NO_NOTES: &str = "e_no_note";

@@ -32,7 +32,10 @@ scelta). Il modulo per salvare una ricerca nuova sta nella sezione chiusa
 avanti e Senza data. Nei Collegamenti ogni nota che cita quella aperta è una
 riga con la sua figura, il nome e, sotto, la frase che la cita su una riga
 sola; i titoli delle parti (In entrata, Dalle proprietà, In uscita) sono
-piccoli come nel prototipo.
+piccoli come nel prototipo. Nelle Proprietà ogni proprietà è una riga: chiave
+a sinistra e valore accanto, che si corregge sul posto (il campo mostra la
+cornice solo quando lo si tocca); «Rimuovi» compare al passaggio e il modulo
+per una proprietà nuova sta nella sezione chiusa «Nuova proprietà».
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —
