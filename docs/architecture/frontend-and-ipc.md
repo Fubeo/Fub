@@ -330,11 +330,11 @@ pannelli) lo Scrittoio compone:
   commenti, Concentrazione); righe, selezione e margine restano fermi (`skin/motion.css`,
   `theme/sheet-motion.test.ts`); col moto ridotto nel foglio niente si muove. Il default di
   `appearance.motion` lo decide l'host (`fub_host::settings::motion_default`): `""` (segue il
-  sistema), tranne su Linux con WebKitGTK dalla 2.54.0, che dopo un'animazione ripresenta
-  fotogrammi vecchi; lì parte da `reduced`. La versione è quella della libreria caricata, che
+  sistema), tranne su Linux con WebKitGTK 2.54.0 e 2.54.1, che dopo
+  un'animazione ripresentano fotogrammi vecchi; lì parte da `reduced`. La versione è quella della libreria caricata, che
   l'app dichiara per prima cosa, prima del percorso di disegno e dell'host (`declare_the_webview`
-  in `crates/fub-app/src/lib.rs`); l'intervallo difettoso è la costante `WEBKITGTK_FLICKER_FROM`,
-  aperta in alto finché una versione corretta non è verificata. Un valore scritto, anche `""`,
+  in `crates/fub-app/src/lib.rs`); l'intervallo difettoso va da `WEBKITGTK_FLICKER_FROM` a
+  `WEBKITGTK_FLICKER_UNTIL` escluso (la 2.54.2, corretta; vedi `desktop-webview.md`). Un valore scritto, anche `""`,
   vale sempre; sotto la riga Animazioni le Impostazioni dicono perché il valore di partenza è
   «ridotte»;
 - `theme/scrittoio/`: la serie `theme-2` (ricetta, fogli, `structure/`, `skin/`
