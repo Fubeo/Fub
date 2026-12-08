@@ -162,14 +162,9 @@ async function mountMachineChrome(lifetime: Lifetime): Promise<void> {
       if (bar.hidden !== !toolbarVisible) bar.hidden = !toolbarVisible;
     }
   };
-  // Si rifà solo quando arriva una barra, da sola o dentro un riquadro nuovo:
-  // ogni altro cambio dentro i riquadri (le righe di un pannello, gli oggetti
-  // di un disegno grande) non tocca le barre, e cercarle in tutto `#panes` a
-  // ogni clic costava millisecondi.
-  const observer = new MutationObserver((records) => {
-    const barArrived = records.some((record) => [...record.addedNodes].some((node) => node instanceof Element && (node.matches(BARS) || node.querySelector(BARS) !== null)));
-    if (barArrived) applyToolbar();
-  });
+  // Solo quando arriva una barra: gli altri cambi nei riquadri non le toccano.
+  const arrived = (node: Node) => node instanceof Element && (node.matches(BARS) || node.querySelector(BARS) !== null);
+  const observer = new MutationObserver((records) => records.some((r) => [...r.addedNodes].some(arrived)) && applyToolbar());
   if (panes) observer.observe(panes, { childList: true, subtree: true });
   lifetime.add(() => { generation++; observer.disconnect(); });
   const apply = (entries: SettingEntry[]) => {
