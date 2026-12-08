@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openLifetime } from "../lifetime";
-import { currentTab, defaultLayout, type MarginLayout } from "./model";
+import { icon } from "../icons";
+import { currentTab, defaultLayout, TAB_ICONS, type MarginLayout } from "./model";
 import { mountMarginTabs } from "./tabs";
 
 describe("ui/margin/tabs (T10)", () => {
@@ -65,6 +66,17 @@ describe("ui/margin/tabs (T10)", () => {
     expect(layout.tabs.filter((x) => x.group === "nota").map((x) => x.id)).toEqual(["n1", "n3", "n2"]);
 
     life.close();
+  });
+
+  it("ogni figura che una scheda può prendere si disegna, e smontando le schede le figure prese in prestito se ne vanno", () => {
+    const missing = TAB_ICONS.filter((name) => icon(name) === "");
+    expect(missing.length).toBeGreaterThan(0);
+    const life = openLifetime();
+    const layout = defaultLayout();
+    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, setLayout: () => undefined, getFileGroup: () => "nota" });
+    expect(TAB_ICONS.filter((name) => icon(name) === "")).toEqual([]);
+    life.close();
+    expect(TAB_ICONS.filter((name) => icon(name) === "")).toEqual(missing);
   });
 
   it("il campo del nome resta aperto finché si sceglie la figura, e nome e figura si salvano insieme", async () => {

@@ -6,6 +6,7 @@ import { t, type Key } from "../../i18n/strings";
 import { createGlider, type Glider } from "../../moto/glider";
 import { iconEl } from "../icons";
 import { openLifetime, type Lifetime } from "../lifetime";
+import { mountMarginIcons } from "./icons";
 import { showContextMenu, type MenuItem } from "../menu";
 import { notify } from "../notify";
 import { setTooltip } from "../tooltip";
@@ -48,6 +49,7 @@ export function marginTabLabel(tab: MarginTab): string {
 
 export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   const { container, lifetime, getLayout, setLayout, getFileGroup, onOpenAddMenu } = options;
+  mountMarginIcons(lifetime);
 
   let thumbEl = container.querySelector<HTMLElement>(":scope > .thumb");
   if (!thumbEl) {
