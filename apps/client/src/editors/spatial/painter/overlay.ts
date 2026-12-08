@@ -160,6 +160,21 @@ const RULER_TICK_STEP = 10;
 const RULER_TICK = 6;
 const RULER_TICK_LONG = 12;
 
+/// I colori e il carattere con cui la cornice si disegna.
+interface Palette {
+  readonly accent: string;
+  readonly paper: string;
+  readonly wash: string;
+  readonly guide: string;
+  readonly labelBg: string;
+  readonly labelFg: string;
+  readonly ruler: string;
+  readonly font: string;
+}
+
+const samePalette = (a: Palette, b: Palette): boolean =>
+  a.accent === b.accent && a.paper === b.paper && a.wash === b.wash && a.guide === b.guide && a.labelBg === b.labelBg && a.labelFg === b.labelFg && a.ruler === b.ruler && a.font === b.font;
+
 /// Monta lo strato dentro `host`, sopra ciò che c'è.
 export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay {
   const life = openLifetime();
@@ -184,8 +199,15 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
   };
   life.add(cancel);
 
+  /// La misura dello strato la tiene il `ResizeObserver`, che la legge dopo
+  /// il layout; senza di lui (nelle prove) la si legge a ogni disegno.
+  /// Leggerla nel fotogramma, dopo che un gesto ha scritto nella pagina,
+  /// costringe il browser a ricalcolare lo stile prima del tempo.
+  let observed = false;
+  const currentRatio = (): number => (typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
+
   const resize = (): boolean => {
-    const nextRatio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+    const nextRatio = currentRatio();
     const nextWidth = host.clientWidth;
     const nextHeight = host.clientHeight;
     if (nextWidth === width && nextHeight === height && nextRatio === ratio) return false;
@@ -199,37 +221,49 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
 
   const forcedColors = (): boolean => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
 
-  const role = (name: string, fallback: string): string => {
-    const value = getComputedStyle(canvas).getPropertyValue(name).trim();
-    return value === "" ? fallback : value;
+  /// I colori e il carattere della cornice, dal tema (`--accent`, `--sheet`…):
+  /// una lettura sola dello stile calcolato.
+  const readPalette = (): Palette => {
+    const style = getComputedStyle(canvas);
+    const role = (name: string, fallback: string): string => {
+      const value = style.getPropertyValue(name).trim();
+      return value === "" ? fallback : value;
+    };
+    const mono = style.getPropertyValue("--font-mono").trim();
+    const font = mono !== "" ? mono : getComputedStyle(host).fontFamily || "monospace";
+    if (forcedColors()) return { accent: "Highlight", paper: "Canvas", wash: "transparent", guide: "Highlight", labelBg: "Highlight", labelFg: "HighlightText", ruler: "Canvas", font };
+    const accent = role("--accent", "Highlight");
+    const paper = role("--sheet", role("--bg", "Canvas"));
+    // Il righello sta sulla carta, che è bianca in tutti e due i temi
+    // (DEC-13): è un righello chiaro anche col tema scuro.
+    return { accent, paper, wash: role("--sel", "rgb(37 99 235 / 0.1)"), guide: role("--draw-smart-guide", accent), labelBg: role("--text", accent), labelFg: paper, ruler: "#ffffff", font };
   };
 
-  const accent = (): string => (forcedColors() ? "Highlight" : role("--accent", "Highlight"));
-
-  const paper = (): string => {
-    if (forcedColors()) return "Canvas";
-    const sheet = getComputedStyle(canvas).getPropertyValue("--sheet").trim();
-    return sheet !== "" ? sheet : role("--bg", "Canvas");
+  /// I colori dell'ultimo disegno. Leggerli nel fotogramma, dopo che un gesto
+  /// ha scritto nella pagina, costringe il browser a ricalcolare lo stile e
+  /// la disposizione prima del tempo, e con le regole `:has()` del tema costa
+  /// (issue #576). Così il disegno usa quelli di prima, e dopo il fotogramma,
+  /// con lo stile già calcolato, li si rilegge: se il tema è cambiato si
+  /// ridisegna. Senza `ResizeObserver` (nelle prove) si leggono a ogni disegno.
+  let palette: Palette | null = null;
+  let recheck: ReturnType<typeof setTimeout> | null = null;
+  const colors = (): Palette => (observed ? (palette ??= readPalette()) : readPalette());
+  const checkPalette = (): void => {
+    recheck = null;
+    if (disposed || palette === null) return;
+    const fresh = readPalette();
+    if (samePalette(fresh, palette)) return;
+    palette = fresh;
+    schedule();
   };
-
-  const selectionWash = (): string => (forcedColors() ? "transparent" : role("--sel", "rgb(37 99 235 / 0.1)"));
-
-  const smartGuide = (): string => (forcedColors() ? "Highlight" : role("--draw-smart-guide", accent()));
-
-  const labelBg = (): string => (forcedColors() ? "Highlight" : role("--text", accent()));
-
-  const labelFg = (): string => (forcedColors() ? "HighlightText" : paper());
-
-  /// Il righello sta sulla carta, che è bianca in tutti e due i temi
-  /// (DEC-13): è un righello chiaro anche col tema scuro.
-  const rulerPaper = (): string => (forcedColors() ? "Canvas" : "#ffffff");
+  life.add(() => {
+    if (recheck !== null) clearTimeout(recheck);
+  });
 
   /// Quanto è larga e alta la scritta `text`, col suo margine; prepara il
   /// carattere monospazio della cornice (`--font-mono`, `svg-modi.css` 70).
   const labelSize = (ctx: CanvasRenderingContext2D, text: string): [number, number] => {
-    const mono = getComputedStyle(canvas).getPropertyValue("--font-mono").trim();
-    const family = mono !== "" ? mono : getComputedStyle(host).fontFamily || "monospace";
-    ctx.font = `500 ${LABEL_SIZE}px ${family}`;
+    ctx.font = `500 ${LABEL_SIZE}px ${colors().font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     return [Math.ceil(ctx.measureText(text).width) + 2 * LABEL_PAD_X, Math.ceil(LABEL_SIZE * 1.35) + 2 * LABEL_PAD_Y];
@@ -240,12 +274,12 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
   const paintLabel = (ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, text: string): void => {
     const x = Math.max(0, Math.min(Math.round(left), width - w));
     const y = Math.max(0, Math.min(Math.round(top), height - h));
-    ctx.fillStyle = labelBg();
+    ctx.fillStyle = colors().labelBg;
     ctx.beginPath();
     if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, OVERLAY_STYLE.labelRadius);
     else ctx.rect(x, y, w, h);
     ctx.fill();
-    ctx.fillStyle = labelFg();
+    ctx.fillStyle = colors().labelFg;
     ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
   };
 
@@ -294,11 +328,11 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     if (handles.length === 0) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.globalAlpha = 1;
-    const line = accent();
+    const { accent: line, ruler, guide: guideColor, wash: selFill, paper: fill } = colors();
     ctx.strokeStyle = line;
     ctx.lineWidth = 1;
     // Il righello sotto ogni altra cosa.
-    for (const handle of handles) if (handle.kind === "ruler") drawRuler(ctx, handle, line, rulerPaper());
+    for (const handle of handles) if (handle.kind === "ruler") drawRuler(ctx, handle, line, ruler);
     // Gli spazi vuoti della pittura dinamica, ciascuno nel colore del suo gruppo.
     ctx.lineWidth = 2;
     for (const handle of handles) {
@@ -309,8 +343,6 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
       ctx.lineTo(...screen(handle.to[0], handle.to[1]));
       ctx.stroke();
     }
-    const guideColor = smartGuide();
-    const selFill = selectionWash();
     ctx.strokeStyle = line;
     ctx.lineWidth = OVERLAY_STYLE.boxWidth;
     for (const handle of handles) {
@@ -375,7 +407,6 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
       }
     }
     ctx.setLineDash([]);
-    const fill = paper();
     ctx.fillStyle = fill;
     ctx.strokeStyle = line;
     for (const handle of handles) {
@@ -521,13 +552,16 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
   const draw = (): void => {
     frame = null;
     if (disposed) return;
-    resize();
+    // Il rapporto dei pixel cambia senza che l'osservatore lo sappia (la
+    // finestra passa a un altro schermo): quello si guarda sempre.
+    if (!observed || currentRatio() !== ratio) resize();
     if (context === null) return;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
     context.clearRect(0, 0, canvas.width, canvas.height);
     for (const ink of inks.values()) drawInk(context, ink);
     drawHandles(context);
+    if (observed && palette !== null && recheck === null) recheck = setTimeout(checkPalette, 0);
   };
 
   const schedule = (): void => {
@@ -537,6 +571,7 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
 
   if (typeof ResizeObserver !== "undefined") {
     const resizeObserver = new ResizeObserver(() => {
+      observed = true;
       if (resize()) schedule();
     });
     resizeObserver.observe(host);
