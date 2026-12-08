@@ -18,6 +18,7 @@ import {
   openDrawingKeys,
   openDrawingStanding,
   openDrawingWindow,
+  rigaSceltaInVista,
   openElaborazione,
   openEnginePrefs,
   openFormeFinestra,
@@ -98,6 +99,9 @@ export const S_DISEGNO = [
       const shape = await page.locator(".draw-editor .draw-surface ellipse[data-scene-id]").first().boundingBox();
       if (!shape) throw new Error("l'ellisse del disegno non c'è");
       await page.mouse.click(shape.x + shape.width / 2, shape.y + shape.height / 2);
+      // La scheda Livelli segue la scelta dopo il fotogramma: senza aspettare,
+      // la foto prende l'elenco in cima o sulla riga a seconda della corsa.
+      await rigaSceltaInVista(page);
     },
   },
   // Stretto: 900 px, e 800, la finestra minima del desktop (sotto, la shell
