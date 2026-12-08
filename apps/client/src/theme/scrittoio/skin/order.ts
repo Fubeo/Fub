@@ -71,6 +71,7 @@ export const ORDER = [
   "graph-bench",
   "graph-vicini",
   "menus",
+  "menus-slash",
   "diagrams",
   "launcher",
   "tab-switcher",

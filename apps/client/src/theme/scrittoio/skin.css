@@ -32768,6 +32768,10 @@ h6.ui-heading {
   }
 }
 
+/* ── skin/menus-slash.css ───────────────────────────────────────────────── */
+
+/* Il menu «/» nel testo. */
+
 /* Il menu «/» nel testo (`panels/slash/`): una colonna sola di 352 px accanto
    al cursore. In alto le tessere dei più usati, sotto le righe a gruppi con
    la sintassi a destra, in fondo il disegno del blocco scelto (E7, riga 794

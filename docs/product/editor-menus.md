@@ -433,6 +433,7 @@ griglia delle tabelle in Scrittura ha il suo
 - `apps/client/src/panels/slash/` (voci, classifica, comandi rapidi, passi,
   pannello) e `apps/client/src/editors/text/profiles/markdown/slash.ts`
   (contesto e stato): il «/» nel testo;
+  `apps/client/src/theme/scrittoio/skin/menus-slash.css` il suo aspetto;
 - `crates/fub-features/src/formatting.rs`: le voci di blocco del «/»;
 - [Superfici dell'editor](../architecture/editor-surfaces.md): le capacità
   `contextMenu` e `miniBar`.

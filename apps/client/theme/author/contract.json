@@ -2520,6 +2520,7 @@
     "menu-clipboard-glide",
     "menu-quick",
     "menu-pressed",
+    "is-on",
     "menu-choices",
     "menu-choice",
     "menu-choice-set",
@@ -2619,7 +2620,6 @@
     "is-color",
     "is-gallery",
     "is-diagram",
-    "is-on",
     "is-empty",
     "mermaid-diagram-view",
     "is-stale",
@@ -5822,6 +5822,7 @@
     "menu-clipboard-glide": "cornice",
     "menu-quick": "cornice",
     "menu-pressed": "cornice",
+    "is-on": "cornice",
     "menu-choices": "cornice",
     "menu-choice": "cornice",
     "menu-choice-set": "cornice",
@@ -5921,7 +5922,6 @@
     "is-color": "cornice",
     "is-gallery": "cornice",
     "is-diagram": "cornice",
-    "is-on": "cornice",
     "is-empty": "cornice",
     "mermaid-diagram-view": "contenuto",
     "is-stale": "contenuto",
@@ -13008,7 +13008,8 @@
         "menu-clipboard",
         "menu-clipboard-glide",
         "menu-quick",
-        "menu-pressed"
+        "menu-pressed",
+        "is-on"
       ],
       "states": [
         "rest",
@@ -13166,8 +13167,21 @@
       ]
     },
     {
-      "name": "slash-panel",
+      "name": "menu-item-danger",
       "part": "menus",
+      "hooks": [
+        "danger"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
+      "name": "slash-panel",
+      "part": "menus-slash",
       "hooks": [
         "cm-tooltip",
         "pane-editor",
@@ -13204,7 +13218,7 @@
     },
     {
       "name": "slash-detail",
-      "part": "menus",
+      "part": "menus-slash",
       "hooks": [
         "slash-detail",
         "slash-thumb",
@@ -13231,7 +13245,7 @@
     },
     {
       "name": "slash-step",
-      "part": "menus",
+      "part": "menus-slash",
       "hooks": [
         "slash-step",
         "slash-step-cell",
@@ -13252,19 +13266,6 @@
         "rest",
         "hover",
         "selected"
-      ]
-    },
-    {
-      "name": "menu-item-danger",
-      "part": "menus",
-      "hooks": [
-        "danger"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "focused",
-        "disabled"
       ]
     },
     {
