@@ -1,0 +1,28 @@
+/* La barra fluttuante dei disegni: ciò che la pelle non può dire.
+ * `touch-action` (le maniglie e le caselle si trascinano col dito) e
+ * `field-sizing` (il nome della scheda in modifica si allarga col testo),
+ * con gli stessi selettori di `svg-barra.css` nel simulatore.
+ */
+
+.svb-tile {
+  touch-action: none;
+}
+.svb-pi {
+  touch-action: none;
+}
+.fav-btn,
+.fav-add {
+  touch-action: none;
+}
+.svb-tab-in {
+  field-sizing: content;
+}
+.fbx-h {
+  touch-action: none;
+}
+.fbx-grip {
+  touch-action: none;
+}
+.fbx-size {
+  touch-action: none;
+}
