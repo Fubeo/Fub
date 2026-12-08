@@ -79,14 +79,16 @@ describe("la riga dei suggerimenti del disegno", () => {
       expect(vociDelDisegno(ferma)?.some((voce) => voce.say === "finisci")).toBe(false);
     });
 
-    it("coi punti: Canc solo con punti scelti", () => {
+    it("coi punti: Canc solo con punti scelti, Alt per la maniglia", () => {
       foglio.focus();
       const senza = ctx({ motoreTool: "directSelection", statoStrumento: () => stato({}) });
-      expect(vociDelDisegno(senza)).toEqual([{ keys: [], say: "trascina un punto per spostarlo" }]);
+      const alt = { keys: ["Alt"], say: "spezza la maniglia" };
+      expect(vociDelDisegno(senza)).toEqual([{ keys: [], say: "trascina un punto per spostarlo" }, alt]);
       const con = ctx({ motoreTool: "directSelection", statoStrumento: () => stato({ anchors: [{ element: "o1", index: 0 } as never] }) });
       expect(vociDelDisegno(con)).toEqual([
         { keys: ["Delete"], say: "togli il punto" },
         { keys: [], say: "trascina un punto per spostarlo" },
+        alt,
       ]);
     });
 

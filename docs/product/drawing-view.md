@@ -321,7 +321,7 @@ suggerimenti della banda dice i tasti utili adesso, come nel prototipo
 | Che cosa si sta facendo | Che cosa dice la riga |
 | --- | --- |
 | un tracciato aperto con la Penna | «Invio finisci · ⌫ togli l'ultimo punto · un clic sul primo punto chiude» |
-| i punti (Selezione diretta) | «Canc togli il punto · trascina un punto per spostarlo» |
+| i punti (Selezione diretta) | «Canc togli il punto · trascina un punto per spostarlo · Alt spezza la maniglia» |
 | coi tasti di VectorCraft (Completo col motore) | «V selezione · A punti · P penna · Ctrl senza agganci · Ctrl Y contorni» |
 | coi tasti di Fub | «V scegli · R rettangolo · E gomma · # griglia · Ctrl E torna a guardare» |
 

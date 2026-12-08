@@ -64,6 +64,8 @@ export function vociDelDisegno(ctx: EditorContext): readonly HintItem[] | null {
       ...(prende.has("Enter") ? [{ keys: ["Enter"], say: t("draw.hint.points.done") }] : []),
       ...(punti ? [{ keys: ["Delete"], say: t("draw.hint.points.delete") }] : []),
       { keys: [], say: t("draw.hint.points.drag") },
+      // Alt su una maniglia la sposta da sola (`independent` in `direct.rs`).
+      { keys: ["Alt"], say: t("draw.hint.points.handle") },
     ];
   }
 
