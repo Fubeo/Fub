@@ -493,7 +493,8 @@ export function installControls(ctx: EditorContext): void {
         if (!panelsDue || life.closed) return;
         treeDue = true;
         readFirst(syncSidePanels);
-        treeTimer ??= setTimeout(() => {
+        if (treeTimer !== null) return;
+        treeTimer = setTimeout(() => {
           treeTimer = null;
           if (!treeDue || life.closed) return;
           treeDue = false;
