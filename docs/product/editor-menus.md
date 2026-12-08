@@ -23,9 +23,8 @@ le stesse parti, nello stesso ordine; una parte vuota non c'è.
 5. «Dai componenti ▸», dopo le voci di Fub.
 6. In fondo, in rosso, ciò che cancella.
 
-Ogni voce sta in una riga sola alta 32 px, come `.context-menu` nel prototipo:
-l'icona da 16 nel suo posto da 24 (d'accento quando la voce è accesa), il nome
-da 13 e a destra, in grigio e nel carattere dell'interfaccia da 12, la
+Ogni voce sta in una riga sola: l'icona da 16 nel suo posto da 24 (d'accento
+quando la voce è accesa), il nome e a destra, in grigio e in monospazio, la
 scorciatoia o la freccia del sottomenu. La scorciatoia si scrive coi tasti
 separati da uno spazio e coi nomi della tastiera italiana: «Ctrl K», «Ctrl
 Maiusc V», «Canc»; a chi ascolta arriva com'è (`aria-keyshortcuts`). Fuori dai
@@ -42,13 +41,20 @@ accanto («Copia come HTML»), ← e → cambiano formato e Invio copia; chi asc
 sente il nome intero su ogni tastino. Con più scelte, o senza un segno
 riconoscibile, resta il sottomenu.
 
+Questa è la veste dei menu aperti dall'editor (il foglio, la sua vista, la
+barra del formato, lo spazio «Esporta in PDF»: la classe `menu-editor`,
+decisa in `ui/menu-origin.ts`), come `.pop .m` nel prototipo dell'editor. I
+menu della cornice (l'albero, le schede, il menu di Fub, la barra di stato)
+sono `.context-menu` del prototipo: angoli da 12, voci alte 32 con 9 px ai
+lati, nome da 13 e scorciatoia nel carattere dell'interfaccia da 12.
+
 Le parti del menu sono i pezzi della **lingua dei menu** del kit, gli stessi
 che usano lo spazio comandi e il «/»:
 
-- **la riga** (`kit/row.ts`): una linea sola da 34 px nel «/» (38 nello
-  spazio comandi, 32 nei menu), con la figura da 24, il nome che si taglia coi
-  puntini, a destra la nota in grigio o la scorciatoia (in monospazio nel «/»,
-  nel carattere dell'interfaccia nei menu), e la freccia di un sottomenu;
+- **la riga** (`kit/row.ts`): una linea sola da 34 px (38 nello spazio
+  comandi), con la figura da 24, il nome che si taglia coi puntini, a destra
+  la nota in grigio o la scorciatoia in monospazio, e la freccia di un
+  sottomenu;
 - **la tessera** (`kit/tile.ts`): affiancata, come le parti della barra degli
   appunti, o in pila, una figura in un quadrato da 40 px con gli angoli da 11
   e il nome sotto; senza icona, il quadrato porta un segno o la prima lettera
