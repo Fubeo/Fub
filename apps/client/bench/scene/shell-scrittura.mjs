@@ -4,6 +4,7 @@ import {
   LINE_WORDS,
   chooseMode,
   drawWholeLive,
+  liveSettled,
   expectLinesWhereMeasured,
   expectVeilOnCard,
   expectWordPainted,
@@ -497,6 +498,27 @@ export const S_SCRITTURA = [
         // La griglia scrive dalla prima cella della parte, e la barra lo dice
         // (sotto i 760 px la cella non si vede: c'è, senza `hidden`).
         if (extra) await page.waitForSelector(".format-bar-context .format-bar-context-cell:not([hidden])", { state: "attached" });
+        // Il foglio acceso cambia altezza (la testata coi comandi, le lettere
+        // e i numeri): la foto aspetta la nota ferma, non il primo
+        // fotogramma dopo il clic.
+        await liveSettled(page);
+        // Il clic porta la scheda in vista, ma dove la lascia dipende da
+        // quando il foglio acceso prende la sua altezza: fra una corsa e
+        // l'altra la nota stava 70 px più su o più giù. La foto mette la
+        // testata della scheda sempre allo stesso punto della finestra.
+        const active = `.pane.focus .pane-editor .live-card[data-card-active="true"]`;
+        for (let tries = 0; ; tries += 1) {
+          const off = await page.evaluate(([selector, top]) => {
+            const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
+            const card = document.querySelector(selector);
+            const delta = Math.round(card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top);
+            scroller.scrollTop += delta;
+            return delta;
+          }, [active, 200]);
+          await liveSettled(page);
+          if (Math.abs(off) <= 1) break;
+          if (tries >= 5) throw new Error("la scheda attiva non resta ferma nella finestra");
+        }
       }
     },
   })),
@@ -736,10 +758,10 @@ export const S_SCRITTURA = [
         return cards.length >= 4 && cards.every((card) => card.dataset.cardState !== "loading");
       });
       if (scroll === "bottom") {
-        await page.evaluate(() => {
-          const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
-          if (scroller) scroller.scrollTop = scroller.scrollHeight;
-        });
+        // In fondo con ogni scheda disegnata e misurata, come le schede vive:
+        // uno scorrimento solo, prima che le schede in alto prendano la loro
+        // altezza, lasciava la foto a metà nota.
+        await scrollLiveToEnd(page);
         await page.waitForSelector('.pane.focus .pane-editor .live-card[data-card-display="row"]');
       }
       if (scroll === "wide") {

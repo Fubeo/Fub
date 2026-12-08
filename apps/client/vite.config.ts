@@ -358,6 +358,14 @@ export default defineConfig({
         document: fileURLToPath(new URL("./document.html", import.meta.url)),
         mobile: fileURLToPath(new URL("./mobile.html", import.meta.url)),
       },
+      // Un nome riesportato da un modulo che sta in ciclo con chi lo esporta,
+      // finiti in chunk diversi, può essere letto prima di esistere: Rollup
+      // lo dice soltanto con un avviso, qui ferma la build. Chi importa punta
+      // al modulo che esporta (`ui/intents.ts`, `panels/trash.ts`).
+      onwarn(warning, warn) {
+        if (warning.code === "CYCLIC_CROSS_CHUNK_REEXPORT") throw new Error(warning.message);
+        warn(warning);
+      },
       output: {
         // Confini riusabili, non fasce di byte. I linguaggi e i diagrammi
         // opzionali restano separati: non finiscono nel runtime iniziale.

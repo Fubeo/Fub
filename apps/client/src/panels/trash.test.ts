@@ -27,7 +27,7 @@ vi.mock("../state/vault", () => ({
 
 vi.mock("../ui/notify", () => ({ notify: vi.fn() }));
 
-vi.mock("../state/document-controller", () => ({
+vi.mock("../state/document-controller-open", () => ({
   isOpen: vi.fn(() => fake.open),
   closeDocument: vi.fn(),
 }));
@@ -45,7 +45,7 @@ vi.mock("../state/document-session", () => ({
 }));
 
 import { trashManyWithConfirm, trashWithConfirm } from "./trash";
-import { closeDocument } from "../state/document-controller";
+import { closeDocument } from "../state/document-controller-open";
 import { documentSessions } from "../state/document-session";
 import { confirm } from "../host/dialog";
 import { declareConfirm } from "../platform/confirm";
