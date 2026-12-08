@@ -404,6 +404,11 @@ export function mountSvgFloatingBar(
   };
 
   const mounted: MountedFloatingBar = mountFloatingBar(adapter, { lifetime });
+  // Spenta la barra (o rimontata per un altro spazio), la tela non tiene i
+  // margini della barra che non c'è più.
+  lifetime.add(() => {
+    for (const lato of ["top", "right", "bottom", "left"]) stage.style.removeProperty(`--fb-inset-${lato}`);
+  });
   if (host.subscribe) lifetime.add(host.subscribe(() => mounted.sync()));
   return mounted;
 }

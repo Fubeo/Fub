@@ -128,7 +128,11 @@ describe("la barra fluttuante del disegno", () => {
   it("spenta a editor aperto torna la colonna, senza resti; riaccesa torna la barra", () => {
     mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
     const editor = banco.host.querySelector<HTMLElement>(".draw-editor")!;
+    const margini = (): number =>
+      [...banco.host.querySelectorAll<HTMLElement>("[style]")].filter((el) => el.style.getPropertyValue("--fb-inset-top") !== "").length;
+    expect(margini()).toBeGreaterThan(0);
     banco.editor.setBarra("colonna");
+    expect(margini()).toBe(0);
     expect(shown(".draw-rail")).toBe(true);
     expect(banco.host.querySelector(".pdk")).toBeNull();
     expect(banco.host.querySelector(".svb-rib, .svb-cats")).toBeNull();
