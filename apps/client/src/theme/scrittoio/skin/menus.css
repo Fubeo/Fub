@@ -16,7 +16,7 @@
   max-height: calc(100vh - 16px);
   padding: 0;
   border: none;
-  border-radius: calc(var(--radius-menu) + var(--space-2));
+  border-radius: calc(var(--radius-menu) + 2px);
   background: var(--sheet);
   box-shadow: var(--shadow-pop, 0 0 0 1px color-mix(in oklab, var(--text) 8%, transparent), var(--shadow-3));
   color: var(--text);
@@ -36,12 +36,14 @@
   outline: none;
 }
 
-/* L'elenco: scorre da solo, e tiene la pastiglia della scelta sotto le voci. */
+/* L'elenco: scorre da solo, e tiene la pastiglia della scelta sotto le voci.
+   Il margine di 5 px e gli angoli da 12 del menu sono quelli di
+   `.context-menu` nel prototipo. */
 .context-menu .menu-items {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  padding: 5px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -110,6 +112,28 @@
 .context-menu .menu-items [role^="menuitem"] {
   line-height: inherit;
 }
+/* **Le voci del menu** hanno le misure di `.context-menu button` del
+   prototipo (`overlays.css`), le stesse in ogni menu di Fub: alte 32, 9 px ai
+   lati, angoli da 7, nome da 13. La riga del kit resta da 34 nel «/» e nello
+   spazio comandi, che sono superfici loro. Una voce con la spiegazione sotto
+   il nome cresce da sola (`menu-text`). */
+.context-menu .menu-items .kit-row {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: calc(var(--radius-control) - 1px);
+  font-size: var(--text-base);
+}
+.context-menu .menu-items .kit-row:has(.menu-text) {
+  padding-block: 5px;
+}
+/* La scorciatoia nel carattere dell'interfaccia, 12 px in cifre tabulari,
+   staccata dal nome di 14 px (`.context-menu button kbd` del prototipo): il
+   monospazio resta del «/». */
+.context-menu .menu-items .menu-hint:not(.menu-more) {
+  padding-left: 14px;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
 .context-menu .menu-icon {
   transition: color var(--duration-state) var(--ease);
 }
@@ -130,11 +154,11 @@
    4,5:1 (`menu.test.ts`, «il contrasto dei grigi del menu»). */
 .context-menu .menu-glide {
   position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
+  left: 5px;
+  right: 5px;
   top: 0;
-  height: 34px;
-  border-radius: var(--radius-control);
+  height: 32px;
+  border-radius: calc(var(--radius-control) - 1px);
   background: var(--overlay-hover);
   pointer-events: none;
 }
@@ -617,7 +641,7 @@
   min-width: 28px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-control) - 1px);
   background: transparent;
   color: #dfe7e2;
   font: inherit;
@@ -838,7 +862,7 @@
   line-height: inherit;
   min-width: 28px;
   padding: 0 var(--space-3);
-  border-radius: 7px;
+  border-radius: calc(var(--radius-control) - 1px);
   gap: 5px;
   color: var(--text);
   white-space: nowrap;
