@@ -97,10 +97,13 @@ describe("ui/margin/tabs (T10)", () => {
     ico.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(box.isConnected).toBe(true);
-    const menu = document.getElementById("context-menu")!;
-    const option = [...menu.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes("tag"))!;
+    const menu = document.querySelector<HTMLElement>(".context-menu.icon-pick")!;
+    expect(menu.querySelectorAll("[data-icon]").length).toBeGreaterThan(20);
+    const option = menu.querySelector<HTMLButtonElement>('[data-icon="tag"]')!;
     option.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     option.click();
+    expect(document.querySelector(".icon-pick")).toBeNull();
+    expect(document.activeElement).toBe(input);
     await new Promise((r) => setTimeout(r, 0));
     expect(box.isConnected).toBe(true);
     expect(layout.tabs.find((x) => x.id === "n1")?.icon).not.toBe("tag");

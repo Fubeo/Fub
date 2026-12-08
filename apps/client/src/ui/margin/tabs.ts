@@ -114,14 +114,63 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     placeThumb(true);
   };
 
+  // Le figure della scheda in una griglia da sei, sotto il bottone della
+  // figura (`iconPick` del simulatore, `.context-menu.icon-pick`): un clic
+  // sceglie e il fuoco torna nel campo del nome, che resta aperto.
+  let pickEl: HTMLElement | null = null;
+  let pickLife: Lifetime | null = null;
+  const closeIconPicker = (): void => {
+    pickLife?.close();
+    pickLife = null;
+    pickEl?.remove();
+    pickEl = null;
+  };
+  lifetime.add(closeIconPicker);
   const openIconPicker = (anchor: HTMLElement, current: string, pick: (icon: string) => void): void => {
-    const items: MenuItem[] = TAB_ICONS.map((iconName) => ({
-      label: iconName,
-      icon: iconName,
-      selected: current === iconName,
-      run: () => pick(iconName),
-    }));
-    showContextMenu(anchor, items, { label: t("margine.tab.figura") });
+    closeIconPicker();
+    const life = openLifetime();
+    pickLife = life;
+    const menu = document.createElement("div");
+    menu.className = "context-menu icon-pick";
+    menu.setAttribute("role", "listbox");
+    menu.setAttribute("aria-label", t("margine.tab.figura"));
+    for (const iconName of TAB_ICONS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.dataset.icon = iconName;
+      b.setAttribute("aria-selected", String(iconName === current));
+      const label = t(`margine.figura.${iconName}` as Key);
+      b.setAttribute("aria-label", label);
+      setTooltip(b, label);
+      const svg = iconEl(iconName);
+      if (svg) b.append(svg);
+      menu.append(b);
+    }
+    document.body.append(menu);
+    const at = anchor.getBoundingClientRect();
+    const left = Math.max(6, Math.min(at.left - 6, window.innerWidth - menu.offsetWidth - 6));
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(at.bottom + 6)}px`;
+    pickEl = menu;
+    // Il fuoco resta nel campo del nome.
+    life.listen(menu, "mousedown", (e) => e.preventDefault());
+    life.listen(menu, "click", (e) => {
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-icon]") : null;
+      const chosen = target?.dataset.icon;
+      if (!chosen) return;
+      for (const b of menu.querySelectorAll<HTMLElement>("[data-icon]")) {
+        b.setAttribute("aria-selected", String(b === target));
+      }
+      pick(chosen);
+    });
+    life.listen(menu, "keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        pick(current);
+      }
+    });
   };
 
   // La scheda si modifica dov'è, come nel prototipo (`editTab` del simulatore):
@@ -141,7 +190,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     icoBtn.type = "button";
     icoBtn.className = "mtab-ico";
     icoBtn.setAttribute("aria-label", t("margine.tab.figura"));
-    icoBtn.setAttribute("aria-haspopup", "menu");
+    icoBtn.setAttribute("aria-haspopup", "listbox");
     let icon = tab.icon;
     const paintIcon = (): void => {
       const svg = iconEl(icon) ?? iconEl("outline");
@@ -167,7 +216,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     // Il menu delle figure vive fuori dalla scheda: chi ci clicca o ci porta il
     // fuoco sta ancora modificando.
     const inside = (node: EventTarget | Node | null): boolean =>
-      node instanceof Node && (box.contains(node) || (document.getElementById("context-menu")?.contains(node) ?? false));
+      node instanceof Node && (box.contains(node) || (pickEl?.contains(node) ?? false));
 
     let finished = false;
     const finish = (commit: boolean): void => {
@@ -175,6 +224,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       finished = true;
       editingTabId = null;
       editLife.close();
+      closeIconPicker();
       lastSig = "";
       if (commit) {
         const raw = input.value.trim();
@@ -193,9 +243,15 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
 
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
+      if (pickEl) {
+        closeIconPicker();
+        input.focus();
+        return;
+      }
       openIconPicker(icoBtn, icon, (picked) => {
         icon = picked;
         paintIcon();
+        closeIconPicker();
         input.focus();
       });
     });

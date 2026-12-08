@@ -44627,15 +44627,30 @@ footer.pane-status .status-focus-exit:hover {
   padding: 6px;
 }
 
+/* La griglia delle figure di una scheda (`iconPick` del prototipo): sei
+   colonne da 32, la figura di oggi sul fondo della scelta e d'accento. */
 .context-menu.icon-pick button {
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
   padding: 0;
-  justify-content: center;
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.context-menu.icon-pick button:hover,
+.context-menu.icon-pick button:focus-visible {
+  background: var(--overlay-hover);
 }
 
 .context-menu.icon-pick button[aria-selected="true"] {
   background: var(--sel);
+  color: var(--accent);
 }
 
 /* Le righe dei riquadri che portano una figura in testa (i Tag, le Ricerche
