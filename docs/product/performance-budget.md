@@ -91,13 +91,10 @@ causale, risorse positive dopo close, errori primari o cleanup non riuscito.
 Per la fixture 10k/seed 6 il gate prolungato usa 16 finestre: 8 di warm-up e
 8 di misura. Dopo GC, tutte le misure di coda devono essere disponibili; la
 coda deve avere meno di 7 incrementi su 7 transizioni e slope lineare
-`≤ 65536 B/window`. Conta come incremento solo un aumento oltre `16384 B`
-tra due finestre: sotto, è il motore JavaScript che continua a ottimizzare
-codice già caldo (le istantanee dell'heap lo mostrano nello spazio del codice
-compilato), non memoria trattenuta da Fub. Il banco svuota anche, a ogni
-finestra, il registro delle chiamate dell'host finto. La soglia è il precedente limite di review, ora applicato
-soltanto dopo il warm-up: tollera il rumore già osservato in CI ma rifiuta una
-crescita persistente superiore a circa 0,5 MiB sull'intera coda misurata.
+`≤ 65536 B/window` (limite di review applicato dopo il warm-up: rifiuta una
+crescita oltre circa 0,5 MiB sulla coda). Conta come incremento solo un
+aumento oltre `16384 B`: sotto è il JIT che ottimizza codice già caldo, non
+memoria di Fub; il banco svuota a ogni finestra il registro dell'host finto.
 Disponibilità incompleta o violazione di monotonia/slope rende il referto rosso.
 
 ## Regole di memoria e risorse
