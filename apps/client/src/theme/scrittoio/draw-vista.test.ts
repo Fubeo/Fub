@@ -30,4 +30,8 @@ describe("la griglia di trasparenza passa il sanitizzatore della pelle", () => {
   it("il foglio del documento perde il suo riempimento con la griglia accesa", () => {
     expect(sanificato).toMatch(/\.draw-surface\[data-transparency\] \[data-paper\]\s*\{\s*fill:\s*none/);
   });
+
+  it("sulla carta scura il foglio bianco lascia vedere la carta", () => {
+    expect(sanificato).toMatch(/\.draw-editor\[data-carta="notte"\] \[data-paper\]\[fill="white" i\]\s*\{\s*fill:\s*none/);
+  });
 });

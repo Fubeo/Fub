@@ -268,8 +268,15 @@
    non ha un fondo, anche le tavole. Quadretti di 8 px, con quattro gradienti
    lineari sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
 /* Il foglio del documento (il suo rettangolo nel disegno) non ha più il riempimento
-   bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. */
+   bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. Sulla carta
+   scura un foglio bianco, ritinto al contrario, sarebbe nero: lì si vede la carta;
+   un foglio colorato resta il suo. */
 .draw-surface[data-transparency] [data-paper] {
+  fill: none;
+}
+.draw-editor[data-carta="notte"] [data-paper][fill="#ffffff" i],
+.draw-editor[data-carta="notte"] [data-paper][fill="#fff" i],
+.draw-editor[data-carta="notte"] [data-paper][fill="white" i] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {
