@@ -42,6 +42,22 @@ export const MARGINE: PartAnatomy = {
         "stack-empty",
         "context-menu",
         "icon-pick",
+        // Le righe dei riquadri (Tag, Ricerche salvate) sono nodi dichiarati
+        // (`ui/node.ts`): la pelle del margine le riporta alle righe del
+        // prototipo.
+        "ui-stack",
+        "ui-list",
+        "ui-list-item",
+        "ui-list-item-title",
+        "ui-list-item-subtitle",
+        "ui-icon",
+        "ui-checkbox",
+        "ui-button",
+        "ui-text-input",
+        "clickable",
+        "ui-section",
+        "ui-field-label",
+        "intent-primary",
       ],
     },
   ],

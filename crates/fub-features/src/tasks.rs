@@ -11,7 +11,7 @@
 //! Ciò che la vista disegna lo rilegge a ogni giro, e la sua dichiarazione di
 //! interesse è l'indice che cambia (`IndexUpdated` e `BatchEnded`).
 //!
-//! # I quattro gruppi
+//! # I cinque gruppi
 //!
 //! Il giorno è quello di chi guarda: l'orologio del vault letto col fuso e col
 //! primo giorno della settimana di [`HostEnv::user_locale`], quindi la stessa
@@ -19,7 +19,9 @@
 //! del suo fuso, non di quello del vault.
 //!
 //! - **Scaduti**: la scadenza è prima di oggi.
-//! - **Questa settimana**: da oggi all'ultimo giorno della settimana, che inizia
+//! - **Oggi**: la scadenza è oggi, in un gruppo suo come nel prototipo: è
+//!   la domanda che si fa aprendo l'Agenda.
+//! - **Questa settimana**: da domani all'ultimo giorno della settimana, che inizia
 //!   il primo giorno della settimana del locale.
 //! - **Più avanti**: la scadenza è dopo la fine di questa settimana.
 //! - **Senza data**: nessuna scadenza, o una che non è una data (`📅 2026-02-30`):
@@ -152,6 +154,7 @@ const REVISION: &str = "revision";
 
 const VIEW_TITLE: &str = "view_title";
 const OVERDUE: &str = "overdue";
+const TODAY_GROUP: &str = "today_group";
 const THIS_WEEK: &str = "this_week";
 const LATER: &str = "later";
 const NO_DATE: &str = "no_date";
@@ -184,6 +187,7 @@ pub fn catalog() -> Vec<StringCatalog> {
         StringCatalog::new("it")
             .with(VIEW_TITLE, "Compiti")
             .with(OVERDUE, "Scaduti")
+            .with(TODAY_GROUP, "Oggi")
             .with(THIS_WEEK, "Questa settimana")
             .with(LATER, "Più avanti")
             .with(NO_DATE, "Senza data")
@@ -266,6 +270,7 @@ pub fn catalog() -> Vec<StringCatalog> {
         StringCatalog::new("en")
             .with(VIEW_TITLE, "Tasks")
             .with(OVERDUE, "Overdue")
+            .with(TODAY_GROUP, "Today")
             .with(THIS_WEEK, "This week")
             .with(LATER, "Later")
             .with(NO_DATE, "No date")
@@ -585,6 +590,7 @@ fn calendar_of(today: i64, first_day: Weekday) -> Calendar {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Group {
     Overdue,
+    Today,
     ThisWeek,
     Later,
     NoDate,
@@ -593,6 +599,7 @@ enum Group {
 fn group_of(due: Due, day: Calendar) -> Group {
     match due {
         Due::Day(d) if d < day.today => Group::Overdue,
+        Due::Day(d) if d == day.today => Group::Today,
         Due::Day(d) if d <= day.week_end => Group::ThisWeek,
         Due::Day(_) => Group::Later,
         Due::None | Due::Unreadable => Group::NoDate,
@@ -602,6 +609,7 @@ fn group_of(due: Due, day: Calendar) -> Group {
 fn group_title(group: Group) -> &'static str {
     match group {
         Group::Overdue => OVERDUE,
+        Group::Today => TODAY_GROUP,
         Group::ThisWeek => THIS_WEEK,
         Group::Later => LATER,
         Group::NoDate => NO_DATE,
@@ -744,7 +752,13 @@ fn tree(host: &dyn ReadApi, warning: Option<Text>) -> Result<UiNode, PluginError
     let total = tasks.len();
     let shown = total.min(SHOW_LIMIT);
     let visible = &tasks[..shown];
-    for group in [Group::Overdue, Group::ThisWeek, Group::Later, Group::NoDate] {
+    for group in [
+        Group::Overdue,
+        Group::Today,
+        Group::ThisWeek,
+        Group::Later,
+        Group::NoDate,
+    ] {
         let rows: Vec<UiNode> = visible
             .iter()
             .filter(|task| group_of(task.due, day) == group)
@@ -1170,7 +1184,8 @@ mod tests {
         };
         let today = day("2026-11-13");
         assert_eq!(day_of(today, Due::Day(today - 1)), Group::Overdue);
-        assert_eq!(day_of(today, Due::Day(today)), Group::ThisWeek);
+        assert_eq!(day_of(today, Due::Day(today)), Group::Today);
+        assert_eq!(day_of(today, Due::Day(today + 1)), Group::ThisWeek);
         assert_eq!(day_of(today, Due::Day(today + 6)), Group::ThisWeek);
         assert_eq!(day_of(today, Due::Day(today + 7)), Group::Later);
         assert_eq!(day_of(today, Due::None), Group::NoDate);
