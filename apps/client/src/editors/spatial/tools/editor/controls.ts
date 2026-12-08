@@ -223,7 +223,7 @@ export function installControls(ctx: EditorContext): void {
 
   /// Il pulsante dei livelli c'è quando l'interfaccia li offre, e mostra il
   /// nome del livello corrente e il suo stato; l'albero dice qual è.
-  function syncLayers(tree = true): void {
+  function syncLayers(): void {
     layerGroup.hidden = !has("layers");
     layersButton.disabled = !editable();
     ctx.layersMenuButton.hidden = !has("layers") || (ctx.livelliMotore?.() ?? null) === null;
@@ -241,9 +241,11 @@ export function installControls(ctx: EditorContext): void {
         layersButton.title = label;
       }
     }
-    if (tree) syncTree();
+    // Dentro la pressione che sceglie, l'albero degli oggetti aspetta il fotogramma.
+    if (panelsHeld > 0) panelsAfterFrame();
+    else syncTree();
   }
-  ctx.syncLayers = () => syncLayers();
+  ctx.syncLayers = syncLayers;
   // Un altro editor sullo stesso disegno sceglie un altro livello: il
   // pulsante e l'albero lo mostrano anche qui.
   ctx.life.add(ctx.livello.ascolta(() => {
@@ -534,8 +536,7 @@ export function installControls(ctx: EditorContext): void {
     syncHistory();
     accessButton.hidden = !has("accessibility");
     if (accessButton.hidden && !accessPanel.element.hidden) showAccess(false);
-    const later = panelsHeld > 0;
-    if (later) panelsAfterFrame();
+    if (panelsHeld > 0) panelsAfterFrame();
     else syncSidePanels();
     // Il titolo sta nelle proprietà del documento (B6); senza il pannello,
     // nella barra in alto, come prima.
@@ -548,7 +549,7 @@ export function installControls(ctx: EditorContext): void {
     ctx.topEnd.hidden = ![...ctx.topEnd.children].some((child) => !(child as HTMLElement).hidden);
     titleInput.disabled = !canEdit;
     if (document.activeElement !== titleInput) titleInput.value = currentTitle();
-    syncLayers(!later);
+    syncLayers();
     ctx.toolbarFocus.sync(null);
     syncArrange();
     ctx.drawBanda?.sync();
