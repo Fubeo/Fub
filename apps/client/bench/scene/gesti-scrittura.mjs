@@ -1064,8 +1064,9 @@ export async function drawWholeLive(page) {
 }
 
 /// L'altezza e lo scorrimento della nota fermi per due fotogrammi, e nessuna
-/// scheda che legge ancora il suo file.
-function liveSettled(page) {
+/// scheda che legge ancora il suo file. Le scene la chiamano anche dopo un
+/// gesto che cambia l'altezza delle schede (un foglio che si accende).
+export function liveSettled(page) {
   return page.evaluate(async () => {
     const scroller = document.querySelector(".pane.focus .pane-editor .cm-scroller");
     if (!scroller) throw new Error("la nota a fuoco non ha lo scorrimento di CodeMirror");
