@@ -301,6 +301,19 @@ export function caretLinePlace(page) {
   });
 }
 
+/// Scrive un tasto alla volta e lascia passare due fotogrammi dopo ognuno.
+/// La resa della formula si ridisegna al fotogramma e, quando il TeX non si
+/// legge, resta l'ultima buona: con la scrittura a raffica quale fosse
+/// l'ultima dipendeva da quanti fotogrammi cadevano fra un tasto e l'altro
+/// (la foto mostrava a volte «a/b», a volte «a/b+»). Così è sempre l'ultimo
+/// pezzo che si legge.
+async function typeFrames(page, text) {
+  for (const key of text) {
+    await page.keyboard.type(key);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+}
+
 /// La formula toccata (T60). `inline`: → davanti alla formula in riga, poi
 /// due → fino al numeratore. `block`: il clic su ogni pezzo del blocco `$$`
 /// deve portare il cursore lì (il posto detto al lettore di schermo), e la
@@ -333,7 +346,7 @@ export async function touchFormula(page, gesture) {
     await page.waitForSelector(`.cm-fub-mx-block ${ready}`);
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("y");
+    await typeFrames(page, "y");
     const doc = await page.evaluate(async () => {
       const { findTextEditorOrThrow } = await import("/src/editors/text/test-support.ts");
       return findTextEditorOrThrow(document.querySelector(".pane.focus .pane-editor .cm-editor").parentElement).state.doc.toString();
@@ -401,17 +414,17 @@ export async function touchFormula(page, gesture) {
     } else {
       // Una matrice dalla tavolozza: Tab passa alla cella dopo, Invio alla
       // riga dopo e, dall'ultima, ne aggiunge una.
-      await page.keyboard.type("+");
+      await typeFrames(page, "+");
       await page.click(".cm-fub-mx-block .cm-fub-mx-all");
       await page.click(".cm-fub-mx-block .cm-fub-mx-find-input");
-      await page.keyboard.type("matrice");
+      await typeFrames(page, "matrice");
       await page.click('.cm-fub-mx-block .cm-fub-mx-grid .cm-fub-mx-tile[aria-label="Matrice 2 per 2"]');
       await page.waitForSelector(`.cm-fub-mx-block ${ready} [data-fubhole]`);
-      await page.keyboard.type("1");
+      await typeFrames(page, "1");
       await page.keyboard.press("Tab");
-      await page.keyboard.type("0");
+      await typeFrames(page, "0");
       await page.keyboard.press("Enter");
-      await page.keyboard.type("1");
+      await typeFrames(page, "1");
       await page.keyboard.press("Enter");
       if ((await said()) !== "riga 3, colonna 1, spazio vuoto") throw new Error(`Invio dall'ultima riga non porta alla riga nuova: ${await said()}`);
       const doc = await page.evaluate(async () => {
@@ -445,7 +458,7 @@ export async function touchFormula(page, gesture) {
     const value = () => page.locator(field).first().inputValue();
     await page.keyboard.press("End");
     if (gesture === "source" || gesture === "source-block") {
-      await page.keyboard.type(gesture === "source" ? "+a/" : " ->y");
+      await typeFrames(page, gesture === "source" ? "+a/" : " ->y");
       const tex = await value();
       const expected = gesture === "source" ? "+\\frac{a}{}" : "\\to y";
       if (!tex.endsWith(expected)) throw new Error(`la scrittura veloce non trasforma: ${tex}`);
@@ -456,17 +469,17 @@ export async function touchFormula(page, gesture) {
       // «Posto» (T65): la formula in riga in un paragrafo può farsi blocco.
       await page.waitForSelector(".cm-fub-mx-options [data-place=\"inline\"][aria-pressed=\"true\"]");
     } else if (gesture === "source-discrete") {
-      await page.keyboard.type("+a/b");
+      await typeFrames(page, "+a/b");
       if (!(await value()).endsWith("+a/b")) throw new Error(`coi discreti «a/b» si trasforma: ${await value()}`);
       if (await page.locator(".cm-fub-mx-palette").isVisible()) throw new Error("coi discreti la tavolozza si vede senza chiederla");
       await page.waitForSelector(".cm-fub-mx-palette-toggle:not([hidden])");
-      await page.keyboard.type("+\\al");
+      await typeFrames(page, "+\\al");
       await page.waitForSelector(".cm-fub-mx-symbols:not([hidden]) .cm-fub-mx-symbol-code");
     } else if (gesture === "source-unknown" || gesture === "source-brace" || gesture === "source-guesses") {
       // Gli errori in chiaro (T64): il nome che non c'è (Esc chiude le
       // proposte), la graffa aperta, il nome con più simboli vicini.
       const typed = { "source-unknown": "+\\alfa", "source-brace": "+x^{2", "source-guesses": "+\\s 1" }[gesture];
-      await page.keyboard.type(typed);
+      await typeFrames(page, typed);
       if (gesture === "source-unknown") {
         await page.waitForSelector(".cm-fub-mx-symbols:not([hidden])");
         await page.keyboard.press("Escape");
@@ -485,7 +498,7 @@ export async function touchFormula(page, gesture) {
       const sentenceOk = typeof expected[0] === "string" ? sentence === expected[0] : expected[0].test(sentence ?? "");
       if (!sentenceOk || fix.join("|") !== expected[1].join("|")) throw new Error(`la frase dell'errore non è quella attesa: ${sentence} · ${fix.join("|")}`);
     } else {
-      await page.keyboard.type("+a/b->c (");
+      await typeFrames(page, "+a/b->c (");
       if (!(await value()).endsWith("+a/b->c (")) throw new Error(`con gli aiuti spenti qualcosa si trasforma: ${await value()}`);
       if (await page.locator(".cm-fub-mx-palette").isVisible()) throw new Error("con gli aiuti spenti c'è la tavolozza");
     }
@@ -514,7 +527,7 @@ export async function touchFormula(page, gesture) {
       await page.waitForSelector(".cm-fub-mx-grid .cm-fub-mx-tile .katex");
       if (gesture.startsWith("search")) {
         await page.click(".cm-fub-mx-find-input");
-        await page.keyboard.type(gesture === "search" ? "freccia" : "zzz");
+        await typeFrames(page, gesture === "search" ? "freccia" : "zzz");
         await page.waitForSelector(gesture === "search" ? ".cm-fub-mx-searching .cm-fub-mx-grid .cm-fub-mx-tile" : ".cm-fub-mx-none");
         if (gesture === "search") {
           const first = await page.locator(".cm-fub-mx-grid .cm-fub-mx-tile").first().getAttribute("aria-label");
@@ -535,7 +548,7 @@ export async function touchFormula(page, gesture) {
       await page.waitForSelector(`.cm-fub-mx-block ${ready}`);
     }
     await page.keyboard.press("End");
-    await page.keyboard.type(gesture === "symbols" ? "+\\fr" : "+\\s");
+    await typeFrames(page, gesture === "symbols" ? "+\\fr" : "+\\s");
     await page.waitForSelector(".cm-fub-mx-symbols:not([hidden]) [aria-selected=\"true\"] .katex");
     const names = await page.locator(".cm-fub-mx-symbol-name").allTextContents();
     if (names.length < 3) throw new Error(`poche proposte: ${names.join(", ")}`);
