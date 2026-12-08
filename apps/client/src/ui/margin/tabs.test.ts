@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openLifetime } from "../lifetime";
 import { icon } from "../icons";
+import { marginIconName } from "./icons";
 import { currentTab, defaultLayout, TAB_ICONS, type MarginLayout } from "./model";
 import { mountMarginTabs } from "./tabs";
 
@@ -69,14 +70,24 @@ describe("ui/margin/tabs (T10)", () => {
   });
 
   it("ogni figura che una scheda può prendere si disegna, e smontando le schede le figure prese in prestito se ne vanno", () => {
-    const missing = TAB_ICONS.filter((name) => icon(name) === "");
-    expect(missing.length).toBeGreaterThan(0);
+    const drawn = () => TAB_ICONS.filter((name) => icon(marginIconName(name)) !== "");
+    const before = drawn();
+    expect(before.length).toBeLessThan(TAB_ICONS.length);
     const life = openLifetime();
     const layout = defaultLayout();
     mountMarginTabs({ container, lifetime: life, getLayout: () => layout, setLayout: () => undefined, getFileGroup: () => "nota" });
-    expect(TAB_ICONS.filter((name) => icon(name) === "")).toEqual([]);
+    expect(drawn()).toEqual([...TAB_ICONS]);
     life.close();
-    expect(TAB_ICONS.filter((name) => icon(name) === "")).toEqual(missing);
+    expect(drawn()).toEqual(before);
+  });
+
+  it("la figura di una scheda non contende il nome a un'icona che un editor registra dopo (l'evidenziatore dell'astuccio)", () => {
+    const life = openLifetime();
+    const layout = defaultLayout();
+    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, setLayout: () => undefined, getFileGroup: () => "nota" });
+    expect(marginIconName("highlighter")).toBe("margine-highlighter");
+    expect(icon("highlighter")).toBe("");
+    life.close();
   });
 
   it("il campo del nome resta aperto finché si sceglie la figura, e nome e figura si salvano insieme", async () => {

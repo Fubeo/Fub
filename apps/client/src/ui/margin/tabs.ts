@@ -6,7 +6,7 @@ import { t, type Key } from "../../i18n/strings";
 import { createGlider, type Glider } from "../../moto/glider";
 import { iconEl } from "../icons";
 import { openLifetime, type Lifetime } from "../lifetime";
-import { mountMarginIcons } from "./icons";
+import { marginIconName, mountMarginIcons } from "./icons";
 import { showContextMenu, type MenuItem } from "../menu";
 import { notify } from "../notify";
 import { setTooltip } from "../tooltip";
@@ -145,7 +145,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       const label = t(`margine.figura.${iconName}` as Key);
       b.setAttribute("aria-label", label);
       setTooltip(b, label);
-      const svg = iconEl(iconName);
+      const svg = iconEl(marginIconName(iconName));
       if (svg) b.append(svg);
       menu.append(b);
     }
@@ -195,7 +195,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     icoBtn.setAttribute("aria-haspopup", "listbox");
     let icon = tab.icon;
     const paintIcon = (): void => {
-      const svg = iconEl(icon) ?? iconEl("outline");
+      const svg = iconEl(marginIconName(icon)) ?? iconEl("outline");
       icoBtn.replaceChildren(...(svg ? [svg] : []));
     };
     paintIcon();
@@ -368,7 +368,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const label = marginTabLabel(tab);
     btn.setAttribute("aria-label", label);
     setTooltip(btn, label);
-    const svg = iconEl(tab.icon) ?? iconEl("outline");
+    const svg = iconEl(marginIconName(tab.icon)) ?? iconEl("outline");
     if (svg) btn.append(svg);
     const span = document.createElement("span");
     span.textContent = label;

@@ -2,9 +2,10 @@
 // disegna: i tracciati del prototipo approvato (`icons.js` del simulatore),
 // con i punti già sciolti in archi.
 //
-// Si registrano col montaggio delle schede e soltanto se nessuno le disegna
-// già: un editor che porta la sua figura con lo stesso nome vale quella, e
-// questa non la contende.
+// Si registrano col prefisso `margine-`: un editor che porta una figura con lo
+// stesso nome (l'evidenziatore dell'astuccio) la registra quando si monta, e
+// due registrazioni dello stesso nome si escludono. Il nome salvato nella
+// disposizione resta quello del simulatore; `marginIconName` lo traduce.
 import { icon, registerIcon } from "../icons";
 import type { Lifetime } from "../lifetime";
 
@@ -27,10 +28,15 @@ export const MARGIN_ICONS: Readonly<Record<string, readonly string[]>> = {
   drop: ["M12 4.25s5.5 5.4 5.5 9.5a5.5 5.5 0 0 1-11 0c0-4.1 5.5-9.5 5.5-9.5z"],
 };
 
-/** Registra per la vita che riceve le figure delle schede che mancano. */
+/** Il nome registrato della figura `name` di una scheda: le figure del margine portano il prefisso. */
+export function marginIconName(name: string): string {
+  return Object.prototype.hasOwnProperty.call(MARGIN_ICONS, name) ? `margine-${name}` : name;
+}
+
+/** Registra per la vita che riceve le figure delle schede, se un'altra vita non le tiene già. */
 export function mountMarginIcons(lifetime: Lifetime): void {
   for (const [name, paths] of Object.entries(MARGIN_ICONS)) {
-    if (icon(name) !== "") continue;
-    lifetime.add(registerIcon(name, paths));
+    if (icon(`margine-${name}`) !== "") continue;
+    lifetime.add(registerIcon(`margine-${name}`, paths));
   }
 }
