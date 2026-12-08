@@ -19,7 +19,7 @@ import {
   flipHorizontal,
   playSpringPose,
 } from "./springs";
-import type { DockSide, EditorBarKey, FloatingBarItem, FloatingBarStoreState } from "./types";
+import type { BoxView, DockSide, EditorBarKey, FloatingBarItem, FloatingBarStoreState } from "./types";
 
 export interface LayoutRibbonContext {
   readonly key: EditorBarKey;
@@ -45,11 +45,6 @@ export interface LayoutRibbonResult {
   readonly placement: RibbonPlacement;
 }
 
-function squeezeLabels(bx: HTMLElement, on: boolean): void {
-  if (on) bx.dataset.sq = "true";
-  else delete bx.dataset.sq;
-}
-
 function isPrimaryBox(bx: HTMLElement, first: HTMLElement | undefined, data: ResolvedBoxData | null): boolean {
   return bx === first || data?.config.size === "open";
 }
@@ -62,6 +57,7 @@ function paintMorePill(
   const totalCount = overflowBoxes.length + overflowItemsCount;
   if (totalCount === 0) {
     delete moreBtnEl.dataset.stack;
+    moreBtnEl.dataset.hasActive = "false";
     moreBtnEl.hidden = true;
     moreBtnEl.replaceChildren();
     return;
@@ -72,6 +68,9 @@ function paintMorePill(
   const doc = moreBtnEl.ownerDocument;
   moreBtnEl.dataset.stack = "on";
   moreBtnEl.hidden = false;
+  moreBtnEl.dataset.hasActive = String(
+    overflowBoxes.some((e) => [...e.data.items, ...e.data.extraItems].some((it) => !it.isAction && it.on)),
+  );
   const names = overflowBoxes.map((e) => e.data.mod.shortTitle ?? e.data.mod.title).join(", ");
   const label = names ? `${t("barra.altro.etichetta")}: ${names}` : `${t("barra.altro.etichetta")} (+${totalCount})`;
   moreBtnEl.setAttribute("aria-label", label);
@@ -124,8 +123,6 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
   const first = boxElements[0];
 
   let density: 0 | 1 | 2 = 0;
-  const autoFoldedIds: string[] = [];
-  const overflowBoxes: { el: HTMLElement; data: ResolvedBoxData }[] = [];
   let overflowItemsCount = 0;
 
   // Come il simulatore (`fub-barre.js:1885-1890`): la fascia dei riquadri ha `overflow: hidden`,
@@ -140,100 +137,167 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
     return sum <= sc.clientWidth - scPad + 1;
   };
 
+  // Viste effettive ed «etichette raccolte» come `fub-barre.js:1902-1930`: con «Mostra i nomi»
+  // spento le righe senza valore sono già icone e i medaglioni compatti; stringendo, un riquadro
+  // raccoglie le etichette (le righe diventano icone, i medaglioni perdono il nome sotto).
+  const baseCompact = !ctx.store.ribLabels;
+  const hasVal = (d: ResolvedBoxData): boolean => d.items.some((it) => !!it.val);
+  const baseEff = (d: ResolvedBoxData): BoxView =>
+    baseCompact && d.view === "rows" && !hasVal(d) ? "icons" : d.view;
+  const setEffView = (bx: HTMLElement, v: BoxView): void => {
+    const body = bx.querySelector<HTMLElement>(".fbx-body");
+    if (body) body.dataset.effView = v;
+    bx.dataset.effView = v;
+  };
+  const isFolded = (bx: HTMLElement): boolean => bx.dataset.folded === "true";
+  // `setBoxFolded` (`fub-barre.js:1710-1715`): il riquadro segna anche se ha una voce accesa.
+  const setFolded = (bx: HTMLElement, folded: boolean): void => {
+    bx.dataset.folded = String(folded);
+    const d = boxDataOf(bx);
+    if (d) bx.dataset.hasActive = String([...d.items, ...d.extraItems].some((it) => !it.isAction && it.on));
+  };
+  const squeezeLabels = (bx: HTMLElement, on: boolean): boolean => {
+    const d = boxDataOf(bx);
+    if (!d || isFolded(bx)) return false;
+    if (on) {
+      if (bx.dataset.sq === "true") return false;
+      const eff = baseEff(d);
+      if (eff === "rows" && !hasVal(d)) setEffView(bx, "icons");
+      else if (eff === "tiles" && !baseCompact) bx.dataset.compact = "true";
+      else return false;
+      bx.dataset.sq = "true";
+      return true;
+    }
+    if (bx.dataset.sq !== "true") return false;
+    const eff = baseEff(d);
+    setEffView(bx, eff);
+    bx.dataset.compact = String(baseCompact && eff === "tiles");
+    delete bx.dataset.sq;
+    return true;
+  };
+  const setDensity = (dd: 0 | 1 | 2): void => {
+    density = dd;
+    ribEl.dataset.density = String(dd);
+  };
+  // La pila occupa posto nella barra: si mostra subito, mentre si misura (`showStack`).
+  const showStack = (on: boolean): void => {
+    moreBtnEl.hidden = !on;
+    if (on) moreBtnEl.dataset.stack = "on";
+    else delete moreBtnEl.dataset.stack;
+  };
+
+  /**
+   * Porting di `layoutRib` (`fub-barre.js:1946-2044`): stato comodo, poi si stringe per gradi
+   * finché la fascia non entra, infine si recupera tutto ciò che torna a entrare.
+   */
   const applyStages = (): void => {
-    // Stadio 0 / Stadio 5 (recupero simmetrico): azzera tutte le degradazioni
-    density = 0;
-    ribEl.dataset.density = "0";
-    delete moreBtnEl.dataset.stack;
-    moreBtnEl.hidden = true;
+    setDensity(0);
+    showStack(false);
     for (const bx of boxElements) {
       bx.hidden = false;
-      squeezeLabels(bx, false);
-      const data = boxDataOf(bx);
-      const naturallyFolded = data?.effView === "folder";
-      if (naturallyFolded) {
-        bx.dataset.folded = "true";
-        bx.dataset.effView = "folder";
-      } else {
-        delete bx.dataset.folded;
-        if (data) bx.dataset.effView = data.view;
-      }
+      delete bx.dataset.sq;
       delete bx.dataset.autoFold;
       for (const btn of bx.querySelectorAll<HTMLElement>("[data-cap-hidden]")) {
         btn.hidden = false;
         delete btn.dataset.capHidden;
       }
-    }
-
-    if (boxElements.length === 0 || fits()) return;
-
-    // Stadio 1: density 1 -> density 2
-    density = 1;
-    ribEl.dataset.density = "1";
-    if (fits()) return;
-    density = 2;
-    ribEl.dataset.density = "2";
-    if (fits()) return;
-
-    const fromRight = [...boxElements].reverse();
-
-    // Stadio 2: comprime etichette sui non primari da destra a sinistra
-    for (const bx of fromRight) {
-      if (fits()) break;
-      const data = boxDataOf(bx);
-      if (isPrimaryBox(bx, first, data)) continue;
-      squeezeLabels(bx, true);
-    }
-    if (fits()) return;
-
-    // Stadio 2b: auto-fold 6+1 sui secondari non piegati con >= 4 voci e larghi > 96 px
-    for (const bx of fromRight) {
-      if (fits()) break;
-      const data = boxDataOf(bx);
-      if (!data || isPrimaryBox(bx, first, data)) continue;
-      if (bx.dataset.folded === "true") continue;
-      const totalItems = data.items.length + data.extraItems.length;
-      if (totalItems >= 4 && (bx.offsetWidth === 0 || bx.offsetWidth > 96)) {
-        bx.dataset.folded = "true";
-        bx.dataset.effView = "folder";
-        bx.dataset.autoFold = "true";
-        autoFoldedIds.push(data.config.id);
+      const d = boxDataOf(bx);
+      if (!d) continue;
+      if (d.config.size === "fold" || d.effView === "folder") {
+        setFolded(bx, true);
+        setEffView(bx, "folder");
+        bx.dataset.compact = "false";
+      } else {
+        setFolded(bx, false);
+        const eff = baseEff(d);
+        setEffView(bx, eff);
+        bx.dataset.compact = String(baseCompact && eff === "tiles");
       }
     }
-    if (fits()) return;
+    if (boxElements.length === 0 || fits()) return;
 
-    // Stadio 3: sposta i secondari eccedenti nello stack destro
+    const isPrimary = (bx: HTMLElement): boolean => isPrimaryBox(bx, first, boxDataOf(bx));
+    const fromRight = [...boxElements].reverse();
+
+    // 1. si stringono gli spazi
+    setDensity(1);
+    if (!fits()) setDensity(2);
+    // 2. i secondari raccolgono le etichette, da destra
     for (const bx of fromRight) {
       if (fits()) break;
-      const data = boxDataOf(bx);
-      if (!data || isPrimaryBox(bx, first, data)) continue;
+      if (!isPrimary(bx)) squeezeLabels(bx, true);
+    }
+    // 2b. i secondari larghi si compattano in cartella 6+1 prima di finire oltre il bordo
+    for (const bx of fromRight) {
+      if (fits()) break;
+      const d = boxDataOf(bx);
+      if (!d || isPrimary(bx) || isFolded(bx)) continue;
+      if (d.items.length >= 4 && bx.offsetWidth > 96) {
+        setFolded(bx, true);
+        setEffView(bx, "folder");
+        bx.dataset.autoFold = "true";
+      }
+    }
+    // 3. i secondari che non stanno ancora vanno oltre il bordo, da destra
+    for (const bx of fromRight) {
+      if (fits()) break;
+      const d = boxDataOf(bx);
+      if (bx === first || bx.hidden || !d || d.config.size === "open") continue;
+      if (moreBtnEl.hidden) showStack(true);
       bx.hidden = true;
-      overflowBoxes.push({ el: bx, data });
-      paintMorePill(moreBtnEl, overflowBoxes, overflowItemsCount);
     }
-    if (fits()) return;
-
-    // Stadio 4: comprime etichette sui primari, poi sposta anche gli "open" eccedenti (tranne first)
+    // 4. poi anche i principali raccolgono le etichette; i «Sempre aperto» vanno oltre il bordo per ultimi
     for (const bx of fromRight) {
       if (fits()) break;
-      if (bx.hidden) continue;
-      squeezeLabels(bx, true);
+      if (isPrimary(bx) && !bx.hidden) squeezeLabels(bx, true);
     }
-    if (fits()) return;
-
     for (const bx of fromRight) {
       if (fits()) break;
-      if (bx.hidden || bx === first) continue;
-      const data = boxDataOf(bx);
-      if (!data) continue;
+      if (bx === first || bx.hidden || !boxDataOf(bx)) continue;
+      if (moreBtnEl.hidden) showStack(true);
       bx.hidden = true;
-      overflowBoxes.push({ el: bx, data });
-      paintMorePill(moreBtnEl, overflowBoxes, overflowItemsCount);
     }
-    if (fits()) return;
+    // 5. recupero: rientra ciò che può (da sinistra), poi si riaprono le auto-cartelle, poi le
+    // etichette, poi gli spazi
+    for (const bx of boxElements) {
+      if (!bx.hidden) continue;
+      bx.hidden = false;
+      if (!boxElements.some((b) => b.hidden)) showStack(false);
+      if (!fits()) {
+        bx.hidden = true;
+        showStack(true);
+        break;
+      }
+    }
+    for (const bx of boxElements) {
+      if (bx.hidden || bx.dataset.autoFold !== "true") continue;
+      const d = boxDataOf(bx);
+      if (!d) continue;
+      setFolded(bx, false);
+      setEffView(bx, baseEff(d));
+      if (!fits()) {
+        setFolded(bx, true);
+        setEffView(bx, "folder");
+      } else {
+        delete bx.dataset.autoFold;
+      }
+    }
+    for (const bx of boxElements) {
+      if (bx.hidden || bx.dataset.sq !== "true" || isFolded(bx)) continue;
+      squeezeLabels(bx, false);
+      if (!fits()) squeezeLabels(bx, true);
+    }
+    for (const dd of [1, 0] as const) {
+      if (density <= dd) continue;
+      setDensity(dd);
+      if (!fits()) {
+        setDensity(dd === 1 ? 2 : 1);
+        break;
+      }
+    }
 
-    // Stadio 6 (emergenza < 340 px): cap interno ai bottoni del primo riquadro
-    if (first && !fits()) {
+    // 6. ultima risorsa (< 340 px): cap interno ai bottoni del primo riquadro
+    if (first && !first.hidden && !isFolded(first) && !fits()) {
       const buttons = [...first.querySelectorAll<HTMLElement>(".fbx-body > .svb-tile, .fbx-body > .svb-row")].reverse();
       for (const btn of buttons) {
         if (fits()) break;
@@ -241,8 +305,8 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
         btn.hidden = true;
         btn.dataset.capHidden = "true";
         overflowItemsCount += 1;
-        paintMorePill(moreBtnEl, overflowBoxes, overflowItemsCount);
       }
+      if (overflowItemsCount > 0) showStack(true);
     }
   };
 
@@ -252,6 +316,15 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
     applyStages();
   }
 
+  const overflowBoxes: { el: HTMLElement; data: ResolvedBoxData }[] = [];
+  for (const bx of boxElements) {
+    const data = boxDataOf(bx);
+    if (bx.hidden && data) overflowBoxes.push({ el: bx, data });
+  }
+  const autoFoldedIds = boxElements
+    .filter((bx) => !bx.hidden && bx.dataset.autoFold === "true")
+    .map((bx) => boxDataOf(bx)?.config.id)
+    .filter((id): id is string => !!id);
   paintMorePill(moreBtnEl, overflowBoxes, overflowItemsCount);
 
   // Filetti corti solo fra riquadri visibili (`fub-barre.js:2046-2051`): il

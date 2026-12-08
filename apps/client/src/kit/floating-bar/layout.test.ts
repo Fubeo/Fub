@@ -164,6 +164,61 @@ describe("kit/floating-bar/layout (T8)", () => {
     life.close();
   });
 
+  it("stringendo, le righe diventano icone prima di piegarsi in cartella (come il simulatore)", () => {
+    const life = openLifetime();
+    const el = document.createElement("div");
+    const ribEl = document.createElement("div");
+    const moreBtn = document.createElement("button");
+    const mk = (id: string, n: number): { el: HTMLElement; data: ResolvedBoxData } => {
+      const b = makeBox(id, n);
+      const body = document.createElement("div");
+      body.className = "fbx-body";
+      b.el.append(body);
+      const data: ResolvedBoxData = { ...b.data, view: "rows", effView: "rows", mod: { ...b.data.mod, defaultView: "rows" } };
+      return { el: b.el, data };
+    };
+    const boxes = [mk("first", 4), mk("path-pts", 5), mk("select-act", 6)];
+    const dataMap = new Map(boxes.map((b) => [b.el, b.data]));
+    ribEl.append(...boxes.map((b) => b.el), moreBtn);
+    el.append(ribEl);
+    document.body.append(el);
+    // Righe 300 px, icone 120, cartella 90: a 700 px le righe non entrano, le icone sì.
+    Object.defineProperty(ribEl, "scrollWidth", {
+      configurable: true,
+      get() {
+        let w = 0;
+        for (const { el: bx } of boxes) {
+          if (bx.hidden) continue;
+          w += bx.dataset.effView === "folder" ? 90 : bx.dataset.effView === "icons" ? 120 : 300;
+        }
+        return w;
+      },
+    });
+    for (const { el: bx } of boxes) Object.defineProperty(bx, "offsetWidth", { configurable: true, get: () => 200 });
+    const res = layoutRibbon({
+      key: "svg-full",
+      el,
+      ribEl,
+      moreBtnEl: moreBtn,
+      store: makeStore(),
+      activeTabId: "home",
+      anchorEl: null,
+      bounds: computeFreeBounds({ editorRect: rect(0, 0, 640, 700), libOpen: false, dockVisible: true, dockSide: "basso" }),
+      libTop: 46,
+      xlsxFxBottom: null,
+      boxElements: boxes.map((b) => b.el),
+      boxDataOf: (bx) => dataMap.get(bx) ?? null,
+      animate: false,
+      lifetime: life,
+    });
+    expect(res.autoFoldedIds).toEqual([]);
+    expect(res.overflowBoxIds).toEqual([]);
+    expect(boxes.map((b) => b.el.dataset.folded)).toEqual(["false", "false", "false"]);
+    expect(boxes.slice(1).map((b) => b.el.dataset.effView)).toEqual(["icons", "icons"]);
+    expect(boxes[1]!.el.querySelector<HTMLElement>(".fbx-body")!.dataset.effView).toBe("icons");
+    life.close();
+  });
+
   it("createMorePopoverController usa --v64-tcols via style.setProperty e si chiude su Escape", () => {
     const life = openLifetime();
     const host = document.createElement("div");

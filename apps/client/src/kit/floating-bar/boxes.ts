@@ -414,6 +414,7 @@ export function renderBoxElement(
   box.dataset.folded = String(folded);
   if (opts.autoFolded) box.dataset.autoFold = "true";
   if (opts.isFirst) box.dataset.first = "true";
+  box.dataset.w = "fit";
   if (typeof data.config.w === "number") {
     box.dataset.w = "px";
     box.style.setProperty("--fbx-w", `${Math.round(data.config.w)}px`);
@@ -460,6 +461,7 @@ export function renderBoxElement(
   more.insertAdjacentHTML("beforeend", floatingBarIcon("caret-down", 9));
   if (data.extraItems.length > 0) {
     moreN.textContent = `+${data.extraItems.length}`;
+    more.dataset.hasActive = String(data.extraItems.some((it) => !it.isAction && it.on));
     lifetime.listen(more, "click", () => {
       callbacks.onOpenFolderPop(more, data.extraItems, title, boxId);
     });
@@ -498,7 +500,7 @@ export function renderBoxElement(
   const body = doc.createElement("div");
   body.className = "fbx-body";
   body.dataset.view = data.view;
-  body.dataset.effView = data.view;
+  body.dataset.effView = effView;
   body.dataset.fbxDrop = boxId;
   body.setAttribute("role", "group");
   body.setAttribute("aria-label", title);

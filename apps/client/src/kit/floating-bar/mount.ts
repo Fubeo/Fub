@@ -979,6 +979,32 @@ export function mountFloatingBar(
     if (sections.length > 0) morePop.open(moreBtnEl, sections, "more");
   });
 
+  // Nome della voce sotto il riquadro quando le etichette non si vedono (icone, medaglioni
+  // compatti, cartella, «Mostra i nomi» spento): `fub-barre.js:4089-4105`.
+  life.listen(ribEl, "pointerover", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const bx = target?.closest<HTMLElement>(".fbx");
+    if (!target || !bx) return;
+    const showLive =
+      bx.dataset.effView === "icons" ||
+      bx.dataset.compact === "true" ||
+      bx.dataset.folded === "true" ||
+      ribEl.dataset.ribLabels === "off";
+    if (!showLive) return;
+    const it = target.closest<HTMLElement>("[data-v64-name]");
+    const live = bx.querySelector<HTMLElement>("[data-v64-live]");
+    if (live && it?.dataset.v64Name) live.textContent = it.dataset.v64Name;
+  });
+  life.listen(ribEl, "pointerout", (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const bx = target?.closest<HTMLElement>(".fbx");
+    if (!bx) return;
+    const rel = (e as PointerEvent).relatedTarget;
+    if (rel instanceof Element && bx.contains(rel) && rel.closest("[data-v64-name]")) return;
+    const live = bx.querySelector<HTMLElement>("[data-v64-live]");
+    if (live) live.textContent = "";
+  });
+
   life.listen(utilEl, "click", (e) => {
     const act = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-fb-u], [data-util-act]") : null;
     const key = act?.dataset.fbU ?? act?.dataset.utilAct;
