@@ -37,6 +37,8 @@ describe("panels/graph-legend (Piano 5 T18)", () => {
     expect(after[0]!.hasAttribute("data-dim")).toBe(true);
     expect(after[1]!.getAttribute("aria-pressed")).toBe("true");
     expect(after[1]!.hasAttribute("data-dim")).toBe(false);
+    // Stessi gruppi e numeri: i pulsanti restano quelli, e il fuoco con loro.
+    expect(after[1]).toBe(btns[1]);
 
     life.close();
     expect(document.body.contains(legend.element)).toBe(false);

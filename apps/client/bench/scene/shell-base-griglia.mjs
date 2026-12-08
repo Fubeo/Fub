@@ -12,6 +12,7 @@ import {
   openMap,
   openMapTiles,
   openRibbon,
+  openSettingsPage,
   openTimeline,
   openWorkbook,
   pickGridRange,
@@ -252,7 +253,7 @@ export const S_BASE_GRIGLIA = [
     title: "Le preferenze: Privacy, i siti delle tessere delle mappe vuoti e OpenStreetMap con un clic",
     query: "tessere=0",
     prepare: async (page) => {
-      await page.click("#open-settings");
+      await openSettingsPage(page, "copie");
       await page.waitForSelector('#settings-body .setting-row[data-setting-key="map.tile-hosts"] .setting-list-add');
       await page.$eval('.setting-row[data-setting-key="map.tile-hosts"]', (row) => row.scrollIntoView({ block: "start" }));
     },

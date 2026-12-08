@@ -139,6 +139,36 @@ describe("editors/pdf/view", () => {
     handle.destroy();
   });
 
+  it("Spazio su un pulsante della barra lo preme, sul palco scorre", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const fake = makeFakeDoc("ready");
+    const handle = mountPdfView(host, {
+      title: "manuale.pdf",
+      documentId: "Libri/manuale.pdf",
+      doc: fake.doc,
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    const scroll = host.querySelector<HTMLElement>(".pdv-scroll")!;
+    expect(scroll.getAttribute("role")).toBe("region");
+    const scrollBy = vi.fn();
+    scroll.scrollBy = scrollBy as unknown as typeof scroll.scrollBy;
+
+    const button = host.querySelector<HTMLButtonElement>(".pdv-bar button")!;
+    const onButton = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    button.dispatchEvent(onButton);
+    expect(onButton.defaultPrevented).toBe(false);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    const onStage = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    scroll.dispatchEvent(onStage);
+    expect(onStage.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    handle.destroy();
+  });
+
   it("disegna le annotazioni di un .fubann sulla pagina giusta", () => {
     const host = document.createElement("div");
     document.body.append(host);

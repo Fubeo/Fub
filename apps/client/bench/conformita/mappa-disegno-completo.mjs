@@ -168,13 +168,9 @@ export const VISTE = {
 /// del banco. Le proprietà sono i gruppi di `confronto.mjs` e le dimensioni.
 export const PEZZI = [
   // ── la scheda Risorse (T10, K6) ───────────────────────────────────────────
-  {
-    id: "risorse.scheda",
-    vista: "risorse",
-    prototipo: '.inspector-tab[data-view-id="draw.resources"]',
-    app: '.inspector-tab[data-view-id="draw.resources"]',
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
+  // La linguetta della scheda non si confronta più con questo prototipo: il
+  // margine nuovo (2026-12) ha le schede del simulatore (`#mtabs .mtab`), che
+  // la mappa dell'editor confronta con lui (`ispettore.schede`).
   {
     id: "risorse.pannello",
     vista: "risorse",

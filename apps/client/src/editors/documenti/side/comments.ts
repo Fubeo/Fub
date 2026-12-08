@@ -71,6 +71,7 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
     q.textContent = cut80(c.quote);
 
     const head = doc.createElement("div");
+    head.className = "dx-card-head";
     const who = doc.createElement("b");
     who.textContent = c.author.trim() || docSideText("anonymous");
     const time = doc.createElement("time");

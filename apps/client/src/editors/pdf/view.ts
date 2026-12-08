@@ -163,6 +163,9 @@ function buildDom(title: string): PdfViewElements {
   const scroll = document.createElement("div");
   scroll.className = "pdv-scroll";
   scroll.tabIndex = 0;
+  // Una fermata del Tab (le frecce scorrono le pagine) dice cos'è: una
+  // regione col nome del documento.
+  scroll.setAttribute("role", "region");
   scroll.setAttribute("aria-label", `${title}: ${t("pdf.bar.label")}`);
   const space = document.createElement("div");
   space.className = "pdv-space";
@@ -277,6 +280,8 @@ function handleScrollKey(state: PdfViewState, e: KeyboardEvent): void {
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
     return;
   }
+  // Su un pulsante della barra Spazio e Invio lo premono, non scorrono.
+  if (target?.closest("button, select, a[href]")) return;
 
   const behavior: ScrollBehavior = motionLevel() === "reduced" ? "auto" : "smooth";
   const scroll = state.els.scroll;

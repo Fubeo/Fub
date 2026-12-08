@@ -595,12 +595,17 @@ export const CHOREOGRAPHIES = [
   },
   {
     id: "preferences",
-    title: "Preferenze: la finestra sale sul suo velo, e se ne va con lui",
-    sources: ["src/shells/scrittoio/preferences/scrim.ts", "src/ui/motion.ts"],
+    title: "Preferenze: si aprono in una scheda a tutto foglio e se ne vanno con lei",
+    sources: ["src/panels/settings-tab.ts", "src/shells/scrittoio/preferences/scrim.ts", "src/ui/motion.ts"],
     scene: "startup",
     act: (page) => press(page, "#open-settings"),
     arrived: has("#settings-body .setting-row"),
-    undo: (page) => page.keyboard.press("Escape"),
+    // Una scheda, non una finestra: Esc non la chiude (nel simulatore Esc
+    // svuota la ricerca o annulla un campo), la chiude la sua crocetta.
+    undo: (page) => press(page, "#settings-close"),
+    // Come ogni scheda nuova, entra senza una corsa sua: le
+    // regole valgono lo stesso (nessun residuo, stato d'arrivo e ritorno).
+    still: true,
     returned: has("#settings-panel[hidden]"),
     exit: true,
   },
@@ -1431,5 +1436,17 @@ export const UNCOVERED = [
   {
     source: "src/kit/pen-case/pen-case.ts",
     reason: "l'astuccio flottante è coperto dalle prove del kit (pen-case.dom.test.ts)",
+  },
+  {
+    source: "src/editors/grid/formula-aiuti.ts",
+    reason: "una scossa di 220 ms del campo sull'errore di formula, spenta col moto ridotto: nessuna coreografia ancora (il banco del foglio non apre la barra della formula in errore)",
+  },
+  {
+    source: "src/kit/floating-bar/springs.ts",
+    reason: "le molle della barra flottante sono coperte da springs.test.ts",
+  },
+  {
+    source: "src/kit/office-bar/bar.ts",
+    reason: "il cursore delle schede e l'entrata del pannello della barra d'ufficio (molla «snap», spente col moto ridotto): nessuna coreografia ancora, la barra d'ufficio non è nel banco delle animazioni",
   },
 ];
