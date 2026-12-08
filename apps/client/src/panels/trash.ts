@@ -21,7 +21,7 @@
 import { confirm } from "../platform/confirm";
 import { refreshDocuments, trashesToSystem, trashNote, undoLastOperation } from "../state/vault";
 import { pageName } from "../rules/organizer";
-import { closeDocument, isOpen } from "../state/document-controller";
+import { closeDocument, isOpen } from "../state/document-controller-open";
 import { documentSessions } from "../state/document-session";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";

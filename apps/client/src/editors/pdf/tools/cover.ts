@@ -1,4 +1,5 @@
 // Strumento copertura (rettangolo pieno color carta o nero) per il PDF (T21).
+import type { PdfMarkDraft } from "../annotations";
 import { PDF_HAND } from "../hand";
 import type { PdfPointHit, PdfToolContext } from "./context";
 
@@ -10,6 +11,14 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
   let x1 = x0;
   let y1 = y0;
 
+  const current = (): PdfMarkDraft | null => {
+    const w = Math.abs(x1 - x0);
+    const h = Math.abs(y1 - y0);
+    if (w < 2 || h < 2) return null;
+    return { k: "cover", c: color, x: Math.min(x0, x1), y: Math.min(y0, y1), w, h };
+  };
+
+  // La copertura si vede mentre si tira, come le forme.
   ctx.drag(
     e,
     (ev) => {
@@ -17,20 +26,12 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
       if (!next || next.pageIndex !== hit.pageIndex) return;
       x1 = next.x;
       y1 = next.y;
+      ctx.draft(hit.pageIndex, current());
     },
     (cancelled) => {
-      if (cancelled || !ctx.annotations) return;
-      const w = Math.abs(x1 - x0);
-      const h = Math.abs(y1 - y0);
-      if (w < 2 || h < 2) return;
-      void ctx.annotations.add(hit.pageIndex + 1, {
-        k: "cover",
-        c: color,
-        x: Math.min(x0, x1),
-        y: Math.min(y0, y1),
-        w,
-        h,
-      });
+      const mark = cancelled || !ctx.annotations ? null : current();
+      if (mark) ctx.commit(hit.pageIndex + 1, mark);
+      else ctx.draft(hit.pageIndex, null);
     },
   );
 }
