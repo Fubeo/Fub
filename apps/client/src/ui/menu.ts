@@ -1,5 +1,5 @@
-// Il menu contestuale, e il selettore di icona: le due finestrelle che si
-// aprono accanto al punto in cui si è cliccato.
+// Il menu contestuale: la finestrella che si apre accanto al punto in cui si è
+// cliccato (il selettore di icona, l'altra, sta in `icon-picker.ts`).
 //
 // Sono primitive di UI, non pezzi dell'explorer: non sanno cosa sia una nota né
 // cosa sia un'icona: ricevono delle voci con dei `run`, o un valore e un
@@ -11,7 +11,6 @@ import { focusReturnsInto, trapFocus } from "./a11y";
 import { dismissOnOutside } from "./menu-dismiss";
 import { icon, iconEl } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
-import { figureLabel, figureValue, PAGE_FIGURES } from "./page-mark";
 import { enterSurface, exitSurface } from "./motion";
 import { enter, flip, motionLevel } from "../moto";
 import { GLIDE_EASING, SUB_ENTER_MS, SUB_SHIFT, enterAtPoint, hideGlide, pressPop, showGlide } from "./menu-enter";
@@ -19,6 +18,7 @@ import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
 import { placeMenuNote } from "./menu-note";
 import { menuOrigin, opensFromEditor } from "./menu-origin";
+export { pickIcon } from "./icon-picker";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
 import { toggleKept } from "./menu-keep";
@@ -148,6 +148,11 @@ export interface ContextMenuOptions {
   /// Il piede coi tasti che il menu ascolta, quando non c'è quello della
   /// ricerca: «↵ sceglie · → apre · Esc chiude».
   keys?: readonly MenuKey[];
+  /// Il menu dei blocchi da inserire (`.ic.tile` del prototipo): le figure in un riquadro e la
+  /// spiegazione sempre sotto il nome, anche accanto alla sintassi.
+  tiles?: boolean;
+  /// Una riga quieta nel piede che dice da dove vengono le voci, al posto dei tasti.
+  note?: string;
 }
 
 /// Un tasto del piede e che cosa fa.
@@ -225,6 +230,8 @@ interface Chrome {
   readonly field: string | null;
   readonly title: string | null;
   readonly keys: readonly MenuKey[];
+  readonly tiles: boolean;
+  readonly note: string | null;
 }
 
 /// Ciò che il menu principale passa ai suoi sottomenu.
@@ -435,6 +442,8 @@ export function showContextMenu(
     field: options.field ?? null,
     title: options.title ?? null,
     keys: options.keys ?? [],
+    tiles: options.tiles === true,
+    note: options.note ?? null,
   };
   const withClipboard = (list: readonly MenuItem[]): readonly MenuItem[] => (clipboard.length === 1 ? [clipboard[0]!, ...list] : list);
   const root = renderMenu(withClipboard(items), lifetime, replaceWith, chrome, { disabled: options.reachDisabled === true, typed: null });
@@ -770,11 +779,13 @@ function renderMenu(
   // Il piede: una fascia tenue che invita a scrivere, poi mostra che cosa si
   // è scritto. Per chi ascolta parlano le voci trovate, che prendono il fuoco.
   // Col campo, la ricerca si vede lì e il piede, se c'è, dice i tasti.
-  const keysFoot = (chrome?.keys.length ?? 0) > 0;
+  if (chrome?.tiles) menu.classList.add("menu-tiles");
+  const keysFoot = (chrome?.keys.length ?? 0) > 0 || chrome?.note != null;
   const foot = (chrome?.search && field === null) || keysFoot ? document.createElement("div") : null;
   if (foot !== null) {
     foot.className = keysFoot ? "menu-foot menu-foot-keys" : "menu-foot";
-    foot.setAttribute("aria-hidden", "true");
+    // La nota si legge anche ascoltando; i tasti e la ricerca li dicono le voci.
+    if (chrome?.note == null) foot.setAttribute("aria-hidden", "true");
     menu.append(foot);
   }
   let query = "";
@@ -787,7 +798,8 @@ function renderMenu(
   const drawFoot = (found: number): void => {
     if (foot === null) return;
     if (keysFoot) {
-      if (foot.childElementCount > 0) return;
+      if (foot.childElementCount > 0 || foot.textContent !== "") return;
+      if (chrome!.note !== null) foot.append(chrome!.note);
       for (const { key, does } of chrome!.keys) {
         const part = document.createElement("span");
         part.className = "menu-foot-key";
@@ -966,7 +978,7 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint), disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
+      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint) && !chrome?.tiles, disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";
@@ -1659,138 +1671,4 @@ export function closeContextMenu(): void {
   // il fuoco sul trigger. La variabile globale è stata azzerata prima, quindi
   // il callback può chiamare closeContextMenu senza riaprire il ciclo.
   notify?.();
-}
-
-const ICON_PRESETS = [
-  "📝", "📁", "🗂️", "📌", "⭐", "🔥", "💡", "📚", "🎯", "✅",
-  "🧠", "🛠️", "🎨", "🎵", "🏠", "💼", "🌱", "✈️", "❤️", "🧪",
-];
-
-/// Un piccolo selettore accanto al punto del click: le figure monocrome del
-/// set (`fub:<nome>`, vedi `page-mark.ts`) e qualche emoji pronta, ciascuna
-/// sotto il suo titolo, un campo per incollarne una qualsiasi, e il ritorno a
-/// "senza icona" (`null` al callback). `current` è il valore di oggi: il suo
-/// bottone si dice premuto.
-export function pickIcon(
-  at: MouseEvent,
-  onPick: (icon: string | null) => void,
-  options: { readonly current?: string | null } = {},
-): void {
-  // Chiudere il precedente, non togliergli il nodo da sotto. La riga di prima
-  // era `document.getElementById("icon-picker")?.remove()`: il selettore
-  // spariva dallo schermo e il suo ascoltatore su `document` restava — e con
-  // lui la trappola del fuoco, che è la parte che si sentiva, perché Escape
-  // continuava a rispondere per un selettore che nessuno vedeva più.
-  closePickIcon();
-  const lifetime = openLifetime();
-  iconLifetime = lifetime;
-  const pop = document.createElement("div");
-  pop.id = "icon-picker";
-  pop.className = "icon-picker";
-  pop.setAttribute("role", "dialog");
-  // Modale: la trappola qui sotto tiene il fuoco dentro, ed Esc lo chiude.
-  // Senza dirlo, chi ascolta crederebbe di poter uscire col Tab nella pagina.
-  pop.setAttribute("aria-modal", "true");
-  pop.setAttribute("aria-label", t("icons.choose"));
-  pop.tabIndex = -1;
-  pop.style.left = `${Math.min(at.clientX, window.innerWidth - 256)}px`;
-  pop.style.top = `${at.clientY}px`;
-
-  const close = () => {
-    if (iconLifetime === lifetime) iconLifetime = null;
-    lifetime.close();
-  };
-  const outside = (e: MouseEvent) => {
-    if (!pop.contains(e.target as Node)) close();
-  };
-  const apply = (icon: string | null) => {
-    close();
-    onPick(icon);
-  };
-  const current = options.current?.trim() || null;
-
-  /// Un gruppo col suo titolo: il titolo dà il nome alla griglia, per chi
-  /// ascolta come per chi guarda.
-  const group = (title: string, className: string): HTMLElement => {
-    const heading = document.createElement("div");
-    heading.className = "icon-picker-title";
-    heading.id = `icon-picker-${className}`;
-    heading.textContent = title;
-    const grid = document.createElement("div");
-    grid.className = `icon-grid ${className}`;
-    grid.setAttribute("role", "group");
-    grid.setAttribute("aria-labelledby", heading.id);
-    pop.append(heading, grid);
-    return grid;
-  };
-  const choice = (grid: HTMLElement, value: string, label: string, content: Node): void => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset.icon = value;
-    b.append(content);
-    b.setAttribute("aria-label", label);
-    // Solo l'icona di oggi si dice premuta: le altre sono scelte, non
-    // interruttori spenti.
-    if (value === current) b.setAttribute("aria-pressed", "true");
-    lifetime.listen(b, "click", () => apply(value));
-    grid.appendChild(b);
-  };
-
-  const figures = group(t("icons.figures"), "icon-grid--figures");
-  for (const name of PAGE_FIGURES) {
-    const drawn = iconEl(name);
-    if (drawn) choice(figures, figureValue(name), figureLabel(name), drawn);
-  }
-  const emoji = group(t("icons.emoji"), "icon-grid--emoji");
-  for (const char of ICON_PRESETS) {
-    // Un pulsante il cui unico contenuto è un'emoji prende il nome dal nome
-    // Unicode del carattere, letto in inglese in mezzo a un'interfaccia
-    // italiana. Un nome migliore vorrebbe una tabella di traduzioni che questa
-    // shell non ha e che non è di questa voce; dichiarare esplicitamente
-    // l'emoji come nome accessibile almeno rende l'annuncio **uno** e
-    // prevedibile, invece di lasciarlo a come ciascun motore descrive i simboli.
-    choice(emoji, char, char, document.createTextNode(char));
-  }
-
-  const input = document.createElement("input");
-  input.placeholder = t("icons.any");
-  // Il segnaposto non è un'etichetta: sparisce appena si scrive, e per chi
-  // ascolta non c'è mai stato.
-  input.setAttribute("aria-label", t("icons.any"));
-  input.addEventListener("keydown", (e) => {
-    if (composingKey(e)) return;
-    if (e.key === "Enter" && input.value.trim()) apply(input.value.trim());
-    else if (e.key === "Escape") close();
-  });
-  pop.appendChild(input);
-
-  const remove = document.createElement("button");
-  remove.className = "icon-none";
-  remove.textContent = t("icons.none");
-  remove.addEventListener("click", () => apply(null));
-  pop.appendChild(remove);
-
-  document.body.appendChild(pop);
-  // Il selettore di icona è la stessa specie di superficie fissa effimera.
-  lifetime.add(() => exitSurface(pop, () => pop.remove()));
-  enterSurface(pop);
-  // La trappola prima del `focus()` esplicito, e senza spostare il fuoco da
-  // sé: lo metterebbe sul primo elemento — la prima emoji — mentre qui la cosa
-  // giusta è il campo, che è ciò che permette di scriverne una qualsiasi senza
-  // attraversare venti pulsanti.
-  lifetime.add(trapFocus(pop, close, { moveFocus: false }));
-  input.focus();
-  lifetime.listen(document, "mousedown", outside, { capture: true });
-}
-
-/// Quanto vive il selettore di icona aperto, se ce n'è uno.
-let iconLifetime: Lifetime | null = null;
-
-/// Chiude il selettore di icona, se è aperto. Non è esportata perché nessuno
-/// fuori di qui lo chiudeva prima; il posto che ne aveva bisogno era `pickIcon`
-/// stessa, che è anche l'unico modo di aprirne un secondo.
-function closePickIcon(): void {
-  const lifetime = iconLifetime;
-  iconLifetime = null;
-  lifetime?.close();
 }
