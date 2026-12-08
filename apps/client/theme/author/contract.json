@@ -2503,6 +2503,7 @@
     "here",
     "lgv-hop",
     "menu-at-point",
+    "menu-tiles",
     "menu-items",
     "menu-glide",
     "menu-lit",
@@ -6033,6 +6034,7 @@
     "here": "cornice",
     "lgv-hop": "cornice",
     "menu-at-point": "cornice",
+    "menu-tiles": "cornice",
     "menu-items": "cornice",
     "menu-glide": "cornice",
     "menu-lit": "cornice",
@@ -13420,6 +13422,7 @@
       "hooks": [
         "context-menu",
         "menu-at-point",
+        "menu-tiles",
         "menu-items",
         "menu-glide",
         "menu-lit",
@@ -17660,7 +17663,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3528,
+    "hooks": 3529,
     "state_names": 7,
     "assigned_states": 1445,
     "components": 432,
