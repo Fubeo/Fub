@@ -209,6 +209,14 @@ describe("kit/floating-bar/favorites + dock-swatch (T7)", () => {
     pop.querySelector<HTMLButtonElement>('button[data-side-choice="destra"]')?.click();
     expect(onSelectSide).toHaveBeenCalledWith("destra");
 
+    // Un clic dentro il riquadro lo lascia aperto, uno fuori lo chiude
+    swatch.openSidePopover(btn);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    host.querySelector(".pdk-pop")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(btn.hasAttribute("aria-expanded")).toBe(false);
+
     // Adattatore senza dockStyle -> nasconde entrambi
     swatch.sync(null, true, "destra");
     expect(dockEl.querySelector<HTMLElement>(".fb7-fav-style")?.hidden).toBe(true);

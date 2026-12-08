@@ -6,7 +6,7 @@ import { t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import { usePenCaseIcons } from "../pen-case/icons";
 import { floatingBarIconName } from "./icons";
-import type { Lifetime } from "../../ui/lifetime";
+import { Lifetime } from "../../ui/lifetime";
 import { computePopoverPlacement, type FreeStageBounds, type RectBox } from "./collision";
 import { exitInterruptible, playSpringPose } from "./springs";
 import type { DockSide, FloatingBarDockStyleSpec } from "./types";
@@ -278,8 +278,10 @@ export function createDockStyleSwatch(opts: DockSwatchOptions): DockSwatchContro
       if (target && (pop.contains(target) || anchor.contains(target))) return;
       closePopover();
     };
-    doc.addEventListener("pointerdown", outside, true);
-    offOutside = () => doc.removeEventListener("pointerdown", outside, true);
+    // Una vita per ogni apertura: la chiude `releaseAnchor`, anche allo smontaggio.
+    const outsideLife = new Lifetime();
+    outsideLife.listen(doc, "pointerdown", outside, { capture: true });
+    offOutside = () => outsideLife.close();
     if (kb) pop.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
   };
 
