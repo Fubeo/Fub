@@ -348,16 +348,28 @@ export async function openSezioneDesign(page, selettore) {
     await page.click(SELEZIONE_DELLA_ROTAIA);
     const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
     if (!foglio) throw new Error("il foglio del disegno non c'è");
-    await page.mouse.click(foglio.x + 30, foglio.y + 30);
-    await page.keyboard.press("Control+a");
-    await page.click("#toggle-inspector");
-    await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
-    await apriVistaDisegno(page, "draw.design");
-    await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
-    await page.waitForFunction(() => {
-      const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
-      return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
-    });
+    // Come in `openDesignoScelto`: se il motore arriva fra il clic e Ctrl+A e
+    // si prende i tasti, il gesto si ripete col cassetto chiuso (al più tre volte).
+    let scelto = false;
+    for (let prova = 0; prova < 3 && !scelto; prova += 1) {
+      if (prova > 0) {
+        await page.click("#toggle-inspector");
+        await page.waitForSelector('#toggle-inspector[aria-pressed="false"]');
+      }
+      await page.mouse.click(foglio.x + 30, foglio.y + 30);
+      await page.keyboard.press("Control+a");
+      await page.click("#toggle-inspector");
+      await page.waitForSelector('#toggle-inspector[aria-pressed="true"]');
+      await apriVistaDisegno(page, "draw.design");
+      await page.waitForSelector('#surface-panel-draw-design:not([hidden]) section.draw-properties');
+      scelto = await page
+        .waitForFunction(() => {
+          const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");
+          return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
+        }, null, { timeout: 5000 })
+        .then(() => true, () => false);
+    }
+    if (!scelto) throw new Error("Ctrl+A non sceglie il disegno");
   }
   await page.waitForSelector(selettore);
   await page.evaluate(() => document.fonts.ready);
@@ -860,7 +872,10 @@ export async function openDesignoScelto(page) {
     await page.keyboard.press("Control+a");
     const fine = Date.now() + 5000;
     while (Date.now() < fine) {
-      if (await scelto()) return;
+      if (await scelto()) {
+        await rigaSceltaInVista(page);
+        return;
+      }
       await page.waitForTimeout(100);
     }
   }
