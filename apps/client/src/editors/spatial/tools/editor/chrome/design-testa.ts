@@ -142,8 +142,8 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     }
     grid.append(quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", rotate));
     if (selection) {
-      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), null, () => ctx.flagSelection("locked")));
-      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), null, () => ctx.flagSelection("hidden")));
+      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), () => ctx.flagSelection("locked")));
+      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), () => ctx.flagSelection("hidden")));
     }
     block.append(grid);
     if (selection) {
