@@ -67,12 +67,21 @@ export async function rigaSceltaInVista(page) {
   let diFila = 0;
   while (Date.now() < fine) {
     diFila = (await inVista()) ? diFila + 1 : 0;
-    if (diFila >= 2) return;
+    if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
+  // Sempre, anche con la riga già in vista: la riga si posa col blocco più
+  // vicino, senza animazione, e ogni scorrimento su un pixel intero. Lo
+  // scorrimento lasciato dall'app cambiava di una frazione di pixel da una
+  // corsa all'altra, e la foto con lui.
   await page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
-    tree?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    const row = tree?.querySelector('[aria-selected="true"]');
+    if (!row) return;
+    row.scrollIntoView({ block: "nearest", behavior: "instant" });
+    for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+      if (el.scrollTop !== Math.round(el.scrollTop)) el.scrollTop = Math.round(el.scrollTop);
+    }
   });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
