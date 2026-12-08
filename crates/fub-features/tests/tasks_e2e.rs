@@ -276,6 +276,7 @@ fn the_check_is_a_command_of_the_registry() {
 #[test]
 fn the_open_tasks_of_the_vault_fall_in_five_groups() {
     let vault = seeded_vault();
+    vault.put("Domenica.md", "- [ ] Annaffiare le piante 📅 2026-11-15\n");
     let clock = Fixed(Arc::new(AtomicU64::new(0)));
     friday_night(&clock);
     let ws = vault.open(&clock, locale(120, Weekday::Monday));
@@ -296,6 +297,10 @@ fn the_open_tasks_of_the_vault_fall_in_five_groups() {
                 ],
             ),
             (
+                "Questa settimana".to_string(),
+                vec!["Annaffiare le piante".to_string()],
+            ),
+            (
                 "Più avanti".to_string(),
                 vec!["Rinnovare il passaporto".to_string()],
             ),
@@ -309,6 +314,29 @@ fn the_open_tasks_of_the_vault_fall_in_five_groups() {
             ),
         ],
         "le spunte fatte non compaiono, e il compito annidato e quello in citazione sì"
+    );
+}
+
+#[test]
+fn on_the_last_day_of_the_week_nothing_is_left_for_this_week() {
+    let vault = seeded_vault();
+    vault.put("Domenica.md", "- [ ] Annaffiare le piante 📅 2026-11-15\n");
+    let clock = Fixed(Arc::new(AtomicU64::new(0)));
+    friday_night(&clock);
+    // La settimana comincia il sabato: venerdì 13 ne è l'ultimo giorno.
+    let ws = vault.open(&clock, locale(120, Weekday::Saturday));
+
+    let tree = ws.render_view(&instance()).expect("la vista si disegna");
+    let found = groups(&tree);
+    let titles: Vec<&str> = found.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(titles, ["Scaduti", "Oggi", "Più avanti", "Senza data"]);
+    assert_eq!(
+        found[2].1,
+        vec![
+            "Annaffiare le piante".to_string(),
+            "Rinnovare il passaporto".to_string()
+        ],
+        "domenica è già nella settimana dopo"
     );
 }
 
