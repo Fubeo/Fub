@@ -25,6 +25,7 @@ import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import type { Feature, ToolId } from "../../registry";
 import { t } from "../../../strings";
+import { COLONNA_IT } from "../../../strings/completo";
 import { t as tBarra, type Key } from "../../../../../i18n/strings";
 import type { EditorContext } from "../context";
 import type { BarraDisegno } from "../state";
@@ -53,6 +54,8 @@ const FUB_DA_BARRA: Readonly<Record<string, ToolId>> = {
   arrow: "arrow",
   pen: "pen",
   pencil: "pen",
+  ink: "pen",
+  paintbrush: "pen",
   mark: "highlighter",
   blobBrush: "highlighter",
   eraser: "eraser",
@@ -61,6 +64,27 @@ const FUB_DA_BARRA: Readonly<Record<string, ToolId>> = {
   eyedropper: "eyedropper",
   drop: "eyedropper",
 };
+
+/// Il nome della voce della barra: quello del prototipo (`SVK6[id].n`), anche quando la voce
+/// ricade su uno strumento di Fub. Penna, Matita, Inchiostro e Pennello finiscono tutti
+/// sull'Inchiostro di Fub, ma nella barra restano quattro voci col loro nome. La colonna tiene
+/// i nomi lunghi dell'indice («Strumento Selezione») dove starebbero accanto a uno di Fub che si
+/// chiama uguale; nella barra la voce è una sola, e prende il nome corto.
+const NOME_IN_BARRA: Readonly<Record<string, Key>> = {
+  selection: "barra.svg.name.selection",
+  directSelection: "barra.svg.name.directSelection",
+  groupSelection: "barra.svg.name.groupSelection",
+  lasso: "barra.svg.name.lasso",
+  blobBrush: "barra.svg.name.blobBrush",
+  ink: "barra.svg.name.ink",
+};
+
+function nomeVoce(motore: string, altrimenti: string): string {
+  const barra = NOME_IN_BARRA[motore];
+  if (barra !== undefined) return tBarra(barra);
+  const colonna = `draw.engine.name.${motore}`;
+  return Object.prototype.hasOwnProperty.call(COLONNA_IT, colonna) ? t(colonna as keyof typeof COLONNA_IT) : altrimenti;
+}
 
 /// `smart_pen` -> `smartPen`.
 function camel(id: string): string {
@@ -170,7 +194,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
       // errore non spegne la voce, perché è sceglierla che la porta (o la riprova); il nome dice
       // lo stato. Spenta, la voce non si potrebbe mai accendere.
       if (s !== null && !ripiego) {
-        const casella = casellaMotore(motore, s);
+        const casella = casellaMotore(motore, { ...s, nome: nomeVoce(motore, s.nome) });
         return {
           on: ctx.motoreTool === motore,
           disabled: false,
@@ -189,7 +213,7 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     return {
       on: ctx.motoreTool === null && ctx.tool === fub && scelta === raw,
       disabled: false,
-      label: t(ctx.toolLabel(fub)),
+      label: nomeVoce(camel(raw), t(ctx.toolLabel(fub))),
       icon: ctx.toolIcon(fub),
       run: () => {
         ultimaVoce.set(fub, raw);

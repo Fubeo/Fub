@@ -9,6 +9,7 @@ import { SceneEngine } from "../scene/engine";
 import { doc } from "../scene/test-support";
 import { createDrawEditor, type DrawEditor, type DrawEditorOptions } from "../tools/editor";
 import { LAYER } from "../tools/test-support";
+import { t } from "../strings";
 
 const stato = vi.hoisted(() => ({
   acceso: true as boolean | null,
@@ -95,6 +96,21 @@ describe("gli strumenti del motore nella barra fluttuante", () => {
       expect(voce(id)!.getAttribute("aria-disabled"), id).not.toBe("true");
       expect((voce(id) as HTMLButtonElement).disabled, id).toBe(false);
     }
-    expect(voce("lasso")!.getAttribute("aria-label") ?? voce("lasso")!.textContent).toMatch(/lasso/);
+    // Il nome è quello corto del prototipo («Lazo», non «Strumento Lazo»), con lo stato accanto.
+    expect(voce("lasso")!.getAttribute("aria-label")).toBe(t("draw.engine.tool.preparing", { tool: "Lazo" }));
+    expect(voce("directSelection")!.getAttribute("aria-label")).toBe("Selezione diretta");
+    expect(voce("groupSelection")!.getAttribute("aria-label")).toBe(t("draw.engine.tool.failed", { tool: "Selezione gruppo" }));
+  });
+
+  it("le voci che ricadono sull'Inchiostro di Fub tengono il nome del prototipo", async () => {
+    mount({ workspace: "full", barra: "fluttuante" });
+    await arrivati();
+    const nome = (id: string): string | null => host.querySelector<HTMLElement>(`[data-fb-id="tool:${id}"]`)?.getAttribute("aria-label") ?? null;
+    // Prima erano quattro «Inchiostro» (il nome dello strumento di Fub), e «Inchiostro» mancava.
+    expect(nome("pen")).toBe("Penna");
+    expect(nome("pencil")).toBe("Matita");
+    expect(nome("paintbrush")).toBe("Pennello");
+    expect(nome("ink")).toBe("Inchiostro");
+    expect(nome("blobBrush")).toBe("Pennello tondo");
   });
 });

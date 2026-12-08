@@ -236,7 +236,8 @@ function pinButton(
   pin.dataset.svbPin = item.id;
   pin.tabIndex = -1;
   pin.setAttribute("aria-pressed", String(pinned));
-  const label = pinned ? t("barra.preferiti.rimuovi") : t("barra.preferiti.aggiungi");
+  // `fub-barre.js:2261`: la puntina copia la voce nei preferiti (la stella della Libreria la aggiunge).
+  const label = pinned ? t("barra.preferiti.rimuovi") : t("barra.preferiti.copia");
   pin.setAttribute("aria-label", label);
   pin.dataset.tip = label;
   // `fub-barre.js:2261,2276,2328`: 11 px sulle tessere e sulle righe, 12 sulle pastiglie.
@@ -548,8 +549,9 @@ export function renderBoxElement(
     pile.dataset.v64Name = `${title} (+${rest.length})`;
     pile.setAttribute("aria-haspopup", "dialog");
     pile.setAttribute("aria-expanded", "false");
-    pile.setAttribute("aria-label", `${t("barra.riquadro.apri_cartella")}: ${title} (+${rest.length})`);
-    pile.dataset.tip = `${title} · +${rest.length}`;
+    // `fub-barre.js:2342`.
+    pile.setAttribute("aria-label", t("barra.riquadro.apri_tutti", { titolo: title, n: String(rest.length) }));
+    pile.dataset.tip = t("barra.riquadro.altri_tip", { titolo: title, n: String(rest.length) });
     for (const c of ["v64-deck-c v64-deck-c3", "v64-deck-c v64-deck-c2"]) {
       const card = doc.createElement("span");
       card.className = c;

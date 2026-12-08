@@ -106,6 +106,13 @@ describe("kit/floating-bar/boxes (T6)", () => {
     expect(elFolder.dataset.folded).toBe("true");
     expect(elFolder.querySelectorAll(".v64-deck-ic")).toHaveLength(3);
     expect(elFolder.querySelector(".v64-deck-more .v64-deck-c1")?.textContent).toBe("+3");
+    // Le scritte del prototipo (`fub-barre.js:2342`): cosa fa la pila, non «Apri riquadro».
+    const pila = elFolder.querySelector<HTMLElement>(".v64-deck-more")!;
+    expect(pila.getAttribute("aria-label")).toBe("Apri tutti gli strumenti di Disegno (+3)");
+    expect(pila.dataset.tip).toBe("Disegno · altri 3|clic per aprire");
+    // La puntina copia la voce nei preferiti (`fub-barre.js:2261`).
+    const elPin = renderBoxElement(dTiles, { ribLabels: true, customizing: false, isFirst: false }, { ...cbs, onTogglePin: () => {} }, life);
+    expect(elPin.querySelector("[data-svb-pin]")?.getAttribute("aria-label")).toBe("Copia nei preferiti");
 
     // Vista folder con 3 voci -> nessun .v64-deck-more (mai +0)
     const dSmall = resolveBoxData({ id: "draw", w: "fit", size: "fold", view: "tiles", order: ["t0", "t1", "t2"], extra: [] }, modsMap, adapter)!;

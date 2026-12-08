@@ -206,7 +206,7 @@ export function createCustomizeController(opts: CustomizeOptions): CustomizeCont
     if (optsDrag.kind === "item" && !store.favOn) {
       favTray = doc.createElement("div");
       favTray.className = "svb-fav-tray";
-      favTray.textContent = t("barra.dock.aggiungi");
+      favTray.textContent = t("barra.preferiti.copia"); // `fub-barre.js:2868`
       hostEl.append(favTray);
     }
     if (optsDrag.kind === "item") {
