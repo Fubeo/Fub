@@ -8399,7 +8399,6 @@
       "hooks": [
         "plain-list",
         "tree-children",
-        "files-panel",
         "tree-row",
         "row-name",
         "row-ext",

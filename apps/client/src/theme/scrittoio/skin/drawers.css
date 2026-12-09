@@ -203,12 +203,18 @@
   font-weight: var(--weight-medium);
   letter-spacing: 0;
 }
-/* «Ordina» resta in fondo alla riga di «Note», a destra. */
+/* «Ordina» resta in fondo alla riga di «Note», a destra: un bottone da 24 px
+   (`.titlebar-btn` del simulatore) centrato sulla scritta, senza alzare
+   l'etichetta oltre i suoi 30 px. */
 .files-panel .panel-title > .panel-title-actions {
-  margin-left: auto;
-  align-self: center;
+  margin: 0 0 -7px auto;
+  align-self: flex-end;
   letter-spacing: 0;
   text-transform: none;
+}
+.files-panel .panel-title > .panel-title-actions > .icon-button {
+  width: 24px;
+  height: 24px;
 }
 /* Fra una sezione e la successiva 10 px (`.rows > .sec:not(:first-child)`):
    solo dopo un elenco che si vede, così la prima sezione resta attaccata alla

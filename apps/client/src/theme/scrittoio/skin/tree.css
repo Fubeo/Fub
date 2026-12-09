@@ -10,9 +10,6 @@
   margin: 0;
   padding: 0;
 }
-.files-panel > .plain-list {
-  padding-bottom: 12px;
-}
 /* Il filtro per percorso sta sopra l'albero e si apre dal bottone «Filtra le
    note» della testa (`.explorer-filter` del simulatore, `tree.css` 53): un
    pozzetto pieno di 30 px con la lente, largo quanto le righe. È il campo del
