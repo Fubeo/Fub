@@ -18,7 +18,9 @@ come testo in **Diviso** (predefinita, con l'anteprima accanto
 o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
-`.xlsx` usano invece la famiglia Grid. Il commutatore è il bottone con la
+`.xlsx` usano invece la famiglia Grid, con **Modifica** e **Visualizzazione**
+(la stessa griglia in sola lettura: si sceglie e si copia, non si cambia; vedi
+la [griglia](grid-editor.md)). Il commutatore è il bottone con la
 figura della modalità nella testata del foglio, [sul telefono un tondo](../architecture/shell-behaviours.md);
 con una sola modalità non c'è, né i comandi di modalità, che trovano la
 modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
