@@ -353,7 +353,8 @@
 }
 
 .box-more {
-  --chrome-btn: 22px;
+  width: 22px;
+  height: 22px;
   opacity: 0;
   transition: opacity var(--duration-state) var(--ease);
 }
