@@ -59,6 +59,7 @@ import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { notify } from "../../ui/notify";
 import type { EditorRange, EditorSelections, EditorSurface, SelectedText, SurfaceExportWindow, SurfaceMountContext } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
+import type { DrawingLink } from "./vector-source";
 import { imageInfo, svgSize } from "../media/image-view";
 import { mountZoomView, type ZoomView } from "../media/zoom-view";
 import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type LinkTargets, type OutlineNode } from "./describe";
@@ -263,7 +264,12 @@ function objectList(nodes: readonly OutlineNode[]): HTMLUListElement {
   return list;
 }
 
-export function mountVectorSurface(context: SurfaceMountContext, options: VectorSurfaceOptions): EditorSurface {
+/// La superficie del disegno, col legame per «Sorgente» (`vector-source.ts`).
+export interface VectorSurface extends EditorSurface {
+  readonly drawing: DrawingLink;
+}
+
+export function mountVectorSurface(context: SurfaceMountContext, options: VectorSurfaceOptions): VectorSurface {
   const life = openLifetime();
   /// Montata in una scheda (T46, la nota): gli strumenti in una fila sopra il
   /// foglio, lo spazio Semplice con la barra della selezione, niente «Esporta»
@@ -688,7 +694,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
 
   /// Mostra `next`: in un editor che c'è già la scena si ricostruisce, e con
   /// `fresh` il documento è un altro e la cronologia riparte.
-  const show = (next: Opened, fresh: boolean): void => {
+  const show = (next: Opened, fresh: boolean, written = false): void => {
     // Un testo rotto dopo una scena buona non smonta l'editor: il disegno
     // resta all'ultima versione buona, con la sua cronologia, finché il testo
     // torna a leggersi (`svg-view.js` 457-466 del simulatore). Il testo rotto
@@ -696,16 +702,29 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     // è scritto.
     if (next.kind === "unreadable" && !fresh && editor !== null && opened?.kind === "scene") {
       broken = next.error;
+      // Il disegno di prima, toccato o annullato, riscriverebbe il testo
+      // rotto della sessione: finché è rotto non si modifica.
+      editor.setReadOnly(true);
       paint();
       return;
     }
+    const was = broken;
     broken = null;
+    if (was !== null && editor !== null) editor.setReadOnly(readOnly);
+    // Torna il testo di prima della rottura: lo stesso motore, e gli annulla
+    // restano esatti.
+    if (next.kind === "scene" && !fresh && editor !== null && next.engine.text === editor.engine.text) {
+      opened = { kind: "scene", engine: editor.engine };
+      goodText = text;
+      paint();
+      return;
+    }
     opened = next;
     if (next.kind === "scene") {
       goodText = text;
       if (editor === null) mountEditor(next.engine);
       else if (fresh) editor.load(next.engine);
-      else editor.setEngine(next.engine);
+      else if (!(written && editor.recordText(next.engine))) editor.setEngine(next.engine);
     } else {
       unmountEditor();
     }
@@ -1154,6 +1173,24 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       },
       getDoc: () => text,
     },
+    drawing: {
+      write(next) {
+        if (editor === null || readOnly || next === text) return false;
+        const read = open(next);
+        if (read.kind !== "scene") return false;
+        text = next;
+        show(read, false, true);
+        return true;
+      },
+      history(step) {
+        if (editor === null || readOnly || broken !== null) return false;
+        if (step === "undo" ? !editor.canUndo : !editor.canRedo) return false;
+        if (step === "undo") editor.undo();
+        else editor.redo();
+        return true;
+      },
+      good: () => editor?.engine.text ?? null,
+    },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le
     // opzioni. Il resto del giro (l'ispettore, la banda) è della shell.
@@ -1212,7 +1249,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     },
     setReadOnly: (next) => {
       readOnly = next;
-      editor?.setReadOnly(next);
+      editor?.setReadOnly(next || broken !== null);
       paint();
     },
     // In una scheda a tutta pagina c'è il resto degli strumenti (T46): lo

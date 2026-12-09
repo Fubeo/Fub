@@ -419,6 +419,11 @@ export interface DrawEditor {
   /// ancora. Il motore ha un modello: un documento in sola lettura non si
   /// monta nell'editor.
   setEngine(engine: SceneEngine): void;
+  /// Il motore ricostruito da un testo scritto nel sorgente: come
+  /// `setEngine`, ma in un passo della cronologia, «Scritto nel sorgente»,
+  /// che si annulla byte per byte. Non avvisa `onChange`: il testo la
+  /// sessione l'ha già. `false` se l'editor adesso non si modifica.
+  recordText(engine: SceneEngine): boolean;
   /// Un altro documento al posto di questo, come `setDoc` delle superfici:
   /// cronologia e selezione si azzerano, e il foglio si inquadra.
   load(engine: SceneEngine): void;
@@ -662,6 +667,15 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (ctx.current !== null && (ctx.current.kind === "select" || ctx.current.kind === "erase")) cancelGesture();
       ctx.engine = following(next);
       refresh();
+    },
+    recordText(next) {
+      if (ctx.disposed || !editable() || next.model === null) return false;
+      if (ctx.current !== null && (ctx.current.kind === "select" || ctx.current.kind === "erase")) cancelGesture();
+      const from = ctx.engine;
+      ctx.engine = following(next);
+      history.recordSwap("draw.action.source", from, ctx.engine);
+      refresh();
+      return true;
     },
     load(next) {
       if (ctx.disposed) return;

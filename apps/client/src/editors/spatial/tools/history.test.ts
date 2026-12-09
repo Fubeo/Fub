@@ -9,7 +9,7 @@ import type { Applied, Outcome } from "../scene/engine";
 import type { Op } from "../scene/ops";
 import { doc } from "../scene/test-support";
 import { t } from "../strings";
-import { History, HISTORY_LIMIT, MERGE_MS, stepName } from "./history";
+import { History, HISTORY_LIMIT, MERGE_MS, stepName, TEXT_JOIN_MS, type Swapped } from "./history";
 import { LAYER, open } from "./test-support";
 
 const SOURCE = doc(`${LAYER}<rect id="o1a2b3c4d" width="10" height="10"/></g>`);
@@ -414,5 +414,71 @@ describe("i segni", () => {
     history.clear();
     expect([history.marks.length, history.marked, history.canUndo, history.trimmed]).toEqual([0, 0, false, false]);
     expect(history.position).toBe(history.start);
+  });
+});
+
+describe("i passi di testo", () => {
+  const typed = (text: string) => open(text).engine;
+  const widen = (text: string, to: string) => text.replace('width="10"', `width="${to}"`);
+
+  it("un testo scritto si annulla e si ripete coi suoi byte, e i passi sotto restano esatti", () => {
+    const { engine } = open(SOURCE);
+    const history = new History();
+    history.record("draw.action.stroke", applied(engine.apply(add("o5e6f7g8h"))));
+    const drawn = engine.text;
+    const next = typed(widen(drawn, "12"));
+    history.recordSwap("draw.action.source", engine, next);
+    const back = history.undo(next)!;
+    expect(back.outcome).toMatchObject({ outcome: "swapped", text: drawn });
+    const here = (back.outcome as Swapped).engine;
+    expect(here).toBe(engine);
+    expect(history.undo(here)?.outcome.outcome).toBe("applied");
+    expect(here.text).toBe(SOURCE);
+    history.redo(here);
+    expect((history.redo(here)!.outcome as Swapped).engine.text).toBe(next.text);
+  });
+
+  it("le battute di fila sono un passo; il testo tornato quello di prima, nessuno", () => {
+    const time = clock();
+    const history = new History(HISTORY_LIMIT, time.now);
+    const [a, b, c, d] = ["10", "11", "12", "13"].map((w) => typed(widen(SOURCE, w)));
+    history.recordSwap("draw.action.source", a!, b!);
+    time.tick(TEXT_JOIN_MS);
+    history.recordSwap("draw.action.source", b!, c!);
+    expect(history.steps()).toHaveLength(1);
+    time.tick(TEXT_JOIN_MS + 1);
+    history.recordSwap("draw.action.source", c!, d!);
+    expect(history.steps()).toHaveLength(2);
+    history.recordSwap("draw.action.source", d!, typed(c!.text));
+    expect(history.steps()).toHaveLength(1);
+  });
+
+  it("un testo cambiato da fuori toglie il passo, come un annulla impossibile", () => {
+    const history = new History();
+    history.recordSwap("draw.action.source", typed(SOURCE), typed(widen(SOURCE, "11")));
+    expect(history.undo(typed(widen(SOURCE, "99")))?.outcome.outcome).toBe("rejected");
+    expect(history.canUndo).toBe(false);
+  });
+
+  it("un salto attraversa un passo di testo, in un cambiamento solo", () => {
+    const { engine } = open(SOURCE);
+    const history = new History();
+    history.record("draw.action.stroke", applied(engine.apply(add("o5e6f7g8h"))));
+    const next = typed(widen(engine.text, "12"));
+    history.recordSwap("draw.action.source", engine, next);
+    history.record("draw.action.stroke", applied(next.apply(add("o9i0j1k2l"))));
+    const before = next.normalized;
+    const jump = history.goTo(next, history.start)!;
+    expect(jump.engine.text).toBe(SOURCE);
+    expect(applyOperation(before, jump.replayed.operation)).toBe(jump.engine.normalized);
+  });
+
+  it("un gesto sopra un passo di testo non si fonde con lui", () => {
+    const history = new History();
+    const a = typed(SOURCE);
+    const b = typed(widen(SOURCE, "11"));
+    history.recordSwap("draw.action.source", a, b);
+    history.record("draw.action.source", applied(b.apply(add("o5e6f7g8h"))));
+    expect(history.steps()).toHaveLength(2);
   });
 });
