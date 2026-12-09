@@ -134,3 +134,37 @@ sparisce e la barra della descrizione non si apre più. Ciò che le correzioni
 hanno scritto resta nel file: titoli, colori, descrizioni e immagini
 decorative. Come il formato le scrive, e come si misurano i problemi, sta in
 [Formato della scena, accessibilità](../reference/scene-format-accessibility.md).
+
+## Da tastiera
+
+Ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
+cursore, 10 pixel per volta, 50 con `Maiusc` e 1 con `Ctrl` o `⌘`; `Spazio`
+preme e, di nuovo, rilascia, e `Invio` rilascia anche lui. In mezzo il cursore
+traccia: un rettangolo, un tratto a penna, la gomma su ciò che attraversa, un
+trascinamento con la selezione. `Esc` annulla il gesto. Il cursore dice dove
+si trova e che cosa c'è sotto, per esempio «x 120, y 80: Rettangolo, Blu». La colonna è una barra con le frecce: il triangolino di una casella con più strumenti si apre con la freccia di lato, Esc riporta il fuoco alla casella, e nel cassetto le frecce passano fra gli strumenti.
+
+Con una selezione le frecce la spostano di 1, 10 con `Maiusc`, e con `Ctrl` o
+`⌘` la ridimensionano dall'angolo in alto a sinistra; con l'aggancio alla
+griglia vanno di riga in riga, come dice [«Griglia e pagina»](drawing.md#griglia-e-pagina). `[` e `]` la
+ruotano di 15°, `{` e `}` di 90°. `Tab` e `Maiusc+Tab` passano all'oggetto
+dopo e a quello prima, e lo dicono col nome e la posizione; oltre l'ultimo il
+fuoco esce dal foglio, che non lo trattiene mai. `Home` e `Fine` scelgono il
+primo e l'ultimo oggetto. `Invio` porta al pannello delle proprietà;
+senza il pannello apre posizione e misure della selezione, o senza selezione
+titolo, descrizione e pagina. `?` elenca i tasti, e `Ctrl+/` cerca fra i
+comandi ([come](drawing-view.md#cercare-un-comando)). Ridimensionare scrive un
+`transform`: anche lo spessore del contorno segue la scala, e il riquadro che
+si chiede è quello che l'oggetto occupa.
+
+«Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
+livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce
+scelgono la riga a cui arrivano, `Ctrl` o `⌘` le fanno soltanto arrivare,
+`Spazio` aggiunge o toglie, `Invio` apre le proprietà, `Canc` elimina ed `Esc`
+torna al foglio. Un oggetto bloccato, o di un livello bloccato o nascosto,
+c'è, in corsivo, ma non si sceglie, e un segno dice che cosa è bloccato e
+nascosto. Oltre 500 righe l'albero disegna soltanto quelle che si vedono.
+
+La scelta non si legge mai dal solo colore: lo strumento, il colore e lo
+spessore scelti hanno un filo sotto, le righe scelte la spunta. La vista non
+si anima: ogni inquadratura è subito quella nuova, e non c'è moto da ridurre. Per i tasti dei comandi del motore nel Completo: [Disegni, tasti del motore](drawing-keys.md); per le sue preferenze: [Disegni, preferenze del motore](drawing-engine-preferences.md).
