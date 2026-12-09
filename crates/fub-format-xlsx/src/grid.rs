@@ -27,6 +27,7 @@
 //! `sheetId`, gli id sono `x` più la posizione, e nessuna cella si modifica.
 
 mod letture;
+mod riquadri;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -1305,27 +1306,9 @@ impl Instance {
             .entries
             .get(&key)
             .filter(|entry| entry.state != GridJournalMatch::Applied);
-        let (input, value) = match entry {
-            Some(entry) => (
-                self.journal
-                    .get(&key)
-                    .map(|(_, after)| after.to_owned())
-                    .unwrap_or_default(),
-                new_value(&entry.value),
-            ),
-            None => {
-                // Il valore ricalcolato di una formula, nella modalità a
-                // celle; altrimenti quello della cartella mostrata.
-                let fresh = (!self.commanding)
-                    .then(|| self.fresh.get(&(sheet, at)).cloned())
-                    .flatten();
-                let value = fresh.unwrap_or_else(|| {
-                    let value = model.value_ref(at).cloned().unwrap_or(GcValue::Empty);
-                    circular_value(&self.circular, model, sheet, at).unwrap_or(value)
-                });
-                (self.disk_input(sheet, at), value)
-            }
-        };
+        // Il valore del giornale; o il ricalcolato di una formula, nella
+        // modalità a celle; altrimenti quello della cartella mostrata.
+        let (input, value) = (self.shown_input(sheet, at), self.shown_value(sheet, at));
         let look = display::look(workbook, sheet, model, at, cache);
         let formatted = format_value(
             &value,
