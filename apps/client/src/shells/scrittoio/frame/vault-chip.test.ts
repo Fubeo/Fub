@@ -108,8 +108,11 @@ function changeLanguage(next: string): void {
 }
 
 /// Le promesse e gli osservatori consegnano a fine giro; il tempo è fermo,
-/// quindi qui si aspettano i giri e non un timer.
+/// quindi qui si aspettano i giri e non un timer. La finestrella e il menu
+/// degli spazi arrivano con un `import()`: si aspetta anche quello.
 async function settled(): Promise<void> {
+  for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+  await vi.dynamicImportSettled();
   for (let turn = 0; turn < 8; turn++) await Promise.resolve();
 }
 
@@ -392,6 +395,7 @@ describe("il chip premuto con un vault aperto", () => {
     mountVaultChip(lifetime);
     await openChipMenu();
     choose("frame.vault.new_space");
+    await settled();
     expect(world.spaces).toBe(1);
     await openChipMenu();
     choose("frame.vault.close");
