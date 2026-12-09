@@ -12,6 +12,7 @@
 //
 // La compressione (`compressed-json`, LZ-String in base64) passa da un
 // `ExvCodec`: senza, un file compresso non si apre come disegno e resta una nota.
+import { EXV_SUFFIX, excalidrawByHeader } from "../core/component-surfaces";
 
 /** Un elemento della scena: i campi che Fub usa; gli altri passano intatti. */
 export interface ExvElement {
@@ -56,11 +57,8 @@ const LINKS = /\n## Element Links\n([\s\S]*?)(?=\n##? |\n%%|$)/;
 
 /** Fub riconosce un disegno di Excalidraw dal nome o dall'intestazione, come il plugin. */
 export function looksLikeExcalidraw(name: string, text?: string): boolean {
-  if (name.toLowerCase().endsWith(".excalidraw.md")) return true;
-  if (text === undefined || !text.startsWith("---")) return false;
-  const end = text.indexOf("\n---", 3);
-  const head = end < 0 ? "" : text.slice(0, end);
-  return /(^|\n)excalidraw-plugin:/.test(head);
+  if (name.toLowerCase().endsWith(EXV_SUFFIX)) return true;
+  return text !== undefined && excalidrawByHeader(text);
 }
 
 /** Legge il file; con `ok:false` non c'è scena e il file non si riscrive. */

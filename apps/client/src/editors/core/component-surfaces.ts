@@ -35,6 +35,14 @@ export const EXV_FAMILY = "excalidraw";
 export const EXV_PROFILE = "exv";
 export const EXV_SUFFIX = ".excalidraw.md";
 
+/// Una nota con `excalidraw-plugin:` nell'intestazione è un disegno anche con
+/// un altro nome, come per il plugin di Obsidian. Guarda solo l'intestazione.
+export function excalidrawByHeader(text: string): boolean {
+  if (!text.startsWith("---")) return false;
+  const end = text.indexOf("\n---", 3);
+  return end >= 0 && /(^|\n)excalidraw-plugin:/.test(text.slice(0, end));
+}
+
 export const RICH_OWNER = "fub.shell.rich";
 export const RICH_FAMILY = "rich";
 export const RICH_PROFILE = "document";
