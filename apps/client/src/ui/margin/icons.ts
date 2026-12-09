@@ -28,6 +28,15 @@ export const MARGIN_ICONS: Readonly<Record<string, readonly string[]>> = {
   drop: ["M12 4.25s5.5 5.4 5.5 9.5a5.5 5.5 0 0 1-11 0c0-4.1 5.5-9.5 5.5-9.5z"],
 };
 
+/**
+ * Le figure dei menu del margine che il set di serie non ha uguali: «Rimetti le
+ * schede di serie» porta la freccia che torna indietro del simulatore (`BACK`),
+ * non il `restore` delle finestre. Non sono figure da dare a una scheda.
+ */
+export const MARGIN_MENU_ICONS: Readonly<Record<string, readonly string[]>> = {
+  rimetti: ["M4.75 12A7.25 7.25 0 1 0 12 4.75a7.85 7.85 0 0 0-5.43 2.2L4.75 8.75", "M4.75 4.75v4h4"],
+};
+
 /** Il nome registrato della figura `name` di una scheda: le figure del margine portano il prefisso. */
 export function marginIconName(name: string): string {
   return Object.prototype.hasOwnProperty.call(MARGIN_ICONS, name) ? `margine-${name}` : name;
@@ -35,7 +44,7 @@ export function marginIconName(name: string): string {
 
 /** Registra per la vita che riceve le figure delle schede, se un'altra vita non le tiene già. */
 export function mountMarginIcons(lifetime: Lifetime): void {
-  for (const [name, paths] of Object.entries(MARGIN_ICONS)) {
+  for (const [name, paths] of Object.entries({ ...MARGIN_ICONS, ...MARGIN_MENU_ICONS })) {
     if (icon(`margine-${name}`) !== "") continue;
     lifetime.add(registerIcon(`margine-${name}`, paths));
   }

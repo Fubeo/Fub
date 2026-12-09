@@ -49069,9 +49069,10 @@ footer.pane-status .status-focus-exit:hover {
    che si chiudono quando la tieni); il bordo in basso si trascina per l'altezza. */
 .insp-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
-  padding: 6px 8px 4px;
+  height: 44px;
+  padding: 11px 8px 0;
   flex: none;
 }
 
@@ -49081,7 +49082,9 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden auto;
-  padding: 4px 8px 8px;
+  padding: 0 8px;
+  scrollbar-width: none;
+  border-radius: 10px;
 }
 
 .insp-head .mtabs {
@@ -49114,17 +49117,26 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mgroup[data-g="vault"] {
-  flex: 0 1 auto;
-  overflow: hidden;
+  flex: none;
 }
 
-.mgroup .mtab[aria-selected="true"]:not(.editing) {
+/* Se lo spazio non basta si stringe il nome della scheda scelta del file: le figure restano tutte in vista. */
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
   flex: 0 1 auto;
   min-width: 68px;
 }
 
-.mgroup .mtab[aria-selected="true"] > span {
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
   min-width: 0;
+}
+
+/* Le schede del Vault mostrano solo la figura: scelte non cambiano larghezza, e quindi nemmeno posto. */
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
+  padding: 0 7px;
+}
+
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
+  display: none;
 }
 
 .mnone {
@@ -49175,8 +49187,6 @@ footer.pane-status .status-focus-exit:hover {
 .mtabs .mtab[aria-selected="true"] {
   color: var(--text);
   padding: 0 9px 0 7px;
-  background: var(--sheet);
-  box-shadow: var(--shadow-1);
 }
 
 .mtabs .mtab[aria-selected="true"] > span {
@@ -49407,6 +49417,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .box-more {
+  --chrome-btn: 22px;
   opacity: 0;
   transition: opacity var(--duration-state) var(--ease);
 }
@@ -49461,6 +49472,7 @@ footer.pane-status .status-focus-exit:hover {
   outline: 0;
 }
 
+/* Il simulatore non ha l'anello (`outline: 0`): qui resta per chi ridimensiona da tastiera. */
 .box-size:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
