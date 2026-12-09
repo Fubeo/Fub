@@ -373,8 +373,24 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     closeDrawers(false);
     applyAdaptive();
   });
+  /// In concentrazione i pannelli escono di scena per la pelle, non per la
+  /// preferenza: il binario resta (come nel prototipo) e chi lo usa, o chiede
+  /// un pannello da un comando, esce prima dalla concentrazione, altrimenti
+  /// il pannello si aprirebbe sotto un `display: none`.
+  const concentrating = (): boolean => document.getElementById("app")?.hasAttribute("data-focus-mode") === true;
+  const revealSide = (side: SidePanel): void => {
+    if (concentrating()) toggleFocusMode(false);
+    if (isDrawer(side)) {
+      if (!layout.classList.contains(`drawer-${side}-open`)) openDrawer(side);
+      return;
+    }
+    if ((side === "sidebar" ? sidebar : inspector).hidden) {
+      rememberPreference(side, true);
+      applyAdaptive();
+    }
+  };
   life.add(setSidePanelController({
-    visible: (side) => !(side === "sidebar" ? sidebar : inspector).hidden,
+    visible: (side) => !concentrating() && !(side === "sidebar" ? sidebar : inspector).hidden,
     dismiss: (side) => {
       // Chi ha scelto nel cassetto porta il fuoco dove ha scelto: il
       // lanciatore non lo riprende.
@@ -382,17 +398,12 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       closeDrawers(false);
       applyAdaptive();
     },
-    reveal: (side) => {
-      if (isDrawer(side)) {
-        if (!layout.classList.contains(`drawer-${side}-open`)) openDrawer(side);
+    reveal: revealSide,
+    toggle: (side) => {
+      if (concentrating()) {
+        revealSide(side);
         return;
       }
-      if ((side === "sidebar" ? sidebar : inspector).hidden) {
-        rememberPreference(side, true);
-        applyAdaptive();
-      }
-    },
-    toggle: (side) => {
       if (isDrawer(side)) {
         if (layout.classList.contains(`drawer-${side}-open`)) {
           closeDrawers(true);
@@ -1419,9 +1430,10 @@ export function vaultGestures(): { label: string; run(): void }[] {
 /// stessa istruzione.
 let focusHinted = false;
 
-/// La scrittura senza cornice: rail, cassetti, ispettore, linguette e barra di
-/// formato escono di scena, la barra del titolo si attenua e torna al
-/// passaggio; lo stesso comando, Esc o «Esci dalla concentrazione» nella banda
+/// La scrittura senza cornice: cassetti, ispettore, linguette e barra di
+/// formato escono di scena, il binario e la barra del titolo si attenuano e
+/// tornano al passaggio (un pannello chiesto dal binario fa uscire dalla
+/// concentrazione); lo stesso comando, Esc o «Esci dalla concentrazione» nella banda
 /// li rimettono. Lo stato lo legge anche chi sta sotto la shell
 /// (`state/concentration.ts`); la pelle legge `data-focus-mode`.
 function toggleFocusMode(force?: boolean): void {

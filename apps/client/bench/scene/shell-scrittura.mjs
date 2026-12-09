@@ -65,7 +65,7 @@ export const S_SCRITTURA = [
   // `minWidth` di Tauri), lo stato a 700 px più vicino che il computer mostri.
   {
     id: "banda-modalita",
-    title: "La nota col menu delle modalità aperto dalla banda",
+    title: "La nota col menu delle modalità aperto dalla testata del foglio",
     prepare: async (page) => {
       await page.waitForSelector(".pane.focus .pane-editor .cm-content");
       await page.locator("#status-mode, .pane.focus .mode-btn").first().click();

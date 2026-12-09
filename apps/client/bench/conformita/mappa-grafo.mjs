@@ -287,11 +287,11 @@ export const PEZZI = [
     proprieta: [
       "display",
       "align-items",
-      "gap",
-      "padding-left",
-      "padding-right",
-      "font-variant-numeric",
-      "white-space",
+      "justify-content",
+      "width",
+      "height",
+      "border-radius",
+      "color",
     ],
   },
 

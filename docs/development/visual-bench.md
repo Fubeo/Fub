@@ -264,8 +264,9 @@ Il catalogo (cuore in `src/dev/catalogo/`, come «Tutti i componenti») ha i
 campioni nei loro riquadri; le regioni che scorrono hanno nome e un Tab.
 Il controllo del focus distingue i discendenti di un `details` chiuso
 dagli elementi realmente visibili e raggiungibili. In ogni scena con la
-modalità nella banda, Invio su `#status-mode` apre il menu (che prende il
-fuoco) ed Esc lo chiude riportando il fuoco sulla banda; la barra di formato e
+modalità, Invio sul suo bottone (`.mode-btn` nella testata del foglio, sul
+telefono `#status-mode` nella banda) apre il menu (che prende il fuoco) ed Esc
+lo chiude riportando il fuoco sul bottone; la barra di formato e
 quella del PDF sono un solo punto di Tab ciascuna.
 Il combobox modale (il lanciatore) mostra il fuoco col cursore e la riga
 attiva, senza anello: eccezione stretta e casi in `bench/a11y-rules.mjs`.
