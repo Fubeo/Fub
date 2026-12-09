@@ -101,9 +101,18 @@ export const S_TELEFONO = [
         await openLive(page, [], "top");
         await page.waitForFunction(() => {
           const cards = [...document.querySelectorAll(".pane.focus .pane-editor .live-card")];
+          // Un PDF in vista ha la sua pagina (o il suo errore) sulla carta:
+          // la scheda è pronta prima del disegno della pagina, e la foto
+          // prendeva a volte «Apro…».
+          const inVista = (el) => {
+            const r = el.getBoundingClientRect();
+            return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+          };
           return cards.length > 0 && cards.every((card) => card.dataset.cardState !== "loading")
             && [...document.querySelectorAll(".pane.focus .pane-editor .canvas-card-sheet")]
-              .every((sheet) => sheet.dataset.cardState === "content" || sheet.dataset.cardState === "lost");
+              .every((sheet) => sheet.dataset.cardState === "content" || sheet.dataset.cardState === "lost")
+            && [...document.querySelectorAll(".pane.focus .pane-editor .canvas-card-pdf")]
+              .every((pdf) => !inVista(pdf) || ["content", "unreadable", "missing"].includes(pdf.dataset.cardState));
         });
         if (!focus) return;
         if (focus === "unsupported") {
