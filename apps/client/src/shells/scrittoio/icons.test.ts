@@ -6,7 +6,7 @@ import { openLifetime } from "../../ui/lifetime";
 import { mountFrameIcons } from "./icons";
 
 /// Figure che solo la cornice disegna: il set di serie non le ha.
-const OWN = ["arrow-left", "panel-right", "sun", "moon", "caret-down", "ring"];
+const OWN = ["arrow-left", "panel-left", "sun", "moon", "caret-down", "ring"];
 
 describe("le icone della cornice", () => {
   it("ci sono finché la cornice è montata, e se ne vanno con lei", () => {
