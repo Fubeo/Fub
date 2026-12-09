@@ -39,6 +39,11 @@ export interface SelectionCommandsContext {
   keyedMenu: number;
   menuPoint: () => MouseEvent;
   flagSelection: (flag: Flag) => void;
+  /// Sceglie tutto, il resto, o i simili per `by`: le voci del menu della
+  /// selezione, e della barra fluttuante.
+  selectAll: () => void;
+  invertSelection: () => void;
+  selectSimilar: (by: Likeness) => void;
   /// «Sblocca tutto» o «Mostra tutto»: gli oggetti che si vedono e si cambiano
   /// (`flagged`), in un passo, poi la selezione. Il Disegno completo lo usa
   /// per le sue voci di ≡ › Oggetto.
@@ -102,6 +107,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
     select(similar.map((unit) => unit.key));
     announceSelection();
   };
+
+  ctx.selectAll = selectAll;
+  ctx.invertSelection = invertSelection;
+  ctx.selectSimilar = selectSimilar;
 
   /// Blocca o nasconde gli oggetti scelti, in un passo: non si scelgono più,
   /// o non si vedono più, e la selezione si svuota.
