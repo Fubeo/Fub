@@ -7,8 +7,14 @@
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  height: 44px;
-  padding: 11px 8px 0;
+  /* Differenza dal simulatore (44 px, 11 px sopra): là la colonna comincia
+     sotto la barra del titolo, che la copre per 30 px, e 19 px di margine
+     della colonna più 11 della testata portano le schede 3 px sotto l'inizio
+     della testata del foglio. Qui la colonna comincia dove finisce la barra
+     del titolo, alla stessa altezza della testata del foglio: gli stessi 3 px
+     tengono le schede allineate come là, e la testata finisce dove finiva. */
+  height: 36px;
+  padding: 3px 8px 0;
   flex: none;
 }
 
