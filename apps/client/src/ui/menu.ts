@@ -1618,10 +1618,9 @@ function besideBox(
 const ANCHOR_GAP = 4;
 
 /// Un menu aperto da un pulsante gli sta sotto, allineato a sinistra, o a
-/// destra se il pulsante sta nella metà destra della finestra o dove a
-/// sinistra uscirebbe. Se sotto non c'è posto e
-/// sopra ce n'è di più, si apre sopra; dalla parte dove si apre, un elenco più
-/// alto del posto scorre. Il pulsante resta sempre visibile, perché è lì che
+/// destra nella metà destra della finestra (`openMenu` del simulatore) o se a
+/// sinistra uscirebbe. Se sotto non c'è posto e sopra ce n'è di più, si apre
+/// sopra; dalla parte dove si apre, un elenco più alto del posto scorre. Il pulsante resta sempre visibile, perché è lì che
 /// si guarda e che torna il fuoco. Un menu che cerca dappertutto (`grows`)
 /// tiene sotto l'altezza del posto anche quando ci sta: la ricerca senza tetto
 /// può trovare più voci di quante ce ne fossero, e scorrono invece di uscire
@@ -1638,9 +1637,6 @@ function placeBeside(menu: HTMLElement, anchor: DOMRectReadOnly, grows = false):
     top = anchor.top - ANCHOR_GAP - Math.min(box.height, above);
   }
   if (box.height > room || (grows && top > anchor.top)) menu.style.maxHeight = `${Math.max(0, room)}px`;
-  // Un pulsante nella metà destra della finestra apre il menu allineato al
-  // suo bordo destro, come `openMenu` del simulatore (`core.js`): il menu
-  // della modalità, in alto a destra del foglio, cresce verso il foglio.
   let left = anchor.left > window.innerWidth / 2 ? anchor.right - box.width : anchor.left;
   if (left + box.width > window.innerWidth - margin) left = anchor.right - box.width;
   const at = { left: Math.round(Math.max(margin, left)), top: Math.round(top) };
