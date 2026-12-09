@@ -92,14 +92,14 @@ async function scegliPrimoSubito(page) {
   // pronto prima o dopo il tasto. Allora si sceglie l'ellisse, il primo
   // oggetto: col clic della Selezione del motore se la colonna ce l'ha, se no
   // (l'indice di prova non ha strumenti) dalla scheda Livelli. La barra di
-  // stato dice «1 di N scelti» quando la scelta c'è; una scena senza la barra
-  // resta com'era: un tasto e 300 ms.
+  // in fondo al foglio scrive il nome dell'oggetto scelto («Livello ›
+  // Ellisse»); una scena senza la banda resta com'era: un tasto e 300 ms.
   await page.focus(".draw-editor .draw-surface");
   await page.keyboard.press("Home");
   await page.waitForTimeout(300);
-  if (!(await page.$('[data-surface-item="objects"]'))) return;
+  if (!(await page.$(".draw-banda:not([hidden]) .draw-banda-what"))) return;
   const scelta = () => page
-    .waitForFunction(() => /\bscelt|selected/.test(document.querySelector('[data-surface-item="objects"]')?.textContent ?? ""), null, { timeout: 1500 })
+    .waitForFunction(() => /›|\bscelt|selected/.test(document.querySelector(".draw-banda .draw-banda-what")?.textContent ?? ""), null, { timeout: 1500 })
     .then(() => true, () => false);
   if (await scelta()) return;
   const conStrumentiDelMotore = await page.evaluate(() => [...document.querySelectorAll(".draw-rail button")]
@@ -255,8 +255,8 @@ export async function importBrokenKeySet(page) {
 
 export async function openWorkspaceMenu(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.click("#status-workspace");
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']");
 }
 
@@ -311,14 +311,14 @@ export async function scegliSelezioneDiretta(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Il menu dello zoom della banda (K6 T11): la sua voce, aperta come la apre chi
+/// Il menu dello zoom della banda in fondo al foglio (K6 T11): il suo bottone, aperta come la apre chi
 /// preme; il fuoco va alla prima voce.
 export async function openZoomMenu(page) {
   await openDrawing(page);
   // Il menu c'è solo col Completo presente: si aspettano le sue caselle del motore.
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="zoom"]');
-  await page.click('[data-surface-item="zoom"]');
+  await page.waitForSelector('.draw-banda [data-banda="zoom"]');
+  await page.click('.draw-banda [data-banda="zoom"]');
   await page.waitForSelector(".draw-zoom-popover .draw-zoom-item");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -753,7 +753,7 @@ export async function clicSullEllisse(page) {
 /// scelti» come nel Completo (K6 T15, giro 2).
 export async function clicSullEllisseSemplice(page) {
   await openDrawing(page);
-  await page.click("#status-workspace");
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.click("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.waitForTimeout(1500);
@@ -838,8 +838,8 @@ export async function openRighelli(page) {
 export async function openNavigatore(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="navigator"]');
-  await page.click('[data-surface-item="navigator"]');
+  await page.waitForSelector('.draw-banda [data-banda="nav"]:not([hidden])');
+  await page.click('.draw-banda [data-banda="nav"]');
   await page.waitForSelector(".draw-navigator:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -856,8 +856,8 @@ export async function openDrawerScene(page, cerca = "") {
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.
 export async function focusWorkspaceButton(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.evaluate(() => document.querySelector("#status-workspace")?.focus({ focusVisible: true }));
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.evaluate(() => document.querySelector('.draw-banda [data-banda="space"]')?.focus({ focusVisible: true }));
 }
 
 /// Apre il disegno e la scheda Risorse dell'ispettore (K6 T10): il pannello

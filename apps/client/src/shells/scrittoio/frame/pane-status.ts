@@ -9,7 +9,7 @@
 //
 // Sul telefono resta `#status-band` (`status-band.ts`): qui si monta soltanto
 // quando `#status-band` non c'è e `#panes` c'è.
-import type { SurfaceCellSelectionSource, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
+import type { SurfaceCellSelectionSource, SurfaceStanding, SurfaceStatus } from "../../../editors/core/registry";
 import { onLanguage, resolvedLanguage, t } from "../../../i18n/strings";
 import { keepFocusOnPress } from "../../../kit/keep-focus";
 import { animate, DURATION, prepareExit } from "../../../moto";
@@ -30,7 +30,6 @@ import { toggleSaveStatePopover } from "../sheets/save-state";
 import { byId, follow } from "./dom";
 import { mountHintsRow } from "./hints-row";
 import { BandSum, summarizeSelection } from "./selection-sum";
-import { drawWorkspaceButton, workspaceMenuItems } from "./workspace-button";
 
 const BEAT_SCALE = 0.8;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -162,14 +161,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   standing.append(standingMark, standingWord);
   lifetime.listen(standing, "click", () => emit("standing-open", standing));
 
-  const workspaceBtn = document.createElement("button");
-  workspaceBtn.id = "status-workspace";
-  workspaceBtn.type = "button";
-  workspaceBtn.className = "status-item status-item--button status-workspace";
-  workspaceBtn.setAttribute("aria-haspopup", "menu");
-  workspaceBtn.setAttribute("aria-expanded", "false");
-  workspaceBtn.hidden = true;
-
   const mode = document.createElement("button");
   mode.type = "button";
   mode.className = "status-item status-item--button status-mode";
@@ -187,7 +178,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     void allCommands().find((entry) => entry.id === "shell.focus.toggle")?.run?.();
   });
 
-  capR.append(standing, workspaceBtn, mode, focusExit);
+  capR.append(standing, mode, focusExit);
   footer.append(capL, capR);
 
   // La riga dei suggerimenti al centro, fra `.cap-l` e `.cap-r`.
@@ -309,49 +300,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   });
   lifetime.add(() => {
     if (menuFor !== null) closeContextMenu();
-  });
-
-  // ── Spazio di lavoro del disegno (#status-workspace) ──
-  let workspaceMenuFor: string | null = null;
-  let heardWorkspace: SurfaceWorkspace | null = null;
-  let stopHearingWorkspace: (() => void) | null = null;
-  lifetime.add(() => stopHearingWorkspace?.());
-  const focusedWorkspace = (): SurfaceWorkspace | null => {
-    const tab = state.vaultRoot ? activeTab() : null;
-    return tab?.k === "doc" ? paneOf(layout.focus)?.surface?.workspace ?? null : null;
-  };
-  const drawWorkspaceItem = (): void => {
-    const source = focusedWorkspace();
-    if (source !== heardWorkspace) {
-      stopHearingWorkspace?.();
-      heardWorkspace = source;
-      stopHearingWorkspace = source?.subscribe(drawWorkspaceItem) ?? null;
-    }
-    drawWorkspaceButton(workspaceBtn, source);
-    if (workspaceMenuFor !== null && !paneOf(workspaceMenuFor)) closeContextMenu();
-  };
-  const openWorkspaceMenu = (): void => {
-    const source = focusedWorkspace();
-    if (!source || workspaceBtn.hidden) return;
-    workspaceMenuFor = layout.focus;
-    workspaceBtn.setAttribute("aria-expanded", "true");
-    showContextMenu(workspaceBtn, workspaceMenuItems(source), {
-      label: t("frame.workspace.open"),
-      onClose: () => {
-        workspaceMenuFor = null;
-        workspaceBtn.setAttribute("aria-expanded", "false");
-        if (!lifetime.closed && workspaceBtn.isConnected && !workspaceBtn.hidden) workspaceBtn.focus({ preventScroll: true });
-      },
-    });
-  };
-  lifetime.listen(workspaceBtn, "click", openWorkspaceMenu);
-  lifetime.listen(workspaceBtn, "keydown", (event) => {
-    if (event.key !== "ArrowUp" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    openWorkspaceMenu();
-  });
-  lifetime.add(() => {
-    if (workspaceMenuFor !== null) closeContextMenu();
   });
 
   // ── «Si scrive» (.status-standing) ──
@@ -500,7 +448,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     ensureMounted();
     drawCrumbs();
     drawSave();
-    drawWorkspaceItem();
     drawModeItem();
     drawStanding();
     if (menuFor !== null && !paneOf(menuFor) && !graphPaneOf(menuFor)) closeContextMenu();

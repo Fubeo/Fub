@@ -8,9 +8,11 @@
 //   `toolbar` e un lettore di schermo se le aspetta; il simulatore non le ha;
 // - l'angolo è un bottone, non uno `span`: il clic lo rimette a 0°, e uno
 //   `span` con la tastiera non si raggiunge;
-// - il nome della scelta, per un oggetto solo, è il suo nome (come
-//   nell'albero dei livelli), non la catena «A › B»: la catena la mostra già
-//   la barra del gruppo isolato;
+// - nel Completo «Zoom» apre il menu ricco dello zoom dell'app (anche il
+//   campo della percentuale), non le quattro voci del simulatore: è lo stesso
+//   menu che prima apriva la riga della finestra, e non si perde niente;
+// - un disegno senza `<title>` lascia vuoto il nome: l'editor non conosce
+//   il nome del file, che il simulatore usa al suo posto;
 // - «Spazio» apre il menu intero dello spazio di lavoro della superficie
 //   (`workspaceMenuItems`: anche gli spazi salvati, Ripristina, Salva), non
 //   solo Semplice e Completo, perché la riga della finestra non lo ripete.
@@ -22,7 +24,7 @@ import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { setTooltip } from "../../../../../ui/tooltip";
-import { describe } from "../../../describe";
+import { kindOf, type OutlineNode } from "../../../describe";
 import { ensureDrawIcons } from "../../../icons";
 import { t } from "../../../strings";
 import { turnTo } from "../../../view";
@@ -133,12 +135,37 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     zoomBtn.replaceChildren(b, sized("draw-caret", 12));
   };
 
-  const whatText = (): string => {
-    if (ctx.selection.length === 1) {
-      const outlined = ctx.outlineNow().byKey.get(ctx.selection[0]!);
-      if (outlined !== undefined) return describe(outlined, { parts: true });
+  /// Il nome breve di un oggetto, come `svgName` del simulatore: il suo
+  /// nome, o il tipo; un livello senza nome è «Livello».
+  const shortName = (node: OutlineNode): string =>
+    node.item.role === "layer" ? (node.name ?? t("draw.kind.layer")) : (node.name ?? node.kind ?? kindOf(node.item));
+
+  /// Il percorso dal livello fino all'oggetto `key`, o `null`.
+  const chainTo = (list: readonly OutlineNode[], key: string): OutlineNode[] | null => {
+    for (const node of list) {
+      if (node.key === key) return [node];
+      const below = chainTo(node.children, key);
+      if (below !== null) return [node, ...below];
     }
-    if (ctx.selection.length > 1) return ctx.selectionSaid();
+    return null;
+  };
+
+  /// Il testo di `svvWhat`: la catena dell'oggetto scelto, quanti sono, il
+  /// gruppo in cui si è entrati, se no il titolo del disegno.
+  const whatText = (): string => {
+    const keys = ctx.selection;
+    if (keys.length > 1) return t("draw.cornice.band.what.many", { count: keys.length });
+    if (keys.length === 1 || ctx.isolation !== null) {
+      const outline = ctx.outlineNow();
+      if (keys.length === 1) {
+        const found = outline.byKey.get(keys[0]!);
+        const chain = chainTo(outline.nodes, keys[0]!) ?? (found !== undefined ? [found] : []);
+        if (chain.length > 0) return chain.map(shortName).join(" › ");
+      } else if (ctx.isolation !== null) {
+        const inside = outline.byKey.get(ctx.isolation.key);
+        return t("draw.cornice.band.what.inside", { name: inside !== undefined ? shortName(inside) : ctx.isolation.tag });
+      }
+    }
     return ctx.currentTitle();
   };
 
@@ -177,9 +204,13 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   };
 
   const sync = () => {
-    const editable = ctx.editable();
-    band.hidden = !editable || !!ctx.compact;
-    if (band.hidden) return;
+    const hidden = !ctx.editable() || !!ctx.compact;
+    if (band.hidden !== hidden) {
+      band.hidden = hidden;
+      // La riga della finestra mostra le voci del disegno solo senza banda.
+      ctx.statusChanged?.();
+    }
+    if (hidden) return;
 
     const full = ctx.workspace === "full";
     paintButton(
@@ -232,6 +263,12 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   });
 
   life.listen(zoomBtn, "click", (event) => {
+    // Nel Completo lo zoom ha il suo menu ricco (le percentuali, il campo,
+    // la scelta: `zoom-menu.ts`), lo stesso che apriva la riga della finestra.
+    if (ctx.space === "full" && ctx.completoVoci?.() != null) {
+      ctx.apriZoom();
+      return;
+    }
     const items: MenuItem[] = [
       { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
       { label: "100 %", hint: displayBinding("Mod-1"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },

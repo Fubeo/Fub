@@ -17,6 +17,8 @@ export const BANDA_IT = {
   "draw.cornice.band.navigator_tip": "Navigatore · la miniatura del disegno",
   "draw.cornice.band.zoom": "Zoom",
   "draw.cornice.band.fit": "Adatta",
+  "draw.cornice.band.what.many": "{count} oggetti scelti",
+  "draw.cornice.band.what.inside": "Dentro {name} · Esc per uscire",
 } as const;
 
 export const BANDA_EN: Record<keyof typeof BANDA_IT, string> = {
@@ -36,4 +38,6 @@ export const BANDA_EN: Record<keyof typeof BANDA_IT, string> = {
   "draw.cornice.band.navigator_tip": "Navigator · the drawing's thumbnail",
   "draw.cornice.band.zoom": "Zoom",
   "draw.cornice.band.fit": "Fit",
+  "draw.cornice.band.what.many": "{count} objects selected",
+  "draw.cornice.band.what.inside": "Inside {name} · Esc to leave",
 };

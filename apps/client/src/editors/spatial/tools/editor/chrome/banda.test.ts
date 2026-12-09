@@ -33,9 +33,13 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
     }),
     showNavigator: vi.fn(),
     selection: [],
-    selectionSaid: () => "2 oggetti scelti",
+    isolation: null,
     currentTitle: () => "Pianta della sala",
-    outlineNow: () => ({ byKey: new Map() }),
+    outlineNow: () => {
+      const leaf = { key: "b", name: "Tetto", kind: "Rettangolo", item: { role: "shape" }, children: [] };
+      const layer = { key: "a", name: null, kind: null, item: { role: "layer" }, children: [leaf] };
+      return { nodes: [layer], byKey: new Map([["a", layer], ["b", leaf]]) };
+    },
     options: {},
     ...overrides,
   } as unknown as EditorContext;
@@ -125,13 +129,16 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     life.close();
   });
 
-  it("il nome della scelta: il titolo, poi quanti oggetti", () => {
+  it("il nome della scelta: il titolo, la catena di un oggetto, quanti oggetti", () => {
     const ctx = fakeCtx();
     const life = openLifetime();
     const banda = createDrawBanda(ctx, life);
     banda.sync();
     const what = banda.element.querySelector<HTMLElement>(".draw-banda-what")!;
     expect(what.textContent).toBe("Pianta della sala");
+    ctx.selection = ["b"];
+    banda.sync();
+    expect(what.textContent).toBe("Livello › Tetto");
     ctx.selection = ["a", "b"];
     banda.sync();
     expect(what.textContent).toBe("2 oggetti scelti");
