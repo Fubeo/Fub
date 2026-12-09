@@ -38,7 +38,6 @@ export const FLOATING_BAR_BOXES: PartAnatomy = {
         "held",
         "home",
         "ico",
-        "moto-ridotto",
         "open",
         "svb-add-tab",
         "svb-head",

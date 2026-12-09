@@ -21,9 +21,17 @@
  *   trascinato: nell'app quel segno lo mettono anche il calendario delle basi, i
  *   Livelli e il riquadro, che finivano sbiaditi a 0,32 (contrasto 2:1); la
  *   barra segna il pezzo preso con `data-svb-dragging`.
+ * - nella barra dei preferiti l'astuccio nasconde per nome i suoi gruppi
+ *   (`.pdk-g`, `.pdk-sep`) invece della catena di `:not()`, che il motore
+ *   provava su ogni nodo del disegno; lo stesso vale per `.fbx-grip > .grip-eyes`
+ *   (prima `> *`) e per le regole `.moto-ridotto …` tolte: l'app non mette mai
+ *   quella classe e il moto ridotto lo copre già `structure/foundation.css`.
+ *   Sul foglio la carta scura spegne il bianco con `[data-paper="bianco"]`, che
+ *   il pittore scrive, non con regole sul `fill`.
  */
 
-.pdk.svk[data-favbar="on"] > :not(.pdk-grip):not(.fav-rail):not(.fav-add):not(.fb7-fav-sep):not(.fb7-fav-style) {
+.pdk.svk[data-favbar="on"] > .pdk-g,
+.pdk.svk[data-favbar="on"] > .pdk-sep {
   display: none !important;
 }
 .pdk.svk[data-favbar="on"] {
@@ -661,7 +669,8 @@
 .svb-chip-act[aria-pressed="true"] {
   color: var(--accent);
 }
-.pdk[data-favbar="on"] > :not(.pdk-grip):not(.fav-rail):not(.fav-add):not(.fb7-fav-sep):not(.fb7-fav-style) {
+.pdk[data-favbar="on"] > .pdk-g,
+.pdk[data-favbar="on"] > .pdk-sep {
   display: none !important;
 }
 .pdk[data-favbar="on"] {

@@ -281,9 +281,7 @@
   --draw-paper: var(--sheet-2);
   --draw-paper-edge: var(--border);
 }
-.draw-editor[data-carta="notte"] [data-paper][fill="#ffffff" i],
-.draw-editor[data-carta="notte"] [data-paper][fill="#fff" i],
-.draw-editor[data-carta="notte"] [data-paper][fill="white" i] {
+.draw-editor[data-carta="notte"] [data-paper="bianco"] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {

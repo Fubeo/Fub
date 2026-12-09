@@ -169,7 +169,7 @@
   cursor: grab;
   transition: background 120ms var(--ease), color 120ms var(--ease);
 }
-.fbx-grip > * {
+.fbx-grip > .grip-eyes {
   grid-area: 1 / 1;
   transition: opacity var(--duration-state) var(--ease), transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
 }
@@ -563,9 +563,4 @@
 }
 .fbx-cust-btn.danger:hover {
   color: var(--danger);
-}
-.moto-ridotto .fbx-lift-c,
-.moto-ridotto .fbx-slot,
-.moto-ridotto .fbx-more > .ico {
-  transition: none !important;
 }

@@ -739,11 +739,3 @@
 [data-fb-customizing="true"] > .fb7-library .fb7-foot-btn:hover {
   background: var(--accent-soft);
 }
-.moto-ridotto .svb-v64 *,
-.moto-ridotto .svb-more-pop[data-v64="on"] *,
-.moto-ridotto .svb-flow-ghost,
-.moto-ridotto .fb7-library *,
-.moto-ridotto .fb7-edit-banner {
-  transition: none !important;
-  animation: none !important;
-}

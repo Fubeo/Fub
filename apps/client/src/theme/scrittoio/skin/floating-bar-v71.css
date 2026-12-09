@@ -449,7 +449,7 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
-.svb-v64 .fbx-grip > * {
+.svb-v64 .fbx-grip > .grip-eyes {
   display: none;
 }
 .svb-v64 .fbx-h:hover .fbx-t,

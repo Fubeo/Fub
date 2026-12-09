@@ -32,6 +32,6 @@ describe("la griglia di trasparenza passa il sanitizzatore della pelle", () => {
   });
 
   it("sulla carta scura il foglio bianco lascia vedere la carta", () => {
-    expect(sanificato).toMatch(/\.draw-editor\[data-carta="notte"\] \[data-paper\]\[fill="white" i\]\s*\{\s*fill:\s*none/);
+    expect(sanificato).toMatch(/\.draw-editor\[data-carta="notte"\] \[data-paper="bianco"\]\s*\{\s*fill:\s*none/);
   });
 });

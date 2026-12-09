@@ -23424,9 +23424,7 @@ input.canvas-toolbar-item {
   --draw-paper: var(--sheet-2);
   --draw-paper-edge: var(--border);
 }
-.draw-editor[data-carta="notte"] [data-paper][fill="#ffffff" i],
-.draw-editor[data-carta="notte"] [data-paper][fill="#fff" i],
-.draw-editor[data-carta="notte"] [data-paper][fill="white" i] {
+.draw-editor[data-carta="notte"] [data-paper="bianco"] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {
@@ -45083,9 +45081,17 @@ footer.pane-status .status-focus-exit:hover {
  *   trascinato: nell'app quel segno lo mettono anche il calendario delle basi, i
  *   Livelli e il riquadro, che finivano sbiaditi a 0,32 (contrasto 2:1); la
  *   barra segna il pezzo preso con `data-svb-dragging`.
+ * - nella barra dei preferiti l'astuccio nasconde per nome i suoi gruppi
+ *   (`.pdk-g`, `.pdk-sep`) invece della catena di `:not()`, che il motore
+ *   provava su ogni nodo del disegno; lo stesso vale per `.fbx-grip > .grip-eyes`
+ *   (prima `> *`) e per le regole `.moto-ridotto …` tolte: l'app non mette mai
+ *   quella classe e il moto ridotto lo copre già `structure/foundation.css`.
+ *   Sul foglio la carta scura spegne il bianco con `[data-paper="bianco"]`, che
+ *   il pittore scrive, non con regole sul `fill`.
  */
 
-.pdk.svk[data-favbar="on"] > :not(.pdk-grip):not(.fav-rail):not(.fav-add):not(.fb7-fav-sep):not(.fb7-fav-style) {
+.pdk.svk[data-favbar="on"] > .pdk-g,
+.pdk.svk[data-favbar="on"] > .pdk-sep {
   display: none !important;
 }
 .pdk.svk[data-favbar="on"] {
@@ -45723,7 +45729,8 @@ footer.pane-status .status-focus-exit:hover {
 .svb-chip-act[aria-pressed="true"] {
   color: var(--accent);
 }
-.pdk[data-favbar="on"] > :not(.pdk-grip):not(.fav-rail):not(.fav-add):not(.fb7-fav-sep):not(.fb7-fav-style) {
+.pdk[data-favbar="on"] > .pdk-g,
+.pdk[data-favbar="on"] > .pdk-sep {
   display: none !important;
 }
 .pdk[data-favbar="on"] {
@@ -46063,7 +46070,7 @@ footer.pane-status .status-focus-exit:hover {
   cursor: grab;
   transition: background 120ms var(--ease), color 120ms var(--ease);
 }
-.fbx-grip > * {
+.fbx-grip > .grip-eyes {
   grid-area: 1 / 1;
   transition: opacity var(--duration-state) var(--ease), transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
 }
@@ -46457,11 +46464,6 @@ footer.pane-status .status-focus-exit:hover {
 }
 .fbx-cust-btn.danger:hover {
   color: var(--danger);
-}
-.moto-ridotto .fbx-lift-c,
-.moto-ridotto .fbx-slot,
-.moto-ridotto .fbx-more > .ico {
-  transition: none !important;
 }
 
 /* ── skin/floating-bar-v71.css ──────────────────────────────────────────── */
@@ -46917,7 +46919,7 @@ footer.pane-status .status-focus-exit:hover {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
-.svb-v64 .fbx-grip > * {
+.svb-v64 .fbx-grip > .grip-eyes {
   display: none;
 }
 .svb-v64 .fbx-h:hover .fbx-t,
@@ -48594,14 +48596,6 @@ footer.pane-status .status-focus-exit:hover {
 }
 [data-fb-customizing="true"] > .fb7-library .fb7-foot-btn:hover {
   background: var(--accent-soft);
-}
-.moto-ridotto .svb-v64 *,
-.moto-ridotto .svb-more-pop[data-v64="on"] *,
-.moto-ridotto .svb-flow-ghost,
-.moto-ridotto .fb7-library *,
-.moto-ridotto .fb7-edit-banner {
-  transition: none !important;
-  animation: none !important;
 }
 
 /* ── skin/fogli-stretti.css ─────────────────────────────────────────────── */

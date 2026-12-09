@@ -38,6 +38,7 @@ export const FLOATING_BAR_V71: PartAnatomy = {
         "fbx-tl",
         "fbx-ts",
         "free",
+        "grip-eyes",
         "spring-hold",
         "svb-add-tab",
         "svb-head",
