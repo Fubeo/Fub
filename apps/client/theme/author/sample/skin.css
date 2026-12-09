@@ -527,6 +527,13 @@ progress:indeterminate {
   display: none;
 }
 
+/* I tasti del gesto, in piccolo dopo il nome (`overlays.css` 25: `.tip small`). */
+.shell-tooltip-tasti {
+  margin-left: 8px;
+  font: 11px var(--font-mono);
+  opacity: 0.7;
+}
+
 /* la riga lunga (piano/cornice-disegno T14) */
 .shell-tooltip--lungo {
   white-space: normal;
@@ -3008,7 +3015,9 @@ kbd,
     outline-offset: -2px;
   }
 
-  .titlebar-btn[aria-pressed="true"] {
+  .titlebar-btn[aria-pressed="true"],
+  .rail-btn[aria-pressed="true"],
+  .mode-btn {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
@@ -36703,6 +36712,14 @@ footer.pane-status .status-focus-exit:hover {
 }
 .export-space:focus {
   outline: 0;
+}
+
+/* Lo spazio parte sotto la barra del titolo, e il binario, che sale fino al
+   bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
+   inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
+   ritira tutta la barra in alto, `frame.css:228`). */
+#app:has(> .export-space) #rail .brand-mark {
+  visibility: hidden;
 }
 
 /* La barra in alto: a sinistra, come nel prototipo. */
