@@ -102,7 +102,7 @@ export function linkMenu(link: MarkdownLinkAt, host: LinkMenuHost): SurfaceMenu 
       context: [
         { id: "markdown.link.open", label: words.open, ...chord, run: () => host.openWikilink(page, link.heading, link.block) },
         ...(host.openBeside
-          ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "panel-right", run: () => host.openBeside!(page, link.heading, link.block) }]
+          ? [{ id: "markdown.link.beside", label: t("editor_menu.link.beside"), icon: "split", run: () => host.openBeside!(page, link.heading, link.block) }]
           : []),
         ...(host.peek
           ? [{ id: "markdown.link.peek", label: t("editor_menu.link.peek"), icon: "eye", chord: "Alt-Enter", run: () => host.peek!({ kind: "wiki", page, heading: link.heading, block: link.block }) }]

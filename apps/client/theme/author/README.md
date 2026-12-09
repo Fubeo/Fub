@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 725 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 727 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -110,7 +110,7 @@ fmt-expand fmt-footnote fmt-h1 fmt-h2 fmt-h3 fmt-h4 fmt-h5 fmt-h6 fmt-hide fmt-h
 fmt-image fmt-indent fmt-italic fmt-link fmt-math fmt-mathblock fmt-more fmt-numbers fmt-open
 fmt-outdent fmt-palette fmt-person fmt-plus fmt-property fmt-quick fmt-quote fmt-redo fmt-rule
 fmt-sort fmt-star fmt-strike fmt-subscript fmt-superscript fmt-table fmt-tasks fmt-text fmt-toc
-fmt-underline fmt-undo fmt-webpage fmt-wikilink focus footnote format-drawing format-odt
+fmt-underline fmt-undo fmt-webpage fmt-wikilink focus folder footnote format-drawing format-odt
 format-photo format-sheet format-word fx gr-accounting gr-align-bottom gr-align-center gr-align-left
 gr-align-middle gr-align-right gr-align-top gr-arrow-down gr-arrow-left gr-arrow-right gr-arrow-up
 gr-border-all gr-border-bottom gr-border-double gr-border-inside gr-border-left gr-border-none
@@ -136,13 +136,13 @@ grafo-hand grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause gr
 grafo-restore grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid
 gridlines grip-dots grip-eyes grip-eyes-held hand hash heading heart help highlighter history home
 image inbox info keyboard kit-eyedropper lasso layers library line line-number link lock magnet
-margine-bookmark margine-branch margine-cloud margine-comment margine-compare margine-drop
+margin margine-bookmark margine-branch margine-cloud margine-comment margine-compare margine-drop
 margine-gauge margine-highlighter margine-layers margine-nodes margine-note margine-pdf
 margine-pencil margine-task margine-type margine-user max media-dark-pages media-fit-width
 media-page-next media-page-previous media-show-annotations media-thumbnails media-two-pages menu min
-minus monitor moon more move music nib notes open-out outline page-width palette panel-left
-panel-right pdf-caret-up pdf-fit-page pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro
-pen-brush pen-calli pen-marker pencil people pin plus prop-checkbox prop-date prop-list prop-number
+minus monitor moon more move music nib notes open-out outline page-width palette panel-left paste
+pdf-caret-up pdf-fit-page pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush
+pen-calli pen-marker pencil people pin plus prop-checkbox prop-date prop-list prop-number
 prop-people prop-select prop-sliders prop-status prop-tags prop-text prop-url properties publish
 query rc-align-center rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page
 rc-bullets rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
