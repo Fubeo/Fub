@@ -1,10 +1,15 @@
 // Il suggerimento della shell: un solo elemento, acceso dal fuoco o dal puntatore.
 // Il testo è della shell; la pelle che lo veste sta in theme/scrittoio/skin/controls.css.
 
-export const TOOLTIP_DELAY_MS = 500;
+// Misure del simulatore (`core.js` 136–158): 450 ms la prima volta, subito se
+// un altro suggerimento si è chiuso da meno di 400 ms; 6 px dal bersaglio sopra
+// o sotto, 8 di fianco; 6 dal bordo della finestra.
+export const TOOLTIP_DELAY_MS = 450;
+const TOOLTIP_WARM_MS = 400;
 const TOOLTIP_ID = "fub-tooltip";
-const GAP = 8;
-const EDGE = 8;
+const GAP = 6;
+const SIDE_GAP = 8;
+const EDGE = 6;
 
 export interface TooltipOptions {
   /** Riga lunga aggiuntiva sotto la prima riga (Piano 8 T14). */
@@ -42,6 +47,9 @@ let watcher: MutationObserver | null = null;
 /// arrivato: mezzo secondo dopo la didascalia copriva la prima riga aperta.
 /// Quel `mouseenter` arriva nel punto esatto del clic; uno vero no.
 let pressedAt: { x: number; y: number } | null = null;
+/// Quando si è chiuso l'ultimo suggerimento visto: chi passa da un bottone al
+/// vicino legge il nome nuovo subito, senza riaspettare.
+let warmUntil = 0;
 
 /** Collega un suggerimento a un elemento della shell e restituisce lo smontaggio. */
 export function attachTooltip(target: HTMLElement, text: string, options?: TooltipOptions): () => void {
@@ -97,7 +105,7 @@ export function attachTooltip(target: HTMLElement, text: string, options?: Toolt
   const schedule = () => {
     if (registration.disposed || registration.text.trim() === "" || expanded(target)) return;
     ownerWindow.clearTimeout(registration.timer);
-    registration.timer = ownerWindow.setTimeout(registration.show, TOOLTIP_DELAY_MS);
+    registration.timer = ownerWindow.setTimeout(registration.show, Date.now() < warmUntil ? 0 : TOOLTIP_DELAY_MS);
   };
   // Col fuoco la descrizione serve **subito**: il lettore di schermo annuncia
   // il controllo appena lo raggiunge, e un `aria-describedby` che arriva mezzo
@@ -146,6 +154,7 @@ export function attachTooltip(target: HTMLElement, text: string, options?: Toolt
   };
   registration.hide = () => {
     if (current?.target !== target) return;
+    if (!current.element.hidden) warmUntil = Date.now() + TOOLTIP_WARM_MS;
     current.element.hidden = true;
     target.removeAttribute("aria-describedby");
     current = null;
@@ -262,20 +271,29 @@ function tooltipElement(): HTMLElement {
   return element;
 }
 
+/// Dove va il riquadro: di fianco per una barra in piedi (il binario, o chi
+/// lo chiede con `data-tipside="right|left"`), altrimenti centrato sopra o
+/// sotto: sopra se il bersaglio sta nella metà bassa della finestra, come nel
+/// simulatore (`core.js` 146–148).
 function position(element: HTMLElement, target: HTMLElement): void {
   const rect = target.getBoundingClientRect();
   const width = element.offsetWidth || 0;
   const height = element.offsetHeight || 0;
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-  const centered = rect.left + (rect.width - width) / 2;
-  const left = Math.min(Math.max(EDGE, centered), Math.max(EDGE, viewportWidth - width - EDGE));
-  const below = rect.bottom + GAP;
-  const top = below + height <= viewportHeight - EDGE || rect.top < height + GAP
-    ? below
-    : rect.top - height - GAP;
-  element.style.left = `${Math.round(left)}px`;
-  element.style.top = `${Math.round(Math.max(EDGE, top))}px`;
+  const side = target.closest(".rail") ? "right" : (target.closest<HTMLElement>("[data-tipside]")?.dataset.tipside ?? "");
+  let left: number;
+  let top: number;
+  if (side === "right" || side === "left") {
+    left = side === "right" ? rect.right + SIDE_GAP : rect.left - width - SIDE_GAP;
+    top = rect.top + (rect.height - height) / 2;
+  } else {
+    left = rect.left + (rect.width - width) / 2;
+    top = rect.top > viewportHeight / 2 ? rect.top - height - GAP : rect.bottom + GAP;
+  }
+  const clamp = (value: number, max: number): number => Math.min(Math.max(EDGE, value), Math.max(EDGE, max));
+  element.style.left = `${Math.round(clamp(left, viewportWidth - width - EDGE))}px`;
+  element.style.top = `${Math.round(clamp(top, viewportHeight - height - EDGE))}px`;
 }
 
 /** Solo per i banchi: chiude il suggerimento attivo senza conoscere il DOM. */
@@ -290,5 +308,6 @@ export function resetTooltips(): void {
   document.getElementById(TOOLTIP_ID)?.remove();
   current = null;
   pressedAt = null;
+  warmUntil = 0;
   serial += 1;
 }

@@ -29,7 +29,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "vault-chip",
       states: INTERACTIVE,
-      hooks: ["vault-chip", "vault-chip-icon", "vault-chip-name", "vault-chip-none", "vault-chip-caret"],
+      hooks: ["vault-chip", "vault-chip-icon", "vault-chip-name", "vault-chip-none", "vault-chip-caret", "sidebar"],
     },
     {
       name: "titlebar-nav-and-badge",
@@ -57,7 +57,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "rail",
       states: SELECTABLE,
-      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-btn-manage", "rail-sep", "rail-notch", "rail-glide", "drop-before", "drop-after"],
+      hooks: ["rail", "rail-main", "rail-foot", "rail-btn", "rail-sep", "rail-notch", "rail-glide", "drop-before", "drop-after"],
     },
     { name: "inspector-tabs", states: SELECTABLE, hooks: ["inspector-tabs", "inspector-tab", "inspector-tabs-sep", "inspector-more", "inspector-title", "inspector-follows"] },
     {
