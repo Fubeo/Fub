@@ -199,6 +199,9 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
       },
     };
     for (const listener of [...listeners]) listener();
+    // Dove sta il puntatore, nella banda in fondo al foglio («x … y …»).
+    const punto = ctx.statusPointer;
+    ctx.drawBanda?.setPointerCoords(punto?.[0] ?? null, punto?.[1] ?? null);
   };
   ctx.statusChanged = () => {
     versione += 1;

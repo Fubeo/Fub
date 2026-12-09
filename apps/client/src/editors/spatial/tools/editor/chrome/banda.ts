@@ -22,7 +22,7 @@ import { rovingToolbar } from "../../../../../kit/toolbar-keys";
 import { displayBinding } from "../../../../../ui/commands";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { showContextMenu, type MenuItem } from "../../../../../ui/menu";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { setTooltip } from "../../../../../ui/tooltip";
 import { kindOf, type OutlineNode } from "../../../describe";
 import { ensureDrawIcons } from "../../../icons";
@@ -34,7 +34,7 @@ import { openPiuSheet } from "./piu";
 export interface DrawBandaHandle {
   readonly element: HTMLElement;
   sync(): void;
-  /// Solo il numero dello zoom: lo chiama ogni movimento della camera.
+  /// Solo lo zoom e l'angolo: lo chiama ogni movimento della camera.
   syncZoom(): void;
   setPointerCoords(x: number | null, y: number | null): void;
   destroy(): void;
@@ -123,7 +123,13 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   setTooltip(snapBtn, `${t("draw.cornice.band.snap_grid")} · %`);
 
   band.append(spaceBtn, zoomBtn, angleBtn, xySpan, what, grow, snapBtn, navBtn, viewsBtn);
-  const keys = rovingToolbar(band, { controls: () => [...band.querySelectorAll<HTMLElement>("button")] }, life);
+  // Le frecce saltano i bottoni che il CSS nasconde (il Navigatore sotto i
+  // 640 px): `rovingToolbar` guarda solo `[hidden]`.
+  const keys = rovingToolbar(
+    band,
+    { controls: () => [...band.querySelectorAll<HTMLElement>("button")].filter((b) => getComputedStyle(b).display !== "none") },
+    life,
+  );
 
   /// Il testo dello zoom: ridisegnato a ogni movimento della camera, quindi
   /// solo quando cambia.
@@ -133,6 +139,18 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     const b = doc.createElement("b");
     b.textContent = text;
     zoomBtn.replaceChildren(b, sized("draw-caret", 12));
+  };
+
+  /// L'angolo della vista: segue la camera come lo zoom (4, 6, 5 la girano).
+  const paintAngle = () => {
+    const text = `${Math.round(((ctx.camera.angle % 360) + 360) % 360)}°`;
+    if (angleBtn.textContent !== text) angleBtn.textContent = text;
+  };
+
+  /// Quello che si ridisegna a ogni movimento della camera.
+  const paintCamera = () => {
+    paintZoom();
+    paintAngle();
   };
 
   /// Il nome breve di un oggetto, come `svgName` del simulatore: il suo
@@ -172,6 +190,9 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   let pointerCoords: { readonly x: number; readonly y: number } | null = null;
 
   const paintButton = (btn: HTMLElement, prefix: string, boldText: string) => {
+    // `sync` gira a ogni controllo: si riscrive solo quando il testo cambia,
+    // perché WebKit ridipinge anche un nodo uguale.
+    if (btn.querySelector(":scope > b")?.textContent === boldText) return;
     const b = doc.createElement("b");
     b.textContent = boldText;
     btn.replaceChildren(doc.createTextNode(`${prefix} `), b, sized("draw-caret", 12));
@@ -213,17 +234,17 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     if (hidden) return;
 
     const full = ctx.workspace === "full";
+    // Il nome dello spazio della superficie (anche uno salvato, «Automazione»),
+    // come il vecchio bottone della riga; senza, Semplice o Completo.
     paintButton(
       spaceBtn,
       t("draw.cornice.band.space"),
-      t(full ? "draw.cornice.band.space.full" : "draw.cornice.band.space.simple"),
+      ctx.options.spaceMenu?.current()?.name ??
+        t(full ? "draw.cornice.band.space.full" : "draw.cornice.band.space.simple"),
     );
 
-    paintZoom();
-
-    const deg = Math.round(((ctx.camera.angle % 360) + 360) % 360);
     angleBtn.hidden = !full;
-    angleBtn.textContent = `${deg}°`;
+    paintCamera();
 
     const said = whatText();
     if (what.textContent !== said) what.textContent = said;
@@ -245,12 +266,22 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
 
   /// Il menu di un bottone della banda: sotto il bottone, col fuoco sulla
   /// prima voce se lo si è aperto da tastiera (`detail === 0`).
-  const openMenu = (btn: HTMLElement, event: MouseEvent, items: readonly MenuItem[], label: string, heading: boolean) =>
+  // Il titoletto `{ h: … }` del simulatore è una riga quieta (`.sec`), cioè
+  // `title`, non la testata grande (`header`).
+  const openMenu = (btn: HTMLElement, event: MouseEvent, items: readonly MenuItem[], label: string, heading: boolean) => {
+    btn.setAttribute("aria-expanded", "true");
     showContextMenu(btn, items, {
       label,
       pointer: event.detail > 0,
-      ...(heading ? { header: { kind: label } } : {}),
+      ...(heading ? { title: label } : {}),
+      onClose: () => btn.setAttribute("aria-expanded", "false"),
     });
+  };
+  for (const btn of [spaceBtn, zoomBtn, viewsBtn]) btn.setAttribute("aria-expanded", "false");
+  // Un menu aperto da questa banda non le sopravvive.
+  life.add(() => {
+    if ([spaceBtn, zoomBtn, viewsBtn].some((btn) => btn.getAttribute("aria-expanded") === "true")) closeContextMenu();
+  });
 
   life.listen(spaceBtn, "click", (event) => {
     const workspace = ctx.options.spaceMenu;
@@ -275,7 +306,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     }
     const items: MenuItem[] = [
       { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: displayBinding("Mod-1"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
+      { label: "100 %", hint: displayBinding("Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
       { label: t("draw.cornice.band.fit"), hint: displayBinding("Shift-1"), separator: true, run: () => ctx.fit() },
     ];
@@ -335,7 +366,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         ? [
             {
               label: t("draw.cornice.band.outline"),
-              hint: "Ctrl Y",
+              hint: displayBinding("Mod-y"),
               choice: "checkbox" as const,
               checked: ctx.outline,
               keep: true,
@@ -378,11 +409,15 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   });
 
   life.add(() => band.remove());
+  // Il nome dello spazio cambia anche senza la banda: il Completo che arriva o
+  // non si carica, uno spazio salvato scelto da un'altra parte.
+  const stopSpace = ctx.options.spaceMenu?.subscribe(() => sync());
+  if (stopSpace) life.add(stopSpace);
 
   return {
     element: band,
     sync,
-    syncZoom: paintZoom,
+    syncZoom: paintCamera,
     setPointerCoords(x, y) {
       pointerCoords = x !== null && y !== null ? { x, y } : null;
       paintXy();

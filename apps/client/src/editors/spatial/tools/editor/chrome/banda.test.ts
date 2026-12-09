@@ -123,9 +123,10 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     const zoom = banda.element.querySelector<HTMLElement>('[data-banda="zoom"]')!;
     expect(zoom.querySelector("b")!.textContent).toBe("100 %");
     expect(zoom.querySelector("svg")).not.toBeNull();
-    ctx.camera = { ...ctx.camera, scale: 0.76 };
+    ctx.camera = { ...ctx.camera, scale: 0.76, angle: 90 };
     banda.syncZoom();
     expect(zoom.querySelector("b")!.textContent).toBe("76 %");
+    expect(banda.element.querySelector('[data-banda="angle"]')!.textContent, "anche l'angolo segue la camera").toBe("90°");
     life.close();
   });
 
@@ -166,11 +167,16 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     const banda = createDrawBanda(ctx, life);
     document.body.append(banda.element);
     banda.sync();
-    banda.element.querySelector<HTMLButtonElement>('[data-banda="space"]')!.click();
+    const spazio = banda.element.querySelector<HTMLButtonElement>('[data-banda="space"]')!;
+    expect(spazio.querySelector("b")!.textContent, "il nome dello spazio della superficie").toBe("Semplice");
+    expect(spazio.getAttribute("aria-expanded")).toBe("false");
+    spazio.click();
+    expect(spazio.getAttribute("aria-expanded")).toBe("true");
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.getAttribute("aria-label")).toBe("Spazio di lavoro");
     expect(menu.textContent).toContain("Pochi strumenti, caselle grandi");
     closeContextMenu();
+    expect(spazio.getAttribute("aria-expanded")).toBe("false");
     banda.element.querySelector<HTMLButtonElement>('[data-banda="zoom"]')!.click();
     const zoomMenu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(zoomMenu.getAttribute("aria-label")).toBe("Zoom");
