@@ -28,7 +28,7 @@ describe("i pezzi della pelle", () => {
     expect(parts.map((part) => part.name)).toEqual([...ORDER]);
     expect(parts.map((part) => part.text).join("")).toBe(css);
     // Ogni pezzo porta le sue regole e nessun'altra.
-    for (const part of parts) expect(part.text.match(/\.[a-z-]+ \{/g)).toEqual([`.${part.name} {`]);
+    for (const part of parts) expect(part.text.match(/\.[a-z0-9-]+ \{/g)).toEqual([`.${part.name} {`]);
   });
 
   it("un testo senza testate non è una pelle composta", () => {
