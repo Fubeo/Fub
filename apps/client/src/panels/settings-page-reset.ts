@@ -28,16 +28,24 @@ export function pageResetButton(pageTitle: string, changed: readonly SettingEntr
 
 async function resetPage(pageTitle: string, changed: readonly SettingEntry[]): Promise<void> {
   const before = changed.map((entry) => ({ key: entry.spec.key, value: entry.value }));
+  // Solo le voci davvero ripristinate: se una scrittura fallisce, `write` lo
+  // dice con l'errore, e l'avviso di riuscita (e il suo «Annulla») conta
+  // soltanto quelle andate prima.
+  const done: typeof before = [];
   await write(async () => {
-    for (const { key } of before) await api.resetSetting(key);
+    for (const entry of before) {
+      await api.resetSetting(entry.key);
+      done.push(entry);
+    }
   });
+  if (done.length === 0) return;
   notify(
-    plural(before.length, "settings.page.reset.done.one", "settings.page.reset.done", { page: pageTitle }),
+    plural(done.length, "settings.page.reset.done.one", "settings.page.reset.done", { page: pageTitle }),
     "info",
     {
       label: t("app.undo"),
       hint: t("settings.page.reset.undo", { page: pageTitle }),
-      run: () => undoReset(before),
+      run: () => undoReset(done),
     },
   );
 }
