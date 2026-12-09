@@ -238,6 +238,22 @@ async function settle(rounds = 6): Promise<void> {
 /// Aspetta che una condizione diventi vera, o fallisce dicendo cosa aspettava.
 const waitFor = waiter(2000);
 
+/// Aspetta che la shell smetta di toccare le porte: tre giri di fila senza un
+/// passo nuovo nel registro. L'avvio mette in coda letture che, su una macchina
+/// carica (la CI), arrivano dopo il primo `settle()`; una prova che conta i
+/// passi di un gesto azzera il registro solo dopo, o conterebbe anche quelle.
+async function quiet(limit = 2000): Promise<void> {
+  const until = Date.now() + limit;
+  let still = 0;
+  while (still < 3) {
+    if (Date.now() > until) throw new Error(`la shell tocca ancora le porte: ${box.trace.slice(-5).join(", ")}`);
+    const before = box.trace.length;
+    await settle();
+    await new Promise((r) => setTimeout(r, 5));
+    still = box.trace.length === before ? still + 1 : 0;
+  }
+}
+
 /// Il testo dell'editor, letto dal DOM di CodeMirror come lo legge chi guarda.
 function textToVideo(): string {
   const rows = [...document.querySelectorAll(".cm-content .cm-line")];
@@ -1187,6 +1203,7 @@ describe("ricordare un pannello laterale", () => {
     const sidebar = document.getElementById("sidebar")!;
     expect(sidebar.hidden).toBe(false);
     for (const hidden of [true, false]) {
+      await quiet();
       box.trace = [];
       toggleSidePanel("sidebar");
       await settle();
