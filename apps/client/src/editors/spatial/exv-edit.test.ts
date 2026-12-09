@@ -179,6 +179,7 @@ describe("exv-edit: la Modifica dei disegni", () => {
     const r1 = el(changes[0].text, "r1");
     expect([r1["x"], r1["y"], r1["width"], r1["height"]]).toEqual([10, 20, 154, 79]);
     expect(r1["fubCampo"]).toEqual({ a: 1 });
+    key(root, "z", { ctrlKey: true });
     expect(root.querySelector(".svv-what")!.textContent).toContain("Ridimensionato");
   });
 
