@@ -54,7 +54,7 @@ impl Instance {
 
     /// L'input che la cella ha: quello del giornale, o quello della cartella
     /// mostrata.
-    pub(super) fn shown_input(&self, sheet: usize, at: CellRef) -> String {
+    pub(super) fn cell_input(&self, sheet: usize, at: CellRef) -> String {
         let key = self.key(sheet, at);
         let pending = self
             .entries
@@ -146,7 +146,7 @@ impl Instance {
         let workbook = self.shown();
         let model = &workbook.sheets[sheet];
         let value = self.shown_value(sheet, at);
-        let input = self.shown_input(sheet, at);
+        let input = self.cell_input(sheet, at);
         let format = self.number_format(sheet, at, &mut cache);
         let pending = self
             .entries
@@ -235,7 +235,13 @@ impl Instance {
     /// colonna; vero se la ricerca si è fermata prima della fine.
     fn dependents(&self, sheet: usize, at: CellRef) -> (Vec<(usize, CellRef)>, bool) {
         let workbook = self.shown();
-        let mut found = BTreeSet::new();
+        let mut found: BTreeSet<(usize, u32, u32)> = BTreeSet::new();
+        let listed = |found: BTreeSet<(usize, u32, u32)>| -> Vec<(usize, CellRef)> {
+            found
+                .into_iter()
+                .map(|(index, row, col)| (index, CellRef::new(row, col)))
+                .collect()
+        };
         let mut scanned = 0usize;
         let reads_here = |index: usize, formula: &Formula| -> bool {
             formula.expr_arc().is_some_and(|expr| {
@@ -260,7 +266,7 @@ impl Instance {
                 }
                 scanned += 1;
                 if scanned > MAX_DEPENDENT_SCAN {
-                    return (found.into_iter().collect(), true);
+                    return (listed(found), true);
                 }
                 if reads_here(index, formula) {
                     found.insert((index, cell.row, cell.col));
@@ -275,16 +281,12 @@ impl Instance {
             if entry.state == GridJournalMatch::Applied {
                 continue;
             }
-            let input = self.shown_input(index, cell);
+            let input = self.cell_input(index, cell);
             if input.starts_with('=') && reads_here(index, &Formula::new(&input)) {
                 found.insert((index, cell.row, cell.col));
             }
         }
-        let list = found
-            .into_iter()
-            .map(|(index, row, col)| (index, CellRef::new(row, col)))
-            .collect();
-        (list, false)
+        (listed(found), false)
     }
 
     /// Le misure dell'intervallo: celle piene, e somma, media, minimo e
@@ -429,7 +431,7 @@ impl Instance {
             if entry.state == GridJournalMatch::Applied {
                 continue;
             }
-            let input = self.shown_input(index, cell);
+            let input = self.cell_input(index, cell);
             if input.starts_with('=') {
                 formulas += 1;
                 filled += 1;

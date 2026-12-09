@@ -1308,7 +1308,7 @@ impl Instance {
             .filter(|entry| entry.state != GridJournalMatch::Applied);
         // Il valore del giornale; o il ricalcolato di una formula, nella
         // modalità a celle; altrimenti quello della cartella mostrata.
-        let (input, value) = (self.shown_input(sheet, at), self.shown_value(sheet, at));
+        let (input, value) = (self.cell_input(sheet, at), self.shown_value(sheet, at));
         let look = display::look(workbook, sheet, model, at, cache);
         let formatted = format_value(
             &value,

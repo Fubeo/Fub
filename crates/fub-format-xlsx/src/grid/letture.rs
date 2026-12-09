@@ -248,7 +248,7 @@ impl Instance {
         Ok(self.readonly_outcome(json!({ "comments": items })))
     }
 
-    fn readonly_outcome(&mut self, result: Json) -> GridCommandOutcome {
+    pub(super) fn readonly_outcome(&mut self, result: Json) -> GridCommandOutcome {
         let journal = self.journal.to_text();
         let selection = self.selection();
         let (sheets, hidden) = self.sheet_list();
