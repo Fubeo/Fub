@@ -56,7 +56,7 @@ import {
   readBuffer,
 } from "./document-controller-surfaces";
 import { takeOpeningPage, takeGesture } from "./document-controller-open";
-import { theme, selectedMode, markMode, publishContext, writingModes } from "./document-controller-modes";
+import { theme, selectedMode, markMode, publishContext, writingModes, documentModes } from "./document-controller-modes";
 import { releaseTab, withdrawStateNotices, heldReadOnly } from "./document-controller-save";
 import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
@@ -144,6 +144,7 @@ export function resetDocumentsForVault(): Promise<string[]> {
     }
     panes.clear();
     writingModes.clear();
+    documentModes.clear();
     treeSignature = "";
     return documentSessions.closeAll();
   });
@@ -315,6 +316,7 @@ function buildStructure(): void {
       view.removePane(r);
       panes.delete(id);
       writingModes.delete(id);
+      documentModes.delete(id);
     }
   }
   view.layoutTree(layout.tree);

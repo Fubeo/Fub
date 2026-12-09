@@ -173,13 +173,14 @@ function withEditors(cards: CanvasCards, editors: CardEditorPort | undefined): C
 }
 
 /**
- * Le due modalità della lavagna. La lavagna ha la figura sua (`layout-dashboard`)
- * nel menu della banda e nel tondo del telefono; la sorgente prende quella del
- * suo ruolo. Ogni modalità sta su una riga: `surface-looks.test.ts` le legge così.
+ * Le due modalità della lavagna, coi nomi, le figure e le descrizioni del
+ * simulatore (`sheet.js`): Modifica, con la matita, e Sorgente, con la figura
+ * del suo ruolo. Ogni modalità sta su una riga: `surface-looks.test.ts` le
+ * legge così.
  */
 export const CANVAS_MODES: readonly SurfaceMode[] = [
-  { id: "canvas", label: () => t("mode.canvas"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "layout-dashboard" },
-  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"] },
+  { id: "canvas", label: () => t("canvas.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "pencil", description: () => t("canvas.mode.edit.desc") },
+  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"], description: () => t("canvas.mode.source.desc") },
 ];
 
 /// Il margine intorno alle schede quando la zona lavagna di una nota (T47)
