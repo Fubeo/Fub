@@ -34,7 +34,7 @@ export const DRAWERS: PartAnatomy = {
     {
       name: "panel-title",
       states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("dragging")],
-      hooks: ["panel-title", "link-button", "danger", "clickable", "search-results", "search-exclusions", "drop-into", "conflict-banner", "sheet-notice"],
+      hooks: ["panel-title", "explorer-filter", "link-button", "danger", "clickable", "search-results", "search-exclusions", "drop-into", "conflict-banner", "sheet-notice"],
     },
     // Le azioni a icona del cassetto («filtra», «nuova nota», «ordina»; acceso
     // = `pressed`) e il conto di un'etichetta di sezione («Note 18»).

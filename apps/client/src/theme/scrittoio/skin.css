@@ -4174,7 +4174,9 @@ kbd,
 /* Il bottone «Filtra le note» acceso, mentre il campo è aperto
    (`.titlebar-btn[aria-pressed]` del simulatore). */
 .icon-button[aria-pressed="true"],
-.icon-button[aria-expanded="true"] {
+.icon-button[aria-pressed="true"]:hover,
+.icon-button[aria-expanded="true"],
+.icon-button[aria-expanded="true"]:hover {
   background: var(--overlay-active);
   color: var(--text);
 }
@@ -4257,6 +4259,7 @@ kbd,
 /* Fra una sezione e la successiva 10 px (`.rows > .sec:not(:first-child)`):
    solo dopo un elenco che si vede, così la prima sezione resta attaccata alla
    testa anche quando appuntate e tipi mancano. */
+.files-panel .explorer-filter:not([hidden]) ~ .panel-title,
 .files-panel .plain-list:not([hidden]) ~ .panel-title {
   margin-top: 10px;
 }
