@@ -479,14 +479,14 @@ describe("la modalità Sorgente di un disegno", () => {
     expect(paneMode()).toBe("svg-source");
   });
 
-  it("Ctrl E dalla Sorgente porta a Visualizzazione", async () => {
+  it("Ctrl E dalla Sorgente porta a Modifica, come nel simulatore", async () => {
     await start();
     await open("casa.svg");
     await run("shell.mode.source");
     await waitFor("l'editor del testo", () => mountedTextEditors().length === 1);
     pressModE();
     await settle();
-    expect(paneMode()).toBe("read");
+    expect(paneMode()).toBe("draw");
   });
 });
 

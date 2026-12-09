@@ -82,7 +82,7 @@ function module(): SvgSourceModule {
       source = fakeSurface("source", log, [], { markError: (line: number | null) => void marks.push(line) } as never);
       sourceOptions = options;
       context.parent.append(Object.assign(document.createElement("div"), { className: "cm-editor" }));
-      return source;
+      return source as never;
     },
     checkSvg: (text: string) => (text.includes("ROTTO") ? { ok: false, problem: { kind: "parse", line: 2, column: 3, reason: "x" } } : { ok: true, size: null }) as never,
     problemText: () => "SVG non valido alla riga 2, colonna 3: x",
