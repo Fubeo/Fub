@@ -40,7 +40,7 @@ export function mountInspectorToggle(lifetime: Lifetime): void {
   const toggle = byId<HTMLButtonElement>("toggle-inspector");
   const inspector = byId("right-pane");
   if (!toggle || !inspector) return;
-  toggle.innerHTML = icon("panel-right");
+  toggle.innerHTML = icon("margin");
   // Il nome e la frase del simulatore: «Barra destra», «Mostra o nascondi la
   // barra destra»; il menu Vista tiene la sua voce.
   keepLabelled(lifetime, () => labelCommandButton(toggle, t("frame.inspector.label"), INSPECTOR, t("frame.inspector.tip")));

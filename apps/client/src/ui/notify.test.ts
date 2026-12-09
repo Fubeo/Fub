@@ -8,7 +8,7 @@
 // quelli lontani (e raccontare una volta ciò che è successo due), e non
 // raggruppare affatto (e riempire lo storico di copie).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearHistory, failureNotice, HISTORY_LIMIT, TOAST_STACK_LIMIT, collect, lineOf, notify, type Notice } from "./notify";
+import { clearHistory, failureNotice, HISTORY_LIMIT, TOAST_STACK_LIMIT, collect, lineOf, notify, recentNotices, type Notice } from "./notify";
 
 function notice(text: string, when = 0, tone: Notice["tone"] = "info"): Notice {
   return { text, tone, when, times: 1 };
@@ -177,6 +177,15 @@ describe("gli avvisi volanti e la campanella (T13)", () => {
     card.querySelector<HTMLButtonElement>(".toast-action")!.click();
     expect(run).toHaveBeenCalledTimes(1);
     expect(card.isConnected).toBe(false);
+  });
+
+  it("un fatto di casa va solo nello storico: niente toast, annuncio né numero sulla campanella", () => {
+    notify("Indice aggiornato: 22 file", "info", undefined, { quiet: true });
+    expect(recentNotices()[0]?.text).toBe("Indice aggiornato: 22 file");
+    expect(document.querySelector("#toasts .toast-f")).toBeNull();
+    expect(document.getElementById("notify-live")?.textContent ?? "").toBe("");
+    const bell = document.querySelector<HTMLElement>("[data-n]");
+    expect(bell?.dataset.n ?? "0").toBe("0");
   });
 
   it("usa aria-live gentile per info e assertivo solo per i guasti", () => {

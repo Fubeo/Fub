@@ -217,6 +217,11 @@ export interface NotifyOptions {
   readonly slot?: string;
   /// L'avviso aspetta una scelta: resta finché non si sceglie o si chiude.
   readonly persist?: boolean;
+  /// **Un fatto di casa** (l'indice aggiornato all'apertura del vault): entra
+  /// nello storico della campanella, ma senza toast, senza contare fra i non
+  /// letti e senza annuncio, come `ntLog(…, quiet)` del simulatore. Nessuno
+  /// l'ha chiesto, quindi non interrompe; chi apre la campanella lo trova.
+  readonly quiet?: boolean;
 }
 
 /// Dice un messaggio all'utente. È la porta di tutta la shell, e resta una
@@ -228,6 +233,11 @@ export function notify(
   options: NotifyOptions = {},
 ): NoticeHandle {
   const fresh: Notice = { ...noticeText(message), tone, when: Date.now(), times: 1 };
+  if (options.quiet && options.slot === undefined) {
+    history = collect(history, fresh);
+    redraw();
+    return { withdraw: () => {}, rewrite: () => {} };
+  }
   let said = fresh;
   if (options.slot === undefined) {
     history = collect(history, fresh);

@@ -222,7 +222,7 @@ describe("il bottone dell'ispettore", () => {
 
   it("ha la sua figura, il nome, i tasti e la scorciatoia annunciata", () => {
     mountInspectorToggle(lifetime);
-    expect(iconOf(toggle())).toBe("panel-right");
+    expect(iconOf(toggle())).toBe("margin");
     expect(toggle().getAttribute("aria-label")).toBe("frame.inspector.label");
     expect(toggle().dataset.tip).toBe("frame.inspector.tip (Ctrl+Alt+I)");
     expect(toggle().getAttribute("aria-keyshortcuts")).toBe("Control+Alt+I");
