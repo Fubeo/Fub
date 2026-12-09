@@ -199,6 +199,7 @@ export function mountGrid(
   // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
   // (`xlsx-edit.js`, `x.bar.say`; `office.css` `.of-say`).
+  // La scheda compatta della lavagna non ha barra: niente riga del gufo.
   const ribbonHost = engine.ribbonHost();
   const say = document.createElement("div");
   say.className = "grid-view-say";
@@ -206,8 +207,9 @@ export function mountGrid(
   say.innerHTML = icon("owl");
   const sayText = document.createElement("span");
   say.append(sayText);
-  ribbonHost.prepend(say);
+  if (!compact) ribbonHost.prepend(say);
   const quiet = (on: boolean): void => {
+    if (compact) return;
     sayText.textContent = on ? t("grid.view.banner") : "";
     // La fila tiene l'altezza della barra che sostituisce: il foglio sotto
     // non salta su e giù cambiando modalità (nel simulatore la barra è una).
