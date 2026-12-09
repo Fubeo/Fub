@@ -661,13 +661,22 @@ function drawCardConflict(box: HTMLElement, doc: string): void {
 /// Il banner del conflitto di `doc` in `box`, o `box` vuoto e nascosto se
 /// non c'è conflitto. `redraw` lo ridisegna dopo «Decidi dopo» e «Riprendi».
 function fillConflict(box: HTMLElement, doc: string | null, readingMode: boolean, redraw: () => void): void {
-  box.replaceChildren();
   if (!doc || documentSessions.saveState(doc) !== "conflitto") {
     if (doc) deferredConflicts.delete(doc);
+    delete box.dataset.conflictShape;
+    box.replaceChildren();
     box.hidden = true;
     box.removeAttribute("role");
     return;
   }
+  // Il banner si ridisegna a ogni passata del riquadro e a ogni evento della
+  // sessione (bozza, salvataggio, file cambiato): se è lo stesso non si tocca,
+  // così chi ha il fuoco su «Mantieni il mio testo» non lo perde e il lettore
+  // di schermo non risente l'avviso. Come la vista vuota del riquadro.
+  const shape = JSON.stringify([doc, deferredConflicts.has(doc), readingMode, t("document.conflict.title", { doc: pageName(doc) }), t("document.conflict.body")]);
+  if (box.dataset.conflictShape === shape && !box.hidden) return;
+  box.dataset.conflictShape = shape;
+  box.replaceChildren();
   box.hidden = false;
   box.className = "conflict-banner";
   box.setAttribute("data-banner", "document.conflict.body");
