@@ -12,8 +12,6 @@ import { state } from "../../../state/store";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { notify } from "../../../ui/notify";
-import { promptForm } from "../../../ui/form-dialog";
-import { pickNewSpace } from "../../../panels/explorer-spaces";
 import { run } from "./commands";
 import { below, byId, follow, menuTrigger } from "./dom";
 
@@ -87,7 +85,7 @@ export function mountVaultChip(lifetime: Lifetime): void {
     }));
     const root = state.vaultRoot;
     items.push(
-      { label: t("frame.vault.new_space"), icon: "plus", separator: items.length > 0, run: () => void pickNewSpace(below(chip)) },
+      { label: t("frame.vault.new_space"), icon: "plus", separator: items.length > 0, run: () => void import("../../../panels/explorer-spaces").then(({ pickNewSpace }) => pickNewSpace(below(chip))) },
       { label: t("app.open_vault"), icon: "folder", run: () => run("shell.vault.open") },
       {
         label: t("frame.vault.rename"),
@@ -114,6 +112,10 @@ export function mountVaultChip(lifetime: Lifetime): void {
 async function renameVault(root: string, vault: KnownVault | undefined): Promise<void> {
   const folder = folderName(root);
   const current = vault?.name || folder;
+  // La finestrella e il menu degli spazi si caricano solo quando servono:
+  // `ui/form-dialog` sta nel pezzo dei disegni, che non deve arrivare all'avvio
+  // (budget `bundle-size-budgets`).
+  const { promptForm } = await import("../../../ui/form-dialog");
   const answer = await promptForm({
     title: t("vault.rename.title"),
     message: t("vault.rename.message"),
