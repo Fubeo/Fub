@@ -69,13 +69,13 @@ function graphModeMeta(mode: GraphMode): {
 } {
   if (mode === "modifica") {
     return {
-      icon: "pen",
+      icon: "pencil",
       label: t("grafo.mode.edit"),
       description: t("grafo.mode.edit.desc"),
     };
   }
   return {
-    icon: "grafo-owl",
+    icon: "owl",
     label: t("grafo.mode.explore"),
     description: t("grafo.mode.explore.desc"),
   };
