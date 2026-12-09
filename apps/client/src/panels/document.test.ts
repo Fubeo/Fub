@@ -1445,18 +1445,19 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     const menu = toolbarOf(panes()[0]!).querySelector<HTMLButtonElement>("[data-pane-menu]")!;
     // «…» è la figura della cornice, non tre caratteri.
     expect(menu.textContent).toBe("");
-    expect(menu.querySelector(":scope > svg")!.innerHTML).toBe(
-      new DOMParser().parseFromString(icon("more"), "image/svg+xml").documentElement.innerHTML,
-    );
+    expect(menu.querySelector(":scope > svg")!.innerHTML).toBe(new DOMParser().parseFromString(icon("more"), "image/svg+xml").documentElement.innerHTML);
     expect(menu.getAttribute("aria-label")).toBe(t("finestra.head.menu"));
     menu.click();
     await settle();
-    // Rinomina (il campo del titolo della cornice) e Sposta in… (il
-    // selettore dell'albero) aprono il gruppo dei gesti sul file (UX-2802).
+    // Rinomina (titolo della cornice) e Sposta in… (selettore dell'albero) aprono i gesti sul file (UX-2802).
     expect([...document.querySelectorAll("#context-menu .menu-label")].map((l) => l.textContent)).toEqual([
-      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "rename", "move", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
+      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "rename", "move", "copy_link", "history"].map((key) => t(`pane.menu.${key}` as never)),
       t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("finestra.status.page_menu"), t("pane.menu.head"),
     ]);
+    // È il `pageMenu` del simulatore: veste dell'editor, senza testata né piede; le voci dell'app hanno la figura.
+    const opened = document.querySelector<HTMLElement>("#context-menu")!;
+    expect([opened.classList.contains("menu-editor"), opened.querySelector(".menu-head, .menu-foot")]).toEqual([true, null]);
+    for (const label of [t("pane.slides"), t("pane.recorder.open"), t("pane.menu.history")]) expect([...opened.querySelectorAll(".menu-label")].find((l) => l.textContent === label)!.closest(".kit-row")!.querySelector(".menu-icon > svg")).not.toBeNull();
     // I due gruppi del prototipo si vedono col loro nome.
     expect([...document.querySelectorAll("#context-menu .menu-group-label")].map((l) => l.textContent)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
   });
