@@ -935,18 +935,37 @@
   transition: opacity var(--duration-slow) var(--ease);
 }
 
-/* La barra del titolo e il binario si velano insieme a .35 e tornano pieni al
-   passaggio del puntatore, o quando il fuoco ci entra da tastiera, come nel
-   simulatore (`.app[data-focus-mode] .rail, #topbar`). Prima si attenuavano
-   nei colori per tenere il nome del vault sopra 4,5:1; il velo del prototipo
-   è tornato perché la cornice in concentrazione è sfondo che si richiama col
-   puntatore, e perché si muove solo l'opacità, l'unica proprietà che la
-   coreografia ammette (regola 3 del banco del movimento). */
-[data-focus-mode] :is(.titlebar, .rail) {
-  transition: opacity var(--duration-slow) var(--ease);
+/* La barra del titolo si attenua e torna piena al passaggio del puntatore, o
+   quando il fuoco ci entra da tastiera. Si attenua nei colori e non con
+   un'opacità: un velo porterebbe il nome del vault e l'invito della pillola
+   sotto 2:1, mentre il grigio quieto (`--muted`) tiene 4,5:1 sul fondo della
+   barra in tutte e due le luci. Il nome del vault e il titolo scendono al
+   grigio, la pillola perde il pozzetto e il marchio, che è un disegno e non
+   un testo, si vela a metà (le sue parti chiare restano sopra 3:1); la
+   durata è quella del velo. */
+[data-focus-mode] .titlebar :is(.vault-chip, .pill-title) {
+  transition: color var(--duration-slow) var(--ease);
 }
-[data-focus-mode] :is(.titlebar, .rail):not(:hover):not(:focus-within) {
-  opacity: 0.35;
+[data-focus-mode] .titlebar .pill {
+  transition: transform var(--duration-state) var(--ease), background-color var(--duration-slow) var(--ease);
+}
+[data-focus-mode] .titlebar:not(:hover):not(:focus-within) :is(.vault-chip, .pill-title) {
+  color: var(--muted);
+}
+[data-focus-mode] .titlebar:not(:hover):not(:focus-within) .pill {
+  background: var(--bg);
+}
+/* Il binario si attenua con la barra (il prototipo li vela insieme a .35):
+   per la stessa ragione nei colori, non con un velo. Le icone scendono al
+   grigio quieto, il marchio, che sta in testa al binario, si vela a metà. */
+[data-focus-mode] .rail :is(.rail-btn, .brand-glyph) {
+  transition: color var(--duration-slow) var(--ease), opacity var(--duration-slow) var(--ease);
+}
+[data-focus-mode] .rail:not(:hover):not(:focus-within) .rail-btn {
+  color: var(--muted);
+}
+[data-focus-mode] .rail:not(:hover):not(:focus-within) .brand-glyph {
+  opacity: 0.5;
 }
 
 /* «Esci dalla concentrazione», in testa alla parte destra della banda: il
