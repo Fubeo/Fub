@@ -792,7 +792,7 @@ function redraw(): void {
     const label =
       unreadCount > 0
         ? notifyText("notices.open_problems", { count: unreadCount })
-        : t("notices.none");
+        : t("notices.none.label");
     drawCountButton(button, "bell", label, unreadCount);
     setTooltip(button, unreadCount > 0 ? label : t("notices.hint"));
     button.dataset.n = String(unreadCount);
