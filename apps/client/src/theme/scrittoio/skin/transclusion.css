@@ -34,6 +34,7 @@
 .transclusion-band > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .transclusion-source {
