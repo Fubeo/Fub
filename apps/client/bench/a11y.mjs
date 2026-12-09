@@ -1137,7 +1137,8 @@ async function inspectToolbarStops(page) {
 /// telefono) è un bottone che apre un menu: con
 /// Invio il menu si apre, con Esc si chiude e il fuoco torna sul bottone, non
 /// sul documento né sul corpo della pagina. Dove il bottone non c'è (una
-/// superficie con un modo solo) la prova non ha niente da
+/// superficie con un modo solo) o è spento (una versione di prima, in
+/// anteprima, come nel simulatore) la prova non ha niente da
 /// guardare. Se la scena ha già il menu aperto (`banda-modalita`) si prova
 /// prima l'Esc, poi di nuovo l'Invio; se ha aperto un'altra superficie (un
 /// menu, un dialogo) la prova la lascia stare: Invio andrebbe a lei.
@@ -1152,7 +1153,7 @@ async function inspectModeMenu(page) {
     const other = [...document.querySelectorAll("[role=\"menu\"], [role=\"dialog\"], [aria-modal=\"true\"]")]
       .some((el) => shown(el) && !(menu?.contains(el))) || document.querySelector(".cm-fub-block-lift") !== null;
     return {
-      present: shown(button) && button.getAttribute("aria-disabled") !== "true",
+      present: shown(button) && !button.disabled && button.getAttribute("aria-disabled") !== "true",
       expanded: button?.getAttribute("aria-expanded") === "true",
       menu: shown(menu),
       other,
