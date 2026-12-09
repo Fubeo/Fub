@@ -41,6 +41,13 @@ accanto («Copia come HTML»), ← e → cambiano formato e Invio copia; chi asc
 sente il nome intero su ogni tastino. Con più scelte, o senza un segno
 riconoscibile, resta il sottomenu.
 
+Questa è la veste dei menu aperti dall'editor (il foglio, la sua vista, la
+barra del formato, lo spazio «Esporta in PDF»: la classe `menu-editor`,
+decisa in `ui/menu-origin.ts`), come `.pop .m` nel prototipo dell'editor. I
+menu della cornice (l'albero, le schede, il menu di Fub, la barra di stato)
+sono `.context-menu` del prototipo: angoli da 12, voci alte 32 con 9 px ai
+lati, nome da 13 e scorciatoia nel carattere dell'interfaccia da 12.
+
 Le parti del menu sono i pezzi della **lingua dei menu** del kit, gli stessi
 che usano lo spazio comandi e il «/»:
 
@@ -89,9 +96,10 @@ nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
 Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
-L'eccezione è il menu ⋯ di una nota, che ne tiene fino a sedici in due
+L'eccezione è il menu ⋯ di una nota, che ne tiene fino a diciassette in due
 gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato
-(più Rinomina e Sposta in…, che le prove con chi usa Fub cercavano lì): le
+(con la Cronologia delle versioni, più Rinomina e Sposta in…, che le prove
+con chi usa Fub cercavano lì): le
 caselle e le scelte della scrittura stanno insieme e si cambiano senza
 chiudere il menu. La spunta di una casella cambia subito; se la scelta non si
 scrive (il disco non risponde, la nota non si riscrive più), torna com'era e un
@@ -426,6 +434,7 @@ griglia delle tabelle in Scrittura ha il suo
 - `apps/client/src/panels/slash/` (voci, classifica, comandi rapidi, passi,
   pannello) e `apps/client/src/editors/text/profiles/markdown/slash.ts`
   (contesto e stato): il «/» nel testo;
+  `apps/client/src/theme/scrittoio/skin/menus-slash.css` il suo aspetto;
 - `crates/fub-features/src/formatting.rs`: le voci di blocco del «/»;
 - [Superfici dell'editor](../architecture/editor-surfaces.md): le capacità
   `contextMenu` e `miniBar`.

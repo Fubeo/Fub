@@ -164,6 +164,8 @@ describe("Mostra griglia trasparenza (K6 T11): la carta a scacchi", () => {
   it("il foglio del documento porta il marchio che il CSS rende senza fondo, e le sue forme restano", () => {
     mount(SOURCE_CON_FOGLIO, { ...DEFAULT_GRID, transparencyGrid: true });
     expect(host.querySelector("[data-paper]")).not.toBeNull();
+    // Il foglio bianco porta «bianco»: la carta scura lo spegne senza regole sul `fill`.
+    expect(host.querySelector("[data-paper]")?.getAttribute("data-paper")).toBe("bianco");
     expect(host.querySelector('[data-scene-id="' + UNO + '"]')).not.toBeNull();
   });
 

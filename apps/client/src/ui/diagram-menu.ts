@@ -368,7 +368,8 @@ export function openDiagramMenu(
     anchor: { getBoundingClientRect: () => ({ left: at.x, top: at.y, width: 0, height: 0 }) },
     content,
     label: model.title ? `${model.kind} · ${model.title}` : model.kind,
-    className: "context-menu menu-at-point diagram-menu",
+    // Si apre sempre da un diagramma del foglio: veste del menu dell'editor.
+    className: "context-menu menu-at-point menu-editor diagram-menu",
     gap: 0,
     autoFocus: false,
     lifetime: life,

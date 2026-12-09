@@ -5,9 +5,12 @@
 
 import type { Lifetime, Teardown } from "../../../../ui/lifetime";
 
+/// La carta di notte: i suoi colori, o `null` se li dà la pelle
+/// (`.draw-editor[data-carta="notte"]`, il foglio del tema scuro). Un ruolo
+/// del tema non si scrive sull'elemento (`check-inline-theme.mjs`).
 export interface NightPaperTone {
-  readonly paper: readonly [number, number, number] | string;
-  readonly edge: string;
+  readonly paper: readonly [number, number, number] | string | null;
+  readonly edge: string | null;
 }
 
 export interface PaperSource {
@@ -27,7 +30,7 @@ export interface DrawPaperController {
   readonly sync: () => void;
 }
 
-function formatPaperColor(paper: NightPaperTone["paper"]): string {
+function formatPaperColor(paper: NonNullable<NightPaperTone["paper"]>): string {
   return typeof paper === "string" ? paper : `rgb(${paper[0]} ${paper[1]} ${paper[2]})`;
 }
 
@@ -35,13 +38,10 @@ export function applyDrawPaper(root: HTMLElement, night: NightPaperTone | null):
   const prev = root.dataset.carta;
   const next = night ? "notte" : "giorno";
   root.dataset.carta = next;
-  if (night) {
-    root.style.setProperty("--draw-paper", formatPaperColor(night.paper));
-    root.style.setProperty("--draw-paper-edge", night.edge);
-  } else {
-    root.style.removeProperty("--draw-paper");
-    root.style.removeProperty("--draw-paper-edge");
-  }
+  if (night?.paper != null) root.style.setProperty("--draw-paper", formatPaperColor(night.paper));
+  else root.style.removeProperty("--draw-paper");
+  if (night?.edge != null) root.style.setProperty("--draw-paper-edge", night.edge);
+  else root.style.removeProperty("--draw-paper-edge");
   return prev !== undefined && prev !== next;
 }
 

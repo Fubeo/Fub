@@ -1,0 +1,558 @@
+/* La barra fluttuante dei disegni: i ritocchi v71 (sezione 9, prima del corpo ad altezza fissa).
+ * Portata da `fub-simulatore.html`, `svg-barra.css` (con la base `.gb` di `graph.css`)
+ * dallo script di porta, senza riscriverla.
+ * Differenze imposte dall'app (lo script di porta le applica tutte, e solo queste):
+ * - `.svv`, `.svv-bar` (e `.gbar`, la barra comune del prototipo), `.svv-body`, `.svv-stage` -> `.draw-editor`, `.draw-header`,
+ *   `.draw-body`, `.draw-surface`: la vista dei disegni costruisce questi nodi;
+ * - `.svv[data-mode="modifica"]` -> `.draw-editor[data-fb="on"]`: l'app non ha
+ *   il modo «lettura» della vista, la barra è accesa quando il kit scrive `data-fb`;
+ * - `:root:not([data-theme="light"])` -> `:root[data-theme="dark"]`;
+ *   i blocchi `@media (prefers-color-scheme)` tolti: il tema lo sceglie l'app;
+ * - «Solo icone»: `[data-rib-labels="off"]` sul ripiano diventa
+ *   `[data-fb-rib-labels="false"]` sulla vista, dove il kit lo scrive;
+ * - `--state` -> `--duration-state`, `--svb-focus` -> `--focus-ring`,
+ *   `--svb-pop-shadow` e `--svb-rib-shadow` -> `--shadow-pop`; `--guide` e `--sheet-ring`
+ *   diventano `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
+ * - la pelle non dichiara token (`structure.test.ts`): i colori propri del prototipo
+ *   (`--hairline`, `--muted-soft`, `--sel-strong`, `--v64-bg`) si scrivono sul posto coi
+ *   ruoli dell'app (`--border`, `--muted`, `--accent`, `--sheet`) e lo stesso dosaggio della
+ *   luce chiara anche nella scura, dove il prototipo ha numeri suoi un poco diversi; le
+ *   misure della densità (`--tl-w`, `--ic-w` …) stanno in `structure/floating-bar.css`;
+ * - `backdrop-filter` tolto (la pelle non lo ammette);
+ * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
+ * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
+ *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
+ */
+
+.draw-editor:not([data-fb="on"]) .svb-lib-btn,
+.draw-editor:not([data-fb="on"]) .fb7-edit-banner,
+.draw-editor:not([data-fb="on"]) .fb7-library {
+  display: none !important;
+}
+.draw-header[data-v61="on"] .svb-head {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  gap: 6px;
+}
+.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.8;
+}
+.draw-header[data-v61="on"] .svb-head.spring-hold {
+  color: var(--accent) !important;
+  background: var(--sel) !important;
+  box-shadow: inset 0 0 0 1.5px var(--accent) !important;
+}
+.draw-header[data-v61="on"] .svb-add-tab {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  opacity: 0.82;
+}
+.draw-header[data-v61="on"] .svb-add-tab:hover {
+  opacity: 1;
+}
+.draw-header[data-fb="on"] > .svb-lib-btn {
+  order: 12;
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  margin-left: 2px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: 560 12px/1 var(--font-ui);
+  color: var(--text);
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 62%, transparent);
+  white-space: nowrap;
+  transition: background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease), transform 90ms var(--ease);
+}
+.draw-header[data-fb="on"] > .svb-lib-btn:hover {
+  background: var(--overlay-hover);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-header[data-fb="on"] > .svb-lib-btn:active {
+  transform: scale(0.96);
+}
+.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--fb7-guide);
+}
+.draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
+  width: 28px;
+  padding: 0;
+}
+.draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
+  display: none;
+}
+:not([data-fb-customizing="true"]) > .draw-header .svb-add-tab,
+:not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .fbx-menu,
+:not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .v64-fld-menu,
+:not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-tile-pin,
+:not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-row-pin,
+:not([data-fb-customizing="true"]) .fav-add {
+  display: none !important;
+}
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]) {
+  cursor: grab;
+}
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active {
+  cursor: grabbing;
+}
+[data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h {
+  cursor: grab;
+}
+[data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h:active {
+  cursor: grabbing;
+}
+[data-fb-customizing="true"] > .svb-rib.svb-v64 [data-svb-drag] {
+  cursor: grab;
+}
+.fb7-edit-banner {
+  flex: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  padding: 0 12px;
+  pointer-events: none;
+  transition: grid-template-rows 200ms var(--ease), opacity 160ms var(--ease), padding 160ms var(--ease);
+  z-index: 15;
+}
+[data-fb-customizing="true"] > .fb7-edit-banner {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  padding: 6px 12px 2px;
+  pointer-events: auto;
+}
+.fb7-edit-inner {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-wash) 72%, var(--sheet));
+  box-shadow: inset 0 0 0 1px var(--fb7-guide), 0 2px 6px -2px rgb(0 110 70 / 10%);
+}
+[data-fb-customizing="true"] > .fb7-edit-banner .fb7-edit-inner {
+  padding-block: 5px;
+}
+.fb7-edit-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fb7-edit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font: 600 10.5px/1.2 var(--font-ui);
+  white-space: nowrap;
+  flex: none;
+}
+.fb7-edit-hint {
+  font: 480 11.5px/1.2 var(--font-ui);
+  color: var(--text);
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb7-edit-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.fb7-ebtn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 550 11.5px/1 var(--font-ui);
+  color: var(--text);
+  background: var(--sheet);
+  box-shadow: var(--shadow-raise);
+  white-space: nowrap;
+  transition: background 110ms var(--ease), transform 85ms var(--ease);
+}
+.fb7-ebtn:hover {
+  background: var(--bg-hover);
+}
+.fb7-ebtn:active {
+  transform: scale(0.96);
+}
+.fb7-ebtn:disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+.fb7-ebtn.fb7-primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+}
+.fb7-ebtn.fb7-primary:hover {
+  background: var(--accent-soft);
+}
+.fb7-undo-cnt {
+  font: 600 10px/1 var(--font-mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--sel);
+  color: var(--accent);
+}
+.fb7-undo-cnt[hidden] {
+  display: none;
+}
+.svb-rib.svb-v64 {
+  padding: 6px 7px 6px 9px;
+  gap: 2px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sheet) 93%, transparent);
+  box-shadow: var(--shadow-pop);
+  width: max-content;
+  max-width: calc(100% - 20px);
+}
+.svb-rib.svb-v64[data-pinned="false"] {
+  position: absolute;
+  z-index: 16;
+  right: auto;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sheet) 94%, transparent);
+  box-shadow: var(--shadow-pop);
+}
+.svb-rib.svb-v64[data-pinned="true"] {
+  position: absolute;
+  z-index: 14;
+  right: auto;
+  margin: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sheet) 93%, transparent);
+  box-shadow: var(--shadow-pop);
+}
+/* App: la barra sostituisce la colonna degli strumenti, che resta nascosta: la griglia del corpo
+   perde la sua prima colonna, sennò il foglio finisce nella colonna «auto» e diventa largo zero. */
+.draw-editor[data-fb="on"] > .draw-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+/* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
+   delle opzioni dello strumento scende in basso, sopra l'astuccio (16 + 38 + 8 px). */
+.draw-editor[data-fb="on"] .draw-opzioni {
+  top: auto;
+  bottom: 62px;
+}
+.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body {
+  margin-right: 328px;
+}
+.svz-opts {
+  max-width: calc(100% - 16px);
+}
+.svb-rib[data-boxes="on"].svb-v64 > .svb-rib-scroll {
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+}
+.svb-rib.svb-v64 > .svb-rib-add {
+  display: none;
+}
+.svb-rib.svb-v64 > .svb-rib-end {
+  position: relative;
+  margin-left: 2px;
+  padding-left: 7px;
+  border-left: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+.svb-rib.svb-v64 > .svb-rib-end::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+}
+.svb-rib.svb-v64 .svb-rib-menu {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+.svb-rib.svb-v64 .svb-rib-menu:hover,
+.svb-rib.svb-v64 .svb-rib-menu[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.svb-rib.svb-v64 .svb-rib-menu[data-pinned-dot="true"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.fbx-lift.svb-v64 .fbx-lift-c {
+  border-radius: 11px;
+  background: var(--sheet);
+  box-shadow:
+    0 0 0 1px var(--fb7-guide),
+    0 12px 28px -6px rgb(16 40 26 / 20%),
+    0 24px 48px -14px rgb(16 40 26 / 26%);
+  overflow: hidden;
+}
+:root[data-theme="dark"] .fbx-lift.svb-v64 .fbx-lift-c {
+  box-shadow:
+    0 0 0 1px var(--fb7-guide),
+    0 14px 32px -6px rgb(0 0 0 / 56%),
+    0 26px 52px -12px rgb(0 0 0 / 68%);
+}
+.fbx-lift.svb-v64.free .fbx-lift-c {
+  transform: scale(0.95);
+  opacity: 0.94;
+}
+.fbx-lift.svb-v64 .fbx::before {
+  display: none !important;
+}
+.svb-v64.svb-v64 .fbx,
+.svb-v64.svb-v64 .fbx[data-w="fill"],
+.svb-v64.svb-v64 .fbx[data-w="px"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  max-width: none;
+  min-height: 74px;
+  padding: 2px var(--bx-px);
+  margin: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  transition: background 150ms var(--ease), box-shadow 160ms var(--ease), opacity 180ms var(--ease);
+}
+[data-fb-rib-labels="false"] .svb-v64.svb-v64 .fbx,
+[data-fb-rib-labels="false"] .svb-v64.svb-v64 .fbx[data-w="fill"],
+[data-fb-rib-labels="false"] .svb-v64.svb-v64 .fbx[data-w="px"] {
+  min-height: 58px;
+}
+.svb-v64.svb-v64 .fbx[hidden] {
+  display: none;
+}
+.svb-rib.svb-v64 .fbx:first-child {
+  padding-left: 2px;
+}
+.svb-rib.svb-v64 .fbx[data-v64-sep="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+  pointer-events: none;
+}
+.svb-rib.svb-v64 .fbx[data-drop="on"],
+.svb-rib.svb-v64 .fbx.spring-hold {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.svb-rib.svb-v64[data-v64-pop="true"] .fbx:not([data-v64-src="true"]) {
+  opacity: 0.62;
+}
+.svb-v64 .fbx-size {
+  display: none !important;
+}
+.svb-v64 .v64-open {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 3px;
+}
+.svb-v64 .v64-folder {
+  display: none;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+}
+[data-fb-rib-labels="false"] .svb-v64 .v64-folder {
+  min-height: 44px;
+}
+.svb-v64 .fbx[data-folded="true"] .fbx-body {
+  display: none !important;
+}
+.svb-v64 .fbx[data-folded="true"] .v64-folder {
+  display: flex;
+}
+.svb-v64 .fbx-h {
+  position: relative;
+  height: 17px;
+  margin: 0;
+  padding: 0 2px;
+  border-radius: 5px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: default;
+}
+.svb-v64 .fbx-h:hover {
+  background: transparent;
+}
+.svb-v64 .fbx-grip {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 5px;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.svb-v64 .fbx-grip:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.svb-v64 .fbx-grip > .grip-eyes {
+  display: none;
+}
+.svb-v64 .fbx-h:hover .fbx-t,
+.svb-v64 .fbx-held .fbx-t {
+  color: var(--text);
+}
+.svb-v64 .fbx-t {
+  position: relative;
+  z-index: 0;
+  transition: color 120ms var(--ease);
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: visible;
+  font: 600 9.5px/1 var(--font-ui);
+  letter-spacing: var(--t-ls);
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
+  white-space: nowrap;
+}
+.svb-v64[data-density="2"] .fbx-t,
+[data-fb-rib-labels="false"] .svb-v64 .fbx-t {
+  font-size: 9px;
+}
+.svb-v64 .fbx-ts {
+  display: none;
+}
+.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-sq="true"] .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-folded="true"] .fbx-t:has(.fbx-ts) .fbx-tl {
+  display: none;
+}
+.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-ts, .svb-v64 .fbx[data-sq="true"] .fbx-ts, .svb-v64 .fbx[data-folded="true"] .fbx-ts {
+  display: inline;
+}
+.svb-v64 .v64-live {
+  position: absolute;
+  inset: 0 0 0 -1px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  font: 600 10px/1 var(--font-ui);
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--sheet);
+  pointer-events: none;
+}
+.svb-v64 .v64-live:empty {
+  display: none;
+}
+.svb-v64 .fbx-more {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font: 600 10px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  gap: 2px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 90%, transparent);
+  transition: background 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.svb-v64 .fbx-more:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.svb-v64 .fbx-more[data-has-active="true"] {
+  background: var(--sel);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--fb7-guide);
+}
+.svb-v64 .fbx-more[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+}
+.svb-v64 .fbx-menu {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  width: 24px;
+  height: 17px;
+  padding: 0 0 0 6px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  background: linear-gradient(to right, transparent, var(--sheet) 8px);
+  opacity: 0;
+  transition: opacity 130ms var(--ease), color 120ms var(--ease);
+}
+[data-fb-customizing="true"] .svb-v64 .fbx:hover .fbx-menu,
+[data-fb-customizing="true"] .svb-v64 .fbx:focus-within .fbx-menu,
+[data-fb-customizing="true"] .svb-v64 .fbx-menu[aria-expanded="true"] {
+  opacity: 1;
+}
+.svb-v64 .fbx-menu:hover,
+.svb-v64 .fbx-menu[aria-expanded="true"] {
+  color: var(--text);
+}

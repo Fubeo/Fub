@@ -87,17 +87,32 @@ describe("kit/floating-bar/boxes (T6)", () => {
     // Vista tiles
     const dTiles = resolveBoxData({ id: "draw", w: "fit", size: "auto", view: "tiles", order: null, extra: [] }, modsMap, adapter)!;
     const elTiles = renderBoxElement(dTiles, { ribLabels: true, customizing: false, isFirst: true }, cbs, life);
-    expect(elTiles.querySelectorAll(".v64-tile")).toHaveLength(6);
-    expect(elTiles.querySelector(".fbx-cust")?.hasAttribute("inert")).toBe(true);
-    expect(elTiles.querySelector(".fbx-rz")?.hasAttribute("inert")).toBe(true);
+    // Markup del simulatore: `.v64-open` > intestazione, corpo, cartella.
+    expect(elTiles.querySelectorAll(".fbx-body > .svb-tile")).toHaveLength(6);
+    expect(elTiles.querySelector(".v64-open > header.fbx-h > .fbx-grip")).not.toBeNull();
+    expect(elTiles.querySelector(".fbx-h .fbx-t .fbx-tl")?.textContent).toBe("Disegno");
+    expect(elTiles.querySelector(".fbx-h .fbx-menu")?.getAttribute("aria-haspopup")).toBe("menu");
+    expect(elTiles.querySelector<HTMLElement>(".fbx-h .fbx-more")?.hidden).toBe(true);
+    expect(elTiles.dataset.folded).toBe("false");
+
+    // Vista righe
+    const dRows = resolveBoxData({ id: "draw", w: "fit", size: "auto", view: "rows", order: null, extra: [] }, modsMap, adapter)!;
+    const elRows = renderBoxElement(dRows, { ribLabels: true, customizing: false, isFirst: false }, cbs, life);
+    expect(elRows.querySelectorAll(".fbx-body > .svb-row")).toHaveLength(6);
 
     // Vista folder con 6 voci -> 3 nel deck + "+3"
     const dFolder = resolveBoxData({ id: "draw", w: "fit", size: "fold", view: "tiles", order: null, extra: [] }, modsMap, adapter)!;
     const elFolder = renderBoxElement(dFolder, { ribLabels: true, customizing: true, isFirst: false }, cbs, life);
     expect(elFolder.dataset.folded).toBe("true");
     expect(elFolder.querySelectorAll(".v64-deck-ic")).toHaveLength(3);
-    expect(elFolder.querySelector(".v64-deck-n")?.textContent).toBe("+3");
-    expect(elFolder.querySelector(".fbx-cust")?.hasAttribute("inert")).toBe(false);
+    expect(elFolder.querySelector(".v64-deck-more .v64-deck-c1")?.textContent).toBe("+3");
+    // Le scritte del prototipo (`fub-barre.js:2342`): cosa fa la pila, non «Apri riquadro».
+    const pila = elFolder.querySelector<HTMLElement>(".v64-deck-more")!;
+    expect(pila.getAttribute("aria-label")).toBe("Apri tutti gli strumenti di Disegno (+3)");
+    expect(pila.dataset.tip).toBe("Disegno · altri 3|clic per aprire");
+    // La puntina copia la voce nei preferiti (`fub-barre.js:2261`).
+    const elPin = renderBoxElement(dTiles, { ribLabels: true, customizing: false, isFirst: false }, { ...cbs, onTogglePin: () => {} }, life);
+    expect(elPin.querySelector("[data-svb-pin]")?.getAttribute("aria-label")).toBe("Copia nei preferiti");
 
     // Vista folder con 3 voci -> nessun .v64-deck-more (mai +0)
     const dSmall = resolveBoxData({ id: "draw", w: "fit", size: "fold", view: "tiles", order: ["t0", "t1", "t2"], extra: [] }, modsMap, adapter)!;

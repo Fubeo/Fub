@@ -268,8 +268,20 @@
    non ha un fondo, anche le tavole. Quadretti di 8 px, con quattro gradienti
    lineari sfalsati (il sanitizzatore dei temi non ammette `conic-gradient`). */
 /* Il foglio del documento (il suo rettangolo nel disegno) non ha più il riempimento
-   bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. */
+   bianco: lo scacchiere si vede dove il foglio non ha un fondo suo. Sulla carta
+   scura un foglio bianco, ritinto al contrario, sarebbe nero: lì si vede la carta;
+   un foglio colorato resta il suo. */
 .draw-surface[data-transparency] [data-paper] {
+  fill: none;
+}
+/* La carta di notte nel tema scuro è il foglio del tema (`svvPaper` di
+   `svg-view.js` 502–504); nel tema chiaro i suoi colori arrivano
+   sull'elemento e vincono su questa regola. */
+.draw-editor[data-carta="notte"] {
+  --draw-paper: var(--sheet-2);
+  --draw-paper-edge: var(--border);
+}
+.draw-editor[data-carta="notte"] [data-paper="bianco"] {
   fill: none;
 }
 .draw-surface[data-transparency] .draw-page {

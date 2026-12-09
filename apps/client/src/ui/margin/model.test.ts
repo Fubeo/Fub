@@ -37,6 +37,10 @@ describe("margin/model", () => {
     expect(marginGroup("Lavagna.canvas")).toBe("canvas");
     expect(marginGroup("Relazione.docx")).toBe("docx");
     expect(marginGroup("Bilancio.xlsx")).toBe("xlsx");
+    expect(marginGroup("Documenti/Verbale.odt")).toBe("docx");
+    expect(marginGroup("Lettera.RTF")).toBe("docx");
+    expect(marginGroup("Vecchio.doc")).toBe("docx");
+    expect(marginGroup("Macro.xlsm")).toBe("xlsx");
     expect(marginGroup("Manuale.pdf")).toBe("pdf");
     expect(marginGroup("Foto.png")).toBe("img");
     expect(marginGroup("Clip.mp4")).toBe("img");

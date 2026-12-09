@@ -38,6 +38,7 @@ export const ORDER = [
   "draw-colore",
   "draw-radiale",
   "draw-panels",
+  "floating-bar",
   "graph",
 ] as const;
 

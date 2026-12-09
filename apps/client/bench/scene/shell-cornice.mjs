@@ -175,7 +175,7 @@ export const S_CORNICE = [
     title,
     prepare: async (page) => {
       await open(page);
-      await page.waitForSelector("#context-menu .menu-head");
+      await page.waitForSelector("#context-menu .menu-items");
     },
   })),
   // La lingua del menu (T81): la barra degli appunti, «Copia come» nella riga,

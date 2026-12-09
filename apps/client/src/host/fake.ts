@@ -213,7 +213,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
   const docs = new Map<string, Document>();
   let known = [...(options.knownVaults ?? [])];
   const trash = new Map<string, Trashed>();
-  const viewStates = new Map<string, unknown>();
+  const viewStates = new Map<string, unknown>(Object.entries(options.viewStates ?? {}));
   const documentWindows = new Map<string, DocumentWindowRequest>();
   const windowCloseRequested = new Set<(event: DocumentWindowEvent) => void>();
   const windowClosed = new Set<(event: DocumentWindowEvent) => void>();

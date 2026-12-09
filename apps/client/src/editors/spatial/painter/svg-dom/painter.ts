@@ -119,7 +119,9 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
     const { el, life: imageLife } = shapeElement(shape, shape.id, dom, options.images, null);
     // Il foglio del documento: la griglia di trasparenza (K6 T11) lo rende senza
     // fondo, con un marchio che il CSS del disegno vede.
-    if (shape.role === "paper") el.setAttribute("data-paper", "");
+    // «bianco» segna il foglio bianco: la carta scura lo spegne con un selettore
+    // per attributo, senza regole sul `fill` che il motore proverebbe su ogni nodo.
+    if (shape.role === "paper") el.setAttribute("data-paper", isWhiteFill(el.getAttribute("fill")) ? "bianco" : "");
     anchor(el, shape.id);
     return { paint: shape, el, life: imageLife, children: [] };
   };
@@ -1122,4 +1124,10 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
   owner.add(dispose);
 
   return { update, setDraft, setFocus, setCovers, setCrops, setView, settle, setOutline, dispose };
+}
+
+/** Il riempimento è il bianco puro, in una delle grafie che il foglio usa. */
+function isWhiteFill(fill: string | null): boolean {
+  const value = fill?.trim().toLowerCase();
+  return value === "#ffffff" || value === "#fff" || value === "white";
 }

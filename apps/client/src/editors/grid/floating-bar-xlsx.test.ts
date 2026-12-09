@@ -127,7 +127,7 @@ describe("editors/grid/floating-bar-xlsx (Piano 9 T16)", () => {
     serves = false;
     ctrl.sync();
     const sumBtn = body.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="sum"]');
-    expect(sumBtn?.disabled).toBe(true);
+    expect(sumBtn?.getAttribute("aria-disabled")).toBe("true");
     sumBtn?.click();
     expect(sumRun).not.toHaveBeenCalled();
 

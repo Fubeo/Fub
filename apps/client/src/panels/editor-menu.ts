@@ -192,8 +192,8 @@ export function composeEditorMenu(menu: SurfaceMenu, host: EditorMenuHost): Comp
     searchable.push(...slashCandidates([...host.specs()], host.selection())
       .filter((spec) => !actions?.has(spec.id) && !ACTION_LOOKS[spec.id])
       .map((spec): MenuItem => ({
+        // Nome e tasto su una riga, come `ctxExtra` del simulatore.
         label: spec.title,
-        description: spec.description || undefined,
         hint: displayBinding(commands.get(spec.id)?.binding ?? spec.keybinding) || undefined,
         run: () => host.runSlash(spec.id),
       })));

@@ -231,10 +231,16 @@ const COLUMN_TOOLS_COMPLETO_SENZA_MOTORE = ["select", "pen", "eraser", "rect", "
 /// Lo spazio di lavoro del disegno nel riquadro attivo.
 const workspace = (): string | undefined => focusedPane().querySelector<HTMLElement>(".draw-editor")?.dataset.workspace;
 
-/// Gli strumenti che la barra del riquadro attivo mostra.
+/// Gli strumenti che la colonna del riquadro attivo tiene. Con la barra
+/// fluttuante (`.pdk`, `chrome/barra-fluttuante.ts`) la colonna resta montata
+/// e aggiornata ma nascosta: la barra la sostituisce, quindi il suo `hidden`
+/// non conta; contano solo le caselle nascoste dentro di lei.
 const tools = (): string[] =>
   [...focusedPane().querySelectorAll<HTMLElement>(".draw-tool")]
-    .filter((control) => control.closest("[hidden]") === null)
+    .filter((control) => {
+      const hidden = control.closest("[hidden]");
+      return hidden === null || (hidden.classList.contains("draw-rail") && focusedPane().querySelector(".pdk") !== null);
+    })
     .map((control) => control.dataset.tool ?? "");
 
 /// Se il disegno che si vede nel riquadro attivo mostra la griglia.

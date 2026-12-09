@@ -1,6 +1,6 @@
 // Le figure dell'astuccio comune e della barretta del lazo (portate da `PLAN-ui/src/icons.js`, T18).
 // Le figure già presenti nel tema base (`close`, `plus`, `trash`) si riusano direttamente.
-import { registerIcon } from "../../ui/icons";
+import { icon, registerIcon } from "../../ui/icons";
 import type { Teardown } from "../../ui/lifetime";
 
 const dot = (x: number, y: number, r = 0.6): string =>
@@ -82,7 +82,12 @@ let teardowns: Teardown[] = [];
 
 export function usePenCaseIcons(): Teardown {
   if (mounted === 0) {
-    teardowns = Object.entries(PEN_CASE_ICONS).map(([name, paths]) => registerIcon(name, paths));
+    // Un nome che un altro modulo disegna già (la barra fluttuante registra per sempre le sue
+    // figure, alcune uguali a queste) resta il suo: registrarlo di nuovo lancerebbe, e
+    // l'astuccio aperto dopo un disegno non si monterebbe.
+    teardowns = Object.entries(PEN_CASE_ICONS)
+      .filter(([name]) => icon(name) === "")
+      .map(([name, paths]) => registerIcon(name, paths));
   }
   mounted += 1;
   let released = false;

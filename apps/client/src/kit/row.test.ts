@@ -49,7 +49,8 @@ describe("createRow", () => {
   it("la freccia del sottomenu chiude la riga e dice che si apre un menu", () => {
     const { element, more } = createRow({ label: "Sposta in", more: true });
     expect(element.lastElementChild).toBe(more);
-    expect(more!.textContent).toBe("›");
+    // La figura `chevron` a 14 px, come la `chev-r` del simulatore.
+    expect(more!.querySelector(":scope > svg")!.getAttribute("data-icon")).toBe("chevron");
     expect(more!.getAttribute("aria-hidden")).toBe("true");
     expect(element.getAttribute("aria-haspopup")).toBe("menu");
   });

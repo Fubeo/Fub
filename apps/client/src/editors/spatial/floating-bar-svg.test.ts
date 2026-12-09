@@ -86,8 +86,11 @@ describe("editors/spatial/floating-bar-svg (Piano 9 T14)", () => {
     expect(onMenu).toHaveBeenCalledTimes(1);
 
     const styleBtn = dock.querySelector<HTMLButtonElement>(".fb7-fav-style");
-    expect(styleBtn?.style.getPropertyValue("--c")).toBe("#006e46");
-    expect(styleBtn?.style.getPropertyValue("--b")).toBe("#cceeda");
+    // Markup del simulatore: coppia riempimento/contorno con `--c1`/`--c2`.
+    expect(styleBtn?.dataset.fb7Swatch).toBe("pair");
+    expect(styleBtn?.querySelector(".fb7-sw-box > .svz-fs-f + .svz-fs-s")).not.toBeNull();
+    expect(styleBtn?.style.getPropertyValue("--c2")).toBe("#006e46");
+    expect(styleBtn?.style.getPropertyValue("--c1")).toBe("#cceeda");
     styleBtn?.click();
     expect(openPicker).toHaveBeenCalledTimes(1);
 

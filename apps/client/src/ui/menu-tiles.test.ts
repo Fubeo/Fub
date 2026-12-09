@@ -29,8 +29,6 @@ describe("il menu dei blocchi", () => {
     expect([...menu.querySelectorAll(".menu-group-label")].map((n) => n.textContent)).toEqual(["Testo", "Elenchi"]);
     const notes = [...menu.querySelectorAll(".menu-description")];
     expect(notes).toHaveLength(3);
-    // Nessuna spiegazione è nascosta a chi guarda, nemmeno quella con la sintassi.
-    expect(notes.filter((n) => n.classList.contains("menu-quiet"))).toHaveLength(0);
     expect(notes.every((n) => n.parentElement?.classList.contains("menu-text"))).toBe(true);
     const foot = menu.querySelector(".menu-foot")!;
     expect(foot.textContent).toBe("Gli stessi blocchi del «/».");
@@ -38,10 +36,10 @@ describe("il menu dei blocchi", () => {
     expect(foot.getAttribute("aria-hidden")).toBeNull();
   });
 
-  it("senza `tiles` la spiegazione accanto a una scorciatoia resta per chi ascolta", () => {
+  it("senza `tiles` la spiegazione accanto a una scorciatoia si vede sotto il nome", () => {
     const menu = open({ field: "Cerca" });
     expect(menu.classList.contains("menu-tiles")).toBe(false);
-    expect(menu.querySelectorAll(".menu-description.menu-quiet")).toHaveLength(2);
+    expect([...menu.querySelectorAll(".menu-description")].every((n) => n.parentElement?.classList.contains("menu-text"))).toBe(true);
     expect(menu.querySelector(".menu-foot")).toBeNull();
   });
 });

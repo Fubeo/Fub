@@ -377,6 +377,14 @@ export function installWorkspace(ctx: EditorContext): void {
       ),
     },
     { label: t("draw.toolbar.customize"), run: () => ctx.customizeToolbar() },
+    // Solo dove l'editor può tenere la barra (il disegno da scrivania, `options.barra`).
+    ...(options.barra === undefined ? [] : [{
+      label: t("draw.barra.fluttuante"),
+      description: t("draw.barra.fluttuante.hint"),
+      choice: "checkbox" as const,
+      checked: ctx.barra === "fluttuante",
+      run: () => ctx.chooseBarra(ctx.barra === "fluttuante" ? "colonna" : "fluttuante"),
+    }]),
   ];
 
   ctx.customizeToolbar = () => {
