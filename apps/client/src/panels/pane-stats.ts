@@ -3,10 +3,10 @@
 // Il simulatore toglie parole e salvataggio dalla riga sotto il foglio e li
 // dice qui, in grigio, prima dei gesti: «1.234 parole · Salvato».
 //
-// Le voci di stato della superficie (`SurfaceStatus`) vengono qui tutte: il
-// loro testo nella nota; quelle che si possono premere (lo zoom di una
-// lavagna, il conteggio che apre i dettagli) diventano anche voci del menu,
-// così nessun gesto che stava sotto il foglio va perso.
+// Le voci di stato della superficie (`SurfaceStatus`) vengono qui tutte:
+// quelle da leggere nella nota; quelle che si possono premere (lo zoom di una
+// lavagna, il conteggio che apre i dettagli) diventano voci del menu, una
+// volta sola, così nessun gesto che stava sotto il foglio va perso.
 
 import type { SurfaceStatus } from "../editors/core/registry";
 import { resolvedLanguage, t } from "../i18n/strings";
@@ -23,10 +23,14 @@ export function graphCountText(paneId: string): string {
   return t("grafo.count.summary", { notes: fmt.format(count.notes), links: fmt.format(count.links) });
 }
 
+const READ_ONLY = /\.(pdf|png|jpe?g|gif|webp|avif|bmp|ico|tiff?)$/i;
+
 /// La parola del salvataggio per la nota: «Salvataggio…» mentre scrive,
 /// «Salvato» quando ha scritto, nulla senza un documento aperto.
 function savedWord(doc: string | null | undefined): string {
-  if (!doc) return "";
+  // Come il simulatore, niente parola per ciò che Fub non scrive: un PDF,
+  // un'immagine.
+  if (!doc || READ_ONLY.test(doc)) return "";
   const state = documentSessions.get(doc)?.saveState() ?? null;
   if (state === null) return "";
   if (state === "fallito" || state === "conflitto") return t("finestra.status.failed");
@@ -38,7 +42,9 @@ function savedWord(doc: string | null | undefined): string {
 /// c'è nulla da dire.
 export function paneStatsItems(doc: string | null | undefined, status: SurfaceStatus | null | undefined, extra = ""): MenuItem[] {
   const list = status?.items() ?? [];
-  const text = [extra, ...list.map((item) => item.text), savedWord(doc)].filter((part) => part !== "").join(" · ");
+  // Le voci da premere diventano voci del menu e non si ripetono nella nota.
+  const said = list.filter((item) => item.open === undefined);
+  const text = [extra, ...said.map((item) => item.text), savedWord(doc)].filter((part) => part !== "").join(" · ");
   const acts: MenuItem[] = list
     .filter((item) => item.open !== undefined)
     // Il nome della voce è il testo breve della riga («100%», «3 oggetti»):

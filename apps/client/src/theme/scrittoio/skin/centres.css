@@ -652,7 +652,7 @@ footer.pane-status .status-save {
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  min-width: 0;
+  min-width: 70px;
   flex: none;
 }
 

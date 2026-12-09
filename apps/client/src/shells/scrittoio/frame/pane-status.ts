@@ -43,6 +43,13 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /// (`@container stato (max-width: 620px)` in `structure/sheets.css`).
 const HINTS_MIN_WIDTH = 620;
 
+/** La larghezza utile di `#panes`, senza i margini interni ai lati. */
+function innerWidth(panes: HTMLElement | null): number {
+  if (!panes) return 0;
+  const style = getComputedStyle(panes);
+  return panes.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+}
+
 /// Crea l'icona del salvataggio (`.save-mark` con la spunta SVG del prototipo).
 function createSaveMark(): HTMLElement {
   const mark = document.createElement("i");
@@ -328,12 +335,12 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     focusExit.hidden = !focusMode;
     // Sotto `HINTS_MIN_WIDTH` il CSS (`@container stato`) spegne i
     // suggerimenti: da soli allora non accendono la riga, che resterebbe una
-    // striscia vuota. La larghezza è quella di `#panes`, perché la riga spenta
-    // non ne ha una sua.
-    const hintsFit = !hints.hidden && (panes?.clientWidth ?? 0) > HINTS_MIN_WIDTH;
+    // striscia vuota. La larghezza è quella di `#panes` senza i suoi margini
+    // interni, cioè quella che la riga avrebbe: spenta non ne ha una sua.
+    const hintsFit = !hints.hidden && innerWidth(panes) > HINTS_MIN_WIDTH;
     const shown =
       focusMode || hintsFit || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
-      footer.dataset.views !== undefined || !workspaceBtn.hidden;
+      footer.dataset.views !== undefined;
     const fit = statusOff || welcome || !shown ? "none" : "row";
     if (footer.dataset.fit !== fit) footer.dataset.fit = fit;
   };

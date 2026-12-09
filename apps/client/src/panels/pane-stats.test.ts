@@ -18,16 +18,20 @@ describe("la nota in cima al menu ⋯", () => {
     expect(items[0]!.label).toMatch(/^12 parole · \S/);
   });
 
-  it("una voce che si preme diventa anche un gesto del menu", () => {
+  it("una voce che si preme diventa un gesto del menu, senza ripetersi nella nota", () => {
     vi.spyOn(documentSessions, "get").mockReturnValue(undefined);
     const open = vi.fn();
     const items = paneStatsItems("a.md", statusOf([{ id: "zoom", text: "100%", hint: "Un clic rimette lo zoom", open }]));
     expect(items.map((item) => [item.label, item.note === true, item.description])).toEqual([
-      ["100%", true, undefined],
       ["100%", false, "Un clic rimette lo zoom"],
     ]);
-    items[1]!.run?.();
+    items[0]!.run?.();
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("un PDF non dice il salvataggio, come nel simulatore", () => {
+    vi.spyOn(documentSessions, "get").mockReturnValue({ saveState: () => "salvato" } as never);
+    expect(paneStatsItems("libro.pdf", null)).toEqual([]);
   });
 
   it("senza documento né voci non c'è nulla", () => {
