@@ -264,7 +264,7 @@ fn the_filter_keeps_matching_headings_with_their_ancestors() {
 /// dell'albero.
 #[test]
 fn the_tools_row_is_a_search_field_with_its_lens_and_name() {
-    let mut host = MemoryHost::new()
+    let host = MemoryHost::new()
         .with_instance("struttura")
         .with_document("nota.md", "x")
         .with_outline("nota.md", &[h(1, "Uno", 0, 1)]);
@@ -272,7 +272,11 @@ fn the_tools_row_is_a_search_field_with_its_lens_and_name() {
     let drawn = OutlineView
         .render_view(&ViewInstance::only(OUTLINE_VIEW), &host)
         .unwrap();
-    let row = drawn.children().first().copied().expect("la riga degli strumenti");
+    let row = drawn
+        .children()
+        .first()
+        .copied()
+        .expect("la riga degli strumenti");
     let kinds: Vec<&UiKind> = row.children().iter().map(|child| &child.kind).collect();
     let [UiKind::Icon { name }, UiKind::TextInput {
         field,
