@@ -37,7 +37,7 @@
 // [decisione 0052]: ../../../docs/decisions/0184-eventi-accodati-e-job.md
 // [decisione 0080]: ../../../docs/decisions/0184-eventi-accodati-e-job.md
 
-import { onLanguage, t, type Key } from "../i18n/strings";
+import { onLanguage, plural, t, type Key } from "../i18n/strings";
 import type { Gate, KernelEvent } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import type { Lifetime } from "./lifetime";
@@ -196,8 +196,10 @@ let opener: HTMLElement | null = null;
 type P8Key = "notices.open_problems" | "notices.watcher_off";
 function notifyText(key: P8Key, args: Record<string, string | number> = {}): string {
   switch (key) {
-    case "notices.open_problems":
-      return t("notices.open_problems", { count: typeof args["count"] === "number" ? args["count"] : 0 });
+    case "notices.open_problems": {
+      const count = typeof args["count"] === "number" ? args["count"] : 0;
+      return plural(count, "notices.open_problems_one", "notices.open_problems", { count });
+    }
     case "notices.watcher_off":
       return t("notices.watcher_off", args);
   }
@@ -784,12 +786,15 @@ function redraw(): void {
     // problemi restano (storia + watcher), non un badge inventato. C05: il nome
     // resta nel controllo — `aria-label` ridice il conteggio, mai meno. A zero
     // resta il titolo nudo: «Avvisi 0» inventerebbe un conteggio che non c'è.
+    // Come il simulatore: con qualcosa da leggere nome e suggerimento dicono
+    // quanto; a zero il nome dice che non c'è niente, il suggerimento a che
+    // serve il bottone.
     const label =
       unreadCount > 0
         ? notifyText("notices.open_problems", { count: unreadCount })
         : t("notices.title");
     drawCountButton(button, "bell", label, unreadCount);
-    setTooltip(button, label);
+    setTooltip(button, unreadCount > 0 ? label : t("notices.hint"));
     button.dataset.n = String(unreadCount);
     button.classList.toggle("ha-novita", unreadCount > 0);
     button.setAttribute("aria-expanded", String(open));

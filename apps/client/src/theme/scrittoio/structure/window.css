@@ -174,7 +174,7 @@ body {
 
 #window-controls .win-ctrl {
   width: var(--win-ctrl-w);
-  height: var(--titlebar-h);
+  height: var(--win-ctrl-w);
   flex: none;
 }
 
@@ -185,14 +185,15 @@ body {
   min-width: 0;
 }
 
-/* I comandi della finestra sono alti quanto la barra: escono dal padding
-   verticale del loro lato, che resta quello del simulatore per gli altri. */
+/* I comandi della finestra stanno nel padding del loro lato come gli altri
+   bottoni, a 2 px l'uno dall'altro e a 6 dal bottone prima (simulatore,
+   `frame.css` 27). */
 #window-controls {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
   flex: 0 0 auto;
-  height: var(--titlebar-h);
-  margin-block: -2px -4px;
   -webkit-app-region: no-drag;
 }
 

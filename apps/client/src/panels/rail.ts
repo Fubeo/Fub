@@ -29,8 +29,8 @@
 //
 // Le icone vanno a gruppi separati da un filo (`.rail-sep`), così chi cerca il
 // cestino o i conflitti non passa il mouse su dodici icone uguali. Il gruppo
-// non è un elenco di id della shell: lo dice la view stessa. Le icone shell e
-// le view principali sono la **navigazione**; le view della barra sinistra
+// non è un elenco di id della shell: lo dice la view stessa. Le icone shell
+// sono la **navigazione**, le view principali un gruppo loro; le view della barra sinistra
 // fanno gruppo per decina del loro `order` (0–9 l'archivio: cestino, modelli,
 // raccolte; 20–29 la sincronizzazione e la pubblicazione), la convenzione
 // scritta su `ViewSpec::order`. Il filo nasce fra due icone visibili vicine di
@@ -56,8 +56,12 @@ import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
 import { openPrimaryView, opensWithoutParams, primaryViews, sidePanelView } from "../ui/primary-views";
 import { RAIL_DRAG_TYPE } from "../ui/drag-types";
 
-/// Il gruppo delle icone shell e delle view principali: la navigazione.
+/// Il gruppo delle icone shell: la navigazione nel vault.
 const NAVIGATION_GROUP = "nav";
+
+/// Il gruppo delle view principali (Grafo, Scrivania): un filo le separa dalle
+/// icone shell, come nel simulatore.
+const MAIN_GROUP = "main";
 
 /// Il gruppo di una view della barra sinistra: la decina del suo `order`.
 /// Un pannello senza spec sta con la prima decina, come una view che non
@@ -399,7 +403,11 @@ export function mountRail(): Teardown {
   const manage = document.createElement("button");
   manage.type = "button";
   manage.className = "rail-btn rail-btn-manage";
-  manage.textContent = "⋯";
+  // L'icona «altro» del set, come il simulatore: non un carattere, che segue
+  // il carattere dell'interfaccia e non la griglia delle icone.
+  const more = iconEl("more");
+  if (more) manage.append(more);
+  manage.setAttribute("aria-haspopup", "menu");
   manage.setAttribute("aria-label", t("rail.manage"));
   setTooltip(manage, t("rail.manage"));
   manage.addEventListener("click", (event) => manageRail(event));
@@ -478,7 +486,7 @@ export function syncRail(): void {
     const btn = createRailButton(spec.icon ?? "outline", "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view", "rail-btn-main");
     btn.dataset.panel = spec.id;
-    btn.dataset.group = NAVIGATION_GROUP;
+    btn.dataset.group = MAIN_GROUP;
     btn.dataset.label = spec.title;
     btn.dataset.hint = spec.title;
     labelRailButton(btn, spec.title);

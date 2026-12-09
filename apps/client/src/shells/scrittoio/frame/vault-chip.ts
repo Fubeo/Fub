@@ -9,6 +9,7 @@ import { api } from "../../../host/ipc";
 import type { KnownVault } from "../../../host/contract";
 import { onLanguage, t } from "../../../i18n/strings";
 import { state } from "../../../state/store";
+import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { notify } from "../../../ui/notify";
@@ -29,6 +30,37 @@ export function listedVaults(known: readonly KnownVault[]): KnownVault[] {
     .slice(0, LISTED);
 }
 
+/** Un'icona del set, alla misura che il simulatore le dà nel chip. */
+function sized(name: string, size: number): SVGElement | null {
+  const svg = iconEl(name);
+  svg?.setAttribute("width", String(size));
+  svg?.setAttribute("height", String(size));
+  return svg;
+}
+
+/**
+ * Le due figure del chip, come nel simulatore: la cartella del vault davanti
+ * al nome e la freccina del menu dopo. La cartella cede il posto all'icona che
+ * la persona ha scelto per il vault (la scrive `desktop-shell` come testo), e
+ * torna quando l'icona scelta si toglie.
+ */
+function drawChipFigures(lifetime: Lifetime, chip: HTMLElement): void {
+  const caret = chip.querySelector<HTMLElement>(".vault-chip-caret");
+  if (caret && !caret.firstChild) {
+    const svg = sized("caret-down", 12);
+    if (svg) caret.append(svg);
+  }
+  const mark = byId("vault-chip-icon");
+  if (!mark) return;
+  const folder = (): void => {
+    if (mark.firstChild) return;
+    const svg = sized("vault", 16);
+    if (svg) mark.append(svg);
+  };
+  folder();
+  follow(lifetime, mark, folder);
+}
+
 export function mountVaultChip(lifetime: Lifetime): void {
   const chip = byId<HTMLButtonElement>("vault-chip");
   const name = byId("vault-path");
@@ -42,6 +74,7 @@ export function mountVaultChip(lifetime: Lifetime): void {
   };
   label();
   follow(lifetime, name, label);
+  drawChipFigures(lifetime, chip);
   lifetime.add(onLanguage(label));
 
   const menu = menuTrigger(chip);

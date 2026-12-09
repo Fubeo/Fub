@@ -19,6 +19,7 @@
 import { window } from "../host/ipc";
 import { $ } from "./dom";
 import { icon } from "./icons";
+import { setTooltip } from "./tooltip";
 import type { Lifetime } from "./lifetime";
 import { platformSupports } from "../platform/capabilities";
 import { t, onLanguage } from "../i18n/strings";
@@ -186,6 +187,9 @@ function applyControlLabels(
     t(max.getAttribute("aria-pressed") === "true" ? "window.restore" : "window.max"),
   );
   close.setAttribute("aria-label", t("window.close"));
+  // Il suggerimento dice i due versi del bottone, come il simulatore; il nome
+  // accessibile resta quello dello stato attuale.
+  setTooltip(max, t("window.max.tip"));
 }
 
 /// È un Mac? `navigator.platform` lo dice, e con la tolleranza che si deve a

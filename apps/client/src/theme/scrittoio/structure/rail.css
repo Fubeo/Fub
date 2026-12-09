@@ -85,6 +85,13 @@
   height: var(--rail-icon);
 }
 
+/* I bottoni del piede sono della cornice, 24 px: la loro icona è da 16 come
+   negli altri bottoni della cornice (simulatore, `boot.js`). */
+.rail #rail-foot .rail-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* La tacca del pannello aperto: dove sta lo scrive `frame/rail.ts`. */
 .rail-notch {
   position: absolute;
