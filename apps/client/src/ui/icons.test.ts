@@ -57,9 +57,9 @@ describe("il costrutto delle icone", () => {
     // elenco) e i cursori del piede dei loro editor; infine i tre segni di
     // «Copia come» della formula (LaTeX, immagine, equazione); poi le sette
     // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
-    // bersaglio, sveglia, apri fuori); infine le tre del menu Modalità del
-    // simulatore (civetta, pagina, matita).
-    expect(names).toHaveLength(91);
+    // bersaglio, sveglia, apri fuori); infine le quattro del menu Modalità del
+    // simulatore (civetta, tabella, pagina, matita).
+    expect(names).toHaveLength(92);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {
