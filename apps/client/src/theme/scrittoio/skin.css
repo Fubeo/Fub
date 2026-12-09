@@ -40163,7 +40163,23 @@ footer.pane-status .status-focus-exit:hover {
   grid-area: 1 / 1 / -1 / -1;
 }
 
+/* Nella scheda la testata non si vede (il simulatore non l'ha: nome e crocetta
+   stanno nella linguetta), ma il titolo resta per il lettore di schermo: è il
+   gradino sopra i titoli delle pagine, che altrimenti salterebbero dal titolo
+   della scheda al terzo livello. */
 .settings-panel[data-surface="tab"] > .settings-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.settings-panel[data-surface="tab"] .settings-close {
   display: none;
 }
 
