@@ -57,8 +57,8 @@ describe("il costrutto delle icone", () => {
     // elenco) e i cursori del piede dei loro editor; infine i tre segni di
     // «Copia come» della formula (LaTeX, immagine, equazione); poi le sette
     // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
-    // bersaglio, sveglia, apri fuori).
-    expect(names).toHaveLength(88);
+    // bersaglio, sveglia, apri fuori); infine il gufo della Lettura.
+    expect(names).toHaveLength(89);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {
