@@ -47,6 +47,17 @@ export const EXV: PartAnatomy = {
         "svh-dot",
         "svh-fut",
         "sub",
+        // Le classi dell'app che l'ispettore riusa: righe dell'albero, il
+        // portatore delle icone, il passo numerico, il tondo del colore e
+        // il vuoto; qui le veste solo sotto `.exv-side`.
+        "tree-row",
+        "row-name",
+        "row-count",
+        "ico",
+        "setting-step",
+        "setting-step-input",
+        "pdk-c",
+        "vuoto",
       ],
     },
     // Il disegno e il file sono ciò che il file dice: contenuto.

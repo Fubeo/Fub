@@ -25303,7 +25303,7 @@ button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
 /* Cronologia: un filo di punti dal più recente; quello pieno è dove sei, i passi disfatti restano chiari sopra */
 .exv-side .tree-row.svh { padding-left: 8px; }
 .svh::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 1px; background: var(--border); }
-.svh:first-child::before, :not(.svh) + .svh::before { top: 50%; }
+.svh:not(.svh + .svh)::before { top: 50%; }
 .svh:last-child::before { bottom: 50%; }
 .svh-dot { position: relative; width: 9px; height: 9px; flex: none; margin: 0 3px; border-radius: 50%; background: var(--slip); box-shadow: inset 0 0 0 1.5px var(--border-strong); transition: background var(--duration-state) var(--ease), box-shadow var(--duration-state) var(--ease); }
 .svh[aria-current="step"] .svh-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
