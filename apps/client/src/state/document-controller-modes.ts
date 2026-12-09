@@ -110,7 +110,7 @@ export function findInFocusedSurface(): boolean {
 /// (`ui/off-sheet-keys.ts`).
 export function focusedDocumentHistory(step: "undo" | "redo"): boolean | null {
   const surface = commandTarget()?.surface;
-  return surface?.history ? surface.history(step) : null;
+  return surface?.history?.(step) ?? null;
 }
 
 /// F6 dentro il riquadro col fuoco: la superficie passa alla sua zona seguente

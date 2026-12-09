@@ -1,6 +1,7 @@
 // `.base` uses the generic query and command registries. The definition is
 // source text; notes and their indexed properties remain the authoritative data.
 import { EVERY_DOCUMENT, type DocumentMatch, type Excerpts, type IndexQuery, type IndexResult, type InvokeMode, type LinkTarget, type Paged, type PropertySelect, type QueryExpr, type UiNode } from "../../host/contract";
+import { t } from "../../i18n/strings";
 import type { Theme } from "../../theme/theme";
 import type { DocumentUpdate } from "../core/text-operation";
 import type { SurfaceMode, SurfaceMountContext } from "../core/registry";
@@ -714,7 +715,15 @@ export function parseBaseEmbed(node: UiNode): BaseEmbed | null {
   if (typeof payload.source === "string") return { source: payload.source, view, container };
   return null;
 }
-export function baseSurfaceModes(): SurfaceMode[] { return [{ id: "base", label: () => "Base", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }]; }
+/// La Tabella: la sola modalità della superficie, anche incorporata in una
+/// nota. Il riquadro le aggiunge il Sorgente (`baseSourceMode`,
+/// `editors/core/text-source-mode.ts`), come nel simulatore.
+export function baseSurfaceModes(): SurfaceMode[] {
+  return [{ id: "base", label: () => t("base.mode.table"), description: () => t("base.mode.table.desc"), icon: "table", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }];
+}
+export function baseSourceMode(): SurfaceMode {
+  return { id: "source", label: () => t("mode.source"), description: () => t("base.mode.source.desc"), icon: "code", presentation: "surface", contextMode: "source", looks: ["tema"], toggle: false };
+}
 function stateKey(doc: string): string { return `${BASE_STATE_KEY}:${doc}`; }
 export async function persistBaseView(deps: BaseSurfaceDeps, doc: string, view: string): Promise<void> { await deps.setViewState(stateKey(doc), view); }
 export async function restoreBaseView(deps: BaseSurfaceDeps, doc: string): Promise<string | null> {
