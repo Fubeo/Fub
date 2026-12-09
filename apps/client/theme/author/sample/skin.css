@@ -1970,9 +1970,16 @@ kbd,
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+/* La freccia è la figura `chevron` a 14 px, come la `chev-r` del simulatore
+   (`.m-i > .i.s`). */
 .kit-row-more {
+  display: inline-flex;
   font-family: var(--font-ui);
   font-size: var(--text-md);
+}
+.kit-row-more > svg {
+  width: 14px;
+  height: 14px;
 }
 /* Premuta, come la tessera: la figura lascia il posto alla spunta d'accento
    e il nome si fa d'accento. Niente si muove: col moto ridotto è identica. */
@@ -31858,13 +31865,21 @@ h6.ui-heading {
   margin-top: 2px;
 }
 /* Il titolo di un gruppo è una riga da 26 col testo in basso, rientrato
-   come le voci (`.context-menu .sec` sopra `.sec` del simulatore). */
+   come le voci (`.context-menu .sec` sopra `.sec` del simulatore), e ha la
+   figura dei titoli di sezione del simulatore (`tree.css`): maiuscolo,
+   11 px, peso 600, lettere staccate di 0,06 em. Il «/» e lo spazio comandi
+   tengono la loro etichetta minuscola, come nel prototipo dell'editor. */
 .context-menu:not(.menu-editor, .menu-tiles) .menu-items .menu-group-label {
   display: flex;
   align-items: flex-end;
   box-sizing: border-box;
   height: 26px;
   padding: 0 2px 7px 9px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 /* La scorciatoia nel carattere dell'interfaccia, 12 px in cifre tabulari,
    staccata dal nome di 14 px (`.context-menu button kbd` del prototipo): il
@@ -32008,10 +32023,18 @@ h6.ui-heading {
   margin-inline-start: var(--space-4);
   font-size: 0;
 }
+/* Il nome di una voce ferma è nel grigio scuro del simulatore (`.m-i`,
+   `--ink-2`), a metà fra il testo e il grigio; accesa torna al testo pieno. */
+:where(.context-menu .menu-items) .kit-row:not(.danger, [data-lit], .menu-lit, [data-pressed], [aria-disabled="true"]) {
+  color: color-mix(in srgb, var(--text) 50%, var(--muted));
+}
+
+/* La spunta del simulatore (`.m-i[aria-checked="true"]::after`): 14 px,
+   nell'accento; la figura resta ritagliata, che una pelle non porta URL. */
 .context-menu button[aria-checked="true"] .menu-check::before {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   background: var(--accent);
   clip-path: polygon(8% 54%, 20% 42%, 40% 62%, 80% 20%, 92% 32%, 40% 86%);
 }
