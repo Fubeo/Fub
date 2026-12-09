@@ -51,7 +51,7 @@ export async function scegliPrimo(page) {
 export async function rigaSceltaInVista(page) {
   const inVista = () => page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
-    if (!tree) return true;
+    if (!tree) return null;
     const row = tree.querySelector('[aria-selected="true"]');
     if (!row) return false;
     const r = row.getBoundingClientRect();
@@ -63,10 +63,15 @@ export async function rigaSceltaInVista(page) {
     }
     return true;
   });
-  const fine = Date.now() + 3000;
+  // L'elenco dei Livelli può montarsi dopo il clic: senza elenco si aspetta
+  // ancora un secondo, poi la scena va avanti (un disegno senza la scheda).
+  const inizio = Date.now();
+  const fine = inizio + 3000;
   let diFila = 0;
   while (Date.now() < fine) {
-    diFila = (await inVista()) ? diFila + 1 : 0;
+    const stato = await inVista();
+    const pronto = stato === true || (stato === null && Date.now() - inizio > 1000);
+    diFila = pronto ? diFila + 1 : 0;
     if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
