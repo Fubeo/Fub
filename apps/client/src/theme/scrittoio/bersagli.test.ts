@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest";
 import tabella from "./skin/tabella.css?raw";
 import sheets from "../../shells/scrittoio/sheets/sheets.css?raw";
-import frame from "./skin/frame.css?raw";
 import { chromeMeasure, COMPACTNESS_STEPS } from "./measures";
 
 /// Le dichiarazioni delle regole il cui selettore è esattamente `selector`.
@@ -71,12 +70,8 @@ describe("le tacche dei titoli a margine", () => {
   });
 });
 
-describe("la modalità nella banda di stato (UX-014)", () => {
-  it("il bottone è alto 26 px come `.modeb` del prototipo, mai più della banda", () => {
-    expect(declarations(frame, ".status-mode").height).toBe("min(26px, var(--status-h))");
-  });
-
-  it("a ogni passo dello spazio dell'interfaccia la banda, e con lei il bottone, è alta almeno 24 px", () => {
+describe("la banda di stato (UX-014)", () => {
+  it("a ogni passo dello spazio dell'interfaccia la banda, e con lei i suoi bottoni, è alta almeno 24 px", () => {
     for (let step = 0; step < COMPACTNESS_STEPS; step += 1) {
       expect(Math.min(26, chromeMeasure("status-h", step)!), `passo ${step}`).toBeGreaterThanOrEqual(24);
     }

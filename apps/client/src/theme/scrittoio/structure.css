@@ -1332,11 +1332,8 @@ body {
 }
 
 /* La modalità si sceglie dalla figura in alto a destra della testata
-   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti, e il
-   bottone tondo che li riassume (`.pane-mode-current`) si vede soltanto sul
-   telefono (`mobile.css`). */
-.pane-toolbar > .segmented,
-.pane > .pane-mode-current {
+   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti. */
+.pane-toolbar > .segmented {
   display: none;
 }
 

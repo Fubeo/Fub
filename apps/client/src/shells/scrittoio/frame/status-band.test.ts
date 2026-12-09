@@ -162,11 +162,10 @@ beforeEach(() => {
       <span id="status-index" hidden></span>
       <span id="status-saving" hidden></span>
       <div id="status-end">
-        <button type="button" id="status-mode" class="status-mode" aria-haspopup="menu" aria-expanded="false" hidden></button>
+        <button id="status-fit-width" hidden></button>
+        <button id="status-fit-page" hidden></button>
+        <button id="status-zoom" hidden></button>
       </div>
-      <button id="status-fit-width" hidden></button>
-      <button id="status-fit-page" hidden></button>
-      <button id="status-zoom" hidden></button>
     </footer>`;
   world.status = () => Promise.resolve({ indexing: "idle", watching: true } satisfies Status);
   world.settings = () => Promise.resolve([]);
@@ -206,7 +205,7 @@ describe("il vault", () => {
   it("senza un vault non dice niente", () => {
     state.vaultRoot = "";
     mountStatusBand(life);
-    for (const id of ["status-index", "status-saving", "status-mode"]) {
+    for (const id of ["status-index", "status-saving"]) {
       expect(el(id).hidden, id).toBe(true);
     }
     expect(world.statusAsked).toBe(0);
@@ -344,220 +343,6 @@ describe("il salvataggio", () => {
     expect(records.length).toBeGreaterThan(0);
     expect(el("status-saving").textContent).toBe("frame.status.saved");
     expect(el("status-saving").dataset.tone).toBe("ok");
-  });
-});
-
-describe("la modalità", () => {
-  it("si dice solo se la superficie ne ha più d'una", () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(3, "Lettura");
-    mountStatusBand(life);
-    expect(el("status-mode").textContent).toBe("Lettura");
-    world.pane = surface(1);
-    emit("layout");
-    expect(el("status-mode").hidden).toBe(true);
-  });
-
-  it("una linguetta che non è un documento non ha modalità", () => {
-    world.tab = { k: "view" };
-    world.pane = surface(3);
-    mountStatusBand(life);
-    expect(el("status-mode").hidden).toBe(true);
-  });
-
-  it("rilegge quando il controllore scrive la modalità sul riquadro", async () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(3, "Live");
-    mountStatusBand(life);
-    world.pane = surface(3, "Sorgente");
-    el("p1").dataset.mode = "source";
-    await settle();
-    expect(el("status-mode").textContent).toBe("Sorgente");
-  });
-
-  it("con due riquadri dice quella del riquadro a fuoco, e cambia quando il fuoco passa", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([
-      ["p1", surface(4, "Live")],
-      ["p2", surface(3, "Sorgente")],
-    ]);
-    mountStatusBand(life);
-    expect(el("status-mode").textContent).toBe("Live");
-    world.layout.focus = "p2";
-    emit("layout");
-    expect(el("status-mode").textContent).toBe("Sorgente");
-    world.layout.focus = "p1";
-    emit("layout");
-    expect(el("status-mode").textContent).toBe("Live");
-  });
-
-  it("una superficie con una modalità sola, come un'immagine, non la dice", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([
-      ["p1", surface(4, "Live")],
-      ["p2", surface(1, "Immagine")],
-    ]);
-    mountStatusBand(life);
-    expect(el("status-mode").hidden).toBe(false);
-    world.layout.focus = "p2";
-    emit("layout");
-    expect(el("status-mode").hidden).toBe(true);
-    expect(el("status-mode").textContent).toBe("");
-  });
-
-  it("è un bottone con la figura, il nome e la freccia della modalità del riquadro a fuoco (T3)", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([
-      ["p1", surface(4, "Live")],
-      ["p2", surface(3, "Sorgente")],
-    ]);
-    mountStatusBand(life);
-    const button = el("status-mode");
-    const figure = () => button.querySelector(":scope > svg")?.getAttribute("data-icon");
-    const name = () => button.querySelector(":scope > .status-mode-name")?.textContent;
-    expect(button.tagName).toBe("BUTTON");
-    expect(figure()).toBe("pen");
-    expect(name()).toBe("Live");
-    const arrow = button.querySelector<HTMLElement>(":scope > .status-mode-arrow")!;
-    expect(arrow.getAttribute("aria-hidden")).toBe("true");
-    expect(arrow.querySelector("svg")?.getAttribute("data-icon")).toBe("chevron-up");
-    expect(button.lastElementChild).toBe(arrow);
-    expect(button.getAttribute("aria-label")).toBe('document.toolbar.mode_current {"mode":"Live"}');
-    // Lo stesso giro senza cambiare modalità non riscrive la figura.
-    const svg = button.querySelector(":scope > svg");
-    emit("layout");
-    expect(button.querySelector(":scope > svg")).toBe(svg);
-    world.layout.focus = "p2";
-    emit("layout");
-    expect(figure()).toBe("code");
-    expect(name()).toBe("Sorgente");
-    expect(button.getAttribute("aria-label")).toBe('document.toolbar.mode_current {"mode":"Sorgente"}');
-  });
-
-  it("la figura che l'editor registra col motore arriva quando la superficie si fa sentire", async () => {
-    const { registerIcon } = await import("../../../ui/icons");
-    const listeners = new Set<() => void>();
-    const status = {
-      items: () => [],
-      subscribe: (listener: () => void) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    };
-    const active = { id: "page", contextMode: "live_preview", icon: "t3-figura-tarda", label: () => "Pagina" };
-    world.tab = { k: "doc" };
-    world.pane = { surface: { modes: [active, { id: "read", contextMode: "reading", label: () => "Lettura" }], status }, mode: active };
-    mountStatusBand(life);
-    const figure = () => el("status-mode").querySelector(":scope > svg")?.getAttribute("data-icon");
-    // Finché nessuno la disegna vale quella del ruolo.
-    expect(figure()).toBe("pen");
-    const release = registerIcon("t3-figura-tarda", ["M4 4h16"]);
-    try {
-      for (const listener of listeners) listener();
-      expect(figure()).toBe("t3-figura-tarda");
-    } finally {
-      release();
-    }
-  });
-
-  it("il clic apre il menu del riquadro a fuoco, e la voce cambia la modalità di quel riquadro", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([
-      ["p1", surface(4, "Live")],
-      ["p2", surface(3, "Sorgente")],
-    ]);
-    world.layout.focus = "p2";
-    mountStatusBand(life);
-    const button = el("status-mode");
-    button.click();
-    expect(world.menu?.anchor).toBe(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(world.menu!.items.map((item) => item.label)).toEqual(["Sorgente", "Altra 1", "Altra 2"]);
-    expect(world.menu!.items.filter((item) => item.checked).map((item) => item.label)).toEqual(["Sorgente"]);
-    // Il menu, chiudendosi, renderebbe il fuoco all'editor dell'altro riquadro:
-    // la voce sceglie lo stesso per il suo.
-    world.layout.focus = "p1";
-    world.menu!.items[1]!.run!();
-    expect(world.focused[world.focused.length - 1]).toBe("p2");
-    expect(world.layout.focus).toBe("p2");
-    expect(world.modesSet).toEqual(["m1"]);
-  });
-
-  it("↑ apre il menu, e alla chiusura il fuoco torna al bottone", () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(3, "Live");
-    mountStatusBand(life);
-    const button = el("status-mode") as HTMLButtonElement;
-    const other = document.createElement("button");
-    document.body.append(other);
-    other.focus();
-    button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    expect(world.menu).toBeNull();
-    button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
-    expect(world.menu?.anchor).toBe(button);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    // Esc o un clic fuori: il menu si chiude e il fuoco torna qui, anche se il
-    // clic non gliel'aveva dato.
-    world.menu!.onClose!();
-    world.menu = null;
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(button);
-  });
-
-  it("una superficie con una modalità sola non apre niente", () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(1, "Immagine");
-    mountStatusBand(life);
-    el("status-mode").click();
-    expect(world.menu).toBeNull();
-  });
-
-  it("il riquadro si chiude col menu aperto: il menu si chiude", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([
-      ["p1", surface(4, "Live")],
-      ["p2", surface(3, "Sorgente")],
-    ]);
-    world.layout.focus = "p2";
-    mountStatusBand(life);
-    el("status-mode").click();
-    expect(world.menu).not.toBeNull();
-    // Il fuoco che passa all'altro riquadro non chiude niente: il menu è del
-    // riquadro per cui si è aperto.
-    world.layout.focus = "p1";
-    emit("layout");
-    expect(world.menusClosed).toBe(0);
-    world.panes.delete("p2");
-    emit("layout");
-    expect(world.menusClosed).toBe(1);
-    expect(el("status-mode").getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("smontata col menu aperto lo chiude, e il bottone non apre più", () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(3, "Live");
-    mountStatusBand(life);
-    el("status-mode").click();
-    life.close();
-    expect(world.menusClosed).toBe(1);
-    el("status-mode").click();
-    expect(world.menu).toBeNull();
-  });
-
-  it("il fuoco su un riquadro vuoto non dice niente, e tornato sulla nota la ridice", () => {
-    world.tab = { k: "doc" };
-    world.panes = new Map([["p1", surface(4, "Live")], ["p2", { surface: null }]]);
-    mountStatusBand(life);
-    expect(el("status-mode").textContent).toBe("Live");
-    world.layout.focus = "p2";
-    world.tab = null;
-    emit("layout");
-    expect(el("status-mode").hidden).toBe(true);
-    world.layout.focus = "p1";
-    world.tab = { k: "doc" };
-    emit("layout");
-    expect(el("status-mode").hidden).toBe(false);
-    expect(el("status-mode").textContent).toBe("Live");
   });
 });
 
@@ -885,7 +670,7 @@ describe("le voci della superficie", () => {
   // superficie: ha la sua parte, più sotto.
   const items = () => [...document.querySelectorAll<HTMLElement>("[data-surface-item]:not(#status-standing)")];
 
-  it("stanno prima della modalità, un clic apre, e il conteggio dichiarato si fa da parte", async () => {
+  it("stanno prima di «Si scrive», un clic apre, e il conteggio dichiarato si fa da parte", async () => {
     const { pane, said, changed } = statusPane();
     const opened: string[] = [];
     said.items = [
@@ -900,9 +685,10 @@ describe("le voci della superficie", () => {
       ["SPAN", "Pagina 1 di 2"],
       ["BUTTON", "418 parole"],
     ]);
-    // Prima di «Si scrive», che sta subito prima della modalità.
+    // Prima di «Si scrive», che sta subito prima dei bottoni della carta: la
+    // modalità non sta nella banda, ma nella testata del foglio (prototipo).
     expect(items()[1]!.nextElementSibling).toBe(el("status-standing"));
-    expect(el("status-standing").nextElementSibling).toBe(el("status-mode"));
+    expect(el("status-standing").nextElementSibling).toBe(el("status-fit-width"));
     expect(world.tooltips.get(items()[1]!)).toBe("Apri il conteggio");
     expect(el("status-band").hasAttribute("data-surface-counts")).toBe(true);
     items()[1]!.click();
@@ -974,7 +760,7 @@ describe("«Si scrive»", () => {
   }
   const button = () => el("status-standing") as HTMLButtonElement;
 
-  it("nasce in JS prima della modalità, e si vede solo quando il documento si scrive tutto", () => {
+  it("nasce in JS prima dei bottoni della carta, e si vede solo quando il documento si scrive tutto", () => {
     const doc = standingPane("writes");
     world.tab = { k: "doc" };
     world.pane = doc.pane;
@@ -984,7 +770,7 @@ describe("«Si scrive»", () => {
     expect([...standing.classList]).toEqual(["status-item", "status-item--button", "status-standing"]);
     expect(standing.dataset.surfaceItem).toBe("standing");
     expect(standing.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(standing.nextElementSibling).toBe(el("status-mode"));
+    expect(standing.nextElementSibling).toBe(el("status-fit-width"));
     expect(standing.hidden).toBe(false);
     expect(standing.textContent).toBe("Si scrive");
     expect(standing.querySelector(".status-standing-mark")!.getAttribute("aria-hidden")).toBe("true");
@@ -1206,16 +992,6 @@ describe("il fuoco di chi scrive (IMP-6401)", () => {
     realClick(button("words"));
     expect(document.activeElement).toBe(button("words"));
     expect(done).toEqual(["zoom", "words"]);
-  });
-
-  it("la modalità apre un menu: il clic dà il fuoco al bottone, e il menu lo prende da lì", async () => {
-    world.tab = { k: "doc" };
-    world.pane = surface(2);
-    mountStatusBand(life);
-    await settle();
-    writer();
-    realClick(el("status-mode"));
-    expect(document.activeElement).toBe(el("status-mode"));
   });
 });
 

@@ -72,19 +72,14 @@ describe("i bottoni della banda di stato (UX-037)", () => {
   });
 });
 
-describe("il tondo della modalità al telefono (UX-209)", () => {
-  const block = media(scrittoioMobile, "(max-width: 599px), (max-height: 500px)");
-  const pane = ':root[data-client-shell="mobile"] .pane:has(> .pane-mode-current:not([hidden])) .pane-editor[data-markdown-mode]';
-
-  it("il tondo sta in basso a destra, alto un dito, a --space-6 dal bordo", () => {
-    const round = declarations(block, ':root[data-client-shell="mobile"] .pane > .pane-mode-current:not([hidden])', false);
-    expect(round).toMatchObject({ bottom: "var(--space-6)", height: "var(--touch)" });
+describe("la modalità al telefono (UX-209)", () => {
+  it("è la figura della testata del foglio, alta e larga un dito come nel prototipo", () => {
+    const button = declarations(scrittoioMobile, ':root[data-client-shell="mobile"] .pane-toolbar > .mode-btn', false);
+    expect(button).toMatchObject({ width: "38px", height: "38px" });
   });
 
-  it("la fine della nota gli lascia il posto: il tondo più la sua aria sopra e sotto", () => {
-    const room = "calc(var(--touch) + 2 * var(--space-6))";
-    expect(declarations(block, `${pane} .cm-content`, false)["padding-bottom"]).toBe(room);
-    expect(declarations(block, `${pane} > .pane-preview.markdown-preview`, false)["padding-bottom"]).toBe(room);
+  it("non c'è più il tondo in basso a destra sopra la nota", () => {
+    expect(scrittoioMobile).not.toContain("pane-mode-current");
   });
 });
 
