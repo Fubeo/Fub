@@ -2,7 +2,7 @@
 // altezza (`setH`, `boxResize` con `edgeDrag` e guide), riordino (`liftDrag`,
 // `stepBox`), spostamento fra schede (`moveBox`), menu azioni (`boxMenu`) e
 // menu «+» (`addMenu`).
-import { t } from "../../i18n/strings";
+import { t, type Key } from "../../i18n/strings";
 import type { Lifetime } from "../lifetime";
 import { edgeDrag, liftDrag, liftStep, type EdgeSnapCandidate } from "../lift";
 import { showContextMenu, type MenuItem } from "../menu";
@@ -36,6 +36,8 @@ export interface MarginBoxesOptions {
   readonly lifetime: Lifetime;
   readonly views: readonly MarginView[];
   readonly titleOf: (viewId: string) => string;
+  /// La figura del riquadro, per il menu «+»; senza, la voce resta senza figura.
+  readonly iconOf?: (viewId: string) => string | undefined;
   readonly getLayout: () => MarginLayout;
   readonly setLayout: (next: MarginLayout) => void;
   readonly getFileGroup: () => MarginGroup | null;
@@ -79,6 +81,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     lifetime,
     views,
     titleOf,
+    iconOf,
     getLayout,
     setLayout,
     getFileGroup,
@@ -258,29 +261,33 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     showContextMenu(anchor, items, { label: t("margine.azioni", { name: titleOf(viewId) }) });
   };
 
+  /// Il menu «+», come `addMenu` del simulatore (`margin.js` 245): in testa il
+  /// gruppo, poi i riquadri con figura e una riga che dice che cosa sono, sotto
+  /// le schede nuove. Il «+» dice se il menu è aperto.
   const openAddMenu = (anchor: HTMLElement, _keyboard: boolean): void => {
+    const show = (items: MenuItem[]): void => {
+      anchor.setAttribute("aria-expanded", "true");
+      showContextMenu(anchor, items, { label: t("margine.riquadri"), onClose: () => anchor.setAttribute("aria-expanded", "false") });
+    };
+    const vaultTab: MenuItem = { label: t("margine.nuovaVault"), icon: "plus", run: () => onNewTab("vault") };
     const tab = currentActiveTab();
     if (!tab) {
-      showContextMenu(
-        anchor,
-        [
-          { label: t("margine.nessunFile"), disabled: true, run: () => {} },
-          {
-            label: t("margine.tab.nuova"),
-            separator: true,
-            run: () => onNewTab("vault"),
-          },
-        ],
-        { label: t("margine.aggiungiRiquadro") },
-      );
+      show([{ label: t("margine.nessunFileMenu"), disabled: true, run: () => {} }, { ...vaultTab, separator: true }]);
       return;
     }
 
+    const group = tab.group === "vault" ? t("margine.riquadriDi.vault") : t("margine.riquadriPer", { kind: t(`margine.gruppo.${tab.group}` as Key) });
     const allowedViews = views.filter((v) => allowedIn(v, tab.group));
-    const items: MenuItem[] = allowedViews.map((v): MenuItem => {
+    const items: MenuItem[] = allowedViews.map((v, i): MenuItem => {
       const checked = tab.boxes.some((b) => b.view === v.id);
+      const icon = iconOf?.(v.id);
+      const descKey = `margine.desc.${v.id}`;
+      const description = t(descKey as Key);
       return {
         label: titleOf(v.id),
+        ...(i === 0 ? { group } : {}),
+        ...(icon ? { icon } : {}),
+        ...(description !== descKey ? { description } : {}),
         choice: "checkbox",
         checked,
         keep: true,
@@ -294,20 +301,11 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     });
 
     const fg = getFileGroup();
-    if (fg) {
-      items.push({
-        label: t("margine.tab.nuova"),
-        separator: true,
-        run: () => onNewTab(fg),
-      });
+    if (fg && fg !== "vault") {
+      items.push({ label: t("margine.nuovaPer", { kind: t(`margine.gruppo.${fg}` as Key) }), icon: "plus", separator: true, run: () => onNewTab(fg) });
     }
-    items.push({
-      label: `${t("margine.tab.nuova")} (Vault)`,
-      separator: !fg,
-      run: () => onNewTab("vault"),
-    });
-
-    showContextMenu(anchor, items, { label: t("margine.aggiungiRiquadro") });
+    items.push({ ...vaultTab, separator: !fg || fg === "vault" });
+    show(items);
   };
 
   const startBoxResize = (e: PointerEvent, el: HTMLElement): void => {

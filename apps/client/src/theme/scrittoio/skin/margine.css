@@ -104,15 +104,16 @@
   display: none;
 }
 
+/* Il passaggio cambia solo il colore, come nel simulatore (`margin.css` 25):
+   il fondo lo disegna la luce scorrevole `.thumb`, non la linguetta. */
 .mtabs .mtab:hover {
   color: var(--text);
+  background: none;
 }
 
 .mtabs .mtab[aria-selected="true"] {
   color: var(--text);
   padding: 0 9px 0 7px;
-  background: var(--sheet);
-  box-shadow: var(--shadow-1);
 }
 
 .mtabs .mtab[aria-selected="true"] > span {
@@ -244,6 +245,12 @@
   border-radius: 8px;
   cursor: grab;
   transition: background var(--duration-state) var(--ease);
+}
+
+/* Lo spazio tra il titolo e «…»: «…» sta sul bordo destro (simulatore,
+   `tokens.css` 142). */
+.box-h > .grow {
+  flex: 1;
 }
 
 .box-h:hover,

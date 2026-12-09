@@ -366,8 +366,11 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     btn.setAttribute("aria-selected", String(selected));
     btn.tabIndex = selected ? 0 : -1;
     const label = marginTabLabel(tab);
-    btn.setAttribute("aria-label", label);
-    setTooltip(btn, label);
+    // Nome e suggerimento come `margin.js` 307 del simulatore: una scheda del
+    // Vault lo dice, quella del file scelta invita al secondo clic.
+    const vault = tab.group === "vault";
+    btn.setAttribute("aria-label", vault ? t("margine.tab.ariaVault", { name: label }) : label);
+    setTooltip(btn, selected && !vault ? t("margine.tab.altroClic") : vault ? t("margine.tab.tipVault", { name: label }) : label);
     const svg = iconEl(marginIconName(tab.icon)) ?? iconEl("outline");
     if (svg) btn.append(svg);
     const span = document.createElement("span");
@@ -393,8 +396,6 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const more = document.createElement("button");
     more.type = "button";
     more.className = "mtab mmore";
-    more.setAttribute("role", "tab");
-    more.setAttribute("aria-selected", "false");
     more.dataset.more = gKey;
     more.tabIndex = -1;
     more.hidden = true;
@@ -519,6 +520,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     vaultGroup.className = "mgroup";
     vaultGroup.dataset.g = "vault";
     vaultGroup.setAttribute("role", "presentation");
+    vaultGroup.setAttribute("aria-label", t("margine.schedeVault"));
     for (const tab of layout.tabs.filter((tab) => tab.group === "vault")) {
       vaultGroup.append(makeTabButton(tab, activeTab?.id === tab.id, life));
     }

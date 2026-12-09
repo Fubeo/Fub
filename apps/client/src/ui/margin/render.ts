@@ -188,7 +188,24 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
       life.add(() => ro.disconnect());
     }
     boxEdges(panel);
+    if (viewId === "outline") countHeadings(panel, body, life);
   }
+}
+
+/// Il numero accanto a «Struttura» conta i titoli sotto la nota, come nel
+/// simulatore (`margin.js` 97): la vista dichiarata li annida sotto la radice.
+function countHeadings(panel: HTMLElement, body: HTMLElement, life: Lifetime): void {
+  const badge = panel.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
+  if (!badge) return;
+  const sync = (): void => {
+    const n = body.querySelectorAll(".ui-tree [role=treeitem] [role=treeitem]").length;
+    badge.textContent = n > 0 ? String(n) : "";
+  };
+  sync();
+  if (typeof MutationObserver === "undefined") return;
+  const mo = new MutationObserver(sync);
+  mo.observe(body, { childList: true, subtree: true });
+  life.add(() => mo.disconnect());
 }
 
 export function buildMargin(ctx: MarginContext): MarginHandle {
@@ -225,8 +242,11 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   addBtn.type = "button";
   addBtn.className = "titlebar-btn titlebar-btn--m";
   addBtn.dataset.act = "box-add";
-  addBtn.setAttribute("aria-label", t("margine.aggiungiRiquadro"));
-  setTooltip(addBtn, t("margine.aggiungiRiquadro"));
+  // Nome, suggerimento e menu come il «+» del simulatore (`shell.html` 191).
+  addBtn.setAttribute("aria-label", t("margine.riquadri"));
+  addBtn.setAttribute("aria-haspopup", "menu");
+  addBtn.setAttribute("aria-expanded", "false");
+  setTooltip(addBtn, t("margine.riquadriTip"));
   const addSvg = iconEl("box-add");
   if (addSvg) addBtn.append(addSvg);
   head.append(addBtn);
@@ -321,6 +341,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     titleOf: (viewId) =>
       panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.textContent?.trim() ||
       viewId,
+    iconOf: (viewId) => panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.dataset.icon,
     getLayout: () => layout,
     setLayout: (next) => {
       layout = next;
