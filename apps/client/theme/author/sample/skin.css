@@ -49237,7 +49237,6 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mtab-in {
-  field-sizing: content;
   min-width: 34px;
   max-width: 124px;
   height: 20px;
