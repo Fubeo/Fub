@@ -150,8 +150,11 @@ const CHROME: Readonly<Record<string, readonly string[]>> = {
   // Due frecce che girano fra i due quadrati di Riempimento e Contorno.
   "draw-swap": ["M7 4h7a3 3 0 0 1 3 3v7", "M14 11l3 3 3-3", "M17 20h-7a3 3 0 0 1-3-3v-7", "M10 13l-3-3-3 3"],
   "draw-none": ["M5 5h14v14H5z", "M5 19 19 5"],
-  "draw-snap": ["M7 4v7a5 5 0 0 0 10 0V4", "M7 8h3", "M14 8h3"],
-  "draw-navigator": ["M3 5h18v14H3z", "M12 10h6v6h-6z"],
+  // La banda in fondo al foglio: `magnet`, `thumbs` e `caret-down` di
+  // `icons.js` del simulatore, coi loro tracciati.
+  "draw-snap": ["M6.75 5.25v6.5a5.25 5.25 0 0 0 10.5 0v-6.5h-3.5v6.5a1.75 1.75 0 0 1-3.5 0v-6.5z", "M6.75 8.5h3.5M13.75 8.5h3.5"],
+  "draw-navigator": ["M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z", "M10 4.75v14.5", "M6.5 8.25h1.25M6.5 11.25h1.25M6.5 14.25h1.25"],
+  "draw-caret": ["M7.25 9.75L12 14.5l4.75-4.75"],
   "draw-hide-ui": ["M3 5h18v14H3z", "M7 9h0", "M4 4l16 16"],
   "draw-commands": ["M5 8l4 4-4 4", "M12 17h7"],
   "draw-keys": ["M3 6h18v12H3z", "M7 10h.01", "M11 10h.01", "M15 10h.01", "M8 14h8"],

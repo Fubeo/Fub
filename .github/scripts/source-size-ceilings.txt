@@ -39,7 +39,7 @@
 1856 apps/client/src/theme/scrittoio/skin/export.css
 1858 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
-1675 apps/client/src/ui/menu.ts
+1574 apps/client/src/ui/menu.ts
 1577 apps/client/src/ui/mermaid.ts
 2003 apps/client/src/ui/node.test.ts
 2166 apps/client/src/ui/node.ts

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../../../../ui/lifetime";
+import { closeContextMenu } from "../../../../../ui/menu";
 import type { EditorContext } from "../context";
 import { createDrawBanda } from "./banda";
 
@@ -31,6 +32,15 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
       ctx.outline = on;
     }),
     showNavigator: vi.fn(),
+    selection: [],
+    isolation: null,
+    currentTitle: () => "Pianta della sala",
+    outlineNow: () => {
+      const leaf = { key: "b", name: "Tetto", kind: "Rettangolo", item: { role: "shape" }, children: [] };
+      const layer = { key: "a", name: null, kind: null, item: { role: "layer" }, children: [leaf] };
+      return { nodes: [layer], byKey: new Map<string, unknown>([["a", layer], ["b", leaf]]) };
+    },
+    options: {},
     ...overrides,
   } as unknown as EditorContext;
   return ctx;
@@ -38,6 +48,7 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
 
 describe("banda in fondo alla tavola (Piano 8 T8)", () => {
   afterEach(() => {
+    closeContextMenu();
     document.body.innerHTML = "";
   });
 
@@ -88,6 +99,88 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     banda.sync();
     expect(banda.element.hidden).toBe(true);
 
+    life.close();
+  });
+
+  it("è una barra «Vista e agganci», l'angolo solo nel Completo anche se la vista è girata", () => {
+    const ctx = fakeCtx({ camera: { scale: 1, angle: 30, tx: 0, ty: 0 } } as Partial<EditorContext>);
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    expect(banda.element.getAttribute("role")).toBe("toolbar");
+    expect(banda.element.getAttribute("aria-label")).toBe("Vista e agganci");
+    expect(banda.element.querySelector<HTMLElement>('[data-banda="angle"]')!.hidden).toBe(true);
+    // Le frecce: un bottone solo nel giro del Tab.
+    expect([...banda.element.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.tabIndex === 0).length).toBe(1);
+    life.close();
+  });
+
+  it("il numero dello zoom segue la camera senza ridisegnare la banda", () => {
+    const ctx = fakeCtx();
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    const zoom = banda.element.querySelector<HTMLElement>('[data-banda="zoom"]')!;
+    expect(zoom.querySelector("b")!.textContent).toBe("100 %");
+    expect(zoom.querySelector("svg")).not.toBeNull();
+    ctx.camera = { ...ctx.camera, scale: 0.76, angle: 90 };
+    banda.syncZoom();
+    expect(zoom.querySelector("b")!.textContent).toBe("76 %");
+    expect(banda.element.querySelector('[data-banda="angle"]')!.textContent, "anche l'angolo segue la camera").toBe("90°");
+    life.close();
+  });
+
+  it("il nome della scelta: il titolo, la catena di un oggetto, quanti oggetti", () => {
+    const ctx = fakeCtx();
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    const what = banda.element.querySelector<HTMLElement>(".draw-banda-what")!;
+    expect(what.textContent).toBe("Pianta della sala");
+    ctx.selection = ["b"];
+    banda.sync();
+    expect(what.textContent).toBe("Livello › Tetto");
+    ctx.selection = ["a", "b"];
+    banda.sync();
+    expect(what.textContent).toBe("2 oggetti scelti");
+    life.close();
+  });
+
+  it("i menu: Spazio con la testata e lo spazio della superficie, Zoom con la riga prima di Adatta", () => {
+    const run = vi.fn();
+    const base = [
+      { id: "simple", name: "Semplice", description: "Pochi strumenti, caselle grandi", group: "base", enabled: true },
+      { id: "full", name: "Completo", description: "Gli strumenti e le lettere del Motore del disegno", group: "base", enabled: true },
+    ] as const;
+    const ctx = fakeCtx({
+      options: {
+        spaceMenu: {
+          current: () => base[0],
+          choices: () => base,
+          actions: () => [],
+          choose: run,
+          subscribe: () => () => {},
+        },
+      },
+    } as unknown as Partial<EditorContext>);
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    document.body.append(banda.element);
+    banda.sync();
+    const spazio = banda.element.querySelector<HTMLButtonElement>('[data-banda="space"]')!;
+    expect(spazio.querySelector("b")!.textContent, "il nome dello spazio della superficie").toBe("Semplice");
+    expect(spazio.getAttribute("aria-expanded")).toBe("false");
+    spazio.click();
+    expect(spazio.getAttribute("aria-expanded")).toBe("true");
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.getAttribute("aria-label")).toBe("Spazio di lavoro");
+    expect(menu.textContent).toContain("Pochi strumenti, caselle grandi");
+    closeContextMenu();
+    expect(spazio.getAttribute("aria-expanded")).toBe("false");
+    banda.element.querySelector<HTMLButtonElement>('[data-banda="zoom"]')!.click();
+    const zoomMenu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(zoomMenu.getAttribute("aria-label")).toBe("Zoom");
+    expect(zoomMenu.querySelector('[role="separator"]')).not.toBeNull();
     life.close();
   });
 });
