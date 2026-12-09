@@ -133,8 +133,10 @@ da tutte e tre le porte; i menu sono descritti in
 
 ## La riga dei suggerimenti
 
-Al centro della banda in basso, in grigio, ci sono i tasti utili per ciò che si
-sta facendo. Niente finestre che coprono il lavoro: la riga suggerisce e basta.
+Sotto il foglio, in grigio, ci sono i tasti utili per ciò che si sta facendo.
+Niente finestre che coprono il lavoro: la riga suggerisce e basta. Come nel
+simulatore è **spenta di serie**: si accende dal menu ⋯ della nota
+(«Riga dei suggerimenti») o nelle Preferenze (`editor.hints`).
 
 | Dove sta il cursore | Che cosa dice la riga |
 | --- | --- |
@@ -168,8 +170,8 @@ Le regole:
   niente da dire resta vuota al suo posto, e la banda non si sposta;
 - è `aria-hidden`: i gesti si annunciano da sé, la riga no;
 - non c'è al telefono né in una finestra più stretta di 620 px, e si spegne
-  nelle Preferenze con «Riga dei suggerimenti» (`editor.hints`, accesa di
-  serie).
+  nelle Preferenze con «Riga dei suggerimenti» (`editor.hints`, spenta di
+  serie come nel simulatore; si accende anche dal menu ⋯ della nota).
 
 La pubblica la nota in Scrittura, attraverso la porta degli editor
 (`openHintSource` in `editors/core/hints.ts`); un altro editor che vuole i suoi
