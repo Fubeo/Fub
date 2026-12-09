@@ -227,6 +227,10 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
 
     const said = whatText();
     if (what.textContent !== said) what.textContent = said;
+    // Quanti oggetti sono scelti, per chi legge la pagina (il banco): il testo
+    // cambia con la lingua e col nome, il numero no.
+    const chosen = String(ctx.selection.length);
+    if (what.dataset.chosen !== chosen) what.dataset.chosen = chosen;
 
     snapBtn.setAttribute("aria-pressed", String(ctx.grid.snap));
     snapBtn.classList.toggle("draw-banda-on", ctx.grid.snap);

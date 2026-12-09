@@ -99,7 +99,7 @@ async function scegliPrimoSubito(page) {
   await page.waitForTimeout(300);
   if (!(await page.$(".draw-banda:not([hidden]) .draw-banda-what"))) return;
   const scelta = () => page
-    .waitForFunction(() => /›|\bscelt|selected/.test(document.querySelector(".draw-banda .draw-banda-what")?.textContent ?? ""), null, { timeout: 1500 })
+    .waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 1500 })
     .then(() => true, () => false);
   if (await scelta()) return;
   const conStrumentiDelMotore = await page.evaluate(() => [...document.querySelectorAll(".draw-rail button")]
@@ -146,7 +146,7 @@ export async function sceltaDaiLivelli(page) {
   const cassettoChiuso = await page.evaluate(() => window.innerWidth < 960 && document.querySelector('#toggle-inspector[aria-pressed="true"]') === null);
   await schedaLivelli(page);
   await page.click(`.draw-objects-tree .draw-object[data-key="${id}"] .draw-object-label`);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("la riga dell'ellisse nei Livelli non la sceglie");
   });
   if (primaScheda !== null && primaScheda !== "draw.layers") await page.click(`.inspector-tab[data-view-id="${primaScheda}"]`);
@@ -537,10 +537,10 @@ export async function sceltaElaborazione(page, voce) {
       await p.mouse.click(x, y);
       if (maiusc) await p.keyboard.up("Shift");
       // Col motore la scelta torna dopo il gesto: il clic con Maiusc parte da quella del primo.
-      if (!maiusc) await p.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {});
+      if (!maiusc) await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {});
     }
     await mouseFuori(p);
-    await p.waitForFunction(() => /\b2 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+    await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "2", null, { timeout: 4000 }).catch(() => {
       throw new Error("il clic con Maiusc non sceglie le due forme");
     });
   };
@@ -741,7 +741,7 @@ export async function mouseFuori(page) {
   await page.waitForTimeout(150);
 }
 
-/// Il clic del mouse sull'ellisse la sceglie: la barra di stato dice «1 di 11 scelti». Se il clic non
+/// Il clic del mouse sull'ellisse la sceglie: la banda in fondo al foglio ne dice il nome. Se il clic non
 /// sceglie, la scena si ferma: così il banco prova che il clic funziona (K6 T15, giro 2).
 export async function clicSullEllisse(page) {
   await openDrawing(page);
@@ -749,7 +749,7 @@ export async function clicSullEllisse(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la barra dice «1 di 11
+/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la banda ne dice il nome
 /// scelti» come nel Completo (K6 T15, giro 2).
 export async function clicSullEllisseSemplice(page) {
   await openDrawing(page);
@@ -766,7 +766,7 @@ export async function clicSullEllisseSemplice(page) {
 export async function sceltaConIlClic(page) {
   await selezioneDelMotore(page);
   await sceltaEllisse(page);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("il clic sull'ellisse non la sceglie");
   });
 }
