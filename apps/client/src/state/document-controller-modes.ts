@@ -5,11 +5,12 @@ import {
   selectionSetOf,
   type SourceView,
   type SurfaceLocation,
+  type EditorSurface,
   type SurfaceMode,
   type SurfaceAnchor,
   type SurfaceReference,
 } from "../editors/core/registry";
-import { modeById, modeForContext, readingToggleTarget } from "../editors/core/surface-modes";
+import { modeById, modeForContext, modeToggleTarget, opensInReading } from "../editors/core/surface-modes";
 import { pageName } from "../rules/organizer";
 import { declaredFences } from "../rules/syntax";
 import { lazyPart } from "../ui/lazy-part";
@@ -205,11 +206,14 @@ export async function noteReference(from: string, doc: string, preference: LinkP
 /// superficie, quando la superficie lo dichiara (anche come id di prima: un
 /// riquadro salvato nei Blocchi si apre in Scrittura); altrimenti la sua
 /// predefinita, o la prima che supporta. Il fallback non riscrive il layout:
-/// tornando a quella famiglia, il riquadro ritrova la sua modalità.
+/// tornando a quella famiglia, il riquadro ritrova la sua modalità. Una
+/// superficie che si apre in lettura ricorda invece la modalità per documento
+/// (`documentModes`).
 export function selectedMode(r: Pane | undefined): SurfaceMode | undefined {
   if (!r?.surface) return undefined;
   const { family, modes, defaultMode } = r.surface;
-  const requested = paneState(r.id)?.modes[family];
+  const doc = documentModeKey(r);
+  const requested = doc === null ? paneState(r.id)?.modes[family] : documentModes.get(r.id)?.get(doc);
   return modeById(modes, requested)
     ?? modes.find((mode) => mode.id === defaultMode)
     ?? modes[0];
@@ -257,6 +261,12 @@ export function focusedContextMode(): PaneMode | undefined {
   const r = panes.get(layout.focus);
   if ((r?.surface?.modes.length ?? 0) < 2) return undefined;
   return selectedMode(r)?.contextMode;
+}
+
+/// La superficie del riquadro col fuoco, per chi deve sapere anche la
+/// predefinita.
+export function focusedSurface(): EditorSurface | undefined {
+  return panes.get(layout.focus)?.surface ?? undefined;
 }
 
 /// Le modalità della superficie del riquadro col fuoco; nessuna senza superficie.
@@ -388,6 +398,7 @@ export function hasUnknownPersistedMode(paneId: string): boolean {
   const r = panes.get(paneId);
   const modes = r?.surface?.modes ?? [];
   if (!r?.surface || modes.length === 0) return false;
+  if (documentModeKey(r) !== null) return false;
   const requested = paneState(paneId)?.modes[r.surface.family];
   return requested !== undefined && !modes.some((mode) => mode.id === requested);
 }
@@ -487,13 +498,52 @@ export function scheduleContext(): void {
 /// riquadro (`buildStructure` la toglie con lui).
 export const writingModes = new Map<string, Map<string, string>>();
 
-/// `Mod-e`: dalla scrittura alla prima lettura che la superficie dichiara,
-/// dalla lettura alla scrittura di prima (`readingToggleTarget`).
+/// La modalità scelta per un documento che si apre in lettura (`opensInReading`),
+/// per riquadro: `riquadro -> documento -> id`. Non si salva: riaperta l'app,
+/// il disegno torna in Visualizzazione, come nel simulatore (`MODE` di
+/// `sheet.js` 46). Per riquadro e non per documento solo: `render` rimarca
+/// `data-mode` di ogni riquadro con `selectedMode`, e la scelta di un altro
+/// riquadro non è la sua superficie. Vive quanto il riquadro (`buildStructure`
+/// la toglie con lui).
+export const documentModes = new Map<string, Map<string, string>>();
+
+/// Il documento per cui il riquadro ricorda la modalità, se la sua superficie
+/// la ricorda per documento; altrimenti `null` (vale `PaneState.modes`).
+function documentModeKey(r: Pane): string | null {
+  if (!r.surface || r.shown?.k !== "doc") return null;
+  return opensInReading(r.surface.modes, r.surface.defaultMode) ? r.shown.doc : null;
+}
+
+/// Ricorda la modalità scelta nel riquadro: per documento o per famiglia.
+function rememberMode(r: Pane, family: string, mode: string): void {
+  const doc = documentModeKey(r);
+  if (doc === null) {
+    setPaneMode(r.id, family, mode);
+    return;
+  }
+  const chosen = documentModes.get(r.id) ?? new Map<string, string>();
+  chosen.set(doc, mode);
+  documentModes.set(r.id, chosen);
+}
+
+/// Il documento è stato rinominato: la sua modalità lo segue in ogni riquadro.
+export function followRenameInModes(from: string, to: string): void {
+  for (const chosen of documentModes.values()) {
+    const mode = chosen.get(from);
+    if (mode === undefined) continue;
+    chosen.delete(from);
+    chosen.set(to, mode);
+  }
+}
+
+/// `Mod-e`: alla modalità compagna di quella d'apertura (la Lettura della
+/// nota, la Modifica di un disegno o di un PDF, il Sorgente della lavagna) e
+/// da lì indietro, come nel simulatore (`modeToggleTarget`).
 export async function toggleReading(): Promise<void> {
   const r = panes.get(layout.focus);
   if (!r?.surface) return;
   const { family, modes, defaultMode } = r.surface;
-  const target = readingToggleTarget(modes, selectedMode(r)?.id, writingModes.get(r.id)?.get(family), defaultMode);
+  const target = modeToggleTarget(modes, selectedMode(r)?.id, writingModes.get(r.id)?.get(family), defaultMode);
   if (target) await setMode(target.id);
 }
 
@@ -578,7 +628,7 @@ export async function setMode(next: string): Promise<void> {
     remembered.set(r.surface.family, previous.id);
     writingModes.set(layout.focus, remembered);
   }
-  setPaneMode(layout.focus, r.surface.family, mode.id);
+  rememberMode(r, r.surface.family, mode.id);
   markMode(r, mode.id);
   r.surface.setMode(mode.id);
   if (mode.presentation !== "rendered") r.surface.focus?.();
@@ -595,11 +645,25 @@ export async function setMode(next: string): Promise<void> {
 /// come dopo ogni cambio; non tocca niente se il riquadro col fuoco non mostra
 /// `doc`.
 export async function showNewNoteMode(doc: string, preferred: string | undefined): Promise<void> {
+  await showWritingMode(doc, preferred);
+}
+
+/// Un documento appena creato si mostra per scriverci, come `svgNew` del
+/// simulatore (`svg-doc.js` 79) e `exNewInNote` (`obs-exv-side.js` 315): la
+/// scelta `preferred` se è una scrittura, poi la predefinita della superficie
+/// se lo è, poi la prima scrittura. Così un disegno nuovo si apre in Modifica
+/// anche se i disegni si aprono in Visualizzazione. Il riquadro la ricorda per
+/// quel documento, come dopo ogni cambio: gli altri disegni si aprono ancora in
+/// Visualizzazione. Non tocca niente se il riquadro col fuoco non mostra
+/// `doc`.
+export async function showWritingMode(doc: string, preferred?: string): Promise<void> {
   const r = panes.get(layout.focus);
   if (!r?.surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
   const { modes, defaultMode } = r.surface;
-  const chosen = modeById(modes, preferred);
-  const target = chosen && chosen.contextMode !== "reading" ? chosen : modeById(modes, defaultMode);
+  const writing = (mode: SurfaceMode | undefined) => (mode && mode.contextMode !== "reading" ? mode : undefined);
+  const target = writing(modeById(modes, preferred))
+    ?? writing(modeById(modes, defaultMode))
+    ?? modes.find((mode) => mode.contextMode !== "reading");
   if (!target || selectedMode(r)?.id === target.id) return;
   await setMode(target.id);
 }

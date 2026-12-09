@@ -39,13 +39,13 @@ export const RICH_PAGE_MODE = "document";
 export const RICH_WRITING_MODE = "writing";
 export const RICH_READING_MODE = "reading";
 /// Pagina e Lettura mostrano il file sulla sua carta, o adattato a quella del
-/// tema; Scrittura è del tema, e del file tiene struttura ed enfasi. Le
-/// figure le registra la barra del documento (`useRichIcons`); dove non ci
-/// sono, il menu delle modalità usa quelle del ruolo.
+/// tema; Scrittura è del tema, e del file tiene struttura ed enfasi. Figure
+/// e frasi sono quelle del simulatore (`sheet.js` 199); la barra del
+/// documento tiene le sue (`rc-mode-*`).
 export const RICH_MODES: readonly SurfaceMode[] = [
-  { id: "document", label: () => t("mode.page"), presentation: "surface", contextMode: "live_preview", looks: ["file", "adattato"], icon: "rc-mode-page" },
-  { id: "writing", label: () => t("mode.writing"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "rc-mode-writing" },
-  { id: "reading", label: () => t("mode.reading"), presentation: "surface", contextMode: "reading", looks: ["file", "adattato"], icon: "rc-mode-reading" },
+  { id: "document", label: () => t("mode.page"), description: () => t("rich.mode.page.desc"), presentation: "surface", contextMode: "live_preview", looks: ["file", "adattato"], icon: "page" },
+  { id: "writing", label: () => t("mode.writing"), description: () => t("rich.mode.writing.desc"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "pencil" },
+  { id: "reading", label: () => t("mode.reading"), description: () => t("rich.mode.reading.desc"), presentation: "surface", contextMode: "reading", looks: ["file", "adattato"], icon: "owl" },
 ];
 /// Sotto questa larghezza (px) la vista è stretta: la carta le sta dentro, e
 /// il pannello del documento è un foglio che sale dal basso.

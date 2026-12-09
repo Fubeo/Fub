@@ -184,6 +184,7 @@ import {
   publishContext,
   scheduleContext,
   setMode,
+  showWritingMode,
   reveal,
 } from "./document-controller-modes";
 import {
@@ -287,6 +288,7 @@ export {
   openSourceViewBeside,
   setMode,
   showNewNoteMode,
+  showWritingMode,
   reveal,
   focusEditor,
   setEditorTheme,
@@ -672,6 +674,11 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
             const outcome = await api.invokeCommand("pdf.annotate", { pdf }, "apply");
             if (outcome.notify) notify(outcome.notify, outcome.partial ? "guasto" : "info");
             await applyIntent(outcome.effect);
+            // Annotazioni appena nate si aprono per annotare, in Modifica; quelle
+            // che c'erano già si aprono e basta, in Visualizzazione. Il kernel
+            // dice quale dei due con l'«Annulla» (`annotate.rs`: solo la
+            // creazione si disfa).
+            if (outcome.effect.kind === "navigate" && outcome.undo) await showWritingMode(outcome.effect.doc);
           } catch (error) {
             notify(errorText(error), "guasto");
           }

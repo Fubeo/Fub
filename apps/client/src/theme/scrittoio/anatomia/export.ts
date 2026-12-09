@@ -5,7 +5,7 @@ export const EXPORT: PartAnatomy = {
   part: "export",
   layer: "cornice",
   components: [
-    { name: "export-surface", states: [S("rest"), S("focused")], hooks: ["export-space", "export-main", "export-icon", "export-icon-small", "export-spacer"] },
+    { name: "export-surface", states: [S("rest"), S("focused")], hooks: ["export-space", "export-main", "export-icon", "export-icon-small", "export-spacer", "brand-mark", "rail"] },
     { name: "export-toolbar", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["export-top", "export-back", "export-back-label", "export-title", "export-title-name", "export-title-note", "export-zoom", "export-zoom-button", "export-zoom-value", "export-segments", "export-views", "export-segment", "export-profile", "export-profile-name", "export-print", "export-print-label", "export-go"] },
     // Le pagine: il palco, i fogli scalati allo zoom, le fasce coi blocchi
     // copiati dalla resa per la stampa, che restano contenuto.

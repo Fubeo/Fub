@@ -142,11 +142,13 @@ i [Disegni](drawing.md). Il formato del file è nel
 
 ## Modalità
 
-- **Annota**, la predefinita: la barra degli strumenti, la pagina e la barra
-  delle pagine. Proietta sul ruolo `live_preview`.
-- **Lettura**: la stessa pagina senza strumenti, con la barra delle pagine e
-  accanto l'elenco delle annotazioni. Proietta su `reading`, e `Mod-E` passa
-  dall'una all'altra.
+- **Visualizzazione** (la civetta), quella in cui si aprono: la pagina senza
+  strumenti, con la barra delle pagine e accanto l'elenco delle annotazioni.
+  Proietta su `reading`.
+- **Modifica** (la matita): la barra degli strumenti, la pagina e la barra
+  delle pagine. Proietta sul ruolo `live_preview`, e `Mod-E` passa dall'una
+  all'altra. Le annotazioni appena create con «Annota» si aprono qui; la scelta
+  vale per quel documento in quel riquadro, finché l'app resta aperta.
 
 Le due modalità hanno gli id di quelle del disegno, così il riquadro le
 ricorda allo stesso modo.
@@ -206,7 +208,7 @@ spostano. Evidenziatore e copertura ricordano ciascuno il proprio colore,
 separato da quello di penna, note e forme; nota e copertura non hanno
 spessore.
 
-## La Lettura
+## La Visualizzazione
 
 L'elenco accanto alla pagina ha un titolo per ogni pagina annotata, in ordine
 di numero: il titolo porta a quella pagina. Sotto ci sono le note, con

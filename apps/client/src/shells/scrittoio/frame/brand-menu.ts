@@ -192,9 +192,13 @@ export function mountBrandMenu(lifetime: Lifetime): void {
   };
   /// Apre la striscia subito dopo il marchio. Dove finisce il marchio lo sa il
   /// layout, non un numero scritto qui: la striscia comincia subito dopo, a
-  /// ogni passo dello spazio dell'interfaccia.
+  /// ogni passo dello spazio dell'interfaccia. Il marchio sta nel binario,
+  /// a sinistra della barra (`structure/window.css`): la misura parte dal
+  /// bordo della barra e non scende sotto lo spazio di una voce.
   const open = (): void => {
-    topbar?.style.setProperty("--brand-end", `${brand.offsetLeft + brand.offsetWidth + BRAND_GAP}px`);
+    const from = topbar?.getBoundingClientRect().left ?? 0;
+    const end = Math.max(BRAND_GAP, Math.round(brand.getBoundingClientRect().right - from) + BRAND_GAP);
+    topbar?.style.setProperty("--brand-end", `${end}px`);
     menu.classList.add("open");
     coverPill();
     enterSurface(menu);

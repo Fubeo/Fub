@@ -32,7 +32,7 @@ scena, risorse](../reference/scene-format-resources.md).
 Sul foglio le risorse sono vive: un oggetto con una sfumatura la mostra
 mentre lo si sposta o lo si ridimensiona, e due disegni aperti insieme non si
 scambiano le risorse, anche se hanno gli stessi nomi. Gli oggetti estranei
-portano nella loro immagine le risorse che usano. In Lettura e
+portano nella loro immagine le risorse che usano. In Visualizzazione e
 nell'esportazione il file è quello che è.
 
 ## Il pannello delle proprietà

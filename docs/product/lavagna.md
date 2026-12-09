@@ -10,7 +10,7 @@
 > prove; i dettagli stanno nei riferimenti `canvas-*` linkati in ogni sezione.
 
 Una lavagna è un file `.canvas` del vault, nel formato JSON Canvas: lo stesso
-file che apre Obsidian. Si apre nella modalità **Lavagna**, la tela con le
+file che apre Obsidian. Si apre nella modalità **Modifica**, la tela con le
 schede; la modalità **Sorgente** mostra il JSON. «Nuova lavagna»
 (`canvas.create`) fa nascere una lavagna vuota, «Lavagna» o il primo nome
 libero, e la apre; anche una nota creata col nome `Idee.canvas` è una

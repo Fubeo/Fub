@@ -88,5 +88,15 @@
     ],
     "motivo": "Durata (140 ms), curva, discesa di 4 px, scala 0,98 e opacità sono quelle del prototipo (quei canali sono verdi). Cambia l'origine orizzontale: il prototipo fa crescere ogni pannello dal suo angolo in alto a sinistra (`.pop`, `transform-origin: top left`); il pannello dell'icona usa il popover del kit, che cresce dal centro del bordo attaccato all'icona, così sembra uscire dall'icona. La scala .98 lo fa partire 0,7 px più in là: il punto di partenza è un altro, il moto no.",
     "riferimento": "brief giro 4, sezione N; docs/misure/gesti-editor/testata-commenti-ispettore.md, riga 6; stessa scelta di anteprima.entrata e menu.tendina"
+  },
+  {
+    "pezzo": "menu.tendina.menu",
+    "proprieta": "da.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Il menu della pagina si apre allineato a destra del suo pulsante, perché il pulsante sta nella metà destra della finestra, come fa `openMenu` del simulatore (core.js, riga 189); il prototipo dell'editor lo allineava a sinistra. Cresce dal lato del pulsante, quindi dall'angolo in alto a destra: alla scala 0,98 di partenza il bordo sinistro sta 0,02 × la larghezza (≈ 5,5 px) più a destra. Tempi, curva, scala e opacità restano quelli del prototipo: cambia solo l'angolo da cui cresce.",
+    "riferimento": "simulatore core.js righe 186-191; app src/ui/menu.ts, placeBeside"
   }
 ]

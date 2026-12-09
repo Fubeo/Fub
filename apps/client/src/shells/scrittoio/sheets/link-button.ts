@@ -41,7 +41,8 @@ export function mountLinkButton(lifetime: Lifetime): void {
       entry.btn.hidden = true;
       return;
     }
-    const visible = paneCanShowLinkButton(paneId);
+    // Su una versione di prima la catena non serve (prototipo, `sheet.js` 216–218).
+    const visible = paneCanShowLinkButton(paneId) && !paneEl.classList.contains("is-version-preview");
     entry.btn.hidden = !visible;
     if (!visible) return;
 
@@ -88,7 +89,11 @@ export function mountLinkButton(lifetime: Lifetime): void {
     });
     life.add(() => btn.remove());
 
-    host.append(btn);
+    // La catena sta prima della figura della modalità, che chiude la testata
+    // come nel prototipo (`sheet.js`, `.ph-r`).
+    const mode = host.querySelector<HTMLElement>(":scope > .mode-btn");
+    if (mode) mode.before(btn);
+    else host.append(btn);
     mounted.set(paneEl, { btn, life });
     updateOne(paneEl);
   };
@@ -97,6 +102,7 @@ export function mountLinkButton(lifetime: Lifetime): void {
 
   lifetime.add(on("scroll-links", updateAll));
   lifetime.add(on("layout", updateAll));
+  lifetime.add(on("version-preview", updateAll));
   lifetime.add(onLanguage(updateAll));
   lifetime.add(() => {
     for (const entry of mounted.values()) entry.life.close();

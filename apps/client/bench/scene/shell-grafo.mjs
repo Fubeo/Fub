@@ -61,7 +61,7 @@ export const S_GRAFO = [
     query: "grafo=cornice",
     prepare: async (page) => {
       await openGraph(page);
-      await page.click("footer.pane-status .status-mode");
+      await page.click(".pane.focus .mode-btn");
       await page.waitForSelector('#context-menu [role="menuitemradio"]');
       await page.locator('#context-menu [role="menuitemradio"]').nth(1).click();
       await page.waitForSelector(".gbench");

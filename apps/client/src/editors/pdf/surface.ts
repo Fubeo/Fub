@@ -34,7 +34,7 @@ export const PDF_MODES: readonly SurfaceMode[] = [
     presentation: "surface",
     contextMode: "reading",
     looks: ["file"],
-    icon: "pdf-owl",
+    icon: "owl",
     description: () => t("pdf.mode.view.desc"),
   },
   {
@@ -43,7 +43,7 @@ export const PDF_MODES: readonly SurfaceMode[] = [
     presentation: "surface",
     contextMode: "live_preview",
     looks: ["file"],
-    icon: "pdf-pencil",
+    icon: "pencil",
     description: () => t("pdf.mode.edit.desc"),
   },
 ];

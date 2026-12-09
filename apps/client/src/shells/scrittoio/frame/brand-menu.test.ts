@@ -22,16 +22,21 @@ function markup(): void {
   place(8, 30);
 }
 
+/// Dove il layout mette il marchio e la barra: happy-dom non impagina.
+function box(target: HTMLElement, left: number, width: number): void {
+  target.getBoundingClientRect = () => DOMRect.fromRect({ x: left, y: 0, width, height: 24 });
+}
+
 const el = (id: string): HTMLElement => document.getElementById(id)!;
 const brand = (): HTMLElement => el("brand-menu");
 const menu = (): HTMLElement => el("app-menu");
 const isOpen = (): boolean => menu().classList.contains("open");
 const expanded = (): string | null => brand().getAttribute("aria-expanded");
 
-/// Dove il layout mette il marchio: happy-dom non impagina.
+/// Il marchio dentro la barra, che comincia dal bordo.
 function place(left: number, width: number): void {
-  Object.defineProperty(brand(), "offsetLeft", { get: () => left, configurable: true });
-  Object.defineProperty(brand(), "offsetWidth", { get: () => width, configurable: true });
+  box(el("topbar"), 0, 1000);
+  box(brand(), left, width);
 }
 
 function press(target: HTMLElement, key: string): KeyboardEvent {
@@ -100,6 +105,15 @@ describe("il marchio premuto", () => {
     place(12, 44);
     brand().click();
     expect(el("topbar").style.getPropertyValue("--brand-end")).toBe("60px");
+  });
+
+  it("col marchio nel binario la striscia parte dal bordo della barra", () => {
+    // Il binario largo 40, il marchio a 8 largo 24, la barra da 40 in poi.
+    box(el("topbar"), 40, 960);
+    box(brand(), 8, 24);
+    mountBrandMenu(lifetime);
+    brand().click();
+    expect(el("topbar").style.getPropertyValue("--brand-end")).toBe("4px");
   });
 
   it("un clic su ciò che contiene vale come un clic sul marchio", () => {

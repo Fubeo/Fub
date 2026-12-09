@@ -69,12 +69,12 @@ senza modifiche resta uguale byte per byte.
 
 - **La tela.** Con le tavole il foglio mostra le loro carte, ognuna col suo
   nome sopra l'angolo in alto a sinistra, e non più la carta della pagina. La
-  pagina resta il riquadro del disegno intero, quello che mostra la Lettura:
+  pagina resta il riquadro del disegno intero, quello che mostra la Visualizzazione:
   copre le tavole, e si allarga da sola quando ciò che porta una tavola ne
   esce. Il nome gira col foglio; una tavola troppo stretta sullo schermo non
   lo mostra. È un'etichetta del foglio: nell'immagine del disegno non c'è.
 - **Fuori dalle tavole** si disegna come sempre. Ciò che non sta su nessuna
-  tavola resta nel disegno, nel file e nella Lettura, ma non nell'immagine di
+  tavola resta nel disegno, nel file e nella Visualizzazione, ma non nell'immagine di
   una tavola.
 - **Una tavola non è un oggetto.** La Selezione non la prende, l'albero degli
   oggetti non la elenca, e non si blocca né si nasconde. Spostare gli oggetti
@@ -107,7 +107,7 @@ Ogni tavola è una sezione del disegno, come un titolo in una nota:
   delle tavole, e la diagnostica lo segnala (S016).
 
 Il banco di fedeltà (`apps/client/bench/fidelity.mjs`) confronta il foglio,
-la Lettura e il PNG anche su tre tavole, con la carta bianca, colorata e
+la Visualizzazione e il PNG anche su tre tavole, con la carta bianca, colorata e
 senza, e guarda una tavola sola come il suo embed, ritagliata sulla tavola.
 
 ## Il file

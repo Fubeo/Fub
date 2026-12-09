@@ -206,6 +206,23 @@ describe("il suggerimento della shell", () => {
     dispose();
   });
 
+  it("mette i tasti in piccolo dopo il nome, come il prototipo, e li toglie senza", () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    const dispose = attachTooltip(button, "Modalità: Scrittura", { tasti: "Ctrl E" });
+
+    button.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.querySelector(".shell-tooltip-tasti")?.textContent).toBe("Ctrl E");
+    expect(tip.classList.contains("shell-tooltip--lungo")).toBe(false);
+
+    setTooltip(button, "Modalità: Lettura");
+    expect(tip.querySelector(".shell-tooltip-tasti")).toBeNull();
+    expect(tip.textContent).toBe("Modalità: Lettura");
+    dispose();
+  });
+
   it("mostra la riga lunga quando richiesta e torna uguale a prima senza (Piano 8 T14)", () => {
     const button = document.createElement("button");
     document.body.append(button);

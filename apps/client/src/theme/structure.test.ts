@@ -60,7 +60,7 @@ const STRUCTURE_TOKEN = [
   "sidebar-w", "sidebar-min", "inspector-w", "inspector-min", "status-h",
   "mobile-top-ref", "mobile-rail-ref",
   // I fogli e le loro linguette.
-  "sheet-gap", "focus-sheet-width", "tab-h", "tab-min", "tab-max",
+  "sheet-gap", "tab-h", "tab-min", "tab-max",
   "sheet-head-h", "format-bar-h", "tab-fillet", "tab-air", "tab-lap",
 ] as const;
 

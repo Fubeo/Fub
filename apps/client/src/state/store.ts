@@ -51,6 +51,10 @@ export interface Signals {
   layout: [];
   /// I gruppi di scorrimento legato fra riquadri sono cambiati (`panes.link` o catena).
   "scroll-links": [];
+  /// Un riquadro ha cominciato o smesso di mostrare una versione di prima
+  /// (`state/version-preview.ts`): la figura della modalità e la catena
+  /// dello scorrimento legato si spengono finché la versione resta aperta.
+  "version-preview": [];
   /// Il kernel ha detto **quali** view sono invecchiate dopo la pubblicazione
   /// del contesto (`ViewSpec.follows`). Il verso è questo, e non una chiamata
   /// diretta, perché chi pubblica il contesto è il pannello del documento e

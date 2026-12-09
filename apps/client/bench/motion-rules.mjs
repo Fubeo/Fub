@@ -171,6 +171,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il marchio che apre il menu di Fub prende il fondo in un passo di stato, come `.brand-mark` del simulatore (fub-simulatore.html, riga 203)",
   }),
   Object.freeze({
+    target: /(?:^#vault-chip|span\.pill-title(?::nth-child\(\d+\))?|button\.pill(?:\.[\w-]+)?(?::nth-child\(\d+\))?|button\.rail-btn(?:\.[\w-]+)?(?::nth-child\(\d+\))?)$/,
+    properties: Object.freeze(["color", "background-color"]),
+    motivo:
+      "in concentrazione la barra del titolo e il binario si attenuano in 360 ms e tornano pieni al passaggio, come `.app[data-focus-mode] #topbar` e `.rail` del simulatore (fub-simulatore.html, righe 372-373); l'app li attenua nei colori invece che col velo a .35, che porterebbe il nome del vault sotto 3:1 (`skin/frame.css`)",
+  }),
+  Object.freeze({
     target: /label\.[\w.-]*switch[\w.-]*(?::nth-child\(\d+\))? > input(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color"]),
     motivo:

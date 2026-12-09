@@ -82,6 +82,55 @@ export function readingToggleTarget(
     ?? modes.find((mode) => mode.contextMode !== "reading");
 }
 
+/// La superficie si apre in una lettura che dichiara (un disegno, le
+/// annotazioni di un PDF, Excalidraw): ricorda la modalità per documento, come
+/// `MODE[id]` del simulatore (`svg-view.js` 530), e non per famiglia nel
+/// riquadro. Una superficie che si apre in lettura ma vuole la memoria per
+/// famiglia non dichiara la predefinita.
+export function opensInReading(modes: readonly SurfaceMode[], defaultMode: string | undefined): boolean {
+  return modeById(modes, defaultMode)?.contextMode === "reading";
+}
+
+/// La modalità in cui la superficie si apre: la predefinita, o la prima.
+export function openingMode(modes: readonly SurfaceMode[], defaultMode: string | undefined): SurfaceMode | undefined {
+  return modeById(modes, defaultMode) ?? modes[0];
+}
+
+/// La «compagna» di quella d'apertura, dove porta `Mod-e`, come nel
+/// simulatore (`sheet.js` 195-206, `menus.js` 183-186): da una lettura alla
+/// prima scrittura (la Modifica di un disegno o di un PDF); da una scrittura
+/// alla prima lettura (la Lettura della nota), o in mancanza alla prima
+/// sorgente (il Sorgente della lavagna).
+export function toggleCounterpart(modes: readonly SurfaceMode[], defaultMode: string | undefined): SurfaceMode | undefined {
+  if (modes.length < 2) return undefined;
+  const opening = openingMode(modes, defaultMode);
+  if (!opening) return undefined;
+  if (opening.contextMode === "reading") return modes.find((mode) => mode.contextMode !== "reading");
+  return modes.find((mode) => mode.contextMode === "reading")
+    ?? modes.find((mode) => mode.contextMode === "source" && mode.id !== opening.id);
+}
+
+/// `Mod-e` ha fra cosa alternare.
+export function offersModeToggle(modes: readonly SurfaceMode[], defaultMode: string | undefined): boolean {
+  return toggleCounterpart(modes, defaultMode) !== undefined;
+}
+
+/// Dove porta `Mod-e` da `current`: alla compagna se non ci si è; dalla
+/// compagna, se è una lettura, alla scrittura di prima
+/// (`readingToggleTarget`), altrimenti a quella d'apertura.
+export function modeToggleTarget(
+  modes: readonly SurfaceMode[],
+  current: string | undefined,
+  remembered: string | undefined,
+  defaultMode: string | undefined,
+): SurfaceMode | undefined {
+  const counterpart = toggleCounterpart(modes, defaultMode);
+  if (!counterpart) return undefined;
+  if (current !== counterpart.id) return counterpart;
+  if (counterpart.contextMode === "reading") return readingToggleTarget(modes, current, remembered, defaultMode);
+  return openingMode(modes, defaultMode);
+}
+
 /// Controlla che una modalità chiesta a una superficie sia fra quelle
 /// dichiarate dalla superficie stessa.
 export function requireMode(modes: readonly SurfaceMode[], mode: string): void {

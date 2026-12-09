@@ -21,6 +21,8 @@ export interface VersionPreviewDeps {
   readonly renderStaticHtml?: (container: HTMLElement, doc: string, text: string) => void;
   readonly renderHeader?: (doc: string, text: string, life: Lifetime) => HTMLElement | null;
   readonly now?: () => number;
+  /// Il riquadro `host` ha appena preso o lasciato `.is-version-preview`.
+  readonly onHostChange?: (host: HTMLElement) => void;
 }
 
 export interface VersionPreviewHandle {
@@ -263,6 +265,7 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
     }
     if (hostEl) {
       hostEl.classList.remove("is-version-preview");
+      deps.onHostChange?.(hostEl);
       for (const el of inerted) {
         el.inert = false;
         if (animateReveal) {
@@ -331,6 +334,7 @@ export function createVersionPreview(deps: VersionPreviewDeps): VersionPreviewHa
           !child.classList.contains("version-preview"),
       );
       for (const el of inerted) el.inert = true;
+      deps.onHostChange?.(targetHost);
     }
 
     const root = docObj.createElement("div");

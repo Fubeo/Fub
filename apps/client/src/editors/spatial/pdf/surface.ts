@@ -635,7 +635,7 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     profile: PDF_PROFILE,
     surfaceId: context.paneId,
     modes: PDF_MODES,
-    defaultMode: "draw",
+    defaultMode: "read",
     exports: PDF_EXPORTS,
     setMode(nextMode) {
       if (nextMode !== "draw" && nextMode !== "read") throw new RangeError(`surface mode ${nextMode} is not supported`);

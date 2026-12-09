@@ -7,7 +7,6 @@
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
 2164 apps/client/bench/webview/run.mjs
-1543 apps/client/src/desktop-shell.ts
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts

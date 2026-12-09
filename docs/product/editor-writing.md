@@ -22,11 +22,12 @@ Una nota Markdown ha tre modalità:
 - **Lettura**, la resa senza cursore di testo (**Ctrl+E** ci va e torna alla
   modalità di prima).
 
-Il commutatore in fondo alla banda di stato le elenca così: Scrittura,
-Sorgente e, dopo un separatore, Lettura. Accanto a Scrittura e Sorgente, in
-grigio, una frase dice che cosa sono («Il testo formattato e i blocchi», «Il
-Markdown com'è sul disco»): la dichiara la modalità (`description` di
-`SurfaceMode`). Le altre superfici tengono le loro modalità
+Il menu della modalità, nella testata del foglio, le elenca così: Scrittura
+(la matita), Sorgente (il codice) e Lettura (il gufo), come il simulatore.
+Accanto a ognuna, in grigio, una frase dice che cos'è («Si scrive sulla
+pagina, coi blocchi», «Il Markdown com'è sul disco», «La nota com'è, senza
+cursore»): la dichiara la modalità (`description` di `SurfaceMode`). Le
+altre superfici tengono le loro modalità
 ([Editor e anteprima](editor-and-preview.md#modalità)).
 
 Scrittura usa l'id di modalità `live_preview` e il ruolo `PaneMode::LivePreview`
@@ -276,7 +277,7 @@ selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
   `apps/client/src/panels/document-head.ts`: la voce del menu «…»;
 - `apps/client/src/editors/core/surface-modes.ts`: `modeById`, anche con gli id di prima (`formerIds`);
 - `apps/client/src/state/document-controller-modes.ts` e `state/mode-menu.ts`: la
-  modalità del riquadro, i comandi `shell.mode.*` e il commutatore della banda;
+  modalità del riquadro, i comandi `shell.mode.*` e il menu «Modalità» della testata del foglio;
 - `crates/fub-host/src/settings/editor_specs.rs`: `editor.default-mode` e le sue scelte;
   `apps/client/src/panels/settings-model.ts`: le scelte che il pannello mostra;
 - `apps/client/src/editors/core/presence.ts`: i livelli di presenza;

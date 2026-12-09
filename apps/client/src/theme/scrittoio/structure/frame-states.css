@@ -57,8 +57,8 @@
 
 /* Un menu aperto non sta mai sotto un toast. La pila sta nel `body`, sopra
    `#app` che isola i suoi piani, e il menu nasce dentro `#app`: nessun
-   `z-index` lo porterebbe sopra. La voce della modalità apre il suo menu in
-   basso a destra, proprio dove scende la pila, e un guasto resta finché non lo
+   `z-index` lo porterebbe sopra. Un menu aperto in basso a destra (la
+   riga del foglio, il telefono) sta proprio dove scende la pila, e un guasto resta finché non lo
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
@@ -306,9 +306,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 /* La concentrazione: cassetti, linguette e barra di formato si ritirano;
-   restano il foglio, la barra del titolo attenuata e la banda, dove sta
-   «Esci dalla concentrazione». */
-#app[data-focus-mode] #rail,
+   restano il foglio, il binario e la barra del titolo attenuati e la banda,
+   dove sta «Esci dalla concentrazione». Il binario resta come nel prototipo
+   (`frame.css` della concentrazione): porta il marchio nell'angolo, e senza
+   di lui la barra del titolo, che comincia dopo il binario, lascerebbe un
+   buco vuoto in alto a sinistra. */
 #app[data-focus-mode] #sidebar,
 #app[data-focus-mode] #right-pane,
 #app[data-focus-mode] .layout-divider,
@@ -343,11 +345,15 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   justify-content: center;
 }
 
-/* Un foglio di testo rimasto solo si centra alla sua misura di lettura. Due
-   fogli affiancati, o una vista, tengono tutta la larghezza: là la scrivania
-   serve ancora. */
-#app[data-focus-mode] #panes > .pane:not(.con-vista):has(> [role="tabpanel"] > .pane-editor[data-markdown-mode]) {
-  flex: 0 1 var(--focus-sheet-width);
+/* Ogni foglio rimasto si stringe di un 9% per lato, come nel simulatore
+   (`.app[data-focus-mode] .pane` in frame.css): la misura segue la finestra,
+   non una larghezza fissa. Differenza dal prototipo: là il 9% è un margine e
+   il foglio prende il resto; qui la larghezza è l'82% arrotondata a 2 px e il
+   foglio si centra, perché un margine in percentuale mette il bordo del
+   foglio a mezzo pixel e gli angoli arrotondati si disegnano diversi a fine
+   animazione e da fermi (regola 1 del banco del moto). */
+#app[data-focus-mode] #panes > .pane {
+  flex: 0 1 round(down, 82%, 2px);
 }
 
 /* E la scrivania si spegne: un velo sopra il piano e sotto i fogli, che sono

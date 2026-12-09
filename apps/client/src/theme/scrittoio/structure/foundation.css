@@ -36,8 +36,6 @@
 
   /* I fogli: fermi a ogni passo. */
   --sheet-gap: 8px;
-  /* Il foglio di testo che resta solo in concentrazione. */
-  --focus-sheet-width: 56rem;
   --tab-h: 34px;
   /* La linguetta più stretta tiene a vista una decina di lettere oltre la
      figura e la chiusura («2026-08-19» intero): sotto, i nomi diventavano

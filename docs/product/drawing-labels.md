@@ -3,7 +3,7 @@
 > **Per chi:** chi apre schemi, diagrammi di flusso o mappe con un testo
 > scritto dentro le forme.
 > **Risultato:** sapere dove sta l'etichetta di una forma, come la segue, e
-> che cosa ne fanno i comandi, la Lettura e l'export.
+> che cosa ne fanno i comandi, la Visualizzazione e l'export.
 
 Una forma chiusa può avere un'etichetta: un testo scritto dentro di lei, al
 centro, che va a capo nella sua larghezza. Una forma chiusa è un rettangolo,
@@ -59,7 +59,7 @@ Un'etichetta scelta da sola si elimina come ogni oggetto, e il gruppo resta.
 - **Un testo su tracciato** e l'etichetta di un connettore seguono la loro
   linea, e non sono mai etichette di una forma.
 
-## In Lettura e nell'export
+## In Visualizzazione e nell'export
 
 - **L'albero degli oggetti** chiama una forma con le parole della sua
   etichetta, perché sono il testo che si vede: «Rettangolo «Inizio»». Se la
@@ -70,14 +70,14 @@ Un'etichetta scelta da sola si elimina come ogni oggetto, e il gruppo resta.
   «Controlla l'ordine»». Le righe dell'etichetta si leggono come sono
   scritte: una che continua una parola, come il «?» di «Pronto?», si unisce
   senza spazio.
-- **In Lettura** l'etichetta è un testo, e la forma ha lo stesso nome che
+- **In Visualizzazione** l'etichetta è un testo, e la forma ha lo stesso nome che
   nell'albero ([Disegni, accessibilità](drawing-accessibility.md)).
 - **Nell'export** un altro programma vede un gruppo con una forma e un testo,
   dove Fub lo mostra. L'SVG pulito toglie gli attributi di Fub, e nel
   PDF il testo resta testo ([Disegni, esportare](drawing-export.md)).
 
 Il banco di fedeltà (`apps/client/bench/fidelity.mjs`) confronta il foglio,
-la Lettura e il PNG anche su quattro etichette: in un rettangolo, su due
+la Visualizzazione e il PNG anche su quattro etichette: in un rettangolo, su due
 righe in un'ellisse, in un rettangolo tondo e girato, e in un rombo.
 
 ## Nel file

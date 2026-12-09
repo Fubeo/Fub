@@ -106,7 +106,7 @@ non arriva a `data-bench="ready"` dichiara la sua condizione d'arrivo
 (`ready`), e il palco ferma la scia (`.avvio-scia`) prima dello scatto.
 
 Gli stati di Scrittoio 2 hanno sei scene: `banda-modalita` (la nota col menu
-delle modalità aperto dalla banda), `nota-stretta` (la nota a 800×800, la
+delle modalità aperto dalla testata del foglio), `nota-stretta` (la nota a 800×800, la
 finestra minima del computer), `barra-formato` e `barra-formato-stretta` (la
 barra di formato della nota a 1280 e a 800, con `?formatbar=1`, che dà alla
 finestra principale i comandi di formato del telefono senza cambiare le altre
@@ -264,8 +264,9 @@ Il catalogo (cuore in `src/dev/catalogo/`, come «Tutti i componenti») ha i
 campioni nei loro riquadri; le regioni che scorrono hanno nome e un Tab.
 Il controllo del focus distingue i discendenti di un `details` chiuso
 dagli elementi realmente visibili e raggiungibili. In ogni scena con la
-modalità nella banda, Invio su `#status-mode` apre il menu (che prende il
-fuoco) ed Esc lo chiude riportando il fuoco sulla banda; la barra di formato e
+modalità, Invio sul suo bottone (`.mode-btn` nella testata del foglio, sul
+telefono `#status-mode` nella banda) apre il menu (che prende il fuoco) ed Esc
+lo chiude riportando il fuoco sul bottone; la barra di formato e
 quella del PDF sono un solo punto di Tab ciascuna.
 Il combobox modale (il lanciatore) mostra il fuoco col cursore e la riga
 attiva, senza anello: eccezione stretta e casi in `bench/a11y-rules.mjs`.

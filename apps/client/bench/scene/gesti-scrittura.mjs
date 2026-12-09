@@ -52,14 +52,12 @@ export async function runCommand(page, title) {
 export const MODE_LABELS = { live_preview: "Scrittura", source: "Sorgente", reading: "Lettura" };
 
 /// Sceglie la modalità del riquadro a fuoco come la persona (Scrittoio 2, T3):
-/// dalla voce della banda, e dove la banda non c'è (il telefono) dal tondo del
-/// foglio; poi la voce del menu col suo nome. I segmenti della testata restano
+/// dalla figura in alto a destra del foglio, sul computer come sul telefono;
+/// poi la voce del menu col suo nome. I segmenti della testata restano
 /// nel DOM ma non si vedono, e Playwright non clicca ciò che non si vede.
 export async function chooseMode(page, mode, label = MODE_LABELS[mode]) {
   if (await page.isVisible(`.pane.focus[data-mode="${mode}"]`)) return;
-  const modeBtn = page.locator("#status-mode, footer.pane-status .status-mode").first();
-  if (await modeBtn.isVisible()) await modeBtn.click();
-  else await page.click(".pane.focus > .pane-mode-current");
+  await page.locator(".pane.focus .mode-btn").first().click();
   await page.click(`#context-menu [role="menuitemradio"]:has-text("${label}")`);
   await page.waitForSelector(`.pane.focus[data-mode="${mode}"]`);
 }

@@ -11,7 +11,7 @@ centro al bordo di un cerchio o di un'ellisse. I suoi **punti** dicono quale
 colore, e quanto opaco, sta dove. L'editor non ne fa più e non le cambia: lo
 strumento Sfumatura e la sezione «Sfumatura» del pannello delle proprietà se
 ne sono andati col livello Standard (decisione 0231). Le sfumature che un
-file ha già restano e si vedono uguali, sul foglio, in Lettura e
+file ha già restano e si vedono uguali, sul foglio, in Visualizzazione e
 nell'export. Il modello è in
 `apps/client/src/editors/spatial/tools/gradients.ts`.
 
@@ -38,5 +38,5 @@ pesata sull'opacità, per chi non sa disegnare le sfumature.
   un nome nuovo: cambiare l'una non cambia l'altra ([Disegni,
   risorse](drawing-resources.md#i-comandi)).
 - **«Incolla lo stile»** dà a ogni oggetto la sua copia.
-- **In Lettura e nell'export** la sfumatura è quella del file, uguale a
+- **In Visualizzazione e nell'export** la sfumatura è quella del file, uguale a
   quella del foglio.

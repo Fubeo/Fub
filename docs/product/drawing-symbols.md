@@ -30,7 +30,7 @@ VectorCraft: vedi [Nel Disegno completo](#nel-disegno-completo).
   maschera. Il riempimento e il contorno sono del contenuto, e un'istanza non
   ha nodi: le forme si cambiano dentro il simbolo.
 - **Il nome.** Un'istanza senza nome si chiama come il suo simbolo
-  nell'albero degli oggetti, nella Lettura e negli annunci, «Presa»; con un
+  nell'albero degli oggetti, nella Visualizzazione e negli annunci, «Presa»; con un
   nome suo, quello.
 - **Un simbolo resta** nel file anche quando nessuna istanza lo usa.
 - **Il conto** del disegno conta il contenuto di un simbolo una volta sola:

@@ -218,14 +218,14 @@ pannello.
 
 ## Ciò che si vede è ciò che esce
 
-Gli a capo di un testo in area sono gli stessi sul foglio, in Lettura, in una nota e nel PNG: li scrive il file, e nessuno li ricalcola.
+Gli a capo di un testo in area sono gli stessi sul foglio, in Visualizzazione, in una nota e nel PNG: li scrive il file, e nessuno li ricalcola.
 Il corsivo è quello vero di ciascun carattere, non il tondo inclinato. In
-Lettura, in una nota e nel PNG copiato il disegno porta dentro i caratteri
+Visualizzazione, in una nota e nel PNG copiato il disegno porta dentro i caratteri
 che i suoi testi nominano, e il corsivo soltanto se un testo lo chiede: tutti
 e sei i file di Fub insieme stanno sotto i 384 KB, e quelli del
 [vault](drawing-fonts.md) entro i 64 MiB di un disegno. Il banco di fedeltà
 (`apps/client/bench/fidelity.mjs`) confronta pixel per pixel il foglio, la
-Lettura e il PNG anche su righe con pezzi, corsivi, spaziatura e
+Visualizzazione e il PNG anche su righe con pezzi, corsivi, spaziatura e
 decorazioni, su testi in area e su tracciato, e prova di vedere un corsivo
 che manca. Prova anche gli a capo, in italiano e in inglese, in ogni
 carattere dell'app, con pezzi e spaziatura: ogni riga che Fub scrive sta

@@ -8,7 +8,7 @@ export const CORNICE: PartAnatomy = {
     {
       name: "titlebar-button",
       states: SELECTABLE,
-      hooks: ["titlebar-btn", "titlebar-btn--m", "titlebar-btn--icon"],
+      hooks: ["titlebar-btn", "titlebar-btn--m", "titlebar-btn--icon", "rail-btn", "mode-btn"],
     },
     { name: "notices", states: [S("rest"), S("selected")], hooks: ["ha-novita", "in-corso"] },
     { name: "selection-glide", states: REST, hooks: ["sel-glide", "sel-glide--small"] },

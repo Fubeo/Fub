@@ -278,23 +278,6 @@ export const PEZZI = [
     app: "footer.pane-status .status-words",
     proprieta: ["font-size", "font-variant-numeric", "color", "white-space"],
   },
-  {
-    id: "grafo.stato-modo",
-    vista: "esplora",
-    stati: LARGHI,
-    prototipo: "footer.pane-status .status-item--button",
-    app: "footer.pane-status .status-mode",
-    proprieta: [
-      "display",
-      "align-items",
-      "gap",
-      "padding-left",
-      "padding-right",
-      "font-variant-numeric",
-      "white-space",
-    ],
-  },
-
   // ── Modifica ──
   {
     id: "grafo.plancia",
@@ -669,7 +652,7 @@ export const ANIMAZIONI = [
         await page.mouse.move(0, 0);
       },
       gesto: async (page) => {
-        await page.click("footer.pane-status .status-mode");
+        await page.click(".pane.focus .mode-btn");
         await page.waitForSelector('#context-menu [role="menuitemradio"]');
         await page.locator('#context-menu [role="menuitemradio"]').nth(1).click();
       },
@@ -755,5 +738,14 @@ export const ANIMAZIONI = [
   },
 ];
 
-export const DA_COPRIRE = [];
+export const DA_COPRIRE = [
+  {
+    id: "grafo.stato-modo",
+    prototipo: "footer.pane-status .status-item--button",
+    app: ".pane.focus .mode-btn",
+    escluso: "la modalità sta sulla testata del foglio, come nel simulatore",
+    perche:
+      "il prototipo del grafo (piano/cornice-grafo) mette la modalità nella riga in fondo; il simulatore, più recente e approvato, la mette sulla testata del foglio, ed è lì che sta l'app: i due pezzi non si confrontano più",
+  },
+];
 export const DA_COPRIRE_ANIMAZIONI = [];

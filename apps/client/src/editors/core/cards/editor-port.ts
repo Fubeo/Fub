@@ -23,7 +23,7 @@ import type {
   CardTextEditor,
   CardTextOptions,
 } from "./contract";
-import type { EditorSurface, SurfaceActiveCell, SurfaceRequest } from "../registry";
+import type { EditorSurface, SurfaceActiveCell, SurfaceMode, SurfaceRequest } from "../registry";
 import { rebaseStaleChange, type EditorChange } from "../text-operation";
 import type { SyntaxForm } from "../../../host/contract";
 import type { Theme } from "../../../theme/theme";
@@ -500,7 +500,13 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       const buffer = surface.buffer;
       // Una superficie che non tiene il testo (un visore) non è un editor.
       if (!buffer) return giveUp();
-      const mode = surface.modes.find((candidate) => candidate.id === surface.defaultMode) ?? surface.modes[0];
+      // L'editor di una scheda serve a scrivere: la predefinita se è una
+      // scrittura, altrimenti la prima scrittura (un disegno si apre in
+      // Visualizzazione nel riquadro, ma in Modifica nella sua scheda).
+      const writing = (candidate: SurfaceMode): boolean => candidate.contextMode !== "reading";
+      const mode = surface.modes.find((candidate) => candidate.id === surface.defaultMode && writing(candidate))
+        ?? surface.modes.find(writing)
+        ?? surface.modes[0];
       if (mode) surface.setMode(mode.id);
       const theme = deps.theme?.();
       if (theme) surface.setTheme?.(theme);

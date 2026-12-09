@@ -104,13 +104,13 @@ describe("la superficie SVG", () => {
     return parent.querySelector<HTMLElement>(".svg-error")!;
   }
 
-  it("dichiara i tre modi con gli id di Markdown, e parte da Diviso", () => {
+  it("dichiara i tre modi con gli id di Markdown, nell'ordine del menu, e parte da Diviso", () => {
     const mounted = mount();
     expect(mounted.family).toBe("text");
     expect(mounted.profile).toBe("svg");
     expect(mounted.modes.map((mode) => [mode.id, mode.label(), mode.presentation])).toEqual([
-      ["source", "Sorgente", "surface"],
       ["live_preview", "Diviso", "surface"],
+      ["source", "Sorgente", "surface"],
       ["reading", "Anteprima", "rendered"],
     ]);
     expect(mounted.defaultMode).toBe("live_preview");

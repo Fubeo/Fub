@@ -3,7 +3,7 @@
 > **Per chi:** chi apre schemi, diagrammi di flusso o mappe di idee con linee
 > che restano attaccate agli oggetti.
 > **Risultato:** sapere che cosa fa l'editor dei connettori che un disegno ha
-> già, come la linea segue gli oggetti, e che cosa ne fanno la Lettura e
+> già, come la linea segue gli oggetti, e che cosa ne fanno la Visualizzazione e
 > l'export.
 
 Un connettore unisce due oggetti con una linea che li segue: se uno si
@@ -72,7 +72,7 @@ la linea quando la linea si ricalcola.
 - **Un gruppo fatto di una forma e della sua etichetta** si aggancia col
   contorno della forma ([Disegni, etichette nelle forme](drawing-labels.md)).
 
-## In Lettura e nell'export
+## In Visualizzazione e nell'export
 
 - **L'albero degli oggetti** dice «Connettore da «Ingresso» a «Verifica»», coi
   nomi degli oggetti o, se non ne hanno, il loro genere: «Connettore da
@@ -80,7 +80,7 @@ la linea quando la linea si ricalcola.
   «Ingresso»» o «Connettore verso «Verifica»». Un connettore senza titolo
   prende il nome dalla sua prima etichetta: «Connettore «sì» da «Verifica» a
   «Fine»».
-- **In Lettura,** sotto i collegamenti e sopra gli oggetti del disegno, la
+- **In Visualizzazione,** sotto i collegamenti e sopra gli oggetti del disegno, la
   sezione «Connessioni» elenca i connettori agganciati a due oggetti, «Ingresso
   → Verifica: sì». Il lettore di schermo non legge la freccia, e dice «da
   Ingresso a Verifica, sì».

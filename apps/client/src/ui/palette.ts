@@ -51,6 +51,10 @@ import { proseNodes } from "./prose";
 /// resto (invocare, disegnare, chiedere) è suo.
 export interface PaletteHost {
   onEffect(effect: CommandEffect): Promise<void> | void;
+  /// Dopo l'effetto: l'esito intero e il comando che l'ha dato, per chi deve
+  /// fare qualcosa in più (un documento appena nato si apre per scriverci).
+  /// Facoltativo: chi non lo dà non cambia.
+  afterOutcome?(outcome: CommandOutcome, command: string | undefined): Promise<void> | void;
   // Il tono è **facoltativo e vuole essere passato**: un esito a metà non deve
   // avere lo stesso colore di uno riuscito, o l'unica differenza fra «dodici
   // note archiviate» e «undici su dodici, la dodicesima no» è una frase più
@@ -1387,7 +1391,7 @@ function showLayer(
 /// risultato si tratta ovunque nello stesso modo.
 export async function deliverOutcome(
   outcome: CommandOutcome,
-  host: Pick<PaletteHost, "onEffect" | "notify">,
+  host: Pick<PaletteHost, "onEffect" | "notify" | "afterOutcome">,
   id?: string,
 ) {
   // Un'operazione a metà si **vede** a metà (§23.14). Il `notify` lo dice già a
@@ -1419,6 +1423,7 @@ export async function deliverOutcome(
   }
   if (id) rememberCommand(id);
   await host.onEffect(outcome.effect);
+  await host.afterOutcome?.(outcome, id);
 }
 
 /// Un comando che fallisce lo dice **dentro la palette**, che è dove l'utente

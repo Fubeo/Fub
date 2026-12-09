@@ -705,14 +705,6 @@
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: -2px;
 }
-/* Il bottone della modalità sta nel foglio, dopo la barra di formato: un tondo
-   in basso a destra, o la casella piatta all'angolo della fila al telefono.
-   L'anello del fuoco è rientrato: su un bordo dello schermo uno sporgente
-   uscirebbe. */
-.pane > .pane-mode-current:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -2px;
-}
 /* Un foglio stretto (tre affiancati, la finestra piccola): «…» cede respiro. */
 @container sheet-head (max-width: 320px) {
   .pane-toolbar > [data-pane-menu] {

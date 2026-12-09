@@ -7,11 +7,13 @@ import { api } from "../host/ipc";
 
 // Il resto dell'host della palette (salvare, i comandi della superficie) vive
 // con la shell montata: qui conta soltanto la domanda dei suggerimenti.
-vi.mock("./document-controller", () => ({ focusedSurfaceCommands: () => [] }));
+const showWritingMode = vi.hoisted(() => vi.fn(async (_doc: string) => undefined));
+vi.mock("./document-controller", () => ({ focusedSurfaceCommands: () => [], showWritingMode }));
 vi.mock("./document-session", () => ({ flushPendingSave: async () => [] }));
 vi.mock("../ui/intents", () => ({ applyIntent: () => undefined }));
 
-import { DOCUMENT_WINDOW, FOLDER_NOTES_WINDOW, paletteHost, settingFolder } from "./palette-host";
+import { DOCUMENT_WINDOW, FOLDER_NOTES_WINDOW, openCreatedForWriting, paletteHost, settingFolder } from "./palette-host";
+import type { CommandOutcome } from "../host/contract";
 import type { SettingEntry } from "../host/contract";
 
 /// La forma dei campi che nominano un modello, come la dichiara il kernel.
@@ -210,5 +212,26 @@ describe("la cartella che un'impostazione nomina", () => {
     expect(settingFolder([folderEntry("  ")], "template.folder")).toBe("Templates");
     expect(settingFolder([folderEntry("Modelli")], "altra.chiave")).toBeNull();
     expect(settingFolder([], "template.folder")).toBeNull();
+  });
+});
+
+describe("chi crea dalla palette trova la Modifica", () => {
+  const navigate = (doc: string, undo: boolean): CommandOutcome =>
+    ({ effect: { kind: "navigate", doc }, ...(undo ? { undo: { label: "x", steps: [] } } : {}) }) as unknown as CommandOutcome;
+
+  afterEach(() => showWritingMode.mockClear());
+
+  it("un disegno o delle annotazioni appena creati si aprono in Modifica", async () => {
+    expect(paletteHost.afterOutcome).toBe(openCreatedForWriting);
+    await openCreatedForWriting(navigate("schizzo.svg", true), "drawing.create");
+    await openCreatedForWriting(navigate("Bando.pdf.fubann", true), "pdf.annotate");
+    expect(showWritingMode.mock.calls.map((call) => call[0])).toEqual(["schizzo.svg", "Bando.pdf.fubann"]);
+  });
+
+  it("le annotazioni che c'erano già, un ripristino o un altro comando restano come sono", async () => {
+    await openCreatedForWriting(navigate("Bando.pdf.fubann", false), "pdf.annotate");
+    await openCreatedForWriting(navigate("nota.md", true), "note.restore");
+    await openCreatedForWriting(navigate("nota.md", true), undefined);
+    expect(showWritingMode).not.toHaveBeenCalled();
   });
 });
