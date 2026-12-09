@@ -43,8 +43,10 @@ export type OverlayHandle =
   /// La maniglia tonda che ruota, legata da un gambo al punto `stem`.
   | { readonly kind: "rotor"; readonly x: number; readonly y: number; readonly stem: Point }
   /// Una scritta breve, come le misure mentre si ridimensiona: centrata
-  /// sotto il punto, su un fondo del colore della linea.
-  | { readonly kind: "label"; readonly x: number; readonly y: number; readonly text: string }
+  /// sotto il punto, su un fondo del colore della linea. Con `pointer` il
+  /// punto è il puntatore del gesto, e la scritta gli sta in basso a destra
+  /// (`svxMeasPaint` del simulatore: 14 px a destra, 18 sotto).
+  | { readonly kind: "label"; readonly x: number; readonly y: number; readonly text: string; readonly pointer?: boolean }
   /// Il riquadro che sceglie, tratteggiato: sul foglio girato di traverso, i
   /// quattro angoli che ha nella scena.
   | { readonly kind: "lasso"; readonly points: readonly Point[] }
@@ -143,6 +145,11 @@ const LABEL_SIZE = OVERLAY_STYLE.labelFontSize;
 const LABEL_PAD_X = OVERLAY_STYLE.labelPadX;
 const LABEL_PAD_Y = OVERLAY_STYLE.labelPadY;
 const LABEL_GAP = 12;
+/// La scritta accanto al puntatore: quanto a destra e sotto, e quanto resta
+/// lontana dai bordi della vista (`svxMeasPaint` del simulatore).
+const LABEL_POINTER_X = 14;
+const LABEL_POINTER_Y = 18;
+const LABEL_POINTER_MARGIN = 4;
 
 /// Quanto spazio prende sotto il suo punto una scritta di una riga, in
 /// pixel CSS: la barra della selezione ci si mette sotto.
@@ -271,9 +278,9 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
 
   /// La scritta `text`, larga `w` e alta `h` come dice `labelSize`, da
   /// `left`, `top` sullo schermo, dentro la vista anche vicino a un bordo.
-  const paintLabel = (ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, text: string): void => {
-    const x = Math.max(0, Math.min(Math.round(left), width - w));
-    const y = Math.max(0, Math.min(Math.round(top), height - h));
+  const paintLabel = (ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, text: string, margin = 0): void => {
+    const x = Math.max(margin, Math.min(Math.round(left), width - w - margin));
+    const y = Math.max(margin, Math.min(Math.round(top), height - h - margin));
     ctx.fillStyle = colors().labelBg;
     ctx.beginPath();
     if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, OVERLAY_STYLE.labelRadius);
@@ -459,7 +466,10 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     for (const handle of handles) {
       if (handle.kind !== "label") continue;
       const [px, py] = screen(handle.x, handle.y);
-      drawLabel(ctx, px, py, handle.text, "below");
+      if (handle.pointer === true) {
+        const [w, h] = labelSize(ctx, handle.text);
+        paintLabel(ctx, px + LABEL_POINTER_X, py + LABEL_POINTER_Y, w, h, handle.text, LABEL_POINTER_MARGIN);
+      } else drawLabel(ctx, px, py, handle.text, "below");
     }
     // La punta sopra ogni altra cosa.
     for (const handle of handles) if (handle.kind === "nib") drawNib(ctx, handle, line, fill);
