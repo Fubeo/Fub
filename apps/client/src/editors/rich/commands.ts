@@ -1090,7 +1090,7 @@ export const RICH_ACTIONS: ReadonlyMap<string, RichAction> = new Map<string, Ric
   ["markdown.list.dedent", { run: shiftListLevel(-1), chord: "Shift-Tab" }],
   ["markdown.quote", roleAction({ kind: "quote" }, (role) => role?.kind === "quote")],
   ["rich.align.left", align("left", "Mod-l")],
-  ["rich.align.center", align("center")],
+  ["rich.align.center", align("center", "Mod-e")],
   ["rich.align.right", align("right", "Mod-r")],
   ["rich.align.justify", align("justify", "Mod-j")],
   ["rich.indent.increase", { run: shiftIndent(INDENT_STEP), chord: "Mod-m" }],
