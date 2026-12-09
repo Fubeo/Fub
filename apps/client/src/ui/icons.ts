@@ -59,6 +59,13 @@ const SVG: Record<string, string> = {
   tasks: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
   // --- gli appunti: la riga in cima ai menu ------------------------------
   cut: '<path d="M6.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/><path d="M8.5 8.5l10.75 9.25M8.5 15.5L19.25 6.25"/>',
+  // Un appunto con la molletta, per «Incolla»: il simulatore non mette figure
+  // sull'incolla, e «template» è ora la griglia di un layout.
+  paste: '<path d="M9 5.25H7.5a3 3 0 0 0-3 3v9.25a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3V8.25a3 3 0 0 0-3-3H15"/><path d="M10 3.5h4a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/>',
+  // `icons.js` del simulatore: i comandi della finestra e la barra destra.
+  min: '<path d="M6.5 12h11"/>',
+  max: '<path d="M9.25 6.75h5.5a2.5 2.5 0 0 1 2.5 2.5v5.5a2.5 2.5 0 0 1-2.5 2.5h-5.5a2.5 2.5 0 0 1-2.5-2.5v-5.5a2.5 2.5 0 0 1 2.5-2.5z"/>',
+  margin: '<path d="M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z"/><path d="M14.5 4.5v15"/>',
   copy: '<path d="M9 9h11v11H9z"/><path d="M15 9V4H4v11h5"/>',
   // --- i segni dei formati: le scelte in riga di «Copia come» -------------
   // Disegnati apposta, senza parole, perché i tastini restino stretti in ogni

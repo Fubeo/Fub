@@ -9,7 +9,6 @@ import type { Lifetime } from "../../ui/lifetime";
 const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   "arrow-left": ["M19 12H5.25M10.75 6.5L5.25 12l5.5 5.5"],
   "arrow-right": ["M5 12h13.75M13.25 6.5l5.5 5.5-5.5 5.5"],
-  "panel-right": ["M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M15 4v16"],
   "panel-left": ["M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M9 4v16"],
   sun: ["M12 8.25a3.75 3.75 0 1 0 0 7.5a3.75 3.75 0 0 0 0-7.5z", "M12 3.75h.01M12 20.25h.01M3.75 12h.01M20.25 12h.01M6.2 6.2h.01M17.8 6.2h.01M6.2 17.8h.01M17.8 17.8h.01"],
   moon: ["M19.75 14.5A8 8 0 0 1 9.5 4.25a8 8 0 1 0 10.25 10.25z"],
@@ -19,7 +18,6 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   "caret-down": ["M7.25 9.75L12 14.5l4.75-4.75"],
   plus: ["M12 5.25v13.5M5.25 12h13.5"],
   check: ["M5.5 12.5l4.25 4.25L18.5 7.5"],
-  folder: ["M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
   star: ["M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"],
   command: ["M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9zM9 9h6M9 9v6M15 9V6.5A2.5 2.5 0 1 1 17.5 9H15zM15 9v6M15 15h-6M15 15v2.5a2.5 2.5 0 1 0 2.5-2.5H15zM9 15v2.5A2.5 2.5 0 1 1 6.5 15H9z"],
   hash: ["M9 4L7 20M17 4l-2 16M4 9h17M3 15h17"],

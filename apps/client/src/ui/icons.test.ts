@@ -59,7 +59,7 @@ describe("il costrutto delle icone", () => {
     // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
     // bersaglio, sveglia, apri fuori); infine la cartella, che nel simulatore
     // è una figura sua e non più l'alias dello spazio.
-    expect(names).toHaveLength(89);
+    expect(names).toHaveLength(93);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

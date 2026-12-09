@@ -54,6 +54,7 @@
 .export-icon-small,
 .export-icon-small svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .export-back,
@@ -509,6 +510,7 @@
 .export-dg-reset svg,
 .export-dg-pick svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .export-dg-palette {
@@ -1464,7 +1466,7 @@
   height: 1em;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.3px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

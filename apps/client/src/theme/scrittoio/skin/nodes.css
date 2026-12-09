@@ -669,6 +669,7 @@ h6.ui-heading {
 }
 .ui-date-button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .ui-date-row:has(> input:disabled) > .ui-date-button {
