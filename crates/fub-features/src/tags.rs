@@ -694,6 +694,12 @@ fn flat_body(visible: &[&TagCount], selection: &[String]) -> UiNode {
                 UiNode::row(
                     1,
                     vec![
+                        // La figura del tag in testa, come nelle righe del
+                        // prototipo: la pelle la mette sulla stessa riga del
+                        // nome e del conteggio.
+                        UiNode::new(UiKind::Icon {
+                            name: "tag".to_string(),
+                        }),
                         UiNode::list_item(
                             format!("#{}", t.name),
                             Some(Text::from(t.count.to_string())),

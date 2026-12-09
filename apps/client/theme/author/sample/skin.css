@@ -25670,21 +25670,22 @@ button.draw-banda-b:hover {
   cursor: pointer;
   transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
 }
-.draw-barretta-btn:hover {
+.draw-barretta-btn:hover:not([aria-disabled="true"]) {
   background: var(--overlay-hover);
   color: var(--text);
 }
-.draw-barretta-btn:active {
+.draw-barretta-btn:active:not([aria-disabled="true"]) {
   transform: scale(0.95);
 }
-.draw-barretta-btn:disabled {
+/* Spento ma raggiungibile: il suggerimento dice perché. */
+.draw-barretta-btn[aria-disabled="true"] {
   opacity: 0.4;
 }
 .draw-barretta-btn:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: -1px;
 }
-.draw-barretta-btn[data-barretta="del"]:hover {
+.draw-barretta-btn[data-barretta="del"]:hover:not([aria-disabled="true"]) {
   color: var(--danger);
 }
 .draw-barretta-text {
@@ -45276,15 +45277,299 @@ footer.pane-status .status-focus-exit:hover {
   padding: 6px;
 }
 
+/* La griglia delle figure di una scheda (`iconPick` del prototipo): sei
+   colonne da 32, la figura di oggi sul fondo della scelta e d'accento. */
 .context-menu.icon-pick button {
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
   padding: 0;
-  justify-content: center;
+  border: none;
+  border-radius: calc(var(--radius-control) - 1px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.context-menu.icon-pick button:hover,
+.context-menu.icon-pick button:focus-visible {
+  background: var(--overlay-hover);
 }
 
 .context-menu.icon-pick button[aria-selected="true"] {
   background: var(--sel);
+  color: var(--accent);
+}
+
+/* Le righe dei riquadri che portano una figura in testa (i Tag, le Ricerche
+   salvate): sono le righe del prototipo (`.insp-stack .tree-row`), figura,
+   nome e conteggio su una riga sola di 26px. La voce cliccabile stende il suo
+   bersaglio sull'intera riga; ciò che sta in coda (la spunta di un tag,
+   Elimina di una ricerca) appare al passaggio, come le azioni di riga del
+   prototipo, e resta se è già acceso. */
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px !important;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):hover {
+  background: var(--bg-hover);
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):has(> .ui-list-item:active) {
+  background: var(--bg-active);
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-list-item:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child {
+  display: flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item {
+  position: static;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  outline: none;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item.clickable::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-subtitle {
+  flex: none;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > :is(.ui-checkbox, .ui-button) {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-button {
+  min-height: 22px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):is(:hover, :focus-within) > :is(.ui-checkbox, .ui-button),
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked),
+.box-b .ui-list:has(input:checked) > .ui-stack[data-dir="row"] > .ui-checkbox {
+  opacity: 1;
+}
+
+/* Il filtro e i due interruttori dei Tag, sopra l'elenco: piccoli e sommessi,
+   perché nel prototipo il riquadro è soltanto l'elenco. */
+.box-b[data-view-id="tags"] > .ui-stack > .ui-text-input input {
+  height: 28px;
+  font-size: 13px;
+}
+
+.box-b[data-view-id="tags"] > .ui-stack > .ui-stack[data-dir="row"] > .ui-button {
+  min-height: 22px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.box-b[data-view-id="tags"] > .ui-stack > .ui-stack[data-dir="row"] > .ui-button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.box-b[data-view-id="tags"] > .ui-stack > hr {
+  display: none;
+}
+
+/* I Collegamenti nel margine: righe del prototipo (`.tree-row.two`), non le
+   schede del cassetto. Figura del documento, nome in inchiostro e la frase che
+   lo cita sotto, su una riga sola; le parti hanno il titolo piccolo del
+   prototipo (`.sub`), non il maiuscoletto delle sezioni. */
+.box-b[data-view-id="backlinks"] .ui-section > summary,
+.box-b[data-view-id="properties"] .ui-section > summary {
+  min-height: 26px;
+  padding: 4px 2px 2px 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item,
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle) {
+  min-height: 26px;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  column-gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle) {
+  min-height: 44px;
+  align-content: start;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:hover,
+.box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle):hover {
+  background: var(--bg-hover);
+  box-shadow: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item:active {
+  background: var(--bg-active);
+  transform: none;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box-b[data-view-id="backlinks"] .ui-list-item-subtitle {
+  display: block;
+  margin-top: 1px;
+  padding-left: 0;
+  overflow: hidden;
+  border-left: 0;
+  font-size: 12px;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Le Proprietà nel margine: righe del prototipo, chiave a sinistra in grafite
+   e valore accanto. Il valore resta un campo (si corregge sul posto), ma senza
+   cornice finché non lo si tocca; «Rimuovi» compare al passaggio. I tre modi
+   in testa sono sommessi come gli interruttori dei Tag. */
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:first-child > .ui-button {
+  min-height: 22px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:first-child > .ui-button.intent-primary {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) {
+  min-height: 26px;
+  align-items: center;
+  gap: 6px !important;
+  padding: 0 8px;
+  border-radius: 8px;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child):hover {
+  background: var(--bg-hover);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) > :first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  column-gap: 6px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) .ui-field-label {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) :is(input:not([type="checkbox"]), select) {
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) :is(input:not([type="checkbox"]), select):is(:hover, :focus) {
+  border-color: var(--border);
+  background: var(--sheet);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child) > .ui-button {
+  min-height: 22px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.box-b[data-view-id="properties"] > .ui-stack > .ui-stack[data-dir="row"]:not(:first-child):is(:hover, :focus-within) > .ui-button {
+  opacity: 1;
 }
 
 :root[data-motion="reduced"] .mtabs .mtab,
