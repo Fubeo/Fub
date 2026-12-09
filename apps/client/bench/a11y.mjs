@@ -1133,8 +1133,8 @@ async function inspectToolbarStops(page) {
   });
 }
 
-/// La figura della modalità nella testata del foglio (`.mode-btn`; sul
-/// telefono `#status-mode` nella banda) è un bottone che apre un menu: con
+/// La figura della modalità nella testata del foglio (`.mode-btn`, anche sul
+/// telefono) è un bottone che apre un menu: con
 /// Invio il menu si apre, con Esc si chiude e il fuoco torna sul bottone, non
 /// sul documento né sul corpo della pagina. Dove il bottone non c'è (una
 /// superficie con un modo solo) la prova non ha niente da
@@ -1143,7 +1143,7 @@ async function inspectToolbarStops(page) {
 /// menu, un dialogo) la prova la lascia stare: Invio andrebbe a lei.
 async function inspectModeMenu(page) {
   const read = () => page.evaluate(() => {
-    const button = document.getElementById("status-mode") ?? document.querySelector(".pane.focus .mode-btn");
+    const button = document.querySelector(".pane.focus .mode-btn");
     const shown = (el) => el !== null && el.checkVisibility() && !el.closest("[hidden], [inert], [aria-hidden=\"true\"]");
     const menu = document.getElementById("context-menu");
     // Un blocco in mano (il puntatore è giù) è un gesto aperto: Esc è suo,
@@ -1163,7 +1163,7 @@ async function inspectModeMenu(page) {
   const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: ".pane.focus .mode-btn", reason });
   const settled = (want) => page.waitForFunction(
     (open) => {
-      const button = document.getElementById("status-mode") ?? document.querySelector(".pane.focus .mode-btn");
+      const button = document.querySelector(".pane.focus .mode-btn");
       const menu = document.getElementById("context-menu");
       const shown = menu !== null && menu.checkVisibility();
       return (button?.getAttribute("aria-expanded") === "true") === open && shown === open;
@@ -1190,7 +1190,7 @@ async function inspectModeMenu(page) {
   } else if (now.other) {
     return [];
   } else {
-    await page.locator("#status-mode, .pane.focus .mode-btn").first().focus();
+    await page.locator(".pane.focus .mode-btn").first().focus();
   }
   await page.keyboard.press("Enter");
   if (!(await settled(true))) return [issue("Invio sulla figura della modalità non apre il menu")];

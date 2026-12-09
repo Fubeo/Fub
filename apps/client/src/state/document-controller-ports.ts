@@ -28,7 +28,7 @@ import { api } from "../host/ipc";
 import { WITHOUT_PAGE, documentOutline, matchingDocuments, renderEmbed, resolvedReference, searchExpression, settings, vaultEntries } from "../host/query";
 import { type DocumentSource, type VaultEntry } from "../host/contract";
 import { onEvent } from "./kernel";
-import { on, state } from "./store";
+import { emit, on, state } from "./store";
 import { syntaxForms } from "../host/query";
 import type { CardEditorHub } from "../editors/core/cards/editor-port";
 import { lazyCardEditorHub } from "./card-writes";
@@ -294,6 +294,14 @@ export function versionPreviewPort(): VersionPreviewHandle {
       setSanitizedHtml(container, renderMarkdown(text).html);
     },
     renderHeader: (doc, text, life) => renderPageHeader(previewPageData(doc, text), PREVIEW_HEADER_NOOP, life),
+    // Una versione di prima si legge soltanto: la testata del suo riquadro
+    // spegne la figura della modalità (prototipo, `sheet.js` 216–218).
+    onHostChange: (host) => {
+      for (const pane of panes.values()) {
+        if (view.peekHost(pane) === host) view.drawToolbar(pane);
+      }
+      emit("version-preview");
+    },
   });
   return versionPreview;
 }

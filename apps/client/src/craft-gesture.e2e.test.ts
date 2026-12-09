@@ -181,7 +181,7 @@ async function withNote(): Promise<FakeHost> {
 async function withFigure(): Promise<FakeHost> {
   const host = await withNote();
   const pane = document.querySelector<HTMLElement>(".pane")!;
-  pane.querySelector<HTMLButtonElement>(":scope > .pane-mode-current")!.click();
+  pane.querySelector<HTMLButtonElement>(".mode-btn")!.click();
   await settle();
   const radios = [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
   radios.find((item) => item.querySelector(".menu-label")?.textContent === "Lettura")!.click();

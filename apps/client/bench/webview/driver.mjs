@@ -144,3 +144,15 @@ export async function waitForDriver(base, timeoutMs = 30_000) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
+
+/// Il disegno si apre in Visualizzazione, come nel simulatore: si scrive in
+/// Modifica, e ci si passa con Ctrl+E come farebbe una persona; poi `key`
+/// sceglie lo strumento.
+export async function editDrawing(session, key) {
+  const drawHidden = "return document.querySelector('.pane.focus .vector-surface .vector-draw')?.hidden";
+  if ((await session.execute(`${drawHidden} === true;`)) === true) {
+    await session.keys(`${KEY.control}e`);
+    await session.waitFor(`${drawHidden} === false`, [], 10_000);
+  }
+  await session.keys(key);
+}

@@ -475,7 +475,7 @@ describe("il collegamento a una pagina di un PDF (T32)", () => {
     await start("off", "PdfCraft", { [NOTE]: noteWith("page=3") });
     await open(NOTE);
     const pane = visible(".pane")[0]!;
-    pane.querySelector<HTMLButtonElement>(":scope > .pane-mode-current")!.click();
+    pane.querySelector<HTMLButtonElement>(".mode-btn")!.click();
     await settle();
     const radios = [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
     radios.find((item) => item.querySelector(".menu-label")?.textContent === "Lettura")!.click();
@@ -1225,8 +1225,9 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
   const NOTA = "Progetti/Fub/Diario.md";
   const panes = () => [...document.querySelectorAll<HTMLElement>(".pane")];
   const toolbarOf = (pane: HTMLElement) => pane.querySelector<HTMLElement>(".pane-head, .pane-toolbar")!;
-  // Il bottone della modalità è un figlio del foglio, dopo la barra di formato (T3).
-  const currentOf = (pane: HTMLElement) => pane.querySelector<HTMLButtonElement>(":scope > .pane-mode-current")!;
+  // La figura della modalità sta nella testata del foglio, in alto a destra
+  // (prototipo, `sheet.js` 190–224).
+  const currentOf = (pane: HTMLElement) => toolbarOf(pane).querySelector<HTMLButtonElement>(".mode-btn")!;
   const radios = () => [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
   const labelOf = (item: Element) => item.querySelector(".menu-label")?.textContent ?? "";
 
@@ -1257,7 +1258,7 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     expect(new Set(radios().map(labelOf))).toEqual(new Set(["Scrittura", "Sorgente", "Lettura"]));
     const checked = radios().filter((item) => item.getAttribute("aria-checked") === "true");
     expect(checked.map(labelOf)).toEqual(["Scrittura"]);
-    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_current", { mode: "Scrittura" }));
+    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_change", { mode: "Scrittura" }));
   });
 
   it("la voce scelta cambia la modalità del suo riquadro, non quella dell'altro", async () => {
@@ -1280,28 +1281,23 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     radios().find((item) => labelOf(item) === "Sorgente")!.click();
     await waitFor("il riquadro di sinistra in Sorgente", () => left!.dataset.mode === "source");
     expect(right!.dataset.mode).toBe("live_preview");
+    const { t } = await import("../i18n/strings");
     expect(currentOf(left!).getAttribute("aria-expanded")).toBe("false");
-    expect(currentOf(left!).textContent).toBe("Sorgente");
-    expect(currentOf(right!).textContent).toBe("Scrittura");
+    expect(currentOf(left!).getAttribute("aria-label")).toBe(t("document.toolbar.mode_change", { mode: "Sorgente" }));
+    expect(currentOf(right!).getAttribute("aria-label")).toBe(t("document.toolbar.mode_change", { mode: "Scrittura" }));
   });
 
-  it("il bottone della modalità ha la figura e il nome della modalità accesa, e il suggerimento (T2)", async () => {
+  it("la figura della modalità ha l'icona della modalità accesa, e il nome per chi ascolta (T2)", async () => {
     await start("off", null, { [NOTA]: "# Diario\n\nUna riga.\n" });
     await open(NOTA);
     const { t } = await import("../i18n/strings");
-    const { icon } = await import("../ui/icons");
     const current = currentOf(panes()[0]!);
-    const figure = () => current.querySelector(":scope > svg")?.innerHTML;
-    const name = () => current.querySelector(":scope > .pane-mode-name")?.textContent;
-    const tooltip = () => {
-      current.dispatchEvent(new FocusEvent("focus"));
-      return document.getElementById(current.getAttribute("aria-describedby") ?? "")?.textContent;
-    };
-    const drawn = (which: string) => new DOMParser().parseFromString(icon(which), "image/svg+xml").documentElement.innerHTML;
-    expect(figure()).toBe(drawn("pencil"));
-    expect(name()).toBe("Scrittura");
-    expect(tooltip()).toBe("Scrittura");
-    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_current", { mode: "Scrittura" }));
+    // Solo la figura, senza nome scritto (prototipo, `.modeb` di `sheet.js`).
+    expect(current.querySelector(":scope > svg")).not.toBeNull();
+    expect(current.textContent).toBe("");
+    const before = current.dataset.icon;
+    expect(before).toBeTruthy();
+    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_change", { mode: "Scrittura" }));
     const svg = current.querySelector(":scope > svg");
     // Ridisegnare la testata senza cambiare modalità non riscrive la figura.
     const { synchronize } = await import("./document");
@@ -1311,27 +1307,22 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     await settle();
     radios().find((item) => labelOf(item) === "Sorgente")!.click();
     await waitFor("la nota in Sorgente", () => panes()[0]!.dataset.mode === "source");
-    expect(figure()).toBe(drawn("code"));
-    expect(name()).toBe("Sorgente");
-    expect(tooltip()).toBe("Sorgente");
-    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_current", { mode: "Sorgente" }));
+    expect(current.dataset.icon).not.toBe(before);
+    expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_change", { mode: "Sorgente" }));
   });
 
-  it("il bottone della modalità sta nel foglio dopo la barra di formato, non nella testata (T3)", async () => {
+  it("la figura della modalità sta nella testata, prima di «dividi», e non sotto il foglio", async () => {
     await start("off", null, { [NOTA]: "# Diario\n\nUna riga.\n" });
     await open(NOTA);
     const pane = panes()[0]!;
     const current = currentOf(pane);
     expect(current.hidden).toBe(false);
-    expect(toolbarOf(pane).querySelector(".pane-mode-current")).toBeNull();
-    expect(current.previousElementSibling?.classList.contains("format-bar")).toBe(true);
-    // Nel giro del Tab, che segue il DOM (nessun `tabindex` positivo), viene
-    // dopo la testata e dopo la barra, e prima del testo.
+    expect(current.parentElement?.classList.contains("ph-r")).toBe(true);
+    expect(current.nextElementSibling?.getAttribute("data-act")).toBe("split");
+    // Una sola figura nel riquadro: niente bottone della modalità in fondo.
+    expect(pane.querySelectorAll(".mode-btn, .pane-mode-current")).toHaveLength(1);
+    // Nel giro del Tab viene prima del testo.
     const before = (node: Element) => (node.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    const focusables = [...pane.querySelectorAll<HTMLElement>("button, [tabindex]")].filter((node) => node.tabIndex >= 0);
-    expect(focusables.filter((node) => node.closest(".pane-head, .format-bar")).every(before)).toBe(true);
-    expect(focusables.some((node) => node.closest(".pane-head"))).toBe(true);
-    expect(before(pane.querySelector(":scope > .format-bar")!)).toBe(true);
     expect(before(pane.querySelector("[role=tabpanel]")!)).toBe(false);
     // I segmenti restano nel DOM della testata, nascosti dalla cornice.
     expect(toolbarOf(pane).querySelector(".segmented")).not.toBeNull();

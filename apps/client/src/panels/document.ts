@@ -84,7 +84,7 @@ import {
   type PaneFrame,
 } from "./document-frames";
 import { cancelTabReveal, drawTab, focusedTab, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
-import { createModeCurrent, drawToolbar } from "./document-head";
+import { drawToolbar } from "./document-head";
 
 // Ciò che questo modulo esportava e che adesso è del controller: i percorsi
 // di import di chi lo usa non cambiano.
@@ -188,7 +188,7 @@ const view: PaneView = {
     const r = frameOf(pane);
     // Il riquadro si chiude col menu delle modalità aperto: il menu si chiude
     // con lui, perché non sceglierebbe più niente.
-    if (r.modeCurrent.getAttribute("aria-expanded") === "true") closeContextMenu();
+    if (r.root.querySelector('.mode-btn[aria-expanded="true"]')) closeContextMenu();
     cancelTabReveal(r);
     frameOf(pane).formatBar.destroy();
     frameOf(pane).selectionBubble.destroy();
@@ -517,8 +517,7 @@ function createPane(id: string): PaneElements {
     wanted: () => bubbleWanted(miniBarMode(), currentToolbarForm(), barHost.surface()?.ownBar === true),
     active: () => root.contains(document.activeElement) || selectionBubble.element.contains(document.activeElement),
   });
-  const modeCurrent = createModeCurrent(id);
-  root.append(tabsShell, toolbarEl, formatBar.element, modeCurrent, conflictEl, noticeEl, contentEl);
+  root.append(tabsShell, toolbarEl, formatBar.element, conflictEl, noticeEl, contentEl);
   // Il tasto destro nell'editor: il menu che la superficie offre, composto
   // nelle sezioni di tutti i menu dell'editor (`editor-menu.ts`). Un menu già
   // aperto da un pezzo dell'editor (la griglia di una tabella, il disegno) ha
@@ -570,7 +569,6 @@ function createPane(id: string): PaneElements {
     tabMenuEl,
     toolbarEl,
     formatBar,
-    modeCurrent,
     selectionBubble,
     conflictEl,
     noticeEl,
