@@ -8,7 +8,7 @@ import type { ContainerNode } from "../scene/model";
 import { nodeOf } from "./arrange";
 import { gesture, NewIds } from "./edit";
 import type { SceneIndex, Unit } from "./hit";
-import { allUnits, flagged, flagOps, hasLikeness, inverseOf, nodesOf, similarTo, type Likeness } from "./selecting";
+import { allUnits, flagged, flagOps, hasLikeness, inverseOf, nodesOf, SAME, similarTo, type Likeness } from "./selecting";
 import { LAYER, open, type Opened } from "./test-support";
 
 const INK = "1 s100 cxypt 12050,3020,128,0 25,-3,2,8 31,-5,0,8";
@@ -49,6 +49,17 @@ describe("i simili", () => {
     expect(similar("stroke", "op")).toEqual(["oa", "ob", "op", "oq"]);
     expect(similar("width", "oa")).toEqual(["oa"]);
     expect(similar("width", "ob")).toEqual(["ob"]);
+  });
+
+  it("quelli uguali del Design: stesso tipo, riempimento e contorno insieme", () => {
+    const { engine, index } = open(SOURCE);
+    const same = (...chosen: string[]): string[] | null => keys(similarTo(engine.model!, index, chosen.map((key) => index.get(key)!), SAME));
+    // «oa» ha il contorno nero: gli altri rettangoli vermigli no.
+    expect(same("oa")).toEqual(["oa"]);
+    expect(same("oc")).toEqual(["oc", "oe", "of"]);
+    // Due penne dello stesso colore sono uguali anche con punte diverse.
+    expect(same("op")).toEqual(["op", "oq"]);
+    expect(same("oc", "od")).toEqual(["oc", "od", "oe", "of"]);
   });
 
   it("stesso tipo, con l'evidenziatore a parte, e stesso strumento con la stessa punta", () => {
