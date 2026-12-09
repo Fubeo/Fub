@@ -247,7 +247,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   /** Si disegna se il riquadro è in Modifica, il documento si scrive e il file si sa riscrivere. */
   const editable = (): boolean => {
     const f = io.file();
-    return io.mode() === "draw" && io.writable() && f !== null && f.ok && (!f.compressed || io.codec !== undefined);
+    return io.mode() === "draw" && io.writable() && f !== null && f.ok && !f.legacy && (!f.compressed || io.codec !== undefined);
   };
   const selEls = (m: ById = by()): ExvElement[] => sel.map((k) => m.get(k)).filter((e): e is ExvElement => e !== undefined && !e.isDeleted);
   const whatOf = (els: readonly ExvElement[], m: ById): string =>

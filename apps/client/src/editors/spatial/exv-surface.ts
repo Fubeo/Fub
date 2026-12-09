@@ -481,7 +481,7 @@ export function mountExvSurface(
       return;
     }
     root.removeAttribute("data-dead");
-    say("");
+    say(file.legacy ? t("exv.legacy") : "");
     const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null, hidden);
     const fading = editor?.fading();
     const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));

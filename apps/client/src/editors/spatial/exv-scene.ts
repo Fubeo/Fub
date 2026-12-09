@@ -48,9 +48,16 @@ export type ExvFile =
       readonly compressed: boolean;
       /** Il JSON com'era: se la scena resta questa, il blocco si riscrive identico. */
       readonly json: string;
+      /**
+       * Il formato dei plugin più vecchi (`# Text Elements` e `# Drawing` senza
+       * «Excalidraw Data»): si guarda ma non si riscrive, perché le sue sezioni non
+       * sono quelle che `exvWrite` sa aggiornare.
+       */
+      readonly legacy?: boolean;
     };
 
 const DATA = /(^|\n)(%%\n)?# Excalidraw Data\n/;
+const LEGACY = /(^|\n)# Drawing\n/;
 const DRAW = /\n##? Drawing\n[^`]*```(compressed-json|json)\n([\s\S]*?)```\n?/;
 const TEXTS = /\n## Text Elements\n([\s\S]*?)(?=\n##? |\n%%|$)/;
 const LINKS = /\n## Element Links\n([\s\S]*?)(?=\n##? |\n%%|$)/;
@@ -64,8 +71,9 @@ export function looksLikeExcalidraw(name: string, text?: string): boolean {
 /** Legge il file; con `ok:false` non c'è scena e il file non si riscrive. */
 export function exvParse(md: string, codec?: ExvCodec): ExvFile {
   const data = DATA.exec(md);
-  if (!data) return { ok: false, why: "no-data" };
-  const start = data.index + data[1].length;
+  const legacy = !data && LEGACY.test(md);
+  if (!data && !legacy) return { ok: false, why: "no-data" };
+  const start = data ? data.index + data[1].length : 0;
   const draw = DRAW.exec(md.slice(start));
   if (!draw) return { ok: false, why: "no-drawing" };
   const compressed = draw[1] === "compressed-json";
@@ -86,6 +94,7 @@ export function exvParse(md: string, codec?: ExvCodec): ExvFile {
     return { ok: false, why: "unreadable" };
   }
   if (!isScene(scene)) return { ok: false, why: "unreadable" };
+  if (legacy) return { ok: true, md, scene, compressed, json, legacy };
   textWins(scene, md);
   return { ok: true, md, scene, compressed, json };
 }
@@ -159,6 +168,7 @@ function withSection(md: string, re: RegExp, title: string, body: string, before
  */
 export function exvWrite(file: ExvFile, scene: ExvScene, codec?: ExvCodec): string {
   if (!file.ok) throw new Error(`exvWrite: il file non si legge (${file.why})`);
+  if (file.legacy) throw new Error("exvWrite: il formato vecchio si guarda soltanto");
   let md = file.md;
   const json = JSON.stringify(scene, null, "\t");
   const same = json === JSON.stringify(JSON.parse(file.json), null, "\t");

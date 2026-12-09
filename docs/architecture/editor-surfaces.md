@@ -111,7 +111,10 @@ elementi bloccati, un campo che non è un numero si segna e non scrive.
 scrittura sola. In sola lettura le schede dicono perché non si modifica. Le tre
 viste (`ex.layers`, `ex.design`, `ex.history`) stanno nella scheda di serie
 `e1` «Disegno» del margine (`ui/margin/model.ts`), come `marginDefault` del
-simulatore; l'astuccio degli strumenti c'è solo in Modifica.
+simulatore; l'astuccio degli strumenti c'è solo in Modifica. Un file nel formato
+dei plugin più vecchi (`# Text Elements` e `# Drawing`, senza «Excalidraw
+Data») si guarda ma non si riscrive (`legacy` in `exv-scene.ts`), con un avviso
+che dice come aggiornarlo.
 
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando

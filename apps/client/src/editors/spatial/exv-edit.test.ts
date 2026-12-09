@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorChange } from "../core/text-operation";
 import { mountExvSurface } from "./exv-surface";
 import { exvParse, type ExvElement } from "./exv-scene";
+import { t } from "../../i18n/strings";
 
 vi.mock("../../ui/web-viewer", () => ({ openWebLink: vi.fn() }));
 
@@ -70,6 +71,16 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(r1["version"]).toBe(4);
     // l'altra forma non si tocca
     expect(el(changes[0].text, "r2")["version"]).toBe(1);
+  });
+
+  it("un disegno nel formato vecchio si guarda: niente si scrive, e l'avviso dice perché", () => {
+    const old = file().replace("# Excalidraw Data\n\n%%\n## Drawing", "# Text Elements\n\n%%\n# Drawing");
+    const { root, stage, changes } = mount(old);
+    expect(root.querySelector(".exv-cam")).not.toBeNull();
+    drag(stage, [10, 45], [40, 75]);
+    key(root, "Delete");
+    expect(changes).toHaveLength(0);
+    expect(root.textContent).toContain(t("exv.legacy"));
   });
 
   it("dentro una forma vuota non la prende: si prende dal bordo", () => {

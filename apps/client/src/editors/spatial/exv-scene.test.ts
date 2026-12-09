@@ -89,4 +89,14 @@ describe("exv-scene", () => {
     expect(exvParse("# Solo una nota\n")).toEqual({ ok: false, why: "no-data" });
     expect(exvParse("# Excalidraw Data\n\n## Text Elements\n")).toEqual({ ok: false, why: "no-drawing" });
   });
+  it("il formato vecchio (`# Text Elements` e `# Drawing`) si legge ma non si riscrive", () => {
+    const old = `${HEAD}# Text Elements\nCiao ^abc12345\n\n%%\n# Drawing\n\`\`\`json\n${JSON.stringify(scene, null, "\t")}\n\`\`\`\n%%\n`;
+    const f = exvParse(old);
+    expect(f.ok && f.legacy).toBe(true);
+    expect(f.ok ? f.scene.elements.map((e) => e.id) : []).toEqual(["r1", "abc12345", "gone"]);
+    expect(() => exvWrite(f, f.ok ? f.scene : { elements: [] })).toThrow();
+    // Il formato nuovo non è «vecchio».
+    const now = exvParse(plain());
+    expect(now.ok && now.legacy).toBeFalsy();
+  });
 });
