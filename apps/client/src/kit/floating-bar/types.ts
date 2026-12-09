@@ -70,7 +70,7 @@ export interface FloatingBarModule {
 }
 
 export interface FloatingBarDockStyleSpec {
-  readonly swatchKind: "dot" | "swatch" | "dual";
+  readonly swatchKind: "dot" | "swatch" | "dual" | "pair";
   readonly html: string;
   readonly fallbackHtml?: string;
   readonly fallbackCls?: string;
