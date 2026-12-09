@@ -177,6 +177,7 @@ export const IT_TELEFONO = {
 "script.page.lines_one": "1 riga · JavaScript",
 "script.page.lines_many": "{n} righe · JavaScript",
 "script.page.label": "Script {name}",
+"script.page.code": "Il codice di {name}",
 "svg.error.parse": "SVG non valido alla riga {line}, colonna {column}: {reason}",
 "svg.error.parse_unplaced": "SVG non valido: {reason}",
 "svg.error.root": "Manca l'elemento radice svg: l'anteprima non ha niente da disegnare.",

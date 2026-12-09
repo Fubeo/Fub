@@ -179,6 +179,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "script.page.lines_one": "1 line · JavaScript",
 "script.page.lines_many": "{n} lines · JavaScript",
 "script.page.label": "Script {name}",
+"script.page.code": "The code of {name}",
 "svg.error.parse": "Invalid SVG at line {line}, column {column}: {reason}",
 "svg.error.parse_unplaced": "Invalid SVG: {reason}",
 "svg.error.root": "The root svg element is missing: the preview has nothing to draw.",

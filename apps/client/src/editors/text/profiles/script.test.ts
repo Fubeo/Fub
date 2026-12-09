@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findTextEditorOrThrow } from "../test-support";
 import type { EditorSurface } from "../../core/registry";
-import { isScriptDocument, mountScriptSurface, SCRIPT_MODES, scriptLines, scriptTitle } from "./script";
+import { isScriptDocument, lineAtByte, mountScriptSurface, SCRIPT_MODES, scriptLines, scriptTitle } from "./script";
 
 let surface: EditorSurface | null = null;
 
@@ -90,6 +90,40 @@ describe("uno script .js", () => {
     expect(evalSpy).not.toHaveBeenCalled();
     expect(FunctionSpy).not.toHaveBeenCalled();
     expect((globalThis as { __preso?: boolean }).__preso).toBeUndefined();
+  });
+
+  it("la pagina ha l'icona dello script, un nome per il codice e si tiene da parte", () => {
+    const { parent, surface } = mount("const a = 1;");
+    const page = parent.querySelector<HTMLElement>(".script-page")!;
+    expect(page.querySelector(".cm-fub-page-icon")!.textContent).toBe("📜");
+    expect(page.querySelector(".script-code")!.getAttribute("aria-label")).toBeTruthy();
+    expect(surface.parking).toEqual({ weight: 1 });
+    surface.setMode("source");
+    expect(page.hidden).toBe(true);
+    surface.setMode("reading");
+    expect(page.hidden).toBe(false);
+  });
+
+  it("un cambio da un altro riquadro ridisegna la pagina dopo una pausa", () => {
+    vi.useFakeTimers();
+    try {
+      const { parent, surface } = mount("a");
+      surface.buffer!.syncDoc("a\nb");
+      expect(parent.querySelector(".script-code code")!.textContent).toBe("a");
+      vi.advanceTimersByTime(200);
+      expect(parent.querySelector(".script-code code")!.textContent).toBe("a\nb");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("dalla pagina un rimando porta alla riga, senza passare al Sorgente", () => {
+    expect(lineAtByte("ab\ncd\nef", 0)).toBe(0);
+    expect(lineAtByte("ab\ncd\nef", 4)).toBe(1);
+    expect(lineAtByte("è\nx", 3)).toBe(1);
+    const { parent, surface } = mount("a\nb\nc");
+    expect(surface.reveal!({ span: { start: 4, end: 5 } } as never)).toBe(true);
+    expect(parent.dataset.scriptMode).toBe("reading");
   });
 
   it("smontata, il riquadro torna pulito", () => {

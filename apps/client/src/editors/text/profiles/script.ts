@@ -86,6 +86,25 @@ export function scriptTitle(id: string): string {
   return fileName(id).replace(SCRIPT_EXTENSIONS, "");
 }
 
+/// Oltre questa misura la pagina mostra il codice senza colori: colorarlo è
+/// un'analisi intera sul filo principale, e un file minificato o di terzi
+/// fermerebbe l'interfaccia mentre si apre.
+const PAINT_LIMIT = 200_000;
+
+/// Quanto aspetta la pagina, a ogni cambio che arriva da un altro riquadro,
+/// prima di ridisegnarsi: come l'anteprima del disegno (`SVG_PREVIEW_MS`), così
+/// non si rianalizza tutto il file a ogni tasto battuto nel Sorgente accanto.
+const REDRAW_MS = 150;
+
+/// La riga (da 0) che contiene il byte `offset` del testo in UTF-8.
+export function lineAtByte(text: string, offset: number): number {
+  const bytes = new TextEncoder().encode(text);
+  const end = Math.min(Math.max(0, offset), bytes.length);
+  let line = 0;
+  for (let index = 0; index < end; index += 1) if (bytes[index] === 0x0a) line += 1;
+  return line;
+}
+
 /// Quante righe ha il testo, contate come il simulatore (`split("\n")`).
 export function scriptLines(text: string): number {
   return text.split("\n").length;
@@ -103,6 +122,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   /// Il testo cambiato dopo l'ultima pagina disegnata.
   let stale = true;
   let paintRun = 0;
+  let redraw: ReturnType<typeof setTimeout> | null = null;
 
   const engine = createTextEngine(parent, {
     onChange: (change) => {
@@ -120,6 +140,11 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   page.setAttribute("role", "document");
   const head = document.createElement("div");
   head.className = "cm-fub-page";
+  // L'icona della pagina, come `picon` del simulatore (📜 per gli script).
+  const pageIcon = document.createElement("span");
+  pageIcon.className = "cm-fub-page-icon";
+  pageIcon.setAttribute("aria-hidden", "true");
+  pageIcon.textContent = "📜";
   const title = document.createElement("h1");
   title.className = "cm-fub-page-title";
   const facts = document.createElement("div");
@@ -127,7 +152,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   const kind = document.createElement("span");
   kind.className = "note-fact";
   facts.append(kind);
-  head.append(title, facts);
+  head.append(pageIcon, title, facts);
   const file = document.createElement("figure");
   file.className = "script-file";
   const fileHead = document.createElement("figcaption");
@@ -140,6 +165,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   const pre = document.createElement("pre");
   pre.className = "script-code";
   pre.tabIndex = 0;
+  pre.setAttribute("role", "region");
   const code = document.createElement("code");
   pre.append(code);
   file.append(fileHead, pre);
@@ -154,6 +180,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     kind.innerHTML = icon("owl");
     kind.append(t("script.page.kind"));
     path.textContent = context.documentId;
+    pre.setAttribute("aria-label", t("script.page.code", { name }));
   }
 
   function draw(): void {
@@ -164,6 +191,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     meta.textContent = lines === 1 ? t("script.page.lines_one") : t("script.page.lines_many", { n: String(lines) });
     code.textContent = text;
     const run = ++paintRun;
+    if (text.length > PAINT_LIMIT) return;
     void loadJavaScript().then((support) => {
       // Il testo è cambiato o la superficie se n'è andata: la pagina nuova
       // si colora da sé.
@@ -175,7 +203,29 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   function setMode(next: ScriptMode): void {
     mode = next;
     parent.dataset.scriptMode = next;
+    // Nascosta davvero, non solo dal CSS: la barra di scorrimento del
+    // riquadro segue la prima `.pane-preview` visibile (`pane-bar.ts`).
+    page.hidden = next !== "reading";
     draw();
+  }
+
+  function later(): void {
+    stale = true;
+    if (redraw !== null) clearTimeout(redraw);
+    redraw = setTimeout(() => {
+      redraw = null;
+      draw();
+    }, REDRAW_MS);
+  }
+
+  /// Porta alla riga del byte `offset` nella pagina: il codice è un solo
+  /// blocco, e le sue righe sono alte uguali.
+  function revealLine(offset: number): void {
+    draw();
+    const line = lineAtByte(engine.getDoc(), offset);
+    const height = parseFloat(getComputedStyle(pre).lineHeight) || 20;
+    const top = code.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+    page.scrollTop = Math.max(0, top + line * height - page.clientHeight / 3);
   }
 
   label();
@@ -191,6 +241,8 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     surfaceId: context.paneId,
     modes: SCRIPT_MODES,
     defaultMode: "reading",
+    // Si tiene da parte come una nota: tornare allo script non lo rimonta.
+    parking: { weight: 1 },
     setMode(next) {
       if (!isScriptMode(next)) throw new RangeError(`surface mode ${next} is not supported`);
       setMode(next);
@@ -203,8 +255,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
       },
       syncDoc: (update) => {
         engine.syncDoc(update);
-        stale = true;
-        draw();
+        later();
       },
       getDoc: () => engine.getDoc(),
     },
@@ -214,8 +265,8 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     },
     find: () => mode === "source" && engine.openFind(),
     reveal: ({ span }) => {
-      if (mode !== "source") return false;
-      engine.revealByteOffset(span.start);
+      if (mode === "source") engine.revealByteOffset(span.start);
+      else revealLine(span.start);
       return true;
     },
     // La pagina Script non cambia niente: la storia è del Sorgente.
@@ -226,6 +277,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     destroy: () => {
       life.close();
       paintRun += 1;
+      if (redraw !== null) clearTimeout(redraw);
       page.remove();
       engine.destroy();
       delete parent.dataset.scriptMode;

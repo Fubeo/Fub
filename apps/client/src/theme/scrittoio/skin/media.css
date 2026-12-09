@@ -1258,8 +1258,9 @@
 }
 .script-meta {
   flex: none;
-  color: var(--faint);
+  color: var(--doc-gutter-fg);
   font-family: var(--font-ui);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .script-code {

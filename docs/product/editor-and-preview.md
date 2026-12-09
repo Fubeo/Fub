@@ -19,8 +19,11 @@ o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feat
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script
 `.js` (anche `.mjs`, `.cjs`) si apre in **Script**, la pagina da leggere: il
-titolo, il percorso del file, le righe e il codice coi colori della sintassi;
-**Sorgente** lo scrive, senza numeri di riga, come il testo di una Base. Fub
+icona 📜, il titolo, il percorso del file, le righe e il codice coi colori della
+sintassi (oltre 200 KB senza colori, per non fermare l'interfaccia); un rimando
+porta alla riga anche lì, e ciò che si scrive in un altro riquadro arriva alla
+pagina dopo una breve pausa. **Sorgente** lo scrive, senza numeri di riga, come
+il testo di una Base. Fub
 non esegue gli script: la pagina del simulatore ha anche il pulsante
 «Esegui» e «Lo usano», che arriveranno con un motore di script con i suoi
 permessi. I documenti
