@@ -104,11 +104,28 @@
   font-size: var(--text-lg);
   line-height: var(--leading-tight);
 }
-/* Fra la striscia degli spazi e il titolo un respiro, come nel mockup. */
-.space-strip + .panel-title {
-  margin-top: var(--space-4);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+/* **La testa del pannello Note** (`.side-head` del simulatore, `frame.css`
+   77): alta quanto le teste, con gli spazi a sinistra e due bottoni a destra,
+   «Filtra le note» e «Nuovo…». Il titolo «Note» non c'è più qui: scende
+   sopra l'albero come etichetta di sezione. */
+.files-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 2px;
+  height: var(--drawer-head-h);
+  padding-top: 11px;
+}
+.files-head > .space-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Il bottone «Filtra le note» acceso, mentre il campo è aperto
+   (`.titlebar-btn[aria-pressed]` del simulatore). */
+.icon-button[aria-pressed="true"],
+.icon-button[aria-expanded="true"] {
+  background: var(--overlay-active);
+  color: var(--text);
 }
 /* **Le azioni a icona del titolo** («ordina», «nuova nota»): figure in
    grafite, senza fondo finché il puntatore non le cerca. */
@@ -155,9 +172,10 @@
   color: var(--muted);
 }
 
-/* Un titolo che ne segue un altro è un'**etichetta di sezione** (`.sec` del
-   prototipo, `PLAN-ui/src/tree.css` 6–7): 11 px maiuscolo in grafite. */
-.files-panel .panel-title ~ .panel-title,
+/* Nel pannello Note ogni titolo è un'**etichetta di sezione** («Appuntate»,
+   «Tipi», «Note»: `.sec` del simulatore, `tree.css` 7): 11 px maiuscolo in
+   grafite, col conto subito dopo il nome. */
+.files-panel .panel-title,
 .bookmarks-panel .palette-row {
   min-height: 30px;
   padding: 0 2px 7px 8px;
@@ -169,9 +187,32 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* Dopo le appuntate un po' d'aria in più: «Tutte le note» apre un'altra parte. */
-.files-panel .panel-title + .plain-list {
-  padding-bottom: var(--space-4);
+.files-panel .panel-title > span:first-child {
+  flex: 0 1 auto;
+  margin-right: 0;
+}
+.files-panel .panel-title > .panel-count {
+  font-size: inherit;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+/* «Ordina» resta in fondo alla riga di «Note», a destra. */
+.files-panel .panel-title > .panel-title-actions {
+  margin-left: auto;
+  align-self: center;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Fra una sezione e la successiva 10 px (`.rows > .sec:not(:first-child)`):
+   solo dopo un elenco che si vede, così la prima sezione resta attaccata alla
+   testa anche quando appuntate e tipi mancano. */
+.files-panel .plain-list:not([hidden]) ~ .panel-title {
+  margin-top: 10px;
+}
+/* Sotto l'ultima riga dell'albero 12 px d'aria (`.rows` del simulatore); fra
+   le sezioni basta il margine dell'etichetta. */
+.files-panel #file-list {
+  padding-bottom: 12px;
 }
 /* Il conto di una sezione, in cifre della stessa larghezza. */
 .panel-count {
@@ -255,15 +296,16 @@
 
 /* **La striscia degli spazi**: un pozzetto come le schede dell'ispettore.
    L'acceso è un foglietto con figura e nome, gli altri soltanto la figura (il
-   nome è l'etichetta accessibile). «+» resta fuori, il più discreto. Non va
-   a capo: se gli spazi sono tanti il pozzetto taglia. */
+   nome è l'etichetta accessibile). Non va a capo: se gli spazi sono tanti
+   il pozzetto taglia. Uno spazio nuovo nasce dal tasto destro (sul pozzetto
+   o su una cartella): il «+» del simulatore non c'è, la testa ha già due
+   bottoni. */
 .space-strip {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--tab-h);
-  padding: 0 0 0 var(--space-2);
+  padding: 0;
 }
 .space-well {
   display: inline-flex;
@@ -350,24 +392,6 @@
 }
 /* «+» è l'ultimo della fila e il più discreto: senza fondo finché non lo si
    cerca. */
-.space-chip.add {
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: var(--radius-chip);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-regular);
-}
-.space-chip.add:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.space-chip.add:active {
-  background: var(--bg-active);
-  color: var(--text);
-}
 /* In colori forzati il fondo della pillola è quello del sistema: senza un
    contorno resterebbe un'emoji sospesa, non un bottone. */
 @media (forced-colors: active) {

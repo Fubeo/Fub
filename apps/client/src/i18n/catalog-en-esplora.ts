@@ -101,7 +101,6 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "newnote.unreadable": "Can't be read: open it to fix it",
 "newnote.in_folder": "In the {folder} folder",
 "newnote.foot": "Types are notes in the {folder} folder.",
-"explorer.all": "All notes",
 "explorer.rename": "Rename",
 "explorer.sort": "Sort",
 "explorer.sort.manual": "Manual order",

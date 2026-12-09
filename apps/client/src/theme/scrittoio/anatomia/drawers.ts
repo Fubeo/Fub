@@ -36,18 +36,19 @@ export const DRAWERS: PartAnatomy = {
       states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("dragging")],
       hooks: ["panel-title", "link-button", "danger", "clickable", "search-results", "search-exclusions", "drop-into", "conflict-banner", "sheet-notice"],
     },
-    // Le azioni a icona del titolo del cassetto («ordina», «nuova nota») e il
-    // conto di un'etichetta di sezione («Tutte le note 18»).
+    // Le azioni a icona del cassetto («filtra», «nuova nota», «ordina»; acceso
+    // = `pressed`) e il conto di un'etichetta di sezione («Note 18»).
     {
       name: "panel-actions",
       states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("disabled")],
       hooks: ["panel-title-actions", "icon-button", "panel-count"],
     },
-    // Il pozzetto degli spazi: l'acceso mostra figura e nome, gli altri la figura.
+    // La testa del pannello Note: il pozzetto degli spazi (l'acceso mostra
+    // figura e nome, gli altri la figura), «Filtra le note» e «Nuovo…».
     {
       name: "space-strip",
       states: [S("rest"), S("hover"), S("selected"), S("focused")],
-      hooks: ["space-strip", "space-well", "thumb", "space-chip", "space-chip-icon", "space-chip-name", "add", "space-title", "clickable"],
+      hooks: ["files-head", "space-strip", "space-well", "thumb", "space-chip", "space-chip-icon", "space-chip-name", "space-title", "clickable"],
     },
     // Segnalibri e workspace: pannelli del cassetto con le righe della palette.
     {

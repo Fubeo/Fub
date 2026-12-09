@@ -13,21 +13,18 @@
 .files-panel > .plain-list {
   padding-bottom: 12px;
 }
-/* Appuntate e albero sono due liste una sotto l'altra senza un'etichetta in
-   mezzo: le stacca un respiro. */
-.files-panel .plain-list + .plain-list {
-  margin-top: var(--space-4);
-}
-/* Il filtro per percorso sta sopra l'albero (`shell.explorer.filter`): un
-   pozzetto pieno con la lente, largo quanto le righe. È il campo del kit con
-   la sua figura (`icon: "search"`), senza bordo: il pozzetto lo fa il fondo.
-   Al fuoco torna carta, con l'anello del kit. */
+/* Il filtro per percorso sta sopra l'albero e si apre dal bottone «Filtra le
+   note» della testa (`.explorer-filter` del simulatore, `tree.css` 53): un
+   pozzetto pieno di 30 px con la lente, largo quanto le righe. È il campo del
+   kit con la sua figura (`icon: "search"`), senza bordo: il pozzetto lo fa il
+   fondo. Al fuoco torna carta, con l'anello del kit. */
 .explorer-filter {
-  padding: var(--space-2) 0 var(--space-3);
+  margin: 0 0 6px;
 }
 .explorer-filter .kit-field-box {
-  height: 32px;
+  height: 30px;
   border-color: transparent;
+  border-radius: 8px;
   background: var(--bg-hover);
 }
 .explorer-filter .kit-field-box:has(> .kit-field-input:focus-visible) {

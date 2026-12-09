@@ -134,6 +134,8 @@ const SVG: Record<string, string> = {
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   compose: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>',
   sort: '<path d="M4 7h16M7 12h10M10 17h4"/>',
+  // «Filtra le note» nella testa del pannello Note (`filter` di `icons.js`).
+  filter: '<path d="M5 7.5h14M8 12h8M10.75 16.5h2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
