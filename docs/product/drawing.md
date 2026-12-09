@@ -35,16 +35,21 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 Il disegno offre due modalità, nell'ordine del menu:
 
-- **Visualizzazione** (la civetta): il documento intero come immagine, con lo
-  zoom del visore. Proietta su `reading`.
-- **Modifica** (la matita), la predefinita: la barra degli strumenti e il
-  foglio. Proietta sul ruolo `live_preview`, quindi il comando Live la
-  raggiunge; `Mod-E` passa dall'una all'altra.
+- **Visualizzazione** (la civetta), la predefinita: il documento intero come
+  immagine, con lo zoom del visore. Proietta su `reading`.
+- **Modifica** (la matita): la barra degli strumenti e il foglio. Proietta sul
+  ruolo `live_preview`, quindi il comando Live la raggiunge; `Mod-E` passa
+  dall'una all'altra.
 
 Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
 sorgente». Il simulatore ha una terza voce, Sorgente, nel menu: qui manca
-finché non c'è un editor del testo del disegno dentro la superficie. Il
-riquadro ricorda la modalità, come per ogni altra famiglia.
+finché non c'è un editor del testo del disegno dentro la superficie.
+
+Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: passare
+un disegno in Modifica non porta in Modifica il prossimo che si apre. La scelta
+segue la rinomina, si perde chiudendo il riquadro e non si scrive su disco: alla
+riapertura dell'app ogni disegno torna in Visualizzazione. Chi crea un disegno
+(«Nuovo disegno», anche dalla palette) lo trova in Modifica.
 
 In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e del vault
