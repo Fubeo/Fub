@@ -3508,6 +3508,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
    qui restano le parti solo sue, la tavolozza e i campioni, e i piani della
    formula e della griglia che le salgono sopra. */
 .grid-ribbon-host { flex: none; min-width: 0; }
+/* In Visualizzazione la barra tace (`data-quiet`): resta la riga del gufo. */
+.grid-view-say { display: none; }
+.grid-ribbon-host[data-quiet] > .grid-view-say { display: flex; align-items: center; min-width: 0; }
+.grid-ribbon-host[data-quiet] > .grid-view-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-ribbon-host[data-quiet] > :not(.grid-view-say) { display: none; }
 .grid-ribbon-palette {
   display: flex;
   flex-direction: column;

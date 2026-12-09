@@ -10,6 +10,14 @@ import { typingOpens } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
 export const keysMethods = {
+  /// Un accordo che la sola lettura rifiuta: lo ferma e dice perché, se c'è
+  /// un perché e l'accordo non è della shell. Falso lascia passare il tasto.
+  _refuses(this: GridEngine, event: KeyboardEvent): boolean {
+    if (!this._readOnlyNotice || this._options.shellOwns?.(event)) return false;
+    event.preventDefault();
+    this._noticeReadOnly();
+    return true;
+  },
   _keydown(this: GridEngine, event: KeyboardEvent): void {
     if (!this._workbook || event.defaultPrevented) return;
     const modifier = event.ctrlKey || event.metaKey;
@@ -33,7 +41,7 @@ export const keysMethods = {
       this._stepObject(1);
       return;
     }
-    if (this._commands.length && !this._readOnly) {
+    if (this._commands.length) {
       const context = {
         ...covers(tableRange(this._selectedRange()), {
           r0: this._edgeVisible("row", false),
@@ -44,16 +52,30 @@ export const keysMethods = {
         currency: currencyFormat(resolvedLanguage()),
       };
       const shortcut = shortcutCommand(event, context);
+      // In sola lettura la scorciatoia di un comando che cambia il foglio dice
+      // perché non agisce, come il simulatore (`xlCan`), ma solo se c'è un
+      // perché da dire (la Visualizzazione) e l'accordo non è anche dell'app:
+      // Ctrl+Shift+P, Ctrl+1…9, Ctrl+0 restano della shell, come prima.
       if (shortcut) {
-        event.preventDefault();
-        this.command(shortcut.id, shortcut.params);
-        return;
+        if (!this._readOnly || this._allowed(shortcut.id)) {
+          event.preventDefault();
+          this.command(shortcut.id, shortcut.params);
+          return;
+        }
+        if (this._refuses(event)) return;
       }
       const asked = this._options.onDialog ? shortcutDialog(event, context) : null;
       if (asked) {
-        event.preventDefault();
-        this.openDialog(asked.dialog, asked.params);
-        return;
+        if (!this._readOnly) {
+          event.preventDefault();
+          this.openDialog(asked.dialog, asked.params);
+          return;
+        }
+        if (this.openDialog(asked.dialog, asked.params)) {
+          event.preventDefault();
+          return;
+        }
+        if (this._refuses(event)) return;
       }
     }
     if (modifier && (event.key === "PageDown" || event.key === "PageUp")) {
@@ -130,7 +152,9 @@ export const keysMethods = {
         this._render();
         break;
       default: {
-        const typing = this._readOnly ? null : typingOpens(event);
+        const opens = typingOpens(event);
+        if (opens && this._readOnly) this._noticeReadOnly();
+        const typing = this._readOnly ? null : opens;
         if (typing === "browser") {
           // Il fuoco va nel campo durante il keydown e il tasto non si
           // ferma: il carattere, il tasto morto o la composizione arrivano al

@@ -63,8 +63,6 @@ rimando, e li consegna nell'ordine in cui la shell li avrebbe dati. Un `reveal`
 in attesa risponde di sì; se poi la scena non ci arriva, l'avviso è quello della
 shell. Un caricamento fallito lascia il testo alla sessione. Nei disegni la superficie apre anche una sessione del motore (`editors/spatial/motore/sessione.ts`): un'istanza del motore del disegno nell'host, tenuta allineata al testo della `DocumentSession`, che fa girare Selezione, forme e Testo; senza il motore gli strumenti fanno da sé ([il disegno sul motore](disegno.md)). Il campo di testo del disegno è un altro pezzo pigro ([ADR 0224](../decisions/0224-scrittura-il-nucleo-del-testo-ricco.md)). Un'apertura può chiedere una pagina (un link a `x.pdf#page=3`, `OpenOptions.page`): la riceve il montaggio che l'apertura fa nascere o riporta in primo piano (`SurfaceMountContext.page`, l'`initialPage` del visore del PDF), o `EditorSurface.showPage` se la scheda era già attiva; resta del client, senza IPC.
 
-Fuori dal riquadro compatto la superficie del disegno è avvolta da `withSourceMode` (`editors/spatial/vector-source.ts`), che aggiunge la modalità `svg-source`: monta pigramente l'editor del profilo `svg` in un host accanto a quello del disegno e ne mostra uno solo. Testo, `reveal`, ricerca e selezioni vanno alla superficie che ha il testo di adesso; il testo passa dall'una all'altra solo al cambio di modalità (`syncDoc`), e il disegno con un testo illeggibile resta all'ultima versione buona invece di smontare l'editor.
-
 I comandi `shell.doc.source.open` («Apri come sorgente») e
 `shell.doc.source.close` («Chiudi la vista sorgente») impostano e tolgono la
 scelta sulla scheda attiva; `shell.doc.source.side` («Apri come sorgente
@@ -321,7 +319,8 @@ presentazione editabile o resa e proiezione sul `PaneMode` ABI. `PaneMode` non
 nomina le modalità di un formato: è la classe di vista che un provider può
 conoscere, cioè il documento com'è salvato (`source`), una resa in cui si scrive
 (`live_preview`) o una resa da leggere senza cursore (`reading`). La tela e il
-foglio proiettano la loro vista principale su `live_preview`, il sorgente JSON
+foglio proiettano la loro vista principale su `live_preview` (per il foglio
+Modifica, id `sheet`; la sua Visualizzazione, id `view`, va su `reading`), il sorgente JSON
 della tela su `source`, visori e superficie d'errore su `reading`. Il disegno
 proietta Disegno (`draw`) su `live_preview` e Lettura (`read`) su `reading`; le
 annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.
@@ -333,7 +332,9 @@ testo non decide come si apre una tela. Le superfici che si aprono in lettura
 per documento in ogni riquadro, solo in memoria (`documentModes` in
 `state/document-controller-modes.ts`), come `MODE[id] || 'visualizzazione'` del
 simulatore: passare un disegno in Modifica non porta in Modifica il prossimo
-che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. La
+che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. Lo
+stesso fa una superficie che lo dichiara (`modePerDocument`): il foglio di
+calcolo, perché ogni foglio si apra in Modifica come nel simulatore. La
 memoria segue il documento rinominato e si svuota col riquadro. Una famiglia senza voce si apre nella
 `defaultMode` della superficie, o nella prima dichiarata; un id che la
 superficie non supporta ripiega allo stesso modo, senza sovrascrivere la voce
@@ -371,64 +372,8 @@ non conosce nomi di profilo; `shell.mode.blocks` (`Mod-Shift-B`) nomina l'id.
 
 ### L'aspetto del contenuto
 
-Ogni superficie ha tre strati: la cornice, i segni di Fub sul contenuto e il
-contenuto ([ADR 0222](../decisions/0222-tre-strati-e-l-aspetto-del-contenuto.md)).
-Cornice e segni sono sempre del tema. Del contenuto decide la modalità: una
-`SurfaceMode` dichiara in `looks` gli aspetti che offre, il predefinito per
-primo, fra `tema`, `file` e `adattato` (`apps/client/src/theme/content-look.ts`).
-Markdown, testo, sorgenti, Lavagna e Base dichiarano `tema`; disegno,
-annotazioni, immagini e media `file`; l'SVG `tema` nel sorgente e `file`
-nell'anteprima. Il documento offre `file` e `adattato` in Pagina e in
-Lettura, `tema` in Scrittura; il foglio di calcolo `file` e `adattato`. Il
-campo è obbligatorio, e `apps/client/src/editors/core/surface-looks.test.ts`
-controlla che ogni modalità registrata lo dichiari.
-
-L'aspetto che si vede lo risolve il controller del documento: vale la scelta
-del riquadro per quella famiglia (`PaneState.looks`), se la modalità la offre;
-altrimenti l'impostazione `appearance.content-look`, dove `auto` è il
-predefinito della modalità oppure `adattato` con il contrasto alto; altrimenti
-il predefinito. La scelta non si cancella quando una modalità non la offre. La
-regione del contenuto (`.pane-editor`) riceve la classe `look-tema`,
-`look-file` o `look-adattato`, e la meccanica sta in
-`apps/client/src/theme/scrittoio/structure.css`: in `look-file` i segni di Fub
-prendono i colori della carta chiara (`--paper-*`). L'adattamento di un colore
-del file a un'altra carta è una funzione sola, `apps/client/src/theme/adapt.ts`.
-
-Dove un componente offre `file` o `adattato` il suo contenuto lo disegna
-quella meccanica, e una pelle, un tema o un frammento lo vestono soltanto
-sotto `.look-tema`. Il sanitizer lo fa rispettare con il gate del contenuto
-(`CONTENT_GATE` in `apps/client/src/theme/scrittoio/anatomia.ts`, violazione
-`content-look`): le classi di contenuto dei componenti con `gate`, e ogni
-selettore di tipo dentro le loro cornici. Hanno `gate` il documento e il
-foglio di calcolo.
-
-Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
-valori del file. `.github/scripts/check-inline-theme.mjs` lo controlla in
-`editors/`, con l'elenco delle righe che lo fanno ancora. Il tema di
-CodeMirror (`editors/text/theme.ts`) dà la luce e le classi `fub-syn-*`;
-un profilo può sostituirle con la facet `syntaxHighlighter` (oggi l'SVG, con
-`fub-syn-xml-*` e i colori del sorgente del disegno nel simulatore);
-quelli dei profili Markdown solo misure; colori e caratteri stanno nella pelle
-sotto `.cm-*` (i profili in testa a `skin/document.css` e `skin/tabella.css`),
-con gli hook nel contratto. La pelle vince a parità di peso.
-
-La finestra documento a parte (`apps/client/src/shells/scrittoio/document/`) non ha IPC:
-riceve dalla finestra principale il profilo di testo che il registro ha risolto
-per il documento (`DocumentWindowRequest.profile`) e lo monta su un
-`TextEngine` nudo, senza completamenti dal vault né slash palette. Un documento
-la cui superficie non è di testo — tela, foglio, base, media — non vi si apre,
-e la shell lo dice. Dal bridge del documento arrivano anche il tema, come
-strati montati (`theme/loader.ts`), e tornano indietro i link e i tag cliccati
-nella finestra, che la finestra principale apre.
-
-La tastiera è ordinata per contesto: il popup di completamento e le keymap
-CodeMirror precedono il layer della superficie; poi vengono profilo, documento,
-riquadro e globale. La shell monta un solo listener globale e lo rimuove al
-rimontaggio. Le callback di superficie diventano comandi nella stessa pipeline,
-non un secondo sistema di tasti. Il foglio del disegno tiene per sé i tasti
-di un gesto (frecce, `Spazio`, `Invio`, `?`, `Tab` con una selezione) e
-`Mod-0`, il suo 100%; gli accordi che non usa, come `Mod-E`, arrivano alla
-shell (`apps/client/src/editors/spatial/tools/editor/vault-images.ts`).
+Cornice, segni di Fub e contenuto, e chi sceglie l'aspetto del contenuto
+(`tema`, `file`, `adattato`): [l'aspetto del contenuto](content-look.md).
 
 ### La lavagna
 
