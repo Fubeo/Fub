@@ -39,6 +39,7 @@ export const ORDER = [
   "draw-radiale",
   "draw-design",
   "draw-panels",
+  "floating-bar",
   "graph",
 ] as const;
 
