@@ -107,6 +107,58 @@ describe("il Sorgente accanto alla Base", () => {
     surface.destroy();
   });
 
+  it("Ctrl+Z: la storia del Sorgente là, e il tasto passa nella Tabella senza storia", () => {
+    const { surface, parent } = mount();
+    surface.buffer!.setDoc("a: 1\n");
+    expect(surface.history!("undo")).toBeNull();
+    surface.setMode("source");
+    findTextEditorOrThrow(parent).dispatch({ changes: { from: 0, insert: "# x\n" }, userEvent: "input" });
+    expect(surface.history!("undo")).toBe(true);
+    expect(surface.buffer!.getDoc()).toBe("a: 1\n");
+    surface.destroy();
+  });
+
+  it("col Sorgente davanti la selezione di celle non c'è", () => {
+    let selected: { count: number } | null = { count: 3 };
+    const listeners = new Set<() => void>();
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    const context = { paneId: "pane:1", documentId: "Libri.base", parent, formatId: "base" } as SurfaceMountContext;
+    const surface = withTextSource(context, (ctx) => ({
+      ...fakeInner(ctx).surface,
+      cellSelection: {
+        read: () => selected as never,
+        subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
+      },
+    }), { mode: baseSourceMode(), onChange: () => {}, onSelectionChange: () => {} });
+    const heard = vi.fn();
+    const stop = surface.cellSelection!.subscribe(heard);
+    expect(surface.cellSelection!.read()).toEqual({ count: 3 });
+    surface.setMode("source");
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(surface.cellSelection!.read()).toBeNull();
+    surface.setMode("base");
+    expect(surface.cellSelection!.read()).toEqual({ count: 3 });
+    stop();
+    expect(listeners.size).toBe(0);
+    selected = null;
+    surface.destroy();
+  });
+
+  it("se la vista si rompe smontando, il riquadro torna pulito", () => {
+    const parent = document.createElement("div");
+    const broken = withTextSource(
+      { paneId: "pane:2", documentId: "B.base", parent, formatId: "base" } as SurfaceMountContext,
+      (ctx) => ({ ...fakeInner(ctx).surface, destroy: () => { throw new Error("rotta"); } }),
+      { mode: baseSourceMode(), onChange: () => {}, onSelectionChange: () => {} },
+    );
+    expect(parent.dataset.textSource).toBe("off");
+    expect(() => broken.destroy()).toThrow("rotta");
+    expect(parent.dataset.textSource).toBeUndefined();
+    expect(parent.querySelector("[data-source-twin]")).toBeNull();
+    expect(parent.querySelector(".cm-editor")).toBeNull();
+  });
+
   it("rifiuta una modalità che non conosce", () => {
     const { surface } = mount();
     expect(() => surface.setMode("reading")).toThrow(RangeError);

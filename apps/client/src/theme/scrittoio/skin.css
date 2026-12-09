@@ -13606,6 +13606,22 @@ button.cm-fub-page-icon:focus-visible {
   font-size: var(--text-source);
   line-height: var(--leading-normal);
 }
+/* Il Sorgente di una Base (`editors/core/text-source-mode.ts`): il testo del
+   file come il `.src` del simulatore (13/1,75, 28 × 40 px, 80 sotto), senza
+   numeri, pieghe né banda della riga attiva. */
+.pane-editor[data-text-source] > .cm-editor .cm-content {
+  padding: 28px 40px 80px;
+  color: var(--doc-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  line-height: 1.75;
+}
+.pane-editor[data-text-source] > .cm-editor .cm-gutters {
+  display: none;
+}
+.pane-editor[data-text-source] > .cm-editor .cm-content .cm-activeLine {
+  background-color: transparent;
+}
 /* Il margine dei numeri: grafite, senza filo e senza banda. Ha il colore della
    carta e non è trasparente, perché una riga lunga che scorre di lato gli
    passa sotto. L'interlinea è quella del testo accanto, scritta in pixel: le

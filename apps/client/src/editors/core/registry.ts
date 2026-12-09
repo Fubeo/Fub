@@ -723,10 +723,10 @@ export interface EditorSurface {
    * Ctrl+Z pressed on a button or a tab of a panel bound to this document
    * (find and replace, revisions, the inspector) while the focus is out of the
    * page (`ui/off-sheet-keys.ts`). `false` when there was nothing to undo or
-   * the document cannot be written. A surface without it leaves those keys
-   * alone.
+   * the document cannot be written. A surface without it, or answering
+   * `null` (no history in the current mode), leaves those keys alone.
    */
-  history?(step: "undo" | "redo"): boolean;
+  history?(step: "undo" | "redo"): boolean | null;
   /**
    * The surface draws its own bar of commands (the document ribbon): the
    * shell's format bar then stays out of the way, while the selection

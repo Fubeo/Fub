@@ -69,16 +69,47 @@ export function withTextSource(
   let showing = false;
   // Il Sorgente ha scritto qualcosa che la vista non ha ancora ricevuto.
   let behind = false;
-  const engine = createTextEngine(parent, {
-    onChange: (change) => {
-      behind = true;
-      options.onChange(change);
-    },
-    onSelectionChange: () => options.onSelectionChange(),
-    theme: currentTheme(),
-    ...(options.language ? { extensions: () => languageExtension(options.language!) } : {}),
-  });
+  const unmark = (): void => {
+    for (const twin of twins) delete twin.dataset.sourceTwin;
+    delete parent.dataset.textSource;
+  };
+  let engine: ReturnType<typeof createTextEngine>;
+  try {
+    engine = createTextEngine(parent, {
+      onChange: (change) => {
+        behind = true;
+        options.onChange(change);
+      },
+      onSelectionChange: () => options.onSelectionChange(),
+      theme: currentTheme(),
+      ...(options.language ? { extensions: () => languageExtension(options.language!) } : {}),
+    });
+  } catch (error) {
+    // Senza il Sorgente non resta montata a metà nemmeno la vista.
+    try {
+      inner.destroy();
+    } finally {
+      unmark();
+    }
+    throw error;
+  }
   parent.dataset.textSource = "off";
+  // Chi ascolta la selezione di celle della vista: col Sorgente davanti le
+  // celle non si vedono, e la banda di stato non ne mostra la somma.
+  const shown = new Set<() => void>();
+  const cellSelection = inner.cellSelection
+    ? {
+        read: () => (showing ? null : inner.cellSelection!.read()),
+        subscribe: (listener: () => void) => {
+          shown.add(listener);
+          const stop = inner.cellSelection!.subscribe(listener);
+          return () => {
+            shown.delete(listener);
+            stop();
+          };
+        },
+      }
+    : undefined;
   const modes = [...inner.modes, options.mode];
   const catchUp = (): void => {
     if (!behind) return;
@@ -88,10 +119,13 @@ export function withTextSource(
   return {
     ...inner,
     modes,
+    ...(cellSelection ? { cellSelection } : {}),
     setMode(mode) {
       if (!modes.some((candidate) => candidate.id === mode)) throw new RangeError(`surface mode ${mode} is not supported`);
+      const was = showing;
       showing = mode === sourceId;
       parent.dataset.textSource = showing ? "on" : "off";
+      if (was !== showing) for (const listener of [...shown]) listener();
       if (showing) return;
       catchUp();
       inner.setMode(mode);
@@ -113,7 +147,12 @@ export function withTextSource(
     },
     focus: () => (showing ? engine.focus() : inner.focus?.()),
     find: () => (showing ? engine.openFind() : inner.find?.() ?? false),
-    history: (step) => (showing ? false : inner.history?.(step) ?? false),
+    // Nel Sorgente la storia è quella del suo editor; nella vista quella della
+    // vista, e `null` se non ne ha una: il tasto passa, come senza Sorgente.
+    history: (step) => {
+      if (showing) return step === "undo" ? engine.undo() : engine.redo();
+      return inner.history ? inner.history(step) : null;
+    },
     reveal: (location) => {
       if (!showing) return inner.reveal?.(location) ?? false;
       engine.revealByteOffset(location.span.start);
@@ -130,11 +169,17 @@ export function withTextSource(
       inner.setTheme?.(theme);
     },
     destroy: () => {
-      // Prima la superficie, che consegna le sue scritture in sospeso.
-      inner.destroy();
-      engine.destroy();
-      for (const twin of twins) delete twin.dataset.sourceTwin;
-      delete parent.dataset.textSource;
+      // Prima la superficie, che consegna le sue scritture in sospeso; il
+      // riquadro torna pulito anche se una delle due si rompe.
+      try {
+        inner.destroy();
+      } finally {
+        try {
+          engine.destroy();
+        } finally {
+          unmark();
+        }
+      }
     },
   };
 }

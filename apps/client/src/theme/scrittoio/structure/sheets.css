@@ -745,9 +745,16 @@
   overflow: hidden;
 }
 
-.pane-editor[data-text-source] > .cm-editor,
-.pane-editor[data-text-source] > [data-source-twin] {
+/* L'editor riempie il riquadro; la vista resta alta quanto il suo contenuto,
+   come senza Sorgente (la Base con poche righe non si allunga fino in fondo). */
+.pane-editor[data-text-source] > .cm-editor {
   flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-editor[data-text-source] > [data-source-twin] {
+  flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
 }
