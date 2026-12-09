@@ -13,6 +13,7 @@ import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { notify } from "../../../ui/notify";
+import { setTooltip } from "../../../ui/tooltip";
 import { run } from "./commands";
 import { below, byId, follow, menuTrigger } from "./dom";
 
@@ -71,6 +72,9 @@ export function mountVaultChip(lifetime: Lifetime): void {
     chip.toggleAttribute("data-empty", shown === "");
     if (none) none.hidden = shown !== "";
     chip.setAttribute("aria-label", shown === "" ? t("frame.vault_chip") : t("frame.vault_chip.named", { name: shown }));
+    // Un suggerimento solo, per tutto il chip, come nel simulatore: «Cambia
+    // vault», o «Apri un vault» quando non ce n'è uno.
+    setTooltip(chip, t(shown === "" ? "frame.vault_chip" : "frame.vault_chip.tip"));
   };
   label();
   follow(lifetime, name, label);

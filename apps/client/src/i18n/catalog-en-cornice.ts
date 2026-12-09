@@ -177,8 +177,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "region.statusbar": "Status bar",
 // --- the custom titlebar: window controls and menubar ------------------
 "window.min": "Minimize",
-"window.max": "Maximize",
-"window.restore": "Restore",
+"window.max": "Full window",
 "window.close": "Close",
 "menu.file": "File",
 "menu.edit": "Edit",
@@ -340,6 +339,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "frame.app_menu": "Fub menu",
 "frame.vault_chip": "Open a vault",
 "frame.vault_chip.tip": "Switch vault",
+"frame.inspector.label": "Right bar",
 "frame.inspector.tip": "Show or hide the right bar",
 "window.max.tip": "Full window, or as it was",
 "frame.vault_chip.named": "Vault “{name}”: switch vault",

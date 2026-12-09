@@ -185,8 +185,7 @@ export const IT_CORNICE = {
 
 // --- la titlebar custom: controlli finestra e menubar ------------------
 "window.min": "Minimizza",
-"window.max": "Massimizza",
-"window.restore": "Ripristina",
+"window.max": "Finestra piena",
 "window.close": "Chiudi",
 "menu.file": "File",
 "menu.edit": "Modifica",
@@ -350,6 +349,7 @@ export const IT_CORNICE = {
 "frame.app_menu": "Menu di Fub",
 "frame.vault_chip": "Apri un vault",
 "frame.vault_chip.tip": "Cambia vault",
+"frame.inspector.label": "Barra destra",
 "frame.inspector.tip": "Mostra o nascondi la barra destra",
 "window.max.tip": "Finestra piena, o com'era",
 "frame.vault_chip.named": "Vault «{name}»: cambia vault",

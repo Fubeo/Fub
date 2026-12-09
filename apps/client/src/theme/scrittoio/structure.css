@@ -538,6 +538,12 @@ body {
   -webkit-app-region: no-drag;
 }
 
+/* Su macOS i comandi passano in testa al lato sinistro: lì il margine verso
+   il bottone prima non ha un bottone prima. */
+.titlebar--darwin #window-controls {
+  margin-left: 0;
+}
+
 /* Il menu dell'applicazione si apre dal marchio: a riposo non occupa la
    barra; aperto è una striscia che copre l'ala sinistra, subito dopo il
    marchio (`--brand-end` lo misura `frame/brand-menu.ts`). Le tendine restano

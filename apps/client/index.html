@@ -80,7 +80,6 @@
             type="button"
             class="vault-chip"
             data-i18n-label="frame.vault_chip"
-            data-i18n-title="frame.vault_chip.tip"
             aria-label="Apri un vault"
             aria-haspopup="menu"
             aria-expanded="false"
@@ -119,16 +118,15 @@
             id="toggle-inspector"
             type="button"
             class="titlebar-btn titlebar-btn--icon"
-            data-i18n-label="menu.view.inspector"
-            data-i18n-title="frame.inspector.tip"
-            aria-label="Mostra o nascondi l'ispettore"
+            data-i18n-label="frame.inspector.label"
+            aria-label="Barra destra"
             aria-pressed="false"
             aria-controls="right-pane"
           ></button>
           <button id="open-palette" type="button" data-i18n-label="commands.palette" aria-label="Esegui un comando" hidden></button>
           <span id="window-controls" class="window-controls" role="group" data-i18n-label="region.window_controls" aria-label="Controlli finestra">
             <button id="win-min" type="button" class="win-ctrl" data-i18n-label="window.min" aria-label="Minimizza"></button>
-            <button id="win-max" type="button" class="win-ctrl" data-i18n-label="window.max" aria-label="Massimizza"></button>
+            <button id="win-max" type="button" class="win-ctrl" data-i18n-label="window.max" aria-label="Finestra piena" aria-pressed="false"></button>
             <button id="win-close" type="button" class="win-ctrl win-ctrl--close" data-i18n-label="window.close" aria-label="Chiudi"></button>
           </span>
         </div>
@@ -159,7 +157,7 @@
             role="toolbar"
             aria-orientation="vertical"
             data-i18n-label="region.rail"
-            aria-label="Navigazione"
+            aria-label="Viste del vault"
           >
             <div id="rail-shell" class="rail-shell"></div>
           </div>

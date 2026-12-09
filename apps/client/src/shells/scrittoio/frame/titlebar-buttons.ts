@@ -41,7 +41,9 @@ export function mountInspectorToggle(lifetime: Lifetime): void {
   const inspector = byId("right-pane");
   if (!toggle || !inspector) return;
   toggle.innerHTML = icon("panel-right");
-  keepLabelled(lifetime, () => labelCommandButton(toggle, t("menu.view.inspector"), INSPECTOR));
+  // Il nome e la frase del simulatore: «Barra destra», «Mostra o nascondi la
+  // barra destra»; il menu Vista tiene la sua voce.
+  keepLabelled(lifetime, () => labelCommandButton(toggle, t("frame.inspector.label"), INSPECTOR, t("frame.inspector.tip")));
   // Lo stato è del cassetto, non del bottone: lo si legge da lì, così vale
   // anche quando lo apre un comando, una scorciatoia o l'adattamento.
   const sync = (): void => toggle.setAttribute("aria-pressed", String(!inspector.hidden));

@@ -785,14 +785,14 @@ function redraw(): void {
     // pertinente per problemi aperti» è il centro stesso, che resta finché i
     // problemi restano (storia + watcher), non un badge inventato. C05: il nome
     // resta nel controllo — `aria-label` ridice il conteggio, mai meno. A zero
-    // resta il titolo nudo: «Avvisi 0» inventerebbe un conteggio che non c'è.
+    // lo dice a parole: «Avvisi 0» inventerebbe un conteggio che non c'è.
     // Come il simulatore: con qualcosa da leggere nome e suggerimento dicono
     // quanto; a zero il nome dice che non c'è niente, il suggerimento a che
     // serve il bottone.
     const label =
       unreadCount > 0
         ? notifyText("notices.open_problems", { count: unreadCount })
-        : t("notices.title");
+        : t("notices.none");
     drawCountButton(button, "bell", label, unreadCount);
     setTooltip(button, unreadCount > 0 ? label : t("notices.hint"));
     button.dataset.n = String(unreadCount);

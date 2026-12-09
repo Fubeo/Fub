@@ -10,12 +10,11 @@
 // controlli fa d'istinto, e non bisogna insegnarglielo. I controlli stessi
 // non lo fanno — chi clicca un bottone vuole quel bottone, non l'intera barra.
 //
-// `isMaximized` decide l'icona del bottone: quadrato piccolo quando è
-// massimizzata (premi per ripristinare), quadrato grande quando no (premi
-// per ingrandire). `onResize` la ridisegna quando lo stato cambia da fuori —
-// un tasto della tastiera, una scorciatoia di sistema — perché la titlebar è
-// il posto in cui lo stato della finestra si legge, e un'icona vecchia
-// sarebbe una bugia.
+// `isMaximized` decide lo stato del bottone «Finestra piena»: premuto quando
+// la finestra è piena, come nel simulatore. `onResize` lo ridisegna quando
+// lo stato cambia da fuori — un tasto della tastiera, una scorciatoia di
+// sistema — perché la titlebar è il posto in cui lo stato della finestra si
+// legge, e uno stato vecchio sarebbe una bugia.
 import { window } from "../host/ipc";
 import { $ } from "./dom";
 import { icon } from "./icons";
@@ -170,9 +169,11 @@ function mountCompactMenu(lifetime: Lifetime): void {
 /// attendere o meno.
 async function updateMaxIcon(btn: HTMLButtonElement): Promise<void> {
   const maximized = await window.isMaximized();
-  btn.innerHTML = icon(maximized ? "restore" : "square");
+  // Come il simulatore: un bottone a due stati con un nome e un disegno soli,
+  // «Finestra piena», premuto quando la finestra è piena.
+  btn.innerHTML = icon("square");
   btn.setAttribute("aria-pressed", String(maximized));
-  btn.setAttribute("aria-label", t(maximized ? "window.restore" : "window.max"));
+  btn.setAttribute("aria-label", t("window.max"));
 }
 
 /// Applica gli aria-label dei tre controlli, nella lingua corrente.
@@ -182,13 +183,10 @@ function applyControlLabels(
   close: HTMLButtonElement,
 ): void {
   min.setAttribute("aria-label", t("window.min"));
-  max.setAttribute(
-    "aria-label",
-    t(max.getAttribute("aria-pressed") === "true" ? "window.restore" : "window.max"),
-  );
+  max.setAttribute("aria-label", t("window.max"));
   close.setAttribute("aria-label", t("window.close"));
-  // Il suggerimento dice i due versi del bottone, come il simulatore; il nome
-  // accessibile resta quello dello stato attuale.
+  // Il suggerimento dice i due versi del bottone, come il simulatore; lo
+  // stato lo dice `aria-pressed`.
   setTooltip(max, t("window.max.tip"));
 }
 
