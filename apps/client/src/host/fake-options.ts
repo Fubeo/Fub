@@ -299,6 +299,8 @@ export interface Options {
   drawing?: DrawingFake;
   /// Provider finti per le query custom, indicizzati dal namespace.
   customQueries?: Record<string, (query: unknown) => unknown>;
+  /// Lo stato di vista della macchina all'avvio (chiave → valore), come se fosse già stato scritto.
+  viewStates?: Readonly<Record<string, unknown>>;
   /// I vault che la macchina ricorda (i recenti). `forgetVault` li toglie.
   knownVaults?: KnownVault[];
   /// I file binari del vault: path → byte. Compaiono nell'albero come gli

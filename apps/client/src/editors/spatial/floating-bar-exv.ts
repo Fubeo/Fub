@@ -85,9 +85,10 @@ const EXV_TOOL_META: Readonly<Record<ExvToolId, ExvToolMeta>> = {
   eraser: { icon: "eraser", labelKey: "barra.exv.short.eraser", shortcut: "E" },
 };
 
-function iconHtml(name: string): string {
+function iconHtml(name: string, size?: number): string {
   const svg = shellIcon(name);
-  return svg || `<span class="ico" data-ico="${name}" aria-hidden="true"></span>`;
+  if (!svg) return `<span class="ico" data-ico="${name}" aria-hidden="true"></span>`;
+  return size === undefined ? svg : svg.replace(/ width="\d+" height="\d+"/, ` width="${size}" height="${size}"`);
 }
 
 function escapeAttr(value: string): string {
@@ -277,7 +278,7 @@ export function mountExvFloatingBar(opts: MountExvFloatingBarOptions): FloatingB
       const locked = host.toolLocked();
       const tip = locked ? t("barra.exv.lock.on") : t("barra.exv.lock.off");
       return {
-        html: `<button type="button" class="gb" data-fb-u="lock" aria-pressed="${locked}" aria-label="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}|Q">${iconHtml(locked ? "lock" : "unlock")}</button>`,
+        html: `<button type="button" class="gb" data-fb-u="lock" aria-pressed="${locked}" aria-label="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}|Q">${iconHtml(locked ? "lock" : "unlock", 15)}</button>`,
       };
     },
     onUtil: (actionKey) => {
