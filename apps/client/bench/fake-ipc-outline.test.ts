@@ -57,6 +57,17 @@ describe("la Struttura del finto", () => {
     expect(titles(tree)).toEqual(["In entrata · 2"]);
   });
 
+  it("sopra i titoli ha la riga degli strumenti del provider: lente, filtro e «Comprimi tutto»", async () => {
+    await ipc.api.setActiveContext(front("Guida/Sintassi di Fub.md"));
+    const tree = await outline();
+    if (tree.node !== "stack") throw new Error("la Struttura con dei titoli è una pila");
+    const [tools] = tree.children;
+    if (tools?.node !== "stack") throw new Error("in cima la riga degli strumenti");
+    expect(tools.dir).toBe("row");
+    expect(tools.children.map((child) => child.node)).toEqual(["icon", "text_input", "button"]);
+    expect(tools.children[1]).toMatchObject({ field: "outline_filter", label: "Cerca nei titoli", placeholder: "Cerca nei titoli" });
+  });
+
   it("davanti a un PDF o alle sue annotazioni è lo stato vuoto, non i titoli della nota di prima", async () => {
     for (const doc of ["Casa/contratto-affitto.pdf", "Casa/contratto-affitto.pdf.fubann"]) {
       await ipc.api.setActiveContext(front("Benvenuto.md"));
