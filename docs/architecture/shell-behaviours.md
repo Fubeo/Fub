@@ -71,9 +71,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   del foglio (`panels/document-head.ts`), come nel prototipo, mostra la figura
   della modalità del riquadro e apre il menu delle modalità, uno solo
   (`state/mode-menu.ts`), col titolo «Modalità» e senza righe fra le voci;
-  chiuso il menu, il fuoco torna al bottone. Sul telefono lo apre la voce
-  `#status-mode` della banda (`shells/scrittoio/frame/status-band.ts`), o il
-  bottone `.pane-mode-current` dove la banda non c'è. L'ordine segue il ruolo: le modalità
+  chiuso il menu, il fuoco torna al bottone. Sul telefono lo stesso bottone sta nella testata, prima di «…», alto un
+  dito (`shells/scrittoio/mobile/mobile.css`). L'ordine segue il ruolo: le modalità
   `live_preview` come la superficie le dichiara, il sorgente, una riga, la
   lettura; una nota dà Scrittura, Sorgente e Lettura (i Blocchi sono
   confluiti in Scrittura: un id vecchio si riconosce da `SurfaceMode.formerIds`).
