@@ -341,6 +341,7 @@ export const IT_ESPLORA = {
 "activity.finished": "{job}: finito.",
 "activity.failed": "{job}: non riuscito. {reason}",
 "activity.unknown_error": "Errore sconosciuto",
+"activity.job.index": "Apertura del vault",
 "activity.job.transfer": "Importazione o esportazione",
 "activity.job.export": "Esportazione di «{doc}» come {what}",
 "activity.job.import_preview": "Lettura di «{name}» per l'importazione",

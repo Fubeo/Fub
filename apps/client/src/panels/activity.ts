@@ -29,7 +29,7 @@ import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
 import { openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
-import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
+import { ARTIFACT_JOB, INDEX_JOB } from "../ui/shell-ids.generated";
 import { onAnyEvent } from "../state/kernel";
 import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
 import type { NoticeAction, Tone } from "../ui/notify";
@@ -114,9 +114,16 @@ const named = new Map<string, () => string>();
 /// I job della shell che hanno un nome loro anche quando nessuno l'ha dato:
 /// l'id del job è stabile (lo specchio di `fub_host::shell`), la sua frase
 /// d'avanzamento no — la scrive il job, che una lingua non ce l'ha.
-const KNOWN_JOBS: Readonly<Record<string, "activity.job.transfer">> = {
+const KNOWN_JOBS: Readonly<Record<string, "activity.job.transfer" | "activity.job.index">> = {
   [ARTIFACT_JOB]: "activity.job.transfer",
+  // Il job racconta l'ultimo file letto: come nome della riga, e poi
+  // dell'esito, quel percorso non diceva che cosa stava succedendo.
+  [INDEX_JOB]: "activity.job.index",
 };
+
+/// I job che nessuno ha chiesto con un gesto: la loro fine riuscita non si
+/// annuncia (all'avvio diceva «Disegni/Disegno.svg: finito.»), un fallimento sì.
+const QUIET_JOBS: ReadonlySet<string> = new Set([INDEX_JOB]);
 
 /// Cosa mostra la riga di un lavoro: il nome che gli ha dato chi l'ha chiesto;
 /// se no quello del job, quando la shell lo conosce; se no ciò che il job
@@ -218,13 +225,11 @@ function toldOf(notice: KernelNotice): JobNotice | null {
 /// Cosa dire all'utente quando un lavoro finisce, o `null` se non c'è niente da
 /// dire.
 ///
-/// **L'esito si annuncia sempre**, riuscito o no, e la ragione è che la riga
-/// che sparisce non è un messaggio: chi ha chiesto un export e ha guardato
-/// altrove non avrebbe modo di sapere che è finito, né tantomeno che non è
-/// finito. Un lavoro lungo nasce sempre da qualcosa che l'utente ha chiesto —
-/// un comando, un'automazione — quindi non c'è la famiglia di job silenziosi
-/// per cui questa regola sarebbe rumore. Il giorno che ci fosse, è qui che si
-/// mette la differenza.
+/// **L'esito si annuncia**, riuscito o no, e la ragione è che la riga che
+/// sparisce non è un messaggio: chi ha chiesto un export e ha guardato altrove
+/// non avrebbe modo di sapere che è finito, né tantomeno che non è finito.
+/// Fanno eccezione i `QUIET_JOBS`, che nessuno ha chiesto (l'indice
+/// all'apertura del vault): di loro si dice solo un fallimento.
 export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Outcome | null {
   if (notice.event.type !== "job_done") return null;
   const { id, result } = notice.event;
@@ -239,6 +244,7 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
   // perché lo si è chiesto, e la riga che sparisce lo dice — non resta appesa.
   const error = (result as { Err?: unknown } | null)?.Err;
   const ended = error === undefined || asPluginError(error)?.kind === "cancelled";
+  if (ended && QUIET_JOBS.has(notice.event.job)) return null;
   const retell = ended
     ? (name: string) => t("activity.finished", { job: name })
     : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });

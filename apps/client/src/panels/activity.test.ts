@@ -101,6 +101,13 @@ describe("l'esito di un lavoro lungo", () => {
     expect(noticeResult).toMatchObject({ text: "export: finito.", tone: "info" });
   });
 
+  it("l'indice all'apertura del vault finisce in silenzio, ma un suo fallimento si dice", () => {
+    const rows: JobRow[] = [{ id: "3", job: "vault.index", progress: { done: 22, total: 22, label: "Disegni/Disegno.svg" } }];
+    expect(noticeOf(notice({ type: "job_done", id: "3", job: "vault.index", result: { Ok: null } }), rows)).toBeNull();
+    const failed = noticeOf(notice({ type: "job_done", id: "3", job: "vault.index", result: { Err: { Io: "disco pieno" } } }), rows);
+    expect(failed?.text).toBe("Apertura del vault: non riuscito. disco pieno");
+  });
+
   it("nomina il lavoro con ciò che ha detto di sé, non col suo entry point", () => {
     const rows: JobRow[] = [{ id: "7", job: "export", progress: { done: 3, total: 3, label: "Esporta «Diario» in PDF" } }];
     const noticeResult = noticeOf(

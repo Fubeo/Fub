@@ -299,6 +299,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "activity.finished": "{job}: done.",
 "activity.failed": "{job}: failed. {reason}",
 "activity.unknown_error": "Unknown error",
+"activity.job.index": "Opening the vault",
 "activity.job.transfer": "Import or export",
 "activity.job.export": "Export of “{doc}” as {what}",
 "activity.job.import_preview": "Reading “{name}” for the import",
