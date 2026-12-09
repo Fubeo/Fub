@@ -4257,7 +4257,7 @@ kbd,
 }
 /* Sotto l'ultima riga dell'albero 12 px d'aria (`.rows` del simulatore); fra
    le sezioni basta il margine dell'etichetta. */
-.files-panel #file-list {
+.files-panel .plain-list[role="tree"] {
   padding-bottom: 12px;
 }
 /* Il conto di una sezione, in cifre della stessa larghezza. */
