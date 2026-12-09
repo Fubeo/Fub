@@ -119,6 +119,11 @@
 .context-menu:not(.menu-editor) {
   border-radius: calc(var(--radius-menu) + 2px);
 }
+/* Largo almeno quanto `.context-menu` del simulatore (`overlays.css:3`,
+   212 px); i 220 sopra sono il `.pop` dell'editor. */
+.context-menu:not(.menu-editor):not(.menu-at-point) {
+  min-width: 212px;
+}
 .context-menu:not(.menu-editor) .menu-items {
   padding: 5px;
 }
