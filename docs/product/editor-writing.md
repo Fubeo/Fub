@@ -277,7 +277,7 @@ selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
   `apps/client/src/panels/document-head.ts`: la voce del menu «…»;
 - `apps/client/src/editors/core/surface-modes.ts`: `modeById`, anche con gli id di prima (`formerIds`);
 - `apps/client/src/state/document-controller-modes.ts` e `state/mode-menu.ts`: la
-  modalità del riquadro, i comandi `shell.mode.*` e il commutatore della banda;
+  modalità del riquadro, i comandi `shell.mode.*` e il menu «Modalità» della testata del foglio;
 - `crates/fub-host/src/settings/editor_specs.rs`: `editor.default-mode` e le sue scelte;
   `apps/client/src/panels/settings-model.ts`: le scelte che il pannello mostra;
 - `apps/client/src/editors/core/presence.ts`: i livelli di presenza;
