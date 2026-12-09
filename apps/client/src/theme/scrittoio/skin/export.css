@@ -1,11 +1,10 @@
 /* ── Lo spazio «Esporta in PDF» ──────────────────────────────────────────
-   (T70, E28; il prototipo `.px`, `.px-top`, `.px-stage`, `.px-side`,
-   `.px-band`.) Prende la finestra sotto la barra del titolo: in alto la
-   barra con lo zoom, le viste, il profilo ed «Esporta»; sotto, le pagine
-   come usciranno su un fondo neutro e, a destra, le dieci sezioni che si
-   aprono e si chiudono; in fondo la banda coi numeri dell'impaginazione.
-   Sotto i 1040 px il pannello si stringe e il nome della nota sparisce;
-   sotto i 760 px (il telefono) il pannello va sotto le pagine. */
+   (T70, E28; il prototipo `.px`, `.px-top`, `.px-stage`, `.px-side`, `.px-band`.) Prende la
+   finestra sotto la barra del titolo: in alto la barra con lo zoom, le viste, il profilo ed
+   «Esporta»; sotto, le pagine come usciranno su un fondo neutro e, a destra, le dieci sezioni che
+   si aprono e si chiudono; in fondo la banda coi numeri dell'impaginazione. Sotto i 1040 px il
+   pannello si stringe e il nome della nota sparisce; sotto i 760 px (il telefono) il pannello va
+   sotto le pagine. */
 
 .export-space {
   position: absolute;
@@ -672,12 +671,11 @@
 }
 
 /* ── Le pagine coi colori e i caratteri del tema di stampa (T71) ─────────
-   Le variabili `--print-*` le scrive lo spazio (`export/themes.ts`) sulla
-   resa che si misura (`.export-measure`) e sulle pagine (`.export-doc`, e su
-   ogni pagina che va alla stampa): queste regole valgono per tutte e due,
-   così la copia veste come la resa misurata. I colori dell'app che la
-   Lettura usa (`--accent`, `--border`, `--sheet-2`) li sostituisce il tema
-   di stampa: le pagine restano chiare anche al buio. */
+   Le variabili `--print-*` le scrive lo spazio (`export/themes.ts`) sulla resa che si misura
+   (`.export-measure`) e sulle pagine (`.export-doc`, e su ogni pagina che va alla stampa): queste
+   regole valgono per tutte e due, così la copia veste come la resa misurata. I colori dell'app che
+   la Lettura usa (`--accent`, `--border`, `--sheet-2`) li sostituisce il tema di stampa: le pagine
+   restano chiare anche al buio. */
 .export-page {
   filter: var(--print-filter, none);
 }
@@ -736,11 +734,10 @@
   background: var(--print-table-head);
 }
 
-/* Dove sta un colore: il passaggio su una riga dei Colori contorna sulle
-   pagine i punti che lo usano (il prototipo `.px-doc[data-hl]`). Ogni blocco
-   sta in una finestra alta quanto lui (`.export-fascia`), che taglia ciò che
-   esce: il contorno di un blocco sta dentro il suo bordo, quello di un pezzo
-   di riga appena fuori. */
+/* Dove sta un colore: il passaggio su una riga dei Colori contorna sulle pagine i punti che lo
+   usano (il prototipo `.px-doc[data-hl]`). Ogni blocco sta in una finestra alta quanto lui
+   (`.export-fascia`), che taglia ciò che esce: il contorno di un blocco sta dentro il suo bordo,
+   quello di un pezzo di riga appena fuori. */
 .export-doc[data-highlight="carta"] .export-slot {
   box-shadow: 0 0 0 2px var(--focus-ring), 0 16px 36px -16px rgba(0, 0, 0, 0.32);
 }
@@ -1077,13 +1074,12 @@
 
 /* ── Testata e piè, frontespizio, indice (T73; il prototipo `.px-hfp`,
    `.px-hfs`, `.px-hd`, `.px-ft`, `.pcover`, `.ptoc`, passo 29) ───────────
-   Nel pannello: i sei posti come sulla pagina, tre sopra e tre sotto una
-   paginetta finta; il campo del testo tuo; i tre interruttori; «Fin dove»
-   dell'indice. Sulle pagine: la testata nel margine alto e il piè nel
-   margine basso, coi caratteri dei titoli e il testo secondario del tema di
-   stampa; il frontespizio col filo d'accento sul bordo; l'indice coi puntini
-   e i numeri veri. Le misure sono quelle del prototipo, in em del corpo
-   (`--text-reading`), così seguono i caratteri della pagina. */
+   Nel pannello: i sei posti come sulla pagina, tre sopra e tre sotto una paginetta finta; il campo
+   del testo tuo; i tre interruttori; «Fin dove» dell'indice. Sulle pagine: la testata nel margine
+   alto e il piè nel margine basso, coi caratteri dei titoli e il testo secondario del tema di
+   stampa; il frontespizio col filo d'accento sul bordo; l'indice coi puntini e i numeri veri. Le
+   misure sono quelle del prototipo, in em del corpo (`--text-reading`), così seguono i caratteri
+   della pagina. */
 .export-header-section,
 .export-front-section {
   display: grid;
@@ -1855,10 +1851,6 @@
   }
 }
 
-/* Lo spazio di esportazione parte sotto la barra del titolo, e il binario, che sale fino al
-   bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
-   inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
-   ritira tutta la barra in alto, `frame.css:228`). */
-:root:has(.export-space) .rail .brand-mark {
-  visibility: hidden;
-}
+/* Il binario sale al bordo alto e lascerebbe il marchio nell'angolo: nell'area inerte non risponde,
+   quindi non si mostra (il prototipo in esportazione ritira la barra in alto, `frame.css:228`). */
+:root:has(.export-space) .rail .brand-mark { visibility: hidden; }
