@@ -227,7 +227,7 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
     // niente del disegno (come nel simulatore, `sheet.js` 139-172): zoom,
     // angolo, misure, navigatore e il nome della scelta stanno nella banda.
     // Resta solo l'avviso dei contorni accesi, che un clic spegne.
-    const banded = ctx.drawBanda !== null && !ctx.drawBanda.element.hidden;
+    const banded = ctx.drawBanda != null && !ctx.drawBanda.element.hidden;
     if (banded) {
       if (ctx.outline) list.push({ id: "outline", text: t("draw.outlines"), hint: t("draw.status.outline.hint"), open: () => ctx.setOutline(false), inPlace: true });
       return list;
