@@ -119,7 +119,7 @@ import {
   sheetSelection,
   withChart,
 } from "./fake-ipc-griglia";
-import { SIDE_ANSWER, withSideReads } from "./fake-ipc-riquadri";
+import { withSideReads } from "./fake-ipc-riquadri";
 import {
   RICH_DOC,
   EXPORT_FONTS_SCENE,
@@ -1399,8 +1399,6 @@ export const api: typeof host.module.api = {
   settingsProfiles: async () => ({ active: "Default", names: ["Default"] }),
   listBundles: () => Promise.resolve(inShellLanguage(BUNDLE)),
   knownVaults: () => Promise.resolve(KNOWN_VAULTS),
-  // Le letture dei riquadri del foglio (`?riquadri=si`, `fake-ipc-riquadri.ts`).
-  ...(SIDE_ANSWER ? { gridBytesCommand: withSideReads(behind.gridBytesCommand) } : {}),
   // La cartella del gruppo «editor» del giro (`giro-fixture.ts`): risponde
   // lei alla formula e all'ordine, e sa che cosa il salvataggio ha innestato.
   ...(GIRO_WORKBOOK === null ? {} : {
@@ -1414,6 +1412,10 @@ export const api: typeof host.module.api = {
     },
   }),
 };
+// Le letture dei riquadri del foglio stanno davanti a qualunque porta della
+// griglia abbia scelto la scena (`fake-ipc-riquadri.ts`): servite con
+// `?riquadri=si`, rifiutate altrove senza consumare gli esiti della scena.
+api.gridBytesCommand = withSideReads(api.gridBytesCommand);
 
 export const onKernelEvent = host.module.onKernelEvent;
 export const onClose = host.module.onClose;

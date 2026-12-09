@@ -117,12 +117,19 @@ function answer(request: GridCommandRequest): unknown {
   }
 }
 
-/// La porta `gridBytesCommand` con le tre letture dei riquadri davanti.
+/// La porta `gridBytesCommand` con le tre letture dei riquadri davanti: servite
+/// con `?riquadri=si`, rifiutate altrove senza toccare la coda degli esiti.
 export function withSideReads(
   behind: (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome>,
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (!SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
+    // Fuori da `?riquadri=si` le letture dei riquadri non prendono un esito
+    // dalla coda della scena: la consumerebbero al posto del comando che la
+    // scena prova (le statistiche di `?result=stats`, per esempio).
+    if (!SIDE_ANSWER) {
+      throw { kind: "bad_args", message: `banco: la lettura \`${request.command.id}\` non è servita fuori da ?riquadri=si` };
+    }
     return {
       commit: { revision: request.revision, edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
       sheets: BENCH_SESSION.sheets,
