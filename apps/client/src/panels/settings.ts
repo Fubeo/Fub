@@ -114,15 +114,7 @@ import {
 } from "./settings-ricerca";
 import { useSettingsIcons } from "./settings-icons";
 import { activeThemeName } from "./settings-temi";
-import {
-  buildToc as buildTocState,
-  jumpToSection,
-  sectionsOf,
-  syncTocEntries as syncTocEntriesState,
-  tocItem,
-  updateTocCurrent as updateTocCurrentState,
-  type TocState,
-} from "./settings-toc";
+import { sectionsOf } from "./settings-sections";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import {
@@ -204,13 +196,8 @@ let tabsEl: HTMLElement;
 let scrollEl: HTMLElement;
 
 /// Il conto dei risultati, letto dal lettore di schermo; ricerca e filtri
-/// stanno in `settings-ricerca.ts`. L'indice è facoltativo per la stessa
-/// ragione del corpo: una scocca che non lo ha resta un pannello che funziona.
+/// stanno in `settings-ricerca.ts`.
 let countEl: HTMLElement | null = null;
-
-let tocEl: HTMLElement | null = null;
-
-let tocListEl: HTMLElement | null = null;
 
 function optional<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -259,14 +246,6 @@ let searchMatches: Map<string, number> | null = null;
 /// ridisegno della stessa lo conserva.
 let renderedTab: SettingsTab | null = null;
 
-/// La sezione scelta con un clic nell'indice. Resta la voce attiva finché chi
-/// legge non scorre di suo: lo scorrimento che il clic avvia non può portare
-/// in cima le sezioni dell'ultimo schermo, e l'osservatore ne sceglierebbe
-/// un'altra.
-let chosenSection: string | null = null;
-
-/// I tasti con cui si scorre il corpo da tastiera.
-const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 const settingsTabsId = "settings-body";
 
@@ -428,8 +407,6 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   });
   lifetime.add(useSettingsIcons());
   countEl = optional("settings-count");
-  tocEl = optional("settings-toc");
-  tocListEl = optional("settings-toc-list");
   tabsEl.setAttribute("role", "tablist");
   bodyEl.setAttribute("role", "tabpanel");
   bodyEl.id = settingsTabsId;
@@ -472,7 +449,6 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     const field = searchEl;
     lifetime.listen(field, "input", () => {
       pinnedRow = null;
-      chosenSection = null;
       filters.settings.query = field.value;
       scrollEl.scrollTop = 0;
       syncToolbar();
@@ -498,37 +474,10 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   if (modifiedEl) {
     lifetime.listen(modifiedEl, "click", () => {
       pinnedRow = null;
-      chosenSection = null;
       filters.settings.modified = !filters.settings.modified;
       scrollEl.scrollTop = 0;
       syncToolbar();
       void applyCrossPageFilter();
-    });
-  }
-  lifetime.listen(scrollEl, "scroll", () => updateTocCurrent());
-  // Chi scorre di suo (rotella, dito, barra, tasti) riprende la voce attiva
-  // dalla posizione, anche se in fondo lo scorrimento non si muove più.
-  const ownScroll = (): void => {
-    if (chosenSection === null) return;
-    chosenSection = null;
-    updateTocCurrent();
-  };
-  lifetime.listen(scrollEl, "wheel", ownScroll, { passive: true });
-  lifetime.listen(scrollEl, "touchmove", ownScroll, { passive: true });
-  lifetime.listen(scrollEl, "pointerdown", (event) => {
-    if (event.target === scrollEl) ownScroll();
-  });
-  lifetime.listen(scrollEl, "keydown", (event) => {
-    if (!SCROLL_KEYS.has(event.key)) return;
-    // I tasti di un controllo sono del controllo, non dello scorrimento.
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("input, textarea, select, button, [contenteditable]") || target?.matches("[role]")) return;
-    ownScroll();
-  });
-  if (tocListEl) {
-    lifetime.listen(tocListEl, "click", (event) => {
-      const target = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-target]");
-      if (target?.dataset.target) jumpTo(target.dataset.target);
     });
   }
   // Mod+F dentro il pannello cerca **nelle impostazioni**: il tasto della
@@ -790,7 +739,7 @@ async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
     tab = [...vis][0] ?? DEFAULT_PAGE;
   }
   const filter = filters.settings;
-  setThemeName(await activeThemeName().catch(() => undefined));
+  void activeThemeName().then(setThemeName, () => undefined);
   if (settingsSearching()) {
     const result = renderCrossPageSearch(
       lastEntries,
@@ -862,7 +811,6 @@ async function renderWhole(): Promise<void> {
   renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
   if (renderedTab === tab) restoreDrafts(drafts, bodyEl);
-  else chosenSection = null;
   rememberSavedValues(bodyEl);
   if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
   scrollEl.scrollTop = renderedTab === tab ? scrollTop : 0;
@@ -871,7 +819,6 @@ async function renderWhole(): Promise<void> {
   }
   renderedTab = tab;
   syncToolbar();
-  buildToc();
   if (tab === "scorciatoie" && !searchMatches) applyFilter();
   else if (!searchMatches && countEl) countEl.textContent = "";
 }
@@ -1103,19 +1050,9 @@ function refreshSectionHead(section: HTMLElement, group: Group): void {
     head.append(reset);
     if (resetHadFocus) reset.focus({ preventScroll: true });
   }
-  const link = tocListEl?.querySelector<HTMLButtonElement>(`button[data-target="${CSS.escape(section.id)}"]`);
-  const item = link?.closest("li");
-  if (!link || !item) return;
-  const next = tocItem(section);
-  next.hidden = item.hidden;
-  const nextLink = next.querySelector<HTMLButtonElement>("button")!;
-  if (link.hasAttribute("aria-current")) nextLink.setAttribute("aria-current", "true");
-  const linkHadFocus = document.activeElement === link;
-  item.replaceWith(next);
-  if (linkHadFocus) nextLink.focus({ preventScroll: true });
 }
 
-// --- ricerca e filtro -------------------------------------------------------
+// --- filtro delle scorciatoie ----------------------------------------------
 //
 // Due schede si cercano — la configurazione e le scorciatoie — e ciascuna ha
 // la sua ricerca: passare da una all'altra non deve lasciare «tema» a filtrare
@@ -1194,7 +1131,6 @@ function applyCrossPageFilter(): void {
   if (countEl) {
     countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
   }
-  buildToc();
 }
 
 /// Nasconde ciò che il filtro esclude nella pagina Scorciatoie.
@@ -1202,7 +1138,6 @@ function applyFilter(): void {
   for (const stale of bodyEl.querySelectorAll(".settings-empty")) stale.remove();
   if (tab !== "scorciatoie" || searchMatches) {
     if (!searchMatches && countEl) countEl.textContent = "";
-    syncTocEntries();
     return;
   }
   const { query, modified } = filters.shortcuts;
@@ -1238,44 +1173,10 @@ function applyFilter(): void {
     empty.append(clear);
     bodyEl.append(empty);
   }
-  syncTocEntries();
-}
-
-// --- l'indice delle sezioni (delegato a `settings-toc.ts`) ------------------
-
-function tocState(): TocState {
-  return {
-    bodyEl,
-    scrollEl,
-    tocEl,
-    tocListEl,
-    get chosenSection() {
-      return chosenSection;
-    },
-    set chosenSection(value: string | null) {
-      chosenSection = value;
-    },
-  };
 }
 
 function sections(): HTMLElement[] {
   return sectionsOf(bodyEl);
-}
-
-function buildToc(): void {
-  buildTocState(tocState());
-}
-
-function syncTocEntries(): void {
-  syncTocEntriesState(tocState());
-}
-
-function updateTocCurrent(): void {
-  updateTocCurrentState(tocState());
-}
-
-function jumpTo(id: string): void {
-  jumpToSection(tocState(), id);
 }
 
 /// Scritture in volo e fallite, per chiave: è ciò che disegna l'esito vicino

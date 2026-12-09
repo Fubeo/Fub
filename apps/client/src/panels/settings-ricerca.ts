@@ -59,13 +59,21 @@ let ui: SearchUi = { searchEl: null, searchClearEl: null, modifiedEl: null, modi
 /// Il nome del tema montato, per la testata del primo gruppo della colonna.
 let themeName: string | undefined;
 
+let lastNav: { readonly tabsEl: HTMLElement; readonly state: Omit<NavRenderState, "themeName" | "searching"> } | null = null;
+
 export function bindSearchUi(found: Omit<SearchUi, "keysFilter">): SearchUi {
   ui = { ...found, keysFilter: makeKeysFilter() };
+  lastNav = null;
+  themeName = undefined;
   return ui;
 }
 
+/// Il nome del tema arriva dopo (il catalogo si legge): la pagina non lo
+/// aspetta, e la colonna si ridisegna quando cambia.
 export function setThemeName(name: string | undefined): void {
+  if (name === themeName) return;
   themeName = name;
+  if (lastNav?.tabsEl.isConnected) drawNav(lastNav.tabsEl, lastNav.state);
 }
 
 export function focusSearch(): void {
@@ -99,6 +107,7 @@ export function syncToolbar(): void {
 /// La colonna, con quello che sa solo il pannello: il nome del tema, se si sta
 /// cercando, e il totale delle modificate sulla riga «Solo modificate».
 export function drawNav(tabsEl: HTMLElement, state: Omit<NavRenderState, "themeName" | "searching">): void {
+  lastNav = { tabsEl, state };
   renderSettingsNav(tabsEl, { ...state, themeName, searching: settingsSearching() });
   const { modifiedEl, modifiedCountEl } = ui;
   if (!modifiedCountEl) return;

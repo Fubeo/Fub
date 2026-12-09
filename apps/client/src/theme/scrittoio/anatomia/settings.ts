@@ -34,12 +34,6 @@ export const SETTINGS: PartAnatomy = {
         "settings-tab-icon",
         "settings-tab-label",
         "settings-tab-count",
-        "settings-toc",
-        "settings-toc-title",
-        "settings-toc-list",
-        "settings-toc-link",
-        "settings-toc-name",
-        "settings-toc-badge",
       ],
     },
     {

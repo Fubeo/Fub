@@ -40219,6 +40219,11 @@ footer.pane-status .status-focus-exit:hover {
   min-height: 30px;
 }
 
+/* «Ripristina gruppo» resta a destra del titolo e non si stringe. */
+.settings-page-reset {
+  flex: none;
+}
+
 .settings-page-title {
   margin: 0;
   color: var(--text);
