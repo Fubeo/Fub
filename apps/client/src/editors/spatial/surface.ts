@@ -62,18 +62,21 @@ import type { EditorChange } from "../core/text-operation";
 import type { DrawingLink } from "./vector-source";
 import { imageInfo, svgSize } from "../media/image-view";
 import { mountZoomView, type ZoomView } from "../media/zoom-view";
+import { drawPaperTone, holdPaper, onPaperChange } from "../pdf/paper";
 import { countObjects, describe, keyOf, linkName, outline, sceneTargets, type LinkTargets, type OutlineNode } from "./describe";
 import { familyKey } from "./fonts/faces";
 import { DrawingFonts, markupFonts, vaultFontsOf, type FontNotes, type VaultFontPort } from "./fonts/vault";
 import { VECTOR_EXPORTS, VECTOR_MODES, VECTOR_PROFILE } from "./modes";
 import {
   currentGrid,
+  currentBarra,
   currentPreciseCursors,
   currentRecentColors,
   currentSuggested,
   currentWorkspace,
   readExportMemory,
   readGrid,
+  readBarra,
   readPreciseCursors,
   readRecentColors,
   readSavedPens,
@@ -81,6 +84,7 @@ import {
   currentSavedPens,
   saveExportMemory,
   saveGrid,
+  saveBarra,
   savePreciseCursors,
   saveRecentColors,
   saveSuggested,
@@ -388,6 +392,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   let preciseCursors = currentPreciseCursors();
   /// Chi disegna l'ha già scelta qui: la lettura non la riporta indietro.
   let preciseCursorsChosen = false;
+  /// Barra fluttuante o colonna (≡ › «Barra fluttuante»): l'ultima lettura, finché non arriva questa.
+  let barra = currentBarra();
+  let barraChosen = false;
   /// Chi disegna ha già scelto la griglia qui: la lettura non la riporta
   /// indietro.
   let gridChosen = false;
@@ -593,6 +600,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     const editorLifetime = openLifetime();
     const drawing = openMotore();
     const made = compact ? null : inspectorChrome();
+    if (made !== null) holdPaper(editorLifetime);
     // Il livello corrente è del disegno: gli altri riquadri sullo stesso
     // documento, e l'editor rimontato, ritrovano lo stesso.
     const session = documentSessions.get(context.documentId);
@@ -602,6 +610,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         ? { chrome: cardChrome(), compact: true, workspace: cardWorkspace }
         : {
           chrome: made,
+          barra,
+          onBarraChange: (next) => {
+            barraChosen = true;
+            return saveBarra(next).then((ok) => {
+              if (ok) barra = next;
+              return ok;
+            });
+          },
           workspace: workspace.workspace,
           space: workspace.space,
           toolbar: columnOf(workspace),
@@ -609,6 +625,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           onWorkspaceChange: notifyWorkspace,
           spazioSalvato: savedLayout,
           onToolbar: saveToolbar,
+          // La carta è quella dei PDF (giorno, notte, orario: `svvPaper` del simulatore).
+          paperSource: { isNight: drawPaperTone, onChange: onPaperChange },
         }),
       grid,
       onGridChange: (next) => {
@@ -1037,6 +1055,11 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     grid = next;
     editor?.setGrid(next);
   });
+  void readBarra().then((next) => {
+    if (life.closed || barraChosen) return;
+    barra = next;
+    editor?.setBarra(next);
+  });
   void readPreciseCursors().then((next) => {
     if (life.closed || preciseCursorsChosen) return;
     preciseCursors = next;
@@ -1194,12 +1217,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le
-    // opzioni. Il resto del giro (l'ispettore, la banda) è della shell.
+    // opzioni e, con la barra fluttuante, la barra dei preferiti a lato (`.pdk`;
+    // la colonna allora è nascosta e il giro la salta). Il resto del giro
+    // (l'ispettore, la banda) è della shell.
     zone(step) {
       if (drawHost.hidden || editor === null) return false;
       const root = editor.element;
       const canvas = root.querySelector<HTMLElement>(".draw-surface");
-      const zones = [canvas, root.querySelector<HTMLElement>(".draw-rail"), root.querySelector<HTMLElement>(".draw-header")].filter(
+      const zones = [canvas, root.querySelector<HTMLElement>(".draw-rail"), root.querySelector<HTMLElement>(".draw-header"), root.querySelector<HTMLElement>(".pdk")].filter(
         (zone): zone is HTMLElement => zone !== null && zone.closest("[hidden]") === null,
       );
       const at = zones.findIndex((zone) => zone.contains(document.activeElement));
