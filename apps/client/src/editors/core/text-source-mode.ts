@@ -60,6 +60,10 @@ export function withTextSource(
   mount: (context: SurfaceMountContext) => EditorSurface,
   options: TextSourceOptions,
 ): EditorSurface {
+  // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:
+  // «Sorgente» cambierebbe la modalità di chi la ospita, come per il disegno
+  // (`spatial/lazy.ts`).
+  if (context.compact === true || context.hosted === true) return mount(context);
   const { parent } = context;
   const before = new Set(parent.children);
   const inner = mount(context);

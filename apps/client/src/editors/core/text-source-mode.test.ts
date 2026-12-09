@@ -38,13 +38,13 @@ function fakeInner(context: SurfaceMountContext) {
   return { surface, root, calls, doc: () => doc };
 }
 
-function mount() {
+function mount(extra: Partial<SurfaceMountContext> = {}) {
   const parent = document.createElement("div");
   parent.className = "pane-editor";
   const notice = document.createElement("p");
   parent.append(notice);
   document.body.append(parent);
-  const context = { paneId: "pane:1", documentId: "Libri.base", parent, formatId: "base" } as SurfaceMountContext;
+  const context = { paneId: "pane:1", documentId: "Libri.base", parent, formatId: "base", ...extra } as SurfaceMountContext;
   let inner!: ReturnType<typeof fakeInner>;
   const changes: EditorChange[] = [];
   const surface = withTextSource(context, (ctx) => (inner = fakeInner(ctx)).surface, {
@@ -56,6 +56,16 @@ function mount() {
 }
 
 describe("il Sorgente accanto alla Base", () => {
+  it("una scheda o una superficie ospitata resta con la sola Tabella", () => {
+    for (const extra of [{ compact: true }, { hosted: true }] as const) {
+      const { surface, inner } = mount(extra);
+      // Nessun involucro: è la superficie della Base, senza «Sorgente».
+      expect(surface).toBe(inner.surface);
+      expect(surface.modes.map((mode) => mode.id)).toEqual(["base"]);
+      surface.destroy();
+    }
+  });
+
   it("aggiunge Sorgente alla Tabella, con le figure del simulatore", () => {
     const { surface } = mount();
     expect(surface.modes.map((mode) => [mode.id, mode.icon, mode.contextMode])).toEqual([
