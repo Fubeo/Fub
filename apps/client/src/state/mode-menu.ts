@@ -26,7 +26,7 @@ import { on } from "./store";
 const ROLE_ICONS: Readonly<Record<PaneMode, string>> = {
   live_preview: "pen",
   source: "code",
-  reading: "eye",
+  reading: "owl",
 };
 
 /// L'icona con cui si disegna `mode`: la sua, se il set la conosce, sennò
@@ -164,7 +164,7 @@ export function modeMenuItems(paneId: string): MenuItem[] {
 /// Apre il menu delle modalità del riquadro `paneId` sotto `anchor`, che dice
 /// con `aria-expanded` se è aperto. Il riquadro prende il fuoco prima, perché
 /// le scorciatoie e la scelta siano le sue.
-export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onClose?: () => void } = {}): void {
+export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onClose?: () => void; pointer?: boolean } = {}): void {
   focusPane(paneId);
   const items = modeMenuItems(paneId);
   if (items.length === 0) return;
@@ -174,6 +174,10 @@ export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onC
   let stopWatching: (() => void) | null = null;
   showContextMenu(anchor, items, {
     label: t("document.toolbar.mode_heading"),
+    // Aperto col puntatore, nessuna voce è accesa: la modalità corrente la
+    // dice la spunta, come nel simulatore (`core.js`, `m.focus()`); da
+    // tastiera il fuoco va sulla voce, per scegliere con le frecce.
+    ...(options.pointer !== undefined ? { pointer: options.pointer } : {}),
     onClose: () => {
       stopWatching?.();
       stopWatching = null;

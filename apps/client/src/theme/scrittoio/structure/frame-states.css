@@ -345,11 +345,15 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   justify-content: center;
 }
 
-/* Un foglio di testo rimasto solo si centra alla sua misura di lettura. Due
-   fogli affiancati, o una vista, tengono tutta la larghezza: là la scrivania
-   serve ancora. */
-#app[data-focus-mode] #panes > .pane:not(.con-vista):has(> [role="tabpanel"] > .pane-editor[data-markdown-mode]) {
-  flex: 0 1 var(--focus-sheet-width);
+/* Ogni foglio rimasto si stringe di un 9% per lato, come nel simulatore
+   (`.app[data-focus-mode] .pane` in frame.css): la misura segue la finestra,
+   non una larghezza fissa. Differenza dal prototipo: là il 9% è un margine e
+   il foglio prende il resto; qui la larghezza è l'82% arrotondata a 2 px e il
+   foglio si centra, perché un margine in percentuale mette il bordo del
+   foglio a mezzo pixel e gli angoli arrotondati si disegnano diversi a fine
+   animazione e da fermi (regola 1 del banco del moto). */
+#app[data-focus-mode] #panes > .pane {
+  flex: 0 1 round(down, 82%, 2px);
 }
 
 /* E la scrivania si spegne: un velo sopra il piano e sotto i fogli, che sono
