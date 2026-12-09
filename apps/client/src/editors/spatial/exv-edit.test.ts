@@ -304,6 +304,18 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(changes).toHaveLength(5);
   });
 
+  it("Ctrl Alt C e Ctrl Alt V copiano lo stile dove serve", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "c", { ctrlKey: true, altKey: true, code: "KeyC" } as KeyboardEventInit);
+    expect(changes).toHaveLength(0);
+    drag(stage, [10, 40], [10, 40]); // r1 è vuoto: si prende dal bordo
+    key(root, "v", { ctrlKey: true, altKey: true, code: "KeyV" } as KeyboardEventInit);
+    expect(el(changes[0].text, "r1")).toMatchObject({ backgroundColor: "#ffc9c9" });
+    // un campo che Fub non conosce resta
+    expect(el(changes[0].text, "r1")["fubCampo"]).toEqual({ a: 1 });
+  });
+
   it("il tasto destro sceglie ciò che sta sotto e apre le azioni; Invio scrive nella forma", () => {
     const { root, stage, changes } = mount();
     stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + 330, clientY: PAD + 50 }));

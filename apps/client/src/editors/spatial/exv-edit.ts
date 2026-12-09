@@ -175,6 +175,19 @@ export interface ExvEditorOptions {
 
 /** Ciò che si è copiato: vale per tutti i disegni aperti, come nel simulatore (`EX_HAND.copied`). */
 let clip: ExvElement[] | null = null;
+/** Lo stile copiato con Ctrl Alt C (`EX_HAND.styleCopy`): vale fra tutti i disegni aperti. */
+let styleClip: Record<string, unknown> | null = null;
+/** Quali campi di stile valgono per un tipo di elemento (`exvFits`). */
+function fitsStyle(type: string, field: string): boolean {
+  const box = EXV_BOX.has(type);
+  const lin = type === "arrow" || type === "line";
+  if (field === "strokeColor" || field === "opacity") return true;
+  if (field === "backgroundColor" || field === "fillStyle") return box || type === "line";
+  if (field === "strokeWidth" || field === "strokeStyle" || field === "roughness") return box || lin || (field === "strokeWidth" && type === "freedraw");
+  if (field === "startArrowhead" || field === "endArrowhead") return type === "arrow";
+  if (field === "fontSize" || field === "fontFamily" || field === "textAlign") return type === "text";
+  return false;
+}
 
 export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): ExvEditor {
   const now = options.now ?? Date.now;
@@ -910,6 +923,34 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     sel = L.filter((q) => !(q.type === "text" && q["containerId"])).map((q) => q.id);
     commit(t("exv.act.unlock", { what: L.length === 1 ? whatOf(L, by()) : t("exv.what.many", { n: L.length }) }), L);
   };
+  const styleCopy = (): void => {
+    const m = by();
+    const q = selEls(m)[0];
+    if (!q) return;
+    const tx = q.type === "text" ? q : innerOf(m, q)[0];
+    const out: Record<string, unknown> = {};
+    for (const f of ["strokeColor", "backgroundColor", "fillStyle", "strokeWidth", "strokeStyle", "roughness", "opacity"]) out[f] = q[f];
+    if (tx) for (const f of ["fontSize", "fontFamily", "textAlign"]) out[f] = tx[f];
+    styleClip = out;
+    io.say(t("exv.act.styleCopy", { what: whatOf([q], m) }));
+  };
+  const stylePaste = (): void => {
+    const m = by();
+    const S = selEls(m);
+    if (!styleClip || !S.length) return;
+    const ch: ExvElement[] = [];
+    for (const q of S) for (const e of [q, ...innerOf(m, q)]) {
+      if (e["locked"] === true) continue;
+      for (const [f, v] of Object.entries(styleClip)) if (v !== undefined && fitsStyle(e.type, f)) e[f] = v;
+      if (e.type === "text") {
+        const c = typeof e["containerId"] === "string" ? m.get(e["containerId"]) : undefined;
+        if (c) fitText(c, e);
+        else [e.width, e.height] = measure(String(e["originalText"] ?? e["text"] ?? ""), num(e["fontSize"], 20), e["fontFamily"]);
+      }
+      ch.push(e);
+    }
+    if (ch.length) commit(t("exv.act.stylePaste", { what: whatOf(S, m) }), ch);
+  };
   const flip = (horiz: boolean): void => {
     const m = by();
     const S = selEls(m);
@@ -1187,6 +1228,11 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         return true;
       }
       if (!mod && !event.altKey && !event.shiftKey && event.key === "Enter" && !typing) return enterText();
+      if (mod && event.altKey && !event.shiftKey && (event.code === "KeyC" || event.code === "KeyV")) {
+        if (event.code === "KeyC") styleCopy();
+        else stylePaste();
+        return true;
+      }
       if (mod && !event.altKey) {
         if (k === "l" && event.shiftKey) lock();
         else if (k === "d" && !event.shiftKey) duplicate();
@@ -1266,7 +1312,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
           S.some((q) => gids(q).length)
             ? { label: t("exv.menu.ungroup"), hint: "Ctrl Maiusc G", run: () => group(false) }
             : { label: t("exv.menu.group"), hint: "Ctrl G", disabled: S.length < 2, run: () => group(true) },
-          { label: t("exv.menu.flipH"), hint: "Maiusc H", run: () => flip(true) },
+          { label: t("exv.menu.styleCopy"), hint: "Ctrl Alt C", separator: true, run: styleCopy },
+          { label: t("exv.menu.stylePaste"), hint: "Ctrl Alt V", disabled: !styleClip, run: stylePaste },
+          { label: t("exv.menu.flipH"), hint: "Maiusc H", separator: true, run: () => flip(true) },
           { label: t("exv.menu.flipV"), hint: "Maiusc V", run: () => flip(false) },
           { label: S.every((q) => q["locked"] === true) ? t("exv.menu.unlock") : t("exv.menu.lock"), hint: "Ctrl Maiusc L", separator: true, run: lock },
         ],
