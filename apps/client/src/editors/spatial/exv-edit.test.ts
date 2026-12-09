@@ -183,6 +183,65 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(root.querySelector(".svv-what")!.textContent).toContain("Ridimensionato");
   });
 
+  it("lo strumento testo scrive dove si clicca; Esc lo chiude e lo tiene", () => {
+    const { root, stage, changes } = mount();
+    key(root, "t");
+    pointer(stage, "pointerdown", 200, 220);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+    expect(document.activeElement).toBe(ta);
+    ta.value = "Ciao\nmondo  ";
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(ta.hidden).toBe(true);
+    expect(changes).toHaveLength(1);
+    const added = elements(changes[0].text).find((e) => e.type === "text")!;
+    expect(added).toMatchObject({ text: "Ciao\nmondo", originalText: "Ciao\nmondo", x: 200 });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Ciao");
+    expect(stage.dataset.tool).toBe("select");
+  });
+
+  it("un testo nuovo lasciato vuoto non scrive niente", () => {
+    const { root, stage, changes } = mount();
+    key(root, "t");
+    pointer(stage, "pointerdown", 200, 220);
+    root.querySelector<HTMLTextAreaElement>(".exv-type")!.blur();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("il doppio clic su una forma piena scrive dentro, a capo sulla sua larghezza", () => {
+    const { root, stage, changes } = mount();
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 330, clientY: PAD + 50 }));
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+    ta.value = "uno due tre quattro";
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(changes).toHaveLength(1);
+    const els = elements(changes[0].text);
+    const inner = els.find((e) => e.type === "text")!;
+    expect(inner["containerId"]).toBe("r2");
+    expect(String(inner["text"])).toContain("\n");
+    expect(el(changes[0].text, "r2")["boundElements"]).toEqual([{ type: "text", id: inner.id }]);
+    // annullare toglie il testo e la forma torna com'era
+    key(root, "z", { ctrlKey: true });
+    expect(changes[1].text).toBe(file());
+  });
+
+  it("un testo svuotato si toglie, e la tela non lo disegna mentre lo si batte", () => {
+    const text = file([...ELEMENTS, { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 25, text: "Vecchio", originalText: "Vecchio", fontSize: 20, version: 1 }]);
+    const { root, stage, changes } = mount(text);
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 20, clientY: PAD + 210 }));
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.value).toBe("Vecchio");
+    // mentre si batte, la tela non disegna il testo vecchio
+    expect(root.querySelector(".exv-cam")!.innerHTML).not.toContain("Vecchio");
+    ta.value = "";
+    ta.blur();
+    expect(changes).toHaveLength(1);
+    expect(el(changes[0].text, "t1").isDeleted).toBe(true);
+    key(root, "z", { ctrlKey: true });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Tolto il testo");
+  });
+
   it("un file compresso senza decompressore non si modifica", () => {
     const COMPRESSED = `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`compressed-json\nN4Ig\n\`\`\`\n%%\n`;
     const { root, stage, changes } = mount(COMPRESSED);

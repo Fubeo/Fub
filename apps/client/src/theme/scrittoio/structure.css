@@ -7062,6 +7062,25 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 .exv .exv-ov :is(.exv-pt, .svv-h) {
   pointer-events: all;
 }
+/* Il testo che si batte sul disegno (`.exv-type` del simulatore, `obs-exv.css` 26):
+   sopra la tela, alla misura dello zoom, senza cornice. */
+.exv .exv-type {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs);
+  line-height: 1.25;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+}
+.exv .exv-type[hidden] {
+  display: none;
+}
 .exv[data-dead] .exv-ov,
 .exv[data-mode="source"] .exv-ov {
   display: none;

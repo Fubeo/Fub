@@ -376,3 +376,16 @@ export function fitText(c: ExvElement, t: ExvElement): void {
   t["containerId"] = c.id;
   if (!t["textAlign"]) t["textAlign"] = "center";
 }
+
+/** Il colore dell'inchiostro sulla carta di notte (`svkInk`): lo stesso giro di `invert()` e `hue-rotate(180deg)` della tela. */
+const NIGHT = [
+  [-0.574, 1.43, 0.144],
+  [0.426, 0.43, 0.144],
+  [0.426, 1.43, -0.856],
+] as const;
+export function ink(c: string, night: boolean): string {
+  const h = c === "currentColor" ? "#1d1d1b" : c;
+  if (!night || !/^#[0-9a-f]{6}$/i.test(h)) return h;
+  const q = [1, 3, 5].map((i) => 255 - parseInt(h.slice(i, i + 2), 16));
+  return `rgb(${NIGHT.map((r) => Math.round(Math.min(255, Math.max(0, r[0] * q[0] + r[1] * q[1] + r[2] * q[2])))).join(" ")})`;
+}

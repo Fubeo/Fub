@@ -78,6 +78,21 @@
 .exv-f-mono {
   font-family: var(--font-mono);
 }
+.exv .exv-type {
+  caret-color: var(--accent);
+}
+.exv .exv-type::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.exv .exv-type[data-f="hand"] {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv .exv-type[data-f="sans"] {
+  font-family: var(--font-ui);
+}
+.exv .exv-type[data-f="mono"] {
+  font-family: var(--font-mono);
+}
 .exv .exv-lk {
   cursor: pointer;
   outline: none;

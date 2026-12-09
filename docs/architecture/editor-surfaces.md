@@ -67,7 +67,12 @@ In Modifica gli strumenti dell'astuccio lavorano sul disegno
 Maiusc e la banda (una forma senza riempimento si prende dal bordo),
 spostamento con le frecce agganciate che seguono le forme, rettangolo, rombo,
 ellisse, freccia che si aggancia alle forme che tocca, linea, tratto a mano,
-gomma, Canc, Esc che annulla il gesto a metà, Ctrl Z / Ctrl Y. Durante il gesto
+gomma, le maniglie che stirano la scelta dal lato opposto (Maiusc, o un testo
+nella scelta, tiene le proporzioni), il testo: lo strumento o il doppio clic
+aprono un riquadro sopra la tela, dentro una forma il testo va a capo sulla sua
+larghezza e la forma cresce se non ci sta; Esc, Ctrl Invio o un clic fuori lo
+chiudono e lo scrivono, un testo svuotato si toglie. Canc, Esc che annulla il
+gesto a metà, Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi
 cambiati e tiene ogni campo che Fub non conosce. La cronologia è della

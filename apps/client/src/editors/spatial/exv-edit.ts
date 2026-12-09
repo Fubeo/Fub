@@ -24,7 +24,9 @@ import {
   EXV_BOX,
   fitText,
   hitEl,
+  ink,
   innerOf,
+  measure,
   newElement,
   r2,
   rebind,
@@ -36,7 +38,7 @@ import {
   type ById,
 } from "./exv-geom";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
-import { col, exvBounds, num, type Pt } from "./exv-render";
+import { col, exvBounds, family, num, type Pt } from "./exv-render";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 
 /** Ciò che la superficie dà alla Modifica: il file, la camera, la tela. */
@@ -89,6 +91,12 @@ export interface ExvEditor {
   overlayHtml(): string;
   /** Gli elementi che la gomma sta per togliere, disegnati spenti. */
   fading(): ReadonlySet<string>;
+  /** Il testo che si sta battendo: la tela non lo disegna, lo mostra il riquadro. */
+  typing(): string | null;
+  /** Il doppio clic in Modifica: scrive dove si clicca, o dentro la forma. */
+  doubleClick(event: MouseEvent): boolean;
+  /** La camera si è mossa: il riquadro del testo la segue. */
+  reposition(): void;
   /** Ciò che la barra dice della scelta, quando non sta dicendo altro. */
   what(): string;
   /** Il file è cambiato da fuori (Sorgente, un altro riquadro): la scelta si ripulisce. */
@@ -97,7 +105,7 @@ export interface ExvEditor {
   cancel(): void;
 }
 
-const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "eraser"]);
+const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "eraser"]);
 const JOIN_WAIT = 1200;
 const MAX_STEPS = 200;
 
@@ -228,6 +236,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     return true;
   };
   const travel = (back: boolean): void => {
+    if (typing) return typeDone(true);
     if (drag) drag.stop(true);
     const step = (back ? undo : redo).pop();
     if (!step) return;
@@ -351,7 +360,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     erasing = null;
     io.reload();
   };
-  const at = (ev: PointerEvent): Pt => io.world(ev.clientX, ev.clientY);
+  const at = (ev: MouseEvent): Pt => io.world(ev.clientX, ev.clientY);
 
   /** Ciò che si muove con la scelta: i testi delle forme e ciò che sta in una cornice. */
   const moveSet = (ids: readonly string[]): Set<string> => {
@@ -647,7 +656,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     }, "create");
   };
 
-  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete"): void => {
+  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete" | "exv.act.untext"): void => {
     const els = scene();
     if (!els || !ids.length) return;
     const m = byId(els);
@@ -659,6 +668,134 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     sel = sel.filter((k) => !gone.has(k));
     commit(t(verb, { what }), ch);
   };
+
+  // ——— il testo: si batte in un riquadro sopra la tela (`exvTextAt`, `exvTypeOpen`, `exvTypeDone`) ———
+  let typing: { t: ExvElement; c: ExvElement | null; isNew: boolean; was: string; w0: number } | null = null;
+  const ta = document.createElement("textarea");
+  ta.className = "exv-type";
+  ta.hidden = true;
+  ta.rows = 1;
+  ta.spellcheck = false;
+  ta.setAttribute("aria-label", t("exv.type.label"));
+  io.stage.append(ta);
+  const night = (): boolean => io.stage.closest(".exv")?.getAttribute("data-paper") === "notte";
+  const place = (): void => {
+    if (!typing) return;
+    const { t: q, c } = typing;
+    const z = io.scale();
+    const fs = num(q["fontSize"], 20) * z;
+    ta.style.setProperty("--fs", `${fs}px`);
+    const lines = ta.value.split("\n").length;
+    const [mw] = measure(ta.value || " ", num(q["fontSize"], 20), q["fontFamily"]);
+    const w = Math.max(mw * z + fs, c ? (num(c["width"]) - 10) * z : fs * 2);
+    const h = lines * fs * 1.25 + 4;
+    let X: number, Y: number;
+    if (c) {
+      const [cx, cy] = io.screen([num(c["x"]) + num(c["width"]) / 2, num(c["y"]) + num(c["height"]) / 2]);
+      X = cx - w / 2;
+      Y = cy - h / 2;
+    } else {
+      [X, Y] = io.screen([num(q["x"]), num(q["y"])]);
+      const tw = num(q["width"]) * z;
+      if (q["textAlign"] === "center") X -= (w - tw) / 2;
+      else if (q["textAlign"] === "right") X -= w - tw;
+    }
+    ta.style.left = `${r2(X)}px`;
+    ta.style.top = `${r2(Y)}px`;
+    ta.style.width = `${r2(w)}px`;
+    ta.style.height = `${r2(h)}px`;
+  };
+  const typeOpen = (q: ExvElement, c: ExvElement | null, isNew: boolean): void => {
+    if (typing) typeDone(true);
+    if (topOf(by(), c ?? q)["locked"] === true) return;
+    const was = String(q["originalText"] ?? q["text"] ?? "");
+    typing = { t: q, c, isNew, was, w0: num(q["width"]) };
+    ta.value = was;
+    ta.hidden = false;
+    ta.dataset.f = family(q["fontFamily"], true);
+    ta.style.color = ink(col(q["strokeColor"]), night());
+    ta.style.textAlign = typeof q["textAlign"] === "string" ? q["textAlign"] : "left";
+    place();
+    io.repaint();
+    ta.focus({ preventScroll: true });
+    ta.select();
+  };
+  const typeNew = (p: Pt, c: ExvElement | null): void => {
+    const q = newElement("text", p[0], p[1] - style.fontSize * 0.62, scene()!, style, now(), random);
+    if (c) Object.assign(q, { textAlign: "center", verticalAlign: "middle", containerId: c.id, strokeColor: c["strokeColor"] });
+    typeOpen(q, c, true);
+  };
+  const textAt = (p: Pt, dbl: boolean): void => {
+    const m = by();
+    const id = hit(p);
+    const e = id ? m.get(id) : undefined;
+    if (e?.type === "text") return typeOpen(e, null, false);
+    if (e && EXV_BOX.has(e.type)) {
+      const inner = innerOf(m, e)[0];
+      return inner ? typeOpen(inner, e, false) : typeNew(p, e);
+    }
+    if (e && dbl) return;
+    typeNew(p, null);
+  };
+  /** Chiude il testo: lo scrive se è cambiato; un testo nuovo vuoto non lascia niente, uno svuotato si toglie. */
+  const typeDone = (save: boolean): void => {
+    const T = typing;
+    if (!T) return;
+    typing = null;
+    const s = ta.value.replace(/\s+$/, "");
+    const had = document.activeElement === ta;
+    ta.hidden = true;
+    ta.value = "";
+    const back = (): void => {
+      if (had) io.stage.focus({ preventScroll: true });
+    };
+    if (!save || s === T.was || (!s && T.isNew) || !editable()) {
+      io.repaint();
+      return back();
+    }
+    const { t: q, c } = T;
+    if (!s) {
+      remove([q.id], "exv.act.untext");
+      return back();
+    }
+    q["rawText"] = s;
+    q["originalText"] = s;
+    const ch: ExvElement[] = [q];
+    if (c) {
+      fitText(c, q);
+      ch.push(c);
+    } else {
+      q["text"] = s;
+      [q["width"], q["height"]] = measure(s, num(q["fontSize"], 20), q["fontFamily"]);
+      if (q["textAlign"] === "center" && !T.isNew) q["x"] = r2(num(q["x"]) + ((T.w0 || num(q["width"])) - num(q["width"])) / 2);
+    }
+    if (T.isNew) {
+      scene()!.push(q);
+      if (c) c["boundElements"] = [...(Array.isArray(c["boundElements"]) ? (c["boundElements"] as unknown[]) : []), { type: "text", id: q.id }];
+    }
+    sel = [c ? c.id : q.id];
+    const m = by();
+    const label = T.isNew
+      ? c
+        ? t("exv.act.textIn", { what: whatOf([c], m) })
+        : t("exv.act.textAdd")
+      : t("exv.act.text", { what: whatOf([c ?? q], m) });
+    commit(label, ch);
+    if (tool === "text" && !locked) setTool("select");
+    back();
+  };
+  ta.addEventListener("input", place);
+  ta.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      typeDone(true);
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      document.execCommand("insertText", false, "    ");
+    }
+    event.stopPropagation();
+  });
+  ta.addEventListener("blur", () => typeDone(true));
 
   const erase = (event: PointerEvent, from: Pt): void => {
     const taken = new Set<string>();
@@ -788,6 +925,13 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   return {
     host,
     pointerDown(event) {
+      if (typing) {
+        typeDone(true);
+        if (event.button === 0 && tool === "text") {
+          event.preventDefault();
+          return true;
+        }
+      }
       if (drag || !event.isPrimary || event.button !== 0 || !editable()) return false;
       if (space || tool === "hand") return false;
       if (!LIVE_TOOLS.has(tool)) return false;
@@ -796,6 +940,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       if (tool === "select") pick(event, p);
       else if (tool === "eraser") erase(event, p);
       else if (tool === "freedraw") freehand(event, p);
+      else if (tool === "text") textAt(p, false);
       else create(event, p, tool);
       return true;
     },
@@ -873,6 +1018,13 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       return out.join("");
     },
     fading: () => erasing ?? new Set<string>(),
+    typing: () => typing?.t.id ?? null,
+    doubleClick(event) {
+      if (!editable() || typing) return false;
+      event.preventDefault();
+      textAt(at(event), true);
+      return true;
+    },
     what() {
       if (io.mode() !== "draw") return "";
       const m = by();
@@ -881,6 +1033,11 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       return "";
     },
     synced() {
+      if (typing) {
+        typing = null;
+        ta.hidden = true;
+        ta.value = "";
+      }
       const m = by();
       const next = sel.filter((k) => m.get(k) && !m.get(k)!.isDeleted);
       if (next.length !== sel.length) {
@@ -890,7 +1047,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     },
     cancel() {
       drag?.stop(true);
+      typeDone(true);
     },
+    reposition: place,
   };
 
   /** Maiusc: angoli di 15° attorno a `o`. */

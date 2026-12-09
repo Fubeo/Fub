@@ -29,7 +29,7 @@ export const EXV: PartAnatomy = {
       name: "exv-content",
       layer: "contenuto",
       states: [S("rest"), S("focused")],
-      hooks: ["exv-pre", "exv-f-hand", "exv-f-sans", "exv-f-mono"],
+      hooks: ["exv-pre", "exv-type", "exv-f-hand", "exv-f-sans", "exv-f-mono"],
     },
   ],
 };

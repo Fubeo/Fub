@@ -2111,6 +2111,7 @@
     "exv-bind",
     "exv-gone",
     "exv-pre",
+    "exv-type",
     "exv-f-hand",
     "exv-f-sans",
     "exv-f-mono",
@@ -5715,6 +5716,7 @@
     "exv-bind": "cornice",
     "exv-gone": "cornice",
     "exv-pre": "contenuto",
+    "exv-type": "contenuto",
     "exv-f-hand": "contenuto",
     "exv-f-sans": "contenuto",
     "exv-f-mono": "contenuto",
@@ -12499,6 +12501,7 @@
       "part": "exv",
       "hooks": [
         "exv-pre",
+        "exv-type",
         "exv-f-hand",
         "exv-f-sans",
         "exv-f-mono"
@@ -17990,7 +17993,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3602,
+    "hooks": 3603,
     "state_names": 7,
     "assigned_states": 1473,
     "components": 439,

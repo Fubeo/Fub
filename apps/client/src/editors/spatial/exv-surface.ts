@@ -286,6 +286,7 @@ export function mountExvSurface(
     if (zoomLabel.textContent !== label) zoomLabel.textContent = label;
     links();
     overlay();
+    editor?.reposition();
   };
   const fitCamera = (): void => {
     const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted)) : null;
@@ -458,7 +459,7 @@ export function mountExvSurface(
     }
     root.removeAttribute("data-dead");
     say("");
-    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels);
+    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null);
     const fading = editor?.fading();
     const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));
     svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${drawn.join("")}</g>`;
@@ -561,9 +562,13 @@ export function mountExvSurface(
     apply();
   }, { passive: false });
   // Trascinare la tela la sposta, come la mano di Excalidraw.
+  life.listen(stage, "dblclick", (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
+    editor?.doubleClick(event);
+  });
   life.listen(stage, "pointerdown", (event: PointerEvent) => {
     if (event.button !== 0 && event.button !== 1) return;
-    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk")) return;
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
     if (editor) {
       stage.focus({ preventScroll: true });
       if (editor.pointerDown(event)) return;
