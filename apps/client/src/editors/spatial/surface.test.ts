@@ -3,7 +3,6 @@
 // sessione, i documenti che non si modificano e le selezioni in byte del file.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SettingEntry } from "../../host/contract";
 import { createFakeHost, type FakeHost } from "../../host/fake";
 import type { EditorSurface } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
@@ -13,9 +12,9 @@ import { clearHistory, recentNotices } from "../../ui/notify";
 import { imageInfo, svgSize } from "../media/image-view";
 import { IMAGE_PLACEHOLDER } from "./painter/paint";
 import { READ_IMAGE_BYTES } from "./read-images";
-import { PLAIN_PRINT } from "./tools/export-plan";
 import { lineOfByte, linkHref, mountVectorSurface, type VectorImages, type VectorSurfaceOptions } from "./surface";
 import { LAYER } from "./tools/test-support";
+import { SOURCE, FOREIGN, DOCTYPE, NO_FONTS, drawRect, key, undo, shown, lines, drawSetting } from "./surface-test-support";
 
 // Il livello e la griglia la superficie li chiede all'host: qui risponde il
 // finto, che non dichiara il livello finché un caso non glielo dà.
@@ -38,17 +37,6 @@ vi.mock("../../host/ipc", () => {
   };
 });
 
-const SOURCE = doc(
-  `<title>Casa</title>${LAYER}<rect id="o1a2b3c4d" x="60" y="60" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/></g>`,
-);
-const FOREIGN = SOURCE.replace(' fub:version="1"', "");
-const DOCTYPE = `<!DOCTYPE svg>${SOURCE}`;
-
-const MOUSE = { pointerId: 1, pointerType: "mouse" } as const;
-
-/// I caratteri dell'app, già letti e vuoti: happy-dom non ha il server
-/// dell'app da cui leggerli.
-const NO_FONTS = { now: () => "", load: async () => "" };
 
 let parent: HTMLElement;
 let mounted: { surface: EditorSurface; changes: EditorChange[]; selections: { count: number }; parent: HTMLElement }[];
@@ -70,44 +58,6 @@ function mount(
   return entry;
 }
 
-function pointer(type: string, init: PointerEventInit): PointerEvent {
-  return new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, isPrimary: true, ...init });
-}
-
-let clock = 100;
-
-/// Un rettangolo disegnato col mouse sul foglio di `at`.
-function drawRect(at: HTMLElement = parent): void {
-  at.querySelector<HTMLButtonElement>('.draw-tool[data-tool="rect"]')!.click();
-  const sheet = at.querySelector<HTMLElement>(".draw-surface")!;
-  const event = (type: string, x: number, y: number, buttons: number): PointerEvent => {
-    const e = pointer(type, { ...MOUSE, button: type === "pointermove" ? -1 : 0, buttons, pressure: buttons ? 0.5 : 0, clientX: x, clientY: y });
-    Object.defineProperty(e, "timeStamp", { value: (clock += 8) });
-    return e;
-  };
-  sheet.dispatchEvent(event("pointerdown", 10, 10, 1));
-  sheet.dispatchEvent(event("pointermove", 30, 25, 1));
-  sheet.dispatchEvent(event("pointerup", 30, 25, 0));
-}
-
-function key(at: HTMLElement, init: KeyboardEventInit): void {
-  at.querySelector<HTMLElement>(".draw-surface")!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-}
-
-const undo = (at: HTMLElement = parent): void => key(at, { key: "z", ctrlKey: true });
-
-const shown = (at: HTMLElement = parent): { notice: string | null; adopt: boolean; draw: boolean; read: boolean } => {
-  const notice = at.querySelector<HTMLElement>(".vector-notice")!;
-  return {
-    notice: notice.hidden ? null : notice.querySelector(".vector-notice-text")!.textContent,
-    adopt: !at.querySelector<HTMLElement>(".vector-notice-action")!.hidden,
-    draw: !at.querySelector<HTMLElement>(".vector-draw")!.hidden,
-    read: !at.querySelector<HTMLElement>(".vector-read")!.hidden,
-  };
-};
-
-/// Le righe di `text` coi loro terminatori.
-const lines = (text: string): string[] => text.split(/(?<=\n)/);
 
 beforeEach(() => {
   box.host = createFakeHost();
@@ -137,14 +87,14 @@ describe("la superficie", () => {
 
   it("monta l'editor su un disegno di FubDraw, senza avvisi", () => {
     mount();
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: true, read: false });
     expect(parent.querySelector(".vector-surface")!.getAttribute("data-mode")).toBe("draw");
     expect(parent.querySelector(".draw-editor")).not.toBeNull();
   });
 
   it("un gesto esce come testo, operazione e origine, e il buffer lo tiene", () => {
     const { surface, changes } = mount();
-    drawRect();
+    drawRect(parent);
     expect(changes).toHaveLength(1);
     const [change] = changes;
     expect(change!.origin).toBe("input");
@@ -157,7 +107,7 @@ describe("la superficie", () => {
     const original =
       `${HEAD}\r\n  <title>Casa</title>\r\n  ${LAYER}\n    <rect id="o1a2b3c4d" x="60" y="60" width="20" height="20"/>\r\n  </g>\r\n</svg>\r\n`;
     const { surface, changes } = mount(original);
-    drawRect();
+    drawRect(parent);
     expect(changes).toHaveLength(1);
     const after = lines(surface.buffer!.getDoc());
     // Le righe di prima ci sono tutte, uguali e nello stesso ordine: il
@@ -171,13 +121,13 @@ describe("la superficie", () => {
 
   it("un testo da fuori ricostruisce la scena e lascia la cronologia", () => {
     const { surface, changes } = mount();
-    drawRect();
+    drawRect(parent);
     const mine = surface.buffer!.getDoc();
     // Un'altra superficie aggiunge un'ellisse dopo il rettangolo.
     const theirs = mine.replace("</g>", '<ellipse id="o9e9e9e9e" cx="20" cy="80" rx="5" ry="5"/></g>');
     surface.buffer!.syncDoc({ text: theirs, operation: null });
     expect(surface.buffer!.getDoc()).toBe(theirs);
-    undo();
+    undo(parent);
     expect(changes).toHaveLength(2);
     expect(changes[1]!.origin).toBe("undo");
     // Esce il rettangolo, resta l'ellisse dell'altra.
@@ -193,9 +143,9 @@ describe("la superficie", () => {
 
   it("un altro documento azzera la cronologia", () => {
     const { surface, changes } = mount();
-    drawRect();
+    drawRect(parent);
     surface.buffer!.setDoc(SOURCE.replace("Casa", "Albero"));
-    undo();
+    undo(parent);
     expect(changes).toHaveLength(1);
     expect(surface.buffer!.getDoc()).toContain("Albero");
   });
@@ -225,7 +175,7 @@ describe("due superfici sullo stesso documento", () => {
 describe("un documento che non si modifica subito", () => {
   it("un SVG estraneo è l'immagine del documento intero, e «Modifica» lo adotta", () => {
     const { surface, changes } = mount(FOREIGN);
-    expect(shown()).toEqual({
+    expect(shown(parent)).toEqual({
       notice: "Questo SVG non è stato fatto con Fub: si guarda, e si disegna dopo «Modifica». Il file riceve due attributi sulla radice; il resto resta com’è.",
       adopt: true,
       draw: false,
@@ -239,31 +189,31 @@ describe("un documento che non si modifica subito", () => {
     parent.querySelector<HTMLButtonElement>(".vector-notice-action")!.click();
     expect(changes).toHaveLength(1);
     expect(surface.buffer!.getDoc()).toContain('fub:version="1"');
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: true, read: false });
     expect(document.activeElement).toBe(parent.querySelector(".draw-surface"));
   });
 
   it("l'adozione si annulla, e si torna all'immagine col fuoco su «Modifica»", () => {
     const { surface, changes } = mount(FOREIGN);
     parent.querySelector<HTMLButtonElement>(".vector-notice-action")!.click();
-    undo();
+    undo(parent);
     expect(changes.map((change) => change.origin)).toEqual(["input", "undo"]);
     expect(surface.buffer!.getDoc()).toBe(FOREIGN);
-    expect(shown()).toMatchObject({ adopt: true, draw: false, read: true });
+    expect(shown(parent)).toMatchObject({ adopt: true, draw: false, read: true });
     expect(document.activeElement).toBe(parent.querySelector(".vector-notice-action"));
   });
 
   it("senza scrittura «Modifica» non c'è", () => {
     const { surface } = mount(FOREIGN);
     surface.setReadOnly!(true);
-    expect(shown().adopt).toBe(false);
+    expect(shown(parent).adopt).toBe(false);
     surface.setReadOnly!(false);
-    expect(shown().adopt).toBe(true);
+    expect(shown(parent).adopt).toBe(true);
   });
 
   it("un documento in sola lettura è l'immagine del documento intero, col motivo", () => {
     mount(DOCTYPE);
-    expect(shown()).toEqual({
+    expect(shown(parent)).toEqual({
       notice: "Questo disegno si apre solo da guardare: il file ha una dichiarazione DOCTYPE. Il testo si cambia con «Apri come sorgente».",
       adopt: false,
       draw: false,
@@ -279,28 +229,28 @@ describe("un documento che non si modifica subito", () => {
     const { MAX_ELEMENTS } = await import("./scene/read");
     const many = doc(`${LAYER}${"<rect/>".repeat(MAX_ELEMENTS + 1)}</g>`);
     mount(many);
-    expect(shown().notice).toBe(
+    expect(shown(parent).notice).toBe(
       `Questo disegno si apre solo da guardare: il file ha più dei ${new Intl.NumberFormat("it").format(MAX_ELEMENTS)} elementi che l’editor apre. Il testo si cambia con «Apri come sorgente».`,
     );
   });
 
   it("un file che non è una scena dice perché, e nient'altro", () => {
     const { surface } = mount("<svg><g></svg>");
-    expect(shown()).toMatchObject({ draw: false, read: false, adopt: false });
-    expect(shown().notice).toMatch(/^Questo file non si legge come disegno: il testo non è XML ben formato, al byte \d+\. «Apri come sorgente» ne mostra il testo, per correggerlo\.$/);
+    expect(shown(parent)).toMatchObject({ draw: false, read: false, adopt: false });
+    expect(shown(parent).notice).toMatch(/^Questo file non si legge come disegno: il testo non è XML ben formato, al byte \d+\. «Apri come sorgente» ne mostra il testo, per correggerlo\.$/);
     surface.buffer!.setDoc("<html/>");
-    expect(shown().notice).toBe(
+    expect(shown(parent).notice).toBe(
       "Questo file non si legge come disegno: la radice non è un elemento svg. «Apri come sorgente» ne mostra il testo, per correggerlo.",
     );
     // Un testo che torna a essere una scena rimonta l'editor.
     surface.buffer!.syncDoc(SOURCE);
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: true, read: false });
   });
 
   it("un testo rotto dopo una scena tiene l'ultima versione buona, e la cronologia", () => {
     let asked = 0;
     const { surface, changes } = mount(SOURCE, parent, { onShowSource: () => asked++ });
-    drawRect();
+    drawRect(parent);
     const good = surface.buffer!.getDoc();
     const editor = parent.querySelector(".draw-editor");
     // Il `<rect` aperto, sulla terza riga del testo.
@@ -308,8 +258,8 @@ describe("un documento che non si modifica subito", () => {
     const broken = good.replace("</g>", "<rect </g>");
     surface.buffer!.syncDoc(broken);
     expect(surface.buffer!.getDoc()).toBe(broken);
-    expect(shown()).toMatchObject({ adopt: false, draw: false, read: true });
-    expect(shown().notice).toBe(`Il sorgente ha un errore alla riga ${lineOfBreak}. Il disegno resta all'ultima versione buona.`);
+    expect(shown(parent)).toMatchObject({ adopt: false, draw: false, read: true });
+    expect(shown(parent).notice).toBe(`Il sorgente ha un errore alla riga ${lineOfBreak}. Il disegno resta all'ultima versione buona.`);
     expect(parent.querySelector<HTMLElement>(".vector-surface")!.dataset.stale).toBe("");
     expect(parent.querySelector(".draw-editor")).toBe(editor);
     const show = [...parent.querySelectorAll<HTMLButtonElement>(".vector-notice-action")].find((button) => !button.hidden)!;
@@ -318,9 +268,9 @@ describe("un documento che non si modifica subito", () => {
     expect(asked).toBe(1);
     // Il testo torna a leggersi: il foglio torna, e l'annulla disfa ancora il gesto.
     surface.buffer!.syncDoc(good);
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: true, read: false });
     expect(parent.querySelector<HTMLElement>(".vector-surface")!.dataset.stale).toBeUndefined();
-    undo();
+    undo(parent);
     expect(changes[changes.length - 1]!.origin).toBe("undo");
     expect(surface.buffer!.getDoc()).toBe(SOURCE);
   });
@@ -329,7 +279,7 @@ describe("un documento che non si modifica subito", () => {
     const { surface } = mount(SOURCE);
     surface.buffer!.syncDoc("<svg><g></svg>");
     expect([...parent.querySelectorAll<HTMLButtonElement>(".vector-notice-action")].every((button) => button.hidden)).toBe(true);
-    expect(shown().notice).toMatch(/^Il sorgente ha un errore alla riga 1\./);
+    expect(shown(parent).notice).toMatch(/^Il sorgente ha un errore alla riga 1\./);
   });
 
   it("la riga di un errore conta i byte, non i caratteri", () => {
@@ -345,16 +295,16 @@ describe("la Lettura", () => {
     const { surface } = mount();
     surface.setMode!("read");
     expect(parent.querySelector(".vector-surface")!.getAttribute("data-mode")).toBe("read");
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: false, read: true });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: false, read: true });
     expect(parent.querySelector(".vector-read img")!.getAttribute("src")).toMatch(/^blob:/);
     surface.setMode!("draw");
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: true, read: false });
   });
 
   it("anche di un SVG estraneo, senza avviso", () => {
     const { surface } = mount(FOREIGN);
     surface.setMode!("read");
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: false, read: true });
+    expect(shown(parent)).toEqual({ notice: null, adopt: false, draw: false, read: true });
   });
 
   it("ridisegna l'immagine solo quando il testo cambia, e libera quella di prima", () => {
@@ -721,21 +671,6 @@ describe("montare e smontare", () => {
   });
 });
 
-/// Una chiave di `fub.draw`, di serie finché non si sceglie.
-const drawSetting = (key: "draw.workspace" | "draw.toolbar", value: string | string[] = key === "draw.workspace" ? "full" : []): SettingEntry =>
-  ({
-    spec: {
-      key,
-      label: key,
-      description: "",
-      group: "Disegni",
-      scope: "vault",
-      kind: key === "draw.workspace" ? { kind: "choice", default: "full", options: [{ value: "full", label: "Completo" }, { value: "simple", label: "Semplice" }] } : { kind: "list", default: [] },
-      program_writable: false,
-    },
-    value,
-    source: "default",
-  }) as SettingEntry;
 
 /// Moduli nuovi, perché il livello e la griglia letti restano in memoria,
 /// e il router del kernel acceso: è lui che porta `setting_changed`.
@@ -1210,319 +1145,5 @@ describe("le immagini del vault", () => {
     await settle();
     expect(notices.recentNotices().map((notice) => notice.text)).toContain("il vault non risponde");
     expect(surface.buffer!.getDoc()).toBe(SOURCE);
-  });
-});
-
-describe("la finestra «Esporta»", () => {
-  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-  const dialog = (): HTMLElement | null => {
-    const all = document.querySelectorAll<HTMLElement>(".modale");
-    return all[all.length - 1] ?? null;
-  };
-  const option = (label: string): HTMLInputElement =>
-    [...dialog()!.querySelectorAll<HTMLLabelElement>("label.draw-export-option")].find((each) => each.textContent === label)!.querySelector("input")!;
-  const choose = (label: string): void => {
-    option(label).checked = true;
-    option(label).dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  const submit = (): void => dialog()!.querySelector("form")!.requestSubmit();
-  const cancel = (): void => [...dialog()!.querySelectorAll("button")].find((each) => each.textContent === "Annulla")!.click();
-  /// Una casa con il tetto senza id.
-  const UNNAMED = doc(
-    `<title>Casa</title>${LAYER}<rect id="o1a2b3c4d" x="60" y="60" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/><path d="M10 10 L30 10" stroke="#000000" stroke-width="2"/></g>`,
-  );
-
-  afterEach(() => {
-    for (const modal of document.querySelectorAll(".modale")) modal.remove();
-  });
-
-  it("c'è nei due spazi, su un disegno che si legge", async () => {
-    const host = createFakeHost({ settings: [drawSetting("draw.workspace", "simple")] });
-    host.module.api.setSetting("draw.workspace", "simple");
-    const mountFresh = await fresh(host);
-    const surface = mountFresh(parent);
-    await settle();
-    expect(surface.exportWindow!.available()).toBe(true);
-    await host.module.api.setSetting("draw.workspace", "full");
-    await settle();
-    expect(surface.exportWindow!.available()).toBe(true);
-    surface.buffer!.setDoc("<svg");
-    expect(surface.exportWindow!.available(), "un file che non si legge").toBe(false);
-  });
-
-  it("apre la finestra sul disegno, torna la richiesta, e le scelte si ricordano", async () => {
-    const host = createFakeHost({ settings: [drawSetting("draw.workspace")] });
-    const mountFresh = await fresh(host);
-    const surface = mountFresh(parent);
-    await settle();
-    const first = surface.exportWindow!.open();
-    await settle();
-    expect(dialog()!.querySelector("h2")!.textContent).toBe("Esporta «Casa»");
-    choose("SVG");
-    submit();
-    const chosen = (await first)!;
-    expect(chosen.target).toBe("draw.svg");
-    expect(chosen.label()).toBe("SVG");
-    expect(chosen.options!()).toEqual({ background: "paper", scope: "drawing", suffix: "esportato" });
-    await settle();
-
-    const second = surface.exportWindow!.open();
-    await settle();
-    expect(option("SVG").checked, "ricordato per questo disegno").toBe(true);
-    cancel();
-    expect(await second).toBeNull();
-    expect(await host.module.api.viewState("draw.export")).toEqual({
-      drawings: [{ doc: "disegni/casa.svg", memory: { what: "drawing", off: [], format: "svg", size: { scale: 2 }, background: "paper", print: PLAIN_PRINT } }],
-    });
-  });
-
-  it("gli oggetti scelti senza id lo ricevono quando si esporta la selezione, in un passo che si annulla", async () => {
-    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
-    const surface = mountFresh(parent);
-    surface.buffer!.setDoc(UNNAMED);
-    await settle();
-    key(parent, { key: "a", ctrlKey: true });
-    const answer = surface.exportWindow!.open();
-    await settle();
-    const selection = option("La selezione (2 oggetti)");
-    expect(selection.disabled).toBe(false);
-    expect(document.getElementById(selection.getAttribute("aria-describedby")!)!.textContent).toBe(
-      "1 oggetto scelto non ha un id: lo riceve quando esporti, in un passo che si annulla.",
-    );
-    expect(surface.buffer!.getDoc(), "la finestra non scrive").toBe(UNNAMED);
-    choose("La selezione (2 oggetti)");
-    submit();
-    const chosen = (await answer)!;
-    const written = surface.buffer!.getDoc();
-    const id = /<path id="(o[0-9a-z]{8})"/.exec(written)?.[1];
-    expect(id).toBeDefined();
-    expect(chosen.options!()).toEqual({
-      background: "paper",
-      scope: "selection",
-      selection: { ids: ["o1a2b3c4d", id], box: [9, 9, 72, 72] },
-      suffix: "selezione",
-      scale: 2,
-    });
-    expect(chosen.label()).toBe("PNG della selezione");
-    undo();
-    expect(surface.buffer!.getDoc()).toBe(UNNAMED);
-  });
-
-  it("se il disegno cambia mentre si sceglie, la selezione non si esporta e lo dice", async () => {
-    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
-    const notices = await import("../../ui/notify");
-    notices.clearHistory();
-    const surface = mountFresh(parent);
-    surface.buffer!.setDoc(UNNAMED);
-    await settle();
-    key(parent, { key: "a", ctrlKey: true });
-    const answer = surface.exportWindow!.open();
-    await settle();
-    choose("La selezione (2 oggetti)");
-    const changed = UNNAMED.replace('x="60"', 'x="61"');
-    surface.buffer!.setDoc(changed);
-    submit();
-    expect(await answer).toBeNull();
-    expect(surface.buffer!.getDoc()).toBe(changed);
-    expect(notices.recentNotices().map(({ text, tone }) => ({ text, tone }))).toContainEqual({
-      text: "Il disegno è cambiato mentre sceglievi che cosa esportare: riapri «Esporta…» per vederlo com’è adesso.",
-      tone: "guasto",
-    });
-  });
-
-  it("«Esporta la selezione» dell'ispettore apre la finestra già sulla selezione, per quella volta", async () => {
-    let asked = 0;
-    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
-    const surface = mountFresh(parent, { onExport: () => (asked += 1) });
-    await settle();
-    key(parent, { key: "a", ctrlKey: true });
-    const selection = (): HTMLInputElement =>
-      [...dialog()!.querySelectorAll<HTMLLabelElement>("label.draw-export-option")].find((each) => each.textContent!.startsWith("La selezione"))!.querySelector("input")!;
-    const sheet = document.createElement("div");
-    document.body.append(sheet);
-    try {
-      const unmount = surface.panels!.list().find((each) => each.id === "draw.design")!.mount(sheet);
-      sheet.querySelector<HTMLButtonElement>(".draw-properties-export")!.click();
-      expect(asked, "la shell apre la sua finestra").toBe(1);
-      const answer = surface.exportWindow!.open();
-      await settle();
-      expect(selection().checked).toBe(true);
-      cancel();
-      expect(await answer).toBeNull();
-      const again = surface.exportWindow!.open();
-      await settle();
-      expect(selection().checked, "la volta dopo vale la scelta di sempre").toBe(false);
-      cancel();
-      await again;
-      unmount();
-    } finally {
-      sheet.remove();
-    }
-  });
-
-  it("in Lettura la selezione non si vede, e non si offre", async () => {
-    const mountFresh = await fresh(createFakeHost({ settings: [drawSetting("draw.workspace")] }));
-    const surface = mountFresh(parent);
-    await settle();
-    key(parent, { key: "a", ctrlKey: true });
-    surface.setMode!("read");
-    const answer = surface.exportWindow!.open();
-    await settle();
-    const labels = [...dialog()!.querySelectorAll("label.draw-export-option")].map((each) => each.textContent);
-    expect(labels).toContain("Il disegno intero");
-    expect(labels.some((label) => label!.startsWith("La selezione"))).toBe(false);
-    cancel();
-    expect(await answer).toBeNull();
-  });
-});
-
-describe("i caratteri del vault che mancano", () => {
-  /// Le letture del vault finiscono, e le facce si registrano.
-  const settle = async (): Promise<void> => {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
-  };
-  /// Un vault senza file di caratteri.
-  const port = { files: async () => [], read: async () => null, ask: async () => null };
-  const lettered = (family: string): string =>
-    doc(`<title>Casa</title>${LAYER}<text id="t1t1t1t1t" font-family="${family}" x="10" y="20">Casa</text></g>`);
-  const said = (): string[] => recentNotices().map((notice) => notice.text).filter((text) => text.includes("caratteri che non può caricare"));
-
-  it("li dice una volta per famiglia, nel Disegno e in Lettura, e il file non cambia", async () => {
-    clearHistory();
-    const text = lettered("Roboto, serif");
-    const { surface } = mount(text, parent, { vaultFonts: port });
-    await settle();
-    expect(said()).toEqual(["Il disegno «Casa» usa caratteri che non può caricare: Roboto. I testi si vedono con altri caratteri, anche nell’export."]);
-    surface.setMode!("read");
-    await settle();
-    expect(said()).toHaveLength(1);
-    surface.buffer!.syncDoc(lettered("Lobster, ROBOTO, cursive"));
-    await settle();
-    expect(said()).toHaveLength(2);
-    expect(said()[0]).toContain(": Lobster.");
-    expect(surface.buffer!.getDoc()).toBe(lettered("Lobster, ROBOTO, cursive"));
-  });
-
-  it("senza i caratteri del vault non dice niente", async () => {
-    clearHistory();
-    const { surface } = mount(lettered("Roboto, serif"));
-    surface.setMode!("read");
-    await settle();
-    expect(said()).toEqual([]);
-  });
-});
-
-describe("F6 fra le zone del disegno (H3)", () => {
-  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-
-  it("va dalla tela alla colonna e alla barra in alto, poi lascia il giro alla shell; Maiusc+F6 torna indietro", async () => {
-    const host = createFakeHost({ settings: [drawSetting("draw.workspace")] });
-    const surface = (await fresh(host))(parent);
-    await settle();
-    const canvas = parent.querySelector<HTMLElement>(".draw-surface")!;
-    const rail = parent.querySelector<HTMLElement>(".draw-rail")!;
-    const header = parent.querySelector<HTMLElement>(".draw-header")!;
-    expect(surface.zone!(1)).toBe(true);
-    expect(document.activeElement).toBe(canvas);
-    expect(surface.zone!(1)).toBe(true);
-    expect(rail.contains(document.activeElement)).toBe(true);
-    expect(surface.zone!(1)).toBe(true);
-    expect(header.contains(document.activeElement)).toBe(true);
-    expect(surface.zone!(1), "dopo la barra il giro è della shell").toBe(false);
-    expect(surface.zone!(-1)).toBe(true);
-    expect(rail.contains(document.activeElement)).toBe(true);
-    (document.activeElement as HTMLElement).blur();
-    expect(surface.zone!(-1), "da fuori, all'indietro, si entra dall'ultima").toBe(true);
-    expect(header.contains(document.activeElement)).toBe(true);
-  });
-});
-
-describe("in una scheda della nota (T46, `compact`)", () => {
-  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-  const tools = (at: HTMLElement): string[] =>
-    [...at.querySelectorAll<HTMLElement>(".draw-tool")].filter((control) => control.closest("[hidden]") === null).flatMap((control) => control.dataset.tools!.split(" "));
-
-  /// Una superficie in una scheda, con lo spazio Completo scelto per i disegni:
-  /// la scheda non lo segue.
-  async function card(text = SOURCE, shell: Pick<VectorSurfaceOptions, "onExport"> = {}): Promise<{ surface: EditorSurface; host: FakeHost; changes: EditorChange[] }> {
-    const host = createFakeHost({ settings: [drawSetting("draw.workspace", "full"), drawSetting("draw.toolbar")] });
-    box.host = host;
-    vi.resetModules();
-    const { mountVectorSurface: mountFresh } = await import("./surface");
-    await (await import("../../state/kernel")).startKernelRouter();
-    const changes: EditorChange[] = [];
-    const surface = mountFresh(
-      { paneId: "scheda-1", documentId: "disegni/casa.svg", parent, compact: true, escapeLeaves: true },
-      { onChange: (change) => changes.push(change), onSelectionChange: () => {}, fonts: NO_FONTS, ...shell },
-    );
-    surface.buffer!.setDoc(text);
-    mounted.push({ surface, changes, selections: { count: 0 }, parent });
-    await settle();
-    return { surface, host, changes };
-  }
-
-  it("gli strumenti in una fila sopra il foglio: la penna, le forme, il testo, senza colonna né «Completo»", async () => {
-    const { surface, host } = await card();
-    const editor = parent.querySelector<HTMLElement>(".draw-editor")!;
-    expect(editor.dataset.compact).toBe("");
-    expect(editor.dataset.workspace).toBe("simple");
-    // La colonna sta nella fila sopra il foglio, mai di lato.
-    const bar = editor.querySelector<HTMLElement>(":scope > .draw-card-bar")!;
-    expect(bar.querySelector(".draw-rail")).not.toBeNull();
-    expect(bar.querySelector(".draw-header")).not.toBeNull();
-    expect(editor.querySelector(".draw-body > .draw-rail")).toBeNull();
-    expect(editor.querySelector(".draw-body .draw-surface")).not.toBeNull();
-    expect(bar.querySelector<HTMLElement>("[aria-orientation]")!.getAttribute("aria-orientation")).toBe("horizontal");
-    expect(editor.querySelector<HTMLElement>(".draw-rail-full")!.hidden).toBe(true);
-    expect(tools(parent)).toEqual(expect.arrayContaining(["pen", "rect", "ellipse", "text"]));
-    // L'ispettore è della nota: niente schede del disegno.
-    expect(surface.panels!.list()).toEqual([]);
-    // Lo spazio scelto per i disegni non si scrive da una scheda.
-    expect(host.atGate("setSetting")).toEqual([]);
-  });
-
-  it("si disegna, e la barra della selezione c'è anche nel Semplice", async () => {
-    const { changes } = await card();
-    drawRect();
-    expect(changes.length).toBeGreaterThan(0);
-    key(parent, { key: "a", ctrlKey: true });
-    const arrange = parent.querySelector<HTMLElement>(".draw-arrange")!;
-    expect(arrange.hidden).toBe(false);
-    expect([...arrange.querySelectorAll("button:not([hidden])")].map((control) => control.getAttribute("aria-label"))).toContain("Duplica");
-  });
-
-  it("«A tutta pagina» offre il resto: lo spazio Completo, sempre in fila", async () => {
-    const { surface } = await card();
-    const editor = parent.querySelector<HTMLElement>(".draw-editor")!;
-    surface.setFullPage!(true);
-    expect(editor.dataset.workspace).toBe("full");
-    // Il Completo: le caselle normali e tutte le parti, anche quelle del menu.
-    expect(editor.querySelector<HTMLElement>("[data-size]")!.dataset.size).toBe("normal");
-    expect(editor.querySelector<HTMLElement>(".draw-rail-full")!.hidden).toBe(true);
-    expect(editor.querySelector(".draw-body > .draw-rail")).toBeNull();
-    surface.setFullPage!(false);
-    expect(editor.dataset.workspace).toBe("simple");
-  });
-
-  it("niente «Esporta» e niente «Modifica» per un SVG estraneo, che resta l'immagine che è", async () => {
-    let asked = 0;
-    await card(SOURCE, { onExport: () => (asked += 1) });
-    expect(parent.querySelector(".draw-export")).toBeNull();
-    // Senza «Esporta» il foglietto di destra della testa è vuoto: non si vede.
-    const end = parent.querySelector<HTMLElement>(".draw-header > .draw-top:last-child")!;
-    expect(end.childElementCount === 0 || [...end.children].every((child) => (child as HTMLElement).hidden)).toBe(true);
-    expect(end.hidden).toBe(true);
-    for (const { surface } of mounted) surface.destroy();
-    mounted = [];
-    parent.replaceChildren();
-    const { changes } = await card(FOREIGN);
-    expect(shown()).toEqual({ notice: null, adopt: false, draw: false, read: true });
-    expect(changes).toEqual([]);
-    expect(asked).toBe(0);
-  });
-
-  it("una superficie senza `compact` non offre `setFullPage`", () => {
-    const { surface } = mount();
-    expect(surface.setFullPage).toBeUndefined();
   });
 });
