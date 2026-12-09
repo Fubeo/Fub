@@ -38,7 +38,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   spento e storico `.av-menu` (`#activity-button` resta sul telefono). I toast `.toast-f`
   stanno in alto a destra sotto la barra (`--ink-*`, al più tre visibili); quelli che
   aspettano una scelta (`.is-card`) restano finché non si sceglie o chiude e cedono
-  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un tasto,
+  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un fatto
+  di casa (`notify(…, { quiet: true })`: «Indice aggiornato: 22 file» alla fine
+  dell'indice all'apertura del vault, `QUIET_JOBS` in `panels/activity.ts`) entra
+  solo nello storico, senza toast, annuncio né numero, come nel simulatore. Un tasto,
   un nome o una riga dentro la frase è un pezzo tipizzato (`noticeCode`, `withCode`
   in `ui/notify.ts`), reso come `code` anche nello storico, mai HTML. Portano
   azioni e «Annulla» quando l'esito dichiara `outcome.undo` (cestinare più note
