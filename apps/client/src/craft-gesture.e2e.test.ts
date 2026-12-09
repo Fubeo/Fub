@@ -6,7 +6,7 @@
 // vista, la scheda riaperta all'avvio), una scheda già aperta che torna in
 // primo piano e un rimontaggio non lo portano. Il segno è `craft_render`:
 // un file Craft con il consenso acceso la chiama soltanto col gesto.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import type { CraftPreview, CraftPreviewSize } from "./host/craft";
 import { waiter } from "./test-wait";
@@ -99,6 +99,13 @@ async function open(doc: string, options?: { gesture?: boolean }): Promise<void>
 
 const renders = (host: FakeHost) => host.atGate("craftRender").length;
 const craftTabs = () => document.querySelectorAll(".craft-empty").length;
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();
