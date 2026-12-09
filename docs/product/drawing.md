@@ -33,18 +33,16 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 ## Modalità
 
-Il disegno offre due modalità, nell'ordine del menu:
+Il disegno offre due modalità, nell'ordine del menu: **Visualizzazione** (la
+civetta, predefinita; proietta su `reading`), il documento intero come immagine
+con lo zoom del visore, e **Modifica** (la matita; proietta su `live_preview`,
+quindi Live la raggiunge), la barra degli strumenti e il foglio. `Mod-E` passa
+dall'una all'altra. Il ruolo `source` non c'è: il testo si apre con «Apri come sorgente».
 
-- **Visualizzazione** (la civetta): il documento intero come immagine, con lo
-  zoom del visore. Proietta su `reading`.
-- **Modifica** (la matita), la predefinita: la barra degli strumenti e il
-  foglio. Proietta sul ruolo `live_preview`, quindi il comando Live la
-  raggiunge; `Mod-E` passa dall'una all'altra.
-
-Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
-sorgente». Il simulatore ha una terza voce, Sorgente, nel menu: qui manca
-finché non c'è un editor del testo del disegno dentro la superficie. Il
-riquadro ricorda la modalità, come per ogni altra famiglia.
+Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: non
+passa al prossimo che si apre, segue la rinomina, non va su disco (alla
+riapertura dell'app ogni disegno torna in Visualizzazione). Chi crea un disegno
+(«Nuovo disegno», anche dalla palette) lo trova in Modifica.
 
 In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e del vault
@@ -93,6 +91,9 @@ cambiare spazio non lo modifica.
 
 Chi monta l'editor sceglie lo spazio con `workspace` e lo cambia dal vivo con
 `setWorkspace` (`apps/client/src/editors/spatial/tools/editor.ts`).
+
+Nel Semplice, sopra la scelta, c'è una **barretta** con le azioni di tutti i
+giorni ([Disegni, proprietà](drawing-properties.md#la-barretta-del-semplice)).
 
 Oltre agli strumenti per disegnare, il Completo ha:
 

@@ -40,7 +40,8 @@ import { CANVAS_MODES } from "../editors/canvas/surface";
 import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../ui/commands";
 import { icon, registerIcon } from "../ui/icons";
 import { closeContextMenu } from "../ui/menu";
-import { defaultLayout, layout, setLayout, split } from "./layout";
+import { closePane, defaultLayout, layout, setLayout, split } from "./layout";
+import { emit } from "./store";
 import { graphModeSummary, modeIcon, modeMenuItems, openModeMenu } from "./mode-menu";
 import { registerGraphPane, type GraphMode } from "../panels/graph-pane";
 
@@ -168,10 +169,10 @@ describe("le icone delle modalità", () => {
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
     paneWith(layout.focus, SVG_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     const retire = registerIcon("split", ["M5 4h14v16H5z", "M12 4v16"]);
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "eye"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "owl"]);
     } finally {
       retire();
     }
@@ -279,6 +280,22 @@ describe("la scelta cambia il riquadro del menu", () => {
     expect(anchor.getAttribute("aria-expanded")).toBe("false");
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(fake.calls).toEqual([]);
+  });
+
+  it("il riquadro che si chiude col menu aperto chiude anche il menu", () => {
+    const left = layout.focus;
+    const right = split(left, "row")!;
+    paneWith(right, MARKDOWN_MODES);
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    openModeMenu(anchor, right);
+    expect(document.querySelector("#context-menu [role=menuitemradio]")).not.toBeNull();
+    // Un cambio di layout che lascia il riquadro non chiude niente.
+    emit("layout");
+    expect(anchor.getAttribute("aria-expanded")).toBe("true");
+    closePane(right);
+    emit("layout");
+    expect(anchor.getAttribute("aria-expanded")).toBe("false");
   });
 });
 

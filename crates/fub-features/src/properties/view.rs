@@ -676,12 +676,35 @@ pub(super) fn show_date(date: &fub_abi::model::PropertyDate) -> String {
     )
 }
 
+/// Un elenco su una riga sola, in YAML a flusso: `[mostra, tema]`.
+///
+/// Il campo che lo mostra è un `<input>`, che non tiene gli a capo: lo YAML a
+/// blocchi (`- mostra\n- tema`) vi diventava `- mostra- tema`, e correggere il
+/// campo salvava quel testo al posto dell'elenco. La forma senza virgolette si
+/// usa solo se, riletta da [`super::parse_yaml_value`], ridà lo stesso elenco;
+/// altrimenti ogni voce va fra virgolette (JSON, che è YAML valido).
 pub(super) fn show_list(items: &[fub_abi::model::PropertyScalar]) -> String {
     let vals: Vec<serde_json::Value> = items.iter().map(scalar_to_json).collect();
-    match serde_yaml_ng::to_string(&vals) {
-        Ok(s) => s.trim().to_string(),
-        Err(_) => String::new(),
+    let plain = vals
+        .iter()
+        .map(|v| match v {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let plain = format!("[{plain}]");
+    let wanted = serde_json::Value::Array(vals);
+    if super::parse_yaml_value(&plain) == wanted {
+        plain
+    } else {
+        serde_json::to_string(&wanted).unwrap_or_default()
     }
+}
+
+#[cfg(test)]
+pub(super) fn scalar_to_json_for_test(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {
+    scalar_to_json(s)
 }
 
 fn scalar_to_json(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {
@@ -699,7 +722,22 @@ fn scalar_to_json(s: &fub_abi::model::PropertyScalar) -> serde_json::Value {
     }
 }
 
+/// Il modulo per una proprietà nuova, in una sezione chiusa: nel prototipo il
+/// riquadro mostra solo le proprietà, e il modulo sempre aperto pesava più di
+/// loro. Una proprietà si aggiunge anche dalla testata della nota.
+///
+/// La sezione non ha chiave, come il modulo prima di lei: le righe sono
+/// chiavate col nome della proprietà, e una proprietà chiamata come la sezione
+/// la farebbe ridisegnare (chiusa, coi campi vuoti) a ogni giro.
 fn add_form(doc: &DocId) -> UiNode {
+    UiNode::new(UiKind::Section {
+        title: Text::key(ADD_SECTION),
+        collapsed: true,
+        children: vec![add_form_fields(doc)],
+    })
+}
+
+fn add_form_fields(doc: &DocId) -> UiNode {
     UiNode::new(UiKind::Form {
         children: vec![
             UiNode::new(UiKind::TextInput {
