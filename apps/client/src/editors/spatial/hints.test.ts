@@ -51,8 +51,12 @@ describe("riga dei suggerimenti di un disegno di Excalidraw", () => {
   });
 
   it("senza l'astuccio Ctrl E porta alla Sorgente e da lì torna a guardare", () => {
-    expect(exvHints("read", false).items.at(-1)!.say).toBe("sorgente");
-    expect(exvHints("source", false).items.at(-1)!.say).toBe("torna a guardare");
+    const last = (mode: "read" | "source") => {
+      const items = exvHints(mode, false).items;
+      return items[items.length - 1]!.say;
+    };
+    expect(last("read")).toBe("sorgente");
+    expect(last("source")).toBe("torna a guardare");
   });
 
   it("le lettere della Modifica sono quelle che la superficie esegue", async () => {
