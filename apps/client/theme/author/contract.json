@@ -1212,7 +1212,6 @@
     "grid-cell-editor-frame",
     "grid-notice",
     "grid-draft-notice",
-    "grid-view-say",
     "grid-sheets",
     "grid-comment-mark",
     "grid-comment-card",
@@ -2225,6 +2224,12 @@
     "lightbox-error",
     "svg-preview",
     "svg-error",
+    "script-page",
+    "script-file",
+    "script-file-head",
+    "script-file-path",
+    "script-meta",
+    "script-code",
     "media-audio",
     "media-video",
     "media-error",
@@ -4776,7 +4781,6 @@
     "grid-cell-editor-frame": "segno",
     "grid-notice": "cornice",
     "grid-draft-notice": "cornice",
-    "grid-view-say": "cornice",
     "grid-sheets": "cornice",
     "grid-comment-mark": "segno",
     "grid-comment-card": "cornice",
@@ -5789,6 +5793,12 @@
     "lightbox-error": "cornice",
     "svg-preview": "contenuto",
     "svg-error": "cornice",
+    "script-page": "contenuto",
+    "script-file": "contenuto",
+    "script-file-head": "contenuto",
+    "script-file-path": "contenuto",
+    "script-meta": "contenuto",
+    "script-code": "contenuto",
     "media-audio": "contenuto",
     "media-video": "contenuto",
     "media-error": "cornice",
@@ -10371,7 +10381,6 @@
         "grid-cell-editor-frame",
         "grid-notice",
         "grid-draft-notice",
-        "grid-view-say",
         "grid-sheets",
         "grid-comment-mark",
         "grid-comment-card",
@@ -12691,6 +12700,26 @@
       ],
       "states": [
         "rest"
+      ]
+    },
+    {
+      "name": "script-page",
+      "part": "media",
+      "hooks": [
+        "pane-editor",
+        "script-page",
+        "script-file",
+        "script-file-head",
+        "script-file-path",
+        "script-meta",
+        "script-code"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
       ]
     },
     {
@@ -17791,10 +17820,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3562,
+    "hooks": 3567,
     "state_names": 7,
-    "assigned_states": 1451,
-    "components": 433,
+    "assigned_states": 1456,
+    "components": 434,
     "preference_tokens": 227
   }
 }
