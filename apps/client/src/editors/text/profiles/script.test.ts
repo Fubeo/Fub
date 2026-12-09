@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findTextEditorOrThrow } from "../test-support";
 import type { EditorSurface } from "../../core/registry";
+import { toggleCounterpart } from "../../core/surface-modes";
 import { isScriptDocument, lineAtByte, mountScriptSurface, SCRIPT_MODES, scriptLines, scriptTitle } from "./script";
 
 let surface: EditorSurface | null = null;
@@ -48,6 +49,7 @@ describe("uno script .js", () => {
     surface.setMode("source");
     expect(parent.dataset.scriptMode).toBe("source");
     expect(() => surface.setMode("live_preview")).toThrow(RangeError);
+    expect(toggleCounterpart(SCRIPT_MODES, "reading")).toBeUndefined();
   });
 
   it("la pagina mostra il percorso, le righe e il codice com'è scritto", () => {

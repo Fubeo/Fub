@@ -33,10 +33,11 @@ export function isScriptDocument(documentId: string): boolean {
   return SCRIPT_EXTENSIONS.test(documentId);
 }
 
-/// Nell'ordine del simulatore: Script, poi Sorgente.
+/// Nell'ordine del simulatore: Script, poi Sorgente, senza «Ctrl E»
+/// (`MODES.js`): al Sorgente si va dal selettore.
 export const SCRIPT_MODES: readonly SurfaceMode[] = [
   { id: "reading", label: () => t("script.mode.script"), description: () => t("script.mode.script.desc"), icon: "code", presentation: "rendered", contextMode: "reading", looks: ["tema"] },
-  { id: "source", label: () => t("mode.source"), description: () => t("script.mode.source.desc"), icon: "pencil", presentation: "surface", contextMode: "source", looks: ["tema"] },
+  { id: "source", label: () => t("mode.source"), description: () => t("script.mode.source.desc"), icon: "pencil", presentation: "surface", contextMode: "source", looks: ["tema"], toggle: false },
 ];
 
 type ScriptMode = "reading" | "source";

@@ -23,7 +23,7 @@ icona 📜, il titolo, il percorso del file, le righe e il codice coi colori del
 sintassi (oltre 200 KB senza colori, per non fermare l'interfaccia); un rimando
 porta alla riga anche lì, e ciò che si scrive in un altro riquadro arriva alla
 pagina dopo una breve pausa. **Sorgente** lo scrive, senza numeri di riga, come
-il testo di una Base. Fub
+il testo di una Base, e come lì ci si arriva dal selettore, non con `Ctrl E`. Fub
 non esegue gli script: la pagina del simulatore ha anche il pulsante
 «Esegui» e «Lo usano», che arriveranno con un motore di script con i suoi
 permessi. I documenti
