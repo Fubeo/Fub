@@ -1356,9 +1356,16 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+/* La freccia è la figura `chevron` a 14 px, come la `chev-r` del simulatore
+   (`.m-i > .i.s`). */
 .kit-row-more {
+  display: inline-flex;
   font-family: var(--font-ui);
   font-size: var(--text-md);
+}
+.kit-row-more > svg {
+  width: 14px;
+  height: 14px;
 }
 /* Premuta, come la tessera: la figura lascia il posto alla spunta d'accento
    e il nome si fa d'accento. Niente si muove: col moto ridotto è identica. */
