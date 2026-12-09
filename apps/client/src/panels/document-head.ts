@@ -236,30 +236,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     group.setAttribute("role", "group");
     group.hidden = true;
 
-    const modeBtn = document.createElement("button");
-    modeBtn.type = "button";
-    modeBtn.className = "titlebar-btn mode-btn";
-    modeBtn.dataset.act = "mode";
-    modeBtn.setAttribute("aria-haspopup", "menu");
-    modeBtn.setAttribute("aria-expanded", "false");
-    modeBtn.hidden = true;
-    // Chiuso il menu il fuoco torna sulla figura, come nel prototipo
-    // (`sheet.js` 220–224): da tastiera si resta dove si era.
-    const openModes = (): void =>
-      openModeMenu(modeBtn, r.id, {
-        onClose: () => {
-          if (modeBtn.isConnected && !modeBtn.hidden && document.activeElement === document.body) {
-            modeBtn.focus({ preventScroll: true });
-          }
-        },
-      });
-    modeBtn.addEventListener("click", openModes);
-    // ↓ apre il menu che scende dalla figura, come un bottone di menu.
-    modeBtn.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
-      event.preventDefault();
-      openModes();
-    });
+    const modeBtn = createModeButton(r);
 
     const splitBtn = document.createElement("button");
     splitBtn.type = "button";
@@ -384,18 +361,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     button.textContent = mode.label();
     button.setAttribute("aria-pressed", String(active?.id === mode.id));
   });
-  frameOf(r).modeCurrent.hidden = modes.length <= 1;
-  drawModeCurrent(frameOf(r).modeCurrent, active);
-  // La figura della modalità, in alto a destra del foglio (prototipo,
-  // `sheet.js` 190–219): quella del documento, o quella del grafo, che non ha
-  // una superficie ma ha le sue due modalità.
-  const summary: ModeSummary | null =
-    modes.length > 1 && active
-      ? { icon: modeIcon(active), label: active.label() }
-      : !r.surface
-        ? graphModeSummary(r.id)
-        : null;
-  drawModeFigure(modeBtn, summary, r.id);
+  drawModeFigure(modeBtn, r, modes, active);
 
   drawButtonGlyph(splitBtn, "split", "⊞");
   splitBtn.disabled = !canSplit(layout);
@@ -417,19 +383,75 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   frameOf(r).selectionBubble.update(state.commandSpecs);
 }
 
+/// La figura della modalità in alto a destra del foglio (prototipo,
+/// `sheet.js` 190–224), sul computer come sul telefono: apre il menu di tutti
+/// (`state/mode-menu.ts`).
+function createModeButton(r: Pane): HTMLButtonElement {
+  const modeBtn = document.createElement("button");
+  modeBtn.type = "button";
+  modeBtn.className = "titlebar-btn mode-btn";
+  modeBtn.dataset.act = "mode";
+  modeBtn.setAttribute("aria-haspopup", "menu");
+  modeBtn.setAttribute("aria-expanded", "false");
+  modeBtn.hidden = true;
+  // Chiuso il menu il fuoco torna sulla figura, come nel prototipo
+  // (`sheet.js` 220–224): da tastiera si resta dove si era.
+  const openModes = (pointer = false): void =>
+    openModeMenu(modeBtn, r.id, {
+      pointer,
+      onClose: () => {
+        if (modeBtn.isConnected && !modeBtn.hidden && document.activeElement === document.body) {
+          modeBtn.focus({ preventScroll: true });
+        }
+      },
+    });
+  modeBtn.addEventListener("click", (event) => openModes(event.detail > 0));
+  // ↓ apre il menu che scende dalla figura, come un bottone di menu.
+  modeBtn.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    openModes();
+  });
+  return modeBtn;
+}
+
 /// Disegna la figura della modalità nella testata: nascosta senza modalità da
 /// scegliere; il nome e la scorciatoia della modalità corrente li dicono il
 /// nome per chi ascolta e il suggerimento.
-function drawModeFigure(button: HTMLButtonElement, summary: ModeSummary | null, paneId: string): void {
+function drawModeFigure(
+  button: HTMLButtonElement,
+  r: Pane,
+  modes: readonly SurfaceMode[],
+  active: SurfaceMode | undefined,
+): void {
+  // Una versione di prima si legge soltanto (prototipo, `sheet.js` 207 e
+  // 216–218): la figura dice la Lettura, se il documento ne ha una, e si spegne.
+  const previewing = r.root.classList.contains("is-version-preview");
+  const shown = previewing ? modes.find((mode) => mode.presentation === "rendered") ?? active : active;
+  // Quella del documento, o quella del grafo, che non ha una superficie ma ha
+  // le sue due modalità.
+  const summary: ModeSummary | null =
+    modes.length > 1 && shown
+      ? { icon: modeIcon(shown), label: shown.label() }
+      : !r.surface
+        ? graphModeSummary(r.id)
+        : null;
   button.hidden = summary === null;
+  button.disabled = previewing;
   if (!summary) return;
   if (button.dataset.icon !== summary.icon) {
     const glyph = summary.icon ? iconEl(summary.icon) : null;
     button.replaceChildren(...(glyph ? [glyph] : []));
     button.dataset.icon = summary.icon;
   }
+  if (previewing) {
+    const label = t("document.toolbar.mode_old_version");
+    button.setAttribute("aria-label", label);
+    setTooltip(button, label);
+    return;
+  }
   button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
-  const keys = modeMenuItems(paneId).find((item) => item.checked)?.hint;
+  const keys = modeMenuItems(r.id).find((item) => item.checked)?.hint;
   setTooltip(button, t("document.toolbar.mode_current", { mode: summary.label }), keys ? { tasti: keys } : undefined);
 }
 
@@ -470,8 +492,8 @@ export function drawToolbar(r: Pane): void {
     const status = document.createElement("span");
     status.className = "pane-status-slot";
     // I segmenti delle modalità restano nel DOM, ma la cornice non li mostra:
-    // la modalità si sceglie dal bottone `.mode-btn` della testata del foglio,
-    // o dal tondo del telefono (`modeCurrent`).
+    // la modalità si sceglie dalla figura `.mode-btn` della testata del foglio,
+    // anche sul telefono (prototipo, `mobile.css` 122–129).
     const group = document.createElement("span");
     group.className = "segmented";
     group.setAttribute("role", "group");
@@ -481,13 +503,12 @@ export function drawToolbar(r: Pane): void {
     menu.setAttribute("aria-haspopup", "menu");
     menu.addEventListener("click", (event) => openPaneMenu(r, event));
     // Il formato non sta qui: lo dice la linguetta, con la sua figura.
-    bar.append(nav, crumbs, frameOf(r).standing.element, status, group, menu);
+    bar.append(nav, crumbs, frameOf(r).standing.element, status, group, createModeButton(r), menu);
   }
   const nav = bar.querySelector<HTMLElement>(":scope > .pane-nav")!;
   const crumbs = bar.querySelector<HTMLElement>(":scope > .muted")!;
   const status = bar.querySelector<HTMLElement>(":scope > .pane-status-slot")!;
   const group = bar.querySelector<HTMLElement>(":scope > .segmented")!;
-  const current = frameOf(r).modeCurrent;
   const menu = bar.querySelector<HTMLElement>(":scope > [data-pane-menu]")!;
   const history = paneState(r.id)?.history;
   for (const button of nav.querySelectorAll<HTMLButtonElement>("button")) {
@@ -515,8 +536,7 @@ export function drawToolbar(r: Pane): void {
   const modes = r.surface && r.surface.modes.length > 1 ? r.surface.modes : [];
   const active = selectedMode(r);
   group.hidden = modes.length <= 1;
-  current.hidden = group.hidden;
-  drawModeCurrent(current, active);
+  drawModeFigure(bar.querySelector<HTMLButtonElement>(":scope > .mode-btn")!, r, modes, active);
   while (group.children.length > modes.length) group.lastElementChild!.remove();
   modes.forEach((mode, index) => {
     let button = group.children[index] as HTMLButtonElement | undefined;
@@ -539,40 +559,6 @@ export function drawToolbar(r: Pane): void {
   // entrambe sono appena state decise.
   frameOf(r).formatBar.update(state.commandSpecs);
   frameOf(r).selectionBubble.update(state.commandSpecs);
-}
-
-/// Il bottone della modalità accesa, che apre la scelta. Il menu è quello di
-/// tutti (`state/mode-menu.ts`): stesso ordine, stesse icone, le scorciatoie
-/// della persona. Sta nel foglio, subito dopo la barra di formato, e non nella
-/// testata, che taglia ciò che sporge: sul telefono è il tondo all'angolo
-/// basso della carta.
-export function createModeCurrent(id: string): HTMLButtonElement {
-  const current = document.createElement("button");
-  current.type = "button";
-  current.className = "pane-mode-current";
-  current.setAttribute("aria-haspopup", "menu");
-  current.setAttribute("aria-expanded", "false");
-  current.hidden = true;
-  current.addEventListener("click", () => openModeMenu(current, id));
-  return current;
-}
-
-/// Il bottone della modalità accesa: la sua figura e il suo nome. La figura
-/// si riscrive solo quando cambia, il nome a ogni giro (la lingua può essere
-/// cambiata nel frattempo).
-function drawModeCurrent(current: HTMLButtonElement, active: SurfaceMode | undefined): void {
-  const figure = active ? modeIcon(active) : "";
-  if (current.dataset.icon !== figure || !current.querySelector(":scope > .pane-mode-name")) {
-    const name = document.createElement("span");
-    name.className = "pane-mode-name";
-    const glyph = figure ? iconEl(figure) : null;
-    current.replaceChildren(...(glyph ? [glyph] : []), name);
-    current.dataset.icon = figure;
-  }
-  const label = active?.label() ?? "";
-  current.querySelector(":scope > .pane-mode-name")!.textContent = label;
-  current.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: label }));
-  setTooltip(current, label);
 }
 
 /// La riga di stato `footer.pane-status` (T11), registrata da `pane-status.ts`:

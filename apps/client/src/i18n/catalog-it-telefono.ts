@@ -559,6 +559,7 @@ export const IT_TELEFONO = {
 "document.standing.recording": "Registra",
 "document.toolbar.mode_current": "Modalità: {mode}",
 "document.toolbar.mode_change": "Modalità: {mode}. Cambia modalità",
+"document.toolbar.mode_old_version": "Una versione di prima: sola lettura",
 "document.toolbar.mode_heading": "Modalità",
 "format_bar.label": "Formattazione",
 "format_bar.group.history": "Cronologia",

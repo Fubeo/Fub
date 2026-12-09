@@ -176,10 +176,10 @@ describe("le icone delle modalità", () => {
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
     paneWith(layout.focus, SVG_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     const retire = registerIcon("split", ["M5 4h14v16H5z", "M12 4v16"]);
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "eye"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "owl"]);
     } finally {
       retire();
     }

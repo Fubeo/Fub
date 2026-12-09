@@ -692,8 +692,12 @@ async function fresh(host: FakeHost) {
 
 describe("lo spazio di lavoro e la griglia", () => {
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+  /// Gli strumenti della colonna. Sulla scrivania la colonna sta dietro la barra
+  /// fluttuante (nascosta tutta insieme): conta ciò che dentro non è nascosto.
   const tools = (at: HTMLElement): string[] =>
-    [...at.querySelectorAll<HTMLElement>(".draw-tool")].filter((control) => control.closest("[hidden]") === null).flatMap((control) => control.dataset.tools!.split(" "));
+    [...at.querySelectorAll<HTMLElement>(".draw-tool")]
+      .filter((control) => control.closest(".draw-rail [hidden]") === null)
+      .flatMap((control) => control.dataset.tools!.split(" "));
   /// Vero nel Semplice: in fondo alla colonna c'è «Completo».
   const simple = (at: HTMLElement): boolean => at.querySelector<HTMLElement>(".draw-rail-full")?.hidden === false;
   const gridShown = (at: HTMLElement): boolean => at.querySelector<HTMLElement>(".draw-grid")!.style.display !== "none";

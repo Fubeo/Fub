@@ -696,6 +696,9 @@ const options: Options = {
   components: COMPONENTS_START === "motore-spento" ? COMPONENT_SCENARIO_MOTORE_SPENTO : COMPONENT_SCENARIO,
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),
+  // Il disegno da scrivania parte con la colonna: le scene e la conformità al prototipo K6 la usano.
+  // `?barra=fluttuante` dà la barra del simulatore, come nell'app di serie.
+  ...(params.get("barra") === "fluttuante" ? {} : { viewStates: { "draw.barra": "colonna" } }),
 };
 
 const host = createFakeHost(options);

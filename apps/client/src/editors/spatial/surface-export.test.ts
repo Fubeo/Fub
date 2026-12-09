@@ -289,25 +289,28 @@ describe("i caratteri del vault che mancano", () => {
 describe("F6 fra le zone del disegno (H3)", () => {
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-  it("va dalla tela alla colonna e alla barra in alto, poi lascia il giro alla shell; Maiusc+F6 torna indietro", async () => {
+  it("va dalla tela alla barra fluttuante in alto e ai preferiti, poi lascia il giro alla shell; Maiusc+F6 torna indietro", async () => {
     const host = createFakeHost({ settings: [drawSetting("draw.workspace")] });
     const surface = (await fresh(host))(parent);
     await settle();
     const canvas = parent.querySelector<HTMLElement>(".draw-surface")!;
-    const rail = parent.querySelector<HTMLElement>(".draw-rail")!;
     const header = parent.querySelector<HTMLElement>(".draw-header")!;
+    const dock = parent.querySelector<HTMLElement>(".pdk")!;
+    // La colonna c'è, ma dietro la barra fluttuante: il giro la salta.
+    expect(parent.querySelector<HTMLElement>(".draw-rail")!.closest("[hidden]")).not.toBeNull();
     expect(surface.zone!(1)).toBe(true);
     expect(document.activeElement).toBe(canvas);
     expect(surface.zone!(1)).toBe(true);
-    expect(rail.contains(document.activeElement)).toBe(true);
-    expect(surface.zone!(1)).toBe(true);
     expect(header.contains(document.activeElement)).toBe(true);
-    expect(surface.zone!(1), "dopo la barra il giro è della shell").toBe(false);
+    expect(document.activeElement!.textContent).toBe("Disegna");
+    expect(surface.zone!(1)).toBe(true);
+    expect(dock.contains(document.activeElement)).toBe(true);
+    expect(surface.zone!(1), "dopo i preferiti il giro è della shell").toBe(false);
     expect(surface.zone!(-1)).toBe(true);
-    expect(rail.contains(document.activeElement)).toBe(true);
+    expect(header.contains(document.activeElement)).toBe(true);
     (document.activeElement as HTMLElement).blur();
     expect(surface.zone!(-1), "da fuori, all'indietro, si entra dall'ultima").toBe(true);
-    expect(header.contains(document.activeElement)).toBe(true);
+    expect(dock.contains(document.activeElement)).toBe(true);
   });
 });
 
