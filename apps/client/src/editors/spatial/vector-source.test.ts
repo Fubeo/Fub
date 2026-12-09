@@ -218,6 +218,12 @@ describe("la terza modalità", () => {
       source!.reveal = reveal;
       go.click();
       expect(reveal).toHaveBeenCalledWith({ span: { start: 9, end: 9 } });
+      // Tornati al disegno col testo rotto, rientrare porta sull'errore.
+      reveal.mockClear();
+      surface.setMode("draw");
+      inner.text = source!.text;
+      surface.setMode("svg-source");
+      expect(reveal).toHaveBeenCalledWith({ span: { start: 9, end: 9 } });
     } finally {
       vi.useRealTimers();
     }

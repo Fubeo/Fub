@@ -151,10 +151,15 @@ export function withSourceMode(
     }, module.SVG_PREVIEW_MS);
   };
 
-  goButton.addEventListener("click", () => {
+  /// Porta il cursore sull'errore, come «Vai alla riga».
+  const toError = (): void => {
     if (errorAt === null || source === null) return;
     source.reveal?.({ span: { start: errorAt, end: errorAt } });
-    source.focus?.();
+  };
+
+  goButton.addEventListener("click", () => {
+    toError();
+    source?.focus?.();
   });
 
   /// Porta nella sorgente il testo del disegno, se è un altro.
@@ -219,6 +224,7 @@ export function withSourceMode(
       const wanted = revealWanted;
       revealWanted = null;
       if (wanted !== null && mode === SOURCE && mounted.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
+      else if (wanted === null && mode === SOURCE) toError();
       // Il fuoco solo se è ancora qui: nel frattempo si può essere andati
       // altrove (l'albero, la palette).
       const here = document.activeElement === null || document.activeElement === document.body || context.parent.contains(document.activeElement);
@@ -250,8 +256,12 @@ export function withSourceMode(
       inner.setMode("read");
       vectorHost.hidden = true;
       sourceHost.hidden = false;
-      if (source !== null) syncSource();
-      else ensureSource();
+      // Con un testo rotto si entra per correggerlo: il cursore va sull'errore,
+      // come fa «Mostra» nel simulatore (`svsShowError`).
+      if (source !== null) {
+        syncSource();
+        toError();
+      } else ensureSource();
       options.onSelectionChange();
     },
     buffer: {
