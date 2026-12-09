@@ -4050,14 +4050,6 @@ kbd,
   color: var(--text);
 }
 
-/* Lo spazio di esportazione parte sotto la barra del titolo, e il binario, che sale fino al
-   bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
-   inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
-   ritira tutta la barra in alto, `frame.css:228`). */
-:root:has(.export-space) .rail .brand-mark {
-  visibility: hidden;
-}
-
 /* ── skin/drawers.css ───────────────────────────────────────────────────── */
 
 /* I cassetti: navigazione a sinistra, ispettore a destra. */
@@ -38553,6 +38545,14 @@ footer.pane-status .status-focus-exit:hover {
   .export-themes {
     grid-template-columns: repeat(4, 1fr);
   }
+}
+
+/* Lo spazio di esportazione parte sotto la barra del titolo, e il binario, che sale fino al
+   bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
+   inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
+   ritira tutta la barra in alto, `frame.css:228`). */
+:root:has(.export-space) .rail .brand-mark {
+  visibility: hidden;
 }
 
 /* ── skin/export-pagina.css ─────────────────────────────────────────────── */
