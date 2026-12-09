@@ -802,7 +802,9 @@ export const S_CORNICE = [
       await openSettingsPage(page, "scrivi");
       await page.click('#settings-body .setting-row[data-setting-key="editor.typewriter"] input[role=switch]');
       await page.waitForSelector('#settings-body .setting-row[data-setting-key="editor.typewriter"] input[role=switch]:checked');
-      await page.click("#settings-close");
+      // La scheda delle Impostazioni si chiude dalla sua crocetta, come ogni scheda.
+      await page.click('.pane.focus .pane-head [data-act="pane-close"]:not([disabled])');
+      await page.waitForSelector("#settings-panel[hidden]", { state: "attached" });
       await openNote(page, "Guida/Sintassi di Fub.md");
       await page.waitForSelector(".pane.focus .pane-editor .cm-editor.cm-fub-typewriter");
       await page.click(".pane.focus .pane-editor .cm-content > .cm-line:has-text('Prosa normale')");

@@ -144,8 +144,9 @@ describe.each([
     const section = sectionOf("versioning.enabled");
     expect(section, "la riga del versioning è nelle Impostazioni").not.toBeNull();
     expect(document.activeElement).toBe(section!.querySelector(".settings-section-title"));
-    const current = panel().querySelector<HTMLElement>('button[data-target][aria-current="true"]');
-    expect(current?.dataset.target).toBe(section!.id);
+    // La colonna segna la pagina della riga (l'indice «In questa pagina» non c'è più).
+    const current = panel().querySelector<HTMLElement>('.settings-tab[aria-selected="true"]');
+    expect(current?.dataset.settingsPage).toBe("copie");
   });
 
   it("una riga che non c'è apre comunque le Impostazioni", async () => {
