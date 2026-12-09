@@ -1421,7 +1421,7 @@ describe("Scrittura: i Blocchi dentro la resa viva (T3)", () => {
     const { ed, view } = editor();
     ed.buffer.setDoc("# Titolo\n\nUno\n\nDue");
     expect(ed.modes.map((mode) => mode.id)).toEqual(["live_preview", "source", "reading"]);
-    expect(ed.modes.map((mode) => mode.label())).toEqual(["Sorgente", "Scrittura", "Lettura"]);
+    expect(ed.modes.map((mode) => mode.label())).toEqual(["Scrittura", "Sorgente", "Lettura"]);
     expect(ed.defaultMode).toBe("live_preview");
     expect(view().scrollDOM.querySelector(".cm-fub-block-handles")).not.toBeNull();
     ed.setMode("source");

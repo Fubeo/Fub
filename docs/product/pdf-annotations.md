@@ -142,11 +142,11 @@ i [Disegni](drawing.md). Il formato del file è nel
 
 ## Modalità
 
-- **Annota**, la predefinita: la barra degli strumenti, la pagina e la barra
-  delle pagine. Proietta sul ruolo `live_preview`.
-- **Lettura**: la stessa pagina senza strumenti, con la barra delle pagine e
-  accanto l'elenco delle annotazioni. Proietta su `reading`, e `Mod-E` passa
-  dall'una all'altra.
+- **Visualizzazione** (la civetta): la pagina senza strumenti, con la barra
+  delle pagine e accanto l'elenco delle annotazioni. Proietta su `reading`.
+- **Modifica** (la matita), la predefinita: la barra degli strumenti, la
+  pagina e la barra delle pagine. Proietta sul ruolo `live_preview`, e
+  `Mod-E` passa dall'una all'altra.
 
 Le due modalità hanno gli id di quelle del disegno, così il riquadro le
 ricorda allo stesso modo.

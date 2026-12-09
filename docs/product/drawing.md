@@ -33,15 +33,17 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 ## Modalità
 
-Il disegno offre due modalità:
+Il disegno offre due modalità, nell'ordine del menu:
 
-- **Disegno**, la predefinita: la barra degli strumenti e il foglio. Proietta
-  sul ruolo `live_preview`, quindi il comando Live la raggiunge.
-- **Lettura**: il documento intero come immagine, con lo zoom del visore.
-  Proietta su `reading`, e `Mod-E` passa dall'una all'altra.
+- **Visualizzazione** (la civetta): il documento intero come immagine, con lo
+  zoom del visore. Proietta su `reading`.
+- **Modifica** (la matita), la predefinita: la barra degli strumenti e il
+  foglio. Proietta sul ruolo `live_preview`, quindi il comando Live la
+  raggiunge; `Mod-E` passa dall'una all'altra.
 
 Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
-sorgente». Il riquadro ricorda la modalità, come per ogni altra famiglia.
+sorgente». Il simulatore ha una terza voce, Sorgente, nel menu: qui manca
+finché non c'è un editor del testo del disegno dentro la superficie. Il riquadro ricorda la modalità, come per ogni altra famiglia.
 
 In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e del vault

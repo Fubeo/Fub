@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 676 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 675 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right arrow-up-right backlinks backup base-board base-cards
@@ -136,8 +136,8 @@ grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-e
 hand hash heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso
 layers line line-number link media-dark-pages media-fit-width media-page-next media-page-previous
 media-show-annotations media-thumbnails media-two-pages minus monitor moon more move music nib notes
-open-out outline page-width palette panel-left panel-right pdf-caret-up pdf-fit-page pdf-fit-width
-pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people pin plus
+open-out outline owl page-width palette panel-left panel-right pdf-caret-up pdf-fit-page
+pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people pin plus
 prop-checkbox prop-date prop-list prop-number prop-people prop-select prop-sliders prop-status
 prop-tags prop-text prop-url properties publish query rc-align-center rc-align-justify rc-align-left
 rc-align-right rc-break-column rc-break-page rc-bullets rc-chevron-down rc-chevron-up rc-clear

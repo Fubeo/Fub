@@ -43,7 +43,7 @@ export const VECTOR_EXPORTS: readonly SurfaceExport[] = [
 /// figure del PDF (`pdf.mode.*`), come nel simulatore. Gli id sono quelli del
 /// disegno: la shell ricorda la modalità per famiglia.
 export const PDF_MODES: readonly SurfaceMode[] = [
-  { id: "read", label: () => t("pdf.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("pdf.mode.view.desc") },
+  { id: "read", label: () => t("pdf.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("draw.mode.view.desc") },
   { id: "draw", label: () => t("pdf.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("pdf.mode.edit.desc") },
 ];
 
