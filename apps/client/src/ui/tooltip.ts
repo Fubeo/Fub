@@ -9,11 +9,15 @@ const EDGE = 8;
 export interface TooltipOptions {
   /** Riga lunga aggiuntiva sotto la prima riga (Piano 8 T14). */
   readonly lunga?: string;
+  /** I tasti che fanno lo stesso gesto, in piccolo dopo il nome, come nel
+   *  prototipo (`data-tip="Nome|Ctrl E"`, `overlays.css` 25). */
+  readonly tasti?: string;
 }
 
 type Registration = {
   text: string;
   lunga: string | undefined;
+  tasti: string | undefined;
   timer: number | undefined;
   disposed: boolean;
   show: () => void;
@@ -50,23 +54,33 @@ export function attachTooltip(target: HTMLElement, text: string, options?: Toolt
   const registration = {} as Registration;
   registration.text = text;
   registration.lunga = options?.lunga;
+  registration.tasti = options?.tasti;
   registration.timer = undefined;
   registration.disposed = false;
 
   const paintContent = (element: HTMLElement): void => {
     const lunga = registration.lunga?.trim() ?? "";
-    if (lunga === "") {
-      element.classList.remove("shell-tooltip--lungo");
+    const tasti = registration.tasti?.trim() ?? "";
+    element.classList.toggle("shell-tooltip--lungo", lunga !== "");
+    if (lunga === "" && tasti === "") {
       element.textContent = registration.text;
       return;
     }
-    element.classList.add("shell-tooltip--lungo");
     const doc = element.ownerDocument;
-    const head = doc.createTextNode(registration.text);
-    const sub = doc.createElement("span");
-    sub.className = "shell-tooltip-lunga";
-    sub.textContent = lunga;
-    element.replaceChildren(head, sub);
+    const parts: Node[] = [doc.createTextNode(registration.text)];
+    if (tasti !== "") {
+      const keys = doc.createElement("small");
+      keys.className = "shell-tooltip-tasti";
+      keys.textContent = tasti;
+      parts.push(keys);
+    }
+    if (lunga !== "") {
+      const sub = doc.createElement("span");
+      sub.className = "shell-tooltip-lunga";
+      sub.textContent = lunga;
+      parts.push(sub);
+    }
+    element.replaceChildren(...parts);
   };
 
   // Il puntatore che arriva: se è ancora fermo dove ha premuto, non è
@@ -140,6 +154,7 @@ export function attachTooltip(target: HTMLElement, text: string, options?: Toolt
   registration.update = (next: string, nextOptions?: TooltipOptions) => {
     registration.text = next;
     registration.lunga = nextOptions?.lunga;
+    registration.tasti = nextOptions?.tasti;
     if (current?.target === target) {
       paintContent(current.element);
       if (next.trim() === "") registration.hide();

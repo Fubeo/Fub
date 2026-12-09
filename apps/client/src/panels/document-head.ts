@@ -430,8 +430,7 @@ function drawModeFigure(button: HTMLButtonElement, summary: ModeSummary | null, 
   }
   button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
   const keys = modeMenuItems(paneId).find((item) => item.checked)?.hint;
-  const tip = t("document.toolbar.mode_current", { mode: summary.label });
-  setTooltip(button, keys ? `${tip} (${keys})` : tip);
+  setTooltip(button, t("document.toolbar.mode_current", { mode: summary.label }), keys ? { tasti: keys } : undefined);
 }
 
 export function drawToolbar(r: Pane): void {
