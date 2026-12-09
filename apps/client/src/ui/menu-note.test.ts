@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// La spiegazione di una voce: sotto il nome dove non c'è una scorciatoia,
-// come il prototipo; con la scorciatoia la sente soltanto chi ascolta.
+// La spiegazione di una voce: sotto il nome, anche accanto a una scorciatoia,
+// come `button.two` del simulatore; su una linea sola con strisce o percorso.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeContextMenu, showContextMenu } from "./menu";
@@ -19,7 +19,7 @@ describe("la spiegazione di una voce", () => {
     vi.useRealTimers();
   });
 
-  it("va sotto il nome solo dove non c'è una scorciatoia, una striscia o un percorso", () => {
+  it("va sotto il nome anche con la scorciatoia, non accanto a una striscia o a un percorso", () => {
     showContextMenu(at(), [
       { label: "Blocco sincronizzato", description: "lo stesso blocco in più note", run: () => {} },
       { label: "Commenta", description: "apre la discussione", hint: "Ctrl+Alt+M", run: () => {} },
@@ -28,12 +28,11 @@ describe("la spiegazione di una voce", () => {
     ]);
     const items = buttons();
     // Nome e spiegazione in una griglia, figlia della voce: la voce resta una riga.
-    expect(items.map((item) => item.querySelector(":scope > .menu-text") !== null)).toEqual([true, false, false, false]);
+    expect(items.map((item) => item.querySelector(":scope > .menu-text") !== null)).toEqual([true, true, false, true]);
     expect([...items[0]!.querySelector(".menu-text")!.children].map((part) => part.textContent))
       .toEqual(["Blocco sincronizzato", "lo stesso blocco in più note"]);
-    // Con la scorciatoia la spiegazione la sente soltanto chi ascolta; spenta, si vede sempre.
-    expect(items.map((item) => item.querySelector(".menu-description")!.classList.contains("menu-quiet")))
-      .toEqual([false, true, false, false]);
+    // Con la scorciatoia la spiegazione si vede sotto il nome, e il tasto resta in fondo alla voce.
+    expect(items[1]!.lastElementChild!.classList.contains("menu-hint")).toBe(true);
   });
 
   it("su una scelta, la spunta resta in fondo alla voce e il nome accessibile non cambia", () => {
