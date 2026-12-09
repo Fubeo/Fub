@@ -93,6 +93,22 @@ function shown(ctx: EditorContext, control: HTMLElement): boolean {
 /// Ciò che il Disegno completo chiede all'editor per le sue voci: lo strumento
 /// del motore (che l'editor sceglie) e «Riprova». I comandi del motore non
 /// passano più di qui: partono da `eseguiVoce` (`completo/esegui.ts`).
+/// Il menu ≡ del disegno, lo stesso dalla colonna e dalla barra fluttuante: con il Disegno
+/// completo aperto le sue voci vengono dall'indice (K6 T9a), e Visualizza e Selezione di Fub
+/// cedono ai sottomenu dell'indice; senza il Completo, il menu di Fub.
+export function apriMenuDisegno(ctx: EditorContext, ancora: HTMLButtonElement): void {
+  const completo = ctx.completoVoci?.() ?? null;
+  if (completo === null) {
+    ctx.openMenu(ancora, ctx.drawMenuItems());
+    return;
+  }
+  const cedono = new Set([t("draw.view"), t("draw.selection.menu")]);
+  void completo.menu(() => [...ctx.selection], azioniVoci(ctx, () => apriMenuDisegno(ctx, ancora))).then((voci) => {
+    if (ctx.disposed) return;
+    ctx.openMenu(ancora, [...voci, ...ctx.drawMenuItems().filter((voce) => !cedono.has(voce.label))]);
+  });
+}
+
 export function azioniVoci(ctx: EditorContext, riprova: () => void): AzioniVociCompleto {
   return {
     // Uno strumento del motore: Mano e Zoom sono anche di Fub, e li fa Fub;

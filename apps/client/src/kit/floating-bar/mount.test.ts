@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFloatingBarStoreHub } from "./store";
-import { attachFloatingBarDebugApi, mountFloatingBar } from "./index";
+import { attachFloatingBarDebugApi, LIVE_FLOATING_BARS, mountFloatingBar } from "./index";
+import { openLifetime } from "../../ui/lifetime";
 import type { FloatingBarAdapter, FloatingBarItem, FloatingBarModule } from "./types";
 
 function buildHost(key: "svg-full" | "docx") {
@@ -133,5 +134,17 @@ describe("kit/floating-bar/mount + debug API (T13)", () => {
     fbDocx.destroy();
     expect(debug.get("svg-full")).toBeNull();
     expect(svgHost.el.querySelector(".svb-rib")).toBeNull();
+  });
+
+  it("chiusa la vita dell'editor, la barra esce dall'elenco globale (niente editor chiusi trattenuti)", () => {
+    const hub = createFloatingBarStoreHub({
+      read: () => Promise.resolve(null),
+      write: () => Promise.resolve(),
+    });
+    const lifetime = openLifetime();
+    const fb = mountFloatingBar(buildHost("svg-full").adapter, { hub, lifetime });
+    expect(LIVE_FLOATING_BARS.has(fb)).toBe(true);
+    lifetime.close();
+    expect(LIVE_FLOATING_BARS.has(fb)).toBe(false);
   });
 });
