@@ -1,6 +1,6 @@
 // I comandi che aprono il lanciatore.
 //
-// Cinque sono solo dello Scrittoio e si dichiarano come gli altri. Due
+// Sei sono solo dello Scrittoio e si dichiarano come gli altri. Due
 // (`shell.switcher`, `shell.palette`) esistono già nella shell comune, che li
 // usa per il selettore e la palette vecchi: lo Scrittoio li ridichiara, perché
 // gli stessi accordi e la stessa pillola aprano la superficie nuova.
