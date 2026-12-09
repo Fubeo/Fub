@@ -816,6 +816,7 @@
    è un foglietto. */
 .status-workspace > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 /* La freccia è un posto di 12 px, e la sua figura lo riempie. */
