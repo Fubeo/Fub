@@ -21,12 +21,14 @@ import { isAllowedLink } from "../../ui/sanitize";
 import { openWebLink } from "../../ui/web-viewer";
 import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
 import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
+import { openHintSource } from "../core/hints";
 import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
 import { operationFromText, type EditorChange } from "../core/text-operation";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
 import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
 import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 import { mountExvFloatingBar } from "./floating-bar-exv";
+import { exvHints } from "./hints";
 import { EXV_MODES } from "./modes";
 
 export { EXV_FAMILY, EXV_PROFILE };
@@ -572,6 +574,16 @@ export function mountExvSurface(
   const modes = host ? EXV_MODES : EXV_MODES.filter((candidate) => candidate.id !== "draw");
   const allowed = new Set(modes.map((candidate) => candidate.id));
 
+  // La riga dei suggerimenti (E6), finché il fuoco è nel disegno; la scheda di
+  // una nota non la apre, lì la riga è di chi la ospita.
+  const hints = compact ? null : openHintSource(() =>
+    root.isConnected && root.contains(document.activeElement) ? exvHints(mode as "read" | "draw" | "source", allowed.has("draw")) : null);
+  if (hints !== null) {
+    life.add(() => hints.close());
+    life.listen(root, "focusin", () => hints.changed(true));
+    life.listen(root, "focusout", () => hints.changed());
+  }
+
   return {
     family: EXV_FAMILY,
     profile: EXV_PROFILE,
@@ -595,6 +607,7 @@ export function mountExvSurface(
       if (pending !== null) commitSource();
       mode = next;
       root.dataset.mode = next;
+      hints?.changed();
       syncSplit();
       sourceSync();
       fb?.sync();

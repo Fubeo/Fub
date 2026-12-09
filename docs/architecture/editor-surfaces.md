@@ -58,7 +58,9 @@ tondo all'angolo in alto a destra, alla misura dello schermo: `[[nota]]` apre la
 nota risolta dal disegno (a lato con Ctrl), una nota che manca ha il tondo
 tratteggiato e si crea, un indirizzo `http(s)` ammesso da `isAllowedLink` si
 apre fuori. Gli altri schemi non hanno tondo. I tondi si raggiungono col Tab e
-si aprono con Invio o Spazio; aprire il disegno non scrive nulla.
+si aprono con Invio o Spazio; aprire il disegno non scrive nulla. La riga dei
+suggerimenti, col fuoco nel disegno, dice i tasti della modalità
+(`exvHints` in `spatial/hints.ts`, come `exHints` del simulatore).
 
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
