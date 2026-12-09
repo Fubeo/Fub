@@ -15,7 +15,7 @@
 // profilo `svg` della famiglia `text`. La famiglia finta prova il meccanismo
 // da solo, senza dipendere da come il disegno vero si monta: quello lo prova
 // `drawing.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import type { SettingEntry } from "./host/contract";
 import type { EditorSurface, SurfaceRegistration } from "./editors/core/registry";
@@ -280,6 +280,13 @@ async function activeTab() {
   const layout = await import("./state/layout");
   return layout.activeTab();
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();

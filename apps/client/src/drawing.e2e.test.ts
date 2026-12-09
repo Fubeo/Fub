@@ -7,7 +7,7 @@
 // come testo con «Apri come sorgente» sulla stessa sessione e si torna. Il
 // cablaggio è quello di `surface-modes.e2e.test.ts` — `main.ts` sulla scocca
 // vera, contro l'host finto — con il registro vero e nessuna famiglia finta.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandSpec, DrawingOutcome, SettingEntry } from "./host/contract";
 import type { DrawingFake, FakeHost } from "./host/fake";
 import { checkAccessibility, formatIssues } from "./ui/a11y-check";
@@ -267,6 +267,13 @@ const gridShown = (): boolean =>
 function press(key: string, init: KeyboardEventInit = {}): void {
   (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init }));
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();

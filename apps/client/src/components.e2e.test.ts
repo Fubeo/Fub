@@ -8,7 +8,7 @@
 // niente. Il cablaggio è quello di `drawing.e2e.test.ts` — `main.ts` sulla
 // scocca vera, contro l'host finto — con l'host che parte dallo stato «Solo
 // note» dello scenario registrato dall'host vero.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import { waiter } from "./test-wait";
 
@@ -134,6 +134,13 @@ async function fileOnlyFor(name: string, component: string): Promise<void> {
 // Il `getContext` vero, preso una volta: dal secondo test in poi quello del
 // prototipo è già la spia, e la spia che chiama sé stessa non finisce mai.
 const original = HTMLCanvasElement.prototype.getContext;
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();

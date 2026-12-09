@@ -7,7 +7,7 @@
 // gesti; i gesti del PC arrivano allo scrittore. In un browser, dove le porte
 // `live_*` non ci sono, il comando non compare. Il cablaggio è quello di
 // `drawing.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveEvent, LiveShellMessage } from "./host/contract";
 import type { FakeHost, LiveNetwork } from "./host/fake";
 import { mountedTextEditors } from "./editors/text/test-support";
@@ -155,6 +155,15 @@ function drawRect(pane: HTMLElement = focusedPane()): void {
   sheet.dispatchEvent(event("pointermove", 260, 200, 1));
   sheet.dispatchEvent(event("pointerup", 260, 200, 0));
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada: un suo osservatore
+// dei riquadri che scatta dopo troverebbe `Element` già tolto (errore non gestito
+// che fa fallire la corsa intera).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();

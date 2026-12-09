@@ -4,7 +4,7 @@
 // l'host finto: un valore cambiato con l'editor del suo tipo arriva al disco
 // come YAML che ogni programma legge, e una shell nuova che rilegge il file lo
 // mostra. Il cablaggio è quello di `live.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import { waiter } from "./test-wait";
 
@@ -90,6 +90,12 @@ function stopShell(): void {
   activeStop?.();
   activeStop = null;
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  stopShell();
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   stopShell();
