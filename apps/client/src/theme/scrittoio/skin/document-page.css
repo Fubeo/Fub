@@ -192,6 +192,7 @@ button.cm-fub-page-icon {
 }
 .cm-fub-page-tool > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   flex: none;
 }
@@ -299,6 +300,7 @@ button.cm-fub-page-icon:hover {
 .cm-fub-page-prop-key > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page-prop-name {
@@ -329,6 +331,7 @@ button.cm-fub-page-prop-key {
 .cm-fub-page-prop-value > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--doc-gutter-fg);
 }
@@ -356,6 +359,7 @@ button.cm-fub-page-prop-value {
 .cm-fub-page-props-more > svg,
 .cm-fub-page-props-add > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page-props-more[aria-expanded="false"] > svg {
@@ -561,6 +565,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-relation [role="option"] > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--doc-ghost);
 }
@@ -598,6 +603,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-url-edit > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-url-edit:hover {
@@ -725,6 +731,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-date-field > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--muted);
 }
@@ -842,6 +849,7 @@ button.cm-fub-page-icon:focus-visible {
    sulla linea di base come nel prototipo. */
 .cm-fub-prop-date-action > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   margin-right: var(--space-2);
 }
@@ -911,6 +919,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-search > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-search > input {
@@ -967,6 +976,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-create > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-create .cm-fub-prop-menu-label {
@@ -997,6 +1007,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-foot > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   margin-right: var(--space-2);
   vertical-align: -3px;
@@ -1203,6 +1214,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-page > .note-facts > .note-fact > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page > .note-facts > .note-fact-tags {
