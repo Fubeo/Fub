@@ -1585,6 +1585,16 @@
         "id": "fub.comments",
         "enabled": true,
         "reason": null
+      },
+      {
+        "id": "fub.cellSide",
+        "enabled": true,
+        "reason": null
+      },
+      {
+        "id": "fub.bookFacts",
+        "enabled": true,
+        "reason": null
       }
     ],
     "book": {
@@ -7055,6 +7065,16 @@
         },
         {
           "id": "fub.comments",
+          "enabled": true,
+          "reason": null
+        },
+        {
+          "id": "fub.cellSide",
+          "enabled": true,
+          "reason": null
+        },
+        {
+          "id": "fub.bookFacts",
           "enabled": true,
           "reason": null
         }

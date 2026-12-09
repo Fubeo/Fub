@@ -315,6 +315,31 @@ export const S_BASE_GRIGLIA = [
     query: "workbook=1",
     prepare: openWorkbook,
   },
+  // La barra destra dei fogli: i riquadri Cella (con la formula, chi legge e
+  // chi usa la cella e il commento) e Commenti, sulle letture del finto.
+  {
+    id: "grid-riquadri",
+    title: "Grid v2: la cella B4 nei riquadri Cella e Commenti della barra destra",
+    query: "workbook=1&riquadri=si",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      const at = await gridCellCenter(page, 3, 1);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForFunction(() => /Usata da/.test(document.querySelector(".xl-side")?.textContent ?? ""));
+    },
+  },
+  {
+    id: "grid-riquadri-file",
+    title: "Grid v2: il riquadro Proprietà del file nella scheda File della barra destra",
+    query: "workbook=1&riquadri=si",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      // Il riquadro sta nella scheda «File» della barra destra, accanto a «Foglio».
+      await page.getByRole("tab", { name: "File" }).click();
+      const panel = "#surface-panel-grid-side-properties";
+      await page.waitForFunction((sel) => /A1:F6/.test(document.querySelector(sel)?.textContent ?? ""), panel);
+    },
+  },
   // **I gesti della griglia**, sulla stessa cartella: gli stati che i
   // cantieri dei gesti (Q1–Q8) cambiano, e che `bench/grid-gestures.mjs`
   // controlla con input veri.
