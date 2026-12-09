@@ -131,10 +131,7 @@ function ensureSplitIcon(): void {
   if (splitRegistered) return;
   splitRegistered = true;
   try {
-    registerIcon("split", [
-      "M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z",
-      "M12 4.5v15",
-    ]);
+    registerIcon("split", ["M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z", "M12 4.5v15"]);
   } catch {
     // Già registrata o modulo delle icone sostituito in un test.
   }

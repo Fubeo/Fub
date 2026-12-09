@@ -37,6 +37,20 @@ html, body, .app {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* Il tratto delle icone, come nel simulatore (`.ico`): 1,5 px sullo schermo a
+   ogni misura, non 1,5 unità della griglia che crescono e calano con l'icona;
+   1,3 px sotto i 15 px (`.ico.sm`). Una regola più precisa che dà un altro
+   spessore lo dà anch'essa in pixel dello schermo. */
+svg[data-icon] {
+  stroke-width: 1.5px;
+}
+svg[data-icon] * {
+  vector-effect: non-scaling-stroke;
+}
+svg[data-icon]:is([width="10"], [width="11"], [width="12"], [width="13"], [width="14"]) {
+  stroke-width: 1.3px;
+}
+
 ::selection {
   background: var(--accent-veil);
 }
