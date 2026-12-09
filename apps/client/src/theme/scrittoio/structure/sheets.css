@@ -737,6 +737,34 @@
   display: none;
 }
 
+/* Uno script `.js` (`editors/text/profiles/script.ts`): la pagina Script o
+   il Sorgente, una vista sola. */
+.pane-editor[data-script-mode] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pane-editor[data-script-mode] > .cm-editor,
+.pane-editor[data-script-mode] > .script-page {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-editor[data-script-mode] > .script-page {
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.pane-editor[data-script-mode="reading"] > .cm-editor {
+  display: none !important;
+}
+
+.pane-editor[data-script-mode="source"] > .script-page {
+  display: none;
+}
+
 .pane-view {
   display: none;
   flex: 1;

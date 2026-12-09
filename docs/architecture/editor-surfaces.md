@@ -376,7 +376,8 @@ Cornice e segni sono sempre del tema. Del contenuto decide la modalità: una
 primo, fra `tema`, `file` e `adattato` (`apps/client/src/theme/content-look.ts`).
 Markdown, testo, sorgenti, Lavagna e Base dichiarano `tema`; disegno,
 annotazioni, immagini e media `file`; l'SVG `tema` nel sorgente e `file`
-nell'anteprima. Il documento offre `file` e `adattato` in Pagina e in
+nell'anteprima; lo script `.js` (profilo `script` della famiglia `text`)
+`tema` in Script e in Sorgente. Il documento offre `file` e `adattato` in Pagina e in
 Lettura, `tema` in Scrittura; il foglio di calcolo `file` e `adattato`. Il
 campo è obbligatorio, e `apps/client/src/editors/core/surface-looks.test.ts`
 controlla che ogni modalità registrata lo dichiari.
