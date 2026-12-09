@@ -853,7 +853,10 @@ export function createDocumentSurfaceRegistry(
             const vault = openVaultRoot();
             // Tabella e, come nel simulatore, il Sorgente: il testo YAML del
             // file, che si scrive come una nota.
-            return withTextSource(context, (context) => mountBaseSurface(profile, context, {
+            // Una scheda (compatta) o una superficie ospitata non ha un
+            // riquadro suo: «Sorgente» cambierebbe la modalità di chi la ospita.
+            const bare = context.compact === true || context.hosted === true;
+            const inner = (context: SurfaceMountContext) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
               invokeCommand: api.invokeCommand,
               viewState: api.viewState,
@@ -869,7 +872,9 @@ export function createDocumentSurfaceRegistry(
               // Le tessere della Mappa: dall'host, dai siti che questa
               // macchina ammette; il rimando porta alla riga che li ammette.
               mapTiles: appMapTiles(options.onOpenSettings),
-            }), {
+            });
+            if (bare) return inner(context);
+            return withTextSource(context, inner, {
               mode: baseSourceMode(),
               language: "YAML",
               onChange: (change) => options.onChange(context.paneId, change),

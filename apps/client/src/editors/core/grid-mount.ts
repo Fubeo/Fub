@@ -45,6 +45,9 @@ const GRID_MODES = [
     presentation: "surface",
     contextMode: "reading",
     looks: ["file", "adattato"],
+    // Il simulatore non dà al foglio di calcolo una scorciatoia (`sheet.js`
+    // `MODES.xlsx`): `Mod-e` non ci passa e il menu non mostra «Ctrl E».
+    toggle: false,
   },
 ] as const satisfies readonly SurfaceMode[];
 /// Dentro una scheda della lavagna il foglio ha soltanto Modifica.

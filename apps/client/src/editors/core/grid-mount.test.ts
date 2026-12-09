@@ -4,6 +4,7 @@
 // della shell che resta anche tornando in Modifica.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { offersModeToggle } from "./surface-modes";
 
 const said = vi.hoisted(() => [] as string[]);
 vi.mock("../../ui/notify", async (original) => ({
@@ -77,6 +78,11 @@ describe("le modalità del foglio di calcolo", () => {
     expect(surface.modes.map((mode) => mode.contextMode)).toEqual(["live_preview", "reading"]);
     expect(surface.modes[1]!.description?.()).toBe("Si guarda, si seleziona, si copia: niente cambia");
     expect(surface.defaultMode).toBe("sheet");
+  });
+
+  it("non ha Ctrl E, come il foglio del simulatore (`MODES.xlsx` senza scorciatoia)", async () => {
+    const { surface } = await mountSheet();
+    expect(offersModeToggle(surface.modes, surface.defaultMode)).toBe(false);
   });
 
   it("dentro una scheda della lavagna resta soltanto Modifica", async () => {
