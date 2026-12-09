@@ -1,85 +1,550 @@
-// Superficie `EditorSurface` per Excalidraw (`.excalidraw.md`, `PLAN.md` T18):
-// integra `mountExvFloatingBar`, `computeExvRoomBounds`, split sorgente `.exv-src`,
-// popup stile posizionato con `computePopoverPlacement`, scheda compatta `.exv-card`
-// e scorciatoie `EXV_KEY_SHORTCUTS` soppresse durante la scrittura in `textarea.exv-type`.
+// La superficie dei disegni di Excalidraw (`.excalidraw.md`), come `.exv` del
+// simulatore (`obs-exv.js`): la barra col file accanto e lo zoom, la tela col
+// disegno della scena, l'avviso quando il file non si legge e il modo
+// Sorgente col file com'è.
+//
+// Il file è del documento: la superficie lo legge (`exvParse`) e lo disegna
+// (`exvParts`), e scrive soltanto ciò che la persona batte nella Sorgente,
+// così com'è. Aprire un disegno non cambia nemmeno un byte.
+//
+// Con un `ExvSurfaceHost` (gli strumenti di Modifica) monta anche la barra
+// fluttuante, l'astuccio e i tasti degli strumenti; senza, è la vista che si
+// guarda e il file che si scrive.
 
 import { computePopoverPlacement, type RectBox } from "../../kit/floating-bar/collision";
+import { ensureFloatingBarIcons, floatingBarIcon } from "../../kit/floating-bar/icons";
 import { floatingBarHub } from "../../kit/floating-bar/store";
 import type { FloatingBarController } from "../../kit/floating-bar/types";
+import { plural, t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
-import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import { showContextMenu, type MenuItem, type MenuPoint } from "../../ui/menu";
+import { isAllowedLink } from "../../ui/sanitize";
+import { openWebLink } from "../../ui/web-viewer";
+import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
+import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
+import { openHintSource } from "../core/hints";
+import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
+import { operationFromText, type EditorChange } from "../core/text-operation";
+import { createExvEditor, type ExvEditor } from "./exv-edit";
+import { createExvSide, type ExvSide } from "./exv-side";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
+import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
+import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
+import type { Pt } from "./exv-render";
 import { mountExvFloatingBar } from "./floating-bar-exv";
+import { exvHints } from "./hints";
 import { EXV_MODES } from "./modes";
 
-export const EXV_FAMILY = "excalidraw";
-export const EXV_PROFILE = "exv";
+export { EXV_FAMILY, EXV_PROFILE };
+
+/** I passi dello zoom, come `EXV_STEPS` del simulatore. */
+const STEPS = [10, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3000];
+const ZMIN = 0.1;
+const ZMAX = 30;
+/** Il margine della tela attorno al disegno adattato (`EXV.PAD`). */
+const PAD = 28;
+/** Quanto aspetta la Sorgente prima di scrivere (`obs-exv.js:74`). */
+const SOURCE_PAUSE = 500;
+
+export interface ExvSurfaceOptions {
+  /** Ciò che la persona ha scritto nella Sorgente: il file intero, con l'operazione. */
+  readonly onChange?: (change: EditorChange) => void;
+  /** Chiede un'altra modalità per il riquadro («Apri il sorgente»). */
+  readonly requestMode?: (mode: string) => void;
+  /** La compressione LZ della scena; senza, un file compresso non si disegna. */
+  readonly codec?: ExvCodec;
+  /**
+   * Il clic su un collegamento `[[nota]]` di un elemento: apre la nota (a lato
+   * con Ctrl), o la crea se non c'è, come un wikilink di una nota.
+   */
+  readonly openWikilink?: (page: string, beside: boolean) => void | Promise<void>;
+  /** Se la nota di un collegamento c'è: senza, ogni collegamento si apre. */
+  readonly wikilinkExists?: (page: string) => Promise<boolean>;
+  /**
+   * La Modifica: senza un `host` dato da fuori, la superficie monta i suoi
+   * strumenti (`exv-edit.ts`) e offre la modalità Modifica.
+   */
+  readonly edit?: boolean;
+}
+
+/** Le forme chiuse, come `EXV_BOX` del simulatore. */
+const BOXES = new Set(["rectangle", "diamond", "ellipse"]);
+/** Il nome di pagina di un collegamento `[[nota|alias#sezione]]`, o `null`. */
+const WIKI = /^\[\[([^\]|#]+)/;
+
+/** Le parole della riga per la scena, come `exWords` del simulatore. */
+export function exvWords(elements: readonly ExvElement[]): string {
+  const live = elements.filter((e) => !e.isDeleted);
+  const count = (test: (e: ExvElement) => boolean): number => live.filter(test).length;
+  const parts: Array<[number, "shape" | "line" | "stroke" | "text"]> = [
+    [count((e) => BOXES.has(e.type)), "shape"],
+    [count((e) => e.type === "arrow" || e.type === "line"), "line"],
+    [count((e) => e.type === "freedraw"), "stroke"],
+    [count((e) => e.type === "text"), "text"],
+  ];
+  const said = parts
+    .filter(([n]) => n > 0)
+    .map(([n, kind]) => plural(n, `exv.words.${kind}.one`, `exv.words.${kind}.other`));
+  return said.length > 0 ? said.join(" · ") : t("exv.words.empty");
+}
+
+const escapeText = (value: string): string => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttr = (value: string): string => escapeText(value).replace(/"/g, "&quot;");
 
 function toRectBox(rect: DOMRect): RectBox {
-  return {
-    left: rect.left,
-    top: rect.top,
-    right: rect.right,
-    bottom: rect.bottom,
-    width: rect.width,
-    height: rect.height,
-  };
+  return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+}
+
+const clampZoom = (z: number): number => Math.min(ZMAX, Math.max(ZMIN, z));
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  return node;
 }
 
 export function mountExvSurface(
   context: SurfaceMountContext,
-  host: ExvSurfaceHost,
+  host: ExvSurfaceHost | null = null,
+  options: ExvSurfaceOptions = {},
 ): EditorSurface {
+  ensureFloatingBarIcons();
   const life = openLifetime();
-  const compact = context.compact === true || host.isCard;
+  const compact = context.compact === true || host?.isCard === true;
+  const key = `exv-${context.paneId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  const name = context.documentId.split("/").pop() ?? context.documentId;
 
-  const root = document.createElement("div");
-  root.className = compact ? "exv exv-card" : "exv";
-  root.tabIndex = 0;
+  const root = el("div", compact ? "exv exv-card" : "exv");
+  root.tabIndex = -1;
+  root.dataset.mode = "read";
 
-  const bar = document.createElement("div");
-  bar.className = "gbar exv-bar";
+  const bar = el("div", "gbar exv-bar");
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", t("exv.bar"));
 
-  const body = document.createElement("div");
-  body.className = "exv-body";
+  const button = (what: string, label: string, figure: string | null, extra = ""): HTMLButtonElement => {
+    const b = el("button", `gb${extra}`);
+    b.type = "button";
+    b.dataset.exvB = what;
+    b.setAttribute("aria-label", label);
+    b.dataset.tip = label;
+    if (figure) b.innerHTML = floatingBarIcon(figure);
+    return b;
+  };
+  const splitBtn = button("split", t("exv.split"), "code", " svv-split");
+  splitBtn.setAttribute("aria-pressed", "false");
+  splitBtn.setAttribute("aria-keyshortcuts", "Control+U");
+  const splitSep = el("i", "gsep svv-split");
+  const what = el("span", "svv-what");
+  what.setAttribute("aria-live", "polite");
+  const grow = el("span", "grow");
+  const cam = el("span", "svv-cam");
+  const zoomOut = button("out", t("barra.svg.cam.out"), "min");
+  const zoomLabel = button("zoom", t("barra.svg.cam.zoom"), null, " pdv-zoom");
+  zoomLabel.textContent = "100%";
+  const zoomIn = button("in", t("barra.svg.cam.in"), "plus");
+  const fitBtn = button("fit", t("barra.svg.cam.fit"), "fit");
+  fitBtn.setAttribute("aria-keyshortcuts", "Shift+1");
+  cam.append(zoomOut, zoomLabel, zoomIn, el("i", "gsep"), fitBtn);
+  bar.append(...(compact ? [] : [splitBtn, splitSep]), what, grow, cam);
 
-  const stage = document.createElement("div");
-  stage.className = "exv-stage";
-
-  const split = document.createElement("aside");
-  split.className = "exv-src";
-  split.hidden = true;
-
-  const dock = document.createElement("div");
-  dock.className = "pdk exv-dock";
-
-  const note = document.createElement("div");
-  note.className = "svv-msg";
+  const body = el("div", "exv-body");
+  const stage = el("div", "exv-stage");
+  stage.tabIndex = 0;
+  stage.setAttribute("role", "group");
+  stage.setAttribute("aria-roledescription", t("exv.stage"));
+  stage.setAttribute("aria-label", name);
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("class", "exv-svg");
+  svg.setAttribute("aria-hidden", "true");
+  // I collegamenti degli elementi, sopra il disegno e alla misura dello
+  // schermo (`.svv-ov.exv-ov` del simulatore): un tondo che non scala.
+  const ov = document.createElementNS(svgNs, "svg");
+  ov.setAttribute("class", "svv-ov exv-ov");
+  // La scelta, la banda e i punti sotto; i tondi dei collegamenti sopra.
+  const selG = document.createElementNS(svgNs, "g");
+  const lkG = document.createElementNS(svgNs, "g");
+  ov.append(selG, lkG);
+  const note = el("div", "svv-msg");
+  note.setAttribute("role", "status");
   note.hidden = true;
+  stage.append(svg, ov, note);
 
-  const stylePop = document.createElement("div");
-  stylePop.className = "pdk-pop exv-style-pop";
+  const split = el("div", "svs exv-src");
+  const scroll = el("div", "exv-scroll");
+  const pre = el("pre", "exv-pre");
+  pre.spellcheck = false;
+  pre.setAttribute("role", "textbox");
+  pre.setAttribute("aria-multiline", "true");
+  pre.setAttribute("aria-label", t("exv.source"));
+  scroll.append(pre);
+  split.append(scroll);
+
+  const dock = el("div", "pdk exv-dock");
+  const stylePop = el("div", "pdk-pop exv-style-pop");
   stylePop.hidden = true;
 
-  body.append(split, stage, dock, note, stylePop);
+  body.append(stage, ...(compact ? [] : [split]), dock, stylePop);
   root.append(bar, body);
   context.parent.replaceChildren(root);
 
-  let sourceText = "";
-  let fb: FloatingBarController | null = null;
+  const labels: ExvLabels = { frame: t("exv.frame"), image: t("exv.image"), embed: t("exv.embed") };
 
+  let mode = "read";
+  let readOnly = false;
+  let ownSplit = false;
+  let sourceText = "";
+  let file: ExvFile | null = null;
+  let parsedText: string | null = null;
+  let z = 1;
+  let ox = 0;
+  let oy = 0;
+  let fitting = true;
+  let cw = 0;
+  let ch = 0;
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  let fb: FloatingBarController | null = null;
+  let destroyed = false;
+  let sayTimer: ReturnType<typeof setTimeout> | null = null;
+  // Ciò che l'occhio dei Livelli nasconde alla vista: il file non cambia.
+  const hidden = new Set<string>();
+  // Design, Livelli e Cronologia nell'ispettore (`exv-side.ts`), se si disegna.
+  let side: ExvSide | null = null;
+  const flash = (message: string): void => {
+    what.textContent = message;
+    if (sayTimer !== null) clearTimeout(sayTimer);
+    sayTimer = setTimeout(sayWhat, 2400);
+  };
+
+  // La Modifica (`exv-edit.ts`): i gesti cambiano gli elementi sul posto e,
+  // al rilascio, il file si riscrive e va al documento come un'operazione.
+  const editor: ExvEditor | null = host || !options.edit ? null : createExvEditor({
+    file: () => file,
+    text: () => sourceText,
+    write: (next, origin) => {
+      const before = sourceText;
+      sourceText = next;
+      load(next);
+      sourceSync();
+      options.onChange?.({ text: next, operation: operationFromText(before, next), origin });
+    },
+    reload: () => {
+      parsedText = null;
+      load(sourceText);
+    },
+    repaint: () => paint(),
+    overlay: () => overlay(),
+    world: (clientX, clientY): Pt => {
+      const r = stage.getBoundingClientRect();
+      return [(clientX - r.left - ox) / z, (clientY - r.top - oy) / z];
+    },
+    screen: (p): Pt => [ox + p[0] * z, oy + p[1] * z],
+    scale: () => z,
+    setZoom: (value) => (value === "fit" ? fit() : zoomTo(value)),
+    mode: () => mode as "draw" | "read" | "source",
+    writable: () => !readOnly,
+    splitOpen: () => !compact && mode !== "source" && ownSplit,
+    toggleSplit: () => {
+      if (compact || mode === "source") return;
+      ownSplit = !ownSplit;
+      syncSplit();
+    },
+    say: flash,
+    hidden: () => hidden,
+    stage,
+    ...(options.codec ? { codec: options.codec } : {}),
+  }, { isCard: compact });
+  if (editor) host = editor.host;
+  const sayWhat = (): void => {
+    if (sayTimer !== null) clearTimeout(sayTimer);
+    sayTimer = null;
+    const next = editor?.what() ?? "";
+    if (what.textContent !== next) what.textContent = next;
+  };
+  life.add(() => {
+    if (sayTimer !== null) clearTimeout(sayTimer);
+  });
+  let drawnSel = "";
+  const overlay = (): void => {
+    const html = editor ? editor.overlayHtml() : "";
+    if (html === drawnSel) return;
+    drawnSel = html;
+    selG.innerHTML = html;
+  };
+
+  const splitOpen = (): boolean => !compact && mode !== "source" && (host ? host.splitOpen() : ownSplit);
+
+  // ——— la carta: il fondo della scena, o la carta scura dei PDF ———
+  const paper = (): void => {
+    const night = pdfPaperNight();
+    root.dataset.paper = night ? "notte" : "giorno";
+    const scene = file?.ok ? file.scene : null;
+    const app = scene && typeof scene["appState"] === "object" && scene["appState"] !== null ? (scene["appState"] as Record<string, unknown>) : null;
+    const day = col(app?.["viewBackgroundColor"], "#ffffff");
+    root.style.setProperty("--exv-paper", night ? `rgb(${PDV_NIGHT.paper.join(" ")})` : day);
+  };
+
+  // ——— la camera: mondo → schermo è ox + x·z ———
+  const apply = (): void => {
+    const g = svg.querySelector(".exv-cam");
+    g?.setAttribute("transform", `translate(${round2(ox)} ${round2(oy)}) scale(${z})`);
+    const label = `${Math.round(z * 100)}%`;
+    if (zoomLabel.textContent !== label) zoomLabel.textContent = label;
+    links();
+    overlay();
+    editor?.reposition();
+  };
+  const fitCamera = (): void => {
+    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted && !hidden.has(e.id))) : null;
+    const w = Math.max(40, cw - 2 * PAD);
+    const h = Math.max(40, ch - 2 * PAD);
+    if (!bounds || !cw || !ch) {
+      z = 1;
+      ox = PAD;
+      oy = PAD;
+      return;
+    }
+    const pad = 12;
+    const bx = bounds[0] - pad;
+    const by = bounds[1] - pad;
+    const bw = Math.max(bounds[2] - bounds[0] + 2 * pad, 1);
+    const bh = Math.max(bounds[3] - bounds[1] + 2 * pad, 1);
+    z = clampZoom(Math.min(w / bw, h / bh, 1));
+    ox = PAD + (w - bw * z) / 2 - bx * z;
+    oy = PAD + (h - bh * z) / 2 - by * z;
+  };
+  const fit = (): void => {
+    fitting = true;
+    fitCamera();
+    apply();
+  };
+  // Maiusc 2: la scelta riempie la tela, al più al 400% (`exvFrameSel`).
+  const frameSel = (): void => {
+    const B = editor?.selectionBounds();
+    if (!B || !cw || !ch) return;
+    const pad = Math.max(B[2] - B[0], B[3] - B[1]) * 0.08 + 4 / z;
+    const bw = Math.max(B[2] - B[0] + 2 * pad, 1);
+    const bh = Math.max(B[3] - B[1] + 2 * pad, 1);
+    const w = Math.max(40, cw - 2 * PAD);
+    const h = Math.max(40, ch - 2 * PAD);
+    fitting = false;
+    z = clampZoom(Math.min(w / bw, h / bh, 4));
+    ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+    oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+    apply();
+  };
+  const zoomTo = (next: number, sx = cw / 2, sy = ch / 2): void => {
+    const target = clampZoom(next);
+    const k = target / z;
+    fitting = false;
+    ox = sx - (sx - ox) * k;
+    oy = sy - (sy - oy) * k;
+    z = target;
+    apply();
+  };
+  const zoomStep = (dir: 1 | -1): void => {
+    const pct = z * 100;
+    const next = dir > 0 ? STEPS.find((s) => s > pct + 0.5) : [...STEPS].reverse().find((s) => s < pct - 0.5);
+    if (next !== undefined) zoomTo(next / 100);
+  };
+  const sized = (): void => {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+    const first = !cw;
+    const cx = first ? 0 : (cw / 2 - ox) / z;
+    const cy = first ? 0 : (ch / 2 - oy) / z;
+    cw = w;
+    ch = h;
+    if (first || fitting) fitCamera();
+    else {
+      ox = w / 2 - cx * z;
+      oy = h / 2 - cy * z;
+    }
+    apply();
+  };
+
+  // ——— i collegamenti: `[[nota]]` apre o crea, un indirizzo web si apre fuori ———
+  const known = new Map<string, boolean>();
+  const exists = (page: string): boolean => {
+    const key = page.trim().toLowerCase();
+    const seen = known.get(key);
+    if (seen !== undefined) return seen;
+    if (!options.wikilinkExists) return true;
+    known.set(key, true);
+    void options.wikilinkExists(page.trim()).then((found) => {
+      if (destroyed || found) return;
+      known.set(key, false);
+      links();
+    }, () => undefined);
+    return true;
+  };
+  let drawnLinks = "";
+  const links = (): void => {
+    const f = (n: number): number => Math.round(n * 10) / 10;
+    const out: string[] = [];
+    if (file?.ok && cw && ch) {
+      for (const e of file.scene.elements) {
+        const link = typeof e.link === "string" ? e.link.trim() : "";
+        if (e.isDeleted || !link || hidden.has(e.id)) continue;
+        const b = exvBounds([e]);
+        if (!b) continue;
+        const X = ox + b[2] * z;
+        const Y = oy + b[1] * z;
+        if (X < -12 || Y < -12 || X > cw + 12 || Y > ch + 12) continue;
+        const ring = `<circle cx="${f(X)}" cy="${f(Y)}" r="10"/>`;
+        const arrow = `<path d="M${f(X - 3.5)} ${f(Y + 3.5)}l7-7m-4.5 0h4.5v4.5" fill="none"/>`;
+        const id = escapeAttr(e.id);
+        const page = WIKI.exec(link)?.[1]?.trim();
+        if (page) {
+          const name = escapeText(page);
+          out.push(exists(page)
+            ? `<g class="exv-lk" data-exv-go="${escapeAttr(page)}" data-k="${id}" role="link" tabindex="0" aria-label="${escapeAttr(t("exv.link.open", { name: page }))}"><title>${name}</title>${ring}${arrow}</g>`
+            : `<g class="exv-lk ob-miss" data-exv-go="${escapeAttr(page)}" data-k="${id}" role="button" tabindex="0" aria-label="${escapeAttr(t("exv.link.create", { name: page }))}"><title>${escapeText(t("exv.link.missing", { name: page }))}</title>${ring}<path d="M${f(X)} ${f(Y - 4.5)}v9m-4.5-4.5h9" fill="none"/></g>`);
+        } else if (/^https?:\/\//i.test(link) && isAllowedLink(link)) {
+          out.push(`<g class="exv-lk" data-exv-web="${escapeAttr(link)}" data-k="${id}" role="link" tabindex="0" aria-label="${escapeAttr(t("exv.link.web", { url: link }))}"><title>${escapeText(link)}</title>${ring}${arrow}</g>`);
+        }
+      }
+    }
+    const html = out.join("");
+    if (html === drawnLinks) return;
+    drawnLinks = html;
+    const active = document.activeElement;
+    const kept = active instanceof SVGElement && ov.contains(active) ? active.dataset.k : undefined;
+    lkG.innerHTML = html;
+    if (kept !== undefined) ov.querySelector<SVGElement>(`[data-k="${CSS.escape(kept)}"]`)?.focus({ preventScroll: true });
+  };
+  const follow = (badge: SVGElement, beside: boolean): void => {
+    const page = badge.dataset.exvGo;
+    if (page) {
+      void options.openWikilink?.(page, beside);
+      return;
+    }
+    const web = badge.dataset.exvWeb;
+    if (web) openWebLink(web, false);
+  };
+  life.listen(ov, "click", (event: MouseEvent) => {
+    const badge = (event.target as Element | null)?.closest<SVGElement>(".exv-lk");
+    if (!badge) return;
+    event.stopPropagation();
+    follow(badge, event.ctrlKey || event.metaKey);
+  });
+  life.listen(ov, "keydown", (event: KeyboardEvent) => {
+    const badge = (event.target as Element | null)?.closest<SVGElement>(".exv-lk");
+    if (!badge || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    follow(badge, event.ctrlKey || event.metaKey);
+  });
+
+  // ——— le parole della riga: che cosa c'è nel disegno ———
+  const statusListeners = new Set<() => void>();
+  let words = "";
+  const sayWords = (): void => {
+    const next = file?.ok ? exvWords(file.scene.elements) : "";
+    if (next === words) return;
+    words = next;
+    for (const listener of statusListeners) listener();
+  };
+
+  // ——— il disegno e l'avviso ———
+  const say = (message: string): void => {
+    if (!message) {
+      note.hidden = true;
+      note.replaceChildren();
+      return;
+    }
+    const text = el("span", "");
+    text.textContent = message;
+    note.innerHTML = floatingBarIcon("warning", 14);
+    note.append(text);
+    if (!compact) {
+      const open = el("button", "of-btn");
+      open.type = "button";
+      open.textContent = t("exv.dead.open");
+      open.addEventListener("click", () => options.requestMode?.("source"));
+      open.hidden = options.requestMode === undefined;
+      note.append(open);
+    }
+    note.hidden = false;
+  };
+  const paint = (): void => {
+    paper();
+    if (!file || !file.ok) {
+      root.toggleAttribute("data-dead", file !== null);
+      svg.replaceChildren();
+      if (file) say(t("exv.dead", { why: t(`exv.why.${file.why}`) }));
+      links();
+      sayWords();
+      return;
+    }
+    root.removeAttribute("data-dead");
+    say(file.legacy ? t("exv.legacy") : "");
+    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null, hidden);
+    const fading = editor?.fading();
+    const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));
+    svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${drawn.join("")}</g>`;
+    if (fitting) fitCamera();
+    apply();
+    sayWords();
+    side?.refresh();
+  };
+  const load = (text: string): void => {
+    if (text === parsedText) return;
+    parsedText = text;
+    file = exvParse(text, options.codec);
+    paint();
+    editor?.synced();
+    sayWhat();
+  };
+
+  // ——— la Sorgente: il file com'è; si scrive dopo una pausa, o lasciandola ———
+  const sourceSync = (): void => {
+    if (!splitOpen() && mode !== "source") return;
+    if (document.activeElement !== pre && pre.textContent !== sourceText) pre.textContent = sourceText;
+    pre.contentEditable = readOnly || mode === "read" ? "false" : "plaintext-only";
+  };
+  const commitSource = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
+    const next = pre.textContent ?? "";
+    if (next === sourceText || readOnly) return;
+    const before = sourceText;
+    sourceText = next;
+    load(next);
+    options.onChange?.({ text: next, operation: operationFromText(before, next), origin: "input" });
+  };
+  life.listen(pre, "input", () => {
+    if (pending !== null) clearTimeout(pending);
+    pending = setTimeout(commitSource, SOURCE_PAUSE);
+  });
+  life.listen(pre, "blur", () => {
+    if (pending !== null) commitSource();
+  });
+  life.listen(pre, "keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || pre.contentEditable === "false") return;
+    event.preventDefault();
+    document.execCommand("insertText", false, "\t");
+  });
+  life.add(() => {
+    if (pending !== null) clearTimeout(pending);
+  });
+
+  // ——— la barra, lo zoom e il file accanto ———
   const syncSplit = (): void => {
-    const showSplit = !compact && host.splitOpen();
-    split.hidden = !showSplit;
+    const open = splitOpen();
+    root.toggleAttribute("data-split", open);
+    splitBtn.setAttribute("aria-pressed", String(open));
+    if (open) sourceSync();
     if (fb) {
       const bounds = fb.getFreeBounds();
-      const stageRect = toRectBox(body.getBoundingClientRect());
-      const splitWidth = showSplit ? Math.round(split.getBoundingClientRect().width) : 0;
       const room = computeExvRoomBounds(
-        stageRect,
+        toRectBox(body.getBoundingClientRect()),
         bounds,
         floatingBarHub.getDockSide(),
-        splitWidth,
+        open ? Math.round(split.getBoundingClientRect().width) : 0,
         compact,
         note.hidden ? 0 : note.getBoundingClientRect().height,
       );
@@ -89,12 +554,153 @@ export function mountExvSurface(
       stage.style.setProperty("--exv-room-h", `${room.height}px`);
     }
   };
+  const toggleSplit = (): void => {
+    if (compact || mode === "source") return;
+    if (host) host.toggleSplit();
+    else ownSplit = !ownSplit;
+    syncSplit();
+  };
+  life.listen(bar, "click", (event: MouseEvent) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-exv-b]");
+    switch (target?.dataset.exvB) {
+      case "split": toggleSplit(); break;
+      case "out": zoomStep(-1); break;
+      case "in": zoomStep(1); break;
+      case "zoom": zoomTo(1); break;
+      case "fit": fit(); break;
+    }
+  });
+  life.listen(stage, "wheel", (event: WheelEvent) => {
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? ch : 1;
+    const r = stage.getBoundingClientRect();
+    if (event.ctrlKey || event.metaKey) {
+      const dy = Math.min(240, Math.max(-240, event.deltaY * unit));
+      zoomTo(z * Math.exp(-dy * 0.0022), event.clientX - r.left, event.clientY - r.top);
+      return;
+    }
+    const sideways = event.shiftKey && !event.deltaX;
+    fitting = false;
+    ox -= (sideways ? event.deltaY : event.deltaX) * unit;
+    oy -= sideways ? 0 : event.deltaY * unit;
+    apply();
+  }, { passive: false });
+  // Il tasto destro: in Modifica le azioni sulla scelta (`exvMenu`), guardando adatta e il file accanto (`exvViewMenu`).
+  const openMenu = (from: MouseEvent | null): void => {
+    const own = editor?.menu(from) ?? null;
+    let at: MouseEvent | MenuPoint;
+    if (from) at = from;
+    else {
+      // Da tastiera: sul centro della scelta, dentro la tela; senza scelta, al centro della tela.
+      const r = stage.getBoundingClientRect();
+      const B = own?.bounds;
+      const cx = B ? ox + ((B[0] + B[2]) / 2) * z : cw / 2;
+      const cy = B ? oy + ((B[1] + B[3]) / 2) * z : ch / 2;
+      at = { x: r.left + Math.min(Math.max(cx, 0), cw), y: r.top + Math.min(Math.max(cy, 0), ch) };
+    }
+    const back = (): void => stage.focus({ preventScroll: true });
+    // Le voci della camera stanno in fondo, come in `exvMenu`/`exvViewMenu`.
+    const view: MenuItem[] = [{ label: t("barra.svg.cam.fit"), hint: "Maiusc 1", run: fit }];
+    if (!compact && mode !== "source") view.push({ label: t("exv.split"), hint: "Ctrl U", choice: "checkbox", checked: splitOpen(), run: toggleSplit });
+    if (own?.bounds) {
+      const items = [...own.items, { label: t("exv.menu.frameSel"), hint: "Maiusc 2", separator: true, run: frameSel }];
+      showContextMenu(at, items, { label: own.title, header: { kind: t("exv.bar"), name: own.title }, onClose: back });
+      return;
+    }
+    if (own) {
+      showContextMenu(at, [...own.items, { ...view[0]!, separator: true }, ...view.slice(1)], { label: own.title, onClose: back });
+      return;
+    }
+    showContextMenu(at, view, { label: t("exv.bar"), onClose: back });
+  };
+  life.listen(stage, "contextmenu", (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
+    event.preventDefault();
+    openMenu(event);
+  });
+  // Trascinare la tela la sposta, come la mano di Excalidraw.
+  life.listen(stage, "dblclick", (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
+    editor?.doubleClick(event);
+  });
+  life.listen(stage, "pointerdown", (event: PointerEvent) => {
+    if (event.button !== 0 && event.button !== 1) return;
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
+    if (editor) {
+      stage.focus({ preventScroll: true });
+      if (editor.pointerDown(event)) return;
+    }
+    const x0 = event.clientX - ox;
+    const y0 = event.clientY - oy;
+    stage.setPointerCapture?.(event.pointerId);
+    const move = (e: PointerEvent): void => {
+      fitting = false;
+      ox = e.clientX - x0;
+      oy = e.clientY - y0;
+      apply();
+    };
+    const up = (): void => {
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerup", up);
+      stage.removeEventListener("pointercancel", up);
+    };
+    stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointercancel", up);
+  });
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLElement | null;
+    const typing = target !== null && (target === pre || target.matches("textarea.exv-type") || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "u") {
+      event.preventDefault();
+      toggleSplit();
+      return;
+    }
+    if (typing) return;
+    if ((event.ctrlKey || event.metaKey) && (event.key === "+" || event.key === "=")) {
+      event.preventDefault();
+      zoomStep(1);
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === "-") {
+      event.preventDefault();
+      zoomStep(-1);
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === "F10")) {
+      event.preventDefault();
+      openMenu(null);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.shiftKey && (event.key === "!" || event.code === "Digit1")) {
+      event.preventDefault();
+      fit();
+      return;
+    }
+    if (event.shiftKey && event.code === "Digit2" && editor?.selectionBounds()) {
+      event.preventDefault();
+      frameSel();
+      return;
+    }
+    if (host && host.mode() === "draw" && resolveExvShortcut(event.key, host)) event.preventDefault();
+  };
+  life.listen(root, "keydown", (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    const typing = target !== null && (target === pre || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if (editor && !typing && editor.keyDown(event)) {
+      event.preventDefault();
+      return;
+    }
+    onKeyDown(event);
+  });
+  if (editor) life.listen(root, "keyup", (event: KeyboardEvent) => editor.keyDown(event));
 
   const openStylePop = (anchor: HTMLElement): void => {
     const wasOpen = !stylePop.hidden;
     stylePop.hidden = wasOpen;
-    if (wasOpen) return;
-    if (!fb) return;
+    if (wasOpen || !fb) return;
     const pos = computePopoverPlacement({
       anchor: toRectBox(anchor.getBoundingClientRect()),
       popSize: { width: 248, height: 220 },
@@ -107,71 +713,150 @@ export function mountExvSurface(
     stylePop.style.setProperty("--pop-y", `${pos.top}px`);
   };
 
-  if (!compact) {
-    fb = mountExvFloatingBar({
-      el: root,
-      bar,
-      dock,
-      stage,
-      splitEl: () => split,
-      host,
-      openStylePop,
-      lifetime: life,
-    });
+  if (host && !compact) {
+    fb = mountExvFloatingBar({ el: root, bar, dock, stage, splitEl: () => split, host, openStylePop, lifetime: life });
+    life.add(host.subscribe(syncSplit));
+    // Come `exvActivate` del simulatore (`v.dock.hidden = m0 !== 'modifica'`): l'astuccio c'è
+    // solo in Modifica; guardando o nella Sorgente non si disegna.
+    dock.hidden = mode !== "draw";
   } else {
-    bar.hidden = true;
     dock.hidden = true;
   }
+  if (compact) bar.hidden = true;
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (target.matches("textarea.exv-type") || target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-      return;
-    }
-    if (resolveExvShortcut(event.key, host)) {
-      event.preventDefault();
-    }
-  };
-  life.listen(root, "keydown", onKeyDown);
-  life.add(host.subscribe(syncSplit));
+  if (editor && !compact) {
+    const made = createExvSide({
+      editor,
+      file: () => file,
+      hidden,
+      repaint: () => paint(),
+      say: flash,
+      // Guardando, la riga scelta nei Livelli si inquadra (`exlPick`).
+      frame: (B, max) => {
+        if (!cw || !ch) return;
+        const bw = Math.max(B[2] - B[0], 1);
+        const bh = Math.max(B[3] - B[1], 1);
+        fitting = false;
+        z = clampZoom(Math.min(Math.max(40, cw - 2 * PAD) / bw, Math.max(40, ch - 2 * PAD) / bh, max));
+        ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+        oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+        apply();
+      },
+      // Disegnando, la vista la raggiunge solo se è fuori, allo stesso ingrandimento.
+      reveal: (B) => {
+        if (!cw || !ch) return;
+        const inside = ox + B[0] * z >= 0 && oy + B[1] * z >= 0 && ox + B[2] * z <= cw && oy + B[3] * z <= ch;
+        if (inside) return;
+        fitting = false;
+        ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+        oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+        apply();
+      },
+      night: pdfPaperNight,
+    });
+    side = made;
+    life.add(editor.host.subscribe(() => made.refresh()));
+    life.add(() => made.destroy());
+  }
+
+  life.add(onPaperChange(paint));
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(sized);
+    observer.observe(stage);
+    life.add(() => observer.disconnect());
+  }
   syncSplit();
+  paint();
+
+  // Senza gli strumenti (`host`) la Modifica non avrebbe niente da fare: la
+  // vista offre Visualizzazione e Sorgente finché l'astuccio non c'è.
+  const modes = host ? EXV_MODES : EXV_MODES.filter((candidate) => candidate.id !== "draw");
+  const allowed = new Set(modes.map((candidate) => candidate.id));
+
+  // La riga dei suggerimenti (E6), finché il fuoco è nel disegno; la scheda di
+  // una nota non la apre, lì la riga è di chi la ospita.
+  const hints = compact ? null : openHintSource(() =>
+    root.isConnected && root.contains(document.activeElement) ? exvHints(mode as "read" | "draw" | "source", allowed.has("draw")) : null);
+  if (hints !== null) {
+    life.add(() => hints.close());
+    life.listen(root, "focusin", () => hints.changed(true));
+    life.listen(root, "focusout", () => hints.changed());
+  }
 
   return {
     family: EXV_FAMILY,
     profile: EXV_PROFILE,
     surfaceId: context.paneId,
-    modes: EXV_MODES,
-    // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115); uno
-    // appena creato si apre in Modifica (`showWritingMode`).
+    modes,
+    // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115).
     defaultMode: "read",
+    // Le forme, le linee, i tratti e i testi al posto delle parole, che un
+    // disegno non conta (`exWords` del simulatore).
+    status: {
+      counts: true,
+      items: (): readonly SurfaceStatusItem[] => (words ? [{ id: "exv-words", text: words }] : []),
+      subscribe(listener) {
+        statusListeners.add(listener);
+        return () => statusListeners.delete(listener);
+      },
+    },
+    ...(side ? { panels: side.panels } : {}),
     setMode(next) {
-      if (!EXV_MODES.some((candidate) => candidate.id === next)) {
-        throw new RangeError(`surface mode ${next} is not supported`);
-      }
+      if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
+      if (mode === next) return;
+      if (pending !== null) commitSource();
+      if (next !== "draw") editor?.cancel();
+      mode = next;
       root.dataset.mode = next;
+      if (fb) dock.hidden = next !== "draw";
+      overlay();
+      sayWhat();
+      hints?.changed();
+      syncSplit();
+      sourceSync();
       fb?.sync();
+      side?.refresh();
+      requestAnimationFrame(sized);
+    },
+    setReadOnly(next) {
+      readOnly = next;
+      if (next) editor?.cancel();
+      root.toggleAttribute("data-readonly", next);
+      sourceSync();
+      side?.refresh();
     },
     buffer: {
       setDoc(text) {
         sourceText = text;
-        split.textContent = text;
+        load(text);
+        sourceSync();
       },
       syncDoc(update) {
-        const text = typeof update === "string" ? update : sourceText;
+        const text = typeof update === "string" ? update : update.text;
+        if (text === sourceText) return;
         sourceText = text;
-        split.textContent = text;
+        load(text);
+        sourceSync();
       },
       getDoc: () => sourceText,
+      pendingText: () => (pending !== null ? (pre.textContent ?? "") : null),
+      commitPending() {
+        if (pending !== null) commitSource();
+      },
     },
     focus() {
-      root.focus();
+      (mode === "source" ? pre : stage).focus({ preventScroll: true });
     },
     setTheme(theme) {
       root.dataset.theme = theme;
+      paint();
       fb?.sync();
     },
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (pending !== null) commitSource();
+      editor?.cancel();
       fb?.destroy();
       fb = null;
       life.close();

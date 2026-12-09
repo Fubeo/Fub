@@ -25085,6 +25085,265 @@ button.draw-isolation-crumb:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── skin/exv.css ───────────────────────────────────────────────────────── */
+
+/* La vista dei disegni di Excalidraw: la tela, l'avviso e il file com'è.
+ * Portata da `fub-simulatore.html`, `obs-exv.css` 6–9 e `svg.css` (`.svv-msg`,
+ * `.svs`), senza riscriverla. La disposizione sta in `structure/exv.css`.
+ * Differenze imposte dall'app:
+ * - `.svv-stage`, `.svv-body`, `.svs` -> `.exv-stage`, `.exv-body`, `.exv-src`:
+ *   la vista costruisce questi nodi, e le classi `.svv-*` sono già dei disegni SVG;
+ * - `data-mode="sorgente"` -> `data-mode="source"`: l'id della modalità nell'app;
+ * - `--ob-hand`, `--ob-sans`, `--ob-mono` -> le classi `exv-f-*` con la famiglia
+ *   scritta: la pelle non dichiara token. Kalam non è fra i caratteri dell'app,
+ *   quindi la mano parte da «Segoe Print»;
+ * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono elementi svg;
+ * - `--state` -> `--duration-state`;
+ * - i tondi dei collegamenti (`obs-exv.css` 17–23): `pointer-events` sta nella
+ *   disposizione, come lo strato `.exv-ov` che li porta.
+ * Livelli, Design e Cronologia nell'ispettore (`.exv-side`) vengono da
+ * `svg.css` 126–195, `tree.css` 57 e 70 e `pdf.css` 182–186, con queste
+ * differenze:
+ * - `svg.ico` -> `span.ico > svg`: la classe sta sul portatore, l'svg resta quello del modulo delle icone;
+ * - `.insp-stack` -> `.exv-side`: il riquadro che la vista monta nell'ispettore;
+ * - `.set-step`, `.st-b`, `.st-v` -> `.setting-step`, `.setting-step-btn`,
+ *   `.setting-step-input`: il passo numerico dell'app; il campo si allarga
+ *   (`flex: 1`) perché nell'app è largo 56px;
+ * - `.vuoto`, `.sub`, `.pdk-c` stanno sotto `.exv-side`: nell'app hanno altre
+ *   figure altrove (le tessere della scrivania, la tavolozza dell'astuccio);
+ * - `[data-bad]` sul passo: il bordo rosso del campo che non si legge, che nel
+ *   simulatore viene da `.set-step[data-bad]` delle impostazioni.
+ */
+.exv-body {
+  margin-top: 6px;
+}
+.exv-stage {
+  background: var(--exv-paper);
+  cursor: grab;
+}
+.exv-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-wash);
+}
+.exv-src {
+  margin: 0 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.exv-src:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  margin-left: 0;
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    margin-left: 12px;
+  }
+}
+.exv-pre {
+  min-height: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--text);
+  font: 12.5px/20px var(--font-mono);
+  white-space: pre;
+  tab-size: 4;
+  outline: none;
+}
+.exv .svv-msg {
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 4px 4px 11px;
+  border-radius: 11px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.exv .svv-msg > svg {
+  flex: none;
+  color: var(--muted);
+}
+.exv .svv-msg > span {
+  min-width: 0;
+  padding: 4px 0;
+}
+.exv-f-hand {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv-f-sans {
+  font-family: var(--font-ui);
+}
+.exv-f-mono {
+  font-family: var(--font-mono);
+}
+.exv .exv-type {
+  caret-color: var(--accent);
+}
+.exv .exv-type::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.exv .exv-type[data-f="hand"] {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv .exv-type[data-f="sans"] {
+  font-family: var(--font-ui);
+}
+.exv .exv-type[data-f="mono"] {
+  font-family: var(--font-mono);
+}
+.exv .exv-lk {
+  cursor: pointer;
+  outline: none;
+}
+.exv .exv-lk circle {
+  fill: var(--sheet);
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+  transition: fill var(--duration-state, 90ms) var(--ease);
+}
+.exv .exv-lk path {
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exv .exv-lk:hover circle {
+  fill: var(--accent-wash);
+}
+.exv .exv-lk:focus-visible circle {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+.exv .exv-lk.ob-miss path {
+  stroke: var(--muted);
+}
+.exv .exv-lk.ob-miss circle {
+  stroke-dasharray: 3 2;
+}
+/* La Modifica: la scelta, il passaggio, il riquadro di più oggetti, i punti
+   delle linee, le maniglie per stirare la scelta, l'aggancio di una freccia e la banda (`svg.css` 30-44 e
+   `obs-exv.css` 11-16 del simulatore). La gomma spegne ciò che toglierà. */
+.exv .exv-ov :is(polygon, rect) {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: round;
+}
+.exv .exv-ov .svv-sel {
+  stroke-width: 1.5px;
+}
+.exv .exv-ov .svv-hov {
+  stroke-width: 1px;
+  opacity: 0.7;
+}
+.exv .exv-ov .svv-box {
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+}
+.exv .exv-ov .svv-band {
+  fill: var(--sel);
+  stroke-width: 1px;
+}
+.exv .exv-ov .svv-h {
+  fill: var(--sheet);
+  stroke-width: 1.5px;
+}
+.exv .exv-ov .svv-h:hover {
+  fill: var(--accent);
+}
+.exv .exv-ov .svv-h:is([data-h="nw"], [data-h="se"]) {
+  cursor: nwse-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="ne"], [data-h="sw"]) {
+  cursor: nesw-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="n"], [data-h="s"]) {
+  cursor: ns-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="e"], [data-h="w"]) {
+  cursor: ew-resize;
+}
+.exv .exv-ov .exv-pt {
+  fill: var(--sheet);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  cursor: move;
+}
+.exv .exv-ov .exv-pt:hover {
+  fill: var(--accent);
+}
+.exv .exv-ov .exv-bind {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3px;
+  opacity: 0.35;
+}
+.exv .exv-gone {
+  opacity: 0.3;
+}
+
+/* ——— Livelli, Design e Cronologia nell'ispettore ——— */
+/* La figura sta in un portatore `.ico`, alto quanto lei. */
+.exv-side .ico { display: inline-flex; flex: none; }
+.exv-side .tree-row { height: 26px; font-size: 13px; color: var(--muted); }
+.exv-side .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
+.exv-side .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }
+.exv-side .sub { position: relative; z-index: 1; height: 26px; display: flex; align-items: flex-end; gap: 5px; padding: 0 2px 5px 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* Livelli: occhio e lucchetto compaiono al passaggio, e restano quando sono accesi */
+.exv-side .tree-row.svl[role="button"] { cursor: pointer; }
+.exv-side .tree-row.svo[data-sel] { background: var(--sel); color: var(--text); }
+.svo[data-sel] > .ico { color: var(--accent); }
+.svl[data-hid] > .ico, .svl[data-hid] > .row-name { opacity: 0.45; }
+.svl-acts { display: inline-flex; align-items: center; gap: 1px; margin-left: auto; margin-right: -4px; }
+.svl-b { width: 22px; height: 22px; flex: none; border-radius: 6px; display: none; place-items: center; color: var(--muted); transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease); }
+.svl-b[data-on], .svl:is(:hover, :focus-visible, :focus-within) .svl-b { display: grid; }
+button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
+.svl-b[data-on] { color: var(--text); }
+.svl-say { padding: 3px 8px 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+
+/* Design: chi è scelto, i colori, le misure con campi a passi */
+.svd-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; font-size: 13.5px; }
+.svd-head > .ico { flex: none; color: var(--accent); }
+.svd-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.svd-head small { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.svd-sw { display: flex; flex-wrap: wrap; padding: 0 4px 2px; }
+.exv-side .pdk-c { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; transition: box-shadow var(--duration-state) var(--ease), transform var(--duration-state) var(--ease); }
+.exv-side .pdk-c::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-strong); }
+.exv-side .pdk-c:hover { box-shadow: inset 0 0 0 2px var(--overlay-active); }
+.exv-side .pdk-c:active { transform: scale(0.94); }
+.exv-side .pdk-c[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.svd-c[data-none]::before { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--danger) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)), var(--sheet); }
+.svd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 2px 8px 8px; }
+.svd-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.svd-f > label { padding-left: 2px; color: var(--muted); font-size: 12px; }
+.setting-step.svd-step { width: 100%; }
+.svd-step .setting-step-input { flex: 1; min-width: 0; }
+.svd-step .setting-step-input::placeholder { color: var(--muted); font-weight: 400; }
+.svd-step[data-off] { opacity: 0.45; pointer-events: none; }
+.svd-step[data-bad] { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.svd-note { display: flex; align-items: center; gap: 8px; margin: 2px 4px 6px; padding: 6px 6px 6px 10px; border-radius: 9px; background: var(--overlay-hover); color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.svd-note > .ico { flex: none; }
+.svd-note > span { flex: 1; min-width: 0; padding: 2px 0; }
+.svd-note kbd { white-space: nowrap; padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); font: 500 11px/1 var(--font-mono); }
+.svd-note.svd-bad { background: var(--del-wash); color: var(--text); }
+.svd-note.svd-bad > .ico { color: var(--danger); }
+
+/* Cronologia: un filo di punti dal più recente; quello pieno è dove sei, i passi disfatti restano chiari sopra */
+.exv-side .tree-row.svh { padding-left: 8px; }
+.svh::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.svh:not(.svh + .svh)::before { top: 50%; }
+.svh:last-child::before { bottom: 50%; }
+.svh-dot { position: relative; width: 9px; height: 9px; flex: none; margin: 0 3px; border-radius: 50%; background: var(--slip); box-shadow: inset 0 0 0 1.5px var(--border-strong); transition: background var(--duration-state) var(--ease), box-shadow var(--duration-state) var(--ease); }
+.svh[aria-current="step"] .svh-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.exv-side .tree-row.svh[aria-current="step"] { color: var(--text); font-weight: 500; }
+.svh-fut > .row-name, .svh-fut > .row-count { opacity: 0.55; }
+.svh-fut .svh-dot { box-shadow: inset 0 0 0 1.5px var(--border); }
+.exv-side .tree-row.svh[role="button"] { cursor: pointer; }
+.svh > time.row-count { flex: none; margin-left: auto; }
+
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */
 
 /* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */

@@ -119,6 +119,7 @@ import {
   sheetSelection,
   withChart,
 } from "./fake-ipc-griglia";
+import { EXCALIDRAW } from "./fake-ipc-excalidraw";
 import {
   RICH_DOC,
   EXPORT_FONTS_SCENE,
@@ -639,6 +640,8 @@ const options: Options = {
     ...(WORKBOOK_DOC === null ? {} : { [WORKBOOK_DOC]: "" }),
     // Le lavagne delle scene `lavagna-*`.
     ...BOARDS,
+    // I disegni di Excalidraw di `?excalidraw=1`.
+    ...EXCALIDRAW,
     // Il testo di un documento di videoscrittura è la sua proiezione.
     ...(RICH_DOC === null ? {} : { [RICH_DOC.doc]: RICH_DOC.text }),
     // La nota della Live, per le scene che la chiedono.
