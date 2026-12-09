@@ -45,6 +45,7 @@ describe("la selezione avanzata, nel Completo", () => {
   };
   const labelOf = (entry: HTMLElement): string => entry.querySelector(".menu-label")!.textContent ?? "";
   const item = (label: string): HTMLButtonElement => menu().find((entry) => labelOf(entry) === label)!;
+  const gridChoice = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('#context-menu [role="menuitemcheckbox"]')!;
   const rightClick = (x: number, y: number): MouseEvent => {
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y });
     surface().dispatchEvent(event);
@@ -343,12 +344,21 @@ describe("la selezione avanzata, nel Completo", () => {
     expect(rightClick(150, 150).defaultPrevented).toBe(true);
     expect(banco.editor.selection).toEqual([]);
     expect(document.querySelector("#context-menu .menu-clipboard")).toBeNull();
-    expect(menu().map(labelOf)).toEqual(["Incolla", "Incolla nello stesso punto", "Seleziona tutto", "Mostra tutto il disegno", "Menu radiale"]);
+    expect(menu().map(labelOf)).toEqual([
+      "Incolla",
+      "Incolla nello stesso punto",
+      "Seleziona tutto",
+      "Inverti la selezione",
+      "Mostra tutto il disegno",
+      "Menu radiale",
+    ]);
+    // La griglia è una scelta da spuntare, fra le altre voci.
+    expect(gridChoice().getAttribute("aria-checked")).toBe("false");
     expect(menu().every((entry) => entry.getAttribute("aria-disabled") === null)).toBe(true);
     expect(document.querySelector("#context-menu .menu-foot")!.textContent).toContain("Scrivi per trovare altro");
     item("Seleziona tutto").click();
     expect(banco.editor.selection).toEqual([A, B, G]);
-    // Il resto si trova scrivendo.
+    // Scrivendo si filtra.
     banco.editor.select([]);
     rightClick(150, 150);
     for (const letter of "inverti") key(letter, {}, document.activeElement as HTMLElement);
@@ -357,26 +367,86 @@ describe("la selezione avanzata, nel Completo", () => {
     // A chi legge soltanto non resta che vedere il disegno.
     banco.editor.setReadOnly(true);
     rightClick(150, 150);
-    expect(menu().map(labelOf)).toEqual(["Seleziona tutto", "Mostra tutto il disegno"]);
+    expect(menu().map(labelOf)).toEqual(["Seleziona tutto", "Inverti la selezione", "Mostra tutto il disegno"]);
     closeContextMenu();
   });
 
-  it("con una selezione il tasto destro dà gli appunti in cima e le sue voci, sempre sotto nove", () => {
+  it("sul foglio vuoto, come nel simulatore, sblocca e mostra tutto col numero, e dentro un gruppo isolato se ne esce", () => {
+    const flagged = SET.replace(`fill="#0072b2"/>`, `fill="#0072b2" fub:locked="true"/>`).replace(`<g id="${H}">`, `<g id="${H}" display="none">`);
+    mount(flagged);
+    banco.editor.setTool("select");
+    rightClick(150, 150);
+    const labels = menu().map(labelOf);
+    expect(labels).toContain("Sblocca tutto (1)");
+    expect(labels).toContain("Mostra tutto (1)");
+    expect(item("Sblocca tutto (1)").getAttribute("aria-keyshortcuts")).toBe("Ctrl+Shift+L");
+    item("Sblocca tutto (1)").click();
+    expect(spoken()).toBe("1 oggetto sbloccato.");
+    banco.editor.select([]);
+    rightClick(150, 150);
+    expect(menu().map(labelOf)).not.toContain("Sblocca tutto (1)");
+    closeContextMenu();
+    // La griglia si accende e si spegne dal menu.
+    rightClick(150, 150);
+    gridChoice().click();
+    expect(spoken()).toBe("Griglia visibile.");
+    rightClick(150, 150);
+    expect(gridChoice().getAttribute("aria-checked")).toBe("true");
+    closeContextMenu();
+    // Dentro un gruppo isolato, l'uscita viene per prima.
+    doubleTap(20, 70);
+    banco.editor.select([]);
+    rightClick(150, 150);
+    expect(menu().map(labelOf)[0]).toBe("Esci dal gruppo");
+    closeContextMenu();
+  });
+
+  it("con una selezione il tasto destro dà gli appunti in cima e le azioni del simulatore: disporre, lo stile, mostrare, bloccare", async () => {
     mount(SET);
     banco.editor.setTool("select");
     rightClick(60, 20);
     expect(banco.editor.selection).toEqual([B]);
     const row = document.querySelector<HTMLElement>("#context-menu .menu-clipboard")!;
     expect([...row.querySelectorAll("[role=menuitem]")].map((b) => b.textContent)).toEqual(["Taglia", "Copia", "Incolla"]);
-    const labels = menu().map(labelOf);
-    expect(labels).toEqual(["Copia lo stile", "Incolla lo stile", "Seleziona simili", "Blocca", "Nascondi", "Isola il gruppo", "Menu radiale"]);
-    expect(labels.length).toBeLessThan(9);
+    expect(menu().map(labelOf)).toEqual([
+      "Duplica",
+      "Elimina",
+      "Ordine",
+      "Allinea e distribuisci",
+      "Raggruppa",
+      "Copia lo stile",
+      "Incolla lo stile",
+      "Seleziona simili",
+      "Mostra la selezione",
+      "Blocca",
+      "Nascondi",
+      "Isola il gruppo",
+      "Menu radiale",
+    ]);
+    // Un oggetto solo non fa un gruppo, e la voce dice perché; Elimina si
+    // distingue.
+    expect(item("Raggruppa").getAttribute("aria-disabled")).toBe("true");
+    expect(item("Raggruppa").querySelector(".menu-description")!.textContent).toBe("Per un gruppo servono almeno due oggetti.");
+    expect(item("Elimina").classList.contains("danger")).toBe(true);
+    expect(item("Duplica").getAttribute("aria-keyshortcuts")).toBe("Ctrl+D");
+    // L'ordine sta in un sottomenu, con le voci della barra.
+    item("Ordine").click();
+    await vi.waitFor(() => expect(document.querySelector(".context-submenu")).not.toBeNull());
+    expect(menu().map(labelOf)).toEqual(["Porta in primo piano", "Porta avanti", "Porta indietro", "Porta in secondo piano"]);
     closeContextMenu();
+    // Il gruppo scelto da solo si separa, e Duplica duplica.
+    rightClick(20, 70);
+    expect(banco.editor.selection).toEqual([G]);
+    expect(menu().map(labelOf)).toContain("Separa");
+    expect(menu().map(labelOf)).not.toContain("Raggruppa");
+    item("Duplica").click();
+    expect(banco.editor.selection).toHaveLength(1);
+    expect(banco.editor.selection).not.toEqual([G]);
+    banco.editor.undo();
     // Dentro un gruppo, con l'uscita.
     doubleTap(20, 70);
     rightClick(20, 70);
     expect(menu().map(labelOf)).toContain("Esci dal gruppo");
-    expect(menu().length).toBeLessThan(9);
     closeContextMenu();
   });
 
