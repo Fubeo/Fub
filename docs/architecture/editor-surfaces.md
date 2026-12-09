@@ -62,6 +62,19 @@ si aprono con Invio o Spazio; aprire il disegno non scrive nulla. La riga dei
 suggerimenti, col fuoco nel disegno, dice i tasti della modalità
 (`exvHints` in `spatial/hints.ts`, come `exHints` del simulatore).
 
+In Modifica gli strumenti dell'astuccio lavorano sul disegno
+(`spatial/exv-edit.ts`, geometria in `spatial/exv-geom.ts`): scelta col clic,
+Maiusc e la banda (una forma senza riempimento si prende dal bordo),
+spostamento con le frecce agganciate che seguono le forme, rettangolo, rombo,
+ellisse, freccia che si aggancia alle forme che tocca, linea, tratto a mano,
+gomma, Canc, Esc che annulla il gesto a metà, Ctrl Z / Ctrl Y. Durante il gesto
+cambiano solo gli elementi in memoria; il file si riscrive una volta al
+rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi
+cambiati e tiene ogni campo che Fub non conosce. La cronologia è della
+superficie: i passi vicini (1,2 s) si uniscono, al massimo 200. In sola
+lettura, fuori da Modifica o con una scena compressa che Fub non sa leggere
+nessun gesto scrive.
+
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
 monta la superficie della scheda attiva. È opt-in della superficie: una
