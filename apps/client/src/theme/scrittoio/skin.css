@@ -16653,29 +16653,44 @@ textarea.of-in {
 .grid-formula-ref-6 {
   border: 2px solid var(--doc-author-6);
 }
-.grid-cell-editor .cm-formula-ref-1,
-.grid-formula-editor .cm-formula-ref-1 {
+/* Nella cella i riferimenti hanno i colori della carta; nella barra della
+   formula, che è cornice, quelli del tema (`--tema-author-N`, in
+   `structure/foundation.css`). */
+.grid-cell-editor .cm-formula-ref-1 {
   color: var(--doc-author-1);
 }
-.grid-cell-editor .cm-formula-ref-2,
-.grid-formula-editor .cm-formula-ref-2 {
+.grid-formula-editor .cm-formula-ref-1 {
+  color: var(--tema-author-1);
+}
+.grid-cell-editor .cm-formula-ref-2 {
   color: var(--doc-author-2);
 }
-.grid-cell-editor .cm-formula-ref-3,
-.grid-formula-editor .cm-formula-ref-3 {
+.grid-formula-editor .cm-formula-ref-2 {
+  color: var(--tema-author-2);
+}
+.grid-cell-editor .cm-formula-ref-3 {
   color: var(--doc-author-3);
 }
-.grid-cell-editor .cm-formula-ref-4,
-.grid-formula-editor .cm-formula-ref-4 {
+.grid-formula-editor .cm-formula-ref-3 {
+  color: var(--tema-author-3);
+}
+.grid-cell-editor .cm-formula-ref-4 {
   color: var(--doc-author-4);
 }
-.grid-cell-editor .cm-formula-ref-5,
-.grid-formula-editor .cm-formula-ref-5 {
+.grid-formula-editor .cm-formula-ref-4 {
+  color: var(--tema-author-4);
+}
+.grid-cell-editor .cm-formula-ref-5 {
   color: var(--doc-author-5);
 }
-.grid-cell-editor .cm-formula-ref-6,
-.grid-formula-editor .cm-formula-ref-6 {
+.grid-formula-editor .cm-formula-ref-5 {
+  color: var(--tema-author-5);
+}
+.grid-cell-editor .cm-formula-ref-6 {
   color: var(--doc-author-6);
+}
+.grid-formula-editor .cm-formula-ref-6 {
+  color: var(--tema-author-6);
 }
 /* La guida di una misura tirata, e la misura accanto. La guida sta sulla
    carta del file come i segni: ha il loro colore (`--grid-mark`), che resta
