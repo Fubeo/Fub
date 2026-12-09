@@ -98,7 +98,7 @@ describe("l'ordine del menu delle modalità", () => {
     expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a ogni modalità la frase del simulatore dice che cosa è", () => {
+  it("Markdown: accanto a ogni modalità una frase dice che cosa è, come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
       "Si scrive sulla pagina, coi blocchi",
@@ -176,10 +176,10 @@ describe("le icone delle modalità", () => {
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
     paneWith(layout.focus, SVG_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     const retire = registerIcon("split", ["M5 4h14v16H5z", "M12 4v16"]);
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "eye"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "owl"]);
     } finally {
       retire();
     }
