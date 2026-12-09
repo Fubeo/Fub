@@ -21,19 +21,17 @@
 // «Si scrive», lo stato normale del documento a fuoco, lo dice la banda a voce
 // bassa, subito prima della modalità; premuto apre la spiegazione del chip
 // della testata (`panels/standing.ts`). Gli altri stati restano nel chip.
-import type { SurfaceCellSelectionSource, SurfaceMode, SurfacePaperFit, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
+import type { SurfaceCellSelectionSource, SurfacePaperFit, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
 import { settings, vaultStatus } from "../../../host/query";
 import { onLanguage, t } from "../../../i18n/strings";
-import { paneOf, selectedMode } from "../../../state/document-controller";
+import { paneOf } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { saveStateKey, type SaveState } from "../../../state/saving";
 import { onEvent } from "../../../state/kernel";
 import { activeTab, layout } from "../../../state/layout";
-import { modeIcon, openModeMenu } from "../../../state/mode-menu";
 import { emit, on, state } from "../../../state/store";
 import { zoomBy } from "../../../state/zoom";
 import { keepFocusOnPress } from "../../../kit/keep-focus";
-import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu, showContextMenu } from "../../../ui/menu";
 import { Race } from "../../../ui/race";
@@ -71,40 +69,9 @@ function show(el: HTMLElement | null, text: string, tone?: string): void {
   } else if (el.dataset.tone !== undefined) delete el.dataset.tone;
 }
 
-/// Il bottone della modalità: la figura della modalità accesa, il nome e la
-/// freccia che dice che si apre una scelta. La figura si riscrive solo quando
-/// cambia, il nome a ogni giro (la lingua può essere cambiata nel frattempo).
-function drawModeButton(button: HTMLElement, active: SurfaceMode | undefined): void {
-  if (!active) {
-    button.hidden = true;
-    if (button.firstChild) button.replaceChildren();
-    delete button.dataset.icon;
-    button.setAttribute("aria-label", t("document.toolbar.modes"));
-    return;
-  }
-  const figure = modeIcon(active);
-  if (button.dataset.icon !== figure || !button.querySelector(":scope > .status-mode-name")) {
-    const glyph = iconEl(figure);
-    const name = document.createElement("span");
-    name.className = "status-mode-name";
-    const arrow = document.createElement("span");
-    arrow.className = "status-mode-arrow";
-    arrow.setAttribute("aria-hidden", "true");
-    const chevron = iconEl("chevron-up");
-    if (chevron) arrow.append(chevron);
-    button.replaceChildren(...(glyph ? [glyph] : []), name, arrow);
-    button.dataset.icon = figure;
-  }
-  const label = active.label();
-  const name = button.querySelector<HTMLElement>(":scope > .status-mode-name")!;
-  if (name.textContent !== label) name.textContent = label;
-  button.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: label }));
-  button.hidden = false;
-}
-
-/// Il bottone di «Si scrive», subito prima di `mode`: il pallino e la parola.
+/// Il bottone di «Si scrive», subito prima di `anchor`: il pallino e la parola.
 /// Nasce nascosto; lo accende `drawStanding`.
-function createStandingItem(mode: HTMLElement): HTMLButtonElement {
+function createStandingItem(anchor: HTMLElement): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.id = "status-standing";
@@ -120,7 +87,7 @@ function createStandingItem(mode: HTMLElement): HTMLButtonElement {
   const word = document.createElement("span");
   word.className = "status-standing-text";
   button.append(mark, word);
-  mode.before(button);
+  anchor.before(button);
   return button;
 }
 
@@ -129,7 +96,6 @@ export function mountStatusBand(lifetime: Lifetime): void {
   if (!band) return;
   const index = byId("status-index");
   const saving = byId("status-saving");
-  const mode = byId("status-mode");
   const zoom = byId<HTMLButtonElement>("status-zoom");
   const fits = [
     { fit: "width", button: byId<HTMLButtonElement>("status-fit-width"), label: "frame.status.fit.width" },
@@ -185,20 +151,10 @@ export function mountStatusBand(lifetime: Lifetime): void {
   // la superficie le dà. Una superficie con una modalità sola non ha niente da
   // dire. Parole e tempo di lettura li dichiara una view di stato
   // (`#views-status`): contarle anche qui sarebbe dirle due volte.
-  // Il bottone apre il menu delle modalità del riquadro a fuoco, lo stesso
-  // della testata del telefono (`state/mode-menu.ts`); `menuFor` è il riquadro
-  // per cui è aperto, finché è aperto.
-  let menuFor: string | null = null;
-  function drawModeItem(): void {
-    if (!mode) return;
-    const tab = state.vaultRoot ? activeTab() : null;
-    const pane = tab?.k === "doc" ? paneOf(layout.focus) : undefined;
-    const several = (pane?.surface?.modes.length ?? 0) > 1;
-    drawModeButton(mode, several ? selectedMode(pane) : undefined);
-  }
   // «Si scrive»: nasce qui, prima della modalità, e si vede solo quando il
   // documento a fuoco si scrive tutto. Il testo è quello del chip.
-  const standing = mode?.parentElement ? createStandingItem(mode) : null;
+  const fitWidth = byId("status-fit-width");
+  const standing = fitWidth?.parentElement ? createStandingItem(fitWidth) : null;
   if (standing) {
     lifetime.listen(standing, "click", () => emit("standing-open", standing));
     lifetime.add(() => standing.remove());
@@ -275,47 +231,16 @@ export function mountStatusBand(lifetime: Lifetime): void {
   }
 
   const drawMode = (): void => {
-    drawModeItem();
     drawWorkspaceItem();
     drawStanding();
-    // Il riquadro si è chiuso col suo menu aperto: il menu non sceglie più
-    // niente, e si chiude con lui.
-    if (menuFor !== null && !paneOf(menuFor)) closeContextMenu();
     drawFit();
     drawSurface();
     drawSum();
   };
-  const openMenu = (): void => {
-    if (!mode || mode.hidden) return;
-    const paneId = layout.focus;
-    menuFor = paneId;
-    openModeMenu(mode, paneId, {
-      onClose: () => {
-        menuFor = null;
-        // Il fuoco torna al bottone anche dove il clic non gliel'aveva dato
-        // (Safari, la WebView di macOS): il menu lo renderebbe all'editor.
-        if (!lifetime.closed && mode.isConnected && !mode.hidden) mode.focus({ preventScroll: true });
-      },
-    });
-  };
-  if (mode) {
-    // Clic, Invio e Spazio arrivano come `click`. Anche ↑ apre: il menu sta
-    // sopra la banda, e la freccia del bottone punta lì.
-    lifetime.listen(mode, "click", openMenu);
-    lifetime.listen(mode, "keydown", (event) => {
-      if (event.key !== "ArrowUp" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      openMenu();
-    });
-  }
-  lifetime.add(() => {
-    if (menuFor !== null) closeContextMenu();
-  });
-
   // Le voci della superficie a fuoco, prima della modalità. Un elemento per
   // voce, che resta finché la voce c'è: il fuoco su un pulsante non si perde
   // a ogni battuta.
-  const end = mode?.parentElement ?? null;
+  const end = fitWidth?.parentElement ?? null;
   const items = new Map<string, HTMLElement>();
   let told: SurfaceStatus | null = null;
   let stopTelling: (() => void) | null = null;
@@ -332,7 +257,6 @@ export function mountStatusBand(lifetime: Lifetime): void {
   // con lui può essere arrivata la figura della modalità, che un editor
   // registra quando si monta.
   function onStatus(): void {
-    drawModeItem();
     // Lo spazio di lavoro arriva con la superficie: se la superficie si monta
     // dopo l'ultimo giro della banda, il bottone si accende qui.
     drawWorkspaceItem();
@@ -388,7 +312,7 @@ export function mountStatusBand(lifetime: Lifetime): void {
     }
     // Al loro posto, prima di «Si scrive» e della modalità; un elemento che
     // c'è già non si sposta, che perderebbe il fuoco.
-    let next: Element | null = standing ?? mode;
+    let next: Element | null = standing ?? fitWidth;
     for (const item of [...list].reverse()) {
       const el = items.get(item.id)!;
       if (end && el.nextElementSibling !== next) end.insertBefore(el, next);

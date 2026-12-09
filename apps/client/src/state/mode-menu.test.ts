@@ -98,7 +98,7 @@ describe("l'ordine del menu delle modalità", () => {
     expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a ogni modalità una frase dice che cosa è, come nel simulatore", () => {
+  it("Markdown: accanto a ogni modalità la frase del simulatore dice che cosa è", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
       "Si scrive sulla pagina, coi blocchi",
