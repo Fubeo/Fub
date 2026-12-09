@@ -802,7 +802,9 @@ export class GridEngine {
     const changed = readOnly !== this._readOnly;
     this._readOnly = readOnly;
     this._readOnlyNotice = readOnly ? notice : null;
-    this._formulaEditor.setReadOnly(readOnly);
+    // Una cella bloccata resta bloccata anche tornando in Modifica.
+    const locked = !readOnly && this._workbook ? Boolean(this._workbookCell(this._active())?.bytes?.lock) : false;
+    this._formulaEditor.setReadOnly(readOnly || locked);
     this._cellEngine?.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
     if (readOnly) this._finishEditing(false, "input");

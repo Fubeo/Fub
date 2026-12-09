@@ -89,6 +89,7 @@ export const sessionMethods = {
   _documentHistory(this: GridEngine, id: typeof UNDO | typeof REDO): boolean {
     // Mentre la cartella si riapre (dopo un salvataggio) il passo va in coda,
     // e arriva alla sessione nuova.
+    if (this._readOnly) this._noticeReadOnly();
     if ((!this._bytes && !this._bytesOpening) || this._readOnly || !this._serves(id)) return false;
     this._finishEditing(false, "input", false);
     this._give(id, "{}", true);

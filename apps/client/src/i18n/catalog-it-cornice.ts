@@ -673,7 +673,7 @@ export const IT_CORNICE = {
 "grid.surface.view": "Visualizzazione",
 "grid.surface.view.desc": "Si guarda, si seleziona, si copia: niente cambia",
 "grid.view.refused": "In Visualizzazione il foglio non si cambia: passa a Modifica dal selettore del pannello.",
-"grid.view.hint": "Si guarda, si seleziona, si copia.",
+"grid.view.hint": "Visualizzazione: il foglio com'è. Si guarda, si seleziona, si copia · Ctrl F cerca",
 "grid.workbook.lock.array": "è parte di una formula matrice",
 "grid.workbook.lock.spill": "è riempita da una formula che si espande",
 "grid.workbook.lock.shared_formula": "ha una formula condivisa con altre celle",

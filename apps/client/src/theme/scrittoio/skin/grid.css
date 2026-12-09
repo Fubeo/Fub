@@ -828,13 +828,10 @@
 }
 
 
-/* In sola lettura (la Visualizzazione, o un vault che non si scrive) il
-   foglio si guarda soltanto, come nel simulatore (`xlsx.css`,
-   `.xl[data-mode="visualizzazione"]`): niente cursore del testo e la formula
-   in grigio. Il «+» dei fogli lo nasconde già `piede.ts`. */
-.grid-surface[data-read-only="true"] .grid-viewport {
-  cursor: default;
-}
+/* In sola lettura (la Visualizzazione, o un vault che non si scrive) la
+   formula è in grigio, come nel simulatore (`xlsx.css`,
+   `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
+   non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
 .grid-surface[data-read-only="true"] .grid-formula-editor {
   color: var(--muted);
 }

@@ -655,7 +655,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.surface.view": "View",
 "grid.surface.view.desc": "Look, select, copy: nothing changes",
 "grid.view.refused": "In View the sheet doesn't change: switch to Edit from the pane's mode picker.",
-"grid.view.hint": "Look, select, copy.",
+"grid.view.hint": "View: the sheet as it is. Look, select, copy · Ctrl F finds",
 "grid.workbook.lock.array": "it is part of an array formula",
 "grid.workbook.lock.spill": "it is filled by a spilling formula",
 "grid.workbook.lock.shared_formula": "it shares a formula with other cells",
