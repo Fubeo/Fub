@@ -1977,9 +1977,16 @@ kbd,
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+/* La freccia è la figura `chevron` a 14 px, come la `chev-r` del simulatore
+   (`.m-i > .i.s`). */
 .kit-row-more {
+  display: inline-flex;
   font-family: var(--font-ui);
   font-size: var(--text-md);
+}
+.kit-row-more > svg {
+  width: 14px;
+  height: 14px;
 }
 /* Premuta, come la tessera: la figura lascia il posto alla spunta d'accento
    e il nome si fa d'accento. Niente si muove: col moto ridotto è identica. */
@@ -26112,6 +26119,126 @@ button.draw-banda-b:hover {
   font-weight: 500;
 }
 
+/* ── skin/draw-design.css ───────────────────────────────────────────────── */
+
+/* La pelle della testa del Design (`svg-v27.css` 182–212): pulsanti tenui
+   col fondo del passaggio, icone nell'accento morbido, colori in fila col
+   loro campione, le comodità sotto un filo. */
+
+.draw-design-testa-h {
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Il prototipo (`.svz-qah span`) schiarisce la nota con `opacity: 0.85`: sul
+   fondo chiaro del pannello il grigio scendeva a 3,78:1, sotto il 4,5:1 del
+   banco dell'accessibilità. La nota resta `--muted` pieno (5,09:1). */
+.draw-design-testa-h span {
+  font-weight: 400;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.draw-design-testa-b {
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font: 500 12.5px/1 var(--font-ui);
+  transition: background var(--state) var(--ease);
+}
+.draw-design-testa-b:hover {
+  background: var(--overlay-active);
+}
+.draw-design-testa-b > svg {
+  color: var(--accent-soft);
+}
+.draw-design-testa-b kbd {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: 10.5px/1 var(--font-mono);
+}
+.draw-design-testa-more {
+  border-radius: 8px;
+  color: var(--accent-soft);
+  font: 500 12.5px/1 var(--font-ui);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.draw-design-testa-more:hover {
+  background: var(--accent-wash);
+}
+.draw-design-testa-more b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.draw-design-testa-simi button {
+  border-radius: 99px;
+  color: var(--text);
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.draw-design-testa-simi button:hover {
+  background: var(--overlay-hover);
+}
+.draw-design-testa-kv {
+  font-size: 12.5px;
+}
+.draw-design-testa-kv > span {
+  color: var(--muted);
+}
+.draw-design-testa-kv > b {
+  font-weight: 500;
+}
+.draw-design-testa-crow {
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.draw-design-testa-crow:hover {
+  background: var(--overlay-hover);
+}
+.draw-design-testa-crow i {
+  border-radius: 5px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-design-testa-crow code {
+  color: var(--text);
+  font: 500 12px/1 var(--font-mono);
+}
+.draw-design-testa-crow span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.draw-design-testa-sh {
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font: 500 12.5px/1 var(--font-ui);
+}
+.draw-design-testa-sh:hover {
+  color: var(--text);
+}
+.draw-design-testa-sh > span {
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.draw-design-testa-sh[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.draw-design-testa-shb {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.draw-design-testa-shb kbd {
+  color: var(--text);
+  font: 10.5px/1 var(--font-mono);
+}
+
 /* ── skin/media.css ─────────────────────────────────────────────────────── */
 
 /* Immagini, zoom, lightbox, SVG. */
@@ -31971,6 +32098,60 @@ h6.ui-heading {
 .context-menu .menu-items [role^="menuitem"] {
   line-height: inherit;
 }
+/* **I menu della cornice** (tutti tranne quelli aperti dall'editor,
+   `menu-editor`, che restano il `.pop .m` del prototipo dell'editor: voci da
+   34, sintassi in monospazio, angoli da 14) hanno le misure di
+   `.context-menu` del prototipo (`overlays.css`): angoli da 12, 5 px attorno
+   alle voci, voci alte 32 con 9 px ai lati, angoli da 7, nome da 13. Una voce
+   con la spiegazione sotto il nome cresce da sola (`menu-text`). */
+.context-menu:not(.menu-editor) {
+  border-radius: calc(var(--radius-menu) + 2px);
+}
+.context-menu:not(.menu-editor) .menu-items {
+  padding: 5px;
+}
+.context-menu:not(.menu-editor) .menu-items .kit-row {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: calc(var(--radius-control) - 1px);
+  font-size: var(--text-base);
+}
+/* Con la spiegazione sotto il nome la voce è alta 44 e il contenuto parte
+   dall'alto, la figura e il tasto scesi di poco (`button.two` del
+   simulatore, `overlays.css`). */
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) {
+  min-height: 44px;
+  padding: 6px 9px 0;
+  align-items: flex-start;
+}
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) > .menu-icon {
+  margin-top: 2px;
+}
+/* Il titolo di un gruppo è una riga da 26 col testo in basso, rientrato
+   come le voci (`.context-menu .sec` sopra `.sec` del simulatore), e ha la
+   figura dei titoli di sezione del simulatore (`tree.css`): maiuscolo,
+   11 px, peso 600, lettere staccate di 0,06 em. Il «/» e lo spazio comandi
+   tengono la loro etichetta minuscola, come nel prototipo dell'editor. */
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .menu-group-label {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 2px 7px 9px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* La scorciatoia nel carattere dell'interfaccia, 12 px in cifre tabulari,
+   staccata dal nome di 14 px (`.context-menu button kbd` del prototipo): il
+   monospazio resta del «/». */
+.context-menu:not(.menu-editor) .menu-items .menu-hint:not(.menu-more) {
+  padding-left: 14px;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
 .context-menu .menu-icon {
   transition: color var(--duration-state) var(--ease);
 }
@@ -31998,6 +32179,12 @@ h6.ui-heading {
   border-radius: var(--radius-control);
   background: var(--overlay-hover);
   pointer-events: none;
+}
+.context-menu:not(.menu-editor) .menu-glide {
+  left: 5px;
+  right: 5px;
+  height: 32px;
+  border-radius: calc(var(--radius-control) - 1px);
 }
 .context-menu button:focus-visible {
   outline-offset: calc(var(--focus-ring-width) * -1);
@@ -32039,7 +32226,8 @@ h6.ui-heading {
    del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
    `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
    centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
-   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+   una scorciatoia la nota resta sotto il nome e il tasto sta all'altezza
+   della prima riga, come `button.two > kbd` del simulatore. */
 .context-menu .menu-text {
   display: grid;
   flex: 1 1 auto;
@@ -32049,12 +32237,9 @@ h6.ui-heading {
   max-width: none;
   margin-left: 0;
 }
-.context-menu .menu-description.menu-quiet {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.context-menu .menu-text ~ .menu-hint {
+  align-self: flex-start;
+  margin-top: 3px;
 }
 
 /* **Il menu dei blocchi** («+ Inserisci», `menu-tiles`): il `.m` del
@@ -32101,10 +32286,13 @@ h6.ui-heading {
   margin-inline-start: var(--space-4);
   font-size: 0;
 }
+
+/* La spunta del simulatore (`.m-i[aria-checked="true"]::after`): 14 px,
+   nell'accento; la figura resta ritagliata, che una pelle non porta URL. */
 .context-menu button[aria-checked="true"] .menu-check::before {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   background: var(--accent);
   clip-path: polygon(8% 54%, 20% 42%, 40% 62%, 80% 20%, 92% 32%, 40% 86%);
 }
@@ -32509,7 +32697,7 @@ h6.ui-heading {
   min-width: 28px;
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-control) - 1px);
   background: transparent;
   color: #dfe7e2;
   font: inherit;
@@ -32730,7 +32918,7 @@ h6.ui-heading {
   line-height: inherit;
   min-width: 28px;
   padding: 0 var(--space-3);
-  border-radius: 7px;
+  border-radius: calc(var(--radius-control) - 1px);
   gap: 5px;
   color: var(--text);
   white-space: nowrap;
@@ -32876,6 +33064,10 @@ h6.ui-heading {
     border: 2px solid Highlight;
   }
 }
+
+/* ── skin/menus-slash.css ───────────────────────────────────────────────── */
+
+/* Il menu «/» nel testo. */
 
 /* Il menu «/» nel testo (`panels/slash/`): una colonna sola di 352 px accanto
    al cursore. In alto le tessere dei più usati, sotto le righe a gruppi con
