@@ -333,7 +333,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const hintsFit = !hints.hidden && (panes?.clientWidth ?? 0) > HINTS_MIN_WIDTH;
     const shown =
       focusMode || hintsFit || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
-      !workspaceBtn.hidden;
+      footer.dataset.views !== undefined || !workspaceBtn.hidden;
     const fit = statusOff || welcome || !shown ? "none" : "row";
     if (footer.dataset.fit !== fit) footer.dataset.fit = fit;
   };
@@ -354,6 +354,21 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(documentSessions.subscribe(drawSave));
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
   follow(lifetime, hints, drawFrameState, { attributes: ["hidden"] });
+  // Le viste `status_bar` dei plugin (`ui/views.ts`) si montano in
+  // `.status-words`: sono l'unica cosa che vi resta, ora che parole e
+  // salvataggio stanno nella nota del menu ⋯. Se un plugin ne ha, la riga si
+  // accende per mostrarle; senza plugin resta spenta come nel simulatore.
+  const drawViews = (): void => {
+    const any = words.childElementCount > 0;
+    words.hidden = !any;
+    if (any !== (footer.dataset.views !== undefined)) {
+      if (any) footer.dataset.views = "";
+      else delete footer.dataset.views;
+    }
+    drawFrameState();
+  };
+  drawViews();
+  follow(lifetime, words, drawViews);
   if (panes && typeof ResizeObserver === "function") {
     const watchWidth = new ResizeObserver(drawFrameState);
     watchWidth.observe(panes);

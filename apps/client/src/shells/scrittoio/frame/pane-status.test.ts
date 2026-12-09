@@ -208,6 +208,27 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(footer.dataset.fit).toBe("row");
   });
 
+  it("si accende per le viste `status_bar` dei plugin e si rispegne quando se ne vanno", async () => {
+    const footer = mountPaneStatus(life)!;
+    const words = footer.querySelector<HTMLElement>("#views-status")!;
+    expect(footer.dataset.fit).toBe("none");
+    expect(words.hidden).toBe(true);
+
+    const view = document.createElement("div");
+    view.dataset.viewId = "plugin.conta";
+    words.append(view);
+    await settle();
+    expect(footer.dataset.views, "la riga sa che c'è una vista").toBe("");
+    expect(words.hidden).toBe(false);
+    expect(footer.dataset.fit).toBe("row");
+
+    view.remove();
+    await settle();
+    expect(footer.dataset.views).toBeUndefined();
+    expect(words.hidden).toBe(true);
+    expect(footer.dataset.fit).toBe("none");
+  });
+
   it("mostra Esci dalla concentrazione solo in modo concentrazione e invoca il comando", async () => {
     const toggle = vi.fn();
     world.commands.push({ id: "shell.focus.toggle", run: toggle });
