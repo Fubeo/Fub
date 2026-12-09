@@ -132,7 +132,7 @@ describe("ui/margin/boxes (T11)", () => {
   it("il menu «+» è quello del simulatore: titolo del gruppo, figura e descrizione, schede nuove, aria-expanded", async () => {
     const { closeContextMenu } = await import("../menu");
     const life = openLifetime();
-    const layout: MarginLayout = defaultLayout();
+    let layout: MarginLayout = defaultLayout();
     addBtn.setAttribute("aria-haspopup", "menu");
     addBtn.setAttribute("aria-expanded", "false");
     let group: "nota" | null = "nota";
@@ -171,7 +171,7 @@ describe("ui/margin/boxes (T11)", () => {
     expect(addBtn.getAttribute("aria-expanded")).toBe("false");
 
     group = null;
-    layout.side = "file";
+    layout = { ...layout, side: "file" };
     boxes.openAddMenu(addBtn, false);
     const labels2 = [...document.querySelectorAll(".context-menu .menu-label")].map((x) => x.textContent);
     expect(labels2).toEqual(["Nessun file a fuoco: le schede del file compaiono quando ne guardi uno.", "Nuova scheda del Vault…"]);
