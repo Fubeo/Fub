@@ -16208,11 +16208,17 @@ textarea.of-in {
   border-left: 2px solid var(--amber, var(--warn));
   color: var(--muted);
   font-size: 12.5px;
-  quotes: none;
   overflow: hidden;
   text-overflow: ellipsis;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* Il simulatore toglie le virgolette di `q` con `quotes: none`, che il
+   cancello delle pelli non ammette: qui le svuota il contenuto. */
+.xl-side .note-card q::before,
+.xl-side .note-card q::after {
+  content: "";
 }
 
 .xl-side .note-card b {

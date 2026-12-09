@@ -63,7 +63,6 @@ export const XLSX: PartAnatomy = {
         "xl-r4",
         "xl-r5",
         "xl-go",
-        "xl-kv",
         "tree-row",
         "row-icon",
         "quiet",
