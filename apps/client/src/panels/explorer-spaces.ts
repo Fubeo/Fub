@@ -242,7 +242,7 @@ function removeSpace(path: string): void {
 /// ricavavano dai path delle note, quindi una cartella vuota non compariva —
 /// ed è esattamente quella che si vuole poter eleggere a spazio prima di
 /// riempirla.
-async function pickNewSpace(at: MouseEvent): Promise<void> {
+export async function pickNewSpace(at: MouseEvent): Promise<void> {
   // Un menu contestuale con una voce per cartella del vault non è un menu: la
   // finestra è la stessa dell'albero, e le altre si dicono invece di sparire.
   const folders = await vaultFolders(LEVEL_PAGE);
