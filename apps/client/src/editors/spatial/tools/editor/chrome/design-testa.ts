@@ -1,0 +1,337 @@
+// La testa del Design, in cima al pannello delle proprietà (`svzQuick` e
+// `svzDesignNone` di `svg-v27.js` nel simulatore):
+//
+// - **con qualcosa di scelto**, le azioni rapide: Duplica, Separa o
+//   Raggruppa, Allinea al centro (da due oggetti), In primo piano, Ruota…,
+//   Blocca e Nascondi; poi «Scegli quelli uguali» (stesso tipo, riempimento
+//   e contorno), «Inverti la scelta» e «Tutto per questa scelta», che apre il
+//   menu della selezione con tutte le sue voci;
+// - **senza niente di scelto**, il foglio: le misure, quanti oggetti ha, i
+//   colori usati (un clic ne cambia uno ovunque, in un passo di Annulla) e
+//   le comodità da tastiera, apribili.
+//
+// Il blocco si rifà solo quando cambia ciò che mostra, e chi aveva il fuoco
+// su un suo pulsante lo ritrova dopo.
+
+import { createColorPicker, type ColorChoice } from "../../../../../kit/color/picker";
+import { displayBinding } from "../../../../../ui/commands";
+import { iconEl } from "../../../../../ui/icons";
+import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
+import type { MenuItem } from "../../../../../ui/menu";
+import { plural, t } from "../../../strings";
+import { drawPickerText } from "../../color-text";
+import { gesture } from "../../edit";
+import { PALETTE } from "../../palette";
+import { SAME } from "../../selecting";
+import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
+import type { EditorContext } from "../context";
+import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
+
+export interface DesignTestaHandle {
+  readonly element: HTMLElement;
+  /// Porta il blocco alla selezione e al disegno di adesso.
+  sync(): void;
+  /// La lingua è cambiata: la prossima `sync` rifà tutto.
+  relabel(): void;
+}
+
+/// Quante voci si possono usare in `items`, sottomenu compresi.
+export function countUsable(items: readonly MenuItem[]): number {
+  let count = 0;
+  for (const item of items) {
+    if (item.disabled === true) continue;
+    if (Array.isArray(item.items)) count += countUsable(item.items);
+    else if (item.run !== undefined) count += 1;
+  }
+  return count;
+}
+
+/// «2 riemp. · 3 contorni», come la scheda del colore.
+function usesText(entry: ColoriUsatiEntry): string {
+  const parts: string[] = [];
+  if (entry.fills > 0) parts.push(entry.fills === 1 ? t("draw.cornice.color.fills_one") : t("draw.cornice.color.fills_many", { count: entry.fills }));
+  if (entry.strokes > 0) parts.push(entry.strokes === 1 ? t("draw.cornice.color.strokes_one") : t("draw.cornice.color.strokes_many", { count: entry.strokes }));
+  return parts.join(" · ");
+}
+
+/// Monta la testa del Design in cima al pannello delle proprietà.
+export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): DesignTestaHandle {
+  const life = openLifetime();
+  lifetime.add(() => life.close());
+  const doc = ctx.root.ownerDocument;
+  const element = doc.createElement("div");
+  element.className = "draw-design-testa";
+  element.hidden = true;
+  const scroller = ctx.panel.element.querySelector(".draw-properties-scroll") ?? ctx.panel.element;
+  scroller.prepend(element);
+
+  let shown = "";
+  let tipsOpen = false;
+  let recolorSheet: FloatingSheetHandle | null = null;
+  // Gli ascoltatori dei pulsanti di adesso, e la scheda che ne è uscita: un
+  // rifacimento li chiude tutti.
+  let built = openLifetime();
+  life.add(() => built.close());
+
+  const heading = (title: string, note: string): HTMLElement => {
+    const head = doc.createElement("div");
+    head.className = "draw-design-testa-h";
+    head.append(title);
+    if (note !== "") {
+      const span = doc.createElement("span");
+      span.textContent = note;
+      head.append(span);
+    }
+    return head;
+  };
+
+  const kbd = (text: string): HTMLElement => {
+    const key = doc.createElement("kbd");
+    key.textContent = text;
+    return key;
+  };
+
+  /// Un pulsante del blocco: `key` lo ritrova dopo un rifacimento.
+  const button = (key: string, className: string, run: () => void): HTMLButtonElement => {
+    const control = doc.createElement("button");
+    control.type = "button";
+    control.className = className;
+    control.dataset.designTesta = key;
+    built.listen(control, "click", () => run());
+    return control;
+  };
+
+  const quickButton = (key: string, icon: string, label: string, hint: string | null, run: () => void): HTMLButtonElement => {
+    const control = button(key, "draw-design-testa-b", run);
+    const glyph = iconEl(icon);
+    if (glyph !== null) control.append(glyph);
+    const text = doc.createElement("span");
+    text.textContent = label;
+    control.append(text);
+    if (hint !== null) control.append(kbd(hint));
+    return control;
+  };
+
+  const rotate = (): void => {
+    // «Ruota…» porta al campo della rotazione, dove si scrive l'angolo; dove
+    // il pannello non lo mostra, gira di 90° come la barretta.
+    if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
+  };
+
+  const quick = (): HTMLElement[] => {
+    const units = ctx.selectedUnits();
+    const one = units.length === 1;
+    const arrange = ctx.has("arrange");
+    const selection = ctx.has("selection");
+    const block = doc.createElement("div");
+    block.className = "draw-design-testa-qa";
+    block.setAttribute("role", "group");
+    block.setAttribute("aria-label", t("draw.design.quick.label"));
+    block.append(heading(t("draw.design.quick"), one ? "" : t("draw.design.count", { count: units.length })));
+    const grid = doc.createElement("div");
+    grid.className = "draw-design-testa-g";
+    if (arrange) {
+      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection()));
+      if (one && units[0]!.role === "group") {
+        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection()));
+      } else if (units.length > 1) {
+        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection()));
+      }
+      if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, () => ctx.runAction("align-center")));
+      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front")));
+    }
+    grid.append(quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", rotate));
+    if (selection) {
+      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), () => ctx.flagSelection("locked")));
+      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), () => ctx.flagSelection("hidden")));
+    }
+    block.append(grid);
+    if (selection) {
+      const similar = doc.createElement("div");
+      similar.className = "draw-design-testa-simi";
+      const same = button("same", "", () => ctx.selectSimilar(SAME));
+      same.textContent = t("draw.design.same");
+      const invert = button("invert", "", () => ctx.invertSelection());
+      invert.textContent = t("draw.design.invert");
+      similar.append(same, invert);
+      block.append(similar);
+      const count = countUsable(ctx.selectionItems());
+      const all = button("all", "draw-design-testa-more", () => ctx.openMenu(all, ctx.selectionItems()));
+      all.setAttribute("aria-haspopup", "menu");
+      all.setAttribute("aria-label", t("draw.design.all.label", { count }));
+      const glyph = iconEl("draw-more");
+      if (glyph !== null) all.append(glyph);
+      const total = doc.createElement("b");
+      total.textContent = String(count);
+      all.append(t("draw.design.all"), total);
+      block.append(all);
+    }
+    return [block];
+  };
+
+  const recolor = (from: string, to: string): void => {
+    const model = ctx.engine.model;
+    if (model === null || !ctx.editable()) return;
+    const result = ricoloraColoreOps(model, from, to, ctx.newIds());
+    if (result.ops.length === 0) {
+      if (result.lockedSkipped > 0) ctx.announce(t("draw.design.recolor.locked", { count: result.lockedSkipped }));
+      return;
+    }
+    if (ctx.commit({ name: t("draw.design.recolor.step", { from, to }) }, gesture(result.ops)) === null) return;
+    const said = plural(result.changed, "draw.design.recolored.one", "draw.design.recolored.other", { from, to, count: result.changed });
+    ctx.announce(result.lockedSkipped > 0 ? `${said} ${t("draw.design.recolor.locked", { count: result.lockedSkipped })}` : said);
+  };
+
+  const openRecolor = (anchor: HTMLElement, entry: ColoriUsatiEntry, used: readonly ColoriUsatiEntry[]): void => {
+    recolorSheet?.close();
+    const sheetLife = openLifetime();
+    built.add(() => sheetLife.close());
+    // Due righe di campioni come nel simulatore: sopra gli altri colori del
+    // disegno, sotto quelli di sempre. Il quadrato libero no: si sceglie e basta.
+    const own: ColorChoice[] = used.filter((each) => each.color !== entry.color).map((each) => ({ color: each.color, name: each.color }));
+    const always: ColorChoice[] = PALETTE.filter((swatch) => swatch.color.toLowerCase() !== entry.color).map((swatch) => ({ color: swatch.color, name: t(swatch.label) }));
+    let sheet: FloatingSheetHandle | null = null;
+    const picker = createColorPicker({
+      value: entry.color,
+      text: { ...drawPickerText(), recommended: t("draw.cornice.color.in_drawing"), documentColors: t("draw.cornice.color.palette") },
+      recommended: own,
+      documentColors: always,
+      free: false,
+      titolo: { heading: t("draw.design.recolor.title", { color: entry.color }), subtitle: t("draw.design.recolor.subtitle") },
+      onChange: (color) => {
+        sheet?.close();
+        recolor(entry.color, color);
+      },
+      lifetime: sheetLife,
+    });
+    sheet = openFloatingSheet({
+      anchor,
+      content: picker.element,
+      side: "destra",
+      label: t("draw.design.recolor.sheet", { color: entry.color }),
+      className: "draw-design-ricolora",
+      lifetime: sheetLife,
+      onClose: () => {
+        sheetLife.close();
+        if (recolorSheet === sheet) recolorSheet = null;
+      },
+    });
+    recolorSheet = sheet;
+  };
+
+  const sheetPart = (): HTMLElement[] => {
+    const model = ctx.engine.model;
+    const page = ctx.scene.root.page;
+    const block = doc.createElement("div");
+    block.className = "draw-design-testa-sheet";
+    block.append(heading(t("draw.design.sheet"), t("draw.design.sheet.none")));
+    const row = (label: string, value: string): void => {
+      const line = doc.createElement("div");
+      line.className = "draw-design-testa-kv";
+      const name = doc.createElement("span");
+      name.textContent = label;
+      const content = doc.createElement("b");
+      content.textContent = value;
+      line.append(name, content);
+      block.append(line);
+    };
+    if (page !== null) row(t("draw.design.sheet.size"), ctx.measuresText([page.width, page.height]));
+    row(t("draw.design.sheet.objects"), String(ctx.currentIndex().units.length));
+    const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
+    if (used.length > 0 && ctx.editable()) {
+      block.append(heading(t("draw.design.colors"), t("draw.design.colors.note")));
+      for (const entry of used) {
+        const uses = usesText(entry);
+        const control = button(`color ${entry.color}`, "draw-design-testa-crow", () => openRecolor(control, entry, used));
+        control.setAttribute("aria-haspopup", "dialog");
+        control.setAttribute("aria-label", t("draw.design.colors.row", { color: entry.color, uses }));
+        const chip = doc.createElement("i");
+        chip.style.setProperty("--c", entry.color);
+        const code = doc.createElement("code");
+        code.textContent = entry.color;
+        const count = doc.createElement("span");
+        count.textContent = uses;
+        control.append(chip, code, count);
+        block.append(control);
+      }
+    }
+    const tips = button("tips", "draw-design-testa-sh", () => {
+      tipsOpen = !tipsOpen;
+      shown = "";
+      sync();
+    });
+    tips.setAttribute("aria-expanded", String(tipsOpen));
+    const chevron = iconEl("chevron");
+    if (chevron !== null) tips.append(chevron);
+    const summary = doc.createElement("span");
+    summary.textContent = [displayBinding("Mod-/"), "[ ]", displayBinding("Mod-d")].join(" · ");
+    tips.append(t("draw.design.tips"), summary);
+    block.append(tips);
+    if (tipsOpen) {
+      const body = doc.createElement("div");
+      body.className = "draw-design-testa-shb";
+      const tip = (keys: string[], text: string): void => {
+        const line = doc.createElement("p");
+        for (const key of keys) line.append(kbd(key), " ");
+        line.append(text);
+        body.append(line);
+      };
+      tip([displayBinding("Mod-/")], t("draw.design.tips.search"));
+      tip(["[", "]"], t("draw.design.tips.rotate"));
+      tip([displayBinding("Mod-d")], t("draw.design.tips.duplicate"));
+      const menu = doc.createElement("p");
+      menu.textContent = t("draw.design.tips.menu");
+      body.append(menu);
+      block.append(body);
+    }
+    return [block];
+  };
+
+  /// Ciò che il blocco mostra, in una riga: se non cambia, non si rifà.
+  const signature = (): string => {
+    const units = ctx.selectedUnits();
+    if (units.length > 0) {
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? countUsable(ctx.selectionItems()) : 0].join("|");
+    }
+    const model = ctx.engine.model;
+    const page = ctx.scene.root.page;
+    const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
+    return [
+      "sheet",
+      page === null ? "" : ctx.measuresText([page.width, page.height]),
+      ctx.currentIndex().units.length,
+      ctx.editable(),
+      tipsOpen,
+      used.map((entry) => `${entry.color}:${entry.fills}:${entry.strokes}`).join(","),
+    ].join("|");
+  };
+
+  function sync(): void {
+    const off = !ctx.editable() || ctx.engine.model === null;
+    element.hidden = off;
+    if (off) {
+      shown = "";
+      return;
+    }
+    const next = signature();
+    if (next === shown) return;
+    shown = next;
+    const active = doc.activeElement;
+    const focused = active instanceof HTMLElement && element.contains(active) ? active.dataset.designTesta ?? null : null;
+    built.close();
+    built = openLifetime();
+    element.replaceChildren(...(ctx.selectedUnits().length > 0 ? quick() : sheetPart()));
+    if (focused !== null) {
+      const again = [...element.querySelectorAll<HTMLElement>("[data-design-testa]")].find((each) => each.dataset.designTesta === focused);
+      again?.focus({ preventScroll: true });
+    }
+  }
+
+  return {
+    element,
+    sync,
+    relabel: () => {
+      shown = "";
+    },
+  };
+}

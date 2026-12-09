@@ -2214,6 +2214,14 @@
     "draw-radial-bub",
     "draw-radial-bloom",
     "draw-radial-flash",
+    "draw-design-testa-h",
+    "draw-design-testa-b",
+    "draw-design-testa-more",
+    "draw-design-testa-simi",
+    "draw-design-testa-kv",
+    "draw-design-testa-crow",
+    "draw-design-testa-sh",
+    "draw-design-testa-shb",
     "media-image",
     "zoom-view",
     "zoom-stage",
@@ -5783,6 +5791,14 @@
     "draw-radial-bub": "cornice",
     "draw-radial-bloom": "cornice",
     "draw-radial-flash": "cornice",
+    "draw-design-testa-h": "cornice",
+    "draw-design-testa-b": "cornice",
+    "draw-design-testa-more": "cornice",
+    "draw-design-testa-simi": "cornice",
+    "draw-design-testa-kv": "cornice",
+    "draw-design-testa-crow": "cornice",
+    "draw-design-testa-sh": "cornice",
+    "draw-design-testa-shb": "cornice",
     "media-image": "contenuto",
     "zoom-view": "contenuto",
     "zoom-stage": "contenuto",
@@ -12648,6 +12664,28 @@
       ]
     },
     {
+      "name": "draw-design-testa",
+      "part": "draw-design",
+      "hooks": [
+        "draw-design-testa-h",
+        "draw-design-testa-b",
+        "draw-design-testa-more",
+        "draw-design-testa-simi",
+        "draw-design-testa-kv",
+        "draw-design-testa-crow",
+        "draw-design-testa-sh",
+        "draw-design-testa-shb"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
       "name": "markdown-preview",
       "part": "media",
       "hooks": [
@@ -17810,10 +17848,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3567,
+    "hooks": 3575,
     "state_names": 7,
-    "assigned_states": 1451,
-    "components": 433,
+    "assigned_states": 1457,
+    "components": 434,
     "preference_tokens": 227
   }
 }

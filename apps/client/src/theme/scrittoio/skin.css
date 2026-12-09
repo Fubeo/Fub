@@ -26220,6 +26220,126 @@ button.draw-banda-b:hover {
   font-weight: 500;
 }
 
+/* ── skin/draw-design.css ───────────────────────────────────────────────── */
+
+/* La pelle della testa del Design (`svg-v27.css` 182–212): pulsanti tenui
+   col fondo del passaggio, icone nell'accento morbido, colori in fila col
+   loro campione, le comodità sotto un filo. */
+
+.draw-design-testa-h {
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Il prototipo (`.svz-qah span`) schiarisce la nota con `opacity: 0.85`: sul
+   fondo chiaro del pannello il grigio scendeva a 3,78:1, sotto il 4,5:1 del
+   banco dell'accessibilità. La nota resta `--muted` pieno (5,09:1). */
+.draw-design-testa-h span {
+  font-weight: 400;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.draw-design-testa-b {
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font: 500 12.5px/1 var(--font-ui);
+  transition: background var(--state) var(--ease);
+}
+.draw-design-testa-b:hover {
+  background: var(--overlay-active);
+}
+.draw-design-testa-b > svg {
+  color: var(--accent-soft);
+}
+.draw-design-testa-b kbd {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: 10.5px/1 var(--font-mono);
+}
+.draw-design-testa-more {
+  border-radius: 8px;
+  color: var(--accent-soft);
+  font: 500 12.5px/1 var(--font-ui);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.draw-design-testa-more:hover {
+  background: var(--accent-wash);
+}
+.draw-design-testa-more b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.draw-design-testa-simi button {
+  border-radius: 99px;
+  color: var(--text);
+  font-size: 12px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.draw-design-testa-simi button:hover {
+  background: var(--overlay-hover);
+}
+.draw-design-testa-kv {
+  font-size: 12.5px;
+}
+.draw-design-testa-kv > span {
+  color: var(--muted);
+}
+.draw-design-testa-kv > b {
+  font-weight: 500;
+}
+.draw-design-testa-crow {
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.draw-design-testa-crow:hover {
+  background: var(--overlay-hover);
+}
+.draw-design-testa-crow i {
+  border-radius: 5px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-design-testa-crow code {
+  color: var(--text);
+  font: 500 12px/1 var(--font-mono);
+}
+.draw-design-testa-crow span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.draw-design-testa-sh {
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font: 500 12.5px/1 var(--font-ui);
+}
+.draw-design-testa-sh:hover {
+  color: var(--text);
+}
+.draw-design-testa-sh > span {
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.draw-design-testa-sh[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.draw-design-testa-shb {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.draw-design-testa-shb kbd {
+  color: var(--text);
+  font: 10.5px/1 var(--font-mono);
+}
+
 /* ── skin/media.css ─────────────────────────────────────────────────────── */
 
 /* Immagini, zoom, lightbox, SVG. */

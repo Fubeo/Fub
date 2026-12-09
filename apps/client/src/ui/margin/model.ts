@@ -1,6 +1,7 @@
 // Il modello puro del margine (barra destra): schede, gruppi e riquadri.
 // Nessun accesso a DOM, IPC o stato di vista: lo salva e lo legge `render.ts`.
 import { mediaKindOfId } from "../../editors/media/media-types";
+import { formatKindOf } from "../format-kind";
 
 export type MarginGroup =
   | "nota"
@@ -250,8 +251,12 @@ export function marginGroup(path: string): MarginGroup | null {
   if (lower.endsWith(".md")) return "nota";
   if (lower.endsWith(".svg")) return "svg";
   if (lower.endsWith(".canvas")) return "canvas";
-  if (lower.endsWith(".docx")) return "docx";
-  if (lower.endsWith(".xlsx")) return "xlsx";
+  // I documenti e i fogli seguono la stessa tabella che dà l'etichetta al
+  // percorso: un `.odt`, un `.rtf` o un `.xlsm` hanno le schede del loro
+  // editor come un `.docx` o un `.xlsx`, non «Nessun file a fuoco».
+  const kind = formatKindOf(path);
+  if (kind === "word" || kind === "odt") return "docx";
+  if (kind === "sheet") return "xlsx";
   const media = mediaKindOfId(path);
   if (media === "pdf") return "pdf";
   if (media === "image" || media === "video" || media === "audio") return "img";
