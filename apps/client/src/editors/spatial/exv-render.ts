@@ -38,7 +38,7 @@ const esc = (s: string): string =>
 const patKey = (c: string): string => c.replace(/[^0-9a-z]/gi, "");
 
 /** Le famiglie del formato: 1 Virgil e 5 Excalifont a mano; 3 e 8 a spaziatura fissa; il resto senza grazie. */
-function family(ff: unknown, hand: boolean): "hand" | "sans" | "mono" {
+export function family(ff: unknown, hand: boolean): "hand" | "sans" | "mono" {
   const f = num(ff, 1);
   if (f === 3 || f === 8) return "mono";
   if (f === 2 || f === 6 || f === 7 || f === 9 || !hand) return "sans";

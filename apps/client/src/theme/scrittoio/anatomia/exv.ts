@@ -22,7 +22,7 @@ export const EXV: PartAnatomy = {
     {
       name: "exv-select",
       states: [S("rest"), S("hover")],
-      hooks: ["svv-sel", "svv-hov", "svv-box", "svv-band", "exv-pt", "exv-bind", "exv-gone"],
+      hooks: ["exv-ov", "svv-sel", "svv-hov", "svv-box", "svv-band", "svv-h", "exv-pt", "exv-bind", "exv-gone"],
     },
     // Il disegno e il file sono ciò che il file dice: contenuto.
     {

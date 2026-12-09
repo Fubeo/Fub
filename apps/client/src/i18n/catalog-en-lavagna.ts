@@ -162,6 +162,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
   "exv.act.move": "Moved {what}",
   "exv.act.point": "Moved a point of {what}",
   "exv.act.add": "Added {what}",
+  "exv.act.resize": "Resized {what}",
   "exv.act.erase": "Erased {what}",
   "exv.act.delete": "Deleted {what}",
   "exv.act.style": "Changed the style of {what}",

@@ -168,6 +168,7 @@ export const IT_LAVAGNA = {
   "exv.act.move": "Spostato {what}",
   "exv.act.point": "Spostato un punto di {what}",
   "exv.act.add": "Aggiunto {what}",
+  "exv.act.resize": "Ridimensionato {what}",
   "exv.act.erase": "Cancellato {what}",
   "exv.act.delete": "Eliminato {what}",
   "exv.act.style": "Cambiato lo stile di {what}",

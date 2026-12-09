@@ -104,7 +104,7 @@ describe("exv-edit: la Modifica dei disegni", () => {
 
   it("in sola lettura nessun gesto scrive", () => {
     const { surface, root, stage, changes } = mount();
-    surface.setReadOnly(true);
+    surface.setReadOnly!(true);
     drag(stage, [10, 45], [40, 75]);
     key(root, "r");
     drag(stage, [200, 200], [260, 240]);
@@ -165,6 +165,21 @@ describe("exv-edit: la Modifica dei disegni", () => {
     drag(stage, [-5, -5], [400, 100]);
     expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(2);
     expect(root.querySelector(".exv-ov .svv-box")).not.toBeNull();
+  });
+
+  it("la maniglia d'angolo stira la forma dal lato opposto", () => {
+    const { root, stage, changes } = mount();
+    pointer(stage, "pointerdown", 10, 45);
+    pointer(stage, "pointerup", 10, 45);
+    const se = root.querySelector<SVGRectElement>('.exv-ov .svv-h[data-h="se"]')!;
+    expect(se).not.toBeNull();
+    // l'angolo sta 4 px fuori dalla scatola: la forma arriva dove sta il puntatore, come nel simulatore
+    drag(stage, [114, 74], [164, 99]);
+    expect(changes).toHaveLength(1);
+    const r1 = el(changes[0].text, "r1");
+    expect([r1["x"], r1["y"], r1["width"], r1["height"]]).toEqual([10, 20, 154, 79]);
+    expect(r1["fubCampo"]).toEqual({ a: 1 });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Ridimensionato");
   });
 
   it("un file compresso senza decompressore non si modifica", () => {

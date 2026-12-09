@@ -22,6 +22,7 @@ import {
   deleteEls,
   EXV_BINDS,
   EXV_BOX,
+  fitText,
   hitEl,
   innerOf,
   newElement,
@@ -114,6 +115,9 @@ const STYLE_FIELDS: ReadonlyArray<[keyof ExvStyleState, string]> = [
   ["startArrowhead", "startArrowhead"],
   ["endArrowhead", "endArrowhead"],
 ];
+
+/** Una maniglia: un punto di una linea (`pt`) o un angolo, un lato della scelta (`h`). */
+type Handle = { pt: number; X: number; Y: number } | { h: string; X: number; Y: number };
 
 /** Il nome di un elemento nella barra e nei passi (`exvName`). */
 export function exvName(e: ExvElement, by: ById): string {
@@ -270,17 +274,41 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     return null;
   };
 
-  // ——— le maniglie: i punti di una linea scelta ———
-  const handles = (): Array<{ pt: number; X: number; Y: number }> => {
+  // ——— le maniglie: i punti di una linea scelta, o gli angoli e i lati della scelta (`exvHandles`) ———
+  const handles = (): Handle[] => {
     if (io.mode() !== "draw" || drag) return [];
     const S = selEls();
-    if (S.length !== 1 || S[0]["locked"] === true) return [];
+    if (!S.length || S.some((q) => q["locked"] === true)) return [];
     const e = S[0];
-    if (!Array.isArray(e["points"]) || e.type === "freedraw" || (e["points"] as unknown[]).length < 2) return [];
-    return absPts(e).map((p, i) => {
-      const [X, Y] = io.screen(p);
-      return { pt: i, X, Y };
-    });
+    if (S.length === 1 && Array.isArray(e["points"]) && e.type !== "freedraw" && (e["points"] as unknown[]).length >= 2) {
+      return absPts(e).map((p, i) => {
+        const [X, Y] = io.screen(p);
+        return { pt: i, X, Y };
+      });
+    }
+    // una forma girata non si stira dagli angoli della sua scatola
+    if (S.length === 1 && num(e["angle"])) return [];
+    const B = exvBounds(S);
+    if (!B) return [];
+    const [X0, Y0] = io.screen([B[0], B[1]]);
+    const [X1, Y1] = io.screen([B[2], B[3]]);
+    const px = Math.max(0, (22 - (X1 - X0)) / 2);
+    const py = Math.max(0, (22 - (Y1 - Y0)) / 2);
+    const x0 = X0 - px - 4;
+    const x1 = X1 + px + 4;
+    const y0 = Y0 - py - 4;
+    const y1 = Y1 + py + 4;
+    const xm = (x0 + x1) / 2;
+    const ym = (y0 + y1) / 2;
+    const out: Handle[] = [
+      { h: "nw", X: x0, Y: y0 },
+      { h: "ne", X: x1, Y: y0 },
+      { h: "se", X: x1, Y: y1 },
+      { h: "sw", X: x0, Y: y1 },
+    ];
+    if (x1 - x0 > 48) out.push({ h: "n", X: xm, Y: y0 }, { h: "s", X: xm, Y: y1 });
+    if (y1 - y0 > 48) out.push({ h: "e", X: x1, Y: ym }, { h: "w", X: x0, Y: ym });
+    return out;
   };
 
   // ——— i gesti ———
@@ -389,6 +417,77 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const re = rebind(scene()!, cur, S).map((k) => cur.get(k));
       commit(t("exv.act.move", { what: whatOf(selEls(cur), cur) }), [...ch, ...re]);
     }, "move");
+  };
+
+  /** Le maniglie: la scelta si stira dal lato opposto; Maiusc tiene le proporzioni, sempre se c'è un testo (`exvResize`). */
+  const resize = (event: PointerEvent, h: string): void => {
+    const m = by();
+    const S = selEls(m);
+    const B = exvBounds(S);
+    if (!B) return;
+    const all = moveSet(sel);
+    const orig = new Map([...all].map((k) => [k, JSON.parse(JSON.stringify(m.get(k))) as ExvElement]));
+    const ax = h.includes("w") ? B[2] : h.includes("e") ? B[0] : null;
+    const ay = h.includes("n") ? B[3] : h.includes("s") ? B[1] : null;
+    const texty = S.some((q) => q.type === "text");
+    const W = B[2] - B[0] || 1;
+    const H = B[3] - B[1] || 1;
+    let moved = false;
+    capture(event, (ev) => {
+      moved = true;
+      const [px, py] = at(ev);
+      let sx = ax === null ? 1 : (h.includes("w") ? ax - px : px - ax) / W;
+      let sy = ay === null ? 1 : (h.includes("n") ? ay - py : py - ay) / H;
+      if (ev.shiftKey || texty) {
+        if (ax === null) sx = sy;
+        else if (ay === null) sy = sx;
+        else {
+          const k = Math.max(Math.abs(sx), Math.abs(sy));
+          sx = Math.sign(sx || 1) * k;
+          sy = Math.sign(sy || 1) * k;
+        }
+      }
+      sx = Math.sign(sx || 1) * Math.max(Math.abs(sx), 2 / W);
+      sy = Math.sign(sy || 1) * Math.max(Math.abs(sy), 2 / H);
+      const mx = (x: number): number => (ax === null ? x : ax + (x - ax) * sx);
+      const my = (y: number): number => (ay === null ? y : ay + (y - ay) * sy);
+      const cur = by();
+      for (const [k, o] of orig) {
+        const q = cur.get(k)!;
+        const c = q["containerId"];
+        if (q.type === "text" && typeof c === "string" && all.has(c)) continue;
+        if (Array.isArray(o["points"]) && (o["points"] as unknown[]).length) {
+          const ox = num(o["x"]);
+          const oy = num(o["y"]);
+          setPts(q, (o["points"] as number[][]).map(([qx, qy]) => [mx(ox + qx), my(oy + qy)] as Pt));
+          continue;
+        }
+        const xa = mx(num(o["x"]));
+        const xb = mx(num(o["x"]) + num(o["width"]));
+        const ya = my(num(o["y"]));
+        const yb = my(num(o["y"]) + num(o["height"]));
+        q["x"] = r2(Math.min(xa, xb));
+        q["y"] = r2(Math.min(ya, yb));
+        q["width"] = r2(Math.abs(xb - xa));
+        q["height"] = r2(Math.abs(yb - ya));
+        if (q.type === "text") q["fontSize"] = r2(Math.max(4, num(o["fontSize"], 20) * Math.abs(sy)));
+      }
+      for (const k of orig.keys()) {
+        const q = cur.get(k)!;
+        for (const tx of innerOf(cur, q)) fitText(q, tx);
+      }
+      rebind(scene()!, cur, all);
+      io.repaint();
+    }, (cancel) => {
+      if (cancel) {
+        revert();
+        return;
+      }
+      if (!moved) return;
+      const cur = by();
+      const re = rebind(scene()!, cur, all).map((k) => cur.get(k));
+      commit(t("exv.act.resize", { what: whatOf(S, cur) }), [...[...all].map((k) => cur.get(k)), ...re]);
+    }, "resize");
   };
 
   const bandSelect = (event: PointerEvent, from: Pt): void => {
@@ -591,7 +690,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       return Math.abs(h.X - X) <= 7 && Math.abs(h.Y - Y) <= 7;
     });
     if (H) {
-      pointDrag(event, H.pt);
+      if ("pt" in H) pointDrag(event, H.pt);
+      else resize(event, H.h);
       return;
     }
     let id = hit(p);
@@ -759,7 +859,13 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
           out.push(`<rect class="svv-box" x="${f(X0 - 8)}" y="${f(Y0 - 8)}" width="${f(X1 - X0 + 16)}" height="${f(Y1 - Y0 + 16)}"/>`);
         }
       }
-      for (const h of handles()) out.push(`<circle class="exv-pt" cx="${f(h.X)}" cy="${f(h.Y)}" r="5"/>`);
+      for (const h of handles()) {
+        out.push(
+          "pt" in h
+            ? `<circle class="exv-pt" cx="${f(h.X)}" cy="${f(h.Y)}" r="5"/>`
+            : `<rect class="svv-h" data-h="${h.h}" x="${f(h.X - 4.5)}" y="${f(h.Y - 4.5)}" width="9" height="9" rx="2"/>`,
+        );
+      }
       if (band) {
         const [a, b] = band.map((p) => io.screen(p));
         out.push(`<rect class="svv-band" x="${f(Math.min(a[0], b[0]))}" y="${f(Math.min(a[1], b[1]))}" width="${f(Math.abs(a[0] - b[0]))}" height="${f(Math.abs(a[1] - b[1]))}"/>`);

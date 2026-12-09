@@ -8,7 +8,7 @@
 // formato del file, come lo scrive il plugin.
 
 import type { ExvStyleState } from "./exv-host";
-import { center, exvBox, num, points, rot, type Pt } from "./exv-render";
+import { center, exvBox, family, num, points, rot, type Pt } from "./exv-render";
 import type { ExvElement } from "./exv-scene";
 
 export const r2 = (x: number): number => Math.round(x * 100) / 100;
@@ -301,4 +301,78 @@ export function touch(e: ExvElement, updated: number): void {
   e["version"] = num(e["version"], 1) + 1;
   e["versionNonce"] = (num(e["versionNonce"], 1) * 48271 + 11) % 2147483647;
   e["updated"] = updated;
+}
+
+// ——— i testi: misura, a capo, il testo dentro una forma ———
+
+/** Le famiglie del simulatore (`EXV_FAM`), quando il tema non dà le sue. */
+const FAMILY = {
+  hand: '"Kalam", "Segoe Print", "Comic Sans MS", cursive',
+  sans: '"Hanken Grotesk", system-ui, sans-serif',
+  mono: '"IBM Plex Mono", ui-monospace, monospace',
+} as const;
+let ctx: CanvasRenderingContext2D | null | undefined;
+
+/** Larghezza e altezza di un testo col carattere del file, a mano anche se lo si guarda pulito (`exMeasure`). */
+export function measure(text: string, fs: number, ff: unknown): [number, number] {
+  if (ctx === undefined) {
+    try {
+      ctx = document.createElement("canvas").getContext("2d");
+    } catch {
+      ctx = null;
+    }
+  }
+  const lines = text.split("\n");
+  let w = 0;
+  if (ctx) {
+    const k = family(ff, true);
+    const css = getComputedStyle(document.documentElement).getPropertyValue(`--ob-${k}`).trim();
+    ctx.font = `${fs}px ${css || FAMILY[k]}`;
+    for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+  } else {
+    // senza tela (i test): una stima a mezza misura del carattere
+    for (const l of lines) w = Math.max(w, l.length * fs * 0.55);
+  }
+  return [Math.ceil(w), r2(lines.length * fs * 1.25)];
+}
+
+/** Va a capo fra le parole entro `maxW` (`exWrap`); una parola sola più larga resta intera. */
+export function wrap(text: string, maxW: number, fs: number, ff: unknown): string {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    let cur = "";
+    for (const w of line.split(/(\s+)/)) {
+      if (!w) continue;
+      const next = cur + w;
+      if (cur.trim() && !/^\s+$/.test(w) && measure(next.trimEnd(), fs, ff)[0] > maxW) {
+        out.push(cur.trimEnd());
+        cur = w.trimStart();
+      } else cur = next;
+    }
+    out.push(cur.trimEnd());
+  }
+  return out.join("\n");
+}
+
+/** Il testo dentro una forma: a capo sulla sua larghezza, al centro; la forma cresce se non ci sta (`exvFitText`). */
+export function fitText(c: ExvElement, t: ExvElement): void {
+  const pad = 5;
+  const fs = num(t["fontSize"], 20);
+  const k = c.type === "ellipse" ? 0.707 : c.type === "diamond" ? 0.5 : 1;
+  const maxW = Math.max(fs, num(c["width"]) * k - pad * 2);
+  t["text"] = wrap(String(t["originalText"] ?? t["text"] ?? ""), maxW, fs, t["fontFamily"]);
+  const h = r2(String(t["text"]).split("\n").length * fs * num(t["lineHeight"], 1.25));
+  const need = h / k + pad * 2;
+  if (need > num(c["height"])) {
+    c["y"] = r2(num(c["y"]) - (need - num(c["height"])) / 2);
+    c["height"] = r2(need);
+  }
+  t["width"] = r2(maxW);
+  t["height"] = h;
+  t["x"] = r2(num(c["x"]) + num(c["width"]) / 2 - maxW / 2);
+  t["y"] = r2(num(c["y"]) + num(c["height"]) / 2 - h / 2);
+  t["angle"] = num(c["angle"]);
+  t["verticalAlign"] = "middle";
+  t["containerId"] = c.id;
+  if (!t["textAlign"]) t["textAlign"] = "center";
 }

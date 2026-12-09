@@ -108,7 +108,7 @@
   stroke-dasharray: 3 2;
 }
 /* La Modifica: la scelta, il passaggio, il riquadro di più oggetti, i punti
-   delle linee, l'aggancio di una freccia e la banda (`svg.css` 30-44 e
+   delle linee, le maniglie per stirare la scelta, l'aggancio di una freccia e la banda (`svg.css` 30-44 e
    `obs-exv.css` 11-16 del simulatore). La gomma spegne ciò che toglierà. */
 .exv .exv-ov :is(polygon, rect) {
   fill: none;
@@ -130,6 +130,25 @@
   fill: var(--sel);
   stroke-width: 1px;
 }
+.exv .exv-ov .svv-h {
+  fill: var(--sheet);
+  stroke-width: 1.5px;
+}
+.exv .exv-ov .svv-h:hover {
+  fill: var(--accent);
+}
+.exv .exv-ov .svv-h:is([data-h="nw"], [data-h="se"]) {
+  cursor: nwse-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="ne"], [data-h="sw"]) {
+  cursor: nesw-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="n"], [data-h="s"]) {
+  cursor: ns-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="e"], [data-h="w"]) {
+  cursor: ew-resize;
+}
 .exv .exv-ov .exv-pt {
   fill: var(--sheet);
   stroke: var(--accent);
@@ -147,20 +166,4 @@
 }
 .exv .exv-gone {
   opacity: 0.3;
-}
-/* Il puntatore dice che cosa farà un clic (`svg.css` 47-50, `svg-modi.css` 51). */
-.exv[data-mode="draw"] .exv-stage {
-  cursor: default;
-}
-.exv[data-mode="draw"] .exv-stage:not([data-tool="select"], [data-tool="hand"]) {
-  cursor: crosshair;
-}
-.exv[data-mode="draw"] .exv-stage[data-tool="hand"] {
-  cursor: grab;
-}
-.exv[data-mode="draw"] .exv-stage[data-tool="eraser"] {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='10' cy='10' r='7' stroke='white' stroke-width='3.5'/%3E%3Ccircle cx='10' cy='10' r='7' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") 10 10, crosshair;
-}
-.exv[data-mode="draw"] .exv-stage[data-drag="move"] {
-  cursor: move;
 }

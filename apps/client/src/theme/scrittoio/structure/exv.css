@@ -79,8 +79,8 @@
 .exv .exv-lk {
   pointer-events: auto;
 }
-/* I punti di una linea scelta prendono il puntatore come i tondi. */
-.exv .exv-ov .exv-pt {
+/* I punti di una linea scelta e le maniglie prendono il puntatore come i tondi. */
+.exv .exv-ov :is(.exv-pt, .svv-h) {
   pointer-events: all;
 }
 .exv[data-dead] .exv-ov,
@@ -116,4 +116,21 @@
    pelle, quindi stanno qui come in `draw.css`. */
 .exv[data-paper="notte"] .exv-svg {
   filter: invert(1) hue-rotate(180deg);
+}
+/* Il puntatore dice che cosa farà un clic (`svg.css` 47-50, `svg-modi.css` 51).
+   Sta nella struttura perché la pelle non può portare `cursor: url(data:...)`. */
+.exv[data-mode="draw"] .exv-stage {
+  cursor: default;
+}
+.exv[data-mode="draw"] .exv-stage:not([data-tool="select"], [data-tool="hand"]) {
+  cursor: crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="hand"] {
+  cursor: grab;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="eraser"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='10' cy='10' r='7' stroke='white' stroke-width='3.5'/%3E%3Ccircle cx='10' cy='10' r='7' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") 10 10, crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-drag="move"] {
+  cursor: move;
 }
