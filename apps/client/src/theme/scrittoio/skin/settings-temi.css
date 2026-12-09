@@ -214,6 +214,7 @@
 
 .th-li svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 
@@ -239,6 +240,7 @@
 .th-bar > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 
@@ -301,6 +303,7 @@
 
 .th-from svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   color: var(--muted);
   transition: transform var(--duration-fast) var(--ease-out);
@@ -436,6 +439,7 @@
 
 .th-chip > svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   color: var(--accent);
 }

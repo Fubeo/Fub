@@ -60,8 +60,11 @@
   height: 16px;
 }
 .export-icon-small,
-.export-icon-small svg {
+.export-icon-small svg,
+.export-dg-reset svg,
+.export-dg-pick svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .export-back,
@@ -513,11 +516,6 @@
   background: none;
   color: var(--muted);
   cursor: pointer;
-}
-.export-dg-reset svg,
-.export-dg-pick svg {
-  width: 14px;
-  height: 14px;
 }
 .export-dg-palette {
   display: flex;
@@ -1472,7 +1470,7 @@
   height: 1em;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.3px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
