@@ -403,6 +403,9 @@ export interface DrawEditor {
   /// Le parti che lo spazio di adesso offre.
   readonly features: ReadonlySet<Feature>;
   readonly tool: ToolId;
+  /// Lo strumento del motore scelto, o `null` con quelli dell'editor: la riga
+  /// dei suggerimenti lo legge per dire che cosa fa un tracciato aperto.
+  readonly engineTool: string | null;
   /// Il colore e lo spessore dello strumento di adesso.
   readonly color: string;
   readonly width: number;
@@ -599,6 +602,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     },
     get tool() {
       return ctx.tool;
+    },
+    get engineTool() {
+      return ctx.motoreTool;
     },
     get color() {
       return style().color;
