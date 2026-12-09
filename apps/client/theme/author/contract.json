@@ -2234,6 +2234,12 @@
     "lightbox-error",
     "svg-preview",
     "svg-error",
+    "script-page",
+    "script-file",
+    "script-file-head",
+    "script-file-path",
+    "script-meta",
+    "script-code",
     "media-audio",
     "media-video",
     "media-error",
@@ -5578,6 +5584,12 @@
     "lightbox-error": "cornice",
     "svg-preview": "contenuto",
     "svg-error": "cornice",
+    "script-page": "contenuto",
+    "script-file": "contenuto",
+    "script-file-head": "contenuto",
+    "script-file-path": "contenuto",
+    "script-meta": "contenuto",
+    "script-code": "contenuto",
     "media-audio": "contenuto",
     "media-video": "contenuto",
     "media-error": "cornice",
@@ -12267,6 +12279,26 @@
       ]
     },
     {
+      "name": "script-page",
+      "part": "media",
+      "hooks": [
+        "pane-editor",
+        "script-page",
+        "script-file",
+        "script-file-head",
+        "script-file-path",
+        "script-meta",
+        "script-code"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "media-player",
       "part": "media",
       "hooks": [
@@ -16960,10 +16992,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3342,
+    "hooks": 3348,
     "state_names": 7,
-    "assigned_states": 1411,
-    "components": 427,
+    "assigned_states": 1416,
+    "components": 428,
     "preference_tokens": 227
   }
 }
