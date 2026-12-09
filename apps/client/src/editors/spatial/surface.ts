@@ -116,7 +116,7 @@ import { drawStanding, MOTORE_VETTORIALE } from "./motore/standing";
 import { components, onComponents } from "../../state/components";
 import { showComponent } from "../../ui/commands";
 import { openHintSource } from "../core/hints";
-import { drawingHints } from "./hints";
+import { drawingHints, typesHere } from "./hints";
 
 type VectorMode = "draw" | "read";
 
@@ -371,11 +371,16 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// il fuoco è nel disegno. La scheda di una nota non la apre: lì la riga è
   /// di chi ospita la scheda.
   const hints = compact ? null : openHintSource(() => {
-    if (!root.isConnected || !root.contains(document.activeElement)) return null;
+    const active = document.activeElement;
+    if (!root.isConnected || !root.contains(active) || typesHere(active)) return null;
     const drawing = !drawHost.hidden && editor !== null ? editor : null;
     if (drawing === null && readHost.hidden) return null;
+    const facts = drawing?.hintFacts() ?? null;
+    // In sola lettura i tasti della Modifica non partono: la riga tace.
+    if (facts !== null && !facts.editable) return null;
     const engineTool = drawing?.engineTool ?? null;
     return drawingHints({
+      ...(facts === null ? {} : { claims: facts.claims, letters: facts.letters, grid: facts.grid }),
       mode: drawing === null ? "read" : "draw",
       workspace: drawing?.workspace ?? workspace.workspace,
       engineTool,

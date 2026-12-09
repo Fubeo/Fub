@@ -14,10 +14,11 @@
 import { t } from "../../i18n/strings";
 import type { HintContext, HintItem } from "../core/hints";
 import { toolSpec, type Workspace } from "./tools/registry";
+import { A_PIU_CLIC } from "./motore/tracciati";
 
 /// Gli strumenti del motore che tengono un tracciato aperto fra un clic e
 /// l'altro (la Penna del Completo e le sue sorelle).
-const PATH_TOOLS: ReadonlySet<string> = new Set(["pen", "smartPen", "curvature"]);
+const PATH_TOOLS = A_PIU_CLIC;
 
 /// Lo strumento del motore che ritocca i punti (la Selezione diretta, «A»).
 const NODES_TOOL = "directSelection";
@@ -32,6 +33,23 @@ export interface DrawingHintState {
   readonly busy: boolean;
   /// Ci sono oggetti scelti.
   readonly selected: boolean;
+  /// I tasti che lo strumento del motore prende adesso (`claims_keys`):
+  /// Invio e ⌫ del tracciato ci sono solo se li prende. Assente: non lo dice.
+  readonly claims?: readonly string[];
+  /// Le lettere che scelgono davvero uno strumento (dell'editor, o pronte nel
+  /// motore): la riga non promette le altre. Assente: tutte.
+  readonly letters?: ReadonlySet<string>;
+  /// La griglia c'è in questo spazio. Assente: c'è.
+  readonly grid?: boolean;
+}
+
+/// Un campo dove si scrive: lì i tasti del disegno non partono, e la riga
+/// lascia la parola a chi li prende.
+export function typesHere(el: Element | null): boolean {
+  if (el === null) return false;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+  if (el instanceof HTMLInputElement) return !["button", "checkbox", "radio", "range", "color"].includes(el.type);
+  return el instanceof HTMLElement && el.isContentEditable;
 }
 
 /// Il tasto con cui la superficie passa alla modalità compagna (`Mod-e`).
@@ -42,6 +60,10 @@ const words = (say: string): HintItem => ({ keys: [], say });
 const tool = (id: Parameters<typeof toolSpec>[0], say: string): HintItem => keys([toolSpec(id).shortcut], say);
 
 export function drawingHints(state: DrawingHintState): HintContext {
+  /// Una voce che vale solo se il suo tasto fa davvero quella cosa.
+  const letter = (key: string, item: HintItem): HintItem[] => state.letters === undefined || state.letters.has(key) ? [item] : [];
+  const claimed = (key: string, item: HintItem): HintItem[] => state.claims === undefined || state.claims.includes(key) ? [item] : [];
+  const simple = (id: Parameters<typeof toolSpec>[0], say: string): HintItem[] => letter(toolSpec(id).shortcut, tool(id, say));
   if (state.mode === "source") {
     return { id: "disegno-sorgente", items: [words(t("draw.hints.source")), toggle(t("draw.hints.edit"))] };
   }
@@ -56,8 +78,8 @@ export function drawingHints(state: DrawingHintState): HintContext {
   const full = state.workspace === "full";
   if (state.engineTool !== null && PATH_TOOLS.has(state.engineTool) && state.busy) {
     return { id: "disegno-tracciato", items: [
-      keys(["Enter"], t("draw.hints.path.finish")),
-      keys(["Backspace"], t("draw.hints.path.back")),
+      ...claimed("Enter", keys(["Enter"], t("draw.hints.path.finish"))),
+      ...claimed("Backspace", keys(["Backspace"], t("draw.hints.path.back"))),
       words(t("draw.hints.path.close")),
     ] };
   }
@@ -77,18 +99,18 @@ export function drawingHints(state: DrawingHintState): HintContext {
   }
   if (full) {
     return { id: "disegno-completo", items: [
-      keys(["v"], t("draw.hints.full.select")),
-      keys(["a"], t("draw.hints.full.nodes")),
-      keys(["p"], t("draw.hints.full.pen")),
+      ...letter("v", keys(["v"], t("draw.hints.full.select"))),
+      ...letter("a", keys(["a"], t("draw.hints.full.nodes"))),
+      ...letter("p", keys(["p"], t("draw.hints.full.pen"))),
       keys(["Mod"], t("draw.hints.full.free")),
       keys(["Mod-y"], t("draw.hints.full.outlines")),
     ] };
   }
   return { id: "disegno-semplice", items: [
-    tool("select", t("draw.hints.simple.select")),
-    tool("rect", t("draw.hints.simple.rect")),
-    tool("eraser", t("draw.hints.simple.eraser")),
-    keys(["#"], t("draw.hints.simple.grid")),
+    ...simple("select", t("draw.hints.simple.select")),
+    ...simple("rect", t("draw.hints.simple.rect")),
+    ...simple("eraser", t("draw.hints.simple.eraser")),
+    ...(state.grid === false ? [] : [keys(["#"], t("draw.hints.simple.grid"))]),
     toggle(t("draw.hints.simple.view")),
   ] };
 }
