@@ -345,7 +345,8 @@ export const IT_CORNICE = {
 
 "command-search.placeholder": "Cerca nel vault…",
 "command-search.hint": "Cerca nel vault. Palette: Mod-Shift-P",
-"region.rail": "Viste",
+"region.rail": "Viste del vault",
+"region.rail_nav": "Viste",
 "frame.app_menu": "Menu di Fub",
 "frame.vault_chip": "Apri un vault",
 "frame.vault_chip.tip": "Cambia vault",

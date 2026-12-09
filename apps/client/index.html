@@ -140,7 +140,7 @@
              Stanno fuori dalla barra degli strumenti perché `panels/rail.ts`
              appende in coda a `#views-ribbon`: dentro, finirebbero prima
              delle icone nell'ordine del fuoco e dopo in quello che si vede. -->
-        <div id="rail" class="rail">
+        <nav id="rail" class="rail" data-i18n-label="region.rail_nav" aria-label="Viste">
           <button
             id="brand-menu"
             type="button"
@@ -157,7 +157,7 @@
             role="toolbar"
             aria-orientation="vertical"
             data-i18n-label="region.rail"
-            aria-label="Viste"
+            aria-label="Viste del vault"
           >
             <div id="rail-shell" class="rail-shell"></div>
           </div>
@@ -167,7 +167,7 @@
             <button id="toggle-light" type="button" class="rail-btn" data-i18n-label="commands.light.toggle" aria-label="Cambia luce"></button>
           </div>
           <span id="rail-notch" class="rail-notch" aria-hidden="true" hidden></span>
-        </div>
+        </nav>
         <div id="layout" class="desk">
         <aside id="sidebar" class="sidebar" data-panel="files" data-i18n-label="region.notes" aria-label="Note e ricerca">
           <input
