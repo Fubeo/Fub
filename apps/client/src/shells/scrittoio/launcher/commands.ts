@@ -46,6 +46,7 @@ export const OWN: readonly Declared[] = [
   { id: "shell.launcher.headings", title: "launcher.command.headings", description: "launcher.command.headings.desc", mode: "all" },
   { id: "shell.launcher.tags", title: "launcher.command.tags", description: "launcher.command.tags.desc", mode: "tags" },
   { id: "shell.launcher.line", title: "launcher.command.line", description: "launcher.command.line.desc", mode: "line" },
+  { id: "shell.launcher.help", title: "launcher.command.help", description: "launcher.command.help.desc", mode: "help" },
   // Titolo e frase sono quelli del comando del kernel che lancia, quando c'è:
   // le chiavi sue valgono solo per il vault senza modelli.
   { id: "shell.launcher.templates", title: "launcher.command.templates", description: "launcher.command.templates.desc", mode: null, mirrors: TEMPLATE_COMMAND },
