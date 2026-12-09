@@ -23,6 +23,12 @@ export interface SurfaceRequest {
   readonly sourceKind: SourceKind;
   /** Optional vault id for source-family profile selection (e.g. local media). */
   readonly documentId?: string;
+  /**
+   * The name ending the document's content declares when its name does not
+   * (a note with `excalidraw-plugin` in its header is an `.excalidraw.md`).
+   * It counts like the name's own ending, after it.
+   */
+  readonly contentSuffix?: string;
   readonly override?: SurfaceOverride;
 }
 
@@ -1214,7 +1220,7 @@ export class DocumentSurfaceRegistry {
         if (part) return { registration: part, profile };
       }
     }
-    const bySuffix = this.#suffixBinding(request.documentId);
+    const bySuffix = this.#suffixBinding(request.documentId) ?? this.#suffixBinding(request.contentSuffix);
     if (bySuffix) return bySuffix;
     if (request.formatId) {
       const exact = this.#formats.get(request.formatId);

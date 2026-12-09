@@ -2,7 +2,7 @@
 // i titoli, `show`), e la firma dell'albero.
 
 import { readsSyntaxForms } from "../editors/core/bootstrap";
-import { EXV_FAMILY, EXV_PROFILE, UI_SPATIAL, excalidrawByHeader, uisForFile } from "../editors/core/component-surfaces";
+import { EXV_SUFFIX, UI_SPATIAL, excalidrawByHeader, uisForFile } from "../editors/core/component-surfaces";
 import { componentsReady } from "./components";
 import { type EditorSurface, type SourceView, type SurfaceOverride, type SurfaceRequest } from "../editors/core/registry";
 import { Queue } from "../ui/race";
@@ -581,13 +581,14 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
   let request: SurfaceRequest = { formatId: source.formatId, sourceKind: source.sourceKind, documentId: tab.doc };
   // Una nota con `excalidraw-plugin` nell'intestazione si apre come disegno,
   // come `.excalidraw.md`, se il componente dei disegni è acceso; spento, resta
-  // una nota. Una scelta della scheda (la vista sorgente) vale di più.
-  if (!tab.override && uisForFile(tab.doc).length === 0 && excalidrawByHeader(source.text)) {
+  // una nota. È la sua superficie naturale: la vista sorgente e le scelte della
+  // scheda si misurano su quella.
+  if (uisForFile(tab.doc).length === 0 && excalidrawByHeader(source.text)) {
     const current = await componentsReady();
     if (generation !== r.loadGeneration || r.shown !== tab) return;
     if (current?.uiOn(UI_SPATIAL)) {
       applyComponentEditors(current);
-      request = { ...request, override: { family: EXV_FAMILY, profile: EXV_PROFILE } };
+      request = { ...request, contentSuffix: EXV_SUFFIX };
     }
   }
   // La vista sorgente si conosce da qui, e resta anche se la superficie poi

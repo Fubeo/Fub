@@ -139,6 +139,10 @@ describe("DocumentSurfaceRegistry", () => {
     expect(at("Disegni/Mappa.Excalidraw.md")).toBe("excalidraw/exv");
     expect(at("Disegni/Mappa.excalidraw.md#^abc")).toBe("excalidraw/exv");
     expect(at("Note/Mappa.md")).toBe("text/markdown");
+    // Il contenuto dichiara la fine del nome (l'intestazione di Excalidraw).
+    expect(
+      registry.resolve({ formatId: "markdown", sourceKind: "text", documentId: "Note/Mappa.md", contentSuffix: ".excalidraw.md" })?.family,
+    ).toBe("excalidraw");
     expect(
       registry.resolve({
         formatId: "markdown",
