@@ -28,22 +28,18 @@ const ROLE_ICONS: Readonly<Record<PaneMode, string>> = {
   reading: "eye",
 };
 
-const ROLE_ORDER: Readonly<Record<PaneMode, number>> = {
-  live_preview: 0,
-  source: 1,
-  reading: 2,
-};
-
 /// L'icona con cui si disegna `mode`: la sua, se il set la conosce, sennò
 /// quella del ruolo.
 export function modeIcon(mode: SurfaceMode): string {
   return mode.icon && icon(mode.icon) !== "" ? mode.icon : ROLE_ICONS[mode.contextMode];
 }
 
-/// Le modalità di `modes` nell'ordine del menu. Il `sort` è stabile: dentro
-/// un ruolo resta l'ordine dichiarato.
+/// Le modalità di `modes` nell'ordine del menu: quello in cui la superficie le
+/// dichiara, come nel simulatore (`sheet.js` 195-224), dove ogni editor ha il
+/// suo (il disegno e il PDF mettono la Visualizzazione in cima, la nota la
+/// Lettura in fondo).
 export function orderedModes(modes: readonly SurfaceMode[]): SurfaceMode[] {
-  return [...modes].sort((left, right) => ROLE_ORDER[left.contextMode] - ROLE_ORDER[right.contextMode]);
+  return [...modes];
 }
 
 /// Il comando che porta a `mode`, come lo cercano i comandi della shell: per

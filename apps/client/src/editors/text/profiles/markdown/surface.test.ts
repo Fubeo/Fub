@@ -1420,7 +1420,7 @@ describe("Scrittura: i Blocchi dentro la resa viva (T3)", () => {
   it("si apre in Scrittura, coi Blocchi montati dal primo disegno; Sorgente e Lettura non li hanno", () => {
     const { ed, view } = editor();
     ed.buffer.setDoc("# Titolo\n\nUno\n\nDue");
-    expect(ed.modes.map((mode) => mode.id)).toEqual(["source", "live_preview", "reading"]);
+    expect(ed.modes.map((mode) => mode.id)).toEqual(["live_preview", "source", "reading"]);
     expect(ed.modes.map((mode) => mode.label())).toEqual(["Sorgente", "Scrittura", "Lettura"]);
     expect(ed.defaultMode).toBe("live_preview");
     expect(view().scrollDOM.querySelector(".cm-fub-block-handles")).not.toBeNull();

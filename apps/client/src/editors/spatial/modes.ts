@@ -10,18 +10,23 @@ import { PDF_PROFILE, VECTOR_PROFILE } from "../core/component-surfaces";
 // legge all'avvio senza caricare i disegni.
 export { PDF_PROFILE, VECTOR_PROFILE };
 
-/// Disegno, dove si scrive sulla resa, e Lettura, il documento intero come
-/// immagine.
+/// Visualizzazione, il documento intero come immagine, e Modifica, dove si
+/// scrive sulla resa: nell'ordine e con i nomi del simulatore (`sheet.js`
+/// 195-224), che il menu Modalità tiene così come sono dichiarate. Gli id
+/// restano `read` e `draw`: la shell ricorda la modalità per famiglia, e la
+/// predefinita resta `draw` (`defaultMode` della superficie).
 export const VECTOR_MODES: readonly SurfaceMode[] = [
-  { id: "draw", label: () => t("mode.draw"), presentation: "surface", contextMode: "live_preview", looks: ["file"] },
-  { id: "read", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
+  { id: "read", label: () => t("draw.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("draw.mode.view.desc") },
+  { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("draw.mode.edit.desc") },
 ];
 
-/// Modalità della superficie Excalidraw (`.excalidraw.md`, Piano 9 T18).
+/// Modalità della superficie Excalidraw (`.excalidraw.md`, Piano 9 T18), come
+/// nel simulatore: Visualizzazione, Modifica, Sorgente. La predefinita resta
+/// `draw` (`exv-surface.ts`).
 export const EXV_MODES: readonly SurfaceMode[] = [
-  { id: "draw", label: () => t("mode.draw"), presentation: "surface", contextMode: "live_preview", looks: ["file"] },
-  { id: "read", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
-  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"] },
+  { id: "read", label: () => t("draw.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("exv.mode.view.desc") },
+  { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("exv.mode.edit.desc") },
+  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"], description: () => t("exv.mode.source.desc") },
 ];
 
 /// I due export di un disegno (`draw.png` e `draw.pdf` del bundle `fub.draw`).
@@ -33,12 +38,13 @@ export const VECTOR_EXPORTS: readonly SurfaceExport[] = [
 ];
 
 
-/// Annota, dove si scrive sulle pagine del PDF, e Lettura, dove le pagine si
-/// sfogliano e accanto c'è l'elenco delle annotazioni. Gli id sono quelli del
+/// Visualizzazione, dove le pagine si sfogliano e accanto c'è l'elenco delle
+/// annotazioni, e Modifica, dove si scrive sulle pagine del PDF: i nomi e le
+/// figure del PDF (`pdf.mode.*`), come nel simulatore. Gli id sono quelli del
 /// disegno: la shell ricorda la modalità per famiglia.
 export const PDF_MODES: readonly SurfaceMode[] = [
-  { id: "draw", label: () => t("mode.annotate"), presentation: "surface", contextMode: "live_preview", looks: ["file"] },
-  { id: "read", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
+  { id: "read", label: () => t("pdf.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("pdf.mode.view.desc") },
+  { id: "draw", label: () => t("pdf.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("pdf.mode.edit.desc") },
 ];
 
 /// I due export delle annotazioni (`draw.annotated-pdf` e `draw.redacted-pdf`

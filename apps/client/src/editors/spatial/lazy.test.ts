@@ -85,7 +85,7 @@ afterEach(() => {
 describe("prima che il codice arrivi", () => {
   it("il riquadro aspetta, e tiene il testo della sessione", () => {
     const lazy = mount();
-    expect(lazy.modes.map((mode) => mode.id)).toEqual(["draw", "read"]);
+    expect(lazy.modes.map((mode) => mode.id)).toEqual(["read", "draw"]);
     expect(lazy.defaultMode).toBe("draw");
     // Gli export del profilo ci sono già: il menu del riquadro non aspetta il
     // codice del disegno.
