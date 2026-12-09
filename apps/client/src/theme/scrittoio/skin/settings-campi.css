@@ -31,7 +31,7 @@
   display: block;
   color: var(--text);
   font-size: 14px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.35;
 }
 
@@ -498,19 +498,21 @@
 
 /* Il pulsante secondario: filo e foglio. Il bottone nudo non porta più il suo
  * passaggio a chi ha un fondo, quindi gli stati sono tutti qui. */
+/* Misure del `.set-btn` del simulatore: 28 px, 10 px ai lati, raggio 7, 12,5 px. */
 .settings-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   flex-shrink: 0;
-  height: var(--control-h);
-  padding: 0 var(--space-6);
+  height: 28px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 7px;
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text);
-  font-size: var(--text-base);
+  font-size: 12.5px;
   font-weight: var(--weight-medium);
   white-space: nowrap;
   transition:
@@ -542,7 +544,7 @@
   background: var(--accent);
   box-shadow: none;
   color: var(--accent-contrast);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
 }
 
 .settings-btn--primary:hover {
@@ -649,7 +651,7 @@
 .setting-card-label {
   padding: 4px 6px 0;
   font-size: 13.5px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.3;
 }
 

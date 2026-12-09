@@ -154,7 +154,7 @@
 
 .th-name b {
   font-size: 14.5px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.3;
 }
 
@@ -164,7 +164,7 @@
   border-radius: 9px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, var(--border));
   color: var(--accent-soft);
-  font: var(--weight-semibold) 11px/1.3 var(--font-ui);
+  font: var(--weight-bold) 11px/1.3 var(--font-ui);
   font-style: normal;
   white-space: nowrap;
 }
@@ -294,7 +294,7 @@
   border-radius: 6px;
   background: none;
   color: var(--text);
-  font: var(--weight-semibold) 12.5px/1.3 var(--font-ui);
+  font: var(--weight-bold) 12.5px/1.3 var(--font-ui);
   vertical-align: baseline;
   cursor: pointer;
 }
@@ -377,7 +377,7 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--muted);
-  font: var(--weight-semibold) 11.5px/1 var(--font-ui);
+  font: var(--weight-bold) 11.5px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -396,7 +396,7 @@
 
 .th-l-t b {
   font-size: 13.5px;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   line-height: 1.35;
 }
 
@@ -455,7 +455,7 @@
   border-radius: 8px;
   background: var(--accent);
   color: var(--accent-contrast);
-  font: var(--weight-semibold) 10.5px/1 var(--font-ui);
+  font: var(--weight-bold) 10.5px/1 var(--font-ui);
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
