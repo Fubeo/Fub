@@ -71,13 +71,15 @@ let source: ReturnType<typeof fakeSurface> | null;
 let sourceOptions: { onChange(change: EditorChange): void } | null;
 let loader: { resolve(module: SvgSourceModule): void; reject(error: unknown): void; calls: number };
 let changes: EditorChange[];
+/// Le righe accese con `markError`, a parte da `log`: alcuni test lo confrontano intero.
+let marks: (number | null)[];
 
 function module(): SvgSourceModule {
   return {
     // Il ritardo vero è una costante; qui ne basta uno corto.
     SVG_PREVIEW_MS: 5 as never,
     mountSvgSurface: (context: SurfaceMountContext, options) => {
-      source = fakeSurface("source", log, []);
+      source = fakeSurface("source", log, [], { markError: (line: number | null) => void marks.push(line) } as never);
       sourceOptions = options;
       context.parent.append(Object.assign(document.createElement("div"), { className: "cm-editor" }));
       return source;
@@ -124,6 +126,7 @@ beforeEach(() => {
   parent = document.createElement("div");
   document.body.append(parent);
   log = [];
+  marks = [];
   source = null;
   sourceOptions = null;
   changes = [];
@@ -241,7 +244,7 @@ describe("la terza modalità", () => {
       await vi.advanceTimersByTimeAsync(10);
       expect(bar.hidden).toBe(false);
       expect(bar.querySelector(".vector-source-error-text")!.textContent).toBe(
-        "SVG non valido alla riga 2, colonna 3: x. Il disegno resta all'ultima versione buona.",
+        "Riga 2: x. Il disegno resta all'ultima versione buona.",
       );
       const go = bar.querySelector<HTMLButtonElement>("button")!;
       expect(go.textContent).toBe("Vai alla riga");
@@ -255,6 +258,42 @@ describe("la terza modalità", () => {
       inner.text = source!.text;
       surface.setMode("svg-source");
       expect(reveal).toHaveBeenCalledWith({ span: { start: 9, end: 9 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("la riga che non si legge si accende nell'editor e si spegne quando si legge", async () => {
+    vi.useFakeTimers();
+    try {
+      const surface = mount();
+      surface.buffer!.setDoc("<svg/>\n<g>\n</svg>");
+      surface.setMode("svg-source");
+      loader.resolve(module());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(marks).toEqual([null]);
+      source!.text = "<svg/>\nROTTO\n</svg>";
+      sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(marks).toEqual([null, 2]);
+      source!.text = "<svg/>\n<g/>\n</svg>";
+      sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(marks).toEqual([null, 2, null]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("senza un'ultima versione buona dice solo «Riga N: motivo.»", async () => {
+    vi.useFakeTimers();
+    try {
+      const surface = mount();
+      surface.buffer!.setDoc("<svg/>\nROTTO\n</svg>");
+      surface.setMode("svg-source");
+      loader.resolve(module());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(parent.querySelector(".vector-source-error-text")!.textContent).toBe("Riga 2: x.");
     } finally {
       vi.useRealTimers();
     }

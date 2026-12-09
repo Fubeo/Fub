@@ -693,6 +693,7 @@ export const IT_LAVAGNA = {
   "vector.source_error.show": "Mostra",
   "vector.source.unavailable": "Il testo del disegno non si è potuto aprire.",
   "vector.source.error_bar": "{problem}. Il disegno resta all'ultima versione buona.",
+  "vector.source.error_line": "Riga {line}: {reason}",
   "vector.source.go_line": "Vai alla riga",
   "vector.unavailable": "L’editor del disegno non si è caricato: {reason}. «{command}» ne mostra il testo.",
   "vector.read.label": "Il disegno «{name}»",

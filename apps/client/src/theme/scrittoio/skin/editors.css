@@ -127,6 +127,33 @@
 .fub-syn-invalid {
   color: var(--syn-invalid);
 }
+/* La sintassi del profilo SVG (`svgSyntaxStyle` in `profiles/svg.ts`), con i
+   colori del sorgente del disegno nel simulatore (`.svs .sx-*`). L'errore
+   viene per ultimo: un nome di chiusura sbagliato è tag ed errore insieme. */
+.fub-syn-xml-tag {
+  color: var(--g2);
+}
+.fub-syn-xml-attr {
+  color: var(--g4);
+}
+.fub-syn-xml-value {
+  color: var(--g1);
+}
+.fub-syn-xml-entity {
+  color: var(--g3);
+}
+.fub-syn-xml-punct {
+  color: var(--muted);
+}
+.fub-syn-xml-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+.fub-syn-xml-invalid {
+  color: var(--danger);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
 
 /* I segni della Live che non hanno una regola nel documento: il pallino di
    una voce, l'ondina del correttore. */

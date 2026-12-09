@@ -8752,6 +8752,11 @@ textarea.draw-properties-input {
 .vector-source-error .of-btn {
   flex: none;
 }
+/* L'icona è un riquadro, non una riga di testo: senza, lo `<svg>` in riga
+   si porta dietro lo spazio della linea di base. */
+.vector-source-error-icon {
+  display: flex;
+}
 /* La sessione live: l'indicatore è una riga fra l'avviso e l'editor, con lo
    stato che prende lo spazio e «Segui il tablet» accanto; tutti e due sono
    bersagli da 44 px e vanno a capo su un telefono. Il pallino dello stato

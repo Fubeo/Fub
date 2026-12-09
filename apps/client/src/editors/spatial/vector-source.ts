@@ -18,6 +18,7 @@ import type { EditorSurface, SurfaceLocation, SurfaceMountContext } from "../cor
 import type { EditorChange } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import { VECTOR_SOURCE_MODE } from "./modes";
+import type { SvgSurface } from "../text/profiles/svg";
 
 export type SvgSourceModule = Pick<typeof import("../text/profiles/svg"), "mountSvgSurface" | "checkSvg" | "problemText" | "SVG_PREVIEW_MS">;
 
@@ -85,7 +86,7 @@ export function withSourceMode(
   const modes = [...inner.modes, VECTOR_SOURCE_MODE];
 
   let mode = inner.defaultMode ?? inner.modes[0]!.id;
-  let source: EditorSurface | null = null;
+  let source: SvgSurface | null = null;
   let module: SvgSourceModule | null = null;
   let loading: Promise<void> | null = null;
   let destroyed = false;
@@ -127,14 +128,20 @@ export function withSourceMode(
       // è vero, e l'esportazione e la banda vedono ciò che si è scritto.
       if (deliver && inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
       errorAt = null;
+      source.markError(null);
       errorBar.hidden = true;
       errorLine.textContent = "";
       return;
     }
     const problem = check.problem;
-    const said = module.problemText(problem).replace(/[.\s]+$/, "");
+    // Come il simulatore (`svsGutter`): «Riga N: motivo», senza la colonna.
+    // Il motivo resta quello del browser: tradurlo è un lavoro a parte.
+    const said = (problem.kind === "parse" && problem.line !== null
+      ? t("vector.source.error_line", { line: problem.line, reason: problem.reason })
+      : module.problemText(problem)).replace(/[.\s]+$/, "");
     errorLine.textContent = hadGood ? t("vector.source.error_bar", { problem: said }) : `${said}.`;
     errorAt = problem.kind === "parse" && problem.line !== null ? byteOfLine(text, problem.line, problem.column ?? 1) : null;
+    source.markError(problem.kind === "parse" ? problem.line : null);
     goButton.textContent = t("vector.source.go_line");
     goButton.hidden = errorAt === null;
     errorBar.hidden = false;

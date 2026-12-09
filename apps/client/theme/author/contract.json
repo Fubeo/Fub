@@ -1022,6 +1022,13 @@
     "fub-syn-atom",
     "fub-syn-string",
     "fub-syn-invalid",
+    "fub-syn-xml-tag",
+    "fub-syn-xml-attr",
+    "fub-syn-xml-value",
+    "fub-syn-xml-entity",
+    "fub-syn-xml-punct",
+    "fub-syn-xml-comment",
+    "fub-syn-xml-invalid",
     "cm-lintRange",
     "cm-fub-proof-spelling",
     "cm-fub-proof-grammar",
@@ -2087,6 +2094,8 @@
     "draw-vassoio-cam",
     "draw-zoom-row",
     "draw-zoom-preset",
+    "fub-src-error-line",
+    "fub-src-error",
     "draw-zoom-popover",
     "draw-zoom-body",
     "draw-zoom-menu",
@@ -4356,6 +4365,13 @@
     "fub-syn-atom": "contenuto",
     "fub-syn-string": "contenuto",
     "fub-syn-invalid": "contenuto",
+    "fub-syn-xml-tag": "contenuto",
+    "fub-syn-xml-attr": "contenuto",
+    "fub-syn-xml-value": "contenuto",
+    "fub-syn-xml-entity": "contenuto",
+    "fub-syn-xml-punct": "contenuto",
+    "fub-syn-xml-comment": "contenuto",
+    "fub-syn-xml-invalid": "contenuto",
     "cm-lintRange": "segno",
     "cm-fub-proof-spelling": "segno",
     "cm-fub-proof-grammar": "segno",
@@ -5421,6 +5437,8 @@
     "draw-vassoio-cam": "cornice",
     "draw-zoom-row": "cornice",
     "draw-zoom-preset": "cornice",
+    "fub-src-error-line": "segno",
+    "fub-src-error": "segno",
     "draw-zoom-popover": "cornice",
     "draw-zoom-body": "cornice",
     "draw-zoom-menu": "cornice",
@@ -9543,7 +9561,14 @@
         "fub-syn-heading",
         "fub-syn-atom",
         "fub-syn-string",
-        "fub-syn-invalid"
+        "fub-syn-invalid",
+        "fub-syn-xml-tag",
+        "fub-syn-xml-attr",
+        "fub-syn-xml-value",
+        "fub-syn-xml-entity",
+        "fub-syn-xml-punct",
+        "fub-syn-xml-comment",
+        "fub-syn-xml-invalid"
       ],
       "states": [
         "rest"
@@ -11875,6 +11900,25 @@
         "focused",
         "disabled",
         "selected"
+      ]
+    },
+    {
+      "name": "draw-source-editor",
+      "part": "draw-vassoio",
+      "hooks": [
+        "cm-editor",
+        "cm-scroller",
+        "cm-content",
+        "cm-line",
+        "cm-gutters",
+        "cm-lineNumbers",
+        "cm-gutterElement",
+        "fub-src-error-line",
+        "fub-src-error"
+      ],
+      "states": [
+        "rest",
+        "focused"
       ]
     },
     {
@@ -16900,10 +16944,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3332,
+    "hooks": 3341,
     "state_names": 7,
-    "assigned_states": 1409,
-    "components": 426,
+    "assigned_states": 1411,
+    "components": 427,
     "preference_tokens": 227
   }
 }

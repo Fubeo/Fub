@@ -52,7 +52,8 @@ controlla (150 ms), e all'uscita: così l'ultima versione buona è davvero
 l'ultima e l'esportazione vede ciò che si è scritto. Un rimando (ricerca,
 rinomina) che arriva mentre l'editor del testo carica aspetta lui, non il
 disegno nascosto; un caricamento fallito si riprova al prossimo ingresso. Sotto il testo una riga
-dice se l'SVG non si legge, con la riga e «Vai alla riga». Se si torna al
+dice se l'SVG non si legge («Riga N: motivo») con «Vai alla riga», e la
+riga sbagliata si accende nel testo e nel margine dei numeri. Se si torna al
 disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
 con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
 Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha

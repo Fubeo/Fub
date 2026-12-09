@@ -681,6 +681,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "vector.source_error.show": "Show",
  "vector.source.unavailable": "The drawing's text could not be opened.",
  "vector.source.error_bar": "{problem}. The drawing stays at the last good version.",
+ "vector.source.error_line": "Line {line}: {reason}",
  "vector.source.go_line": "Go to line",
  "vector.unavailable": "The drawing editor did not load: {reason}. “{command}” shows its text.",
  "vector.read.label": "The drawing “{name}”",
