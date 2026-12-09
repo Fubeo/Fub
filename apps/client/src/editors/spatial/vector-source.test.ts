@@ -488,10 +488,10 @@ describe("la cronologia del disegno in Sorgente", () => {
     sourceOptions!.history!("undo");
     expect(calls).toEqual([]);
     expect(source!.text).toBe("A");
-    expect(changes.at(-1)).toMatchObject({ text: "A", origin: "undo" });
+    expect(changes[changes.length - 1]).toMatchObject({ text: "A", origin: "undo" });
     sourceOptions!.history!("redo");
     expect(source!.text).toBe("ROTTO");
-    expect(changes.at(-1)).toMatchObject({ text: "ROTTO", origin: "redo" });
+    expect(changes[changes.length - 1]).toMatchObject({ text: "ROTTO", origin: "redo" });
   });
 
   it("in sola lettura Ctrl Z in Sorgente non fa niente", async () => {

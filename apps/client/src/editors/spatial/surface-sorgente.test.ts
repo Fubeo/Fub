@@ -102,9 +102,9 @@ describe("il testo scritto nel sorgente", () => {
     const drawn = surface.buffer!.getDoc();
     surface.drawing.write(drawn.replace("Casa", "Casetta"));
     undo();
-    expect(changes.at(-1)!.text).toBe(drawn);
+    expect(changes[changes.length - 1]!.text).toBe(drawn);
     undo();
-    expect(changes.at(-1)!.text).toBe(SOURCE);
+    expect(changes[changes.length - 1]!.text).toBe(SOURCE);
   });
 
   it("un testo da fuori in mezzo toglie il passo", () => {
