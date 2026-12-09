@@ -57,9 +57,10 @@ describe("il costrutto delle icone", () => {
     // elenco) e i cursori del piede dei loro editor; infine i tre segni di
     // «Copia come» della formula (LaTeX, immagine, equazione); poi le sette
     // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
-    // bersaglio, sveglia, apri fuori); infine le tre del menu Modalità del
-    // simulatore (civetta, pagina, matita).
-    expect(names).toHaveLength(91);
+    // bersaglio, sveglia, apri fuori); infine la cartella, che nel simulatore
+    // è una figura sua e non più l'alias dello spazio; poi le tre del menu
+    // Modalità del simulatore (civetta, pagina, matita).
+    expect(names).toHaveLength(97);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {
@@ -76,7 +77,7 @@ describe("il costrutto delle icone", () => {
 
       // Ogni coordinata disegnata resta nella viewBox; i flag numerici degli
       // archi sono anch'essi compresi e rendono il controllo totale sui path.
-      for (const token of body.match(/-?(?:\d+\.\d+|\d+)/g) ?? []) {
+      for (const token of body.match(/-?(?:\d*\.\d+|\d+)/g) ?? []) {
         const coordinate = Number(token);
         expect(Math.abs(coordinate), `${name}: ${token} esce dalla griglia`).toBeLessThanOrEqual(ICON_GRID);
       }
@@ -159,14 +160,13 @@ describe("le figure delle schede dell'ispettore", () => {
   });
 
   it("la Struttura sono righe a gradini, che rientrano verso destra", () => {
-    expect(paths("outline")).toEqual(["M4.5 6h15M8.25 12h11.25M12 18h7.5"]);
+    expect(paths("outline")).toEqual(["M4.75 6.5h13.5M8.25 12h11M11.75 17.5h7.5"]);
   });
 
   it("le Note a piè di pagina non riusano le righe della Struttura", () => {
     const outline = new Set(paths("outline"));
     expect(paths("footnote").some((d) => outline.has(d))).toBe(false);
-    // Il richiamo «1» in alto e la riga della nota, in fondo e piena.
-    expect(paths("footnote")).toContain("M16.5 5l2.5-1.5v6.5");
-    expect(paths("footnote")).toContain("M4 19h16");
+    // Il richiamo «1», il suo piede e la riga della nota in fondo, piena.
+    expect(paths("footnote")).toEqual(["M9.75 6.25l2.5-1.75v8.25M9.75 12.75h5M5 19.25h14"]);
   });
 });
