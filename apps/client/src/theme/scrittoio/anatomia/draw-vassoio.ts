@@ -8,7 +8,7 @@ export const DRAW_VASSOIO: PartAnatomy = {
     {
       name: "draw-vassoio",
       states: SELECTABLE,
-      hooks: ["vector-notice", "draw-vassoio", "draw-vassoio-what", "draw-vassoio-cam", "draw-zoom-row", "draw-zoom-preset"],
+      hooks: ["vector-notice", "vector-source", "vector-source-error", "vector-source-error-icon", "vector-surface", "vector-read", "of-btn", "draw-vassoio", "draw-vassoio-what", "draw-vassoio-cam", "draw-zoom-row", "draw-zoom-preset"],
     },
   ],
 };
