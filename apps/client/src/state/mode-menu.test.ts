@@ -91,10 +91,10 @@ afterEach(() => {
 });
 
 describe("l'ordine del menu delle modalità", () => {
-  it("Markdown: Scrittura, Sorgente, poi la riga e Lettura (T3)", () => {
+  it("Markdown: Scrittura, Sorgente, Lettura, senza righe come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
   it("Markdown: accanto a Scrittura e Sorgente una frase dice che cosa sono, Lettura no", () => {
@@ -113,27 +113,27 @@ describe("l'ordine del menu delle modalità", () => {
     expect(items.filter((item) => item.checked).map((item) => item.label)).toEqual(["Scrittura"]);
   });
 
-  it("SVG: Diviso, Sorgente, la riga, Anteprima", () => {
+  it("SVG: Diviso, Sorgente, Anteprima", () => {
     paneWith(layout.focus, SVG_MODES);
     expect(labels(layout.focus)).toEqual(["Diviso", "Sorgente", "Anteprima"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il documento: Pagina, Scrittura, la riga, Lettura", () => {
+  it("il documento: Pagina, Scrittura, Lettura", () => {
     paneWith(layout.focus, RICH_MODES);
     expect(labels(layout.focus)).toEqual(["Pagina", "Scrittura", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il disegno: Disegno, la riga, Lettura; le annotazioni: Annota, la riga, Lettura", () => {
+  it("il disegno: Disegno, Lettura; le annotazioni: Annota, Lettura", () => {
     paneWith(layout.focus, VECTOR_MODES);
     expect(labels(layout.focus)).toEqual(["Disegno", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([1]);
+    expect(separators(layout.focus)).toEqual([]);
     paneWith(layout.focus, PDF_MODES);
     expect(labels(layout.focus)).toEqual(["Annota", "Lettura"]);
   });
 
-  it("senza lettura non c'è la riga", () => {
+  it("senza lettura non c'è nessuna riga", () => {
     paneWith(layout.focus, MARKDOWN_MODES.filter((mode) => mode.contextMode !== "reading"));
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente"]);
     expect(separators(layout.focus)).toEqual([]);

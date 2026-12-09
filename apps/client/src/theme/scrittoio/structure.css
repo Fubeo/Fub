@@ -1320,10 +1320,10 @@ body {
   order: 3;
 }
 
-/* La modalità si sceglie dalla banda: la testata non mostra più né i
-   segmenti né il bottone che li riassume. Il bottone è un figlio del foglio,
-   dopo la barra di formato, e si vede soltanto sul telefono, dove la banda
-   non c'è o si è ritirata (`mobile.css`). */
+/* La modalità si sceglie dalla figura in alto a destra della testata
+   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti, e il
+   bottone tondo che li riassume (`.pane-mode-current`) si vede soltanto sul
+   telefono (`mobile.css`). */
 .pane-toolbar > .segmented,
 .pane > .pane-mode-current {
   display: none;
@@ -1730,8 +1730,8 @@ body {
 
 /* Un menu aperto non sta mai sotto un toast. La pila sta nel `body`, sopra
    `#app` che isola i suoi piani, e il menu nasce dentro `#app`: nessun
-   `z-index` lo porterebbe sopra. La voce della modalità apre il suo menu in
-   basso a destra, proprio dove scende la pila, e un guasto resta finché non lo
+   `z-index` lo porterebbe sopra. Un menu aperto in basso a destra (la
+   riga del foglio, il telefono) sta proprio dove scende la pila, e un guasto resta finché non lo
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */

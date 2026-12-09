@@ -256,7 +256,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     modeBtn.addEventListener("click", openModes);
     // ↓ apre il menu che scende dalla figura, come un bottone di menu.
     modeBtn.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== "ArrowDown" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       openModes();
     });

@@ -4,7 +4,8 @@
 //
 // L'ordine segue il ruolo e non la dichiarazione della superficie: prima le
 // modalità in cui si scrive sulla resa (`live_preview`, nell'ordine in cui la
-// superficie le dichiara), poi il sorgente, poi, dopo una riga, la lettura.
+// superficie le dichiara), poi il sorgente, poi la lettura, senza righe fra le voci:
+// come il menu «Modalità» del simulatore, sotto una testata sola.
 // Le scorciatoie sono quelle dei comandi che portano alla stessa modalità,
 // lette da `allCommands()`: se la persona ne ha cambiata una, il menu dice la
 // sua.
@@ -132,7 +133,7 @@ export function modeMenuItems(paneId: string): MenuItem[] {
   const bindings = new Map(allCommands().map((entry) => [entry.id, entry.binding]));
   // In testa il nome del menu, come nel prototipo (`sheet.js` 223: `{ h: 'Modalità' }`).
   const group = t("document.toolbar.mode_heading");
-  return orderedModes(modes).map((mode, index, ordered) => {
+  return orderedModes(modes).map((mode, index) => {
     const command = commandOf(mode, modes);
     const hint = command ? displayBinding(bindings.get(command)) : "";
     const current = active?.id === mode.id;
@@ -147,7 +148,6 @@ export function modeMenuItems(paneId: string): MenuItem[] {
       checked: current,
       selected: current,
       ...(hint ? { hint } : {}),
-      ...(mode.contextMode === "reading" && index > 0 && ordered[index - 1]!.contextMode !== "reading" ? { separator: true } : {}),
       run: () => {
         // Il riquadro può essersi chiuso col menu aperto. E il menu, chiudendosi,
         // rende il fuoco a chi l'aveva prima, magari l'editor di un altro

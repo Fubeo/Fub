@@ -1160,7 +1160,7 @@ async function inspectModeMenu(page) {
       inside: menu !== null && menu.contains(document.activeElement),
     };
   });
-  const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: "button#status-mode", reason });
+  const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: ".pane.focus .mode-btn", reason });
   const settled = (want) => page.waitForFunction(
     (open) => {
       const button = document.getElementById("status-mode") ?? document.querySelector(".pane.focus .mode-btn");
