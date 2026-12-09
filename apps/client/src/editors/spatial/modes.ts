@@ -14,7 +14,9 @@ export { PDF_PROFILE, VECTOR_PROFILE };
 /// scrive sulla resa: nell'ordine e con i nomi del simulatore (`sheet.js`
 /// 195-224), che il menu Modalità tiene così come sono dichiarate. Gli id
 /// restano `read` e `draw`: la shell ricorda la modalità per famiglia, e la
-/// predefinita resta `draw` (`defaultMode` della superficie).
+/// predefinita è `read`, Visualizzazione, come nel simulatore (`svg-view.js`
+/// 530, `pdf-view.js` 69); un disegno appena creato si apre in Modifica
+/// (`showWritingMode`).
 export const VECTOR_MODES: readonly SurfaceMode[] = [
   { id: "read", label: () => t("draw.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("draw.mode.view.desc") },
   { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("draw.mode.edit.desc") },
@@ -40,8 +42,8 @@ export const VECTOR_SOURCE_MODE: SurfaceMode = {
 export const VECTOR_PANE_MODES: readonly SurfaceMode[] = [...VECTOR_MODES, VECTOR_SOURCE_MODE];
 
 /// Modalità della superficie Excalidraw (`.excalidraw.md`, Piano 9 T18), come
-/// nel simulatore: Visualizzazione, Modifica, Sorgente. La predefinita resta
-/// `draw` (`exv-surface.ts`).
+/// nel simulatore: Visualizzazione, Modifica, Sorgente. La predefinita è
+/// `read` (`exv-surface.ts`), come `obs-exv.js` 1115.
 export const EXV_MODES: readonly SurfaceMode[] = [
   { id: "read", label: () => t("draw.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("exv.mode.view.desc") },
   { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("exv.mode.edit.desc") },
@@ -62,7 +64,7 @@ export const VECTOR_EXPORTS: readonly SurfaceExport[] = [
 /// figure del PDF (`pdf.mode.*`), come nel simulatore. Gli id sono quelli del
 /// disegno: la shell ricorda la modalità per famiglia.
 export const PDF_MODES: readonly SurfaceMode[] = [
-  { id: "read", label: () => t("pdf.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("draw.mode.view.desc") },
+  { id: "read", label: () => t("pdf.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("pdf.mode.view.desc") },
   { id: "draw", label: () => t("pdf.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("pdf.mode.edit.desc") },
 ];
 

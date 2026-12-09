@@ -87,7 +87,7 @@ describe("prima che il codice arrivi", () => {
     const lazy = mount();
     // In un riquadro c'è anche «Sorgente», il testo del file.
     expect(lazy.modes.map((mode) => mode.id)).toEqual(["read", "draw", "svg-source"]);
-    expect(lazy.defaultMode).toBe("draw");
+    expect(lazy.defaultMode).toBe("read");
     // Gli export del profilo ci sono già: il menu del riquadro non aspetta il
     // codice del disegno.
     expect(lazy.exports?.map((offered) => offered.target)).toEqual(["draw.png", "draw.pdf"]);

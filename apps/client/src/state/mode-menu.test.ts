@@ -97,12 +97,12 @@ describe("l'ordine del menu delle modalità", () => {
     expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a Scrittura e Sorgente una frase dice che cosa sono, Lettura no", () => {
+  it("Markdown: accanto a ogni modalità la frase del simulatore dice che cosa è", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
-      "Il testo formattato e i blocchi",
+      "Si scrive sulla pagina, coi blocchi",
       "Il Markdown com'è sul disco",
-      undefined,
+      "La nota com'è, senza cursore",
     ]);
   });
 
@@ -168,7 +168,7 @@ describe("l'ordine del menu delle modalità", () => {
 describe("le icone delle modalità", () => {
   it("le dichiarate, e per le altre quella del ruolo", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pencil", "code", "owl"]);
     paneWith(layout.focus, VECTOR_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.icon), "la civetta e la matita, sempre caricate").toEqual(["owl", "pencil"]);
   });
@@ -188,7 +188,7 @@ describe("le icone delle modalità", () => {
     paneWith(layout.focus, RICH_MODES);
     const retire = useRichIcons();
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["rc-mode-page", "rc-mode-writing", "rc-mode-reading"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["page", "pencil", "owl"]);
     } finally {
       retire();
     }
@@ -311,11 +311,11 @@ describe("le modalità del grafo nel selettore del riquadro (T24)", () => {
     });
 
     try {
-      expect(graphModeSummary(left)).toEqual({ icon: "grafo-owl", label: "Esplora" });
+      expect(graphModeSummary(left)).toEqual({ icon: "owl", label: "Esplora" });
       const items = modeMenuItems(left);
       expect(items.map((item) => [item.label, item.icon, item.choice, item.checked, item.selected])).toEqual([
-        ["Esplora", "grafo-owl", "radio", true, true],
-        ["Modifica", "pen", "radio", false, false],
+        ["Esplora", "owl", "radio", true, true],
+        ["Modifica", "pencil", "radio", false, false],
       ]);
       expect(items.map((item) => item.description)).toEqual([
         "Si guarda e si naviga: un clic apre la nota",
@@ -327,7 +327,7 @@ describe("le modalità del grafo nel selettore del riquadro (T24)", () => {
       items[1]!.run!();
       expect(layout.focus).toBe(left);
       expect(setModeSpy).toHaveBeenCalledWith("modifica");
-      expect(graphModeSummary(left)).toEqual({ icon: "pen", label: "Modifica" });
+      expect(graphModeSummary(left)).toEqual({ icon: "pencil", label: "Modifica" });
     } finally {
       gp.dispose();
     }

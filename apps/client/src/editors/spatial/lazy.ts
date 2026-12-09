@@ -220,7 +220,7 @@ function lazily(
     profile,
     surfaceId: context.paneId,
     modes,
-    defaultMode: "draw",
+    defaultMode: "read",
     exports,
     // La finestra «Esporta» della superficie, quando c'è: prima che arrivi
     // non si apre, e «Esporta…» offre la scelta fra gli export.

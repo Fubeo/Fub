@@ -602,6 +602,40 @@ describe("l'albero degli oggetti", () => {
     expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
   });
 
+  it("premendo su un oggetto segue la scelta dopo il fotogramma, in un compito suo dopo quello dei pannelli; il rilascio lo porta subito (issue #588)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      banco.editor.setTool("select");
+      button().click();
+      const row = (): HTMLElement => banco.host.querySelector<HTMLElement>('[data-key="o1a2b3c4d"]')!;
+      const press = (type: "pointerdown" | "pointerup"): void => {
+        surface().dispatchEvent(pointer(type, { ...MOUSE, button: 0, buttons: type === "pointerdown" ? 1 : 0, pressure: 0.5, clientX: 60, clientY: 70, timeStamp: (banco.clock += 8) }));
+      };
+      press("pointerdown");
+      expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
+      expect(row().getAttribute("aria-selected")).toBe("false");
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextTimer();
+      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo.
+      expect(row().getAttribute("aria-selected")).toBe("false");
+      vi.advanceTimersToNextTimer();
+      expect(row().getAttribute("aria-selected")).toBe("true");
+      press("pointerup");
+      key("Escape");
+      expect(row().getAttribute("aria-selected")).toBe("false");
+      // Rilasciato prima che i compiti partano, l'albero è già pari.
+      press("pointerdown");
+      press("pointerup");
+      expect(row().getAttribute("aria-selected")).toBe("true");
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      expect(row().getAttribute("aria-selected")).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("segue il disegno: un oggetto nuovo ci entra, uno eliminato ne esce", () => {
     mount();
     button().click();

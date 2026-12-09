@@ -2,16 +2,16 @@
 // testata, per la banda e per la testata del telefono. Ordine, icone e
 // scorciatoie si decidono qui, una volta sola.
 //
-// L'ordine segue il ruolo e non la dichiarazione della superficie: prima le
-// modalità in cui si scrive sulla resa (`live_preview`, nell'ordine in cui la
-// superficie le dichiara), poi il sorgente, poi la lettura, senza righe fra le voci:
-// come il menu «Modalità» del simulatore, sotto una testata sola.
+// L'ordine è quello in cui la superficie dichiara le modalità, come nel
+// simulatore (`sheet.js` 195-224), dove ogni editor ha il suo; le voci stanno
+// senza righe fra loro, sotto la testata sola «Modalità».
 // Le scorciatoie sono quelle dei comandi che portano alla stessa modalità,
 // lette da `allCommands()`: se la persona ne ha cambiata una, il menu dice la
 // sua.
 
 import type { PaneMode } from "../host/contract";
 import type { SurfaceMode } from "../editors/core/registry";
+import { toggleCounterpart } from "../editors/core/surface-modes";
 import { t } from "../i18n/strings";
 import { GRAPH_MODES, graphPaneOf, setGraphMode, type GraphMode } from "../panels/graph-pane";
 import { allCommands, displayBinding } from "../ui/commands";
@@ -42,10 +42,13 @@ export function orderedModes(modes: readonly SurfaceMode[]): SurfaceMode[] {
   return [...modes];
 }
 
-/// Il comando che porta a `mode`, come lo cercano i comandi della shell: per
-/// ruolo, e del ruolo la prima modalità dichiarata. Le altre di uno stesso
-/// ruolo non ne hanno uno.
-function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[]): string | null {
+/// Il comando che porta a `mode`, come lo cercano i comandi della shell: `Mod-e`
+/// per la compagna di quella d'apertura; per le altre, per ruolo, e del ruolo
+/// la prima modalità dichiarata. Le altre di uno stesso ruolo non ne hanno uno.
+function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[], defaultMode: string | undefined): string | null {
+  // `Mod-e` sta sulla compagna di quella d'apertura (`toggleCounterpart`), come
+  // il suggerimento del simulatore (`sheet.js` 195-206).
+  if (toggleCounterpart(modes, defaultMode)?.id === mode.id) return "shell.mode.reading";
   const first = modes.find((candidate) => candidate.contextMode === mode.contextMode);
   if (first !== mode) return null;
   switch (mode.contextMode) {
@@ -54,7 +57,8 @@ function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[]): string | n
     case "source":
       return "shell.mode.source";
     case "reading":
-      return "shell.mode.reading";
+      // Una lettura che non è la compagna non ha un comando suo.
+      return null;
   }
 }
 
@@ -70,13 +74,13 @@ function graphModeMeta(mode: GraphMode): {
 } {
   if (mode === "modifica") {
     return {
-      icon: "pen",
+      icon: "pencil",
       label: t("grafo.mode.edit"),
       description: t("grafo.mode.edit.desc"),
     };
   }
   return {
-    icon: "grafo-owl",
+    icon: "owl",
     label: t("grafo.mode.explore"),
     description: t("grafo.mode.explore.desc"),
   };
@@ -130,7 +134,7 @@ export function modeMenuItems(paneId: string): MenuItem[] {
   // In testa il nome del menu, come nel prototipo (`sheet.js` 223: `{ h: 'Modalità' }`).
   const group = t("document.toolbar.mode_heading");
   return orderedModes(modes).map((mode, index) => {
-    const command = commandOf(mode, modes);
+    const command = commandOf(mode, modes, r?.surface?.defaultMode);
     const hint = command ? displayBinding(bindings.get(command)) : "";
     const current = active?.id === mode.id;
     const description = mode.description?.();

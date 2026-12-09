@@ -127,7 +127,7 @@ describe("la superficie", () => {
     const { surface } = mount();
     expect(surface.family).toBe("canvas");
     expect(surface.profile).toBe("vector");
-    expect(surface.defaultMode).toBe("draw");
+    expect(surface.defaultMode).toBe("read");
     expect(VECTOR_MODES.map((mode) => [mode.id, mode.presentation, mode.contextMode, mode.label()])).toEqual([
       ["read", "rendered", "reading", "Visualizzazione"],
       ["draw", "surface", "live_preview", "Modifica"],
