@@ -79,6 +79,10 @@
 .exv .exv-lk {
   pointer-events: auto;
 }
+/* I punti di una linea scelta prendono il puntatore come i tondi. */
+.exv .exv-ov .exv-pt {
+  pointer-events: all;
+}
 .exv[data-dead] .exv-ov,
 .exv[data-mode="source"] .exv-ov {
   display: none;

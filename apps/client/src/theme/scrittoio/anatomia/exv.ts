@@ -17,6 +17,13 @@ export const EXV: PartAnatomy = {
       states: INTERACTIVE,
       hooks: ["exv-lk", "ob-miss"],
     },
+    // La Modifica: la scelta, il passaggio, il riquadro di più oggetti, la
+    // banda, i punti delle linee, l'aggancio e ciò che la gomma toglierà.
+    {
+      name: "exv-select",
+      states: [S("rest"), S("hover")],
+      hooks: ["svv-sel", "svv-hov", "svv-box", "svv-band", "exv-pt", "exv-bind", "exv-gone"],
+    },
     // Il disegno e il file sono ciò che il file dice: contenuto.
     {
       name: "exv-content",

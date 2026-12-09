@@ -24,9 +24,11 @@ import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
 import { openHintSource } from "../core/hints";
 import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
 import { operationFromText, type EditorChange } from "../core/text-operation";
+import { createExvEditor, type ExvEditor } from "./exv-edit";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
 import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
 import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
+import type { Pt } from "./exv-render";
 import { mountExvFloatingBar } from "./floating-bar-exv";
 import { exvHints } from "./hints";
 import { EXV_MODES } from "./modes";
@@ -56,6 +58,11 @@ export interface ExvSurfaceOptions {
   readonly openWikilink?: (page: string, beside: boolean) => void | Promise<void>;
   /** Se la nota di un collegamento c'è: senza, ogni collegamento si apre. */
   readonly wikilinkExists?: (page: string) => Promise<boolean>;
+  /**
+   * La Modifica: senza un `host` dato da fuori, la superficie monta i suoi
+   * strumenti (`exv-edit.ts`) e offre la modalità Modifica.
+   */
+  readonly edit?: boolean;
 }
 
 /** Le forme chiuse, come `EXV_BOX` del simulatore. */
@@ -154,6 +161,10 @@ export function mountExvSurface(
   // schermo (`.svv-ov.exv-ov` del simulatore): un tondo che non scala.
   const ov = document.createElementNS(svgNs, "svg");
   ov.setAttribute("class", "svv-ov exv-ov");
+  // La scelta, la banda e i punti sotto; i tondi dei collegamenti sopra.
+  const selG = document.createElementNS(svgNs, "g");
+  const lkG = document.createElementNS(svgNs, "g");
+  ov.append(selG, lkG);
   const note = el("div", "svv-msg");
   note.setAttribute("role", "status");
   note.hidden = true;
@@ -194,6 +205,66 @@ export function mountExvSurface(
   let pending: ReturnType<typeof setTimeout> | null = null;
   let fb: FloatingBarController | null = null;
   let destroyed = false;
+  let sayTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // La Modifica (`exv-edit.ts`): i gesti cambiano gli elementi sul posto e,
+  // al rilascio, il file si riscrive e va al documento come un'operazione.
+  const editor: ExvEditor | null = host || !options.edit ? null : createExvEditor({
+    file: () => file,
+    text: () => sourceText,
+    write: (next, origin) => {
+      const before = sourceText;
+      sourceText = next;
+      load(next);
+      sourceSync();
+      options.onChange?.({ text: next, operation: operationFromText(before, next), origin });
+    },
+    reload: () => {
+      parsedText = null;
+      load(sourceText);
+    },
+    repaint: () => paint(),
+    overlay: () => overlay(),
+    world: (clientX, clientY): Pt => {
+      const r = stage.getBoundingClientRect();
+      return [(clientX - r.left - ox) / z, (clientY - r.top - oy) / z];
+    },
+    screen: (p): Pt => [ox + p[0] * z, oy + p[1] * z],
+    scale: () => z,
+    setZoom: (value) => (value === "fit" ? fit() : zoomTo(value)),
+    mode: () => mode as "draw" | "read" | "source",
+    writable: () => !readOnly,
+    splitOpen: () => !compact && mode !== "source" && ownSplit,
+    toggleSplit: () => {
+      if (compact || mode === "source") return;
+      ownSplit = !ownSplit;
+      syncSplit();
+    },
+    say: (message) => {
+      what.textContent = message;
+      if (sayTimer !== null) clearTimeout(sayTimer);
+      sayTimer = setTimeout(sayWhat, 2400);
+    },
+    stage,
+    ...(options.codec ? { codec: options.codec } : {}),
+  }, { isCard: compact });
+  if (editor) host = editor.host;
+  const sayWhat = (): void => {
+    if (sayTimer !== null) clearTimeout(sayTimer);
+    sayTimer = null;
+    const next = editor?.what() ?? "";
+    if (what.textContent !== next) what.textContent = next;
+  };
+  life.add(() => {
+    if (sayTimer !== null) clearTimeout(sayTimer);
+  });
+  let drawnSel = "";
+  const overlay = (): void => {
+    const html = editor ? editor.overlayHtml() : "";
+    if (html === drawnSel) return;
+    drawnSel = html;
+    selG.innerHTML = html;
+  };
 
   const splitOpen = (): boolean => !compact && mode !== "source" && (host ? host.splitOpen() : ownSplit);
 
@@ -214,6 +285,7 @@ export function mountExvSurface(
     const label = `${Math.round(z * 100)}%`;
     if (zoomLabel.textContent !== label) zoomLabel.textContent = label;
     links();
+    overlay();
   };
   const fitCamera = (): void => {
     const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted)) : null;
@@ -317,7 +389,7 @@ export function mountExvSurface(
     drawnLinks = html;
     const active = document.activeElement;
     const kept = active instanceof SVGElement && ov.contains(active) ? active.dataset.k : undefined;
-    ov.innerHTML = html;
+    lkG.innerHTML = html;
     if (kept !== undefined) ov.querySelector<SVGElement>(`[data-k="${CSS.escape(kept)}"]`)?.focus({ preventScroll: true });
   };
   const follow = (badge: SVGElement, beside: boolean): void => {
@@ -387,7 +459,9 @@ export function mountExvSurface(
     root.removeAttribute("data-dead");
     say("");
     const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels);
-    svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${parts.map((part) => part[1]).join("")}</g>`;
+    const fading = editor?.fading();
+    const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));
+    svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${drawn.join("")}</g>`;
     if (fitting) fitCamera();
     apply();
     sayWords();
@@ -397,6 +471,8 @@ export function mountExvSurface(
     parsedText = text;
     file = exvParse(text, options.codec);
     paint();
+    editor?.synced();
+    sayWhat();
   };
 
   // ——— la Sorgente: il file com'è; si scrive dopo una pausa, o lasciandola ———
@@ -488,6 +564,10 @@ export function mountExvSurface(
   life.listen(stage, "pointerdown", (event: PointerEvent) => {
     if (event.button !== 0 && event.button !== 1) return;
     if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk")) return;
+    if (editor) {
+      stage.focus({ preventScroll: true });
+      if (editor.pointerDown(event)) return;
+    }
     const x0 = event.clientX - ox;
     const y0 = event.clientY - oy;
     stage.setPointerCapture?.(event.pointerId);
@@ -534,7 +614,16 @@ export function mountExvSurface(
     }
     if (host && host.mode() === "draw" && resolveExvShortcut(event.key, host)) event.preventDefault();
   };
-  life.listen(root, "keydown", onKeyDown);
+  life.listen(root, "keydown", (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    const typing = target !== null && (target === pre || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if (editor && !typing && editor.keyDown(event)) {
+      event.preventDefault();
+      return;
+    }
+    onKeyDown(event);
+  });
+  if (editor) life.listen(root, "keyup", (event: KeyboardEvent) => editor.keyDown(event));
 
   const openStylePop = (anchor: HTMLElement): void => {
     const wasOpen = !stylePop.hidden;
@@ -605,8 +694,11 @@ export function mountExvSurface(
       if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
       if (mode === next) return;
       if (pending !== null) commitSource();
+      if (next !== "draw") editor?.cancel();
       mode = next;
       root.dataset.mode = next;
+      overlay();
+      sayWhat();
       hints?.changed();
       syncSplit();
       sourceSync();
@@ -615,6 +707,7 @@ export function mountExvSurface(
     },
     setReadOnly(next) {
       readOnly = next;
+      if (next) editor?.cancel();
       root.toggleAttribute("data-readonly", next);
       sourceSync();
     },
@@ -649,6 +742,7 @@ export function mountExvSurface(
       if (destroyed) return;
       destroyed = true;
       if (pending !== null) commitSource();
+      editor?.cancel();
       fb?.destroy();
       fb = null;
       life.close();

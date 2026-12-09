@@ -1142,6 +1142,8 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
           const { mountExvSurface } = await import("../spatial/exv-surface");
           return {
             mount: (_profile, context) => mountExvSurface(context, null, {
+              // La Modifica: si sceglie, si sposta, si disegna, si cancella.
+              edit: true,
               onChange: (change) => options.onChange(context.paneId, change),
               requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
               // Il collegamento `[[nota]]` di un elemento: si risolve dal

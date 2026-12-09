@@ -6,7 +6,7 @@
 // un campo scritto male (o apposta) non esce dall'attributo e non porta markup.
 import type { ExvElement, ExvScene } from "./exv-scene";
 
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
 /** Il disegno a mano (tratto mosso, tratteggi) o pulito. */
 export interface ExvLook {
@@ -45,7 +45,7 @@ function family(ff: unknown, hand: boolean): "hand" | "sans" | "mono" {
   return "hand";
 }
 
-const points = (e: ExvElement): Pt[] =>
+export const points = (e: ExvElement): Pt[] =>
   Array.isArray(e["points"])
     ? (e["points"] as unknown[]).filter(Array.isArray).map((p) => [num((p as unknown[])[0]), num((p as unknown[])[1])] as const)
     : [];
@@ -74,12 +74,12 @@ export function exvBox(e: ExvElement): [number, number, number, number] {
   return [x, y, x + num(e["width"]), y + num(e["height"])];
 }
 
-const center = (e: ExvElement): Pt => {
+export const center = (e: ExvElement): Pt => {
   const b = exvBox(e);
   return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 };
 
-const rot = ([x, y]: Pt, [cx, cy]: Pt, a: number): Pt => {
+export const rot = ([x, y]: Pt, [cx, cy]: Pt, a: number): Pt => {
   const c = Math.cos(a), s = Math.sin(a);
   return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
 };

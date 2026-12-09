@@ -2101,6 +2101,13 @@
     "svv-msg",
     "exv-lk",
     "ob-miss",
+    "svv-sel",
+    "svv-hov",
+    "svv-box",
+    "svv-band",
+    "exv-pt",
+    "exv-bind",
+    "exv-gone",
     "exv-pre",
     "exv-f-hand",
     "exv-f-sans",
@@ -5696,6 +5703,13 @@
     "svv-msg": "cornice",
     "exv-lk": "cornice",
     "ob-miss": "cornice",
+    "svv-sel": "cornice",
+    "svv-hov": "cornice",
+    "svv-box": "cornice",
+    "svv-band": "cornice",
+    "exv-pt": "cornice",
+    "exv-bind": "cornice",
+    "exv-gone": "cornice",
     "exv-pre": "contenuto",
     "exv-f-hand": "contenuto",
     "exv-f-sans": "contenuto",
@@ -12458,6 +12472,23 @@
       ]
     },
     {
+      "name": "exv-select",
+      "part": "exv",
+      "hooks": [
+        "svv-sel",
+        "svv-hov",
+        "svv-box",
+        "svv-band",
+        "exv-pt",
+        "exv-bind",
+        "exv-gone"
+      ],
+      "states": [
+        "rest",
+        "hover"
+      ]
+    },
+    {
       "name": "exv-content",
       "part": "exv",
       "hooks": [
@@ -17953,10 +17984,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3593,
+    "hooks": 3600,
     "state_names": 7,
-    "assigned_states": 1471,
-    "components": 438,
+    "assigned_states": 1473,
+    "components": 439,
     "preference_tokens": 227
   }
 }
