@@ -145,6 +145,8 @@ const SVG: Record<string, string> = {
   compose: '<path d="M11.5 4.75h-4a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-4"/><path d="M19.9 4.1a1.77 1.77 0 0 0-2.5 0l-7.15 7.15-.75 3.25 3.25-.75 7.15-7.15a1.77 1.77 0 0 0 0-2.5z"/>',
   sort: '<path d="M7 6.5v11M4.5 15L7 17.5 9.5 15"/><path d="M12.5 8h7M12.5 12h5M12.5 16h3"/>',
   clock: '<path d="M19.05 9.45A7.5 7.5 0 1 1 15.15 5.2"/><path d="M12 7.75V12l2.75 1.75"/>',
+  // La Lettura è il gufo, come nel simulatore (`sheet.js`, `MODES`): si guarda e basta.
+  owl: '<path d="M7.15 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M16.85 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M7.15 10.4h.01M16.85 10.4h.01"/><path d="M10.5 16.6l1.5 2.4 1.5-2.4"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
   // monta prima della cornice; la cornice lo usa uguale.

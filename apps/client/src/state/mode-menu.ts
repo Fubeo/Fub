@@ -4,7 +4,8 @@
 //
 // L'ordine segue il ruolo e non la dichiarazione della superficie: prima le
 // modalità in cui si scrive sulla resa (`live_preview`, nell'ordine in cui la
-// superficie le dichiara), poi il sorgente, poi, dopo una riga, la lettura.
+// superficie le dichiara), poi il sorgente, poi la lettura, senza righe fra le voci:
+// come il menu «Modalità» del simulatore, sotto una testata sola.
 // Le scorciatoie sono quelle dei comandi che portano alla stessa modalità,
 // lette da `allCommands()`: se la persona ne ha cambiata una, il menu dice la
 // sua.
@@ -15,16 +16,17 @@ import { t } from "../i18n/strings";
 import { GRAPH_MODES, graphPaneOf, setGraphMode, type GraphMode } from "../panels/graph-pane";
 import { allCommands, displayBinding } from "../ui/commands";
 import { icon } from "../ui/icons";
-import { showContextMenu, type MenuItem } from "../ui/menu";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
 import { paneOf, selectedMode, setMode } from "./document-controller";
 import { focusPane, pane as paneState } from "./layout";
+import { on } from "./store";
 
 /// La figura di una modalità che non ne dichiara una sua, o ne dichiara una
 /// che `ui/icons.ts` non sa disegnare: quella del suo ruolo.
 const ROLE_ICONS: Readonly<Record<PaneMode, string>> = {
   live_preview: "pen",
   source: "code",
-  reading: "eye",
+  reading: "owl",
 };
 
 const ROLE_ORDER: Readonly<Record<PaneMode, number>> = {
@@ -106,13 +108,16 @@ export function modeMenuItems(paneId: string): MenuItem[] {
     const gp = !r?.surface ? graphPaneOf(paneId) : null;
     if (!gp) return [];
     const activeMode = gp.state().mode;
-    return GRAPH_MODES.map((mode) => {
+    const group = t("document.toolbar.mode_heading");
+    return GRAPH_MODES.map((mode, index) => {
       const meta = graphModeMeta(mode);
       const current = activeMode === mode;
       return {
         label: meta.label,
         description: meta.description,
         icon: meta.icon,
+        group,
+        ...(index === 0 ? { heading: true } : {}),
         choice: "radio" as const,
         checked: current,
         selected: current,
@@ -127,7 +132,9 @@ export function modeMenuItems(paneId: string): MenuItem[] {
   }
   const active = selectedMode(r);
   const bindings = new Map(allCommands().map((entry) => [entry.id, entry.binding]));
-  return orderedModes(modes).map((mode, index, ordered) => {
+  // In testa il nome del menu, come nel prototipo (`sheet.js` 223: `{ h: 'Modalità' }`).
+  const group = t("document.toolbar.mode_heading");
+  return orderedModes(modes).map((mode, index) => {
     const command = commandOf(mode, modes);
     const hint = command ? displayBinding(bindings.get(command)) : "";
     const current = active?.id === mode.id;
@@ -136,11 +143,12 @@ export function modeMenuItems(paneId: string): MenuItem[] {
       label: mode.label(),
       ...(description ? { description } : {}),
       icon: modeIcon(mode),
+      group,
+      ...(index === 0 ? { heading: true } : {}),
       choice: "radio",
       checked: current,
       selected: current,
       ...(hint ? { hint } : {}),
-      ...(mode.contextMode === "reading" && index > 0 && ordered[index - 1]!.contextMode !== "reading" ? { separator: true } : {}),
       run: () => {
         // Il riquadro può essersi chiuso col menu aperto. E il menu, chiudendosi,
         // rende il fuoco a chi l'aveva prima, magari l'editor di un altro
@@ -156,15 +164,28 @@ export function modeMenuItems(paneId: string): MenuItem[] {
 /// Apre il menu delle modalità del riquadro `paneId` sotto `anchor`, che dice
 /// con `aria-expanded` se è aperto. Il riquadro prende il fuoco prima, perché
 /// le scorciatoie e la scelta siano le sue.
-export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onClose?: () => void } = {}): void {
+export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onClose?: () => void; pointer?: boolean } = {}): void {
   focusPane(paneId);
   const items = modeMenuItems(paneId);
   if (items.length === 0) return;
   anchor.setAttribute("aria-expanded", "true");
+  // Il menu vive col suo riquadro: se il riquadro si chiude (o la sua testata
+  // si smonta) mentre il menu è aperto, il menu non resta a galla.
+  let stopWatching: (() => void) | null = null;
   showContextMenu(anchor, items, {
+    label: t("document.toolbar.mode_heading"),
+    // Aperto col puntatore, nessuna voce è accesa: la modalità corrente la
+    // dice la spunta, come nel simulatore (`core.js`, `m.focus()`); da
+    // tastiera il fuoco va sulla voce, per scegliere con le frecce.
+    ...(options.pointer !== undefined ? { pointer: options.pointer } : {}),
     onClose: () => {
+      stopWatching?.();
+      stopWatching = null;
       anchor.setAttribute("aria-expanded", "false");
       options.onClose?.();
     },
+  });
+  stopWatching = on("layout", () => {
+    if (!paneState(paneId) || !anchor.isConnected) closeContextMenu();
   });
 }

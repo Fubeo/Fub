@@ -40,7 +40,8 @@ import { CANVAS_MODES } from "../editors/canvas/surface";
 import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../ui/commands";
 import { icon, registerIcon } from "../ui/icons";
 import { closeContextMenu } from "../ui/menu";
-import { defaultLayout, layout, setLayout, split } from "./layout";
+import { closePane, defaultLayout, layout, setLayout, split } from "./layout";
+import { emit } from "./store";
 import { graphModeSummary, modeIcon, modeMenuItems, openModeMenu } from "./mode-menu";
 import { registerGraphPane, type GraphMode } from "../panels/graph-pane";
 
@@ -91,18 +92,18 @@ afterEach(() => {
 });
 
 describe("l'ordine del menu delle modalità", () => {
-  it("Markdown: Scrittura, Sorgente, poi la riga e Lettura (T3)", () => {
+  it("Markdown: Scrittura, Sorgente, Lettura, senza righe come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a Scrittura e Sorgente una frase dice che cosa sono, Lettura no", () => {
+  it("Markdown: accanto a ogni modalità una frase dice che cosa è, come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
-      "Il testo formattato e i blocchi",
+      "Si scrive sulla pagina, coi blocchi",
       "Il Markdown com'è sul disco",
-      undefined,
+      "La nota com'è, senza cursore",
     ]);
   });
 
@@ -113,27 +114,27 @@ describe("l'ordine del menu delle modalità", () => {
     expect(items.filter((item) => item.checked).map((item) => item.label)).toEqual(["Scrittura"]);
   });
 
-  it("SVG: Diviso, Sorgente, la riga, Anteprima", () => {
+  it("SVG: Diviso, Sorgente, Anteprima", () => {
     paneWith(layout.focus, SVG_MODES);
     expect(labels(layout.focus)).toEqual(["Diviso", "Sorgente", "Anteprima"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il documento: Pagina, Scrittura, la riga, Lettura", () => {
+  it("il documento: Pagina, Scrittura, Lettura", () => {
     paneWith(layout.focus, RICH_MODES);
     expect(labels(layout.focus)).toEqual(["Pagina", "Scrittura", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il disegno: Disegno, la riga, Lettura; le annotazioni: Annota, la riga, Lettura", () => {
+  it("il disegno: Disegno, Lettura; le annotazioni: Annota, Lettura", () => {
     paneWith(layout.focus, VECTOR_MODES);
     expect(labels(layout.focus)).toEqual(["Disegno", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([1]);
+    expect(separators(layout.focus)).toEqual([]);
     paneWith(layout.focus, PDF_MODES);
     expect(labels(layout.focus)).toEqual(["Annota", "Lettura"]);
   });
 
-  it("senza lettura non c'è la riga", () => {
+  it("senza lettura non c'è nessuna riga", () => {
     paneWith(layout.focus, MARKDOWN_MODES.filter((mode) => mode.contextMode !== "reading"));
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente"]);
     expect(separators(layout.focus)).toEqual([]);
@@ -157,17 +158,17 @@ describe("l'ordine del menu delle modalità", () => {
 describe("le icone delle modalità", () => {
   it("le dichiarate, e per le altre quella del ruolo", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     paneWith(layout.focus, VECTOR_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "owl"]);
   });
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
     paneWith(layout.focus, SVG_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     const retire = registerIcon("split", ["M5 4h14v16H5z", "M12 4v16"]);
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "eye"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "owl"]);
     } finally {
       retire();
     }
@@ -274,6 +275,22 @@ describe("la scelta cambia il riquadro del menu", () => {
     expect(anchor.getAttribute("aria-expanded")).toBe("false");
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(fake.calls).toEqual([]);
+  });
+
+  it("il riquadro che si chiude col menu aperto chiude anche il menu", () => {
+    const left = layout.focus;
+    const right = split(left, "row")!;
+    paneWith(right, MARKDOWN_MODES);
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    openModeMenu(anchor, right);
+    expect(document.querySelector("#context-menu [role=menuitemradio]")).not.toBeNull();
+    // Un cambio di layout che lascia il riquadro non chiude niente.
+    emit("layout");
+    expect(anchor.getAttribute("aria-expanded")).toBe("true");
+    closePane(right);
+    emit("layout");
+    expect(anchor.getAttribute("aria-expanded")).toBe("false");
   });
 });
 
