@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../../../../ui/lifetime";
+import { closeContextMenu } from "../../../../../ui/menu";
 import type { EditorContext } from "../context";
 import { createDrawBanda } from "./banda";
 
@@ -31,6 +32,11 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
       ctx.outline = on;
     }),
     showNavigator: vi.fn(),
+    selection: [],
+    selectionSaid: () => "2 oggetti scelti",
+    currentTitle: () => "Pianta della sala",
+    outlineNow: () => ({ byKey: new Map() }),
+    options: {},
     ...overrides,
   } as unknown as EditorContext;
   return ctx;
@@ -38,6 +44,7 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
 
 describe("banda in fondo alla tavola (Piano 8 T8)", () => {
   afterEach(() => {
+    closeContextMenu();
     document.body.innerHTML = "";
   });
 
@@ -88,6 +95,79 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     banda.sync();
     expect(banda.element.hidden).toBe(true);
 
+    life.close();
+  });
+
+  it("è una barra «Vista e agganci», l'angolo solo nel Completo anche se la vista è girata", () => {
+    const ctx = fakeCtx({ camera: { scale: 1, angle: 30, tx: 0, ty: 0 } } as Partial<EditorContext>);
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    expect(banda.element.getAttribute("role")).toBe("toolbar");
+    expect(banda.element.getAttribute("aria-label")).toBe("Vista e agganci");
+    expect(banda.element.querySelector<HTMLElement>('[data-banda="angle"]')!.hidden).toBe(true);
+    // Le frecce: un bottone solo nel giro del Tab.
+    expect([...banda.element.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.tabIndex === 0).length).toBe(1);
+    life.close();
+  });
+
+  it("il numero dello zoom segue la camera senza ridisegnare la banda", () => {
+    const ctx = fakeCtx();
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    const zoom = banda.element.querySelector<HTMLElement>('[data-banda="zoom"]')!;
+    expect(zoom.querySelector("b")!.textContent).toBe("100 %");
+    expect(zoom.querySelector("svg")).not.toBeNull();
+    ctx.camera = { ...ctx.camera, scale: 0.76 };
+    banda.syncZoom();
+    expect(zoom.querySelector("b")!.textContent).toBe("76 %");
+    life.close();
+  });
+
+  it("il nome della scelta: il titolo, poi quanti oggetti", () => {
+    const ctx = fakeCtx();
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    const what = banda.element.querySelector<HTMLElement>(".draw-banda-what")!;
+    expect(what.textContent).toBe("Pianta della sala");
+    ctx.selection = ["a", "b"];
+    banda.sync();
+    expect(what.textContent).toBe("2 oggetti scelti");
+    life.close();
+  });
+
+  it("i menu: Spazio con la testata e lo spazio della superficie, Zoom con la riga prima di Adatta", () => {
+    const run = vi.fn();
+    const base = [
+      { id: "simple", name: "Semplice", description: "Pochi strumenti, caselle grandi", group: "base", enabled: true },
+      { id: "full", name: "Completo", description: "Gli strumenti e le lettere del Motore del disegno", group: "base", enabled: true },
+    ] as const;
+    const ctx = fakeCtx({
+      options: {
+        spaceMenu: {
+          current: () => base[0],
+          choices: () => base,
+          actions: () => [],
+          choose: run,
+          subscribe: () => () => {},
+        },
+      },
+    } as unknown as Partial<EditorContext>);
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    document.body.append(banda.element);
+    banda.sync();
+    banda.element.querySelector<HTMLButtonElement>('[data-banda="space"]')!.click();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu.getAttribute("aria-label")).toBe("Spazio di lavoro");
+    expect(menu.textContent).toContain("Pochi strumenti, caselle grandi");
+    closeContextMenu();
+    banda.element.querySelector<HTMLButtonElement>('[data-banda="zoom"]')!.click();
+    const zoomMenu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(zoomMenu.getAttribute("aria-label")).toBe("Zoom");
+    expect(zoomMenu.querySelector('[role="separator"]')).not.toBeNull();
     life.close();
   });
 });

@@ -130,6 +130,7 @@ import { exportBox, type ExportAsk, type ExportScene } from "./export-plan";
 import type { ImageCodec } from "./images";
 import { RECENT_COLORS } from "./palette";
 import type { Feature, ToolId, ToolProfile, Workspace } from "./registry";
+import type { SurfaceWorkspace } from "../../core/registry";
 import { checkedGrid } from "./editor/helpers";
 import type { EditorContext } from "./editor/context";
 import type { DrawChrome } from "./editor/chrome/hosts";
@@ -300,6 +301,9 @@ export interface DrawEditorOptions {
   readonly onWorkspace?: (space: string) => void;
   /// Il Completo è arrivato o non è arrivato: la banda rilegge il menu.
   readonly onWorkspaceChange?: () => void;
+  /// Lo spazio di lavoro della superficie (gli spazi, i salvati, le azioni):
+  /// «Spazio» nella banda in fondo al foglio ne apre il menu.
+  readonly spaceMenu?: SurfaceWorkspace;
   /// Il layout di uno spazio salvato (colonna, scheda), o `null` se lo spazio
   /// non è salvato.
   readonly spazioSalvato?: (space: string) => SpazioSalvatoLayout | null;

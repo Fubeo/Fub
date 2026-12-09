@@ -2090,6 +2090,7 @@
     "draw-banda",
     "draw-banda-b",
     "draw-banda-on",
+    "draw-banda-what",
     "draw-banda-grow",
     "draw-astuccio",
     "draw-astuccio-grande",
@@ -5418,6 +5419,7 @@
     "draw-banda": "cornice",
     "draw-banda-b": "cornice",
     "draw-banda-on": "cornice",
+    "draw-banda-what": "cornice",
     "draw-banda-grow": "cornice",
     "draw-astuccio": "cornice",
     "draw-astuccio-grande": "cornice",
@@ -11884,6 +11886,7 @@
         "draw-banda",
         "draw-banda-b",
         "draw-banda-on",
+        "draw-banda-what",
         "draw-banda-grow"
       ],
       "states": [
@@ -16877,7 +16880,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3326,
+    "hooks": 3327,
     "state_names": 7,
     "assigned_states": 1409,
     "components": 426,
