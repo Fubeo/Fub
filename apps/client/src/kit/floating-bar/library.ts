@@ -189,6 +189,7 @@ export function createFloatingBarLibrary(opts: LibraryOptions): LibraryControlle
   editCta.type = "button";
   editCta.className = "fb7-edit-cta";
   editCta.dataset.fb7ToggleEdit = "1";
+  editCta.textContent = t("barra.modifica.attiva");
   editCta.addEventListener("click", () => {
     opts.onToggleCustomize();
     paint();

@@ -111,7 +111,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   navBtn.append(sized("draw-navigator", 14), doc.createTextNode(t("draw.cornice.band.navigator")));
   setTooltip(navBtn, t("draw.cornice.band.navigator_tip"));
 
-  // 7. Viste ▾
+  // 7. Viste
   const viewsBtn = doc.createElement("button");
   viewsBtn.type = "button";
   viewsBtn.className = "draw-banda-b";

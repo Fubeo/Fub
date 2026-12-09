@@ -105,6 +105,11 @@ tutte e due, il puntatore resta dov'è. Con la griglia che aggancia, le guide no
 agiscono, come in VectorCraft. «Aggancia ai glifi» arriva al motore, ma il motore
 la usa solo con i testi.
 
+La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
+scura o scura di notte (20–7), come scelto nella finestrella dello zoom di un
+PDF. Sulla carta scura il disegno si vede ritinto al contrario, con le tinte
+che restano le loro; il file salvato e l'esportazione non cambiano.
+
 La griglia di trasparenza mette la carta a scacchi, dove il foglio non ha un
 fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
 toglie il contorno di ogni oggetto scelto. «Nascondi riquadro di delimitazione»
