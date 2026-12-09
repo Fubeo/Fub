@@ -248,6 +248,49 @@
   }
 }
 
+/* Sezione nel menu della maniglia (`.pdk-pop[data-kind="side"]`), dal simulatore
+   (astuccio.css): aspetto della barra dei preferiti e azioni. */
+.pdk-pop-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+}
+.pdk-pop-lbl {
+  font: 600 10.5px/1 var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.pdk-pop-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--sheet-2);
+}
+.pdk-pop-seg > button {
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font: 500 12px/1 var(--font-ui);
+  white-space: nowrap;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
+}
+.pdk-pop-seg > button:hover {
+  color: var(--text);
+}
+.pdk-pop-seg > button[aria-pressed="true"] {
+  background: var(--chip);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-raise);
+}
+
 /* ——— colore, spessore e lato ——— */
 .pdk-pop {
   position: absolute;

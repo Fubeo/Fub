@@ -46,6 +46,7 @@ import { createDefaultRadialState, radialStateOf, type RadialSlotsState } from "
 import { leggiSpazi, spaziUsabili, type SpazioSalvato } from "./tools/saved-workspaces";
 import type { SettingEntry } from "../../host/contract";
 import type { Suggested } from "./tools/suggestions";
+import type { BarraDisegno } from "./tools/editor/state";
 
 /// Il bundle che dichiara lo spazio di lavoro.
 const DRAW_BUNDLE = "fub.draw";
@@ -83,6 +84,10 @@ export const SUGGESTED_KEY = "draw.suggested";
 /// La chiave dello stato di vista che ricorda «Usa cursori di precisione» (K6 T11, cursori): la croce al posto
 /// del cursore degli strumenti che disegnano. Sta nello stato di vista della macchina, come la griglia.
 export const PRECISE_CURSORS_KEY = "draw.preciseCursors";
+
+/// La chiave dello stato di vista che ricorda dove stanno gli strumenti del disegno da scrivania
+/// (≡ › «Barra fluttuante»): `"fluttuante"` (di serie, come nel simulatore) o `"colonna"`.
+export const BARRA_KEY = "draw.barra";
 
 /// La chiave dello stato di vista che ricorda i numeri delle forme del Semplice
 /// (Piano 8 T4: raggio del rettangolo arrotondato, lati del poligono, punte della stella).
@@ -167,6 +172,9 @@ const suggestedWatchers = new Set<(suggested: Suggested) => void>();
 let lastPreciseCursors = false;
 let preciseCursorsSaving: Promise<void> = Promise.resolve();
 let preciseCursorsSaves = 0;
+let lastBarra: BarraDisegno = "fluttuante";
+let barraSaving: Promise<void> = Promise.resolve();
+let barraSaves = 0;
 
 /// Lo spazio di lavoro e gli strumenti della colonna, come li dicono le
 /// impostazioni.
@@ -418,6 +426,45 @@ export function savePreciseCursors(on: boolean): Promise<boolean> {
       },
     );
   preciseCursorsSaving = done.then(() => undefined);
+  return done;
+}
+
+/// Barra fluttuante o colonna: la scelta dell'ultima lettura o scrittura riuscita; di serie la barra.
+export function currentBarra(): BarraDisegno {
+  return lastBarra;
+}
+
+/// Legge la scelta della barra: la barra fluttuante se non c'è o se il valore non è `"colonna"`. Legge dopo le
+/// scritture in corso, e se la lettura non riesce resta quella di prima.
+export async function readBarra(): Promise<BarraDisegno> {
+  await barraSaving;
+  const ticket = barraSaves;
+  try {
+    const read: BarraDisegno = (await api.viewState<unknown>(BARRA_KEY)) === "colonna" ? "colonna" : "fluttuante";
+    if (ticket === barraSaves) lastBarra = read;
+  } catch {
+    // Lo stato di vista che non si legge lascia l'ultima scelta.
+  }
+  return lastBarra;
+}
+
+/// Ricorda `barra` per i disegni che si aprono dopo. Conta solo se la scrittura riesce: altrimenti resta la
+/// scelta di prima, e lo si dice. Le scritture vanno in fila.
+export function saveBarra(barra: BarraDisegno): Promise<boolean> {
+  barraSaves += 1;
+  const done = barraSaving
+    .then(() => api.setViewState(BARRA_KEY, barra))
+    .then(
+      () => {
+        lastBarra = barra;
+        return true;
+      },
+      (error: unknown) => {
+        notify(t("vector.barra.save_failed", { reason: errorText(error) }), "guasto");
+        return false;
+      },
+    );
+  barraSaving = done.then(() => undefined);
   return done;
 }
 
