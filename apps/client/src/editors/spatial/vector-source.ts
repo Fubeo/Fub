@@ -37,6 +37,10 @@ export interface DrawingLink {
   history(step: "undo" | "redo"): boolean;
   /// Il testo dell'ultima versione buona; `null` senza editor.
   good(): string | null;
+  /// Se il disegno si modifica e ha una sua cronologia: un SVG non fatto in
+  /// Fub, o un testo che il motore apre soltanto, no. Allora Ctrl Z nella
+  /// sorgente resta del testo.
+  editable(): boolean;
 }
 
 export interface SourceModeOptions {
@@ -240,18 +244,29 @@ export function withSourceMode(
   /// lettura il tasto si ferma qui.
   const travel = (step: "undo" | "redo"): boolean => {
     if (readOnly || source === null || module === null || options.drawing === undefined) return true;
+    // Un disegno senza cronologia sua: il tasto va alla cronologia del testo.
+    if (!options.drawing.editable()) return false;
     judge();
     const text = source.buffer!.getDoc();
     const good = options.drawing.good();
-    if (step === "undo" && good !== null && text !== good && !module.checkSvg(text).ok) {
-      dropped = { text, good };
-      restore(text, good, "undo");
-    } else if (options.drawing.history(step)) syncSource();
-    else if (step === "redo" && dropped !== null && text === dropped.good) {
+    // Il testo rotto messo da parte da un Ctrl Z torna con il primo Ctrl
+    // Shift Z, prima del futuro del disegno.
+    if (step === "redo" && dropped !== null && text === dropped.good) {
       const back = dropped.text;
       dropped = null;
       restore(text, back, "redo");
+      return true;
     }
+    // Col testo rotto il disegno non si muove: la sessione ha il testo
+    // rotto, un passo del disegno non vi si appoggerebbe.
+    if (good !== null && text !== good && !module.checkSvg(text).ok) {
+      if (step === "undo") {
+        dropped = { text, good };
+        restore(text, good, "undo");
+      }
+      return true;
+    }
+    if (options.drawing.history(step)) syncSource();
     return true;
   };
 

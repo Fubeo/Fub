@@ -404,7 +404,7 @@ describe("byteOfLine", () => {
 
 describe("la cronologia del disegno in Sorgente", () => {
   /// Un disegno finto con la sua pila: ciò che si scrive è un passo.
-  const link = () => {
+  const link = (editable = true) => {
     const calls: string[] = [];
     const past: string[] = [];
     const future: string[] = [];
@@ -426,6 +426,7 @@ describe("la cronologia del disegno in Sorgente", () => {
         return true;
       },
       good: () => inner.text,
+      editable: () => editable,
     };
     return { calls, drawing };
   };
@@ -492,6 +493,33 @@ describe("la cronologia del disegno in Sorgente", () => {
     sourceOptions!.history!("redo");
     expect(source!.text).toBe("ROTTO");
     expect(changes[changes.length - 1]).toMatchObject({ text: "ROTTO", origin: "redo" });
+  });
+
+  it("con un testo rotto Ctrl Shift Z non ripete il disegno sotto il testo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    write("B");
+    sourceOptions!.history!("undo");
+    write("ROTTO");
+    calls.length = 0;
+    expect(sourceOptions!.history!("redo")).toBe(true);
+    expect(calls).toEqual([]);
+    expect(source!.text).toBe("ROTTO");
+  });
+
+  it("un disegno senza cronologia sua lascia Ctrl Z al testo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link(false);
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    expect(sourceOptions!.history!("undo")).toBe(false);
+    expect(calls).toEqual([]);
   });
 
   it("in sola lettura Ctrl Z in Sorgente non fa niente", async () => {

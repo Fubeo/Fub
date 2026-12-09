@@ -669,7 +669,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       refresh();
     },
     recordText(next) {
-      if (ctx.disposed || !editable() || next.model === null) return false;
+      // Anche il testo nuovo dev'essere un disegno di Fub: uno straniero non
+      // ha una cronologia in cui tornare indietro.
+      if (ctx.disposed || !editable() || next.model === null || next.status !== "fubdraw") return false;
       if (ctx.current !== null && (ctx.current.kind === "select" || ctx.current.kind === "erase")) cancelGesture();
       const from = ctx.engine;
       ctx.engine = following(next);

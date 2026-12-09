@@ -1190,6 +1190,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         return true;
       },
       good: () => editor?.engine.text ?? null,
+      editable: () => editor !== null && !readOnly && editor.engine.status === "fubdraw" && editor.engine.model !== null,
     },
     focus: focusShown,
     // F6: la tela, la colonna degli strumenti, poi la barra in alto con le
