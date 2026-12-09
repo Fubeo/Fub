@@ -27,7 +27,7 @@
    bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
    inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
    ritira tutta la barra in alto, `frame.css:228`). */
-#app:has(> .export-space) #rail .brand-mark {
+:root:has(.export-space) .rail .brand-mark {
   visibility: hidden;
 }
 
