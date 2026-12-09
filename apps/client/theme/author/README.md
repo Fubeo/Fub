@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 676 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 677 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right arrow-up-right backlinks backup base-board base-cards
@@ -80,7 +80,7 @@ draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end
 draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back draw-blend draw-bloat
 draw-brush draw-color-more draw-commands draw-cover draw-crystallize draw-design draw-dimension
 draw-direct-select draw-distribute-x draw-distribute-y draw-duplicate draw-effects draw-ellipse
-draw-eraser draw-export draw-eyedropper draw-fit draw-flare draw-flip-h draw-flip-v
+draw-eraser draw-export draw-eye-off draw-eyedropper draw-fit draw-flare draw-flip-h draw-flip-v
 draw-free-transform draw-gradient draw-graph draw-grid-polar draw-grid-rect draw-group draw-hand
 draw-here draw-hidden draw-hide-ui draw-highlighter draw-history draw-image draw-into-layer
 draw-keys draw-landscape draw-lasso draw-layers draw-line draw-link draw-live-paint
