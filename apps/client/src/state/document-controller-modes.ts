@@ -511,7 +511,7 @@ export const documentModes = new Map<string, Map<string, string>>();
 /// la ricorda per documento; altrimenti `null` (vale `PaneState.modes`).
 function documentModeKey(r: Pane): string | null {
   if (!r.surface || r.shown?.k !== "doc") return null;
-  return opensInReading(r.surface.modes, r.surface.defaultMode) ? r.shown.doc : null;
+  return r.surface.modePerDocument || opensInReading(r.surface.modes, r.surface.defaultMode) ? r.shown.doc : null;
 }
 
 /// Ricorda la modalità scelta nel riquadro: per documento o per famiglia.

@@ -119,6 +119,9 @@ export function withTextSource(
   return {
     ...inner,
     modes,
+    // Il Sorgente di un file vale per quel file: la Base accanto si apre
+    // ancora in Tabella, come `MODE[id]` del simulatore.
+    modePerDocument: true,
     ...(cellSelection ? { cellSelection } : {}),
     setMode(mode) {
       if (!modes.some((candidate) => candidate.id === mode)) throw new RangeError(`surface mode ${mode} is not supported`);
@@ -141,7 +144,7 @@ export function withTextSource(
       syncDoc: (update) => {
         engine.syncDoc(update);
         if (showing) behind = true;
-        else inner.buffer?.syncDoc(engine.getDoc());
+        else inner.buffer?.syncDoc(update);
       },
       getDoc: () => engine.getDoc(),
     },
@@ -153,6 +156,9 @@ export function withTextSource(
       if (showing) return step === "undo" ? engine.undo() : engine.redo();
       return inner.history ? inner.history(step) : null;
     },
+    // Dalla Tabella un rimando a un punto del testo non arriva: la tabella
+    // non ha righe di testo, e passare al Sorgente da qui scavalcherebbe la
+    // modalità del riquadro (il menu, la memoria). Lo si apre dal menu.
     reveal: (location) => {
       if (!showing) return inner.reveal?.(location) ?? false;
       engine.revealByteOffset(location.span.start);

@@ -9,6 +9,8 @@ import { findTextEditorOrThrow } from "../text/test-support";
 import type { EditorSurface, SurfaceMountContext } from "./registry";
 import type { DocumentUpdate, EditorChange } from "./text-operation";
 import { withTextSource } from "./text-source-mode";
+import { toggleCounterpart } from "./surface-modes";
+import { icon } from "../../ui/icons";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -62,6 +64,12 @@ describe("il Sorgente accanto alla Base", () => {
     ]);
     // La Base incorporata in una nota resta con la sola Tabella.
     expect(baseSurfaceModes().map((mode) => mode.id)).toEqual(["base"]);
+    // La figura c'è davvero, non ripiega sulla penna del ruolo.
+    expect(icon("table")).toContain("M4.5 10h15");
+    // Come nel simulatore Ctrl+E non porta al Sorgente di una Base, e la
+    // modalità si ricorda per file.
+    expect(toggleCounterpart(surface.modes, surface.defaultMode)).toBeUndefined();
+    expect(surface.modePerDocument).toBe(true);
     surface.destroy();
   });
 

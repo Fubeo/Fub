@@ -53,6 +53,12 @@ export interface SurfaceMode {
    */
   readonly description?: () => string;
   /**
+   * `false` when `Mod-e` never switches to this mode, as in the simulator,
+   * where only some families carry the «Ctrl E» hint (`sheet.js` `MODES`):
+   * the Sorgente of a Base or of a script is reached from the menu alone.
+   */
+  readonly toggle?: false;
+  /**
    * Ids this mode answers to besides its own: modes the surface no longer
    * declares because they merged into this one (the Markdown `blocks`, now
    * inside Scrittura). A saved pane or a command that names one gets this
@@ -672,6 +678,14 @@ export interface EditorSurface {
    * family; the first declared one when absent.
    */
   readonly defaultMode?: string;
+  /**
+   * The pane remembers the chosen mode per document, in memory, instead of
+   * per family in its saved state: every other document of the family opens
+   * in `defaultMode` (the spreadsheet: one sheet put in View leaves the others
+   * in Edit, as in the simulator). A surface that opens in a reading mode
+   * remembers per document without declaring it.
+   */
+  readonly modePerDocument?: boolean;
   setMode(mode: string): void;
   /** The document text, when this surface edits it. */
   readonly buffer?: SurfaceBuffer;

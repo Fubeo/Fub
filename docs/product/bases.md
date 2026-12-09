@@ -433,10 +433,14 @@ tenui e lo dicono («su tutte le 50 note della vista»).
 Una Base aperta in un riquadro ha due modalità, come nel simulatore: **Tabella**
 (la Base com'è: si ordina, si cerca, le celle semplici si scrivono) e
 **Sorgente** (il testo YAML del file: ciò che scrivi cambia la Base). Si
-sceglie dal selettore nella testata del foglio; `Ctrl E` passa dall'una
-all'altra. Ciò che si scrive nel Sorgente si salva come in una nota; tornando
-alla Tabella la vista si rilegge dal testo nuovo. Una Base incorporata in una
-nota mostra soltanto la Tabella.
+sceglie dal selettore nella testata del foglio; come nel simulatore `Ctrl E`
+non passa dall'una all'altra. La scelta vale per quel file e solo finché l'app
+resta aperta: le altre Basi si aprono in Tabella. Ciò che si scrive nel
+Sorgente si salva come in una nota; tornando alla Tabella la vista si rilegge
+dal testo nuovo. Il Sorgente va a capo secondo l'impostazione delle righe
+lunghe dell'editor (il simulatore va sempre a capo). Un rimando a un punto del
+testo arriva solo nel Sorgente: dalla Tabella lo si apre dal selettore. Una
+Base incorporata in una nota mostra soltanto la Tabella.
 
 ## Dove si vede una Base
 

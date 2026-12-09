@@ -722,7 +722,7 @@ export function baseSurfaceModes(): SurfaceMode[] {
   return [{ id: "base", label: () => t("base.mode.table"), description: () => t("base.mode.table.desc"), icon: "table", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }];
 }
 export function baseSourceMode(): SurfaceMode {
-  return { id: "source", label: () => t("mode.source"), description: () => t("base.mode.source.desc"), icon: "code", presentation: "surface", contextMode: "source", looks: ["tema"] };
+  return { id: "source", label: () => t("mode.source"), description: () => t("base.mode.source.desc"), icon: "code", presentation: "surface", contextMode: "source", looks: ["tema"], toggle: false };
 }
 function stateKey(doc: string): string { return `${BASE_STATE_KEY}:${doc}`; }
 export async function persistBaseView(deps: BaseSurfaceDeps, doc: string, view: string): Promise<void> { await deps.setViewState(stateKey(doc), view); }
