@@ -2,10 +2,9 @@
 // testata, per la banda e per la testata del telefono. Ordine, icone e
 // scorciatoie si decidono qui, una volta sola.
 //
-// L'ordine segue il ruolo e non la dichiarazione della superficie: prima le
-// modalità in cui si scrive sulla resa (`live_preview`, nell'ordine in cui la
-// superficie le dichiara), poi il sorgente, poi la lettura, senza righe fra le voci:
-// come il menu «Modalità» del simulatore, sotto una testata sola.
+// L'ordine è quello in cui la superficie dichiara le modalità (`orderedModes`),
+// senza righe fra le voci: come il menu «Modalità» del simulatore, sotto una
+// testata sola, dove ogni editor ha il suo ordine.
 // Le scorciatoie sono quelle dei comandi che portano alla stessa modalità,
 // lette da `allCommands()`: se la persona ne ha cambiata una, il menu dice la
 // sua.
