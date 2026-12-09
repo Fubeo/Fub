@@ -13807,7 +13807,8 @@
         "save-mark",
         "status-words",
         "status-hints",
-        "status-focus-exit"
+        "status-focus-exit",
+        "status-item--button"
       ],
       "states": [
         "rest",
