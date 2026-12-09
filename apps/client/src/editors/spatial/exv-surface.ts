@@ -716,6 +716,9 @@ export function mountExvSurface(
   if (host && !compact) {
     fb = mountExvFloatingBar({ el: root, bar, dock, stage, splitEl: () => split, host, openStylePop, lifetime: life });
     life.add(host.subscribe(syncSplit));
+    // Come `exvActivate` del simulatore (`v.dock.hidden = m0 !== 'modifica'`): l'astuccio c'è
+    // solo in Modifica; guardando o nella Sorgente non si disegna.
+    dock.hidden = mode !== "draw";
   } else {
     dock.hidden = true;
   }
@@ -805,6 +808,7 @@ export function mountExvSurface(
       if (next !== "draw") editor?.cancel();
       mode = next;
       root.dataset.mode = next;
+      if (fb) dock.hidden = next !== "draw";
       overlay();
       sayWhat();
       hints?.changed();

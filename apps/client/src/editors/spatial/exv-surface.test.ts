@@ -60,6 +60,20 @@ describe("exv-surface", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("l'astuccio c'è solo in Modifica, come nel simulatore", () => {
+    const { surface, root } = mount({ edit: true });
+    surface.buffer!.setDoc(file());
+    const dock = root.querySelector<HTMLElement>(".exv-dock")!;
+    expect(dock.hidden).toBe(true);
+    surface.setMode!("draw");
+    expect(dock.hidden).toBe(false);
+    surface.setMode!("source");
+    expect(dock.hidden).toBe(true);
+    surface.setMode!("read");
+    expect(dock.hidden).toBe(true);
+    surface.destroy();
+  });
+
   it("con la carta scura il fondo è quello della notte e il disegno si inverte", () => {
     paper.night = true;
     const { surface, root } = mount();
