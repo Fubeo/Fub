@@ -242,7 +242,7 @@ export const IT_LAVAGNA = {
   "exv.kind.freedraw": "Tratto a mano",
   "exv.kind.text": "Testo",
   "exv.kind.empty-text": "Testo vuoto",
-  "exv.legacy": "Disegno nel formato vecchio di Excalidraw: qui si guarda soltanto. Aprilo una volta col plugin Excalidraw, che lo aggiorna, per modificarlo in Fub.",
+  "exv.legacy": "Disegno nel formato vecchio di Excalidraw: qui si guarda soltanto. Per modificarlo in Fub, aprilo una volta in Obsidian con Excalidraw: lo aggiorna da solo.",
   "exv.dead": "Il disegno non si legge: {why}. Il file resta com'è; nel modo Sorgente lo vedi tutto.",
   "exv.dead.open": "Apri il sorgente",
   "exv.words.shape.one": "{n} forma",

@@ -236,7 +236,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
   "exv.kind.freedraw": "Freehand stroke",
   "exv.kind.text": "Text",
   "exv.kind.empty-text": "Empty text",
-  "exv.legacy": "Drawing in Excalidraw's old format: here you can only look at it. Open it once with the Excalidraw plugin, which updates it, to edit it in Fub.",
+  "exv.legacy": "Drawing in Excalidraw's old format: here you can only look at it. To edit it in Fub, open it once in Obsidian with Excalidraw: it updates it on its own.",
   "exv.dead": "The drawing can't be read: {why}. The file stays as it is; in Source mode you see all of it.",
   "exv.dead.open": "Open the source",
   "exv.words.shape.one": "{n} shape",
