@@ -31,10 +31,13 @@ export const MARGIN_ICONS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Le figure dei menu del margine che il set di serie non ha uguali: «Rimetti le
  * schede di serie» porta la freccia che torna indietro del simulatore (`BACK`),
- * non il `restore` delle finestre. Non sono figure da dare a una scheda.
+ * non il `restore` delle finestre; «Sposta su/giù» i `caret` del simulatore.
+ * Non sono figure da dare a una scheda.
  */
 export const MARGIN_MENU_ICONS: Readonly<Record<string, readonly string[]>> = {
   rimetti: ["M4.75 12A7.25 7.25 0 1 0 12 4.75a7.85 7.85 0 0 0-5.43 2.2L4.75 8.75", "M4.75 4.75v4h4"],
+  "caret-up": ["M7.25 14.25L12 9.5l4.75 4.75"],
+  "caret-down": ["M7.25 9.75L12 14.5l4.75-4.75"],
 };
 
 /** Il nome registrato della figura `name` di una scheda: le figure del margine portano il prefisso. */

@@ -225,8 +225,10 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   addBtn.type = "button";
   addBtn.className = "titlebar-btn titlebar-btn--m";
   addBtn.dataset.act = "box-add";
-  addBtn.setAttribute("aria-label", t("margine.aggiungiRiquadro"));
-  setTooltip(addBtn, t("margine.aggiungiRiquadro"));
+  addBtn.setAttribute("aria-label", t("margine.riquadriScheda"));
+  addBtn.setAttribute("aria-haspopup", "menu");
+  addBtn.setAttribute("aria-expanded", "false");
+  setTooltip(addBtn, t("margine.riquadriTip"));
   const addSvg = iconEl("box-add");
   if (addSvg) addBtn.append(addSvg);
   head.append(addBtn);
@@ -321,6 +323,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     titleOf: (viewId) =>
       panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.textContent?.trim() ||
       viewId,
+    iconOf: (viewId) => panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.dataset.icon,
     getLayout: () => layout,
     setLayout: (next) => {
       layout = next;

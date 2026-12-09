@@ -49228,6 +49228,7 @@ footer.pane-status .status-focus-exit:hover {
   display: grid;
   place-items: center;
   color: var(--accent);
+  transition: background var(--duration-state) var(--ease);
 }
 
 .mtab-ico:hover,
@@ -49236,6 +49237,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mtab-in {
+  field-sizing: content;
   min-width: 34px;
   max-width: 124px;
   height: 20px;
@@ -49246,6 +49248,10 @@ footer.pane-status .status-focus-exit:hover {
   background: none;
   color: var(--text);
   font: 500 13px/20px var(--font-ui);
+}
+
+.mtab-in::selection {
+  background: var(--accent-wash);
 }
 
 .mtabs .mtab.over,
@@ -49279,11 +49285,14 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mstack {
+  --row-pad: 8px;
+  --row-step: 12px;
   position: relative;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 100%;
   padding: 0 0 8px;
 }
 
@@ -49574,9 +49583,9 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .stack-empty {
-  padding: 12px 10px;
+  padding: 6px 10px 10px 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -49584,7 +49593,7 @@ footer.pane-status .status-focus-exit:hover {
   display: block;
   color: var(--text);
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .context-menu.icon-pick {
