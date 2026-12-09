@@ -291,62 +291,96 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     input.select();
   };
 
-  const openTabMenu = (tab: MarginTab, anchor: HTMLElement, btn: HTMLButtonElement): void => {
+  /** Toglie la scheda, coi suoi riquadri; a ogni gruppo ne resta almeno una. «Annulla» la rimette. */
+  const deleteTab = (tab: MarginTab): void => {
+    const prev = getLayout();
+    if (prev.tabs.filter((x) => x.group === tab.group).length < 2) return;
+    const next = withoutTab(prev, tab.id);
+    if (next === prev) return;
+    setLayout(next);
+    const boxes = tab.boxes.length;
+    notify(
+      boxes === 0
+        ? t("margine.tab.eliminata", { name: marginTabLabel(tab) })
+        : t(boxes === 1 ? "margine.tab.eliminataUno" : "margine.tab.eliminataMolti", { name: marginTabLabel(tab), n: boxes }),
+      "info",
+      { label: t("margine.annulla"), run: () => setLayout(prev) },
+    );
+  };
+
+  /** Il menu di una scheda, come `tabMenuM` del simulatore: nome, riquadri, schede nuove, posto, quelle di serie. */
+  const openTabMenu = (tab: MarginTab, at: HTMLElement | MouseEvent, btn: HTMLButtonElement, keyboard = false): void => {
     const layout = getLayout();
     const siblings = layout.tabs.filter((x) => x.group === tab.group);
     const idx = siblings.findIndex((x) => x.id === tab.id);
+    const pick = (): void => {
+      if (btn.getAttribute("aria-selected") !== "true") setLayout(picked(getLayout(), tab.id));
+    };
 
     const items: MenuItem[] = [
       {
-        label: t("margine.tab.rinomina"),
-        run: () => startEdit(tab, btn),
+        label: t("margine.tab.nomeFigura"),
+        icon: marginIconName("pencil"),
+        hint: "F2",
+        run: () => {
+          pick();
+          const fresh = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`) ?? btn;
+          startEdit(tab, fresh);
+        },
       },
       ...(onOpenAddMenu
         ? [
             {
-              label: t("margine.aggiungiRiquadro"),
-              run: () => onOpenAddMenu(anchor, false),
+              label: t("margine.tab.aggiungiRiquadro"),
+              icon: "plus",
+              run: () => {
+                pick();
+                const add = container.closest(".insp-head")?.querySelector<HTMLElement>('[data-act="box-add"]');
+                onOpenAddMenu(add ?? btn, keyboard);
+              },
             },
           ]
         : []),
       {
-        label: t("margine.menu.up"),
+        label:
+          tab.group === "vault"
+            ? t("margine.tab.nuovaVault")
+            : t("margine.tab.nuovaPer", { kind: t(`margine.gruppo.${tab.group}` as Key) }),
+        icon: "plus",
+        run: () => startNewTab(tab.group),
+      },
+      {
+        label: t("margine.tab.sinistra"),
+        icon: "arrow-left",
         separator: true,
         disabled: idx <= 0,
         run: () => setLayout(movedTab(getLayout(), tab.id, idx - 1)),
       },
       {
-        label: t("margine.menu.down"),
+        label: t("margine.tab.destra"),
+        icon: "arrow-right",
         disabled: idx < 0 || idx >= siblings.length - 1,
         run: () => setLayout(movedTab(getLayout(), tab.id, idx + 1)),
       },
       {
-        label: t("margine.tab.nuova"),
+        label: t("margine.tab.ripristina"),
+        icon: "margine-rimetti",
         separator: true,
-        run: () => startNewTab(tab.group),
-      },
-      {
-        label: t("margine.tab.elimina"),
-        danger: true,
-        disabled: siblings.length < 2,
         run: () => {
           const prev = getLayout();
-          const next = withoutTab(prev, tab.id);
-          if (next === prev) return;
-          setLayout(next);
-          notify(t("margine.tab.elimina"), "info", {
-            label: t("margine.tab.ripristina"),
-            run: () => setLayout(prev),
-          });
+          setLayout(defaultLayout());
+          notify(t("margine.tab.ripristinate"), "info", { label: t("margine.annulla"), run: () => setLayout(prev) });
         },
       },
       {
-        label: t("margine.tab.ripristina"),
-        separator: true,
-        run: () => setLayout(defaultLayout()),
+        label: t("margine.tab.elimina"),
+        icon: "trash",
+        danger: true,
+        disabled: siblings.length < 2,
+        run: () => deleteTab(tab),
       },
     ];
-    showContextMenu(anchor, items, { label: marginTabLabel(tab) });
+    showContextMenu(at, items, { label: t("margine.tab.menuLabel", { name: marginTabLabel(tab) }) });
   };
 
   const startNewTab = (group: MarginGroup): void => {
@@ -366,8 +400,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     btn.setAttribute("aria-selected", String(selected));
     btn.tabIndex = selected ? 0 : -1;
     const label = marginTabLabel(tab);
-    btn.setAttribute("aria-label", label);
-    setTooltip(btn, label);
+    const vault = tab.group === "vault";
+    btn.setAttribute("aria-label", vault ? t("margine.tab.ariaVault", { name: label }) : label);
+    setTooltip(
+      btn,
+      selected && !vault ? t("margine.tab.altroClic") : vault ? t("margine.tab.tipVault", { name: label }) : label,
+    );
     const svg = iconEl(marginIconName(tab.icon)) ?? iconEl("outline");
     if (svg) btn.append(svg);
     const span = document.createElement("span");
@@ -384,7 +422,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     });
     life.listen(btn, "contextmenu", (e) => {
       e.preventDefault();
-      openTabMenu(tab, btn, btn);
+      openTabMenu(tab, e, btn);
     });
     return btn;
   };
@@ -450,9 +488,26 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const allBtns = [...container.querySelectorAll<HTMLButtonElement>(".mtab[data-mtab]:not(.over)")];
     const idx = allBtns.indexOf(target);
     if (idx < 0) return;
+    const tab = getLayout().tabs.find((x) => x.id === tabId);
+    if (tab && e.key === "F2") {
+      e.preventDefault();
+      startEdit(tab, target);
+      return;
+    }
+    if (tab && e.key === "Delete") {
+      e.preventDefault();
+      deleteTab(tab);
+      return;
+    }
+    if (tab && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      e.preventDefault();
+      openTabMenu(tab, target, target, true);
+      return;
+    }
+    // Ai capi della fila le frecce si fermano, come nel simulatore: non si ricomincia dall'altra parte.
     let next: HTMLButtonElement | undefined;
-    if (e.key === "ArrowRight") next = allBtns[(idx + 1) % allBtns.length];
-    else if (e.key === "ArrowLeft") next = allBtns[(idx - 1 + allBtns.length) % allBtns.length];
+    if (e.key === "ArrowRight") next = allBtns[idx + 1];
+    else if (e.key === "ArrowLeft") next = allBtns[idx - 1];
     else if (e.key === "Home") next = allBtns[0];
     else if (e.key === "End") next = allBtns[allBtns.length - 1];
     else return;
@@ -464,6 +519,45 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${nextId}"]`)?.focus();
     }
   });
+
+  // La rotella sopra un gruppo passa alla scheda vicina, come `mtabsEl` del
+  // simulatore: somma i giri, scatta a 50 e non più spesso di 70 ms, si ferma
+  // ai capi; sopra un gruppo che non ha la scheda scelta torna alla sua.
+  // Differenza voluta: l'accumulo si azzera dopo 350 ms dall'ultimo giro, non
+  // dall'ultimo scatto; nel simulatore un touchpad (giri piccoli) non scatta mai.
+  const wheel = { acc: 0, at: -Infinity, last: -Infinity };
+  lifetime.listen(
+    container,
+    "wheel",
+    (e) => {
+      if (editingTabId !== null) return;
+      const grp = e.target instanceof Element ? e.target.closest<HTMLElement>(".mgroup") : null;
+      if (!grp) return;
+      const ids = [...grp.querySelectorAll<HTMLButtonElement>(".mtab[data-mtab]")]
+        .map((b) => b.dataset.mtab)
+        .filter((id): id is string => Boolean(id));
+      if (ids.length === 0) return;
+      e.preventDefault();
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (e.timeStamp - wheel.last > 350) wheel.acc = 0;
+      wheel.last = e.timeStamp;
+      wheel.acc += d;
+      if (Math.abs(wheel.acc) < 50 || e.timeStamp - wheel.at < 70) return;
+      const here = grp.querySelector<HTMLButtonElement>('.mtab[data-mtab][aria-selected="true"]')?.dataset.mtab;
+      const at = here ? ids.indexOf(here) : -1;
+      const layout = getLayout();
+      const group = layout.tabs.find((x) => x.id === ids[0])?.group;
+      const kept = group === "vault" ? layout.vtab : group ? layout.last[group] : undefined;
+      const next =
+        at < 0
+          ? kept && ids.includes(kept) ? kept : ids[0]
+          : ids[Math.min(ids.length - 1, Math.max(0, at + Math.sign(wheel.acc)))];
+      wheel.acc = 0;
+      wheel.at = e.timeStamp;
+      if (next && next !== here) setLayout(picked(getLayout(), next));
+    },
+    { passive: false },
+  );
 
   if (typeof ResizeObserver !== "undefined") {
     const ro = new ResizeObserver(() => fitTabs());
@@ -500,7 +594,8 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     if (!fileGroup || ctxTabs.length === 0) {
       const none = document.createElement("span");
       none.className = "mnone";
-      none.textContent = t("margine.nessunFile");
+      none.textContent = t("margine.nessunFileBreve");
+      setTooltip(none, t("margine.nessunFileTip"));
       ctxGroup.append(none);
     } else {
       for (const tab of ctxTabs) {
