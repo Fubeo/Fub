@@ -1298,7 +1298,7 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
       return document.getElementById(current.getAttribute("aria-describedby") ?? "")?.textContent;
     };
     const drawn = (which: string) => new DOMParser().parseFromString(icon(which), "image/svg+xml").documentElement.innerHTML;
-    expect(figure()).toBe(drawn("pen"));
+    expect(figure()).toBe(drawn("pencil"));
     expect(name()).toBe("Scrittura");
     expect(tooltip()).toBe("Scrittura");
     expect(current.getAttribute("aria-label")).toBe(t("document.toolbar.mode_current", { mode: "Scrittura" }));

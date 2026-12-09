@@ -131,12 +131,12 @@ gr-shape-triangle gr-shapes gr-sheet gr-show-formulas gr-sort gr-sort-asc gr-sor
 gr-sort-filter gr-styles gr-subtotal gr-sum gr-symbol gr-table gr-table-style gr-text gr-text-box
 gr-text-columns gr-theme gr-ungroup gr-unlock gr-unmerge gr-validation gr-view-normal gr-what-if
 gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder grafo-hand
-grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause grafo-play grafo-restore
-grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-eyes grip-eyes-held
-hand hash heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso
-layers line line-number link media-dark-pages media-fit-width media-page-next media-page-previous
+grafo-heat grafo-magnet grafo-min grafo-note grafo-pause grafo-play grafo-restore grafo-route
+grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-eyes grip-eyes-held hand hash
+heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso layers
+line line-number link media-dark-pages media-fit-width media-page-next media-page-previous
 media-show-annotations media-thumbnails media-two-pages minus monitor moon more move music nib notes
-open-out outline owl page-width palette panel-left panel-right pdf-caret-up pdf-fit-page
+open-out outline owl page page-width palette panel-left panel-right pdf-caret-up pdf-fit-page
 pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people pin plus
 prop-checkbox prop-date prop-list prop-number prop-people prop-select prop-sliders prop-status
 prop-tags prop-text prop-url properties publish query rc-align-center rc-align-justify rc-align-left
