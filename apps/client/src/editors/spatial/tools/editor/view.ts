@@ -126,6 +126,7 @@ export function installView(ctx: EditorContext): void {
 
   const showZoom = (force = false): void => {
     const text = zoomText();
+    ctx.drawBanda?.syncZoom();
     if (!force && zoomLevel.textContent === text) return;
     zoomLevel.textContent = text;
     const label = t("draw.zoom_reset", { zoom: text });

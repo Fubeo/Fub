@@ -25175,6 +25175,19 @@ button.draw-banda-b:hover {
 .draw-banda-b.draw-banda-on b {
   color: var(--accent-soft);
 }
+/* Il nome della scelta, o del disegno (`.svb-band-what`, `svg-barra.css`
+   787-797). */
+.draw-banda-what {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 6px;
+}
 .draw-banda-grow {
   flex: 1;
 }
@@ -25723,11 +25736,13 @@ button.draw-banda-b:hover {
 .draw-menu-gruppo button[data-danger="true"] {
   color: var(--danger);
 }
+/* Come `.context-menu button kbd` del simulatore: la scorciatoia nel font
+   dell'interfaccia, a cifre di larghezza uguale. */
 .draw-menu-foglio kbd,
 .draw-menu-gruppo kbd {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 .draw-menu-foglio .svz-sub {
   color: var(--muted);
@@ -32372,6 +32387,11 @@ h6.ui-heading {
    con la spiegazione sotto il nome cresce da sola (`menu-text`). */
 .context-menu:not(.menu-editor) {
   border-radius: calc(var(--radius-menu) + 2px);
+}
+/* Largo almeno quanto `.context-menu` del simulatore (`overlays.css:3`,
+   212 px); i 220 sopra sono il `.pop` dell'editor. */
+.context-menu:not(.menu-editor):not(.menu-at-point) {
+  min-width: 212px;
 }
 .context-menu:not(.menu-editor) .menu-items {
   padding: 5px;

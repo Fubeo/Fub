@@ -171,12 +171,12 @@ export const S_DISEGNO = [
       prepare: (page) => openDrawingWindow(page, stato),
     },
   ]),
-  // **Lo spazio di lavoro nella banda** (K6 T7): il bottone accanto alla
-  // modalità, il suo menu aperto (Semplice, Completo, gli otto spazi del
+  // **Lo spazio di lavoro nella banda** (K6 T7): il primo bottone della banda
+  // in fondo al foglio, il suo menu aperto (Semplice, Completo, gli otto spazi del
   // Completo, le azioni), il Completo spento, il Completo che non si carica, e
   // il fuoco da tastiera. A 1280 e a 700 px, in giorno e in notte.
   ...[
-    ["disegno-banda", 1280, "Lo spazio di lavoro nella banda, accanto alla modalità", null, openDrawing],
+    ["disegno-banda", 1280, "La banda in fondo al foglio, con lo spazio di lavoro per primo, come nel simulatore", null, openDrawing],
     ["disegno-banda-800", 800, "Lo spazio di lavoro nella banda in un foglio stretto, 800 px, la finestra minima del desktop", null, openDrawing],
     ["disegno-banda-aperta", 1280, "Lo spazio di lavoro aperto: Semplice, Completo, gli spazi del Completo, Ripristina, Salva e Gestisci", null, openWorkspaceMenu],
     ["disegno-banda-aperta-800", 800, "Lo spazio di lavoro aperto in un foglio stretto, 800 px, la finestra minima del desktop", null, openWorkspaceMenu],

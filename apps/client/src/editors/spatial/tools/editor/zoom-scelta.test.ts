@@ -56,10 +56,12 @@ function mount(source: string): DrawEditor {
   return e;
 }
 
-/// Lo zoom che la banda mostra adesso, in percento (la voce «zoom» della banda).
+/// Lo zoom che la banda in fondo al foglio mostra adesso, in percento (senza
+/// la banda, la voce «zoom» della riga della finestra).
 function zoomDi(e: DrawEditor): number {
+  const banda = document.querySelector<HTMLElement>('.draw-banda:not([hidden]) [data-banda="zoom"] b');
   const voce = e.status.items().find((item) => item.id === "zoom");
-  const cifre = /\d+/.exec(voce?.text ?? "");
+  const cifre = /\d+/.exec(banda?.textContent ?? voce?.text ?? "");
   if (cifre === null) throw new Error("la banda non mostra lo zoom");
   return Number(cifre[0]);
 }

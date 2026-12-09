@@ -39,11 +39,13 @@
 .draw-menu-gruppo button[data-danger="true"] {
   color: var(--danger);
 }
+/* Come `.context-menu button kbd` del simulatore: la scorciatoia nel font
+   dell'interfaccia, a cifre di larghezza uguale. */
 .draw-menu-foglio kbd,
 .draw-menu-gruppo kbd {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 .draw-menu-foglio .svz-sub {
   color: var(--muted);

@@ -18,8 +18,9 @@ apre uguale nei due, e cambiare spazio non lo modifica.
 
 ## Sceglierlo
 
-Nella banda del disegno c'è **Spazio di lavoro** con il nome dello
-spazio in uso: si apre col clic o con la freccia su, e il suo menu ha
+Nella banda del disegno, in fondo al foglio (vedi [la banda](drawing-view.md#la-banda-del-disegno)),
+il primo bottone è **Spazio** con il nome dello spazio in uso: si apre col
+clic o con Invio, e il suo menu ha
 Semplice e Completo, poi gli otto spazi del Disegno completo (vedi [Gli spazi
 di lavoro](#gli-spazi-di-lavoro)), poi quelli che hai salvati. Dal menu ≡
 «Disegno», Spazio di lavoro ha ancora Completo e Semplice. Lo spazio è

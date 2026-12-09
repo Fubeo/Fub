@@ -112,6 +112,7 @@
   "draw-blend",
   "draw-bloat",
   "draw-brush",
+  "draw-caret",
   "draw-color-more",
   "draw-commands",
   "draw-cover",
