@@ -17,7 +17,15 @@ const world = vi.hoisted(() => ({
   openVault: (_root: string): Promise<void> => Promise.resolve(),
   opened: [] as string[],
   notices: [] as { text: string; tone: string }[],
-  gestures: [] as { label: string; run(): void }[],
+  gestures: [] as { label: string; icon?: string; run(): void }[],
+  closed: 0,
+  spaces: 0,
+  renamed: 0,
+  looks: [] as [string, string | null, string][],
+  setLook: (_path: string, _icon: string | null, _name: string): Promise<void> => Promise.resolve(),
+  answer: null as Record<string, string> | null,
+  asks: [] as unknown[],
+  noticeActions: [] as { label: string; run: () => unknown }[],
 }));
 
 vi.mock("../../../desktop-shell", () => ({
@@ -25,7 +33,26 @@ vi.mock("../../../desktop-shell", () => ({
     world.opened.push(root);
     return world.openVault(root);
   },
-  vaultGestures: () => world.gestures,
+  closeVault: () => {
+    world.closed += 1;
+    return Promise.resolve();
+  },
+  refreshVaultName: () => {
+    world.renamed += 1;
+  },
+}));
+vi.mock("../../../ui/vault-gestures", () => ({ vaultGestures: () => world.gestures }));
+vi.mock("../../../panels/explorer-spaces", () => ({
+  pickNewSpace: () => {
+    world.spaces += 1;
+    return Promise.resolve();
+  },
+}));
+vi.mock("../../../ui/form-dialog", () => ({
+  promptForm: (options: unknown) => {
+    world.asks.push(options);
+    return Promise.resolve(world.answer);
+  },
 }));
 vi.mock("../../../host/ipc", () => ({
   api: {
@@ -33,10 +60,17 @@ vi.mock("../../../host/ipc", () => ({
       world.asked += 1;
       return world.knownVaults();
     },
+    setVaultLook: (path: string, icon: string | null, name: string) => {
+      world.looks.push([path, icon, name]);
+      return world.setLook(path, icon, name);
+    },
   },
 }));
 vi.mock("../../../ui/notify", () => ({
-  notify: (text: string, tone = "info") => world.notices.push({ text, tone }),
+  notify: (text: string, tone = "info", action?: { label: string; run: () => unknown }) => {
+    world.notices.push({ text, tone });
+    if (action) world.noticeActions.push(action);
+  },
 }));
 vi.mock("../../../ui/commands", async (original) => ({
   ...(await original<typeof import("../../../ui/commands")>()),
@@ -56,6 +90,7 @@ vi.mock("../../../i18n/strings", () => ({
 }));
 
 import { listedVaults, mountVaultChip } from "./vault-chip";
+import { mountFrameIcons } from "../icons";
 
 const OPEN = "shell.vault.open";
 
@@ -73,8 +108,11 @@ function changeLanguage(next: string): void {
 }
 
 /// Le promesse e gli osservatori consegnano a fine giro; il tempo è fermo,
-/// quindi qui si aspettano i giri e non un timer.
+/// quindi qui si aspettano i giri e non un timer. La finestrella e il menu
+/// degli spazi arrivano con un `import()`: si aspetta anche quello.
 async function settled(): Promise<void> {
+  for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+  await vi.dynamicImportSettled();
   for (let turn = 0; turn < 8; turn++) await Promise.resolve();
 }
 
@@ -103,7 +141,8 @@ function entries(): { role: string | null; label: string; description: string; c
   return [...menu()!.querySelectorAll("button")].map((item) => ({
     role: item.getAttribute("role"),
     label: item.querySelector(".menu-label")?.textContent ?? "",
-    description: item.querySelector(".menu-description")?.textContent ?? "",
+    // La cartella a destra, nel posto delle scorciatoie: non è una scorciatoia.
+    description: item.hasAttribute("aria-keyshortcuts") ? "scorciatoia!" : item.querySelector(".menu-hint")?.textContent ?? "",
     checked: item.getAttribute("aria-checked"),
   }));
 }
@@ -134,6 +173,15 @@ beforeEach(() => {
   world.openVault = () => Promise.resolve();
   world.opened.length = 0;
   world.notices.length = 0;
+  world.closed = 0;
+  world.spaces = 0;
+  world.renamed = 0;
+  world.looks.length = 0;
+  world.setLook = () => Promise.resolve();
+  world.answer = null;
+  world.asks.length = 0;
+  world.noticeActions.length = 0;
+  world.gestures = [];
   state.vaultRoot = "";
   markup();
   lifetime = openLifetime();
@@ -255,20 +303,28 @@ describe("il chip premuto con un vault aperto", () => {
       ]);
   });
 
-  it("propone i vault conosciuti e, in fondo, l'apertura di una cartella", async () => {
+  it("propone i vault conosciuti, poi i gesti nell'ordine del simulatore", async () => {
+    mountFrameIcons(lifetime);
     mountVaultChip(lifetime);
     await openChipMenu();
     expect(world.asked).toBe(1);
     expect(entries()).toEqual([
       // Il preferito in testa, con la sua icona e il nome che gli è stato dato.
-      { role: "menuitemradio", label: "💼 Ufficio", description: "/home/io/Lavoro", checked: "false" },
+      { role: "menuitemradio", label: "💼 Ufficio", description: "/Lavoro", checked: "false" },
       // Senza nome vale quello della cartella; quello aperto è il segnato.
-      { role: "menuitemradio", label: "Appunti", description: "/home/io/Appunti", checked: "true" },
+      { role: "menuitemradio", label: "Appunti", description: "/Appunti", checked: "true" },
       // Anche per un path scritto alla maniera di Windows.
-      { role: "menuitemradio", label: "Diario", description: "C:\\Users\\io\\Diario", checked: "false" },
+      { role: "menuitemradio", label: "Diario", description: "/Diario", checked: "false" },
+      { role: "menuitem", label: "frame.vault.new_space", description: "", checked: null },
       { role: "menuitem", label: "app.open_vault", description: "", checked: null },
+      { role: "menuitem", label: "frame.vault.rename", description: "", checked: null },
+      { role: "menuitem", label: "frame.vault.close", description: "", checked: null },
     ]);
-    // Una riga separa i vault dal gesto che ne apre un altro.
+    // Le icone del simulatore (`menus.js` 5).
+    expect([...menu()!.querySelectorAll('[role="menuitem"] svg')].map((svg) => svg.getAttribute("data-icon"))).toEqual(
+      ["plus", "folder", "pencil", "close"],
+    );
+    // Una riga separa i vault da dove se ne apre un altro.
     const separator = menu()!.querySelector('[role="separator"]')!;
     expect(separator.nextElementSibling).toBe(menu()!.querySelector('[role="menuitem"]'));
   });
@@ -310,7 +366,7 @@ describe("il chip premuto con un vault aperto", () => {
     expect(world.notices).toEqual([{ text: "cartella sparita", tone: "guasto" }]);
   });
 
-  it("l'ultima voce apre una cartella", async () => {
+  it("«Apri vault…» apre una cartella", async () => {
     mountVaultChip(lifetime);
     await openChipMenu();
     choose("app.open_vault");
@@ -319,20 +375,88 @@ describe("il chip premuto con un vault aperto", () => {
     expect(chip().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("dopo l'apertura di una cartella vengono lo snapshot e il ripristino del vault", async () => {
+  it("fra la rinomina e la chiusura vengono i gesti sul vault intero", async () => {
     const run: string[] = [];
     world.gestures = [
-      { label: "Snapshot", run: () => run.push("crea") },
-      { label: "Ripristino", run: () => run.push("ripristina") },
+      { label: "Snapshot", icon: "archive", run: () => run.push("crea") },
+      { label: "Ripristino", icon: "history", run: () => run.push("ripristina") },
     ];
     mountVaultChip(lifetime);
     await openChipMenu();
     const items = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].map((item) => item.textContent ?? "");
     const open = items.findIndex((label) => label.includes("app.open_vault") || label.includes("Apri vault"));
-    expect(items.slice(open + 1).map((label) => label.trim())).toEqual(["Snapshot", "Ripristino"]);
+    expect(items.slice(open + 1).map((label) => label.trim())).toEqual(["frame.vault.rename", "Snapshot", "Ripristino", "frame.vault.close"]);
     [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((item) => item.textContent?.includes("Ripristino"))!.click();
     expect(run).toEqual(["ripristina"]);
     world.gestures = [];
+  });
+
+  it("«Nuovo spazio…» apre la scelta della cartella, «Chiudi il vault» chiude", async () => {
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.new_space");
+    await settled();
+    expect(world.spaces).toBe(1);
+    await openChipMenu();
+    choose("frame.vault.close");
+    expect(world.closed).toBe(1);
+    expect(world.opened).toEqual([]);
+  });
+
+  it("«Rinomina il vault…» chiede il nome, lo scrive nel registro e offre di tornare indietro", async () => {
+    world.answer = { name: "  Quaderno  " };
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    const ask = world.asks[0] as { title: string; fields: { value: string; maxLength: number; help: string }[]; okLabel: string };
+    expect(ask.title).toBe("vault.rename.title");
+    expect(ask.okLabel).toBe("vault.rename.ok");
+    // Senza un nome scelto vale quello della cartella.
+    expect(ask.fields[0]).toMatchObject({ value: "Appunti", maxLength: 120, help: 'vault.rename.help {"folder":"Appunti"}' });
+    // L'icona resta quella che era: si cambia solo il nome.
+    expect(world.looks).toEqual([["/home/io/Appunti", null, "Quaderno"]]);
+    expect(world.renamed).toBe(1);
+    expect(world.notices).toEqual([{ text: 'vault.rename.done {"name":"Quaderno"}', tone: "info" }]);
+    await world.noticeActions[0]!.run();
+    // Tornare al nome della cartella è il nome vuoto del registro.
+    expect(world.looks[1]).toEqual(["/home/io/Appunti", null, ""]);
+  });
+
+  it("rinominare un vault con un'icona tiene l'icona; il nome vuoto è quello della cartella", async () => {
+    state.vaultRoot = "/home/io/Lavoro";
+    world.answer = { name: "   " };
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    expect(world.looks).toEqual([["/home/io/Lavoro", "💼", ""]]);
+  });
+
+  it("annullata, o con lo stesso nome, la rinomina non scrive niente", async () => {
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    world.answer = { name: "Appunti" };
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    expect(world.asks).toHaveLength(2);
+    expect(world.looks).toEqual([]);
+    expect(world.notices).toEqual([]);
+  });
+
+  it("una rinomina che il registro rifiuta lo dice, e non offre di annullare", async () => {
+    world.answer = { name: "Quaderno" };
+    world.setLook = () => Promise.reject(new Error("registro in sola lettura"));
+    mountVaultChip(lifetime);
+    await openChipMenu();
+    choose("frame.vault.rename");
+    await settled();
+    expect(world.renamed).toBe(0);
+    expect(world.notices).toEqual([{ text: 'settings.registry_failed {"reason":"registro in sola lettura"}', tone: "guasto" }]);
+    expect(world.noticeActions).toEqual([]);
   });
 
   it("Escape lo richiude, e il chip lo sa", async () => {
@@ -345,24 +469,25 @@ describe("il chip premuto con un vault aperto", () => {
     expect(world.started).toEqual([]);
   });
 
-  it("se il registro non risponde resta la sola voce che apre una cartella", async () => {
+  it("se il registro non risponde restano i gesti, senza l'elenco dei vault", async () => {
     world.knownVaults = () => Promise.reject(new Error("registro illeggibile"));
     mountVaultChip(lifetime);
     await openChipMenu();
-    expect(entries()).toEqual([{ role: "menuitem", label: "app.open_vault", description: "", checked: null }]);
-    expect(menu()!.querySelector('[role="separator"]')).toBeNull();
+    expect(entries().map((entry) => entry.label)).toEqual(["frame.vault.new_space", "app.open_vault", "frame.vault.rename", "frame.vault.close"]);
+    // Nessuna riga in testa: sopra «Nuovo spazio…» non c'è niente da separare.
+    expect(menu()!.querySelector('[role^="menuitem"], [role="separator"]')?.getAttribute("role")).toBe("menuitem");
     expect(chip().getAttribute("aria-expanded")).toBe("true");
     expect(world.notices).toEqual([]);
     choose("app.open_vault");
     expect(world.started).toEqual([OPEN]);
   });
 
-  it("un registro vuoto dà lo stesso menu di una voce sola", async () => {
+  it("un registro vuoto dà lo stesso menu", async () => {
     world.knownVaults = () => Promise.resolve([]);
     mountVaultChip(lifetime);
     await openChipMenu();
-    expect(entries().map((entry) => entry.label)).toEqual(["app.open_vault"]);
-    expect(menu()!.querySelector('[role="separator"]')).toBeNull();
+    expect(entries().map((entry) => entry.label)).toEqual(["frame.vault.new_space", "app.open_vault", "frame.vault.rename", "frame.vault.close"]);
+    expect(menu()!.querySelector('[role^="menuitem"], [role="separator"]')?.getAttribute("role")).toBe("menuitem");
   });
 
   it("rilegge il registro a ogni apertura", async () => {
@@ -372,7 +497,7 @@ describe("il chip premuto con un vault aperto", () => {
     world.knownVaults = () => Promise.resolve([vault("/home/io/Nuovo", { last_opened: 9 })]);
     await openChipMenu();
     expect(world.asked).toBe(2);
-    expect(entries().map((entry) => entry.label)).toEqual(["Nuovo", "app.open_vault"]);
+    expect(entries().map((entry) => entry.label)).toEqual(["Nuovo", "frame.vault.new_space", "app.open_vault", "frame.vault.rename", "frame.vault.close"]);
   });
 
   it("il clic resta suo: non arriva a chi ascolta il documento", async () => {
