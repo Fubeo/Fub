@@ -36778,7 +36778,9 @@ footer.pane-status .status-focus-exit:hover {
   height: 16px;
 }
 .export-icon-small,
-.export-icon-small svg {
+.export-icon-small svg,
+.export-dg-reset svg,
+.export-dg-pick svg {
   width: 14px;
   stroke-width: 1.3px;
   height: 14px;
@@ -37232,12 +37234,6 @@ footer.pane-status .status-focus-exit:hover {
   background: none;
   color: var(--muted);
   cursor: pointer;
-}
-.export-dg-reset svg,
-.export-dg-pick svg {
-  width: 14px;
-  stroke-width: 1.3px;
-  height: 14px;
 }
 .export-dg-palette {
   display: flex;
