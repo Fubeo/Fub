@@ -100,21 +100,15 @@ async function scegliPrimoSubito(page) {
   // sono quelli di VectorCraft, che non hanno `Home`, e il motore può essere
   // pronto prima o dopo il tasto. Allora si sceglie l'ellisse, il primo
   // oggetto: col clic della Selezione del motore se la colonna ce l'ha, se no
-  // (l'indice di prova non ha strumenti) dalla scheda Livelli. La misura nella
-  // banda del disegno passa da quella della pagina a quella della scelta
-  // quando la scelta c'è; una scena senza la banda resta com'era: un tasto e
-  // 300 ms.
-  const misura = () => page.evaluate(() => document.querySelector('.pane.focus [data-banda="xy"]:not([hidden])')?.textContent ?? null);
-  const pagina = await misura();
+  // (l'indice di prova non ha strumenti) dalla scheda Livelli. La barra di
+  // in fondo al foglio scrive il nome dell'oggetto scelto («Livello ›
+  // Ellisse»); una scena senza la banda resta com'era: un tasto e 300 ms.
   await page.focus(".draw-editor .draw-surface");
   await page.keyboard.press("Home");
   await page.waitForTimeout(300);
-  if (pagina === null || !pagina.includes("×")) return;
+  if (!(await page.$(".draw-banda:not([hidden]) .draw-banda-what"))) return;
   const scelta = () => page
-    .waitForFunction((prima) => {
-      const ora = document.querySelector('.pane.focus [data-banda="xy"]')?.textContent ?? "";
-      return ora.includes("×") && ora !== prima;
-    }, pagina, { timeout: 1500 })
+    .waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 1500 })
     .then(() => true, () => false);
   if (await scelta()) return;
   const conStrumentiDelMotore = await page.evaluate(() => [...document.querySelectorAll(".draw-rail button")]
@@ -161,7 +155,7 @@ export async function sceltaDaiLivelli(page) {
   const cassettoChiuso = await page.evaluate(() => window.innerWidth < 960 && document.querySelector('#toggle-inspector[aria-pressed="true"]') === null);
   await schedaLivelli(page);
   await page.click(`.draw-objects-tree .draw-object[data-key="${id}"] .draw-object-label`);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("la riga dell'ellisse nei Livelli non la sceglie");
   });
   if (primaScheda !== null && primaScheda !== "draw.layers") await page.click(`.inspector-tab[data-view-id="${primaScheda}"]`);
@@ -270,8 +264,8 @@ export async function importBrokenKeySet(page) {
 
 export async function openWorkspaceMenu(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.click("#status-workspace");
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']");
 }
 
@@ -326,16 +320,14 @@ export async function scegliSelezioneDiretta(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Il menu dello zoom della banda (K6 T11): la sua voce, aperta come la apre chi
+/// Il menu dello zoom della banda in fondo al foglio (K6 T11): il suo bottone, aperta come la apre chi
 /// preme; il fuoco va alla prima voce.
 export async function openZoomMenu(page) {
   await openDrawing(page);
   // Il menu c'è solo col Completo presente: si aspettano le sue caselle del motore.
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  // La voce dello zoom sta nel menu ⋯ del foglio (la riga in fondo non c'è):
-  // si apre come la apre chi preme.
-  await page.click(".pane.focus [data-pane-menu]");
-  await page.locator('#context-menu [role^="menuitem"]').filter({ has: page.locator(".menu-label", { hasText: /%$/ }) }).first().click();
+  await page.waitForSelector('.draw-banda [data-banda="zoom"]');
+  await page.click('.draw-banda [data-banda="zoom"]');
   await page.waitForSelector(".draw-zoom-popover .draw-zoom-item");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -554,10 +546,10 @@ export async function sceltaElaborazione(page, voce) {
       await p.mouse.click(x, y);
       if (maiusc) await p.keyboard.up("Shift");
       // Col motore la scelta torna dopo il gesto: il clic con Maiusc parte da quella del primo.
-      if (!maiusc) await p.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {});
+      if (!maiusc) await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {});
     }
     await mouseFuori(p);
-    await p.waitForFunction(() => /\b2 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+    await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "2", null, { timeout: 4000 }).catch(() => {
       throw new Error("il clic con Maiusc non sceglie le due forme");
     });
   };
@@ -758,7 +750,7 @@ export async function mouseFuori(page) {
   await page.waitForTimeout(150);
 }
 
-/// Il clic del mouse sull'ellisse la sceglie: la barra di stato dice «1 di 11 scelti». Se il clic non
+/// Il clic del mouse sull'ellisse la sceglie: la banda in fondo al foglio ne dice il nome. Se il clic non
 /// sceglie, la scena si ferma: così il banco prova che il clic funziona (K6 T15, giro 2).
 export async function clicSullEllisse(page) {
   await openDrawing(page);
@@ -766,11 +758,11 @@ export async function clicSullEllisse(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la barra dice «1 di 11
+/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la banda ne dice il nome
 /// scelti» come nel Completo (K6 T15, giro 2).
 export async function clicSullEllisseSemplice(page) {
   await openDrawing(page);
-  await page.click("#status-workspace");
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.click("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.waitForTimeout(1500);
@@ -783,7 +775,7 @@ export async function clicSullEllisseSemplice(page) {
 export async function sceltaConIlClic(page) {
   await selezioneDelMotore(page);
   await sceltaEllisse(page);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("il clic sull'ellisse non la sceglie");
   });
 }
@@ -855,8 +847,8 @@ export async function openRighelli(page) {
 export async function openNavigatore(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('.pane.focus [data-banda="nav"]:not([hidden])');
-  await page.click('.pane.focus [data-banda="nav"]');
+  await page.waitForSelector('.draw-banda [data-banda="nav"]:not([hidden])');
+  await page.click('.draw-banda [data-banda="nav"]');
   await page.waitForSelector(".draw-navigator:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -873,8 +865,8 @@ export async function openDrawerScene(page, cerca = "") {
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.
 export async function focusWorkspaceButton(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.evaluate(() => document.querySelector("#status-workspace")?.focus({ focusVisible: true }));
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.evaluate(() => document.querySelector('.draw-banda [data-banda="space"]')?.focus({ focusVisible: true }));
 }
 
 /// Apre il disegno e la scheda Risorse dell'ispettore (K6 T10): il pannello

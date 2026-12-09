@@ -199,6 +199,9 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
       },
     };
     for (const listener of [...listeners]) listener();
+    // Dove sta il puntatore, nella banda in fondo al foglio («x … y …»).
+    const punto = ctx.statusPointer;
+    ctx.drawBanda?.setPointerCoords(punto?.[0] ?? null, punto?.[1] ?? null);
   };
   ctx.statusChanged = () => {
     versione += 1;
@@ -223,6 +226,15 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
   const items = (): DrawStatusItem[] => {
     if (ctx.disposed) return [];
     const list: DrawStatusItem[] = [];
+    // Con la banda in fondo al foglio la riga della finestra non ripete
+    // niente del disegno (come nel simulatore, `sheet.js` 139-172): zoom,
+    // angolo, misure, navigatore e il nome della scelta stanno nella banda.
+    // Resta solo l'avviso dei contorni accesi, che un clic spegne.
+    const banded = ctx.drawBanda != null && !ctx.drawBanda.element.hidden;
+    if (banded) {
+      if (ctx.outline) list.push({ id: "outline", text: t("draw.outlines"), hint: t("draw.status.outline.hint"), open: () => ctx.setOutline(false), inPlace: true });
+      return list;
+    }
     const zoom = ctx.zoomText();
     // Nel Disegno completo la voce apre il menu dello zoom, e c'è il navigatore; negli
     // altri spazi la banda resta com'era: un clic torna al 100 %, sul posto.
@@ -270,7 +282,12 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
   // La voce dello zoom non sta più sotto il foglio (la riga in fondo è vuota,
   // come nel simulatore): il menu si ancora alla banda del disegno, e senza
   // banda (compatto) alla radice dell'editor.
-  const menu = creaMenuZoom(ctx, () => ctx.root.querySelector<HTMLElement>('[data-banda="zoom"]:not([hidden])'));
+  const menu = creaMenuZoom(
+    ctx,
+    () =>
+      ctx.drawBanda?.element.querySelector<HTMLElement>('[data-banda="zoom"]:not([hidden])') ??
+      ctx.root.querySelector<HTMLElement>('[data-banda="zoom"]:not([hidden])'),
+  );
   ctx.apriZoom = () => menu.apri(false);
   ctx.comandoVista = (id) => {
     if (id === "navigator") {

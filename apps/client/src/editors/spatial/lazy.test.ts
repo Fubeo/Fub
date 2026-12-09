@@ -189,7 +189,8 @@ describe("dopo", () => {
     await arrive();
     expect(told).toBeGreaterThan(0);
     expect(lazy.status!.counts).toBe(true);
-    expect(lazy.status!.items().map((item) => item.id)).toContain("zoom");
+    // Lo zoom lo dice la banda in fondo al foglio, non la riga della finestra.
+    expect(document.querySelector('.draw-banda:not([hidden]) [data-banda="zoom"]')?.textContent).toMatch(/\d+ %/);
   });
 
   it("il chip dello stato arriva con la superficie: prima non dice niente, e chi lo seguiva lo sa", async () => {

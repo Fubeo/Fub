@@ -48,12 +48,23 @@ Sotto la selezione ferma ci sono le sue misure, larghezza per altezza, e la
 barra della selezione si mette sotto di loro; mentre si ridimensiona le
 misure seguono, e mentre si gira l'angolo.
 
+### La banda del disegno
+
+In fondo al foglio, dentro il riquadro come nel simulatore, una banda
+(`chrome/banda.ts`, `role="toolbar"` «Vista e agganci») tiene in fila, da
+sinistra: **Spazio** (lo spazio di lavoro e il suo menu), lo **zoom**, l'angolo
+della vista girata (un clic, o 5, la raddrizza), le misure (dove sta il
+puntatore, o la misura della scelta: un'unica voce, aggiornata al più una volta
+per fotogramma), che cosa è scelto («3 oggetti scelti», «Dentro Gruppo · Esc
+per uscire»), poi a destra **Aggancia**, **Navigatore** e **Viste** (griglia,
+aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
+altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
+sotto i 640 px tiene solo le voci che ci stanno.
+
 Nella nota grigia in cima al menu ⋯ del riquadro il disegno dice lo zoom,
 l'angolo della vista girata, la vista dei contorni e quanti oggetti ci sono o
 sono scelti; le voci che si premevano (raddrizzare la vista, tornare al disegno
-pieno, il menu dello zoom) sono azioni dello stesso menu. Le misure (dove sta
-il puntatore, accanto alla misura della selezione: un'unica voce, aggiornata al
-più una volta per fotogramma) stanno nella banda del disegno.
+pieno, il menu dello zoom) sono azioni dello stesso menu.
 
 Nel Disegno completo lo zoom apre un menu: ingrandisci, riduci, zoom al 100%,
 adatta tavola alla finestra (la tavola di adesso; senza tavole, tutto), adatta
@@ -61,7 +72,7 @@ tutto alla finestra, e sotto un campo dove si scrive la percentuale. Un
 valore fuori dai limiti della vista (dal 10% al 3200%) lo dice e lo zoom non
 cambia. Il menu si apre con Invio o Spazio, le frecce vanno fra le voci, Esc lo
 chiude e riporta il fuoco alla voce dello zoom. Negli altri spazi di lavoro e nel
-Semplice, un clic sulla voce dello zoom torna al 100%, come prima. Gli stessi
+Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200% e Adatta. Gli stessi
 comandi stanno in Ctrl+/ e nella ricerca dei comandi.
 
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
@@ -124,8 +135,8 @@ non cambiano il file e non entrano nella cronologia. Le altre voci di Visualizza
 widget d'angolo, le viste salvate) non ci
 sono ancora: non compaiono nel menu.
 
-Il navigatore si accende e si spegne dalla banda, con la voce «Navigatore» nel
-Disegno completo, o da Vista nel Semplice. La panoramica mostra tutto il
+Il navigatore si accende e si spegne dalla banda del disegno, con
+«Navigatore» (acceso, il bottone resta segnato), o da Vista nel Semplice. La panoramica mostra tutto il
 disegno e il riquadro di ciò che si vede; un clic porta la vista lì, e il
 riquadro si trascina. Si rilegge al più una volta per fotogramma.
 
