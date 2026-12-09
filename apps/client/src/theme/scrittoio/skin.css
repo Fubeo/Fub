@@ -49284,8 +49284,6 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mstack {
-  --row-pad: 8px;
-  --row-step: 12px;
   position: relative;
   flex: 1 0 auto;
   display: flex;
