@@ -224,6 +224,8 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     }
   };
 
+  const richZoom = (): boolean => ctx.space === "full" && ctx.completoVoci?.() != null;
+
   const sync = () => {
     const hidden = !ctx.editable() || !!ctx.compact;
     if (band.hidden !== hidden) {
@@ -234,6 +236,10 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     if (hidden) return;
 
     const full = ctx.workspace === "full";
+    // Lo zoom apre il menu ricco (un dialog col campo) o quello corto: il
+    // bottone dice quale, con la stessa condizione del clic.
+    const popup = richZoom() ? "dialog" : "menu";
+    if (zoomBtn.getAttribute("aria-haspopup") !== popup) zoomBtn.setAttribute("aria-haspopup", popup);
     // Il nome dello spazio della superficie (anche uno salvato, «Automazione»),
     // come il vecchio bottone della riga; senza, Semplice o Completo.
     paintButton(
@@ -300,7 +306,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   life.listen(zoomBtn, "click", (event) => {
     // Nel Completo lo zoom ha il suo menu ricco (le percentuali, il campo,
     // la scelta: `zoom-menu.ts`), lo stesso che apriva la riga della finestra.
-    if (ctx.space === "full" && ctx.completoVoci?.() != null) {
+    if (richZoom()) {
       ctx.apriZoom();
       return;
     }

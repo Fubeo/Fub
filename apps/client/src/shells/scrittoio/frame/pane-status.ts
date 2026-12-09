@@ -24,7 +24,7 @@ import { emit, on, state } from "../../../state/store";
 import { allCommands } from "../../../ui/commands";
 import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
-import { closeContextMenu, showContextMenu } from "../../../ui/menu";
+import { closeContextMenu } from "../../../ui/menu";
 import { setTooltip } from "../../../ui/tooltip";
 import { toggleSaveStatePopover } from "../sheets/save-state";
 import { byId, follow } from "./dom";
