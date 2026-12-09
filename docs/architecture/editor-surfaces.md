@@ -108,7 +108,10 @@ opacità e corpo del testo, con − e + (Maiusc: dieci passi) e scrittura libera
 le misure spostano e stirano la scelta come le maniglie, uno stile salta gli
 elementi bloccati, un campo che non è un numero si segna e non scrive.
 **Cronologia**: i passi della superficie; il clic su un passo ci torna con una
-scrittura sola. In sola lettura le schede dicono perché non si modifica.
+scrittura sola. In sola lettura le schede dicono perché non si modifica. Le tre
+viste (`ex.layers`, `ex.design`, `ex.history`) stanno nella scheda di serie
+`e1` «Disegno» del margine (`ui/margin/model.ts`), come `marginDefault` del
+simulatore; l'astuccio degli strumenti c'è solo in Modifica.
 
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
