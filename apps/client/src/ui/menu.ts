@@ -41,6 +41,8 @@ export interface MenuItem {
   disabled?: boolean;
   /// La scorciatoia del gesto, scritta come si preme.
   hint?: string;
+  /// Un testo breve dove sta la scorciatoia, senza esserlo (la cartella di un vault).
+  aside?: string;
   /// Una riga che spiega la voce, sotto il nome.
   description?: string;
   /// Una striscia di colori prima del nome: la voce è un aspetto da scegliere.
@@ -930,9 +932,8 @@ function renderMenu(
         drawChoices(item, options, host, pictured);
         continue;
       }
-      // La riga è del kit: figura, nome, nota, scorciatoia, freccia. Il menu
-      // ci aggiunge ciò che è solo suo: le strisce dei colori, il campione di
-      // uno stile, il percorso di una voce trovata, la spunta di una scelta.
+      // La riga è del kit: figura, nome, nota, scorciatoia, freccia. Il menu ci aggiunge ciò che è
+      // solo suo: le strisce dei colori, il campione di uno stile, il percorso trovato, la spunta.
       const glyphed = item.sample === undefined && item.icon !== undefined && icon(item.icon) !== "";
       const nested = item.items !== undefined;
       const drawn = createRow({
@@ -940,7 +941,7 @@ function renderMenu(
         ...(glyphed ? { icon: item.icon! } : {}),
         holdIcon: glyphed || pictured,
         ...(item.description ? { note: item.description } : {}),
-        ...(item.hint ? { keys: menuKeys(item.hint) } : {}),
+        ...(item.hint ? { keys: menuKeys(item.hint) } : item.aside ? { keys: item.aside, keysAside: true } : {}),
         more: item.submenu === true || nested,
         disabled: item.disabled === true,
         role: item.choice ? `menuitem${item.choice}` : "menuitem",
@@ -948,9 +949,8 @@ function renderMenu(
         parts: { icon: "menu-icon", label: "menu-label", note: "menu-description", keys: "menu-hint", more: "menu-hint menu-more" },
       });
       const b = drawn.element as HTMLButtonElement;
-      // Chi ascolta sente la scorciatoia nella forma col «+», che è quella di
-      // `aria-keyshortcuts`; lo spazio della forma del menu lì separerebbe
-      // due alternative.
+      // Chi ascolta sente la scorciatoia nella forma col «+» di `aria-keyshortcuts`:
+      // lo spazio della forma del menu lì separerebbe due alternative.
       if (item.hint) b.setAttribute("aria-keyshortcuts", item.hint);
       if (item.choice) b.setAttribute("aria-checked", String(item.checked === true));
       b.tabIndex = -1;
