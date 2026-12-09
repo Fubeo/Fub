@@ -7,7 +7,9 @@
 > `apps/client/src/ui/`, `apps/client/src/shells/scrittoio/`.
 > **Contesto:** [Frontend e IPC](frontend-and-ipc.md#la-finestra-lo-scrittoio)
 > descrive la finestra e le sue parti; questa pagina descrive ciò che la shell
-> fa sopra di esse. Nessuno di questi comportamenti ha una porta IPC propria.
+> fa sopra di esse. Dove va il fuoco e quali tasti valgono fuori dal foglio
+> sta in [Fuoco e tastiera nella shell](shell-focus.md). Nessuno di questi
+> comportamenti ha una porta IPC propria.
 
 ## I comportamenti
 
@@ -38,7 +40,10 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   spento e storico `.av-menu` (`#activity-button` resta sul telefono). I toast `.toast-f`
   stanno in alto a destra sotto la barra (`--ink-*`, al più tre visibili); quelli che
   aspettano una scelta (`.is-card`) restano finché non si sceglie o chiude e cedono
-  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un tasto,
+  per ultimi. `aria-live` è gentile per `info`, assertivo solo per i guasti. Un fatto
+  di casa (`notify(…, { quiet: true })`: «Indice aggiornato: 22 file» alla fine
+  dell'indice all'apertura del vault, `QUIET_JOBS` in `panels/activity.ts`) entra
+  solo nello storico, senza toast, annuncio né numero, come nel simulatore. Un tasto,
   un nome o una riga dentro la frase è un pezzo tipizzato (`noticeCode`, `withCode`
   in `ui/notify.ts`), reso come `code` anche nello storico, mai HTML. Portano
   azioni e «Annulla» quando l'esito dichiara `outcome.undo` (cestinare più note
@@ -217,111 +222,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   ridotto il passo è uno scatto unico (`shells/scrittoio/sheets/tab-strip.ts`).
   Le prime schede di un foglio nuovo arrivano col foglio, e lì non scorre
   niente.
-- **Fuoco dopo un ridisegno.** Se un giro di disegno dei riquadri toglie o
-  riappende ciò che aveva il fuoco (la superficie della scheda chiusa con la
-  ×, l'editor che una divisione sposta), il fuoco torna nel riquadro col
-  fuoco: all'elemento di prima se è ancora lì, altrimenti alla superficie
-  della scheda attiva, alla linguetta attiva o al riquadro vuoto
-  (`keepFocusInPanes` in `state/document-controller-draw.ts`). Un fuoco andato
-  altrove intanto non si tocca. Il divisore fra riquadri mosso con le
-  frecce si rifà a ogni passo e il fuoco passa a quello nuovo nello stesso
-  posto (`layoutTree`). Il lanciatore, aprendosi, chiude il menu aperto
-  sotto: un Esc lo chiude, e il fuoco torna a chi aveva aperto il menu.
-- **Fuoco dopo un clic fuori da un menu.** Un menu (`showContextMenu` di
-  `ui/menu.ts`: cartella, «Nuovo», «Ordina», vault, riquadro, «…») chiuso
-  da un clic su ciò che prende il fuoco (il testo di una nota, un campo, un
-  altro pulsante) lascia il fuoco lì: né il menu né i suoi sottomenu lo
-  riportano al pulsante d'origine (`keepFocusWhereItIs` in `ui/a11y.ts`).
-  Torna al pulsante con Esc, con una voce scelta e con un clic su ciò che il
-  fuoco non lo prende. Guardie: `ui/menu.test.ts` e le prove `shell-*.e2e.test.ts`.
-- **Tab in un menu.** Come vuole WAI-ARIA per i menu, Tab e Maiusc+Tab in un
-  menu (o in un suo sottomenu) lo chiudono tutto e il fuoco va avanti, o
-  indietro, dal pulsante che l'aveva aperto (`onTab` di `trapFocus`). Fa
-  eccezione il menu con il campo di ricerca, che è un dialogo: lì Tab gira fra
-  il campo e le voci. Guardia: `ui/menu.test.ts`.
-- **Fuoco dopo il centro avvisi.** «Avvisi» e il pannello Attività, aperti
-  col clic, alla chiusura rendono il fuoco a ciò che lo aveva prima del clic
-  (la palette, il testo), non al pulsante che il clic ha messo a fuoco
-  (`focusBeforePress` in `ui/a11y.ts`); aperti da tastiera, lo rendono al
-  pulsante. Guardie: `ui/notify.dom.test.ts`, `panels/activity.test.ts`.
-- **Fuoco dopo una cartella nuova annullata.** Esc, o un nome vuoto, sul
-  campo della cartella nuova lo tolgono e il fuoco torna alla riga
-  dell'albero da cui si era partiti (o alla cartella madre), mai a `body`;
-  una cartella creata prende il fuoco lei. Guardia:
-  `shell-file.e2e.test.ts`.
-- **Fuoco dopo un cambio di scheda da tastiera.** Un comando che cambia la
-  scheda attiva (Ctrl+W, Ctrl+Tab e Ctrl+Maiusc+Tab, Ctrl+PagGiù/PagSu,
-  Ctrl+1…9, Ctrl+Maiusc+T, Ctrl+\ e «Dividi sotto», Ctrl+Maiusc+W,
-  Alt+←/→ fra le schede), dalla tastiera, dalla palette o da un menu, porta a
-  giro di disegno finito il fuoco nella superficie della scheda che diventa
-  attiva: il testo col suo cursore, il foglio di un disegno, la pagina in
-  Lettura. Se la superficie non lo prende va sulla linguetta attiva, mai sul
-  `body` (`focusShownAfter` e `focusPaneSurface` in
-  `state/document-controller-draw.ts`). Vale anche se il fuoco era sulla
-  linguetta o nell'albero; un fuoco andato intanto altrove fuori dai riquadri
-  (un dialogo, il lanciatore) non si tocca. Un clic su una linguetta lascia
-  invece il fuoco sulla linguetta, da cui le frecce della striscia
-  continuano. WebKitGTK passa Maiusc+Tab come `Unidentified` col tasto
-  fisico in `code`: la tastiera dell'app rilegge dal tasto fisico Tab, Invio
-  ed Esc (`namedKey` in `ui/commands.ts`), e Ctrl+Maiusc+Tab arriva al suo
-  comando.
-- **Comandi nei campi e nelle modali.** Un comando può dichiarare `inFields: true`
-  (attivo nei campi, salvo su Mac senza ⌘/Ctrl dove Opzione compone caratteri) o
-  `inModals: true` (attivo sulle modali); gli altri cedono (`ui/keyboard.ts`).
 - **Salta a ciò che vedi (`Alt+J`).** `shell.jump` mostra etichette sui controlli
   visibili (`shells/scrittoio/jump/jump.ts`); su Mac nei campi resta a Opzione.
-- **Fuoco dopo un'apertura.** Quando `openDocument` finisce, il fuoco va
-  all'editor del documento aperto, ma solo se nel frattempo nessuno l'ha
-  portato altrove: se sta ancora dov'era al gesto, da nessuna parte o in un
-  riquadro. Un documento lento da aprire (un `.docx` da impaginare) non toglie
-  il fuoco al lanciatore, a un dialogo o a un campo aperti intanto, e il loro
-  Invio non finisce nel documento. Se il fuoco sta già dentro il documento
-  aperto (la superficie si monta prima che l'apertura finisca, e il Tab della
-  lavagna vuota porta al suo primo pulsante), resta dov'è.
-- **I comandi sul posto non prendono il fuoco.** Un pulsante della cornice
-  che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
-  col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
-  luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
-  fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
-  serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
-  e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
-  le impostazioni, «Configura», la modalità, «Si scrive», le voci che aprono
-  un menu o un pannello) prendono il fuoco e lo passano a ciò che aprono.
-  Guardie: `editors/text/frame-command-focus.dom.test.ts` (con l'editor
-  vero), `shells/scrittoio/frame/status-band.test.ts`,
-  `kit/keep-focus.test.ts`.
-- **Invio ed Esc della composizione sono del metodo d'immissione.** Mentre si
-  compone (cinese, giapponese, coreano, accenti morti) Invio sceglie il
-  candidato ed Esc lo scarta: tutti i campi, dialoghi, menu, palette, lanciatore,
-  testata, barra a nastro ed editor (testo, formule, lavagna, Tabella, foglio,
-  Base, ricco, disegno, PDF, esporta PDF) lasciano passare quei tasti e nessuna
-  scorciatoia scatta. La regola unica è `composingKey` (`kit/ime.ts`:
-  `isComposing` o codice 229, perché WebKit chiude la composizione prima del
-  keydown); su `input`/`beforeinput` basta `InputEvent.isComposing`. Guardie:
-  `kit/ime.test.ts` (con guardia statica sui sorgenti), `panels/explorer.dom.test.ts`,
-  `panels/quick-switcher.dom.test.ts`, `ui/palette.dom.test.ts`, `kit/field.test.ts`
-  e le prove con `WEBKIT_COMPOSING` (`kit/testing.ts`).
-- **Scorciatoie dietro una finestra modale.** Con una modale aperta (`aria-modal`:
-  un dialogo, la palette, un menu con ricerca, e le Impostazioni sul telefono) le
-  scorciatoie globali tacciono: Ctrl+N e Ctrl+W non agiscono sotto la modale
-  (`modalOpen` in `ui/a11y.ts`, `ui/keyboard.ts`). Su desktop le Impostazioni sono
-  una linguetta (`data-surface="tab"`), quindi Ctrl+N resta attivo. Escape resta alla modale.
-- **Tasti col fuoco fuori dal foglio.** Una regola sola, nell'unico `keydown`
-  della shell, dopo i gestori locali e i comandi (`ui/off-sheet-keys.ts`,
-  applicata da `ui/keyboard.ts`). Una lettera, un Backspace o un Canc premuti
-  su un controllo che non scrive (una linguetta, un pulsante, l'albero) e che
-  nessuno ha preso si fermano: WebKitGTK li manderebbe alla selezione rimasta
-  nel testo della nota, che li scriverebbe portandoci il fuoco. Il controllo
-  tiene le sue frecce, Home, Fine, lo spazio e Invio; un campo, una tendina e
-  chi apre un campo al primo tasto (una cella) tengono il tasto. Ctrl+Z,
-  Ctrl+Maiusc+Z e Ctrl+Y (⌘Z, ⇧⌘Z) premuti su un controllo di un riquadro di
-  documento o dell'ispettore (Trova e sostituisci, Revisioni, le linguette)
-  fanno un passo della storia della superficie del riquadro col fuoco
-  (`EditorSurface.history`, nel Markdown e nel ricco), senza spostare il
-  fuoco; il tasto è preso anche quando non c'è niente da annullare. In un
-  campo di testo (la casella Trova, un campo delle Proprietà) Ctrl+Z resta
-  del campo (`ui/field-history.ts`).
 - **Doppio clic nei pannelli.** In ogni albero dichiarativo (le view dei
   pannelli) il secondo clic di un doppio clic vale solo sulla voce del primo,
   con la stessa azione (`guardClickRuns` in `ui/node.ts`): la voce che
@@ -404,17 +306,6 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Invio, Esc o un clic su qualcosa che non prende il fuoco, il fuoco resta
   sulla voce e la segue al nome nuovo quando l'albero la ridisegna; un clic su
   un controllo lo lascia a quel controllo.
-- **Fuoco su una voce che sparisce dall'albero.** Se il ridisegno dell'albero
-  non trova più la voce col fuoco (Canc la cestina, uno spostamento o una
-  rinomina la portano in un'altra cartella, una cartella chiusa la nasconde),
-  il fuoco va alla voce vicina che resta: la successiva nello stesso gruppo,
-  altrimenti la precedente, altrimenti la cartella che la conteneva; se non
-  resta niente di questo, la prima voce dell'albero o il pulsante dell'albero
-  vuoto (`renderFileList` in `panels/explorer.ts`). Vale anche quando la nota
-  cestinata era aperta e la sua scheda si chiude. Un gesto della barra della
-  scelta multipla premuto da tastiera, che nasconde la barra, riporta il fuoco
-  all'albero (`panels/explorer-selection.ts`). Il fuoco non resta mai su
-  `body`, dove le battute dopo si perderebbero.
 - **Ricerca e colonna delle impostazioni.** Come nel simulatore, la ricerca
   sta in cima alla colonna (`panels/settings-ricerca.ts`) e cerca sempre in
   tutte le pagine; la crocetta e Esc la azzerano. In fondo alla colonna,

@@ -29,12 +29,12 @@ import { api } from "../host/ipc";
 import { activeJobs } from "../host/query";
 import { openVaultRoot, vaultArg } from "../state/store";
 import type { CommandOutcome, ExportArtifact, JobProgress, JobStatus, KernelNotice, TransferNote } from "../host/contract";
-import { ARTIFACT_JOB } from "../ui/shell-ids.generated";
+import { ARTIFACT_JOB, INDEX_JOB } from "../ui/shell-ids.generated";
 import { onAnyEvent } from "../state/kernel";
 import { notify, registerBellJobs, registerDock, showPanel, syncBellRing } from "../ui/notify";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { asPluginError, errorText } from "../host/errors";
-import { onLanguage, t } from "../i18n/strings";
+import { onLanguage, plural, t } from "../i18n/strings";
 import type { Lifetime } from "../ui/lifetime";
 import { setTooltip } from "../ui/tooltip";
 import { exactTime, relativeTime } from "../ui/when";
@@ -114,9 +114,18 @@ const named = new Map<string, () => string>();
 /// I job della shell che hanno un nome loro anche quando nessuno l'ha dato:
 /// l'id del job è stabile (lo specchio di `fub_host::shell`), la sua frase
 /// d'avanzamento no — la scrive il job, che una lingua non ce l'ha.
-const KNOWN_JOBS: Readonly<Record<string, "activity.job.transfer">> = {
+const KNOWN_JOBS: Readonly<Record<string, "activity.job.transfer" | "activity.job.index">> = {
   [ARTIFACT_JOB]: "activity.job.transfer",
+  // Il job racconta l'ultimo file letto: come nome della riga, e poi
+  // dell'esito, quel percorso non diceva che cosa stava succedendo.
+  [INDEX_JOB]: "activity.job.index",
 };
+
+/// I job che nessuno ha chiesto con un gesto: la loro fine riuscita è un fatto
+/// di casa, che va solo nello storico della campanella senza toast né numero
+/// (all'avvio diceva «Disegni/Disegno.svg: finito.»); un fallimento si dice
+/// come gli altri. Come `ntLog(…, quiet)` del simulatore.
+const QUIET_JOBS: ReadonlySet<string> = new Set([INDEX_JOB]);
 
 /// Cosa mostra la riga di un lavoro: il nome che gli ha dato chi l'ha chiesto;
 /// se no quello del job, quando la shell lo conosce; se no ciò che il job
@@ -218,13 +227,12 @@ function toldOf(notice: KernelNotice): JobNotice | null {
 /// Cosa dire all'utente quando un lavoro finisce, o `null` se non c'è niente da
 /// dire.
 ///
-/// **L'esito si annuncia sempre**, riuscito o no, e la ragione è che la riga
-/// che sparisce non è un messaggio: chi ha chiesto un export e ha guardato
-/// altrove non avrebbe modo di sapere che è finito, né tantomeno che non è
-/// finito. Un lavoro lungo nasce sempre da qualcosa che l'utente ha chiesto —
-/// un comando, un'automazione — quindi non c'è la famiglia di job silenziosi
-/// per cui questa regola sarebbe rumore. Il giorno che ci fosse, è qui che si
-/// mette la differenza.
+/// **L'esito si annuncia**, riuscito o no, e la ragione è che la riga che
+/// sparisce non è un messaggio: chi ha chiesto un export e ha guardato altrove
+/// non avrebbe modo di sapere che è finito, né tantomeno che non è finito.
+/// Fanno eccezione i `QUIET_JOBS`, che nessuno ha chiesto (l'indice
+/// all'apertura del vault): la loro fine riuscita è `quiet`, solo nello
+/// storico; un fallimento si dice come gli altri.
 export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Outcome | null {
   if (notice.event.type !== "job_done") return null;
   const { id, result } = notice.event;
@@ -239,6 +247,15 @@ export function noticeOf(notice: KernelNotice, rows: readonly JobRow[] = []): Ou
   // perché lo si è chiesto, e la riga che sparisce lo dice — non resta appesa.
   const error = (result as { Err?: unknown } | null)?.Err;
   const ended = error === undefined || asPluginError(error)?.kind === "cancelled";
+  if (error === undefined && QUIET_JOBS.has(notice.event.job)) {
+    // «Indice aggiornato: 22 file», come il simulatore (che dice «note»: qui
+    // l'indice legge ogni file del vault, non solo le note).
+    const total = row.progress?.total;
+    const text = typeof total === "number" && total > 0
+      ? plural(total, "activity.index_done.one", "activity.index_done.other")
+      : t("activity.index_done.bare");
+    return { text, tone: "info", retell: () => text, quiet: true };
+  }
   const retell = ended
     ? (name: string) => t("activity.finished", { job: name })
     : (name: string) => t("activity.failed", { job: name, reason: describeOutcome(error) });
@@ -251,6 +268,8 @@ export interface Outcome {
   text: string;
   tone: Tone;
   retell: (job: string) => string;
+  /// Un fatto di casa: nello storico, senza toast né numero sulla campanella.
+  quiet?: boolean;
 }
 
 /// Un esito fallito in una riga: il `message` del `PluginError` quando c'è, la
@@ -571,7 +590,7 @@ export function mountActivity(lifetime: Lifetime): void {
       // L'esito di un lavoro lungo è l'unico dei tre eventi del ciclo che l'utente
       // deve **leggere**: gli altri due li racconta la riga.
       if (told) notify(told.text, told.tone, told.actions ?? []);
-      else if (resultNotice) notify(resultNotice.text, resultNotice.tone);
+      else if (resultNotice) notify(resultNotice.text, resultNotice.tone, undefined, resultNotice.quiet ? { quiet: true } : {});
     }),
   );
   // La lingua che cambia rifà il pulsante e le righe: il pulsante porta un
