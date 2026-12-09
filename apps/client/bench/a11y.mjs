@@ -1136,8 +1136,8 @@ async function inspectToolbarStops(page) {
 /// La figura della modalità nella testata del foglio (`.mode-btn`; sul
 /// telefono `#status-mode` nella banda) è un bottone che apre un menu: con
 /// Invio il menu si apre, con Esc si chiude e il fuoco torna sul bottone, non
-/// sul documento né sul corpo della pagina. Dove la banda non ha la modalità
-/// (una superficie con un modo solo, il telefono) la prova non ha niente da
+/// sul documento né sul corpo della pagina. Dove il bottone non c'è (una
+/// superficie con un modo solo) la prova non ha niente da
 /// guardare. Se la scena ha già il menu aperto (`banda-modalita`) si prova
 /// prima l'Esc, poi di nuovo l'Invio; se ha aperto un'altra superficie (un
 /// menu, un dialogo) la prova la lascia stare: Invio andrebbe a lei.

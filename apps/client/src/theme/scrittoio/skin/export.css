@@ -23,6 +23,14 @@
   outline: 0;
 }
 
+/* Lo spazio parte sotto la barra del titolo, e il binario, che sale fino al
+   bordo alto, lascerebbe nell'angolo il marchio: dentro l'area di lavoro
+   inerte non risponde, quindi non si mostra (il prototipo, in esportazione,
+   ritira tutta la barra in alto, `frame.css:228`). */
+#app:has(> .export-space) #rail .brand-mark {
+  visibility: hidden;
+}
+
 /* La barra in alto: a sinistra, come nel prototipo. */
 .export-top {
   position: relative;

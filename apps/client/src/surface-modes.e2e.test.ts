@@ -802,6 +802,22 @@ describe("la modalità si sceglie dalla testata del foglio", () => {
     }
   });
 
+  it("in concentrazione chi chiede un pannello esce dalla concentrazione", async () => {
+    // Il binario resta in concentrazione, come nel prototipo: un pannello
+    // chiesto da lui o da un comando non si apre sotto un `display: none`.
+    await start();
+    await open("Benvenuto.md");
+    const app = document.getElementById("app")!;
+    const sidebar = document.getElementById("sidebar")!;
+    expect(sidebar.hidden).toBe(false);
+    await run("shell.focus.toggle");
+    expect(app.hasAttribute("data-focus-mode")).toBe(true);
+    await run("shell.sidebar.toggle");
+    await settle();
+    expect(app.hasAttribute("data-focus-mode")).toBe(false);
+    expect(sidebar.hidden).toBe(false);
+  });
+
   it("una superficie con una modalità sola non la dice", async () => {
     await start();
     await open("foto.png");
