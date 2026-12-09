@@ -8,7 +8,7 @@ use fub_abi::event::Actor;
 use fub_abi::model::DocId;
 use fub_abi::query::{QueryExpr, QueryPredicate};
 use fub_abi::traits::{PluginManifest, ViewInstance};
-use fub_abi::ui::{FieldValue, UiAction, UiKind, UiNode, UiValue, ViewUpdate};
+use fub_abi::ui::{ActionRef, FieldValue, UiAction, UiKind, UiNode, UiValue, ViewUpdate};
 use fub_features::{
     QueriesCommands, QueriesView, COLLECTIONS_VIEW, QUERIES_DELETE, QUERIES_ID, QUERIES_RUN,
     QUERIES_SAVE, QUERIES_VIEW,
@@ -70,6 +70,20 @@ fn titles(tree: &UiNode) -> Vec<String> {
     let mut out = Vec::new();
     walk(tree, &mut out);
     out
+}
+
+/// L'azione della prima riga d'elenco col titolo dato.
+fn row_action(tree: &UiNode, title: &str) -> Option<ActionRef> {
+    match &tree.kind {
+        UiKind::ListItem {
+            title: t, action, ..
+        } if format!("{t}") == title => action.clone(),
+        UiKind::Stack { children, .. } | UiKind::Form { children, .. } => {
+            children.iter().find_map(|c| row_action(c, title))
+        }
+        UiKind::List { items } => items.iter().find_map(|c| row_action(c, title)),
+        _ => None,
+    }
 }
 
 fn folder_inbox() -> QueryExpr {
@@ -159,9 +173,13 @@ fn the_view_lists_and_launches() {
     let list = titles(&tree);
     assert!(list.iter().any(|t| t.contains("Inbox")), "{list:?}");
 
+    // La riga stessa esegue la ricerca (non c'è più un bottone «Esegui»):
+    // l'azione si prende dall'albero disegnato, come fa la shell al clic.
+    let action = row_action(&tree, "Inbox").expect("la riga della ricerca è cliccabile");
+    assert_eq!(action.action.0, "run");
     ws.view_action(
         &ViewInstance::only(QUERIES_VIEW),
-        UiAction::new("run").with_payload(serde_json::json!({ "id": "inbox" })),
+        UiAction::new(action.action.0.clone()).with_payload(action.payload.clone()),
     )
     .expect("run");
     let after = ws.render_view(&ViewInstance::only(QUERIES_VIEW)).unwrap();

@@ -13,11 +13,13 @@ compiti aperti di **tutte** le note del vault, non solo di quella aperta.
 
 ## Come sono raggruppati
 
-Ogni compito cade in uno di quattro gruppi, nell'ordine in cui compaiono:
+Ogni compito cade in uno di cinque gruppi, nell'ordine in cui compaiono:
 
 - **Scaduti**: la scadenza è prima del giorno corrente.
-- **Questa settimana**: la scadenza va dal giorno corrente all'ultimo giorno
-  della settimana.
+- il gruppo del **giorno corrente** (titolo `scrivania.tasks.today` del
+  catalogo): la scadenza è il giorno corrente.
+- **Questa settimana**: la scadenza va dal giorno dopo all'ultimo giorno della
+  settimana.
 - **Più avanti**: la scadenza è dopo la fine di questa settimana.
 - **Senza data**: il compito non ha una scadenza, oppure la data non si legge.
 

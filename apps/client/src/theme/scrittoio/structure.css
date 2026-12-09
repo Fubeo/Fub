@@ -7696,9 +7696,6 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   place-items: center;
   padding: 0;
 }
-.draw-barretta-btn:disabled {
-  pointer-events: none;
-}
 .draw-barretta-text {
   width: auto;
   display: inline-flex;
