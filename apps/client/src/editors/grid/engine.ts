@@ -1110,6 +1110,27 @@ export class GridEngine {
     return this._shownSession?.sheets.map((sheet) => sheet.name) ?? [];
   }
 
+  /// I fogli della cartella con il loro id, nell'ordine: i riquadri della
+  /// barra destra ricevono l'id dal provider e mostrano il nome.
+  sheets(): readonly { readonly id: string; readonly name: string }[] {
+    return this._shownSession?.sheets.map((sheet) => ({ id: sheet.id, name: sheet.name })) ?? [];
+  }
+
+  /// Vero se la cartella è aperta in sola lettura.
+  readOnly(): boolean {
+    return this._readOnly;
+  }
+
+  /// Vero se il catalogo serve acceso il comando `id` adesso.
+  offers(id: string): boolean {
+    return this.commandable() && this._commands.some((command) => command.id === id && command.enabled);
+  }
+
+  /// L'id del foglio mostrato, o `null` prima che la cartella sia letta.
+  activeSheetId(): string | null {
+    return this._workbook ? this._sheet().id : null;
+  }
+
   /// L'altezza della riga o la larghezza della colonna `index` del foglio
   /// mostrato, nei pixel della cartella; `null` se non è letta.
   lineSize(axis: "row" | "column", index: number): number | null {

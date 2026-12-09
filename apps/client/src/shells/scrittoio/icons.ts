@@ -41,6 +41,13 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   ],
   "grip-eyes-held": ["M4.5 11.1q2.55 2.4 5.1 0", "M14.4 11.1q2.55 2.4 5.1 0"],
   desk: ["M4.5 5.5h6.5v6.5H4.5zM13 5.5h6.5v4.5H13zM13 12h6.5v6.5H13zM4.5 14h6.5v4.5H4.5z"],
+  // `icons.js` del simulatore: la linguetta «Cella» del margine di un foglio
+  // la mostra prima che arrivino i riquadri (`editors/grid/riquadri/pannelli.ts`).
+  "f-xlsx": [
+    "M13 3.75H8.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V9.25",
+    "M13 3.75v3.5a2 2 0 0 0 2 2h3.5",
+    "M5.5 12.25h13M5.5 16.25h13M10.5 12.25v8",
+  ],
 };
 
 /** Registra le figure della cornice per la vita che riceve. */

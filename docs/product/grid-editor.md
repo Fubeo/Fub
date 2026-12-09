@@ -118,6 +118,28 @@ tratteggio» o «Solo il battito»; il taglio resta un tratteggio fitto.
 «Morbida» o «A scatti», coi tasti, coi comandi e col puntatore. Col moto
 ridotto la selezione si ferma subito con ogni scelta.
 
+## La barra destra
+
+Con un foglio aperto la barra destra ha due schede, come nel simulatore.
+
+- **Cella**: la cella scelta con foglio e indirizzo, valore, tipo, formato,
+  la formula coi riferimenti negli stessi colori dei contorni sulla griglia,
+  il commento e le righe «Legge da» e «Usata da» (al più dodici per parte, col
+  numero totale nel titolo); una riga porta alla cella, anche su un altro
+  foglio. Con un intervallo scelto dice il nome («Colonna B», «Righe 3–7»,
+  «Tutto il foglio»), le celle piene e, se ci sono numeri, somma, media,
+  minimo, massimo e quanti sono. Sotto, i **Commenti** del foglio aperto:
+  quello della cella scelta è segnato, il clic porta alla cella, il cestino
+  lo elimina (non in sola lettura).
+- **Proprietà del file**: fogli, foglio aperto, area usata, celle piene,
+  formule, commenti, tabelle e cartella.
+
+I riquadri leggono il provider con `fub.cellSide`, `fub.comments` e
+`fub.bookFacts` (letture del catalogo, senza modalità a comandi) soltanto
+mentre sono aperti, al più una volta ogni 120 ms dopo un cambio. Il codice è
+in `apps/client/src/editors/grid/riquadri/` e
+`crates/fub-format-xlsx/src/grid/riquadri.rs`.
+
 ## Dove si trova
 
 - `apps/client/src/editors/grid/`
