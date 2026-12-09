@@ -132,8 +132,10 @@ da tutte e tre le porte; i menu sono descritti in
 
 ## La riga dei suggerimenti
 
-Al centro della banda in basso, in grigio, ci sono i tasti utili per ciò che si
-sta facendo. Niente finestre che coprono il lavoro: la riga suggerisce e basta.
+Sotto il foglio, in grigio, ci sono i tasti utili per ciò che si sta facendo.
+Niente finestre che coprono il lavoro: la riga suggerisce e basta. Come nel
+simulatore è **spenta di serie**: si accende dal menu ⋯ della nota
+(«Riga dei suggerimenti») o nelle Preferenze (`editor.hints`).
 
 | Dove sta il cursore | Che cosa dice la riga |
 | --- | --- |

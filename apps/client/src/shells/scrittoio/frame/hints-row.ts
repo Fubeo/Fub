@@ -46,7 +46,8 @@ import type { Lifetime } from "../../../ui/lifetime";
 import { Race } from "../../../ui/race";
 import { spokenKeys } from "../../../ui/spoken-keys";
 
-/// L'impostazione che accende e spegne la riga (accesa di serie).
+/// L'impostazione che accende e spegne la riga: spenta di serie, come nel
+/// simulatore (`boot.js` 6), finché non la si accende.
 export const HINTS_SETTING = "editor.hints";
 
 /// La pausa senza cambiamenti dopo la quale la riga si riscrive (ms).
@@ -181,7 +182,7 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
   else band.append(element);
   lifetime.add(() => element.remove());
 
-  let on = true;
+  let on = false;
   let drawn = "";
   let parts: HintPart[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -266,7 +267,7 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
       .last(async (expected) => {
         const entries = await expected(settings().catch(() => null));
         if (lifetime.closed || !entries) return;
-        on = entries.find((entry) => entry.spec.key === HINTS_SETTING)?.value !== false;
+        on = entries.find((entry) => entry.spec.key === HINTS_SETTING)?.value === true;
         draw();
       })
       .finally(() => {

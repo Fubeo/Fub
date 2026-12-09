@@ -43,4 +43,17 @@ describe("la spiegazione di una voce", () => {
       .toEqual(["menu-text", "menu-check"]);
     expect(item.textContent).toBe("Letturasenza le maniglie✓");
   });
+
+  it("una nota è testo grigio in cima: non è una voce, le frecce la saltano, sparisce mentre si cerca", () => {
+    const run = vi.fn();
+    showContextMenu(at(), [
+      { label: "12 parole · Salvato", note: true },
+      { label: "Dividi a destra", separator: true, run },
+    ], { search: true });
+    const note = document.querySelector("#context-menu .menu-note");
+    expect(note?.textContent).toBe("12 parole · Salvato");
+    expect(note?.tagName).toBe("DIV");
+    expect(buttons().map((item) => item.textContent)).toEqual(["Dividi a destra"]);
+    expect(document.querySelector("#context-menu .menu-separator")).not.toBeNull();
+  });
 });

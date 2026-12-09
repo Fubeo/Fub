@@ -8,6 +8,7 @@ import { formatKindOf, formatTagOf } from "../ui/format-kind";
 import { iconEl, registerIcon } from "../ui/icons";
 import { emit, state } from "../state/store";
 import { documentSessions } from "../state/document-session";
+import { graphCountText, paneStatsItems } from "./pane-stats";
 import { canSplit } from "../state/layout-limits";
 import {
   activeDoc,
@@ -686,7 +687,13 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther, page);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
-  showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
+  // In testa, com'è il documento (parole, salvato): la nota del simulatore,
+  // che una riga separa dai gesti.
+  const stats = paneStatsItems(doc, doc ? surface?.status : null, doc ? "" : graphCountText(r.id));
+  const first = writes[0] ?? items[0];
+  const rest = [...writes, ...items];
+  if (stats.length > 0 && first) rest[0] = { ...first, separator: true };
+  showContextMenu(menuButton ?? event, [...stats, ...rest], { pointer: event.detail > 0,
     header: { icon: "layout-dashboard", kind: t("pane.menu.head") },
     search: true,
     searchable: sourceView || sourceShown ? [{

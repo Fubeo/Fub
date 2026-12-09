@@ -256,6 +256,17 @@
   background: var(--border);
 }
 
+/* La riga di nota in cima al menu ⋯ (com'è il documento: parole, salvato),
+   come `.context-menu .menu-note` del simulatore (`overlays.css` 23): testo
+   grigio piccolo, che va a capo. */
+.context-menu .menu-note {
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
 /* **La voce distruttiva** scrive in rosso a riposo. Accesa non prende la
    velatura rossa: il rosso sopra il proprio velo, su un rialzo al buio, si
    ferma a 4,0:1. La pastiglia si fa rossa piena e la voce prende il suo

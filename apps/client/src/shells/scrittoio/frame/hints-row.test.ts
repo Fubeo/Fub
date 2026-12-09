@@ -32,7 +32,7 @@ vi.mock("../../../i18n/strings", async (original) => ({
 }));
 
 import { openHintSource, resetHintSources, type HintContext } from "../../../editors/core/hints";
-import { HINTS_PAUSE_MS, HINTS_PENDING_ATTRIBUTE, mountHintsRow, resolveHints } from "./hints-row";
+import { HINTS_PAUSE_MS, HINTS_PENDING_ATTRIBUTE, HINTS_SETTING, mountHintsRow, resolveHints } from "./hints-row";
 
 function entry(id: string, binding: string | null, declared: string | null = binding, layer: CommandEntry["layer"] = "global"): CommandEntry {
   return { id, title: id, description: "", layer, binding, declared, spec: null, run: () => {} };
@@ -157,7 +157,8 @@ describe("la riga nella banda", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    world.settings = [];
+    // Spenta di serie: questi casi parlano della riga accesa.
+    world.settings = [setting(HINTS_SETTING, true)];
     world.settingListeners.clear();
     world.languageListeners.clear();
     document.body.innerHTML = '<footer id="status-band"><div id="status-start"></div><div id="status-end"></div></footer>';
@@ -333,6 +334,14 @@ describe("la riga nella banda", () => {
     expect(row().dataset.context).toBe("text");
     expect(text()).not.toContain("apre");
     expect(row().hasAttribute(HINTS_PENDING_ATTRIBUTE)).toBe(false);
+  });
+
+  it("senza la scelta salvata è spenta, come nel simulatore", async () => {
+    world.settings = [];
+    mountHintsRow(life, band, end);
+    expect(row().hidden, "spenta già prima della risposta").toBe(true);
+    await settle();
+    expect(row().hidden).toBe(true);
   });
 
   it("editor.hints spenta la toglie, riaccesa la rimette", async () => {

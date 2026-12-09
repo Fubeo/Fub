@@ -104,7 +104,6 @@ vi.mock("../../../ui/tooltip", () => ({
   setTooltip: () => {},
 }));
 
-import { registerGraphPane } from "../../../panels/graph-pane";
 import { emit, state } from "../../../state/store";
 import { mountPaneStatus } from "./pane-status";
 
@@ -168,7 +167,10 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(footer.parentElement?.id).toBe("panes");
     expect(footer.querySelector(".crumbs .cur")?.textContent).toBe("Mostra");
     expect(footer.querySelector<HTMLElement>(".status-save")?.dataset.state).toBe("done");
-    expect(footer.querySelector(".status-words")?.textContent).toBe("42 parole");
+    // Le parole e le altre voci della superficie non stanno più nella riga:
+    // le dice la nota in cima al menu ⋯ (`pane-stats.ts`), come nel simulatore.
+    expect(footer.querySelector(".status-words")?.textContent).toBe("");
+    expect(footer.querySelector("[data-surface-item]")).toBeNull();
     // La modalità non sta nella riga: la sceglie la figura nella testata del foglio.
     expect(footer.querySelector(".status-mode")).toBeNull();
 
@@ -178,12 +180,23 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(footer.querySelector(".crumbs .cur")?.textContent).toBe("Diario");
     expect(footer.querySelector<HTMLElement>(".status-save")?.dataset.state).toBe("fail");
     expect(footer.querySelector(".status-save span")?.textContent).toBe("finestra.status.failed");
-    expect(footer.querySelector(".status-words")?.textContent).toBe("120 parole");
+    // Un salvataggio fallito accende la riga, e solo lui di `.cap-l` si vede.
+    expect(footer.dataset.saveAlert).toBe("");
+    expect(footer.dataset.fit).toBe("row");
+
+    world.layout.focus = "p1";
+    emit("active-doc", "Progetti/Mostra.md");
+    expect(footer.dataset.saveAlert).toBeUndefined();
+    expect(footer.dataset.fit).toBe("none");
   });
 
-  it("si spegne con data-status-off e si riaccende quando l'attributo se ne va", async () => {
+  it("di solito non si vede, come nel simulatore: c'è in concentrazione e non con data-status-off", async () => {
     const footer = mountPaneStatus(life)!;
     const app = document.getElementById("app")!;
+    expect(footer.dataset.fit, "suggerimenti spenti, nessuna somma: niente riga").toBe("none");
+
+    app.setAttribute("data-focus-mode", "");
+    await settle();
     expect(footer.dataset.fit).toBe("row");
 
     app.setAttribute("data-status-off", "");
@@ -225,6 +238,9 @@ describe("la riga di stato del riquadro (T11)", () => {
     const footer = mountPaneStatus(life)!;
     expect(footer.dataset.selectionSum).toBe("");
     expect(footer.querySelector<HTMLElement>("#status-sum")?.hidden).toBe(false);
+    // La somma sta nel lato destro e accende la riga finché le celle sono scelte.
+    expect(footer.querySelector("#status-sum")?.parentElement?.className).toBe("cap-r");
+    expect(footer.dataset.fit).toBe("row");
   });
 
   it("non si monta se #status-band è presente (telefono)", () => {
@@ -241,55 +257,4 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(sheets).toContain("@container stato (max-width: 520px)");
   });
 
-  it("sul riquadro del grafo mostra conto, selettore Esplora/Modifica e cede al documento (T24)", () => {
-    const panesEl = document.getElementById("panes")!;
-    const graphPaneEl = document.createElement("section");
-    graphPaneEl.className = "pane";
-    graphPaneEl.dataset.pane = "p3";
-    const graphHost = document.createElement("div");
-    graphPaneEl.append(graphHost);
-    panesEl.append(graphPaneEl);
-    world.docs.set("p3", null);
-
-    const gp = registerGraphPane(graphHost, {
-      setMode: (mode) => gp.update({ mode }),
-      note: () => null,
-    });
-
-    try {
-      const footer = mountPaneStatus(life)!;
-      const words = footer.querySelector<HTMLElement>(".status-words")!;
-
-      // Sul documento p1 restano le parole della nota.
-      expect(words.textContent).toBe("42 parole");
-
-      // Il fuoco passa al grafo p3 prima che arrivi il conto (count === null):
-      // .status-words resta nascosto.
-      world.layout.focus = "p3";
-      emit("layout");
-      expect(words.hidden).toBe(true);
-      expect(words.textContent).toBe("");
-
-
-      // Arriva il conto.
-      gp.update({ count: { notes: 34, links: 44 } });
-      expect(words.hidden).toBe(false);
-      expect(words.textContent).toBe("34 note · 44 collegamenti");
-
-      gp.update({ mode: "modifica" });
-
-      // Cambio lingua col grafo a fuoco: aggiorna il conto.
-      world.lang = "en";
-      for (const fn of world.langListeners) fn();
-      expect(words.textContent).toBe("34 notes · 44 links");
-
-      // Il fuoco torna al documento p1: torna senza scorie alle parole della nota.
-      world.layout.focus = "p1";
-      emit("active-doc", "Progetti/Mostra.md");
-      expect(words.hidden).toBe(false);
-      expect(words.textContent).toBe("42 parole");
-    } finally {
-      gp.dispose();
-    }
-  });
 });

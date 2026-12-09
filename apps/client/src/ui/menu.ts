@@ -38,6 +38,10 @@ export interface MenuItem {
   heading?: boolean;
   /// La voce c'è ma adesso non si può usare: si vede, non si attiva.
   disabled?: boolean;
+  /// Non è una voce ma una riga di testo grigio, che non si sceglie e che le
+  /// frecce saltano: com'è il documento adesso, in cima al menu ⋯ (la `note`
+  /// del simulatore, `menus.js` 11). Sparisce mentre si cerca.
+  note?: boolean;
   /// La scorciatoia del gesto, scritta come si preme.
   hint?: string;
   /// Una riga che spiega la voce, sotto il nome.
@@ -925,6 +929,14 @@ function renderMenu(
         }
       }
       const host = group?.node ?? list;
+      if (item.note) {
+        if (query !== "") continue;
+        const line = document.createElement("div");
+        line.className = "menu-note";
+        line.textContent = item.label;
+        host.appendChild(line);
+        continue;
+      }
       const options = path === undefined ? optionsOf(item) : null;
       if (options !== null) {
         drawChoices(item, options, host, pictured);

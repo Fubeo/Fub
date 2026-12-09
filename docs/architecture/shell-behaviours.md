@@ -283,7 +283,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
   col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
   luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
+  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella banda del telefono. Lo
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,

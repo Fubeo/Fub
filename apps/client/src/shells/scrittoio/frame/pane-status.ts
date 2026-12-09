@@ -1,28 +1,32 @@
 // La riga di stato del riquadro (T11, `frame.css` 173–199, `sheet.js` 168):
-// una sola, sotto la carta dei riquadri, e segue il riquadro a fuoco.
+// una sola, sotto la carta dei riquadri, e segue il riquadro a fuoco. Come
+// nel simulatore di solito non si vede: c'è solo con i suggerimenti dei tasti
+// accesi, in concentrazione o, in più del simulatore, mentre si sceglie un
+// gruppo di celle (`statusFit`, `sheet.js` 172).
 //
-//   .cap-l         nav.crumbs (percorso cliccabile), .status-save (salvataggio),
-//                  .status-words (parole / somma celle da `selection-sum.ts`)
+//   .cap-l         nav.crumbs, .status-save, .status-words: il markup del
+//                  simulatore, spento dal CSS come lì (`frame.css` 178). Nome,
+//                  cartella e salvataggio stanno nella testata; parole e voci
+//                  della superficie nella riga di nota del menu ⋯
+//                  (`panels/pane-stats.ts`).
 //   .status-hints  i suggerimenti dei tasti (`hints-row.ts`)
-//   .cap-r         voci della superficie, «Si scrive», «Esci dalla
-//                  concentrazione» (in modo concentrazione)
+//   .cap-r         la somma delle celle scelte (`selection-sum.ts`) e «Esci
+//                  dalla concentrazione» (in modo concentrazione)
 //
 // La modalità non sta qui: come nel prototipo (`sheet.js` 190–219) si sceglie
 // dalla figura nella testata del foglio (`panels/document-head.ts`).
 //
 // Sul telefono resta `#status-band` (`status-band.ts`): qui si monta soltanto
 // quando `#status-band` non c'è e `#panes` c'è.
-import type { SurfaceCellSelectionSource, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
-import { onLanguage, resolvedLanguage, t } from "../../../i18n/strings";
+import type { SurfaceCellSelectionSource, SurfaceWorkspace } from "../../../editors/core/registry";
+import { onLanguage, t } from "../../../i18n/strings";
 import { keepFocusOnPress } from "../../../kit/keep-focus";
-import { animate, DURATION, prepareExit } from "../../../moto";
 import { registerPaneStatusFooter } from "../../../panels/document-head";
-import { graphPaneOf, onGraphPaneChange } from "../../../panels/graph-pane";
 import { paneOf } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { activeDoc, activeTab, layout } from "../../../state/layout";
 import type { SaveState } from "../../../state/saving";
-import { emit, on, state } from "../../../state/store";
+import { on, state } from "../../../state/store";
 import { allCommands } from "../../../ui/commands";
 import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
@@ -34,7 +38,6 @@ import { mountHintsRow } from "./hints-row";
 import { BandSum, summarizeSelection } from "./selection-sum";
 import { drawWorkspaceButton, workspaceMenuItems } from "./workspace-button";
 
-const BEAT_SCALE = 0.8;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /// Crea l'icona del salvataggio (`.save-mark` con la spunta SVG del prototipo).
@@ -112,28 +115,15 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     void import("../../../ui/views").then((m) => m.adoptViewsStatusHost(words));
   }
 
-  const sum = new BandSum(lifetime);
-  capL.append(crumbs, saveBtn, words, sum.element, sum.voice);
+  capL.append(crumbs, saveBtn, words);
 
-  // ── .cap-r: voci superficie, «Si scrive», modalità, «Esci dalla concentrazione» ──
+  // ── .cap-r: somma delle celle, «Esci dalla concentrazione» ──
+  // La somma sta qui e non in `.cap-l`, che il CSS spegne: il simulatore la
+  // mostra solo nel piede del foglio di calcolo, ma nelle tabelle delle note e
+  // nelle Base è un gesto che c'era e che resta.
   const capR = document.createElement("span");
   capR.className = "cap-r";
-
-  const standing = document.createElement("button");
-  standing.type = "button";
-  standing.className = "status-item status-item--button status-standing";
-  standing.dataset.surfaceItem = "standing";
-  standing.setAttribute("aria-haspopup", "dialog");
-  standing.setAttribute("aria-expanded", "false");
-  standing.setAttribute("aria-label", t("document.standing.name"));
-  standing.hidden = true;
-  const standingMark = document.createElement("span");
-  standingMark.className = "status-standing-mark";
-  standingMark.setAttribute("aria-hidden", "true");
-  const standingWord = document.createElement("span");
-  standingWord.className = "status-standing-text";
-  standing.append(standingMark, standingWord);
-  lifetime.listen(standing, "click", () => emit("standing-open", standing));
+  const sum = new BandSum(lifetime);
 
   const workspaceBtn = document.createElement("button");
   workspaceBtn.id = "status-workspace";
@@ -152,11 +142,11 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     void allCommands().find((entry) => entry.id === "shell.focus.toggle")?.run?.();
   });
 
-  capR.append(standing, workspaceBtn, focusExit);
+  capR.append(sum.element, sum.voice, workspaceBtn, focusExit);
   footer.append(capL, capR);
 
   // La riga dei suggerimenti al centro, fra `.cap-l` e `.cap-r`.
-  mountHintsRow(lifetime, footer, capR);
+  const hints = mountHintsRow(lifetime, footer, capR);
 
   const ensureMounted = (): void => {
     if (!lifetime.closed && panes.isConnected && footer.parentElement !== panes) {
@@ -228,6 +218,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const doc = state.vaultRoot ? activeDoc(layout.focus) : null;
     if (!doc) {
       saveBtn.hidden = true;
+      markSaveAlert(false);
       return;
     }
     const session = documentSessions.get(doc);
@@ -239,7 +230,16 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     else saveBtn.removeAttribute("aria-busy");
     const word = t(vis.key);
     if (saveLabel.textContent !== word) saveLabel.textContent = word;
+    markSaveAlert(vis.attr === "fail");
   };
+  // Un salvataggio fallito resta in vista sotto il foglio (il resto di
+  // `.cap-l` no, `centres.css`): la riga si accende finché non si risolve.
+  function markSaveAlert(alert: boolean): void {
+    if (alert === footer.hasAttribute("data-save-alert")) return;
+    if (alert) footer.dataset.saveAlert = "";
+    else delete footer.dataset.saveAlert;
+    drawFrameState();
+  }
 
   // ── Spazio di lavoro del disegno (#status-workspace) ──
   let workspaceMenuFor: string | null = null;
@@ -258,6 +258,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
       stopHearingWorkspace = source?.subscribe(drawWorkspaceItem) ?? null;
     }
     drawWorkspaceButton(workspaceBtn, source);
+    drawFrameState();
     if (workspaceMenuFor !== null && !paneOf(workspaceMenuFor)) closeContextMenu();
   };
   const openWorkspaceMenu = (): void => {
@@ -284,118 +285,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     if (workspaceMenuFor !== null) closeContextMenu();
   });
 
-  // ── «Si scrive» (.status-standing) ──
-  let heard: SurfaceStanding | null = null;
-  let stopHearing: (() => void) | null = null;
-  lifetime.add(() => stopHearing?.());
-  const drawStanding = (): void => {
-    const tab = state.vaultRoot ? activeTab() : null;
-    const source = tab?.k === "doc" ? paneOf(layout.focus)?.surface?.standing ?? null : null;
-    if (source !== heard) {
-      stopHearing?.();
-      heard = source;
-      stopHearing = source?.subscribe(drawStanding) ?? null;
-    }
-    const now = source?.current() ?? null;
-    standing.hidden = now?.kind !== "writes";
-    if (!now || standing.hidden) return;
-    if (standingWord.textContent !== now.text) standingWord.textContent = now.text;
-    standing.setAttribute("aria-label", t("document.standing.label", { state: now.text }));
-    setTooltip(standing, now.title);
-  };
-
-  // ── Voci della superficie (`.status-words` + `.cap-r`) ──
-  const items = new Map<string, HTMLElement>();
-  let told: SurfaceStatus | null = null;
-  let stopTelling: (() => void) | null = null;
-  lifetime.add(() => {
-    stopTelling?.();
-    for (const el of items.values()) el.remove();
-    items.clear();
-  });
-  const statusOf = (): SurfaceStatus | null => {
-    const tab = state.vaultRoot ? activeTab() : null;
-    return tab?.k === "doc" ? paneOf(layout.focus)?.surface?.status ?? null : null;
-  };
-  const graphCountText = (): string => {
-    if (!state.vaultRoot) return "";
-    const tab = activeTab();
-    if (tab?.k === "doc") return "";
-    const count = graphPaneOf(layout.focus)?.state().count ?? null;
-    if (!count) return "";
-    const fmt = new Intl.NumberFormat(resolvedLanguage());
-    return t("grafo.count.summary", {
-      notes: fmt.format(count.notes),
-      links: fmt.format(count.links),
-    });
-  };
-  const onStatus = (): void => {
-    drawSurface();
-  };
-  const drawSurface = (): void => {
-    const status = statusOf();
-    const same = status !== null && status === told;
-    if (status !== told) {
-      stopTelling?.();
-      told = status;
-      stopTelling = status?.subscribe(onStatus) ?? null;
-    }
-    const list = status?.items() ?? [];
-    const wordItem = list.find((item) => item.id === "words" || item.id === "count");
-    if (wordItem && !wordItem.open) {
-      words.hidden = false;
-      if (words.textContent !== wordItem.text) words.textContent = wordItem.text;
-    } else {
-      const graphText = graphCountText();
-      if (graphText) {
-        words.hidden = false;
-        if (words.textContent !== graphText) words.textContent = graphText;
-      } else {
-        words.hidden = true;
-        words.textContent = "";
-      }
-    }
-    const rest = wordItem && !wordItem.open ? list.filter((item) => item !== wordItem) : list;
-    const beats: HTMLElement[] = [];
-    const ids = new Set(rest.map((item) => item.id));
-    for (const [id, el] of items) {
-      if (ids.has(id)) continue;
-      const ghost = same && el.dataset.beat !== undefined ? prepareExit(el) : null;
-      el.remove();
-      items.delete(id);
-      ghost?.play({ duration: DURATION.state });
-    }
-    for (const item of rest) {
-      let el = items.get(item.id);
-      const button = item.open !== undefined;
-      if (!el || (el instanceof HTMLButtonElement) !== button) {
-        el?.remove();
-        el = document.createElement(button ? "button" : "span");
-        el.className = button ? "status-item status-item--button" : "status-item";
-        el.dataset.surfaceItem = item.id;
-        if (el instanceof HTMLButtonElement) {
-          el.type = "button";
-          const id = item.id;
-          el.addEventListener("click", () => statusOf()?.items().find((each) => each.id === id)?.open?.());
-          keepFocusOnPress(el, { when: () => statusOf()?.items().find((each) => each.id === id)?.inPlace === true });
-        }
-        items.set(item.id, el);
-        if (item.beat && same) beats.push(el);
-      }
-      if (item.beat) el.dataset.beat = "";
-      else delete el.dataset.beat;
-      if (el.textContent !== item.text) el.textContent = item.text;
-      if (item.hint) setTooltip(el, item.hint);
-    }
-    let next: Element | null = standing;
-    for (const item of [...rest].reverse()) {
-      const el = items.get(item.id)!;
-      if (el.nextElementSibling !== next) capR.insertBefore(el, next);
-      next = el;
-    }
-    for (const el of beats) animate(el, { from: { scale: BEAT_SCALE }, spring: "elastic", whenReduced: "none", lifetime });
-  };
-
   // ── Somma della selezione di celle (`selection-sum.ts`) ──
   let counted: SurfaceCellSelectionSource | null = null;
   let stopCounting: (() => void) | null = null;
@@ -413,6 +302,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     sum.show(summary);
     if (summary) footer.dataset.selectionSum = "";
     else delete footer.dataset.selectionSum;
+    drawFrameState();
   };
 
   // ── Modo concentrazione e stato spento (`statusFit`) ──
@@ -422,7 +312,11 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const statusOff = app?.hasAttribute("data-status-off") === true;
     const welcome = app?.hasAttribute("data-welcome") === true;
     focusExit.hidden = !focusMode;
-    footer.dataset.fit = statusOff || welcome ? "none" : "row";
+    const shown =
+      focusMode || !hints.hidden || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
+      !workspaceBtn.hidden;
+    const fit = statusOff || welcome || !shown ? "none" : "row";
+    if (footer.dataset.fit !== fit) footer.dataset.fit = fit;
   };
 
   const drawAll = (): void => {
@@ -430,8 +324,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     drawCrumbs();
     drawSave();
     drawWorkspaceItem();
-    drawStanding();
-    drawSurface();
     drawSum();
     drawFrameState();
   };
@@ -441,12 +333,8 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(on("layout", drawAll));
   lifetime.add(on("vault", drawAll));
   lifetime.add(documentSessions.subscribe(drawSave));
-  lifetime.add(
-    onGraphPaneChange(() => {
-      drawSurface();
-    }),
-  );
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
+  follow(lifetime, hints, drawFrameState, { attributes: ["hidden"] });
   if (app) {
     follow(lifetime, app, drawFrameState, { attributes: ["data-focus-mode", "data-status-off", "data-welcome", "data-export"] });
   }
