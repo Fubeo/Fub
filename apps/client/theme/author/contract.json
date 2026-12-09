@@ -180,6 +180,7 @@
     "shell-tooltip",
     "shell-tooltip--lungo",
     "shell-tooltip-lunga",
+    "shell-tooltip-tasti",
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
@@ -337,6 +338,8 @@
     "titlebar-btn",
     "titlebar-btn--m",
     "titlebar-btn--icon",
+    "rail-btn",
+    "mode-btn",
     "ha-novita",
     "in-corso",
     "sel-glide",
@@ -384,7 +387,6 @@
     "rail",
     "rail-main",
     "rail-foot",
-    "rail-btn",
     "rail-btn-manage",
     "rail-sep",
     "rail-notch",
@@ -637,7 +639,6 @@
     "ph-grab",
     "ph-r",
     "pane-status-slot",
-    "mode-btn",
     "print-page",
     "cm-fub-markdown",
     "cm-line",
@@ -3508,6 +3509,7 @@
     "shell-tooltip": "cornice",
     "shell-tooltip--lungo": "cornice",
     "shell-tooltip-lunga": "cornice",
+    "shell-tooltip-tasti": "cornice",
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
@@ -3665,6 +3667,8 @@
     "titlebar-btn": "cornice",
     "titlebar-btn--m": "cornice",
     "titlebar-btn--icon": "cornice",
+    "rail-btn": "cornice",
+    "mode-btn": "cornice",
     "ha-novita": "cornice",
     "in-corso": "cornice",
     "sel-glide": "cornice",
@@ -3712,7 +3716,6 @@
     "rail": "cornice",
     "rail-main": "cornice",
     "rail-foot": "cornice",
-    "rail-btn": "cornice",
     "rail-btn-manage": "cornice",
     "rail-sep": "cornice",
     "rail-notch": "cornice",
@@ -3965,7 +3968,6 @@
     "ph-grab": "cornice",
     "ph-r": "cornice",
     "pane-status-slot": "cornice",
-    "mode-btn": "cornice",
     "print-page": "contenuto",
     "cm-fub-markdown": "contenuto",
     "cm-line": "contenuto",
@@ -6993,7 +6995,8 @@
       "hooks": [
         "shell-tooltip",
         "shell-tooltip--lungo",
-        "shell-tooltip-lunga"
+        "shell-tooltip-lunga",
+        "shell-tooltip-tasti"
       ],
       "states": [
         "rest"
@@ -7458,7 +7461,9 @@
       "hooks": [
         "titlebar-btn",
         "titlebar-btn--m",
-        "titlebar-btn--icon"
+        "titlebar-btn--icon",
+        "rail-btn",
+        "mode-btn"
       ],
       "states": [
         "rest",
@@ -13920,7 +13925,9 @@
         "export-main",
         "export-icon",
         "export-icon-small",
-        "export-spacer"
+        "export-spacer",
+        "brand-mark",
+        "rail"
       ],
       "states": [
         "rest",
@@ -16877,7 +16884,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3326,
+    "hooks": 3327,
     "state_names": 7,
     "assigned_states": 1409,
     "components": 426,
