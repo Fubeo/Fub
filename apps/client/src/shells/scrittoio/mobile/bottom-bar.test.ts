@@ -75,7 +75,7 @@ describe("l'ispettore nella barra inferiore", () => {
     expect(foot().firstElementChild).toBe(el);
     expect(el.type).toBe("button");
     expect(el.classList.contains("rail-btn")).toBe(true);
-    expect(el.querySelector("svg")?.dataset.icon).toBe("panel-right");
+    expect(el.querySelector("svg")?.dataset.icon).toBe("margin");
     expect(el.getAttribute("aria-controls")).toBe("right-pane");
   });
 

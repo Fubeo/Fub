@@ -684,7 +684,7 @@ function folderMenu(at: MouseEvent, path: string): void {
       header: { icon: "folder", kind: t("explorer.menu.folder"), name: childName(path) },
       // I file copiati nell'albero si incollano qui: l'unico gesto degli
       // appunti, quindi una voce in cima.
-      ...(pasting ? { clipboard: [{ label: t("explorer.paste"), icon: "template", hint: displayBinding("Mod-v"), run: () => void pasteEntries(path) }] } : {}),
+      ...(pasting ? { clipboard: [{ label: t("explorer.paste"), icon: "paste", hint: displayBinding("Mod-v"), run: () => void pasteEntries(path) }] } : {}),
     },
   );
 }

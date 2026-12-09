@@ -426,7 +426,20 @@ function outlineTree(): UiNode {
     return incoming === null ? empty : { node: "stack", dir: "column", gap: 2, children: [empty, incoming] };
   }
   const [roots] = headingItems(headings, 0, 0);
-  return { node: "stack", dir: "column", gap: 2, children: [{ node: "tree", roots }, ...(incoming === null ? [] : [incoming])] };
+  // In cima la riga degli strumenti del provider: la lente, il filtro dei
+  // titoli e «Comprimi tutto». Il finto la disegna e basta: filtrare e
+  // comprimere li prova il provider (`outline/tests.rs`).
+  const tools: UiNode = {
+    node: "stack",
+    dir: "row",
+    gap: 1,
+    children: [
+      { node: "icon", name: "search" },
+      { node: "text_input", field: "outline_filter", label: "Cerca nei titoli", value: "", placeholder: "Cerca nei titoli", action: { action: "filter", payload: null } },
+      { node: "button", label: "Comprimi tutto", intent: "neutral", action: { action: "collapse", payload: null } },
+    ],
+  };
+  return { node: "stack", dir: "column", gap: 2, children: [tools, { node: "tree", roots }, ...(incoming === null ? [] : [incoming])] };
 }
 
 /// Gli alberi delle view della scenografia, per id. Sono `UiNode` veri e li

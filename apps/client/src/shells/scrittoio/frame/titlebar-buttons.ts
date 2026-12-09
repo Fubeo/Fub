@@ -40,7 +40,7 @@ export function mountInspectorToggle(lifetime: Lifetime): void {
   const toggle = byId<HTMLButtonElement>("toggle-inspector");
   const inspector = byId("right-pane");
   if (!toggle || !inspector) return;
-  toggle.innerHTML = icon("panel-right");
+  toggle.innerHTML = icon("margin");
   keepLabelled(lifetime, () => labelCommandButton(toggle, t("menu.view.inspector"), INSPECTOR));
   // Lo stato è del cassetto, non del bottone: lo si legge da lì, così vale
   // anche quando lo apre un comando, una scorciatoia o l'adattamento.

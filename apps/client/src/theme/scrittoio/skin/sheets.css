@@ -323,6 +323,7 @@
 }
 .tab-close svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   transition: opacity var(--duration-state) var(--ease);
 }
@@ -398,6 +399,7 @@
 }
 .tab-new svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .tab-new:hover {

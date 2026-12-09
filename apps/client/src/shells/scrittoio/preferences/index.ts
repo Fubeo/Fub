@@ -68,7 +68,7 @@ export function mountPreferences(lifetime: Lifetime): void {
   lifetime.add(onLanguage(sync));
   // Il filtro della vista nasconde e mostra senza riscrivere: chi dipende da
   // lui lo risente da qui, dopo che la vista ha fatto il suo.
-  for (const id of ["settings-search", "settings-modified"]) {
+  for (const id of ["settings-search", "settings-search-clear", "settings-modified"]) {
     const control = byId(id);
     if (control) lifetime.listen(control, id === "settings-search" ? "input" : "click", sync);
   }

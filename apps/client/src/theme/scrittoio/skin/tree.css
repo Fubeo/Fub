@@ -236,6 +236,7 @@
 /* La puntina delle appuntate, un poco più piccola delle figure dell'albero. */
 .row-icon.row-pin > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 /* Il conto di una cartella, a destra, in grafite: le sue voci dirette. */

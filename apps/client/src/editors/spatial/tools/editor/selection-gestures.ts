@@ -95,6 +95,8 @@ export function installSelectionGestures(ctx: EditorContext): void {
 
   const drawShape = (g: ShapeGesture): void => {
     showShape(shapeOf(g, "preview", g.to), g.to.matrix);
+    // La misura accanto al puntatore segue la forma.
+    showHandles();
   };
   ctx.drawShape = drawShape;
 

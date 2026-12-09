@@ -70,6 +70,7 @@
 .live-card-head button > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .live-card-title {
@@ -1095,6 +1096,7 @@
 .live-card-excerpt-source > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .live-card-excerpt-name {

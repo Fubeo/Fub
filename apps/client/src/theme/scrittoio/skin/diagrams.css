@@ -513,6 +513,7 @@
 }
 .diagram-menu .diagram-menu-segment > svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 .diagram-menu .diagram-menu-segment:hover:not(:disabled) {

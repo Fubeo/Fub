@@ -30,6 +30,9 @@ export interface FormField {
   readonly required?: boolean;
   /// La lunghezza massima di un testo.
   readonly maxLength?: number;
+  /// Una riga sotto un campo di testo, detta con lui: che cosa vale lasciarlo
+  /// vuoto, per esempio.
+  readonly help?: string;
 }
 
 export interface FormOptions {
@@ -108,6 +111,14 @@ export function promptForm(options: FormOptions): Promise<Readonly<Record<string
       control.disabled = field.disabled === true;
       if (picker === null) {
         label.append(name, control);
+        if (field.help !== undefined && field.kind !== "color") {
+          const help = document.createElement("span");
+          help.className = "palette-help";
+          help.id = `form-dialog-help-${++messageCount}`;
+          help.textContent = field.help;
+          control.setAttribute("aria-describedby", help.id);
+          label.append(help);
+        }
       } else {
         picker.disabled = control.disabled;
         const row = document.createElement("span");

@@ -473,7 +473,7 @@ export function renderKit(host: KitHost): void {
     const cut = createTile({ label: "Taglia", icon: "cut" });
     const copy = createTile({ label: "Copia", icon: "copy" });
     markLit(copy, true);
-    const paste = createTile({ label: "Incolla", icon: "template" });
+    const paste = createTile({ label: "Incolla", icon: "paste" });
     markPressed(paste, true);
     bar.append(cut, copy, paste);
     bar.inert = true;

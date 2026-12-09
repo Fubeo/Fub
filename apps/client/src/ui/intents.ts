@@ -61,6 +61,18 @@ const NOTICE_AFTER_RELOAD = "fub.notice-after-reload";
 
 let reload: () => void = () => window.location.reload();
 
+/// Ricarica la finestra, lasciando `notice` da dire alla prima riapertura.
+export function reloadWithNotice(notice: string | null): void {
+  if (notice !== null) {
+    try {
+      sessionStorage.setItem(NOTICE_AFTER_RELOAD, notice);
+    } catch {
+      // Senza storage la ricarica resta giusta: si perde solo l'avviso.
+    }
+  }
+  reload();
+}
+
 /// Solo per i banchi: una ricarica vera smonterebbe l'ambiente di test.
 export function setReloaderForTests(fn: () => void): void {
   reload = fn;
@@ -132,12 +144,7 @@ export async function applyIntent(intent: ShellIntent): Promise<void> {
         break;
       }
       if (intent.ns === VAULT_RESTORED_NS) {
-        try {
-          sessionStorage.setItem(NOTICE_AFTER_RELOAD, t("vault.restored"));
-        } catch {
-          // Senza storage la ricarica resta giusta: si perde solo l'avviso.
-        }
-        reload();
+        reloadWithNotice(t("vault.restored"));
         break;
       }
       // Intento con namespace che questa shell non prevede: da contratto

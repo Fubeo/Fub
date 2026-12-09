@@ -398,9 +398,9 @@ Quando la CI di una PR pronta cade **soltanto** sul banco visivo,
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
 se il ramo è partito prima di questo input). Non agisce su un fork, sul ramo
 predefinito, se il ramo è andato avanti o se la PR ha l'etichetta
-`baseline-a-mano`; non esegue codice della PR e convalida l'artefatto prima di
-scrivere un file. Le regole e le loro prove stanno in
-[`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
+`baseline-a-mano`; non esegue codice della PR e convalida l'artefatto (in una
+corsa rifatta, il `banco-visivo-*` più recente) prima di scrivere un file. Le
+regole e le prove: [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
 Una scena nuova senza foto fa cadere solo il banco visivo (che non lascia
 unire la PR e fa partire il bot): `bench/scene.test.ts` vuole che ogni scena
 abbia tutte le sue luci o nessuna, e l'autoprova copre anche questo caso.

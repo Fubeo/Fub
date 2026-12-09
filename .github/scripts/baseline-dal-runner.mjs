@@ -52,13 +52,15 @@ export const PERCORSO_BASELINE = /^apps\/client\/bench\/baseline\/[a-z0-9][a-z0-
 
 /**
  * I limiti dell'artefatto. La baseline più grande oggi pesa meno di 200 KB e
- * sono meno di 400: i limiti lasciano un margine largo e fermano soltanto un
- * artefatto che non viene dal banco.
+ * sono circa 1100; un cambiamento della cornice le tocca quasi tutte, e
+ * l'artefatto porta per ognuna la foto attuale e la differenza (oltre 2000
+ * file). I limiti lasciano un margine largo e fermano soltanto un artefatto
+ * che non viene dal banco.
  */
 export const LIMITI = {
   zip: 256 * 1024 * 1024,
-  voci: 5000,
-  foto: 2000,
+  voci: 10000,
+  foto: 6000,
   png: 5 * 1024 * 1024,
   lato: 8192,
 };

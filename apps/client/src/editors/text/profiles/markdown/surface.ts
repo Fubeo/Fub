@@ -1780,7 +1780,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   };
 
   /// «Incolla» come voce del posto, dove gli appunti non fanno una riga.
-  const pasteItem = (): SurfaceMenuItem => ({ id: "markdown.paste", label: t("editor_menu.paste"), icon: "template", chord: "Mod-v", run: () => pasteFromClipboard(false) });
+  const pasteItem = (): SurfaceMenuItem => ({ id: "markdown.paste", label: t("editor_menu.paste"), icon: "paste", chord: "Mod-v", run: () => pasteFromClipboard(false) });
 
   /// «Inserisci un blocco…»: il «/» sotto il blocco del cursore, come il «+»
   /// della maniglia.

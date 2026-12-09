@@ -29,6 +29,7 @@ import { emit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
 import { flushReadProgress } from "../ui/read-progress";
+import { reloadWithNotice } from "../ui/intents";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
 ///
@@ -75,6 +76,35 @@ export interface VaultSession {
   /// ripartono. Prima scrive ciò che è in sospeso; se qualcosa non si scrive,
   /// lo dice e non chiude niente.
   reopen(alive?: () => boolean): Promise<void>;
+  /// Chiude il vault corrente e riporta la finestra al benvenuto. Prima scrive
+  /// ciò che è in sospeso; se qualcosa non si scrive, lo dice e non chiude
+  /// niente. Il benvenuto arriva con una ricarica, la stessa del ripristino da
+  /// una copia completa: è l'unico modo in cui nessun pannello resta con lo
+  /// stato del vault chiuso.
+  close(alive?: () => boolean): Promise<void>;
+}
+
+/// La chiave con cui la ricarica di «Chiudi il vault» salta il vault iniziale.
+const CLOSED_VAULT = "fub.vault-closed";
+
+/// Vero una volta sola dopo «Chiudi il vault»: l'avvio va al benvenuto invece
+/// di riaprire l'ultimo vault.
+export function takeClosedVault(): boolean {
+  try {
+    const closed = sessionStorage.getItem(CLOSED_VAULT) !== null;
+    sessionStorage.removeItem(CLOSED_VAULT);
+    return closed;
+  } catch {
+    return false;
+  }
+}
+
+function forgetClosedVault(): void {
+  try {
+    sessionStorage.removeItem(CLOSED_VAULT);
+  } catch {
+    // Lo storage che ha appena scritto non manca adesso; se manca, non c'è segno.
+  }
 }
 
 export function createVaultSession(ports: VaultSessionPorts): VaultSession {
@@ -368,5 +398,46 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     await openVaultPath(root, alive, true);
   }
 
-  return { open: openVaultPath, reopen: reopenVault };
+  /// La chiusura: lo stesso svuotamento di un cambio di vault, il punto di
+  /// lettura di ogni nota aperta, la chiusura nell'host, poi la ricarica che
+  /// mostra il benvenuto. Ciò che la chiusura non ha reso durevole si dice
+  /// dopo la ricarica, perché prima non lo leggerebbe nessuno.
+  async function closeVault(alive: () => boolean = ports.alive): Promise<void> {
+    const root = state.vaultRoot;
+    if (!root || !alive()) return;
+    if (!await drainDocumentWindows()) return;
+    const pending = await flushPendingSave();
+    if (!alive()) return;
+    if (pending.length > 0) {
+      ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
+      return;
+    }
+    captureOpenSpots();
+    await flushSpots().catch(() => {});
+    await flushReadProgress().catch(() => {});
+    if (!alive()) return;
+    // Il segno va scritto prima di chiudere: dopo, senza storage, la pagina
+    // resterebbe su un vault che l'host ha già lasciato.
+    try {
+      sessionStorage.setItem(CLOSED_VAULT, root);
+    } catch {
+      // Senza storage la ricarica riaprirebbe il vault appena chiuso.
+      ports.notify(t("vault.close.no_storage"), "guasto");
+      return;
+    }
+    const troubles: string[] = [];
+    try {
+      for (const trouble of await api.closeVault(root)) troubles.push(t("vault.close.trouble", { error: errorText(trouble) }));
+    } catch (error) {
+      if (!isErrorKind(error, "not_found")) {
+        // Il vault resta aperto nell'host: tornare al benvenuto direbbe il falso.
+        forgetClosedVault();
+        ports.notify(t("vault.close.trouble", { error: errorText(error) }), "guasto");
+        return;
+      }
+    }
+    reloadWithNotice(troubles.length > 0 ? troubles.join("\n") : null);
+  }
+
+  return { open: openVaultPath, reopen: reopenVault, close: closeVault };
 }

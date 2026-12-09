@@ -121,7 +121,7 @@ export interface NotePeek {
 /// «Apri qui» allarga il foglio, «A lato» è un foglio con la colonna a destra,
 /// come nel prototipo. Senza cornice il pulsante resta la sua parola.
 const HERE_ICON = "focus";
-const SIDE_ICON = "panel-right";
+const SIDE_ICON = "split";
 
 /// La cartella di un documento, per la testata; la radice del vault non ha
 /// cartella e la testata dice il nome della nota.

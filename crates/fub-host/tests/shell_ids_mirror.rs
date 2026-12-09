@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use fub_host::shell::{ARTIFACT_JOB, EXPORT_COMMAND, SETTINGS_WITH_THEIR_OWN_GESTURE};
+use fub_host::shell::{ARTIFACT_JOB, EXPORT_COMMAND, INDEX_JOB, SETTINGS_WITH_THEIR_OWN_GESTURE};
 
 const HEADER: &str = "\
 // FILE GENERATO — non modificare a mano.
@@ -44,7 +44,9 @@ fn render() -> String {
         "/// Il job il cui esito, quando riesce, può portare gli artefatti di un export.\n\
          export const ARTIFACT_JOB = {ARTIFACT_JOB:?};\n\n\
          /// Il comando che accoda un export registrato.\n\
-         export const EXPORT_COMMAND = {EXPORT_COMMAND:?};\n"
+         export const EXPORT_COMMAND = {EXPORT_COMMAND:?};\n\n\
+         /// Il job che indicizza il vault all'apertura: la sua fine riuscita non si annuncia.\n\
+         export const INDEX_JOB = {INDEX_JOB:?};\n"
     ));
     out
 }

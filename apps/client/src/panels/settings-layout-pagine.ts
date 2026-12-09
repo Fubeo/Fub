@@ -7,7 +7,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "temi",
     group: "tema",
     title: "settings.page.temi.title",
-    icon: "blocks",
+    icon: "impostazioni-temi",
     lead: "settings.page.temi.lead",
     sections: [
       {
@@ -37,7 +37,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "colore",
     group: "tema",
     title: "settings.page.colore.title",
-    icon: "bulb",
+    icon: "impostazioni-colore",
     lead: "settings.page.colore.lead",
     scene: "win",
     strip: true,
@@ -64,7 +64,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "testo",
     group: "tema",
     title: "settings.page.testo.title",
-    icon: "book",
+    icon: "impostazioni-testo",
     lead: "settings.page.testo.lead",
     scene: "foglio",
     strip: true,
@@ -93,7 +93,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "spazio",
     group: "tema",
     title: "settings.page.spazio.title",
-    icon: "page-width",
+    icon: "impostazioni-spazio",
     lead: "settings.page.spazio.lead",
     scene: "win",
     strip: true,
@@ -122,7 +122,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "editor",
     group: "scrittura",
     title: "settings.page.editor.title",
-    icon: "pen",
+    icon: "impostazioni-editor",
     lead: "settings.page.editor.lead",
     scene: "scrittura",
     sections: [
@@ -163,7 +163,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "scrivi",
     group: "scrittura",
     title: "settings.page.scrivi.title",
-    icon: "compose",
+    icon: "impostazioni-scrivi",
     lead: "settings.page.scrivi.lead",
     scene: "scrittura",
     sections: [
@@ -232,7 +232,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "scorciatoie",
     group: "scrittura",
     title: "settings.page.scorciatoie.title",
-    icon: "keyboard",
+    icon: "impostazioni-scorciatoie",
     lead: "settings.page.scorciatoie.lead",
     custom: "keys",
     sections: [],
@@ -241,7 +241,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "file",
     group: "vault",
     title: "settings.page.file.title",
-    icon: "folder",
+    icon: "impostazioni-file",
     lead: "settings.page.file.lead",
     scene: "vault",
     sections: [
@@ -309,7 +309,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "copie",
     group: "vault",
     title: "settings.page.copie.title",
-    icon: "sync",
+    icon: "impostazioni-copie",
     lead: "settings.page.copie.lead",
     sections: [
       {
@@ -349,7 +349,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "componenti",
     group: "vault",
     title: "settings.page.componenti.title",
-    icon: "component",
+    icon: "impostazioni-componenti",
     lead: "settings.page.componenti.lead",
     custom: "components",
     sections: [
@@ -440,7 +440,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "generali",
     group: "app",
     title: "settings.page.generali.title",
-    icon: "settings",
+    icon: "impostazioni-generali",
     lead: "settings.page.generali.lead",
     scene: "data",
     sections: [
@@ -484,7 +484,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "vault",
     group: "app",
     title: "settings.page.vault.title",
-    icon: "folder",
+    icon: "impostazioni-vault",
     lead: "settings.page.vault.lead",
     sections: [{ id: "vault-main", custom: "vault", items: [] }],
   },
@@ -492,7 +492,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "finestra",
     group: "app",
     title: "settings.page.finestra.title",
-    icon: "monitor",
+    icon: "impostazioni-finestra",
     lead: "settings.page.finestra.lead",
     scene: "win",
     sections: [
@@ -543,7 +543,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "avanzate",
     group: "app",
     title: "settings.page.avanzate.title",
-    icon: "sliders",
+    icon: "impostazioni-avanzate",
     lead: "settings.page.avanzate.lead",
     sections: [
       {
@@ -589,7 +589,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
     id: "info",
     group: "app",
     title: "settings.page.info.title",
-    icon: "info",
+    icon: "impostazioni-info",
     custom: "about",
     sections: [],
   },

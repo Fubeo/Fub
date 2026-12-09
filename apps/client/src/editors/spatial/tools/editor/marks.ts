@@ -240,6 +240,32 @@ export function installMarks(ctx: EditorContext): void {
     return segniDeiPunti(tracciati, punti, 0.5 / ctx.camera.scale, { diretto: STRUMENTI_CHE_CAMBIANO_I_PUNTI.has(id), contorni: ctx.grid.hideEdges !== true });
   };
 
+  /// La misura accanto al puntatore mentre si sposta o si disegna una forma
+  /// (`svxMeasShape` e `svxSnapMove` del simulatore): spostando, dove arriva
+  /// l'angolo in alto a sinistra di ciò che si porta; disegnando un
+  /// rettangolo o un'ellisse, larghezza × altezza; una linea o una freccia,
+  /// la lunghezza e l'angolo, contato in senso antiorario da destra.
+  const gestureMeasure = (band: Bounds | null): OverlayHandle[] => {
+    const g = ctx.current;
+    if (g?.kind === "select" && g.mode === "move" && g.end !== null && band !== null) {
+      return [{ kind: "label", x: g.end[0], y: g.end[1], text: `X ${coordText(band.min[0])} · Y ${coordText(band.min[1])}`, pointer: true }];
+    }
+    if (g?.kind !== "shape" || g.end === null) return [];
+    const ends = ctx.shapeEnds(g, g.to);
+    if (ends === null) return [];
+    const [from, to] = ends;
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    if (dx === 0 && dy === 0) return [];
+    let text: string;
+    if (g.tool === "line" || g.tool === "arrow") {
+      let degrees = Math.round((-Math.atan2(dy, dx) * 180) / Math.PI);
+      if (degrees < 0) degrees += 360;
+      text = `${lengthText(Math.hypot(dx, dy))} · ${degreesText(degrees % 360)}`;
+    } else text = measuresText([Math.abs(dx), Math.abs(dy)]);
+    return [{ kind: "label", x: g.end[0], y: g.end[1], text, pointer: true }];
+  };
+
   const showHandles = (): void => {
     readFirst(placeHandles);
     ctx.statusChanged();
@@ -307,6 +333,7 @@ export function installMarks(ctx: EditorContext): void {
       const [x, y, w, h] = marquee;
       handles.push({ kind: "lasso", points: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] });
     }
+    handles.push(...gestureMeasure(band));
     overlay.setHandles(handles);
     ctx.selectionBand = band;
     ctx.placeBar();

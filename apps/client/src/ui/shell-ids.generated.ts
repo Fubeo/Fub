@@ -33,3 +33,6 @@ export const ARTIFACT_JOB = "import.transfer";
 
 /// Il comando che accoda un export registrato.
 export const EXPORT_COMMAND = "export.run";
+
+/// Il job che indicizza il vault all'apertura: la sua fine riuscita non si annuncia.
+export const INDEX_JOB = "vault.index";

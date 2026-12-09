@@ -125,13 +125,9 @@ async function openPanel(list: SettingEntry[] = entries(), pageId?: string): Pro
     <section id="settings-panel" class="settings-panel" hidden>
       <button id="settings-close"></button>
       <div id="settings-tabs"><button data-tab="settings"></button><button data-tab="vault"></button></div>
-      <nav id="settings-toc" hidden><ul id="settings-toc-list"></ul></nav>
-      <div id="settings-toolbar" hidden>
-        <span id="settings-search-icon"></span>
-        <input id="settings-search" type="search" />
-        <button id="settings-modified" type="button" aria-pressed="false"></button>
-        <span id="settings-count" role="status"></span>
-      </div>
+      <label class="settings-search"><span id="settings-search-icon"></span><input id="settings-search" type="search" /><button id="settings-search-clear" type="button" hidden></button></label>
+      <button id="settings-modified" type="button" aria-pressed="false"><span id="settings-modified-icon"></span><span id="settings-modified-count" hidden></span></button>
+      <span id="settings-count" role="status"></span>
       <div id="settings-scroll"><div id="settings-body"></div></div>
     </section>`;
   teardownView = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} }) ?? (() => {});

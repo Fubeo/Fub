@@ -87,7 +87,7 @@ const GROUPS: readonly (readonly Slot[])[] = [
 /// Le figure che la barra di formato non ha: il fumetto di «Commenta», lo
 /// stesso dei commenti (`comments/thread.ts`), sulla griglia di 24.
 const ICONS: Readonly<Record<string, readonly string[]>> = {
-  comment: ["M3.75 5.25h16.5v11.25H10.5L6 20.25V16.5H3.75z"],
+  comment: ["M14 5H7.5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h.75v3.25L12.5 17h4a3 3 0 0 0 3-3v-3.5"],
 };
 
 /// Quanto dopo una chiusura «fuori» il clic sul grilletto è lo stesso gesto.

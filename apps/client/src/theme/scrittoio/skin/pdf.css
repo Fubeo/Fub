@@ -690,6 +690,7 @@
 .pdv-box-row svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--muted);
 }

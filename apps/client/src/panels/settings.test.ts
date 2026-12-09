@@ -120,11 +120,9 @@ describe("revealSetting", () => {
       <section id="settings-panel" hidden>
         <button id="settings-close"></button>
         <div id="settings-tabs"><button data-tab="settings"></button><button data-tab="vault"></button></div>
-        <div id="settings-toolbar" hidden>
-          <input id="settings-search" type="search" />
-          <button id="settings-modified" type="button" aria-pressed="false"></button>
-          <span id="settings-count"></span>
-        </div>
+        <label class="settings-search"><span id="settings-search-icon"></span><input id="settings-search" type="search" /><button id="settings-search-clear" type="button" hidden></button></label>
+        <button id="settings-modified" type="button" aria-pressed="false"><span id="settings-modified-icon"></span><span id="settings-modified-count" hidden></span></button>
+        <span id="settings-count" role="status"></span>
         <div id="settings-scroll"><div id="settings-body"></div></div>
       </section>`;
     teardown = mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });

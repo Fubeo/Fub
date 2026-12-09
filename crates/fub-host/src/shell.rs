@@ -345,6 +345,11 @@ pub const ARTIFACT_JOB: &str = fub_importers::transfer_commands::TRANSFER_JOB;
 /// [`ARTIFACT_JOB`].
 pub const EXPORT_COMMAND: &str = fub_importers::transfer_commands::EXPORT_RUN;
 
+/// Il job che indicizza il vault quando si apre: nessuno l'ha chiesto con un
+/// gesto, quindi la shell non ne annuncia la fine riuscita (un fallimento sì)
+/// e la sua riga ha un nome suo invece dell'ultimo percorso letto.
+pub const INDEX_JOB: &str = fub_kernel::INDEX_JOB;
+
 /// Le impostazioni `keys.shell.*`, una per comando di shell (§16.3).
 ///
 /// **Di macchina**, e non è un'eccezione appiccicata: è la regola che questa

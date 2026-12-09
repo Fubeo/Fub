@@ -139,6 +139,7 @@
 .base-tool > svg,
 .base-new > button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .base-tool-count:empty {
@@ -235,6 +236,7 @@
 }
 .base-chip > svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 .base-chip > button {
@@ -247,6 +249,7 @@
 }
 .base-chip > button > svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 .base-chip > button:hover {

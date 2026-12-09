@@ -39,6 +39,9 @@ export interface RowOptions {
   readonly note?: string;
   /// La scorciatoia, a destra in monospazio. È anche `aria-keyshortcuts`.
   readonly keys?: string;
+  /// `keys` è solo un testo nel suo posto (la cartella di un vault), non una
+  /// scorciatoia: si vede uguale, e non diventa `aria-keyshortcuts`.
+  readonly keysAside?: boolean;
   /// La freccia di un sottomenu, a destra.
   readonly more?: boolean;
   /// Spenta: resta al suo posto e non risponde. Il perché va in `note`.
@@ -131,7 +134,7 @@ export function createRow(options: RowOptions): RowHandle {
     keys = part("kbd", "kit-row-keys", parts.keys);
     keys.textContent = options.keys;
     element.append(keys);
-    element.setAttribute("aria-keyshortcuts", options.keys);
+    if (options.keysAside !== true) element.setAttribute("aria-keyshortcuts", options.keys);
   }
 
   let more: HTMLElement | null = null;

@@ -61,13 +61,13 @@ describe("il set del tema", () => {
   });
 
   it("un alias ridisegnato vale per il nome a cui punta, e il nome scritto per sé vince", () => {
-    replaceThemeIcons({ folder: [SQUARE] });
-    expect(body("vault")).toBe(`<path d="${SQUARE}"/>`);
-    expect(body("folder")).toBe(`<path d="${SQUARE}"/>`);
+    replaceThemeIcons({ footnotes: [SQUARE] });
+    expect(body("footnote")).toBe(`<path d="${SQUARE}"/>`);
+    expect(body("footnotes")).toBe(`<path d="${SQUARE}"/>`);
 
-    replaceThemeIcons({ folder: [SQUARE], vault: [LINE] });
-    expect(body("vault")).toBe(`<path d="${LINE}"/>`);
-    expect(body("folder")).toBe(`<path d="${LINE}"/>`);
+    replaceThemeIcons({ footnotes: [SQUARE], footnote: [LINE] });
+    expect(body("footnote")).toBe(`<path d="${LINE}"/>`);
+    expect(body("footnotes")).toBe(`<path d="${LINE}"/>`);
   });
 
   it("accetta soltanto tracciati, e una voce che non regge lascia il set di prima", () => {
@@ -102,23 +102,23 @@ describe("il set del tema", () => {
 describe("il ridisegno della pagina", () => {
   it("cambia i figli delle icone che cambiano figura, e lascia il resto", () => {
     const host = document.createElement("div");
-    host.innerHTML = `${icon("search")}${icon("folder")}${icon("bell")}${icon("settings")}`;
+    host.innerHTML = `${icon("search")}${icon("vault")}${icon("bell")}${icon("settings")}`;
     document.body.append(host);
-    const [search, folder, bell, settings] = [...host.querySelectorAll("svg")];
+    const [search, vault, bell, settings] = [...host.querySelectorAll("svg")];
     const seriesSettings = settings!.innerHTML;
     search!.classList.add("mia-classe");
     const bellChild = bell!.firstChild;
     const seriesSearch = search!.innerHTML;
 
-    // `search` ha già due tracciati (cambiano i `d`); `settings` ha anche dei
-    // cerchi (riceve figli nuovi).
+    // `search` ha già due tracciati (cambiano i `d`); `settings` ne ha tre e
+    // ne riceve uno (figli nuovi).
     replaceThemeIcons({ search: [SQUARE, LINE], vault: [LINE], settings: [SQUARE] });
 
     expect(search!.querySelectorAll("path").length).toBe(2);
     expect(search!.querySelector("path")?.getAttribute("d")).toBe(SQUARE);
     expect(search!.classList.contains("mia-classe")).toBe(true);
     expect(search!.firstElementChild?.namespaceURI).toBe("http://www.w3.org/2000/svg");
-    expect(folder!.querySelector("path")?.getAttribute("d")).toBe(LINE);
+    expect(vault!.querySelector("path")?.getAttribute("d")).toBe(LINE);
     expect(bell!.firstChild).toBe(bellChild);
     expect([...settings!.children].map((child) => child.localName)).toEqual(["path"]);
     expect(settings!.firstElementChild?.getAttribute("d")).toBe(SQUARE);

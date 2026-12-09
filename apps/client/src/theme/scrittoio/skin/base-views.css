@@ -128,6 +128,7 @@
 }
 .base-add-row-button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .base-add-row-button:hover,

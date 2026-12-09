@@ -14,7 +14,7 @@ import { composingKey } from "../../../../../kit/ime";
 /// Le figure dei commenti, sulla griglia di 24 del set della shell (quelle
 /// del prototipo, da 16, per una volta e mezza).
 const ICONS: Readonly<Record<string, readonly string[]>> = {
-  comment: ["M3.75 5.25h16.5v11.25H10.5L6 20.25V16.5H3.75z"],
+  comment: ["M14 5H7.5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h.75v3.25L12.5 17h4a3 3 0 0 0 3-3v-3.5"],
   "comment-check": ["M4.5 12.75l4.5 4.5L19.5 6.75"],
   "comment-send": ["M4.5 12h14.25", "M12.75 6l6 6-6 6"],
 };

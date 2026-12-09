@@ -96,7 +96,7 @@ export interface ComposedEditorMenu {
 const CLIPBOARD = [
   { op: "cut", label: "editor_menu.cut", chord: "Mod-x", icon: "cut" },
   { op: "copy", label: "editor_menu.copy", chord: "Mod-c", icon: "copy" },
-  { op: "paste", label: "editor_menu.paste", chord: "Mod-v", icon: "template" },
+  { op: "paste", label: "editor_menu.paste", chord: "Mod-v", icon: "paste" },
 ] as const;
 
 /// Le voci del menu, composte nelle sue parti. Pura rispetto al DOM: è la

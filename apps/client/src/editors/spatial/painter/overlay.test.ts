@@ -117,6 +117,30 @@ describe("la sovrapposizione nella cornice (Piano 8 T7)", () => {
     life.close();
   });
 
+  it("la misura accanto al puntatore sta 14 px a destra e 18 sotto, e a 4 px dai bordi della vista", () => {
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 400 });
+    Object.defineProperty(host, "clientHeight", { value: 300 });
+    document.body.append(host);
+    const life = openLifetime();
+    const overlay = createOverlay(host, life);
+    overlay.setHandles([
+      { kind: "label", x: 100, y: 50, text: "X 10 · Y 20", pointer: true },
+      { kind: "label", x: 390, y: 295, text: "X 10 · Y 20", pointer: true },
+    ]);
+    overlay.flush();
+
+    // 11 caratteri da 7 px più 7 px per lato; una riga da 11,5 px × 1,35 più 3 px sopra e sotto.
+    const boxes = calls.filter((c) => c.op === "roundRect").map((c) => c.args!.slice(0, 4));
+    expect(boxes).toEqual([
+      [114, 68, 91, 22],
+      [400 - 91 - 4, 300 - 22 - 4, 91, 22],
+    ]);
+    life.close();
+  });
+
   it("in forced-colors usa Highlight, Canvas e HighlightText", () => {
     const { ctx, calls } = fakeContext();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);

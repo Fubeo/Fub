@@ -21,7 +21,7 @@ export function mountBottomBar(lifetime: Lifetime): void {
   button.type = "button";
   button.className = "rail-btn rail-btn-inspector";
   button.setAttribute("aria-controls", inspector.id);
-  button.innerHTML = icon("panel-right");
+  button.innerHTML = icon("margin");
   keepLabelled(lifetime, () => labelCommandButton(button, t("menu.view.inspector"), INSPECTOR));
   // Lo stato è del cassetto. `aria-expanded` e non `aria-pressed`: la tacca
   // del binario segue l'icona premuta, e questa non sceglie un pannello.

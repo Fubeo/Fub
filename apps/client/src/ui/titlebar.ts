@@ -62,7 +62,7 @@ export function mountTitlebar(lifetime: Lifetime): void {
   mountCompactMenu(lifetime);
   // Le icone: i tre controlli e i due bottoni a destra nascono vuoti
   // (l'HTML non porta SVG, così `mountStrings` non li sovrascrive).
-  min.innerHTML = icon("minus");
+  min.innerHTML = icon("min");
   close.innerHTML = icon("close");
   mountTopbarIcons();
 
@@ -169,7 +169,7 @@ function mountCompactMenu(lifetime: Lifetime): void {
 /// attendere o meno.
 async function updateMaxIcon(btn: HTMLButtonElement): Promise<void> {
   const maximized = await window.isMaximized();
-  btn.innerHTML = icon(maximized ? "restore" : "square");
+  btn.innerHTML = icon("max");
   btn.setAttribute("aria-pressed", String(maximized));
   btn.setAttribute("aria-label", t(maximized ? "window.restore" : "window.max"));
 }

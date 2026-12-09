@@ -110,16 +110,21 @@ jobs:
           d="$RUNNER_TEMP/foto"
           mkdir -p "$d/artefatto" "$d/ramo"
           gh api --paginate "repos/$REPO/actions/runs/$CORSA/artifacts?per_page=100" \
-            --jq '.artifacts[] | select((.name | startswith("banco-visivo-")) and (.expired | not)) | {id, size_in_bytes}' \
+            --jq '.artifacts[] | select((.name | startswith("banco-visivo-")) and (.expired | not)) | {id, size_in_bytes, created_at}' \
             > "$d/artefatti.ndjson"
-          if [ "$(wc -l < "$d/artefatti.ndjson")" != 1 ]; then
-            echo "Nessun commit di baseline: la corsa non ha un solo artefatto banco-visivo-*." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ ! -s "$d/artefatti.ndjson" ]; then
+            echo "Nessun commit di baseline: la corsa non ha un artefatto banco-visivo-*." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "agisci=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          id=$(jq -r .id "$d/artefatti.ndjson")
+          # Una corsa rifatta («Re-run failed jobs») ne ha uno per tentativo
+          # del banco visivo: vale il più recente, quello del tentativo che
+          # `solo-banco` ha appena giudicato.
+          jq -s 'sort_by(.created_at, .id) | last' "$d/artefatti.ndjson" > "$d/artefatto.json"
+          echo "Artefatti banco-visivo-* nella corsa: $(wc -l < "$d/artefatti.ndjson"); uso il più recente."
+          id=$(jq -r .id "$d/artefatto.json")
           # Lo stesso limite dello script, prima di scaricare.
-          [ "$(jq -r .size_in_bytes "$d/artefatti.ndjson")" -le 268435456 ] || { echo "artefatto troppo grande" >&2; exit 1; }
+          [ "$(jq -r .size_in_bytes "$d/artefatto.json")" -le 268435456 ] || { echo "artefatto troppo grande" >&2; exit 1; }
           gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/artefatto/a.zip"
           # Le baseline del ramo, dai soli oggetti git: `git archive` scrive
           # file e cartelle della sola cartella delle baseline.

@@ -107,8 +107,10 @@ export function createMoveFeedback(host: HTMLElement): MoveHintHandle {
     update(opts) {
       const hostRect = host.getBoundingClientRect();
       pillEl.textContent = formatMovePill(opts.dx, opts.dy, opts.formatCoord);
-      pillEl.style.setProperty("left", `${Math.round(opts.clientX - hostRect.left + 14)}px`);
-      pillEl.style.setProperty("top", `${Math.round(opts.clientY - hostRect.top + 14)}px`);
+      // Sul puntatore: lo scarto lo dà `translate` nel tema (14 px a destra,
+      // sopra di una volta e mezza la sua altezza), come `svzMoveLive`.
+      pillEl.style.setProperty("left", `${Math.round(opts.clientX - hostRect.left)}px`);
+      pillEl.style.setProperty("top", `${Math.round(opts.clientY - hostRect.top)}px`);
       pillEl.hidden = false;
       paintHint(opts.alt);
       hintEl.hidden = false;
