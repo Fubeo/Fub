@@ -470,8 +470,8 @@ export function drawToolbar(r: Pane): void {
     const status = document.createElement("span");
     status.className = "pane-status-slot";
     // I segmenti delle modalità restano nel DOM, ma la cornice non li mostra:
-    // la modalità si sceglie dalla banda, o dal tondo del telefono
-    // (`modeCurrent`, fuori dalla testata).
+    // la modalità si sceglie dal bottone `.mode-btn` della testata del foglio,
+    // o dal tondo del telefono (`modeCurrent`).
     const group = document.createElement("span");
     group.className = "segmented";
     group.setAttribute("role", "group");

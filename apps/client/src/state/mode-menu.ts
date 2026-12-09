@@ -16,9 +16,10 @@ import { t } from "../i18n/strings";
 import { GRAPH_MODES, graphPaneOf, setGraphMode, type GraphMode } from "../panels/graph-pane";
 import { allCommands, displayBinding } from "../ui/commands";
 import { icon } from "../ui/icons";
-import { showContextMenu, type MenuItem } from "../ui/menu";
+import { closeContextMenu, showContextMenu, type MenuItem } from "../ui/menu";
 import { paneOf, selectedMode, setMode } from "./document-controller";
 import { focusPane, pane as paneState } from "./layout";
+import { on } from "./store";
 
 /// La figura di una modalità che non ne dichiara una sua, o ne dichiara una
 /// che `ui/icons.ts` non sa disegnare: quella del suo ruolo.
@@ -168,11 +169,19 @@ export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onC
   const items = modeMenuItems(paneId);
   if (items.length === 0) return;
   anchor.setAttribute("aria-expanded", "true");
+  // Il menu vive col suo riquadro: se il riquadro si chiude (o la sua testata
+  // si smonta) mentre il menu è aperto, il menu non resta a galla.
+  let stopWatching: (() => void) | null = null;
   showContextMenu(anchor, items, {
     label: t("document.toolbar.mode_heading"),
     onClose: () => {
+      stopWatching?.();
+      stopWatching = null;
       anchor.setAttribute("aria-expanded", "false");
       options.onClose?.();
     },
+  });
+  stopWatching = on("layout", () => {
+    if (!paneState(paneId) || !anchor.isConnected) closeContextMenu();
   });
 }
