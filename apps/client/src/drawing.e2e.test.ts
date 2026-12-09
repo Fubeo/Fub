@@ -296,7 +296,8 @@ describe("un .svg è un disegno", () => {
     const cases: [string, string[]][] = [
       ["Benvenuto.md", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["Plain.txt", []],
-      ["lavagna.canvas", ["shell.mode.live", "shell.mode.source"]],
+      // Ctrl+E alterna Modifica e Sorgente nella lavagna, come `toggleMode` del simulatore.
+      ["lavagna.canvas", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["foto.png", []],
     ];
     for (const [doc, expected] of cases) {

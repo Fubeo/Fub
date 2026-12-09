@@ -1199,6 +1199,10 @@ async function settleTest(page, budget) {
 async function openDrawing(page, fixture) {
   const clicked = await probe(page, "now");
   await page.click(`#file-list .tree-row[data-path="${fixture.doc}"]`);
+  // Si apre in Visualizzazione, come nel simulatore; le corse disegnano, e
+  // l'apertura si misura fino al disegno dipinto in Modifica (Ctrl+E compreso).
+  await page.waitForSelector(".vector-surface .vector-draw", { state: "attached", timeout: OPEN_TIMEOUT_MS });
+  if (await page.$eval(".pane.focus .vector-surface .vector-draw", (d) => d.hidden).catch(() => false)) await page.keyboard.press("Control+e");
   const painted = await probe(page, "painted", fixture.objects, OPEN_TIMEOUT_MS);
   const quiet = await probe(page, "quiet", clicked, QUIET_MS, QUIET_TIMEOUT_MS);
   await page.evaluate(() => document.fonts.ready);
