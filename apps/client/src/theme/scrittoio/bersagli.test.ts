@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest";
 import tabella from "./skin/tabella.css?raw";
 import sheets from "../../shells/scrittoio/sheets/sheets.css?raw";
-import frame from "./skin/frame.css?raw";
 import { chromeMeasure, COMPACTNESS_STEPS } from "./measures";
 
 /// Le dichiarazioni delle regole il cui selettore è esattamente `selector`.
