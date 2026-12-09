@@ -7923,6 +7923,132 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   mask: radial-gradient(circle, transparent 17px, #000000 18px);
 }
 
+/* ── structure/draw-design.css ──────────────────────────────────────────── */
+
+/* Struttura della testa del Design: azioni rapide sulla scelta, o il foglio
+   e i suoi colori quando non c'è niente di scelto (`svg-v27.css` 182–212). */
+
+.draw-design-testa-qa {
+  display: grid;
+  gap: 6px;
+  padding: 6px 8px 10px 6px;
+}
+.draw-design-testa-h {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 2px;
+}
+.draw-design-testa-g {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.draw-design-testa-b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+.draw-design-testa-b > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-design-testa-b > svg,
+.draw-design-testa-more > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.draw-design-testa-b kbd,
+.draw-design-testa-more b {
+  margin-left: auto;
+}
+.draw-design-testa-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+}
+.draw-design-testa-simi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 2px;
+}
+.draw-design-testa-simi button {
+  height: 26px;
+  padding: 0 9px;
+}
+.draw-design-testa-sheet {
+  display: grid;
+  gap: 2px;
+  padding: 0 2px 6px;
+}
+.draw-design-testa-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px;
+}
+.draw-design-testa-crow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 6px;
+  text-align: left;
+}
+.draw-design-testa-crow i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.draw-design-testa-crow span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.draw-design-testa-sh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  margin-top: 4px;
+  padding: 0 8px 0 6px;
+  text-align: left;
+}
+.draw-design-testa-sh > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.draw-design-testa-sh > span {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draw-design-testa-shb {
+  display: grid;
+  gap: 4px;
+  padding: 2px 8px 6px;
+}
+.draw-design-testa-shb p {
+  margin: 0;
+}
+.draw-design-ricolora {
+  width: 262px;
+  padding: 10px;
+}
+
 /* ── structure/draw-panels.css ──────────────────────────────────────────── */
 
 /* I pannelli dell'editor dei disegni e le annotazioni dei PDF. */
