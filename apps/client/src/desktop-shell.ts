@@ -36,7 +36,6 @@ import {
 import { MINIBAR_SETTING, miniBarModeOf } from "./panels/mini-bar";
 import { listenForFailures, mountNotifications, notify, setWatcherOff } from "./ui/notify";
 import { listenForRenderingNotices } from "./ui/rendering-notice";
-import { writeClipboardText } from "./platform/clipboard";
 import { closeCommandPalette, openCommandPalette, startCommand } from "./ui/palette";
 import {
   allCommands,
@@ -77,7 +76,7 @@ import { confirm } from "./platform/confirm";
 import { registerBaseRenderer } from "./editors/base/renderer";
 import { applyRailMachineSettings, mountRail, refreshRailShortcuts, syncRail } from "./panels/rail";
 import { applySlashSettings } from "./panels/slash/prefs";
-import { mountStrings, onLanguage, resolvedLanguage, t, type Key } from "./i18n/strings";
+import { mountStrings, onLanguage, t } from "./i18n/strings";
 import { mountSplitter } from "./kit";
 import { mountActivity } from "./panels/activity";
 import { hostRemindersPort, mountReminders } from "./panels/reminders";
@@ -132,7 +131,8 @@ import { createVaultSession } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
 import { paletteHost } from "./state/palette-host";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
-import { slowPhase, startupClock, type StartupPhase, type StartupTimes } from "./state/startup-timing";
+import { startupClock } from "./state/startup-timing";
+import { reportSlowStartup } from "./state/startup-report";
 import { preferredPaneMode } from "./state/pane-mode";
 import { setSearchPort } from "./state/search-port";
 import { mountWheelTextSize, zoomBy } from "./state/zoom";
@@ -1332,32 +1332,6 @@ async function init(): Promise<Teardown> {
   const reloaded = takeNoticeAfterReload();
   if (reloaded) notify(reloaded);
   return teardown;
-}
-
-const STARTUP_PHASE: Record<StartupPhase, Key> = {
-  page: "app.startup_phase.page",
-  shell: "app.startup_phase.shell",
-  vault: "app.startup_phase.vault",
-};
-
-/// Un avvio lento si dice, col tratto che è durato di più; i tempi di ogni
-/// tratto si copiano per chi deve capire perché.
-function reportSlowStartup(times: StartupTimes): void {
-  const slowest = slowPhase(times);
-  if (!slowest) return;
-  const format = new Intl.NumberFormat(resolvedLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const seconds = (ms: number) => format.format(ms / 1000);
-  const report = [
-    ...times.phases.map(({ phase, ms }) => `${t(STARTUP_PHASE[phase])}: ${seconds(ms)} s`),
-    `${t("app.slow_startup.total")}: ${seconds(times.total)} s`,
-  ].join("\n");
-  notify(t("app.slow_startup", { seconds: seconds(times.total), phase: t(STARTUP_PHASE[slowest]) }), "info", {
-    label: t("app.slow_startup.copy"),
-    run: () => void writeClipboardText(report).then(
-      () => notify(t("app.slow_startup.copied"), "info"),
-      () => notify(t("tabmenu.copy_failed"), "guasto"),
-    ),
-  });
 }
 
 /// L'ultimo vault, all'avvio. Se non si apre — un altro Fub lo tiene, il
