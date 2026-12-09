@@ -2094,6 +2094,16 @@
     "draw-zoom-preset",
     "fub-src-error-line",
     "fub-src-error",
+    "exv",
+    "exv-body",
+    "exv-stage",
+    "exv-src",
+    "svv-msg",
+    "exv-svg",
+    "exv-pre",
+    "exv-f-hand",
+    "exv-f-sans",
+    "exv-f-mono",
     "draw-zoom-popover",
     "draw-zoom-body",
     "draw-zoom-menu",
@@ -5670,6 +5680,16 @@
     "draw-zoom-preset": "cornice",
     "fub-src-error-line": "segno",
     "fub-src-error": "segno",
+    "exv": "cornice",
+    "exv-body": "cornice",
+    "exv-stage": "cornice",
+    "exv-src": "cornice",
+    "svv-msg": "cornice",
+    "exv-svg": "contenuto",
+    "exv-pre": "contenuto",
+    "exv-f-hand": "contenuto",
+    "exv-f-sans": "contenuto",
+    "exv-f-mono": "contenuto",
     "draw-zoom-popover": "cornice",
     "draw-zoom-body": "cornice",
     "draw-zoom-menu": "cornice",
@@ -12386,6 +12406,40 @@
       ]
     },
     {
+      "name": "exv",
+      "part": "exv",
+      "hooks": [
+        "exv",
+        "exv-body",
+        "exv-stage",
+        "exv-src",
+        "svv-msg"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
+      "name": "exv-content",
+      "part": "exv",
+      "hooks": [
+        "exv-svg",
+        "exv-pre",
+        "exv-f-hand",
+        "exv-f-sans",
+        "exv-f-mono"
+      ],
+      "states": [
+        "rest",
+        "focused"
+      ]
+    },
+    {
       "name": "draw-zoom-menu",
       "part": "draw-banda",
       "hooks": [
@@ -17843,10 +17897,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3574,
+    "hooks": 3584,
     "state_names": 7,
-    "assigned_states": 1452,
-    "components": 434,
+    "assigned_states": 1460,
+    "components": 436,
     "preference_tokens": 227
   }
 }

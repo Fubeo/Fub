@@ -1,7 +1,7 @@
 // Che cosa si apre dentro Fub: le estensioni di ogni editor che si può
 // spegnere vengono dalla stessa tabella che decide «solo come file».
 import { describe, expect, it } from "vitest";
-import { editorFiles, uisForFile, UI_CANVAS, UI_CRAFT, UI_GRID, UI_MEDIA, UI_RICH, UI_TEXT } from "./component-surfaces";
+import { editorFiles, uisForFile, UI_CANVAS, UI_CRAFT, UI_GRID, UI_MEDIA, UI_RICH, UI_SPATIAL, UI_TEXT } from "./component-surfaces";
 
 describe("gli editor e i loro file", () => {
   it("le note per prime, poi un editor per riga con le sue estensioni", () => {
@@ -23,5 +23,12 @@ describe("gli editor e i loro file", () => {
     // Le annotazioni di un PDF chiedono due pezzi: non fanno riga.
     expect(editorFiles().some((row) => row.extensions.includes("fubann"))).toBe(false);
     expect(uisForFile("a/file.md")).toEqual([]);
+  });
+
+  it("un disegno di Excalidraw è una nota che chiede i disegni", () => {
+    expect(uisForFile("a/Schizzo.excalidraw.md")).toEqual([UI_SPATIAL]);
+    expect(uisForFile("a/Schizzo.Excalidraw.MD")).toEqual([UI_SPATIAL]);
+    expect(uisForFile("a/.excalidraw.md")).toEqual([]);
+    expect(uisForFile("a/excalidraw.md")).toEqual([]);
   });
 });

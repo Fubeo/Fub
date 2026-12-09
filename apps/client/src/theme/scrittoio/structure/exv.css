@@ -1,0 +1,92 @@
+/* Struttura della vista dei disegni di Excalidraw (`.exv`), come `.svv` di
+   `svg.css` e `obs-exv.css` del simulatore: la barra, poi la tela e il file
+   accanto; nel modo Sorgente il file prende il posto della tela. */
+.exv {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container: pdvw / inline-size;
+  --exv-paper: #ffffff;
+}
+.exv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.exv-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.exv-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+}
+.exv[data-dead] .exv-svg {
+  display: none;
+}
+.exv-src {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.exv:not([data-split]):not([data-mode="source"]) .exv-src,
+.exv[data-mode="source"] .exv-stage {
+  display: none;
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  flex: 0 0 min(46%, 600px);
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split] .exv-body {
+    flex-direction: column;
+  }
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    flex: 0 0 44%;
+  }
+}
+.exv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* L'avviso sopra la tela; quando il disegno non si legge, nel mezzo. */
+.exv .svv-msg {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+}
+.exv[data-dead] .svv-msg {
+  top: 50%;
+  translate: -50% -50%;
+}
+.exv .svv-msg[hidden],
+.exv-dock[hidden],
+.exv-style-pop[hidden],
+.exv[data-mode="source"] .svv-cam,
+.exv[data-mode="source"] .svv-split,
+.exv[data-dead] .svv-cam {
+  display: none;
+}

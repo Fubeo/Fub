@@ -55,6 +55,9 @@ import {
   CANVAS_FAMILY,
   CANVAS_FORMAT,
   CANVAS_OWNER,
+  EXV_FAMILY,
+  EXV_PROFILE,
+  EXV_SUFFIX,
   CANVAS_PROFILE,
   CANVAS_SOURCE_PROFILE,
   FUBANN_FORMAT,
@@ -1124,6 +1127,27 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       formats: { [SVG_FORMAT]: VECTOR_PROFILE },
       sourceViews: { [VECTOR_PROFILE]: { family: "text", profile: SVG_PROFILE } },
       factory: { load: () => drawingFactory(options) },
+    }),
+  }, {
+    // I disegni di Excalidraw (`.excalidraw.md`): la nota resta Markdown per
+    // il vault, la fine del nome la mostra come disegno.
+    id: "spatial.exv",
+    registration: (options) => ({
+      owner: CANVAS_OWNER,
+      family: EXV_FAMILY,
+      defaultProfile: EXV_PROFILE,
+      suffixes: { [EXV_SUFFIX]: EXV_PROFILE },
+      factory: {
+        load: async () => {
+          const { mountExvSurface } = await import("../spatial/exv-surface");
+          return {
+            mount: (_profile, context) => mountExvSurface(context, null, {
+              onChange: (change) => options.onChange(context.paneId, change),
+              requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
+            }),
+          };
+        },
+      },
     }),
   }, {
     id: "spatial.pdf",

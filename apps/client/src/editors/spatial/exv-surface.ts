@@ -1,85 +1,323 @@
-// Superficie `EditorSurface` per Excalidraw (`.excalidraw.md`, `PLAN.md` T18):
-// integra `mountExvFloatingBar`, `computeExvRoomBounds`, split sorgente `.exv-src`,
-// popup stile posizionato con `computePopoverPlacement`, scheda compatta `.exv-card`
-// e scorciatoie `EXV_KEY_SHORTCUTS` soppresse durante la scrittura in `textarea.exv-type`.
+// La superficie dei disegni di Excalidraw (`.excalidraw.md`), come `.exv` del
+// simulatore (`obs-exv.js`): la barra col file accanto e lo zoom, la tela col
+// disegno della scena, l'avviso quando il file non si legge e il modo
+// Sorgente col file com'è.
+//
+// Il file è del documento: la superficie lo legge (`exvParse`) e lo disegna
+// (`exvParts`), e scrive soltanto ciò che la persona batte nella Sorgente,
+// così com'è. Aprire un disegno non cambia nemmeno un byte.
+//
+// Con un `ExvSurfaceHost` (gli strumenti di Modifica) monta anche la barra
+// fluttuante, l'astuccio e i tasti degli strumenti; senza, è la vista che si
+// guarda e il file che si scrive.
 
 import { computePopoverPlacement, type RectBox } from "../../kit/floating-bar/collision";
+import { ensureFloatingBarIcons, floatingBarIcon } from "../../kit/floating-bar/icons";
 import { floatingBarHub } from "../../kit/floating-bar/store";
 import type { FloatingBarController } from "../../kit/floating-bar/types";
+import { t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
+import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
+import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
 import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import { operationFromText, type EditorChange } from "../core/text-operation";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
+import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
+import { exvParse, type ExvCodec, type ExvFile } from "./exv-scene";
 import { mountExvFloatingBar } from "./floating-bar-exv";
 import { EXV_MODES } from "./modes";
 
-export const EXV_FAMILY = "excalidraw";
-export const EXV_PROFILE = "exv";
+export { EXV_FAMILY, EXV_PROFILE };
+
+/** I passi dello zoom, come `EXV_STEPS` del simulatore. */
+const STEPS = [10, 25, 33, 50, 67, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3000];
+const ZMIN = 0.1;
+const ZMAX = 30;
+/** Il margine della tela attorno al disegno adattato (`EXV.PAD`). */
+const PAD = 28;
+/** Quanto aspetta la Sorgente prima di scrivere (`obs-exv.js:74`). */
+const SOURCE_PAUSE = 500;
+
+export interface ExvSurfaceOptions {
+  /** Ciò che la persona ha scritto nella Sorgente: il file intero, con l'operazione. */
+  readonly onChange?: (change: EditorChange) => void;
+  /** Chiede un'altra modalità per il riquadro («Apri il sorgente»). */
+  readonly requestMode?: (mode: string) => void;
+  /** La compressione LZ della scena; senza, un file compresso non si disegna. */
+  readonly codec?: ExvCodec;
+}
 
 function toRectBox(rect: DOMRect): RectBox {
-  return {
-    left: rect.left,
-    top: rect.top,
-    right: rect.right,
-    bottom: rect.bottom,
-    width: rect.width,
-    height: rect.height,
-  };
+  return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+}
+
+const clampZoom = (z: number): number => Math.min(ZMAX, Math.max(ZMIN, z));
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  return node;
 }
 
 export function mountExvSurface(
   context: SurfaceMountContext,
-  host: ExvSurfaceHost,
+  host: ExvSurfaceHost | null = null,
+  options: ExvSurfaceOptions = {},
 ): EditorSurface {
+  ensureFloatingBarIcons();
   const life = openLifetime();
-  const compact = context.compact === true || host.isCard;
+  const compact = context.compact === true || host?.isCard === true;
+  const key = `exv-${context.paneId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  const name = context.documentId.split("/").pop() ?? context.documentId;
 
-  const root = document.createElement("div");
-  root.className = compact ? "exv exv-card" : "exv";
-  root.tabIndex = 0;
+  const root = el("div", compact ? "exv exv-card" : "exv");
+  root.tabIndex = -1;
+  root.dataset.mode = "read";
 
-  const bar = document.createElement("div");
-  bar.className = "gbar exv-bar";
+  const bar = el("div", "gbar exv-bar");
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", t("exv.bar"));
 
-  const body = document.createElement("div");
-  body.className = "exv-body";
+  const button = (what: string, label: string, figure: string | null, extra = ""): HTMLButtonElement => {
+    const b = el("button", `gb${extra}`);
+    b.type = "button";
+    b.dataset.exvB = what;
+    b.setAttribute("aria-label", label);
+    b.dataset.tip = label;
+    if (figure) b.innerHTML = floatingBarIcon(figure);
+    return b;
+  };
+  const splitBtn = button("split", t("exv.split"), "code", " svv-split");
+  splitBtn.setAttribute("aria-pressed", "false");
+  splitBtn.setAttribute("aria-keyshortcuts", "Control+U");
+  const splitSep = el("i", "gsep svv-split");
+  const what = el("span", "svv-what");
+  what.setAttribute("aria-live", "polite");
+  const grow = el("span", "grow");
+  const cam = el("span", "svv-cam");
+  const zoomOut = button("out", t("barra.svg.cam.out"), "min");
+  const zoomLabel = button("zoom", t("barra.svg.cam.zoom"), null, " pdv-zoom");
+  zoomLabel.textContent = "100%";
+  const zoomIn = button("in", t("barra.svg.cam.in"), "plus");
+  const fitBtn = button("fit", t("barra.svg.cam.fit"), "fit");
+  fitBtn.setAttribute("aria-keyshortcuts", "Shift+1");
+  cam.append(zoomOut, zoomLabel, zoomIn, el("i", "gsep"), fitBtn);
+  bar.append(...(compact ? [] : [splitBtn, splitSep]), what, grow, cam);
 
-  const stage = document.createElement("div");
-  stage.className = "exv-stage";
-
-  const split = document.createElement("aside");
-  split.className = "exv-src";
-  split.hidden = true;
-
-  const dock = document.createElement("div");
-  dock.className = "pdk exv-dock";
-
-  const note = document.createElement("div");
-  note.className = "svv-msg";
+  const body = el("div", "exv-body");
+  const stage = el("div", "exv-stage");
+  stage.tabIndex = 0;
+  stage.setAttribute("role", "group");
+  stage.setAttribute("aria-roledescription", t("exv.stage"));
+  stage.setAttribute("aria-label", name);
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("class", "exv-svg");
+  svg.setAttribute("aria-hidden", "true");
+  const note = el("div", "svv-msg");
+  note.setAttribute("role", "status");
   note.hidden = true;
+  stage.append(svg, note);
 
-  const stylePop = document.createElement("div");
-  stylePop.className = "pdk-pop exv-style-pop";
+  const split = el("div", "svs exv-src");
+  const scroll = el("div", "exv-scroll");
+  const pre = el("pre", "exv-pre");
+  pre.spellcheck = false;
+  pre.setAttribute("role", "textbox");
+  pre.setAttribute("aria-multiline", "true");
+  pre.setAttribute("aria-label", t("exv.source"));
+  scroll.append(pre);
+  split.append(scroll);
+
+  const dock = el("div", "pdk exv-dock");
+  const stylePop = el("div", "pdk-pop exv-style-pop");
   stylePop.hidden = true;
 
-  body.append(split, stage, dock, note, stylePop);
+  body.append(stage, ...(compact ? [] : [split]), dock, stylePop);
   root.append(bar, body);
   context.parent.replaceChildren(root);
 
-  let sourceText = "";
-  let fb: FloatingBarController | null = null;
+  const labels: ExvLabels = { frame: t("exv.frame"), image: t("exv.image"), embed: t("exv.embed") };
 
+  let mode = "read";
+  let readOnly = false;
+  let ownSplit = false;
+  let sourceText = "";
+  let file: ExvFile | null = null;
+  let parsedText: string | null = null;
+  let z = 1;
+  let ox = 0;
+  let oy = 0;
+  let fitting = true;
+  let cw = 0;
+  let ch = 0;
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  let fb: FloatingBarController | null = null;
+  let destroyed = false;
+
+  const splitOpen = (): boolean => !compact && mode !== "source" && (host ? host.splitOpen() : ownSplit);
+
+  // ——— la carta: il fondo della scena, o la carta scura dei PDF ———
+  const paper = (): void => {
+    const night = pdfPaperNight();
+    root.dataset.paper = night ? "notte" : "giorno";
+    const scene = file?.ok ? file.scene : null;
+    const app = scene && typeof scene["appState"] === "object" && scene["appState"] !== null ? (scene["appState"] as Record<string, unknown>) : null;
+    const day = col(app?.["viewBackgroundColor"], "#ffffff");
+    root.style.setProperty("--exv-paper", night ? `rgb(${PDV_NIGHT.paper.join(" ")})` : day);
+  };
+
+  // ——— la camera: mondo → schermo è ox + x·z ———
+  const apply = (): void => {
+    const g = svg.querySelector(".exv-cam");
+    g?.setAttribute("transform", `translate(${round2(ox)} ${round2(oy)}) scale(${z})`);
+    const label = `${Math.round(z * 100)}%`;
+    if (zoomLabel.textContent !== label) zoomLabel.textContent = label;
+  };
+  const fitCamera = (): void => {
+    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted)) : null;
+    const w = Math.max(40, cw - 2 * PAD);
+    const h = Math.max(40, ch - 2 * PAD);
+    if (!bounds || !cw || !ch) {
+      z = 1;
+      ox = PAD;
+      oy = PAD;
+      return;
+    }
+    const pad = 12;
+    const bx = bounds[0] - pad;
+    const by = bounds[1] - pad;
+    const bw = Math.max(bounds[2] - bounds[0] + 2 * pad, 1);
+    const bh = Math.max(bounds[3] - bounds[1] + 2 * pad, 1);
+    z = clampZoom(Math.min(w / bw, h / bh, 1));
+    ox = PAD + (w - bw * z) / 2 - bx * z;
+    oy = PAD + (h - bh * z) / 2 - by * z;
+  };
+  const fit = (): void => {
+    fitting = true;
+    fitCamera();
+    apply();
+  };
+  const zoomTo = (next: number, sx = cw / 2, sy = ch / 2): void => {
+    const target = clampZoom(next);
+    const k = target / z;
+    fitting = false;
+    ox = sx - (sx - ox) * k;
+    oy = sy - (sy - oy) * k;
+    z = target;
+    apply();
+  };
+  const zoomStep = (dir: 1 | -1): void => {
+    const pct = z * 100;
+    const next = dir > 0 ? STEPS.find((s) => s > pct + 0.5) : [...STEPS].reverse().find((s) => s < pct - 0.5);
+    if (next !== undefined) zoomTo(next / 100);
+  };
+  const sized = (): void => {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+    const first = !cw;
+    const cx = first ? 0 : (cw / 2 - ox) / z;
+    const cy = first ? 0 : (ch / 2 - oy) / z;
+    cw = w;
+    ch = h;
+    if (first || fitting) fitCamera();
+    else {
+      ox = w / 2 - cx * z;
+      oy = h / 2 - cy * z;
+    }
+    apply();
+  };
+
+  // ——— il disegno e l'avviso ———
+  const say = (message: string): void => {
+    if (!message) {
+      note.hidden = true;
+      note.replaceChildren();
+      return;
+    }
+    const text = el("span", "");
+    text.textContent = message;
+    note.innerHTML = floatingBarIcon("warning", 14);
+    note.append(text);
+    if (!compact) {
+      const open = el("button", "of-btn");
+      open.type = "button";
+      open.textContent = t("exv.dead.open");
+      open.addEventListener("click", () => options.requestMode?.("source"));
+      open.hidden = options.requestMode === undefined;
+      note.append(open);
+    }
+    note.hidden = false;
+  };
+  const paint = (): void => {
+    paper();
+    if (!file || !file.ok) {
+      root.toggleAttribute("data-dead", file !== null);
+      svg.replaceChildren();
+      if (file) say(t("exv.dead", { why: t(`exv.why.${file.why}`) }));
+      return;
+    }
+    root.removeAttribute("data-dead");
+    say("");
+    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels);
+    svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${parts.map((part) => part[1]).join("")}</g>`;
+    if (fitting) fitCamera();
+    apply();
+  };
+  const load = (text: string): void => {
+    if (text === parsedText) return;
+    parsedText = text;
+    file = exvParse(text, options.codec);
+    paint();
+  };
+
+  // ——— la Sorgente: il file com'è; si scrive dopo una pausa, o lasciandola ———
+  const sourceSync = (): void => {
+    if (!splitOpen() && mode !== "source") return;
+    if (document.activeElement !== pre && pre.textContent !== sourceText) pre.textContent = sourceText;
+    pre.contentEditable = readOnly || mode === "read" ? "false" : "plaintext-only";
+  };
+  const commitSource = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
+    const next = pre.textContent ?? "";
+    if (next === sourceText || readOnly) return;
+    const before = sourceText;
+    sourceText = next;
+    load(next);
+    options.onChange?.({ text: next, operation: operationFromText(before, next), origin: "input" });
+  };
+  life.listen(pre, "input", () => {
+    if (pending !== null) clearTimeout(pending);
+    pending = setTimeout(commitSource, SOURCE_PAUSE);
+  });
+  life.listen(pre, "blur", () => {
+    if (pending !== null) commitSource();
+  });
+  life.listen(pre, "keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || pre.contentEditable === "false") return;
+    event.preventDefault();
+    document.execCommand("insertText", false, "\t");
+  });
+  life.add(() => {
+    if (pending !== null) clearTimeout(pending);
+  });
+
+  // ——— la barra, lo zoom e il file accanto ———
   const syncSplit = (): void => {
-    const showSplit = !compact && host.splitOpen();
-    split.hidden = !showSplit;
+    const open = splitOpen();
+    root.toggleAttribute("data-split", open);
+    splitBtn.setAttribute("aria-pressed", String(open));
+    if (open) sourceSync();
     if (fb) {
       const bounds = fb.getFreeBounds();
-      const stageRect = toRectBox(body.getBoundingClientRect());
-      const splitWidth = showSplit ? Math.round(split.getBoundingClientRect().width) : 0;
       const room = computeExvRoomBounds(
-        stageRect,
+        toRectBox(body.getBoundingClientRect()),
         bounds,
         floatingBarHub.getDockSide(),
-        splitWidth,
+        open ? Math.round(split.getBoundingClientRect().width) : 0,
         compact,
         note.hidden ? 0 : note.getBoundingClientRect().height,
       );
@@ -89,12 +327,93 @@ export function mountExvSurface(
       stage.style.setProperty("--exv-room-h", `${room.height}px`);
     }
   };
+  const toggleSplit = (): void => {
+    if (compact || mode === "source") return;
+    if (host) host.toggleSplit();
+    else ownSplit = !ownSplit;
+    syncSplit();
+  };
+  life.listen(bar, "click", (event: MouseEvent) => {
+    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-exv-b]");
+    switch (target?.dataset.exvB) {
+      case "split": toggleSplit(); break;
+      case "out": zoomStep(-1); break;
+      case "in": zoomStep(1); break;
+      case "zoom": zoomTo(1); break;
+      case "fit": fit(); break;
+    }
+  });
+  life.listen(stage, "wheel", (event: WheelEvent) => {
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? ch : 1;
+    const r = stage.getBoundingClientRect();
+    if (event.ctrlKey || event.metaKey) {
+      const dy = Math.min(240, Math.max(-240, event.deltaY * unit));
+      zoomTo(z * Math.exp(-dy * 0.0022), event.clientX - r.left, event.clientY - r.top);
+      return;
+    }
+    const sideways = event.shiftKey && !event.deltaX;
+    fitting = false;
+    ox -= (sideways ? event.deltaY : event.deltaX) * unit;
+    oy -= sideways ? 0 : event.deltaY * unit;
+    apply();
+  }, { passive: false });
+  // Trascinare la tela la sposta, come la mano di Excalidraw.
+  life.listen(stage, "pointerdown", (event: PointerEvent) => {
+    if (event.button !== 0 && event.button !== 1) return;
+    if ((event.target as Element | null)?.closest(".svv-msg")) return;
+    const x0 = event.clientX - ox;
+    const y0 = event.clientY - oy;
+    stage.setPointerCapture?.(event.pointerId);
+    const move = (e: PointerEvent): void => {
+      fitting = false;
+      ox = e.clientX - x0;
+      oy = e.clientY - y0;
+      apply();
+    };
+    const up = (): void => {
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerup", up);
+      stage.removeEventListener("pointercancel", up);
+    };
+    stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerup", up);
+    stage.addEventListener("pointercancel", up);
+  });
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLElement | null;
+    const typing = target !== null && (target === pre || target.matches("textarea.exv-type") || target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "u") {
+      event.preventDefault();
+      toggleSplit();
+      return;
+    }
+    if (typing) return;
+    if ((event.ctrlKey || event.metaKey) && (event.key === "+" || event.key === "=")) {
+      event.preventDefault();
+      zoomStep(1);
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === "-") {
+      event.preventDefault();
+      zoomStep(-1);
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.shiftKey && (event.key === "!" || event.code === "Digit1")) {
+      event.preventDefault();
+      fit();
+      return;
+    }
+    if (host && host.mode() === "draw" && resolveExvShortcut(event.key, host)) event.preventDefault();
+  };
+  life.listen(root, "keydown", onKeyDown);
 
   const openStylePop = (anchor: HTMLElement): void => {
     const wasOpen = !stylePop.hidden;
     stylePop.hidden = wasOpen;
-    if (wasOpen) return;
-    if (!fb) return;
+    if (wasOpen || !fb) return;
     const pos = computePopoverPlacement({
       anchor: toRectBox(anchor.getBoundingClientRect()),
       popSize: { width: 248, height: 220 },
@@ -107,71 +426,81 @@ export function mountExvSurface(
     stylePop.style.setProperty("--pop-y", `${pos.top}px`);
   };
 
-  if (!compact) {
-    fb = mountExvFloatingBar({
-      el: root,
-      bar,
-      dock,
-      stage,
-      splitEl: () => split,
-      host,
-      openStylePop,
-      lifetime: life,
-    });
+  if (host && !compact) {
+    fb = mountExvFloatingBar({ el: root, bar, dock, stage, splitEl: () => split, host, openStylePop, lifetime: life });
+    life.add(host.subscribe(syncSplit));
   } else {
-    bar.hidden = true;
     dock.hidden = true;
   }
+  if (compact) bar.hidden = true;
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (target.matches("textarea.exv-type") || target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
-      return;
-    }
-    if (resolveExvShortcut(event.key, host)) {
-      event.preventDefault();
-    }
-  };
-  life.listen(root, "keydown", onKeyDown);
-  life.add(host.subscribe(syncSplit));
+  life.add(onPaperChange(paint));
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(sized);
+    observer.observe(stage);
+    life.add(() => observer.disconnect());
+  }
   syncSplit();
+  paint();
+
+  // Senza gli strumenti (`host`) la Modifica non avrebbe niente da fare: la
+  // vista offre Visualizzazione e Sorgente finché l'astuccio non c'è.
+  const modes = host ? EXV_MODES : EXV_MODES.filter((candidate) => candidate.id !== "draw");
+  const allowed = new Set(modes.map((candidate) => candidate.id));
 
   return {
     family: EXV_FAMILY,
     profile: EXV_PROFILE,
     surfaceId: context.paneId,
-    modes: EXV_MODES,
-    // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115); uno
-    // appena creato si apre in Modifica (`showWritingMode`).
+    modes,
+    // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115).
     defaultMode: "read",
     setMode(next) {
-      if (!EXV_MODES.some((candidate) => candidate.id === next)) {
-        throw new RangeError(`surface mode ${next} is not supported`);
-      }
+      if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
+      if (mode === next) return;
+      if (pending !== null) commitSource();
+      mode = next;
       root.dataset.mode = next;
+      syncSplit();
+      sourceSync();
       fb?.sync();
+      requestAnimationFrame(sized);
+    },
+    setReadOnly(next) {
+      readOnly = next;
+      root.toggleAttribute("data-readonly", next);
+      sourceSync();
     },
     buffer: {
       setDoc(text) {
         sourceText = text;
-        split.textContent = text;
+        load(text);
+        sourceSync();
       },
       syncDoc(update) {
-        const text = typeof update === "string" ? update : sourceText;
+        const text = typeof update === "string" ? update : update.text;
+        if (text === sourceText) return;
         sourceText = text;
-        split.textContent = text;
+        load(text);
+        sourceSync();
       },
       getDoc: () => sourceText,
     },
+    commitPending() {
+      if (pending !== null) commitSource();
+    },
     focus() {
-      root.focus();
+      (mode === "source" ? pre : stage).focus({ preventScroll: true });
     },
     setTheme(theme) {
       root.dataset.theme = theme;
+      paint();
       fb?.sync();
     },
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (pending !== null) commitSource();
       fb?.destroy();
       fb = null;
       life.close();

@@ -34,6 +34,7 @@ import { DRAW_MENU } from "./anatomia/draw-menu";
 import { DRAW_OPZIONI } from "./anatomia/draw-opzioni";
 import { DRAW_RADIALE } from "./anatomia/draw-radiale";
 import { DRAW_VASSOIO } from "./anatomia/draw-vassoio";
+import { EXV } from "./anatomia/exv";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
 import { UFFICIO } from "./anatomia/ufficio";
@@ -131,6 +132,7 @@ const DECLARED: readonly PartAnatomy[] = [
   LIVE_CARDS,
   DRAW,
   DRAW_VASSOIO,
+  EXV,
   DRAW_BANDA,
   DRAW_ASTUCCIO,
   DRAW_OPZIONI,

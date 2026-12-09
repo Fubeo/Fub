@@ -25008,6 +25008,90 @@ button.draw-isolation-crumb:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── skin/exv.css ───────────────────────────────────────────────────────── */
+
+/* La vista dei disegni di Excalidraw: la tela, l'avviso e il file com'è.
+ * Portata da `fub-simulatore.html`, `obs-exv.css` 6–9 e `svg.css` (`.svv-msg`,
+ * `.svs`), senza riscriverla. La disposizione sta in `structure/exv.css`.
+ * Differenze imposte dall'app:
+ * - `.svv-stage`, `.svv-body`, `.svs` -> `.exv-stage`, `.exv-body`, `.exv-src`:
+ *   la vista costruisce questi nodi, e le classi `.svv-*` sono già dei disegni SVG;
+ * - `data-mode="sorgente"` -> `data-mode="source"`: l'id della modalità nell'app;
+ * - `--ob-hand`, `--ob-sans`, `--ob-mono` -> le classi `exv-f-*` con la famiglia
+ *   scritta: la pelle non dichiara token. Kalam non è fra i caratteri dell'app,
+ *   quindi la mano parte da «Segoe Print»;
+ * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono `<svg>`;
+ * - `--state` -> `--duration-state`.
+ */
+.exv-body {
+  margin-top: 6px;
+}
+.exv-stage {
+  background: var(--exv-paper);
+  cursor: grab;
+}
+.exv-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-wash);
+}
+.exv[data-paper="notte"] .exv-svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+.exv-src {
+  margin: 0 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.exv-src:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  margin-left: 0;
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    margin-left: 12px;
+  }
+}
+.exv-pre {
+  min-height: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--text);
+  font: 12.5px/20px var(--font-mono);
+  white-space: pre;
+  tab-size: 4;
+  outline: none;
+}
+.exv .svv-msg {
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 4px 4px 11px;
+  border-radius: 11px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.exv .svv-msg > svg {
+  flex: none;
+  color: var(--muted);
+}
+.exv .svv-msg > span {
+  min-width: 0;
+  padding: 4px 0;
+}
+.exv-f-hand {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv-f-sans {
+  font-family: var(--font-ui);
+}
+.exv-f-mono {
+  font-family: var(--font-mono);
+}
+
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */
 
 /* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */
