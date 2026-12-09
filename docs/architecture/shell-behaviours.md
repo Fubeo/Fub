@@ -75,7 +75,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   `#status-mode` della banda (`shells/scrittoio/frame/status-band.ts`), o il
   bottone `.pane-mode-current` dove la banda non c'è. L'ordine è quello che la
   superficie dichiara, come nel simulatore: una nota dà Scrittura, Sorgente e
-  Lettura; un disegno Visualizzazione e Modifica (i Blocchi sono
+  Lettura; un disegno Visualizzazione, Modifica e Sorgente (i Blocchi sono
   confluiti in Scrittura: un id vecchio si riconosce da `SurfaceMode.formerIds`).
   La figura è la `icon` della `SurfaceMode` se `ui/icons.ts` la sa disegnare,
   sennò quella del ruolo (penna, codice, occhio). La scorciatoia è quella del

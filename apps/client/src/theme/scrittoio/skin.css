@@ -24850,6 +24850,42 @@ button.draw-isolation-crumb:hover {
   font-size: var(--text-sm);
 }
 
+/* La Sorgente come nel simulatore (`.svs`, `.svs-err`): il foglio del testo
+   rientra di 12 px su un fondo un tono sotto, con un filo quando ha il fuoco;
+   l'errore è una riga sotto, con l'icona nel colore del pericolo. Un disegno
+   rimasto all'ultima versione buona si spegne come `.svv[data-err]`. */
+.vector-source {
+  margin: 0 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  overflow: hidden;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.vector-source:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.vector-source-error {
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 6px 5px 12px;
+  box-shadow: 0 -1px 0 var(--border);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.vector-source-error-icon {
+  color: var(--danger);
+}
+.vector-source-error .of-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+.vector-surface[data-stale] .vector-read {
+  opacity: 0.55;
+  filter: saturate(0.4);
+}
+
 .draw-vassoio {
   gap: 4px;
   padding: 4px 8px;

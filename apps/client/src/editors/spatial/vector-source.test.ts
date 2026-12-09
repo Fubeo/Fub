@@ -1,0 +1,265 @@
+// @vitest-environment happy-dom
+// «Sorgente» di un disegno: il testo passa fra il disegno e l'editor SVG solo
+// al cambio di modalità, una sola superficie ha il testo di adesso, e un
+// caricamento lento o fallito non lascia niente a metà.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import type { EditorChange } from "../core/text-operation";
+import { notify } from "../../ui/notify";
+import { VECTOR_MODES } from "./modes";
+import { byteOfLine, withSourceMode, type SvgSourceModule } from "./vector-source";
+
+vi.mock("../../ui/notify", () => ({ notify: vi.fn() }));
+
+type Log = string[];
+
+/// Una superficie finta che scrive nel registro ciò che le si chiede.
+function fakeSurface(name: string, log: Log, modes = VECTOR_MODES, extra: Partial<EditorSurface> = {}): EditorSurface & { text: string; readOnly: boolean; covers: string[] | undefined } {
+  const self = {
+    text: "",
+    readOnly: false,
+    covers: undefined as string[] | undefined,
+    family: "canvas" as const,
+    profile: name,
+    surfaceId: "p1",
+    modes,
+    defaultMode: "draw",
+    setMode: (mode: string) => void log.push(`${name}.setMode(${mode})`),
+    buffer: {
+      setDoc: (text: string) => {
+        log.push(`${name}.setDoc`);
+        self.text = text;
+      },
+      syncDoc: (update: string | EditorChange) => {
+        log.push(`${name}.syncDoc`);
+        self.text = typeof update === "string" ? update : update.text;
+      },
+      getDoc: () => self.text,
+    },
+    focus: () => void log.push(`${name}.focus`),
+    setReadOnly: (value: boolean) => {
+      self.readOnly = value;
+    },
+    selections: () => ({ main: 0, ranges: [{ anchor: name.length, head: name.length }] }) as never,
+    destroy: () => void log.push(`${name}.destroy`),
+    ...extra,
+  };
+  return self as never;
+}
+
+let parent: HTMLElement;
+let log: Log;
+let inner: ReturnType<typeof fakeSurface>;
+let source: ReturnType<typeof fakeSurface> | null;
+let sourceOptions: { onChange(change: EditorChange): void } | null;
+let loader: { resolve(module: SvgSourceModule): void; reject(error: unknown): void; calls: number };
+let changes: EditorChange[];
+
+function module(): SvgSourceModule {
+  return {
+    SVG_PREVIEW_MS: 5,
+    mountSvgSurface: (context: SurfaceMountContext, options) => {
+      source = fakeSurface("source", log, []);
+      sourceOptions = options;
+      context.parent.append(Object.assign(document.createElement("div"), { className: "cm-editor" }));
+      return source;
+    },
+    checkSvg: (text: string) => (text.includes("ROTTO") ? { ok: false, problem: { kind: "parse", line: 2, column: 3, reason: "x" } } : { ok: true, size: null }) as never,
+    problemText: () => "SVG non valido alla riga 2, colonna 3: x",
+  };
+}
+
+function mount(): EditorSurface {
+  const promise = new Promise<SvgSourceModule>((resolve, reject) => {
+    loader = { resolve, reject, calls: 0 };
+  });
+  return withSourceMode(
+    { paneId: "p1", documentId: "disegni/casa.svg", parent },
+    (context) => {
+      inner = fakeSurface("inner", log);
+      context.parent.append(Object.assign(document.createElement("div"), { className: "vector-surface" }));
+      return inner;
+    },
+    { onChange: (change) => changes.push(change), onSelectionChange: () => log.push("selection") },
+    () => {
+      loader.calls++;
+      return promise;
+    },
+  );
+}
+
+const arrive = async (): Promise<void> => {
+  loader.resolve(module());
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+const hosts = () => ({
+  vector: !parent.querySelector<HTMLElement>(".vector-host")!.hidden,
+  source: !parent.querySelector<HTMLElement>(".vector-source")!.hidden,
+});
+
+beforeEach(() => {
+  parent = document.createElement("div");
+  document.body.append(parent);
+  log = [];
+  source = null;
+  sourceOptions = null;
+  changes = [];
+  vi.mocked(notify).mockClear();
+});
+
+afterEach(() => {
+  parent.remove();
+});
+
+describe("la terza modalità", () => {
+  it("si aggiunge a quelle del disegno, con un id suo", () => {
+    const surface = mount();
+    expect(surface.modes.map((mode) => mode.id)).toEqual(["read", "draw", "svg-source"]);
+    expect(surface.defaultMode).toBe("draw");
+    expect(() => surface.setMode("source")).toThrow(RangeError);
+    expect(parent.querySelector(".vector-host .vector-surface")).not.toBeNull();
+  });
+
+  it("all'ingresso spegne il disegno, carica l'editor una volta e gli dà il testo dopo la modalità", async () => {
+    const surface = mount();
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.focus!();
+    log.length = 0;
+    surface.setMode("svg-source");
+    expect(log).toContain("inner.setMode(read)");
+    expect(hosts()).toEqual({ vector: false, source: true });
+    expect(loader.calls).toBe(1);
+    // Prima che arrivi, il testo è ancora quello del disegno.
+    expect(surface.buffer!.getDoc()).toBe("<svg>uno</svg>");
+    surface.focus!();
+    await arrive();
+    expect(log.indexOf("source.setMode(source)")).toBeLessThan(log.indexOf("source.setDoc"));
+    expect(source!.text).toBe("<svg>uno</svg>");
+    // Chi aveva chiesto il fuoco prima dell'arrivo lo riceve.
+    expect(log).toContain("source.focus");
+    surface.setMode("draw");
+    surface.setMode("svg-source");
+    expect(loader.calls).toBe(1);
+  });
+
+  it("ciò che si scrive arriva alla sessione, e al disegno solo all'uscita", async () => {
+    const surface = mount();
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.setMode("svg-source");
+    await arrive();
+    source!.text = "<svg>due</svg>";
+    sourceOptions!.onChange({ text: "<svg>due</svg>", operation: null } as EditorChange);
+    expect(changes).toHaveLength(1);
+    expect(surface.buffer!.getDoc()).toBe("<svg>due</svg>");
+    expect(inner.text).toBe("<svg>uno</svg>");
+    // Un testo da fuori va solo alla superficie che si vede.
+    log.length = 0;
+    surface.buffer!.syncDoc("<svg>tre</svg>");
+    expect(log).toEqual(["source.syncDoc"]);
+    log.length = 0;
+    surface.setMode("draw");
+    expect(log).toEqual(["inner.syncDoc", "inner.setMode(draw)"]);
+    expect(inner.text).toBe("<svg>tre</svg>");
+    expect(hosts()).toEqual({ vector: true, source: false });
+    // Il disegno cambiato si riporta nella sorgente al rientro.
+    inner.text = "<svg>quattro</svg>";
+    surface.setMode("svg-source");
+    expect(source!.text).toBe("<svg>quattro</svg>");
+  });
+
+  it("un testo che non si legge si dice sotto, con la riga", async () => {
+    vi.useFakeTimers();
+    try {
+      const surface = mount();
+      surface.buffer!.setDoc("<svg/>\n<g>\n</svg>");
+      surface.setMode("svg-source");
+      loader.resolve(module());
+      await vi.advanceTimersByTimeAsync(0);
+      const bar = parent.querySelector<HTMLElement>(".vector-source-error")!;
+      expect(bar.hidden).toBe(true);
+      source!.text = "<svg/>\nROTTO\n</svg>";
+      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(bar.hidden).toBe(false);
+      expect(bar.querySelector(".vector-source-error-text")!.textContent).toBe(
+        "SVG non valido alla riga 2, colonna 3: x. Il disegno resta all'ultima versione buona.",
+      );
+      const go = bar.querySelector<HTMLButtonElement>("button")!;
+      expect(go.textContent).toBe("Vai alla riga");
+      const reveal = vi.fn(() => true);
+      source!.reveal = reveal;
+      go.click();
+      expect(reveal).toHaveBeenCalledWith({ span: { start: 9, end: 9 } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("un caricamento fallito lo dice, e le altre modalità restano", async () => {
+    const surface = mount();
+    surface.setMode("svg-source");
+    loader.reject(new Error("rete"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(parent.querySelector(".vector-source .vector-notice")!.textContent).toBe("Il testo del disegno non si è potuto aprire.");
+    expect(notify).toHaveBeenCalledWith(expect.any(String), "guasto");
+    surface.setMode("draw");
+    expect(hosts()).toEqual({ vector: true, source: false });
+  });
+
+  it("chiuso durante il caricamento, non monta niente", async () => {
+    const surface = mount();
+    surface.setMode("svg-source");
+    surface.destroy();
+    await arrive();
+    expect(source).toBeNull();
+    expect(parent.children).toHaveLength(0);
+    expect(log).toContain("inner.destroy");
+  });
+
+  it("la sola lettura chiesta prima dell'arrivo raggiunge l'editor", async () => {
+    const surface = mount();
+    surface.setReadOnly!(true);
+    surface.setMode("svg-source");
+    await arrive();
+    expect(source!.readOnly).toBe(true);
+    expect(inner.readOnly).toBe(true);
+  });
+
+  it("chiusa, distrugge entrambe e toglie gli host", async () => {
+    const surface = mount();
+    surface.setMode("svg-source");
+    await arrive();
+    surface.destroy();
+    expect(log).toEqual(expect.arrayContaining(["source.destroy", "inner.destroy"]));
+    expect(parent.children).toHaveLength(0);
+  });
+
+  it("lo spazio di lavoro e le schede restano quelli vivi del disegno", () => {
+    let workspace: unknown = undefined;
+    const surface = withSourceMode(
+      { paneId: "p1", documentId: "d.svg", parent },
+      () => {
+        const made = fakeSurface("inner", log);
+        Object.defineProperty(made, "workspace", { get: () => workspace });
+        return made;
+      },
+      { onChange: () => {}, onSelectionChange: () => {} },
+      () => new Promise(() => {}),
+    );
+    expect(surface.workspace).toBeUndefined();
+    workspace = { current: "simple" };
+    expect(surface.workspace).toBe(workspace);
+  });
+});
+
+describe("byteOfLine", () => {
+  it("conta i byte fino alla colonna della riga", () => {
+    expect(byteOfLine("ab\ncd", 2, 1)).toBe(3);
+    expect(byteOfLine("à\nxy", 2, 2)).toBe(4);
+    expect(byteOfLine("a", 9, 9)).toBe(1);
+  });
+});

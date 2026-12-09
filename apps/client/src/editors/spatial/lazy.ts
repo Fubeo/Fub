@@ -21,6 +21,7 @@ import type { EditorChange } from "../core/text-operation";
 import type { DrawingImagePort } from "../canvas/surface";
 import type { VaultFontPort } from "./fonts/vault";
 import type { PdfPorts } from "./pdf/surface";
+import { withSourceMode, type SvgSourceModule } from "./vector-source";
 
 type SurfaceModule = typeof import("./surface");
 type PdfSurfaceModule = typeof import("./pdf/surface");
@@ -84,6 +85,9 @@ export function mountDrawingSurface(
       onExport: shellCommand === undefined ? undefined : () => shellCommand("shell.doc.export"),
       // Tab nel Completo nasconde anche i pannelli, che stanno nell'ispettore.
       onToggleInspector: shellCommand === undefined ? undefined : () => shellCommand("shell.inspector.toggle"),
+      // «Mostra» nell'avviso di un testo rotto porta alla Sorgente, che una
+      // scheda non ha.
+      onShowSource: shellCommand === undefined || context.compact === true ? undefined : () => shellCommand("shell.mode.source"),
     });
   }
   if (profile === PDF_PROFILE) {
@@ -96,15 +100,21 @@ export function mountDrawingSurface(
   throw new Error(`drawing surface profile ${profile} is not registered`);
 }
 
+/// Il disegno in un riquadro ha anche «Sorgente», il testo del file
+/// (`vector-source.ts`); in una scheda resta a Visualizzazione e Modifica.
 export function mountVectorSurfaceLazily(
   context: SurfaceMountContext,
   options: VectorSurfaceOptions,
   load: () => Promise<SurfaceModule> = () => import("./surface"),
+  loadSource?: () => Promise<SvgSourceModule>,
 ): EditorSurface {
-  return lazily(context, VECTOR_PROFILE, VECTOR_MODES, VECTOR_EXPORTS, async () => {
-    const module = await load();
-    return () => module.mountVectorSurface(context, options);
-  });
+  const mountInner = (at: SurfaceMountContext): EditorSurface =>
+    lazily(at, VECTOR_PROFILE, VECTOR_MODES, VECTOR_EXPORTS, async () => {
+      const module = await load();
+      return () => module.mountVectorSurface(at, options);
+    });
+  if (context.compact === true) return mountInner(context);
+  return withSourceMode(context, mountInner, { onChange: options.onChange, onSelectionChange: options.onSelectionChange }, loadSource);
 }
 
 export function mountPdfSurfaceLazily(

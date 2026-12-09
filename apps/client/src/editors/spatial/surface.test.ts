@@ -14,7 +14,7 @@ import { imageInfo, svgSize } from "../media/image-view";
 import { IMAGE_PLACEHOLDER } from "./painter/paint";
 import { READ_IMAGE_BYTES } from "./read-images";
 import { PLAIN_PRINT } from "./tools/export-plan";
-import { linkHref, mountVectorSurface, type VectorImages, type VectorSurfaceOptions } from "./surface";
+import { lineOfByte, linkHref, mountVectorSurface, type VectorImages, type VectorSurfaceOptions } from "./surface";
 import { LAYER } from "./tools/test-support";
 
 // Il livello e la griglia la superficie li chiede all'host: qui risponde il
@@ -56,7 +56,7 @@ let mounted: { surface: EditorSurface; changes: EditorChange[]; selections: { co
 function mount(
   text: string | null = SOURCE,
   at: HTMLElement = parent,
-  shell: Pick<VectorSurfaceOptions, "onOpenPath" | "onPickLink" | "images" | "fonts" | "vaultFonts"> = {},
+  shell: Pick<VectorSurfaceOptions, "onOpenPath" | "onPickLink" | "images" | "fonts" | "vaultFonts" | "onShowSource"> = {},
 ): { surface: EditorSurface; changes: EditorChange[]; selections: { count: number } } {
   const changes: EditorChange[] = [];
   const selections = { count: 0 };
@@ -295,6 +295,48 @@ describe("un documento che non si modifica subito", () => {
     // Un testo che torna a essere una scena rimonta l'editor.
     surface.buffer!.syncDoc(SOURCE);
     expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+  });
+
+  it("un testo rotto dopo una scena tiene l'ultima versione buona, e la cronologia", () => {
+    let asked = 0;
+    const { surface, changes } = mount(SOURCE, parent, { onShowSource: () => asked++ });
+    drawRect();
+    const good = surface.buffer!.getDoc();
+    const editor = parent.querySelector(".draw-editor");
+    // Il `<rect` aperto, sulla terza riga del testo.
+    const lineOfBreak = good.slice(0, good.indexOf("</g>")).split("\n").length;
+    const broken = good.replace("</g>", "<rect </g>");
+    surface.buffer!.syncDoc(broken);
+    expect(surface.buffer!.getDoc()).toBe(broken);
+    expect(shown()).toMatchObject({ adopt: false, draw: false, read: true });
+    expect(shown().notice).toBe(`Il sorgente ha un errore alla riga ${lineOfBreak}. Il disegno resta all'ultima versione buona.`);
+    expect(parent.querySelector<HTMLElement>(".vector-surface")!.dataset.stale).toBe("");
+    expect(parent.querySelector(".draw-editor")).toBe(editor);
+    const show = [...parent.querySelectorAll<HTMLButtonElement>(".vector-notice-action")].find((button) => !button.hidden)!;
+    expect(show.textContent).toBe("Mostra");
+    show.click();
+    expect(asked).toBe(1);
+    // Il testo torna a leggersi: il foglio torna, e l'annulla disfa ancora il gesto.
+    surface.buffer!.syncDoc(good);
+    expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
+    expect(parent.querySelector<HTMLElement>(".vector-surface")!.dataset.stale).toBeUndefined();
+    undo();
+    expect(changes.at(-1)!.origin).toBe("undo");
+    expect(surface.buffer!.getDoc()).toBe(SOURCE);
+  });
+
+  it("senza chi apre la Sorgente, «Mostra» non c'è", () => {
+    const { surface } = mount(SOURCE);
+    surface.buffer!.syncDoc("<svg><g></svg>");
+    expect([...parent.querySelectorAll<HTMLButtonElement>(".vector-notice-action")].every((button) => button.hidden)).toBe(true);
+    expect(shown().notice).toMatch(/^Il sorgente ha un errore alla riga 1\./);
+  });
+
+  it("la riga di un errore conta i byte, non i caratteri", () => {
+    expect(lineOfByte("àè\nx", 4)).toBe(1);
+    expect(lineOfByte("àè\nx", 5)).toBe(2);
+    expect(lineOfByte("a\nb\nc", 99)).toBe(3);
+    expect(lineOfByte("", 0)).toBe(1);
   });
 });
 

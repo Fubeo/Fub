@@ -781,6 +781,38 @@ textarea.draw-properties-input {
 .vector-notice-action {
   min-height: 44px;
 }
+/* La Sorgente di un disegno: due host fratelli, uno solo visibile. Il testo
+   prende il riquadro e la riga d'errore resta sotto, fuori dallo scorrimento. */
+.vector-host,
+.vector-source {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.vector-host[hidden],
+.vector-source[hidden],
+.vector-source-error[hidden] {
+  display: none;
+}
+.vector-source > .cm-editor {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.vector-source-error {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.vector-source-error-text {
+  flex: 1;
+  min-width: 0;
+}
+.vector-source-error-icon,
+.vector-source-error .of-btn {
+  flex: none;
+}
 /* La sessione live: l'indicatore è una riga fra l'avviso e l'editor, con lo
    stato che prende lo spazio e «Segui il tablet» accanto; tutti e due sono
    bersagli da 44 px e vanno a capo su un telefono. Il pallino dello stato

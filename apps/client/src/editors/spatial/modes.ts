@@ -20,6 +20,25 @@ export const VECTOR_MODES: readonly SurfaceMode[] = [
   { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("draw.mode.edit.desc") },
 ];
 
+/// La terza modalità del riquadro di un disegno: il testo del file, dentro la
+/// superficie stessa (`sheet.js` 201 del simulatore). Ha un id suo, non
+/// `source`: la famiglia `canvas` ha anche la lavagna, la cui `source` è
+/// un'altra cosa, e la shell ricorda la modalità per famiglia. La scheda
+/// compatta non la offre (`lazy.ts`).
+export const VECTOR_SOURCE_MODE: SurfaceMode = {
+  id: "svg-source",
+  label: () => t("mode.source"),
+  presentation: "surface",
+  contextMode: "source",
+  looks: ["tema"],
+  icon: "code",
+  description: () => t("draw.mode.source.desc"),
+};
+
+/// Le modalità del riquadro, nell'ordine del simulatore: Visualizzazione,
+/// Modifica, Sorgente.
+export const VECTOR_PANE_MODES: readonly SurfaceMode[] = [...VECTOR_MODES, VECTOR_SOURCE_MODE];
+
 /// Modalità della superficie Excalidraw (`.excalidraw.md`, Piano 9 T18), come
 /// nel simulatore: Visualizzazione, Modifica, Sorgente. La predefinita resta
 /// `draw` (`exv-surface.ts`).

@@ -33,7 +33,7 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 ## Modalità
 
-Il disegno offre due modalità, nell'ordine del menu:
+Il disegno offre tre modalità, nell'ordine del menu:
 
 - **Visualizzazione** (la civetta): il documento intero come immagine, con lo
   zoom del visore. Proietta su `reading`.
@@ -41,9 +41,20 @@ Il disegno offre due modalità, nell'ordine del menu:
   foglio. Proietta sul ruolo `live_preview`, quindi il comando Live la
   raggiunge; `Mod-E` passa dall'una all'altra.
 
-Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
-sorgente». Il simulatore ha una terza voce, Sorgente, nel menu: qui manca
-finché non c'è un editor del testo del disegno dentro la superficie. Il riquadro ricorda la modalità, come per ogni altra famiglia.
+- **Sorgente** (il codice): il testo del file nell'editor SVG, dentro lo stesso
+  riquadro (`editors/spatial/vector-source.ts`). Proietta su `source`, quindi
+  il comando Sorgente la raggiunge. L'id è `svg-source`, non `source`: il
+  riquadro ricorda la modalità per famiglia e la famiglia `canvas` è anche
+  quella della lavagna, che una Sorgente non ce l'ha.
+
+Il testo va da una superficie all'altra solo al cambio di modalità: in
+Sorgente ogni battuta va alla sessione dall'editor del testo, e il disegno la
+riceve quando si torna a Visualizzazione o Modifica. Sotto il testo una riga
+dice se l'SVG non si legge, con la riga e «Vai alla riga». Se si torna al
+disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
+con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
+Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha
+la Sorgente: c'è «Apri come sorgente». Il riquadro ricorda la modalità, come per ogni altra famiglia.
 
 In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e del vault

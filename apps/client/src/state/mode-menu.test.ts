@@ -35,7 +35,7 @@ import { MARKDOWN_MODES } from "../editors/text/profiles/markdown/surface";
 import { SVG_MODES } from "../editors/text/profiles/svg";
 import { RICH_MODES } from "../editors/rich/surface";
 import { useRichIcons } from "../editors/rich/icons";
-import { PDF_MODES, VECTOR_MODES } from "../editors/spatial/modes";
+import { PDF_MODES, VECTOR_MODES, VECTOR_PANE_MODES } from "../editors/spatial/modes";
 import { CANVAS_MODES } from "../editors/canvas/surface";
 import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../ui/commands";
 import { icon, registerIcon } from "../ui/icons";
@@ -135,6 +135,13 @@ describe("l'ordine del menu delle modalità", () => {
     ]);
     paneWith(layout.focus, PDF_MODES);
     expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica"]);
+  });
+
+  it("il disegno in un riquadro ha anche Sorgente, in fondo, con l'icona del codice", () => {
+    paneWith(layout.focus, VECTOR_PANE_MODES);
+    expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica", "Sorgente"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["owl", "pencil", "code"]);
+    expect(modeMenuItems(layout.focus)[2]!.description).toBe("Il testo del file: ciò che scrivi cambia il disegno");
   });
 
   it("senza lettura non c'è nessuna riga", () => {
