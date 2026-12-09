@@ -66,6 +66,23 @@
   min-height: 0;
   overflow: auto;
 }
+/* I collegamenti degli elementi, sopra il disegno e alla misura dello schermo
+   (`svg.css` 32 del simulatore, `.svv-ov`): solo i tondi prendono il puntatore. */
+.exv .exv-ov {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.exv .exv-lk {
+  pointer-events: auto;
+}
+.exv[data-dead] .exv-ov,
+.exv[data-mode="source"] .exv-ov {
+  display: none;
+}
 /* L'avviso sopra la tela; quando il disegno non si legge, nel mezzo. */
 .exv .svv-msg {
   position: absolute;

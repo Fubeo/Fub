@@ -25021,7 +25021,9 @@ button.draw-isolation-crumb:hover {
  *   scritta: la pelle non dichiara token. Kalam non è fra i caratteri dell'app,
  *   quindi la mano parte da «Segoe Print»;
  * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono elementi svg;
- * - `--state` -> `--duration-state`.
+ * - `--state` -> `--duration-state`;
+ * - i tondi dei collegamenti (`obs-exv.css` 17–23): `pointer-events` sta nella
+ *   disposizione, come lo strato `.exv-ov` che li porta.
  */
 .exv-body {
   margin-top: 6px;
@@ -25087,6 +25089,35 @@ button.draw-isolation-crumb:hover {
 }
 .exv-f-mono {
   font-family: var(--font-mono);
+}
+.exv .exv-lk {
+  cursor: pointer;
+  outline: none;
+}
+.exv .exv-lk circle {
+  fill: var(--sheet);
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+  transition: fill var(--duration-state, 90ms) var(--ease);
+}
+.exv .exv-lk path {
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exv .exv-lk:hover circle {
+  fill: var(--accent-wash);
+}
+.exv .exv-lk:focus-visible circle {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+.exv .exv-lk.ob-miss path {
+  stroke: var(--muted);
+}
+.exv .exv-lk.ob-miss circle {
+  stroke-dasharray: 3 2;
 }
 
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */

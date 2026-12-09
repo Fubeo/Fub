@@ -1144,6 +1144,17 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
             mount: (_profile, context) => mountExvSurface(context, null, {
               onChange: (change) => options.onChange(context.paneId, change),
               requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
+              // Il collegamento `[[nota]]` di un elemento: si risolve dal
+              // disegno, e una nota che manca si crea, come da un wikilink.
+              openWikilink: (page, beside) => beside && options.onOpenWikilinkBeside
+                ? options.onOpenWikilinkBeside(page, null, null, context.documentId)
+                : options.onOpenWikilink(page, null, null, context.documentId),
+              ...(options.resolveCardLink
+                ? {
+                  wikilinkExists: async (page: string) =>
+                    (await options.resolveCardLink!({ kind: "wiki", page, heading: null, block: null }, context.documentId)) !== null,
+                }
+                : {}),
             }),
           };
         },

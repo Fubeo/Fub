@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorChange } from "../core/text-operation";
-import { mountExvSurface } from "./exv-surface";
+import { exvWords, mountExvSurface } from "./exv-surface";
+import { openWebLink } from "../../ui/web-viewer";
+
+vi.mock("../../ui/web-viewer", () => ({ openWebLink: vi.fn() }));
 
 const paper = vi.hoisted(() => ({ night: false }));
 vi.mock("../pdf/paper", async (importOriginal) => ({
@@ -22,6 +25,11 @@ const scene = (bg = "#ffffff") => ({
 });
 const file = (bg?: string) =>
   `${HEAD}# Excalidraw Data\n\n## Text Elements\nCiao ^abc12345\n\n%%\n## Drawing\n\`\`\`json\n${JSON.stringify(scene(bg), null, "\t")}\n\`\`\`\n%%\n`;
+const linked = (links: Record<string, string>) => {
+  const s = scene();
+  s.elements = s.elements.map((e) => (links[e.id] ? { ...e, link: links[e.id] } : e));
+  return `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`json\n${JSON.stringify(s)}\n\`\`\`\n%%\n`;
+};
 const COMPRESSED = `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`compressed-json\nN4Ig\n\`\`\`\n%%\n`;
 
 function mount(options: Parameters<typeof mountExvSurface>[2] = {}) {
@@ -143,5 +151,48 @@ describe("exv-surface", () => {
     root.querySelector<HTMLButtonElement>('[data-exv-b="out"]')!.click();
     root.querySelector<HTMLButtonElement>('[data-exv-b="out"]')!.click();
     expect(label.textContent).toBe("75%");
+  });
+
+  it("le parole della riga contano forme, linee, tratti e testi, o dicono che è vuoto", () => {
+    expect(exvWords([])).toBe("Disegno vuoto");
+    expect(exvWords([
+      { id: "a", type: "rectangle" }, { id: "b", type: "ellipse" }, { id: "c", type: "arrow" },
+      { id: "d", type: "freedraw" }, { id: "e", type: "text" }, { id: "f", type: "text", isDeleted: true },
+    ])).toBe("2 forme · 1 linea · 1 tratto · 1 testo");
+    const { surface } = mount();
+    const heard = vi.fn();
+    const stop = surface.status!.subscribe(heard);
+    surface.buffer!.setDoc(file());
+    expect(surface.status!.counts).toBe(true);
+    expect(surface.status!.items().map((item) => item.text)).toEqual(["1 forma · 1 testo"]);
+    expect(heard).toHaveBeenCalled();
+    stop();
+  });
+
+  it("i collegamenti hanno un tondo: la nota si apre, quella che manca si crea, il web esce", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    const openWikilink = vi.fn();
+    const wikilinkExists = vi.fn(async (page: string) => page === "Idee");
+    const { surface, root } = mount({ openWikilink, wikilinkExists });
+    surface.buffer!.setDoc(linked({ r1: "[[Idee|le idee]]", abc12345: "https://example.org/x" }));
+    surface.setMode!("source");
+    surface.setMode!("read");
+    await vi.waitFor(() => expect(root.querySelectorAll(".exv-ov .exv-lk").length).toBe(2));
+    const note = root.querySelector<SVGElement>('[data-exv-go="Idee"]')!;
+    expect(note.getAttribute("aria-label")).toBe("Apri Idee");
+    note.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(openWikilink).toHaveBeenCalledWith("Idee", false);
+    note.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+    expect(openWikilink).toHaveBeenLastCalledWith("Idee", true);
+    root.querySelector<SVGElement>("[data-exv-web]")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(openWebLink).toHaveBeenCalledWith("https://example.org/x", false);
+
+    surface.buffer!.setDoc(linked({ r1: "[[Manca]]", abc12345: "javascript:alert(1)" }));
+    await vi.waitFor(() => expect(root.querySelector(".exv-lk.ob-miss")).not.toBeNull());
+    expect(root.querySelectorAll(".exv-lk").length).toBe(1);
+    expect(root.querySelector(".ob-miss")!.getAttribute("aria-label")).toBe("Crea Manca");
+    surface.destroy();
+    vi.restoreAllMocks();
   });
 });

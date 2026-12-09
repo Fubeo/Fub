@@ -15,15 +15,17 @@ import { computePopoverPlacement, type RectBox } from "../../kit/floating-bar/co
 import { ensureFloatingBarIcons, floatingBarIcon } from "../../kit/floating-bar/icons";
 import { floatingBarHub } from "../../kit/floating-bar/store";
 import type { FloatingBarController } from "../../kit/floating-bar/types";
-import { t } from "../../i18n/strings";
+import { plural, t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
+import { isAllowedLink } from "../../ui/sanitize";
+import { openWebLink } from "../../ui/web-viewer";
 import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
 import { EXV_FAMILY, EXV_PROFILE } from "../core/component-surfaces";
-import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
 import { operationFromText, type EditorChange } from "../core/text-operation";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
 import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
-import { exvParse, type ExvCodec, type ExvFile } from "./exv-scene";
+import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 import { mountExvFloatingBar } from "./floating-bar-exv";
 import { EXV_MODES } from "./modes";
 
@@ -45,7 +47,38 @@ export interface ExvSurfaceOptions {
   readonly requestMode?: (mode: string) => void;
   /** La compressione LZ della scena; senza, un file compresso non si disegna. */
   readonly codec?: ExvCodec;
+  /**
+   * Il clic su un collegamento `[[nota]]` di un elemento: apre la nota (a lato
+   * con Ctrl), o la crea se non c'è, come un wikilink di una nota.
+   */
+  readonly openWikilink?: (page: string, beside: boolean) => void | Promise<void>;
+  /** Se la nota di un collegamento c'è: senza, ogni collegamento si apre. */
+  readonly wikilinkExists?: (page: string) => Promise<boolean>;
 }
+
+/** Le forme chiuse, come `EXV_BOX` del simulatore. */
+const BOXES = new Set(["rectangle", "diamond", "ellipse"]);
+/** Il nome di pagina di un collegamento `[[nota|alias#sezione]]`, o `null`. */
+const WIKI = /^\[\[([^\]|#]+)/;
+
+/** Le parole della riga per la scena, come `exWords` del simulatore. */
+export function exvWords(elements: readonly ExvElement[]): string {
+  const live = elements.filter((e) => !e.isDeleted);
+  const count = (test: (e: ExvElement) => boolean): number => live.filter(test).length;
+  const parts: Array<[number, "shape" | "line" | "stroke" | "text"]> = [
+    [count((e) => BOXES.has(e.type)), "shape"],
+    [count((e) => e.type === "arrow" || e.type === "line"), "line"],
+    [count((e) => e.type === "freedraw"), "stroke"],
+    [count((e) => e.type === "text"), "text"],
+  ];
+  const said = parts
+    .filter(([n]) => n > 0)
+    .map(([n, kind]) => plural(n, `exv.words.${kind}.one`, `exv.words.${kind}.other`));
+  return said.length > 0 ? said.join(" · ") : t("exv.words.empty");
+}
+
+const escapeText = (value: string): string => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttr = (value: string): string => escapeText(value).replace(/"/g, "&quot;");
 
 function toRectBox(rect: DOMRect): RectBox {
   return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
@@ -115,10 +148,14 @@ export function mountExvSurface(
   const svg = document.createElementNS(svgNs, "svg");
   svg.setAttribute("class", "exv-svg");
   svg.setAttribute("aria-hidden", "true");
+  // I collegamenti degli elementi, sopra il disegno e alla misura dello
+  // schermo (`.svv-ov.exv-ov` del simulatore): un tondo che non scala.
+  const ov = document.createElementNS(svgNs, "svg");
+  ov.setAttribute("class", "svv-ov exv-ov");
   const note = el("div", "svv-msg");
   note.setAttribute("role", "status");
   note.hidden = true;
-  stage.append(svg, note);
+  stage.append(svg, ov, note);
 
   const split = el("div", "svs exv-src");
   const scroll = el("div", "exv-scroll");
@@ -174,6 +211,7 @@ export function mountExvSurface(
     g?.setAttribute("transform", `translate(${round2(ox)} ${round2(oy)}) scale(${z})`);
     const label = `${Math.round(z * 100)}%`;
     if (zoomLabel.textContent !== label) zoomLabel.textContent = label;
+    links();
   };
   const fitCamera = (): void => {
     const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted)) : null;
@@ -230,6 +268,89 @@ export function mountExvSurface(
     apply();
   };
 
+  // ——— i collegamenti: `[[nota]]` apre o crea, un indirizzo web si apre fuori ———
+  const known = new Map<string, boolean>();
+  const exists = (page: string): boolean => {
+    const key = page.trim().toLowerCase();
+    const seen = known.get(key);
+    if (seen !== undefined) return seen;
+    if (!options.wikilinkExists) return true;
+    known.set(key, true);
+    void options.wikilinkExists(page.trim()).then((found) => {
+      if (destroyed || found) return;
+      known.set(key, false);
+      links();
+    }, () => undefined);
+    return true;
+  };
+  let drawnLinks = "";
+  const links = (): void => {
+    const f = (n: number): number => Math.round(n * 10) / 10;
+    const out: string[] = [];
+    if (file?.ok && cw && ch) {
+      for (const e of file.scene.elements) {
+        const link = typeof e.link === "string" ? e.link.trim() : "";
+        if (e.isDeleted || !link) continue;
+        const b = exvBounds([e]);
+        if (!b) continue;
+        const X = ox + b[2] * z;
+        const Y = oy + b[1] * z;
+        if (X < -12 || Y < -12 || X > cw + 12 || Y > ch + 12) continue;
+        const ring = `<circle cx="${f(X)}" cy="${f(Y)}" r="10"/>`;
+        const arrow = `<path d="M${f(X - 3.5)} ${f(Y + 3.5)}l7-7m-4.5 0h4.5v4.5" fill="none"/>`;
+        const id = escapeAttr(e.id);
+        const page = WIKI.exec(link)?.[1]?.trim();
+        if (page) {
+          const name = escapeText(page);
+          out.push(exists(page)
+            ? `<g class="exv-lk" data-exv-go="${escapeAttr(page)}" data-k="${id}" role="link" tabindex="0" aria-label="${escapeAttr(t("exv.link.open", { name: page }))}"><title>${name}</title>${ring}${arrow}</g>`
+            : `<g class="exv-lk ob-miss" data-exv-go="${escapeAttr(page)}" data-k="${id}" role="button" tabindex="0" aria-label="${escapeAttr(t("exv.link.create", { name: page }))}"><title>${escapeText(t("exv.link.missing", { name: page }))}</title>${ring}<path d="M${f(X)} ${f(Y - 4.5)}v9m-4.5-4.5h9" fill="none"/></g>`);
+        } else if (/^https?:\/\//i.test(link) && isAllowedLink(link)) {
+          out.push(`<g class="exv-lk" data-exv-web="${escapeAttr(link)}" data-k="${id}" role="link" tabindex="0" aria-label="${escapeAttr(t("exv.link.web", { url: link }))}"><title>${escapeText(link)}</title>${ring}${arrow}</g>`);
+        }
+      }
+    }
+    const html = out.join("");
+    if (html === drawnLinks) return;
+    drawnLinks = html;
+    const active = document.activeElement;
+    const kept = active instanceof SVGElement && ov.contains(active) ? active.dataset.k : undefined;
+    ov.innerHTML = html;
+    if (kept !== undefined) ov.querySelector<SVGElement>(`[data-k="${CSS.escape(kept)}"]`)?.focus({ preventScroll: true });
+  };
+  const follow = (badge: SVGElement, beside: boolean): void => {
+    const page = badge.dataset.exvGo;
+    if (page) {
+      void options.openWikilink?.(page, beside);
+      return;
+    }
+    const web = badge.dataset.exvWeb;
+    if (web) openWebLink(web, false);
+  };
+  life.listen(ov, "click", (event: MouseEvent) => {
+    const badge = (event.target as Element | null)?.closest<SVGElement>(".exv-lk");
+    if (!badge) return;
+    event.stopPropagation();
+    follow(badge, event.ctrlKey || event.metaKey);
+  });
+  life.listen(ov, "keydown", (event: KeyboardEvent) => {
+    const badge = (event.target as Element | null)?.closest<SVGElement>(".exv-lk");
+    if (!badge || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    follow(badge, event.ctrlKey || event.metaKey);
+  });
+
+  // ——— le parole della riga: che cosa c'è nel disegno ———
+  const statusListeners = new Set<() => void>();
+  let words = "";
+  const sayWords = (): void => {
+    const next = file?.ok ? exvWords(file.scene.elements) : "";
+    if (next === words) return;
+    words = next;
+    for (const listener of statusListeners) listener();
+  };
+
   // ——— il disegno e l'avviso ———
   const say = (message: string): void => {
     if (!message) {
@@ -257,6 +378,8 @@ export function mountExvSurface(
       root.toggleAttribute("data-dead", file !== null);
       svg.replaceChildren();
       if (file) say(t("exv.dead", { why: t(`exv.why.${file.why}`) }));
+      links();
+      sayWords();
       return;
     }
     root.removeAttribute("data-dead");
@@ -265,6 +388,7 @@ export function mountExvSurface(
     svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${parts.map((part) => part[1]).join("")}</g>`;
     if (fitting) fitCamera();
     apply();
+    sayWords();
   };
   const load = (text: string): void => {
     if (text === parsedText) return;
@@ -361,7 +485,7 @@ export function mountExvSurface(
   // Trascinare la tela la sposta, come la mano di Excalidraw.
   life.listen(stage, "pointerdown", (event: PointerEvent) => {
     if (event.button !== 0 && event.button !== 1) return;
-    if ((event.target as Element | null)?.closest(".svv-msg")) return;
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk")) return;
     const x0 = event.clientX - ox;
     const y0 = event.clientY - oy;
     stage.setPointerCapture?.(event.pointerId);
@@ -455,6 +579,16 @@ export function mountExvSurface(
     modes,
     // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115).
     defaultMode: "read",
+    // Le forme, le linee, i tratti e i testi al posto delle parole, che un
+    // disegno non conta (`exWords` del simulatore).
+    status: {
+      counts: true,
+      items: (): readonly SurfaceStatusItem[] => (words ? [{ id: "exv-words", text: words }] : []),
+      subscribe(listener) {
+        statusListeners.add(listener);
+        return () => statusListeners.delete(listener);
+      },
+    },
     setMode(next) {
       if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
       if (mode === next) return;

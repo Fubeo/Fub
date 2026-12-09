@@ -51,6 +51,15 @@ della scheda si misurano su quella.
 Il test del registro rende questa regola un gate, insieme a collisioni,
 unregister e teardown delle istanze.
 
+Il disegno di Excalidraw (`spatial/exv-surface.ts`) mostra nella riga del
+foglio le forme, le linee, i tratti e i testi (`exvWords`, «Disegno vuoto» se
+non c'è niente) al posto delle parole. Un elemento con un collegamento porta un
+tondo all'angolo in alto a destra, alla misura dello schermo: `[[nota]]` apre la
+nota risolta dal disegno (a lato con Ctrl), una nota che manca ha il tondo
+tratteggiato e si crea, un indirizzo `http(s)` ammesso da `isAllowedLink` si
+apre fuori. Gli altri schemi non hanno tondo. I tondi si raggiungono col Tab e
+si aprono con Invio o Spazio; aprire il disegno non scrive nulla.
+
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
 monta la superficie della scheda attiva. È opt-in della superficie: una
