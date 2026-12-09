@@ -258,6 +258,38 @@ fn the_filter_keeps_matching_headings_with_their_ancestors() {
     assert_eq!(entries(&all).len(), 5);
 }
 
+/// In cima alla Struttura un campo di ricerca: la lente, il campo col nome
+/// anche come segnaposto (l'etichetta resta per chi legge lo schermo) e
+/// «Comprimi tutto». È la forma che il tema di serie disegna come il filtro
+/// dell'albero.
+#[test]
+fn the_tools_row_is_a_search_field_with_its_lens_and_name() {
+    let mut host = MemoryHost::new()
+        .with_instance("struttura")
+        .with_document("nota.md", "x")
+        .with_outline("nota.md", &[h(1, "Uno", 0, 1)]);
+    host.set_active(Some("nota.md"));
+    let drawn = OutlineView
+        .render_view(&ViewInstance::only(OUTLINE_VIEW), &host)
+        .unwrap();
+    let row = drawn.children().first().copied().expect("la riga degli strumenti");
+    let kinds: Vec<&UiKind> = row.children().iter().map(|child| &child.kind).collect();
+    let [UiKind::Icon { name }, UiKind::TextInput {
+        field,
+        label,
+        placeholder,
+        ..
+    }, UiKind::Button { label: button, .. }] = kinds.as_slice()
+    else {
+        panic!("lente, campo e bottone: {kinds:?}")
+    };
+    assert_eq!(name, SEARCH_ICON);
+    assert_eq!(field, FILTER_FIELD);
+    assert_eq!(label.as_ref(), Some(&Text::key(FILTER_LABEL)));
+    assert_eq!(placeholder.as_ref(), Some(&Text::key(FILTER_LABEL)));
+    assert_eq!(button, &Text::key(COLLAPSE_ALL));
+}
+
 #[test]
 fn collapse_all_closes_every_heading_and_toggles_back() {
     let mut host = MemoryHost::new()
