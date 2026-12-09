@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+// Le due modalità del foglio di calcolo, come nel simulatore: Modifica e
+// Visualizzazione (la stessa griglia in sola lettura), e la sola lettura
+// della shell che resta anche tornando in Modifica.
+
+import { afterEach, describe, expect, it } from "vitest";
+import fixture from "../../__fixtures__/xlsx-grid.json";
+import { t } from "../../i18n/strings";
+import { settle, workbookHost } from "../grid/test-support";
+import { findTextEditorOrThrow } from "../text/test-support";
+import { COMPONENT_EDITORS, type SurfaceBootstrapOptions } from "./bootstrap";
+import { GRID_PROFILE, UI_GRID } from "./component-surfaces";
+import type { EditorSurface, LazySurfaceFactory } from "./registry";
+
+const surfaces: EditorSurface[] = [];
+
+afterEach(() => {
+  for (const surface of surfaces.splice(0)) surface.destroy();
+  document.body.replaceChildren();
+});
+
+async function mountSheet(compact = false) {
+  const grid = workbookHost();
+  const changes: unknown[] = [];
+  const registration = COMPONENT_EDITORS[UI_GRID]![0]!.registration({
+    gridHost: grid.host,
+    onChange: (_pane: string, change: unknown) => changes.push(change),
+    onSelectionChange: () => {},
+  } as unknown as SurfaceBootstrapOptions);
+  const factory = await (registration.factory as LazySurfaceFactory).load();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const surface = factory.mount(GRID_PROFILE, {
+    paneId: "pane:1",
+    documentId: "conti.xlsx",
+    parent: host,
+    formatId: "xlsx",
+    revision: fixture.document_revision,
+    compact,
+  });
+  surfaces.push(surface);
+  const viewport = host.querySelector<HTMLElement>(".grid-viewport")!;
+  Object.defineProperties(viewport, {
+    clientWidth: { configurable: true, value: 900 },
+    clientHeight: { configurable: true, value: 400 },
+  });
+  surface.buffer!.setDoc("");
+  await settle();
+  const root = host.querySelector<HTMLElement>(".grid-surface")!;
+  const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+  const notice = () => host.querySelector<HTMLElement>(".grid-notice")!;
+  return { surface, host, root, viewport, key, notice, changes };
+}
+
+describe("le modalità del foglio di calcolo", () => {
+  it("ha Modifica e Visualizzazione, con le parole e le figure del simulatore", async () => {
+    const { surface } = await mountSheet();
+    expect(surface.modes.map((mode) => mode.id)).toEqual(["sheet", "view"]);
+    expect(surface.modes.map((mode) => mode.label())).toEqual([t("grid.surface.edit"), t("grid.surface.view")]);
+    expect(surface.modes.map((mode) => mode.icon)).toEqual(["pencil", "owl"]);
+    expect(surface.modes.map((mode) => mode.contextMode)).toEqual(["live_preview", "reading"]);
+    expect(surface.modes[1]!.description?.()).toBe("Si guarda, si seleziona, si copia: niente cambia");
+    expect(surface.defaultMode).toBe("sheet");
+  });
+
+  it("dentro una scheda della lavagna resta soltanto Modifica", async () => {
+    const { surface } = await mountSheet(true);
+    expect(surface.modes.map((mode) => mode.id)).toEqual(["sheet"]);
+  });
+
+  it("in Visualizzazione un tasto non apre la cella e dice perché", async () => {
+    const { surface, root, key, notice, host } = await mountSheet();
+    surface.setMode("view");
+    expect(root.dataset.readOnly).toBe("true");
+    key({ key: "x" });
+    expect(host.querySelector(".grid-cell-editor")?.closest("[hidden]") ?? null).not.toBeNull();
+    expect(notice().hidden).toBe(false);
+    expect(notice().textContent).toContain(t("grid.view.refused"));
+    // La parola nella banda è la modalità, non il modo della cella.
+    expect(surface.status!.items()[0]!.text).toBe(t("grid.surface.view"));
+
+    surface.setMode("sheet");
+    expect(root.dataset.readOnly).toBe("false");
+    expect(surface.status!.items()[0]!.text).toBe(t("grid.mode.ready"));
+  });
+
+  it("la sola lettura della shell resta tornando in Modifica, e non ha l'avviso della Visualizzazione", async () => {
+    const { surface, root, key, notice } = await mountSheet();
+    surface.setReadOnly!(true);
+    surface.setMode("view");
+    surface.setMode("sheet");
+    expect(root.dataset.readOnly).toBe("true");
+    key({ key: "x" });
+    expect(notice().textContent ?? "").not.toContain(t("grid.view.refused"));
+    surface.setReadOnly!(false);
+    expect(root.dataset.readOnly).toBe("false");
+  });
+
+  it("passando in Visualizzazione la cella aperta si conferma, non si perde", async () => {
+    const { surface, host, key, changes } = await mountSheet();
+    key({ key: "7" });
+    const editor = findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-cell-editor")!);
+    editor.dispatch({ changes: { from: editor.state.doc.length, insert: "42" }, userEvent: "input" });
+    expect(surface.buffer!.pendingText?.()).not.toBeNull();
+    surface.setMode("view");
+    await settle();
+    expect(surface.buffer!.pendingText?.() ?? null).toBeNull();
+    expect(changes.length).toBeGreaterThan(0);
+    expect(surface.buffer!.getDoc()).toContain("742");
+  });
+});

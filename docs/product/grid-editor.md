@@ -10,6 +10,18 @@ virtualizzata. Supporta tastiera, schede dei fogli, formula bar e copia TSV
 le celle visibili; raggiunti i due estremi, lasciano la griglia e proseguono
 verso gli altri controlli della shell. Nessuna battuta attraversa IPC.
 
+Come nel simulatore, il foglio ha due **modalità**, scelte dal selettore della
+testata del foglio: **Modifica**, quella con cui si apre, e
+**Visualizzazione** («Si guarda, si seleziona, si copia: niente cambia»). In
+Visualizzazione la griglia è la stessa, in sola lettura: si scelgono celle, si
+copia, si cerca e si va a un riferimento, ma un tasto, un doppio clic, Taglia
+o Incolla non cambiano niente e un avviso breve dice di passare a Modifica. La
+cella aperta si conferma prima di entrare in Visualizzazione. Ctrl+E passa
+dall'una all'altra. La scelta vale per i fogli di calcolo del riquadro, come
+per le altre famiglie (`PaneState.modes`), non per cartella; una scheda della
+lavagna ha soltanto Modifica. La sola lettura del vault resta anche tornando in
+Modifica: le due cause si sommano (`apps/client/src/editors/core/grid-mount.ts`).
+
 Inserire o eliminare righe e colonne intere (dal menu delle intestazioni o
 dalla barra) lascia la griglia dov'era, e così il loro annulla: la selezione
 diventa la riga o la colonna intera che il motore restituisce, ma la vista non

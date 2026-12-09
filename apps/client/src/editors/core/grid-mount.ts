@@ -14,15 +14,39 @@ import type { PdfEngineLoader } from "../media/pdf-engine";
 import { GRID_FAMILY, GRID_PROFILE } from "./component-surfaces";
 import type { GridDialog } from "../../host/contract";
 import { adaptedPaper } from "../../theme/content-look";
-import type { EditorSurface, SurfaceExport, SurfaceMountContext } from "./registry";
+import type { EditorSurface, SurfaceExport, SurfaceMode, SurfaceMountContext } from "./registry";
 import { requireMode } from "./surface-modes";
 import type { SurfaceBootstrapOptions } from "./bootstrap";
 
 /// Il foglio sta sulla carta del file, o con i colori del file adattati alla
 /// carta del tema; le intestazioni di righe e colonne sono cornice.
+///
+/// Due modalità, come nel simulatore: Modifica (l'id resta `sheet`, che i
+/// layout salvati ricordano) e Visualizzazione, la stessa griglia in sola
+/// lettura. Visualizzazione resta `surface`: il foglio tiene fuoco e tastiera
+/// per scegliere, copiare e cercare.
 const GRID_MODES = [
-  { id: "sheet", label: () => t("mode.sheet"), presentation: "surface", contextMode: "live_preview", looks: ["file", "adattato"] },
-] as const;
+  {
+    id: "sheet",
+    label: () => t("grid.surface.edit"),
+    description: () => t("grid.surface.edit.desc"),
+    icon: "pencil",
+    presentation: "surface",
+    contextMode: "live_preview",
+    looks: ["file", "adattato"],
+  },
+  {
+    id: "view",
+    label: () => t("grid.surface.view"),
+    description: () => t("grid.surface.view.desc"),
+    icon: "owl",
+    presentation: "surface",
+    contextMode: "reading",
+    looks: ["file", "adattato"],
+  },
+] as const satisfies readonly SurfaceMode[];
+/// Dentro una scheda della lavagna il foglio ha soltanto Modifica.
+const COMPACT_GRID_MODES = [GRID_MODES[0]] as const;
 
 /// La stampa in PDF di una cartella, con l'export dell'host (`xlsx.copy.pdf`):
 /// la barra dei fogli la chiede come il menu del riquadro.
@@ -160,19 +184,37 @@ export function mountGrid(
     ribbon: () => ribbon,
     notify: options.slash ? (message) => options.slash!.notify(message) : undefined,
   };
+  // La sola lettura ha due padroni: la shell (vault in sola lettura, file in
+  // prestito) e la Visualizzazione. Vale se la vuole uno dei due, così
+  // tornare in Modifica non toglie il blocco della shell.
+  const modes = compact ? COMPACT_GRID_MODES : GRID_MODES;
+  let shellReadOnly = false;
+  let viewing = false;
+  const applyReadOnly = (): void => {
+    engine.setReadOnly(shellReadOnly || viewing, viewing && !shellReadOnly ? t("grid.view.refused") : null);
+  };
   return {
     family: GRID_FAMILY,
     profile,
     surfaceId: context.paneId,
-    modes: GRID_MODES,
+    modes,
+    defaultMode: "sheet",
     exports: GRID_EXPORTS,
     // Da parte il foglio tiene aperta la sua sessione nell'host (la
     // cartella letta, le finestre): pesa per due fra le superfici che il
     // riquadro conserva. Dentro una scheda della lavagna resta della scheda.
     ...(compact ? {} : { parking: { weight: GRID_PARKING_WEIGHT } }),
     setMode(mode) {
-      requireMode(GRID_MODES, mode);
+      requireMode(modes, mode);
       context.parent.dataset.surfaceMode = mode;
+      const next = mode === "view";
+      if (next === viewing) return;
+      // Come il simulatore, la cella aperta si conferma prima: la sola
+      // lettura del motore la annullerebbe.
+      if (next) void engine.commitPending();
+      viewing = next;
+      applyReadOnly();
+      for (const listener of statusListeners) listener();
     },
     buffer: {
       setDoc: (text) => engine.setDoc(text),
@@ -186,7 +228,10 @@ export function mountGrid(
     },
     focus: () => engine.focus(),
     selectedText: () => engine.selectedText(),
-    setReadOnly: (readOnly) => engine.setReadOnly(readOnly),
+    setReadOnly: (readOnly) => {
+      shellReadOnly = readOnly;
+      applyReadOnly();
+    },
     setTheme: (theme) => {
       engine.setTheme(theme);
       engine.setPaper(adaptedPaper(context.parent));
@@ -197,11 +242,9 @@ export function mountGrid(
     ...(activeCell ? { activeCell } : {}),
     status: {
       counts: false,
-      items: () => [{
-        id: "grid-mode",
-        text: t(GRID_MODE_KEYS[engine.editMode()]),
-        hint: t("grid.mode.hint"),
-      }],
+      items: () => [viewing
+        ? { id: "grid-mode", text: t("grid.surface.view"), hint: t("grid.view.hint") }
+        : { id: "grid-mode", text: t(GRID_MODE_KEYS[engine.editMode()]), hint: t("grid.mode.hint") }],
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

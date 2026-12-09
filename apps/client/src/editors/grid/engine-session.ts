@@ -32,6 +32,9 @@ import {
 } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
+/// Quanto aspetta il secondo avviso della sola lettura (come il simulatore).
+const READ_ONLY_NOTICE_GAP = 1600;
+
 export const sessionMethods = {
   /// Se annulla e ripeti sono del provider: una cartella il cui catalogo li
   /// serve tiene la cronologia del documento, per celle e comandi insieme e
@@ -403,6 +406,17 @@ export const sessionMethods = {
   _refuse(this: GridEngine, message: string): void {
     this._bytesMessage = message;
     this._showNotice();
+  },
+
+  /// Il motivo della sola lettura detto da chi monta il foglio, al più una
+  /// volta ogni `READ_ONLY_NOTICE_GAP` ms: chi tiene premuto un tasto non
+  /// riempie la barra di avvisi.
+  _noticeReadOnly(this: GridEngine): void {
+    const notice = this._readOnlyNotice;
+    const now = performance.now();
+    if (!notice || now - this._readOnlyNoticeAt < READ_ONLY_NOTICE_GAP) return;
+    this._readOnlyNoticeAt = now;
+    this._refuse(notice);
   },
 
   /// La finestra letta che contiene `position` del foglio mostrato.

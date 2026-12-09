@@ -319,7 +319,8 @@ presentazione editabile o resa e proiezione sul `PaneMode` ABI. `PaneMode` non
 nomina le modalità di un formato: è la classe di vista che un provider può
 conoscere, cioè il documento com'è salvato (`source`), una resa in cui si scrive
 (`live_preview`) o una resa da leggere senza cursore (`reading`). La tela e il
-foglio proiettano la loro vista principale su `live_preview`, il sorgente JSON
+foglio proiettano la loro vista principale su `live_preview` (per il foglio
+Modifica, id `sheet`; la sua Visualizzazione, id `view`, va su `reading`), il sorgente JSON
 della tela su `source`, visori e superficie d'errore su `reading`. Il disegno
 proietta Disegno (`draw`) su `live_preview` e Lettura (`read`) su `reading`; le
 annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.

@@ -16943,6 +16943,18 @@ textarea.of-in {
   font-size: var(--text-sm);
 }
 
+
+/* In sola lettura (la Visualizzazione, o un vault che non si scrive) il
+   foglio si guarda soltanto, come nel simulatore (`xlsx.css`,
+   `.xl[data-mode="visualizzazione"]`): niente cursore del testo e la formula
+   in grigio. Il «+» dei fogli lo nasconde già `piede.ts`. */
+.grid-surface[data-read-only="true"] .grid-viewport {
+  cursor: default;
+}
+.grid-surface[data-read-only="true"] .grid-formula-editor {
+  color: var(--muted);
+}
+
 /* ── skin/canvas.css ────────────────────────────────────────────────────── */
 
 /* La pelle della lavagna: la superficie, gli strumenti, le barre e i pannelli. */

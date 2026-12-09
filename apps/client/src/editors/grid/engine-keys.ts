@@ -130,7 +130,9 @@ export const keysMethods = {
         this._render();
         break;
       default: {
-        const typing = this._readOnly ? null : typingOpens(event);
+        const opens = typingOpens(event);
+        if (opens && this._readOnly) this._noticeReadOnly();
+        const typing = this._readOnly ? null : opens;
         if (typing === "browser") {
           // Il fuoco va nel campo durante il keydown e il tasto non si
           // ferma: il carattere, il tasto morto o la composizione arrivano al

@@ -288,6 +288,11 @@ export class GridEngine {
   /// disegnate, nella carta del corpo o in quella della colonna ferma.
   readonly _paperRules = new Map<number, { readonly element: HTMLElement; left: number }>();
   _readOnly = false;
+  /// Perché il foglio non si cambia, quando lo dice chi lo monta (la
+  /// Visualizzazione): un tasto che scriverebbe lo mostra, al più ogni
+  /// `READ_ONLY_NOTICE_GAP` ms. Senza, la sola lettura resta muta.
+  _readOnlyNotice: string | null = null;
+  _readOnlyNoticeAt = -Infinity;
   /// L'effetto di un comando, da chi conosce il catalogo
   /// (`setCommandEffects`): in sola lettura passano soltanto `legge` e
   /// `mostra`, e le finestre di `_readOnlyDialogs`.
@@ -792,10 +797,11 @@ export class GridEngine {
     return { primary: selectionText(this._selection, (position) => this._cellAt(position)), secondary: [] };
   }
 
-  setReadOnly(requested: boolean): void {
+  setReadOnly(requested: boolean, notice: string | null = null): void {
     const readOnly = requested;
     const changed = readOnly !== this._readOnly;
     this._readOnly = readOnly;
+    this._readOnlyNotice = readOnly ? notice : null;
     this._formulaEditor.setReadOnly(readOnly);
     this._cellEngine?.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
