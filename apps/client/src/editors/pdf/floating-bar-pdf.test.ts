@@ -91,15 +91,15 @@ describe("editors/pdf/floating-bar-pdf (Piano 9 T17)", () => {
     ctrl.sync();
     const penBtn = dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="pen"]');
     const selectBtn = dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="select"]');
-    expect(penBtn?.disabled).toBe(true);
-    expect(selectBtn?.disabled).toBe(false);
+    expect(penBtn?.getAttribute("aria-disabled")).toBe("true");
+    expect(selectBtn?.getAttribute("aria-disabled")).toBe("false");
 
     // Sola lettura: idem
     certified = false;
     writable = false;
     ctrl.sync();
-    expect(dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="hi"]')?.disabled).toBe(true);
-    expect(dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="select"]')?.disabled).toBe(false);
+    expect(dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="hi"]')?.getAttribute("aria-disabled")).toBe("true");
+    expect(dock.querySelector<HTMLButtonElement>('.fav-btn[data-fb-id="select"]')?.getAttribute("aria-disabled")).toBe("false");
 
     // Riapri modificabile e scegli una penna dal ripiano
     writable = true;

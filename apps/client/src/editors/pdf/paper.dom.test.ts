@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import type { PdfDoc, PdfTileHandle } from "./doc";
-import { pdfPaperNight, retoneAll, setPaperMode } from "./paper";
+import { attachDrawPaper } from "../spatial/tools/editor/carta";
+import { openLifetime } from "../../ui/lifetime";
+import { drawPaperTone, holdPaper, onPaperChange, pdfPaperNight, retoneAll, setPaperMode } from "./paper";
 import { mountPdfView } from "./view";
 
 function makeDoc(): PdfDoc {
@@ -69,5 +71,32 @@ describe("editors/pdf/paper", () => {
     expect(view.state.els.root.dataset.paper).toBe("notte");
 
     view.destroy();
+  });
+
+  it("il disegno segue la carta dei PDF: scura nel tema chiaro con la carta di notte, chiara di nuovo", () => {
+    document.documentElement.dataset.theme = "light";
+    const life = openLifetime();
+    holdPaper(life);
+    const root = document.createElement("div");
+    attachDrawPaper({ root, source: { isNight: drawPaperTone, onChange: onPaperChange }, lifetime: life });
+    setPaperMode("chiara");
+    expect(root.dataset.carta).toBe("giorno");
+    setPaperMode("scura");
+    expect(root.dataset.carta).toBe("notte");
+    expect(root.style.getPropertyValue("--draw-paper")).toBe("rgb(27 36 30)");
+    setPaperMode("chiara");
+    expect(root.dataset.carta).toBe("giorno");
+    expect(root.style.getPropertyValue("--draw-paper")).toBe("");
+    // Nel tema scuro la carta di notte la dà la pelle: niente sull'elemento.
+    document.documentElement.dataset.theme = "dark";
+    setPaperMode("scura");
+    expect(root.dataset.carta).toBe("notte");
+    expect(root.style.getPropertyValue("--draw-paper")).toBe("");
+    expect(root.style.getPropertyValue("--draw-paper-edge")).toBe("");
+    setPaperMode("chiara");
+    life.close();
+    setPaperMode("scura");
+    expect(root.dataset.carta).toBe("giorno");
+    delete document.documentElement.dataset.theme;
   });
 });

@@ -653,6 +653,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "vector.foreign.editable.hint": "“Make editable…” also rewrites its parts in Fub’s drawing format, wherever that doesn’t change what you see.",
  "vector.grid.save_failed": "Cannot remember the grid for the next drawings: {reason}",
  "vector.cursors.save_failed": "The precise cursors stay as before: cannot save them. {reason}",
+ "vector.barra.save_failed": "The bar stays as it was: cannot save the choice. {reason}",
  "vector.pens.save_failed": "Cannot remember the saved pens: {reason}",
  "vector.workspace.save_failed": "Cannot save the drawing workspace: {reason}",
  "vector.suggestions.save_failed": "Cannot change the drawing tips: {reason}",
