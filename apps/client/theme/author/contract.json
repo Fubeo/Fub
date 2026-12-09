@@ -2099,6 +2099,8 @@
     "exv-stage",
     "exv-src",
     "svv-msg",
+    "exv-lk",
+    "ob-miss",
     "exv-pre",
     "exv-f-hand",
     "exv-f-sans",
@@ -5684,6 +5686,8 @@
     "exv-stage": "cornice",
     "exv-src": "cornice",
     "svv-msg": "cornice",
+    "exv-lk": "cornice",
+    "ob-miss": "cornice",
     "exv-pre": "contenuto",
     "exv-f-hand": "contenuto",
     "exv-f-sans": "contenuto",
@@ -12423,6 +12427,21 @@
       ]
     },
     {
+      "name": "exv-link",
+      "part": "exv",
+      "hooks": [
+        "exv-lk",
+        "ob-miss"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "exv-content",
       "part": "exv",
       "hooks": [
@@ -17894,10 +17913,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3583,
+    "hooks": 3585,
     "state_names": 7,
-    "assigned_states": 1460,
-    "components": 436,
+    "assigned_states": 1465,
+    "components": 437,
     "preference_tokens": 227
   }
 }
