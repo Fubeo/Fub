@@ -3,7 +3,16 @@
 // Visualizzazione (la stessa griglia in sola lettura), e la sola lettura
 // della shell che resta anche tornando in Modifica.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const said = vi.hoisted(() => [] as string[]);
+vi.mock("../../ui/notify", async (original) => ({
+  ...(await original<typeof import("../../ui/notify")>()),
+  notify: (message: string) => {
+    said.push(message);
+    return { withdraw: () => {}, rewrite: () => {} };
+  },
+}));
 import fixture from "../../__fixtures__/xlsx-grid.json";
 import { t } from "../../i18n/strings";
 import { settle, workbookHost } from "../grid/test-support";
@@ -16,6 +25,7 @@ const surfaces: EditorSurface[] = [];
 
 afterEach(() => {
   for (const surface of surfaces.splice(0)) surface.destroy();
+  said.splice(0);
   document.body.replaceChildren();
 });
 
@@ -74,14 +84,44 @@ describe("le modalità del foglio di calcolo", () => {
     expect(root.dataset.readOnly).toBe("true");
     key({ key: "x" });
     expect(host.querySelector(".grid-cell-editor")?.closest("[hidden]") ?? null).not.toBeNull();
-    expect(notice().hidden).toBe(false);
-    expect(notice().textContent).toContain(t("grid.view.refused"));
+    // Un avviso che passa, come il `toast` del simulatore: non quello della
+    // griglia, che resterebbe tornando in Modifica.
+    expect(said).toEqual([t("grid.view.refused")]);
+    expect(notice().textContent ?? "").not.toContain(t("grid.view.refused"));
+    expect(host.querySelector(".grid-viewport")!.getAttribute("aria-readonly")).toBe("true");
     // La parola nella banda è la modalità, non il modo della cella.
     expect(surface.status!.items()[0]!.text).toBe(t("grid.surface.view"));
 
     surface.setMode("sheet");
     expect(root.dataset.readOnly).toBe("false");
+    expect(host.querySelector(".grid-viewport")!.getAttribute("aria-readonly")).toBe("false");
     expect(surface.status!.items()[0]!.text).toBe(t("grid.mode.ready"));
+  });
+
+  it("in Visualizzazione la barra tace: resta la riga del gufo", async () => {
+    const { surface, host } = await mountSheet();
+    const ribbonHost = host.querySelector<HTMLElement>(".grid-ribbon-host")!;
+    const say = ribbonHost.querySelector<HTMLElement>(".grid-view-say")!;
+    expect(ribbonHost.hasAttribute("data-quiet")).toBe(false);
+    surface.setMode("view");
+    expect(ribbonHost.hasAttribute("data-quiet")).toBe(true);
+    expect(say.textContent).toBe(t("grid.view.banner"));
+    expect(say.querySelector("svg[data-icon=owl]")).not.toBeNull();
+    surface.setMode("sheet");
+    expect(ribbonHost.hasAttribute("data-quiet")).toBe(false);
+  });
+
+  it("in Visualizzazione Annulla e la scorciatoia di un comando dicono perché", async () => {
+    const { surface, key } = await mountSheet();
+    surface.setMode("view");
+    key({ key: "z", ctrlKey: true });
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.every((message) => message === t("grid.view.refused"))).toBe(true);
+  });
+
+  it("ricorda la modalità per foglio, non per tutti i fogli del riquadro", async () => {
+    const { surface } = await mountSheet();
+    expect(surface.modePerDocument).toBe(true);
   });
 
   it("la sola lettura della shell resta tornando in Modifica, e non ha l'avviso della Visualizzazione", async () => {

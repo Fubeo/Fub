@@ -15,11 +15,15 @@ testata del foglio: **Modifica**, quella con cui si apre, e
 **Visualizzazione** («Si guarda, si seleziona, si copia: niente cambia»). In
 Visualizzazione la griglia è la stessa, in sola lettura: si scelgono celle, si
 copia, si cerca e si va a un riferimento, ma un tasto, un doppio clic, Taglia
-o Incolla non cambiano niente e un avviso breve dice di passare a Modifica. La
-cella aperta si conferma prima di entrare in Visualizzazione. Ctrl+E passa
-dall'una all'altra. La scelta vale per i fogli di calcolo del riquadro, come
-per le altre famiglie (`PaneState.modes`), non per cartella; una scheda della
-lavagna ha soltanto Modifica. La sola lettura del vault resta anche tornando in
+o Incolla, le scorciatoie dei comandi, Annulla e la barra della formula non
+cambiano niente e un avviso che passa dice di passare a Modifica. Al posto
+della barra dei comandi c'è una riga col gufo («Visualizzazione: il foglio
+com'è…»), come il vassoio quieto del simulatore. La cella aperta si conferma
+prima di entrare in Visualizzazione. Ctrl+E passa dall'una all'altra, come
+nelle altre superfici (il simulatore non lo dà al foglio: qui la scorciatoia
+resta la stessa dappertutto). La scelta vale per quel foglio e finché l'app è
+aperta (`modePerDocument`): ogni altro foglio si apre in Modifica, come nel
+simulatore; una scheda della lavagna ha soltanto Modifica. La sola lettura del vault resta anche tornando in
 Modifica: le due cause si sommano (`apps/client/src/editors/core/grid-mount.ts`).
 
 Inserire o eliminare righe e colonne intere (dal menu delle intestazioni o

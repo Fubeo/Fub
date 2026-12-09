@@ -4,6 +4,7 @@
 
 import { FUB_CELLS_TYPE, rememberCellsCopy } from "../text/profiles/markdown/cells-clipboard";
 import { openLifetime } from "../../ui/lifetime";
+import { icon } from "../../ui/icons";
 import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
 import type { GridMenuHost } from "../grid/menu";
 import type { GridPalette } from "../grid/palette/commands";
@@ -193,12 +194,30 @@ export function mountGrid(
   const applyReadOnly = (): void => {
     engine.setReadOnly(shellReadOnly || viewing, viewing && !shellReadOnly ? t("grid.view.refused") : null);
   };
+  // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
+  // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
+  // (`xlsx-edit.js`, `x.bar.say`; `office.css` `.of-say`).
+  const ribbonHost = engine.ribbonHost();
+  const say = document.createElement("div");
+  say.className = "grid-view-say";
+  say.setAttribute("role", "note");
+  say.innerHTML = icon("owl");
+  const sayText = document.createElement("span");
+  say.append(sayText);
+  ribbonHost.prepend(say);
+  const quiet = (on: boolean): void => {
+    sayText.textContent = on ? t("grid.view.banner") : "";
+    ribbonHost.toggleAttribute("data-quiet", on);
+  };
   return {
     family: GRID_FAMILY,
     profile,
     surfaceId: context.paneId,
     modes,
     defaultMode: "sheet",
+    // Come il simulatore (`xlsx-edit.js`), ogni foglio si apre in Modifica:
+    // la Visualizzazione scelta per uno non passa agli altri.
+    modePerDocument: true,
     exports: GRID_EXPORTS,
     // Da parte il foglio tiene aperta la sua sessione nell'host (la
     // cartella letta, le finestre): pesa per due fra le superfici che il
@@ -213,6 +232,7 @@ export function mountGrid(
       // lettura del motore la annullerebbe.
       if (next) void engine.commitPending();
       viewing = next;
+      quiet(next);
       applyReadOnly();
       for (const listener of statusListeners) listener();
     },

@@ -672,6 +672,14 @@ export interface EditorSurface {
    * family; the first declared one when absent.
    */
   readonly defaultMode?: string;
+  /**
+   * The pane remembers the chosen mode per document, in memory, instead of
+   * per family in its saved state: every other document of the family opens
+   * in `defaultMode` (the spreadsheet: one sheet put in View leaves the others
+   * in Edit, as in the simulator). A surface that opens in a reading mode
+   * remembers per document without declaring it.
+   */
+  readonly modePerDocument?: boolean;
   setMode(mode: string): void;
   /** The document text, when this surface edits it. */
   readonly buffer?: SurfaceBuffer;

@@ -33,7 +33,7 @@ export const keysMethods = {
       this._stepObject(1);
       return;
     }
-    if (this._commands.length && !this._readOnly) {
+    if (this._commands.length) {
       const context = {
         ...covers(tableRange(this._selectedRange()), {
           r0: this._edgeVisible("row", false),
@@ -44,15 +44,18 @@ export const keysMethods = {
         currency: currencyFormat(resolvedLanguage()),
       };
       const shortcut = shortcutCommand(event, context);
+      // In sola lettura la scorciatoia di un comando che cambia il foglio non
+      // tace: dice perché, come il simulatore (`xlCan`).
       if (shortcut) {
         event.preventDefault();
-        this.command(shortcut.id, shortcut.params);
+        if (this._allowed(shortcut.id)) this.command(shortcut.id, shortcut.params);
+        else this._noticeReadOnly();
         return;
       }
       const asked = this._options.onDialog ? shortcutDialog(event, context) : null;
       if (asked) {
         event.preventDefault();
-        this.openDialog(asked.dialog, asked.params);
+        if (!this.openDialog(asked.dialog, asked.params) && this._readOnly) this._noticeReadOnly();
         return;
       }
     }

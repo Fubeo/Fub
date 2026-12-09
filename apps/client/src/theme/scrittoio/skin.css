@@ -16543,6 +16543,20 @@ textarea.of-in {
   flex: 1 1 auto;
   margin: 0;
 }
+/* La riga della Visualizzazione: il gufo e che cosa si può fare, in grigio,
+   alta quanto la fila delle sezioni (`.of-say` del simulatore, `office.css`),
+   con il filetto della barra ritirata sotto. */
+.grid-view-say {
+  gap: 8px;
+  min-height: calc(26px + 2 * var(--space-1) + 2 * var(--space-2));
+  padding: var(--space-2) calc(var(--space-4) + 8px);
+  background: var(--sheet);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.grid-view-say > svg { flex: none; }
 /* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
 .grid-sheets {
   border-top: 1px solid var(--border);

@@ -13,6 +13,7 @@ import { errorText, isErrorKind } from "../../host/errors";
 import { operationFromText, type EditorChangeOrigin } from "../core/text-operation";
 import { gridJournalEntry, parseGridJournal, type GridJournal } from "../../state/grid-journal";
 import { t } from "../../i18n/strings";
+import { notify } from "../../ui/notify";
 import { positionOf, type GridPosition, type GridSheet, type GridCell } from "./model";
 import { type GridCellPatch } from "./operation";
 import { cellKey, validateBytesSession, validateBytesWindow, type WorkbookCell } from "./workbook";
@@ -411,13 +412,17 @@ export const sessionMethods = {
 
   /// Il motivo della sola lettura detto da chi monta il foglio, al più una
   /// volta ogni `READ_ONLY_NOTICE_GAP` ms: chi tiene premuto un tasto non
-  /// riempie la barra di avvisi.
+  /// riempie gli avvisi. È un avviso che passa, come il `toast` del
+  /// simulatore (`xlsx-ops.js`), non l'avviso della griglia: tornando in
+  /// Modifica non resta a dire che il foglio non cambia, e non copre un
+  /// avviso vero (permesso negato, bozza persa). Ha un posto suo, così
+  /// un tasto ripetuto riscrive lo stesso avviso.
   _noticeReadOnly(this: GridEngine): void {
     const notice = this._readOnlyNotice;
     const now = performance.now();
     if (!notice || now - this._readOnlyNoticeAt < READ_ONLY_NOTICE_GAP) return;
     this._readOnlyNoticeAt = now;
-    this._refuse(notice);
+    notify(notice, "info", undefined, { slot: "grid.read-only" });
   },
 
   /// La finestra letta che contiene `position` del foglio mostrato.

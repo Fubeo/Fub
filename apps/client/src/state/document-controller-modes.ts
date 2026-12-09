@@ -207,8 +207,8 @@ export async function noteReference(from: string, doc: string, preference: LinkP
 /// riquadro salvato nei Blocchi si apre in Scrittura); altrimenti la sua
 /// predefinita, o la prima che supporta. Il fallback non riscrive il layout:
 /// tornando a quella famiglia, il riquadro ritrova la sua modalità. Una
-/// superficie che si apre in lettura ricorda invece la modalità per documento
-/// (`documentModes`).
+/// superficie che si apre in lettura, o che lo chiede (`modePerDocument`),
+/// ricorda invece la modalità per documento (`documentModes`).
 export function selectedMode(r: Pane | undefined): SurfaceMode | undefined {
   if (!r?.surface) return undefined;
   const { family, modes, defaultMode } = r.surface;
@@ -508,10 +508,11 @@ export const writingModes = new Map<string, Map<string, string>>();
 export const documentModes = new Map<string, Map<string, string>>();
 
 /// Il documento per cui il riquadro ricorda la modalità, se la sua superficie
-/// la ricorda per documento; altrimenti `null` (vale `PaneState.modes`).
+/// la ricorda per documento (si apre in lettura, o `modePerDocument`);
+/// altrimenti `null` (vale `PaneState.modes`).
 function documentModeKey(r: Pane): string | null {
   if (!r.surface || r.shown?.k !== "doc") return null;
-  return opensInReading(r.surface.modes, r.surface.defaultMode) ? r.shown.doc : null;
+  return r.surface.modePerDocument || opensInReading(r.surface.modes, r.surface.defaultMode) ? r.shown.doc : null;
 }
 
 /// Ricorda la modalità scelta nel riquadro: per documento o per famiglia.

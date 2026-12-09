@@ -332,7 +332,9 @@ testo non decide come si apre una tela. Le superfici che si aprono in lettura
 per documento in ogni riquadro, solo in memoria (`documentModes` in
 `state/document-controller-modes.ts`), come `MODE[id] || 'visualizzazione'` del
 simulatore: passare un disegno in Modifica non porta in Modifica il prossimo
-che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. La
+che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. Lo
+stesso fa una superficie che lo dichiara (`modePerDocument`): il foglio di
+calcolo, perché ogni foglio si apra in Modifica come nel simulatore. La
 memoria segue il documento rinominato e si svuota col riquadro. Una famiglia senza voce si apre nella
 `defaultMode` della superficie, o nella prima dichiarata; un id che la
 superficie non supporta ripiega allo stesso modo, senza sovrascrivere la voce

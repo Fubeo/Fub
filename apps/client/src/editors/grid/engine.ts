@@ -637,6 +637,11 @@ export class GridEngine {
       this._beginEditing("formula", this._active());
     }, { signal });
     this._formulaHost.addEventListener("focusout", () => this._commitAfterBlur("formula"), { signal });
+    // In sola lettura la barra della formula non cambia, e lo dice come la
+    // cella (il simulatore, `xlsx-edit.js`): non resta muta sotto le dita.
+    this._formulaHost.addEventListener("beforeinput", () => {
+      if (this._readOnly) this._noticeReadOnly();
+    }, { signal });
     // Un clic altrove, o il fuoco che se ne va, conferma la cella, come la
     // barra della formula; non quando il fuoco passa alla barra.
     this._cellEditorHost.addEventListener("focusout", (event) => {
@@ -807,6 +812,7 @@ export class GridEngine {
     this._formulaEditor.setReadOnly(readOnly || locked);
     this._cellEngine?.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
+    this._viewport.setAttribute("aria-readonly", String(readOnly));
     if (readOnly) this._finishEditing(false, "input");
     // Quali comandi si danno cambia con la sola lettura: la barra si rilegge.
     if (changed && !this._destroyed) this._options.onCommands?.();
@@ -828,13 +834,22 @@ export class GridEngine {
     this._render();
   }
 
+  /// In sola lettura la storia delle celle non si muove: lo dice, come il
+  /// rifiuto della storia del provider (`_documentHistory`).
+  _refuseHistory(): false {
+    this._noticeReadOnly();
+    return false;
+  }
+
   undo(): boolean {
+    if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(UNDO);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._undo, this._redo, UNDO, (step) => this._commit(inverseGridPatches(step.patches), "undo", false));
   }
 
   redo(): boolean {
+    if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(REDO);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._redo, this._undo, REDO, (step) => this._commit(step.patches, "redo", false));
