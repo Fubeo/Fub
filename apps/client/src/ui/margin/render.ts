@@ -192,13 +192,14 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
   }
 }
 
-/// Il numero accanto a «Struttura» conta i titoli sotto la nota, come nel
-/// simulatore (`margin.js` 97): la vista dichiarata li annida sotto la radice.
+/// Il numero accanto a «Struttura» conta i titoli della nota, come nel
+/// simulatore (`margin.js` 97): ogni titolo è un `treeitem` dell'albero della
+/// vista (`build_outline_view`), a qualunque livello.
 function countHeadings(panel: HTMLElement, body: HTMLElement, life: Lifetime): void {
   const badge = panel.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
   if (!badge) return;
   const sync = (): void => {
-    const n = body.querySelectorAll(".ui-tree [role=treeitem] [role=treeitem]").length;
+    const n = body.querySelectorAll(".ui-tree [role=treeitem]").length;
     badge.textContent = n > 0 ? String(n) : "";
   };
   sync();
