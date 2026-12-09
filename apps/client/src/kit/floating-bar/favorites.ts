@@ -10,6 +10,7 @@ import {
   removeFavoriteItem,
   type FloatingBarStoreHub,
 } from "./store";
+import { fermaTastiSpento, iconInner, itemTip } from "./boxes";
 import type {
   DockSide,
   FloatingBarAdapter,
@@ -65,7 +66,10 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
     opts.onOpenCustomize(addBtnEl);
   });
 
-  dockEl.prepend(railEl, addBtnEl);
+  // La maniglia del simulatore (`.pdk-grip`, se il dock ne ha una) resta in testa.
+  const grip = dockEl.querySelector<HTMLElement>(":scope > .pdk-grip");
+  if (grip) grip.after(railEl, addBtnEl);
+  else dockEl.prepend(railEl, addBtnEl);
 
   const moveItem = (id: string, delta: -1 | 1): void => {
     const idx = store.items.indexOf(id);
@@ -175,52 +179,51 @@ export function createFavoritesDock(opts: FavoritesDockOptions): FavoritesDockCo
       const item = adapter.resolve(id, 16);
       if (!item) continue;
 
+      // `fub-barre.js:3730-3743`: le tre forme del bottone (riquadro, valore, figura) e il
+      // nome sempre presente in `.fav-btn-lbl`, che il CSS mostra solo coi nomi accesi in basso.
+      // Spenta, la voce resta `aria-disabled`: si vede (0.34) e il suggerimento dice il perché.
       const btn = doc.createElement("button");
       btn.type = "button";
       btn.className = "fav-btn";
-      if (item.isFs) btn.classList.add("fav-fs");
-      if (item.val !== undefined) btn.classList.add("fav-val");
-      if (item.customHtml) btn.classList.add("fav-custom");
       btn.dataset.fbId = item.id;
+      btn.setAttribute("aria-disabled", String(item.disabled === true));
+      if (item.disabled) btn.dataset.disabled = "true";
       btn.setAttribute("aria-label", item.fullLabel ?? item.label);
-      btn.dataset.tip = item.key ? `${item.fullLabel ?? item.label} (${item.key})` : item.fullLabel ?? item.label;
-      if (item.on) btn.setAttribute("aria-pressed", "true");
-      if (item.disabled) {
-        btn.disabled = true;
-        btn.dataset.disabled = "true";
-      }
+      if (item.hasColor) btn.style.setProperty("--fb-col", item.color || "transparent");
       applyVars(btn, item.cssVars);
-
       if (item.isFs && item.fsHtml) {
+        btn.classList.add("fav-fs");
+        btn.setAttribute("aria-haspopup", "dialog");
+        btn.dataset.tip = item.fullLabel ?? item.label;
         btn.innerHTML = item.fsHtml;
-      } else if (item.customHtml) {
-        btn.innerHTML = item.customHtml;
       } else {
-        const iconSpan = doc.createElement("span");
-        iconSpan.className = "fav-ic";
-        iconSpan.setAttribute("aria-hidden", "true");
-        iconSpan.innerHTML = item.icon;
-        btn.append(iconSpan);
-
-        if (item.val !== undefined) {
-          const valSpan = doc.createElement("span");
-          valSpan.className = "fav-v";
-          valSpan.textContent = item.val;
-          btn.append(valSpan);
-        }
-
-        if (store.favLabels) {
-          const lb = doc.createElement("span");
-          lb.className = "fav-lb";
-          lb.textContent = item.short ?? item.label;
-          btn.append(lb);
+        btn.dataset.tip = itemTip(item);
+        const lbl = doc.createElement("span");
+        lbl.className = "fav-btn-lbl";
+        lbl.textContent = item.short ?? item.label;
+        if (item.val) {
+          btn.classList.add("fav-val");
+          const v = doc.createElement("span");
+          v.textContent = item.val;
+          btn.append(v);
+        } else if (item.customHtml) {
+          btn.classList.add("fav-custom");
+          btn.innerHTML = item.customHtml;
+          btn.append(lbl);
+        } else {
+          btn.setAttribute("aria-pressed", String(item.on === true));
+          if (item.hasColor && !item.color) btn.dataset.nocol = "true";
+          const inner = iconInner(doc, item, false);
+          if (inner) btn.append(inner);
+          btn.append(lbl);
         }
       }
 
       btn.addEventListener("click", () => {
-        if (btn.disabled) return;
+        if (item.disabled) return;
         opts.onRunItem(item, btn);
       });
+      if (item.disabled) fermaTastiSpento((type, fn) => btn.addEventListener(type, fn));
       railEl.append(btn);
     }
   };
