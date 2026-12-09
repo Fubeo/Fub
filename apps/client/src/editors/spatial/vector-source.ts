@@ -112,7 +112,10 @@ export function withSourceMode(
   };
 
   /// Guarda il testo della sorgente e dice, sotto, se il disegno si legge.
-  const judge = (): void => {
+  /// Con `deliver` falso ridice soltanto: fuori da Sorgente il testo della
+  /// sorgente è quello di quando se n'è usciti, e rimandarlo al disegno
+  /// cancellerebbe ciò che si è disegnato dopo.
+  const judge = (deliver = true): void => {
     cancel();
     if (source === null || module === null) return;
     const text = source.buffer!.getDoc();
@@ -122,7 +125,7 @@ export function withSourceMode(
       // Il disegno riceve subito il testo buono (già a 150 ms dall'ultima
       // battuta, non a ogni battuta): così «resta all'ultima versione buona»
       // è vero, e l'esportazione e la banda vedono ciò che si è scritto.
-      if (inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
+      if (deliver && inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
       errorAt = null;
       errorBar.hidden = true;
       errorLine.textContent = "";
@@ -139,7 +142,7 @@ export function withSourceMode(
 
   // La riga d'errore segue la lingua, come il resto del disegno.
   const stopLanguage = onLanguage(() => {
-    if (source !== null) judge();
+    if (source !== null) judge(inSource());
   });
 
   const schedule = (): void => {

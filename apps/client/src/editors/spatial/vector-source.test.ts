@@ -12,6 +12,22 @@ import { byteOfLine, withSourceMode, type SvgSourceModule } from "./vector-sourc
 
 vi.mock("../../ui/notify", () => ({ notify: vi.fn() }));
 
+/// Chi ascolta la lingua: il test la cambia chiamandoli.
+const languageListeners: Array<() => void> = [];
+vi.mock("../../i18n/strings", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../i18n/strings")>();
+  return {
+    ...real,
+    onLanguage: (listener: () => void) => {
+      languageListeners.push(listener);
+      return () => {
+        const at = languageListeners.indexOf(listener);
+        if (at >= 0) languageListeners.splice(at, 1);
+      };
+    },
+  };
+});
+
 type Log = string[];
 
 /// Una superficie finta che scrive nel registro ciò che le si chiede.
@@ -168,6 +184,20 @@ describe("la terza modalità", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("cambiare lingua fuori da Sorgente non riporta nel disegno il testo vecchio", async () => {
+    const surface = mount();
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.setMode("svg-source");
+    await arrive();
+    surface.setMode("draw");
+    // Si disegna dopo essere usciti da Sorgente.
+    inner.text = "<svg>disegnato dopo</svg>";
+    log.length = 0;
+    for (const listener of [...languageListeners]) listener();
+    expect(inner.text).toBe("<svg>disegnato dopo</svg>");
+    expect(log).not.toContain("inner.syncDoc");
   });
 
   it("ciò che si scrive arriva alla sessione, e al disegno non a ogni battuta", async () => {
