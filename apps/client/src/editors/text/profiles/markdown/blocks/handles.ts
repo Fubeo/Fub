@@ -2146,7 +2146,7 @@ export const blockHandles: Extension = [
       pointerEvents: "none",
     },
     ".cm-fub-block-grip-eyes svg, .cm-fub-block-grip-held svg, .cm-fub-block-lift-grip svg": { width: "16px", height: "16px" },
-    ".cm-fub-block-grip-held svg path, .cm-fub-block-lift-grip svg path": { strokeWidth: "2.6" },
+    ".cm-fub-block-grip-held svg path, .cm-fub-block-lift-grip svg path": { strokeWidth: "1.8px" },
     ".cm-fub-block-grip-held": { display: "none" },
     ".cm-fub-block-grip[data-held] .cm-fub-block-grip-eyes": { display: "none" },
     ".cm-fub-block-grip[data-held] .cm-fub-block-grip-held": { display: "inline-flex" },
