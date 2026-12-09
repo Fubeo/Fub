@@ -13,6 +13,12 @@ vi.mock("../../ui/notify", async (original) => ({
     return { withdraw: () => {}, rewrite: () => {} };
   },
 }));
+// La tastiera dell'app, ridotta a un accordo: Ctrl+Shift+P è suo.
+vi.mock("../../ui/commands", async (original) => ({
+  ...(await original<typeof import("../../ui/commands")>()),
+  advance: (_commands: unknown, _waiting: unknown, event: KeyboardEvent) =>
+    event.shiftKey && event.key.toLowerCase() === "p" ? { type: "esegue" } : { type: "passa" },
+}));
 import fixture from "../../__fixtures__/xlsx-grid.json";
 import { t } from "../../i18n/strings";
 import { settle, workbookHost } from "../grid/test-support";
@@ -117,6 +123,35 @@ describe("le modalità del foglio di calcolo", () => {
     key({ key: "z", ctrlKey: true });
     expect(said.length).toBeGreaterThan(0);
     expect(said.every((message) => message === t("grid.view.refused"))).toBe(true);
+  });
+
+  it("in Visualizzazione un accordo che è anche dell'app passa alla shell, senza avviso", async () => {
+    const { surface, viewport } = await mountSheet();
+    surface.setMode("view");
+    const palette = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "P", code: "KeyP", shiftKey: true, ctrlKey: true });
+    viewport.dispatchEvent(palette);
+    expect(palette.defaultPrevented).toBe(false);
+    expect(said).toEqual([]);
+    const bold = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "b", code: "KeyB", ctrlKey: true });
+    viewport.dispatchEvent(bold);
+    expect(bold.defaultPrevented).toBe(true);
+    expect(said).toEqual([t("grid.view.refused")]);
+  });
+
+  it("con la sola lettura della shell una scorciatoia rifiutata non si ferma in silenzio", async () => {
+    const { surface, viewport } = await mountSheet();
+    surface.setReadOnly!(true);
+    const bold = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "b", code: "KeyB", ctrlKey: true });
+    viewport.dispatchEvent(bold);
+    expect(bold.defaultPrevented).toBe(false);
+    expect(said).toEqual([]);
+  });
+
+  it("in Visualizzazione la barra della formula si apre senza dire niente", async () => {
+    const { surface, host } = await mountSheet();
+    surface.setMode("view");
+    host.querySelector<HTMLElement>(".grid-formula-editor")!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(said).toEqual([]);
   });
 
   it("ricorda la modalità per foglio, non per tutti i fogli del riquadro", async () => {

@@ -5,6 +5,7 @@
 import { FUB_CELLS_TYPE, rememberCellsCopy } from "../text/profiles/markdown/cells-clipboard";
 import { openLifetime } from "../../ui/lifetime";
 import { icon } from "../../ui/icons";
+import { advance, allCommands, keyboardPlatform } from "../../ui/commands";
 import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
 import type { GridMenuHost } from "../grid/menu";
 import type { GridPalette } from "../grid/palette/commands";
@@ -129,6 +130,7 @@ export function mountGrid(
       for (const listener of statusListeners) listener();
       cellChanged();
     },
+    shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
     onDialog: compact ? undefined : (dialog) => {
       if (dialogs) dialogs.open(dialog);
       else waiting = dialog;
@@ -207,7 +209,16 @@ export function mountGrid(
   ribbonHost.prepend(say);
   const quiet = (on: boolean): void => {
     sayText.textContent = on ? t("grid.view.banner") : "";
+    // La fila tiene l'altezza della barra che sostituisce: il foglio sotto
+    // non salta su e giù cambiando modalità (nel simulatore la barra è una).
+    say.style.minHeight = on && ribbonHost.offsetHeight > 0 ? `${ribbonHost.offsetHeight}px` : "";
+    // Chi era sui comandi della barra non resta sul niente.
+    const stranded = on && ribbonHost.contains(document.activeElement) && !say.contains(document.activeElement);
     ribbonHost.toggleAttribute("data-quiet", on);
+    // La barra si spegne davvero: niente lettere di Alt/F10, niente
+    // finestrelle aperte su controlli che non si vedono.
+    ribbon?.refresh();
+    if (stranded) engine.focus();
   };
   return {
     family: GRID_FAMILY,

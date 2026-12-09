@@ -428,8 +428,9 @@
   margin: 0;
 }
 /* La riga della Visualizzazione: il gufo e che cosa si può fare, in grigio,
-   alta quanto la fila delle sezioni (`.of-say` del simulatore, `office.css`),
-   con il filetto della barra ritirata sotto. */
+   almeno alta quanto la fila delle sezioni (`.of-say` del simulatore,
+   `office.css`; `grid-mount.ts` la porta all'altezza della barra aperta che
+   sostituisce), con il filetto della barra ritirata sotto. */
 .grid-view-say {
   gap: 8px;
   min-height: calc(26px + 2 * var(--space-1) + 2 * var(--space-2));

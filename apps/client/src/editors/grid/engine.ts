@@ -627,6 +627,9 @@ export class GridEngine {
       if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
     }), { signal });
     this._formulaHost.addEventListener("focusin", () => {
+      // In sola lettura la barra si legge e si copia: entrarci non è un
+      // tentativo di cambiare, e non dice niente (`beforeinput` sì).
+      if (this._readOnly) return;
       // Dalla cella aperta alla barra la bozza passa con lei.
       if (this._editing?.owner === "cell") {
         const draft = this._editing.draft;
