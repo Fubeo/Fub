@@ -57,7 +57,7 @@ export const MODE_LABELS = { live_preview: "Scrittura", source: "Sorgente", read
 /// nel DOM ma non si vedono, e Playwright non clicca ciò che non si vede.
 export async function chooseMode(page, mode, label = MODE_LABELS[mode]) {
   if (await page.isVisible(`.pane.focus[data-mode="${mode}"]`)) return;
-  const modeBtn = page.locator("#status-mode, .pane.focus .mode-btn").first();
+  const modeBtn = page.locator(".pane.focus .mode-btn").first();
   if (await modeBtn.isVisible()) await modeBtn.click();
   else await page.click(".pane.focus > .pane-mode-current");
   await page.click(`#context-menu [role="menuitemradio"]:has-text("${label}")`);
