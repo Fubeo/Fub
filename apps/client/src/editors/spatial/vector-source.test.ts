@@ -8,7 +8,7 @@ import type { EditorSurface, SurfaceMountContext } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
 import { notify } from "../../ui/notify";
 import { VECTOR_MODES } from "./modes";
-import { byteOfLine, withSourceMode, type SvgSourceModule } from "./vector-source";
+import { byteOfLine, withSourceMode, type DrawingLink, type SvgSourceModule } from "./vector-source";
 
 vi.mock("../../ui/notify", () => ({ notify: vi.fn() }));
 
@@ -68,7 +68,7 @@ let parent: HTMLElement;
 let log: Log;
 let inner: ReturnType<typeof fakeSurface>;
 let source: ReturnType<typeof fakeSurface> | null;
-let sourceOptions: { onChange(change: EditorChange): void } | null;
+let sourceOptions: { onChange(change: EditorChange): void; history?(step: "undo" | "redo"): boolean } | null;
 let loader: { resolve(module: SvgSourceModule): void; reject(error: unknown): void; calls: number };
 let changes: EditorChange[];
 /// Le righe accese con `markError`, a parte da `log`: alcuni test lo confrontano intero.
@@ -89,7 +89,7 @@ function module(): SvgSourceModule {
   };
 }
 
-function mount(): EditorSurface {
+function mount(drawing?: DrawingLink): EditorSurface {
   const promise = new Promise<SvgSourceModule>((resolve, reject) => {
     loader = { resolve, reject, calls: 0 };
   });
@@ -100,7 +100,7 @@ function mount(): EditorSurface {
       context.parent.append(Object.assign(document.createElement("div"), { className: "vector-surface" }));
       return inner;
     },
-    { onChange: (change) => changes.push(change), onSelectionChange: () => log.push("selection") },
+    { onChange: (change) => changes.push(change), onSelectionChange: () => log.push("selection"), ...(drawing === undefined ? {} : { drawing }) },
     () => {
       loader.calls++;
       return promise;
@@ -399,5 +399,137 @@ describe("byteOfLine", () => {
     expect(byteOfLine("ab\ncd", 2, 1)).toBe(3);
     expect(byteOfLine("à\nxy", 2, 2)).toBe(4);
     expect(byteOfLine("a", 9, 9)).toBe(1);
+  });
+});
+
+describe("la cronologia del disegno in Sorgente", () => {
+  /// Un disegno finto con la sua pila: ciò che si scrive è un passo.
+  const link = (editable = true) => {
+    const calls: string[] = [];
+    const past: string[] = [];
+    const future: string[] = [];
+    const drawing: DrawingLink = {
+      write: (text) => {
+        calls.push(`write:${text}`);
+        past.push(inner.text);
+        inner.text = text;
+        future.length = 0;
+        return true;
+      },
+      history: (step) => {
+        const [from, to] = step === "undo" ? [past, future] : [future, past];
+        const back = from.pop();
+        if (back === undefined) return false;
+        calls.push(step);
+        to.push(inner.text);
+        inner.text = back;
+        return true;
+      },
+      good: () => inner.text,
+      editable: () => editable,
+    };
+    return { calls, drawing };
+  };
+  const write = (text: string) => {
+    source!.text = text;
+    sourceOptions!.onChange({ text, operation: null as never, origin: "input" });
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("ciò che si scrive arriva al disegno come suo passo, non come testo da fuori", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    log.length = 0;
+    write("B");
+    vi.advanceTimersByTime(10);
+    expect(calls).toEqual(["write:B"]);
+    expect(log).not.toContain("inner.syncDoc");
+  });
+
+  it("un testo da fuori in Sorgente va al disegno senza passo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    surface.buffer!.syncDoc("C");
+    vi.advanceTimersByTime(10);
+    expect(calls).toEqual([]);
+    expect(inner.text).toBe("C");
+  });
+
+  it("Ctrl Z in Sorgente scrive prima ciò che aspetta, poi annulla nel disegno e riporta il testo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    write("B");
+    expect(sourceOptions!.history!("undo")).toBe(true);
+    expect(calls).toEqual(["write:B", "undo"]);
+    expect(source!.text).toBe("A");
+    sourceOptions!.history!("redo");
+    expect(source!.text).toBe("B");
+  });
+
+  it("con un testo rotto Ctrl Z riporta l'ultima versione buona, Ctrl Shift Z il testo rotto", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    write("ROTTO");
+    sourceOptions!.history!("undo");
+    expect(calls).toEqual([]);
+    expect(source!.text).toBe("A");
+    expect(changes[changes.length - 1]).toMatchObject({ text: "A", origin: "undo" });
+    sourceOptions!.history!("redo");
+    expect(source!.text).toBe("ROTTO");
+    expect(changes[changes.length - 1]).toMatchObject({ text: "ROTTO", origin: "redo" });
+  });
+
+  it("con un testo rotto Ctrl Shift Z non ripete il disegno sotto il testo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    write("B");
+    sourceOptions!.history!("undo");
+    write("ROTTO");
+    calls.length = 0;
+    expect(sourceOptions!.history!("redo")).toBe(true);
+    expect(calls).toEqual([]);
+    expect(source!.text).toBe("ROTTO");
+  });
+
+  it("un disegno senza cronologia sua lascia Ctrl Z al testo", async () => {
+    vi.useFakeTimers();
+    const { calls, drawing } = link(false);
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setMode("svg-source");
+    await arrive();
+    expect(sourceOptions!.history!("undo")).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("in sola lettura Ctrl Z in Sorgente non fa niente", async () => {
+    const { calls, drawing } = link();
+    const surface = mount(drawing);
+    surface.buffer!.setDoc("A");
+    surface.setReadOnly!(true);
+    surface.setMode("svg-source");
+    await arrive();
+    expect(sourceOptions!.history!("undo")).toBe(true);
+    expect(calls).toEqual([]);
   });
 });
