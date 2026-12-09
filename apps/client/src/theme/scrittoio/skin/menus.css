@@ -290,10 +290,18 @@
   margin-inline-start: var(--space-4);
   font-size: 0;
 }
+/* Il nome di una voce ferma è nel grigio scuro del simulatore (`.m-i`,
+   `--ink-2`), a metà fra il testo e il grigio; accesa torna al testo pieno. */
+:where(.context-menu .menu-items) .kit-row:not(.danger, [data-lit], .menu-lit, [data-pressed], [aria-disabled="true"]) {
+  color: color-mix(in srgb, var(--text) 50%, var(--muted));
+}
+
+/* La spunta del simulatore (`.m-i[aria-checked="true"]::after`): 14 px,
+   nell'accento; la figura resta ritagliata, che una pelle non porta URL. */
 .context-menu button[aria-checked="true"] .menu-check::before {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   background: var(--accent);
   clip-path: polygon(8% 54%, 20% 42%, 40% 62%, 80% 20%, 92% 32%, 40% 86%);
 }

@@ -20,6 +20,7 @@ import {
 import { showContextMenu, type MenuItem } from "../ui/menu";
 import { allCommands, displayBinding, type CommandEntry } from "../ui/commands";
 import { notify } from "../ui/notify";
+import { revealSidePanel } from "../ui/side-panels";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import { notePaneItems, pageZoomFitItems } from "./pane-menu";
@@ -609,9 +610,10 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     },
   }] : [];
   const tools: MenuItem[] = [
-    ...(doc && surface?.mountPresentation ? [{ label: t("pane.slides"), run: () => presentSlides(r, doc) }] : []),
+    ...(doc && surface?.mountPresentation ? [{ label: t("pane.slides"), icon: "monitor", run: () => presentSlides(r, doc) }] : []),
     ...(doc && surface?.insertReferences ? [{
       label: t(r.disposeRecorder ? "pane.recorder.close" : "pane.recorder.open"),
+      icon: "music",
       run: () => void toggleRecorder(r, doc),
     }] : []),
   ];
@@ -644,6 +646,14 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     } : null,
     move: () => void pickMoveFolders([doc]),
     copyLink: () => void copyNoteLinks([doc]),
+    // La cronologia delle versioni è la scheda dell'ispettore, come i fatti
+    // della nota («Modificata …», `note-facts.ts`) la aprono.
+    history: () => {
+      revealSidePanel("inspector");
+      void import("../ui/views").then(({ selectInspectorTab }) => {
+        if (!selectInspectorTab("history")) notify(t("note_facts.history_missing"), "info");
+      }, () => {});
+    },
     exportPdf: surface?.printable ? () => void presentExport(r, doc) : null,
     exportOther: offeredExports(r).length > 0 ? { formats: offeredExports(r).map((format) => format.label()), run: chooseOther } : null,
     more: tools,
@@ -657,9 +667,12 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther, page);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
+  // Il menu della nota è il `pageMenu` del simulatore: la veste dell'editor,
+  // senza testata e senza il piede della ricerca. Le altre superfici tengono
+  // la testata «Riquadro» e la ricerca.
+  const noteMenu = Boolean(doc && markdownNote);
   showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
-    header: { icon: "layout-dashboard", kind: t("pane.menu.head") },
-    search: true,
+    ...(noteMenu ? { editor: true, search: false } : { header: { icon: "layout-dashboard", kind: t("pane.menu.head") }, search: true }),
     searchable: sourceView || sourceShown ? [{
       label: t(sourceShown ? "commands.doc.source.close" : "commands.doc.source.open"),
       run: () => {

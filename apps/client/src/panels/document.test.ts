@@ -1463,9 +1463,16 @@ describe("la testata del riquadro, prima di Scrittoio 2", () => {
     // Rinomina (il campo del titolo della cornice) e Sposta in… (il
     // selettore dell'albero) aprono il gruppo dei gesti sul file (UX-2802).
     expect([...document.querySelectorAll("#context-menu .menu-label")].map((l) => l.textContent)).toEqual([
-      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "rename", "move", "copy_link"].map((key) => t(`pane.menu.${key}` as never)),
+      ...["blocks", "toolbar", "hints", "link_click", "wide", "font", "focus", "typewriter", "rename", "move", "copy_link", "history"].map((key) => t(`pane.menu.${key}` as never)),
       t("pane.export_pdf"), t("pane.slides"), t("pane.recorder.open"), t("finestra.status.page_menu"), t("pane.menu.head"),
     ]);
+    // È il `pageMenu` del simulatore: la veste dell'editor, senza testata né
+    // piede della ricerca; le voci dell'app hanno la loro figura.
+    const opened = document.querySelector<HTMLElement>("#context-menu")!;
+    expect(opened.classList.contains("menu-editor")).toBe(true);
+    expect(opened.querySelector(".menu-head, .menu-foot")).toBeNull();
+    const row = (label: string): Element => [...opened.querySelectorAll(".menu-label")].find((l) => l.textContent === label)!.closest(".kit-row")!;
+    for (const label of [t("pane.slides"), t("pane.recorder.open"), t("pane.menu.history")]) expect(row(label).querySelector(".menu-icon > svg")).not.toBeNull();
     // I due gruppi del prototipo si vedono col loro nome.
     expect([...document.querySelectorAll("#context-menu .menu-group-label")].map((l) => l.textContent)).toEqual([t("pane.menu.writing"), t("pane.menu.this_page")]);
   });
