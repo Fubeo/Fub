@@ -700,9 +700,12 @@ jobs:
       matrix:
         light: [dark, light]
     runs-on: ubuntu-24.04
-    # Un giro intero sta sotto i dieci minuti: un percorso del Tab che non
-    # finisce non tiene più un runner per sei ore.
-    timeout-minutes: 40
+    # Con più di 550 scene per luce un giro intero dura 27–39 minuti (dicembre
+    # 2026): a 40 il runner più lento veniva fermato a metà, senza un errore
+    # vero. Il limite resta, perché un percorso del Tab che non finisce non
+    # tenga un runner per sei ore; dividere le scene in più job cambierebbe i
+    # nomi dei controlli richiesti, che sono una scelta del manutentore.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Vite compila il nucleo della lavagna in .wasm quando serve la pagina
