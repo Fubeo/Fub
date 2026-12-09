@@ -45,6 +45,25 @@ describe("tools/editor/barretta & barrettaSpot (Piano 8 T13)", () => {
     expect(idsOf({ ...BASE, nodesMode: true, selectedNodesCount: 1, activeNodeKind: "smooth" })).toEqual(["corner", "rem", "|", "done"]);
   });
 
+  it("dice le voci con le parole del catalogo, e perché una voce è spenta", () => {
+    const labels = barrettaEntries({ ...BASE, singleEditableShape: true }).map((e) => (e === "|" ? "|" : e.label));
+    expect(labels).toEqual(["Punti", "Duplica", "Ruota di 90°", "Blocca", "Elimina", "|", "Altro"]);
+
+    const locked = barrettaEntries({ ...BASE, locked: true }).filter((e) => e !== "|");
+    expect(locked.find((b) => b.id === "dup")?.disabledReason).toBe("La scelta è bloccata: prima sbloccala");
+    expect(locked.find((b) => b.id === "unlock")?.disabledReason).toBeUndefined();
+
+    // Modalità punti senza un punto scelto: spenti, col perché; con un punto, accesi.
+    const vuoti = barrettaEntries({ ...BASE, nodesMode: true, selectedNodesCount: 0 }).filter((e) => e !== "|");
+    expect(vuoti.map((b) => [b.label, b.disabled, b.disabledReason])).toEqual([
+      ["Rendi curvo", true, "Scegli prima un punto"],
+      ["Togli il punto", true, "Scegli prima un punto"],
+      ["Fine", undefined, undefined],
+    ]);
+    const uno = barrettaEntries({ ...BASE, nodesMode: true, selectedNodesCount: 1, activeNodeKind: null }).filter((e) => e !== "|");
+    expect(uno.map((b) => [b.id, b.disabled ?? false])).toEqual([["smooth", false], ["rem", false], ["done", false]]);
+  });
+
   it("posiziona la barretta sopra la scelta (a 38 px, o 14 px in Nodi), passa sotto se manca posto o tocca un ostacolo", () => {
     const area = { x: 0, y: 0, w: 800, h: 600 };
     const bar = { w: 220, h: 42 };

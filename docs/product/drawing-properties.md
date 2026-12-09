@@ -239,6 +239,20 @@ La casella «Barra accanto alla selezione», nella sezione «Griglia», la ripor
 in cima al foglio, e il cambiamento si annuncia; la scelta si ricorda con la
 vista, in `grid.bar`.
 
+## La barretta del Semplice
+
+Nel Semplice, sopra la scelta, c'è una **barretta** con le azioni di tutti i
+giorni: «Punti» (un tracciato o una forma sola), «Scrivi» (un testo solo),
+«Duplica», «Ruota di 90°», «Blocca» o «Sblocca», «Elimina» e «Altro», che apre
+il menu della scelta. Con «Punti» la barretta diventa quella dei punti: «Rendi
+curvo», «Togli il punto» e «Fine»; i primi due valgono sui punti scelti, con gli
+stessi comandi della fila dei punti del Completo
+(`apps/client/src/editors/spatial/motore/comando-punti.ts`). Una voce che adesso
+non vale resta spenta ma raggiungibile: il suggerimento dice perché (la scelta
+bloccata, nessun punto scelto), e premuta lo dice a chi usa un lettore di
+schermo. Le parole sono quelle del catalogo, in italiano e in inglese
+(`apps/client/src/editors/spatial/tools/editor/barretta.ts`).
+
 ## Spazi e tasti
 
 Il pannello c'è nei due spazi. Per chi monta l'editor con le sue parti è la
