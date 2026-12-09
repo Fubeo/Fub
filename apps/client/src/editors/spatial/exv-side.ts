@@ -96,8 +96,9 @@ const esc = (s: string): string =>
 function ic(name: string, size?: number): string {
   const svg = shellIcon(name);
   if (!svg) return `<span class="ico" data-ico="${esc(name)}" aria-hidden="true"></span>`;
+  // La figura resta quella del modulo delle icone: la classe sta su chi la porta.
   const sized = size === undefined ? svg : svg.replace(/ width="\d+" height="\d+"/, ` width="${size}" height="${size}"`);
-  return sized.replace("<svg ", '<svg class="ico" ');
+  return `<span class="ico">${sized}</span>`;
 }
 
 const vuoto = (k: string, b: string, text: string): string => `<div class="vuoto" data-k="${k}"><b>${esc(b)}</b>${esc(text)}</div>`;

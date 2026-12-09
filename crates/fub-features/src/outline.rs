@@ -72,6 +72,8 @@ const FILTER_STATE: &str = "outline.filter";
 const COLLAPSE: &str = "collapse";
 const COLLAPSE_STATE: &str = "outline.collapsed";
 const FILTER_LABEL: &str = "filter_label";
+/// La lente del campo del filtro, dal repertorio della shell.
+const SEARCH_ICON: &str = "search";
 const COLLAPSE_ALL: &str = "collapse_all";
 const EXPAND_ALL: &str = "expand_all";
 const NO_MATCH: &str = "no_match";
@@ -912,14 +914,21 @@ fn build_outline_view_at(
     let (roots, _) = subtree(headings, 0, 0, &shape);
     let mut children = Vec::new();
     if let Some(tools) = tools {
+        // Un campo di ricerca: la lente davanti e il nome anche come
+        // segnaposto, perché il tema di serie lo disegna come il filtro
+        // dell'albero (un pozzetto senza etichetta sopra). L'etichetta resta:
+        // è il nome del campo per chi legge lo schermo.
         children.push(UiNode::row(
             1,
             vec![
+                UiNode::new(UiKind::Icon {
+                    name: SEARCH_ICON.to_string(),
+                }),
                 UiNode::new(UiKind::TextInput {
                     field: FILTER_FIELD.to_string(),
                     label: Some(Text::key(FILTER_LABEL)),
                     value: tools.filter.clone(),
-                    placeholder: None,
+                    placeholder: Some(Text::key(FILTER_LABEL)),
                     action: Some(ActionRef::new(FILTER)),
                 }),
                 UiNode::button(

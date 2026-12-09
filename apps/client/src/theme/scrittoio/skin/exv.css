@@ -15,6 +15,7 @@
  * Livelli, Design e Cronologia nell'ispettore (`.exv-side`) vengono da
  * `svg.css` 126–195, `tree.css` 57 e 70 e `pdf.css` 182–186, con queste
  * differenze:
+ * - `svg.ico` -> `span.ico > svg`: la classe sta sul portatore, l'svg resta quello del modulo delle icone;
  * - `.insp-stack` -> `.exv-side`: il riquadro che la vista monta nell'ispettore;
  * - `.set-step`, `.st-b`, `.st-v` -> `.setting-step`, `.setting-step-btn`,
  *   `.setting-step-input`: il passo numerico dell'app; il campo si allarga
@@ -195,6 +196,8 @@
 }
 
 /* ——— Livelli, Design e Cronologia nell'ispettore ——— */
+/* La figura sta in un portatore `.ico`, alto quanto lei. */
+.exv-side .ico { display: inline-flex; flex: none; }
 .exv-side .tree-row { height: 26px; font-size: 13px; color: var(--muted); }
 .exv-side .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
 .exv-side .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }
