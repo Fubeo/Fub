@@ -128,8 +128,25 @@
   border-radius: calc(var(--radius-control) - 1px);
   font-size: var(--text-base);
 }
-.context-menu:not(.menu-editor) .menu-items .kit-row:has(.menu-text) {
-  padding-block: 5px;
+/* Con la spiegazione sotto il nome la voce è alta 44 e il contenuto parte
+   dall'alto, la figura e il tasto scesi di poco (`button.two` del
+   simulatore, `overlays.css`). */
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) {
+  min-height: 44px;
+  padding: 6px 9px 0;
+  align-items: flex-start;
+}
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) > .menu-icon {
+  margin-top: 2px;
+}
+/* Il titolo di un gruppo è una riga da 26 col testo in basso, rientrato
+   come le voci (`.context-menu .sec` sopra `.sec` del simulatore). */
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .menu-group-label {
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 2px 7px 9px;
 }
 /* La scorciatoia nel carattere dell'interfaccia, 12 px in cifre tabulari,
    staccata dal nome di 14 px (`.context-menu button kbd` del prototipo): il
@@ -213,7 +230,8 @@
    del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
    `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
    centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
-   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+   una scorciatoia la nota resta sotto il nome e il tasto sta all'altezza
+   della prima riga, come `button.two > kbd` del simulatore. */
 .context-menu .menu-text {
   display: grid;
   flex: 1 1 auto;
@@ -223,12 +241,9 @@
   max-width: none;
   margin-left: 0;
 }
-.context-menu .menu-description.menu-quiet {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.context-menu .menu-text ~ .menu-hint {
+  align-self: flex-start;
+  margin-top: 3px;
 }
 
 /* **Il menu dei blocchi** («+ Inserisci», `menu-tiles`): il `.m` del

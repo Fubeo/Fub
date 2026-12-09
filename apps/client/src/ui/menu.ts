@@ -978,7 +978,7 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint) && !chrome?.tiles, disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
+      const textEnd = placeMenuNote(drawn, { inline: Boolean(item.swatches?.length || path) });
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";

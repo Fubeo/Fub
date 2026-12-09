@@ -31931,7 +31931,8 @@ h6.ui-heading {
    del prototipo: nome e spiegazione in una griglia (`menu-text`, la mette
    `ui/menu-note.ts`), la voce resta una riga con la figura e la freccia
    centrate. Accanto al nome allargava il menu della maniglia di 120 px. Con
-   una scorciatoia la nota la sente soltanto chi ascolta (`menu-quiet`). */
+   una scorciatoia la nota resta sotto il nome e il tasto sta all'altezza
+   della prima riga, come `button.two > kbd` del simulatore. */
 .context-menu .menu-text {
   display: grid;
   flex: 1 1 auto;
@@ -31941,12 +31942,9 @@ h6.ui-heading {
   max-width: none;
   margin-left: 0;
 }
-.context-menu .menu-description.menu-quiet {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.context-menu .menu-text ~ .menu-hint {
+  align-self: flex-start;
+  margin-top: 3px;
 }
 
 /* **Il menu dei blocchi** («+ Inserisci», `menu-tiles`): il `.m` del
