@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaneMode } from "../../host/contract";
 import type { SurfaceMode } from "./registry";
-import { modeForContext, modeToggleTarget, offersContext, offersModeToggle, offersReadingToggle, readingToggleTarget, toggleCounterpart } from "./surface-modes";
+import { modeForContext, modeToggleTarget, offersContext, opensInReading, offersModeToggle, offersReadingToggle, readingToggleTarget, toggleCounterpart } from "./surface-modes";
 
 function mode(id: string, contextMode: PaneMode, presentation: SurfaceMode["presentation"] = "surface"): SurfaceMode {
   return { id, label: () => id, presentation, contextMode, looks: ["tema"] };
@@ -114,6 +114,14 @@ describe("Mod-e: la compagna di quella d'apertura", () => {
     expect(offersModeToggle(CANVAS, "canvas")).toBe(true);
     expect(go(CANVAS, "canvas", "canvas")).toBe("source");
     expect(go(CANVAS, "source", "canvas")).toBe("canvas");
+  });
+
+  it("si apre in lettura chi ha per predefinita una lettura: è lui a ricordarla per documento", () => {
+    expect(opensInReading(VECTOR, "read")).toBe(true);
+    expect(opensInReading(EXV, "read")).toBe(true);
+    expect(opensInReading(NOTE, "live_preview")).toBe(false);
+    expect(opensInReading(CANVAS, "canvas")).toBe(false);
+    expect(opensInReading(MEDIA, undefined)).toBe(false);
   });
 
   it("una superficie con una modalità sola non ha compagna", () => {
