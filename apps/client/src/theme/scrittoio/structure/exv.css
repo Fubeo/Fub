@@ -93,7 +93,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: var(--fs);
+  font-size: var(--fs, 20px);
   line-height: 1.25;
   resize: none;
   overflow: hidden;

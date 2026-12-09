@@ -71,8 +71,13 @@ gomma, le maniglie che stirano la scelta dal lato opposto (Maiusc, o un testo
 nella scelta, tiene le proporzioni), il testo: lo strumento o il doppio clic
 aprono un riquadro sopra la tela, dentro una forma il testo va a capo sulla sua
 larghezza e la forma cresce se non ci sta; Esc, Ctrl Invio o un clic fuori lo
-chiudono e lo scrivono, un testo svuotato si toglie. Canc, Esc che annulla il
-gesto a metà, Ctrl Z / Ctrl Y. Durante il gesto
+chiudono e lo scrivono, un testo svuotato si toglie. Ctrl D duplica di lato,
+Ctrl C / Ctrl X / Ctrl V copiano, tagliano e incollano dove si è cliccato per
+ultimo (la copia vale fra tutti i disegni aperti; id, gruppi, testi e agganci
+si rifanno fra le copie), Ctrl G / Ctrl Maiusc G raggruppano e separano,
+Ctrl [ / Ctrl ] (con Maiusc: in fondo, in cima) cambiano l'ordine e rifanno solo
+le chiavi `index` che servono. Canc, Esc che annulla il gesto a metà,
+Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi
 cambiati e tiene ogni campo che Fub non conosce. La cronologia è della

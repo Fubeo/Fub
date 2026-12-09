@@ -18,6 +18,7 @@ import {
   absPts,
   bindArrow,
   byId,
+  cloneEls,
   corners,
   deleteEls,
   EXV_BINDS,
@@ -28,8 +29,10 @@ import {
   innerOf,
   measure,
   newElement,
+  newId,
   r2,
   rebind,
+  reorderKeys,
   setPts,
   snapArrow,
   topOf,
@@ -165,6 +168,9 @@ export interface ExvEditorOptions {
   readonly now?: () => number;
   readonly random?: () => number;
 }
+
+/** Ciò che si è copiato: vale per tutti i disegni aperti, come nel simulatore (`EX_HAND.copied`). */
+let clip: ExvElement[] | null = null;
 
 export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): ExvEditor {
   const now = options.now ?? Date.now;
@@ -656,7 +662,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     }, "create");
   };
 
-  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete" | "exv.act.untext"): void => {
+  const remove = (ids: readonly string[], verb: "exv.act.erase" | "exv.act.delete" | "exv.act.untext" | "exv.act.cut"): void => {
     const els = scene();
     if (!els || !ids.length) return;
     const m = byId(els);
@@ -796,6 +802,91 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     event.stopPropagation();
   });
   ta.addEventListener("blur", () => typeDone(true));
+
+  // ——— duplicare, copiare, incollare, l'ordine e i gruppi (`exvDuplicate` … `exvGroup`) ———
+  let last: Pt | null = null;
+  const pool = (): ExvElement[] => {
+    const m = by();
+    return [...moveSet(sel)].map((k) => m.get(k)).filter((e): e is ExvElement => e !== undefined);
+  };
+  const duplicate = (): void => {
+    const m = by();
+    const S = selEls(m);
+    if (!S.length) return;
+    const els = scene()!;
+    const n = els.length;
+    sel = cloneEls(els, pool(), 10, 10, now(), random);
+    commit(t("exv.act.dup", { what: whatOf(S, m) }), els.slice(n));
+  };
+  const copy = (cut: boolean): void => {
+    const m = by();
+    const S = selEls(m);
+    if (!S.length) return;
+    clip = JSON.parse(JSON.stringify(pool())) as ExvElement[];
+    notify();
+    if (cut) remove(S.map((q) => q.id), "exv.act.cut");
+    else io.say(t("exv.act.copy", { what: whatOf(S, m) }));
+  };
+  const paste = (): void => {
+    if (!clip?.length) return;
+    const B = exvBounds(clip);
+    if (!B) return;
+    const r = io.stage.getBoundingClientRect();
+    const to = last ?? io.world(r.left + r.width / 2, r.top + r.height / 2);
+    const els = scene()!;
+    const n = els.length;
+    sel = cloneEls(els, clip, to[0] - (B[0] + B[2]) / 2, to[1] - (B[1] + B[3]) / 2, now(), random);
+    const m = by();
+    commit(t("exv.act.paste", { what: whatOf(selEls(m), m) }), els.slice(n));
+  };
+  const order = (how: "front" | "back" | "fwd" | "bwd"): void => {
+    const S = moveSet(sel);
+    const els = scene();
+    if (!S.size || !els) return;
+    const before = new Map(els.map((q) => [q.id, q["index"]]));
+    const inS = (q: ExvElement): boolean => S.has(q.id);
+    let next: ExvElement[];
+    if (how === "front") next = [...els.filter((q) => !inS(q)), ...els.filter(inS)];
+    else if (how === "back") next = [...els.filter(inS), ...els.filter((q) => !inS(q))];
+    else {
+      next = els.slice();
+      const up = how === "fwd";
+      const n = next.length;
+      for (let s = 0; s < n; s++) {
+        const i = up ? n - 1 - s : s;
+        if (!inS(next[i])) continue;
+        let j = i + (up ? 1 : -1);
+        while (j >= 0 && j < n && (next[j].isDeleted || inS(next[j]))) j += up ? 1 : -1;
+        if (j < 0 || j >= n || inS(next[j])) continue;
+        const [x] = next.splice(i, 1);
+        next.splice(j, 0, x);
+      }
+    }
+    if (next.every((q, i) => q === els[i])) return;
+    els.length = 0;
+    els.push(...next);
+    reorderKeys(els, S);
+    const m = by();
+    const said = { front: "exv.act.order.front", back: "exv.act.order.back", fwd: "exv.act.order.fwd", bwd: "exv.act.order.bwd" } as const;
+    commit(t(said[how], { what: whatOf(selEls(m), m) }), els.filter((q) => q["index"] !== before.get(q.id)));
+  };
+  const group = (on: boolean): void => {
+    const m = by();
+    const S = selEls(m);
+    const all = pool();
+    const gids = (q: ExvElement): string[] => (Array.isArray(q["groupIds"]) ? (q["groupIds"] as string[]) : []);
+    if (on) {
+      if (S.length < 2) return;
+      const g = newId([...(scene() ?? []), ...all.flatMap((q) => gids(q).map((id) => ({ id, type: "" }) as ExvElement))], random);
+      for (const q of all) q["groupIds"] = [...gids(q), g];
+      commit(t("exv.act.group", { what: whatOf(S, m) }), all);
+    } else {
+      const outer = new Set(S.map((q) => gids(q).slice(-1)[0]).filter(Boolean));
+      if (!outer.size) return;
+      for (const q of all) if (outer.has(gids(q).slice(-1)[0])) q["groupIds"] = gids(q).slice(0, -1);
+      commit(t("exv.act.ungroup", { what: whatOf(S, m) }), all);
+    }
+  };
 
   const erase = (event: PointerEvent, from: Pt): void => {
     const taken = new Set<string>();
@@ -937,6 +1028,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       if (!LIVE_TOOLS.has(tool)) return false;
       event.preventDefault();
       const p = at(event);
+      last = p;
       if (tool === "select") pick(event, p);
       else if (tool === "eraser") erase(event, p);
       else if (tool === "freedraw") freehand(event, p);
@@ -976,6 +1068,17 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       if (mod && !event.altKey && !event.shiftKey && k === "a") {
         const m = by();
         select(live().filter((q) => q["locked"] !== true && !(q.type === "text" && q["containerId"])).map((q) => q.id).filter((id) => m.has(id)));
+        return true;
+      }
+      if (mod && !event.altKey) {
+        if (k === "d" && !event.shiftKey) duplicate();
+        else if (k === "g") group(!event.shiftKey);
+        else if (k === "c" && !event.shiftKey) copy(false);
+        else if (k === "x" && !event.shiftKey) copy(true);
+        else if (k === "v" && !event.shiftKey && clip?.length) paste();
+        else if (event.code === "BracketRight" || event.code === "BracketLeft")
+          order(event.code === "BracketRight" ? (event.shiftKey ? "front" : "fwd") : event.shiftKey ? "back" : "bwd");
+        else return false;
         return true;
       }
       if ((event.key === "Delete" || event.key === "Backspace") && !mod && sel.length) {

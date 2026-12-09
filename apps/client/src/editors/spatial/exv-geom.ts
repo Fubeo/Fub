@@ -389,3 +389,58 @@ export function ink(c: string, night: boolean): string {
   const q = [1, 3, 5].map((i) => 255 - parseInt(h.slice(i, i + 2), 16));
   return `rgb(${NIGHT.map((r) => Math.round(Math.min(255, Math.max(0, r[0] * q[0] + r[1] * q[1] + r[2] * q[2])))).join(" ")})`;
 }
+
+// ——— copie e ordine ———
+
+/** Rifà le chiavi d'ordine degli elementi spostati fra i vicini; se non c'è posto le rifà tutte (`exvReorderKeys`). */
+export function reorderKeys(els: ExvElement[], moved: ReadonlySet<string>): void {
+  for (let i = 0; i < els.length; i++) {
+    if (!moved.has(els[i].id)) continue;
+    const P = i ? els[i - 1]["index"] : null;
+    const Q = i < els.length - 1 ? els[i + 1]["index"] : null;
+    const k = typeof P === "string" ? `${P}V` : null;
+    if (k && (typeof Q !== "string" || k < Q)) els[i]["index"] = k;
+    else {
+      els.forEach((e, j) => {
+        e["index"] = indexKey(j);
+      });
+      return;
+    }
+  }
+}
+
+/** Copie nuove di `pool`, spostate di `dx`/`dy`: id, gruppi, testi e agganci rifatti fra le copie (`exvClone`).
+ *  Le copie vanno in fondo alla scena; torna gli id da scegliere (non i testi dentro le forme). */
+export function cloneEls(els: ExvElement[], pool: readonly ExvElement[], dx: number, dy: number, updated: number, random: () => number = Math.random): string[] {
+  const map = new Map<string, string>();
+  const gmap = new Map<string, string>();
+  const taken = (): ExvElement[] => [...els, ...[...map.values(), ...gmap.values()].map((id) => ({ id, type: "" }) as ExvElement)];
+  for (const q of pool) map.set(q.id, newId(taken(), random));
+  const out: ExvElement[] = [];
+  for (const q of pool) {
+    const n = JSON.parse(JSON.stringify(q)) as ExvElement;
+    n.id = map.get(q.id)!;
+    n["x"] = r2(num(n["x"]) + dx);
+    n["y"] = r2(num(n["y"]) + dy);
+    n["seed"] = randInt(random);
+    n["version"] = 1;
+    n["versionNonce"] = randInt(random);
+    n.isDeleted = false;
+    n["updated"] = updated;
+    n["groupIds"] = (Array.isArray(n["groupIds"]) ? (n["groupIds"] as string[]) : []).map((g) => {
+      if (!gmap.has(g)) gmap.set(g, newId(taken(), random));
+      return gmap.get(g)!;
+    });
+    if (typeof n["containerId"] === "string") n["containerId"] = map.get(n["containerId"]) ?? null;
+    if (Array.isArray(n["boundElements"])) n["boundElements"] = bound(n).filter((b) => map.has(b.id)).map((b) => ({ ...b, id: map.get(b.id)! }));
+    for (const k of ["startBinding", "endBinding"] as const) {
+      const b = binding(n, k);
+      if (b) n[k] = map.has(b.elementId) ? { ...b, elementId: map.get(b.elementId)! } : null;
+    }
+    if (typeof n["frameId"] === "string") n["frameId"] = map.get(n["frameId"]) ?? n["frameId"];
+    els.push(n);
+    out.push(n);
+  }
+  reorderKeys(els, new Set(out.map((q) => q.id)));
+  return out.filter((q) => !(q.type === "text" && q["containerId"])).map((q) => q.id);
+}

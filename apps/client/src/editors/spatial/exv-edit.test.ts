@@ -242,6 +242,44 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(root.querySelector(".svv-what")!.textContent).toContain("Tolto il testo");
   });
 
+  it("Ctrl D duplica di lato, con id e chiavi d'ordine nuovi; Ctrl C e Ctrl V incollano dove si è cliccato", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "d", { ctrlKey: true });
+    expect(changes).toHaveLength(1);
+    const after = elements(changes[0].text);
+    expect(after).toHaveLength(3);
+    const copy = after[2];
+    expect(copy.id).not.toBe("r2");
+    expect(copy).toMatchObject({ type: "rectangle", x: 310, y: 30, version: 2, backgroundColor: "#ffc9c9" });
+    expect(String(copy["index"]) > String(after[1]["index"] ?? "")).toBe(true);
+    key(root, "c", { ctrlKey: true });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Copiato");
+    pointer(stage, "pointerdown", 600, 400);
+    pointer(stage, "pointerup", 600, 400);
+    key(root, "v", { ctrlKey: true });
+    const pasted = elements(changes[changes.length - 1].text).slice(-1)[0];
+    expect(pasted).toMatchObject({ x: 570, y: 370, width: 60 });
+  });
+
+  it("Ctrl G raggruppa, Ctrl Maiusc G separa; Ctrl Maiusc [ porta in fondo", () => {
+    const { root, stage, changes } = mount();
+    key(root, "a", { ctrlKey: true });
+    key(root, "g", { ctrlKey: true });
+    const g = elements(changes[0].text).map((e) => e["groupIds"] as string[]);
+    expect(g[0]).toHaveLength(1);
+    expect(g[1]).toEqual(g[0]);
+    key(root, "g", { ctrlKey: true, shiftKey: true });
+    expect(elements(changes[1].text).map((e) => e["groupIds"])).toEqual([[], []]);
+    key(root, "Escape");
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "[", { ctrlKey: true, shiftKey: true, code: "BracketLeft" });
+    expect(elements(changes[2].text).map((e) => e.id)).toEqual(["r2", "r1"]);
+    // ancora in fondo: niente da scrivere
+    key(root, "[", { ctrlKey: true, shiftKey: true, code: "BracketLeft" });
+    expect(changes).toHaveLength(3);
+  });
+
   it("un file compresso senza decompressore non si modifica", () => {
     const COMPRESSED = `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`compressed-json\nN4Ig\n\`\`\`\n%%\n`;
     const { root, stage, changes } = mount(COMPRESSED);
