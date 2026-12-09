@@ -23,15 +23,47 @@ export function graphCountText(paneId: string): string {
   return t("grafo.count.summary", { notes: fmt.format(count.notes), links: fmt.format(count.links) });
 }
 
-/// Il testo delle viste `status_bar` (le parole, i collegamenti, le
-/// proprietà del nucleo, quelle dei plugin): sotto il foglio non si vedono
-/// più, e la nota le dice una dopo l'altra, come `statsText` del simulatore.
-function statusViewsText(): string[] {
+/// Le righe della vista delle statistiche che dicono che non c'è niente da
+/// contare (un PDF, un file che non si legge, nessuna nota): sotto il foglio
+/// erano un'informazione, nella nota sarebbero rumore. Il nucleo le marca con
+/// la loro chiave (`fub-features/src/stats.rs`).
+const STATS_VIEW = "stats";
+const NOTHING_TO_COUNT = ["not_text", "unreadable", "no_doc"];
+
+/// Il testo delle viste `status_bar` (le parole, i plugin): sotto il foglio
+/// non si vedono più, e la nota le dice una dopo l'altra, come `statsText`
+/// del simulatore. Si legge solo il contenuto (`.declared-view`), non il
+/// titolo del pannello che la pelle nascondeva; un pannello chiuso non dice
+/// niente, come prima; le voci da premere (un bottone, un link) restano nel
+/// loro pannello, perché in una nota non si premono. `counts` è
+/// `SurfaceStatus.counts`: la superficie conta da sé, e le parole del nucleo
+/// si fanno da parte come facevano sotto il foglio.
+function statusViewsText(counts: boolean): string[] {
   const host = document.getElementById("views-status");
   if (!host) return [];
-  return [...host.children]
-    .map((view) => (view.textContent ?? "").replace(/\s+/g, " ").trim())
-    .filter((text) => text !== "");
+  const out: string[] = [];
+  for (const view of host.querySelectorAll<HTMLElement>(".declared-view")) {
+    if (view.hidden) continue;
+    const stats = view.dataset.viewId === STATS_VIEW;
+    if (stats && counts) continue;
+    const leaves = [...view.querySelectorAll<HTMLElement>("*")].filter((el) =>
+      el.childElementCount === 0
+      && el.closest("button, a, [role=button], input, select, textarea") === null
+      && !(stats && NOTHING_TO_COUNT.some((key) => el.closest(`[data-key="${key}"]`) !== null)));
+    for (const leaf of leaves) {
+      const text = (leaf.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (text !== "") out.push(text);
+    }
+  }
+  return out;
+}
+
+/// Sul telefono la banda sotto il foglio (`#status-band`) c'è ancora e dice
+/// già tutto (le voci della superficie, le parole, il salvataggio): il menu
+/// non ripete niente, come prima della nota.
+function bandSays(): boolean {
+  const band = document.getElementById("status-band");
+  return band !== null && !band.hidden && band.getClientRects().length > 0;
 }
 
 const READ_ONLY = /\.(pdf|png|jpe?g|gif|webp|avif|bmp|ico|tiff?)$/i;
@@ -51,11 +83,17 @@ function savedWord(doc: string | null | undefined): string {
 
 /// La nota e le voci da premere, da mettere in testa al menu ⋯. Vuoto se non
 /// c'è nulla da dire.
-export function paneStatsItems(doc: string | null | undefined, status: SurfaceStatus | null | undefined, extra = ""): MenuItem[] {
+///
+/// `views` dice se `#views-status` parla di `doc`: le viste seguono il
+/// riquadro a fuoco, e chi preme ⋯ su un altro riquadro gli dà il fuoco solo
+/// in quel momento, prima che il nucleo le abbia ridisegnate. Allora la nota
+/// direbbe le parole dell'altro documento: meglio tacerle.
+export function paneStatsItems(doc: string | null | undefined, status: SurfaceStatus | null | undefined, extra = "", views = true): MenuItem[] {
+  if (bandSays()) return [];
   const list = status?.items() ?? [];
   // Le voci da premere diventano voci del menu e non si ripetono nella nota.
   const said = list.filter((item) => item.open === undefined);
-  const text = [extra, ...said.map((item) => item.text), ...(doc ? statusViewsText() : []), savedWord(doc)].filter((part) => part !== "").join(" · ");
+  const text = [extra, ...said.map((item) => item.text), ...(doc && views && !READ_ONLY.test(doc) ? statusViewsText(status?.counts === true) : []), savedWord(doc)].filter((part) => part !== "").join(" · ");
   const acts: MenuItem[] = list
     .filter((item) => item.open !== undefined)
     // Il nome della voce è il testo breve della riga («100%», «3 oggetti»):

@@ -246,6 +246,16 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
   };
   const schedule = (): void => {
     if (lifetime.closed) return;
+    // Spenti, resta solo la frase del momento (il nodo sotto il puntatore):
+    // il simulatore la scrive subito (`setHints`, `sheet.js` 166), e con la
+    // pausa il cartellino direbbe il nodo di prima.
+    if (!on) {
+      clearTimeout(timer);
+      timer = undefined;
+      draw();
+      markPending();
+      return;
+    }
     changes += 1;
     if (timer !== undefined) return;
     seen = changes;

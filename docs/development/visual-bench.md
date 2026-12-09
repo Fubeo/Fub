@@ -88,7 +88,7 @@ giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
 nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
 Le altre scene della cartella rispondono ancora coi commit registrati.
 
-Le Statistiche nella barra di stato contano la nota davanti, come il provider
+Le Statistiche (vista `status_bar`, che si legge nella nota del menu ⋯) contano la nota davanti, come il provider
 vero (`bench/fake-stats.ts`): «Parole: N · Caratteri: M» dal sorgente della
 nota pubblicata col contesto, la selezione o il tempo di lettura in Lettura,
 «non è testo» davanti a un PDF, niente senza nota. Una nota nuova dice le sue

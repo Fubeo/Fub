@@ -351,13 +351,12 @@ describe("la riga nella banda", () => {
     const hints = source();
     context = { id: "grafo", items: [{ keys: [], say: "Trascina per legare" }] };
     hints.changed(true);
-    vi.advanceTimersByTime(HINTS_PAUSE_MS * 2);
+    // Subito, senza la pausa dei tasti: il nodo sotto il puntatore cambia.
     expect(row().hidden).toBe(false);
     expect(row().hasAttribute(HINTS_MOMENT_ATTRIBUTE)).toBe(true);
     expect(text()).toBe("Trascina per legare");
     context = { id: "text", items: [{ keys: ["/"], say: "inserisce un blocco" }] };
     hints.changed();
-    vi.advanceTimersByTime(HINTS_PAUSE_MS * 2);
     expect(row().hidden).toBe(true);
     expect(row().hasAttribute(HINTS_MOMENT_ATTRIBUTE)).toBe(false);
   });

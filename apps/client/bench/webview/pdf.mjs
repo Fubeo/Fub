@@ -72,7 +72,7 @@ export async function s11(session, { openByName, pause, waitMs, gesture, measure
   });
   // La pagina corrente dal campo del vassoio o dalla riga di stato del foglio.
   const back = await session.execute(
-    "const inp = document.querySelector('.pane.focus .pdv-pg input'); if (inp) return Number(inp.value); const status = document.querySelector('.pane.focus footer.pane-status .status-words'); return Number(/\\d+/.exec(status?.textContent ?? '')?.[0] ?? NaN);",
+    "const inp = document.querySelector('.pane.focus .pdv-pg input'); return inp ? Number(inp.value) : NaN;",
   );
   const blocked = pages.fineBlocked ?? null;
   const notes = [

@@ -276,6 +276,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     menuBtn.dataset.act = "pane-menu";
     menuBtn.dataset.paneMenu = "";
     menuBtn.setAttribute("aria-haspopup", "menu");
+    menuBtn.addEventListener("pointerdown", notePressFocus);
     menuBtn.addEventListener("click", (event) => openPaneMenu(r, event));
 
     const closeBtn = document.createElement("button");
@@ -490,6 +491,7 @@ export function drawToolbar(r: Pane): void {
     menu.type = "button";
     menu.dataset.paneMenu = "";
     menu.setAttribute("aria-haspopup", "menu");
+    menu.addEventListener("pointerdown", notePressFocus);
     menu.addEventListener("click", (event) => openPaneMenu(r, event));
     // Il formato non sta qui: lo dice la linguetta, con la sua figura.
     bar.append(nav, crumbs, frameOf(r).standing.element, status, group, menu);
@@ -613,7 +615,18 @@ function hostPaneStatus(slot: HTMLElement): void {
 
 /// Menu riquadro con sole azioni esistenti (U25). Registratore, slide e
 /// stampa seguono le capacità che la superficie montata dichiara.
+/// Il riquadro che aveva il fuoco quando si è premuto un ⋯: il `mousedown`
+/// del riquadro lo sposta prima del `click`, e le viste `status_bar` del
+/// nucleo arrivano dopo, con un giro IPC.
+let focusAtPress: string | null = null;
+function notePressFocus(): void {
+  focusAtPress = layout.focus;
+}
+
 function openPaneMenu(r: Pane, event: MouseEvent): void {
+  // Da tastiera (o senza un `pointerdown` prima) il fuoco è già lì.
+  const viewsFresh = (event.detail > 0 && focusAtPress !== null ? focusAtPress : layout.focus) === r.id;
+  focusAtPress = null;
   // La stampa, le slide e il registratore arrivano con un `import()`: si
   // chiedono adesso, e quando se ne sceglie uno il codice c'è già.
   loadPaneTools();
@@ -699,7 +712,7 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
   // In testa, com'è il documento (parole, salvato): la nota del simulatore,
   // che una riga separa dai gesti.
-  const stats = paneStatsItems(doc, doc ? surface?.status : null, doc ? "" : graphCountText(r.id));
+  const stats = paneStatsItems(doc, doc ? surface?.status : null, doc ? "" : graphCountText(r.id), viewsFresh);
   const first = writes[0] ?? items[0];
   const rest = [...writes, ...items];
   if (stats.length > 0 && first) rest[0] = { ...first, separator: true };

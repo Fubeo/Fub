@@ -360,7 +360,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(on("vault", drawAll));
   lifetime.add(documentSessions.subscribe(drawSave));
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
-  follow(lifetime, hints, drawFrameState, { attributes: ["hidden"] });
+  follow(lifetime, hints, drawFrameState, { attributes: ["hidden", HINTS_MOMENT_ATTRIBUTE] });
   // Le viste `status_bar` (`ui/views.ts`) si montano in `.status-words`, che
   // sotto il foglio non si vede: le parole, i collegamenti e le proprietà del
   // nucleo e quelle dei plugin si leggono nella nota del menu ⋯
