@@ -63,7 +63,7 @@ describe("«Ripristina gruppo» della pagina", () => {
   it("ripristina tutte le voci e l'avviso le conta tutte", async () => {
     await click(pageResetButton("Editor", [entry("a", 1), entry("b", 2), entry("c", 3)])!);
     expect(vi.mocked(api.resetSetting).mock.calls.map(([key]) => key)).toEqual(["a", "b", "c"]);
-    const [message, kind, action] = vi.mocked(notify).mock.calls.at(-1)!;
+    const [message, kind, action] = vi.mocked(notify).mock.calls[vi.mocked(notify).mock.calls.length - 1]!;
     expect(kind).toBe("info");
     expect(message).toContain("3");
     expect(action).toMatchObject({ run: expect.any(Function) });
