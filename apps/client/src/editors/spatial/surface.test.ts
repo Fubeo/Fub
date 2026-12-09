@@ -14,7 +14,7 @@ import { IMAGE_PLACEHOLDER } from "./painter/paint";
 import { READ_IMAGE_BYTES } from "./read-images";
 import { lineOfByte, linkHref, mountVectorSurface, type VectorImages, type VectorSurfaceOptions } from "./surface";
 import { LAYER } from "./tools/test-support";
-import { SOURCE, FOREIGN, DOCTYPE, NO_FONTS, drawRect, key, undo, shown, lines, drawSetting } from "./surface-test-support";
+import { SOURCE, FOREIGN, DOCTYPE, MOUSE, NO_FONTS, drawRect, key, undo, shown, lines, drawSetting } from "./surface-test-support";
 
 // Il livello e la griglia la superficie li chiede all'host: qui risponde il
 // finto, che non dichiara il livello finché un caso non glielo dà.
