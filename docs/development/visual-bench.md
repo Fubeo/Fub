@@ -106,7 +106,7 @@ non arriva a `data-bench="ready"` dichiara la sua condizione d'arrivo
 (`ready`), e il palco ferma la scia (`.avvio-scia`) prima dello scatto.
 
 Gli stati di Scrittoio 2 hanno sei scene: `banda-modalita` (la nota col menu
-delle modalità aperto dalla banda), `nota-stretta` (la nota a 800×800, la
+delle modalità aperto dalla testata del foglio), `nota-stretta` (la nota a 800×800, la
 finestra minima del computer), `barra-formato` e `barra-formato-stretta` (la
 barra di formato della nota a 1280 e a 800, con `?formatbar=1`, che dà alla
 finestra principale i comandi di formato del telefono senza cambiare le altre

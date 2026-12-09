@@ -38,7 +38,7 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
     outlineNow: () => {
       const leaf = { key: "b", name: "Tetto", kind: "Rettangolo", item: { role: "shape" }, children: [] };
       const layer = { key: "a", name: null, kind: null, item: { role: "layer" }, children: [leaf] };
-      return { nodes: [layer], byKey: new Map([["a", layer], ["b", leaf]]) };
+      return { nodes: [layer], byKey: new Map<string, unknown>([["a", layer], ["b", leaf]]) };
     },
     options: {},
     ...overrides,
