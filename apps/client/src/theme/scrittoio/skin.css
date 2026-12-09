@@ -13668,6 +13668,23 @@ button.cm-fub-page-icon:focus-visible {
   font-size: var(--text-source);
   line-height: var(--leading-normal);
 }
+/* Il Sorgente di uno script `.js` (`editors/text/profiles/script.ts`) e di
+   una Base (`editors/core/text-source-mode.ts`): il testo del file come il
+   `.src` del simulatore (13/1,75, 28 × 40 px, 80 sotto), senza numeri, pieghe
+   né banda della riga attiva. */
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content {
+  padding: 28px 40px 80px;
+  color: var(--doc-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  line-height: 1.75;
+}
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-gutters {
+  display: none;
+}
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content .cm-activeLine {
+  background-color: transparent;
+}
 /* Il margine dei numeri: grafite, senza filo e senza banda. Ha il colore della
    carta e non è trasparente, perché una riga lunga che scorre di lato gli
    passa sotto. L'interlinea è quella del testo accanto, scritta in pixel: le
@@ -16605,6 +16622,21 @@ textarea.of-in {
   flex: 1 1 auto;
   margin: 0;
 }
+/* La riga della Visualizzazione: il gufo e che cosa si può fare, in grigio,
+   almeno alta quanto la fila delle sezioni (`.of-say` del simulatore,
+   `office.css`; `grid-mount.ts` la porta all'altezza della barra aperta che
+   sostituisce), con il filetto della barra ritirata sotto. */
+.grid-view-say {
+  gap: 8px;
+  min-height: calc(26px + 2 * var(--space-1) + 2 * var(--space-2));
+  padding: var(--space-2) calc(var(--space-4) + 8px);
+  background: var(--sheet);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.grid-view-say > svg { flex: none; }
 /* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
 .grid-sheets {
   border-top: 1px solid var(--border);
@@ -17003,6 +17035,15 @@ textarea.of-in {
 }
 .grid-dialog-border-cell {
   font-size: var(--text-sm);
+}
+
+
+/* In sola lettura (la Visualizzazione, o un vault che non si scrive) la
+   formula è in grigio, come nel simulatore (`xlsx.css`,
+   `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
+   non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
+.grid-surface[data-read-only="true"] .grid-formula-editor {
+  color: var(--muted);
 }
 
 /* ── skin/canvas.css ────────────────────────────────────────────────────── */
@@ -27538,6 +27579,103 @@ button.draw-banda-b:hover {
 .web-embed-load:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* La pagina di uno script `.js` (`editors/text/profiles/script.ts`): la
+   testata delle note, poi il file come nel simulatore (`obs-script.css`,
+   `.sc-file`, `.sc-file-h`, `.sc-js`). La colonna e i margini sono quelli
+   della Lettura di una nota. I colori del codice sono la tavolozza di sintassi
+   dell'editor (`--syn-*`), come i blocchi di codice delle note, invece dei
+   tre colori fissi del simulatore. */
+.script-page {
+  padding-top: var(--space-9);
+  padding-right: max(96px, calc((100% - var(--content-width) - 200px) / 2 + 96px));
+  padding-bottom: var(--space-11);
+  padding-left: max(104px, calc((100% - var(--content-width) - 200px) / 2 + 104px));
+  color: var(--doc-fg);
+}
+@media (max-width: 940px) {
+  .script-page {
+    padding-right: 48px;
+    padding-left: 64px;
+  }
+}
+@media (max-width: 620px) {
+  .script-page {
+    padding-right: 20px;
+    padding-left: 40px;
+  }
+}
+.script-file {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-menu);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
+}
+.script-file-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px var(--space-5);
+  border-bottom: 1px solid var(--doc-rule-soft);
+  background: var(--doc-fill-soft);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+.script-file-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.script-meta {
+  flex: none;
+  color: var(--doc-gutter-fg);
+  font-family: var(--font-ui);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.script-code {
+  margin: 0;
+  padding: 10px var(--space-5);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  white-space: pre;
+  tab-size: 2;
+}
+.script-code:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.script-code [class*="tok-keyword"] {
+  color: var(--syn-keyword);
+}
+.script-code [class*="tok-typeName"],
+.script-code [class*="tok-number"] {
+  color: var(--syn-type);
+}
+.script-code [class*="tok-variableName"],
+.script-code [class*="tok-propertyName"] {
+  color: var(--syn-name);
+}
+.script-code [class*="tok-variableName2"],
+.script-code [class*="tok-bool"] {
+  color: var(--syn-literal);
+}
+.script-code [class*="tok-string"] {
+  color: var(--syn-string);
+}
+.script-code [class*="tok-comment"] {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+.script-code [class*="tok-operator"] {
+  color: var(--syn-operator);
 }
 
 /* ── skin/vassoio.css ───────────────────────────────────────────────────── */

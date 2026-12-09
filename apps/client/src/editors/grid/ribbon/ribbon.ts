@@ -254,7 +254,10 @@ export function mountRibbon(engine: RibbonEngine): GridRibbon {
     t: (key) => (key === "fogli.menu.button" ? fogliT(key) : t(key)),
     quick: [commandsMenu],
     commands: commandStates,
-    commandable: () => engine.servesCommands?.() ?? engine.commandable(),
+    // In Visualizzazione la barra tace (`grid-mount.ts`, `data-quiet`): spenta
+    // davvero, senza lettere di Alt né finestrelle su controlli nascosti.
+    commandable: () =>
+      !engine.ribbonHost().hasAttribute("data-quiet") && (engine.servesCommands?.() ?? engine.commandable()),
     view: readView,
     contextShown,
     command: (id, params) => palette.give(id, params),

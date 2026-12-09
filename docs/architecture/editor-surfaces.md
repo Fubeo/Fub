@@ -63,8 +63,6 @@ rimando, e li consegna nell'ordine in cui la shell li avrebbe dati. Un `reveal`
 in attesa risponde di sì; se poi la scena non ci arriva, l'avviso è quello della
 shell. Un caricamento fallito lascia il testo alla sessione. Nei disegni la superficie apre anche una sessione del motore (`editors/spatial/motore/sessione.ts`): un'istanza del motore del disegno nell'host, tenuta allineata al testo della `DocumentSession`, che fa girare Selezione, forme e Testo; senza il motore gli strumenti fanno da sé ([il disegno sul motore](disegno.md)). Il campo di testo del disegno è un altro pezzo pigro ([ADR 0224](../decisions/0224-scrittura-il-nucleo-del-testo-ricco.md)). Un'apertura può chiedere una pagina (un link a `x.pdf#page=3`, `OpenOptions.page`): la riceve il montaggio che l'apertura fa nascere o riporta in primo piano (`SurfaceMountContext.page`, l'`initialPage` del visore del PDF), o `EditorSurface.showPage` se la scheda era già attiva; resta del client, senza IPC.
 
-Fuori dal riquadro compatto la superficie del disegno è avvolta da `withSourceMode` (`editors/spatial/vector-source.ts`), che aggiunge la modalità `svg-source`: monta pigramente l'editor del profilo `svg` in un host accanto a quello del disegno e ne mostra uno solo. Testo, `reveal`, ricerca e selezioni vanno alla superficie che ha il testo di adesso; il testo passa dall'una all'altra solo al cambio di modalità (`syncDoc`), e il disegno con un testo illeggibile resta all'ultima versione buona invece di smontare l'editor.
-
 I comandi `shell.doc.source.open` («Apri come sorgente») e
 `shell.doc.source.close` («Chiudi la vista sorgente») impostano e tolgono la
 scelta sulla scheda attiva; `shell.doc.source.side` («Apri come sorgente
@@ -321,10 +319,16 @@ presentazione editabile o resa e proiezione sul `PaneMode` ABI. `PaneMode` non
 nomina le modalità di un formato: è la classe di vista che un provider può
 conoscere, cioè il documento com'è salvato (`source`), una resa in cui si scrive
 (`live_preview`) o una resa da leggere senza cursore (`reading`). La tela e il
-foglio proiettano la loro vista principale su `live_preview`, il sorgente JSON
+foglio proiettano la loro vista principale su `live_preview` (per il foglio
+Modifica, id `sheet`; la sua Visualizzazione, id `view`, va su `reading`), il sorgente JSON
 della tela su `source`, visori e superficie d'errore su `reading`. Il disegno
 proietta Disegno (`draw`) su `live_preview` e Lettura (`read`) su `reading`; le
 annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.
+La Base proietta Tabella (`base`) su `live_preview` e Sorgente (`source`) su
+`source`: il Sorgente è un `TextEngine` YAML montato accanto alla tabella da
+`withTextSource` (`editors/core/text-source-mode.ts`), che mostra una vista
+sola, scrive nel buffer della sessione come una battuta e passa il testo alla
+tabella quando torna davanti. Una Base incorporata in una nota ha la sola Tabella.
 
 Gli id valgono dentro la famiglia della superficie: il layout ricorda una
 modalità per famiglia in ogni riquadro (`PaneState.modes`), e il `source` del
@@ -333,7 +337,9 @@ testo non decide come si apre una tela. Le superfici che si aprono in lettura
 per documento in ogni riquadro, solo in memoria (`documentModes` in
 `state/document-controller-modes.ts`), come `MODE[id] || 'visualizzazione'` del
 simulatore: passare un disegno in Modifica non porta in Modifica il prossimo
-che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. La
+che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. Lo
+stesso fa una superficie che lo dichiara (`modePerDocument`): il foglio di
+calcolo, perché ogni foglio si apra in Modifica come nel simulatore. La
 memoria segue il documento rinominato e si svuota col riquadro. Una famiglia senza voce si apre nella
 `defaultMode` della superficie, o nella prima dichiarata; un id che la
 superficie non supporta ripiega allo stesso modo, senza sovrascrivere la voce

@@ -239,11 +239,12 @@ describe("le scorciatoie delle modalità", () => {
     expect(hints).toEqual({ Scrittura: undefined, Sorgente: "Ctrl+Alt+S", Lettura: undefined });
   });
 
-  it("del documento solo la prima scrittura porta il tasto della Live", async () => {
+  it("del documento solo la prima scrittura porta il tasto della Live, e Lettura non ha Ctrl+E", async () => {
+    // In un documento `Mod-e` centra, come in Word e nel simulatore (`docx-cmd.js`).
     fromBackend.mockResolvedValue([settingEntry("keys.shell.mode.live", "Mod-Alt-l")]);
     await loadKeyOverrides();
     paneWith(layout.focus, RICH_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.hint)).toEqual(["Ctrl+Alt+L", undefined, "Ctrl+E"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.hint)).toEqual(["Ctrl+Alt+L", undefined, undefined]);
   });
 });
 

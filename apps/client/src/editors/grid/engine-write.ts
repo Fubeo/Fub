@@ -382,7 +382,10 @@ export const writeMethods = {
   },
 
   _clearSelection(this: GridEngine): void {
-    if (this._readOnly) return;
+    if (this._readOnly) {
+      this._noticeReadOnly();
+      return;
+    }
     const range = normalizedSelection(this._selection);
     if (![range, ...this._others].every((area) => this._rangeRead(area))) {
       this._refuse(t("grid.workbook.not_loaded"));

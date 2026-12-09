@@ -15,7 +15,8 @@ Cornice e segni sono sempre del tema. Del contenuto decide la modalità: una
 primo, fra `tema`, `file` e `adattato` (`apps/client/src/theme/content-look.ts`).
 Markdown, testo, sorgenti, Lavagna e Base dichiarano `tema`; disegno,
 annotazioni, immagini e media `file`; l'SVG `tema` nel sorgente e `file`
-nell'anteprima. Il documento offre `file` e `adattato` in Pagina e in
+nell'anteprima; lo script `.js` (profilo `script` della famiglia `text`)
+`tema` in Script e in Sorgente. Il documento offre `file` e `adattato` in Pagina e in
 Lettura, `tema` in Scrittura; il foglio di calcolo `file` e `adattato`. Il
 campo è obbligatorio, e `apps/client/src/editors/core/surface-looks.test.ts`
 controlla che ogni modalità registrata lo dichiari.
@@ -42,7 +43,9 @@ foglio di calcolo.
 Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
 valori del file. `.github/scripts/check-inline-theme.mjs` lo controlla in
 `editors/`, con l'elenco delle righe che lo fanno ancora. Il tema di
-CodeMirror (`editors/text/theme.ts`) dà la luce e le classi `fub-syn-*`,
+CodeMirror (`editors/text/theme.ts`) dà la luce e le classi `fub-syn-*`;
+un profilo può sostituirle con la facet `syntaxHighlighter` (oggi l'SVG, con
+`fub-syn-xml-*` e i colori del sorgente del disegno nel simulatore);
 quelli dei profili Markdown solo misure; colori e caratteri stanno nella pelle
 sotto `.cm-*` (i profili in testa a `skin/document.css` e `skin/tabella.css`),
 con gli hook nel contratto. La pelle vince a parità di peso.

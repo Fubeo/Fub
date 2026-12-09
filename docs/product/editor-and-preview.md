@@ -17,8 +17,19 @@ presenza degli elementi sul foglio. La superficie plain text offre soltanto **so
 come testo in **Diviso** (predefinita, con l'anteprima accanto
 o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
-l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
-`.xlsx` usano invece la famiglia Grid. Il commutatore è il bottone con la
+l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script
+`.js` (anche `.mjs`, `.cjs`) si apre in **Script**, la pagina da leggere: il
+icona 📜, il titolo, il percorso del file, le righe e il codice coi colori della
+sintassi (oltre 200 KB senza colori, per non fermare l'interfaccia); un rimando
+porta alla riga anche lì, e ciò che si scrive in un altro riquadro arriva alla
+pagina dopo una breve pausa. **Sorgente** lo scrive, senza numeri di riga, come
+il testo di una Base, e come lì ci si arriva dal selettore, non con `Ctrl E`. Fub
+non esegue gli script: la pagina del simulatore ha anche il pulsante
+«Esegui» e «Lo usano», che arriveranno con un motore di script con i suoi
+permessi. I documenti
+`.xlsx` usano invece la famiglia Grid, con **Modifica** e **Visualizzazione**
+(la stessa griglia in sola lettura: si sceglie e si copia, non si cambia; vedi
+la [griglia](grid-editor.md)). Il commutatore è il bottone con la
 figura della modalità nella testata del foglio, [sul telefono un tondo](../architecture/shell-behaviours.md);
 con una sola modalità non c'è, né i comandi di modalità, che trovano la
 modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
@@ -434,7 +445,7 @@ Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-statu
 
 - `apps/client/src/editors/core/`
 - `apps/client/src/editors/text/profiles/markdown/`
-- `apps/client/src/editors/text/profiles/svg.ts` e `apps/client/src/editors/media/`
+- `apps/client/src/editors/text/profiles/svg.ts`, `script.ts` e `apps/client/src/editors/media/`
 - `apps/client/src/ui/mermaid.ts`, `mermaid-styles.ts`, `lightbox.ts` e `theme/diagram-style.ts`
 - `apps/client/src/panels/document.ts`
 - `apps/client/src/panels/format-bar.ts` e `apps/client/src/kit/toolbar-keys.ts`
