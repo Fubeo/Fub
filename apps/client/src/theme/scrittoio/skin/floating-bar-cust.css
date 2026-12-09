@@ -17,6 +17,10 @@
  * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
  * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
  *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
+ * - tolto il selettore nudo `[data-dragging="true"]` dalla regola del pezzo
+ *   trascinato: nell'app quel segno lo mettono anche il calendario delle basi, i
+ *   Livelli e il riquadro, che finivano sbiaditi a 0,32 (contrasto 2:1); la
+ *   barra segna il pezzo preso con `data-svb-dragging`.
  */
 
 .pdk.svk[data-favbar="on"] > :not(.pdk-grip):not(.fav-rail):not(.fav-add):not(.fb7-fav-sep):not(.fb7-fav-style) {
@@ -421,7 +425,6 @@
 .svb-cat-row[aria-pressed="true"] {
   font-weight: 500;
 }
-[data-dragging="true"],
 [data-svb-drag][data-svb-dragging="true"] {
   opacity: 0.32 !important;
   transform: scale(0.94);
