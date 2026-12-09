@@ -34,8 +34,8 @@ const NOTHING_TO_COUNT = ["not_text", "unreadable", "no_doc"];
 /// non si vedono più, e la nota le dice una dopo l'altra, come `statsText`
 /// del simulatore. Si legge solo il contenuto (`.declared-view`), non il
 /// titolo del pannello che la pelle nascondeva; un pannello chiuso non dice
-/// niente, come prima; le voci da premere (un bottone, un link) restano nel
-/// loro pannello, perché in una nota non si premono. `counts` è
+/// niente, come prima; le voci da premere (un bottone, un link) in una nota non
+/// si premono, e diventano gesti del menu (`statusViewsActs`). `counts` è
 /// `SurfaceStatus.counts`: la superficie conta da sé, e le parole del nucleo
 /// si fanno da parte come facevano sotto il foglio.
 function statusViewsText(counts: boolean): string[] {
@@ -53,6 +53,28 @@ function statusViewsText(counts: boolean): string[] {
     for (const leaf of leaves) {
       const text = (leaf.textContent ?? "").replace(/\s+/g, " ").trim();
       if (text !== "") out.push(text);
+    }
+  }
+  return out;
+}
+
+/// Le voci da premere delle viste `status_bar` (un bottone, un link di un
+/// plugin): sotto il foglio non si vedono più, e senza questi gesti non si
+/// raggiungerebbero da nessuna parte. Il gesto preme la voce vera, così
+/// l'azione passa dalla stessa strada della vista (`view_action`). Una voce
+/// spenta, senza nome o in un pannello chiuso non c'è.
+function statusViewsActs(): MenuItem[] {
+  const host = document.getElementById("views-status");
+  if (!host) return [];
+  const out: MenuItem[] = [];
+  for (const view of host.querySelectorAll<HTMLElement>(".declared-view")) {
+    if (view.hidden) continue;
+    for (const control of view.querySelectorAll<HTMLElement>("button, a[href], [role=button]")) {
+      if (control.matches(":disabled, [aria-disabled=true]")) continue;
+      const label = (control.getAttribute("aria-label") ?? control.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (label === "") continue;
+      const hint = control.getAttribute("title");
+      out.push({ label, ...(hint ? { description: hint } : {}), run: () => control.click() });
     }
   }
   return out;
@@ -100,6 +122,7 @@ export function paneStatsItems(doc: string | null | undefined, status: SurfaceSt
     // il suggerimento è una frase per il tooltip («Un clic apre…») e qui
     // diventa la spiegazione sotto il nome.
     .map((item) => ({ label: item.text, ...(item.hint ? { description: item.hint } : {}), run: () => item.open?.() }));
+  if (doc && views && !READ_ONLY.test(doc)) acts.push(...statusViewsActs());
   const out: MenuItem[] = [];
   if (text !== "") out.push({ label: text, note: true });
   out.push(...acts);

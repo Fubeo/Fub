@@ -69,6 +69,29 @@ describe("la nota in cima al menu ⋯", () => {
     }
   });
 
+  it("i bottoni delle viste `status_bar` diventano gesti del menu, che premono quelli veri", () => {
+    vi.spyOn(documentSessions, "get").mockReturnValue(undefined);
+    const host = viewsHost(
+      { id: "plugin.x", title: "Plugin", body: '<div><span>3 collegamenti</span><button title="Apre l\'elenco">Apri</button><button disabled>Spento</button><button aria-label="Aggiorna"></button></div>' },
+      { id: "plugin.chiuso", title: "Chiuso", body: "<button>Nascosto</button>", hidden: true },
+    );
+    try {
+      const pressed = vi.fn();
+      host.querySelector("button")!.addEventListener("click", pressed);
+      const items = paneStatsItems("a.md", null);
+      expect(items.map((item) => [item.label, item.note === true, item.description])).toEqual([
+        ["3 collegamenti", true, undefined],
+        ["Apri", false, "Apre l'elenco"],
+        ["Aggiorna", false, undefined],
+      ]);
+      items[1]!.run?.();
+      expect(pressed).toHaveBeenCalledOnce();
+      expect(paneStatsItems("a.pdf", null).map((item) => item.label), "un PDF non ha le viste del testo").toEqual([]);
+    } finally {
+      host.remove();
+    }
+  });
+
   it("le parole del nucleo si fanno da parte se la superficie conta da sé", () => {
     vi.spyOn(documentSessions, "get").mockReturnValue(undefined);
     const host = viewsHost({ id: "stats", title: "Statistiche", body: "<span>Parole: 1234</span>" });
