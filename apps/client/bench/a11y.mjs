@@ -1133,17 +1133,18 @@ async function inspectToolbarStops(page) {
   });
 }
 
-/// La figura della modalità nella testata del foglio (`.mode-btn`; sul
-/// telefono `#status-mode` nella banda) è un bottone che apre un menu: con
+/// La figura della modalità nella testata del foglio (`.mode-btn`, anche sul
+/// telefono) è un bottone che apre un menu: con
 /// Invio il menu si apre, con Esc si chiude e il fuoco torna sul bottone, non
 /// sul documento né sul corpo della pagina. Dove il bottone non c'è (una
-/// superficie con un modo solo) la prova non ha niente da
+/// superficie con un modo solo) o è spento (una versione di prima, in
+/// anteprima, come nel simulatore) la prova non ha niente da
 /// guardare. Se la scena ha già il menu aperto (`banda-modalita`) si prova
 /// prima l'Esc, poi di nuovo l'Invio; se ha aperto un'altra superficie (un
 /// menu, un dialogo) la prova la lascia stare: Invio andrebbe a lei.
 async function inspectModeMenu(page) {
   const read = () => page.evaluate(() => {
-    const button = document.getElementById("status-mode") ?? document.querySelector(".pane.focus .mode-btn");
+    const button = document.querySelector(".pane.focus .mode-btn");
     const shown = (el) => el !== null && el.checkVisibility() && !el.closest("[hidden], [inert], [aria-hidden=\"true\"]");
     const menu = document.getElementById("context-menu");
     // Un blocco in mano (il puntatore è giù) è un gesto aperto: Esc è suo,
@@ -1152,7 +1153,7 @@ async function inspectModeMenu(page) {
     const other = [...document.querySelectorAll("[role=\"menu\"], [role=\"dialog\"], [aria-modal=\"true\"]")]
       .some((el) => shown(el) && !(menu?.contains(el))) || document.querySelector(".cm-fub-block-lift") !== null;
     return {
-      present: shown(button) && button.getAttribute("aria-disabled") !== "true",
+      present: shown(button) && !button.disabled && button.getAttribute("aria-disabled") !== "true",
       expanded: button?.getAttribute("aria-expanded") === "true",
       menu: shown(menu),
       other,
@@ -1163,7 +1164,7 @@ async function inspectModeMenu(page) {
   const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: ".pane.focus .mode-btn", reason });
   const settled = (want) => page.waitForFunction(
     (open) => {
-      const button = document.getElementById("status-mode") ?? document.querySelector(".pane.focus .mode-btn");
+      const button = document.querySelector(".pane.focus .mode-btn");
       const menu = document.getElementById("context-menu");
       const shown = menu !== null && menu.checkVisibility();
       return (button?.getAttribute("aria-expanded") === "true") === open && shown === open;
@@ -1190,7 +1191,7 @@ async function inspectModeMenu(page) {
   } else if (now.other) {
     return [];
   } else {
-    await page.locator("#status-mode, .pane.focus .mode-btn").first().focus();
+    await page.locator(".pane.focus .mode-btn").first().focus();
   }
   await page.keyboard.press("Enter");
   if (!(await settled(true))) return [issue("Invio sulla figura della modalità non apre il menu")];

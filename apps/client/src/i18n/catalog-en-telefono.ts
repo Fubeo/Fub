@@ -557,6 +557,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.standing.recording": "Tracking",
 "document.toolbar.mode_current": "Mode: {mode}",
 "document.toolbar.mode_change": "Mode: {mode}. Change mode",
+"document.toolbar.mode_old_version": "An earlier version: read only",
 "document.toolbar.mode_heading": "Mode",
 "format_bar.label": "Formatting",
 "format_bar.group.history": "History",

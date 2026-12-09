@@ -14,16 +14,20 @@
    divisori sotto l'ombra restano vivi. */
 #panes {
   --sheet-reach: 20px;
+  /* La testata del foglio sale di 3 px sotto la barra del titolo, come
+     `#panes { padding-top: calc(var(--line) - 3px) }` del simulatore
+     (`tabs.css`): le due righe stanno strette e il foglio ha più altezza. */
+  --sheet-rise: 3px;
   --reach-l: var(--sheet-reach);
   --reach-r: 0px;
   --reach-b: var(--sheet-reach);
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  height: calc(100% + var(--reach-b));
+  height: calc(100% + var(--reach-b) + var(--sheet-rise));
   overflow: hidden;
   display: flex;
-  margin: 0 calc(-1 * var(--reach-r)) calc(-1 * var(--reach-b)) calc(-1 * var(--reach-l));
+  margin: calc(-1 * var(--sheet-rise)) calc(-1 * var(--reach-r)) calc(-1 * var(--reach-b)) calc(-1 * var(--reach-l));
   padding: 0 calc(var(--sheet-gap) + var(--reach-r)) calc(var(--sheet-gap) + var(--reach-b)) var(--reach-l);
   pointer-events: none;
 }
@@ -464,11 +468,8 @@
 }
 
 /* La modalità si sceglie dalla figura in alto a destra della testata
-   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti, e il
-   bottone tondo che li riassume (`.pane-mode-current`) si vede soltanto sul
-   telefono (`mobile.css`). */
-.pane-toolbar > .segmented,
-.pane > .pane-mode-current {
+   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti. */
+.pane-toolbar > .segmented {
   display: none;
 }
 

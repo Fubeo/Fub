@@ -35,7 +35,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { cpus, hostname, loadavg, release, tmpdir, totalmem, type as osType } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { KEY, openSession, waitForDriver } from "./driver.mjs";
+import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
 import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pendenza, quiet, settled } from "./memory.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
@@ -1197,13 +1197,7 @@ const SCENARIOS = {
       // scrivere. Il referto lo dice invece di inventare un numero.
       return { skipped: "nessuna superficie d'inchiostro: il disegno si apre come immagine (feature draw spenta)" };
     }
-    // Il disegno si apre in Visualizzazione, come nel simulatore: si scrive in
-    // Modifica, e ci si passa con Ctrl+E come farebbe una persona.
-    if (await session.execute("return document.querySelector('.pane.focus .vector-surface .vector-draw')?.hidden === true;")) {
-      await session.keys(`${KEY.control}e`);
-      await session.waitFor("return document.querySelector('.pane.focus .vector-surface .vector-draw')?.hidden === false", [], 10_000);
-    }
-    await session.keys("p");
+    await editDrawing(session, "p");
     const at = await centerOf(session, ".pane.focus .draw-editor .draw-surface");
     await start(session);
     await session.actions(drag({ x: at.x - 300, y: at.y - 100, dx: 200, dy: 200, ms: 3_000, pointerType: "pen" }));
