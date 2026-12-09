@@ -630,15 +630,18 @@ describe("portare a schermo un punto", () => {
       const labels = entries.map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
       // L'unica eccezione al tetto di nove: il menu ⋯ di una nota porta le
       // voci del prototipo approvato (Scrittura e Questa pagina, coi nomi in
-      // testa) più Rinomina, Sposta in…, export e riquadro, in quattro gruppi
-      // (`docs/product/editor-menus.md`).
-      const ceiling = place === "il riquadro" ? 16 : 9;
+      // testa, con la Cronologia delle versioni) più Rinomina, Sposta in…,
+      // export e riquadro, in quattro gruppi (`docs/product/editor-menus.md`).
+      const ceiling = place === "il riquadro" ? 17 : 9;
       expect(entries.length + clipboard, `${place}: ${labels.join(", ")}`).toBeLessThanOrEqual(ceiling);
       expect(groups, place).toBeLessThanOrEqual(4);
       const danger = entries.findIndex((entry) => entry.classList.contains("danger"));
       if (danger >= 0) expect(entries.slice(danger).every((entry) => entry.classList.contains("danger")), place).toBe(true);
       expect(labels.filter((label) => forbiddenIn(label) !== null), place).toEqual([]);
-      expect(menu!.querySelector(".menu-head"), `${place} ha la sua testata`).not.toBeNull();
+      // Il menu ⋯ del riquadro non ha testata, come nel simulatore (`.pm`
+      // di `sheet.js`): il nome della nota sta già nella testata del foglio.
+      if (place === "il riquadro") expect(menu!.querySelector(".menu-head"), `${place} senza testata`).toBeNull();
+      else expect(menu!.querySelector(".menu-head"), `${place} ha la sua testata`).not.toBeNull();
       if (place === "il titolo dell'albero") {
         expect(menu!.querySelector(".menu-head-kind")!.textContent, "il nome dello spazio, senza il bottone accanto").toBe(document.getElementById("space-title")!.textContent);
       }

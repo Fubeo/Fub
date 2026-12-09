@@ -17,6 +17,7 @@ import { GLIDE_EASING, SUB_ENTER_MS, SUB_SHIFT, enterAtPoint, hideGlide, pressPo
 import { createGroupLabel } from "../kit/group-label";
 import { createRow, markGlideHost, markLit, markPressed } from "../kit/row";
 import { placeMenuNote } from "./menu-note";
+import { menuOrigin, opensFromEditor } from "./menu-origin";
 export { pickIcon } from "./icon-picker";
 import { createTile } from "../kit/tile";
 import { composingKey } from "../kit/ime";
@@ -122,6 +123,8 @@ export interface ContextMenuOptions {
   /// Che cosa si è toccato: la testata in cima, che non si sceglie e dà il
   /// nome al menu.
   header?: MenuHeader;
+  /// La veste dell'editor anche aperto da fuori: il ⋯ della nota (`pageMenu` del simulatore).
+  editor?: boolean;
   /// Taglia, Copia, Incolla: con almeno due voci stanno in una riga di
   /// pulsanti in cima; con una sola, quella è la prima voce.
   clipboard?: readonly MenuItem[];
@@ -408,12 +411,7 @@ function menuHost(at: MouseEvent | HTMLElement | MenuPoint): HTMLElement {
   if (workspace && !workspace.inert) return workspace;
   // Un menu aperto in un punto (il sottomenu che col dito prende il posto del
   // menu) sta nel dialogo che occupa quel punto.
-  const from = at instanceof HTMLElement
-    ? at
-    : at instanceof MouseEvent
-      ? (at.target instanceof Element ? at.target : null)
-      : (document.elementFromPoint?.(at.x, at.y) ?? null);
-  return from?.closest<HTMLElement>('[aria-modal="true"]') ?? workspace ?? document.body;
+  return menuOrigin(at)?.closest<HTMLElement>('[aria-modal="true"]') ?? workspace ?? document.body;
 }
 
 export function showContextMenu(
@@ -465,6 +463,7 @@ export function showContextMenu(
   // Aperto in un punto (il tasto destro, il tasto Menu): è il menu del posto,
   // che nasce dal punto e fa arrivare le sue parti una dopo l'altra.
   if (anchor === null) menu.classList.add("menu-at-point");
+  if (options.editor === true || opensFromEditor(at)) menu.classList.add("menu-editor");
   if (options.label) menu.setAttribute("aria-label", options.label);
   else if (options.labelledBy) menu.setAttribute("aria-labelledby", options.labelledBy);
   else if (options.title && !options.header) menu.setAttribute("aria-label", options.title);
@@ -631,6 +630,7 @@ function renderMenu(
     const child = renderMenu(children, childLifetime, replaceWith, null, { disabled: reach.disabled, typed });
     const sub = child.menu;
     sub.classList.add("context-submenu");
+    sub.classList.toggle("menu-editor", menu.classList.contains("menu-editor"));
     sub.setAttribute("aria-label", item.label);
     sub.style.left = "0px";
     sub.style.top = "0px";
@@ -1002,7 +1002,7 @@ function renderMenu(
         trail.textContent = `${path} ›`;
         drawn.label.before(trail);
       }
-      const textEnd = placeMenuNote(drawn, { hint: Boolean(item.hint) && !chrome?.tiles, disabled: item.disabled === true, inline: Boolean(item.swatches?.length || path) });
+      const textEnd = placeMenuNote(drawn, { inline: Boolean(item.swatches?.length || path) });
       if (item.choice) {
         const check = document.createElement("span");
         check.className = "menu-check";
