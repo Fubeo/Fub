@@ -324,9 +324,17 @@ describe("exv-edit: la Modifica dei disegni", () => {
     const labels = [...menu.querySelectorAll("[role^=menuitem]")].map((b) => b.textContent ?? "");
     expect(labels.some((l) => l.includes("Duplica"))).toBe(true);
     expect(labels.some((l) => l.includes("Chiudi col lucchetto"))).toBe(true);
+    expect(labels.slice(-1)[0]).toContain("Inquadra la scelta");
     [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((b) => b.textContent?.includes("Duplica"))!.click();
     expect(elements(changes[0].text)).toHaveLength(3);
     key(root, "Escape");
+    // sul vuoto: incolla, seleziona tutto, poi la camera
+    stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + 200, clientY: PAD + 300 }));
+    const empty = [...document.querySelectorAll<HTMLElement>("[role=menu]")].slice(-1)[0]!;
+    const names = [...empty.querySelectorAll("[role^=menuitem]")].map((b) => b.textContent ?? "");
+    expect(names[0]).toContain("Incolla");
+    expect(names.some((l) => l.includes("Adatta"))).toBe(true);
+    key(document.activeElement as HTMLElement ?? root, "Escape");
     drag(stage, [330, 50], [330, 50]);
     key(root, "Enter");
     const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;

@@ -86,7 +86,9 @@ scelta, solo nei campi che valgono per ciascun tipo (`exvFits`). Il tasto
 destro, o il tasto Menu / Maiusc F10, apre le azioni sulla scelta come
 `exvMenu` del simulatore (taglia, copia, incolla, duplica, elimina, ordine,
 allinea, gruppi, stile, capovolgi, lucchetto); senza scelta incolla, seleziona tutto e
-toglie tutti i lucchetti; guardando dà Adatta e Il file accanto. Canc, Esc che annulla il gesto a metà,
+toglie tutti i lucchetti, poi Adatta e Il file accanto; guardando dà solo
+questi due. Maiusc 2 (e «Inquadra la scelta») porta la scelta a riempire la
+tela, al più al 400%. Canc, Esc che annulla il gesto a metà,
 Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi

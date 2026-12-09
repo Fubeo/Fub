@@ -313,6 +313,21 @@ export function mountExvSurface(
     fitCamera();
     apply();
   };
+  // Maiusc 2: la scelta riempie la tela, al più al 400% (`exvFrameSel`).
+  const frameSel = (): void => {
+    const B = editor?.selectionBounds();
+    if (!B || !cw || !ch) return;
+    const pad = Math.max(B[2] - B[0], B[3] - B[1]) * 0.08 + 4 / z;
+    const bw = Math.max(B[2] - B[0] + 2 * pad, 1);
+    const bh = Math.max(B[3] - B[1] + 2 * pad, 1);
+    const w = Math.max(40, cw - 2 * PAD);
+    const h = Math.max(40, ch - 2 * PAD);
+    fitting = false;
+    z = clampZoom(Math.min(w / bw, h / bh, 4));
+    ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+    oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+    apply();
+  };
   const zoomTo = (next: number, sx = cw / 2, sy = ch / 2): void => {
     const target = clampZoom(next);
     const k = target / z;
@@ -570,17 +585,25 @@ export function mountExvSurface(
     else {
       // Da tastiera: sul centro della scelta, dentro la tela; senza scelta, al centro della tela.
       const r = stage.getBoundingClientRect();
-      const [cx, cy] = own?.at ? [ox + own.at[0] * z, oy + own.at[1] * z] : [cw / 2, ch / 2];
+      const B = own?.bounds;
+      const cx = B ? ox + ((B[0] + B[2]) / 2) * z : cw / 2;
+      const cy = B ? oy + ((B[1] + B[3]) / 2) * z : ch / 2;
       at = { x: r.left + Math.min(Math.max(cx, 0), cw), y: r.top + Math.min(Math.max(cy, 0), ch) };
     }
     const back = (): void => stage.focus({ preventScroll: true });
-    if (own) {
-      showContextMenu(at, own.items, { label: own.title, header: { kind: t("exv.bar"), name: own.title }, onClose: back });
+    // Le voci della camera stanno in fondo, come in `exvMenu`/`exvViewMenu`.
+    const view: MenuItem[] = [{ label: t("barra.svg.cam.fit"), hint: "Maiusc 1", run: fit }];
+    if (!compact && mode !== "source") view.push({ label: t("exv.split"), hint: "Ctrl U", choice: "checkbox", checked: splitOpen(), run: toggleSplit });
+    if (own?.bounds) {
+      const items = [...own.items, { label: t("exv.menu.frameSel"), hint: "Maiusc 2", separator: true, run: frameSel }];
+      showContextMenu(at, items, { label: own.title, header: { kind: t("exv.bar"), name: own.title }, onClose: back });
       return;
     }
-    const items: MenuItem[] = [{ label: t("barra.svg.cam.fit"), hint: "Maiusc 1", run: fit }];
-    if (!compact && mode !== "source") items.push({ label: t("exv.split"), icon: "code", hint: "Ctrl U", choice: "checkbox", checked: splitOpen(), run: toggleSplit });
-    showContextMenu(at, items, { label: t("exv.bar"), onClose: back });
+    if (own) {
+      showContextMenu(at, [...own.items, { ...view[0]!, separator: true }, ...view.slice(1)], { label: own.title, onClose: back });
+      return;
+    }
+    showContextMenu(at, view, { label: t("exv.bar"), onClose: back });
   };
   life.listen(stage, "contextmenu", (event: MouseEvent) => {
     if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
@@ -646,6 +669,11 @@ export function mountExvSurface(
     if (event.shiftKey && (event.key === "!" || event.code === "Digit1")) {
       event.preventDefault();
       fit();
+      return;
+    }
+    if (event.shiftKey && event.code === "Digit2" && editor?.selectionBounds()) {
+      event.preventDefault();
+      frameSel();
       return;
     }
     if (host && host.mode() === "draw" && resolveExvShortcut(event.key, host)) event.preventDefault();

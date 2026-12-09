@@ -208,6 +208,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
   "exv.menu.flipV": "Flip vertically",
   "exv.menu.lock": "Lock",
   "exv.menu.unlock": "Unlock",
+  "exv.menu.frameSel": "Zoom to selection",
   "exv.act.lock": "Locked {what}",
   "exv.act.unlock": "Unlocked {what}",
   "exv.act.flip": "Flipped {what}",

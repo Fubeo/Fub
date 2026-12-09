@@ -214,6 +214,7 @@ export const IT_LAVAGNA = {
   "exv.menu.flipV": "Capovolgi in verticale",
   "exv.menu.lock": "Chiudi col lucchetto",
   "exv.menu.unlock": "Togli il lucchetto",
+  "exv.menu.frameSel": "Inquadra la scelta",
   "exv.act.lock": "Chiuso col lucchetto {what}",
   "exv.act.unlock": "Tolto il lucchetto a {what}",
   "exv.act.flip": "Capovolto {what}",

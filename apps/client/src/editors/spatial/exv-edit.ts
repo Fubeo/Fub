@@ -109,7 +109,9 @@ export interface ExvEditor {
   cancel(): void;
   /** Il tasto destro in Modifica: sceglie ciò che sta sotto e dà le voci del menu (`exvMenu`);
    *  `null` se il disegno non si modifica. Senza evento, il menu da tastiera sulla scelta. */
-  menu(event: MouseEvent | null): { title: string; items: MenuItem[]; at: Pt | null } | null;
+  menu(event: MouseEvent | null): { title: string; items: MenuItem[]; bounds: [number, number, number, number] | null } | null;
+  /** I confini della scelta, per «Inquadra la scelta» (Maiusc 2). */
+  selectionBounds(): [number, number, number, number] | null;
 }
 
 const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "eraser"]);
@@ -1251,6 +1253,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       }
       return false;
     },
+    selectionBounds() {
+      return exvBounds(selEls(by()));
+    },
     menu(event) {
       if (!editable()) return null;
       if (typing) typeDone(true);
@@ -1268,7 +1273,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       if (!S.length) {
         const anyLocked = live().some((q) => q["locked"] === true);
         return {
-          at: null,
+          bounds: null,
           title: t("exv.menu.title"),
           items: [
             { label: t("exv.menu.paste"), hint: "Ctrl V", disabled: !clip?.length, run: paste },
@@ -1279,9 +1284,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       }
       const ord = (label: string, hint: string, how: "front" | "back" | "fwd" | "bwd"): MenuItem => ({ label, hint, run: () => order(how) });
       const al = (label: string, side: Side, hint?: string): MenuItem => ({ label, hint, run: () => align(side) });
-      const B = exvBounds(S);
       return {
-        at: B ? [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2] : null,
+        bounds: exvBounds(S),
         title: one ? exvName(one, m) : t("exv.what.many", { n: S.length }),
         items: [
           { label: t("exv.menu.cut"), icon: "cut", hint: "Ctrl X", run: () => copy(true) },
@@ -1312,11 +1316,11 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
           S.some((q) => gids(q).length)
             ? { label: t("exv.menu.ungroup"), hint: "Ctrl Maiusc G", run: () => group(false) }
             : { label: t("exv.menu.group"), hint: "Ctrl G", disabled: S.length < 2, run: () => group(true) },
+          { label: t("exv.menu.flipH"), hint: "Maiusc H", run: () => flip(true) },
+          { label: t("exv.menu.flipV"), hint: "Maiusc V", run: () => flip(false) },
           { label: t("exv.menu.styleCopy"), hint: "Ctrl Alt C", separator: true, run: styleCopy },
           { label: t("exv.menu.stylePaste"), hint: "Ctrl Alt V", disabled: !styleClip, run: stylePaste },
-          { label: t("exv.menu.flipH"), hint: "Maiusc H", separator: true, run: () => flip(true) },
-          { label: t("exv.menu.flipV"), hint: "Maiusc V", run: () => flip(false) },
-          { label: S.every((q) => q["locked"] === true) ? t("exv.menu.unlock") : t("exv.menu.lock"), hint: "Ctrl Maiusc L", separator: true, run: lock },
+          { label: S.every((q) => q["locked"] === true) ? t("exv.menu.unlock") : t("exv.menu.lock"), hint: "Ctrl Maiusc L", run: lock },
         ],
       };
     },
