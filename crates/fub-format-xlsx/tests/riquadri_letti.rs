@@ -45,7 +45,11 @@ fn read(
         },
     )
     .unwrap_or_else(|error| panic!("{id}: {error:?}"));
-    assert!(out.commit.edit.is_empty(), "{id} non scrive nel giornale");
+    let edit = &out.commit.edit;
+    assert!(
+        edit.from == edit.to && edit.inserted.is_empty(),
+        "{id} non scrive nel giornale"
+    );
     assert_eq!(out.commit.revision, *revision, "{id} non cambia revisione");
     serde_json::from_str(out.result.as_deref().expect("risultato")).expect("JSON")
 }
