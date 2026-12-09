@@ -2099,7 +2099,6 @@
     "exv-stage",
     "exv-src",
     "svv-msg",
-    "exv-svg",
     "exv-pre",
     "exv-f-hand",
     "exv-f-sans",
@@ -5685,7 +5684,6 @@
     "exv-stage": "cornice",
     "exv-src": "cornice",
     "svv-msg": "cornice",
-    "exv-svg": "contenuto",
     "exv-pre": "contenuto",
     "exv-f-hand": "contenuto",
     "exv-f-sans": "contenuto",
@@ -12428,7 +12426,6 @@
       "name": "exv-content",
       "part": "exv",
       "hooks": [
-        "exv-svg",
         "exv-pre",
         "exv-f-hand",
         "exv-f-sans",
@@ -17897,7 +17894,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3584,
+    "hooks": 3583,
     "state_names": 7,
     "assigned_states": 1460,
     "components": 436,

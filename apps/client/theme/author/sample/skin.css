@@ -25020,7 +25020,7 @@ button.draw-isolation-crumb:hover {
  * - `--ob-hand`, `--ob-sans`, `--ob-mono` -> le classi `exv-f-*` con la famiglia
  *   scritta: la pelle non dichiara token. Kalam non è fra i caratteri dell'app,
  *   quindi la mano parte da «Segoe Print»;
- * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono `<svg>`;
+ * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono elementi svg;
  * - `--state` -> `--duration-state`.
  */
 .exv-body {

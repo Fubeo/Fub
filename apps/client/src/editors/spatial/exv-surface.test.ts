@@ -47,7 +47,7 @@ describe("exv-surface", () => {
     expect(root.style.getPropertyValue("--exv-paper")).toBe("#fdf6e3");
     expect(root.hasAttribute("data-dead")).toBe(false);
     expect(root.querySelector<HTMLElement>(".svv-msg")!.hidden).toBe(true);
-    surface.commitPending?.();
+    surface.buffer!.commitPending!();
     surface.destroy();
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -115,7 +115,7 @@ describe("exv-surface", () => {
     expect(pre.contentEditable).toBe("false");
     pre.textContent = "altro";
     pre.dispatchEvent(new Event("input"));
-    surface.commitPending?.();
+    surface.buffer!.commitPending!();
     expect(onChange).not.toHaveBeenCalled();
     expect(surface.buffer!.getDoc()).toBe(file());
   });
