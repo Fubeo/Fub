@@ -488,6 +488,7 @@ export function installPanel(ctx: EditorContext): void {
         fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
       })),
     );
+    ctx.designTesta.sync();
   }
   ctx.syncProperties = syncProperties;
 
