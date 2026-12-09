@@ -306,9 +306,10 @@
   line-height: 1;
   cursor: pointer;
 }
+/* Al passaggio cambia solo il colore, come i segmenti del simulatore
+   (`tokens.css` 147). */
 .space-chip:hover,
 .space-chip:active {
-  background: var(--overlay-hover);
   color: var(--text);
 }
 /* La casa e gli spazi senza un'emoji scelta portano la figura a linea;
