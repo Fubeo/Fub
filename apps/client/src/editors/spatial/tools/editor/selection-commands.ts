@@ -6,7 +6,7 @@ import type { MenuItem } from "../../../../ui/menu";
 import { keyOf } from "../../describe";
 import { plural, t, type DrawKey } from "../../strings";
 import { gesture as asGesture } from "../edit";
-import { nodeOf } from "../arrange";
+import { isGroup, nodeOf } from "../arrange";
 import { repenOps, type Repen } from "../repen";
 import { screenBox, toScreen } from "../../view";
 import type { Unit } from "../hit";
@@ -220,8 +220,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
         run: () => renameSelection(),
       });
     }
-    const unlockable = canEdit && model !== null && flagged(model, isolatedNode(), "locked").length > 0;
-    const showable = canEdit && model !== null && flagged(model, isolatedNode(), "hidden").length > 0;
+    const locked = canEdit && model !== null ? flagged(model, isolatedNode(), "locked").length : 0;
+    const hidden = canEdit && model !== null ? flagged(model, isolatedNode(), "hidden").length : 0;
+    const unlockable = locked > 0;
+    const showable = hidden > 0;
     const flags: MenuItem[] = [
       {
         label: t("draw.lock"),
@@ -256,7 +258,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
     }];
     const isolated = isolatedNode();
     if (isolated !== null) isolate.push({ label: t(isolated.details?.role === "symbol" ? "draw.isolate.exit.symbol" : "draw.isolate.exit"), hint: "Esc", run: () => leaveIsolation(false) });
-    return { none, canEdit, clipboard, styles, selectAllItem, invert, similar, rename, flags, unflags, isolate };
+    return { none, canEdit, clipboard, styles, selectAllItem, invert, similar, rename, flags, unflags, isolate, locked, hidden };
   };
 
   /// Le voci della selezione avanzata tutte in fila, per il menu della barra.
@@ -276,27 +278,83 @@ export function installSelectionCommands(ctx: EditorContext): void {
   };
   ctx.selectionItems = selectionItems;
 
+  /// Le voci per disporre ciò che è scelto, come nel simulatore: duplicare ed
+  /// eliminare, l'ordine e l'allineamento in un sottomenu, raggruppare, o
+  /// separare il gruppo scelto da solo. Ci sono col disegno che si scrive e
+  /// la parte «Disponi» del livello.
+  const arrangeParts = (): MenuItem[] => {
+    if (!has("arrange") || !editable()) return [];
+    const units = selectedUnits();
+    const lone = units.length === 1 ? units[0]! : null;
+    const regroup: MenuItem = lone !== null && isGroup(lone)
+      ? { label: t("draw.ungroup"), hint: displayBinding("Mod-Shift-g"), run: () => ctx.ungroupSelection() }
+      : {
+          label: t("draw.group"),
+          hint: displayBinding("Mod-g"),
+          disabled: units.length < 2,
+          ...(units.length < 2 ? { description: t("draw.group.few") } : {}),
+          run: () => ctx.groupSelection(),
+        };
+    return [
+      { label: t("draw.duplicate"), hint: displayBinding("Mod-d"), run: () => ctx.duplicateSelection() },
+      { label: t("draw.delete.short"), hint: displayBinding("Delete"), danger: true, run: () => ctx.deleteSelection() },
+      { label: t("draw.order"), separator: true, submenu: true, items: ctx.orderItems() },
+      { label: t("draw.align"), submenu: true, items: ctx.alignItems() },
+      regroup,
+    ];
+  };
+
   /// Il menu del clic destro sul foglio. Senza niente di scelto le sole voci
-  /// che adesso fanno qualcosa: incollare, scegliere tutto, vedere tutto il
-  /// disegno.
+  /// che adesso fanno qualcosa, come nel simulatore: uscire dal gruppo
+  /// isolato, incollare, scegliere tutto o il contrario, sbloccare e mostrare
+  /// tutto col numero degli oggetti, la griglia, vedere tutto il disegno.
   /// Con una selezione Taglia, Copia e Incolla stanno nella riga in cima, poi
-  /// le sue voci:
-  /// lo stile, i simili in un sottomenu, bloccare, nascondere, isolare. Il
-  /// resto si trova scrivendo.
+  /// le sue voci, nell'ordine del simulatore: duplicare, eliminare, l'ordine,
+  /// l'allineamento, raggruppare; lo stile e i simili in un sottomenu;
+  /// mostrare la selezione; bloccare, nascondere, isolare. Il resto si trova
+  /// scrivendo.
   const pointMenu = (): PointMenu => {
     const parts = selectionParts();
     const searchable = [parts.invert, ...parts.rename, ...parts.unflags].map((item) => ({ ...item, separator: false }));
     if (parts.none) {
       const [, , paste, inPlace] = parts.clipboard;
+      const isolated = isolatedNode();
+      const leave: MenuItem[] = isolated === null ? [] : [parts.isolate[parts.isolate.length - 1]!].map((item) => ({ ...item, separator: false }));
+      const [unlockAll, showAll] = parts.unflags;
+      const counted: MenuItem[] = [
+        ...(parts.locked > 0 ? [{ ...unlockAll!, label: t("draw.unlock_all.count", { count: parts.locked }), hint: displayBinding("Mod-Shift-l") }] : []),
+        ...(parts.hidden > 0 ? [{ ...showAll!, label: t("draw.show_all.count", { count: parts.hidden }), hint: displayBinding("Mod-Shift-h") }] : []),
+      ];
+      const grid: MenuItem[] = has("grid")
+        ? [{ label: t("draw.grid.show"), separator: true, choice: "checkbox", checked: ctx.grid.shown, hint: "#", run: () => ctx.changeGrid({ ...ctx.grid, shown: !ctx.grid.shown }) }]
+        : [];
+      const items = [
+        ...leave,
+        { ...paste!, separator: true },
+        inPlace!,
+        { ...parts.selectAllItem, separator: true },
+        { ...parts.invert, separator: false },
+        ...counted,
+        ...grid,
+        { label: t("draw.fit"), separator: true, hint: displayBinding("Shift-1"), run: () => ctx.fit() },
+      ].filter((item) => !item.disabled);
       return {
-        items: [paste!, inPlace!, { ...parts.selectAllItem, separator: false }, { label: t("draw.fit"), hint: displayBinding("Shift-1"), run: () => ctx.fit() }].filter((item) => !item.disabled),
+        items: items.map((item, at) => (at === 0 ? { ...item, separator: false } : item)),
         clipboard: [],
-        searchable,
+        searchable: [...parts.rename, ...parts.unflags.filter((item) => item.disabled)].map((item) => ({ ...item, separator: false })),
       };
     }
+    const arranging = arrangeParts();
     const items: MenuItem[] = [
-      ...parts.styles.map((item, at) => (at === 0 ? { ...item, separator: false } : item)),
-      { label: t("draw.select.same"), separator: parts.styles.length > 0, submenu: true, items: parts.similar.map((item) => ({ ...item, separator: false })) },
+      ...arranging,
+      ...parts.styles.map((item, at) => (at === 0 ? { ...item, separator: arranging.length > 0 } : item)),
+      {
+        label: t("draw.select.same"),
+        separator: parts.styles.length === 0 && arranging.length > 0,
+        submenu: true,
+        items: parts.similar.map((item) => ({ ...item, separator: false })),
+      },
+      { label: t("draw.fit.selection"), separator: true, hint: displayBinding("Shift-2"), run: () => ctx.fitSelection() },
       ...parts.flags,
       ...parts.isolate,
     ];
