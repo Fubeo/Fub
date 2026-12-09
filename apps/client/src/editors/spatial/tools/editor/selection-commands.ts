@@ -42,14 +42,17 @@ export interface SelectionCommandsContext {
   /// Sceglie tutto, il resto, o i simili per `by`: le voci del menu della
   /// selezione, e della barra fluttuante.
   selectAll: () => void;
-  invertSelection: () => void;
-  selectSimilar: (by: Likeness) => void;
   /// «Sblocca tutto» o «Mostra tutto»: gli oggetti che si vedono e si cambiano
   /// (`flagged`), in un passo, poi la selezione. Il Disegno completo lo usa
   /// per le sue voci di ≡ › Oggetto.
   unflagAll: (flag: Flag) => void;
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
+  /// Sceglie gli oggetti simili a quelli scelti, per uno o più criteri
+  /// insieme (`SAME`: «Scegli quelli uguali» del Design).
+  selectSimilar: (by: Likeness | readonly Likeness[]) => void;
+  /// Sceglie tutto il resto.
+  invertSelection: () => void;
   pointMenu: () => PointMenu;
   /// Ripenna i tratti a penna scelti con `change`, in un passo di Annulla
   /// (P10). Falso, e non dice niente, se fra gli scelti non ce n'è uno.
@@ -96,7 +99,7 @@ export function installSelectionCommands(ctx: EditorContext): void {
   };
 
   /// Sceglie gli oggetti simili a quelli scelti per `by`, a ogni profondità.
-  const selectSimilar = (by: Likeness): void => {
+  const selectSimilar = (by: Likeness | readonly Likeness[]): void => {
     const model = ctx.engine.model;
     const similar = model === null ? null : similarTo(model, currentIndex(), selectedUnits(), by);
     if (similar === null) {
