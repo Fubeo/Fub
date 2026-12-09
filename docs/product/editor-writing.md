@@ -26,7 +26,8 @@ Il menu della modalità, nella testata del foglio, le elenca così: Scrittura
 (la matita), Sorgente (il codice) e Lettura (il gufo), come il simulatore.
 Accanto a ognuna, in grigio, una frase dice che cos'è («Si scrive sulla
 pagina, coi blocchi», «Il Markdown com'è sul disco», «La nota com'è, senza
-cursore»): la dichiara la modalità (`description` di `SurfaceMode`). Le altre superfici tengono le loro modalità
+cursore»): la dichiara la modalità (`description` di `SurfaceMode`). Le
+altre superfici tengono le loro modalità
 ([Editor e anteprima](editor-and-preview.md#modalità)).
 
 Scrittura usa l'id di modalità `live_preview` e il ruolo `PaneMode::LivePreview`
