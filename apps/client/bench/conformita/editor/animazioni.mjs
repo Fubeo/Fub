@@ -151,7 +151,7 @@ export const ANIMAZIONI = [
     app: {
       scena: "startup",
       gesto: (page) => page.click(".pane.focus [data-pane-menu]"),
-      attende: "#context-menu .menu-head",
+      attende: "#context-menu .menu-items",
     },
     elementi: [{ id: "menu", prototipo: ".pop:not(.cx):not([hidden])", app: "#context-menu", proprieta: ["geometria", "opacity"] }],
   },

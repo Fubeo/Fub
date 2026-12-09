@@ -38,6 +38,7 @@ export const ORDER = [
   "draw-inviti",
   "draw-colore",
   "draw-radiale",
+  "draw-design",
   "draw-panels",
   "floating-bar",
   "graph",
