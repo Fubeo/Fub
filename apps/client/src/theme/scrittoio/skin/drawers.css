@@ -120,6 +120,11 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+/* I due bottoni della testa sono i `.titlebar-btn.m` del simulatore: 28 px
+   con l'angolo di 8. */
+.files-head .icon-button {
+  border-radius: 8px;
+}
 /* Il bottone «Filtra le note» acceso, mentre il campo è aperto
    (`.titlebar-btn[aria-pressed]` del simulatore). */
 .icon-button[aria-pressed="true"],
@@ -312,20 +317,20 @@
   position: relative;
   align-items: center;
   flex: 0 1 auto;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
-  padding: var(--space-1);
+  padding: 2px;
   overflow: hidden;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: var(--bg-hover);
 }
 .space-well > .thumb {
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: var(--radius-chip);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
+  border-radius: 6px;
+  background: var(--chip);
+  box-shadow: var(--shadow-raise);
   pointer-events: none;
   z-index: 0;
 }
@@ -336,16 +341,15 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  gap: var(--space-3);
-  min-width: 32px;
-  height: 26px;
-  padding: 0 var(--space-3);
+  gap: 5px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--radius-chip);
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: var(--text-base);
-  line-height: 1;
+  font: var(--weight-medium) var(--text-base) / 1 var(--font-ui);
   cursor: pointer;
 }
 .space-chip:hover,
@@ -375,23 +379,19 @@
 /* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
    col suo nome. */
 .space-chip[aria-pressed="true"] {
-  padding: 0 var(--space-5) 0 var(--space-4);
   color: var(--text);
-  font-weight: var(--weight-medium);
 }
 .space-chip[aria-pressed="true"]:hover,
 .space-chip[aria-pressed="true"]:active {
   background: transparent;
 }
 .space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
+  background: var(--chip);
+  box-shadow: var(--shadow-raise);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;
 }
-/* «+» è l'ultimo della fila e il più discreto: senza fondo finché non lo si
-   cerca. */
 /* In colori forzati il fondo della pillola è quello del sistema: senza un
    contorno resterebbe un'emoji sospesa, non un bottone. */
 @media (forced-colors: active) {
