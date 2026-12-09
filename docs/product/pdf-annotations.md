@@ -142,11 +142,13 @@ i [Disegni](drawing.md). Il formato del file è nel
 
 ## Modalità
 
-- **Visualizzazione** (la civetta): la pagina senza strumenti, con la barra
-  delle pagine e accanto l'elenco delle annotazioni. Proietta su `reading`.
-- **Modifica** (la matita), la predefinita: la barra degli strumenti, la
-  pagina e la barra delle pagine. Proietta sul ruolo `live_preview`, e
-  `Mod-E` passa dall'una all'altra.
+- **Visualizzazione** (la civetta), quella in cui si aprono: la pagina senza
+  strumenti, con la barra delle pagine e accanto l'elenco delle annotazioni.
+  Proietta su `reading`.
+- **Modifica** (la matita): la barra degli strumenti, la pagina e la barra
+  delle pagine. Proietta sul ruolo `live_preview`, e `Mod-E` passa dall'una
+  all'altra. Le annotazioni appena create con «Annota» si aprono qui; la scelta
+  vale per quel documento in quel riquadro, finché l'app resta aperta.
 
 Le due modalità hanno gli id di quelle del disegno, così il riquadro le
 ricorda allo stesso modo.

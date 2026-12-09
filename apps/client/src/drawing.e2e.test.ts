@@ -100,10 +100,24 @@ async function settle(rounds = 6): Promise<void> {
 
 const waitFor = waiter(2000);
 
-async function open(doc: string): Promise<void> {
+/// Apre il documento com'è: un disegno si apre in Visualizzazione, come nel
+/// simulatore.
+async function openAsIs(doc: string): Promise<void> {
   const { openDocument } = await import("./panels/document");
   await openDocument(doc);
   await settle();
+  await loaded();
+}
+
+/// Apre il documento per lavorarci: un disegno aperto in Visualizzazione passa
+/// in Modifica con Mod-E, come farebbe chi vuole disegnare. Le prove che
+/// guardano l'apertura usano `openAsIs`.
+async function open(doc: string): Promise<void> {
+  await openAsIs(doc);
+  if (paneMode() !== "read") return;
+  pressModE();
+  await settle();
+  await waitFor("il disegno in Modifica", () => paneMode() === "draw");
   await loaded();
 }
 
@@ -256,10 +270,13 @@ beforeEach(() => {
 });
 
 describe("un .svg è un disegno", () => {
-  it("si apre sul profilo vector, in Disegno, e offre la vista sorgente", async () => {
+  it("si apre sul profilo vector, in Visualizzazione, e offre la vista sorgente", async () => {
     await start();
-    await open("casa.svg");
-    expect(paneMode()).toBe("draw");
+    await openAsIs("casa.svg");
+    expect(paneMode()).toBe("read");
+    pressModE();
+    await settle();
+    await waitFor("in Modifica", () => paneMode() === "draw");
     expect(focusedPane().querySelector(".vector-surface .draw-editor")).not.toBeNull();
     expect(mountedTextEditors()).toHaveLength(0);
     expect(await offered(MODE_COMMANDS)).toEqual(["shell.mode.reading", "shell.mode.live"]);
@@ -472,6 +489,52 @@ describe("«Apri come sorgente» su un disegno", () => {
     expect(mountedTextEditors()[0]!.state.doc.toString()).toBe(HOUSE);
     await open("albero.svg");
     expect(focusedPane().querySelector(".vector-surface")).not.toBeNull();
+  });
+});
+
+describe("la modalità di un disegno", () => {
+  // Come `MODE[id] || 'visualizzazione'` del simulatore (`svg-view.js` 530):
+  // la scelta è di quel disegno, gli altri si aprono in Visualizzazione.
+  it("Mod-E porta in Modifica solo quel disegno, e il disegno la ritrova", async () => {
+    await start();
+    await openAsIs("casa.svg");
+    expect(paneMode()).toBe("read");
+    pressModE();
+    await settle();
+    await waitFor("casa in Modifica", () => paneMode() === "draw");
+    await openAsIs("albero.svg");
+    expect(paneMode(), "un altro disegno si apre in Visualizzazione").toBe("read");
+    await openAsIs("casa.svg");
+    expect(paneMode(), "casa ritrova la sua Modifica").toBe("draw");
+  });
+
+  it("aprire un disegno dopo averne creato uno lo dà in Visualizzazione", async () => {
+    await start();
+    const { api } = await import("./host/ipc");
+    const { deliverOutcome } = await import("./ui/palette");
+    const { paletteHost } = await import("./state/palette-host");
+    const outcome = await api.invokeCommand("drawing.create", { name: "Nuovo" }, "apply");
+    expect(outcome.undo, "la creazione si disfa, come nel kernel").not.toBeNull();
+    await deliverOutcome(outcome, paletteHost, "drawing.create");
+    await settle();
+    await loaded();
+    await waitFor("il disegno nuovo in Modifica", () => paneMode() === "draw");
+    await openAsIs("casa.svg");
+    expect(paneMode()).toBe("read");
+  });
+
+  it("dopo un riavvio un disegno lasciato in Modifica si riapre in Visualizzazione", async () => {
+    const host = await start();
+    await open("casa.svg");
+    expect(paneMode()).toBe("draw");
+    await openAsIs("Benvenuto.md");
+    await waitFor("il layout si salva", () =>
+      JSON.stringify(last(host.atGate("setViewState"))?.args ?? []).includes("Benvenuto.md"));
+    activeStop?.();
+    activeStop = null;
+    await start(host);
+    await openAsIs("casa.svg");
+    expect(paneMode()).toBe("read");
   });
 });
 

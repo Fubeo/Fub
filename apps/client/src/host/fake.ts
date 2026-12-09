@@ -1384,7 +1384,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
         }
         write(doc, titled(source, doc.split("/").pop()!.replace(/\.svg$/i, "")));
         emit({ type: "document_changed", id: doc });
-        return { notify: `Creato il disegno «${doc}»`, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
+        return { notify: `Creato il disegno «${doc}»`, effect: { kind: "navigate" as const, doc }, undo: { label: `la creazione di «${doc}»`, steps: [{ kind: "command" as const, command: "note.trash", args: { doc } }] }, partial: null };
       }
       case "pdf.annotate": {
         // Come il comando della feature `draw`: le annotazioni accanto al
@@ -1405,7 +1405,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
           `<${root} xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="${href}">\n  <title>${escaped}</title>\n</${root}>\n`,
         );
         emit({ type: "document_changed", id: doc });
-        return { notify: `Create le annotazioni «${doc}»`, effect: { kind: "navigate" as const, doc }, undo: null, partial: null };
+        return { notify: `Create le annotazioni «${doc}»`, effect: { kind: "navigate" as const, doc }, undo: { label: `la creazione di «${doc}»`, steps: [{ kind: "command" as const, command: "note.trash", args: { doc } }] }, partial: null };
       }
       case "export.run": {
         // Come il comando del kernel: un target che non è registrato si

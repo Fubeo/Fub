@@ -5,7 +5,7 @@ import { applyIntent, type ShellIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
 import { focusedSurfaceCommands, showWritingMode } from "./document-controller";
-import type { SettingEntry } from "../host/contract";
+import type { CommandOutcome, SettingEntry } from "../host/contract";
 import type { FolderNotes, NoteInFolder } from "../ui/palette-shapes";
 
 /// Quanti documenti la palette suggerisce a campo vuoto.
@@ -30,8 +30,22 @@ export function settingFolder(entries: readonly SettingEntry[], key: string): st
 }
 
 /// Ciò che la palette chiede alla shell.
+/// I comandi che fanno nascere un documento da scriverci: chi li dà dalla
+/// palette lo trova in scrittura anche dove i documenti si aprono in lettura,
+/// come `svgNew` del simulatore. Solo se il comando ha creato (l'esito si
+/// disfa): `pdf.annotate` su annotazioni che ci sono già le apre e basta. Una
+/// lista e non «ogni esito annullabile»: anche il ripristino dal cestino
+/// (`note.restore`) naviga con un «Annulla», e non crea.
+const WRITE_ON_CREATE: ReadonlySet<string> = new Set(["drawing.create", "pdf.annotate"]);
+
+export async function openCreatedForWriting(outcome: CommandOutcome, command: string | undefined): Promise<void> {
+  if (command === undefined || !WRITE_ON_CREATE.has(command) || !outcome.undo) return;
+  if (outcome.effect.kind === "navigate") await showWritingMode(outcome.effect.doc);
+}
+
 export const paletteHost = {
   onEffect: applyIntent,
+  afterOutcome: openCreatedForWriting,
   notify,
   flushPendingSave,
   // I comandi della superficie col fuoco: quelli del foglio, con «Foglio».

@@ -82,6 +82,15 @@ export function readingToggleTarget(
     ?? modes.find((mode) => mode.contextMode !== "reading");
 }
 
+/// La superficie si apre in una lettura che dichiara (un disegno, le
+/// annotazioni di un PDF, Excalidraw): ricorda la modalità per documento, come
+/// `MODE[id]` del simulatore (`svg-view.js` 530), e non per famiglia nel
+/// riquadro. Una superficie che si apre in lettura ma vuole la memoria per
+/// famiglia non dichiara la predefinita.
+export function opensInReading(modes: readonly SurfaceMode[], defaultMode: string | undefined): boolean {
+  return modeById(modes, defaultMode)?.contextMode === "reading";
+}
+
 /// La modalità in cui la superficie si apre: la predefinita, o la prima.
 export function openingMode(modes: readonly SurfaceMode[], defaultMode: string | undefined): SurfaceMode | undefined {
   return modeById(modes, defaultMode) ?? modes[0];
