@@ -480,8 +480,10 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
     };
   };
 
+  // L'id `ex.…` mette la scheda nel gruppo «ex» del margine (`inferSurfaceGroup`), come
+  // `ex-livelli`/`ex-design`/`ex-storia` del simulatore (`margin.js:29-31`).
   const panel = (id: PanelId, title: Parameters<typeof drawT>[0], icon: string): SurfacePanel => ({
-    id,
+    id: `ex.${id}`,
     title: () => drawT(title),
     icon,
     mount(host) {

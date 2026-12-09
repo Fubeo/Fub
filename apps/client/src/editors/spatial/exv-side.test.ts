@@ -28,7 +28,7 @@ function mount(text = file()) {
   surface.setMode("draw");
   const stage = parent.querySelector<HTMLElement>(".exv-stage")!;
   const panel = (id: string): HTMLElement => {
-    const p = surface.panels!.list().find((x) => x.id === id)!;
+    const p = surface.panels!.list().find((x) => x.id === `ex.${id}`)!;
     const host = document.createElement("div");
     document.body.append(host);
     p.mount(host);
@@ -57,7 +57,7 @@ afterEach(() => {
 describe("exv-side: Livelli, Design e Cronologia", () => {
   it("offre le tre schede, e i Livelli elencano dall'alto", () => {
     const { surface, panel } = mount();
-    expect(surface.panels!.list().map((p) => p.id).sort()).toEqual(["design", "history", "layers"]);
+    expect(surface.panels!.list().map((p) => p.id).sort()).toEqual(["ex.design", "ex.history", "ex.layers"]);
     const rows = [...panel("layers").querySelectorAll<HTMLElement>("[data-exl]")].map((r) => r.dataset.exl);
     expect(rows).toEqual(["r2", "r1"]);
     // ogni icona ha la sua figura, nessun segnaposto vuoto
