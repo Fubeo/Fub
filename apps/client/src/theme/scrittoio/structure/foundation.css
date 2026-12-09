@@ -97,6 +97,28 @@
   --doc-author-6: var(--paper-author-6, #006f74);
 }
 
+/* La barra della formula di un foglio sta dentro la radice `look-file`, ma
+ * non sulla carta: è cornice, col fondo del tema. I colori dei riferimenti che
+ * vi scrive tornano quelli del tema, che la radice del documento conserva in
+ * `--tema-author-N` (una proprietà personalizzata eredita il valore già
+ * risolto: qui è quello del foglio del tema, non quello della carta). */
+:root {
+  --tema-author-1: var(--doc-author-1);
+  --tema-author-2: var(--doc-author-2);
+  --tema-author-3: var(--doc-author-3);
+  --tema-author-4: var(--doc-author-4);
+  --tema-author-5: var(--doc-author-5);
+  --tema-author-6: var(--doc-author-6);
+}
+.look-file .grid-formula-bar {
+  --doc-author-1: var(--tema-author-1);
+  --doc-author-2: var(--tema-author-2);
+  --doc-author-3: var(--tema-author-3);
+  --doc-author-4: var(--tema-author-4);
+  --doc-author-5: var(--tema-author-5);
+  --doc-author-6: var(--tema-author-6);
+}
+
 /* ── Le garanzie ─────────────────────────────────────────────────────────── */
 
 [hidden] {
