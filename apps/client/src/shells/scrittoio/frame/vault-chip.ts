@@ -143,6 +143,12 @@ async function renameVault(root: string, vault: KnownVault | undefined): Promise
   notify(t("vault.rename.done", { name: next }), "info", {
     label: t("vault.rename.undo"),
     hint: t("vault.rename.undo.hint"),
-    run: () => put(current).catch((error: unknown) => notify(t("settings.registry_failed", { reason: errorText(error) }), "guasto")),
+    run: async () => {
+      try {
+        await put(current);
+      } catch (error) {
+        notify(t("settings.registry_failed", { reason: errorText(error) }), "guasto");
+      }
+    },
   });
 }
