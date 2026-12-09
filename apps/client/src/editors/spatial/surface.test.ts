@@ -321,7 +321,7 @@ describe("un documento che non si modifica subito", () => {
     expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
     expect(parent.querySelector<HTMLElement>(".vector-surface")!.dataset.stale).toBeUndefined();
     undo();
-    expect(changes.at(-1)!.origin).toBe("undo");
+    expect(changes[changes.length - 1]!.origin).toBe("undo");
     expect(surface.buffer!.getDoc()).toBe(SOURCE);
   });
 

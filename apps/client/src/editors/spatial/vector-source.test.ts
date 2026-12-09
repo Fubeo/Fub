@@ -32,7 +32,7 @@ type Log = string[];
 
 /// Una superficie finta che scrive nel registro ciò che le si chiede.
 function fakeSurface(name: string, log: Log, modes = VECTOR_MODES, extra: Partial<EditorSurface> = {}): EditorSurface & { text: string; readOnly: boolean; covers: string[] | undefined } {
-  const self = {
+  const self: { text: string; readOnly: boolean; [key: string]: unknown } = {
     text: "",
     readOnly: false,
     covers: undefined as string[] | undefined,
@@ -74,7 +74,8 @@ let changes: EditorChange[];
 
 function module(): SvgSourceModule {
   return {
-    SVG_PREVIEW_MS: 5,
+    // Il ritardo vero è una costante; qui ne basta uno corto.
+    SVG_PREVIEW_MS: 5 as never,
     mountSvgSurface: (context: SurfaceMountContext, options) => {
       source = fakeSurface("source", log, []);
       sourceOptions = options;
@@ -173,12 +174,12 @@ describe("la terza modalità", () => {
       loader.resolve(module());
       await vi.advanceTimersByTimeAsync(0);
       source!.text = "<svg>due</svg>";
-      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
       expect(inner.text).toBe("<svg>uno</svg>");
       await vi.advanceTimersByTimeAsync(10);
       expect(inner.text).toBe("<svg>due</svg>");
       source!.text = "<svg>ROTTO";
-      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
       await vi.advanceTimersByTimeAsync(10);
       expect(inner.text).toBe("<svg>due</svg>");
     } finally {
@@ -206,7 +207,7 @@ describe("la terza modalità", () => {
     surface.setMode("svg-source");
     await arrive();
     source!.text = "<svg>due</svg>";
-    sourceOptions!.onChange({ text: "<svg>due</svg>", operation: null } as EditorChange);
+    sourceOptions!.onChange({ text: "<svg>due</svg>", operation: null } as unknown as EditorChange);
     expect(changes).toHaveLength(1);
     expect(surface.buffer!.getDoc()).toBe("<svg>due</svg>");
     expect(inner.text).toBe("<svg>uno</svg>");
@@ -236,7 +237,7 @@ describe("la terza modalità", () => {
       const bar = parent.querySelector<HTMLElement>(".vector-source-error")!;
       expect(bar.hidden).toBe(true);
       source!.text = "<svg/>\nROTTO\n</svg>";
-      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
       await vi.advanceTimersByTimeAsync(10);
       expect(bar.hidden).toBe(false);
       expect(bar.querySelector(".vector-source-error-text")!.textContent).toBe(
