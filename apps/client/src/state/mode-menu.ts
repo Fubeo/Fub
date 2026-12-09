@@ -106,13 +106,16 @@ export function modeMenuItems(paneId: string): MenuItem[] {
     const gp = !r?.surface ? graphPaneOf(paneId) : null;
     if (!gp) return [];
     const activeMode = gp.state().mode;
-    return GRAPH_MODES.map((mode) => {
+    const group = t("document.toolbar.mode_heading");
+    return GRAPH_MODES.map((mode, index) => {
       const meta = graphModeMeta(mode);
       const current = activeMode === mode;
       return {
         label: meta.label,
         description: meta.description,
         icon: meta.icon,
+        group,
+        ...(index === 0 ? { heading: true } : {}),
         choice: "radio" as const,
         checked: current,
         selected: current,
@@ -127,6 +130,8 @@ export function modeMenuItems(paneId: string): MenuItem[] {
   }
   const active = selectedMode(r);
   const bindings = new Map(allCommands().map((entry) => [entry.id, entry.binding]));
+  // In testa il nome del menu, come nel prototipo (`sheet.js` 223: `{ h: 'Modalità' }`).
+  const group = t("document.toolbar.mode_heading");
   return orderedModes(modes).map((mode, index, ordered) => {
     const command = commandOf(mode, modes);
     const hint = command ? displayBinding(bindings.get(command)) : "";
@@ -136,6 +141,8 @@ export function modeMenuItems(paneId: string): MenuItem[] {
       label: mode.label(),
       ...(description ? { description } : {}),
       icon: modeIcon(mode),
+      group,
+      ...(index === 0 ? { heading: true } : {}),
       choice: "radio",
       checked: current,
       selected: current,
@@ -162,6 +169,7 @@ export function openModeMenu(anchor: HTMLElement, paneId: string, options: { onC
   if (items.length === 0) return;
   anchor.setAttribute("aria-expanded", "true");
   showContextMenu(anchor, items, {
+    label: t("document.toolbar.mode_heading"),
     onClose: () => {
       anchor.setAttribute("aria-expanded", "false");
       options.onClose?.();

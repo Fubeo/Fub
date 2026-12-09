@@ -282,8 +282,8 @@ export const PEZZI = [
     id: "grafo.stato-modo",
     vista: "esplora",
     stati: LARGHI,
-    prototipo: "footer.pane-status .status-item--button",
-    app: "footer.pane-status .status-mode",
+    prototipo: ".pane-head .mode-btn",
+    app: ".pane.focus .mode-btn",
     proprieta: [
       "display",
       "align-items",
@@ -669,7 +669,7 @@ export const ANIMAZIONI = [
         await page.mouse.move(0, 0);
       },
       gesto: async (page) => {
-        await page.click("footer.pane-status .status-mode");
+        await page.click(".pane.focus .mode-btn");
         await page.waitForSelector('#context-menu [role="menuitemradio"]');
         await page.locator('#context-menu [role="menuitemradio"]').nth(1).click();
       },

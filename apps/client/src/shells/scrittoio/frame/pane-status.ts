@@ -4,8 +4,11 @@
 //   .cap-l         nav.crumbs (percorso cliccabile), .status-save (salvataggio),
 //                  .status-words (parole / somma celle da `selection-sum.ts`)
 //   .status-hints  i suggerimenti dei tasti (`hints-row.ts`)
-//   .cap-r         voci della superficie, «Si scrive», commutatore modalità,
-//                  «Esci dalla concentrazione» (in modo concentrazione)
+//   .cap-r         voci della superficie, «Si scrive», «Esci dalla
+//                  concentrazione» (in modo concentrazione)
+//
+// La modalità non sta qui: come nel prototipo (`sheet.js` 190–219) si sceglie
+// dalla figura nella testata del foglio (`panels/document-head.ts`).
 //
 // Sul telefono resta `#status-band` (`status-band.ts`): qui si monta soltanto
 // quando `#status-band` non c'è e `#panes` c'è.
@@ -15,10 +18,9 @@ import { keepFocusOnPress } from "../../../kit/keep-focus";
 import { animate, DURATION, prepareExit } from "../../../moto";
 import { registerPaneStatusFooter } from "../../../panels/document-head";
 import { graphPaneOf, onGraphPaneChange } from "../../../panels/graph-pane";
-import { paneOf, selectedMode } from "../../../state/document-controller";
+import { paneOf } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { activeDoc, activeTab, layout } from "../../../state/layout";
-import { graphModeSummary, modeIcon, openModeMenu, type ModeSummary } from "../../../state/mode-menu";
 import type { SaveState } from "../../../state/saving";
 import { emit, on, state } from "../../../state/store";
 import { allCommands } from "../../../ui/commands";
@@ -48,35 +50,6 @@ function createSaveMark(): HTMLElement {
   svg.append(path);
   mark.append(svg);
   return mark;
-}
-
-/// Disegna il bottone della modalità in `.cap-r`.
-function drawModeButton(button: HTMLElement, active: ModeSummary | null): void {
-  if (!active) {
-    button.hidden = true;
-    if (button.firstChild) button.replaceChildren();
-    delete button.dataset.icon;
-    button.setAttribute("aria-label", t("document.toolbar.modes"));
-    return;
-  }
-  const figure = active.icon;
-  if (button.dataset.icon !== figure || !button.querySelector(":scope > .status-mode-name")) {
-    const glyph = iconEl(figure);
-    const name = document.createElement("span");
-    name.className = "status-mode-name";
-    const arrow = document.createElement("span");
-    arrow.className = "status-mode-arrow";
-    arrow.setAttribute("aria-hidden", "true");
-    const chevron = iconEl("chevron-up");
-    if (chevron) arrow.append(chevron);
-    button.replaceChildren(...(glyph ? [glyph] : []), name, arrow);
-    button.dataset.icon = figure;
-  }
-  const label = active.label;
-  const name = button.querySelector<HTMLElement>(":scope > .status-mode-name")!;
-  if (name.textContent !== label) name.textContent = label;
-  button.setAttribute("aria-label", t("document.toolbar.mode_current", { mode: label }));
-  button.hidden = false;
 }
 
 /// Mappa lo stato di salvataggio della sessione sullo stato visivo del prototipo.
@@ -170,14 +143,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   workspaceBtn.setAttribute("aria-expanded", "false");
   workspaceBtn.hidden = true;
 
-  const mode = document.createElement("button");
-  mode.type = "button";
-  mode.className = "status-item status-item--button status-mode";
-  mode.setAttribute("aria-haspopup", "menu");
-  mode.setAttribute("aria-expanded", "false");
-  mode.setAttribute("aria-label", t("document.toolbar.modes"));
-  mode.hidden = true;
-
   const focusExit = document.createElement("button");
   focusExit.type = "button";
   focusExit.className = "status-item status-item--button status-focus-exit";
@@ -187,7 +152,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     void allCommands().find((entry) => entry.id === "shell.focus.toggle")?.run?.();
   });
 
-  capR.append(standing, workspaceBtn, mode, focusExit);
+  capR.append(standing, workspaceBtn, focusExit);
   footer.append(capL, capR);
 
   // La riga dei suggerimenti al centro, fra `.cap-l` e `.cap-r`.
@@ -275,41 +240,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const word = t(vis.key);
     if (saveLabel.textContent !== word) saveLabel.textContent = word;
   };
-
-  // ── Modalità (.status-mode) ──
-  let menuFor: string | null = null;
-  const drawModeItem = (): void => {
-    const tab = state.vaultRoot ? activeTab() : null;
-    const pane = tab?.k === "doc" ? paneOf(layout.focus) : undefined;
-    const several = (pane?.surface?.modes.length ?? 0) > 1;
-    const docMode = several ? selectedMode(pane) : undefined;
-    if (docMode) {
-      drawModeButton(mode, { icon: modeIcon(docMode), label: docMode.label() });
-      return;
-    }
-    const graphSummary = state.vaultRoot && tab?.k !== "doc" ? graphModeSummary(layout.focus) : null;
-    drawModeButton(mode, graphSummary);
-  };
-  const openMenu = (): void => {
-    if (mode.hidden) return;
-    const paneId = layout.focus;
-    menuFor = paneId;
-    openModeMenu(mode, paneId, {
-      onClose: () => {
-        menuFor = null;
-        if (!lifetime.closed && mode.isConnected && !mode.hidden) mode.focus({ preventScroll: true });
-      },
-    });
-  };
-  lifetime.listen(mode, "click", openMenu);
-  lifetime.listen(mode, "keydown", (event) => {
-    if (event.key !== "ArrowUp" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    openMenu();
-  });
-  lifetime.add(() => {
-    if (menuFor !== null) closeContextMenu();
-  });
 
   // ── Spazio di lavoro del disegno (#status-workspace) ──
   let workspaceMenuFor: string | null = null;
@@ -400,7 +330,6 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     });
   };
   const onStatus = (): void => {
-    drawModeItem();
     drawSurface();
   };
   const drawSurface = (): void => {
@@ -501,9 +430,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     drawCrumbs();
     drawSave();
     drawWorkspaceItem();
-    drawModeItem();
     drawStanding();
-    if (menuFor !== null && !paneOf(menuFor) && !graphPaneOf(menuFor)) closeContextMenu();
     drawSurface();
     drawSum();
     drawFrameState();
@@ -516,9 +443,7 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(documentSessions.subscribe(drawSave));
   lifetime.add(
     onGraphPaneChange(() => {
-      drawModeItem();
       drawSurface();
-      if (menuFor !== null && !paneOf(menuFor) && !graphPaneOf(menuFor)) closeContextMenu();
     }),
   );
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });

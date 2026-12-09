@@ -15,6 +15,7 @@
 import { pageName } from "../rules/mirrored";
 import { activeShell } from "../platform/capabilities";
 import { saveFailedLine } from "./document-save-notice";
+import { onGraphPaneChange } from "./graph-pane";
 import { openCompare } from "../ui/compare";
 import { primaryClicksOnly } from "../ui/primary-clicks";
 import { api } from "../host/ipc";
@@ -152,6 +153,14 @@ export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
   // Il nome del vault apre il percorso di ogni testata: arriva dopo
   // l'apertura (il nome scelto dalla persona lo dice il registro dei vault).
   lifetime.add(on("vault-name", () => {
+    for (const id of frames.keys()) {
+      const pane = paneOf(id);
+      if (pane) drawToolbar(pane);
+    }
+  }));
+  // La figura della modalità di un grafo segue la sua modalità: il grafo non
+  // ha una superficie, lo dice il suo registro (`graph-pane.ts`).
+  lifetime.add(onGraphPaneChange(() => {
     for (const id of frames.keys()) {
       const pane = paneOf(id);
       if (pane) drawToolbar(pane);

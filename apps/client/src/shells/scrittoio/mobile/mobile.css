@@ -295,6 +295,21 @@
     flex-direction: column;
   }
 
+  /* Sul computer il binario sale fino al bordo e la barra del titolo comincia
+     dopo di lui (`structure/rail.css`); qui il binario è in fondo: la barra
+     torna da bordo a bordo e la scrivania comincia sotto di lei. */
+  :root[data-client-shell="mobile"] #topbar {
+    margin-inline-start: 0;
+  }
+
+  :root[data-client-shell="mobile"] #workspace {
+    grid-row: 2;
+  }
+
+  :root[data-client-shell="mobile"] #workspace > #layout {
+    margin-top: 0;
+  }
+
   :root[data-client-shell="mobile"] #layout {
     order: 1;
     flex: 1 1 0;

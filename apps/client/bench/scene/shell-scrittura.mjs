@@ -68,9 +68,9 @@ export const S_SCRITTURA = [
     title: "La nota col menu delle modalità aperto dalla banda",
     prepare: async (page) => {
       await page.waitForSelector(".pane.focus .pane-editor .cm-content");
-      await page.locator("#status-mode, footer.pane-status .status-mode").first().click();
+      await page.locator("#status-mode, .pane.focus .mode-btn").first().click();
       await page.waitForSelector('#context-menu [role="menuitemradio"][aria-checked="true"]');
-      await page.waitForSelector(':is(#status-mode, footer.pane-status .status-mode)[aria-expanded="true"]');
+      await page.waitForSelector(':is(#status-mode, .pane.focus .mode-btn)[aria-expanded="true"]');
     },
   },
   {

@@ -306,9 +306,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 /* La concentrazione: cassetti, linguette e barra di formato si ritirano;
-   restano il foglio, la barra del titolo attenuata e la banda, dove sta
-   «Esci dalla concentrazione». */
-#app[data-focus-mode] #rail,
+   restano il foglio, il binario e la barra del titolo attenuati e la banda,
+   dove sta «Esci dalla concentrazione». Il binario resta come nel prototipo
+   (`frame.css` della concentrazione): porta il marchio nell'angolo, e senza
+   di lui la barra del titolo, che comincia dopo il binario, lascerebbe un
+   buco vuoto in alto a sinistra. */
 #app[data-focus-mode] #sidebar,
 #app[data-focus-mode] #right-pane,
 #app[data-focus-mode] .layout-divider,

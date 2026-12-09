@@ -981,16 +981,22 @@
 [data-focus-mode] .titlebar .pill {
   transition: transform var(--duration-state) var(--ease), background-color var(--duration-slow) var(--ease);
 }
-[data-focus-mode] .titlebar .brand-glyph {
-  transition: opacity var(--duration-slow) var(--ease);
-}
 [data-focus-mode] .titlebar:not(:hover):not(:focus-within) :is(.vault-chip, .pill-title) {
   color: var(--muted);
 }
 [data-focus-mode] .titlebar:not(:hover):not(:focus-within) .pill {
   background: var(--bg);
 }
-[data-focus-mode] .titlebar:not(:hover):not(:focus-within) .brand-glyph {
+/* Il binario si attenua con la barra (il prototipo li vela insieme a .35):
+   per la stessa ragione nei colori, non con un velo. Le icone scendono al
+   grigio quieto, il marchio, che sta in testa al binario, si vela a metà. */
+[data-focus-mode] #rail :is(.rail-btn, .brand-glyph) {
+  transition: color var(--duration-slow) var(--ease), opacity var(--duration-slow) var(--ease);
+}
+[data-focus-mode] #rail:not(:hover):not(:focus-within) .rail-btn {
+  color: var(--muted);
+}
+[data-focus-mode] #rail:not(:hover):not(:focus-within) .brand-glyph {
   opacity: 0.5;
 }
 
