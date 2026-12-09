@@ -2,7 +2,7 @@
 // altezza (`setH`, `boxResize` con `edgeDrag` e guide), riordino (`liftDrag`,
 // `stepBox`), spostamento fra schede (`moveBox`), menu azioni (`boxMenu`) e
 // menu «+» (`addMenu`).
-import { t } from "../../i18n/strings";
+import { t, type Key } from "../../i18n/strings";
 import type { Lifetime } from "../lifetime";
 import { edgeDrag, liftDrag, liftStep, type EdgeSnapCandidate } from "../lift";
 import { showContextMenu, type MenuItem } from "../menu";
@@ -26,6 +26,41 @@ import {
 } from "./model";
 import { marginTabLabel } from "./tabs";
 
+// Le descrizioni del menu «+», dal `MVIEWS` del simulatore.
+const DESCRIPTIONS: Readonly<Record<string, Key>> = {
+  outline: "margine.vista.outline",
+  backlinks: "margine.vista.backlinks",
+  history: "margine.vista.history",
+  properties: "margine.vista.properties",
+  "graph.local": "margine.vista.graph.local",
+  "pdf.outline": "margine.vista.pdf.outline",
+  "pdf.notes": "margine.vista.pdf.notes",
+  "pdf.info": "margine.vista.pdf.info",
+  "draw.layers": "margine.vista.draw.layers",
+  "draw.design": "margine.vista.draw.design",
+  "draw.history": "margine.vista.draw.history",
+  "draw.accessibility": "margine.vista.draw.accessibility",
+  "canvas.cards": "margine.vista.canvas.cards",
+  "rich.side.revisions": "margine.vista.rich.side.revisions",
+  "rich.side.comments": "margine.vista.rich.side.comments",
+  "rich.side.properties": "margine.vista.rich.side.properties",
+  tasks: "margine.vista.tasks",
+  calendar: "margine.vista.calendar",
+  tags: "margine.vista.tags",
+  queries: "margine.vista.queries",
+};
+
+/** La riga sotto il nome di una vista nel menu «+», se il simulatore ne dà una. */
+export function viewDescription(viewId: string): string | undefined {
+  const key = DESCRIPTIONS[viewId];
+  return key ? t(key) : undefined;
+}
+
+/** Tiene `aria-expanded` del pulsante che ha aperto un menu, se ne apre uno. */
+function expanded(anchor: HTMLElement, open: boolean): void {
+  if (anchor.hasAttribute("aria-haspopup")) anchor.setAttribute("aria-expanded", String(open));
+}
+
 export interface MarginBoxesOptions {
   readonly pane: HTMLElement;
   readonly stack: HTMLElement;
@@ -36,6 +71,8 @@ export interface MarginBoxesOptions {
   readonly lifetime: Lifetime;
   readonly views: readonly MarginView[];
   readonly titleOf: (viewId: string) => string;
+  /** La figura del riquadro, quella del titolo della sua vista. */
+  readonly iconOf: (viewId: string) => string | undefined;
   readonly getLayout: () => MarginLayout;
   readonly setLayout: (next: MarginLayout) => void;
   readonly getFileGroup: () => MarginGroup | null;
@@ -79,6 +116,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     lifetime,
     views,
     titleOf,
+    iconOf,
     getLayout,
     setLayout,
     getFileGroup,
@@ -230,6 +268,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       },
       {
         label: t("margine.menu.up"),
+        icon: "margine-caret-up",
         separator: true,
         hint: "Ctrl ⇧ ↑",
         disabled: idx === 0,
@@ -237,6 +276,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       },
       {
         label: t("margine.menu.down"),
+        icon: "margine-caret-down",
         hint: "Ctrl ⇧ ↓",
         disabled: idx === tab.boxes.length - 1,
         run: () => stepBox(viewId, 1),
@@ -250,64 +290,57 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       })),
       {
         label: t("margine.menu.togli"),
+        icon: "close",
         separator: true,
         danger: true,
         run: () => removeBox(viewId, false),
       },
     ];
-    showContextMenu(anchor, items, { label: t("margine.azioni", { name: titleOf(viewId) }) });
+    expanded(anchor, true);
+    showContextMenu(anchor, items, { label: t("margine.azioni", { name: titleOf(viewId) }), onClose: () => expanded(anchor, false) });
   };
 
+  // Come `addMenu` del simulatore: il titolo del gruppo, poi ogni vista con
+  // figura e descrizione, poi le schede nuove.
   const openAddMenu = (anchor: HTMLElement, _keyboard: boolean): void => {
     const tab = currentActiveTab();
-    if (!tab) {
-      showContextMenu(
-        anchor,
-        [
-          { label: t("margine.nessunFile"), disabled: true, run: () => {} },
-          {
-            label: t("margine.tab.nuova"),
-            separator: true,
-            run: () => onNewTab("vault"),
-          },
-        ],
-        { label: t("margine.aggiungiRiquadro") },
-      );
-      return;
-    }
-
-    const allowedViews = views.filter((v) => allowedIn(v, tab.group));
-    const items: MenuItem[] = allowedViews.map((v): MenuItem => {
-      const checked = tab.boxes.some((b) => b.view === v.id);
-      return {
-        label: titleOf(v.id),
-        choice: "checkbox",
-        checked,
-        keep: true,
-        run: () => {
-          const cur = currentActiveTab();
-          if (!cur) return;
-          if (cur.boxes.some((b) => b.view === v.id)) removeBox(v.id, true);
-          else addBox(v.id);
-        },
-      };
-    });
-
     const fg = getFileGroup();
-    if (fg) {
-      items.push({
-        label: t("margine.tab.nuova"),
-        separator: true,
-        run: () => onNewTab(fg),
-      });
-    }
-    items.push({
-      label: `${t("margine.tab.nuova")} (Vault)`,
-      separator: !fg,
-      run: () => onNewTab("vault"),
+    const fresh = (group: MarginGroup, separator: boolean): MenuItem => ({
+      label: group === "vault" ? t("margine.tab.nuovaVault") : t("margine.tab.nuovaPer", { kind: t(`margine.gruppo.${group}` as Key) }),
+      icon: "plus",
+      separator,
+      run: () => onNewTab(group),
     });
-
-    showContextMenu(anchor, items, { label: t("margine.aggiungiRiquadro") });
+    const items: MenuItem[] = [];
+    if (!tab) {
+      items.push({ label: t("margine.nessunFile.menu"), disabled: true, run: () => {} }, fresh("vault", true));
+    } else {
+      const heading = tab.group === "vault" ? t("margine.riquadri.vault") : t("margine.riquadri.per", { kind: t(`margine.gruppo.${tab.group}` as Key) });
+      const allowedViews = views.filter((v) => allowedIn(v, tab.group));
+      allowedViews.forEach((v, i) => {
+        const description = viewDescription(v.id);
+        items.push({
+          label: titleOf(v.id),
+          icon: iconOf(v.id),
+          ...(description ? { description } : {}),
+          group: heading,
+          heading: i === 0,
+          choice: "checkbox",
+          checked: tab.boxes.some((b) => b.view === v.id),
+          keep: true,
+          run: () => {
+            const cur = currentActiveTab();
+            if (!cur) return;
+            if (cur.boxes.some((b) => b.view === v.id)) removeBox(v.id, true);
+            else addBox(v.id);
+          },
+        });
+      });
+      if (fg) items.push(fresh(fg, true));
+      items.push(fresh("vault", !fg));
+    }
+    expanded(anchor, true);
+    showContextMenu(anchor, items, { label: t("margine.riquadriScheda"), onClose: () => expanded(anchor, false) });
   };
 
   const startBoxResize = (e: PointerEvent, el: HTMLElement): void => {

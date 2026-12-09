@@ -20,3 +20,9 @@
     forced-color-adjust: none;
   }
 }
+
+/* Il nome di una scheda in rinomina è largo quanto il testo, come nel
+   simulatore: `field-sizing` è misura, e la pelle non lo ammette. */
+.mtab-in {
+  field-sizing: content;
+}

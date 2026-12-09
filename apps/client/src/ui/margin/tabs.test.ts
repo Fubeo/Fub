@@ -166,4 +166,66 @@ describe("ui/margin/tabs (T10)", () => {
     expect(layout.tabs.find((x) => x.id === "n1")?.name).toBe("Fuori");
     life.close();
   });
+
+  it("come nel simulatore: frecce ferme ai capi, F2 e Canc, menu della scheda in ordine, rotella a scatti", () => {
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      setLayout: (next) => {
+        layout = next;
+        tabs.sync("nota", currentTab(layout, "nota"), true);
+      },
+      getFileGroup: () => "nota",
+    });
+    tabs.sync("nota", currentTab(layout, "nota"), false);
+    const btn = (id: string) => container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`)!;
+    const key = (id: string, init: KeyboardEventInit) =>
+      btn(id).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+
+    // Il nome della scheda scelta promette la modifica; quelle del Vault dicono di esserlo.
+    expect(layout.last.nota).toBe("n1");
+    expect(btn("n1").getAttribute("aria-label")).not.toMatch(/Vault/);
+    const vaultId = layout.tabs.find((x) => x.group === "vault")!.id;
+    expect(btn(vaultId).getAttribute("aria-label")).toMatch(/, scheda del Vault$/);
+
+    // ← sulla prima scheda non salta all'ultima.
+    key("n1", { key: "ArrowLeft" });
+    expect(layout.last.nota).toBe("n1");
+
+    // F2 apre nome e figura; Esc chiude.
+    key("n1", { key: "F2" });
+    const input = container.querySelector<HTMLInputElement>(".mtab.editing .mtab-in")!;
+    expect(input).not.toBeNull();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    // Shift+F10 apre il menu della scheda con le voci del simulatore, in ordine.
+    key("n2", { key: "F10", shiftKey: true });
+    const labels = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((el) => el.textContent?.trim());
+    expect(labels.join(" | ")).toMatch(
+      /Nome e figura….*Nuova scheda per le note….*Sposta a sinistra.*Sposta a destra.*Rimetti le schede di serie.*Elimina la scheda/,
+    );
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    // Canc toglie la scheda (resta almeno una per gruppo).
+    key("n3", { key: "Delete" });
+    expect(layout.tabs.some((x) => x.id === "n3")).toBe(false);
+
+    // La rotella somma i giri: un giro piccolo non basta, uno pieno passa alla vicina.
+    expect(layout.last.nota).toBe("n1");
+    const wheel = (deltaY: number, timeStamp: number) => {
+      const ev = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true });
+      Object.defineProperty(ev, "timeStamp", { value: timeStamp });
+      btn("n1").dispatchEvent(ev);
+      return ev;
+    };
+    expect(wheel(20, 1000).defaultPrevented).toBe(true);
+    expect(layout.last.nota).toBe("n1");
+    wheel(40, 1100);
+    expect(layout.last.nota).toBe("n2");
+
+    life.close();
+  });
 });
