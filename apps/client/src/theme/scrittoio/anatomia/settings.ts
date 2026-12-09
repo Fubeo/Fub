@@ -23,6 +23,9 @@ export const SETTINGS: PartAnatomy = {
       states: [S("rest"), S("hover"), S("pressed"), S("selected"), S("focused")],
       hooks: [
         "settings-nav",
+        "settings-nav-list",
+        "settings-nav-sep",
+        "settings-modified-row",
         "settings-tabs",
         "settings-tab-glide",
         "settings-tab-group",
@@ -40,9 +43,9 @@ export const SETTINGS: PartAnatomy = {
       ],
     },
     {
-      name: "settings-toolbar",
-      states: [S("rest"), S("hover"), S("pressed"), S("selected"), S("focused")],
-      hooks: ["settings-toolbar", "settings-search", "settings-search-icon", "settings-filter", "settings-count"],
+      name: "settings-search",
+      states: [S("rest"), S("hover"), S("pressed"), S("focused")],
+      hooks: ["settings-search", "settings-search-icon", "settings-search-clear", "settings-search-wide"],
     },
     {
       name: "settings-sections",
@@ -51,6 +54,9 @@ export const SETTINGS: PartAnatomy = {
         "settings-scroll",
         "settings-body",
         "settings-page-head",
+        "settings-page-head-row",
+        "settings-page-reset",
+        "settings-btn-quiet",
         "settings-page-title",
         "settings-page-lead",
         "settings-from",
