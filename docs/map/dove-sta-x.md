@@ -103,6 +103,7 @@
 | le scene del banco visivo | `apps/client/bench/scene.mjs` (l'elenco), i pezzi per area in `apps/client/bench/scene/` |
 | i cataloghi del banco e la pagina «Tutti i componenti» | `apps/client/src/dev/catalogo/` |
 | i comportamenti della shell (avvisi, menu delle modalità, tasto destro, albero, linguette, avvisi nel foglio) | `apps/client/src/panels/`, `apps/client/src/state/`, `apps/client/src/ui/` e `docs/architecture/shell-behaviours.md` |
+| dove va il fuoco dopo un gesto della shell, i tasti fuori dal foglio e dietro una modale | `apps/client/src/ui/keyboard.ts`, `apps/client/src/ui/menu.ts` e `docs/architecture/shell-focus.md` |
 | la cornice del telefono e la soglia dei 600 px | `apps/client/src/shells/scrittoio/mobile/` e `docs/architecture/phone-frame.md` |
 | i budget della CI della WebView | `apps/client/bench/webview/budgets.json` |
 | le misure prese | `docs/misure/` |
