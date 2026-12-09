@@ -138,7 +138,8 @@ function entries(): { role: string | null; label: string; description: string; c
   return [...menu()!.querySelectorAll("button")].map((item) => ({
     role: item.getAttribute("role"),
     label: item.querySelector(".menu-label")?.textContent ?? "",
-    description: item.querySelector(".menu-description")?.textContent ?? "",
+    // La cartella a destra, nel posto delle scorciatoie: non è una scorciatoia.
+    description: item.hasAttribute("aria-keyshortcuts") ? "scorciatoia!" : item.querySelector(".menu-hint")?.textContent ?? "",
     checked: item.getAttribute("aria-checked"),
   }));
 }
@@ -306,11 +307,11 @@ describe("il chip premuto con un vault aperto", () => {
     expect(world.asked).toBe(1);
     expect(entries()).toEqual([
       // Il preferito in testa, con la sua icona e il nome che gli è stato dato.
-      { role: "menuitemradio", label: "💼 Ufficio", description: "/home/io/Lavoro", checked: "false" },
+      { role: "menuitemradio", label: "💼 Ufficio", description: "/Lavoro", checked: "false" },
       // Senza nome vale quello della cartella; quello aperto è il segnato.
-      { role: "menuitemradio", label: "Appunti", description: "/home/io/Appunti", checked: "true" },
+      { role: "menuitemradio", label: "Appunti", description: "/Appunti", checked: "true" },
       // Anche per un path scritto alla maniera di Windows.
-      { role: "menuitemradio", label: "Diario", description: "C:\\Users\\io\\Diario", checked: "false" },
+      { role: "menuitemradio", label: "Diario", description: "/Diario", checked: "false" },
       { role: "menuitem", label: "frame.vault.new_space", description: "", checked: null },
       { role: "menuitem", label: "app.open_vault", description: "", checked: null },
       { role: "menuitem", label: "frame.vault.rename", description: "", checked: null },

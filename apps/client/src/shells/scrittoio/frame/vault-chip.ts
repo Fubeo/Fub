@@ -74,11 +74,9 @@ export function mountVaultChip(lifetime: Lifetime): void {
     // questo, e in fondo la chiusura.
     const items: MenuItem[] = listedVaults(known).map((vault) => ({
       label: `${vault.icon ?? ""} ${vault.name || folderName(vault.root)}`.trim(),
-      // Il simulatore scrive la cartella a destra, nel posto delle
-      // scorciatoie (`hint`); qui quel posto è anche `aria-keyshortcuts`, e un
-      // percorso letto come tasto sarebbe falso. Resta sotto il nome, come nel
-      // menu del vault del benvenuto del simulatore (`welcome.js` 360).
-      description: vault.root,
+      // La cartella a destra, come nel simulatore (`menus.js` 5); il percorso
+      // intero sta nelle Impostazioni, e qui taglierebbe il nome.
+      aside: `/${folderName(vault.root)}`,
       choice: "radio",
       checked: vault.root === state.vaultRoot,
       selected: vault.root === state.vaultRoot,

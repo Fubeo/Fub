@@ -382,7 +382,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Il menu del vault** (`frame/vault-chip.ts`). Senza un vault il chip apre
   subito la scelta di una cartella. Con un vault aperto apre, nell'ordine del
   simulatore: i vault conosciuti (preferiti in testa, al più otto, quello
-  aperto spuntato, il percorso sotto il nome); «Nuovo spazio…» e «Apri
+  aperto spuntato, la cartella a destra); «Nuovo spazio…» e «Apri
   vault…»; «Rinomina il vault…», importa ed esporta, copia completa e
   ripristino; «Chiudi il vault». La rinomina scrive solo il nome nel registro
   dei vault (`set_vault_look`, l'icona resta), il nome vuoto è quello della

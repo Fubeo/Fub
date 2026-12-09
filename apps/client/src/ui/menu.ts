@@ -41,6 +41,9 @@ export interface MenuItem {
   disabled?: boolean;
   /// La scorciatoia del gesto, scritta come si preme.
   hint?: string;
+  /// Un testo breve a destra, nel posto della scorciatoia ma senza esserlo
+  /// (la cartella di un vault): si vede uguale, e non è `aria-keyshortcuts`.
+  aside?: string;
   /// Una riga che spiega la voce, sotto il nome.
   description?: string;
   /// Una striscia di colori prima del nome: la voce è un aspetto da scegliere.
@@ -940,7 +943,7 @@ function renderMenu(
         ...(glyphed ? { icon: item.icon! } : {}),
         holdIcon: glyphed || pictured,
         ...(item.description ? { note: item.description } : {}),
-        ...(item.hint ? { keys: menuKeys(item.hint) } : {}),
+        ...(item.hint ? { keys: menuKeys(item.hint) } : item.aside ? { keys: item.aside } : {}),
         more: item.submenu === true || nested,
         disabled: item.disabled === true,
         role: item.choice ? `menuitem${item.choice}` : "menuitem",
@@ -952,6 +955,7 @@ function renderMenu(
       // `aria-keyshortcuts`; lo spazio della forma del menu lì separerebbe
       // due alternative.
       if (item.hint) b.setAttribute("aria-keyshortcuts", item.hint);
+      else if (item.aside) b.removeAttribute("aria-keyshortcuts");
       if (item.choice) b.setAttribute("aria-checked", String(item.checked === true));
       b.tabIndex = -1;
       if (item.swatches?.length) {
