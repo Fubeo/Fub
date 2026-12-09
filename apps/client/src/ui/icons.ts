@@ -148,6 +148,9 @@ const SVG: Record<string, string> = {
   filter: '<path d="M5 7.5h14M8 12h8M10.75 16.5h2.5"/>',
   clock: '<path d="M19.05 9.45A7.5 7.5 0 1 1 15.15 5.2"/><path d="M12 7.75V12l2.75 1.75"/>',
   // La Lettura è il gufo, come nel simulatore (`sheet.js`, `MODES`): si guarda e basta.
+  // La civetta della Visualizzazione e la matita della Modifica (simulatore,
+  // `icons.js` 74 e 80): i disegni, i PDF ed Excalidraw le usano nel menu
+  // Modalità, quindi stanno nel set sempre caricato.
   owl: '<path d="M7.15 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M16.85 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M7.15 10.4h.01M16.85 10.4h.01"/><path d="M10.5 16.6l1.5 2.4 1.5-2.4"/>',
   // La Tabella di una Base nel menu Modalità (simulatore, `icons.js` 142).
   table: '<path d="M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z"/><path d="M4.5 10h15M4.5 14.75h15M10 10v9.5"/>',

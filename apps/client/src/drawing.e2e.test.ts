@@ -469,6 +469,36 @@ describe("la modalità Sorgente di un disegno", () => {
     expect(painted()).toEqual(["o1a2b3c4d", "o5e6f7a8b"]);
   });
 
+  it("Ctrl Z nella Sorgente percorre una cronologia sola: prima ciò che si è scritto, poi il gesto sul foglio", async () => {
+    const host = await start();
+    await open("casa.svg");
+    await run("shell.mode.live");
+    await settle();
+    drawRect();
+    await settle();
+    await run("shell.mode.source");
+    await waitFor("l'editor del testo", () => mountedTextEditors().length === 1);
+    const [editor] = mountedTextEditors();
+    const drawn = editor!.state.doc.toString();
+    expect(drawn.match(/<rect /g)).toHaveLength(2);
+    const at = drawn.indexOf("  </g>");
+    editor!.dispatch({ changes: { from: at, insert: '    <ellipse id="o5e6f7a8b" cx="300" cy="200" rx="20" ry="10"/>\n' } });
+    await waitFor("la battuta arriva al disco", () => (last(written(host, "casa.svg")) ?? "").includes("o5e6f7a8b"));
+    const undo = (): void => {
+      editor!.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "z", ctrlKey: true }));
+    };
+    undo();
+    await settle();
+    expect(editor!.state.doc.toString()).toBe(drawn);
+    undo();
+    await settle();
+    expect(editor!.state.doc.toString().match(/<rect /g)).toHaveLength(1);
+    await waitFor("il disco torna alla casa", () => !(last(written(host, "casa.svg")) ?? "").includes("o5e6f7a8b") && (last(written(host, "casa.svg")) ?? "").match(/<rect /g)?.length === 1);
+    await run("shell.mode.live");
+    await settle();
+    expect(painted()).toEqual(["o1a2b3c4d"]);
+  });
+
   it("un testo rotto lascia il disegno all'ultima versione buona, con la riga", async () => {
     await start();
     await open("casa.svg");

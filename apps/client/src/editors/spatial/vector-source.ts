@@ -9,13 +9,18 @@
 // sbagliata farebbe salvare un testo vecchio. Al cambio di modalità l'altra si
 // riallinea con un solo `syncDoc`: un disegno nascosto non si ricostruisce a
 // ogni battuta.
+//
+// La cronologia è una sola, quella del disegno, come nel simulatore (`svgDo`,
+// `svkUndo` in `svg-src.js`): ciò che si scrive qui diventa un passo
+// «Scritto nel sorgente» (`DrawingLink.write`), e Ctrl Z, Ctrl Y e Ctrl Shift
+// Z percorrono i passi del disegno, non quelli del testo.
 
 import { errorText } from "../../host/errors";
 import { onLanguage, t } from "../../i18n/strings";
 import { icon } from "../../ui/icons";
 import { notify } from "../../ui/notify";
 import type { EditorSurface, SurfaceLocation, SurfaceMountContext } from "../core/registry";
-import type { EditorChange } from "../core/text-operation";
+import { lineFeeds, operationFromText, type EditorChange } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import { VECTOR_SOURCE_MODE } from "./modes";
 import { openHintSource } from "../core/hints";
@@ -24,9 +29,28 @@ import type { SvgSurface } from "../text/profiles/svg";
 
 export type SvgSourceModule = Pick<typeof import("../text/profiles/svg"), "mountSvgSurface" | "checkSvg" | "problemText" | "SVG_PREVIEW_MS">;
 
+/// Il disegno visto da «Sorgente»: un testo scritto diventa un suo passo, e
+/// annulla e ripeti sono i suoi (`svgDo`, `svkUndo` del simulatore).
+export interface DrawingLink {
+  /// Il testo scritto, come passo «Scritto nel sorgente». `false` se il
+  /// disegno non lo prende così: allora arriva come testo da fuori.
+  write(text: string): boolean;
+  /// Annulla o ripete un passo del disegno. `false` se non c'era niente.
+  history(step: "undo" | "redo"): boolean;
+  /// Il testo dell'ultima versione buona; `null` senza editor.
+  good(): string | null;
+  /// Se il disegno si modifica e ha una sua cronologia: un SVG non fatto in
+  /// Fub, o un testo che il motore apre soltanto, no. Allora Ctrl Z nella
+  /// sorgente resta del testo.
+  editable(): boolean;
+}
+
 export interface SourceModeOptions {
   onChange(change: EditorChange): void;
   onSelectionChange(): void;
+  /// Senza, la sorgente tiene la cronologia del suo testo e ciò che si
+  /// scrive arriva al disegno come testo da fuori.
+  drawing?: DrawingLink;
 }
 
 const SOURCE = VECTOR_SOURCE_MODE.id;
@@ -113,9 +137,24 @@ export function withSourceMode(
   /// Se il testo si è letto almeno una volta: allora il disegno ha un'ultima
   /// versione buona da tenere.
   let hadGood = false;
+  /// Da dove viene il testo della sorgente: battute qui, o un testo da fuori
+  /// (un altro riquadro), che nel disegno non è un passo.
+  let typed = false;
+  let foreign = false;
+  /// Il testo rotto tolto con Ctrl Z, che Ctrl Shift Z rimette.
+  let dropped: { text: string; good: string } | null = null;
 
   const inSource = (): boolean => mode === SOURCE && source !== null;
   const active = (): EditorSurface => (inSource() ? source! : inner);
+
+  /// Porta `text` al disegno: le battute di qui come un suo passo, il resto
+  /// come testo da fuori.
+  const toDrawing = (text: string): void => {
+    const mine = typed && !foreign;
+    typed = foreign = false;
+    if (inner.buffer!.getDoc() === text) return;
+    if (!(mine && options.drawing?.write(text))) inner.buffer!.syncDoc(text);
+  };
 
   const cancel = (): void => {
     if (timer === null) return;
@@ -137,7 +176,7 @@ export function withSourceMode(
       // Il disegno riceve subito il testo buono (già a 150 ms dall'ultima
       // battuta, non a ogni battuta): così «resta all'ultima versione buona»
       // è vero, e l'esportazione e la banda vedono ciò che si è scritto.
-      if (deliver && inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
+      if (deliver) toDrawing(text);
       errorAt = null;
       source.markError(null);
       errorBar.hidden = true;
@@ -195,13 +234,52 @@ export function withSourceMode(
   /// il disegno resta all'ultima versione buona, con l'avviso (`surface.ts`).
   const leaveSource = (): void => {
     if (source !== null) {
-      const text = source.buffer!.getDoc();
-      if (inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
+      toDrawing(source.buffer!.getDoc());
     }
     cancel();
     sourceHost.hidden = true;
     vectorHost.hidden = false;
     hints.changed();
+  };
+
+  /// Rimette `to` nella sorgente al posto di `from`, come un cambiamento
+  /// della sessione: il testo rotto non è un passo del disegno.
+  const restore = (from: string, to: string, origin: "undo" | "redo"): void => {
+    source!.buffer!.syncDoc(to);
+    options.onChange({ text: to, operation: operationFromText(lineFeeds(from), lineFeeds(to)), origin });
+    typed = false;
+    judge();
+  };
+
+  /// Ctrl Z e Ctrl Shift Z nella sorgente: la cronologia del disegno. Prima
+  /// il testo in attesa diventa un passo (`flush` del simulatore); in sola
+  /// lettura il tasto si ferma qui.
+  const travel = (step: "undo" | "redo"): boolean => {
+    if (readOnly || source === null || module === null || options.drawing === undefined) return true;
+    // Un disegno senza cronologia sua: il tasto va alla cronologia del testo.
+    if (!options.drawing.editable()) return false;
+    judge();
+    const text = source.buffer!.getDoc();
+    const good = options.drawing.good();
+    // Il testo rotto messo da parte da un Ctrl Z torna con il primo Ctrl
+    // Shift Z, prima del futuro del disegno.
+    if (step === "redo" && dropped !== null && text === dropped.good) {
+      const back = dropped.text;
+      dropped = null;
+      restore(text, back, "redo");
+      return true;
+    }
+    // Col testo rotto il disegno non si muove: la sessione ha il testo
+    // rotto, un passo del disegno non vi si appoggerebbe.
+    if (good !== null && text !== good && !module.checkSvg(text).ok) {
+      if (step === "undo") {
+        dropped = { text, good };
+        restore(text, good, "undo");
+      }
+      return true;
+    }
+    if (options.drawing.history(step)) syncSource();
+    return true;
   };
 
   const unavailable = (error: unknown): void => {
@@ -221,10 +299,13 @@ export function withSourceMode(
       if (destroyed) return;
       const mounted = loaded.mountSvgSurface({ ...context, parent: sourceHost }, {
         onChange: (change) => {
+          typed = true;
+          dropped = null;
           options.onChange(change);
           schedule();
         },
         onSelectionChange: () => options.onSelectionChange(),
+        ...(options.drawing === undefined ? {} : { history: travel }),
       });
       // Prima la modalità, poi il testo: in Sorgente l'editor SVG non disegna
       // l'anteprima, che qui è il disegno stesso.
@@ -296,8 +377,13 @@ export function withSourceMode(
         }
       },
       syncDoc(update) {
+        // Le battute in attesa sono un passo loro, prima del testo che arriva.
+        if (options.drawing !== undefined && inSource() && typed && timer !== null) judge();
         active().buffer!.syncDoc(update);
-        if (inSource()) schedule();
+        if (inSource()) {
+          foreign = true;
+          schedule();
+        }
       },
       getDoc: () => active().buffer!.getDoc(),
     },

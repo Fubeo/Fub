@@ -59,6 +59,14 @@ con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta 
 Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha
 la Sorgente: c'è «Apri come sorgente».
 
+La cronologia è una sola, quella del disegno, come nel simulatore: in Sorgente
+Ctrl Z e Ctrl Shift Z (o Ctrl Y) percorrono i passi del disegno, gli stessi di
+Modifica. Ciò che si scrive è un passo, «Scritto nel sorgente» (le battute di
+fila sono un passo solo), e si annulla anche dal foglio o dal pannello
+Cronologia. Con un testo che non si legge Ctrl Z riporta l'ultima versione
+buona, e Ctrl Shift Z rimette il testo di prima; in sola lettura i due tasti
+non fanno niente.
+
 Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: passare
 un disegno in Modifica non porta in Modifica il prossimo che si apre. La scelta
 segue la rinomina, si perde chiudendo il riquadro e non si scrive su disco: alla

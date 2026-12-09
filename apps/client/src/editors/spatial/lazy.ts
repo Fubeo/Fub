@@ -16,12 +16,12 @@ import type { EditorSelections, EditorSurface, SelectedText, SurfaceLocation, Su
 import type { SurfaceExport, SurfaceMode } from "../core/registry";
 import { PDF_EXPORTS, PDF_MODES, PDF_PROFILE, VECTOR_EXPORTS, VECTOR_MODES, VECTOR_PROFILE } from "./modes";
 import type { PdfSurfaceOptions } from "./pdf/surface";
-import type { VectorSurfaceOptions } from "./surface";
+import type { VectorSurface, VectorSurfaceOptions } from "./surface";
 import type { EditorChange } from "../core/text-operation";
 import type { DrawingImagePort } from "../canvas/surface";
 import type { VaultFontPort } from "./fonts/vault";
 import type { PdfPorts } from "./pdf/surface";
-import { docTitle, withSourceMode, type SvgSourceModule } from "./vector-source";
+import { docTitle, withSourceMode, type DrawingLink, type SvgSourceModule } from "./vector-source";
 
 type SurfaceModule = typeof import("./surface");
 type PdfSurfaceModule = typeof import("./pdf/surface");
@@ -101,15 +101,24 @@ export function mountVectorSurfaceLazily(
   load: () => Promise<SurfaceModule> = () => import("./surface"),
   loadSource?: () => Promise<SvgSourceModule>,
 ): EditorSurface {
+  // Il disegno montato, per «Sorgente»: un testo scritto è un suo passo, e
+  // annulla e ripeti sono i suoi. Prima che il disegno arrivi, niente.
+  let drawn: VectorSurface | null = null;
   const mountInner = (at: SurfaceMountContext): EditorSurface =>
     lazily(at, VECTOR_PROFILE, VECTOR_MODES, VECTOR_EXPORTS, async () => {
       const module = await load();
-      return () => module.mountVectorSurface(at, options);
+      return () => (drawn = module.mountVectorSurface(at, options));
     });
+  const drawing: DrawingLink = {
+    write: (text) => drawn?.drawing.write(text) ?? false,
+    history: (step) => drawn?.drawing.history(step) ?? false,
+    good: () => drawn?.drawing.good() ?? null,
+    editable: () => drawn?.drawing.editable() ?? false,
+  };
   // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:
   // «Sorgente» cambierebbe la modalità di chi la ospita.
   if (context.compact === true || context.hosted === true) return mountInner(context);
-  return withSourceMode(context, mountInner, { onChange: options.onChange, onSelectionChange: options.onSelectionChange }, loadSource);
+  return withSourceMode(context, mountInner, { onChange: options.onChange, onSelectionChange: options.onSelectionChange, drawing }, loadSource);
 }
 
 export function mountPdfSurfaceLazily(
