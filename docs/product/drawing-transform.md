@@ -48,6 +48,14 @@ si sposta la selezione o si sceglie col riquadro
   il bordo opposto.
 - Mentre si tira, sotto la cornice si leggono le misure, contorno compreso;
   alla fine si annunciano, per esempio «Misure: 150 × 75.».
+- Mentre si sposta, accanto al puntatore (14 px a destra, 18 sotto, mai
+  fuori dalla vista) si legge dove arriva l'angolo in alto a sinistra di ciò
+  che si porta, per esempio «X 79 · Y 64», contorno compreso; sopra il
+  puntatore la pastiglia dice di quanto ci si è mossi. Mentre si disegna un
+  rettangolo o un'ellisse lo stesso posto dice larghezza × altezza; una linea
+  o una freccia, la lunghezza e l'angolo, contato da destra in senso
+  antiorario («42,4 · 45°»). Lasciato il gesto, la scritta sparisce. Con gli
+  strumenti del motore (Disegno completo) le misure le disegna il motore.
 
 ## Ruotare
 
