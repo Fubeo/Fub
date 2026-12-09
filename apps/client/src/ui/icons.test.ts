@@ -58,8 +58,9 @@ describe("il costrutto delle icone", () => {
     // «Copia come» della formula (LaTeX, immagine, equazione); poi le sette
     // del menu ⋯ della nota (link, cursori, larghezza della pagina, carattere,
     // bersaglio, sveglia, apri fuori); poi il gufo della Lettura; infine la
-    // cartella, che nel simulatore è una figura sua e non più l'alias dello spazio.
-    expect(names).toHaveLength(94);
+    // cartella, che nel simulatore è una figura sua e non più l'alias dello spazio;
+    // poi la pagina e la matita del menu Modalità.
+    expect(names).toHaveLength(96);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

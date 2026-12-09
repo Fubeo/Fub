@@ -147,11 +147,14 @@ function menuItem(items: readonly HTMLElement[], label: string): HTMLElement | n
   return items.find((el) => el.querySelector(".menu-label")?.textContent === label) ?? null;
 }
 
+/// `pdf.annotate` come lo dà la palette: le annotazioni appena create si
+/// aprono in Modifica, quelle che c'erano in Visualizzazione.
 async function runPdfAnnotate(): Promise<void> {
   const { api } = await import("./host/ipc");
-  const { applyIntent } = await import("./ui/intents");
+  const { deliverOutcome } = await import("./ui/palette");
+  const { paletteHost } = await import("./state/palette-host");
   const outcome = await api.invokeCommand("pdf.annotate", { pdf: PDF }, "apply");
-  await applyIntent(outcome.effect);
+  await deliverOutcome(outcome, paletteHost, "pdf.annotate");
   await settle();
 }
 

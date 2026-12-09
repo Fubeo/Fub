@@ -255,7 +255,7 @@ export function mountStatusBand(lifetime: Lifetime): void {
   };
   // La superficie dice che le sue voci sono cambiate: il motore è arrivato, e
   // con lui può essere arrivata la figura della modalità, che un editor
-  // registra quando si monta (il documento, `rc-mode-page`).
+  // registra quando si monta.
   function onStatus(): void {
     // Lo spazio di lavoro arriva con la superficie: se la superficie si monta
     // dopo l'ultimo giro della banda, il bottone si accende qui.

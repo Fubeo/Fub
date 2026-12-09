@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 726 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 724 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -132,20 +132,20 @@ gr-shape-rounded gr-shape-triangle gr-shapes gr-sheet gr-show-formulas gr-sort g
 gr-sort-desc gr-sort-filter gr-styles gr-subtotal gr-sum gr-symbol gr-table gr-table-style gr-text
 gr-text-box gr-text-columns gr-theme gr-ungroup gr-unlock gr-unmerge gr-validation gr-view-normal
 gr-what-if gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder
-grafo-hand grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause grafo-play
-grafo-restore grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid
-gridlines grip-dots grip-eyes grip-eyes-held hand hash heading heart help highlighter history home
-image inbox info keyboard kit-eyedropper lasso layers library line line-number link lock magnet
-margin margine-bookmark margine-branch margine-cloud margine-comment margine-compare margine-drop
+grafo-hand grafo-heat grafo-magnet grafo-min grafo-note grafo-pause grafo-play grafo-restore
+grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid gridlines grip-dots
+grip-eyes grip-eyes-held hand hash heading heart help highlighter history home image inbox info
+keyboard kit-eyedropper lasso layers library line line-number link lock magnet margin
+margine-bookmark margine-branch margine-cloud margine-comment margine-compare margine-drop
 margine-gauge margine-highlighter margine-layers margine-nodes margine-note margine-pdf
 margine-pencil margine-task margine-type margine-user max media-dark-pages media-fit-width
 media-page-next media-page-previous media-show-annotations media-thumbnails media-two-pages menu min
-minus monitor moon more move music nib notes open-out outline owl page-width palette panel-left
-paste pdf-caret-up pdf-fit-page pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush
-pen-calli pen-marker pencil people pin plus prop-checkbox prop-date prop-list prop-number
-prop-people prop-select prop-sliders prop-status prop-tags prop-text prop-url properties publish
-query rc-align-center rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page
-rc-bullets rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
+minus monitor moon more move music nib notes open-out outline owl page page-width palette panel-left
+paste pdf-caret-up pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker
+pencil people pin plus prop-checkbox prop-date prop-list prop-number prop-people prop-select
+prop-sliders prop-status prop-tags prop-text prop-url properties publish query rc-align-center
+rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page rc-bullets
+rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
 rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count rc-drawing
 rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more rc-ink-eraser
 rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select rc-ink-stroke

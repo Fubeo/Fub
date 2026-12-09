@@ -299,7 +299,8 @@ describe("i comandi delle modalità seguono il ruolo dichiarato", () => {
       ["Benvenuto.md", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["logo.svg", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["Plain.txt", []],
-      ["lavagna.canvas", ["shell.mode.live", "shell.mode.source"]],
+      // Ctrl+E alterna Modifica e Sorgente nella lavagna, come `toggleMode` del simulatore.
+      ["lavagna.canvas", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["foto.png", []],
       ["rotta.canvas", []],
       ["schizzo.draw", ["shell.mode.reading", "shell.mode.live"]],
