@@ -86,6 +86,7 @@
 
 .setting-scope-icon svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 
@@ -306,6 +307,7 @@
 
 .setting-chip-remove svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 

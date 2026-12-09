@@ -66,6 +66,7 @@
 .context-menu .menu-field > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .context-menu .menu-field-input {
@@ -403,6 +404,7 @@
 .context-menu .menu-head > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--accent-soft);
 }
@@ -594,6 +596,7 @@
 .context-menu .menu-foot > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .context-menu .menu-foot.menu-finding > svg {
@@ -743,6 +746,7 @@
 }
 .mini-bar .mini-bar-button svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   flex: none;
 }
