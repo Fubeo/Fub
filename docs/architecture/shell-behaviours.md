@@ -287,7 +287,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
-  le impostazioni, «Configura», la modalità, «Si scrive», le voci che aprono
+  le impostazioni, «Configura», la modalità, le voci che aprono
   un menu o un pannello) prendono il fuoco e lo passano a ciò che aprono.
   Guardie: `editors/text/frame-command-focus.dom.test.ts` (con l'editor
   vero), `shells/scrittoio/frame/status-band.test.ts`,

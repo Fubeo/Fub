@@ -69,15 +69,21 @@ async function scegliPrimoSubito(page) {
   // sono quelli di VectorCraft, che non hanno `Home`, e il motore può essere
   // pronto prima o dopo il tasto. Allora si sceglie l'ellisse, il primo
   // oggetto: col clic della Selezione del motore se la colonna ce l'ha, se no
-  // (l'indice di prova non ha strumenti) dalla scheda Livelli. La barra di
-  // stato dice «1 di N scelti» quando la scelta c'è; una scena senza la barra
-  // resta com'era: un tasto e 300 ms.
+  // (l'indice di prova non ha strumenti) dalla scheda Livelli. La misura nella
+  // banda del disegno passa da quella della pagina a quella della scelta
+  // quando la scelta c'è; una scena senza la banda resta com'era: un tasto e
+  // 300 ms.
+  const misura = () => page.evaluate(() => document.querySelector('.pane.focus [data-banda="xy"]:not([hidden])')?.textContent ?? null);
+  const pagina = await misura();
   await page.focus(".draw-editor .draw-surface");
   await page.keyboard.press("Home");
   await page.waitForTimeout(300);
-  if (!(await page.$('[data-surface-item="objects"]'))) return;
+  if (pagina === null || !pagina.includes("×")) return;
   const scelta = () => page
-    .waitForFunction(() => /\bscelt|selected/.test(document.querySelector('[data-surface-item="objects"]')?.textContent ?? ""), null, { timeout: 1500 })
+    .waitForFunction((prima) => {
+      const ora = document.querySelector('.pane.focus [data-banda="xy"]')?.textContent ?? "";
+      return ora.includes("×") && ora !== prima;
+    }, pagina, { timeout: 1500 })
     .then(() => true, () => false);
   if (await scelta()) return;
   const conStrumentiDelMotore = await page.evaluate(() => [...document.querySelectorAll(".draw-rail button")]
@@ -295,8 +301,10 @@ export async function openZoomMenu(page) {
   await openDrawing(page);
   // Il menu c'è solo col Completo presente: si aspettano le sue caselle del motore.
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="zoom"]');
-  await page.click('[data-surface-item="zoom"]');
+  // La voce dello zoom sta nel menu ⋯ del foglio (la riga in fondo non c'è):
+  // si apre come la apre chi preme.
+  await page.click(".pane.focus [data-pane-menu]");
+  await page.locator('#context-menu [role^="menuitem"]').filter({ has: page.locator(".menu-label", { hasText: /%$/ }) }).first().click();
   await page.waitForSelector(".draw-zoom-popover .draw-zoom-item");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -816,8 +824,8 @@ export async function openRighelli(page) {
 export async function openNavigatore(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="navigator"]');
-  await page.click('[data-surface-item="navigator"]');
+  await page.waitForSelector('.pane.focus [data-banda="nav"]:not([hidden])');
+  await page.click('.pane.focus [data-banda="nav"]');
   await page.waitForSelector(".draw-navigator:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }

@@ -28,7 +28,6 @@ import { openTabSwitcher } from "../shells/scrittoio/tab-switcher/tab-switcher";
 import { openEntries } from "../state/open-order";
 import { pickMoveFolders } from "./explorer-rows";
 import { openTitleRename, titleRenameOffered } from "../state/title-rename";
-import { activeShell } from "../platform/capabilities";
 import {
   chooseExport,
   copyNoteLinks,
@@ -617,13 +616,13 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     command(id) ? [{ label, hint: chord(id), run: () => runCommand(id) }] : [];
   const doc = activeDoc(r.id);
   const surface = r.surface;
-  // Sul telefono la testata non mostra «Si scrive» (`mobile.css`) e la banda
-  // non c'è: lo dice la prima voce di «…», che apre la stessa spiegazione del
-  // chip, accanto a «…». Gli altri stati restano nel chip, dove si vedono. La
-  // condizione è la stessa della regola, la shell del telefono.
+  // La testata non mostra «Si scrive» (lo stato normale) e la riga sotto il
+  // foglio non c'è più: lo dice la prima voce di «…», che apre la stessa
+  // spiegazione del chip, accanto a «…». Gli altri stati restano nel chip,
+  // dove si vedono.
   const standing = doc ? surface?.standing?.current() ?? null : null;
   const menuButton = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  const writes: MenuItem[] = standing?.kind === "writes" && menuButton && activeShell().id === "mobile"
+  const writes: MenuItem[] = standing?.kind === "writes" && menuButton
     ? [{ label: standing.text, run: () => frameOf(r).standing.openFrom(menuButton) }]
     : [];
   // La vista sorgente si chiede a **questo** riquadro, non a quello col fuoco

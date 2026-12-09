@@ -401,7 +401,7 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-lanciatore` — lanciatore rapido e modi (con animazioni)
 - `cornice-avvisi` — campanella, pannello unico e toast d'inchiostro (con animazioni)
 - `cornice-moto` — levitazione del foglio al cambio di file (animazioni)
-- `cornice-stato` — riga di stato `footer.pane-status` in fondo al riquadro
+- `cornice-stato` — riga sotto il foglio `footer.pane-status` (suggerimenti, concentrazione, somma, errore di salvataggio)
 - `cornice-posa` — trascinamento e anteprima di posa dei riquadri (`.dz-prev`, `.dz-tag`)
 - `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)

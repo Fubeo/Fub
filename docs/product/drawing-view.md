@@ -48,11 +48,12 @@ Sotto la selezione ferma ci sono le sue misure, larghezza per altezza, e la
 barra della selezione si mette sotto di loro; mentre si ridimensiona le
 misure seguono, e mentre si gira l'angolo.
 
-Nella banda di stato dello Scrittoio il disegno dice lo zoom, l'angolo della
-vista girata (un clic la raddrizza), la vista dei contorni (un clic torna al
-disegno pieno), le misure (dove sta il puntatore, accanto alla misura della
-selezione: un'unica voce, aggiornata al più una volta per fotogramma) e quanti
-oggetti ci sono o sono scelti.
+Nella nota grigia in cima al menu ⋯ del riquadro il disegno dice lo zoom,
+l'angolo della vista girata, la vista dei contorni e quanti oggetti ci sono o
+sono scelti; le voci che si premevano (raddrizzare la vista, tornare al disegno
+pieno, il menu dello zoom) sono azioni dello stesso menu. Le misure (dove sta
+il puntatore, accanto alla misura della selezione: un'unica voce, aggiornata al
+più una volta per fotogramma) stanno nella banda del disegno.
 
 Nel Disegno completo lo zoom apre un menu: ingrandisci, riduci, zoom al 100%,
 adatta tavola alla finestra (la tavola di adesso; senza tavole, tutto), adatta

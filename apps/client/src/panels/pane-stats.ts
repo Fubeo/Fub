@@ -41,7 +41,10 @@ export function paneStatsItems(doc: string | null | undefined, status: SurfaceSt
   const text = [extra, ...list.map((item) => item.text), savedWord(doc)].filter((part) => part !== "").join(" · ");
   const acts: MenuItem[] = list
     .filter((item) => item.open !== undefined)
-    .map((item) => ({ label: item.hint ?? item.text, run: () => item.open?.() }));
+    // Il nome della voce è il testo breve della riga («100%», «3 oggetti»):
+    // il suggerimento è una frase per il tooltip («Un clic apre…») e qui
+    // diventa la spiegazione sotto il nome.
+    .map((item) => ({ label: item.text, ...(item.hint ? { description: item.hint } : {}), run: () => item.open?.() }));
   const out: MenuItem[] = [];
   if (text !== "") out.push({ label: text, note: true });
   out.push(...acts);

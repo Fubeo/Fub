@@ -313,6 +313,9 @@ function optionsOf(item: MenuItem): readonly MenuItem[] | null {
 /// posto del menu ed entra da destra, e il menu di prima torna da sinistra.
 let nextEntry: "forward" | "back" | null = null;
 
+/// Il numero della prossima nota, per il suo `id`.
+let noteSerial = 0;
+
 /// Le voci che si possono scegliere, sottomenu compresi, col loro percorso.
 /// Un sottomenu preparato quando serve conta se è già pronto. Con `disabled`
 /// ci sono anche le voci spente, e i sottomenu spenti si attraversano.
@@ -320,6 +323,8 @@ function flatten(items: readonly MenuItem[], ready: ReadonlyMap<MenuItem, readon
   const out: Row[] = [];
   for (const item of items) {
     if (item.disabled && !disabled) continue;
+    // La nota non si sceglie e non si cerca: dice com'è il documento.
+    if (item.note) continue;
     const children = Array.isArray(item.items) ? item.items : ready.get(item);
     if (item.items !== undefined) {
       if (children) out.push(...flatten(children, ready, path ? `${path} › ${item.label}` : item.label, disabled));
@@ -889,6 +894,10 @@ function renderMenu(
   /// Mette nell'elenco le voci `rows`, al posto di quelle di prima.
   function fill(rows: readonly Row[]): void {
     list.replaceChildren(glide);
+    // La nota non è una voce e le frecce la saltano: il menu la dice come sua
+    // descrizione, così il lettore di schermo la legge all'apertura.
+    const described = list.getAttribute("role") === "menu" ? list : menu;
+    described.removeAttribute("aria-describedby");
     if (title !== null && query === "") list.append(title);
     glide.hidden = true;
     buttons.length = 0;
@@ -933,7 +942,9 @@ function renderMenu(
         if (query !== "") continue;
         const line = document.createElement("div");
         line.className = "menu-note";
+        line.id = `menu-note-${++noteSerial}`;
         line.textContent = item.label;
+        described.setAttribute("aria-describedby", [described.getAttribute("aria-describedby"), line.id].filter(Boolean).join(" "));
         host.appendChild(line);
         continue;
       }

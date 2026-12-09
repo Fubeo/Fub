@@ -77,9 +77,28 @@ async function apriDallAlbero(pagina, cartella, file) {
   await pagina.waitForSelector(`.pane.focus .sheet-title[data-path="${file}"]`);
 }
 
-/// Il testo della barra di stato in fondo alla finestra.
-function bandaDiStato(pagina) {
-  return pagina.evaluate(() => document.querySelector("#status-band, footer.pane-status")?.innerText ?? "");
+/// Com'è il documento adesso: la nota grigia in cima al menu ⋯ del foglio
+/// (la riga in fondo non dice più lo stato, come nel simulatore). Apre il
+/// menu, legge la nota e lo richiude con Esc.
+async function bandaDiStato(pagina) {
+  await pagina.click(".pane.focus [data-pane-menu]");
+  await pagina.waitForSelector("#context-menu");
+  const nota = await pagina.evaluate(() => document.querySelector("#context-menu .menu-note")?.textContent ?? "");
+  await pagina.keyboard.press("Escape");
+  await pagina.waitForSelector("#context-menu", { state: "detached" });
+  return nota;
+}
+
+/// Aspetta che la nota del menu ⋯ dica ciò che `vale` cerca, rileggendola.
+async function aspettaNota(pagina, vale, attesa = 10_000) {
+  const fine = Date.now() + attesa;
+  let nota = "";
+  while (Date.now() < fine) {
+    nota = await bandaDiStato(pagina);
+    if (vale(nota)) return nota;
+    await pagina.waitForTimeout(200);
+  }
+  throw new Error(`la nota del menu ⋯ dice «${nota}»`);
 }
 
 /// Il testo di un documento com'è adesso nel finto host: ciò che c'era prima
@@ -201,7 +220,7 @@ const excel = {
     await apriDallAlbero(pagina, EXCEL_FOLDER, EXCEL);
     await pagina.waitForSelector('.pane.focus .grid-surface[data-grid-protocol="v2"] [role="gridcell"]');
     await pagina.waitForSelector(".pane.focus .grid-ribbon .grid-ribbon-panel:not([hidden])");
-    await pagina.waitForFunction(() => (document.querySelector("#status-band, footer.pane-status")?.innerText ?? "").includes("Pronto"));
+    await aspettaNota(pagina, (nota) => nota.includes("Pronto"));
 
     // La formula in B7: il clic sulla cella, la formula, Invio.
     const b7 = await centroDellaCella(pagina, B7.row, B7.column);
@@ -298,8 +317,7 @@ const svg = {
     await apriDallAlbero(pagina, null, DISEGNO);
     await pagina.waitForSelector(".draw-editor .draw-surface");
     // Il disegno è pronto quando la barra di stato conta i suoi oggetti.
-    await pagina.waitForFunction(() => /\d+ oggetti/.test(document.querySelector("#status-band, footer.pane-status")?.innerText ?? ""));
-    const oggetti = Number(/(\d+) oggetti/.exec(await bandaDiStato(pagina))[1]);
+    const oggetti = Number(/(\d+) oggetti/.exec(await aspettaNota(pagina, (nota) => /\d+ oggetti/.test(nota)))[1]);
     await pagina.click('.draw-editor .draw-tool[data-tool="rect"]');
     await pagina.waitForSelector('.draw-editor .draw-tool[data-tool="rect"][aria-pressed="true"]');
     // Un rettangolo nel bianco della pagina, a destra dei fili.
@@ -312,7 +330,7 @@ const svg = {
     await pagina.mouse.move((da.x + a.x) / 2, (da.y + a.y) / 2, { steps: 5 });
     await pagina.mouse.move(a.x, a.y, { steps: 5 });
     await pagina.mouse.up();
-    await pagina.waitForFunction((n) => (document.querySelector("#status-band, footer.pane-status")?.innerText ?? "").includes(`${n} oggetti`), oggetti + 1);
+    await aspettaNota(pagina, (nota) => nota.includes(`${oggetti + 1} oggetti`));
     await salvato(pagina);
     // La pagina sullo schermo è larga quanto il `viewBox` del disegno, alla
     // scala dello zoom.
@@ -340,7 +358,7 @@ const svg = {
     const perse = [...prima].filter((id) => !rettangoli(ora).some((r) => r.id === id));
     verifica(perse.length === 0, `il salvataggio ha perso i rettangoli ${perse.join(", ")}`);
     const banda = await bandaDiStato(pagina);
-    verifica(banda.includes(`${tratto.oggetti + 1} oggetti`), `la barra di stato dice «${banda.replace(/\s+/g, " ")}»`);
+    verifica(banda.includes(`${tratto.oggetti + 1} oggetti`), `la nota del menu ⋯ dice «${banda.replace(/\s+/g, " ")}»`);
   },
 };
 
@@ -387,7 +405,7 @@ const pdf = {
   },
   async controlla(pagina) {
     const banda = await bandaDiStato(pagina);
-    verifica(banda.toLowerCase().includes(`pagina 3 di ${PAGINE}`), `la barra di stato dice «${banda.replace(/\s+/g, " ")}»`);
+    verifica(banda.toLowerCase().includes(`pagina 3 di ${PAGINE}`), `la nota del menu ⋯ dice «${banda.replace(/\s+/g, " ")}»`);
     // La parola cercata resta nel campo.
     const campo = await pagina.inputValue(".pane.focus .pdv-find input");
     verifica(campo === CERCATA, `il campo della ricerca dice «${campo}»`);

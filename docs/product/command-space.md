@@ -229,7 +229,7 @@ Il codice è in `apps/client/src/shells/scrittoio/launcher/`:
 - `commands.ts`: i comandi che aprono il lanciatore;
 - `preview.ts`: l'anteprima;
 - `launcher.ts`: il disegno, i tasti (pubblicati sulla porta dei suggerimenti,
-  `editors/core/hints.ts`, che la banda di stato mostra) e la gara fra le risposte.
+  `editors/core/hints.ts`, che la riga dei suggerimenti mostra) e la gara fra le risposte.
 
 Le parole sono in `i18n/catalog-it-cornice.ts` (e `catalog-en-cornice.ts`), con la chiave `launcher.*`.
 

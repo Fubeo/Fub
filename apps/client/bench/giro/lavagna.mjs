@@ -157,10 +157,11 @@ const schedeEFilo = {
     await esciDallaScheda(pagina);
     await pagina.waitForSelector(".pane.focus .canvas-blank", { state: "hidden" });
 
-    // Un po' di posto: lo zoom al 50% dal menu della banda di stato.
-    await pagina.click(':is(#status-band, footer.pane-status) [data-surface-item="zoom"]:text-is("100%")');
+    // Un po' di posto: lo zoom al 50% dalla sua voce nel menu ⋯ del foglio.
+    await pagina.click(".pane.focus [data-pane-menu]");
+    await pagina.click('#context-menu [role^="menuitem"] .menu-label:text-is("100%")');
     await pagina.click('#context-menu [role="menuitemradio"]:has-text("50%")');
-    await pagina.waitForSelector(':is(#status-band, footer.pane-status) [data-surface-item="zoom"]:text-is("50%")');
+    await pagina.waitForFunction(() => Number(document.querySelector(".pane.focus .canvas-stage")?.style.getPropertyValue("--canvas-zoom")) === 0.5);
 
     // Il Testo mette la seconda scheda dove si fa clic, in basso a sinistra.
     await strumento(pagina, "text");
@@ -173,7 +174,7 @@ const schedeEFilo = {
     await pagina.waitForSelector('.pane.focus .canvas-tool[data-tool="select"][aria-pressed="true"]');
     // Maiusc+1 mostra tutta la lavagna: le due schede, più grandi del 50%.
     await pagina.keyboard.press("Shift+Digit1");
-    await pagina.waitForSelector(':is(#status-band, footer.pane-status) [data-surface-item="zoom"]:not(:text-is("50%"))');
+    await pagina.waitForFunction(() => Number(document.querySelector(".pane.focus .canvas-stage")?.style.getPropertyValue("--canvas-zoom")) !== 0.5);
 
     // Collega: dal centro della prima scheda al centro della seconda.
     await strumento(pagina, "connect");

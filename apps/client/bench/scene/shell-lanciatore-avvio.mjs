@@ -196,19 +196,17 @@ export const S_LANCIATORE = [
       await page.fill(".launcher-input", ">");
       await page.waitForSelector(".launcher-row-meta[data-mono]");
       await page.waitForSelector(".launcher-preview-card:not([hidden])");
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
     id: "launcher-recent",
-    title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota, i tasti nella banda",
+    title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota",
     prepare: async (page) => {
       // Aperto dalla pillola, che si allarga sul posto: niente da scrivere.
       await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.waitForSelector('.launcher-group:has-text("Recenti")');
       await previewShowsActiveRow(page);
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
@@ -224,7 +222,6 @@ export const S_LANCIATORE = [
       await page.fill(".launcher-input", "/tab");
       await page.waitForSelector('.launcher-row:has-text("Tabella")');
       await page.waitForSelector('.launcher-preview-card:not([hidden]) + .launcher-preview-meta .launcher-preview-key');
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
@@ -236,7 +233,6 @@ export const S_LANCIATORE = [
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">pass");
       await page.waitForSelector('.launcher-row:has-text("Passa a")');
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {

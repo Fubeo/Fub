@@ -55,5 +55,20 @@ describe("la spiegazione di una voce", () => {
     expect(note?.tagName).toBe("DIV");
     expect(buttons().map((item) => item.textContent)).toEqual(["Dividi a destra"]);
     expect(document.querySelector("#context-menu .menu-separator")).not.toBeNull();
+    const described = document.querySelector('#context-menu[role="menu"], #context-menu [role="menu"]');
+    expect(described?.getAttribute("aria-describedby")).toBe(note?.id);
+  });
+
+  it("la ricerca non trova la nota: cercarne le parole dice che non c'è nulla", () => {
+    showContextMenu(at(), [
+      { label: "12 parole · Salvato", note: true },
+      { label: "Dividi a destra", run: vi.fn() },
+    ], { search: true });
+    for (const ch of "parole") {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: ch, bubbles: true, cancelable: true }));
+    }
+    expect(document.querySelector("#context-menu .menu-note")).toBeNull();
+    expect(buttons().map((item) => item.textContent)).not.toContain("12 parole · Salvato");
+    expect(document.querySelector("#context-menu .menu-empty")).not.toBeNull();
   });
 });

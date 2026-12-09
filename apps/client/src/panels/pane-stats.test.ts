@@ -21,8 +21,11 @@ describe("la nota in cima al menu ⋯", () => {
   it("una voce che si preme diventa anche un gesto del menu", () => {
     vi.spyOn(documentSessions, "get").mockReturnValue(undefined);
     const open = vi.fn();
-    const items = paneStatsItems("a.md", statusOf([{ id: "zoom", text: "100%", hint: "Zoom", open }]));
-    expect(items.map((item) => [item.label, item.note === true])).toEqual([["100%", true], ["Zoom", false]]);
+    const items = paneStatsItems("a.md", statusOf([{ id: "zoom", text: "100%", hint: "Un clic rimette lo zoom", open }]));
+    expect(items.map((item) => [item.label, item.note === true, item.description])).toEqual([
+      ["100%", true, undefined],
+      ["100%", false, "Un clic rimette lo zoom"],
+    ]);
     items[1]!.run?.();
     expect(open).toHaveBeenCalledOnce();
   });
