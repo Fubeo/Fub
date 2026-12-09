@@ -78,7 +78,7 @@ export interface TreeContext {
   /// selezione mostrata.
   treeShown: {
     readonly index: SceneIndex;
-    readonly layer: string | null;
+    layer: string | null;
     readonly mode: string;
     readonly entries: TreeEntry[];
     /// Perché una voce non si rinomina e non si sposta.
@@ -178,10 +178,13 @@ export function installTree(ctx: EditorContext): void {
   /// voce si rinomina e si sposta, e ha la sua miniatura: un oggetto
   /// bloccato, o dentro qualcosa di bloccato, lascia in `refusals` il perché
   /// no.
+  /// La chiave del livello corrente che l'albero segna. Le voci la leggono
+  /// quando si disegnano: cambiare livello non rifà le voci, che in un
+  /// disegno grande sono decine di migliaia.
+  let currentKey: string | null = null;
   const entriesOf = (
     nodes: readonly OutlineNode[],
     index: SceneIndex,
-    current: string | null,
     under: Refusal | null,
     refusals: Map<string, Refusal>,
     moves: boolean,
@@ -191,13 +194,12 @@ export function installTree(ctx: EditorContext): void {
       const layer = node.item.role === "layer";
       const holds = node.item.role === "group" || node.item.role === "link";
       const locked = node.item.locked === true;
-      const mark = layer && node.key === current ? `, ${t("draw.state.current")}` : "";
       const refusal = layer ? null : locked ? "locked" : under;
       if (refusal !== null) refusals.set(node.key, refusal);
       const inner = under ?? (!locked ? null : layer ? "layer_locked" : "container_locked");
       const title = layer ? node.name : cleanName(node.item.title ?? "");
       const name = title === null || title === "" ? null : title;
-      return {
+      const entry: TreeEntry = {
         key: node.key,
         layer,
         selectable: unit !== undefined,
@@ -209,12 +211,14 @@ export function installTree(ctx: EditorContext): void {
         moves,
         // Un livello mostra il suo nome, e «Livello «nome»» lo dice a parole
         // (il nome accessibile): non si ripete la parola in ogni riga.
-        ...(layer ? { shown: () => name ?? t("draw.kind.layer"), current: node.key === current } : {}),
+        ...(layer ? { shown: () => name ?? t("draw.kind.layer") } : {}),
         ...(has("layers") ? { thumbnail: () => thumbnailOf(node.item) } : {}),
         kind: treeKind(node.item.role),
-        children: layer || (holds && has("selection")) ? entriesOf(node.children, index, current, inner, refusals, moves) : [],
-        label: () => `${describeNode(node, unit)}${mark}`,
+        children: layer || (holds && has("selection")) ? entriesOf(node.children, index, inner, refusals, moves) : [],
+        label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
       };
+      if (layer) Object.defineProperty(entry, "current", { get: () => node.key === currentKey, enumerable: true });
+      return entry;
     });
 
   /// Il riquadro delle miniature dei livelli, lo stesso per tutti perché si
@@ -293,15 +297,19 @@ export function installTree(ctx: EditorContext): void {
     // Le voci dipendono anche da ciò che il livello offre e dal disegno che
     // si scrive.
     const mode = `${editable()} ${has("layers")} ${has("selection")}`;
-    if (ctx.treeShown?.index !== index || ctx.treeShown.layer !== current || ctx.treeShown.mode !== mode) {
+    const moved = ctx.treeShown !== null && ctx.treeShown.layer !== current;
+    currentKey = current;
+    if (ctx.treeShown?.index !== index || ctx.treeShown.mode !== mode) {
       // Mentre si modifica un simbolo l'albero è il suo contenuto, che non
       // sta sul foglio; le voci si spostano con «Disponi», non trascinandole.
       const isolated = isolatedNode();
       const symbol = isolated?.details?.role === "symbol" ? isolated.facts.id : null;
       const nodes = symbol === null ? outlineNow().nodes : (outlineNow().symbols.get(symbol) ?? []);
       const refusals = new Map<string, Refusal>();
-      const entries = entriesOf(nodes, index, current, null, refusals, editable() && has("layers") && symbol === null);
+      const entries = entriesOf(nodes, index, null, refusals, editable() && has("layers") && symbol === null);
       ctx.treeShown = { index, layer: current, mode, entries, refusals, count: countObjects(nodes), keys: "" };
+    } else if (moved) {
+      ctx.treeShown.layer = current;
     } else if (ctx.treeShown.keys === keys) {
       return;
     }

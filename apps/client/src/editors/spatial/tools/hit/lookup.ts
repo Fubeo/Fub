@@ -39,12 +39,22 @@ type MakeForeign = (leaf: LeafNode, path: number[], parent: Matrix, style: Style
 /// scena e lo stile che trasmette.
 type AddClips = (node: ElementPart, attrs: readonly PaintAttr[], matrix: Matrix, style: Style, outer: readonly Clip[] | null) => readonly Clip[] | null;
 
+/// I figli elemento di un contenitore e, se servono, i loro posti.
+interface Order {
+  readonly children: readonly ElementPart[];
+  at: Map<ElementPart, number> | null;
+}
+
 /// Trova gli oggetti dentro i gruppi di un documento, per un indice: con
 /// `scope` solo quelli dentro il gruppo isolato.
 export class Lookup implements Nested {
   private ids: Map<string, ElementPart> | null = null;
   private readonly contexts = new Map<ContainerNode, Context | null>();
   private readonly foreign = new Map<ContainerNode, readonly ForeignBlock[]>();
+  /// I figli elemento di un contenitore e il posto di ognuno, contati la
+  /// prima volta che servono: un livello può averne decine di migliaia, e
+  /// ricontarli a ogni chiave rendeva l'albero degli oggetti quadratico.
+  private readonly orders = new Map<ContainerNode, Order>();
 
   constructor(
     private readonly model: DocumentModel,
@@ -70,7 +80,7 @@ export class Lookup implements Nested {
     if (this.pages !== null && parent === this.model.root) return null;
     const context = this.contextOf(parent);
     if (context === null) return null;
-    const index = elementChildren(parent).indexOf(node);
+    const index = this.indexOf(parent, node);
     if (index < 0) return null;
     const unit = this.make(node, [...context.path, index], context.layer, context.matrix, context.style, context.clips);
     return unit !== null && unit.key === key ? unit : null;
@@ -155,7 +165,7 @@ export class Lookup implements Nested {
       return context === null ? null : this.make(scope, [...context.path], context.layer, context.matrix, context.style, context.clips);
     }
     const context = this.contextOf(parent);
-    const index = elementChildren(parent).indexOf(scope);
+    const index = this.indexOf(parent, scope);
     if (context === null || index < 0 || this.contextOf(scope) === null) return null;
     return this.make(scope, [...context.path, index], context.layer, context.matrix, context.style, context.clips);
   }
@@ -185,7 +195,7 @@ export class Lookup implements Nested {
     const isLayer = page || details.role === "layer";
     // Un livello sta alla radice, un sottolivello in un livello (formato della scena §3).
     if (isLayer ? parent !== this.model.root && parent.details?.role !== "layer" : details.role !== "group" && details.role !== "link") return null;
-    const index = elementChildren(parent).indexOf(container);
+    const index = this.indexOf(parent, container);
     const outer = index < 0 ? null : this.contextOf(parent);
     const attrs = this.attrsOf(container);
     if (outer === null || attrs === null || hidden(attrs)) return null;
@@ -205,7 +215,7 @@ export class Lookup implements Nested {
   private symbolContext(symbol: ContainerNode): Context | null {
     const instance = this.through.find((each) => each.details?.role === "instance" && each.details.symbol === symbol.facts.id);
     const parent = instance?.parent ?? null;
-    if (instance === undefined || parent === null || instance.details!.locked === true || elementChildren(parent).indexOf(instance) < 0) return null;
+    if (instance === undefined || parent === null || instance.details!.locked === true || this.indexOf(parent, instance) < 0) return null;
     if (this.pages !== null && parent === this.model.root) return null;
     const outer = this.contextOf(parent);
     const attrs = this.attrsOf(instance);
@@ -220,11 +230,32 @@ export class Lookup implements Nested {
     let node: ElementPart = this.model.root;
     for (const step of text.split(".")) {
       if (node.kind !== "container") return null;
-      const child: ElementPart | undefined = elementChildren(node)[Number(step)];
+      const child: ElementPart | undefined = this.orderOf(node).children[Number(step)];
       if (child === undefined) return null;
       node = child;
     }
     return node;
+  }
+
+  /// I figli elemento di `container`, nell'ordine del documento, e il posto
+  /// di ognuno.
+  private orderOf(container: ContainerNode): Order {
+    let order = this.orders.get(container);
+    if (order === undefined) {
+      const children = elementChildren(container);
+      order = { children, at: null };
+      this.orders.set(container, order);
+    }
+    return order;
+  }
+
+  /// Il posto di `node` fra i figli elemento di `parent`; -1 se non c'è.
+  private indexOf(parent: ContainerNode, node: ElementPart): number {
+    const order = this.orderOf(parent);
+    // Con pochi figli basta cercarlo; con molti si contano i posti una volta.
+    if (order.children.length <= 32) return order.children.indexOf(node);
+    if (order.at === null) order.at = new Map(order.children.map((child, index) => [child, index]));
+    return order.at.get(node) ?? -1;
   }
 
   private byId(id: string): ElementPart | null {
