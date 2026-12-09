@@ -179,12 +179,12 @@ describe("la shell monta le icone del tema e torna alla serie", () => {
   });
 
   it("scelto il tema, le icone già nella pagina hanno la sua figura", async () => {
-    expect(searchPath()).toBe("M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z");
+    expect(searchPath()).toBe("M16.6 8.3A6.5 6.5 0 1 1 13.25 4.6");
     await selectTheme("acme.icone", "light");
 
     expect(currentThemeId()).toBe("acme.icone");
     expect(searchPath()).toBe(icone.set.search![0]);
-    expect(icon("vault")).toContain(icone.set.folder![0]);
+    expect(icon("folder")).toContain(icone.set.folder![0]);
   });
 
   it("«Annulla anteprima» torna alla serie", async () => {

@@ -232,7 +232,7 @@ export function tableMenu(
   const copy = byId.get("table.copy");
   if (cut) clipboard.push({ label: t("editor_menu.cut"), icon: "cut", hint: displayBinding("Mod-x"), run: cut.run });
   if (copy) clipboard.push({ label: t("editor_menu.copy"), icon: "copy", hint: displayBinding("Mod-c"), run: copy.run });
-  if (options.paste) clipboard.push({ label: t("editor_menu.paste"), icon: "template", hint: displayBinding("Mod-v"), run: options.paste });
+  if (options.paste) clipboard.push({ label: t("editor_menu.paste"), icon: "paste", hint: displayBinding("Mod-v"), run: options.paste });
   const under = (where: "insert" | "move" | "sort"): MenuItem[] => {
     const items: MenuItem[] = [];
     for (const [id, place] of Object.entries(MENU_PLACES)) {

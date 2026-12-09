@@ -475,6 +475,7 @@ button.canvas-toolbar-item[aria-pressed="true"]:hover {
 }
 .canvas-inspector-disclosure > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .canvas-inspector-disclosure[aria-expanded="true"] > svg {
