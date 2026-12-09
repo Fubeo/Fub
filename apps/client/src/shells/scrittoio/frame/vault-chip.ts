@@ -3,7 +3,7 @@
 // Il nome lo scrive la shell comune dentro `#vault-path`; qui lo si segue per
 // dare al chip il suo nome accessibile e il suo stato vuoto. L'elenco viene dal
 // registro dei vault conosciuti, preferiti in testa.
-import { openVault, vaultGestures } from "../../../desktop-shell";
+import { closeVault, openVault, refreshVaultName, vaultGestures } from "../../../desktop-shell";
 import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
 import type { KnownVault } from "../../../host/contract";
@@ -12,6 +12,8 @@ import { state } from "../../../state/store";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { notify } from "../../../ui/notify";
+import { promptForm } from "../../../ui/form-dialog";
+import { pickNewSpace } from "../../../panels/explorer-spaces";
 import { run } from "./commands";
 import { below, byId, follow, menuTrigger } from "./dom";
 
@@ -67,8 +69,15 @@ export function mountVaultChip(lifetime: Lifetime): void {
       // diventa un vicolo cieco perché l'elenco non è arrivato.
     }
     if (lifetime.closed || mine !== asked) return;
+    // L'ordine e le icone del menu del vault nel simulatore (`menus.js` 5):
+    // i vault, poi dove se ne apre un altro o una parte, poi i gesti su
+    // questo, e in fondo la chiusura.
     const items: MenuItem[] = listedVaults(known).map((vault) => ({
       label: `${vault.icon ?? ""} ${vault.name || folderName(vault.root)}`.trim(),
+      // Il simulatore scrive la cartella a destra, nel posto delle
+      // scorciatoie (`hint`); qui quel posto è anche `aria-keyshortcuts`, e un
+      // percorso letto come tasto sarebbe falso. Resta sotto il nome, come nel
+      // menu del vault del benvenuto del simulatore (`welcome.js` 360).
       description: vault.root,
       choice: "radio",
       checked: vault.root === state.vaultRoot,
@@ -78,12 +87,64 @@ export function mountVaultChip(lifetime: Lifetime): void {
         openVault(vault.root).catch((error: unknown) => notify(errorText(error), "guasto"));
       },
     }));
-    items.push({ label: t("app.open_vault"), separator: items.length > 0, run: () => run("shell.vault.open") });
-    vaultGestures().forEach((gesture, index) => items.push({ ...gesture, separator: index === 0 }));
+    const root = state.vaultRoot;
+    items.push(
+      { label: t("frame.vault.new_space"), icon: "plus", separator: items.length > 0, run: () => void pickNewSpace(below(chip)) },
+      { label: t("app.open_vault"), icon: "folder", run: () => run("shell.vault.open") },
+      {
+        label: t("frame.vault.rename"),
+        icon: "pencil",
+        separator: true,
+        run: () => void renameVault(root, known.find((vault) => vault.root === root)),
+      },
+    );
+    for (const gesture of vaultGestures()) items.push(gesture);
+    items.push({ label: t("frame.vault.close"), icon: "close", separator: true, run: () => void closeVault() });
     menu.show(below(chip), items);
   };
   lifetime.listen(chip, "click", (event) => {
     event.stopPropagation();
     void open();
+  });
+}
+
+/**
+ * «Rinomina il vault…»: la finestrella del simulatore (`dialoghi.js` 555). Il
+ * nome vuoto è il nome della cartella, che il registro tiene come `""`; la
+ * cartella sul disco non cambia. Dopo, l'avviso offre di tornare indietro.
+ */
+async function renameVault(root: string, vault: KnownVault | undefined): Promise<void> {
+  const folder = folderName(root);
+  const current = vault?.name || folder;
+  const answer = await promptForm({
+    title: t("vault.rename.title"),
+    message: t("vault.rename.message"),
+    fields: [{
+      id: "name",
+      label: t("vault.rename.field"),
+      value: current,
+      kind: "text",
+      maxLength: 120,
+      help: t("vault.rename.help", { folder }),
+    }],
+    okLabel: t("vault.rename.ok"),
+  });
+  if (answer === null) return;
+  const next = (answer.name ?? "").trim() || folder;
+  if (next === current) return;
+  const put = async (name: string): Promise<void> => {
+    await api.setVaultLook(root, vault?.icon ?? null, name === folder ? "" : name);
+    if (state.vaultRoot === root) refreshVaultName();
+  };
+  try {
+    await put(next);
+  } catch (error) {
+    notify(t("settings.registry_failed", { reason: errorText(error) }), "guasto");
+    return;
+  }
+  notify(t("vault.rename.done", { name: next }), "info", {
+    label: t("vault.rename.undo"),
+    hint: t("vault.rename.undo.hint"),
+    run: () => put(current).catch((error: unknown) => notify(t("settings.registry_failed", { reason: errorText(error) }), "guasto")),
   });
 }

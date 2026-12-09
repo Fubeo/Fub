@@ -41,6 +41,11 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   ],
   "grip-eyes-held": ["M4.5 11.1q2.55 2.4 5.1 0", "M14.4 11.1q2.55 2.4 5.1 0"],
   desk: ["M4.5 5.5h6.5v6.5H4.5zM13 5.5h6.5v4.5H13zM13 12h6.5v6.5H13zM4.5 14h6.5v4.5H4.5z"],
+  // Il menu del vault del simulatore (`menus.js` 5; figure in `icons.js` 80 e
+  // `dialoghi.js` 62–63): «Rinomina il vault…», «Importa note…», «Esporta il vault…».
+  pencil: ["M5 19l.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"],
+  import: ["M4.75 14.25v2.5a2.5 2.5 0 0 0 2.5 2.5h9.5a2.5 2.5 0 0 0 2.5-2.5v-2.5", "M12 4.5v10", "M8.25 10.75L12 14.5l3.75-3.75"],
+  export: ["M4.75 14.25v2.5a2.5 2.5 0 0 0 2.5 2.5h9.5a2.5 2.5 0 0 0 2.5-2.5v-2.5", "M12 14.5v-10", "M8.25 8.25L12 4.5l3.75 3.75"],
 };
 
 /** Registra le figure della cornice per la vita che riceve. */

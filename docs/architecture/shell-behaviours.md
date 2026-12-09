@@ -379,6 +379,19 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
   dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
   Sul telefono il marchio e la pillola restano quelli della cornice mobile.
+- **Il menu del vault** (`frame/vault-chip.ts`). Senza un vault il chip apre
+  subito la scelta di una cartella. Con un vault aperto apre, nell'ordine del
+  simulatore: i vault conosciuti (preferiti in testa, al più otto, quello
+  aperto spuntato, il percorso sotto il nome); «Nuovo spazio…» e «Apri
+  vault…»; «Rinomina il vault…», importa ed esporta, copia completa e
+  ripristino; «Chiudi il vault». La rinomina scrive solo il nome nel registro
+  dei vault (`set_vault_look`, l'icona resta), il nome vuoto è quello della
+  cartella, e l'avviso offre «Annulla». La chiusura (`VaultSession.close`)
+  scrive prima ciò che è in sospeso e non chiude niente se qualcosa resta;
+  poi lascia un segno in `sessionStorage`, chiude il vault nell'host e
+  ricarica la finestra, che grazie al segno salta il vault iniziale e mostra
+  il benvenuto. Il segno vale per questa sessione: al prossimo avvio l'host
+  riapre l'ultimo vault, come sempre.
 - **Menu che si chiudono da soli** (`ui/menu-dismiss.ts`). Un menu contestuale
   o a tendina si chiude alla pressione fuori di lui, ascoltata in cattura, così
   lo chiude anche un clic su chi lo ferma (la freccia di una cartella); una
