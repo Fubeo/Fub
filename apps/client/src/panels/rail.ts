@@ -52,7 +52,7 @@ import { notify } from "../ui/notify";
 import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import { sidePanelVisible, toggleSidePanel } from "../ui/side-panels";
-import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
+import { allCommands, ariaBinding } from "../ui/commands";
 import { openPrimaryView, opensWithoutParams, primaryViews, sidePanelView } from "../ui/primary-views";
 import { RAIL_DRAG_TYPE } from "../ui/drag-types";
 
@@ -442,14 +442,15 @@ function updateLabel(): void {
 }
 
 /// Nome e suggerimento di un'icona sono la stessa frase («Il grafo dei
-/// collegamenti»), e il suggerimento aggiunge la scorciatoia che fa la stessa
-/// cosa.
+/// collegamenti»); la scorciatoia che fa la stessa cosa si annuncia
+/// (`aria-keyshortcuts`) ma non si legge nel suggerimento.
 export function labelRailButton(btn: HTMLElement, name: string, panel?: string): void {
   btn.setAttribute("aria-label", name);
   const id = panel ? RAIL_COMMANDS[panel] : undefined;
   const binding = id ? allCommands().find((entry) => entry.id === id)?.binding ?? null : null;
-  const chord = displayBinding(binding);
-  setTooltip(btn, chord ? `${name} (${chord})` : name);
+  // Il suggerimento dice solo il nome, come `data-tip` del binario nel
+  // simulatore (tree.js, riga 11); la scorciatoia resta per chi ascolta.
+  setTooltip(btn, name);
   // Il suggerimento si legge (`⌘⇧E`), l'attributo si annuncia (`Meta+Shift+E`).
   const aria = ariaBinding(binding);
   if (aria) btn.setAttribute("aria-keyshortcuts", aria);

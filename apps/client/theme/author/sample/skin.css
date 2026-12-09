@@ -3044,8 +3044,10 @@ kbd,
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Senza fondo, come `#topbar` del simulatore (frame.css, riga 20): sotto c'è
+   il fondo della finestra. */
 .titlebar {
-  background: var(--bg);
+  background: transparent;
   color: var(--muted);
   font-family: var(--font-ui);
   font-size: var(--text-base);
