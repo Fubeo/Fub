@@ -857,9 +857,11 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
     trigger.setAttribute("aria-haspopup", "menu");
     trigger.setAttribute("aria-expanded", "false");
     labelled(trigger, "fmt-plus", label);
-    trigger.addEventListener("click", () => {
+    trigger.addEventListener("click", (e) => {
       const items = insertItems();
-      if (items.length > 0) openMenu(trigger, items, { field: t("format_bar.insert.search"), label: t("format_bar.insert.menu") });
+      // Aperto col mouse, il campo prende il fuoco senza anello, come nel prototipo.
+      const options = { field: t("format_bar.insert.search"), label: t("format_bar.insert.menu"), tiles: true, note: t("format_bar.insert.note"), pointer: e.detail > 0 };
+      if (items.length > 0) openMenu(trigger, items, options);
     });
     refreshers.push(() => {
       const surface = actions();
@@ -880,7 +882,9 @@ export function createFormatBar(host: FormatBarHost): FormatBar {
       hidden: prefs.hidden,
       sections: prefs.sections,
     });
+    // Ogni sezione ha il suo titolo, come nel prototipo (`.m-h`).
     return entries.filter((entry) => !NOT_INSERTED.has(entry.section)).map((entry) => ({
+      heading: true,
       label: entry.label,
       icon: entry.icon || undefined,
       hint: entry.hint ?? undefined,
