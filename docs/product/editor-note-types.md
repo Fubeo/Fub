@@ -69,7 +69,7 @@ perché. `tipo` sta sempre in evidenza e il suo menu non lo offre.
 
 ## La sezione «Tipi» del cassetto
 
-Fra le appuntate e «Tutte le note» il cassetto elenca i tipi del vault, con
+Fra le appuntate e «Note» il cassetto elenca i tipi del vault, con
 l'icona, il nome e quante note lo nominano (lo zero non si scrive). Un clic, o
 Invio, apre la nota del tipo. Senza tipi, o mentre il filtro delle note è
 attivo, la sezione non c'è. Si rilegge quando cambiano le note o la cartella
