@@ -271,7 +271,7 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
       return true;
     },
     // La pagina Script non cambia niente: la storia è del Sorgente.
-    history: (step) => (mode !== "source" ? false : step === "undo" ? engine.undo() : engine.redo()),
+    history: (step) => (mode !== "source" ? null : step === "undo" ? engine.undo() : engine.redo()),
     selections: () => engine.selections(),
     setReadOnly: (readOnly) => engine.setReadOnly(readOnly),
     setTheme: (theme) => engine.setTheme(theme),

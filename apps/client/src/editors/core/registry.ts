@@ -730,9 +730,10 @@ export interface EditorSurface {
    * (find and replace, revisions, the inspector) while the focus is out of the
    * page (`ui/off-sheet-keys.ts`). `false` when there was nothing to undo or
    * the document cannot be written. A surface without it leaves those keys
-   * alone.
+   * alone, and so does `null`: the current mode has no history of its own
+   * (the Script page of a `.js` file, whose history is the Source's).
    */
-  history?(step: "undo" | "redo"): boolean;
+  history?(step: "undo" | "redo"): boolean | null;
   /**
    * The surface draws its own bar of commands (the document ribbon): the
    * shell's format bar then stays out of the way, while the selection
