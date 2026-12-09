@@ -335,7 +335,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     nameEl.dataset.path = path;
     setTooltip(docBox, path);
-    bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
+    markSaving(bar, path);
   } else if (tab?.k === "view" || tab?.k === "shell") {
     fmtEl.replaceChildren();
     dirEl.textContent = "";
@@ -344,7 +344,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     delete nameEl.dataset.path;
     setTooltip(docBox, title);
-    bar.removeAttribute("data-dirty");
+    for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   } else {
     fmtEl.replaceChildren();
     dirEl.textContent = "";
@@ -352,7 +352,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     nameEl.textContent = "";
     delete nameEl.dataset.path;
     setTooltip(docBox, "");
-    bar.removeAttribute("data-dirty");
+    for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   }
 
   const count = paneState(r.id)?.tabs.length ?? 0;
@@ -431,6 +431,16 @@ function drawModeFigure(button: HTMLButtonElement, summary: ModeSummary | null, 
   button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
   const keys = modeMenuItems(paneId).find((item) => item.checked)?.hint;
   setTooltip(button, t("document.toolbar.mode_current", { mode: summary.label }), keys ? { tasti: keys } : undefined);
+}
+
+/// Il puntino accanto al nome: non salvato, e come è andato l'ultimo
+/// salvataggio (`attivita.css` del simulatore): ambra per un conflitto che
+/// aspetta, rosso per un salvataggio non riuscito.
+export function markSaving(bar: HTMLElement, path: string): void {
+  bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
+  const saving = documentSessions.get(path)?.saveState() ?? null;
+  bar.toggleAttribute("data-conflict", saving === "conflitto");
+  bar.toggleAttribute("data-fail", saving === "fallito");
 }
 
 export function drawToolbar(r: Pane): void {

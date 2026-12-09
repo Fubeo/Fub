@@ -29,6 +29,22 @@ describe("la nota in cima al menu ⋯", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it("dice anche le viste `status_bar`, che sotto il foglio non si vedono più", () => {
+    vi.spyOn(documentSessions, "get").mockReturnValue({ saveState: () => "salvato" } as never);
+    const host = document.createElement("span");
+    host.id = "views-status";
+    const view = document.createElement("div");
+    view.textContent = "  3   collegamenti ";
+    host.append(view, document.createElement("div"));
+    document.body.append(host);
+    try {
+      const items = paneStatsItems("a.md", statusOf([{ id: "words", text: "12 parole" }]));
+      expect(items[0]!.label).toMatch(/^12 parole · 3 collegamenti · \S/);
+    } finally {
+      host.remove();
+    }
+  });
+
   it("un PDF non dice il salvataggio, come nel simulatore", () => {
     vi.spyOn(documentSessions, "get").mockReturnValue({ saveState: () => "salvato" } as never);
     expect(paneStatsItems("libro.pdf", null)).toEqual([]);

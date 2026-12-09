@@ -50,6 +50,15 @@ import { spokenKeys } from "../../../ui/spoken-keys";
 /// simulatore (`boot.js` 6), finché non la si accende.
 export const HINTS_SETTING = "editor.hints";
 
+/// L'attributo della riga quando dice soltanto una cosa del momento, coi
+/// suggerimenti spenti: la riga di stato allora è un cartellino («float»).
+export const HINTS_MOMENT_ATTRIBUTE = "data-moment";
+
+/// Una voce senza tasti e senza comando: una frase del momento.
+function isMoment(item: HintItem): boolean {
+  return !("command" in item) && item.keys.length === 0;
+}
+
 /// La pausa senza cambiamenti dopo la quale la riga si riscrive (ms).
 export const HINTS_PAUSE_MS = 300;
 
@@ -201,9 +210,15 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
 
   const draw = (): void => {
     if (lifetime.closed) return;
-    const context = on ? currentHints() : null;
+    // Con i suggerimenti spenti resta ciò che dura un momento e non è un
+    // tasto (il nodo del grafo sotto il puntatore): il simulatore lo posa sul
+    // fondo come cartellino (`statusFit`, `sheet.js` 172, «float»).
+    const current = currentHints();
+    const moment = !on && current !== null && current.items.length > 0 && current.items.every(isMoment);
+    const context = on || moment ? current : null;
     parts = context ? resolveHints(context.items) : [];
-    element.hidden = !on;
+    element.hidden = !on && !(moment && parts.length > 0);
+    element.toggleAttribute(HINTS_MOMENT_ATTRIBUTE, moment);
     const id = context?.id ?? "";
     if (element.dataset.context !== id) {
       if (id) element.dataset.context = id;

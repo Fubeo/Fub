@@ -566,18 +566,16 @@ footer.pane-status .cap-r {
    testata, le parole e il salvataggio nella riga di nota del menu ⋯. Resta
    una sola eccezione, nostra: un salvataggio fallito o in conflitto si fa
    vedere qui finché non si risolve, perché non deve passare inosservato.
-   L'altra sono le viste `status_bar` dei plugin (`.status-words`, segnate
-   da `data-views`): un plugin che sceglie la riga di stato ci deve stare. */
+   Le viste `status_bar` (`.status-words`) si leggono nella nota del menu ⋯. */
 footer.pane-status > .cap-l {
   display: none;
 }
 
-footer.pane-status[data-save-alert] > .cap-l,
-footer.pane-status[data-views] > .cap-l {
+footer.pane-status[data-save-alert] > .cap-l {
   display: inline-flex;
 }
 
-footer.pane-status > .cap-l > :not(.status-save, .status-words),
+footer.pane-status > .cap-l > :not(.status-save),
 footer.pane-status:not([data-save-alert]) > .cap-l > .status-save {
   display: none;
 }

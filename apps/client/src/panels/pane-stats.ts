@@ -23,6 +23,17 @@ export function graphCountText(paneId: string): string {
   return t("grafo.count.summary", { notes: fmt.format(count.notes), links: fmt.format(count.links) });
 }
 
+/// Il testo delle viste `status_bar` (le parole, i collegamenti, le
+/// proprietà del nucleo, quelle dei plugin): sotto il foglio non si vedono
+/// più, e la nota le dice una dopo l'altra, come `statsText` del simulatore.
+function statusViewsText(): string[] {
+  const host = document.getElementById("views-status");
+  if (!host) return [];
+  return [...host.children]
+    .map((view) => (view.textContent ?? "").replace(/\s+/g, " ").trim())
+    .filter((text) => text !== "");
+}
+
 const READ_ONLY = /\.(pdf|png|jpe?g|gif|webp|avif|bmp|ico|tiff?)$/i;
 
 /// La parola del salvataggio per la nota: «Salvataggio…» mentre scrive,
@@ -44,7 +55,7 @@ export function paneStatsItems(doc: string | null | undefined, status: SurfaceSt
   const list = status?.items() ?? [];
   // Le voci da premere diventano voci del menu e non si ripetono nella nota.
   const said = list.filter((item) => item.open === undefined);
-  const text = [extra, ...said.map((item) => item.text), savedWord(doc)].filter((part) => part !== "").join(" · ");
+  const text = [extra, ...said.map((item) => item.text), ...(doc ? statusViewsText() : []), savedWord(doc)].filter((part) => part !== "").join(" · ");
   const acts: MenuItem[] = list
     .filter((item) => item.open !== undefined)
     // Il nome della voce è il testo breve della riga («100%», «3 oggetti»):

@@ -34,7 +34,7 @@ import { closeContextMenu, showContextMenu } from "../../../ui/menu";
 import { setTooltip } from "../../../ui/tooltip";
 import { toggleSaveStatePopover } from "../sheets/save-state";
 import { byId, follow } from "./dom";
-import { mountHintsRow } from "./hints-row";
+import { HINTS_MOMENT_ATTRIBUTE, mountHintsRow } from "./hints-row";
 import { BandSum, summarizeSelection } from "./selection-sum";
 import { drawWorkspaceButton, workspaceMenuItems } from "./workspace-button";
 
@@ -338,10 +338,10 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     // striscia vuota. La larghezza è quella di `#panes` senza i suoi margini
     // interni, cioè quella che la riga avrebbe: spenta non ne ha una sua.
     const hintsFit = !hints.hidden && innerWidth(panes) > HINTS_MIN_WIDTH;
-    const shown =
-      focusMode || hintsFit || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
-      footer.dataset.views !== undefined;
-    const fit = statusOff || welcome || !shown ? "none" : "row";
+    const moment = hintsFit && hints.hasAttribute(HINTS_MOMENT_ATTRIBUTE);
+    const row =
+      focusMode || (hintsFit && !moment) || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined;
+    const fit = statusOff || welcome ? "none" : row ? "row" : moment ? "float" : "none";
     if (footer.dataset.fit !== fit) footer.dataset.fit = fit;
   };
 
@@ -361,21 +361,11 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(documentSessions.subscribe(drawSave));
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
   follow(lifetime, hints, drawFrameState, { attributes: ["hidden"] });
-  // Le viste `status_bar` dei plugin (`ui/views.ts`) si montano in
-  // `.status-words`: sono l'unica cosa che vi resta, ora che parole e
-  // salvataggio stanno nella nota del menu ⋯. Se un plugin ne ha, la riga si
-  // accende per mostrarle; senza plugin resta spenta come nel simulatore.
-  const drawViews = (): void => {
-    const any = words.childElementCount > 0;
-    words.hidden = !any;
-    if (any !== (footer.dataset.views !== undefined)) {
-      if (any) footer.dataset.views = "";
-      else delete footer.dataset.views;
-    }
-    drawFrameState();
-  };
-  drawViews();
-  follow(lifetime, words, drawViews);
+  // Le viste `status_bar` (`ui/views.ts`) si montano in `.status-words`, che
+  // sotto il foglio non si vede: le parole, i collegamenti e le proprietà del
+  // nucleo e quelle dei plugin si leggono nella nota del menu ⋯
+  // (`panes/pane-stats.ts`), come `statsText` del simulatore. Non accendono
+  // la riga, o la riga ci sarebbe sempre.
   if (panes && typeof ResizeObserver === "function") {
     const watchWidth = new ResizeObserver(drawFrameState);
     watchWidth.observe(panes);
