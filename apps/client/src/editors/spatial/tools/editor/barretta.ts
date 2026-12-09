@@ -1,5 +1,7 @@
 import { iconEl } from "../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
+import { attachTooltip } from "../../../../ui/tooltip";
+import { COMANDO_CONVERTI_PUNTI, COMANDO_TOGLI_PUNTI, comandoSuiPunti, puntiScelti } from "../../motore/comando-punti";
 import { t } from "../../strings";
 import { barrettaSpot, type ScreenBox } from "../bar";
 import type { EditorContext } from "./context";
@@ -27,6 +29,11 @@ const BARRETTA_ICON_FALLBACK: Readonly<Record<BarrettaButtonId, string>> = {
 
 /// Monta la barretta contestuale del Semplice sopra la scelta (Piano 8 T13,
 /// `barrettaEntries` + `barSpotAbove`). Nel Completo resta nascosta (`draw-arrange`).
+///
+/// Un pulsante che adesso non vale resta raggiungibile (`aria-disabled`): il
+/// suggerimento dice perché, e premuto lo dice a chi ascolta, come la fila dei
+/// punti (`opzioni-punto.ts`). Il simulatore lo spegne con `disabled`, che
+/// toglie anche il suggerimento: il perché non si vedrebbe mai.
 export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: Lifetime): BarrettaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
@@ -65,14 +72,37 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
       case "more":
         ctx.openMenu(trigger, ctx.selectionItems());
         return;
-      default:
+      case "smooth":
+      case "corner":
+        void comandoSuiPunti(ctx, COMANDO_CONVERTI_PUNTI, { to: id });
+        return;
+      case "rem":
+        void comandoSuiPunti(ctx, COMANDO_TOGLI_PUNTI, {});
         return;
     }
   };
 
   let sig = "";
+  /// Gli smontaggi dei suggerimenti dei pulsanti di adesso.
+  let tips: (() => void)[] = [];
+  const dropTips = (): void => {
+    for (const drop of tips) drop();
+    tips = [];
+  };
+  life.add(dropTips);
+  /// Lo stato dello strumento cambia i punti scelti, e con loro i pulsanti: la
+  /// barretta si rifà con l'ultima scelta e l'ultima area.
+  let last: { box: ScreenBox | null; area: ScreenBox } | null = null;
+  let listening = false;
 
   const sync = (selectionBox: ScreenBox | null, area: ScreenBox): void => {
+    last = { box: selectionBox, area };
+    if (!listening && ctx.ascoltaStati) {
+      listening = true;
+      life.add(ctx.ascoltaStati(() => {
+        if (last !== null && !life.closed) sync(last.box, last.area);
+      }));
+    }
     const units = ctx.selectedUnits();
     const single = units.length === 1 ? units[0]! : null;
     const input: BarrettaInput = {
@@ -87,15 +117,20 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
       locked: units.length > 0 && units.every((u) => u.node.details?.locked === true),
       readOnly: !ctx.editable(),
       nodesMode: ctx.motoreTool === "directSelection",
+      selectedNodesCount: puntiScelti(ctx).length,
+      // Il motore non dice se il punto scelto è curvo o spigolo: come il
+      // simulatore senza tipo (`svxSelKind` nullo), si offre «Rendi curvo».
+      activeNodeKind: null,
     };
 
     const entries = barrettaEntries(input);
     el.hidden = entries.length === 0 || selectionBox === null;
     if (el.hidden) return;
 
-    const nextSig = entries.map((e) => (e === "|" ? "|" : `${e.id}:${e.disabled ? 1 : 0}`)).join(",");
+    const nextSig = entries.map((e) => (e === "|" ? "|" : `${e.id}:${e.label}:${e.disabledReason ?? ""}`)).join(",");
     if (nextSig !== sig) {
       sig = nextSig;
+      dropTips();
       const frag = doc.createDocumentFragment();
       for (const entry of entries) {
         if (entry === "|") {
@@ -110,9 +145,11 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
         btn.className = entry.textButton ? "draw-barretta-btn draw-barretta-text" : "draw-barretta-btn";
         btn.dataset.barretta = entry.id;
         btn.setAttribute("aria-label", entry.label);
-        btn.title = entry.label;
         if (entry.hasMenu) btn.setAttribute("aria-haspopup", "menu");
-        if (entry.disabled) btn.disabled = true;
+        const why = entry.disabled ? (entry.disabledReason ?? "") : "";
+        if (entry.disabled) btn.setAttribute("aria-disabled", "true");
+        // Il bottone con la parola la dice già: niente suggerimento uguale.
+        if (!entry.textButton || why !== "") tips.push(attachTooltip(btn, entry.label, why === "" ? undefined : { lunga: why }));
         const ico = iconEl(BARRETTA_ICON_FALLBACK[entry.id]);
         if (ico) btn.append(ico);
         if (entry.textButton) {
@@ -120,7 +157,13 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
           span.textContent = entry.label;
           btn.append(span);
         }
-        btn.addEventListener("click", () => runAction(entry.id, btn));
+        btn.addEventListener("click", () => {
+          if (entry.disabled) {
+            if (why !== "") ctx.announce(`${entry.label}: ${why}`);
+            return;
+          }
+          runAction(entry.id, btn);
+        });
         frag.append(btn);
       }
       el.replaceChildren(frag);
@@ -166,6 +209,7 @@ export interface BarrettaButton {
   readonly label: string;
   readonly textButton?: true;
   readonly disabled?: boolean;
+  /// Perché è spento, detto a chi disegna (suggerimento e annuncio).
   readonly disabledReason?: string;
   readonly hasMenu?: true;
 }
@@ -198,51 +242,59 @@ export function barrettaEntries(input: BarrettaInput): readonly BarrettaEntry[] 
   if (!barrettaVisible(input)) return [];
 
   if (input.nodesMode) {
-    const none = (input.selectedNodesCount ?? 0) === 0 || input.readOnly;
+    const why = input.readOnly
+      ? t("draw.cornice.barretta.why.read_only")
+      : (input.selectedNodesCount ?? 0) === 0
+        ? t("draw.cornice.barretta.why.no_point")
+        : undefined;
+    const none = why !== undefined;
     const isCorner = input.activeNodeKind !== "smooth";
     return [
       {
         id: isCorner ? "smooth" : "corner",
         icon: isCorner ? "svx-smooth" : "svx-corner",
-        label: isCorner ? "Rendi curvo" : "Rendi spigolo",
+        label: t(isCorner ? "draw.cornice.barretta.smooth" : "draw.cornice.barretta.corner"),
         disabled: none,
+        disabledReason: why,
       },
       {
         id: "rem",
         icon: "minus",
-        label: "Togli il punto",
+        label: t("draw.cornice.barretta.remove_point"),
         disabled: none,
+        disabledReason: why,
       },
       "|",
       {
         id: "done",
         icon: "check",
-        label: "Fine",
+        label: t("draw.cornice.barretta.done"),
         textButton: true,
       },
     ];
   }
 
   const out: BarrettaEntry[] = [];
+  const readOnlyWhy = input.readOnly ? t("draw.cornice.barretta.why.read_only") : undefined;
   const mutDisabled = input.readOnly || input.locked;
-  const mutReason = input.readOnly ? "read-only" : input.locked ? "locked" : undefined;
+  const mutReason = readOnlyWhy ?? (input.locked ? t("draw.cornice.barretta.why.locked") : undefined);
 
   if (input.selectionCount === 1 && input.singleEditableShape && !input.locked) {
-    out.push({ id: "nodes", icon: "svx-direct", label: "Punti", disabled: input.readOnly, disabledReason: input.readOnly ? "read-only" : undefined });
+    out.push({ id: "nodes", icon: "svx-direct", label: t("draw.cornice.barretta.nodes"), disabled: input.readOnly, disabledReason: readOnlyWhy });
   }
   if (input.selectionCount === 1 && input.singleText && !input.locked) {
-    out.push({ id: "text", icon: "text", label: "Scrivi", disabled: input.readOnly, disabledReason: input.readOnly ? "read-only" : undefined });
+    out.push({ id: "text", icon: "text", label: t("draw.cornice.barretta.text"), disabled: input.readOnly, disabledReason: readOnlyWhy });
   }
 
   out.push(
-    { id: "dup", icon: "svx-dup", label: "Duplica", disabled: mutDisabled, disabledReason: mutReason },
-    { id: "rot", icon: "svx-rot", label: "Ruota di 90°", disabled: mutDisabled, disabledReason: mutReason },
+    { id: "dup", icon: "svx-dup", label: t("draw.cornice.barretta.duplicate"), disabled: mutDisabled, disabledReason: mutReason },
+    { id: "rot", icon: "svx-rot", label: t("draw.cornice.barretta.rotate90"), disabled: mutDisabled, disabledReason: mutReason },
     input.locked
-      ? { id: "unlock", icon: "unlock", label: "Sblocca", disabled: input.readOnly, disabledReason: input.readOnly ? "read-only" : undefined }
-      : { id: "lock", icon: "lock", label: "Blocca", disabled: input.readOnly, disabledReason: input.readOnly ? "read-only" : undefined },
-    { id: "del", icon: "trash", label: "Elimina", disabled: mutDisabled, disabledReason: mutReason },
+      ? { id: "unlock", icon: "unlock", label: t("draw.cornice.barretta.unlock"), disabled: input.readOnly, disabledReason: readOnlyWhy }
+      : { id: "lock", icon: "lock", label: t("draw.cornice.barretta.lock"), disabled: input.readOnly, disabledReason: readOnlyWhy },
+    { id: "del", icon: "trash", label: t("draw.cornice.barretta.delete"), disabled: mutDisabled, disabledReason: mutReason },
     "|",
-    { id: "more", icon: "more", label: "Altro", hasMenu: true },
+    { id: "more", icon: "more", label: t("draw.cornice.barretta.more"), hasMenu: true },
   );
   return out;
 }
