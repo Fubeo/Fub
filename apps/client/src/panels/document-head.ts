@@ -390,13 +390,17 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
   // La figura della modalità, in alto a destra del foglio (prototipo,
   // `sheet.js` 190–219): quella del documento, o quella del grafo, che non ha
   // una superficie ma ha le sue due modalità.
+  // Una versione di prima si legge soltanto (prototipo, `sheet.js` 207 e
+  // 216–218): la figura dice la Lettura, se il documento ne ha una, e si spegne.
+  const previewing = r.root.classList.contains("is-version-preview");
+  const shown = previewing ? modes.find((mode) => mode.presentation === "rendered") ?? active : active;
   const summary: ModeSummary | null =
-    modes.length > 1 && active
-      ? { icon: modeIcon(active), label: active.label() }
+    modes.length > 1 && shown
+      ? { icon: modeIcon(shown), label: shown.label() }
       : !r.surface
         ? graphModeSummary(r.id)
         : null;
-  drawModeFigure(modeBtn, summary, r.id);
+  drawModeFigure(modeBtn, summary, r.id, previewing);
 
   drawButtonGlyph(splitBtn, "split", "⊞");
   splitBtn.disabled = !canSplit(layout);
@@ -421,13 +425,25 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
 /// Disegna la figura della modalità nella testata: nascosta senza modalità da
 /// scegliere; il nome e la scorciatoia della modalità corrente li dicono il
 /// nome per chi ascolta e il suggerimento.
-function drawModeFigure(button: HTMLButtonElement, summary: ModeSummary | null, paneId: string): void {
+function drawModeFigure(
+  button: HTMLButtonElement,
+  summary: ModeSummary | null,
+  paneId: string,
+  previewing = false,
+): void {
   button.hidden = summary === null;
+  button.disabled = previewing;
   if (!summary) return;
   if (button.dataset.icon !== summary.icon) {
     const glyph = summary.icon ? iconEl(summary.icon) : null;
     button.replaceChildren(...(glyph ? [glyph] : []));
     button.dataset.icon = summary.icon;
+  }
+  if (previewing) {
+    const label = t("document.toolbar.mode_old_version");
+    button.setAttribute("aria-label", label);
+    setTooltip(button, label);
+    return;
   }
   button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
   const keys = modeMenuItems(paneId).find((item) => item.checked)?.hint;

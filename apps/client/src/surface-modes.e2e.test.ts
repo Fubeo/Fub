@@ -761,6 +761,40 @@ describe("la modalità si sceglie dalla testata del foglio", () => {
     expect(focusedPane().querySelector(".cm-editor")!.contains(document.activeElement)).toBe(true);
   });
 
+  it("su una versione di prima la figura dice la Lettura e si spegne, poi torna com'era", async () => {
+    // Prototipo, `sheet.js` 207 e 216–218: una versione di prima si legge soltanto.
+    await start();
+    await open("Benvenuto.md");
+    const { versionPreviewPort } = await import("./state/document-controller-ports");
+    const preview = versionPreviewPort();
+    preview.show(
+      {
+        ts: Date.UTC(2026, 11, 6, 10, 30),
+        kind: "text",
+        text: "Vecchio",
+        current: "Nuovo",
+        words: 1,
+        compare: false,
+        added: 0,
+        removed: 0,
+        close: { action: "history.close", payload: {} },
+        toggle: { action: "history.toggle", payload: {} },
+        restore: { action: "history.restore", payload: { ts: 1 } },
+        copy: { action: "history.copy", payload: { ts: 1 } },
+      },
+      "Benvenuto.md",
+      () => {},
+    );
+    await settle();
+    expect(button().disabled).toBe(true);
+    expect(button().getAttribute("aria-label")).toBe("Una versione di prima: sola lettura");
+    expect(button().dataset.icon, "il gufo della Lettura").toBe("owl");
+    preview.dispose();
+    await settle();
+    expect(button().disabled).toBe(false);
+    expect(name()).toBe("Scrittura");
+  });
+
   it("Esc chiude il menu e il fuoco torna al bottone; ↓ lo apre", async () => {
     await start();
     await open("schizzo.draw");
