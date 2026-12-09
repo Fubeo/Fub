@@ -145,8 +145,8 @@ letti dalla sessione aperta se c'è, altrimenti dal file. `[[^^parole` cerca un
 blocco in tutto il vault: [Blocchi di altre note](editor-links.md#blocchi-di-altre-note).
 
 Il pannello Struttura mostra i titoli della nota aperta come un albero. Il campo
-in cima lo filtra: restano i titoli che contengono il testo, con i titoli sopra
-di loro. «Comprimi tutto» chiude l'albero; un filtro lo riapre su quello che
+di ricerca in cima, con la lente e «Cerca nei titoli» come segnaposto, lo
+filtra: restano i titoli che contengono il testo, con i titoli sopra di loro. «Comprimi tutto» chiude l'albero; un filtro lo riapre su quello che
 trova. Sotto, «In entrata · N» elenca chi la cita, cinque righe e «e altri N».
 
 `heading.rename`, dalla palette, rinomina un titolo della nota aperta e
