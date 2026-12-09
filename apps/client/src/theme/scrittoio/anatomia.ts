@@ -67,6 +67,7 @@ import { PDF } from "./anatomia/pdf";
 import { ASTUCCIO } from "./anatomia/astuccio";
 import { MATH } from "./anatomia/math";
 import { MENUS } from "./anatomia/menus";
+import { MENUS_SLASH } from "./anatomia/menus-slash";
 import { MOTION } from "./anatomia/motion";
 import { NODES } from "./anatomia/nodes";
 import { NOTICES } from "./anatomia/notices";
@@ -150,6 +151,7 @@ const DECLARED: readonly PartAnatomy[] = [
   GRAPH_BENCH,
   GRAPH_VICINI,
   MENUS,
+  MENUS_SLASH,
   DIAGRAMS,
   LAUNCHER,
   TAB_SWITCHER,
