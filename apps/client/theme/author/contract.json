@@ -2202,6 +2202,14 @@
     "draw-radial-bub",
     "draw-radial-bloom",
     "draw-radial-flash",
+    "draw-design-testa-h",
+    "draw-design-testa-b",
+    "draw-design-testa-more",
+    "draw-design-testa-simi",
+    "draw-design-testa-kv",
+    "draw-design-testa-crow",
+    "draw-design-testa-sh",
+    "draw-design-testa-shb",
     "media-image",
     "zoom-view",
     "zoom-stage",
@@ -2504,6 +2512,7 @@
     "here",
     "lgv-hop",
     "menu-at-point",
+    "menu-editor",
     "menu-tiles",
     "menu-items",
     "menu-glide",
@@ -2523,6 +2532,7 @@
     "menu-clipboard-glide",
     "menu-quick",
     "menu-pressed",
+    "is-on",
     "menu-choices",
     "menu-choice",
     "menu-choice-set",
@@ -2566,7 +2576,6 @@
     "menu-label",
     "menu-hint",
     "menu-description",
-    "menu-quiet",
     "menu-text",
     "menu-swatches",
     "menu-swatch",
@@ -2622,7 +2631,6 @@
     "is-color",
     "is-gallery",
     "is-diagram",
-    "is-on",
     "is-empty",
     "mermaid-diagram-view",
     "is-stale",
@@ -5760,6 +5768,14 @@
     "draw-radial-bub": "cornice",
     "draw-radial-bloom": "cornice",
     "draw-radial-flash": "cornice",
+    "draw-design-testa-h": "cornice",
+    "draw-design-testa-b": "cornice",
+    "draw-design-testa-more": "cornice",
+    "draw-design-testa-simi": "cornice",
+    "draw-design-testa-kv": "cornice",
+    "draw-design-testa-crow": "cornice",
+    "draw-design-testa-sh": "cornice",
+    "draw-design-testa-shb": "cornice",
     "media-image": "contenuto",
     "zoom-view": "contenuto",
     "zoom-stage": "contenuto",
@@ -6062,6 +6078,7 @@
     "here": "cornice",
     "lgv-hop": "cornice",
     "menu-at-point": "cornice",
+    "menu-editor": "cornice",
     "menu-tiles": "cornice",
     "menu-items": "cornice",
     "menu-glide": "cornice",
@@ -6081,6 +6098,7 @@
     "menu-clipboard-glide": "cornice",
     "menu-quick": "cornice",
     "menu-pressed": "cornice",
+    "is-on": "cornice",
     "menu-choices": "cornice",
     "menu-choice": "cornice",
     "menu-choice-set": "cornice",
@@ -6124,7 +6142,6 @@
     "menu-label": "cornice",
     "menu-hint": "cornice",
     "menu-description": "cornice",
-    "menu-quiet": "cornice",
     "menu-text": "cornice",
     "menu-swatches": "cornice",
     "menu-swatch": "cornice",
@@ -6180,7 +6197,6 @@
     "is-color": "cornice",
     "is-gallery": "cornice",
     "is-diagram": "cornice",
-    "is-on": "cornice",
     "is-empty": "cornice",
     "mermaid-diagram-view": "contenuto",
     "is-stale": "contenuto",
@@ -12595,6 +12611,28 @@
       ]
     },
     {
+      "name": "draw-design-testa",
+      "part": "draw-design",
+      "hooks": [
+        "draw-design-testa-h",
+        "draw-design-testa-b",
+        "draw-design-testa-more",
+        "draw-design-testa-simi",
+        "draw-design-testa-kv",
+        "draw-design-testa-crow",
+        "draw-design-testa-sh",
+        "draw-design-testa-shb"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled",
+        "selected"
+      ]
+    },
+    {
       "name": "markdown-preview",
       "part": "media",
       "hooks": [
@@ -13479,6 +13517,7 @@
       "hooks": [
         "context-menu",
         "menu-at-point",
+        "menu-editor",
         "menu-tiles",
         "menu-items",
         "menu-glide",
@@ -13525,7 +13564,8 @@
         "menu-clipboard",
         "menu-clipboard-glide",
         "menu-quick",
-        "menu-pressed"
+        "menu-pressed",
+        "is-on"
       ],
       "states": [
         "rest",
@@ -13661,10 +13701,10 @@
       "name": "menu-item",
       "part": "menus",
       "hooks": [
+        "kit-row",
         "menu-label",
         "menu-hint",
         "menu-description",
-        "menu-quiet",
         "menu-text",
         "menu-swatches",
         "menu-swatch",
@@ -13682,8 +13722,21 @@
       ]
     },
     {
-      "name": "slash-panel",
+      "name": "menu-item-danger",
       "part": "menus",
+      "hooks": [
+        "danger"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
+      "name": "slash-panel",
+      "part": "menus-slash",
       "hooks": [
         "cm-tooltip",
         "pane-editor",
@@ -13720,7 +13773,7 @@
     },
     {
       "name": "slash-detail",
-      "part": "menus",
+      "part": "menus-slash",
       "hooks": [
         "slash-detail",
         "slash-thumb",
@@ -13747,7 +13800,7 @@
     },
     {
       "name": "slash-step",
-      "part": "menus",
+      "part": "menus-slash",
       "hooks": [
         "slash-step",
         "slash-step-cell",
@@ -13768,19 +13821,6 @@
         "rest",
         "hover",
         "selected"
-      ]
-    },
-    {
-      "name": "menu-item-danger",
-      "part": "menus",
-      "hooks": [
-        "danger"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "focused",
-        "disabled"
       ]
     },
     {
@@ -17757,10 +17797,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3556,
+    "hooks": 3564,
     "state_names": 7,
-    "assigned_states": 1445,
-    "components": 432,
+    "assigned_states": 1451,
+    "components": 433,
     "preference_tokens": 227
   }
 }
