@@ -116,6 +116,37 @@ Mentre lo strumento Testo scrive, le lettere, le frecce, lo `Spazio`, `Invio` e
 `Maiusc+1` e `Maiusc+2`, `[` e `]` per ruotare, `#` e `%` per la griglia) non
 valgono.
 
+## La riga dei suggerimenti
+
+Con il fuoco nel disegno, la riga al centro della banda in basso (la stessa
+della nota, [regole in editor-writing](editor-writing.md#la-riga-dei-suggerimenti))
+dice i tasti della modalità di adesso, come il simulatore (`svgHints`,
+`svxHints`); il testo lo sceglie `editors/spatial/hints.ts`:
+
+| Dove si è | Che cosa dice la riga |
+| --- | --- |
+| Visualizzazione | «La rotella ingrandisce · 0 adatta · Ctrl E modifica» |
+| Modifica, Semplice | «V scegli · R rettangolo · E gomma · # griglia · Ctrl E torna a guardare» |
+| Modifica, Completo | «V selezione · A punti · P penna · Ctrl senza agganci · Ctrl Y contorni» |
+| un tracciato aperto con la Penna | «Invio finisci · Backspace togli l'ultimo punto · un clic sul primo punto chiude» |
+| i punti di un oggetto scelto (Selezione diretta) | Completo: «Invio fine · Canc togli il punto · Alt spezza la maniglia · doppio clic: spigolo o curva»; Semplice: «… · trascina un punto per spostarlo» |
+| Sorgente | «Ciò che scrivi qui cambia il disegno · Ctrl E modifica» |
+
+Due differenze dal simulatore, volute: in Visualizzazione la rotella ingrandisce
+da sola e «0» adatta (lo fa la vista dell'immagine), quindi la riga dice
+questi e non «Ctrl + rotella» e «Maiusc 1»; «Ctrl U sorgente accanto» compare
+solo se la persona ha dato un tasto a «Sorgente accanto», che di serie non ne
+ha. La scheda di un disegno dentro una nota non apre la sua riga: lì parla la
+nota.
+
+Una voce c'è solo se il suo tasto fa davvero quella cosa adesso
+(`tools/editor/fatti-suggerimenti.ts`): la lettera di uno strumento solo se lo
+strumento c'è (di Fub nello spazio di adesso, o pronto nel motore del
+Completo); «# griglia» solo se lo spazio ha la griglia; Invio e ⌫ del
+tracciato solo se lo strumento del motore li prende (`claims_keys`). In sola
+lettura e col fuoco in un campo dove si scrive la riga lascia la parola agli
+altri.
+
 ## Cambiare i tasti
 
 In **Impostazioni › Scorciatoie**, la sezione **«Disegno completo»** elenca i

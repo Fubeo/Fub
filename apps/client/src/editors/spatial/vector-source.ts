@@ -18,6 +18,8 @@ import type { EditorSurface, SurfaceLocation, SurfaceMountContext } from "../cor
 import type { EditorChange } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import { VECTOR_SOURCE_MODE } from "./modes";
+import { openHintSource } from "../core/hints";
+import { drawingHints } from "./hints";
 import type { SvgSurface } from "../text/profiles/svg";
 
 export type SvgSourceModule = Pick<typeof import("../text/profiles/svg"), "mountSvgSurface" | "checkSvg" | "problemText" | "SVG_PREVIEW_MS">;
@@ -65,6 +67,15 @@ export function withSourceMode(
   const sourceHost = document.createElement("div");
   sourceHost.className = "vector-source";
   sourceHost.hidden = true;
+  // La riga dei suggerimenti in Sorgente (E6): il disegno ha la sua, che
+  // tace finché il fuoco è qui.
+  const hints = openHintSource(() => (
+    !sourceHost.hidden && sourceHost.contains(document.activeElement)
+      ? drawingHints({ mode: "source", workspace: "simple", engineTool: null, busy: false, selected: false })
+      : null
+  ));
+  sourceHost.addEventListener("focusin", () => hints.changed(true));
+  sourceHost.addEventListener("focusout", () => hints.changed());
   // La barra dell'errore, sotto il testo (`.svs-err` del simulatore): cortese,
   // perché mentre si scrive un tag il testo è rotto a ogni battuta.
   const errorBar = document.createElement("div");
@@ -190,6 +201,7 @@ export function withSourceMode(
     cancel();
     sourceHost.hidden = true;
     vectorHost.hidden = false;
+    hints.changed();
   };
 
   const unavailable = (error: unknown): void => {
@@ -323,6 +335,7 @@ export function withSourceMode(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      hints.close();
       cancel();
       stopLanguage();
       source?.destroy();

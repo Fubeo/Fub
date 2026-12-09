@@ -903,6 +903,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* La voce e il punto sono blocchi in riga: così l'osservatore della riga ne
+   riceve la larghezza dopo l'impaginazione, senza che nessuno la legga. */
+.status-hints-item,
+.status-hints-dot {
+  display: inline-block;
+}
 /* Il tasto: la pastiglia dei tasti del prototipo (`.win kbd`), più piccola
    nella riga. */
 .status-hints-key {

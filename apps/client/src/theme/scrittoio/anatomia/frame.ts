@@ -79,6 +79,8 @@ export const FRAME: PartAnatomy = {
         "status-sum-dot",
         "status-hints",
         "status-hints-key",
+        "status-hints-item",
+        "status-hints-dot",
         "views-status",
       ],
     },

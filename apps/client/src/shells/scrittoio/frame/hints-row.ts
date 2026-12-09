@@ -151,7 +151,9 @@ function drawParts(element: HTMLElement, parts: readonly HintPart[]): void {
     if (index > 0) {
       const dot = document.createElement("span");
       dot.className = "status-hints-dot";
-      dot.textContent = " · ";
+      // Spazi che non si perdono: la voce e il punto sono blocchi in riga, ai
+      // cui bordi uno spazio normale sparirebbe.
+      dot.textContent = "\u00a0·\u00a0";
       children.push(dot);
     }
     children.push(item);
@@ -159,14 +161,29 @@ function drawParts(element: HTMLElement, parts: readonly HintPart[]): void {
   element.replaceChildren(...children);
 }
 
-/// Toglie dalla fine le voci che non ci stanno: una voce o c'è intera o non
+/// Nasconde dalla fine le voci che non ci stanno: una voce o c'è intera o non
 /// c'è, mai «Ctrl+B gras…». La somma delle celle (T55) e le voci della
-/// superficie prendono il loro posto, e la riga cede.
-function fit(element: HTMLElement): void {
-  while (element.lastElementChild && element.scrollWidth > element.clientWidth + 1) {
-    element.lastElementChild.remove();
-    // Il punto rimasto in fondo se ne va con la sua voce.
-    if (element.lastElementChild?.classList.contains("status-hints-dot")) element.lastElementChild.remove();
+/// superficie prendono il loro posto, e la riga cede. Solo scritture: le
+/// larghezze arrivano dall'osservatore dopo l'impaginazione del browser, mai
+/// lette qui (leggerle costringerebbe a rifare subito il layout della pagina,
+/// foglio compreso: con un disegno di 50 000 elementi 40–70 ms a volta).
+function fit(element: HTMLElement, room: number, widths: WeakMap<Element, number>): void {
+  if (room < 0) return;
+  let used = 0;
+  let cut = false;
+  let dot: Element | undefined;
+  for (const kid of element.children) {
+    if (kid.classList.contains("status-hints-dot")) {
+      dot = kid;
+      continue;
+    }
+    const need = (widths.get(kid) ?? 0) + (dot ? (widths.get(dot) ?? 0) : 0);
+    if (!cut && used + need <= room + 1) used += need;
+    else cut = true;
+    for (const each of dot ? [dot, kid] : [kid]) {
+      if ((each as HTMLElement).hidden !== cut) (each as HTMLElement).hidden = cut;
+    }
+    dot = undefined;
   }
 }
 
@@ -188,6 +205,17 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
   let changes = 0;
   let seen = 0;
   let reading = 0;
+  // Lo spazio della riga e la larghezza di ogni voce, come li ha dati
+  // l'ultimo giro dell'osservatore; -1 finché non è arrivato.
+  let room = -1;
+  const widths = new WeakMap<Element, number>();
+  let observer: ResizeObserver | undefined;
+  const watch = (): void => {
+    if (!observer) return;
+    observer.disconnect();
+    observer.observe(element);
+    for (const kid of element.children) observer.observe(kid);
+  };
 
   // In attesa finché c'è un timer armato o una lettura in volo: la riga cambierà
   // ancora senza che nessuno la tocchi.
@@ -212,7 +240,8 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
     if (signature === drawn) return;
     drawn = signature;
     drawParts(element, parts);
-    fit(element);
+    fit(element, room, widths);
+    watch();
   };
   // Un solo timer, che non si riarma a ogni battuta: una battuta conta e basta.
   // Alla scadenza, se nel frattempo è cambiato qualcosa, aspetta un'altra
@@ -243,18 +272,21 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
     element.removeAttribute(HINTS_PENDING_ATTRIBUTE);
   });
 
-  // Una finestra più larga o più stretta rifà la misura con le voci di prima.
+  // Una finestra più larga o più stretta, o voci nuove: l'osservatore dà le
+  // misure già fatte dal browser, e la riga nasconde o rimostra le voci.
+  // Una voce nascosta misura zero: vale la misura di quando si vedeva.
   if (typeof ResizeObserver !== "undefined") {
-    let width = -1;
-    const observer = new ResizeObserver(() => {
-      const now = element.clientWidth;
-      if (now === width) return;
-      width = now;
-      drawParts(element, parts);
-      fit(element);
+    observer = new ResizeObserver((entries) => {
+      if (lifetime.closed) return;
+      for (const entry of entries) {
+        const width = entry.contentRect.width;
+        if (entry.target === element) room = Math.round(width);
+        else if (width > 0) widths.set(entry.target, width);
+      }
+      fit(element, room, widths);
     });
-    observer.observe(element);
-    lifetime.add(() => observer.disconnect());
+    watch();
+    lifetime.add(() => observer?.disconnect());
   }
 
   const reads = new Race();
