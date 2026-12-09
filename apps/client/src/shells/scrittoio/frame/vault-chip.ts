@@ -3,7 +3,8 @@
 // Il nome lo scrive la shell comune dentro `#vault-path`; qui lo si segue per
 // dare al chip il suo nome accessibile e il suo stato vuoto. L'elenco viene dal
 // registro dei vault conosciuti, preferiti in testa.
-import { closeVault, openVault, refreshVaultName, vaultGestures } from "../../../desktop-shell";
+import { closeVault, openVault, refreshVaultName } from "../../../desktop-shell";
+import { vaultGestures } from "../../../ui/vault-gestures";
 import { errorText } from "../../../host/errors";
 import { api } from "../../../host/ipc";
 import type { KnownVault } from "../../../host/contract";

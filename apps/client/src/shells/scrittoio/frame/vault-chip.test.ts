@@ -33,7 +33,6 @@ vi.mock("../../../desktop-shell", () => ({
     world.opened.push(root);
     return world.openVault(root);
   },
-  vaultGestures: () => world.gestures,
   closeVault: () => {
     world.closed += 1;
     return Promise.resolve();
@@ -42,6 +41,7 @@ vi.mock("../../../desktop-shell", () => ({
     world.renamed += 1;
   },
 }));
+vi.mock("../../../ui/vault-gestures", () => ({ vaultGestures: () => world.gestures }));
 vi.mock("../../../panels/explorer-spaces", () => ({
   pickNewSpace: () => {
     world.spaces += 1;
