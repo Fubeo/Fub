@@ -41,7 +41,7 @@ describe("exv-surface", () => {
   it("disegna la scena e non scrive nulla aprendola", () => {
     const onChange = vi.fn();
     const { surface, root } = mount({ onChange });
-    surface.buffer.setDoc(file("#fdf6e3"));
+    surface.buffer!.setDoc(file("#fdf6e3"));
     expect(root.querySelectorAll(".exv-cam > *").length).toBeGreaterThan(0);
     expect(root.querySelector(".exv-cam")?.textContent).toContain("Ciao");
     expect(root.style.getPropertyValue("--exv-paper")).toBe("#fdf6e3");
@@ -55,7 +55,7 @@ describe("exv-surface", () => {
   it("con la carta scura il fondo è quello della notte e il disegno si inverte", () => {
     paper.night = true;
     const { surface, root } = mount();
-    surface.buffer.setDoc(file("#fdf6e3"));
+    surface.buffer!.setDoc(file("#fdf6e3"));
     expect(root.dataset.paper).toBe("notte");
     expect(root.style.getPropertyValue("--exv-paper")).toBe("rgb(27 36 30)");
   });
@@ -63,24 +63,24 @@ describe("exv-surface", () => {
   it("un file che non si legge mostra l'avviso e porta alla Sorgente", () => {
     const requestMode = vi.fn();
     const { surface, root } = mount({ requestMode });
-    surface.buffer.setDoc(COMPRESSED);
+    surface.buffer!.setDoc(COMPRESSED);
     expect(root.hasAttribute("data-dead")).toBe(true);
     const msg = root.querySelector<HTMLElement>(".svv-msg")!;
     expect(msg.hidden).toBe(false);
     expect(msg.textContent).toContain("compress");
     msg.querySelector<HTMLButtonElement>("button")!.click();
     expect(requestMode).toHaveBeenCalledWith("source");
-    surface.buffer.syncDoc(file());
+    surface.buffer!.syncDoc(file());
     expect(root.hasAttribute("data-dead")).toBe(false);
     expect(msg.hidden).toBe(true);
   });
 
   it("syncDoc accetta l'aggiornamento con l'operazione", () => {
     const { surface, root } = mount();
-    surface.buffer.setDoc(COMPRESSED);
+    surface.buffer!.setDoc(COMPRESSED);
     const text = file();
-    surface.buffer.syncDoc({ text, operation: { from: 0, to: COMPRESSED.length, insert: text } } as never);
-    expect(surface.buffer.getDoc()).toBe(text);
+    surface.buffer!.syncDoc({ text, operation: { from: 0, to: COMPRESSED.length, insert: text } } as never);
+    expect(surface.buffer!.getDoc()).toBe(text);
     expect(root.hasAttribute("data-dead")).toBe(false);
   });
 
@@ -89,7 +89,7 @@ describe("exv-surface", () => {
     const changes: EditorChange[] = [];
     const { surface, root } = mount({ onChange: (c) => changes.push(c) });
     const before = file();
-    surface.buffer.setDoc(before);
+    surface.buffer!.setDoc(before);
     surface.setMode("source");
     const pre = root.querySelector<HTMLElement>(".exv-pre")!;
     expect(pre.textContent).toBe(before);
@@ -102,13 +102,13 @@ describe("exv-surface", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]!.text).toBe(after);
     expect(changes[0]!.origin).toBe("input");
-    expect(surface.buffer.getDoc()).toBe(after);
+    expect(surface.buffer!.getDoc()).toBe(after);
   });
 
   it("in sola lettura la Sorgente non si scrive", () => {
     const onChange = vi.fn();
     const { surface, root } = mount({ onChange });
-    surface.buffer.setDoc(file());
+    surface.buffer!.setDoc(file());
     surface.setMode("source");
     surface.setReadOnly?.(true);
     const pre = root.querySelector<HTMLElement>(".exv-pre")!;
@@ -117,7 +117,7 @@ describe("exv-surface", () => {
     pre.dispatchEvent(new Event("input"));
     surface.commitPending?.();
     expect(onChange).not.toHaveBeenCalled();
-    expect(surface.buffer.getDoc()).toBe(file());
+    expect(surface.buffer!.getDoc()).toBe(file());
   });
 
   it("senza gli strumenti offre Visualizzazione e Sorgente; il file accanto si apre e si chiude", () => {
@@ -134,7 +134,7 @@ describe("exv-surface", () => {
 
   it("i pulsanti dello zoom cambiano il valore mostrato", () => {
     const { surface, root } = mount();
-    surface.buffer.setDoc(file());
+    surface.buffer!.setDoc(file());
     const label = root.querySelector<HTMLElement>(".pdv-zoom")!;
     root.querySelector<HTMLButtonElement>('[data-exv-b="zoom"]')!.click();
     expect(label.textContent).toBe("100%");

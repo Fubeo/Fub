@@ -7070,6 +7070,12 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   display: none;
 }
 
+/* La carta di notte: `invert()` e `hue-rotate()` non passano dal filtro della
+   pelle, quindi stanno qui come in `draw.css`. */
+.exv[data-paper="notte"] .exv-svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 /* ── structure/draw-banda.css ───────────────────────────────────────────── */
 
 /* Struttura della banda in fondo alla tavola e del navigatore (Piano 8). */

@@ -485,9 +485,10 @@ export function mountExvSurface(
         sourceSync();
       },
       getDoc: () => sourceText,
-    },
-    commitPending() {
-      if (pending !== null) commitSource();
+      pendingText: () => (pending !== null ? (pre.textContent ?? "") : null),
+      commitPending() {
+        if (pending !== null) commitSource();
+      },
     },
     focus() {
       (mode === "source" ? pre : stage).focus({ preventScroll: true });
