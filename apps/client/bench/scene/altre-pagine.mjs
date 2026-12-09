@@ -126,6 +126,15 @@ export const S_TELEFONO = [
         await page.waitForSelector(card);
         // Il PDF ha la sua pagina sulla carta prima della foto.
         if (focus === "pdf") await page.waitForSelector(`${card} .canvas-card-pdf[data-card-state="content"]`);
+        // La lavagna a riposo ha disegnato le sue quattro schede: la scheda è
+        // pronta prima della lavagna, e la foto la prendeva a volte vuota (#614).
+        if (focus === "canvas") {
+          await page.waitForFunction((selector) => {
+            const root = document.querySelector(selector);
+            return root?.querySelector('.canvas-card-board[data-card-board="board"]') != null
+              && root.querySelectorAll(".canvas-card-board-rest .canvas-node").length === 4;
+          }, card);
+        }
         if (focus !== "unsupported") {
           await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }), card);
           return;
