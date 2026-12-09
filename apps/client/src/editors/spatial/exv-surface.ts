@@ -17,6 +17,7 @@ import { floatingBarHub } from "../../kit/floating-bar/store";
 import type { FloatingBarController } from "../../kit/floating-bar/types";
 import { plural, t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
+import { showContextMenu, type MenuItem, type MenuPoint } from "../../ui/menu";
 import { isAllowedLink } from "../../ui/sanitize";
 import { openWebLink } from "../../ui/web-viewer";
 import { pdfPaperNight, onPaperChange, PDV_NIGHT } from "../pdf/paper";
@@ -561,6 +562,31 @@ export function mountExvSurface(
     oy -= sideways ? 0 : event.deltaY * unit;
     apply();
   }, { passive: false });
+  // Il tasto destro: in Modifica le azioni sulla scelta (`exvMenu`), guardando adatta e il file accanto (`exvViewMenu`).
+  const openMenu = (from: MouseEvent | null): void => {
+    const own = editor?.menu(from) ?? null;
+    let at: MouseEvent | MenuPoint;
+    if (from) at = from;
+    else {
+      // Da tastiera: sul centro della scelta, dentro la tela; senza scelta, al centro della tela.
+      const r = stage.getBoundingClientRect();
+      const [cx, cy] = own?.at ? [ox + own.at[0] * z, oy + own.at[1] * z] : [cw / 2, ch / 2];
+      at = { x: r.left + Math.min(Math.max(cx, 0), cw), y: r.top + Math.min(Math.max(cy, 0), ch) };
+    }
+    const back = (): void => stage.focus({ preventScroll: true });
+    if (own) {
+      showContextMenu(at, own.items, { label: own.title, header: { kind: t("exv.bar"), name: own.title }, onClose: back });
+      return;
+    }
+    const items: MenuItem[] = [{ label: t("barra.svg.cam.fit"), hint: "Maiusc 1", run: fit }];
+    if (!compact && mode !== "source") items.push({ label: t("exv.split"), icon: "code", hint: "Ctrl U", choice: "checkbox", checked: splitOpen(), run: toggleSplit });
+    showContextMenu(at, items, { label: t("exv.bar"), onClose: back });
+  };
+  life.listen(stage, "contextmenu", (event: MouseEvent) => {
+    if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
+    event.preventDefault();
+    openMenu(event);
+  });
   // Trascinare la tela la sposta, come la mano di Excalidraw.
   life.listen(stage, "dblclick", (event: MouseEvent) => {
     if ((event.target as Element | null)?.closest(".svv-msg, .exv-lk, .exv-type")) return;
@@ -609,6 +635,11 @@ export function mountExvSurface(
     if ((event.ctrlKey || event.metaKey) && event.key === "-") {
       event.preventDefault();
       zoomStep(-1);
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === "F10")) {
+      event.preventDefault();
+      openMenu(null);
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;

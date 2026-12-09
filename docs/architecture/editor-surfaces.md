@@ -76,7 +76,15 @@ Ctrl C / Ctrl X / Ctrl V copiano, tagliano e incollano dove si è cliccato per
 ultimo (la copia vale fra tutti i disegni aperti; id, gruppi, testi e agganci
 si rifanno fra le copie), Ctrl G / Ctrl Maiusc G raggruppano e separano,
 Ctrl [ / Ctrl ] (con Maiusc: in fondo, in cima) cambiano l'ordine e rifanno solo
-le chiavi `index` che servono. Canc, Esc che annulla il gesto a metà,
+le chiavi `index` che servono. Le frecce spostano di 1 px (Maiusc: 5 px; i
+passi vicini fanno un passo solo nella cronologia), Ctrl Maiusc + freccia
+allinea la scelta su quel lato, Maiusc H / Maiusc V capovolgono attorno al
+centro della scelta, Invio scrive nella forma scelta, Ctrl Maiusc L chiude o
+toglie il lucchetto (un elemento chiuso non si prende né si sposta). Il tasto
+destro, o il tasto Menu / Maiusc F10, apre le azioni sulla scelta come
+`exvMenu` del simulatore (taglia, copia, incolla, duplica, elimina, ordine,
+allinea, gruppi, capovolgi, lucchetto); senza scelta incolla, seleziona tutto e
+toglie tutti i lucchetti; guardando dà Adatta e Il file accanto. Canc, Esc che annulla il gesto a metà,
 Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi

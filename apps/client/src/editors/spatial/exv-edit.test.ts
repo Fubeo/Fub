@@ -280,6 +280,47 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(changes).toHaveLength(3);
   });
 
+  it("frecce, Maiusc H, Ctrl Maiusc ← e il lucchetto", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "ArrowRight", { shiftKey: true });
+    expect(el(changes[0].text, "r2")).toMatchObject({ x: 305, y: 20 });
+    key(root, "ArrowDown");
+    // i passi vicini fanno un passo solo nella cronologia, ma il file si riscrive ogni volta
+    expect(el(changes[1].text, "r2")).toMatchObject({ x: 305, y: 21 });
+    key(root, "a", { ctrlKey: true });
+    key(root, "ArrowLeft", { ctrlKey: true, shiftKey: true });
+    expect(el(changes[2].text, "r2")).toMatchObject({ x: 10 });
+    key(root, "H", { shiftKey: true });
+    // capovolti attorno al centro della scelta: r1 va a destra, r2 a sinistra
+    expect(el(changes[3].text, "r1")).toMatchObject({ x: 10 - 50 + 100 - 100 + 50 - 40 + 40 });
+    key(root, "L", { ctrlKey: true, shiftKey: true });
+    const locked = elements(changes[4].text);
+    expect(locked.every((e) => e["locked"] === true)).toBe(true);
+    expect(root.querySelector(".svv-what")!.textContent).toContain("bloccato");
+    // chiusi: le frecce non li spostano e il clic non li prende
+    drag(stage, [60, 40], [60, 40]);
+    key(root, "ArrowRight");
+    expect(changes).toHaveLength(5);
+  });
+
+  it("il tasto destro sceglie ciò che sta sotto e apre le azioni; Invio scrive nella forma", () => {
+    const { root, stage, changes } = mount();
+    stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + 330, clientY: PAD + 50 }));
+    const menu = document.querySelector<HTMLElement>("[role=menu]")!;
+    expect(menu).not.toBeNull();
+    const labels = [...menu.querySelectorAll("[role^=menuitem]")].map((b) => b.textContent ?? "");
+    expect(labels.some((l) => l.includes("Duplica"))).toBe(true);
+    expect(labels.some((l) => l.includes("Chiudi col lucchetto"))).toBe(true);
+    [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((b) => b.textContent?.includes("Duplica"))!.click();
+    expect(elements(changes[0].text)).toHaveLength(3);
+    key(root, "Escape");
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "Enter");
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+  });
+
   it("un file compresso senza decompressore non si modifica", () => {
     const COMPRESSED = `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`compressed-json\nN4Ig\n\`\`\`\n%%\n`;
     const { root, stage, changes } = mount(COMPRESSED);

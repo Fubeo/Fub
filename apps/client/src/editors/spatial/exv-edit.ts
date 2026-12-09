@@ -14,6 +14,7 @@
 
 import { t } from "../../i18n/strings";
 import type { FloatingBarInsets } from "../../kit/floating-bar/types";
+import type { MenuItem } from "../../ui/menu";
 import {
   absPts,
   bindArrow,
@@ -41,7 +42,7 @@ import {
   type ById,
 } from "./exv-geom";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
-import { col, exvBounds, family, num, type Pt } from "./exv-render";
+import { center, col, exvBounds, family, num, type Pt } from "./exv-render";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 
 /** Ciò che la superficie dà alla Modifica: il file, la camera, la tela. */
@@ -106,6 +107,9 @@ export interface ExvEditor {
   synced(): void;
   /** Un gesto a metà si annulla (la modalità cambia, il riquadro si chiude). */
   cancel(): void;
+  /** Il tasto destro in Modifica: sceglie ciò che sta sotto e dà le voci del menu (`exvMenu`);
+   *  `null` se il disegno non si modifica. Senza evento, il menu da tastiera sulla scelta. */
+  menu(event: MouseEvent | null): { title: string; items: MenuItem[]; at: Pt | null } | null;
 }
 
 const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "eraser"]);
@@ -888,6 +892,100 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     }
   };
 
+  // ——— lucchetto, capovolgere, allineare, spostare coi tasti (`exvLock` … `exvNudge`) ———
+  const lock = (): void => {
+    const m = by();
+    const S = selEls(m);
+    if (!S.length) return;
+    const on = !S.every((q) => q["locked"] === true);
+    const all = pool();
+    for (const q of all) q["locked"] = on;
+    commit(t(on ? "exv.act.lock" : "exv.act.unlock", { what: whatOf(S, m) }), all);
+    if (on) select([]);
+  };
+  const unlockAll = (): void => {
+    const L = live().filter((q) => q["locked"] === true);
+    if (!L.length) return;
+    for (const q of L) q["locked"] = false;
+    sel = L.filter((q) => !(q.type === "text" && q["containerId"])).map((q) => q.id);
+    commit(t("exv.act.unlock", { what: L.length === 1 ? whatOf(L, by()) : t("exv.what.many", { n: L.length }) }), L);
+  };
+  const flip = (horiz: boolean): void => {
+    const m = by();
+    const S = selEls(m);
+    const B = exvBounds(S);
+    if (!B || S.some((q) => q["locked"] === true)) return;
+    const all = moveSet(sel);
+    const c = horiz ? B[0] + B[2] : B[1] + B[3];
+    for (const k of all) {
+      const q = m.get(k)!;
+      if (Array.isArray(q["points"]) && (q["points"] as unknown[]).length) {
+        setPts(q, absPts(q).map(([x, y]) => (horiz ? [c - x, y] : [x, c - y]) as Pt));
+        continue;
+      }
+      if (horiz) q["x"] = r2(c - num(q["x"]) - num(q["width"]));
+      else q["y"] = r2(c - num(q["y"]) - num(q["height"]));
+      if (num(q["angle"])) q["angle"] = r2(2 * Math.PI - num(q["angle"]));
+    }
+    for (const k of all) for (const tx of innerOf(m, m.get(k)!)) fitText(m.get(k)!, tx);
+    const re = rebind(scene()!, m, all).map((k) => m.get(k));
+    commit(t("exv.act.flip", { what: whatOf(S, m) }), [...[...all].map((k) => m.get(k)), ...re]);
+  };
+  type Side = "left" | "right" | "hc" | "top" | "bottom" | "vc";
+  const align = (side: Side): void => {
+    const m = by();
+    const S = selEls(m);
+    const units = new Map<string, ExvElement[]>();
+    for (const q of S) {
+      const g = (Array.isArray(q["groupIds"]) ? (q["groupIds"] as string[]) : []).slice(-1)[0] ?? q.id;
+      units.set(g, [...(units.get(g) ?? []), q]);
+    }
+    const B = exvBounds(S);
+    if (units.size < 2 || !B) return;
+    const ch: ExvElement[] = [];
+    for (const U of units.values()) {
+      const b = exvBounds(U)!;
+      const dx = side === "left" ? B[0] - b[0] : side === "right" ? B[2] - b[2] : side === "hc" ? (B[0] + B[2] - b[0] - b[2]) / 2 : 0;
+      const dy = side === "top" ? B[1] - b[1] : side === "bottom" ? B[3] - b[3] : side === "vc" ? (B[1] + B[3] - b[1] - b[3]) / 2 : 0;
+      if (!dx && !dy) continue;
+      for (const k of moveSet(U.map((q) => q.id))) {
+        const q = m.get(k)!;
+        q["x"] = r2(num(q["x"]) + dx);
+        q["y"] = r2(num(q["y"]) + dy);
+        ch.push(q);
+      }
+    }
+    if (!ch.length) return;
+    const re = rebind(scene()!, m, new Set(ch.map((q) => q.id))).map((k) => m.get(k));
+    commit(t("exv.act.align", { what: whatOf(S, m) }), [...ch, ...re]);
+  };
+  const nudge = (dx: number, dy: number): void => {
+    const m = by();
+    const S = selEls(m);
+    if (!S.length || S.some((q) => q["locked"] === true)) return;
+    const all = moveSet(sel);
+    for (const k of all) {
+      const q = m.get(k)!;
+      q["x"] = r2(num(q["x"]) + dx);
+      q["y"] = r2(num(q["y"]) + dy);
+    }
+    const re = rebind(scene()!, m, all).map((k) => m.get(k));
+    commit(t("exv.act.move", { what: whatOf(S, m) }), [...[...all].map((k) => m.get(k)), ...re], `nudge:${sel.join()}`);
+  };
+  /** Invio sulla scelta: scrive il suo testo, o uno nuovo al centro della forma. */
+  const enterText = (): boolean => {
+    const m = by();
+    const q = sel.length === 1 ? m.get(sel[0]) : undefined;
+    if (!q || q["locked"] === true) return false;
+    if (q.type === "text") typeOpen(q, null, false);
+    else if (EXV_BOX.has(q.type)) {
+      const it = innerOf(m, q)[0];
+      if (it) typeOpen(it, q, false);
+      else typeNew(center(q), q);
+    } else return false;
+    return true;
+  };
+
   const erase = (event: PointerEvent, from: Pt): void => {
     const taken = new Set<string>();
     erasing = taken;
@@ -1070,8 +1168,28 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         select(live().filter((q) => q["locked"] !== true && !(q.type === "text" && q["containerId"])).map((q) => q.id).filter((id) => m.has(id)));
         return true;
       }
+      if (mod && !event.altKey && event.shiftKey && event.key.startsWith("Arrow")) {
+        const side = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" } as const)[event.key as "ArrowLeft"];
+        if (!side) return false;
+        align(side);
+        return true;
+      }
+      if (!mod && !event.altKey && event.key.startsWith("Arrow") && sel.length) {
+        const s = event.shiftKey ? 5 : 1;
+        const dx = event.key === "ArrowLeft" ? -s : event.key === "ArrowRight" ? s : 0;
+        const dy = event.key === "ArrowUp" ? -s : event.key === "ArrowDown" ? s : 0;
+        if (!dx && !dy) return false;
+        nudge(dx, dy);
+        return true;
+      }
+      if (!mod && !event.altKey && event.shiftKey && (k === "h" || k === "v") && sel.length) {
+        flip(k === "h");
+        return true;
+      }
+      if (!mod && !event.altKey && !event.shiftKey && event.key === "Enter" && !typing) return enterText();
       if (mod && !event.altKey) {
-        if (k === "d" && !event.shiftKey) duplicate();
+        if (k === "l" && event.shiftKey) lock();
+        else if (k === "d" && !event.shiftKey) duplicate();
         else if (k === "g") group(!event.shiftKey);
         else if (k === "c" && !event.shiftKey) copy(false);
         else if (k === "x" && !event.shiftKey) copy(true);
@@ -1086,6 +1204,73 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         return true;
       }
       return false;
+    },
+    menu(event) {
+      if (!editable()) return null;
+      if (typing) typeDone(true);
+      if (event) {
+        const p = at(event);
+        last = p;
+        const id = hit(p);
+        if (id && !sel.includes(id)) select(groupOf(id));
+        else if (!id && sel.length) select([]);
+      }
+      const m = by();
+      const S = selEls(m);
+      const one = S.length === 1 ? S[0] : null;
+      const gids = (q: ExvElement): unknown[] => (Array.isArray(q["groupIds"]) ? (q["groupIds"] as unknown[]) : []);
+      if (!S.length) {
+        const anyLocked = live().some((q) => q["locked"] === true);
+        return {
+          at: null,
+          title: t("exv.menu.title"),
+          items: [
+            { label: t("exv.menu.paste"), hint: "Ctrl V", disabled: !clip?.length, run: paste },
+            { label: t("exv.menu.selectAll"), hint: "Ctrl A", run: () => select(live().filter((q) => q["locked"] !== true && !(q.type === "text" && q["containerId"])).map((q) => q.id)) },
+            ...(anyLocked ? [{ label: t("exv.menu.unlockAll"), run: unlockAll }] : []),
+          ],
+        };
+      }
+      const ord = (label: string, hint: string, how: "front" | "back" | "fwd" | "bwd"): MenuItem => ({ label, hint, run: () => order(how) });
+      const al = (label: string, side: Side, hint?: string): MenuItem => ({ label, hint, run: () => align(side) });
+      const B = exvBounds(S);
+      return {
+        at: B ? [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2] : null,
+        title: one ? exvName(one, m) : t("exv.what.many", { n: S.length }),
+        items: [
+          { label: t("exv.menu.cut"), icon: "cut", hint: "Ctrl X", run: () => copy(true) },
+          { label: t("exv.menu.copy"), hint: "Ctrl C", run: () => copy(false) },
+          { label: t("exv.menu.paste"), hint: "Ctrl V", disabled: !clip?.length, run: paste },
+          { label: t("exv.menu.dup"), hint: "Ctrl D", run: duplicate },
+          { label: t("exv.menu.delete"), icon: "trash", hint: "Canc", danger: true, run: () => remove(sel.slice(), "exv.act.delete") },
+          {
+            label: t("exv.menu.order"), description: t("exv.menu.order.desc"), separator: true, submenu: true,
+            items: [
+              ord(t("exv.menu.order.front"), "Ctrl Maiusc ]", "front"),
+              ord(t("exv.menu.order.fwd"), "Ctrl ]", "fwd"),
+              ord(t("exv.menu.order.bwd"), "Ctrl [", "bwd"),
+              ord(t("exv.menu.order.back"), "Ctrl Maiusc [", "back"),
+            ],
+          },
+          {
+            label: t("exv.menu.align"), disabled: S.length < 2, submenu: true,
+            items: [
+              al(t("exv.menu.align.left"), "left", "Ctrl Maiusc ←"),
+              al(t("exv.menu.align.hc"), "hc"),
+              al(t("exv.menu.align.right"), "right", "Ctrl Maiusc →"),
+              { ...al(t("exv.menu.align.top"), "top", "Ctrl Maiusc ↑"), separator: true },
+              al(t("exv.menu.align.vc"), "vc"),
+              al(t("exv.menu.align.bottom"), "bottom", "Ctrl Maiusc ↓"),
+            ],
+          },
+          S.some((q) => gids(q).length)
+            ? { label: t("exv.menu.ungroup"), hint: "Ctrl Maiusc G", run: () => group(false) }
+            : { label: t("exv.menu.group"), hint: "Ctrl G", disabled: S.length < 2, run: () => group(true) },
+          { label: t("exv.menu.flipH"), hint: "Maiusc H", run: () => flip(true) },
+          { label: t("exv.menu.flipV"), hint: "Maiusc V", run: () => flip(false) },
+          { label: S.every((q) => q["locked"] === true) ? t("exv.menu.unlock") : t("exv.menu.lock"), hint: "Ctrl Maiusc L", separator: true, run: lock },
+        ],
+      };
     },
     overlayHtml() {
       const f = (n: number): number => Math.round(n * 10) / 10;
