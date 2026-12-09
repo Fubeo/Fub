@@ -336,7 +336,7 @@ export const S_BASE_GRIGLIA = [
       await openWorkbook(page);
       const panel = "#surface-panel-grid-side-properties";
       await page.waitForFunction((sel) => /A1:F6/.test(document.querySelector(sel)?.textContent ?? ""), panel);
-      await page.locator(panel).scrollIntoViewIfNeeded();
+      await page.evaluate((sel) => document.querySelector(sel)?.scrollIntoView({ block: "end" }), panel);
     },
   },
   // **I gesti della griglia**, sulla stessa cartella: gli stati che i
