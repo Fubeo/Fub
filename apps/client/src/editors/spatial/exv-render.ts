@@ -256,9 +256,17 @@ export interface ExvLabels {
 }
 
 /** Gli elementi che si vedono, ciascuno col suo id; il testo dentro una forma si disegna con la forma. */
-export function exvParts(scene: ExvScene, look: ExvLook, labels: ExvLabels, skip: string | null = null): { defs: string; parts: Array<[string, string]> } {
-  // `skip`: il testo che si sta battendo, che il riquadro sopra la tela mostra al suo posto
-  const els = scene.elements.filter((e) => !e.isDeleted && e.id !== skip);
+export function exvParts(
+  scene: ExvScene,
+  look: ExvLook,
+  labels: ExvLabels,
+  skip: string | null = null,
+  hidden: ReadonlySet<string> = new Set(),
+): { defs: string; parts: Array<[string, string]> } {
+  // `skip`: il testo che si sta battendo, che il riquadro sopra la tela mostra al suo posto;
+  // `hidden`: ciò che i Livelli nascondono alla vista, col testo che porta dentro (`exvShown`)
+  const away = (e: ExvElement): boolean => hidden.has(e.id) || (e.type === "text" && typeof e["containerId"] === "string" && hidden.has(e["containerId"]));
+  const els = scene.elements.filter((e) => !e.isDeleted && e.id !== skip && !away(e));
   const by = new Map(els.map((e) => [e.id, e]));
   const parts: Array<[string, string]> = [];
   for (const e of els) {

@@ -24,6 +24,31 @@ export const EXV: PartAnatomy = {
       states: [S("rest"), S("hover")],
       hooks: ["exv-ov", "svv-sel", "svv-hov", "svv-box", "svv-band", "svv-h", "exv-pt", "exv-bind", "exv-gone"],
     },
+    // Livelli, Design e Cronologia nell'ispettore (`exv-side.ts`).
+    {
+      name: "exv-side",
+      states: INTERACTIVE,
+      hooks: [
+        "exv-side",
+        "svl",
+        "svo",
+        "svl-b",
+        "svl-acts",
+        "svl-say",
+        "svd-head",
+        "svd-sw",
+        "svd-c",
+        "svd-grid",
+        "svd-f",
+        "svd-step",
+        "svd-note",
+        "svd-bad",
+        "svh",
+        "svh-dot",
+        "svh-fut",
+        "sub",
+      ],
+    },
     // Il disegno e il file sono ciò che il file dice: contenuto.
     {
       name: "exv-content",

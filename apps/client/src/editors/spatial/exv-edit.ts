@@ -75,6 +75,26 @@ export interface ExvEditIO {
   /** La tela che riceve i gesti. */
   readonly stage: HTMLElement;
   readonly codec?: ExvCodec;
+  /** Gli elementi nascosti alla vista dai Livelli: non si prendono né si agganciano. */
+  hidden?(): ReadonlySet<string>;
+}
+
+/** Ciò che i riquadri Livelli, Design e Cronologia chiedono alla Modifica (`obs-exv-side.js`). */
+export interface ExvEditSide {
+  /** Si disegna: Modifica, documento scrivibile, file che si sa riscrivere. */
+  editable(): boolean;
+  selection(): readonly string[];
+  select(ids: readonly string[]): void;
+  /** La scelta più i testi delle forme e ciò che sta nelle cornici. */
+  moveSet(ids: readonly string[]): Set<string>;
+  /** Scrive un passo; `join` unisce i ritocchi dello stesso campo. */
+  commit(label: string, changed: ReadonlyArray<ExvElement | undefined>, join?: string | null): boolean;
+  /** Elimina gli elementi (Canc su una riga dei Livelli). */
+  remove(ids: readonly string[]): void;
+  /** I passi fatti e quelli disfatti, dal più vecchio. */
+  history(): { readonly undo: readonly Step[]; readonly redo: readonly Step[] };
+  /** Salta a un passo della Cronologia (`r<j>`, `u<i>`, `o`) con una scrittura sola. */
+  goTo(key: string): void;
 }
 
 interface Step {
@@ -112,10 +132,13 @@ export interface ExvEditor {
   menu(event: MouseEvent | null): { title: string; items: MenuItem[]; bounds: [number, number, number, number] | null } | null;
   /** I confini della scelta, per «Inquadra la scelta» (Maiusc 2). */
   selectionBounds(): [number, number, number, number] | null;
+  /** Le porte dei riquadri laterali. */
+  readonly side: ExvEditSide;
 }
 
 const LIVE_TOOLS: ReadonlySet<ExvToolId> = new Set(["select", "hand", "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "eraser"]);
 const JOIN_WAIT = 1200;
+const NONE: ReadonlySet<string> = new Set();
 const MAX_STEPS = 200;
 
 const STYLE_FIELDS: ReadonlyArray<[keyof ExvStyleState, string]> = [
@@ -136,6 +159,9 @@ const STYLE_FIELDS: ReadonlyArray<[keyof ExvStyleState, string]> = [
 /** Una maniglia: un punto di una linea (`pt`) o un angolo, un lato della scelta (`h`). */
 type Handle = { pt: number; X: number; Y: number } | { h: string; X: number; Y: number };
 
+/** Il tipo di un elemento, detto a parole (`exvKindOf`). */
+export const exvKindName = (e: ExvElement): string => (KIND[e.type] ? t(KIND[e.type]) : e.type);
+
 /** Il nome di un elemento nella barra e nei passi (`exvName`). */
 export function exvName(e: ExvElement, by: ById): string {
   const clean = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -143,7 +169,7 @@ export function exvName(e: ExvElement, by: ById): string {
   const inner = innerOf(by, e)[0];
   if (inner) return clean(inner.originalText ?? inner.text);
   if (typeof e["name"] === "string" && e["name"]) return e["name"];
-  return KIND[e.type] ? t(KIND[e.type]) : e.type;
+  return exvKindName(e);
 }
 const KIND: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   rectangle: "exv.kind.rectangle",
@@ -180,7 +206,7 @@ let clip: ExvElement[] | null = null;
 /** Lo stile copiato con Ctrl Alt C (`EX_HAND.styleCopy`): vale fra tutti i disegni aperti. */
 let styleClip: Record<string, unknown> | null = null;
 /** Quali campi di stile valgono per un tipo di elemento (`exvFits`). */
-function fitsStyle(type: string, field: string): boolean {
+export function fitsStyle(type: string, field: string): boolean {
   const box = EXV_BOX.has(type);
   const lin = type === "arrow" || type === "line";
   if (field === "strokeColor" || field === "opacity") return true;
@@ -217,6 +243,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   };
   const by = (): ById => byId(scene() ?? []);
   const live = (): ExvElement[] => (scene() ?? []).filter((e) => !e.isDeleted);
+  const hiddenNow = (): ReadonlySet<string> => io.hidden?.() ?? NONE;
   /** Si disegna se il riquadro è in Modifica, il documento si scrive e il file si sa riscrivere. */
   const editable = (): boolean => {
     const f = io.file();
@@ -273,6 +300,29 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     notify();
   };
 
+  /** Un clic nella Cronologia: i passi cambiano pila tutti insieme, il file si scrive una volta (`exvHistGo`). */
+  const goTo = (k: string): void => {
+    if (typing) return typeDone(true);
+    if (drag) drag.stop(true);
+    const i = Number(k.slice(1));
+    const steps = k === "o" ? -undo.length : k[0] === "u" ? -(undo.length - 1 - i) : redo.length - i;
+    if (!steps || !Number.isFinite(steps)) return;
+    let h: Step | undefined;
+    for (let s = 0; s < Math.abs(steps); s++) {
+      const next = (steps > 0 ? redo : undo).pop();
+      if (!next) break;
+      (steps > 0 ? undo : redo).push(next);
+      h = next;
+    }
+    if (!h) return;
+    io.write(steps > 0 ? h.a : h.b, steps > 0 ? "redo" : "undo");
+    const m = by();
+    sel = sel.filter((q) => m.get(q) && !m.get(q)!.isDeleted);
+    const top = undo[undo.length - 1];
+    io.say(t("exv.hist.went", { label: top ? top.label : t("exv.hist.origin") }));
+    notify();
+  };
+
   // ——— trovare: dall'alto; una forma vuota si prende dal bordo ———
   const tol = (): number => 6 / io.scale();
   const hit = (p: Pt, all = false): string | null => {
@@ -280,7 +330,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const m = byId(els);
     for (let i = els.length - 1; i >= 0; i--) {
       const e = els[i];
-      if (e.isDeleted || (!all && e["locked"] === true)) continue;
+      if (e.isDeleted || hiddenNow().has(e.id) || (!all && e["locked"] === true)) continue;
       if (!hitEl(e, p, tol())) continue;
       const ring = EXV_BOX.has(e.type) && col(e["backgroundColor"], "transparent") === "transparent" && !innerOf(m, e).length && !sel.includes(e.id);
       if (ring && hitEl(e, p, -tol())) continue;
@@ -302,7 +352,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const els = scene() ?? [];
     for (let i = els.length - 1; i >= 0; i--) {
       const q = els[i];
-      if (q.isDeleted || q.id === self || !EXV_BINDS.has(q.type) || (q.type === "text" && q["containerId"])) continue;
+      if (q.isDeleted || q.id === self || !EXV_BINDS.has(q.type) || (q.type === "text" && q["containerId"]) || hiddenNow().has(q.id)) continue;
       if (hitEl(q, p, tol() + 8 / io.scale())) return q.id;
     }
     return null;
@@ -536,7 +586,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       const m = by();
       const ids: string[] = [];
       for (const q of live()) {
-        if (q["locked"] === true || (q.type === "text" && q["containerId"])) continue;
+        if (q["locked"] === true || hiddenNow().has(q.id) || (q.type === "text" && q["containerId"])) continue;
         const B = exvBounds([q]);
         if (B && B[0] >= x0 && B[2] <= x1 && B[1] >= y0 && B[3] <= y1) ids.push(...groupOf(q.id, m));
       }
@@ -1122,19 +1172,31 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
         notify();
         return;
       }
+      // Come `exvStyle`: solo i campi che valgono per l'elemento, mai uno col
+      // lucchetto; un testo che cambia carattere o misura si rimisura.
       const touched = new Set<ExvElement>();
       for (const e of S) for (const q of [e, ...innerOf(m, e)]) {
+        if (q["locked"] === true) continue;
         for (const [k, f] of STYLE_FIELDS) {
-          if (patch[k] === undefined) continue;
-          if ((k === "fontSize" || k === "fontFamily" || k === "align") && q.type !== "text") continue;
-          if ((k === "startArrowhead" || k === "endArrowhead") && q.type !== "arrow") continue;
+          if (patch[k] === undefined || !fitsStyle(q.type, f)) continue;
           q[f] = k === "opacity" ? opacity : patch[k];
           touched.add(q);
         }
-        if (patch.round !== undefined && q.type !== "text") {
+        if (patch.round !== undefined && (q.type === "rectangle" || q.type === "diamond" || q.type === "line")) {
           q["roundness"] = patch.round ? (q.type === "rectangle" ? { type: 3 } : { type: 2 }) : null;
           touched.add(q);
         }
+        if (q.type === "text" && (patch.fontSize !== undefined || patch.fontFamily !== undefined)) {
+          const c = typeof q["containerId"] === "string" ? m.get(q["containerId"]) : undefined;
+          if (c) {
+            fitText(c, q);
+            touched.add(c);
+          } else [q.width, q.height] = measure(String(q["originalText"] ?? q["text"] ?? ""), num(q["fontSize"], 20), q["fontFamily"]);
+        }
+      }
+      if (!touched.size) {
+        notify();
+        return;
       }
       commit(t("exv.act.style", { what: whatOf(S, m) }), [...touched], `style:${Object.keys(patch).join()}:${sel.join()}`);
     },
@@ -1154,8 +1216,20 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     },
   };
 
+  const side: ExvEditSide = {
+    editable,
+    selection: () => sel,
+    select,
+    moveSet,
+    commit: (label, changed, join = null) => commit(label, changed, join),
+    remove: (ids) => remove(ids, "exv.act.delete"),
+    history: () => ({ undo, redo }),
+    goTo,
+  };
+
   return {
     host,
+    side,
     pointerDown(event) {
       if (typing) {
         typeDone(true);

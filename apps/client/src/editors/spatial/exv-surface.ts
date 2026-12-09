@@ -26,6 +26,7 @@ import { openHintSource } from "../core/hints";
 import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
 import { operationFromText, type EditorChange } from "../core/text-operation";
 import { createExvEditor, type ExvEditor } from "./exv-edit";
+import { createExvSide, type ExvSide } from "./exv-side";
 import { computeExvRoomBounds, resolveExvShortcut, type ExvSurfaceHost } from "./exv-host";
 import { col, exvBounds, exvParts, type ExvLabels } from "./exv-render";
 import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
@@ -207,6 +208,15 @@ export function mountExvSurface(
   let fb: FloatingBarController | null = null;
   let destroyed = false;
   let sayTimer: ReturnType<typeof setTimeout> | null = null;
+  // Ciò che l'occhio dei Livelli nasconde alla vista: il file non cambia.
+  const hidden = new Set<string>();
+  // Design, Livelli e Cronologia nell'ispettore (`exv-side.ts`), se si disegna.
+  let side: ExvSide | null = null;
+  const flash = (message: string): void => {
+    what.textContent = message;
+    if (sayTimer !== null) clearTimeout(sayTimer);
+    sayTimer = setTimeout(sayWhat, 2400);
+  };
 
   // La Modifica (`exv-edit.ts`): i gesti cambiano gli elementi sul posto e,
   // al rilascio, il file si riscrive e va al documento come un'operazione.
@@ -241,11 +251,8 @@ export function mountExvSurface(
       ownSplit = !ownSplit;
       syncSplit();
     },
-    say: (message) => {
-      what.textContent = message;
-      if (sayTimer !== null) clearTimeout(sayTimer);
-      sayTimer = setTimeout(sayWhat, 2400);
-    },
+    say: flash,
+    hidden: () => hidden,
     stage,
     ...(options.codec ? { codec: options.codec } : {}),
   }, { isCard: compact });
@@ -290,7 +297,7 @@ export function mountExvSurface(
     editor?.reposition();
   };
   const fitCamera = (): void => {
-    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted)) : null;
+    const bounds = file?.ok ? exvBounds(file.scene.elements.filter((e) => !e.isDeleted && !hidden.has(e.id))) : null;
     const w = Math.max(40, cw - 2 * PAD);
     const h = Math.max(40, ch - 2 * PAD);
     if (!bounds || !cw || !ch) {
@@ -381,7 +388,7 @@ export function mountExvSurface(
     if (file?.ok && cw && ch) {
       for (const e of file.scene.elements) {
         const link = typeof e.link === "string" ? e.link.trim() : "";
-        if (e.isDeleted || !link) continue;
+        if (e.isDeleted || !link || hidden.has(e.id)) continue;
         const b = exvBounds([e]);
         if (!b) continue;
         const X = ox + b[2] * z;
@@ -475,13 +482,14 @@ export function mountExvSurface(
     }
     root.removeAttribute("data-dead");
     say("");
-    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null);
+    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null, hidden);
     const fading = editor?.fading();
     const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));
     svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${drawn.join("")}</g>`;
     if (fitting) fitCamera();
     apply();
     sayWords();
+    side?.refresh();
   };
   const load = (text: string): void => {
     if (text === parsedText) return;
@@ -713,6 +721,41 @@ export function mountExvSurface(
   }
   if (compact) bar.hidden = true;
 
+  if (editor && !compact) {
+    const made = createExvSide({
+      editor,
+      file: () => file,
+      hidden,
+      repaint: () => paint(),
+      say: flash,
+      // Guardando, la riga scelta nei Livelli si inquadra (`exlPick`).
+      frame: (B, max) => {
+        if (!cw || !ch) return;
+        const bw = Math.max(B[2] - B[0], 1);
+        const bh = Math.max(B[3] - B[1], 1);
+        fitting = false;
+        z = clampZoom(Math.min(Math.max(40, cw - 2 * PAD) / bw, Math.max(40, ch - 2 * PAD) / bh, max));
+        ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+        oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+        apply();
+      },
+      // Disegnando, la vista la raggiunge solo se è fuori, allo stesso ingrandimento.
+      reveal: (B) => {
+        if (!cw || !ch) return;
+        const inside = ox + B[0] * z >= 0 && oy + B[1] * z >= 0 && ox + B[2] * z <= cw && oy + B[3] * z <= ch;
+        if (inside) return;
+        fitting = false;
+        ox = cw / 2 - ((B[0] + B[2]) / 2) * z;
+        oy = ch / 2 - ((B[1] + B[3]) / 2) * z;
+        apply();
+      },
+      night: pdfPaperNight,
+    });
+    side = made;
+    life.add(editor.host.subscribe(() => made.refresh()));
+    life.add(() => made.destroy());
+  }
+
   life.add(onPaperChange(paint));
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(sized);
@@ -754,6 +797,7 @@ export function mountExvSurface(
         return () => statusListeners.delete(listener);
       },
     },
+    ...(side ? { panels: side.panels } : {}),
     setMode(next) {
       if (!allowed.has(next)) throw new RangeError(`surface mode ${next} is not supported`);
       if (mode === next) return;
@@ -767,6 +811,7 @@ export function mountExvSurface(
       syncSplit();
       sourceSync();
       fb?.sync();
+      side?.refresh();
       requestAnimationFrame(sized);
     },
     setReadOnly(next) {
@@ -774,6 +819,7 @@ export function mountExvSurface(
       if (next) editor?.cancel();
       root.toggleAttribute("data-readonly", next);
       sourceSync();
+      side?.refresh();
     },
     buffer: {
       setDoc(text) {

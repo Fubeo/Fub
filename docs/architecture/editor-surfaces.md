@@ -97,6 +97,19 @@ superficie: i passi vicini (1,2 s) si uniscono, al massimo 200. In sola
 lettura, fuori da Modifica o con una scena compressa che Fub non sa leggere
 nessun gesto scrive.
 
+Accanto al foglio il disegno di Excalidraw porta tre schede sue
+(`spatial/exv-side.ts`, operazioni in `spatial/exv-side-ops.ts`, come
+`obs-exv-side.js` del simulatore), che prendono il posto di Struttura, note e
+proprietà della nota. **Livelli**: un elemento per riga, dall'alto, al più 60;
+l'occhio nasconde solo alla vista (non scrive nel file), il lucchetto scrive
+`locked`; il clic sceglie (Maiusc/Ctrl aggiunge), guardando inquadra. **Design**:
+i colori del tratto e del fondo e i campi X, Y, L, A, angolo, spessore,
+opacità e corpo del testo, con − e + (Maiusc: dieci passi) e scrittura libera;
+le misure spostano e stirano la scelta come le maniglie, uno stile salta gli
+elementi bloccati, un campo che non è un numero si segna e non scrive.
+**Cronologia**: i passi della superficie; il clic su un passo ci torna con una
+scrittura sola. In sola lettura le schede dicono perché non si modifica.
+
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
 monta la superficie della scheda attiva. È opt-in della superficie: una
