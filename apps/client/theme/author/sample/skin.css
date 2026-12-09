@@ -40541,7 +40541,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .settings-section-title {
-  margin: 0;
+  margin: 0 0 4px;
   color: var(--muted);
   font-family: var(--font-ui);
   font-size: 11px;
