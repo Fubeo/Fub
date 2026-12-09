@@ -98,12 +98,12 @@ describe("l'ordine del menu delle modalità", () => {
     expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a Scrittura e Sorgente una frase dice che cosa sono, Lettura no", () => {
+  it("Markdown: accanto a ogni modalità una frase dice che cosa è, come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
-      "Il testo formattato e i blocchi",
+      "Si scrive sulla pagina, coi blocchi",
       "Il Markdown com'è sul disco",
-      undefined,
+      "La nota com'è, senza cursore",
     ]);
   });
 
@@ -158,17 +158,17 @@ describe("l'ordine del menu delle modalità", () => {
 describe("le icone delle modalità", () => {
   it("le dichiarate, e per le altre quella del ruolo", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     paneWith(layout.focus, VECTOR_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "owl"]);
   });
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
     paneWith(layout.focus, SVG_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "owl"]);
     const retire = registerIcon("split", ["M5 4h14v16H5z", "M12 4v16"]);
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "eye"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["split", "code", "owl"]);
     } finally {
       retire();
     }
