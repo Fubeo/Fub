@@ -32,6 +32,7 @@ const liveViews = new Set<PdfViewState>();
 const paperListeners = new Set<() => void>();
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 let themeStop: Teardown | null = null;
+let holders = 0;
 
 function isAppDark(): boolean {
   return currentTheme() === "dark";
@@ -174,9 +175,13 @@ function appendPaperControls(pop: HTMLElement): void {
   pop.append(sep, sysBtn, row);
 }
 
-export function wirePaper(state: PdfViewState, life: Lifetime): void {
-  liveViews.add(state);
-  if (liveViews.size === 1) {
+/// Tiene accesa la carta finché `life` è aperta: con il primo che la tiene partono il cambio
+/// di tema e l'orologio della carta «di notte», con l'ultimo che la lascia si fermano; ogni
+/// presa rilegge la scelta salvata. La tengono le viste PDF e i disegni (la stessa carta,
+/// come `svvPaper` del simulatore).
+export function holdPaper(life: Lifetime): void {
+  holders += 1;
+  if (holders === 1) {
     if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
       const mo = new MutationObserver(() => retoneAll());
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -186,12 +191,6 @@ export function wirePaper(state: PdfViewState, life: Lifetime): void {
       if (paperMode === "orario") retoneAll();
     }, 60_000);
   }
-
-  const tone = resolveTone();
-  state.tone = tone;
-  markPaperOnView(state, tone);
-
-  life.add(state.onEvent("zoompop", (pop) => appendPaperControls(pop)));
 
   let disposed = false;
   void api
@@ -209,8 +208,8 @@ export function wirePaper(state: PdfViewState, life: Lifetime): void {
 
   life.add(() => {
     disposed = true;
-    liveViews.delete(state);
-    if (liveViews.size === 0) {
+    holders -= 1;
+    if (holders === 0) {
       themeStop?.();
       themeStop = null;
       if (clockTimer !== null) {
@@ -219,4 +218,26 @@ export function wirePaper(state: PdfViewState, life: Lifetime): void {
       }
     }
   });
+}
+
+export function wirePaper(state: PdfViewState, life: Lifetime): void {
+  liveViews.add(state);
+  life.add(() => {
+    liveViews.delete(state);
+  });
+  holdPaper(life);
+
+  const tone = resolveTone();
+  state.tone = tone;
+  markPaperOnView(state, tone);
+
+  life.add(state.onEvent("zoompop", (pop) => appendPaperControls(pop)));
+}
+
+/// La carta di un disegno (`svvPaper` di `svg-view.js` 502–504): scura quando lo è quella
+/// dei PDF. Nel tema chiaro è la carta di notte dei PDF con il suo bordo; nel tema scuro il
+/// foglio del tema col bordo di sempre, che dà la pelle (`null`).
+export function drawPaperTone(): { readonly paper: RgbTriple | string | null; readonly edge: string | null } | null {
+  if (!pdfPaperNight()) return null;
+  return isAppDark() ? { paper: null, edge: null } : { paper: PDV_NIGHT.paper, edge: PDV_NIGHT.edge };
 }
