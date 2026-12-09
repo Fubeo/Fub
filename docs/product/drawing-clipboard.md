@@ -106,7 +106,7 @@ e le immagini lasciate con loro entrano dopo, coi loro byte
 
 Un foglio di stile dell'SVG vale soltanto dentro il suo gruppo e non si
 riscrive, e nessuna risorsa esterna si carica. Script e gestori di eventi
-restano testo del file: non eseguono niente, né sul foglio né in Lettura, e
+restano testo del file: non eseguono niente, né sul foglio né in Visualizzazione, e
 la diagnostica li segnala (S005). Le entità di un `DOCTYPE` si sostituiscono
 col loro testo. Un SVG malformato, senza niente da incollare o più grande di un
 disegno modificabile non entra, e lo si dice.

@@ -38,7 +38,7 @@ PDF](pdf-annotations.md#esportare).
     il resto dell'export, le voci ci sono anche in sola lettura.
 
 L'export lo fa l'host leggendo il file del vault, quindi c'è in Disegno e in
-Lettura, in un disegno in sola lettura, in un SVG che l'editor mostra senza
+Visualizzazione, in un disegno in sola lettura, in un SVG che l'editor mostra senza
 modificarlo, e anche quando il codice dell'editor non è ancora arrivato o non
 arriva: allora «Esporta…» chiede il formato come senza la finestra. Serve la
 feature `draw` dell'host, la stessa che apre i disegni; senza, le voci non ci
@@ -109,7 +109,7 @@ PDF.
   programma di grafica, e si vede come il disegno.
 - **PDF:** vettoriale, le forme e i tratti restano curve, nitide a ogni
   ingrandimento, e il testo resta testo, che si seleziona; le fusioni
-  restano vettoriali, e gli [effetti](drawing-effects.md#in-lettura-e-nellexport),
+  restano vettoriali, e gli [effetti](drawing-effects.md#in-visualizzazione-e-nellexport),
   che il PDF non ha, si dipingono a 300 punti per pollice. Il disegno e la
   selezione sono una pagina; le tavole una pagina per tavola, nell'ordine
   del disegno, ciascuna della sua misura e con un segnalibro col suo nome,

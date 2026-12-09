@@ -206,7 +206,7 @@ spostano. Evidenziatore e copertura ricordano ciascuno il proprio colore,
 separato da quello di penna, note e forme; nota e copertura non hanno
 spessore.
 
-## La Lettura
+## La Visualizzazione
 
 L'elenco accanto alla pagina ha un titolo per ogni pagina annotata, in ordine
 di numero: il titolo porta a quella pagina. Sotto ci sono le note, con
