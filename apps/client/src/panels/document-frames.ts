@@ -22,10 +22,6 @@ export interface PaneFrame {
   /// La barra di formattazione, sotto la toolbar: i pulsanti che i plugin
   /// offrono in `CommandSurface::Toolbar`. Vuota e nascosta senza nessuno.
   formatBar: FormatBar;
-  /// Il bottone della modalità accesa, figlio del foglio dopo la barra di
-  /// formato: sul computer la modalità la cambia la banda, e il bottone si
-  /// vede solo sul telefono, nel tondo in basso a destra (`mobile.css`).
-  modeCurrent: HTMLButtonElement;
   /// La bolla di selezione: la barra ristretta, accanto al testo scelto,
   /// quando la barra del foglio è spenta.
   selectionBubble: SelectionBubble;

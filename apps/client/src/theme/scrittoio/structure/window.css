@@ -75,10 +75,16 @@ body {
   user-select: text;
 }
 
+/* I due lati sono alti quanto la riga (`--titlebar-h`, la `--line` del
+   simulatore), padding compreso, come `.titlebar-side` del simulatore:
+   altrimenti il destro allunga la riga della griglia e il sinistro scende
+   di 3 px. */
 #titlebar-left,
 #titlebar-right {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
+  height: var(--titlebar-h);
   min-width: 0;
   white-space: nowrap;
 }
@@ -179,11 +185,14 @@ body {
   min-width: 0;
 }
 
+/* I comandi della finestra sono alti quanto la barra: escono dal padding
+   verticale del loro lato, che resta quello del simulatore per gli altri. */
 #window-controls {
   display: inline-flex;
   align-items: stretch;
   flex: 0 0 auto;
   height: var(--titlebar-h);
+  margin-block: -2px -4px;
   -webkit-app-region: no-drag;
 }
 
