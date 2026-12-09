@@ -27,7 +27,6 @@ const MOBILE_ONLY = [
   "status-fit-page",
   "status-fit-width",
   "status-index",
-  "status-mode",
   "status-saving",
   "status-start",
   "status-workspace",
