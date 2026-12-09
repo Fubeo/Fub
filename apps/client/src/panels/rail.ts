@@ -226,7 +226,7 @@ function railArranged(): boolean {
   return hiddenPanels.length > 0 || natural.some((id, index) => current[index] !== id);
 }
 
-function manageRail(at: MouseEvent, selected?: string): void {
+function manageRail(at: MouseEvent, selected?: string, opener?: HTMLElement): void {
   const buttons = railButtons();
   const names = buttons.map((button) => button.getAttribute("aria-label") ?? button.dataset.panel!);
   const items = buttons.flatMap((button, index) => {
@@ -241,7 +241,10 @@ function manageRail(at: MouseEvent, selected?: string): void {
     ];
   });
   if (railArranged()) items.push({ separator: true, label: t("rail.reset"), run: resetRail });
-  showContextMenu(at, items, { labelledBy: selected });
+  // Il bottone «Altro» dice se il suo menu è aperto, come gli altri bottoni
+  // che aprono un menu.
+  opener?.setAttribute("aria-expanded", "true");
+  showContextMenu(at, items, { labelledBy: selected, onClose: () => opener?.setAttribute("aria-expanded", "false") });
 }
 
 function shiftRail(id: string, delta: number): void {
@@ -410,7 +413,8 @@ export function mountRail(): Teardown {
   manage.setAttribute("aria-haspopup", "menu");
   manage.setAttribute("aria-label", t("rail.manage"));
   setTooltip(manage, t("rail.manage"));
-  manage.addEventListener("click", (event) => manageRail(event));
+  manage.setAttribute("aria-expanded", "false");
+  manage.addEventListener("click", (event) => manageRail(event, undefined, manage));
   shell.append(manage);
   arrangeRail();
   updateLabel();

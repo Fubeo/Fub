@@ -335,7 +335,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 // --- the search trigger in the titlebar -------------------------------
 "command-search.placeholder": "Search the vault…",
 "command-search.hint": "Search the vault. Palette: Mod-Shift-P",
-"region.rail": "Vault views",
+"region.rail": "Views",
 "frame.app_menu": "Fub menu",
 "frame.vault_chip": "Open a vault",
 "frame.vault_chip.tip": "Switch vault",
