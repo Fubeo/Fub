@@ -76,9 +76,9 @@ fn open_notes(ws: &Workspace, rel: &str) {
 fn date_picker(node: &UiNode, key: &str) -> bool {
     match &node.kind {
         UiKind::DatePicker { field, .. } => field == key,
-        UiKind::Stack { children, .. } | UiKind::Form { children, .. } => {
-            children.iter().any(|c| date_picker(c, key))
-        }
+        UiKind::Stack { children, .. }
+        | UiKind::Form { children, .. }
+        | UiKind::Section { children, .. } => children.iter().any(|c| date_picker(c, key)),
         UiKind::List { items } => items.iter().any(|c| date_picker(c, key)),
         _ => false,
     }
@@ -100,9 +100,9 @@ fn date_time_node<'a>(node: &'a UiNode, key: &str) -> Option<&'a UiNode> {
             .iter()
             .any(|c| matches!(&c.kind, UiKind::TextInput { field, .. } if field == key))
             .then_some(node),
-        UiKind::Stack { children, .. } | UiKind::Form { children, .. } => {
-            children.iter().find_map(|c| date_time_node(c, key))
-        }
+        UiKind::Stack { children, .. }
+        | UiKind::Form { children, .. }
+        | UiKind::Section { children, .. } => children.iter().find_map(|c| date_time_node(c, key)),
         UiKind::List { items } => items.iter().find_map(|c| date_time_node(c, key)),
         _ => None,
     }

@@ -347,7 +347,8 @@ modalità `canvas`, e `Mod-E` trova la lettura di un profilo che la chiama
 `read`. Fra più modalità con lo stesso ruolo resta quella corrente, altrimenti
 vale la prima dichiarata. Un comando è disponibile soltanto dove cambierebbe
 qualcosa: una superficie con una sola modalità non ne espone nessuno. Il
-toggle (`Mod-E`, «Alterna la modalità») va fra la modalità d'apertura
+toggle (`Mod-E`, «Alterna Lettura e scrittura»: il nome del simulatore, anche
+per un disegno) va fra la modalità d'apertura
 (`defaultMode`) e la sua compagna (`toggleCounterpart`): da un'apertura in
 lettura la prima modalità di scrittura (un disegno da Visualizzazione a
 Modifica), da un'apertura in scrittura la prima lettura, o il primo sorgente se

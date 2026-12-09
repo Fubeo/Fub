@@ -65,7 +65,7 @@ const NO_MATCH: &str = "no_match";
 const SAVE_NAME: &str = "save_name";
 const SAVE_TEXT: &str = "save_text";
 const SAVE_SUBMIT: &str = "save_submit";
-const RUN_LABEL: &str = "run_label";
+const NEW_SECTION: &str = "new_section";
 const DELETE_LABEL: &str = "delete_label";
 const E_EMPTY_NAME: &str = "e_empty_name";
 const E_NO_EXPR: &str = "e_no_expr";
@@ -85,13 +85,13 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "Ricerche salvate")
             .with(COLLECTIONS_TITLE, "Collezioni")
             .with(COLLECTIONS_EMPTY, "Nessuna collezione. Salva una query.")
-            .with(EMPTY, "Nessuna query salvata.")
+            .with(EMPTY, "Nessuna ricerca salvata.")
             .with(RESULTS, "Risultati di «{name}»")
             .with(NO_MATCH, "Nessuna nota combacia.")
             .with(SAVE_NAME, "Nome")
             .with(SAVE_TEXT, "Testo")
             .with(SAVE_SUBMIT, "Salva")
-            .with(RUN_LABEL, "Esegui")
+            .with(NEW_SECTION, "Nuova ricerca")
             .with(DELETE_LABEL, "Elimina")
             .with(E_EMPTY_NAME, "Dai un nome alla query.")
             .with(E_NO_EXPR, "Manca l'espressione (o il testo da cui farla).")
@@ -135,13 +135,13 @@ pub fn catalog() -> Vec<StringCatalog> {
             .with(VIEW_TITLE, "Saved searches")
             .with(COLLECTIONS_TITLE, "Collections")
             .with(COLLECTIONS_EMPTY, "No collections. Save a query.")
-            .with(EMPTY, "No saved queries.")
+            .with(EMPTY, "No saved searches.")
             .with(RESULTS, "Results of «{name}»")
             .with(NO_MATCH, "No matching notes.")
             .with(SAVE_NAME, "Name")
             .with(SAVE_TEXT, "Text")
             .with(SAVE_SUBMIT, "Save")
-            .with(RUN_LABEL, "Run")
+            .with(NEW_SECTION, "New search")
             .with(DELETE_LABEL, "Delete")
             .with(E_EMPTY_NAME, "Give the query a name.")
             .with(E_NO_EXPR, "Missing expression (or text to build one from).")
@@ -329,12 +329,19 @@ fn tree(host: &dyn ReadApi, warning: Option<Text>) -> Result<UiNode, PluginError
                         UiKind::Stack {
                             dir: fub_abi::ui::Axis::Row,
                             gap: 1,
+                            // Come nel prototipo, la riga stessa esegue la
+                            // ricerca: un bottone «Esegui» accanto a ogni nome
+                            // ripeteva il gesto e stringeva il nome a metà
+                            // barra. Elimina resta, e la pelle lo mostra solo
+                            // al passaggio.
                             children: vec![
-                                UiNode::list_item(Text::from(q.name.clone()), None, None),
-                                UiNode::button(
-                                    Text::key(RUN_LABEL),
-                                    Intent::Primary,
-                                    ActionRef::with(RUN, payload.clone()),
+                                UiNode::new(UiKind::Icon {
+                                    name: "search".to_string(),
+                                }),
+                                UiNode::list_item(
+                                    Text::from(q.name.clone()),
+                                    None,
+                                    Some(ActionRef::with(RUN, payload.clone())),
                                 ),
                                 UiNode::button(
                                     Text::key(DELETE_LABEL),
@@ -356,7 +363,16 @@ fn tree(host: &dyn ReadApi, warning: Option<Text>) -> Result<UiNode, PluginError
             children.push(results(host, q)?);
         }
     }
-    children.push(form_save());
+    // Il modulo per una ricerca nuova sta in una sezione chiusa: aperto di
+    // serie, due campi e un bottone occupavano più spazio delle ricerche.
+    children.push(
+        UiNode::new(UiKind::Section {
+            title: Text::key(NEW_SECTION),
+            collapsed: true,
+            children: vec![form_save()],
+        })
+        .with_key(NEW_SECTION),
+    );
     Ok(UiNode::column(1, children))
 }
 
