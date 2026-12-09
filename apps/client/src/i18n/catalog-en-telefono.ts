@@ -333,7 +333,6 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "pane.menu.blocks.turned_off": "Blocks off: no handles, Esc does not select blocks, {chord} selects all the text.",
 "pane.menu.blocks.failed": "Could not change the blocks: {reason}",
 "pane.menu.focus": "Focus mode",
-"pane.menu.focus.desc": "everything else steps back, Esc leaves",
 "pane.menu.this_page": "This page",
 "pane.menu.toolbar": "Format bar",
 "pane.menu.toolbar.compatta": "Compact",

@@ -331,7 +331,6 @@ export const IT_TELEFONO = {
 "pane.menu.blocks.turned_off": "Blocchi spenti: niente maniglie, Esc non seleziona blocchi, {chord} seleziona tutto il testo.",
 "pane.menu.blocks.failed": "Non ho potuto cambiare i blocchi: {reason}",
 "pane.menu.focus": "Concentrazione",
-"pane.menu.focus.desc": "il resto si ritira, Esc esce",
 "pane.menu.this_page": "Questa pagina",
 "pane.menu.toolbar": "Barra di formato",
 "pane.menu.toolbar.compatta": "Compatta",

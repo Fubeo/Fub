@@ -630,8 +630,9 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   const items: MenuItem[] = doc && markdownNote ? notePaneItems({
     actions: surface?.editorActions,
     focus: focusCommand ? {
+      // Una riga sola col tasto, come la voce del simulatore: la spiegazione
+      // resta della palette.
       label: t("pane.menu.focus"),
-      description: t("pane.menu.focus.desc"),
       hint: chord("shell.focus.toggle"),
       run: () => runCommand("shell.focus.toggle"),
     } : null,
