@@ -63,6 +63,8 @@ rimando, e li consegna nell'ordine in cui la shell li avrebbe dati. Un `reveal`
 in attesa risponde di sì; se poi la scena non ci arriva, l'avviso è quello della
 shell. Un caricamento fallito lascia il testo alla sessione. Nei disegni la superficie apre anche una sessione del motore (`editors/spatial/motore/sessione.ts`): un'istanza del motore del disegno nell'host, tenuta allineata al testo della `DocumentSession`, che fa girare Selezione, forme e Testo; senza il motore gli strumenti fanno da sé ([il disegno sul motore](disegno.md)). Il campo di testo del disegno è un altro pezzo pigro ([ADR 0224](../decisions/0224-scrittura-il-nucleo-del-testo-ricco.md)). Un'apertura può chiedere una pagina (un link a `x.pdf#page=3`, `OpenOptions.page`): la riceve il montaggio che l'apertura fa nascere o riporta in primo piano (`SurfaceMountContext.page`, l'`initialPage` del visore del PDF), o `EditorSurface.showPage` se la scheda era già attiva; resta del client, senza IPC.
 
+Fuori dal riquadro compatto la superficie del disegno è avvolta da `withSourceMode` (`editors/spatial/vector-source.ts`), che aggiunge la modalità `svg-source`: monta pigramente l'editor del profilo `svg` in un host accanto a quello del disegno e ne mostra uno solo. Testo, `reveal`, ricerca e selezioni vanno alla superficie che ha il testo di adesso; il testo passa dall'una all'altra solo al cambio di modalità (`syncDoc`), e il disegno con un testo illeggibile resta all'ultima versione buona invece di smontare l'editor.
+
 I comandi `shell.doc.source.open` («Apri come sorgente») e
 `shell.doc.source.close` («Chiudi la vista sorgente») impostano e tolgono la
 scelta sulla scheda attiva; `shell.doc.source.side` («Apri come sorgente

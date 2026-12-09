@@ -33,15 +33,36 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 ## Modalità
 
-Il disegno offre due modalità, nell'ordine del menu: **Visualizzazione** (la
-civetta, predefinita; proietta su `reading`), il documento intero come immagine
-con lo zoom del visore, e **Modifica** (la matita; proietta su `live_preview`,
-quindi Live la raggiunge), la barra degli strumenti e il foglio. `Mod-E` passa
-dall'una all'altra. Il ruolo `source` non c'è: il testo si apre con «Apri come sorgente».
+Il disegno offre tre modalità, nell'ordine del menu:
 
-Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: non
-passa al prossimo che si apre, segue la rinomina, non va su disco (alla
-riapertura dell'app ogni disegno torna in Visualizzazione). Chi crea un disegno
+- **Visualizzazione** (la civetta), la predefinita: il documento intero come
+  immagine, con lo zoom del visore. Proietta su `reading`.
+- **Modifica** (la matita): la barra degli strumenti e il foglio. Proietta sul
+  ruolo `live_preview`, quindi il comando Live la raggiunge; `Mod-E` passa
+  dall'una all'altra.
+
+- **Sorgente** (il codice): il testo del file nell'editor SVG, dentro lo stesso
+  riquadro (`editors/spatial/vector-source.ts`). Proietta su `source`, quindi
+  il comando Sorgente la raggiunge. L'id è `svg-source`, non `source`: la
+  famiglia `canvas` è anche quella della lavagna, che ha la sua `source`.
+
+In Sorgente ogni battuta va alla sessione dall'editor del testo; il disegno,
+nascosto, riceve il testo solo quando si legge, dopo la pausa con cui si
+controlla (150 ms), e all'uscita: così l'ultima versione buona è davvero
+l'ultima e l'esportazione vede ciò che si è scritto. Un rimando (ricerca,
+rinomina) che arriva mentre l'editor del testo carica aspetta lui, non il
+disegno nascosto; un caricamento fallito si riprova al prossimo ingresso. Sotto il testo una riga
+dice se l'SVG non si legge («Riga N: motivo») con «Vai alla riga», e la
+riga sbagliata si accende nel testo e nel margine dei numeri. Se si torna al
+disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
+con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
+Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha
+la Sorgente: c'è «Apri come sorgente».
+
+Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: passare
+un disegno in Modifica non porta in Modifica il prossimo che si apre. La scelta
+segue la rinomina, si perde chiudendo il riquadro e non si scrive su disco: alla
+riapertura dell'app ogni disegno torna in Visualizzazione. Chi crea un disegno
 («Nuovo disegno», anche dalla palette) lo trova in Modifica.
 
 In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,
@@ -351,37 +372,9 @@ spostano e si esportano come gli altri oggetti: [maschere](drawing-masks.md),
 
 ## Da tastiera
 
-Ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
-cursore, 10 pixel per volta, 50 con `Maiusc` e 1 con `Ctrl` o `⌘`; `Spazio`
-preme e, di nuovo, rilascia, e `Invio` rilascia anche lui. In mezzo il cursore
-traccia: un rettangolo, un tratto a penna, la gomma su ciò che attraversa, un
-trascinamento con la selezione. `Esc` annulla il gesto. Il cursore dice dove
-si trova e che cosa c'è sotto, per esempio «x 120, y 80: Rettangolo, Blu». La colonna è una barra con le frecce: il triangolino di una casella con più strumenti si apre con la freccia di lato, Esc riporta il fuoco alla casella, e nel cassetto le frecce passano fra gli strumenti.
-
-Con una selezione le frecce la spostano di 1, 10 con `Maiusc`, e con `Ctrl` o
-`⌘` la ridimensionano dall'angolo in alto a sinistra; con l'aggancio alla
-griglia vanno di riga in riga, come dice «Griglia e pagina». `[` e `]` la
-ruotano di 15°, `{` e `}` di 90°. `Tab` e `Maiusc+Tab` passano all'oggetto
-dopo e a quello prima, e lo dicono col nome e la posizione; oltre l'ultimo il
-fuoco esce dal foglio, che non lo trattiene mai. `Home` e `Fine` scelgono il
-primo e l'ultimo oggetto. `Invio` porta al pannello delle proprietà;
-senza il pannello apre posizione e misure della selezione, o senza selezione
-titolo, descrizione e pagina. `?` elenca i tasti, e `Ctrl+/` cerca fra i
-comandi ([come](drawing-view.md#cercare-un-comando)). Ridimensionare scrive un
-`transform`: anche lo spessore del contorno segue la scala, e il riquadro che
-si chiede è quello che l'oggetto occupa.
-
-«Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
-livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce
-scelgono la riga a cui arrivano, `Ctrl` o `⌘` le fanno soltanto arrivare,
-`Spazio` aggiunge o toglie, `Invio` apre le proprietà, `Canc` elimina ed `Esc`
-torna al foglio. Un oggetto bloccato, o di un livello bloccato o nascosto,
-c'è, in corsivo, ma non si sceglie, e un segno dice che cosa è bloccato e
-nascosto. Oltre 500 righe l'albero disegna soltanto quelle che si vedono.
-
-La scelta non si legge mai dal solo colore: lo strumento, il colore e lo
-spessore scelti hanno un filo sotto, le righe scelte la spunta. La vista non
-si anima: ogni inquadratura è subito quella nuova, e non c'è moto da ridurre. Per i tasti dei comandi del motore nel Completo: [Disegni, tasti del motore](drawing-keys.md); per le sue preferenze: [Disegni, preferenze del motore](drawing-engine-preferences.md).
+Ogni strumento funziona senza puntatore: il cursore sul foglio, la selezione,
+l'albero degli oggetti e i tasti sono in
+[Disegni, accessibilità](drawing-accessibility.md#da-tastiera).
 
 ## Documenti che non si modificano subito
 
