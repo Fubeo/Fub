@@ -147,8 +147,6 @@ export type MarkdownMode = "source" | "live_preview" | "reading";
 
 /// `blocks`, la modalità Blocchi di prima, è confluita in Scrittura: un
 /// riquadro salvato lì o un comando che la nomina ottiene Scrittura.
-/// Nell'ordine del menu Modalità, che tiene quello dichiarato: Scrittura,
-/// Sorgente, Lettura, come nel simulatore.
 export const MARKDOWN_MODES: readonly SurfaceMode[] = [
   { id: "live_preview", label: () => t("mode.live"), description: () => liveStrings.t("mode.writing.desc"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], formerIds: ["blocks"], icon: "pencil" },
   { id: "source", label: () => t("mode.source"), description: () => liveStrings.t("mode.source.desc"), presentation: "surface", contextMode: "source", looks: ["tema"], icon: "code" },

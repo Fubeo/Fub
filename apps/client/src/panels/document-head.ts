@@ -245,15 +245,16 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     modeBtn.hidden = true;
     // Chiuso il menu il fuoco torna sulla figura, come nel prototipo
     // (`sheet.js` 220–224): da tastiera si resta dove si era.
-    const openModes = (): void =>
+    const openModes = (pointer = false): void =>
       openModeMenu(modeBtn, r.id, {
+        pointer,
         onClose: () => {
           if (modeBtn.isConnected && !modeBtn.hidden && document.activeElement === document.body) {
             modeBtn.focus({ preventScroll: true });
           }
         },
       });
-    modeBtn.addEventListener("click", openModes);
+    modeBtn.addEventListener("click", (event) => openModes(event.detail > 0));
     // ↓ apre il menu che scende dalla figura, come un bottone di menu.
     modeBtn.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
