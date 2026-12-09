@@ -736,3 +736,25 @@ describe("i cursori di precisione: la scelta sta nello stato di vista della macc
     }
   });
 });
+
+describe("barra fluttuante o colonna: la scelta sta nello stato di vista della macchina", () => {
+  it("di serie la barra, e la colonna scelta resta quando il disegno si apre di nuovo", async () => {
+    const host = createFakeHost();
+    const prima = await boot(host);
+    expect(await prima.readBarra()).toBe("fluttuante");
+    expect(await prima.saveBarra("colonna")).toBe(true);
+    expect(prima.currentBarra()).toBe("colonna");
+    const dopo = await boot(host);
+    expect(await dopo.readBarra()).toBe("colonna");
+  });
+
+  it("una scrittura che non riesce lascia la scelta di prima, e un valore storto vale la barra", async () => {
+    const host = createFakeHost({ viewStates: { "draw.barra": "di lato" } });
+    const { readBarra, saveBarra, currentBarra } = await boot(host);
+    expect(await readBarra()).toBe("fluttuante");
+    const annulla = host.fault("setViewState", "disco pieno");
+    expect(await saveBarra("colonna")).toBe(false);
+    annulla();
+    expect(currentBarra()).toBe("fluttuante");
+  });
+});
