@@ -623,7 +623,10 @@ describe("portare a schermo un punto", () => {
       expect(menu, place).not.toBeNull();
       const entries = [...menu!.querySelectorAll<HTMLElement>(".menu-items [role^=menuitem]")];
       const clipboard = menu!.querySelector(".menu-clipboard") ? 1 : 0;
-      const groups = menu!.querySelectorAll(".menu-items .menu-separator").length + 1 + clipboard;
+      // La riga grigia in cima al menu ⋯ (com'è il documento, la `note` del
+      // simulatore) ha il suo separatore ma non è un gruppo di voci.
+      const note = menu!.querySelector(".menu-items .menu-note") ? 1 : 0;
+      const groups = menu!.querySelectorAll(".menu-items .menu-separator").length + 1 + clipboard - note;
       const labels = entries.map((entry) => entry.querySelector(".menu-label")?.textContent ?? "");
       // L'unica eccezione al tetto di nove: il menu ⋯ di una nota porta le
       // voci del prototipo approvato (Scrittura e Questa pagina, coi nomi in

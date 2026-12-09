@@ -768,6 +768,10 @@ describe("la riga dei suggerimenti (T14)", () => {
   };
   const pause = () => new Promise((done) => setTimeout(done, HINTS_PAUSE_MS + 20));
 
+  // Spenta di serie (`editor.hints`): questi casi parlano della riga accesa.
+  beforeEach(() => {
+    world.settings = () => Promise.resolve([{ spec: { key: "editor.hints" }, value: true }]);
+  });
   afterEach(() => resetHintSources());
 
   it("sta al centro, dopo la somma e prima del lato destro, nascosta ai lettori di schermo", () => {
