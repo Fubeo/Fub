@@ -91,6 +91,9 @@ cambiare spazio non lo modifica.
 Chi monta l'editor sceglie lo spazio con `workspace` e lo cambia dal vivo con
 `setWorkspace` (`apps/client/src/editors/spatial/tools/editor.ts`).
 
+Nel Semplice, sopra la scelta, c'è una **barretta** con le azioni di tutti i
+giorni ([Disegni, proprietà](drawing-properties.md#la-barretta-del-semplice)).
+
 Oltre agli strumenti per disegnare, il Completo ha:
 
 - la **«Selezione avanzata»**: i simili, i gruppi isolati, gli oggetti bloccati e nascosti ([Disegni, selezione](drawing-selection.md));
