@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { drawingHints, exvHints, type DrawingHintState } from "./hints";
+import { drawingHints, exvHints, typesHere, type DrawingHintState } from "./hints";
 import { resolveHints } from "../../shells/scrittoio/frame/hints-row";
 import type { CommandEntry } from "../../ui/commands";
 
@@ -37,6 +38,28 @@ describe("riga dei suggerimenti di un disegno", () => {
     const entries = [entry("shell.mode.reading", "Mod-e"), entry("shell.doc.source.side", null)];
     const parts = resolveHints(drawingHints({ ...base, mode: "read" }).items, entries, "other");
     expect(parts.map((part) => part.say)).toEqual(["La rotella ingrandisce", "adatta", "modifica"]);
+  });
+
+  it("non promette un tasto che adesso non fa niente", () => {
+    // Il tracciato: Invio e ⌫ solo se lo strumento del motore li prende.
+    expect(say({ workspace: "full", engineTool: "pen", busy: true, claims: ["Enter", "Escape"] }))
+      .toEqual(["finisci", "un clic sul primo punto chiude"]);
+    // Il Completo: solo le lettere degli strumenti pronti nel motore.
+    expect(say({ workspace: "full", letters: new Set(["v", "a"]) }))
+      .toEqual(["selezione", "punti", "senza agganci", "contorni"]);
+    // Il Semplice: solo gli strumenti che lo spazio offre, e la griglia se c'è.
+    expect(say({ letters: new Set(["v", "r"]), grid: false })).toEqual(["scegli", "rettangolo", "torna a guardare"]);
+  });
+});
+
+describe("dove si scrive la riga tace", () => {
+  it("riconosce i campi di testo, non i bottoni", () => {
+    const field = (type: string): HTMLInputElement => Object.assign(document.createElement("input"), { type });
+    expect(typesHere(field("text"))).toBe(true);
+    expect(typesHere(document.createElement("textarea"))).toBe(true);
+    expect(typesHere(field("checkbox"))).toBe(false);
+    expect(typesHere(document.createElement("div"))).toBe(false);
+    expect(typesHere(null)).toBe(false);
   });
 });
 

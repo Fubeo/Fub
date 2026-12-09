@@ -139,6 +139,14 @@ solo se la persona ha dato un tasto a «Sorgente accanto», che di serie non ne
 ha. La scheda di un disegno dentro una nota non apre la sua riga: lì parla la
 nota.
 
+Una voce c'è solo se il suo tasto fa davvero quella cosa adesso
+(`tools/editor/fatti-suggerimenti.ts`): la lettera di uno strumento solo se lo
+strumento c'è (di Fub nello spazio di adesso, o pronto nel motore del
+Completo); «# griglia» solo se lo spazio ha la griglia; Invio e ⌫ del
+tracciato solo se lo strumento del motore li prende (`claims_keys`). In sola
+lettura e col fuoco in un campo dove si scrive la riga lascia la parola agli
+altri.
+
 ## Cambiare i tasti
 
 In **Impostazioni › Scorciatoie**, la sezione **«Disegno completo»** elenca i
