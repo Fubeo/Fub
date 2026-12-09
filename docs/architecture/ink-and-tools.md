@@ -297,6 +297,34 @@ FubDraw è il primo consumatore e non il proprietario.
   `tools/editor/input.ts` le dà le frecce di `kit/toolbar-keys.ts`, con un
   solo punto di Tab dal menu a «Esporta». La colonna degli strumenti veste
   `kit-rail`.
+- Il disegno da scrivania (`editors/spatial/surface.ts`, opzione `barra:
+  "fluttuante"` di `createDrawEditor`) monta al posto di colonna e fila di
+  sinistra la barra fluttuante del simulatore (`fbAttachSvg`):
+  `tools/editor/chrome/barra-fluttuante.ts` collega l'adattatore
+  `editors/spatial/floating-bar-svg.ts` al kit `kit/floating-bar/`. Schede in
+  testata, ripiano con i riquadri, barra dei preferiti a lato (`.pdk`, con la maniglia
+  `.pdk-grip` che apre la scelta del lato: sinistra, destra o in basso); «Esporta»
+  esce dalla testata (sta nel menu ≡) e la testata resta un solo punto di Tab
+  dalla prima scheda. F6 va dalla tela alla testata e ai preferiti. Il foglio
+  di un PDF, la scheda di una nota e il disegno dentro un documento tengono la
+  colonna; la scelta della colonna (`draw.toolbar`) vale lì, e sulla scrivania
+  la colonna resta dietro la barra.
+- La barra prende al montaggio il posto salvato del suo spazio (`svg-full` o
+  `svg-simple`): cambiando spazio a editor aperto (`setSpace`) si rimonta. Il
+  menu ≡ della barra e quello della colonna sono lo stesso
+  (`apriMenuDisegno` in `tools/editor/chrome/commands.ts`). La scelta del lato
+  si chiude con la stessa maniglia, con Esc (il fuoco torna alla maniglia) o con
+  un clic fuori (`kit/floating-bar/dock-swatch.ts`). Spenta o rimontata, la
+  barra toglie dalla tela i suoi `--fb-inset-*`.
+- Barra o colonna, sulla scrivania, lo sceglie chi disegna: ≡ › «Barra
+  fluttuante», accesa di serie come nel simulatore. La scelta sta nello stato di
+  vista della macchina (`draw.barra`: `"fluttuante"` o `"colonna"`,
+  `editors/spatial/preferences.ts`), vale per i disegni che si aprono dopo e
+  cambia anche quello aperto (`DrawEditor.setBarra`): la barra si smonta per
+  intero (pulsanti, preferiti a lato, attributi `data-fb*`) e colonna e testata
+  tornano come prima. Conta solo se la scrittura riesce. Il banco dei fake parte
+  con la colonna (le scene e la conformità al prototipo K6 la usano);
+  `?barra=fluttuante` dà la barra (scena `draw-barra`).
 
 Restano del prodotto il livello di destinazione, gli id, gli annunci per lo screen reader, il passo di annulla e il formato della scena.
 

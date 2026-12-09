@@ -368,7 +368,8 @@ async function installProbe(page, target) {
         return input === undefined ? null : Number(input.value.replace(",", "."));
       };
       return {
-        live: document.querySelector('.draw-editor > [role="status"][aria-live="polite"]')?.textContent?.trim() ?? null,
+        // `.sr-only`: la voce del disegno, non la fascia «Modifica barra» della barra fluttuante.
+        live: document.querySelector('.draw-editor > .sr-only[role="status"][aria-live="polite"]')?.textContent?.trim() ?? null,
         zoom: zoom === undefined ? null : Number(zoom[1]),
         target: rect ? [rect.x - box.x - host.clientLeft, rect.y - box.y - host.clientTop, rect.width, rect.height] : null,
         area: [box.x + host.clientLeft, box.y + host.clientTop, host.clientWidth, host.clientHeight],
