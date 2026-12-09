@@ -128,9 +128,10 @@ import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
 import { applyChromePrefs } from "./state/chrome-prefs";
 import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
-import { createVaultSession } from "./state/vault-session";
+import { createVaultSession, takeClosedVault } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
 import { creationHost, paletteHost } from "./state/palette-host";
+import { vaultGestures } from "./ui/vault-gestures";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
 import { slowPhase, startupClock, type StartupPhase, type StartupTimes } from "./state/startup-timing";
 import { preferredPaneMode } from "./state/pane-mode";
@@ -1300,7 +1301,8 @@ async function init(): Promise<Teardown> {
   // La shell è in piedi: da qui un'attesa lunga è il vault, non un guasto.
   pronta();
 
-  const initial = await api.initialVault();
+  // Dopo «Chiudi il vault» la ricarica va al benvenuto, non all'ultimo vault.
+  const initial = takeClosedVault() ? null : await api.initialVault();
   if (!alive()) return teardown;
   // Chi apre un vault ripristina anche la sua disposizione (§1.2): è là dentro
   // che si sa quale fosse. Senza vault iniziale si disegna comunque il layout di
@@ -1406,25 +1408,6 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
   if (entry) startCommand(entry, paletteHost);
 }
 
-/// I gesti sul vault intero che il menu File e il chip del vault offrono:
-/// snapshot completo e ripristino, cioè i comandi dell'host con il loro modulo
-/// (che ora sceglie le cartelle col dialogo di sistema). Senza vault aperto, o
-/// senza il comando nel registro, la voce non c'è.
-const VAULT_GESTURES = [
-  { command: "import.prepare", label: "menu.file.import_notes" },
-  { command: "vault.export", label: "menu.file.export_vault" },
-  { command: "vault.snapshot.create", label: "menu.file.snapshot_create" },
-  { command: "vault.snapshot.apply", label: "menu.file.snapshot_apply" },
-] as const;
-
-export function vaultGestures(): { label: string; run(): void }[] {
-  if (!state.vaultRoot) return [];
-  return VAULT_GESTURES.flatMap(({ command, label }) => {
-    const entry = allCommands().find((candidate) => candidate.id === command);
-    return entry ? [{ label: t(label), run: () => startCommand(entry, paletteHost) }] : [];
-  });
-}
-
 async function pickVault(): Promise<void> {
   if (pageWindowLifetime.closed) return;
   const dir = await pickVaultLocation();
@@ -1452,6 +1435,11 @@ const vaultSession = createVaultSession({
   syncRail,
 });
 const openVaultPath = vaultSession.open;
+
+/// «Chiudi il vault» del chip: scrive ciò che è in sospeso e torna al benvenuto.
+export const closeVault = (): Promise<void> => vaultSession.close();
+/// Rilegge nome e icona del vault aperto dal registro: dopo una rinomina.
+export const refreshVaultName = (): void => showVaultName(state.vaultRoot);
 
 // Un avvio che fallisce non deve morire in silenzio: senza questo, un errore
 // dell'IPC lascia la finestra a metà (lista file sì, vault no) e l'unico posto
