@@ -1,0 +1,137 @@
+// `?riquadri=si`, con `?workbook=1`: il finto risponde alle tre letture dei
+// riquadri del foglio nella barra destra (`fub.cellSide`, `fub.comments`,
+// `fub.bookFacts`) con le celle della cartella delle scene (`xlsx-grid.json`),
+// come le darebbe il provider: le scene della barra destra dei fogli le
+// fotografano. Il resto passa al finto di sempre.
+import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
+import type { GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
+import { BENCH_SESSION, WORKBOOK } from "./fake-ipc-griglia";
+import { params } from "./fake-ipc-casi";
+
+export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
+const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
+
+type Cell = (typeof XLSX_GRID.windows)[number]["cells"][number];
+const CELLS = new Map<string, Cell>();
+for (const window of XLSX_GRID.windows) {
+  for (const cell of window.cells) if (cell.key.sheet === "s1") CELLS.set(`${cell.key.row.slice(1)}:${cell.key.column.slice(1)}`, cell);
+}
+
+const col = (c: number): string => String.fromCharCode(65 + c);
+const a1 = (r: number, c: number): string => `${col(c)}${r + 1}`;
+function parseA1(ref: string): [number, number] {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref.replace(/\$/g, ""));
+  if (!m) return [0, 0];
+  return [Number(m[2]) - 1, m[1]!.charCodeAt(0) - 65];
+}
+const at = (r: number, c: number): Cell | undefined => CELLS.get(`${r}:${c}`);
+const shown = (r: number, c: number): string | null => at(r, c)?.display || null;
+
+/// Chi legge da chi nella cartella delle scene, scritto a mano: sono tre formule.
+const READS: Record<string, { label: string; range: string; cells: number; text: string | null }[]> = {
+  B4: [{ label: "B2:B3", range: "B2:B3", cells: 2, text: null }],
+  C3: [
+    { label: "B3", range: "B3", cells: 1, text: "-120" },
+    { label: "B4", range: "B4", cells: 1, text: "680" },
+  ],
+};
+const USERS: Record<string, string[]> = { B2: ["B4"], B3: ["B4", "C3"], B4: ["C3"] };
+
+const COMMENT = {
+  sheet: "s1",
+  cell: "B4",
+  author: "Anna",
+  text: "Il totale non conta ancora la bolletta di agosto.",
+  replies: [{ author: "Luca", text: "La aggiungo appena arriva.", when: "2026-08-19T08:10:00+02:00" }],
+  resolved: false,
+  when: "2026-08-18T17:40:00+02:00",
+};
+
+function cellSide(command: GridCommandRequest["command"]): unknown {
+  const sheet = BENCH_SESSION.sheets.find((s) => s.id === command.sheet)?.name ?? "Conti";
+  const parts = command.selection.split(":");
+  if (parts.length === 2 && parts[0] !== parts[1]) {
+    const [r1, c1] = parseA1(parts[0]!);
+    const [r2, c2] = parseA1(parts[1]!);
+    let filled = 0;
+    const numbers: number[] = [];
+    for (let r = r1; r <= r2; r += 1) for (let c = c1; c <= c2; c += 1) {
+      const cell = at(r, c);
+      if (!cell || cell.display === "") continue;
+      filled += 1;
+      if (cell.value.kind === "number") numbers.push(Number((cell.value as { value: number }).value));
+    }
+    const sum = numbers.reduce((a, b) => a + b, 0);
+    return {
+      kind: "range",
+      label: { kind: "range", range: command.selection, from: [r1, c1], to: [r2, c2] },
+      filled,
+      stats: numbers.length === 0 ? null : { sum, average: sum / numbers.length, min: Math.min(...numbers), max: Math.max(...numbers), numbers: numbers.length, formatted: null },
+      partial: false,
+    };
+  }
+  const [r, c] = parseA1(command.active);
+  const ref = a1(r, c);
+  const cell = at(r, c);
+  const formula = cell?.input.startsWith("=") ? cell.input : null;
+  const reads = READS[ref] ?? [];
+  const users = (USERS[ref] ?? []).map((u) => {
+    const [ur, uc] = parseA1(u);
+    return { sheet: null, label: u, range: u, cells: 1, text: shown(ur, uc) };
+  });
+  const value = !cell || cell.value.kind === "blank" ? "empty" : cell.value.kind === "error" ? "error" : cell.value.kind;
+  return {
+    kind: "single",
+    sheetName: sheet,
+    cell: ref,
+    display: cell?.display ?? "",
+    value,
+    format: ref === "E2" ? "date" : c === 2 && r > 0 ? "percent" : "general",
+    formula,
+    stale: false,
+    comment: ref === COMMENT.cell ? { author: COMMENT.author, replies: COMMENT.replies.length } : null,
+    precedents: reads.map((q) => ({ sheet: null, ...q })),
+    precedentsTotal: reads.length,
+    dependents: users,
+    dependentsTotal: users.length,
+    dependentsPartial: false,
+  };
+}
+
+function answer(request: GridCommandRequest): unknown {
+  switch (request.command.id) {
+    case "fub.cellSide":
+      return cellSide(request.command);
+    case "fub.comments":
+      return { comments: [COMMENT] };
+    default:
+      return {
+        sheets: BENCH_SESSION.sheets.map((s) => s.name),
+        activeSheet: "Conti",
+        usedArea: "A1:F6",
+        filled: CELLS.size - 1,
+        formulas: 3,
+        comments: 1,
+        tables: 0,
+      };
+  }
+}
+
+/// La porta `gridBytesCommand` con le tre letture dei riquadri davanti.
+export function withSideReads(
+  behind: (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome>,
+): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
+  return async (surface, instance, request) => {
+    if (!SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
+    return {
+      commit: { revision: request.revision, edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
+      sheets: BENCH_SESSION.sheets,
+      hidden: BENCH_SESSION.hidden,
+      selection: { sheet: request.command.sheet, selection: request.command.selection, active: request.command.active },
+      result: JSON.stringify(answer(request)),
+      dialog: null,
+      commands: BENCH_SESSION.commands,
+      book: BENCH_SESSION.book,
+    } as unknown as GridCommandOutcome;
+  };
+}
