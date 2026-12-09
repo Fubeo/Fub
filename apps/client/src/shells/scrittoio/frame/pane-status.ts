@@ -39,6 +39,9 @@ import { BandSum, summarizeSelection } from "./selection-sum";
 import { drawWorkspaceButton, workspaceMenuItems } from "./workspace-button";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+/// Sotto questa larghezza i suggerimenti si spengono
+/// (`@container stato (max-width: 620px)` in `structure/sheets.css`).
+const HINTS_MIN_WIDTH = 620;
 
 /// Crea l'icona del salvataggio (`.save-mark` con la spunta SVG del prototipo).
 function createSaveMark(): HTMLElement {
@@ -299,10 +302,21 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     }
     const selection = source?.read() ?? null;
     const summary = selection ? summarizeSelection(selection) : null;
-    sum.show(summary);
+    const wasHidden = footer.dataset.fit === "none";
     if (summary) footer.dataset.selectionSum = "";
     else delete footer.dataset.selectionSum;
     drawFrameState();
+    // La regione viva della somma sta nella riga: se la riga si è appena
+    // accesa, la frase si riscrive al fotogramma dopo, quando il lettore di
+    // schermo la vede già, o il primo annuncio si perde.
+    sum.show(summary);
+    if (summary && wasHidden && footer.dataset.fit === "row") {
+      const said = sum.voice.textContent;
+      sum.voice.textContent = "";
+      requestAnimationFrame(() => {
+        if (sum.voice.textContent === "") sum.voice.textContent = said;
+      });
+    }
   };
 
   // ── Modo concentrazione e stato spento (`statusFit`) ──
@@ -312,8 +326,13 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     const statusOff = app?.hasAttribute("data-status-off") === true;
     const welcome = app?.hasAttribute("data-welcome") === true;
     focusExit.hidden = !focusMode;
+    // Sotto `HINTS_MIN_WIDTH` il CSS (`@container stato`) spegne i
+    // suggerimenti: da soli allora non accendono la riga, che resterebbe una
+    // striscia vuota. La larghezza è quella di `#panes`, perché la riga spenta
+    // non ne ha una sua.
+    const hintsFit = !hints.hidden && (panes?.clientWidth ?? 0) > HINTS_MIN_WIDTH;
     const shown =
-      focusMode || !hints.hidden || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
+      focusMode || hintsFit || footer.dataset.selectionSum !== undefined || footer.dataset.saveAlert !== undefined ||
       !workspaceBtn.hidden;
     const fit = statusOff || welcome || !shown ? "none" : "row";
     if (footer.dataset.fit !== fit) footer.dataset.fit = fit;
@@ -335,6 +354,11 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   lifetime.add(documentSessions.subscribe(drawSave));
   follow(lifetime, panes, drawAll, { attributes: ["data-mode"], subtree: true });
   follow(lifetime, hints, drawFrameState, { attributes: ["hidden"] });
+  if (panes && typeof ResizeObserver === "function") {
+    const watchWidth = new ResizeObserver(drawFrameState);
+    watchWidth.observe(panes);
+    lifetime.add(() => watchWidth.disconnect());
+  }
   if (app) {
     follow(lifetime, app, drawFrameState, { attributes: ["data-focus-mode", "data-status-off", "data-welcome", "data-export"] });
   }

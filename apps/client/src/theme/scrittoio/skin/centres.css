@@ -746,6 +746,10 @@ footer.pane-status .status-focus-exit:hover {
   font-weight: 600;
 }
 
-[data-focus-mode] footer.pane-status > :not(.cap-r) {
+/* In concentrazione resta solo «Esci»; un salvataggio fallito però si vede
+   anche qui (differenza voluta dal simulatore: un errore di scrittura non
+   passa inosservato). */
+[data-focus-mode] footer.pane-status:not([data-save-alert]) > :not(.cap-r),
+[data-focus-mode] footer.pane-status[data-save-alert] > :not(.cap-r, .cap-l) {
   visibility: hidden;
 }
