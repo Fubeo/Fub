@@ -685,8 +685,12 @@ export async function openSettingsAt(key: string): Promise<void> {
     rowEl.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
     flashRow(rowEl);
   }
-  const section = rowEl?.closest<HTMLElement>(".settings-section");
-  if (section?.id) jumpTo(section.id);
+  // Il fuoco va al titolo della sezione della riga: chi usa la tastiera o un
+  // lettore di schermo parte da lì (la riga è già al centro, niente scorrimento).
+  rowEl
+    ?.closest<HTMLElement>(".settings-section")
+    ?.querySelector<HTMLElement>(".settings-section-title")
+    ?.focus({ preventScroll: true });
 }
 
 export function close(): void {
