@@ -11,6 +11,7 @@
 
 import type { PaneMode } from "../host/contract";
 import type { SurfaceMode } from "../editors/core/registry";
+import { toggleCounterpart } from "../editors/core/surface-modes";
 import { t } from "../i18n/strings";
 import { GRAPH_MODES, graphPaneOf, setGraphMode, type GraphMode } from "../panels/graph-pane";
 import { allCommands, displayBinding } from "../ui/commands";
@@ -41,10 +42,13 @@ export function orderedModes(modes: readonly SurfaceMode[]): SurfaceMode[] {
   return [...modes];
 }
 
-/// Il comando che porta a `mode`, come lo cercano i comandi della shell: per
-/// ruolo, e del ruolo la prima modalità dichiarata. Le altre di uno stesso
-/// ruolo non ne hanno uno.
-function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[]): string | null {
+/// Il comando che porta a `mode`, come lo cercano i comandi della shell: `Mod-e`
+/// per la compagna di quella d'apertura; per le altre, per ruolo, e del ruolo
+/// la prima modalità dichiarata. Le altre di uno stesso ruolo non ne hanno uno.
+function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[], defaultMode: string | undefined): string | null {
+  // `Mod-e` sta sulla compagna di quella d'apertura (`toggleCounterpart`), come
+  // il suggerimento del simulatore (`sheet.js` 195-206).
+  if (toggleCounterpart(modes, defaultMode)?.id === mode.id) return "shell.mode.reading";
   const first = modes.find((candidate) => candidate.contextMode === mode.contextMode);
   if (first !== mode) return null;
   switch (mode.contextMode) {
@@ -53,7 +57,8 @@ function commandOf(mode: SurfaceMode, modes: readonly SurfaceMode[]): string | n
     case "source":
       return "shell.mode.source";
     case "reading":
-      return "shell.mode.reading";
+      // Una lettura che non è la compagna non ha un comando suo.
+      return null;
   }
 }
 
@@ -129,7 +134,7 @@ export function modeMenuItems(paneId: string): MenuItem[] {
   // In testa il nome del menu, come nel prototipo (`sheet.js` 223: `{ h: 'Modalità' }`).
   const group = t("document.toolbar.mode_heading");
   return orderedModes(modes).map((mode, index) => {
-    const command = commandOf(mode, modes);
+    const command = commandOf(mode, modes, r?.surface?.defaultMode);
     const hint = command ? displayBinding(bindings.get(command)) : "";
     const current = active?.id === mode.id;
     const description = mode.description?.();

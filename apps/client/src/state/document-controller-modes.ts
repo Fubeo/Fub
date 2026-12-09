@@ -5,11 +5,12 @@ import {
   selectionSetOf,
   type SourceView,
   type SurfaceLocation,
+  type EditorSurface,
   type SurfaceMode,
   type SurfaceAnchor,
   type SurfaceReference,
 } from "../editors/core/registry";
-import { modeById, modeForContext, readingToggleTarget } from "../editors/core/surface-modes";
+import { modeById, modeForContext, modeToggleTarget } from "../editors/core/surface-modes";
 import { pageName } from "../rules/organizer";
 import { declaredFences } from "../rules/syntax";
 import { lazyPart } from "../ui/lazy-part";
@@ -259,6 +260,12 @@ export function focusedContextMode(): PaneMode | undefined {
   return selectedMode(r)?.contextMode;
 }
 
+/// La superficie del riquadro col fuoco, per chi deve sapere anche la
+/// predefinita.
+export function focusedSurface(): EditorSurface | undefined {
+  return panes.get(layout.focus)?.surface ?? undefined;
+}
+
 /// Le modalità della superficie del riquadro col fuoco; nessuna senza superficie.
 export function focusedModes(): readonly SurfaceMode[] {
   return panes.get(layout.focus)?.surface?.modes ?? [];
@@ -487,13 +494,14 @@ export function scheduleContext(): void {
 /// riquadro (`buildStructure` la toglie con lui).
 export const writingModes = new Map<string, Map<string, string>>();
 
-/// `Mod-e`: dalla scrittura alla prima lettura che la superficie dichiara,
-/// dalla lettura alla scrittura di prima (`readingToggleTarget`).
+/// `Mod-e`: alla modalità compagna di quella d'apertura (la Lettura della
+/// nota, la Modifica di un disegno o di un PDF, il Sorgente della lavagna) e
+/// da lì indietro, come nel simulatore (`modeToggleTarget`).
 export async function toggleReading(): Promise<void> {
   const r = panes.get(layout.focus);
   if (!r?.surface) return;
   const { family, modes, defaultMode } = r.surface;
-  const target = readingToggleTarget(modes, selectedMode(r)?.id, writingModes.get(r.id)?.get(family), defaultMode);
+  const target = modeToggleTarget(modes, selectedMode(r)?.id, writingModes.get(r.id)?.get(family), defaultMode);
   if (target) await setMode(target.id);
 }
 
@@ -595,11 +603,24 @@ export async function setMode(next: string): Promise<void> {
 /// come dopo ogni cambio; non tocca niente se il riquadro col fuoco non mostra
 /// `doc`.
 export async function showNewNoteMode(doc: string, preferred: string | undefined): Promise<void> {
+  await showWritingMode(doc, preferred);
+}
+
+/// Un documento appena creato si mostra per scriverci, come `svgNew` del
+/// simulatore (`svg-doc.js` 79) e `exNewInNote` (`obs-exv-side.js` 315): la
+/// scelta `preferred` se è una scrittura, poi la predefinita della superficie
+/// se lo è, poi la prima scrittura. Così un disegno nuovo si apre in Modifica
+/// anche se i disegni si aprono in Visualizzazione. Il riquadro la ricorda,
+/// come dopo ogni cambio; non tocca niente se il riquadro col fuoco non mostra
+/// `doc`.
+export async function showWritingMode(doc: string, preferred?: string): Promise<void> {
   const r = panes.get(layout.focus);
   if (!r?.surface || r.shown?.k !== "doc" || r.shown.doc !== doc) return;
   const { modes, defaultMode } = r.surface;
-  const chosen = modeById(modes, preferred);
-  const target = chosen && chosen.contextMode !== "reading" ? chosen : modeById(modes, defaultMode);
+  const writing = (mode: SurfaceMode | undefined) => (mode && mode.contextMode !== "reading" ? mode : undefined);
+  const target = writing(modeById(modes, preferred))
+    ?? writing(modeById(modes, defaultMode))
+    ?? modes.find((mode) => mode.contextMode !== "reading");
   if (!target || selectedMode(r)?.id === target.id) return;
   await setMode(target.id);
 }

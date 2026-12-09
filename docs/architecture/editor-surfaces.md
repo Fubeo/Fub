@@ -338,13 +338,24 @@ I comandi `shell.mode.reading` (`Mod-E`), `shell.mode.live` e
 modalità `canvas`, e `Mod-E` trova la lettura di un profilo che la chiama
 `read`. Fra più modalità con lo stesso ruolo resta quella corrente, altrimenti
 vale la prima dichiarata. Un comando è disponibile soltanto dove cambierebbe
-qualcosa: una superficie con una sola modalità non ne espone nessuno, e il
-toggle chiede una lettura e almeno una scrittura. La disponibilità dipende
-dalla superficie e non dalla modalità corrente, così un accordo assegnato
-dall'utente non ricade sull'editor a seconda della modalità. Dalla lettura il
-toggle torna all'ultima scrittura del riquadro per quella famiglia, se la
-superficie la dichiara; altrimenti alla `defaultMode` se è di scrittura, poi
-alla prima scrittura dichiarata. La command palette usa la stessa proiezione e
+qualcosa: una superficie con una sola modalità non ne espone nessuno. Il
+toggle (`Mod-E`, «Alterna la modalità») va fra la modalità d'apertura
+(`defaultMode`) e la sua compagna (`toggleCounterpart`): da un'apertura in
+lettura la prima modalità di scrittura (un disegno da Visualizzazione a
+Modifica), da un'apertura in scrittura la prima lettura, o il primo sorgente se
+la superficie non ha lettura (la lavagna fra Modifica e Sorgente), come
+`toggleMode` del simulatore. Da ogni altra modalità porta alla compagna; dalla
+compagna torna all'apertura, e se la compagna è una lettura torna all'ultima
+scrittura del riquadro per quella famiglia, se la superficie la dichiara. La
+disponibilità dipende dalla superficie e non dalla modalità corrente, così un
+accordo assegnato dall'utente non ricade sull'editor a seconda della modalità;
+dentro un disegno incorporato in una carta `Mod-E` resta al disegno.
+
+I disegni, le annotazioni di un PDF e Excalidraw si aprono in
+Visualizzazione (`defaultMode: "read"`), come nel simulatore; chi li crea
+(«Nuovo disegno», «Importa disegno», «Annota») li trova in Modifica
+(`showWritingMode`), e la carta di una tela apre il suo disegno per
+scriverci. La command palette usa la stessa proiezione e
 non conosce nomi di profilo; `shell.mode.blocks` (`Mod-Shift-B`) nomina l'id.
 
 ### L'aspetto del contenuto

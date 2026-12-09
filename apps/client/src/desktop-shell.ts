@@ -130,7 +130,7 @@ import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
 import { createVaultSession } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
-import { paletteHost } from "./state/palette-host";
+import { creationHost, paletteHost } from "./state/palette-host";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
 import { slowPhase, startupClock, type StartupPhase, type StartupTimes } from "./state/startup-timing";
 import { preferredPaneMode } from "./state/pane-mode";
@@ -1212,7 +1212,7 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerCommandForm(NEW_DRAWING, (prefill) => {
       void import("./editors/spatial/templates/gallery")
-        .then((module) => module.openGallery(prefill, paletteHost))
+        .then((module) => module.openGallery(prefill, creationHost))
         .catch((error: unknown) => {
           const command = state.commandSpecs.find((spec) => spec.id === NEW_DRAWING)?.title ?? NEW_DRAWING;
           notify(t("commands.failed", { command, reason: errorText(error) }), "guasto");
@@ -1233,7 +1233,7 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerDrawingImport((from) => {
       void import("./editors/spatial/import/dialog")
-        .then((module) => module.openImport(from, paletteHost))
+        .then((module) => module.openImport(from, creationHost))
         .catch((error: unknown) => {
           notify(t("commands.failed", { command: t("commands.draw.import"), reason: errorText(error) }), "guasto");
         });

@@ -142,9 +142,9 @@ export function mountExvSurface(
     profile: EXV_PROFILE,
     surfaceId: context.paneId,
     modes: EXV_MODES,
-    // La Visualizzazione viene prima nel menu, ma un disegno si apre ancora in
-    // Modifica, come prima che le modalità prendessero l'ordine del simulatore.
-    defaultMode: "draw",
+    // Si apre in Visualizzazione, come nel simulatore (`obs-exv.js` 1115); uno
+    // appena creato si apre in Modifica (`showWritingMode`).
+    defaultMode: "read",
     setMode(next) {
       if (!EXV_MODES.some((candidate) => candidate.id === next)) {
         throw new RangeError(`surface mode ${next} is not supported`);

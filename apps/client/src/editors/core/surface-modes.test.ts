@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaneMode } from "../../host/contract";
 import type { SurfaceMode } from "./registry";
-import { modeForContext, offersContext, offersReadingToggle, readingToggleTarget } from "./surface-modes";
+import { modeForContext, modeToggleTarget, offersContext, offersModeToggle, offersReadingToggle, readingToggleTarget, toggleCounterpart } from "./surface-modes";
 
 function mode(id: string, contextMode: PaneMode, presentation: SurfaceMode["presentation"] = "surface"): SurfaceMode {
   return { id, label: () => id, presentation, contextMode, looks: ["tema"] };
@@ -79,6 +79,46 @@ describe("modalità per ruolo", () => {
   it("non porta da nessuna parte su una superficie senza alternativa", () => {
     for (const modes of [PLAIN, CANVAS, GRID, MEDIA, ERROR]) {
       expect(readingToggleTarget(modes, modes[0]!.id, undefined, undefined)).toBeUndefined();
+    }
+  });
+});
+
+describe("Mod-e: la compagna di quella d'apertura", () => {
+  // Come i disegni: Visualizzazione prima, Modifica dopo, e si aprono in lettura.
+  const VECTOR = [mode("read", "reading", "rendered"), mode("draw", "live_preview")];
+  const EXV = [mode("read", "reading", "rendered"), mode("draw", "live_preview"), mode("source", "source")];
+  const NOTE = [mode("live_preview", "live_preview"), mode("source", "source"), mode("reading", "reading", "rendered")];
+  const go = (modes: readonly SurfaceMode[], current: string, defaultMode: string, remembered?: string) =>
+    modeToggleTarget(modes, current, remembered, defaultMode)?.id;
+
+  it("la nota: dalla scrittura alla Lettura, e indietro alla scrittura di prima", () => {
+    expect(toggleCounterpart(NOTE, "live_preview")?.id).toBe("reading");
+    expect(go(NOTE, "live_preview", "live_preview")).toBe("reading");
+    expect(go(NOTE, "source", "live_preview")).toBe("reading");
+    expect(go(NOTE, "reading", "live_preview", "source")).toBe("source");
+  });
+
+  it("il disegno aperto in Visualizzazione: Mod-e porta in Modifica e torna", () => {
+    expect(toggleCounterpart(VECTOR, "read")?.id).toBe("draw");
+    expect(go(VECTOR, "read", "read")).toBe("draw");
+    expect(go(VECTOR, "draw", "read")).toBe("read");
+  });
+
+  it("Excalidraw: anche dal Sorgente porta in Modifica", () => {
+    expect(go(EXV, "source", "read")).toBe("draw");
+    expect(go(EXV, "draw", "read")).toBe("read");
+  });
+
+  it("la lavagna, senza lettura: Mod-e porta al Sorgente e torna a Modifica", () => {
+    expect(offersReadingToggle(CANVAS)).toBe(false);
+    expect(offersModeToggle(CANVAS, "canvas")).toBe(true);
+    expect(go(CANVAS, "canvas", "canvas")).toBe("source");
+    expect(go(CANVAS, "source", "canvas")).toBe("canvas");
+  });
+
+  it("una superficie con una modalità sola non ha compagna", () => {
+    for (const modes of [PLAIN, GRID, BASE, MEDIA, ERROR]) {
+      expect(offersModeToggle(modes, modes[0]!.id)).toBe(false);
     }
   });
 });

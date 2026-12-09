@@ -184,6 +184,7 @@ import {
   publishContext,
   scheduleContext,
   setMode,
+  showWritingMode,
   reveal,
 } from "./document-controller-modes";
 import {
@@ -287,6 +288,7 @@ export {
   openSourceViewBeside,
   setMode,
   showNewNoteMode,
+  showWritingMode,
   reveal,
   focusEditor,
   setEditorTheme,
@@ -672,6 +674,9 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
             const outcome = await api.invokeCommand("pdf.annotate", { pdf }, "apply");
             if (outcome.notify) notify(outcome.notify, outcome.partial ? "guasto" : "info");
             await applyIntent(outcome.effect);
+            // Chi chiede «Annota» vuole annotare: le annotazioni si aprono in
+            // Modifica, anche se si aprono in Visualizzazione dall'albero.
+            if (outcome.effect.kind === "navigate") await showWritingMode(outcome.effect.doc);
           } catch (error) {
             notify(errorText(error), "guasto");
           }

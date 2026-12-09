@@ -1,10 +1,10 @@
 // Ciò che la palette dei comandi chiede a chi la ospita, costruito una volta
 // per tutte le shell: nessuna delle quattro voci disegna.
 import { notesByName, notesInFolder, settings, vaultEntries } from "../host/query";
-import { applyIntent } from "../ui/intents";
+import { applyIntent, type ShellIntent } from "../ui/intents";
 import { notify } from "../ui/notify";
 import { flushPendingSave } from "./document-session";
-import { focusedSurfaceCommands } from "./document-controller";
+import { focusedSurfaceCommands, showWritingMode } from "./document-controller";
 import type { SettingEntry } from "../host/contract";
 import type { FolderNotes, NoteInFolder } from "../ui/palette-shapes";
 
@@ -64,5 +64,17 @@ export const paletteHost = {
     const folder = settingFolder(await settings(shape.component).catch(() => []), shape.setting);
     if (folder === null) return { folder: "", notes: [] };
     return { folder, notes: await notesInFolder(folder, text, FOLDER_NOTES_WINDOW).catch(() => []) };
+  },
+};
+
+/// La palette per le finestre che **creano** un disegno (la galleria di «Nuovo
+/// disegno», «Importa disegno»): il documento nuovo si apre per scriverci, in
+/// Modifica, come `svgNew` del simulatore (`svg-doc.js` 79), anche se i
+/// disegni si aprono in Visualizzazione.
+export const creationHost = {
+  ...paletteHost,
+  onEffect: async (effect: ShellIntent): Promise<void> => {
+    await applyIntent(effect);
+    if (effect.kind === "navigate" && "doc" in effect) await showWritingMode(effect.doc);
   },
 };
