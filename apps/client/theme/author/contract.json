@@ -15292,7 +15292,20 @@
         "mguide",
         "stack-empty",
         "context-menu",
-        "icon-pick"
+        "icon-pick",
+        "ui-stack",
+        "ui-list",
+        "ui-list-item",
+        "ui-list-item-title",
+        "ui-list-item-subtitle",
+        "ui-icon",
+        "ui-checkbox",
+        "ui-button",
+        "ui-text-input",
+        "clickable",
+        "ui-section",
+        "ui-field-label",
+        "intent-primary"
       ],
       "states": [
         "rest"
