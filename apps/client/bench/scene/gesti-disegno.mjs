@@ -4,6 +4,15 @@ import { closeSidebarDrawer, openSettingsPage } from "./gesti-documenti.mjs";
 
 /// Apre il disegno dei connettori e aspetta che sia dipinto, col fuoco sulla
 /// tela.
+/// Un disegno si apre in Visualizzazione, come nel simulatore: chi vuole
+/// disegnare passa in Modifica con Ctrl+E, come farebbe una persona.
+export async function drawingInEdit(page) {
+  await page.waitForSelector(".vector-surface .vector-draw", { state: "attached" });
+  const reading = await page.$eval(".pane.focus .vector-surface .vector-draw", (draw) => draw.hidden).catch(() => false);
+  if (reading) await page.keyboard.press("Control+e");
+  await page.waitForSelector(".draw-editor .draw-surface");
+}
+
 export async function openDrawing(page) {
   const fixture = await page.evaluate(() => globalThis.__fubConnectorsBench?.fixture ?? null);
   if (fixture === null) throw new Error("la pagina non ha il disegno dei connettori");
@@ -13,8 +22,8 @@ export async function openDrawing(page) {
     await page.waitForSelector("#sidebar-scrim:not([hidden])");
   }
   await page.click(`#file-list .tree-row[data-path="${fixture.doc}"]`);
-  await page.waitForSelector(".draw-editor .draw-surface");
   if (compact) await closeSidebarDrawer(page);
+  await drawingInEdit(page);
   const objects = fixture.shapes.length + fixture.connectors.length + fixture.labels.length;
   await page.waitForFunction(
     (painted) => (document.querySelector(".draw-editor .draw-surface")?.querySelectorAll("[data-scene-id]").length ?? 0) >= painted,
@@ -41,25 +50,47 @@ export async function scegliPrimo(page) {
 /// attiva (difetto dell'app, segnato a parte). La foto aspetta la riga in
 /// vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
 /// `objects.ts` (`scrollIntoView` col blocco più vicino).
+///
+/// «In vista» vuol dire dentro ogni antenato che taglia (`.draw-objects-scroll`,
+/// il corpo del pannello, la colonna): con la scheda Livelli bassa il corpo del
+/// pannello è più alto del suo scorrimento, e la riga nascosta sotto la testata
+/// «Oggetti» passava per visibile (foto a caso fra testata e riga, #590). Serve
+/// anche che resti in vista per due giri di fila: l'elenco rifatto dal motore
+/// può tornare in cima subito dopo.
 export async function rigaSceltaInVista(page) {
   const inVista = () => page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
     if (!tree) return true;
     const row = tree.querySelector('[aria-selected="true"]');
     if (!row) return false;
-    const box = row.closest(".surface-panel-body") ?? tree;
     const r = row.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+    for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+      const stile = getComputedStyle(el);
+      if (stile.overflowY === "visible" && stile.overflowX === "visible") continue;
+      const b = el.getBoundingClientRect();
+      if (r.top < b.top - 1 || r.bottom > b.bottom + 1) return false;
+    }
+    return true;
   });
   const fine = Date.now() + 3000;
+  let diFila = 0;
   while (Date.now() < fine) {
-    if (await inVista()) return;
+    diFila = (await inVista()) ? diFila + 1 : 0;
+    if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
+  // Sempre, anche con la riga già in vista: la riga si posa col blocco più
+  // vicino, senza animazione, e ogni scorrimento su un pixel intero. Lo
+  // scorrimento lasciato dall'app cambiava di una frazione di pixel da una
+  // corsa all'altra, e la foto con lui.
   await page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
-    tree?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    const row = tree?.querySelector('[aria-selected="true"]');
+    if (!row) return;
+    row.scrollIntoView({ block: "nearest", behavior: "instant" });
+    for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+      if (el.scrollTop !== Math.round(el.scrollTop)) el.scrollTop = Math.round(el.scrollTop);
+    }
   });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }

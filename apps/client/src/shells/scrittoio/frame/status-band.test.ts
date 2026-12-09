@@ -472,12 +472,12 @@ describe("la modalità", () => {
     button.click();
     expect(world.menu?.anchor).toBe(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(world.menu!.items.map((item) => item.label)).toEqual(["Altra 1", "Altra 2", "Sorgente"]);
+    expect(world.menu!.items.map((item) => item.label)).toEqual(["Sorgente", "Altra 1", "Altra 2"]);
     expect(world.menu!.items.filter((item) => item.checked).map((item) => item.label)).toEqual(["Sorgente"]);
     // Il menu, chiudendosi, renderebbe il fuoco all'editor dell'altro riquadro:
     // la voce sceglie lo stesso per il suo.
     world.layout.focus = "p1";
-    world.menu!.items[0]!.run!();
+    world.menu!.items[1]!.run!();
     expect(world.focused[world.focused.length - 1]).toBe("p2");
     expect(world.layout.focus).toBe("p2");
     expect(world.modesSet).toEqual(["m1"]);

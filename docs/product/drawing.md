@@ -43,9 +43,10 @@ Il disegno offre due modalità, nell'ordine del menu:
 
 Il ruolo `source` non c'è: il testo del disegno si apre con «Apri come
 sorgente». Il simulatore ha una terza voce, Sorgente, nel menu: qui manca
-finché non c'è un editor del testo del disegno dentro la superficie. Il riquadro ricorda la modalità, come per ogni altra famiglia.
+finché non c'è un editor del testo del disegno dentro la superficie. Il
+riquadro ricorda la modalità, come per ogni altra famiglia.
 
-In Lettura il file non entra mai nel DOM della shell: è un `<img>` da un blob,
+In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,
 che non esegue script e non carica risorse; i caratteri dell'app e del vault
 e le immagini del vault vi entrano coi loro byte ([immagini](drawing-images.md), [caratteri](drawing-fonts.md)). Se il disegno ha un
 titolo, l'immagine si chiama col titolo; altrimenti col nome del file. Sotto
@@ -264,7 +265,7 @@ si sceglie, si sposta, si trasforma e si elimina come gli altri oggetti; i
 campi della sezione «Testo» delle proprietà ne cambiano il carattere, il corpo
 e l'allineamento. Il testo non si scrive più sul posto: lo strumento Testo e il
 campo in cui si scriveva se ne sono andati con lo Standard di FubDraw
-(decisione 0231), e le parole si cambiano con «Apri come sorgente». In Lettura
+(decisione 0231), e le parole si cambiano con «Apri come sorgente». In Visualizzazione
 e in una nota, dove il disegno è un'immagine, il testo ha i caratteri del
 foglio: l'immagine li porta dentro, fino a 384 KB, e il file non cambia. Come
 il file scrive un testo è in [Disegni, tipografia](drawing-typography.md).
@@ -307,7 +308,7 @@ altri strumenti il segno si vede soltanto, e il foglio resta di chi disegna.
 «Disponi» lo fa «Apri», col suo nome. L'albero degli oggetti dice dove porta un
 collegamento: «Collegamento a «Ciclo dell'acqua», 2 oggetti».
 
-In Lettura l'immagine non si tocca: sotto la descrizione la riga «Collegamenti» ha
+In Visualizzazione l'immagine non si tocca: sotto la descrizione la riga «Collegamenti» ha
 un pulsante per ogni documento a cui il disegno porta, col suo nome. Un indirizzo
 del web non porta nel vault, e non ha segno né pulsante. Un documento che non si
 apre, per esempio perché non c'è più, lo dice con un avviso.
@@ -444,4 +445,4 @@ Gli oggetti scelti sono, per la shell, gli intervalli del file che li
 contengono: le funzioni che lavorano sulla selezione ricevono il testo dei
 loro elementi. Un rimando a un punto del file, come quello di una ricerca,
 sceglie l'oggetto che lo contiene e lo porta in vista; un punto fuori dagli
-oggetti, come il titolo, lo dice con un avviso. In Lettura non c'è selezione.
+oggetti, come il titolo, lo dice con un avviso. In Visualizzazione non c'è selezione.

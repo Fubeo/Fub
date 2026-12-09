@@ -150,9 +150,9 @@ export type MarkdownMode = "source" | "live_preview" | "reading";
 /// Nell'ordine del menu Modalità, che tiene quello dichiarato: Scrittura,
 /// Sorgente, Lettura, come nel simulatore.
 export const MARKDOWN_MODES: readonly SurfaceMode[] = [
-  { id: "live_preview", label: () => t("mode.live"), description: () => liveStrings.t("mode.writing.desc"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], formerIds: ["blocks"] },
-  { id: "source", label: () => t("mode.source"), description: () => liveStrings.t("mode.source.desc"), presentation: "surface", contextMode: "source", looks: ["tema"] },
-  { id: "reading", label: () => t("mode.reading"), presentation: "rendered", contextMode: "reading", looks: ["tema"] },
+  { id: "live_preview", label: () => t("mode.live"), description: () => liveStrings.t("mode.writing.desc"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], formerIds: ["blocks"], icon: "pencil" },
+  { id: "source", label: () => t("mode.source"), description: () => liveStrings.t("mode.source.desc"), presentation: "surface", contextMode: "source", looks: ["tema"], icon: "code" },
+  { id: "reading", label: () => t("mode.reading"), description: () => liveStrings.t("mode.reading.desc"), presentation: "rendered", contextMode: "reading", looks: ["tema"], icon: "owl" },
 ];
 
 /// La modalità che `requested` nomina, o quella in cui è confluita; `null`

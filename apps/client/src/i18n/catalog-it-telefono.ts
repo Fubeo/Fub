@@ -420,8 +420,8 @@ export const IT_TELEFONO = {
 "keys.or": "o",
 // L'interruttore dell'elenco dei tasti di un editor che aggiunge quelli tenuti da parte.
 "keys.show_all": "Mostra tutto",
-"commands.mode.reading": "Alterna Lettura e scrittura",
-"commands.mode.reading.desc": "Mostra il documento reso, senza l'editor; di nuovo, torna alla modalità di scrittura di prima.",
+"commands.mode.reading": "Alterna la modalità",
+"commands.mode.reading.desc": "Passa dalla modalità d'apertura del documento alla sua compagna e ritorno: una nota fra scrittura e Lettura, un disegno fra Visualizzazione e Modifica, una lavagna fra Modifica e Sorgente.",
 "commands.mode.live": "Passa a Scrittura",
 "commands.mode.live.desc": "Modifica il documento sulla sua resa: una nota in Scrittura, coi suoi blocchi; una tela con le sue carte.",
 "commands.mode.blocks": "Passa a Scrittura (era Blocchi)",
