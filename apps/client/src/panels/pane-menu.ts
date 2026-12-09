@@ -55,6 +55,9 @@ export interface NotePaneMenu {
   readonly move: (() => void) | null;
   /// Copia il link alla nota.
   readonly copyLink: () => void;
+  /// «Cronologia delle versioni»: la scheda dell'ispettore; senza, la voce
+  /// non c'è.
+  readonly history?: () => void;
   /// Apre lo spazio «Esporta in PDF»; `null` se la nota non si stampa.
   readonly exportPdf: (() => void) | null;
   /// «Esporta…» negli altri formati: i loro nomi e chi apre la scelta.
@@ -254,6 +257,7 @@ export function notePaneItems(menu: NotePaneMenu): MenuItem[] {
     ...(menu.rename ? [{ label: t("pane.menu.rename"), description: t("pane.menu.rename.desc"), icon: "pen", run: menu.rename }] : []),
     ...(menu.move ? [{ label: t("pane.menu.move"), icon: "folder", run: menu.move }] : []),
     { label: t("pane.menu.copy_link"), icon: "link", run: menu.copyLink },
+    ...(menu.history ? [{ label: t("pane.menu.history"), icon: "history", run: menu.history }] : []),
     ...(menu.exportPdf ? [{ label: t("pane.export_pdf"), description: t("pane.menu.export_pdf.desc"), icon: "open-out", run: menu.exportPdf }] : []),
     ...(menu.exportOther ? [{
       label: t("pane.menu.export_more"),
