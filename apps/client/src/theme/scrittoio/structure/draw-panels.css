@@ -782,7 +782,16 @@ textarea.draw-properties-input {
   min-height: 44px;
 }
 /* La Sorgente di un disegno: due host fratelli, uno solo visibile. Il testo
-   prende il riquadro e la riga d'errore resta sotto, fuori dallo scorrimento. */
+   prende il riquadro e la riga d'errore resta sotto, fuori dallo scorrimento.
+   Il foglio diventa una colonna flessibile, se no i due host (e il palco del
+   disegno al loro interno) restano alti 0. */
+.pane-editor:has(> .vector-host) {
+  display: flex;
+  flex-direction: column;
+}
+.vector-source[data-svg-mode] > .svg-preview {
+  display: none;
+}
 .vector-host,
 .vector-source {
   display: flex;

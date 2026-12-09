@@ -647,6 +647,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       ...(drawing === null ? {} : { motore: drawing }),
       onChange: (change) => {
         text = change.text;
+        // Ciò che si disegna è l'ultima versione buona: l'immagine che resta
+        // sotto un testo rotto deve averlo.
+        goodText = change.text;
         opened = { kind: "scene", engine: mounted.engine };
         noteSceneChange(change.text, change.op);
         options.onChange(change);

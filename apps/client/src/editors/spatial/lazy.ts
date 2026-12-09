@@ -21,18 +21,11 @@ import type { EditorChange } from "../core/text-operation";
 import type { DrawingImagePort } from "../canvas/surface";
 import type { VaultFontPort } from "./fonts/vault";
 import type { PdfPorts } from "./pdf/surface";
-import { withSourceMode, type SvgSourceModule } from "./vector-source";
+import { docTitle, withSourceMode, type SvgSourceModule } from "./vector-source";
 
 type SurfaceModule = typeof import("./surface");
 type PdfSurfaceModule = typeof import("./pdf/surface");
 
-/// Il nome con cui la shell chiama il documento negli avvisi: il file senza
-/// estensione.
-function docTitle(id: string): string {
-  const base = id.split("/").pop() || id;
-  const point = base.lastIndexOf(".");
-  return point > 0 ? base.slice(0, point) : base;
-}
 
 /// Ciò che la shell dà a un disegno o alle annotazioni di un PDF.
 export interface DrawingSurfaceCallbacks {
@@ -87,7 +80,7 @@ export function mountDrawingSurface(
       onToggleInspector: shellCommand === undefined ? undefined : () => shellCommand("shell.inspector.toggle"),
       // «Mostra» nell'avviso di un testo rotto porta alla Sorgente, che una
       // scheda non ha.
-      onShowSource: shellCommand === undefined || context.compact === true ? undefined : () => shellCommand("shell.mode.source"),
+      onShowSource: shellCommand === undefined || context.compact === true || context.hosted === true ? undefined : () => shellCommand("shell.mode.source"),
     });
   }
   if (profile === PDF_PROFILE) {
@@ -113,7 +106,9 @@ export function mountVectorSurfaceLazily(
       const module = await load();
       return () => module.mountVectorSurface(at, options);
     });
-  if (context.compact === true) return mountInner(context);
+  // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:
+  // «Sorgente» cambierebbe la modalità di chi la ospita.
+  if (context.compact === true || context.hosted === true) return mountInner(context);
   return withSourceMode(context, mountInner, { onChange: options.onChange, onSelectionChange: options.onSelectionChange }, loadSource);
 }
 

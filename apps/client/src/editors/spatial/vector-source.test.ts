@@ -89,10 +89,13 @@ function mount(): EditorSurface {
   );
 }
 
+const settle = async (): Promise<void> => {
+  for (let tick = 0; tick < 4; tick++) await Promise.resolve();
+};
+
 const arrive = async (): Promise<void> => {
   loader.resolve(module());
-  await Promise.resolve();
-  await Promise.resolve();
+  await settle();
 };
 
 const hosts = () => ({
@@ -145,7 +148,29 @@ describe("la terza modalità", () => {
     expect(loader.calls).toBe(1);
   });
 
-  it("ciò che si scrive arriva alla sessione, e al disegno solo all'uscita", async () => {
+  it("un testo buono arriva al disegno dopo la pausa, uno rotto no", async () => {
+    vi.useFakeTimers();
+    try {
+      const surface = mount();
+      surface.buffer!.setDoc("<svg>uno</svg>");
+      surface.setMode("svg-source");
+      loader.resolve(module());
+      await vi.advanceTimersByTimeAsync(0);
+      source!.text = "<svg>due</svg>";
+      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      expect(inner.text).toBe("<svg>uno</svg>");
+      await vi.advanceTimersByTimeAsync(10);
+      expect(inner.text).toBe("<svg>due</svg>");
+      source!.text = "<svg>ROTTO";
+      sourceOptions!.onChange({ text: source!.text, operation: null } as EditorChange);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(inner.text).toBe("<svg>due</svg>");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ciò che si scrive arriva alla sessione, e al disegno non a ogni battuta", async () => {
     const surface = mount();
     surface.buffer!.setDoc("<svg>uno</svg>");
     surface.setMode("svg-source");
@@ -202,12 +227,49 @@ describe("la terza modalità", () => {
     const surface = mount();
     surface.setMode("svg-source");
     loader.reject(new Error("rete"));
-    await Promise.resolve();
-    await Promise.resolve();
+    await settle();
     expect(parent.querySelector(".vector-source .vector-notice")!.textContent).toBe("Il testo del disegno non si è potuto aprire.");
     expect(notify).toHaveBeenCalledWith(expect.any(String), "guasto");
     surface.setMode("draw");
     expect(hosts()).toEqual({ vector: true, source: false });
+    // Al prossimo ingresso si riprova.
+    surface.setMode("svg-source");
+    expect(loader.calls).toBe(2);
+  });
+
+  it("un errore nel montaggio distrugge l'editor a metà e lo dice", async () => {
+    const surface = mount();
+    surface.setMode("svg-source");
+    const broken = module();
+    broken.mountSvgSurface = (context, options) => {
+      const mounted = module().mountSvgSurface(context, options);
+      mounted.setMode = () => {
+        throw new Error("rotto");
+      };
+      return mounted;
+    };
+    loader.resolve(broken);
+    await settle();
+    expect(log).toContain("source.destroy");
+    expect(notify).toHaveBeenCalledWith(expect.any(String), "guasto");
+    expect(surface.buffer!.getDoc()).toBe(inner.text);
+  });
+
+  it("un rimando arrivato durante il caricamento va al testo, non al disegno nascosto", async () => {
+    const surface = mount();
+    const innerReveal = vi.fn(() => false);
+    inner.reveal = innerReveal;
+    surface.setMode("svg-source");
+    expect(surface.reveal!({ span: { start: 4, end: 4 } })).toBe(true);
+    const sourceReveal = vi.fn(() => true);
+    const loaded = module();
+    const mountSvg = loaded.mountSvgSurface;
+    loaded.mountSvgSurface = (context, options) => Object.assign(mountSvg(context, options), { reveal: sourceReveal });
+    loader.resolve(loaded);
+    await settle();
+    expect(innerReveal).not.toHaveBeenCalled();
+    expect(sourceReveal).toHaveBeenCalledWith({ span: { start: 4, end: 4 } });
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("chiuso durante il caricamento, non monta niente", async () => {

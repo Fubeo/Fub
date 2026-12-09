@@ -11,10 +11,10 @@
 // ogni battuta.
 
 import { errorText } from "../../host/errors";
-import { t } from "../../i18n/strings";
+import { onLanguage, t } from "../../i18n/strings";
 import { icon } from "../../ui/icons";
 import { notify } from "../../ui/notify";
-import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import type { EditorSurface, SurfaceLocation, SurfaceMountContext } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import { VECTOR_SOURCE_MODE } from "./modes";
@@ -27,6 +27,14 @@ export interface SourceModeOptions {
 }
 
 const SOURCE = VECTOR_SOURCE_MODE.id;
+
+/// Il nome con cui la shell chiama il documento negli avvisi: il file senza
+/// estensione.
+export function docTitle(id: string): string {
+  const base = id.split("/").pop() || id;
+  const point = base.lastIndexOf(".");
+  return point > 0 ? base.slice(0, point) : base;
+}
 
 /// L'offset in byte UTF-8 dell'inizio della riga `line` (da 1), alla colonna
 /// `column` (da 1, in caratteri): dove «Vai alla riga» porta il cursore.
@@ -84,6 +92,9 @@ export function withSourceMode(
   let readOnly = false;
   let theme: Theme | null = null;
   let focusWanted = false;
+  /// Un rimando arrivato mentre l'editor SVG carica: lo si porta appena c'è,
+  /// non al disegno nascosto (che risponderebbe «non raggiungibile»).
+  let revealWanted: SurfaceLocation | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /// Il byte dove sta l'errore di adesso, per «Vai alla riga».
   let errorAt: number | null = null;
@@ -108,6 +119,10 @@ export function withSourceMode(
     const check = module.checkSvg(text);
     if (check.ok) {
       hadGood = true;
+      // Il disegno riceve subito il testo buono (già a 150 ms dall'ultima
+      // battuta, non a ogni battuta): così «resta all'ultima versione buona»
+      // è vero, e l'esportazione e la banda vedono ciò che si è scritto.
+      if (inner.buffer!.getDoc() !== text) inner.buffer!.syncDoc(text);
       errorAt = null;
       errorBar.hidden = true;
       errorLine.textContent = "";
@@ -121,6 +136,11 @@ export function withSourceMode(
     goButton.hidden = errorAt === null;
     errorBar.hidden = false;
   };
+
+  // La riga d'errore segue la lingua, come il resto del disegno.
+  const stopLanguage = onLanguage(() => {
+    if (source !== null) judge();
+  });
 
   const schedule = (): void => {
     if (module === null) return;
@@ -158,6 +178,8 @@ export function withSourceMode(
   };
 
   const unavailable = (error: unknown): void => {
+    // Un caricamento fallito si riprova al prossimo ingresso in Sorgente.
+    loading = null;
     if (destroyed) return;
     const notice = document.createElement("p");
     notice.className = "vector-notice";
@@ -170,7 +192,6 @@ export function withSourceMode(
   const ensureSource = (): void => {
     loading ??= load().then((loaded) => {
       if (destroyed) return;
-      module = loaded;
       const mounted = loaded.mountSvgSurface({ ...context, parent: sourceHost }, {
         onChange: (change) => {
           options.onChange(change);
@@ -180,19 +201,31 @@ export function withSourceMode(
       });
       // Prima la modalità, poi il testo: in Sorgente l'editor SVG non disegna
       // l'anteprima, che qui è il disegno stesso.
-      mounted.setMode("source");
-      const text = inner.buffer!.getDoc();
-      hadGood = loaded.checkSvg(text).ok;
-      mounted.buffer!.setDoc(text);
-      mounted.setReadOnly?.(readOnly);
-      if (theme !== null) mounted.setTheme?.(theme);
+      try {
+        mounted.setMode("source");
+        const text = inner.buffer!.getDoc();
+        hadGood = loaded.checkSvg(text).ok;
+        mounted.buffer!.setDoc(text);
+        mounted.setReadOnly?.(readOnly);
+        if (theme !== null) mounted.setTheme?.(theme);
+      } catch (error) {
+        mounted.destroy();
+        throw error;
+      }
+      module = loaded;
       sourceHost.append(errorBar);
       source = mounted;
       judge();
-      if (mode === SOURCE && focusWanted) mounted.focus?.();
+      const wanted = revealWanted;
+      revealWanted = null;
+      if (wanted !== null && mode === SOURCE && mounted.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
+      // Il fuoco solo se è ancora qui: nel frattempo si può essere andati
+      // altrove (l'albero, la palette).
+      const here = document.activeElement === null || document.activeElement === document.body || context.parent.contains(document.activeElement);
+      if (mode === SOURCE && focusWanted && here) mounted.focus?.();
       focusWanted = false;
       options.onSelectionChange();
-    }, unavailable);
+    }).catch(unavailable);
   };
 
   return {
@@ -242,7 +275,13 @@ export function withSourceMode(
       else focusWanted = true;
     },
     find: () => (inSource() ? source!.find?.() ?? false : false),
-    reveal: (location) => active().reveal?.(location) ?? false,
+    reveal(location) {
+      if (mode === SOURCE && source === null) {
+        revealWanted = location;
+        return true;
+      }
+      return active().reveal?.(location) ?? false;
+    },
     panels: inner.panels,
     status: inner.status,
     standing: inner.standing,
@@ -265,6 +304,7 @@ export function withSourceMode(
       if (destroyed) return;
       destroyed = true;
       cancel();
+      stopLanguage();
       source?.destroy();
       source = null;
       inner.destroy();

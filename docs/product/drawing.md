@@ -47,9 +47,12 @@ Il disegno offre tre modalità, nell'ordine del menu:
   riquadro ricorda la modalità per famiglia e la famiglia `canvas` è anche
   quella della lavagna, che una Sorgente non ce l'ha.
 
-Il testo va da una superficie all'altra solo al cambio di modalità: in
-Sorgente ogni battuta va alla sessione dall'editor del testo, e il disegno la
-riceve quando si torna a Visualizzazione o Modifica. Sotto il testo una riga
+In Sorgente ogni battuta va alla sessione dall'editor del testo; il disegno,
+nascosto, riceve il testo solo quando si legge, dopo la pausa con cui si
+controlla (150 ms), e all'uscita: così l'ultima versione buona è davvero
+l'ultima e l'esportazione vede ciò che si è scritto. Un rimando (ricerca,
+rinomina) che arriva mentre l'editor del testo carica aspetta lui, non il
+disegno nascosto; un caricamento fallito si riprova al prossimo ingresso. Sotto il testo una riga
 dice se l'SVG non si legge, con la riga e «Vai alla riga». Se si torna al
 disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
 con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
