@@ -25685,21 +25685,22 @@ button.draw-banda-b:hover {
   cursor: pointer;
   transition: background var(--state, 120ms) var(--ease, ease), color var(--state, 120ms) var(--ease, ease), transform var(--state, 120ms) var(--ease, ease);
 }
-.draw-barretta-btn:hover {
+.draw-barretta-btn:hover:not([aria-disabled="true"]) {
   background: var(--overlay-hover);
   color: var(--text);
 }
-.draw-barretta-btn:active {
+.draw-barretta-btn:active:not([aria-disabled="true"]) {
   transform: scale(0.95);
 }
-.draw-barretta-btn:disabled {
+/* Spento ma raggiungibile: il suggerimento dice perché. */
+.draw-barretta-btn[aria-disabled="true"] {
   opacity: 0.4;
 }
 .draw-barretta-btn:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: -1px;
 }
-.draw-barretta-btn[data-barretta="del"]:hover {
+.draw-barretta-btn[data-barretta="del"]:hover:not([aria-disabled="true"]) {
   color: var(--danger);
 }
 .draw-barretta-text {
