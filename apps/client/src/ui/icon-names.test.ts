@@ -23,6 +23,7 @@ import { usePenCaseIcons } from "../kit/pen-case/icons";
 import { useGrafoIcons } from "../grafo/icons";
 import { useBaseIcons } from "../editors/base/icons";
 import { useRibbonIcons } from "../editors/grid/ribbon/icons";
+import { ensureGridSideIcons } from "../editors/grid/riquadri/pannelli";
 import { registerFormatIcons } from "../panels/format-bar";
 import { createMiniBar } from "../panels/mini-bar";
 import { commentIcons } from "../editors/text/profiles/markdown/comments/thread";
@@ -58,6 +59,7 @@ const REGISTRARS = [
   "../grafo/icons.ts",
   "../editors/base/icons.ts",
   "../editors/grid/ribbon/icons.ts",
+  "../editors/grid/riquadri/pannelli.ts",
   "../editors/text/profiles/markdown/comments/thread.ts",
   "../editors/text/profiles/markdown/transclusion.ts",
   "../editors/text/profiles/markdown/blocks/move-to.ts",
@@ -111,6 +113,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     life.add(useGrafoIcons());
     life.add(useBaseIcons());
     life.add(useRibbonIcons());
+    ensureGridSideIcons();
     life.add(registerFormatIcons());
     life.add(registerHistoryIcons());
     commentIcons();

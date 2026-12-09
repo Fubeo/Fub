@@ -35,7 +35,8 @@ const ICONS: Record<string, readonly string[]> = {
   comment: ["M14 5H7.5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h.75v3.25L12.5 17h4a3 3 0 0 0 3-3v-3.5"],
 };
 
-function ensureIcons(): void {
+/// Le icone dei riquadri, una volta sola; la prova dei nomi dei temi le monta.
+export function ensureGridSideIcons(): void {
   for (const [name, paths] of Object.entries(ICONS)) if (icon(name) === "") registerIcon(name, paths);
 }
 
@@ -188,7 +189,7 @@ interface Mounted {
 }
 
 export function createGridSidePanels(engine: GridEngine, documentId: string): GridSidePanels {
-  ensureIcons();
+  ensureGridSideIcons();
   const mounted = new Set<Mounted>();
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
