@@ -328,6 +328,17 @@ export const S_BASE_GRIGLIA = [
       await page.waitForFunction(() => /Usata da/.test(document.querySelector(".xl-side")?.textContent ?? ""));
     },
   },
+  {
+    id: "grid-riquadri-file",
+    title: "Grid v2: il riquadro Proprietà del file in fondo alla barra destra",
+    query: "workbook=1&riquadri=si",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      const panel = "#surface-panel-grid-side-properties";
+      await page.waitForFunction((sel) => /A1:F6/.test(document.querySelector(sel)?.textContent ?? ""), panel);
+      await page.locator(panel).scrollIntoViewIfNeeded();
+    },
+  },
   // **I gesti della griglia**, sulla stessa cartella: gli stati che i
   // cantieri dei gesti (Q1–Q8) cambiano, e che `bench/grid-gestures.mjs`
   // controlla con input veri.
