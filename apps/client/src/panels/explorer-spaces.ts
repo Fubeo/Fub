@@ -13,10 +13,11 @@ import { plural, t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import {
   allCountEl,
-  allTitleEl,
   children,
+  filesTitleEl,
   filter,
   legacyPages,
+  pinnedCountEl,
   pinnedListEl,
   pinnedTitleEl,
   refreshFromKernel,
@@ -42,6 +43,8 @@ export function renderPinned(): void {
   const hidePinned = pinned.length === 0 || filter?.active() === true;
   pinnedTitleEl.hidden = hidePinned;
   pinnedListEl.hidden = hidePinned;
+  // «Appuntate 2», come `.sec .n` del simulatore.
+  pinnedCountEl.textContent = String(pinned.length);
   types?.render();
   pinnedListEl.innerHTML = "";
   for (const id of pinned) {
@@ -60,14 +63,16 @@ export function renderPinned(): void {
   }
 }
 
-/// «Tutte le note» e il conto di ciò che si vede, sopra l'albero. Col filtro
-/// aperto l'elenco filtrato prende il posto dell'albero, e il titolo va con
-/// lui; senza un vault (o prima della prima risposta) non c'è niente da
-/// contare. Zero voci: il titolo resta, il numero no.
+/// «Note» (o il nome dello spazio) col conto di ciò che si vede, sopra
+/// l'albero: `secRow('note', …)` del simulatore. Col filtro aperto l'elenco
+/// filtrato prende il posto dell'albero, e il titolo va con lui. Senza un vault
+/// (o prima della prima risposta) il titolo resta, perché è anche la radice per
+/// il tasto destro e per il trascinamento, ma non c'è niente da contare; con
+/// zero voci il numero non si scrive.
 export function renderAllTitle(): void {
   const loaded = state.vaultRoot !== "" && view.folders.has(state.activeSpace ?? "");
-  allTitleEl.hidden = !loaded || filter?.active() === true;
-  const total = view.total ?? 0;
+  filesTitleEl.hidden = filter?.active() === true;
+  const total = loaded ? view.total ?? 0 : 0;
   allCountEl.hidden = total === 0;
   allCountEl.textContent = total === 0 ? "" : String(total);
 }
@@ -84,7 +89,10 @@ export function chooseIcon(at: MouseEvent, path: string): void {
 
 // Uno spazio è una cartella registrata nella striscia di icone in cima alla
 // sidebar (stile make.md): selezionarlo radica l'albero lì, e il resto del
-// vault non esiste. La prima icona è "home", cioè il vault intero.
+// vault non esiste. La prima icona è "home", cioè il vault intero. La striscia
+// sta nella testa del pannello con «Filtra le note» e «Nuovo…» (`#spaces` del
+// simulatore); uno spazio nuovo nasce dal tasto destro su una cartella («Usa
+// come spazio») o sulla striscia («Nuovo spazio da una cartella»).
 
 interface SpaceWellHandle {
   readonly well: HTMLElement;
@@ -179,22 +187,20 @@ export function renderSpaceStrip(): void {
   spaceStripEl.appendChild(well);
 
   const lifetime = new Lifetime();
+  // Il «+» del simulatore non c'è (la testa ha soltanto gli spazi, il filtro e
+  // la nota nuova): il gesto che crea uno spazio sta nel tasto destro della
+  // striscia, fuori dagli spazi che hanno già il loro menu.
+  lifetime.listen(well, "contextmenu", (e) => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    void pickNewSpace(e);
+  });
   const glider = createGlider(well, thumb, { lifetime });
   lifetime.add(() => glider.dispose());
   const active = buttons.get(state.activeSpace) ?? home;
   glider.to(active, { instant: true });
   spaceWell = { well, glider, lifetime, signature, buttons };
 
-  const add = document.createElement("button");
-  add.className = "space-chip add";
-  // «+» non è uno degli spazi: apre il gesto che ne crea uno. Senza
-  // `aria-pressed` non entra nel gruppo di quelli che si escludono a vicenda —
-  // che è ciò che è, e ciò che va detto.
-  add.textContent = "+";
-  add.setAttribute("aria-label", t("explorer.new_space"));
-  setTooltip(add, t("explorer.new_space"));
-  add.addEventListener("click", (e) => void pickNewSpace(e));
-  spaceStripEl.appendChild(add);
 }
 
 /// Il titolo del pannello: il nome dello spazio attivo (cliccarlo apre la sua

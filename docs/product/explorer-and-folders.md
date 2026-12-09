@@ -125,14 +125,18 @@ con `./`, il valore di serie, una nota nuova nasce accanto a quella aperta, e
 vince sullo spazio attivo; una cartella scelta da chi crea (il menu di una cartella) vince su
 tutto, e senza una nota aperta si parte dalla radice. La regola è
 `fub_abi::rules::folders::for_note`, con la gemella `folderForNote` nella shell.
-Il titolo del cassetto dice «Note», o il nome dello spazio attivo, e porta due
-azioni a icona: «Ordina» apre un menu con gli stessi ordini a scelta singola
-del sottomenu «Ordina» del contestuale della radice (a mano, per nome, per
-data), e «Crea una nota nuova» crea una nota nello spazio attivo; senza un
-vault aperto è spenta. Gli spazi stanno in un pozzetto: quello acceso mostra
-figura e nome, gli altri solo la figura, col nome per chi usa un lettore di
-schermo. Sopra l'albero, «Tutte le note» porta il numero delle voci di ciò che
-si vede, il vault o lo spazio attivo, a ogni profondità e di ogni specie; con
+In testa al cassetto, come nel simulatore, stanno gli spazi in un pozzetto
+(quello acceso mostra figura e nome, gli altri solo la figura, col nome per chi
+usa un lettore di schermo) e due bottoni a icona: «Filtra le note», che apre e
+chiude il campo del filtro, e «Nuovo…», che apre il menu dei tipi da creare
+nello spazio attivo; senza un vault aperto è spento. Uno spazio nuovo nasce dal
+tasto destro sul pozzetto («Nuovo spazio da una cartella») o su una cartella.
+Sotto, le sezioni hanno un'etichetta piccola in maiuscolo col loro conto:
+«Appuntate», «Tipi» e, subito sopra l'albero, «Note» (o il nome dello spazio
+attivo), che porta il numero delle voci di ciò che si vede, il vault o lo
+spazio attivo, a ogni profondità e di ogni specie, e a destra «Ordina», un
+menu con gli stessi ordini a scelta singola del sottomenu «Ordina» del
+contestuale della radice (a mano, per nome, per data); con
 zero voci il numero non si scrive. Ogni cartella dice a destra quante voci
 dirette contiene, file compresi e sottocartelle escluse, anche quando è chiusa;
 una cartella vuota non ha numero, e il numero non entra nel nome della riga
@@ -150,13 +154,15 @@ disco](../reference/on-disk-layout.md)); un `fub:` con un nome che questa
 versione non conosce non si disegna, e la riga torna alla figura di serie. Nei
 menu e nei titoli il nome di una cartella porta davanti la sua emoji, mai la
 figura. La regola che legge il valore è `apps/client/src/ui/page-mark.ts`.
-«Filtra l'esplora per percorso» (`shell.explorer.filter`, dalla palette) dà il
-fuoco al campo con la lente sopra l'albero. Con del testo l'albero, con le
-appuntate e «Tutte le note», cede il posto a un elenco piatto delle voci e cartelle dello spazio il cui percorso intero contiene ogni
+Il campo del filtro, con la lente, sta sopra le sezioni ed è chiuso finché non
+lo apre il bottone «Filtra le note» o «Filtra l'esplora per percorso»
+(`shell.explorer.filter`, dalla palette), che gli danno il fuoco. Con del
+testo l'albero, con le appuntate, i tipi e «Note», cede il posto a un elenco piatto delle voci e cartelle dello spazio il cui percorso intero contiene ogni
 parola, senza badare alle maiuscole. `-parola` toglie ogni voce con un pezzo di
 percorso che la contiene, quindi una cartella sparisce con tutto il contenuto;
 fra virgolette una frase vale una parola. Invio apre la prima voce, una
-cartella scelta chiude il filtro e si apre nell'albero, Esc chiude il filtro.
+cartella scelta chiude il filtro e si apre nell'albero; Esc, o di nuovo il
+bottone, chiude il campo col suo testo e il fuoco torna al bottone.
 L'elenco disegna duecento voci alla volta e dice quante ne restano.
 Il campo del pannello dei segnalibri segue la stessa regola, sul nome e sul
 percorso del segnalibro.

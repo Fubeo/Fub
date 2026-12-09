@@ -360,6 +360,7 @@ describe("filtra l'esplora per percorso", () => {
     await command!.run!();
     const input = document.querySelector<HTMLInputElement>(".explorer-filter input")!;
     expect(document.activeElement).toBe(input);
+    expect(document.getElementById("explorer-filter-toggle")!.getAttribute("aria-pressed")).toBe("true");
     const rows = () => [...document.querySelectorAll<HTMLElement>("#files-panel .search-results .search-result")];
     input.value = "note riun";
     input.dispatchEvent(new Event("input"));
@@ -377,8 +378,10 @@ describe("filtra l'esplora per percorso", () => {
     await waitFor("l'albero torna", () => !document.querySelector<HTMLElement>("#file-list")!.hidden);
     await settle();
     expect(document.querySelector('#file-list li[data-path="note"]')?.getAttribute("aria-expanded")).toBe("true");
-    // Il campo resta, vuoto: è l'unico campo del pannello File.
-    expect(document.querySelector<HTMLElement>(".explorer-filter")!.hidden).toBe(false);
+    // La cartella aperta nell'albero chiude il campo, vuoto, e spegne il bottone
+    // «Filtra le note» della testa.
+    expect(document.querySelector<HTMLElement>(".explorer-filter")!.hidden).toBe(true);
+    expect(document.getElementById("explorer-filter-toggle")!.getAttribute("aria-pressed")).toBe("false");
     expect(input.value).toBe("");
   });
 });

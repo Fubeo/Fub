@@ -144,6 +144,8 @@ const SVG: Record<string, string> = {
   eye: '<path d="M3.5 12s3.1-5.75 8.5-5.75S20.5 12 20.5 12s-3.1 5.75-8.5 5.75S3.5 12 3.5 12z"/><path d="M12 9.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 0 0 0-4.5z"/>',
   compose: '<path d="M11.5 4.75h-4a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-4"/><path d="M19.9 4.1a1.77 1.77 0 0 0-2.5 0l-7.15 7.15-.75 3.25 3.25-.75 7.15-7.15a1.77 1.77 0 0 0 0-2.5z"/>',
   sort: '<path d="M7 6.5v11M4.5 15L7 17.5 9.5 15"/><path d="M12.5 8h7M12.5 12h5M12.5 16h3"/>',
+  // «Filtra le note» nella testa del pannello Note (`filter` di `icons.js`).
+  filter: '<path d="M5 7.5h14M8 12h8M10.75 16.5h2.5"/>',
   clock: '<path d="M19.05 9.45A7.5 7.5 0 1 1 15.15 5.2"/><path d="M12 7.75V12l2.75 1.75"/>',
   // La civetta della Visualizzazione e la matita della Modifica (simulatore,
   // `icons.js` 74 e 80): i disegni, i PDF ed Excalidraw le usano nel menu

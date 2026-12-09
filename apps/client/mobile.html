@@ -222,19 +222,17 @@
             <ul id="search-results" class="plain-list search-results" role="list"></ul>
           </div>
           <div id="files-panel" class="files-panel">
-            <div id="space-strip" class="space-strip"></div>
-            <div class="panel-title" id="files-title" role="heading" aria-level="2">
-              <span id="space-title" class="space-title">Note</span>
+            <div class="files-head" id="files-head">
+              <div id="space-strip" class="space-strip"></div>
               <span class="panel-title-actions">
                 <button
-                  id="explorer-sort"
+                  id="explorer-filter-toggle"
                   type="button"
                   class="icon-button"
-                  aria-haspopup="menu"
-                  aria-expanded="false"
-                  data-i18n-label="explorer.sort"
-                  data-i18n-title="explorer.sort"
-                  aria-label="Ordina"
+                  aria-pressed="false"
+                  data-i18n-label="explorer.filter"
+                  data-i18n-title="explorer.filter"
+                  aria-label="Filtra le note"
                 ></button>
                 <button
                   id="new-note"
@@ -250,11 +248,24 @@
             </div>
             <div class="panel-title" id="pinned-title" role="heading" aria-level="2" hidden>
               <span data-i18n="explorer.pinned">Appuntate</span>
+              <span id="pinned-count" class="panel-count"></span>
             </div>
             <ul id="pinned-list" class="plain-list" role="list" hidden></ul>
-            <div class="panel-title" id="all-title" role="heading" aria-level="2" hidden>
-              <span data-i18n="explorer.all">Tutte le note</span>
+            <div class="panel-title" id="files-title" role="heading" aria-level="2">
+              <span id="space-title" class="space-title">Note</span>
               <span id="all-count" class="panel-count" hidden></span>
+              <span class="panel-title-actions">
+                <button
+                  id="explorer-sort"
+                  type="button"
+                  class="icon-button"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  data-i18n-label="explorer.sort"
+                  data-i18n-title="explorer.sort"
+                  aria-label="Ordina"
+                ></button>
+              </span>
             </div>
             <ul
               id="file-list"

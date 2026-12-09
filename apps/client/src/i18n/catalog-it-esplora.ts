@@ -126,7 +126,6 @@ export const IT_ESPLORA = {
 "newnote.unreadable": "Non si legge: aprilo per correggerlo",
 "newnote.in_folder": "Nella cartella {folder}",
 "newnote.foot": "I tipi sono note della cartella {folder}.",
-"explorer.all": "Tutte le note",
 "explorer.rename": "Rinomina",
 "explorer.sort": "Ordina",
 "explorer.sort.manual": "Ordine a mano",
