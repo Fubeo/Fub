@@ -119,9 +119,7 @@ export interface ContextMenuOptions {
   /// Che cosa si è toccato: la testata in cima, che non si sceglie e dà il
   /// nome al menu.
   header?: MenuHeader;
-  /// La veste dell'editor anche aperto da fuori: il ⋯ della nota, che nel
-  /// simulatore è il `.pop .m` dell'editor (`pageMenu`), non il menu della
-  /// cornice.
+  /// La veste dell'editor anche aperto da fuori: il ⋯ della nota (`pageMenu` del simulatore).
   editor?: boolean;
   /// Taglia, Copia, Incolla: con almeno due voci stanno in una riga di
   /// pulsanti in cima; con una sola, quella è la prima voce.
@@ -456,7 +454,6 @@ export function showContextMenu(
   // Aperto in un punto (il tasto destro, il tasto Menu): è il menu del posto,
   // che nasce dal punto e fa arrivare le sue parti una dopo l'altra.
   if (anchor === null) menu.classList.add("menu-at-point");
-  // Aperto dall'editor, il menu è il `.m` del prototipo dell'editor (`menu-origin.ts`).
   if (options.editor === true || opensFromEditor(at)) menu.classList.add("menu-editor");
   if (options.label) menu.setAttribute("aria-label", options.label);
   else if (options.labelledBy) menu.setAttribute("aria-labelledby", options.labelledBy);
