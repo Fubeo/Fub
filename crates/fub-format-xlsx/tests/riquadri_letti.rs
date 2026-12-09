@@ -218,8 +218,8 @@ fn le_modifiche_della_modalita_a_celle_contano() {
         "A2",
     );
     assert_eq!(a2["display"], "100");
-    // B2 dal file e C1 scritta adesso leggono A2.
-    assert_eq!(labels(&a2["dependents"]), ["B2", "C1"]);
+    // C1 scritta adesso e B2 dal file leggono A2, riga per riga.
+    assert_eq!(labels(&a2["dependents"]), ["C1", "B2"]);
 
     let c1 = read(
         &mut provider,

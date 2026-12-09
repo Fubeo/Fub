@@ -346,9 +346,9 @@ impl Instance {
             [one] => {
                 let whole = if one.is_full_rows() && one.is_full_cols() {
                     "all"
-                } else if one.is_full_rows() {
-                    "columns"
                 } else if one.is_full_cols() {
+                    "columns"
+                } else if one.is_full_rows() {
                     "rows"
                 } else {
                     "range"
