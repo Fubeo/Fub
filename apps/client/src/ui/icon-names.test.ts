@@ -37,6 +37,7 @@ import { ensureCalendarIcons } from "./calendar";
 import { ensureDeskIcons } from "./desk-board";
 import { ensureMarginIcons } from "./margin/render";
 import { ensureFloatingBarIcons } from "../kit/floating-bar/icons";
+import { mountMarginIcons } from "./margin/icons";
 import { registerHistoryIcons } from "./history-icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
@@ -47,6 +48,7 @@ const REGISTRARS = [
   "./calendar.ts",
   "./desk-board.ts",
   "./margin/render.ts",
+  "./margin/icons.ts",
   "../editors/spatial/icons.ts",
   "../editors/canvas/chrome/icons.ts",
   "../editors/rich/icons.ts",
@@ -123,6 +125,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureDeskIcons();
     ensureMarginIcons();
     ensureFloatingBarIcons();
+    mountMarginIcons(life);
     createColorPicker({
       value: "#000000",
       text: TEXT,

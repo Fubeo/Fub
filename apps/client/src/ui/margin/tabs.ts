@@ -6,6 +6,7 @@ import { t, type Key } from "../../i18n/strings";
 import { createGlider, type Glider } from "../../moto/glider";
 import { iconEl } from "../icons";
 import { openLifetime, type Lifetime } from "../lifetime";
+import { marginIconName, mountMarginIcons } from "./icons";
 import { showContextMenu, type MenuItem } from "../menu";
 import { notify } from "../notify";
 import { setTooltip } from "../tooltip";
@@ -48,6 +49,7 @@ export function marginTabLabel(tab: MarginTab): string {
 
 export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   const { container, lifetime, getLayout, setLayout, getFileGroup, onOpenAddMenu } = options;
+  mountMarginIcons(lifetime);
 
   let thumbEl = container.querySelector<HTMLElement>(":scope > .thumb");
   if (!thumbEl) {
@@ -114,41 +116,109 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     placeThumb(true);
   };
 
-  const openIconPicker = (anchor: HTMLElement, tab: MarginTab): void => {
-    const items: MenuItem[] = TAB_ICONS.map((iconName) => ({
-      label: iconName,
-      icon: iconName,
-      selected: tab.icon === iconName,
-      run: () => {
-        setLayout(withIcon(getLayout(), tab.id, iconName));
-      },
-    }));
-    showContextMenu(anchor, items, { label: t("margine.tab.rinomina") });
+  // Le figure della scheda in una griglia da sei, sotto il bottone della
+  // figura (`iconPick` del simulatore, `.context-menu.icon-pick`): un clic
+  // sceglie e il fuoco torna nel campo del nome, che resta aperto.
+  let pickEl: HTMLElement | null = null;
+  let pickLife: Lifetime | null = null;
+  const closeIconPicker = (): void => {
+    pickLife?.close();
+    pickLife = null;
+    pickEl?.remove();
+    pickEl = null;
+  };
+  lifetime.add(closeIconPicker);
+  const openIconPicker = (anchor: HTMLElement, current: string, pick: (icon: string) => void): void => {
+    closeIconPicker();
+    const life = openLifetime();
+    pickLife = life;
+    const menu = document.createElement("div");
+    menu.className = "context-menu icon-pick";
+    menu.setAttribute("role", "listbox");
+    menu.setAttribute("aria-label", t("margine.tab.figura"));
+    for (const iconName of TAB_ICONS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.dataset.icon = iconName;
+      b.setAttribute("aria-selected", String(iconName === current));
+      const label = t(`margine.figura.${iconName}` as Key);
+      b.setAttribute("aria-label", label);
+      setTooltip(b, label);
+      const svg = iconEl(marginIconName(iconName));
+      if (svg) b.append(svg);
+      menu.append(b);
+    }
+    document.body.append(menu);
+    const at = anchor.getBoundingClientRect();
+    const left = Math.max(6, Math.min(at.left - 6, window.innerWidth - menu.offsetWidth - 6));
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(at.bottom + 6)}px`;
+    pickEl = menu;
+    // Il fuoco resta nel campo del nome.
+    life.listen(menu, "mousedown", (e) => e.preventDefault());
+    life.listen(menu, "click", (e) => {
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-icon]") : null;
+      const chosen = target?.dataset.icon;
+      if (!chosen) return;
+      for (const b of menu.querySelectorAll<HTMLElement>("[data-icon]")) {
+        b.setAttribute("aria-selected", String(b === target));
+      }
+      pick(chosen);
+    });
+    life.listen(menu, "keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        pick(current);
+      }
+    });
   };
 
+  // La scheda si modifica dov'è, come nel prototipo (`editTab` del simulatore):
+  // il bottone lascia il posto a uno `span` (un campo dentro un `<button>` non si
+  // scrive in tutti i motori), la figura diventa un bottone che apre le figure,
+  // il nome un campo. Nome e figura si salvano insieme: Invio, uscire dal campo
+  // o un gesto altrove confermano; Esc lascia tutto com'era.
   const startEdit = (tab: MarginTab, btn: HTMLButtonElement): void => {
+    if (editingTabId !== null) return;
     editingTabId = tab.id;
-    btn.classList.add("editing");
-    btn.replaceChildren();
+    const box = document.createElement("span");
+    box.className = "mtab editing";
+    box.dataset.mtab = tab.id;
+    box.setAttribute("aria-selected", btn.getAttribute("aria-selected") ?? "true");
 
     const icoBtn = document.createElement("button");
     icoBtn.type = "button";
     icoBtn.className = "mtab-ico";
-    icoBtn.setAttribute("aria-label", tab.icon);
-    const svg = iconEl(tab.icon) ?? iconEl("outline");
-    if (svg) icoBtn.append(svg);
+    icoBtn.setAttribute("aria-label", t("margine.tab.figura"));
+    icoBtn.setAttribute("aria-haspopup", "listbox");
+    let icon = tab.icon;
+    const paintIcon = (): void => {
+      const svg = iconEl(marginIconName(icon)) ?? iconEl("outline");
+      icoBtn.replaceChildren(...(svg ? [svg] : []));
+    };
+    paintIcon();
 
     const input = document.createElement("input");
     input.type = "text";
     input.className = "mtab-in";
     input.maxLength = TAB_NAME_MAX;
     input.value = marginTabLabel(tab);
-    input.setAttribute("aria-label", t("margine.tab.rinomina"));
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", t("margine.tab.nome"));
 
-    btn.append(icoBtn, input);
+    box.append(icoBtn, input);
+    btn.replaceWith(box);
 
     const editLife = openLifetime();
     renderLife?.add(() => editLife.close());
+
+    // Il menu delle figure vive fuori dalla scheda: chi ci clicca o ci porta il
+    // fuoco sta ancora modificando.
+    const inside = (node: EventTarget | Node | null): boolean =>
+      node instanceof Node && (box.contains(node) || (pickEl?.contains(node) ?? false));
 
     let finished = false;
     const finish = (commit: boolean): void => {
@@ -156,23 +226,43 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       finished = true;
       editingTabId = null;
       editLife.close();
+      closeIconPicker();
+      lastSig = "";
       if (commit) {
         const raw = input.value.trim();
         const defKey = `margine.tab.${tab.id}` as Key;
         const nextName = raw.length === 0 || raw === t(defKey) ? null : raw;
-        setLayout(renamedTab(getLayout(), tab.id, nextName));
+        let next = renamedTab(getLayout(), tab.id, nextName);
+        if (icon !== tab.icon) next = withIcon(next, tab.id, icon);
+        setLayout(next);
       } else {
-        lastSig = "";
         setLayout(getLayout());
+      }
+      if (!box.isConnected || document.activeElement === document.body || inside(document.activeElement)) {
+        container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
       }
     };
 
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
-      openIconPicker(icoBtn, tab);
+      if (pickEl) {
+        closeIconPicker();
+        input.focus();
+        return;
+      }
+      openIconPicker(icoBtn, icon, (picked) => {
+        icon = picked;
+        paintIcon();
+        closeIconPicker();
+        input.focus();
+      });
     });
-    editLife.listen(input, "keydown", (e) => {
-      if (e.key === "Enter") {
+    editLife.listen(box, "keydown", (e) => {
+      // La tastiera della scheda (frecce, riordino) non deve muoversi mentre si scrive.
+      e.stopPropagation();
+      if (e.key === "Enter" && e.target === input) {
+        // Senza preventDefault l'Invio arriverebbe anche alla scheda appena
+        // ridisegnata, e la riaprirebbe.
         e.preventDefault();
         finish(true);
       } else if (e.key === "Escape") {
@@ -180,11 +270,22 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         finish(false);
       }
     });
-    editLife.listen(input, "blur", () => {
-      // Se il fuoco è andato sul bottone icona, non chiudere subito.
-      if (document.activeElement === icoBtn) return;
-      finish(true);
+    // Durante `focusout` il fuoco non è ancora arrivato: si guarda dopo.
+    editLife.listen(box, "focusout", () => {
+      const timer = setTimeout(() => {
+        if (!finished && !inside(document.activeElement)) finish(true);
+      }, 0);
+      editLife.add(() => clearTimeout(timer));
     });
+    // Un gesto altrove conferma, come uscire dal campo.
+    editLife.listen(
+      document,
+      "pointerdown",
+      (e) => {
+        if (!inside(e.target)) finish(true);
+      },
+      { capture: true },
+    );
 
     input.focus();
     input.select();
@@ -267,7 +368,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const label = marginTabLabel(tab);
     btn.setAttribute("aria-label", label);
     setTooltip(btn, label);
-    const svg = iconEl(tab.icon) ?? iconEl("outline");
+    const svg = iconEl(marginIconName(tab.icon)) ?? iconEl("outline");
     if (svg) btn.append(svg);
     const span = document.createElement("span");
     span.textContent = label;
