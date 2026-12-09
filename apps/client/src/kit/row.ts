@@ -138,7 +138,11 @@ export function createRow(options: RowOptions): RowHandle {
   if (options.more) {
     more = part("span", "kit-row-more", parts.more);
     more.setAttribute("aria-hidden", "true");
-    more.textContent = "›";
+    // La freccia `chev-r` del simulatore, 14 px: un glifo «›» è largo 3 px e
+    // più sottile delle altre figure della riga.
+    const arrow = iconEl("chevron");
+    if (arrow) more.append(arrow);
+    else more.textContent = "›";
     element.append(more);
     element.setAttribute("aria-haspopup", "menu");
   }
