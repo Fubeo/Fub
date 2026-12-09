@@ -113,6 +113,7 @@ export function mountVectorSurfaceLazily(
     write: (text) => drawn?.drawing.write(text) ?? false,
     history: (step) => drawn?.drawing.history(step) ?? false,
     good: () => drawn?.drawing.good() ?? null,
+    editable: () => drawn?.drawing.editable() ?? false,
   };
   // Una scheda (compatta) o una superficie ospitata non ha un riquadro suo:
   // «Sorgente» cambierebbe la modalità di chi la ospita.
