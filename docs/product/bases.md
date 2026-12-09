@@ -428,6 +428,16 @@ barra il conteggio dice quante delle note della vista si vedono («3 di 50
 note»), e i riepiloghi, che restano su tutte le note della vista, si vedono più
 tenui e lo dicono («su tutte le 50 note della vista»).
 
+## Tabella e Sorgente
+
+Una Base aperta in un riquadro ha due modalità, come nel simulatore: **Tabella**
+(la Base com'è: si ordina, si cerca, le celle semplici si scrivono) e
+**Sorgente** (il testo YAML del file: ciò che scrivi cambia la Base). Si
+sceglie dal selettore nella testata del foglio; `Ctrl E` passa dall'una
+all'altra. Ciò che si scrive nel Sorgente si salva come in una nota; tornando
+alla Tabella la vista si rilegge dal testo nuovo. Una Base incorporata in una
+nota mostra soltanto la Tabella.
+
 ## Dove si vede una Base
 
 Una Base va in una nota con un blocco ```` ```base ````, un `![[Nome.base#Vista]]`

@@ -831,12 +831,18 @@ export function createDocumentSurfaceRegistry(
     // shell condivide con gli altri editor.
     factory: {
       load: async () => {
-        const { appMapTiles, mountBaseSurface, vaultPropertyTypes } = await import("../base/surface");
+        const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
+          import("../base/surface"),
+          import("../base/data"),
+          import("./text-source-mode"),
+        ]);
         return {
           mount(profile, context) {
             // Il vault in cui la superficie nasce (FUB-001).
             const vault = openVaultRoot();
-            return mountBaseSurface(profile, context, {
+            // Tabella e, come nel simulatore, il Sorgente: il testo YAML del
+            // file, che si scrive come una nota.
+            return withTextSource(context, (context) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
               invokeCommand: api.invokeCommand,
               viewState: api.viewState,
@@ -852,6 +858,11 @@ export function createDocumentSurfaceRegistry(
               // Le tessere della Mappa: dall'host, dai siti che questa
               // macchina ammette; il rimando porta alla riga che li ammette.
               mapTiles: appMapTiles(options.onOpenSettings),
+            }), {
+              mode: baseSourceMode(),
+              language: "YAML",
+              onChange: (change) => options.onChange(context.paneId, change),
+              onSelectionChange: () => options.onSelectionChange(context.paneId),
             });
           },
         };

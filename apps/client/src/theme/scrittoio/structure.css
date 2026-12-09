@@ -1594,6 +1594,29 @@ body {
   display: none;
 }
 
+/* Una superficie col Sorgente accanto (la Base: `withTextSource` in
+   `editors/core/text-source-mode.ts`): una sola delle due si vede. */
+.pane-editor[data-text-source] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pane-editor[data-text-source] > .cm-editor,
+.pane-editor[data-text-source] > [data-source-twin] {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-editor[data-text-source="off"] > .cm-editor {
+  display: none !important;
+}
+
+.pane-editor[data-text-source="on"] > [data-source-twin] {
+  display: none !important;
+}
+
 .pane-view {
   display: none;
   flex: 1;
