@@ -8177,8 +8177,7 @@
       "part": "sheets",
       "hooks": [
         "pane-toolbar",
-        "muted",
-        "mode-btn"
+        "muted"
       ],
       "states": [
         "rest"
