@@ -19,7 +19,7 @@
 //
 // Come le prove `shell-*.e2e.test.ts`, monta `main.ts` sulla scocca vera: il
 // perché sta in testa a `shell-e2e-support.ts`, e vale qui parola per parola.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendToTextEditor as typeInEditor,
   mountedTextEditors as editorViews,
@@ -318,6 +318,17 @@ const VAULT = {
 function draftOfWelcome(text: string): DraftInfo {
   return { doc: "Benvenuto.md", at: 1, base: "r1", exists: true, current: "r1", text };
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada: un suo osservatore
+// dei riquadri che scatta dopo troverebbe `Element` già tolto (errore non gestito
+// che fa fallire la corsa intera).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  activeSessions?.closeAll();
+  activeSessions = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();
