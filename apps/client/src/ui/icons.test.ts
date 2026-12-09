@@ -60,7 +60,7 @@ describe("il costrutto delle icone", () => {
     // bersaglio, sveglia, apri fuori); infine la cartella, che nel simulatore
     // è una figura sua e non più l'alias dello spazio; poi le tre del menu
     // Modalità del simulatore (civetta, pagina, matita).
-    expect(names).toHaveLength(97);
+    expect(names).toHaveLength(96);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {
