@@ -37,6 +37,20 @@ html, body, .app {
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* Il tratto delle icone, come nel simulatore (`.ico`): 1,5 px sullo schermo a
+   ogni misura, non 1,5 unità della griglia che crescono e calano con l'icona;
+   1,3 px sotto i 15 px (`.ico.sm`). Una regola più precisa che dà un altro
+   spessore lo dà anch'essa in pixel dello schermo. */
+svg[data-icon] {
+  stroke-width: 1.5px;
+}
+svg[data-icon] * {
+  vector-effect: non-scaling-stroke;
+}
+svg[data-icon]:is([width="10"], [width="11"], [width="12"], [width="13"], [width="14"]) {
+  stroke-width: 1.3px;
+}
+
 ::selection {
   background: var(--accent-veil);
 }
@@ -3858,6 +3872,7 @@ kbd,
    è un foglietto. */
 .status-workspace > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 /* La freccia è un posto di 12 px, e la sua figura lo riempie. */
@@ -5375,6 +5390,7 @@ kbd,
 /* La puntina delle appuntate, un poco più piccola delle figure dell'albero. */
 .row-icon.row-pin > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 /* Il conto di una cartella, a destra, in grafite: le sue voci dirette. */
@@ -6540,6 +6556,7 @@ kbd,
 }
 .tab-close svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   transition: opacity var(--duration-state) var(--ease);
 }
@@ -6615,6 +6632,7 @@ kbd,
 }
 .tab-new svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .tab-new:hover {
@@ -8970,6 +8988,7 @@ button.cm-fub-page-icon {
 }
 .cm-fub-page-tool > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   flex: none;
 }
@@ -9077,6 +9096,7 @@ button.cm-fub-page-icon:hover {
 .cm-fub-page-prop-key > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page-prop-name {
@@ -9107,6 +9127,7 @@ button.cm-fub-page-prop-key {
 .cm-fub-page-prop-value > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--doc-gutter-fg);
 }
@@ -9134,6 +9155,7 @@ button.cm-fub-page-prop-value {
 .cm-fub-page-props-more > svg,
 .cm-fub-page-props-add > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page-props-more[aria-expanded="false"] > svg {
@@ -9339,6 +9361,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-relation [role="option"] > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--doc-ghost);
 }
@@ -9376,6 +9399,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-url-edit > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-url-edit:hover {
@@ -9503,6 +9527,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-date-field > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--muted);
 }
@@ -9620,6 +9645,7 @@ button.cm-fub-page-icon:focus-visible {
    sulla linea di base come nel prototipo. */
 .cm-fub-prop-date-action > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   margin-right: var(--space-2);
 }
@@ -9689,6 +9715,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-search > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-search > input {
@@ -9745,6 +9772,7 @@ button.cm-fub-page-icon:focus-visible {
 .cm-fub-prop-create > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-prop-create .cm-fub-prop-menu-label {
@@ -9775,6 +9803,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-prop-foot > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   margin-right: var(--space-2);
   vertical-align: -3px;
@@ -9981,6 +10010,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-fub-page > .note-facts > .note-fact > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .cm-fub-page > .note-facts > .note-fact-tags {
@@ -10353,7 +10383,7 @@ button.cm-fub-page-icon:focus-visible {
   flex: none;
   width: 14px;
   height: 14px;
-  stroke-width: 1.5;
+  stroke-width: 1.3px;
 }
 /* Il campo è nudo come nel prototipo: niente dell'aspetto dei campi della
    pelle (altezza, raggio, fondo, il velo del fuoco), che la riga della
@@ -12551,6 +12581,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 .cm-editor .cm-content .tb-add svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 /* Il passaggio del prototipo (`.tg-add:hover`): il velo della pagina e
@@ -17399,6 +17430,7 @@ button.canvas-toolbar-item[aria-pressed="true"]:hover {
 }
 .canvas-inspector-disclosure > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .canvas-inspector-disclosure[aria-expanded="true"] > svg {
@@ -19325,6 +19357,7 @@ input.canvas-toolbar-item {
 .base-tool > svg,
 .base-new > button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .base-tool-count:empty {
@@ -19421,6 +19454,7 @@ input.canvas-toolbar-item {
 }
 .base-chip > svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 .base-chip > button {
@@ -19433,6 +19467,7 @@ input.canvas-toolbar-item {
 }
 .base-chip > button > svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 .base-chip > button:hover {
@@ -19863,6 +19898,7 @@ input.canvas-toolbar-item {
 }
 .base-add-row-button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .base-add-row-button:hover,
@@ -21824,6 +21860,7 @@ input.canvas-toolbar-item {
 .transclusion-band > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .transclusion-source {
@@ -22084,6 +22121,7 @@ input.canvas-toolbar-item {
 .live-card-head button > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .live-card-title {
@@ -23109,6 +23147,7 @@ input.canvas-toolbar-item {
 .live-card-excerpt-source > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .live-card-excerpt-name {
@@ -28160,6 +28199,7 @@ button.draw-banda-b:hover {
 .pdv-box-row svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--muted);
 }
@@ -29673,6 +29713,7 @@ h6.ui-heading {
 }
 .ui-date-button > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .ui-date-row:has(> input:disabled) > .ui-date-button {
@@ -29862,6 +29903,58 @@ h6.ui-heading {
 }
 .declared-view[data-view-id="outline"] .ui-children .ui-children .ui-tree-item[aria-selected="true"] > .ui-tree-label::after {
   left: calc(-2 * var(--space-5) - 1.5px);
+}
+
+/* ── In cima alla Struttura, il filtro dei titoli e «Comprimi tutto» ───────
+   Il prototipo non li ha (la sua Struttura è solo l'albero), ma la vista li
+   dichiara: prendono la figura del filtro dell'albero (`.explorer-filter`,
+   `.dfilter` del prototipo), un pozzetto pieno con la lente e senza bordo,
+   largo quanto resta accanto al bottone. L'etichetta del campo resta a chi
+   legge lo schermo; alla vista la dice il segnaposto, come nel filtro delle
+   note. La lente è l'icona che la vista mette davanti al campo: sta sopra il
+   pozzetto e non prende il puntatore. */
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-icon {
+  position: absolute;
+  top: 50%;
+  left: var(--space-4);
+  z-index: 1;
+  display: inline-flex;
+  color: var(--muted);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-text-input {
+  flex: 1 1 auto;
+}
+.declared-view[data-view-id="outline"] .ui-text-input > .ui-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.declared-view[data-view-id="outline"] .ui-text-input input {
+  height: 32px;
+  padding-left: calc(var(--space-4) + 16px + var(--space-3));
+  border-color: transparent;
+  background: var(--bg-hover);
+  font-size: var(--text-md);
+}
+.declared-view[data-view-id="outline"] .ui-text-input input:focus-visible {
+  border-color: var(--focus-ring);
+  background: var(--sheet);
+}
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-button {
+  min-height: 32px;
+  padding: 0 var(--space-4);
 }
 
 /* ── «In entrata 3»: chi punta qui, il nome a sinistra e la cartella a destra.
@@ -31964,6 +32057,7 @@ h6.ui-heading {
 .context-menu .menu-field > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .context-menu .menu-field-input {
@@ -32307,6 +32401,7 @@ h6.ui-heading {
 .context-menu .menu-head > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--accent-soft);
 }
@@ -32498,6 +32593,7 @@ h6.ui-heading {
 .context-menu .menu-foot > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .context-menu .menu-foot.menu-finding > svg {
@@ -32647,6 +32743,7 @@ h6.ui-heading {
 }
 .mini-bar .mini-bar-button svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   flex: none;
 }
@@ -33980,6 +34077,7 @@ h6.ui-heading {
 }
 .diagram-menu .diagram-menu-segment > svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 .diagram-menu .diagram-menu-segment:hover:not(:disabled) {
@@ -34994,6 +35092,7 @@ h6.ui-heading {
 }
 .launcher-mode-tile > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .launcher-modes > .launcher-mode:hover .launcher-mode-tile {
@@ -35093,6 +35192,7 @@ h6.ui-heading {
 .launcher-row-where > svg {
   flex: none;
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   color: var(--muted);
 }
@@ -35224,6 +35324,7 @@ h6.ui-heading {
 }
 .launcher-preview-fact > svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
   color: var(--muted);
 }
@@ -37030,8 +37131,11 @@ footer.pane-status .status-focus-exit:hover {
   height: 16px;
 }
 .export-icon-small,
-.export-icon-small svg {
+.export-icon-small svg,
+.export-dg-reset svg,
+.export-dg-pick svg {
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 .export-back,
@@ -37483,11 +37587,6 @@ footer.pane-status .status-focus-exit:hover {
   background: none;
   color: var(--muted);
   cursor: pointer;
-}
-.export-dg-reset svg,
-.export-dg-pick svg {
-  width: 14px;
-  height: 14px;
 }
 .export-dg-palette {
   display: flex;
@@ -38439,7 +38538,7 @@ footer.pane-status .status-focus-exit:hover {
   height: 1em;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.3px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -41056,6 +41155,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .setting-scope-icon svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 
@@ -41276,6 +41376,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .setting-chip-remove svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
 }
 
@@ -43033,6 +43134,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .th-li svg {
   width: 13px;
+  stroke-width: 1.3px;
   height: 13px;
 }
 
@@ -43058,6 +43160,7 @@ footer.pane-status .status-focus-exit:hover {
 .th-bar > svg {
   flex: none;
   width: 14px;
+  stroke-width: 1.3px;
   height: 14px;
 }
 
@@ -43120,6 +43223,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .th-from svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   color: var(--muted);
   transition: transform var(--duration-fast) var(--ease-out);
@@ -43255,6 +43359,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .th-chip > svg {
   width: 12px;
+  stroke-width: 1.3px;
   height: 12px;
   color: var(--accent);
 }
