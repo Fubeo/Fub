@@ -11,6 +11,8 @@ export const FLOATING_BAR: PartAnatomy = {
       hooks: [
         "draw-editor",
         "draw-header",
+        "exv",
+        "exv-bar",
         "gb",
         "gsep",
         "pdv-zoom",
@@ -55,6 +57,7 @@ export const FLOATING_BAR: PartAnatomy = {
         "svb-tile-lbl",
         "svb-tile-pin",
         "svb-util",
+        "svb-util-custom",
         "svv-cam",
         "svz-fs-f",
         "svz-fs-s",

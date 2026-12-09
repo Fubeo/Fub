@@ -70,8 +70,8 @@ Obsidian. Accanto al titolo due numeri
 - **«↩ N»**: quante note citano il file, dall'indice del vault;
 - **«×N»**: quante schede di questa lavagna mostrano lo stesso file. È un
   pulsante: al passaggio, o col fuoco, tutte le copie si illuminano, anche
-  fuori dalla vista, e la banda di stato le conta; un clic sulla voce della
-  banda le inquadra.
+  fuori dalla vista, e il menu ⋯ del riquadro le conta; la sua voce le
+  inquadra.
 
 Una nota o un altro file che si apre in un riquadro ha anche **«Apri»** nella
 testata, prima di →, che si vede col puntatore sopra o con la scheda scelta: il
@@ -232,8 +232,8 @@ Lavagna):
 - **Con la lavagna:** una cartella accanto alla lavagna;
 - **In una cartella:** sempre la stessa cartella del vault.
 
-La prima copia lo dice con una notifica e «Cambia cartella»; la banda di stato
-mostra la cartella, e un clic apre l'impostazione. Se la cartella è esclusa
+La prima copia lo dice con una notifica e «Cambia cartella»; il menu ⋯ del riquadro
+mostra la cartella, e la voce apre l'impostazione. Se la cartella è esclusa
 dalla ricerca, la notifica lo dice a ogni copia.
 
 Un file **c'è già** quando il vault ha un file dello stesso tipo (la stessa
@@ -275,8 +275,9 @@ oltre i limiti della domanda, o nel dubbio, si copia. Lo decide il kernel
   nei nomi dei file, nelle etichette e nel contenuto delle note della lavagna;
   ciò che non c'entra si vela, Invio va al risultato dopo
   ([cercare](../reference/canvas-view.md#cercare)).
-- **La banda di stato**: lo zoom col suo menu, le schede scelte, le copie, la
-  sola lettura, la cartella dei file trascinati.
+- **Lo stato nel menu ⋯**: la nota grigia in cima al menu del riquadro dice
+  lo zoom, le schede scelte, le copie, la sola lettura, la cartella dei file
+  trascinati; lo zoom apre il suo menu da lì.
 - **Completo e Semplice** (`canvas.workspace`): Semplice, di serie solo sui
   dispositivi che hanno soltanto il tocco, ha sei strumenti in caselle da
   44 px, senza tendine, e il navigatore chiuso. Ctrl+. toglie tutta

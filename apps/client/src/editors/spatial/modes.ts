@@ -47,7 +47,7 @@ export const VECTOR_PANE_MODES: readonly SurfaceMode[] = [...VECTOR_MODES, VECTO
 export const EXV_MODES: readonly SurfaceMode[] = [
   { id: "read", label: () => t("draw.mode.view"), presentation: "rendered", contextMode: "reading", looks: ["file"], icon: "owl", description: () => t("exv.mode.view.desc") },
   { id: "draw", label: () => t("draw.mode.edit"), presentation: "surface", contextMode: "live_preview", looks: ["file"], icon: "pencil", description: () => t("exv.mode.edit.desc") },
-  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"], description: () => t("exv.mode.source.desc") },
+  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"], icon: "code", description: () => t("exv.mode.source.desc") },
 ];
 
 /// I due export di un disegno (`draw.png` e `draw.pdf` del bundle `fub.draw`).

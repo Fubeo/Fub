@@ -568,30 +568,6 @@
         "fub": {}
       }
     },
-    "grafo.stato-conto": {
-      "chiaro-1100": {
-        "prototipo": "footer.pane-status .status-words",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "font-size": "12px",
-          "font-variant-numeric": "tabular-nums",
-          "color": "rgb(87, 98, 91)",
-          "white-space": "nowrap"
-        },
-        "fub": {}
-      },
-      "scuro-1100": {
-        "prototipo": "footer.pane-status .status-words",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "font-size": "12px",
-          "font-variant-numeric": "tabular-nums",
-          "color": "rgb(158, 167, 161)",
-          "white-space": "nowrap"
-        },
-        "fub": {}
-      }
-    },
     "grafo.plancia": {
       "chiaro-1100": {
         "prototipo": ".gbench",

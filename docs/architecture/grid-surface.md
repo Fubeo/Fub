@@ -122,7 +122,7 @@ Maiuscolo+Invio confermano e scendono o salgono, Tab e Maiuscolo+Tab (anche
 `Unidentified` da GTK) confermano e vanno a destra o a sinistra, le frecce
 confermano e si spostano; Invio dopo una serie di Tab torna alla colonna di
 partenza. F2 e il doppio clic aprono in «Modifica» (le frecce muovono il
-cursore); F2 alterna i modi, che la banda di stato dice («Pronto»,
+cursore); F2 alterna i modi, che il menu ⋯ del riquadro dice («Pronto»,
 «Inserisci», «Modifica»). Alt+Invio va a capo, Ctrl+Invio scrive in tutta la
 selezione, Esc annulla; un clic altrove o il fuoco che esce conferma, e verso
 la barra della formula la bozza passa col fuoco. Sulla selezione Invio e Tab

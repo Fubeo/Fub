@@ -51,6 +51,17 @@ import {
 } from "./gesti-disegno.mjs";
 import { openBoard } from "./gesti-scrittura.mjs";
 
+/// Apre un `.excalidraw.md` del banco e aspetta il disegno: le forme della
+/// scena dentro la superficie, non solo la barra.
+async function openExcalidraw(page, path) {
+  await page.evaluate(async (doc) => {
+    const { openDocument } = await import("/src/state/document-controller.ts");
+    await openDocument(doc);
+  }, path);
+  await page.waitForFunction(() => (document.querySelector(".pane.focus .exv-svg")?.querySelectorAll("path, rect, ellipse, text").length ?? 0) > 3);
+  await page.locator(".pane.focus .exv").focus();
+}
+
 export const S_DISEGNO = [
   // **Il disegno**: il disegno dei connettori (`?connectors=6`, vedi
   // `fake-ipc.ts`), aperto e guardato com'è prima che l'impianto nuovo lo
@@ -426,6 +437,27 @@ export const S_DISEGNO = [
       await page.waitForSelector('.pane.focus .canvas-node[data-node="media"]:focus');
       await page.keyboard.press("Enter");
       await page.waitForSelector('.pane.focus .canvas-node[data-node="media"][data-card-active]');
+    },
+  },
+  // **Excalidraw** (`?excalidraw=1`, `bench/fake-ipc-excalidraw.ts`): un
+  // `.excalidraw.md` aperto come disegno, in Visualizzazione, e lo stesso in
+  // Modifica con l'astuccio e la scheda «Disegno» accanto al foglio.
+  {
+    id: "excalidraw-vista",
+    title: "Un disegno di Excalidraw aperto in Visualizzazione",
+    query: "excalidraw=1",
+    prepare: async (page) => {
+      await openExcalidraw(page, "Disegni/Mappa.excalidraw.md");
+    },
+  },
+  {
+    id: "excalidraw-modifica",
+    title: "Lo stesso disegno di Excalidraw in Modifica, con l'astuccio",
+    query: "excalidraw=1",
+    prepare: async (page) => {
+      await openExcalidraw(page, "Disegni/Mappa.excalidraw.md");
+      await page.keyboard.press("Control+e");
+      await page.waitForSelector('.pane.focus .exv[data-mode="draw"]');
     },
   },
 ];

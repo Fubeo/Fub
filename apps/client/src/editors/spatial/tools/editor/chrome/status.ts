@@ -279,11 +279,14 @@ export function installStatus(ctx: EditorContext, frame: StatusFrame = FOTOGRAMM
       return () => listeners.delete(listener);
     },
   };
+  // La voce dello zoom non sta più sotto il foglio (la riga in fondo è vuota,
+  // come nel simulatore): il menu si ancora alla banda del disegno, e senza
+  // banda (compatto) alla radice dell'editor.
   const menu = creaMenuZoom(
     ctx,
     () =>
       ctx.drawBanda?.element.querySelector<HTMLElement>('[data-banda="zoom"]:not([hidden])') ??
-      ctx.root.ownerDocument.querySelector<HTMLElement>('[data-surface-item="zoom"]'),
+      ctx.root.querySelector<HTMLElement>('[data-banda="zoom"]:not([hidden])'),
   );
   ctx.apriZoom = () => menu.apri(false);
   ctx.comandoVista = (id) => {

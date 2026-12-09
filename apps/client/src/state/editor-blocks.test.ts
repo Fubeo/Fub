@@ -97,7 +97,7 @@ describe("le altre scelte di Scrittura del menu ⋯", () => {
     world.host = [{ spec: { key: "editor.link-click" }, value: "boh" }];
     fire("setting_changed", "editor.link-click");
     await settle();
-    expect(writingChoices(), "un valore che non si conosce vale quello di serie").toEqual({ hints: true, linkClick: "apri", typewriter: false });
+    expect(writingChoices(), "un valore che non si conosce vale quello di serie").toEqual({ hints: false, linkClick: "apri", typewriter: false });
 
     world.fail = true;
     await expect(setWritingChoice({ key: "editor.typewriter", value: true })).rejects.toThrow("disco pieno");
@@ -105,8 +105,8 @@ describe("le altre scelte di Scrittura del menu ⋯", () => {
     world.fail = false;
     await setWritingChoice({ key: "editor.typewriter", value: true });
     await setWritingChoice({ key: "editor.link-click", value: "sbircia" });
-    expect(writingChoices()).toEqual({ hints: true, linkClick: "sbircia", typewriter: true });
+    expect(writingChoices()).toEqual({ hints: false, linkClick: "sbircia", typewriter: true });
     lifetime.close();
-    expect(writingChoices(), "chiusa la finestra si torna a quelle di serie").toEqual({ hints: true, linkClick: "apri", typewriter: false });
+    expect(writingChoices(), "chiusa la finestra si torna a quelle di serie").toEqual({ hints: false, linkClick: "apri", typewriter: false });
   });
 });

@@ -10,6 +10,12 @@
 // - «Ctrl U sorgente accanto» c'è soltanto quando la persona ha dato un tasto
 //   al comando (`shell.doc.source.side` non ne ha di serie): la riga non
 //   promette un tasto che non c'è.
+//
+// Per un disegno di Excalidraw la riga è quella di `exHints` (`obs-exv.js`),
+// con due differenze: in Sorgente dice soltanto che il testo cambia il disegno
+// (la scena compressa l'app non la legge ancora, quindi non promette che i
+// testi in chiaro vincano su di lei), e senza l'astuccio la Modifica non c'è,
+// così `Ctrl E` porta alla Sorgente e da lì torna a guardare.
 
 import { t } from "../../i18n/strings";
 import type { HintContext, HintItem } from "../core/hints";
@@ -112,5 +118,29 @@ export function drawingHints(state: DrawingHintState): HintContext {
     ...simple("eraser", t("draw.hints.simple.eraser")),
     ...(state.grid === false ? [] : [keys(["#"], t("draw.hints.simple.grid"))]),
     toggle(t("draw.hints.simple.view")),
+  ] };
+}
+
+/// La riga di un disegno di Excalidraw (`exHints` del simulatore). `canEdit`:
+/// la superficie offre la Modifica (c'è l'astuccio degli strumenti).
+export function exvHints(mode: "read" | "draw" | "source", canEdit: boolean): HintContext {
+  if (mode === "source") {
+    return { id: "exv-sorgente", items: [words(t("draw.hints.source")), toggle(canEdit ? t("draw.hints.edit") : t("draw.hints.simple.view"))] };
+  }
+  if (mode === "draw") {
+    return { id: "exv-modifica", items: [
+      keys(["v"], t("draw.hints.simple.select")),
+      keys(["r"], t("draw.hints.simple.rect")),
+      keys(["a"], t("exv.hints.arrow")),
+      keys(["t"], t("exv.hints.text")),
+      keys(["q"], t("exv.hints.lock")),
+      toggle(t("draw.hints.simple.view")),
+    ] };
+  }
+  return { id: "exv-vista", items: [
+    keys(["Mod"], t("exv.hints.wheel")),
+    keys(["Shift-1"], t("draw.hints.view.fit")),
+    words(t("exv.hints.links")),
+    toggle(canEdit ? t("draw.hints.edit") : t("exv.hints.source")),
   ] };
 }

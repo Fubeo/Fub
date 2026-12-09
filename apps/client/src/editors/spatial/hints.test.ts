@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { drawingHints, typesHere, type DrawingHintState } from "./hints";
+import { drawingHints, exvHints, typesHere, type DrawingHintState } from "./hints";
 import { resolveHints } from "../../shells/scrittoio/frame/hints-row";
 import type { CommandEntry } from "../../ui/commands";
 
@@ -60,5 +60,31 @@ describe("dove si scrive la riga tace", () => {
     expect(typesHere(field("checkbox"))).toBe(false);
     expect(typesHere(document.createElement("div"))).toBe(false);
     expect(typesHere(null)).toBe(false);
+  });
+});
+
+describe("riga dei suggerimenti di un disegno di Excalidraw", () => {
+  const entries = [{ id: "shell.mode.reading", binding: "Mod-e", declared: "Mod-e" }] as unknown as CommandEntry[];
+  const line = (parts: ReturnType<typeof resolveHints>): string => parts.map((part) => [...part.keys, part.say].join(" ")).join(" · ");
+
+  it("dice i tasti di ogni modalità, come `exHints` del simulatore", () => {
+    expect(line(resolveHints(exvHints("read", true).items, entries, "other"))).toBe("Ctrl + rotella ingrandisce · Maiusc 1 adatta · un clic su un collegamento lo apre · Ctrl E modifica");
+    expect(line(resolveHints(exvHints("draw", true).items, entries, "other"))).toBe("V scegli · R rettangolo · A freccia · T testo · Q tieni lo strumento · Ctrl E torna a guardare");
+    expect(line(resolveHints(exvHints("source", true).items, entries, "other"))).toBe("Ciò che scrivi qui cambia il disegno · Ctrl E modifica");
+  });
+
+  it("senza l'astuccio Ctrl E porta alla Sorgente e da lì torna a guardare", () => {
+    const last = (mode: "read" | "source") => {
+      const items = exvHints(mode, false).items;
+      return items[items.length - 1]!.say;
+    };
+    expect(last("read")).toBe("sorgente");
+    expect(last("source")).toBe("torna a guardare");
+  });
+
+  it("le lettere della Modifica sono quelle che la superficie esegue", async () => {
+    const { EXV_KEY_SHORTCUTS } = await import("./exv-host");
+    const letters = exvHints("draw", true).items.flatMap((item) => ("keys" in item ? item.keys : []));
+    for (const letter of letters) expect(EXV_KEY_SHORTCUTS[letter], letter).toBeDefined();
   });
 });
