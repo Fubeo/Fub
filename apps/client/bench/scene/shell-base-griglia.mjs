@@ -330,13 +330,14 @@ export const S_BASE_GRIGLIA = [
   },
   {
     id: "grid-riquadri-file",
-    title: "Grid v2: il riquadro Proprietà del file in fondo alla barra destra",
+    title: "Grid v2: il riquadro Proprietà del file nella scheda File della barra destra",
     query: "workbook=1&riquadri=si",
     prepare: async (page) => {
       await openWorkbook(page);
+      // Il riquadro sta nella scheda «File» della barra destra, accanto a «Foglio».
+      await page.getByRole("tab", { name: "File" }).click();
       const panel = "#surface-panel-grid-side-properties";
       await page.waitForFunction((sel) => /A1:F6/.test(document.querySelector(sel)?.textContent ?? ""), panel);
-      await page.evaluate((sel) => document.querySelector(sel)?.scrollIntoView({ block: "end" }), panel);
     },
   },
   // **I gesti della griglia**, sulla stessa cartella: gli stati che i
