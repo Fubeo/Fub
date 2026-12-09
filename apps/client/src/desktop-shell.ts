@@ -130,7 +130,7 @@ import { Race } from "./ui/race";
 import { mountCloseGuard } from "./state/close-guard";
 import { createVaultSession } from "./state/vault-session";
 import { newNoteInActiveSpace } from "./state/new-note";
-import { paletteHost } from "./state/palette-host";
+import { creationHost, paletteHost } from "./state/palette-host";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
 import { slowPhase, startupClock, type StartupPhase, type StartupTimes } from "./state/startup-timing";
 import { preferredPaneMode } from "./state/pane-mode";
@@ -373,8 +373,24 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
     closeDrawers(false);
     applyAdaptive();
   });
+  /// In concentrazione i pannelli escono di scena per la pelle, non per la
+  /// preferenza: il binario resta (come nel prototipo) e chi lo usa, o chiede
+  /// un pannello da un comando, esce prima dalla concentrazione, altrimenti
+  /// il pannello si aprirebbe sotto un `display: none`.
+  const concentrating = (): boolean => document.getElementById("app")?.hasAttribute("data-focus-mode") === true;
+  const revealSide = (side: SidePanel): void => {
+    if (concentrating()) toggleFocusMode(false);
+    if (isDrawer(side)) {
+      if (!layout.classList.contains(`drawer-${side}-open`)) openDrawer(side);
+      return;
+    }
+    if ((side === "sidebar" ? sidebar : inspector).hidden) {
+      rememberPreference(side, true);
+      applyAdaptive();
+    }
+  };
   life.add(setSidePanelController({
-    visible: (side) => !(side === "sidebar" ? sidebar : inspector).hidden,
+    visible: (side) => !concentrating() && !(side === "sidebar" ? sidebar : inspector).hidden,
     dismiss: (side) => {
       // Chi ha scelto nel cassetto porta il fuoco dove ha scelto: il
       // lanciatore non lo riprende.
@@ -382,17 +398,12 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       closeDrawers(false);
       applyAdaptive();
     },
-    reveal: (side) => {
-      if (isDrawer(side)) {
-        if (!layout.classList.contains(`drawer-${side}-open`)) openDrawer(side);
+    reveal: revealSide,
+    toggle: (side) => {
+      if (concentrating()) {
+        revealSide(side);
         return;
       }
-      if ((side === "sidebar" ? sidebar : inspector).hidden) {
-        rememberPreference(side, true);
-        applyAdaptive();
-      }
-    },
-    toggle: (side) => {
       if (isDrawer(side)) {
         if (layout.classList.contains(`drawer-${side}-open`)) {
           closeDrawers(true);
@@ -1201,7 +1212,7 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerCommandForm(NEW_DRAWING, (prefill) => {
       void import("./editors/spatial/templates/gallery")
-        .then((module) => module.openGallery(prefill, paletteHost))
+        .then((module) => module.openGallery(prefill, creationHost))
         .catch((error: unknown) => {
           const command = state.commandSpecs.find((spec) => spec.id === NEW_DRAWING)?.title ?? NEW_DRAWING;
           notify(t("commands.failed", { command, reason: errorText(error) }), "guasto");
@@ -1222,7 +1233,7 @@ async function init(): Promise<Teardown> {
   pageWindowLifetime.add(
     registerDrawingImport((from) => {
       void import("./editors/spatial/import/dialog")
-        .then((module) => module.openImport(from, paletteHost))
+        .then((module) => module.openImport(from, creationHost))
         .catch((error: unknown) => {
           notify(t("commands.failed", { command: t("commands.draw.import"), reason: errorText(error) }), "guasto");
         });
@@ -1419,9 +1430,10 @@ export function vaultGestures(): { label: string; run(): void }[] {
 /// stessa istruzione.
 let focusHinted = false;
 
-/// La scrittura senza cornice: rail, cassetti, ispettore, linguette e barra di
-/// formato escono di scena, la barra del titolo si attenua e torna al
-/// passaggio; lo stesso comando, Esc o «Esci dalla concentrazione» nella banda
+/// La scrittura senza cornice: cassetti, ispettore, linguette e barra di
+/// formato escono di scena, il binario e la barra del titolo si attenuano e
+/// tornano al passaggio (un pannello chiesto dal binario fa uscire dalla
+/// concentrazione); lo stesso comando, Esc o «Esci dalla concentrazione» nella banda
 /// li rimettono. Lo stato lo legge anche chi sta sotto la shell
 /// (`state/concentration.ts`); la pelle legge `data-focus-mode`.
 function toggleFocusMode(force?: boolean): void {

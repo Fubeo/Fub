@@ -23,8 +23,17 @@ body {
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Come nel prototipo (`frame.css:20`, `.app` con `#topbar` sopra e il binario
+   da cima a fondo): il binario parte dal bordo alto, col marchio nell'angolo,
+   e la barra del titolo comincia dopo di lui. La barra resta nella sua riga
+   della griglia invece di passare in assoluto, e prende il puntatore anche
+   nei tratti vuoti: nell'app è il manico per trascinare la finestra
+   (`data-tauri-drag-region`), nel prototipo non c'è niente da trascinare. */
 #topbar {
   grid-row: 1;
+  grid-column: 1;
+  margin-inline-start: var(--rail-w);
+  z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;

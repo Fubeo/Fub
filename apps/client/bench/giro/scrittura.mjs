@@ -653,8 +653,8 @@ const modalitaLettura = {
     await chooseMode(pagina, "reading");
   },
   async controlla(pagina) {
-    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
-    verifica(modo.includes("Lettura"), `la banda dice «${modo}»`);
+    const modo = await pagina.locator("#status-mode, .pane.focus .mode-btn").first().getAttribute("aria-label");
+    verifica(modo.includes("Lettura"), `la figura della modalità dice «${modo}»`);
     const scrivibile = await pagina.evaluate(() =>
       [...document.querySelectorAll(".pane.focus .pane-editor .cm-content")].some(
         (c) => c.getBoundingClientRect().width > 0 && c.getAttribute("contenteditable") === "true",
@@ -672,8 +672,8 @@ const modalitaSorgente = {
   },
   async controlla(pagina) {
     await pagina.waitForSelector('.pane.focus .pane-editor .cm-line:has-text("# Benvenuto in Fub")');
-    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
-    verifica(modo.includes("Sorgente"), `la banda dice «${modo}»`);
+    const modo = await pagina.locator("#status-mode, .pane.focus .mode-btn").first().getAttribute("aria-label");
+    verifica(modo.includes("Sorgente"), `la figura della modalità dice «${modo}»`);
     await chooseMode(pagina, "live_preview");
   },
 };
@@ -1095,7 +1095,7 @@ const inglese = {
   },
   async controlla(pagina) {
     verifica(!/inserisce|persone|seleziona/.test(this.tasti), `la banda parla ancora italiano: «${this.tasti}»`);
-    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, .pane.focus .mode-btn").first().getAttribute("aria-label");
     verifica(modo.includes("Writing"), `la modalità si chiama «${modo}»`);
     const vuota = await pagina.locator(".slash-panel").innerText();
     verifica(vuota.includes("Search all commands"), `il «/» non offre la ricerca in inglese: «${vuota}»`);
@@ -1111,7 +1111,7 @@ const ingleseTorna = {
     await riparti(pagina, giro, "");
   },
   async controlla(pagina) {
-    const modo = await pagina.locator("#status-mode, footer.pane-status .status-mode").innerText();
+    const modo = await pagina.locator("#status-mode, .pane.focus .mode-btn").first().getAttribute("aria-label");
     verifica(modo.includes("Scrittura"), `la modalità si chiama «${modo}»`);
   },
 };

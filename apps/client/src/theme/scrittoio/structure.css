@@ -366,8 +366,17 @@ body {
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Come nel prototipo (`frame.css:20`, `.app` con `#topbar` sopra e il binario
+   da cima a fondo): il binario parte dal bordo alto, col marchio nell'angolo,
+   e la barra del titolo comincia dopo di lui. La barra resta nella sua riga
+   della griglia invece di passare in assoluto, e prende il puntatore anche
+   nei tratti vuoti: nell'app è il manico per trascinare la finestra
+   (`data-tauri-drag-region`), nel prototipo non c'è niente da trascinare. */
 #topbar {
   grid-row: 1;
+  grid-column: 1;
+  margin-inline-start: var(--rail-w);
+  z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
@@ -622,10 +631,22 @@ body {
 /* ── Il corpo: binario, cassetti, scrivania ──────────────────────────────── */
 
 #workspace {
-  grid-row: 2;
+  grid-row: 1 / 3;
+  grid-column: 1;
   display: flex;
   min-height: 0;
   min-width: 0;
+}
+
+/* Sotto la barra del titolo comincia la scrivania; il binario sale fino al
+   bordo (vedi `#topbar`). */
+#workspace > #layout {
+  margin-top: var(--titlebar-h);
+}
+
+/* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo. */
+#app:has(#views-ribbon[hidden]) #topbar {
+  margin-inline-start: 0;
 }
 
 .rail {
@@ -1299,10 +1320,10 @@ body {
   order: 3;
 }
 
-/* La modalità si sceglie dalla banda: la testata non mostra più né i
-   segmenti né il bottone che li riassume. Il bottone è un figlio del foglio,
-   dopo la barra di formato, e si vede soltanto sul telefono, dove la banda
-   non c'è o si è ritirata (`mobile.css`). */
+/* La modalità si sceglie dalla figura in alto a destra della testata
+   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti, e il
+   bottone tondo che li riassume (`.pane-mode-current`) si vede soltanto sul
+   telefono (`mobile.css`). */
 .pane-toolbar > .segmented,
 .pane > .pane-mode-current {
   display: none;
@@ -1709,8 +1730,8 @@ body {
 
 /* Un menu aperto non sta mai sotto un toast. La pila sta nel `body`, sopra
    `#app` che isola i suoi piani, e il menu nasce dentro `#app`: nessun
-   `z-index` lo porterebbe sopra. La voce della modalità apre il suo menu in
-   basso a destra, proprio dove scende la pila, e un guasto resta finché non lo
+   `z-index` lo porterebbe sopra. Un menu aperto in basso a destra (la
+   riga del foglio, il telefono) sta proprio dove scende la pila, e un guasto resta finché non lo
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
@@ -1958,9 +1979,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 /* La concentrazione: cassetti, linguette e barra di formato si ritirano;
-   restano il foglio, la barra del titolo attenuata e la banda, dove sta
-   «Esci dalla concentrazione». */
-#app[data-focus-mode] #rail,
+   restano il foglio, il binario e la barra del titolo attenuati e la banda,
+   dove sta «Esci dalla concentrazione». Il binario resta come nel prototipo
+   (`frame.css` della concentrazione): porta il marchio nell'angolo, e senza
+   di lui la barra del titolo, che comincia dopo il binario, lascerebbe un
+   buco vuoto in alto a sinistra. */
 #app[data-focus-mode] #sidebar,
 #app[data-focus-mode] #right-pane,
 #app[data-focus-mode] .layout-divider,

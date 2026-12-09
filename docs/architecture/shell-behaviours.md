@@ -67,14 +67,15 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   da ciò che si scrive dopo (`editor.slash` lo spegne); con una selezione il
   menu «/» ha il suo campo. Entrambi passano per l'interfaccia della
   superficie testuale, mai per oggetti CodeMirror.
-- **Menu delle modalità.** La voce `#status-mode` della banda
-  (`shells/scrittoio/frame/status-band.ts`) mostra la figura e il nome della
-  modalità del riquadro a fuoco e apre il menu delle modalità, uno solo
-  (`state/mode-menu.ts`); sul telefono lo apre il bottone `.pane-mode-current`,
-  figlio del foglio dopo la barra di formato, che la cornice mostra solo dove
-  la banda non c'è. L'ordine segue il ruolo: le modalità
-  `live_preview` come la superficie le dichiara, il sorgente, una riga, la
-  lettura; una nota dà Scrittura, Sorgente e Lettura (i Blocchi sono
+- **Menu delle modalità.** Sul computer il bottone `.mode-btn` nella testata
+  del foglio (`panels/document-head.ts`), come nel prototipo, mostra la figura
+  della modalità del riquadro e apre il menu delle modalità, uno solo
+  (`state/mode-menu.ts`), col titolo «Modalità» e senza righe fra le voci;
+  chiuso il menu, il fuoco torna al bottone. Sul telefono lo apre la voce
+  `#status-mode` della banda (`shells/scrittoio/frame/status-band.ts`), o il
+  bottone `.pane-mode-current` dove la banda non c'è. L'ordine è quello che la
+  superficie dichiara, come nel simulatore: una nota dà Scrittura, Sorgente e
+  Lettura; un disegno Visualizzazione e Modifica (i Blocchi sono
   confluiti in Scrittura: un id vecchio si riconosce da `SurfaceMode.formerIds`).
   La figura è la `icon` della `SurfaceMode` se `ui/icons.ts` la sa disegnare,
   sennò quella del ruolo (penna, codice, occhio). La scorciatoia è quella del

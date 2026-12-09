@@ -255,7 +255,7 @@ describe("apri un vault", () => {
     expect(editor.querySelector(".svg-preview")).not.toBeNull();
     expect(host.atGate("resourceOpen")).toHaveLength(0);
     const modes = [...document.querySelectorAll<HTMLElement>(".pane.focus .pane-head button[data-mode]")];
-    expect(modes.map((button) => button.textContent)).toEqual(["Sorgente", "Diviso", "Anteprima"]);
+    expect(modes.map((button) => button.textContent)).toEqual(["Diviso", "Sorgente", "Anteprima"]);
 
     // Il kernel rifiuta `write_document` su un file senza formato: la battuta
     // arriva al disco come byte, col CAS sulla revisione letta.
@@ -302,7 +302,7 @@ describe("apri un vault", () => {
         (button) => button.dataset.mode,
       );
 
-    expect(modes()).toEqual(["source", "live_preview", "reading"]);
+    expect(modes()).toEqual(["live_preview", "source", "reading"]);
     // `start` rimonta i moduli dopo i mock: serve l'esemplare vivo del pannello,
     // non un import statico catturato prima di `vi.resetModules`.
     const { openDocument } = await import("./panels/document");
@@ -324,7 +324,7 @@ describe("apri un vault", () => {
     expect(document.querySelector<HTMLElement>(".pane.focus")?.dataset.mode).toBe("source");
     document.querySelector<HTMLElement>(".tab")?.click();
     await settle();
-    expect(modes()).toEqual(["source", "live_preview", "reading"]);
+    expect(modes()).toEqual(["live_preview", "source", "reading"]);
     expect(
       document.querySelector<HTMLElement>(".pane.focus .pane-head button[aria-pressed='true']")
         ?.dataset.mode,

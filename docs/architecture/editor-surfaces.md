@@ -326,7 +326,13 @@ annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.
 
 Gli id valgono dentro la famiglia della superficie: il layout ricorda una
 modalità per famiglia in ogni riquadro (`PaneState.modes`), e il `source` del
-testo non decide come si apre una tela. Una famiglia senza voce si apre nella
+testo non decide come si apre una tela. Le superfici che si aprono in lettura
+(disegni, annotazioni, Excalidraw: `opensInReading`) ricordano invece la scelta
+per documento in ogni riquadro, solo in memoria (`documentModes` in
+`state/document-controller-modes.ts`), come `MODE[id] || 'visualizzazione'` del
+simulatore: passare un disegno in Modifica non porta in Modifica il prossimo
+che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. La
+memoria segue il documento rinominato e si svuota col riquadro. Una famiglia senza voce si apre nella
 `defaultMode` della superficie, o nella prima dichiarata; un id che la
 superficie non supporta ripiega allo stesso modo, senza sovrascrivere la voce
 persistita. `editor.default-mode` e la vecchia `mode` di un riquadro nominano
@@ -338,13 +344,26 @@ I comandi `shell.mode.reading` (`Mod-E`), `shell.mode.live` e
 modalità `canvas`, e `Mod-E` trova la lettura di un profilo che la chiama
 `read`. Fra più modalità con lo stesso ruolo resta quella corrente, altrimenti
 vale la prima dichiarata. Un comando è disponibile soltanto dove cambierebbe
-qualcosa: una superficie con una sola modalità non ne espone nessuno, e il
-toggle chiede una lettura e almeno una scrittura. La disponibilità dipende
-dalla superficie e non dalla modalità corrente, così un accordo assegnato
-dall'utente non ricade sull'editor a seconda della modalità. Dalla lettura il
-toggle torna all'ultima scrittura del riquadro per quella famiglia, se la
-superficie la dichiara; altrimenti alla `defaultMode` se è di scrittura, poi
-alla prima scrittura dichiarata. La command palette usa la stessa proiezione e
+qualcosa: una superficie con una sola modalità non ne espone nessuno. Il
+toggle (`Mod-E`, «Alterna la modalità») va fra la modalità d'apertura
+(`defaultMode`) e la sua compagna (`toggleCounterpart`): da un'apertura in
+lettura la prima modalità di scrittura (un disegno da Visualizzazione a
+Modifica), da un'apertura in scrittura la prima lettura, o il primo sorgente se
+la superficie non ha lettura (la lavagna fra Modifica e Sorgente), come
+`toggleMode` del simulatore. Da ogni altra modalità porta alla compagna; dalla
+compagna torna all'apertura, e se la compagna è una lettura torna all'ultima
+scrittura del riquadro per quella famiglia, se la superficie la dichiara. La
+disponibilità dipende dalla superficie e non dalla modalità corrente, così un
+accordo assegnato dall'utente non ricade sull'editor a seconda della modalità;
+dentro un disegno incorporato in una carta `Mod-E` resta al disegno.
+
+I disegni, le annotazioni di un PDF e Excalidraw si aprono in
+Visualizzazione (`defaultMode: "read"`), come nel simulatore; chi li crea
+(«Nuovo disegno», «Importa disegno», «Annota» o i comandi `drawing.create` e
+`pdf.annotate` dalla palette) li trova in Modifica (`showWritingMode`), solo
+quando il comando ha davvero creato: l'esito porta un «Annulla», e «Annota» su
+annotazioni che ci sono già le apre in Visualizzazione. La carta di una tela
+apre il suo disegno per scriverci. La command palette usa la stessa proiezione e
 non conosce nomi di profilo; `shell.mode.blocks` (`Mod-Shift-B`) nomina l'id.
 
 ### L'aspetto del contenuto

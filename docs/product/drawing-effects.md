@@ -124,9 +124,9 @@ opacità diverse è vuoto e dice «Misto».
   collegamento con degli effetti, anche nascosti, e lo dicono: valgono per
   tutto ciò che contengono.
 
-## In Lettura e nell'export
+## In Visualizzazione e nell'export
 
-In Lettura, in PNG, in JPEG e nell'SVG pulito gli effetti e la fusione sono
+In Visualizzazione, in PNG, in JPEG e nell'SVG pulito gli effetti e la fusione sono
 quelli del foglio. Nel PDF la fusione resta vettoriale; gli effetti, che il
 PDF non ha, si dipingono in un'immagine a 300 punti per pollice, con
 l'oggetto che li porta, e il resto della pagina resta vettoriale. Un disegno

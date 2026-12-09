@@ -123,14 +123,14 @@ afterEach(() => {
 });
 
 describe("la superficie", () => {
-  it("dichiara Disegno e Lettura, proiettate su live_preview e reading", () => {
+  it("dichiara Visualizzazione e Modifica, proiettate su reading e live_preview", () => {
     const { surface } = mount();
     expect(surface.family).toBe("canvas");
     expect(surface.profile).toBe("vector");
-    expect(surface.defaultMode).toBe("draw");
+    expect(surface.defaultMode).toBe("read");
     expect(VECTOR_MODES.map((mode) => [mode.id, mode.presentation, mode.contextMode, mode.label()])).toEqual([
-      ["draw", "surface", "live_preview", "Disegno"],
-      ["read", "rendered", "reading", "Lettura"],
+      ["read", "rendered", "reading", "Visualizzazione"],
+      ["draw", "surface", "live_preview", "Modifica"],
     ]);
     expect(() => surface.setMode!("source")).toThrow(RangeError);
   });

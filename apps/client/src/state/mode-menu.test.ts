@@ -91,18 +91,18 @@ afterEach(() => {
 });
 
 describe("l'ordine del menu delle modalità", () => {
-  it("Markdown: Scrittura, Sorgente, poi la riga e Lettura (T3)", () => {
+  it("Markdown: Scrittura, Sorgente, Lettura, senza righe come nel simulatore", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("Markdown: accanto a Scrittura e Sorgente una frase dice che cosa sono, Lettura no", () => {
+  it("Markdown: accanto a ogni modalità la frase del simulatore dice che cosa è", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
     expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
-      "Il testo formattato e i blocchi",
+      "Si scrive sulla pagina, coi blocchi",
       "Il Markdown com'è sul disco",
-      undefined,
+      "La nota com'è, senza cursore",
     ]);
   });
 
@@ -113,27 +113,31 @@ describe("l'ordine del menu delle modalità", () => {
     expect(items.filter((item) => item.checked).map((item) => item.label)).toEqual(["Scrittura"]);
   });
 
-  it("SVG: Diviso, Sorgente, la riga, Anteprima", () => {
+  it("SVG: Diviso, Sorgente, Anteprima", () => {
     paneWith(layout.focus, SVG_MODES);
     expect(labels(layout.focus)).toEqual(["Diviso", "Sorgente", "Anteprima"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il documento: Pagina, Scrittura, la riga, Lettura", () => {
+  it("il documento: Pagina, Scrittura, Lettura", () => {
     paneWith(layout.focus, RICH_MODES);
     expect(labels(layout.focus)).toEqual(["Pagina", "Scrittura", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([2]);
+    expect(separators(layout.focus)).toEqual([]);
   });
 
-  it("il disegno: Disegno, la riga, Lettura; le annotazioni: Annota, la riga, Lettura", () => {
+  it("il disegno e le annotazioni, come nel simulatore: Visualizzazione in cima, poi Modifica, con le loro frasi", () => {
     paneWith(layout.focus, VECTOR_MODES);
-    expect(labels(layout.focus)).toEqual(["Disegno", "Lettura"]);
-    expect(separators(layout.focus)).toEqual([1]);
+    expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica"]);
+    expect(separators(layout.focus)).toEqual([]);
+    expect(modeMenuItems(layout.focus).map((item) => item.description)).toEqual([
+      "Si guarda: si sposta e si ingrandisce, niente cambia",
+      "Compare l'astuccio: si sceglie, si disegna, si ritocca",
+    ]);
     paneWith(layout.focus, PDF_MODES);
-    expect(labels(layout.focus)).toEqual(["Annota", "Lettura"]);
+    expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica"]);
   });
 
-  it("senza lettura non c'è la riga", () => {
+  it("senza lettura non c'è nessuna riga", () => {
     paneWith(layout.focus, MARKDOWN_MODES.filter((mode) => mode.contextMode !== "reading"));
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente"]);
     expect(separators(layout.focus)).toEqual([]);
@@ -157,9 +161,9 @@ describe("l'ordine del menu delle modalità", () => {
 describe("le icone delle modalità", () => {
   it("le dichiarate, e per le altre quella del ruolo", () => {
     paneWith(layout.focus, MARKDOWN_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "code", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pencil", "code", "owl"]);
     paneWith(layout.focus, VECTOR_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["pen", "eye"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon), "la civetta e la matita, sempre caricate").toEqual(["owl", "pencil"]);
   });
 
   it("il Diviso dell'SVG ha `split`, che disegna la cornice; senza la cornice, la penna del suo ruolo", () => {
@@ -177,35 +181,36 @@ describe("le icone delle modalità", () => {
     paneWith(layout.focus, RICH_MODES);
     const retire = useRichIcons();
     try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["rc-mode-page", "rc-mode-writing", "rc-mode-reading"]);
+      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["page", "pencil", "owl"]);
     } finally {
       retire();
     }
   });
 
-  it("la lavagna: la sua figura e la sorgente col ruolo, senza la riga", () => {
+  it("la lavagna, come nel simulatore: Modifica con la matita e la sorgente col ruolo, senza la riga", () => {
     paneWith(layout.focus, CANVAS_MODES);
     const items = modeMenuItems(layout.focus);
-    expect(items.map((item) => item.label)).toEqual(["Lavagna", "Sorgente"]);
-    expect(items.map((item) => item.icon)).toEqual(["layout-dashboard", "code"]);
-    expect(icon("layout-dashboard")).not.toBe("");
+    expect(items.map((item) => item.label)).toEqual(["Modifica", "Sorgente"]);
+    expect(items.map((item) => item.icon)).toEqual(["pencil", "code"]);
+    expect(icon("pencil")).not.toBe("");
     expect(separators(layout.focus)).toEqual([]);
     // La lavagna aperta sulla sorgente ha le stesse voci e le stesse figure.
     paneWith(layout.focus, CANVAS_MODES, "source");
     expect(modeMenuItems(layout.focus).map((item) => [item.label, item.icon, item.checked])).toEqual([
-      ["Lavagna", "layout-dashboard", false],
+      ["Modifica", "pencil", false],
       ["Sorgente", "code", true],
     ]);
   });
 
   it("un'icona che il set non sa disegnare vale quella del ruolo", () => {
-    const mode: SurfaceMode = { ...MARKDOWN_MODES[1]!, icon: "nessuna-figura" };
+    const byId = (id: string) => MARKDOWN_MODES.find((mode) => mode.id === id)!;
+    const mode: SurfaceMode = { ...byId("live_preview"), icon: "nessuna-figura" };
     expect(modeIcon(mode)).toBe("pen");
-    expect(modeIcon({ ...MARKDOWN_MODES[0]!, icon: undefined })).toBe("code");
+    expect(modeIcon({ ...byId("source"), icon: undefined })).toBe("code");
   });
 
   it("ogni icona di serie delle modalità e del cassetto si disegna", () => {
-    for (const name of ["pen", "blocks", "code", "eye", "compose", "sort", "clock", "chevron-up"]) {
+    for (const name of ["pen", "blocks", "code", "eye", "owl", "pencil", "compose", "sort", "clock", "chevron-up"]) {
       expect(icon(name), name).not.toBe("");
     }
   });
@@ -299,11 +304,11 @@ describe("le modalità del grafo nel selettore del riquadro (T24)", () => {
     });
 
     try {
-      expect(graphModeSummary(left)).toEqual({ icon: "grafo-owl", label: "Esplora" });
+      expect(graphModeSummary(left)).toEqual({ icon: "owl", label: "Esplora" });
       const items = modeMenuItems(left);
       expect(items.map((item) => [item.label, item.icon, item.choice, item.checked, item.selected])).toEqual([
-        ["Esplora", "grafo-owl", "radio", true, true],
-        ["Modifica", "pen", "radio", false, false],
+        ["Esplora", "owl", "radio", true, true],
+        ["Modifica", "pencil", "radio", false, false],
       ]);
       expect(items.map((item) => item.description)).toEqual([
         "Si guarda e si naviga: un clic apre la nota",
@@ -315,7 +320,7 @@ describe("le modalità del grafo nel selettore del riquadro (T24)", () => {
       items[1]!.run!();
       expect(layout.focus).toBe(left);
       expect(setModeSpy).toHaveBeenCalledWith("modifica");
-      expect(graphModeSummary(left)).toEqual({ icon: "pen", label: "Modifica" });
+      expect(graphModeSummary(left)).toEqual({ icon: "pencil", label: "Modifica" });
     } finally {
       gp.dispose();
     }

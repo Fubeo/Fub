@@ -1080,7 +1080,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     profile: VECTOR_PROFILE,
     surfaceId: context.paneId,
     modes: VECTOR_MODES,
-    defaultMode: "draw",
+    defaultMode: "read",
     exports: VECTOR_EXPORTS,
     exportWindow,
     setMode(next) {
