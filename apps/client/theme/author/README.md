@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3326 hook**, **7 stati** (1409 assegnazioni su 426 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3327 hook**, **7 stati** (1409 assegnazioni su 426 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2704 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2705 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (176 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (446 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 692 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 691 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity alarm archive arrow-left arrow-right arrow-up-right backlinks backup base-board base-cards
@@ -131,30 +131,30 @@ gr-shape-triangle gr-shapes gr-sheet gr-show-formulas gr-sort gr-sort-asc gr-sor
 gr-sort-filter gr-styles gr-subtotal gr-sum gr-symbol gr-table gr-table-style gr-text gr-text-box
 gr-text-columns gr-theme gr-ungroup gr-unlock gr-unmerge gr-validation gr-view-normal gr-what-if
 gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder grafo-hand
-grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause grafo-play grafo-restore
-grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-eyes grip-eyes-held
-hand hash heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso
-layers line line-number link margine-bookmark margine-branch margine-cloud margine-comment
-margine-compare margine-drop margine-gauge margine-highlighter margine-layers margine-nodes
-margine-note margine-pdf margine-pencil margine-task margine-type margine-user media-dark-pages
-media-fit-width media-page-next media-page-previous media-show-annotations media-thumbnails
-media-two-pages minus monitor moon more move music nib notes open-out outline page-width palette
-panel-left panel-right pdf-caret-up pdf-fit-page pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen
-pen-biro pen-brush pen-calli pen-marker pencil people pin plus prop-checkbox prop-date prop-list
-prop-number prop-people prop-select prop-sliders prop-status prop-tags prop-text prop-url properties
-publish query rc-align-center rc-align-justify rc-align-left rc-align-right rc-break-column
-rc-break-page rc-bullets rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before
-rc-column-delete rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count
-rc-drawing rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more
-rc-ink-eraser rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select
-rc-ink-stroke rc-ink-thick rc-ink-thin rc-link rc-look-adapted rc-margins rc-merge rc-mode-page
-rc-mode-reading rc-mode-writing rc-note rc-numbers rc-orientation rc-page rc-painter rc-paper-size
-rc-quote rc-redo rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous
-rc-rev-reject rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up
-rc-spacing rc-split rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front
-rc-wrap-inline rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replay restore ring
-search settings shapes sliders sort split square star stats sticky stop sun sync tag target task
-tasks template transclusion-open trash type typeface undo vault version-restore view warning zoom-in
+grafo-heat grafo-magnet grafo-min grafo-note grafo-pause grafo-play grafo-restore grafo-route
+grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grip-eyes grip-eyes-held hand hash
+heading heart help highlighter history home image inbox info keyboard kit-eyedropper lasso layers
+line line-number link margine-bookmark margine-branch margine-cloud margine-comment margine-compare
+margine-drop margine-gauge margine-highlighter margine-layers margine-nodes margine-note margine-pdf
+margine-pencil margine-task margine-type margine-user media-dark-pages media-fit-width
+media-page-next media-page-previous media-show-annotations media-thumbnails media-two-pages minus
+monitor moon more move music nib notes open-out outline owl page page-width palette panel-left
+panel-right pdf-caret-up pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli
+pen-marker pencil people pin plus prop-checkbox prop-date prop-list prop-number prop-people
+prop-select prop-sliders prop-status prop-tags prop-text prop-url properties publish query
+rc-align-center rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page
+rc-bullets rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
+rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count rc-drawing
+rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more rc-ink-eraser
+rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select rc-ink-stroke
+rc-ink-thick rc-ink-thin rc-link rc-look-adapted rc-margins rc-merge rc-mode-page rc-mode-reading
+rc-mode-writing rc-note rc-numbers rc-orientation rc-page rc-painter rc-paper-size rc-quote rc-redo
+rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous rc-rev-reject
+rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up rc-spacing rc-split
+rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front rc-wrap-inline
+rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replay restore ring search settings
+shapes sliders sort split square star stats sticky stop sun sync tag target task tasks template
+transclusion-open trash type typeface undo vault version-restore view warning zoom-in
 ```
 
 ## Limiti e pubblicazione
