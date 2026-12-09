@@ -349,7 +349,7 @@ describe("il menu della maniglia", () => {
     expect(menu.querySelector(".menu-title")?.textContent).toBe("Testo");
     expect(menu.getAttribute("aria-label")).toBe("Blocco · Testo");
     expect(labels()).toEqual(["Trasforma in", "Colore", "Duplica", "Copia il link al blocco", "Elimina"]);
-    const hints = [...menu.querySelectorAll<HTMLElement>("[role^=menuitem] .menu-hint")].map((hint) => hint.textContent).filter((hint) => hint !== "›");
+    const hints = [...menu.querySelectorAll<HTMLElement>("[role^=menuitem] .menu-hint")].filter((hint) => hint.querySelector("svg") === null && hint.textContent !== "›").map((hint) => hint.textContent); // le frecce dei sottomenu sono figure
     expect(hints).toEqual(["Ctrl D", "Canc"]);
     expect(menu.querySelectorAll("[role^=menuitem] .menu-icon").length, "ogni voce ha la sua figura").toBe(5);
     expect(menu.querySelector(".menu-foot-keys")?.textContent).toBe("↵ sceglie→ apreEsc chiude");

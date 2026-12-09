@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3555 hook**, **7 stati** (1445 assegnazioni su 432 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3563 hook**, **7 stati** (1451 assegnazioni su 433 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2933 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2941 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (176 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (446 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -81,7 +81,7 @@ draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end
 draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back draw-blend draw-bloat
 draw-brush draw-color-more draw-commands draw-cover draw-crystallize draw-design draw-dimension
 draw-direct-select draw-distribute-x draw-distribute-y draw-duplicate draw-effects draw-ellipse
-draw-eraser draw-export draw-eyedropper draw-fit draw-flare draw-flip-h draw-flip-v
+draw-eraser draw-export draw-eye-off draw-eyedropper draw-fit draw-flare draw-flip-h draw-flip-v
 draw-free-transform draw-gradient draw-graph draw-grid-polar draw-grid-rect draw-group draw-hand
 draw-here draw-hidden draw-hide-ui draw-highlighter draw-history draw-image draw-into-layer
 draw-keys draw-landscape draw-lasso draw-layers draw-line draw-link draw-live-paint
