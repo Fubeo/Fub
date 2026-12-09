@@ -2,6 +2,7 @@
 // 799–833, Piano 8 T8): spazio di lavoro, zoom, angolo vista, posizione/misure, Aggancia,
 // Navigatore (Completo) e menu Viste (Griglia, Aggancia, Guide, Solo contorni, Passo…).
 
+import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../../../../ui/menu";
 import { t } from "../../../strings";
@@ -20,6 +21,16 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   const life = openLifetime();
   lifetime.add(() => life.close());
   const doc = ctx.root.ownerDocument;
+
+  // Le figure della banda come in `svzBandPaint` del simulatore: `ic(nome, misura)`.
+  const figura = (nome: string, misura: number): Element => {
+    const box = doc.createElement("span");
+    box.innerHTML = floatingBarIcon(nome);
+    const svg = box.firstElementChild ?? box;
+    svg.setAttribute("width", String(misura));
+    svg.setAttribute("height", String(misura));
+    return svg;
+  };
 
   const band = doc.createElement("div");
   band.className = "draw-banda";
@@ -68,27 +79,26 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   navBtn.type = "button";
   navBtn.className = "draw-banda-b";
   navBtn.dataset.banda = "nav";
-  navBtn.textContent = t("draw.cornice.band.navigator");
+  navBtn.replaceChildren(figura("thumbs", 14), doc.createTextNode(t("draw.cornice.band.navigator")));
 
-  // 7. Viste ▾
+  // 7. Viste
   const viewsBtn = doc.createElement("button");
   viewsBtn.type = "button";
   viewsBtn.className = "draw-banda-b";
   viewsBtn.setAttribute("aria-haspopup", "menu");
   viewsBtn.dataset.banda = "views";
-  viewsBtn.textContent = `${t("draw.cornice.band.views")} ▾`;
+  viewsBtn.replaceChildren(doc.createTextNode(t("draw.cornice.band.views")), figura("caret-down", 12));
 
   band.append(spaceBtn, zoomBtn, angleBtn, xySpan, grow, snapBtn, navBtn, viewsBtn);
 
   let pointerCoords: { readonly x: number; readonly y: number } | null = null;
 
-  const paintButton = (btn: HTMLElement, prefix: string, boldText: string, suffix = "") => {
+  const paintButton = (btn: HTMLElement, prefix: string, boldText: string) => {
     btn.replaceChildren();
     if (prefix) btn.append(doc.createTextNode(`${prefix} `));
     const b = doc.createElement("b");
     b.textContent = boldText;
-    btn.append(b);
-    if (suffix) btn.append(doc.createTextNode(` ${suffix}`));
+    btn.append(b, figura("caret-down", 12));
   };
 
   const paintXy = () => {
@@ -127,16 +137,15 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
       spaceBtn,
       t("draw.cornice.band.space"),
       t(full ? "draw.cornice.band.space.full" : "draw.cornice.band.space.simple"),
-      "▾",
     );
 
-    paintButton(zoomBtn, "", `${Math.round(ctx.camera.scale * 100)} %`, "▾");
+    paintButton(zoomBtn, "", `${Math.round(ctx.camera.scale * 100)} %`);
 
     const deg = Math.round(((ctx.camera.angle % 360) + 360) % 360);
     angleBtn.hidden = !full && deg === 0;
     angleBtn.textContent = `${deg}°`;
 
-    snapBtn.textContent = t("draw.cornice.band.snap");
+    snapBtn.replaceChildren(figura("magnet", 14), doc.createTextNode(t("draw.cornice.band.snap")));
     snapBtn.setAttribute("aria-pressed", String(ctx.grid.snap));
     snapBtn.classList.toggle("draw-banda-on", ctx.grid.snap);
 

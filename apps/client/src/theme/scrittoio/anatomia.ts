@@ -38,6 +38,12 @@ import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
 import { UFFICIO } from "./anatomia/ufficio";
 import { DOCX } from "./anatomia/docx";
+import { FLOATING_BAR } from "./anatomia/floating-bar";
+import { FLOATING_BAR_CUST } from "./anatomia/floating-bar-cust";
+import { FLOATING_BAR_BOXES } from "./anatomia/floating-bar-boxes";
+import { FLOATING_BAR_V71 } from "./anatomia/floating-bar-v71";
+import { FLOATING_BAR_DECK } from "./anatomia/floating-bar-deck";
+import { FLOATING_BAR_LIBRARY } from "./anatomia/floating-bar-library";
 import { XLSX } from "./anatomia/xlsx";
 import { FOGLI_STRETTI } from "./anatomia/fogli-stretti";
 import { FOUNDATION } from "./anatomia/foundation";
@@ -171,6 +177,12 @@ const DECLARED: readonly PartAnatomy[] = [
   LEGATO,
   JUMP,
   MOTION,
+  FLOATING_BAR,
+  FLOATING_BAR_CUST,
+  FLOATING_BAR_BOXES,
+  FLOATING_BAR_V71,
+  FLOATING_BAR_DECK,
+  FLOATING_BAR_LIBRARY,
 ];
 
 /** I pezzi, nell'ordine in cui la pelle si monta. */
