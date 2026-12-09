@@ -104,10 +104,11 @@ export function openingMode(modes: readonly SurfaceMode[], defaultMode: string |
 export function toggleCounterpart(modes: readonly SurfaceMode[], defaultMode: string | undefined): SurfaceMode | undefined {
   if (modes.length < 2) return undefined;
   const opening = openingMode(modes, defaultMode);
-  if (!opening) return undefined;
-  if (opening.contextMode === "reading") return modes.find((mode) => mode.contextMode !== "reading");
-  return modes.find((mode) => mode.contextMode === "reading")
-    ?? modes.find((mode) => mode.contextMode === "source" && mode.id !== opening.id);
+  if (!opening || opening.toggle === false) return undefined;
+  const reachable = modes.filter((mode) => mode.toggle !== false);
+  if (opening.contextMode === "reading") return reachable.find((mode) => mode.contextMode !== "reading");
+  return reachable.find((mode) => mode.contextMode === "reading")
+    ?? reachable.find((mode) => mode.contextMode === "source" && mode.id !== opening.id);
 }
 
 /// `Mod-e` ha fra cosa alternare.

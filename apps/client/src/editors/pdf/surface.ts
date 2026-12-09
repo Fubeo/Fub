@@ -85,6 +85,9 @@ export function mountPdfSurface(
   let view: PdfViewHandle | null = null;
   let pdfStatus: SurfaceStatus | null = null;
   let annotations: PdfAnnotationSession | null = null;
+  // Il blocco della shell (file prestato, in attesa di eliminazione): la
+  // Modifica resta scelta, ma nessun segno nuovo arriva al `.fubann`.
+  let locked = false;
   let wantedPage: number | null = context.page ?? pdfPageFromFragment(context.documentId);
   let currentMode: PdfModeId = "view";
   let furthestPage = 1;
@@ -207,6 +210,7 @@ export function mountPdfSurface(
             pageSize: (p) => doc?.pages[p - 1] ?? [595, 842],
             createFile: deps.annotate?.create,
           });
+          annotations.store.setLocked(locked);
           await annotations.open().catch(() => {});
           if (!active || gen !== loadGen) {
             annotations.dispose();
@@ -292,6 +296,10 @@ export function mountPdfSurface(
     setTheme() {
       retoneAll();
     },
+    setReadOnly(next: boolean) {
+      locked = next;
+      annotations?.store.setLocked(next);
+    },
     setMode(mode: string) {
       const next: PdfModeId = mode === "edit" ? "edit" : "view";
       currentMode = next;
@@ -331,7 +339,7 @@ export function mountPdfSurface(
           annotate() {
             if (!deps.annotate?.available()) return null;
             const store = annotations?.store ?? null;
-            const canEdit = Boolean(store?.writable()) && currentMode !== "edit";
+            const canEdit = !locked && Boolean(store?.writable()) && currentMode !== "edit";
             const hasSidecar = Boolean(store && (store.count() > 0 || store.text().trim().length > 0));
             return {
               canEdit,

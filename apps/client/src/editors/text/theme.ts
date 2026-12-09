@@ -72,6 +72,14 @@ export const syntaxStyle = HighlightStyle.define([
   { tag: t.invalid, class: "fub-syn-invalid" },
 ]);
 
+/// L'evidenziatore che un profilo vuole al posto di `syntaxStyle`: oggi solo
+/// l'SVG (`profiles/svg.ts`), che colora i tag come il sorgente del disegno
+/// nel simulatore. Un profilo che non lo dà resta con le classi comuni; se ne
+/// arrivano più d'uno vale l'ultimo.
+export const syntaxHighlighter = Facet.define<Highlighter, Highlighter>({
+  combine: (values) => values[values.length - 1] ?? syntaxStyle,
+});
+
 /// Sotto questa distanza in caratteri due tratti visibili si evidenziano in
 /// una passata sola, col pezzo nascosto in mezzo (vedi `highlightVisible`).
 const JOIN_GAP = 4_000;
@@ -128,24 +136,28 @@ export const syntaxRefiners = Facet.define<SyntaxRefiner>();
 const highlightPlugin = ViewPlugin.fromClass(class {
   decorations: DecorationSet;
   private tree: Tree;
+  private highlighter: Highlighter;
   private decoratedTo: number;
   private readonly marks = new Map<string, Decoration>();
   constructor(view: EditorView) {
     this.tree = syntaxTree(view.state);
+    this.highlighter = view.state.facet(syntaxHighlighter);
     this.decorations = this.build(view);
     this.decoratedTo = view.viewport.to;
   }
   update(update: ViewUpdate): void {
     const tree = syntaxTree(update.state);
+    const highlighter = update.state.facet(syntaxHighlighter);
     const { viewport } = update.view;
     const decoratedTo = update.changes.mapPos(this.decoratedTo, 1);
     // L'albero non arriva ancora in fondo alla vista e quella già colorata
     // copre la vista: si sposta, come fa CodeMirror, in attesa dell'albero.
-    if (tree.length < viewport.to && tree.type === this.tree.type && decoratedTo >= viewport.to) {
+    if (highlighter === this.highlighter && tree.length < viewport.to && tree.type === this.tree.type && decoratedTo >= viewport.to) {
       this.decorations = this.decorations.map(update.changes);
       this.decoratedTo = decoratedTo;
-    } else if (tree !== this.tree || update.viewportChanged) {
+    } else if (tree !== this.tree || update.viewportChanged || highlighter !== this.highlighter) {
       this.tree = tree;
+      this.highlighter = highlighter;
       this.decorations = this.build(update.view);
       this.decoratedTo = viewport.to;
     }
@@ -154,7 +166,7 @@ const highlightPlugin = ViewPlugin.fromClass(class {
     if (!this.tree.length) return Decoration.none;
     const builder = new RangeSetBuilder<Decoration>();
     const refine = view.state.facet(syntaxRefiners).flatMap((refiner) => refiner(view.state, this.tree) ?? []);
-    highlightVisible(this.tree, syntaxStyle, view.visibleRanges, (from, to, given) => {
+    highlightVisible(this.tree, this.highlighter, view.visibleRanges, (from, to, given) => {
       let classes = given;
       for (const each of refine) classes = each(from, to, classes);
       if (!classes) return;

@@ -116,6 +116,10 @@ export interface AnnotationStore {
   text(): string;
   sync(source: string): void;
   writable(): boolean;
+  /// Il file è bloccato dalla shell (prestato, in attesa di eliminazione, sola
+  /// lettura): finché lo è, nessun gesto cambia i segni, annulla compreso.
+  setLocked(locked: boolean): void;
+  isLocked(): boolean;
   subscribe(listener: () => void): () => void;
 }
 
@@ -401,6 +405,7 @@ interface UndoEntry {
 export function createAnnotationStore(options: AnnotationStoreOptions): AnnotationStore {
   const pageSizeOf = options.pageSize ?? (() => A4);
   const canWriteFlag = options.writable ?? true;
+  let locked = false;
   const subs = new Set<() => void>();
 
   let engine: SceneEngine | null = null;
@@ -474,7 +479,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
   }
 
   function isWritableNow(): boolean {
-    return canWriteFlag && engine !== null && engine.readOnly.length === 0;
+    return canWriteFlag && !locked && engine !== null && engine.readOnly.length === 0;
   }
 
   function applyOps(ops: Op[], addedId?: string): boolean {
@@ -662,6 +667,16 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
     writable(): boolean {
       return isWritableNow();
+    },
+
+    setLocked(next: boolean): void {
+      if (locked === next) return;
+      locked = next;
+      emit();
+    },
+
+    isLocked(): boolean {
+      return locked;
     },
 
     subscribe(listener: () => void): () => void {

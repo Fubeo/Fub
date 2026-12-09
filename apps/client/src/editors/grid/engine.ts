@@ -288,6 +288,11 @@ export class GridEngine {
   /// disegnate, nella carta del corpo o in quella della colonna ferma.
   readonly _paperRules = new Map<number, { readonly element: HTMLElement; left: number }>();
   _readOnly = false;
+  /// Perché il foglio non si cambia, quando lo dice chi lo monta (la
+  /// Visualizzazione): un tasto che scriverebbe lo mostra, al più ogni
+  /// `READ_ONLY_NOTICE_GAP` ms. Senza, la sola lettura resta muta.
+  _readOnlyNotice: string | null = null;
+  _readOnlyNoticeAt = -Infinity;
   /// L'effetto di un comando, da chi conosce il catalogo
   /// (`setCommandEffects`): in sola lettura passano soltanto `legge` e
   /// `mostra`, e le finestre di `_readOnlyDialogs`.
@@ -622,6 +627,9 @@ export class GridEngine {
       if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
     }), { signal });
     this._formulaHost.addEventListener("focusin", () => {
+      // In sola lettura la barra si legge e si copia: entrarci non è un
+      // tentativo di cambiare, e non dice niente (`beforeinput` sì).
+      if (this._readOnly) return;
       // Dalla cella aperta alla barra la bozza passa con lei.
       if (this._editing?.owner === "cell") {
         const draft = this._editing.draft;
@@ -632,6 +640,11 @@ export class GridEngine {
       this._beginEditing("formula", this._active());
     }, { signal });
     this._formulaHost.addEventListener("focusout", () => this._commitAfterBlur("formula"), { signal });
+    // In sola lettura la barra della formula non cambia, e lo dice come la
+    // cella (il simulatore, `xlsx-edit.js`): non resta muta sotto le dita.
+    this._formulaHost.addEventListener("beforeinput", () => {
+      if (this._readOnly) this._noticeReadOnly();
+    }, { signal });
     // Un clic altrove, o il fuoco che se ne va, conferma la cella, come la
     // barra della formula; non quando il fuoco passa alla barra.
     this._cellEditorHost.addEventListener("focusout", (event) => {
@@ -792,13 +805,17 @@ export class GridEngine {
     return { primary: selectionText(this._selection, (position) => this._cellAt(position)), secondary: [] };
   }
 
-  setReadOnly(requested: boolean): void {
+  setReadOnly(requested: boolean, notice: string | null = null): void {
     const readOnly = requested;
     const changed = readOnly !== this._readOnly;
     this._readOnly = readOnly;
-    this._formulaEditor.setReadOnly(readOnly);
+    this._readOnlyNotice = readOnly ? notice : null;
+    // Una cella bloccata resta bloccata anche tornando in Modifica.
+    const locked = !readOnly && this._workbook ? Boolean(this._workbookCell(this._active())?.bytes?.lock) : false;
+    this._formulaEditor.setReadOnly(readOnly || locked);
     this._cellEngine?.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
+    this._viewport.setAttribute("aria-readonly", String(readOnly));
     if (readOnly) this._finishEditing(false, "input");
     // Quali comandi si danno cambia con la sola lettura: la barra si rilegge.
     if (changed && !this._destroyed) this._options.onCommands?.();
@@ -820,13 +837,22 @@ export class GridEngine {
     this._render();
   }
 
+  /// In sola lettura la storia delle celle non si muove: lo dice, come il
+  /// rifiuto della storia del provider (`_documentHistory`).
+  _refuseHistory(): false {
+    this._noticeReadOnly();
+    return false;
+  }
+
   undo(): boolean {
+    if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(UNDO);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._undo, this._redo, UNDO, (step) => this._commit(inverseGridPatches(step.patches), "undo", false));
   }
 
   redo(): boolean {
+    if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(REDO);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._redo, this._undo, REDO, (step) => this._commit(step.patches, "redo", false));

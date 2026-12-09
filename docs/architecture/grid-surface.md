@@ -317,6 +317,15 @@ scrive nel registro e riapre la cartella del provider dal testo confermato.
 Le scorciatoie, i gesti sulla griglia e il menu del tasto destro restano
 quelli della sola lettura.
 
+La **Visualizzazione** (`grid-mount.ts`) è una sola lettura con un perché:
+la barra tace (`data-quiet`: al posto delle sezioni la fila col gufo, alta
+quanto la barra che sostituisce, e la barra del kit spenta, senza lettere di
+Alt né F10), la barra della formula si legge senza avvisi, e una scorciatoia o
+un tasto che cambierebbe il foglio dice «In Visualizzazione il foglio non si
+cambia» (`grid.view.refused`). Un accordo che è anche dell'app (Ctrl+Shift+P,
+Ctrl+1…9, Ctrl+0) passa alla shell (`shellOwns`). Con la sola lettura della
+shell il motore non ha un perché da dire e lascia passare il tasto.
+
 ### Il risultato dei comandi che leggono
 
 Un comando che legge e non ha una finestra scritta a mano apre la finestra del

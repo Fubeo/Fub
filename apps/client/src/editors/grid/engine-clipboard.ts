@@ -51,6 +51,7 @@ export const clipboardMethods = {
   /// Taglia non svuota subito: segna l'intervallo con un tratteggio fitto, e
   /// l'incolla che segue lo sposta. Esc toglie il segno.
   _cut(this: GridEngine, event: ClipboardEvent): void {
+    if (this._readOnly) this._noticeReadOnly();
     if (this._readOnly || !event.clipboardData) return;
     if (!this._takeCopy(event)) return;
     this._cutMark = { sheet: this._sheet().id, range: this._selectedRange(), text: this._clipboard().text };
@@ -60,6 +61,7 @@ export const clipboardMethods = {
   },
 
   _paste(this: GridEngine, event: ClipboardEvent): void {
+    if (this._readOnly) this._noticeReadOnly();
     if (this._readOnly || !event.clipboardData) return;
     event.preventDefault();
     const text = event.clipboardData.getData("text/plain");

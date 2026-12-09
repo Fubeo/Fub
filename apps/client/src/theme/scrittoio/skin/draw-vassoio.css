@@ -13,6 +13,92 @@
   font-size: var(--text-sm);
 }
 
+/* La Sorgente come nel simulatore (`.svs`, `.svs-err`): il foglio del testo
+   rientra di 12 px su un fondo un tono sotto, con un filo quando ha il fuoco;
+   l'errore è una riga sotto, con l'icona nel colore del pericolo. Un disegno
+   rimasto all'ultima versione buona si spegne come `.svv[data-err]`. Sopra,
+   i 6 px di `.svv-body` del simulatore: in Sorgente qui non c'è il vassoio a
+   staccare il riquadro dalla banda. */
+.vector-source {
+  margin: 6px 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  overflow: hidden;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.vector-source:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.vector-source-error {
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 6px 5px 12px;
+  box-shadow: 0 -1px 0 var(--border);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.vector-source-error-icon {
+  color: var(--danger);
+}
+/* `ic('code', 14)` nel simulatore (`svsGutter`). */
+.vector-source-error-icon > svg {
+  width: 14px;
+  height: 14px;
+}
+.vector-source-error .of-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+/* Il testo della Sorgente come `.svs-hl` e `.svs-gut` del simulatore: tutto
+   su `--sheet-2`, il margine opaco (una riga lunga gli scorre sotto), i
+   numeri grigi al 70%, 12.5px su 20px. `.cm-editor` di serie ha `--doc-bg`
+   (editors.css): qui diventa trasparente, così si vede il fondo del riquadro.
+   I 12.5px sono letterali: nessun token di foundation li ha. */
+.vector-source .cm-editor {
+  background-color: transparent;
+  color: var(--text);
+}
+.vector-source .cm-editor .cm-content {
+  font-size: 12.5px;
+  line-height: 20px;
+  padding-block: 8px;
+}
+.vector-source .cm-content > .cm-line {
+  padding-inline: 12px;
+}
+.vector-source .cm-editor .cm-scroller .cm-gutters {
+  background-color: var(--sheet-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.vector-source .cm-editor .cm-scroller .cm-lineNumbers .cm-gutterElement {
+  padding: 0 10px 0 12px;
+  opacity: 0.7;
+}
+/* La riga che non si legge, come `.svs-be` e `.svs-ge` del simulatore: la
+   banda `--del-wash` sulla riga e nel margine, il numero in grassetto nel
+   colore del pericolo, a piena intensità. Pesa più della riga attiva
+   (editors.css) e del numero attivo. */
+.vector-source .cm-editor .cm-content .fub-src-error-line {
+  background-color: var(--del-wash);
+}
+.vector-source .cm-editor .cm-scroller .cm-gutterElement.fub-src-error {
+  background-color: var(--del-wash);
+}
+.vector-source .cm-editor .cm-scroller .cm-lineNumbers .cm-gutterElement.fub-src-error {
+  color: var(--danger);
+  font-weight: 600;
+  opacity: 1;
+}
+.vector-surface[data-stale] .vector-read {
+  /* Il simulatore aggiunge `filter: saturate(0.4)`: il cancello della pelle
+     non ammette `saturate()`, quindi il disegno si spegne col solo velo. */
+  opacity: 0.55;
+}
+
 .draw-vassoio {
   gap: 4px;
   padding: 4px 8px;

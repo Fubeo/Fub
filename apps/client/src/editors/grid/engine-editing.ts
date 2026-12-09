@@ -61,7 +61,11 @@ export const editingMethods = {
     initial?: string,
     mode: "insert" | "edit" = initial === undefined ? "edit" : "insert",
   ): void {
-    if (this._readOnly || !this._workbook || !this._isVisiblePosition(position)) return;
+    if (this._readOnly) {
+      this._noticeReadOnly();
+      return;
+    }
+    if (!this._workbook || !this._isVisiblePosition(position)) return;
     const refusal = this._writeRefusal(position);
     if (refusal) {
       this._refuse(refusal);

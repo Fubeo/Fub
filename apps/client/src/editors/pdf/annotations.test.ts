@@ -97,6 +97,30 @@ describe("editors/pdf/annotations", () => {
     expect(store.canUndo()).toBe(beforeUndo);
   });
 
+  it("bloccato dalla shell non cambia i segni, annulla compreso; sbloccato torna a scrivere", () => {
+    const store = createAnnotationStore({
+      source: EMPTY_FUBANN,
+      fubannId: "Bando.pdf.fubann",
+      pdfId: "Bando.pdf",
+    });
+    const r = store.add(1, { k: "rect", c: "#111111", s: 2, x: 10, y: 10, w: 40, h: 30 })!;
+    const before = store.text();
+    let emitted = 0;
+    store.subscribe(() => emitted++);
+    store.setLocked(true);
+    expect(emitted).toBe(1);
+    expect(store.writable()).toBe(false);
+    expect(store.add(1, { k: "rect", c: "#111111", s: 2, x: 0, y: 0, w: 5, h: 5 })).toBeNull();
+    expect(store.set(1, [{ id: r.id, patch: { x: 90 } }])).toBe(false);
+    expect(store.del(1, new Set([r.id]))).toBe(false);
+    expect(store.undo()).toBe(false);
+    expect(store.text()).toBe(before);
+    store.setLocked(false);
+    expect(store.writable()).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.count()).toBe(0);
+  });
+
   it("geometria pura: box, hit e moved", () => {
     const n = { id: "a", k: "note" as const, c: "giallo", x: 100, y: 200, text: "ciao" };
     expect(box(n)).toEqual([100, 200, 100 + PDF_NOTE, 200 + PDF_NOTE]);

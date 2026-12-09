@@ -10,9 +10,10 @@
 // I tre modi sono gli id di Markdown — `source`, `live_preview`, `reading` —
 // con i nomi di qui (Sorgente, Diviso, Anteprima): così valgono le stesse
 // scorciatoie, `Mod-e` e la modalità predefinita dell'editor.
-import { Compartment, type Extension } from "@codemirror/state";
-import { ViewPlugin } from "@codemirror/view";
-import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
+import { Compartment, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
+import { Decoration, EditorView, GutterMarker, ViewPlugin, gutterLineClass, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { HighlightStyle, LanguageDescription, syntaxTree, type LanguageSupport } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import { languages } from "@codemirror/language-data";
 import { onLanguage, t } from "../../../i18n/strings";
 import { currentTheme } from "../../../theme/theme";
@@ -22,6 +23,7 @@ import { mountZoomView, type Size, type ZoomView } from "../../media/zoom-view";
 import type { EditorSurface, SurfaceMode, SurfaceMountContext } from "../../core/registry";
 import type { EditorChange } from "../../core/text-operation";
 import { createTextEngine } from "../engine";
+import { syntaxHighlighter } from "../theme";
 
 export const SVG_PROFILE = "svg";
 
@@ -61,14 +63,111 @@ function loadXml(): Promise<LanguageSupport | null> {
   return xmlLoading;
 }
 
+/// La sintassi dell'SVG con classi sue, come il sorgente del disegno nel
+/// simulatore (`svsColor`, `.svs .sx-*`): nome del tag, attributo, valore,
+/// entità; `<` `>` `/>` `=`, prologo, doctype e CDATA in grigio; il commento
+/// in corsivo. I colori stanno nella pelle (`skin/editors.css`). Un nome di
+/// chiusura che non chiude niente (`MismatchedCloseTag`) ha due classi, tag ed
+/// errore: vince l'errore, che la pelle scrive per ultimo.
+export const svgSyntaxStyle = HighlightStyle.define([
+  { tag: tags.tagName, class: "fub-syn-xml-tag" },
+  { tag: tags.attributeName, class: "fub-syn-xml-attr" },
+  { tag: tags.attributeValue, class: "fub-syn-xml-value" },
+  { tag: tags.character, class: "fub-syn-xml-entity" },
+  { tag: [tags.angleBracket, tags.definitionOperator, tags.processingInstruction, tags.documentMeta, tags.special(tags.string)], class: "fub-syn-xml-punct" },
+  { tag: tags.comment, class: "fub-syn-xml-comment" },
+  { tag: tags.invalid, class: "fub-syn-xml-invalid" },
+]);
+
+const strayAngle = Decoration.mark({ class: "fub-syn-xml-invalid" });
+
+/// I `<` che non aprono un tag (`.sx-x` del simulatore): quello rimasto fra
+/// gli attributi, che la grammatica lascia in un nodo d'errore, e quello che
+/// non ha subito dopo un nome (`< b`, un `<` in fondo). Nessun tag di sintassi
+/// li marca, quindi sono una decorazione a parte.
+export function strayAngles(state: EditorState, ranges: readonly { from: number; to: number }[]): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const tree = syntaxTree(state);
+  let last = -1;
+  for (const { from, to } of ranges) {
+    tree.iterate({
+      from,
+      to,
+      enter(node) {
+        if (node.type.isError) {
+          if (node.to === node.from || state.doc.sliceString(node.from, node.from + 1) !== "<") return;
+        } else if (node.name === "StartTag" || node.name === "StartCloseTag") {
+          const name = node.node.nextSibling;
+          if (name !== null && name.name === "TagName" && name.from === node.to) return;
+        } else return;
+        if (node.from <= last) return;
+        last = node.from;
+        builder.add(node.from, node.from + 1, strayAngle);
+      },
+    });
+  }
+  return builder.finish();
+}
+
+/// `Prec.highest`: le decorazioni con precedenza più alta stanno dentro
+/// (doc di `EditorView.decorations`), quindi il rosso vince sul grigio di
+/// `fub-syn-xml-punct`, che il plugin comune mette con `Prec.high`.
+const strayAnglePlugin = Prec.highest(ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(view: EditorView) {
+    this.decorations = strayAngles(view.state, view.visibleRanges);
+  }
+  update(update: ViewUpdate): void {
+    if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
+      this.decorations = strayAngles(update.state, update.view.visibleRanges);
+    }
+  }
+}, { decorations: (value) => value.decorations }));
+
+/// Ciò che l'SVG aggiunge all'evidenziazione comune. Sta fuori dallo
+/// scomparto: senza la grammatica non c'è albero, e non colora niente.
+const svgSyntax: Extension = [syntaxHighlighter.of(svgSyntaxStyle), strayAnglePlugin];
+
+/// La riga (da 1) che non si legge, o `null`. La accende chi monta l'editor
+/// (la Sorgente del disegno, `vector-source.ts`), come `.svs-be` e `.svs-ge`
+/// del simulatore: la banda nel testo e il numero nel margine. Fino alla
+/// prossima verifica resta la riga detta; una riga che non c'è più si spegne.
+const setErrorLine = StateEffect.define<number | null>();
+
+const errorLine = StateField.define<number | null>({
+  create: () => null,
+  update(line, transaction) {
+    for (const effect of transaction.effects) if (effect.is(setErrorLine)) line = effect.value;
+    return line !== null && (line < 1 || line > transaction.state.doc.lines) ? null : line;
+  },
+});
+
+const errorBand = Decoration.line({ class: "fub-src-error-line" });
+const errorNumber = new (class extends GutterMarker {
+  override elementClass = "fub-src-error";
+})();
+
+const errorLineMarks: Extension = [
+  errorLine,
+  EditorView.decorations.compute([errorLine, "doc"], (state) => {
+    const line = state.field(errorLine);
+    return line === null ? Decoration.none : Decoration.set(errorBand.range(state.doc.line(line).from));
+  }),
+  gutterLineClass.compute([errorLine, "doc"], (state) => {
+    const line = state.field(errorLine);
+    return line === null ? RangeSet.empty : RangeSet.of(errorNumber.range(state.doc.line(line).from));
+  }),
+];
+
 /// L'evidenziazione XML come estensione che si completa da sola: finché il
 /// pezzo pigro non c'è il testo resta semplice, e quando arriva l'estensione si
 /// riconfigura senza che chi monta l'editor debba saperlo — vale nel riquadro
 /// come nella finestra staccata, che ha soltanto un `TextEngine` nudo.
 export function svgLanguage(): Extension {
-  if (xmlSupport) return xmlSupport;
+  if (xmlSupport) return [svgSyntax, xmlSupport];
   const slot = new Compartment();
   return [
+    svgSyntax,
     slot.of([]),
     ViewPlugin.define((view) => {
       let alive = true;
@@ -142,11 +241,17 @@ export interface SvgSurfaceOptions {
   onSelectionChange(): void;
 }
 
+/// La superficie SVG, con ciò che solo la Sorgente del disegno le chiede.
+export interface SvgSurface extends EditorSurface {
+  /// Accende la riga che non si legge (da 1), o la spegne con `null`.
+  markError(line: number | null): void;
+}
+
 function fileName(id: string): string {
   return id.split("/").pop() || id;
 }
 
-export function mountSvgSurface(context: SurfaceMountContext, options: SvgSurfaceOptions): EditorSurface {
+export function mountSvgSurface(context: SurfaceMountContext, options: SvgSurfaceOptions): SvgSurface {
   const { parent } = context;
   const life = openLifetime();
   let mode: SvgMode = "live_preview";
@@ -158,7 +263,7 @@ export function mountSvgSurface(context: SurfaceMountContext, options: SvgSurfac
     },
     onSelectionChange: () => options.onSelectionChange(),
     theme: currentTheme(),
-    extensions: () => svgLanguage(),
+    extensions: () => [svgLanguage(), errorLineMarks],
   });
 
   const preview = document.createElement("div");
@@ -343,6 +448,12 @@ export function mountSvgSurface(context: SurfaceMountContext, options: SvgSurfac
       return true;
     },
     selections: () => engine.selections(),
+    markError: (line) => {
+      engine.runViewCommand((view) => {
+        if (view.state.field(errorLine, false) !== line) view.dispatch({ effects: setErrorLine.of(line) });
+        return true;
+      });
+    },
     setReadOnly: (readOnly) => engine.setReadOnly(readOnly),
     setTheme: (theme) => engine.setTheme(theme),
     destroy: () => {

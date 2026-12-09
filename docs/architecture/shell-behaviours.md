@@ -79,7 +79,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   chiuso il menu, il fuoco torna al bottone. Sul telefono lo stesso bottone sta
   nella testata, prima di «…», alto un dito (`shells/scrittoio/mobile/mobile.css`).
   L'ordine è quello che la superficie dichiara, come nel simulatore: una nota dà
-  Scrittura, Sorgente e Lettura; un disegno Visualizzazione e Modifica (i Blocchi sono
+  Scrittura, Sorgente e Lettura; un disegno Visualizzazione, Modifica e Sorgente (i Blocchi sono
   confluiti in Scrittura: un id vecchio si riconosce da `SurfaceMode.formerIds`).
   La figura è la `icon` della `SurfaceMode` se `ui/icons.ts` la sa disegnare,
   sennò quella del ruolo (penna, codice, occhio). La scorciatoia è quella del

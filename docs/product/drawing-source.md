@@ -1,0 +1,42 @@
+# Disegni, sorgente
+
+> **Per chi:** chi vuole leggere o correggere il testo SVG di un disegno.
+> **Risultato:** sapere come si passa al testo dentro il riquadro o accanto,
+> che cosa succede quando l'SVG non si legge, e come torna al disegno.
+
+## La modalità Sorgente
+
+**Sorgente** (il codice) mostra il testo del file nell'editor SVG, nello stesso
+riquadro (`editors/spatial/vector-source.ts`). Proietta su `source`, quindi
+il comando Sorgente la raggiunge. L'id è `svg-source`, non `source`: la
+famiglia `canvas` è anche quella della lavagna, che ha la sua `source`.
+
+In Sorgente ogni battuta va alla sessione dall'editor del testo; il disegno,
+nascosto, riceve il testo solo quando si legge, dopo la pausa con cui si
+controlla (150 ms), e all'uscita: così l'ultima versione buona è davvero
+l'ultima e l'esportazione vede ciò che si è scritto. Un rimando (ricerca,
+rinomina) che arriva mentre l'editor del testo carica aspetta lui, non il
+disegno nascosto; un caricamento fallito si riprova al prossimo ingresso. Sotto il testo una riga
+dice se l'SVG non si legge («Riga N: motivo») con «Vai alla riga», e la
+riga sbagliata si accende nel testo e nel margine dei numeri. Se si torna al
+disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
+con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
+Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha
+la Sorgente: c'è «Apri come sorgente».
+
+## Apri come sorgente
+
+«Apri come sorgente», nella palette e nel menu del riquadro, mostra lo stesso
+documento come testo SVG, con l'anteprima accanto. È la stessa sessione: le
+modifiche non salvate restano e il disco non si rilegge. «Chiudi la vista
+sorgente» torna al disegno.
+
+La scelta è della linguetta. Resta col layout dopo un riavvio, e non passa alle
+altre linguette: un altro disegno nello stesso riquadro si apre come disegno.
+
+«Apri come sorgente accanto», negli stessi due posti, apre il testo in un
+riquadro nuovo a destra e lascia il disegno dov'è: ogni gesto si legge subito
+nel testo, e il testo scritto a mano si vede subito nel disegno. Il testo si
+apre senza anteprima, perché l'anteprima è il disegno accanto, e prende il
+fuoco. Se un altro riquadro mostra già il testo dello stesso disegno, il
+comando porta lì invece di aprirne un altro.

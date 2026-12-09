@@ -144,6 +144,8 @@
 - Come si importa da Excalidraw e draw.io? → [product/drawing-import.md](../product/drawing-import.md)
 - Come si esporta un disegno fuori da Fub? → [product/drawing-export.md](../product/drawing-export.md)
 - Come si torna a com'era il disegno qualche passo prima (cronologia)? → [product/drawing-history.md](../product/drawing-history.md)
+- Come si legge o si corregge il testo SVG di un disegno (Sorgente, «Apri come sorgente»)? → [product/drawing-source.md](../product/drawing-source.md)
+- Che cosa mostra Fub di uno script `.js` (Script, Sorgente)? → [product/script-files.md](../product/script-files.md)
 - Come si scrive sul disegno aperto sul PC da un tablet (sessione live)? → [product/drawing-live.md](../product/drawing-live.md)
 - Come si rende un disegno leggibile a chi non lo vede (accessibilità)? → [product/drawing-accessibility.md](../product/drawing-accessibility.md)
 - Come si adatta lo spazio di lavoro e la barra al proprio modo di disegnare? → [product/drawing-custom.md](../product/drawing-custom.md)

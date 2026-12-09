@@ -60,8 +60,9 @@ describe("il costrutto delle icone", () => {
     // bersaglio, sveglia, apri fuori); poi la cartella, che nel simulatore è
     // una figura sua e non più l'alias dello spazio; poi «Filtra le note»
     // della testa del pannello Note; infine le tre del menu Modalità del
-    // simulatore (gufo della Lettura, pagina, matita).
-    expect(names).toHaveLength(97);
+    // simulatore (gufo della Lettura, pagina, matita); poi la tabella della
+    // Base nello stesso menu.
+    expect(names).toHaveLength(98);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

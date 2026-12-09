@@ -7,7 +7,8 @@ import { ensureSyntaxTree, forceParsing, LanguageDescription, syntaxHighlighting
 import { EditorState, RangeSetBuilder, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { highlightTree } from "@lezer/highlight";
-import { editorTheme, highlightVisible, syntaxStyle } from "./theme";
+import { editorTheme, highlightVisible, syntaxHighlighter, syntaxStyle } from "./theme";
+import { svgSyntaxStyle } from "./profiles/svg";
 import editorsSkin from "../../theme/scrittoio/skin/editors.css?raw";
 import { parsed } from "./profiles/markdown/test-support";
 
@@ -194,5 +195,12 @@ describe("il carattere del contenuto", () => {
     const text = editorsSkin.replace(/\/\*[\s\S]*?\*\//g, "");
     const content = /(?:^|\})\s*\.cm-content\s*\{([^}]*)\}/.exec(text)?.[1] ?? "";
     expect(content).toContain("font-family: var(--field-font, var(--font-mono))");
+  });
+});
+
+describe("l'evidenziatore per profilo", () => {
+  it("un profilo può dare il suo evidenziatore; senza, resta syntaxStyle", () => {
+    expect(EditorState.create().facet(syntaxHighlighter)).toBe(syntaxStyle);
+    expect(EditorState.create({ extensions: syntaxHighlighter.of(svgSyntaxStyle) }).facet(syntaxHighlighter)).toBe(svgSyntaxStyle);
   });
 });

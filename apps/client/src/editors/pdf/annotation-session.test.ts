@@ -77,6 +77,21 @@ describe("editors/pdf/annotation-session", () => {
     expect(fake.retainedCount()).toBe(0);
   });
 
+  it("su un PDF bloccato il primo gesto non crea il file .fubann", async () => {
+    const fake = makeFakeHost();
+    const create = vi.fn(async () => {
+      fake.files.set("Prestato.pdf.fubann", EMPTY_FUBANN);
+    });
+    const s = createAnnotationSession({ pdfId: "Prestato.pdf", host: fake.host, createFile: create });
+    s.store.setLocked(true);
+    await s.open();
+    expect(await s.add(1, { k: "note", c: "menta", x: 20, y: 30, text: "No" })).toBeNull();
+    expect(await s.swap(1, new Set(), [{ k: "rect", c: "#111111", s: 2, x: 0, y: 0, w: 5, h: 5 }])).toEqual([]);
+    expect(create).not.toHaveBeenCalled();
+    expect(fake.files.has("Prestato.pdf.fubann")).toBe(false);
+    s.dispose();
+  });
+
   it("crea il file .fubann al primo gesto e avvisa con notify se il comando fallisce", async () => {
     const fake = makeFakeHost();
     const createOk = vi.fn(async () => {
