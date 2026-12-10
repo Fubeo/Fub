@@ -4148,11 +4148,35 @@ kbd,
   font-size: var(--text-lg);
   line-height: var(--leading-tight);
 }
-/* Fra la striscia degli spazi e il titolo un respiro, come nel mockup. */
-.space-strip + .panel-title {
-  margin-top: var(--space-4);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+/* **La testa del pannello Note** (`.side-head` del simulatore, `frame.css`
+   77): alta quanto le teste, con gli spazi a sinistra e due bottoni a destra,
+   «Filtra le note» e «Nuovo…». Il titolo «Note» non c'è più qui: scende
+   sopra l'albero come etichetta di sezione. */
+.files-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 2px;
+  height: var(--drawer-head-h);
+  padding-top: 11px;
+}
+.files-head > .space-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* I due bottoni della testa sono i `.titlebar-btn.m` del simulatore: 28 px
+   con l'angolo di 8. */
+.files-head .icon-button {
+  border-radius: 8px;
+}
+/* Il bottone «Filtra le note» acceso, mentre il campo è aperto
+   (`.titlebar-btn[aria-pressed]` del simulatore). */
+.icon-button[aria-pressed="true"],
+.icon-button[aria-pressed="true"]:hover,
+.icon-button[aria-expanded="true"],
+.icon-button[aria-expanded="true"]:hover {
+  background: var(--overlay-active);
+  color: var(--text);
 }
 /* **Le azioni a icona del titolo** («ordina», «nuova nota»): figure in
    grafite, senza fondo finché il puntatore non le cerca. */
@@ -4199,9 +4223,10 @@ kbd,
   color: var(--muted);
 }
 
-/* Un titolo che ne segue un altro è un'**etichetta di sezione** (`.sec` del
-   prototipo, `PLAN-ui/src/tree.css` 6–7): 11 px maiuscolo in grafite. */
-.files-panel .panel-title ~ .panel-title,
+/* Nel pannello Note ogni titolo è un'**etichetta di sezione** («Appuntate»,
+   «Tipi», «Note»: `.sec` del simulatore, `tree.css` 7): 11 px maiuscolo in
+   grafite, col conto subito dopo il nome. */
+.files-panel .panel-title,
 .bookmarks-panel .palette-row {
   min-height: 30px;
   padding: 0 2px 7px 8px;
@@ -4213,9 +4238,39 @@ kbd,
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* Dopo le appuntate un po' d'aria in più: «Tutte le note» apre un'altra parte. */
-.files-panel .panel-title + .plain-list {
-  padding-bottom: var(--space-4);
+.files-panel .panel-title > span:first-child {
+  flex: 0 1 auto;
+  margin-right: 0;
+}
+.files-panel .panel-title > .panel-count {
+  font-size: inherit;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+}
+/* «Ordina» resta in fondo alla riga di «Note», a destra: un bottone da 24 px
+   (`.titlebar-btn` del simulatore) centrato sulla scritta, senza alzare
+   l'etichetta oltre i suoi 30 px. */
+.files-panel .panel-title > .panel-title-actions {
+  margin: 0 0 -7px auto;
+  align-self: flex-end;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.files-panel .panel-title > .panel-title-actions > .icon-button {
+  width: 24px;
+  height: 24px;
+}
+/* Fra una sezione e la successiva 10 px (`.rows > .sec:not(:first-child)`):
+   solo dopo un elenco che si vede, così la prima sezione resta attaccata alla
+   testa anche quando appuntate e tipi mancano. */
+.files-panel .explorer-filter:not([hidden]) ~ .panel-title,
+.files-panel .plain-list:not([hidden]) ~ .panel-title {
+  margin-top: 10px;
+}
+/* Sotto l'ultima riga dell'albero 12 px d'aria (`.rows` del simulatore); fra
+   le sezioni basta il margine dell'etichetta. */
+.files-panel .plain-list[role="tree"] {
+  padding-bottom: 12px;
 }
 /* Il conto di una sezione, in cifre della stessa larghezza. */
 .panel-count {
@@ -4299,35 +4354,36 @@ kbd,
 
 /* **La striscia degli spazi**: un pozzetto come le schede dell'ispettore.
    L'acceso è un foglietto con figura e nome, gli altri soltanto la figura (il
-   nome è l'etichetta accessibile). «+» resta fuori, il più discreto. Non va
-   a capo: se gli spazi sono tanti il pozzetto taglia. */
+   nome è l'etichetta accessibile). Non va a capo: se gli spazi sono tanti
+   il pozzetto taglia. Uno spazio nuovo nasce dal tasto destro (sul pozzetto
+   o su una cartella): il «+» del simulatore non c'è, la testa ha già due
+   bottoni. */
 .space-strip {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--tab-h);
-  padding: 0 0 0 var(--space-2);
+  padding: 0;
 }
 .space-well {
   display: inline-flex;
   position: relative;
   align-items: center;
   flex: 0 1 auto;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
-  padding: var(--space-1);
+  padding: 2px;
   overflow: hidden;
-  border-radius: var(--radius-control);
+  border-radius: 8px;
   background: var(--bg-hover);
 }
 .space-well > .thumb {
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: var(--radius-chip);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
+  border-radius: 6px;
+  background: var(--chip);
+  box-shadow: var(--shadow-raise);
   pointer-events: none;
   z-index: 0;
 }
@@ -4338,16 +4394,15 @@ kbd,
   align-items: center;
   justify-content: center;
   flex: none;
-  gap: var(--space-3);
-  min-width: 32px;
-  height: 26px;
-  padding: 0 var(--space-3);
+  gap: 5px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--radius-chip);
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: var(--text-base);
-  line-height: 1;
+  font: var(--weight-medium) var(--text-base) / 1 var(--font-ui);
   cursor: pointer;
 }
 /* Al passaggio cambia solo il colore, come i segmenti del simulatore
@@ -4378,40 +4433,18 @@ kbd,
 /* Lo spazio acceso: un foglietto sollevato dal pozzetto (`.thumb` che scivola),
    col suo nome. */
 .space-chip[aria-pressed="true"] {
-  padding: 0 var(--space-5) 0 var(--space-4);
   color: var(--text);
-  font-weight: var(--weight-medium);
 }
 .space-chip[aria-pressed="true"]:hover,
 .space-chip[aria-pressed="true"]:active {
   background: transparent;
 }
 .space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-1);
+  background: var(--chip);
+  box-shadow: var(--shadow-raise);
 }
 .space-chip[aria-pressed="true"] > .space-chip-name {
   display: inline;
-}
-/* «+» è l'ultimo della fila e il più discreto: senza fondo finché non lo si
-   cerca. */
-.space-chip.add {
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: var(--radius-chip);
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-regular);
-}
-.space-chip.add:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-.space-chip.add:active {
-  background: var(--bg-active);
-  color: var(--text);
 }
 /* In colori forzati il fondo della pillola è quello del sistema: senza un
    contorno resterebbe un'emoji sospesa, non un bottone. */
@@ -5165,24 +5198,18 @@ kbd,
   margin: 0;
   padding: 0;
 }
-.files-panel > .plain-list {
-  padding-bottom: 12px;
-}
-/* Appuntate e albero sono due liste una sotto l'altra senza un'etichetta in
-   mezzo: le stacca un respiro. */
-.files-panel .plain-list + .plain-list {
-  margin-top: var(--space-4);
-}
-/* Il filtro per percorso sta sopra l'albero (`shell.explorer.filter`): un
-   pozzetto pieno con la lente, largo quanto le righe. È il campo del kit con
-   la sua figura (`icon: "search"`), senza bordo: il pozzetto lo fa il fondo.
-   Al fuoco torna carta, con l'anello del kit. */
+/* Il filtro per percorso sta sopra l'albero e si apre dal bottone «Filtra le
+   note» della testa (`.explorer-filter` del simulatore, `tree.css` 53): un
+   pozzetto pieno di 30 px con la lente, largo quanto le righe. È il campo del
+   kit con la sua figura (`icon: "search"`), senza bordo: il pozzetto lo fa il
+   fondo. Al fuoco torna carta, con l'anello del kit. */
 .explorer-filter {
-  padding: var(--space-2) 0 var(--space-3);
+  margin: 0 0 6px;
 }
 .explorer-filter .kit-field-box {
-  height: 32px;
+  height: 30px;
   border-color: transparent;
+  border-radius: 8px;
   background: var(--bg-hover);
 }
 .explorer-filter .kit-field-box:has(> .kit-field-input:focus-visible) {
