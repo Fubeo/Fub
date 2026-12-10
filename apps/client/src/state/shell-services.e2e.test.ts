@@ -19,7 +19,7 @@
 //
 // Come le prove `shell-*.e2e.test.ts`, monta `main.ts` sulla scocca vera: il
 // perché sta in testa a `shell-e2e-support.ts`, e vale qui parola per parola.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendToTextEditor as typeInEditor,
   mountedTextEditors as editorViews,
@@ -73,7 +73,11 @@ let activeSessions: { closeAll(): unknown } | null = null;
 function stepName(name: string, args: unknown[]): string {
   const first = args[0];
   if (name === "queryIndex" && first && typeof first === "object") {
-    return `queryIndex:${String((first as { kind?: unknown }).kind)}`;
+    const query = first as { kind?: unknown; plugin?: unknown };
+    // Le impostazioni di un plugin (i promemoria che all'avvio guardano i loro
+    // passati, per esempio) sono un'altra lettura da quelle della shell.
+    const plugin = query.kind === "settings" && typeof query.plugin === "string" ? `:${query.plugin}` : "";
+    return `queryIndex:${String(query.kind)}${plugin}`;
   }
   if ((name === "viewState" || name === "setViewState") && typeof first === "string") {
     return `${name}:${first}`;
@@ -251,6 +255,22 @@ async function quiet(): Promise<void> {
 /// Aspetta che una condizione diventi vera, o fallisce dicendo cosa aspettava.
 const waitFor = waiter(2000);
 
+/// Aspetta che la shell smetta di toccare le porte: tre giri di fila senza un
+/// passo nuovo nel registro. L'avvio mette in coda letture che, su una macchina
+/// carica (la CI), arrivano dopo il primo `settle()`; una prova che conta i
+/// passi di un gesto azzera il registro solo dopo, o conterebbe anche quelle.
+async function quiet(limit = 2000): Promise<void> {
+  const until = Date.now() + limit;
+  let still = 0;
+  while (still < 3) {
+    if (Date.now() > until) throw new Error(`la shell tocca ancora le porte: ${box.trace.slice(-5).join(", ")}`);
+    const before = box.trace.length;
+    await settle();
+    await new Promise((r) => setTimeout(r, 5));
+    still = box.trace.length === before ? still + 1 : 0;
+  }
+}
+
 /// Il testo dell'editor, letto dal DOM di CodeMirror come lo legge chi guarda.
 function textToVideo(): string {
   const rows = [...document.querySelectorAll(".cm-content .cm-line")];
@@ -315,6 +335,17 @@ const VAULT = {
 function draftOfWelcome(text: string): DraftInfo {
   return { doc: "Benvenuto.md", at: 1, base: "r1", exists: true, current: "r1", text };
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada: un suo osservatore
+// dei riquadri che scatta dopo troverebbe `Element` già tolto (errore non gestito
+// che fa fallire la corsa intera).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  activeSessions?.closeAll();
+  activeSessions = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();
@@ -1205,6 +1236,7 @@ describe("ricordare un pannello laterale", () => {
     // finito di produrre letture.
     await quiet();
     for (const hidden of [true, false]) {
+      await quiet();
       box.trace = [];
       toggleSidePanel("sidebar");
       await waitFor("la rilettura dopo il gesto", () => box.trace.includes("queryIndex:settings"));
