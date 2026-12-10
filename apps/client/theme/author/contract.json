@@ -2259,6 +2259,15 @@
     "photo-data-line",
     "photo-data-tags",
     "photo-data-open",
+    "imv-side",
+    "imv-kv",
+    "imv-side-note",
+    "xl-kv",
+    "row-two",
+    "quiet",
+    "two",
+    "vuoto",
+    "sub",
     "media-recorder",
     "web-viewer-bar",
     "web-viewer-address",
@@ -3699,7 +3708,6 @@
     "d-empty",
     "d-back",
     "d-chip",
-    "vuoto",
     "e-page",
     "e-title",
     "e-groups",
@@ -5821,6 +5829,15 @@
     "photo-data-line": "cornice",
     "photo-data-tags": "cornice",
     "photo-data-open": "cornice",
+    "imv-side": "cornice",
+    "imv-kv": "cornice",
+    "imv-side-note": "cornice",
+    "xl-kv": "cornice",
+    "row-two": "cornice",
+    "quiet": "cornice",
+    "two": "cornice",
+    "vuoto": "cornice",
+    "sub": "cornice",
     "media-recorder": "cornice",
     "web-viewer-bar": "cornice",
     "web-viewer-address": "cornice",
@@ -7261,7 +7278,6 @@
     "d-empty": "cornice",
     "d-back": "cornice",
     "d-chip": "cornice",
-    "vuoto": "cornice",
     "e-page": "cornice",
     "e-title": "cornice",
     "e-groups": "cornice",
@@ -12789,6 +12805,32 @@
       ]
     },
     {
+      "name": "media-side",
+      "part": "media",
+      "hooks": [
+        "imv-side",
+        "imv-kv",
+        "imv-side-note",
+        "xl-kv",
+        "tree-row",
+        "row-icon",
+        "row-name",
+        "row-count",
+        "row-two",
+        "quiet",
+        "two",
+        "vuoto",
+        "sub"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "media-recorder",
       "part": "media",
       "hooks": [
@@ -17784,10 +17826,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3560,
+    "hooks": 3568,
     "state_names": 7,
-    "assigned_states": 1450,
-    "components": 433,
+    "assigned_states": 1455,
+    "components": 434,
     "preference_tokens": 227
   }
 }

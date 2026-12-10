@@ -43,7 +43,8 @@ import type { CardEditorPort, CardMode, CardRenderer, CardSnapshots, CardView } 
 import type { CardCitations } from "../canvas/card-head";
 import type { NoteCardPort } from "./cards/kinds/note";
 import type { PartsPickerPort } from "../canvas/parts-picker";
-import { backlinkSources, documentOutline, existingDocuments, linkedFrom, resolvedReference } from "../../host/query";
+import { backlinkSources, documentOutline, existingDocuments, linkedFrom, resolvedReference, backlinkRefs } from "../../host/query";
+import { pageName } from "../../rules/mirrored";
 import type { WebCardPort } from "./cards/kinds/web";
 import type { PdfCardPort } from "./cards/kinds/pdf";
 import type { ImageCardPort } from "./cards/kinds/image";
@@ -924,6 +925,14 @@ function mountViewer(options: SurfaceBootstrapOptions, profile: string, context:
     photoData: options.media.photoData ?? {
       show: (root, doc, life) =>
         showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
+    },
+    notes: options.media.notes ?? {
+      citing: async (doc) => {
+        const refs = await backlinkRefs(doc, CITERS_PAGE);
+        return refs.map((ref) => ({ source: ref.source, title: pageName(ref.source), context: ref.context }));
+      },
+      open: (doc) => void options.onOpenDocument(doc),
+      watch: CANVAS_CITATIONS.watch,
     },
   };
   return mountMediaSurface(profile, context, deps);

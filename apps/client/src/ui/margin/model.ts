@@ -140,6 +140,22 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
       { view: "pdf.info", h: "fit" },
     ],
   },
+  // Le schede di un'immagine, di un audio o di un video, come `i1` e `i2`
+  // del simulatore: «Dettagli» del file e le note che lo mostrano.
+  {
+    id: "i1",
+    group: "img",
+    name: null,
+    icon: "properties",
+    boxes: [{ view: "media.info", h: "fill" }],
+  },
+  {
+    id: "i2",
+    group: "img",
+    name: null,
+    icon: "link",
+    boxes: [{ view: "media.notes", h: "fill" }],
+  },
   {
     id: "s1",
     group: "svg",
