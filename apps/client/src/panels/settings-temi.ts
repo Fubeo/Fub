@@ -2,16 +2,21 @@
 import { t } from "../i18n/strings";
 import { SERIES_THEME_ID, currentThemeId, themeCatalog } from "../theme/theme";
 
+/// Il nome del tema scelto: quello della serie, o quello del suo manifesto.
+/// Un catalogo che non si legge lascia il nome della serie.
+export async function activeThemeName(): Promise<string> {
+  const activeId = currentThemeId();
+  if (!activeId || activeId === SERIES_THEME_ID) return t("settings.themes.series_name");
+  const catalog = await themeCatalog().catch(() => []);
+  const found = catalog.find((item) => item.manifest.id === activeId);
+  return found ? found.manifest.name : t("settings.themes.series_name");
+}
+
 /// La striscia in testa alle pagine `colore`, `testo` e `spazio` (`strip: true`):
 /// dice quale tema si sta regolando e offre un pulsante per aprire la pagina Temi.
 export async function renderThemeStrip(onOpenThemes?: () => void): Promise<HTMLElement> {
   const activeId = currentThemeId();
-  let activeName = t("settings.themes.series_name");
-  if (activeId && activeId !== SERIES_THEME_ID) {
-    const catalog = await themeCatalog().catch(() => []);
-    const found = catalog.find((item) => item.manifest.id === activeId);
-    if (found) activeName = found.manifest.name;
-  }
+  const activeName = await activeThemeName();
 
   const strip = document.createElement("div");
   strip.className = "prefs-theme-strip";
