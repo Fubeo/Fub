@@ -70,7 +70,6 @@ interface Thread {
   drawn: string | null;
   /// C'è già una domanda in partenza per questo giro di segnali.
   asked: boolean;
-  /// C'è già una misura attesa al prossimo fotogramma.
   /// Il fotogramma della misura chiesta e non ancora fatta (0 = nessuno).
   fitting: number;
 }
