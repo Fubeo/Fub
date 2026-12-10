@@ -93,4 +93,11 @@ export const IT_IMPOSTAZIONI = {
   "settings.card.appearance.diagram-style.aurora": "colori vivi e profondi",
   "settings.card.appearance.diagram-style.blueprint": "tavola tecnica",
   "settings.card.appearance.diagram-style.inchiostro": "editoriale",
+  "settings.nav.modified.one": "{page}, una modificata",
+  "settings.nav.modified": "{page}, {count} modificate",
+  "settings.nav.hits.one": "{page}, un risultato",
+  "settings.nav.hits": "{page}, {count} risultati",
+  "settings.page.reset.done.one": "Ripristinata una impostazione di «{page}».",
+  "settings.page.reset.done": "Ripristinate {count} impostazioni di «{page}».",
+  "settings.page.reset.undo": "Rimette i valori di prima in «{page}»",
 } as const;
