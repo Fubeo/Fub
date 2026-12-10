@@ -642,7 +642,7 @@ describe("la riga dei suggerimenti (T14)", () => {
     measure(200);
     // 70 + 10 + 70 = 150 ci stanno, la terza no: due voci, l'ultima è una voce.
     expect(visible().filter((each) => each.classList.contains("status-hints-item"))).toHaveLength(2);
-    expect(visible().at(-1)?.classList.contains("status-hints-item")).toBe(true);
+    expect(visible()[visible().length - 1]?.classList.contains("status-hints-item")).toBe(true);
     chosen = ["1.240", "860"];
     for (const listener of [...listeners]) listener();
     expect(document.getElementById("status-sum")?.hidden).toBe(false);
