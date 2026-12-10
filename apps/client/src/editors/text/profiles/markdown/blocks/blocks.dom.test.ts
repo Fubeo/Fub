@@ -519,11 +519,13 @@ describe("il frontmatter resta il primo blocco", () => {
     const view = mount(DOC, 0, undefined, propertiesDisplay.of("visible"));
     rowsOf20(view);
     // Due trascinato fin sopra il frontmatter: il posto si apre dove stava
-    // «Uno», cioè subito sotto il frontmatter (che finisce a 60 px).
+    // «Uno», cioè subito sotto il frontmatter (che finisce a 60 px), dopo la
+    // riga vuota che il rilascio mette fra il frontmatter e un paragrafo: il
+    // posto sta dove il blocco cadrà (analisi 1.1).
     let hand = grab(view, 2, 100);
     hand.move(10);
     expect(hand.slot()?.hidden, "il posto si vede").toBe(false);
-    expect(hand.slot()?.style.top).toBe("60px");
+    expect(hand.slot()?.style.top).toBe(`${60 + view.defaultLineHeight}px`);
     expect(hand.slot()?.dataset.home, "non è più l'origine").toBeUndefined();
     hand.handles.endDrag(false);
     expect(view.state.doc.toString()).toBe(DOC);
