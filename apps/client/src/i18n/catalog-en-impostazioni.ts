@@ -95,4 +95,11 @@ export const EN_IMPOSTAZIONI: Record<keyof typeof IT_IMPOSTAZIONI, string> = {
   "settings.card.appearance.diagram-style.aurora": "vivid deep colors",
   "settings.card.appearance.diagram-style.blueprint": "technical sheet",
   "settings.card.appearance.diagram-style.inchiostro": "editorial",
+  "settings.nav.modified.one": "{page}, one changed",
+  "settings.nav.modified": "{page}, {count} changed",
+  "settings.nav.hits.one": "{page}, one result",
+  "settings.nav.hits": "{page}, {count} results",
+  "settings.page.reset.done.one": "Reset one setting in “{page}”.",
+  "settings.page.reset.done": "Reset {count} settings in “{page}”.",
+  "settings.page.reset.undo": "Puts back the previous values in “{page}”",
 };

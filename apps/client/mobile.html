@@ -478,56 +478,61 @@
         </div>
         <div class="settings-layout">
           <div class="settings-nav">
-            <div
-              id="settings-tabs"
-              class="settings-tabs"
-              role="tablist"
-              aria-orientation="vertical"
-              data-i18n-label="settings.tabs"
-              aria-label="Sezioni delle impostazioni"
-            ></div>
-            <!-- L'indice della scheda corrente: una voce per sezione, con la
-                 sezione visibile segnata da `aria-current`. Lo riempie
-                 `panels/settings.ts` dopo ogni disegno. -->
-            <nav id="settings-toc" class="settings-toc" aria-labelledby="settings-toc-title" hidden>
-              <div id="settings-toc-title" class="settings-toc-title" data-i18n="settings.toc">In questa pagina</div>
-              <ul id="settings-toc-list" class="settings-toc-list"></ul>
-            </nav>
-          </div>
-          <div class="settings-main">
-            <!-- La ricerca vive fuori dal corpo: un ridisegno (un
-                 `setting_changed` arrivato mentre si scrive) non le toglie il
-                 fuoco né il testo. -->
-            <div id="settings-toolbar" class="settings-toolbar" hidden>
-              <label class="settings-search">
-                <span id="settings-search-icon" class="settings-search-icon" aria-hidden="true"></span>
-                <!-- Nome e segnaposto cambiano con la scheda (impostazioni o
-                     scorciatoie): quelli scritti qui sono della prima, e
-                     `panels/settings.ts` li aggiorna. -->
-                <input
-                  id="settings-search"
-                  type="search"
-                  autocomplete="off"
-                  spellcheck="false"
-                  aria-controls="settings-body"
-                  data-i18n-label="settings.search"
-                  data-i18n-placeholder="settings.search.placeholder"
-                  aria-label="Cerca nelle impostazioni"
-                  placeholder="Cerca per nome, descrizione o chiave"
-                />
-              </label>
+            <!-- La ricerca vive fuori dal corpo, in cima alla colonna come nel
+                 simulatore (`.set-search`): un ridisegno (un `setting_changed`
+                 arrivato mentre si scrive) non le toglie il fuoco né il testo.
+                 Cerca sempre nelle impostazioni; le scorciatoie hanno il loro
+                 filtro sotto la testata della pagina. -->
+            <label class="settings-search">
+              <span id="settings-search-icon" class="settings-search-icon" aria-hidden="true"></span>
+              <input
+                id="settings-search"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                aria-controls="settings-body"
+                data-i18n-label="settings.search"
+                data-i18n-placeholder="settings.search"
+                aria-label="Cerca nelle impostazioni"
+                placeholder="Cerca nelle impostazioni"
+              />
+              <button
+                id="settings-search-clear"
+                type="button"
+                class="settings-search-clear"
+                data-i18n-label="settings.search.clear"
+                data-i18n-title="settings.search.clear"
+                aria-label="Azzera ricerca"
+                hidden
+              ></button>
+            </label>
+            <div class="settings-nav-list">
+              <div
+                id="settings-tabs"
+                class="settings-tabs"
+                role="tablist"
+                aria-orientation="vertical"
+                data-i18n-label="settings.tabs"
+                aria-label="Sezioni delle impostazioni"
+              ></div>
+              <div class="settings-nav-sep" aria-hidden="true"></div>
+              <!-- «Solo modificate» è un interruttore, non una pagina: acceso,
+                   il corpo mostra le voci cambiate di tutte le pagine. -->
               <button
                 id="settings-modified"
                 type="button"
-                class="settings-filter"
+                class="settings-tab settings-modified-row"
                 aria-pressed="false"
-                data-i18n="settings.filter.modified"
                 data-i18n-title="settings.filter.modified.hint"
               >
-                Solo modificate
+                <span id="settings-modified-icon" class="settings-tab-icon" aria-hidden="true"></span>
+                <span class="settings-tab-label" data-i18n="settings.filter.modified">Solo modificate</span>
+                <span id="settings-modified-count" class="settings-tab-count" hidden></span>
               </button>
-              <span id="settings-count" class="settings-count" role="status" aria-live="polite"></span>
             </div>
+          </div>
+          <div class="settings-main">
+            <span id="settings-count" class="sr-only" role="status" aria-live="polite"></span>
             <div id="settings-scroll" class="settings-scroll">
               <div id="settings-body" class="settings-body"></div>
               <!-- La superficie `settings_tab` del contratto (§2.2), che
