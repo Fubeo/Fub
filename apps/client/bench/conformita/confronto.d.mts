@@ -33,6 +33,8 @@ export interface Eccezione {
   stati?: readonly string[];
   daCoprire?: boolean;
   escluso?: string;
+  /** Perché la differenza va e viene fra una corsa e l'altra: non diventa mai «non più usata». */
+  instabile?: string;
 }
 
 export interface Differenza {

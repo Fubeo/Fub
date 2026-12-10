@@ -227,7 +227,9 @@ proprietà differisce senza eccezione, se un selettore dell'app non trova un
 elemento visibile, se `editor.json` non è quello della mappa, o se
 un'eccezione non copre più niente. Le eccezioni (`eccezioni-<prototipo>.json`)
 hanno pezzo, proprietà, motivo e il riferimento alla voce di DECISIONS o del
-piano che le giustifica. `DA_COPRIRE` nella mappa elenca invece ciò che va
+piano che le giustifica; un'eccezione con `instabile` (il perché, in una frase)
+copre una differenza che dipende dai fotogrammi della macchina e in qualche
+corsa sparisce, e non diventa mai «non più usata». `DA_COPRIRE` nella mappa elenca invece ciò che va
 ancora corretto: un pezzo intero non si confronta; una proprietà di un pezzo
 coperto si confronta, e diventa rossa quando coincide, perché la si tolga
 (`stati` restringe la voce a una differenza che c'è solo in alcuni stati, per

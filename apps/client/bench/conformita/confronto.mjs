@@ -424,6 +424,9 @@ export function validaEccezioni(eccezioni, pezzi) {
     if (e.stati !== undefined && !Array.isArray(e.stati)) {
       errori.push(`${dove}: «stati» è un elenco`);
     }
+    if (e.instabile !== undefined && (typeof e.instabile !== "string" || e.instabile.trim() === "")) {
+      errori.push(`${dove}: «instabile» dice perché la differenza va e viene`);
+    }
   });
   return errori;
 }
@@ -440,6 +443,8 @@ export function copre(eccezione, differenza) {
 
 /// Divide le differenze in giustificate e no, e trova le eccezioni che non
 /// coprono più niente: anche quelle sono rosse, così l'elenco non invecchia.
+/// Un'eccezione `instabile` (col perché) copre una differenza che dipende dai
+/// fotogrammi della macchina e in qualche corsa sparisce: non è mai «inutile».
 export function applicaEccezioni(differenze, eccezioni) {
   const usate = new Set();
   const rosse = [];
@@ -452,7 +457,7 @@ export function applicaEccezioni(differenze, eccezioni) {
       giustificate.push({ ...d, eccezione: eccezioni[i] });
     }
   }
-  const inutili = eccezioni.filter((_, i) => !usate.has(i));
+  const inutili = eccezioni.filter((e, i) => !usate.has(i) && !e.instabile);
   return { rosse, giustificate, inutili };
 }
 
