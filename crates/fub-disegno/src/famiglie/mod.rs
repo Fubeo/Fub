@@ -777,7 +777,15 @@ impl Famiglie {
         let giro = self.giro.load(Ordering::SeqCst);
         self.servizi.lavori().in_sottofondo(move || {
             let famiglie = &fine.famiglie;
-            match famiglie.casella(famiglia).prendi(&famiglie.servizi) {
+            let presa = famiglie.casella(famiglia).prendi(&famiglie.servizi);
+            // La casa prima di guardare il giro: uno `spegni` che arriva fra
+            // lo sguardo e l'iscrizione libera lo stato e, con la casa,
+            // rimette da nascere anche la casella. Senza, la casella restava
+            // accesa dopo lo spegnimento.
+            if let Ok(nata) = &presa {
+                let _ = nata.casa.set(Arc::downgrade(famiglie));
+            }
+            match presa {
                 Ok(nata) if famiglie.giro.load(Ordering::SeqCst) == giro => {
                     famiglie.iscrivi(&nata);
                 }
