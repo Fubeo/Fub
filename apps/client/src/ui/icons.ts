@@ -151,6 +151,8 @@ const SVG: Record<string, string> = {
   // `icons.js` 74 e 80): i disegni, i PDF ed Excalidraw le usano nel menu
   // Modalità, quindi stanno nel set sempre caricato.
   owl: '<path d="M7.15 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M16.85 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M7.15 10.4h.01M16.85 10.4h.01"/><path d="M10.5 16.6l1.5 2.4 1.5-2.4"/>',
+  // La Tabella di una Base nel menu Modalità (simulatore, `icons.js` 142).
+  table: '<path d="M7.5 4.5h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z"/><path d="M4.5 10h15M4.5 14.75h15M10 10v9.5"/>',
   page: '<path d="M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/>',
   pencil: '<path d="M5 19l0.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',

@@ -1,0 +1,44 @@
+#!/bin/bash
+# unisci.sh <pr> [testo della riga nell'issue delle aree]: unisce la PR solo se
+# è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso) e
+# solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
+# (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
+# serve FOTO_VISTE=1, dopo averle guardate con foto.sh. Poi spunta la riga
+# dell'issue delle aree (ISSUE=<n> per un'altra issue) e toglie worktree e
+# ramo locale. Il diff si legge prima, con leggi.sh.
+. "$(dirname "$(readlink -f "$0")")/comune.sh"
+n=$1; [ -n "$n" ] || { echo "uso: unisci.sh <pr> [riga dell'issue]"; exit 2; }
+cd "$FUB_REPO" || exit 1
+read -r stato bozza unibile sha ramo < <(gh pr view "$n" --json state,isDraft,mergeable,headRefOid,headRefName \
+  -q '"\(.state) \(.isDraft) \(.mergeable) \(.headRefOid) \(.headRefName)"')
+[ "$stato" = OPEN ] || { echo "#$n non è aperta ($stato)"; exit 1; }
+[ "$bozza" = true ] && { echo "bozza: non unisco"; exit 1; }
+[ "$unibile" = CONFLICTING ] && { echo "conflitto con main: prima allinea.sh $ramo"; exit 1; }
+cattivi=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 != "pass" && $2 != "skipping" {print $1 " (" $2 ")"}')
+[ -n "$cattivi" ] && { echo "non verde:"; echo "$cattivi"; exit 1; }
+foto=$(gh api "repos/{owner}/{repo}/pulls/$n/commits?per_page=100" --paginate -q '.[].commit.message | split("\n")[0]' |
+  grep -c '^test(banco): baseline dal runner')
+if [ "$foto" -gt 0 ] && [ "${FOTO_VISTE:-}" != 1 ]; then
+  echo "la PR ha $foto commit di foto del robot: guardale (foto.sh $n), poi FOTO_VISTE=1 unisci.sh $n"; exit 1
+fi
+gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
+[ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
+echo "unita #$n ($ramo, ${sha:0:9})"
+issue=${ISSUE:-${FUB_ISSUE_AREE:-}}
+if [ -n "${2:-}" ] && [ -n "$issue" ]; then
+  f=$FUB_LOG/issue-$issue.md; gh issue view "$issue" --json body -q .body > "$f"
+  python3 - "$f" "$2" <<'PY' && gh api -X PATCH "repos/{owner}/{repo}/issues/$issue" -F body=@"$f" -q .number > /dev/null
+import sys
+p, t = sys.argv[1:]
+s = open(p).read().split('\n')
+hit = [i for i, l in enumerate(s) if l.startswith('- [ ]') and t in l]
+if len(hit) != 1:
+    print(f"riga dell'issue: {len(hit)} corrispondenze, niente spunta"); sys.exit(1)
+s[hit[0]] = s[hit[0]].replace('- [ ]', '- [x]', 1)
+open(p, 'w').write('\n'.join(s)); print('spuntata:', s[hit[0]][:80])
+PY
+fi
+wt=$(worktree_di "$ramo")
+[ -n "$wt" ] && { rm -f "$wt/apps/client/node_modules"; git worktree remove "$wt" 2>&1 | tail -n 1; }
+git branch -D "$ramo" > /dev/null 2>&1 && echo "tolti worktree e ramo locale"
+exit 0

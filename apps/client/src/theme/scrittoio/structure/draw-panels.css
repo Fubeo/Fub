@@ -822,7 +822,7 @@ textarea.draw-properties-input {
 .vector-source-error .of-btn {
   flex: none;
 }
-/* L'icona è un riquadro, non una riga di testo: senza, la figura svg in riga
+/* L'icona è un riquadro, non una riga di testo: senza, l'icona SVG in riga
    si porta dietro lo spazio della linea di base. */
 .vector-source-error-icon {
   display: flex;

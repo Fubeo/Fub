@@ -151,7 +151,8 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
     open,
 
     async add(page, draft) {
-      if (!(await ensureFile())) return null;
+      // Bloccato: niente gesto, e soprattutto nessun `.fubann` creato.
+      if (store.isLocked() || !(await ensureFile())) return null;
       return store.add(page, draft);
     },
 
@@ -166,7 +167,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
     },
 
     async swap(page, ids, drafts) {
-      if (!(await ensureFile())) return [];
+      if (store.isLocked() || !(await ensureFile())) return [];
       return store.swap(page, ids, drafts);
     },
 
