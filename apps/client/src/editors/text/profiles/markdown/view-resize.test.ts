@@ -8,7 +8,8 @@ class FakeObserver {
   constructor(readonly callback: (entries: Array<{ target: Element; borderBoxSize?: Array<{ blockSize: number }> }>) => void) { FakeObserver.made.push(this); }
   observe(element: Element) { this.watched.add(element); }
   unobserve(element: Element) { this.watched.delete(element); }
-  disconnect() { this.watched.clear(); }
+  disconnected = false;
+  disconnect() { this.watched.clear(); this.disconnected = true; }
 }
 
 describe("observeResize", () => {
@@ -45,5 +46,20 @@ describe("observeResize", () => {
     stop();
     shared!.callback([{ target: a, borderBoxSize: [{ blockSize: 50 }] }]);
     expect(heights).toEqual([42]);
+  });
+
+  it("smontato l'ultimo elemento l'osservatore si scollega, e il prossimo ne apre uno nuovo", () => {
+    vi.stubGlobal("ResizeObserver", FakeObserver);
+    const view = { requestMeasure: vi.fn() } as unknown as EditorView;
+    const stopA = observeResize(view, {} as Element);
+    const stopB = observeResize(view, {} as Element);
+    const [first] = FakeObserver.made;
+    stopA();
+    stopA();
+    expect(first!.disconnected).toBe(false);
+    stopB();
+    expect(first!.disconnected).toBe(true);
+    observeResize(view, {} as Element);
+    expect(FakeObserver.made.length).toBe(2);
   });
 });

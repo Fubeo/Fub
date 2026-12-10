@@ -4,7 +4,9 @@
 // chiamava `requestMeasure` per conto suo; così è una chiamata per giro.
 import type { EditorView } from "@codemirror/view";
 
-const observers = new WeakMap<EditorView, ResizeObserver>();
+/// L'osservatore della vista e quanti elementi guarda: quando l'ultimo
+/// smonta, l'osservatore si scollega e la vista non ne tiene più uno.
+const observers = new WeakMap<EditorView, { observer: ResizeObserver; watched: number }>();
 /// Chi vuole anche l'altezza nuova di un elemento (per ricordarla come stima):
 /// la porta già l'osservatore, senza leggere il disegno.
 const sizeListeners = new WeakMap<Element, (blockSize: number) => void>();
@@ -17,22 +19,32 @@ export function observeResize(
   onSize?: (blockSize: number) => void,
 ): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
-  let observer = observers.get(view);
-  if (!observer) {
-    observer = new ResizeObserver((entries) => {
+  let shared = observers.get(view);
+  if (!shared) {
+    const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const box = entry.borderBoxSize?.[0];
         if (box) sizeListeners.get(entry.target)?.(box.blockSize);
       }
       view.requestMeasure();
     });
-    observers.set(view, observer);
+    shared = { observer, watched: 0 };
+    observers.set(view, shared);
   }
   if (onSize) sizeListeners.set(element, onSize);
-  observer.observe(element);
-  const watching = observer;
+  shared.observer.observe(element);
+  shared.watched += 1;
+  const watching = shared;
+  let open = true;
   return () => {
-    watching.unobserve(element);
+    if (!open) return;
+    open = false;
+    watching.observer.unobserve(element);
     sizeListeners.delete(element);
+    watching.watched -= 1;
+    if (watching.watched === 0) {
+      watching.observer.disconnect();
+      if (observers.get(view) === watching) observers.delete(view);
+    }
   };
 }
