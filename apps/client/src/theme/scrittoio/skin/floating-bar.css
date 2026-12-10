@@ -75,6 +75,12 @@
   gap: 1px;
   flex: none;
 }
+/* Il simulatore scrive i pulsanti di `utilHtml` dentro `.svb-util`; l'app li tiene in un
+   involucro (per non toccare il campione dello stile): l'involucro non fa scatola, così i
+   pulsanti restano elementi della fila come nel simulatore. */
+.svb-util-custom {
+  display: contents;
+}
 .draw-editor[data-fb="on"] .draw-header > .svb-sep-a,
 .exv[data-fb="on"] .exv-bar > .svb-sep-a {
   order: 3;

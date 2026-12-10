@@ -143,6 +143,8 @@ export function mountExvSurface(
   const zoomOut = button("out", t("barra.svg.cam.out"), "min");
   const zoomLabel = button("zoom", t("barra.svg.cam.zoom"), null, " pdv-zoom");
   zoomLabel.textContent = "100%";
+  zoomLabel.setAttribute("aria-haspopup", "dialog");
+  zoomLabel.setAttribute("aria-expanded", "false");
   const zoomIn = button("in", t("barra.svg.cam.in"), "plus");
   const fitBtn = button("fit", t("barra.svg.cam.fit"), "fit");
   fitBtn.setAttribute("aria-keyshortcuts", "Shift+1");
@@ -560,13 +562,96 @@ export function mountExvSurface(
     else ownSplit = !ownSplit;
     syncSplit();
   };
+  // ——— il riquadro dello zoom (`exvZoomPop`, `obs-exv.js:199-229`): adatta, inquadra la
+  // scelta, misure fisse. La riga «Tratto» (a mano / pulito) del simulatore manca: l'app
+  // disegna sempre a mano e l'impostazione `ob.exstyle` non esiste ancora.
+  let zoomPop: HTMLElement | null = null;
+  let zoomOutside: ((event: PointerEvent) => void) | null = null;
+  const zoomPopOff = (): void => {
+    if (!zoomPop) return;
+    zoomPop.remove();
+    zoomPop = null;
+    if (zoomOutside) removeEventListener("pointerdown", zoomOutside, true);
+    zoomOutside = null;
+    zoomLabel.setAttribute("aria-expanded", "false");
+  };
+  life.add(zoomPopOff);
+  const zoomRow = (key: "fit" | "sel", figure: string, label: string, kbd: string): HTMLButtonElement => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pdv-zf svz-r";
+    b.dataset.zm = key;
+    const span = el("span", "");
+    span.textContent = label;
+    const k = document.createElement("kbd");
+    k.textContent = kbd;
+    b.innerHTML = floatingBarIcon(figure);
+    b.append(span, k);
+    return b;
+  };
+  const zoomPopOn = (fromKeyboard: boolean): void => {
+    if (zoomPop) {
+      zoomPopOff();
+      return;
+    }
+    const pop = el("div", "pdv-zp svz exv-zp");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", t("barra.svg.cam.zoom"));
+    const fitRow = zoomRow("fit", "fit", t("barra.svg.cam.fit"), t("exv.zoom.fit_kbd"));
+    fitRow.setAttribute("aria-pressed", String(fitting));
+    const selRow = zoomRow("sel", "target", t("exv.zoom.sel"), t("exv.zoom.sel_kbd"));
+    selRow.disabled = !editor?.selectionBounds();
+    const presets = el("div", "pdv-zr");
+    presets.setAttribute("role", "group");
+    presets.setAttribute("aria-label", t("exv.zoom.presets"));
+    for (const pct of [25, 50, 100, 200, 400]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pdv-zf svz-p";
+      b.dataset.zto = String(pct);
+      b.setAttribute("aria-pressed", String(!fitting && Math.round(z * 100) === pct));
+      b.textContent = `${pct}%`;
+      presets.append(b);
+    }
+    pop.append(fitRow, selRow, el("i", "pdv-zh"), presets);
+    zoomPop = pop;
+    root.append(pop);
+    const a = zoomLabel.getBoundingClientRect();
+    const r = root.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const left = Math.min(Math.max(a.left + a.width / 2 - r.left - w / 2, 8), Math.max(8, r.width - w - 8));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(a.bottom - r.top + 6)}px`;
+    zoomLabel.setAttribute("aria-expanded", "true");
+    pop.addEventListener("click", (event) => {
+      const x = (event.target as Element | null)?.closest<HTMLButtonElement>("button");
+      if (!x || x.disabled) return;
+      if (x.dataset.zm === "fit") fit();
+      else if (x.dataset.zm === "sel") frameSel();
+      else if (x.dataset.zto) zoomTo(Number(x.dataset.zto) / 100);
+      zoomPopOff();
+      if (event.detail === 0) zoomLabel.focus({ preventScroll: true });
+    });
+    pop.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      zoomPopOff();
+      zoomLabel.focus({ preventScroll: true });
+    });
+    zoomOutside = (event: PointerEvent): void => {
+      const target = event.target as Node | null;
+      if (target && !pop.contains(target) && !zoomLabel.contains(target)) zoomPopOff();
+    };
+    addEventListener("pointerdown", zoomOutside, true);
+    if (fromKeyboard) (pop.querySelector<HTMLElement>('[aria-pressed="true"]') ?? pop.querySelector("button"))?.focus({ preventScroll: true });
+  };
   life.listen(bar, "click", (event: MouseEvent) => {
     const target = (event.target as Element | null)?.closest<HTMLElement>("[data-exv-b]");
     switch (target?.dataset.exvB) {
       case "split": toggleSplit(); break;
       case "out": zoomStep(-1); break;
       case "in": zoomStep(1); break;
-      case "zoom": zoomTo(1); break;
+      case "zoom": zoomPopOn(event.detail === 0); break;
       case "fit": fit(); break;
     }
   });

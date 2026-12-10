@@ -2125,6 +2125,12 @@
     "svb-lib-btn",
     "fb7-edit-banner",
     "fb7-library",
+    "svz",
+    "svz-r",
+    "svz-p",
+    "pdv-zp",
+    "pdv-zf",
+    "ico",
     "exv-side",
     "svl",
     "svo",
@@ -2143,7 +2149,6 @@
     "svh-dot",
     "svh-fut",
     "sub",
-    "ico",
     "setting-step",
     "setting-step-input",
     "pdk-c",
@@ -2367,9 +2372,7 @@
     "pdv-hits",
     "pdv-fb",
     "pdv-zoom",
-    "pdv-zp",
     "pdv-zr",
-    "pdv-zf",
     "pdv-zh",
     "pdv-zsys",
     "pdv-zk",
@@ -3499,6 +3502,7 @@
     "svb-tile-ic",
     "svb-tile-lbl",
     "svb-tile-pin",
+    "svb-util-custom",
     "svz-fs-f",
     "svz-fs-s",
     "fav-add",
@@ -5750,6 +5754,12 @@
     "svb-lib-btn": "cornice",
     "fb7-edit-banner": "cornice",
     "fb7-library": "cornice",
+    "svz": "cornice",
+    "svz-r": "cornice",
+    "svz-p": "cornice",
+    "pdv-zp": "cornice",
+    "pdv-zf": "cornice",
+    "ico": "cornice",
     "exv-side": "cornice",
     "svl": "cornice",
     "svo": "cornice",
@@ -5768,7 +5778,6 @@
     "svh-dot": "cornice",
     "svh-fut": "cornice",
     "sub": "cornice",
-    "ico": "cornice",
     "setting-step": "cornice",
     "setting-step-input": "cornice",
     "pdk-c": "cornice",
@@ -5992,9 +6001,7 @@
     "pdv-hits": "cornice",
     "pdv-fb": "cornice",
     "pdv-zoom": "cornice",
-    "pdv-zp": "cornice",
     "pdv-zr": "cornice",
-    "pdv-zf": "cornice",
     "pdv-zh": "cornice",
     "pdv-zsys": "cornice",
     "pdv-zk": "cornice",
@@ -7124,6 +7131,7 @@
     "svb-tile-ic": "cornice",
     "svb-tile-lbl": "cornice",
     "svb-tile-pin": "cornice",
+    "svb-util-custom": "cornice",
     "svz-fs-f": "cornice",
     "svz-fs-s": "cornice",
     "fav-add": "cornice",
@@ -12566,6 +12574,25 @@
       ]
     },
     {
+      "name": "exv-zoom",
+      "part": "exv",
+      "hooks": [
+        "svz",
+        "svz-r",
+        "svz-p",
+        "pdv-zp",
+        "pdv-zf",
+        "ico"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "exv-side",
       "part": "exv",
       "hooks": [
@@ -16019,6 +16046,7 @@
         "svb-tile-lbl",
         "svb-tile-pin",
         "svb-util",
+        "svb-util-custom",
         "svv-cam",
         "svz-fs-f",
         "svz-fs-s"
@@ -18105,10 +18133,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3623,
+    "hooks": 3627,
     "state_names": 7,
-    "assigned_states": 1483,
-    "components": 441,
+    "assigned_states": 1488,
+    "components": 442,
     "preference_tokens": 227
   }
 }

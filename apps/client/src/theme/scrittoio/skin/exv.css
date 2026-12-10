@@ -303,3 +303,47 @@ button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
 .svh-fut .svh-dot { box-shadow: inset 0 0 0 1.5px var(--border); }
 .exv-side .tree-row.svh[role="button"] { cursor: pointer; }
 .svh > time.row-count { flex: none; margin-left: auto; }
+
+/* Il riquadro dello zoom (`svg.css` 71–79 del simulatore). La riga «Tratto» di
+   `obs-exv.css` 52–53 manca: l'app disegna sempre a mano, senza `ob.exstyle`. */
+.pdv-zp.svz {
+  width: 228px;
+}
+.pdv-zf.svz-r {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0 8px 0 9px;
+  color: var(--text);
+  font-size: 13px;
+}
+.svz-r > .ico {
+  color: var(--muted);
+}
+.svz-r > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.svz-r > kbd {
+  flex: none;
+  color: var(--muted);
+  font: 500 11px/1 var(--font-mono);
+}
+.svz-r[aria-pressed="true"] > .ico {
+  color: var(--accent);
+}
+.svz-r:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.pdv-zf.svz-p {
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -32,6 +32,13 @@ export const EXV: PartAnatomy = {
       states: SELECTABLE,
       hooks: ["exv-bar", "svv-what", "grow", "gsep", "svv-split", "svv-cam", "svb-sep-a", "svb-cats", "svb-util", "svb-favbtn", "svb-sep", "svb-rib", "svb-lib-btn", "fb7-edit-banner", "fb7-library"],
     },
+    // Il riquadro dello zoom (`svg.css` 71–79 del simulatore): adatta,
+    // inquadra la scelta e le misure fisse.
+    {
+      name: "exv-zoom",
+      states: INTERACTIVE,
+      hooks: ["svz", "svz-r", "svz-p", "pdv-zp", "pdv-zf", "ico"],
+    },
     // Livelli, Design e Cronologia nell'ispettore (`exv-side.ts`).
     {
       name: "exv-side",
