@@ -143,7 +143,11 @@ async function aScene(page, scene, light, base, axeSource) {
     await prepareScene(page, scene, light, base, sceneUrl);
   } catch (e) {
     row.outcome = OUTCOMES.unstable;
-    row.reason = e.message.split("\n")[0];
+    // Di un'attesa scaduta conta anche che cosa aspettava: la prima riga
+    // («Timeout 30000ms exceeded») non lo dice, il registro di Playwright sì.
+    const lines = e.message.split("\n");
+    const waited = lines.find((line) => /^\s*- waiting for /.test(line));
+    row.reason = waited ? `${lines[0]} — ${waited.trim().slice(2)}` : lines[0];
     console.error(`✗ ${scene.id} (${light}): ${row.reason}`);
     return row;
   }
@@ -1006,11 +1010,30 @@ async function inspectKeyboard(page) {
         expected = next;
       }
       if (!actual || actual.probe !== expected.probe) {
+        // Chi erano la fermata di prima, quella attesa e il fuoco di adesso:
+        // un fuoco finito sul nulla di solito è un controllo rifatto dalla
+        // vista, e senza i nomi la ripetizione su un runner lento non si
+        // capisce.
+        const who = await page.evaluate(([before, wanted]) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          return {
+            before: before === null ? "nessuna" : describe(document.querySelector(`[data-a11y-probe="${before}"]`)),
+            wanted: describe(document.querySelector(`[data-a11y-probe="${wanted}"]`)),
+            now: document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : "body",
+          };
+        }, [previousProbe, expected.probe]);
         failures.push({
           source: "browser",
           rule: "tab-order",
           where: actual?.probe ? `[${actual.probe}]` : "document",
-          reason: `Tab atteso su [${expected.probe}], arrivato su ${actual?.probe ?? "nessun elemento"}`,
+          reason:
+            `Tab atteso su [${expected.probe}], arrivato su ${actual?.probe ?? "nessun elemento"}` +
+            ` (prima [${previousProbe}] ${who.before}; atteso ${who.wanted}; fuoco su ${who.now})`,
         });
         break;
       }

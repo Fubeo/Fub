@@ -4,6 +4,9 @@
 // per dirlo: fuori dai Blocchi l'annotazione c'è e nessuno la legge.
 import { Annotation } from "@codemirror/state";
 
+/// Per `origin`: la riga è nata col gesto, non viene da nessuna riga di prima.
+export const BORN = -1;
+
 export type BlockGestureKind = "drop" | "swap" | "transform" | "born" | "gone" | "fold" | "color" | "columns" | "check";
 
 /// Un gesto di blocco: soltanto questi muovono qualcosa, mai una battuta.
@@ -11,7 +14,8 @@ export interface BlockGesture {
   readonly kind: BlockGestureKind;
   /// Da dove viene, nel documento di prima, l'inizio di una riga del
   /// documento nuovo che una sostituzione ha riscritto (uno spostamento
-  /// riscrive la finestra dei fratelli): `null` se è nata ora.
+  /// riscrive la finestra dei fratelli): `BORN` se è nata ora, `null` se non
+  /// lo sa dire (il moto la ritrova contando le righe).
   readonly origin?: (pos: number) => number | null;
   /// Il blocco protagonista nel documento nuovo: il trascinato, il nato, il
   /// trasformato, il ripiegabile.

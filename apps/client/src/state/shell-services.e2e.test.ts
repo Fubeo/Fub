@@ -1221,8 +1221,10 @@ describe("ricordare un pannello laterale", () => {
       await quiet();
       box.trace = [];
       toggleSidePanel("sidebar");
-      await settle();
-      await settle();
+      // Si conta quando il gesto ha finito di produrre letture: sul runner
+      // carico due `settle()` a volte non bastavano ad arrivare alla rilettura.
+      await waitFor("la rilettura dopo il gesto", () => box.trace.includes("queryIndex:settings"));
+      await quiet();
       expect(sidebar.hidden).toBe(hidden);
       expect(box.trace.filter((step) => step === "setSetting")).toHaveLength(1);
       expect(box.trace.filter((step) => step === "queryIndex:settings")).toHaveLength(1);
