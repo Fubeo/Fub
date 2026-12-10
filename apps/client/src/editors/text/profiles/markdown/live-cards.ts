@@ -605,6 +605,9 @@ export class LiveCard {
   /// La vita della vista della specie (o del corpo «mancante»).
   #bodyLife: Lifetime | null = null;
   #cardView: CardView | null = null;
+  /// Attivata mentre la specie non aveva ancora il contenuto (un foglio
+  /// che si sta leggendo): l'entrata si completa quando arriva.
+  #entryPending = false;
   #state: CardState = "loading";
   #mode: "live" | "snapshot" = "snapshot";
   #path: string | null = null;
@@ -1085,6 +1088,14 @@ export class LiveCard {
         if (life.closed) return;
         this.#editState(state, reason ?? null);
       },
+      // Il contenuto è arrivato: un'entrata che l'ha trovato ancora in
+      // lettura si completa adesso.
+      cellsShown: () => {
+        if (!life.closed) this.#completeEntry();
+      },
+      contentShown: () => {
+        if (!life.closed) this.#completeEntry();
+      },
     };
     // Il file cambiato si rimostra dalla specie, che lo ascolta da sé; uno
     // che torna dopo essere mancato si rimonta da qui.
@@ -1295,7 +1306,9 @@ export class LiveCard {
     this.refreshExtract();
     this.root.focus({ preventScroll: true });
     try {
-      view.enter?.();
+      // `false`: la specie non ha ancora il contenuto (un foglio che si sta
+      // leggendo). La scheda resta attiva e ci entra quando arriva.
+      this.#entryPending = view.enter?.() === false;
       if (this.#owner.host.editable()) view.edit?.();
     } catch (error) {
       console.warn(`note: la scheda ${this.embed.page} non si attiva`, error);
@@ -1303,9 +1316,26 @@ export class LiveCard {
     return true;
   }
 
+  /// Completa un'entrata rimasta a metà: senza, la scheda resterebbe attiva
+  /// ma fuori dalla scrittura, senza la cella nella barra, fino a un altro
+  /// clic.
+  #completeEntry(): void {
+    const view = this.#cardView;
+    if (!this.#entryPending || !view || this.root.dataset.cardActive !== "true") return;
+    try {
+      if (view.enter?.() === false) return;
+      this.#entryPending = false;
+      if (this.#owner.host.editable()) view.edit?.();
+    } catch (error) {
+      this.#entryPending = false;
+      console.warn(`note: la scheda ${this.embed.page} non si attiva`, error);
+    }
+  }
+
   /// Esce: la specie lascia la scrittura (il testo tenuto si salva) e la
   /// scheda torna a riposo.
   exit(): void {
+    this.#entryPending = false;
     delete this.root.dataset.cardActive;
     try {
       this.#cardView?.leave?.();

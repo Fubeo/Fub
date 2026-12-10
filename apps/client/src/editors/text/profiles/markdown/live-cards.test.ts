@@ -73,6 +73,8 @@ class FakeView implements CardView {
   entered = 0;
   left = 0;
   edits = 0;
+  /// `false`: il contenuto si sta ancora leggendo (un foglio appena montato).
+  ready = true;
   destroyed = false;
   readonly keys: string[] = [];
   /// Il «file» della scheda: ciò che si scrive, e la sua cronologia.
@@ -98,7 +100,7 @@ class FakeView implements CardView {
 
   enter(): boolean {
     this.entered += 1;
-    return true;
+    return this.ready;
   }
 
   leave(): void {
@@ -108,6 +110,7 @@ class FakeView implements CardView {
 
   edit(): boolean {
     this.edits += 1;
+    if (!this.ready) return false;
     this.context.writing?.({ toolbar: Object.assign(document.createElement("div"), { className: "fake-toolbar" }) });
     return true;
   }
@@ -725,6 +728,43 @@ describe("la scheda di foglio nella nota (T43)", () => {
     cards.activeSheet()!.open();
     cardsIn(parent)[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(cards.activeSheet()).toBeNull();
+  });
+
+  it("attivata mentre il foglio si legge, entra e scrive quando arriva il contenuto", async () => {
+    const changed = vi.fn();
+    const { parent, view, cards, species } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n", { sheetChanged: changed });
+    await settle();
+    const card = cardsIn(parent)[0]!;
+    const fake = species.views[0]!;
+    fake.ready = false;
+    expect(cards.activateAt(view, view.state.doc.line(3).from)).toBe(true);
+    expect(card.dataset.cardActive).toBe("true");
+    expect(card.dataset.cardWriting).toBeUndefined();
+    // Il foglio arriva: la scheda ci entra da sé, senza un altro clic.
+    fake.ready = true;
+    fake.context.cellsShown!();
+    expect(fake.entered).toBe(2);
+    expect(card.dataset.cardWriting).toBe("true");
+    fake.context.writing!({ toolbar: null, context: { cell: "A1", formula: "" } });
+    expect(cards.activeSheet()!.context).toEqual({ cell: "A1", formula: "" });
+    // Una volta entrata, un altro disegno delle celle non rientra.
+    fake.context.cellsShown!();
+    expect(fake.entered).toBe(2);
+  });
+
+  it("uscita prima che il foglio arrivi, il contenuto non la riattiva", async () => {
+    const { parent, view, cards, species } = rig("Testo\n\n![[Conti.xlsx]]\n\nFine\n");
+    await settle();
+    const card = cardsIn(parent)[0]!;
+    const fake = species.views[0]!;
+    fake.ready = false;
+    expect(cards.activateAt(view, view.state.doc.line(3).from)).toBe(true);
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    fake.ready = true;
+    fake.context.cellsShown!();
+    expect(fake.entered).toBe(1);
+    expect(card.dataset.cardActive).toBeUndefined();
+    expect(card.dataset.cardWriting).toBeUndefined();
   });
 
   it("una scheda che non è un foglio non dà il gruppo «Foglio»", async () => {
