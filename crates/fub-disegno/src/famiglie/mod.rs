@@ -26,7 +26,6 @@
 //!   ([`Famiglie::spegni`]) le libera tutte e alza il numero di giro: l'esito
 //!   di un lavoro di un giro passato si butta.
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
@@ -43,15 +42,15 @@ use vectorcraft_engine::EngineError;
 use crate::apertura::Copia;
 use crate::differenza;
 use crate::gesti::{esito_vuoto, selezione_di_fub, Banco};
+#[cfg(test)]
+use mappa::leggi;
+pub use mappa::{famiglia_di, riga, righe, Filtro, Fonte, Riga, StatoRiga};
 
+mod mappa;
 mod scala;
 
 /// Il prefisso dei comandi del disegno; dopo c'è l'id del motore.
 pub const PREFISSO: &str = "disegno.";
-
-/// La mappa, letta dal sorgente: le righe e le colonne sono quelle che la
-/// guardia `check-disegno-mappa.mjs` controlla.
-const MAPPA: &str = include_str!("../../mappa.tsv");
 
 /// Il documento di dopo un comando portato nel formato del disegno da una famiglia
 /// ([`StatoFamiglia::traduci_dopo`]), e ciò che la traduzione ha lasciato fuori: va nelle
@@ -481,168 +480,6 @@ impl Famiglia {
 }
 
 // ---------------------------------------------------------------------------
-// La mappa
-// ---------------------------------------------------------------------------
-
-/// Da dove viene una riga della mappa (la colonna `fonte`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Fonte {
-    /// Un comando del motore.
-    Motore,
-    /// Un effetto.
-    Effetto,
-    /// Uno strumento.
-    Strumento,
-}
-
-/// A che punto è una riga della mappa (la colonna `stato`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StatoRiga {
-    /// Ha il suo caso: si raggiunge e fa ciò che fa nel motore.
-    Fatto,
-    /// Ancora da fare.
-    DaFare,
-    /// La serve già una funzione di Fub.
-    Fub,
-    /// Fub non la offre.
-    Escluso,
-}
-
-/// Una riga della mappa del motore, degli effetti o degli strumenti.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Riga {
-    pub fonte: Fonte,
-    pub id: String,
-    /// La colonna `famiglia` come la scrive la mappa (anche `fub` o
-    /// `escluso`, che non sono famiglie).
-    pub nome_famiglia: String,
-    /// La famiglia, se la colonna ne nomina una.
-    pub famiglia: Option<Famiglia>,
-    pub stato: StatoRiga,
-    /// La feature del motore dietro cui sta, per le righe `sotto:<feature>`
-    /// della colonna `pigro` (formati, plug-in, script: fuori da `completo`).
-    pub sotto: Option<String>,
-}
-
-/// La mappa letta: le righe in ordine e l'indice per fonte e id.
-struct Mappa {
-    righe: Vec<Riga>,
-    indice: HashMap<(Fonte, String), usize>,
-}
-
-/// Le righe della mappa che hanno stato in Rust, lette una volta sola.
-///
-/// # Panics
-///
-/// Se la mappa compilata non ha le colonne attese o ha uno stato che non
-/// conosce: la guardia della mappa e la prova di questo modulo lo vedono
-/// prima.
-pub fn righe() -> &'static [Riga] {
-    &mappa().righe
-}
-
-fn mappa() -> &'static Mappa {
-    static MAPPA_LETTA: OnceLock<Mappa> = OnceLock::new();
-    MAPPA_LETTA.get_or_init(|| leggi(MAPPA).expect("la mappa compilata si legge"))
-}
-
-/// Legge il testo della mappa.
-fn leggi(testo: &str) -> Result<Mappa, String> {
-    let mut linee = testo.lines().filter(|l| !l.starts_with('#'));
-    let testa: Vec<&str> = linee
-        .next()
-        .ok_or("la mappa non ha l'intestazione")?
-        .split('\t')
-        .collect();
-    let colonna = |nome: &str| {
-        testa
-            .iter()
-            .position(|c| *c == nome)
-            .ok_or_else(|| format!("la mappa non ha la colonna `{nome}`"))
-    };
-    let (c_fonte, c_id, c_famiglia, c_stato, c_pigro) = (
-        colonna("fonte")?,
-        colonna("id")?,
-        colonna("famiglia")?,
-        colonna("stato")?,
-        colonna("pigro")?,
-    );
-    let mut righe = Vec::new();
-    let mut indice = HashMap::new();
-    for (n, linea) in linee.enumerate() {
-        if linea.is_empty() {
-            continue;
-        }
-        let celle: Vec<&str> = linea.split('\t').collect();
-        let cella = |c: usize| {
-            celle
-                .get(c)
-                .copied()
-                .ok_or_else(|| format!("la riga {} della mappa è corta", n + 3))
-        };
-        let fonte = match cella(c_fonte)? {
-            "motore" => Fonte::Motore,
-            "effetto" => Fonte::Effetto,
-            "strumento" => Fonte::Strumento,
-            // L'interfaccia e i pannelli non hanno stato in Rust.
-            _ => continue,
-        };
-        let stato = match cella(c_stato)? {
-            "fatto" => StatoRiga::Fatto,
-            "da fare" => StatoRiga::DaFare,
-            "fub" => StatoRiga::Fub,
-            "escluso" => StatoRiga::Escluso,
-            altro => {
-                return Err(format!(
-                    "la riga {} della mappa ha lo stato `{altro}`",
-                    n + 3
-                ))
-            }
-        };
-        let nome_famiglia = cella(c_famiglia)?.to_string();
-        let riga = Riga {
-            fonte,
-            id: cella(c_id)?.to_string(),
-            famiglia: Famiglia::da_nome(&nome_famiglia),
-            nome_famiglia,
-            stato,
-            sotto: cella(c_pigro)?.strip_prefix("sotto:").map(str::to_string),
-        };
-        indice.insert((fonte, riga.id.clone()), righe.len());
-        righe.push(riga);
-    }
-    Ok(Mappa { righe, indice })
-}
-
-/// La riga di `id` per la fonte data.
-pub fn riga(fonte: Fonte, id: &str) -> Option<&'static Riga> {
-    let mappa = mappa();
-    mappa
-        .indice
-        .get(&(fonte, id.to_string()))
-        .map(|&i| &mappa.righe[i])
-}
-
-/// La famiglia di `id`: di un comando del motore, se no di un effetto, se no
-/// di uno strumento.
-pub fn famiglia_di(id: &str) -> Option<Famiglia> {
-    [Fonte::Motore, Fonte::Effetto, Fonte::Strumento]
-        .into_iter()
-        .find_map(|fonte| riga(fonte, id))
-        .and_then(|r| r.famiglia)
-}
-
-/// Quali righe della mappa si eseguono.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Filtro {
-    /// Solo le righe «fatto»: quelle che l'IPC raggiunge.
-    #[default]
-    Fatte,
-    /// Anche quelle da fare: solo per le prove, l'IPC non lo accende.
-    Tutte,
-}
-
-// ---------------------------------------------------------------------------
 // Le tabelle del motore
 // ---------------------------------------------------------------------------
 
@@ -890,22 +727,30 @@ impl Famiglie {
         self.prendi(famiglia).map(Some)
     }
 
+    /// Pronta, già in corso o fallita prima (l'errore si dà una volta);
+    /// `None` se va avviato un lavoro.
+    fn gia_decisa(
+        &self,
+        famiglia: Famiglia,
+        p: &mut Preparazioni,
+    ) -> Option<Result<Preparazione, PluginError>> {
+        if self.casella(famiglia).acceso() {
+            Some(Ok(Preparazione::Pronta))
+        } else if p.in_corso[famiglia.indice()] {
+            Some(Ok(Preparazione::InCorso))
+        } else {
+            p.fallite[famiglia.indice()]
+                .take()
+                .map(|e| Err(PluginError::Internal(e.into())))
+        }
+    }
+
     /// Prepara la famiglia: avvia la sua nascita in sottofondo e risponde
     /// subito. Una famiglia già nata è pronta; una che nasce già si unisce a
     /// quel lavoro; un lavoro precedente fallito dà il suo errore, una volta.
     pub fn prepara(self: &Arc<Self>, famiglia: Famiglia) -> Result<Preparazione, PluginError> {
-        if self.casella(famiglia).acceso() {
-            return Ok(Preparazione::Pronta);
-        }
-        let i = famiglia.indice();
-        {
-            let mut preparazioni = self.preparazioni();
-            if preparazioni.in_corso[i] {
-                return Ok(Preparazione::InCorso);
-            }
-            if let Some(errore) = preparazioni.fallite[i].take() {
-                return Err(PluginError::Internal(errore.into()));
-            }
+        if let Some(esito) = self.gia_decisa(famiglia, &mut self.preparazioni()) {
+            return esito;
         }
         // Il `Budget` libera senza il lucchetto delle preparazioni: le cache
         // che libera possono essere famiglie.
@@ -913,21 +758,14 @@ impl Famiglie {
             return Ok(Preparazione::NoMemory);
         }
         {
+            // Di nuovo col lucchetto: fra i due sguardi un altro lavoro può
+            // essere nato e finito (accende la casella prima di togliere «in
+            // corso»), e non ne parte un secondo per niente.
             let mut preparazioni = self.preparazioni();
-            if preparazioni.in_corso[i] {
-                return Ok(Preparazione::InCorso);
+            if let Some(esito) = self.gia_decisa(famiglia, &mut preparazioni) {
+                return esito;
             }
-            // Fra il primo sguardo e questo un altro lavoro può essere nato e
-            // finito: si guarda di nuovo col lucchetto, o ne partirebbe un
-            // secondo per niente. Il lavoro accende la casella prima di
-            // togliere «in corso», quindi qui il suo esito si vede.
-            if self.casella(famiglia).acceso() {
-                return Ok(Preparazione::Pronta);
-            }
-            if let Some(errore) = preparazioni.fallite[i].take() {
-                return Err(PluginError::Internal(errore.into()));
-            }
-            preparazioni.in_corso[i] = true;
+            preparazioni.in_corso[famiglia.indice()] = true;
         }
         self.lavori.fetch_add(1, Ordering::SeqCst);
         // Il lavoro porta con sé la sua fine: anche se non parte, o va in
