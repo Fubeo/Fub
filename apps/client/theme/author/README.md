@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 744 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 745 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -145,7 +145,7 @@ margine-cloud margine-comment margine-compare margine-drop margine-gauge margine
 margine-layers margine-nodes margine-note margine-pdf margine-pencil margine-task margine-type
 margine-user max media-dark-pages media-fit-width media-page-next media-page-previous
 media-show-annotations media-thumbnails media-two-pages menu min minus monitor moon more move music
-nib notes open-out outline page-width palette panel-left paste pdf-caret-up pdf-fit-page
+nib notes open-out outline owl page-width palette panel-left paste pdf-caret-up pdf-fit-page
 pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil
 people pin plus prop-checkbox prop-date prop-list prop-number prop-people prop-select prop-sliders
 prop-status prop-tags prop-text prop-url properties publish query rc-align-center rc-align-justify
