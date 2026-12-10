@@ -742,13 +742,13 @@ describe("la scheda di foglio nella nota (T43)", () => {
     expect(card.dataset.cardWriting).toBeUndefined();
     // Il foglio arriva: la scheda ci entra da sé, senza un altro clic.
     fake.ready = true;
-    fake.context.cellsShown!();
+    fake.context.enterable!();
     expect(fake.entered).toBe(2);
     expect(card.dataset.cardWriting).toBe("true");
     fake.context.writing!({ toolbar: null, context: { cell: "A1", formula: "" } });
     expect(cards.activeSheet()!.context).toEqual({ cell: "A1", formula: "" });
     // Una volta entrata, un altro disegno delle celle non rientra.
-    fake.context.cellsShown!();
+    fake.context.enterable!();
     expect(fake.entered).toBe(2);
   });
 
@@ -761,7 +761,7 @@ describe("la scheda di foglio nella nota (T43)", () => {
     expect(cards.activateAt(view, view.state.doc.line(3).from)).toBe(true);
     card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     fake.ready = true;
-    fake.context.cellsShown!();
+    fake.context.enterable!();
     expect(fake.entered).toBe(1);
     expect(card.dataset.cardActive).toBeUndefined();
     expect(card.dataset.cardWriting).toBeUndefined();

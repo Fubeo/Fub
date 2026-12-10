@@ -282,6 +282,8 @@ interface Bench {
   /// Quante volte la scheda ha detto che le celle si sono spostate (T38), e
   /// che cosa fare ogni volta (per guardare la scheda in quel momento).
   readonly cells: { count: number; seen: (() => void) | null };
+  /// Quante volte la scheda ha detto `enterable`.
+  readonly enterable: { count: number };
   /// Le altezze chieste dalla scheda nella nota (T43) e le parti scelte.
   readonly fits: (number | null)[];
   readonly chosen: string[];
@@ -334,6 +336,7 @@ function bench(options: FakeOptions & {
   const writings: Bench["writings"] = [];
   const states: Bench["states"] = [];
   const cells: Bench["cells"] = { count: 0, seen: null };
+  const enterable: Bench["enterable"] = { count: 0 };
   const fits: Bench["fits"] = [];
   const chosen: Bench["chosen"] = [];
   const made: Bench = {
@@ -346,6 +349,7 @@ function bench(options: FakeOptions & {
     writings,
     states,
     cells,
+    enterable,
     fits,
     chosen,
     mount(mode) {
@@ -372,6 +376,9 @@ function bench(options: FakeOptions & {
         cellsShown: () => {
           cells.count += 1;
           cells.seen?.();
+        },
+        enterable: () => {
+          enterable.count += 1;
         },
         ...(options.editors ? {
           editors: options.editors,
@@ -817,6 +824,40 @@ describe("la scheda di foglio", () => {
     card.destroy();
     b.lifetime.close();
     expect(b.grid.closes).toEqual(["i1", "i2"]);
+  });
+
+  it("un'entrata rifiutata mentre il foglio si riapre dice `enterable` appena le celle sono sue, una volta", async () => {
+    const b = bench();
+    const card = b.mount("live");
+    await settle();
+    card.setMode("snapshot");
+    card.setMode("live");
+    // La sessione si riapre: le celle sono quelle di prima, non ancora sue.
+    expect(card.enter!()).toBe(false);
+    expect(b.enterable.count).toBe(0);
+    const before = b.cells.count;
+    await settle();
+    // Le celle hanno lo stesso posto di prima: `cellsShown` tace, `enterable` no.
+    expect(b.cells.count).toBe(before);
+    expect(b.enterable.count).toBe(1);
+    expect(card.enter!()).toBe(true);
+    // Un altro disegno non lo ripete.
+    card.resize!();
+    await settle();
+    expect(b.enterable.count).toBe(1);
+    card.destroy();
+  });
+
+  it("senza un rifiuto `enterable` non suona", async () => {
+    const b = bench();
+    const card = b.mount("live");
+    await settle();
+    expect(card.enter!()).toBe(true);
+    card.leave!();
+    card.resize!();
+    await settle();
+    expect(b.enterable.count).toBe(0);
+    card.destroy();
   });
 
   it("montata ferma non apre niente e mostra il segnaposto", async () => {

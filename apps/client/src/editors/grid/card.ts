@@ -279,6 +279,9 @@ class SheetCard implements CardView {
   /// Cresce a ogni apertura, chiusura e cambio di modo: risponde solo l'ultima.
   #generation = 0;
   #open: OpenSession | null = null;
+  /// `enter()` ha detto no perché il foglio non era pronto: al prossimo
+  /// disegno con la sessione aperta la scheda dice `enterable`.
+  #refused = false;
   /// Il foglio mostrato e le finestre lette della sua revisione.
   #sheet: string | null = null;
   #windows: GridBytesWindow[] = [];
@@ -402,8 +405,15 @@ class SheetCard implements CardView {
 
   enter(): boolean {
     // Un grafico non ha celle da scegliere né da scrivere (T54).
-    if (this.#showsChart()) return false;
-    if (this.#destroyed || this.#mode !== "live" || this.#state !== "content" || !this.#open) return false;
+    if (this.#showsChart() || this.#destroyed) return false;
+    if (this.#mode !== "live" || this.#state !== "content" || !this.#open) {
+      // Il foglio si legge, o si riapre dopo una pausa: quando le celle sono
+      // di nuovo sue, la scheda lo dice (`enterable`) e chi voleva entrare
+      // ci riprova.
+      this.#refused = true;
+      return false;
+    }
+    this.#refused = false;
     this.#entered = true;
     this.#root.dataset.cardEntered = "true";
     // Nella nota le lettere e i numeri si vedono da attiva.
@@ -412,6 +422,7 @@ class SheetCard implements CardView {
   }
 
   leave(): void {
+    this.#refused = false;
     this.#leaveEditing();
     this.#entered = false;
     this.#dragging = false;
@@ -1328,6 +1339,13 @@ class SheetCard implements CardView {
     // Le celle sono al loro posto nuovo: l'inchiostro le segue adesso, nello
     // stesso fotogramma.
     this.#showCells(this.#shownNow(merges));
+    // Un'entrata rifiutata mentre il foglio si leggeva si può fare adesso:
+    // le celle disegnate possono avere lo stesso posto di prima della pausa,
+    // e allora `cellsShown` non suona.
+    if (this.#refused && this.#open !== null && this.#mode === "live" && !this.#destroyed) {
+      this.#refused = false;
+      this.#context.enterable?.();
+    }
   }
 
   /// Le celle che `#paint` ha appena disegnato; `null` senza il nome del

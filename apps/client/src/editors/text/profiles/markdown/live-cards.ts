@@ -1088,12 +1088,9 @@ export class LiveCard {
         if (life.closed) return;
         this.#editState(state, reason ?? null);
       },
-      // Il contenuto è arrivato: un'entrata che l'ha trovato ancora in
+      // Il contenuto è pronto: un'entrata che l'ha trovato ancora in
       // lettura si completa adesso.
-      cellsShown: () => {
-        if (!life.closed) this.#completeEntry();
-      },
-      contentShown: () => {
+      enterable: () => {
         if (!life.closed) this.#completeEntry();
       },
     };
