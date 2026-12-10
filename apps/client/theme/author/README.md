@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3562 hook**, **7 stati** (1450 assegnazioni su 433 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3560 hook**, **7 stati** (1450 assegnazioni su 433 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2940 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2938 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (176 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (446 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -132,7 +132,7 @@ gr-shape-outline gr-shape-rectangle gr-shape-rounded gr-shape-triangle gr-shapes
 gr-show-formulas gr-sort gr-sort-asc gr-sort-desc gr-sort-filter gr-styles gr-subtotal gr-sum
 gr-symbol gr-table gr-table-style gr-text gr-text-box gr-text-columns gr-theme gr-ungroup gr-unlock
 gr-unmerge gr-validation gr-view-normal gr-what-if gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection
-grafo-drop grafo-fit grafo-folder grafo-hand grafo-heat grafo-magnet grafo-min grafo-note grafo-owl
+grafo-drop grafo-fit grafo-folder grafo-hand grafo-heat grafo-magnet grafo-min grafo-note
 grafo-pause grafo-play grafo-restore grafo-route grafo-shake grafo-snow grafo-step grafo-stir
 grafo-wave graph grid gridlines grip-dots grip-eyes grip-eyes-held hand hash heading heart help
 highlighter history home image import impostazioni-avanzate impostazioni-colore
@@ -145,12 +145,12 @@ margine-cloud margine-comment margine-compare margine-drop margine-gauge margine
 margine-layers margine-nodes margine-note margine-pdf margine-pencil margine-task margine-type
 margine-user max media-dark-pages media-fit-width media-page-next media-page-previous
 media-show-annotations media-thumbnails media-two-pages menu min minus monitor moon more move music
-nib notes open-out outline page-width palette panel-left paste pdf-caret-up pdf-fit-page
-pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil
-people pin plus prop-checkbox prop-date prop-list prop-number prop-people prop-select prop-sliders
-prop-status prop-tags prop-text prop-url properties publish query rc-align-center rc-align-justify
-rc-align-left rc-align-right rc-break-column rc-break-page rc-bullets rc-chevron-down rc-chevron-up
-rc-clear rc-column-after rc-column-before rc-column-delete rc-column-left rc-column-right rc-columns
+nib notes open-out outline owl page page-width palette panel-left paste pdf-caret-up pdf-fit-page
+pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people pin plus
+prop-checkbox prop-date prop-list prop-number prop-people prop-select prop-sliders prop-status
+prop-tags prop-text prop-url properties publish query rc-align-center rc-align-justify rc-align-left
+rc-align-right rc-break-column rc-break-page rc-bullets rc-chevron-down rc-chevron-up rc-clear
+rc-column-after rc-column-before rc-column-delete rc-column-left rc-column-right rc-columns
 rc-comment-new rc-comments rc-count rc-drawing rc-drawing-edit rc-find rc-footer rc-header rc-image
 rc-indent-less rc-indent-more rc-ink-eraser rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen
 rc-ink-pen-only rc-ink-select rc-ink-stroke rc-ink-thick rc-ink-thin rc-link rc-look-adapted
@@ -160,8 +160,8 @@ rc-rev-next rc-rev-previous rc-rev-reject rc-rev-reject-all rc-row-after rc-row-
 rc-row-down rc-row-up rc-spacing rc-split rc-styles rc-table rc-toc rc-track rc-undo rc-wrap
 rc-wrap-behind rc-wrap-front rc-wrap-inline rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect
 redo replace replay restore ring search settings shapes sliders sort sparkle split square star
-star-fav stats sticky stop sun sync tag target task tasks template text thumbs transclusion-open
-trash type typeface undo unlock vault version-restore view warning wave zoom-in
+star-fav stats sticky stop sun sync table tag target task tasks template text thumbs
+transclusion-open trash type typeface undo unlock vault version-restore view warning wave zoom-in
 ```
 
 ## Limiti e pubblicazione
