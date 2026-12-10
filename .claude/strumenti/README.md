@@ -30,7 +30,9 @@ installed as `~/.claude/hooks/fub-<name>.sh` and wired in
 whether each pair differs.
 
 - `hook-mai-aspettare-ci.sh` (Stop): blocks a turn that ends with commits not
-  pushed or while CI is running on one's PRs.
+  pushed, or while CI is running on one's PRs; the CI part stays quiet during
+  a pause (`pausa.sh`) and while the guard (`custode.sh`) runs, since the guard
+  waits for CI and wakes the session.
 - `hook-guardia.sh` (PreToolUse on Bash): stops before it runs a commit, PR,
   issue or comment carrying an agent trailer or signature (also inside the
   body file passed with `-F`, `--body-file` or `body=@`), and `npm install`.

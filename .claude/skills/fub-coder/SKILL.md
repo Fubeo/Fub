@@ -71,7 +71,9 @@ at in its output; handle it and start it again.
 - **`banco visivo` only:** look at the bot's photos, then `approva.sh <pr>
   --foto`.
 - **Pause** asked by the maintainer: `pausa.sh on "<reason>"`; only open PRs
-  are fixed until they say otherwise.
+  are fixed until they say otherwise. The Stop hook stays quiet on CI during a
+  pause and while the guard runs; outside a pause the rule stands: never idle
+  while an area is open.
 
 ## State and end
 
