@@ -24,7 +24,21 @@
  *   figure altrove (le tessere della scrivania, la tavolozza dell'astuccio);
  * - `[data-bad]` sul passo: il bordo rosso del campo che non si legge, che nel
  *   simulatore viene da `.set-step[data-bad]` delle impostazioni.
+ * La barra fluttuante fuori da Modifica viene da `svg-barra.css` 26–30 e
+ * 2500–2512: `.svv:not([data-mode="modifica"])` -> `.exv:not([data-fb="on"])`,
+ * perché la barra accende `data-fb` solo in Modifica e fuori dalla scheda
+ * (`floating-bar-exv.ts`), come fa `.draw-editor` in `floating-bar.css`.
  */
+.exv:not([data-fb="on"]) .svb-cats,
+.exv:not([data-fb="on"]) .svb-util,
+.exv:not([data-fb="on"]) .svb-favbtn,
+.exv:not([data-fb="on"]) .svb-sep,
+.exv:not([data-fb="on"]) .svb-rib,
+.exv:not([data-fb="on"]) .svb-lib-btn,
+.exv:not([data-fb="on"]) .fb7-edit-banner,
+.exv:not([data-fb="on"]) .fb7-library {
+  display: none !important;
+}
 .exv-body {
   margin-top: 6px;
 }
