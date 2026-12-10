@@ -1,3 +1,4 @@
+import type { MarkdownBlock } from "./render-types";
 import { describe, expect, it, vi } from "vitest";
 import { EditorSelection, EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
 import { EditorView, type DecorationSet } from "@codemirror/view";
@@ -321,9 +322,10 @@ describe("la resa incrementale della Live", () => {
     expect(quote.html).toContain('id="uguale-1"');
     // Il widget di un blocco che scrive un ID nuovo non è quello di prima; il
     // paragrafo in fondo sì.
-    const before = (index: number) => blockDependencies(document.blocks.at(index)!, document.dependencies);
-    const after = (index: number) => blockDependencies(next.blocks.at(index)!, next.dependencies);
-    expect(next.blocks.at(2)).toBe(second);
+    const pick = (blocks: readonly MarkdownBlock[], index: number) => blocks[index < 0 ? blocks.length + index : index]!;
+    const before = (index: number) => blockDependencies(pick(document.blocks, index), document.dependencies);
+    const after = (index: number) => blockDependencies(pick(next.blocks, index), next.dependencies);
+    expect(next.blocks[2]).toBe(second);
     expect(after(2)).not.toBe(before(2));
     expect(after(3)).not.toBe(before(3));
     expect(after(-1)).toBe(before(-1));
