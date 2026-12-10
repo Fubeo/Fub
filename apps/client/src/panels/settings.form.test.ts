@@ -109,13 +109,9 @@ async function openFullPanel(entries: SettingEntry[]): Promise<void> {
     <section id="settings-panel" hidden>
       <button id="settings-close"></button>
       <div id="settings-tabs"><button data-tab="settings"></button><button data-tab="vault"></button></div>
-      <nav id="settings-toc" hidden><ul id="settings-toc-list"></ul></nav>
-      <div id="settings-toolbar" hidden>
-        <span id="settings-search-icon"></span>
-        <input id="settings-search" type="search" />
-        <button id="settings-modified" type="button" aria-pressed="false"></button>
-        <span id="settings-count" role="status"></span>
-      </div>
+      <label class="settings-search"><span id="settings-search-icon"></span><input id="settings-search" type="search" /><button id="settings-search-clear" type="button" hidden></button></label>
+      <button id="settings-modified" type="button" aria-pressed="false"><span id="settings-modified-icon"></span><span id="settings-modified-count" hidden></span></button>
+      <span id="settings-count" role="status"></span>
       <div id="settings-scroll"><div id="settings-body"></div></div>
     </section>`;
   mountSettings({ openVault: async () => {}, reloadProvider: async () => {} });
@@ -437,7 +433,6 @@ describe("ricerca, filtro e indice", () => {
   it("la ricerca nasconde righe e sezioni senza rileggere, e dice quante restano", async () => {
     await openFullPanel(rows());
     const reads = fake.readSettings.mock.calls.length;
-    expect(document.getElementById("settings-toolbar")!.hidden).toBe(false);
     search("prosa editor.spell");
     expect(visibleKeys()).toEqual(["editor.spellcheck"]);
     expect(document.getElementById("settings-count")!.textContent).toBe("1 impostazione");
@@ -452,7 +447,6 @@ describe("ricerca, filtro e indice", () => {
     search("nessuna di queste");
     const empty = document.querySelector<HTMLElement>(".settings-empty")!;
     expect(empty.textContent).toContain("«nessuna di queste»");
-    expect(document.getElementById("settings-toc")!.hidden).toBe(true);
     empty.querySelector("button")!.click();
     expect((document.getElementById("settings-search") as HTMLInputElement).value).toBe("");
     await vi.waitFor(() => expect(document.querySelector(".settings-empty")).toBeNull());
@@ -481,42 +475,29 @@ describe("ricerca, filtro e indice", () => {
     expect(visibleKeys()).toEqual(["editor.vim"]);
   });
 
-  it("l'indice ha una voce per sezione, conta le modificate e porta il fuoco alla sezione", async () => {
+  it("la crocetta compare con una ricerca, la azzera e torna al campo; Esc fa lo stesso", async () => {
     await openFullPanel(rows());
-    const links = [...document.querySelectorAll<HTMLButtonElement>("#settings-toc-list button[data-target]")];
-    expect(document.getElementById("settings-toc")!.hidden).toBe(false);
-    expect(links.map((link) => link.querySelector(".settings-toc-name")?.textContent)).toEqual(["Aiuti alla scrittura", "Sorgente"]);
-    expect(links[0]!.querySelector(".settings-toc-badge")).toBeNull();
-    expect(links[1]!.querySelector(".settings-toc-badge")?.textContent).toBe("1");
-    links[1]!.click();
-    expect(document.activeElement?.textContent).toBe("Sorgente");
-    expect(links[1]!.getAttribute("aria-current")).toBe("true");
-    expect(links[0]!.hasAttribute("aria-current")).toBe(false);
+    const clear = document.getElementById("settings-search-clear")!;
+    const field = document.getElementById("settings-search") as HTMLInputElement;
+    expect(clear.hidden).toBe(true);
+    search("vim");
+    expect(clear.hidden).toBe(false);
+    clear.click();
+    expect(field.value).toBe("");
+    expect(clear.hidden).toBe(true);
+    await vi.waitFor(() => expect(visibleKeys()).toEqual(["editor.spellcheck", "editor.vim"]));
+    search("vim");
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    field.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    expect(field.value).toBe("");
   });
 
-  it("la voce scelta nell'indice resta attiva finché non si scorre di suo; in fondo vince l'ultima (B-01)", async () => {
+  it("«Solo modificate» conta le impostazioni scelte su tutte le pagine", async () => {
     await openFullPanel(rows());
-    const links = [...document.querySelectorAll<HTMLButtonElement>("#settings-toc-list button[data-target]")];
-    const scroll = document.getElementById("settings-scroll")!;
-    const current = () => links.find((link) => link.getAttribute("aria-current") === "true")?.querySelector(".settings-toc-name")?.textContent;
-    let top = 0;
-    Object.defineProperty(scroll, "scrollTop", { configurable: true, get: () => top, set: (v: number) => { top = v; } });
-    Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 600 });
-    Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 1000 });
-    const offsets = new Map([["Aiuti alla scrittura", 0], ["Sorgente", 700]]);
-    for (const section of document.querySelectorAll<HTMLElement>("#settings-body .settings-section")) {
-      const name = section.querySelector(".settings-section-title")?.textContent ?? "";
-      section.getBoundingClientRect = () => ({ top: (offsets.get(name) ?? 0) - top } as DOMRect);
-    }
-    links[1]!.click();
-    top = 400;
-    scroll.dispatchEvent(new Event("scroll"));
-    expect(current()).toBe("Sorgente");
-    scroll.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
-    expect(current()).toBe("Sorgente");
-    top = 0;
-    scroll.dispatchEvent(new Event("scroll"));
-    expect(current()).toBe("Aiuti alla scrittura");
+    const count = document.getElementById("settings-modified-count")!;
+    await vi.waitFor(() => expect(count.textContent).toBe("1"));
+    expect(count.hidden).toBe(false);
   });
 
   it("Mod+F dentro il pannello porta alla ricerca, senza lasciar passare il tasto", async () => {
@@ -540,11 +521,6 @@ describe("ricerca, filtro e indice", () => {
     expect(visibleKeys()).toEqual([]);
   });
 
-  it("la barra sparisce dove non c'è niente da cercare", async () => {
-    await openFullPanel(rows());
-    document.querySelector<HTMLButtonElement>('button[data-tab="vault"]')!.click();
-    await vi.waitFor(() => expect(document.getElementById("settings-toolbar")!.hidden).toBe(true));
-  });
 });
 
 describe("un gruppo lungo si legge a pezzi, coi suoi titoli (UX-029)", () => {
@@ -687,14 +663,13 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     };
   }
 
-  it("cambia solo la riga della chiave: le altre righe, le sezioni e l'indice restano gli stessi nodi", async () => {
+  it("cambia solo la riga della chiave: le altre righe, e le sezioni restano gli stessi nodi", async () => {
     await openFullPanel(rows());
     const before = rowOf("editor.spellcheck");
     const control = document.getElementById("setting-editor.spellcheck");
     const vim = rowOf("editor.vim");
     const history = rowOf("history.enabled");
     const sections = [...document.querySelectorAll("#settings-body > .settings-section")];
-    const links = [...document.querySelectorAll("#settings-toc-list li")];
     stored("editor.spellcheck").value = false;
     stored("editor.spellcheck").source = "machine";
     settingChanged("editor.spellcheck");
@@ -706,10 +681,6 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     expect(rowOf("editor.vim")).toBe(vim);
     expect(rowOf("history.enabled")).toBe(history);
     expect([...document.querySelectorAll("#settings-body > .settings-section")]).toEqual(sections);
-    // Solo la voce dell'indice della sezione toccata si rifà.
-    const linksAfter = [...document.querySelectorAll("#settings-toc-list li")];
-    expect(linksAfter[1]).toBe(links[1]);
-    expect(linksAfter[2]).toBe(links[2]);
   });
 
   it("una chiave che non cambia niente di ciò che si vede non tocca il corpo", async () => {
@@ -764,7 +735,7 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     await vi.waitFor(() => expect(rowOf("editor.vim")).not.toBe(vim));
   });
 
-  it("il conto delle modificate, «Ripristina gruppo» e il numero dell'indice seguono la riga", async () => {
+  it("il conto delle modificate, e «Ripristina gruppo» seguono la riga", async () => {
     await openFullPanel([
       toggle("editor.spellcheck", true, "default", "Editor"),
       toggle("editor.close-brackets", false, "machine", "Editor"),
@@ -772,16 +743,13 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     ]);
     const editor = document.querySelector<HTMLElement>("#settings-body > .settings-section")!;
     const head = editor.querySelector(".settings-section-head")!;
-    const badge = () => document.querySelector("#settings-toc-list button[data-target] .settings-toc-badge")?.textContent ?? null;
     expect(head.querySelector(".settings-section-meta")?.textContent).toBe("1 modificata");
-    expect(badge()).toBe("1");
 
     stored("editor.spellcheck").value = false;
     stored("editor.spellcheck").source = "machine";
     settingChanged("editor.spellcheck");
     await vi.waitFor(() => expect(head.querySelector(".settings-section-meta")?.textContent).toBe("2 modificate"));
     expect(editor.dataset.modifiedCount).toBe("2");
-    expect(badge()).toBe("2");
     expect(head.querySelectorAll(".settings-section-reset")).toHaveLength(1);
     head.querySelector<HTMLButtonElement>(".settings-section-reset")!.click();
     await vi.waitFor(() => expect(fake.resetSetting).toHaveBeenCalledTimes(2));
@@ -795,14 +763,12 @@ describe("un setting_changed con il pannello aperto rifà solo la riga che cambi
     settingChanged("editor.close-brackets");
     const section = () => document.querySelector<HTMLElement>("#settings-body > .settings-section")!;
     await vi.waitFor(() => expect(section().querySelector(".settings-section-meta")?.textContent).toBe("1 modificata"));
-    expect(badge()).toBe("1");
     stored("editor.close-brackets").value = true;
     stored("editor.close-brackets").source = "default";
     settingChanged("editor.close-brackets");
     await vi.waitFor(() => expect(section().querySelector(".settings-section-meta")).toBeNull());
     expect(section().dataset.modifiedCount).toBeUndefined();
     expect(section().querySelector(".settings-section-reset")).toBeNull();
-    expect(badge()).toBeNull();
   });
 
   it("una scrittura da riga produce un solo aggiornamento, anche col suo setting_changed in mezzo", async () => {
