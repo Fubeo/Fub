@@ -34,8 +34,11 @@ const LISTISH: ReadonlySet<BlockKind> = new Set(["bullet", "ordered", "task"]);
 /// Le righe vuote fra due blocchi che diventano vicini. Due voci tengono il
 /// passo stretto dell'elenco; un blocco che non è una voce, accanto a un
 /// altro, vuole una riga vuota, o il Markdown lo attaccherebbe al vicino.
+/// Dopo un titolo no: il titolo è una riga sola e niente gli si attacca, e
+/// un elenco scritto subito sotto il suo titolo resta lì, senza una riga
+/// vuota nuova in mezzo.
 function gapBetween(left: Block, right: Block, base: string): string {
-  if (base.includes("\n\n")) return base;
+  if (base.includes("\n\n") || left.kind === "heading") return base;
   return LISTISH.has(left.kind) && LISTISH.has(right.kind) ? base : "\n\n";
 }
 
