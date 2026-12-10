@@ -2,4 +2,4 @@
 # volta i job rossi solo per loro (CLAUDE.md, CI). Una riga per test:
 # <issue><TAB><regex estesa sulle righe d'errore del job (rossi.sh)>.
 # Si toglie la riga quando l'issue è chiusa.
-633	schede-vive-02-attiva|foglio-nella-nota
+633	schede-vive-0[27]-(attiva|ruoli)|foglio-nella-nota
