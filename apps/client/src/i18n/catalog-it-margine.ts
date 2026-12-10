@@ -31,6 +31,8 @@ export const IT_MARGINE = {
   "margine.tab.x1": "Revisione",
   "margine.tab.x2": "Documento",
   "margine.tab.l1": "Lavagna",
+  "margine.tab.i1": "Dettagli",
+  "margine.tab.i2": "Nelle note",
   "margine.tab.v1": "Agenda",
   "margine.tab.v2": "Tag e ricerche",
   "margine.tab.nuova": "Nuova scheda",

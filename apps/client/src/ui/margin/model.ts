@@ -273,7 +273,7 @@ export function defaultLayout(): MarginLayout {
     v: 1,
     side: "file",
     vtab: "v1",
-    last: { nota: "n1", svg: "s1", docx: "x1", canvas: "l1" },
+    last: { nota: "n1", svg: "s1", docx: "x1", canvas: "l1", img: "i1" },
     seq: 0,
     tabs: DEFAULT_TABS.map(cloneTab),
   };
