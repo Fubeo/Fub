@@ -239,19 +239,6 @@ async function settle(rounds = 6): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
 }
 
-/// Aspetta che il registro smetta di crescere: tre giri di fila, ognuno con un
-/// vero intervallo di tempo, senza un passo nuovo.
-async function quiet(): Promise<void> {
-  let still = 0;
-  let seen = box.trace.length;
-  for (let round = 0; round < 200 && still < 3; round += 1) {
-    await settle();
-    await new Promise((r) => setTimeout(r, 10));
-    still = box.trace.length === seen ? still + 1 : 0;
-    seen = box.trace.length;
-  }
-}
-
 /// Aspetta che una condizione diventi vera, o fallisce dicendo cosa aspettava.
 const waitFor = waiter(2000);
 
@@ -1230,15 +1217,12 @@ describe("ricordare un pannello laterale", () => {
     const { toggleSidePanel } = await import("../ui/side-panels");
     const sidebar = document.getElementById("sidebar")!;
     expect(sidebar.hidden).toBe(false);
-    // Sul runner carico qualche lettura dell'avvio (o del gesto di prima)
-    // poteva arrivare dopo l'azzeramento del registro e contare per il gesto:
-    // si azzera solo quando il registro è fermo, e si conta quando il gesto ha
-    // finito di produrre letture.
-    await quiet();
     for (const hidden of [true, false]) {
       await quiet();
       box.trace = [];
       toggleSidePanel("sidebar");
+      // Si conta quando il gesto ha finito di produrre letture: sul runner
+      // carico due `settle()` a volte non bastavano ad arrivare alla rilettura.
       await waitFor("la rilettura dopo il gesto", () => box.trace.includes("queryIndex:settings"));
       await quiet();
       expect(sidebar.hidden).toBe(hidden);
