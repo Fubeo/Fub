@@ -3,6 +3,7 @@ import {
   Compartment,
   EditorState,
   Prec,
+  StateEffect,
   Text,
   Transaction,
   type Extension,
@@ -237,6 +238,39 @@ const DEFAULT_LAYOUT: LayoutPreferences = {
 };
 // Un campo è una riga sola che non si piega: niente numeri e niente margine
 // delle pieghe, che lascerebbe una striscia vuota a sinistra del testo.
+/// Le preferenze d'ingresso lette dall'ultima vista: la vista nuova parte da
+/// queste invece che dai valori di serie, così chi ha cambiato un'impostazione
+/// non vede la nota disegnata prima in un modo e poi nell'altro. La rilettura
+/// asincrona resta e corregge, se nel frattempo qualcosa è cambiato.
+interface InputPreferences {
+  readonly layout: LayoutPreferences;
+  readonly vim: boolean;
+  readonly spellcheck: boolean;
+}
+let lastInput: InputPreferences | null = null;
+
+function sameLayout(a: LayoutPreferences, b: LayoutPreferences): boolean {
+  return a.lineNumbers === b.lineNumbers
+      && a.lineWrap === b.lineWrap
+      && a.indent === b.indent
+      && a.closeBrackets === b.closeBrackets
+      && a.foldGutter === b.foldGutter
+      && a.smartLists === b.smartLists
+      && a.pasteHtml === b.pasteHtml
+      && a.indentGuides === b.indentGuides
+      && a.cursorBlink === b.cursorBlink
+      && a.softCursor === b.softCursor
+      && a.typewriter === b.typewriter
+      && a.rtl === b.rtl
+      && a.properties === b.properties
+      && a.reveal === b.reveal
+      && a.guide === b.guide
+      && a.mathSource === b.mathSource
+      && a.mathHelp === b.mathHelp
+      && a.mathDollar === b.mathDollar
+      && a.tabFocus === b.tabFocus;
+}
+
 const FIELD_LAYOUT: LayoutPreferences = { ...DEFAULT_LAYOUT, lineNumbers: false, foldGutter: false };
 
 /// Il segno di piega: «⌄» dove la riga si può piegare, «›» dove è piegata.
@@ -342,6 +376,10 @@ export class TextEngine {
     if (options.field === true) {
       this.layout = this.appliedLayout = FIELD_LAYOUT;
       this.spellcheckEnabled = this.appliedSpellcheck = false;
+    } else if (lastInput) {
+      this.layout = this.appliedLayout = lastInput.layout;
+      this.vimEnabled = this.appliedVim = lastInput.vim;
+      this.spellcheckEnabled = this.appliedSpellcheck = lastInput.spellcheck;
     }
     this.currentTheme = options.theme ?? getCurrentTheme();
     this.listener = EditorView.updateListener.of((update) => this.handleUpdate(update));
@@ -350,6 +388,7 @@ export class TextEngine {
       state: EditorState.create({ extensions: this.extensions() }),
     });
     keepEditorStylesSteady(this.view);
+    if (this.appliedLayout.tabFocus) this.view.setTabFocusMode(true);
     // Il solo controllo da raggiungere con Tab è lo scroller, mentre il
     // contenteditable interno resta la destinazione per il fuoco dell'editor.
     this.view.contentDOM.tabIndex = -1;
@@ -642,39 +681,34 @@ export class TextEngine {
   }
 
   private setLayout(next: LayoutPreferences): void {
-    const same = next.lineNumbers === this.layout.lineNumbers
-      && next.lineWrap === this.layout.lineWrap
-      && next.indent === this.layout.indent
-      && next.closeBrackets === this.layout.closeBrackets
-      && next.foldGutter === this.layout.foldGutter
-      && next.smartLists === this.layout.smartLists
-      && next.pasteHtml === this.layout.pasteHtml
-      && next.indentGuides === this.layout.indentGuides
-      && next.cursorBlink === this.layout.cursorBlink
-      && next.softCursor === this.layout.softCursor
-      && next.typewriter === this.layout.typewriter
-      && next.rtl === this.layout.rtl
-      && next.properties === this.layout.properties
-      && next.reveal === this.layout.reveal
-      && next.guide === this.layout.guide
-      && next.mathSource === this.layout.mathSource
-      && next.mathHelp === this.layout.mathHelp
-      && next.mathDollar === this.layout.mathDollar
-      && next.tabFocus === this.layout.tabFocus;
+    const same = sameLayout(next, this.layout);
     if (this.disposed || same) return;
     this.layout = next;
     this.reconfigureInput();
   }
 
+  /// Le preferenze rilette tutte insieme: una riconfigurazione sola.
+  private applyInput(input: InputPreferences): void {
+    if (this.disposed) return;
+    lastInput = input;
+    this.vimEnabled = input.vim;
+    this.spellcheckEnabled = input.spellcheck;
+    if (!sameLayout(input.layout, this.layout)) this.layout = input.layout;
+    this.reconfigureInput();
+  }
+
+  /// Una transazione sola per tutto ciò che è cambiato: tre `dispatch` di
+  /// fila rifarebbero tre volte la configurazione e il disegno.
   private reconfigureInput(): void {
     if (this.view.compositionStarted) {
       this.pendingInput = true;
       return;
     }
     this.pendingInput = false;
+    const effects: StateEffect<unknown>[] = [];
     if (this.appliedVim !== this.vimEnabled) {
       this.appliedVim = this.vimEnabled;
-      this.view.dispatch({ effects: this.vimCompartment.reconfigure(this.vimEnabled ? [vimInput(), mathClassic.of(true)] : []) });
+      effects.push(this.vimCompartment.reconfigure(this.vimEnabled ? [vimInput(), mathClassic.of(true)] : []));
     }
     if (this.appliedLayout !== this.layout) {
       // Il modo di CodeMirror è della vista, non della configurazione: si
@@ -682,17 +716,16 @@ export class TextEngine {
       // perde i suoi due secondi per un'altra preferenza riletta.
       if (this.appliedLayout.tabFocus !== this.layout.tabFocus) this.view.setTabFocusMode(this.layout.tabFocus);
       this.appliedLayout = this.layout;
-      this.view.dispatch({ effects: this.layoutCompartment.reconfigure(layoutExtensions(this.layout)) });
+      effects.push(this.layoutCompartment.reconfigure(layoutExtensions(this.layout)));
     }
     if (this.appliedSpellcheck !== this.spellcheckEnabled) {
       this.appliedSpellcheck = this.spellcheckEnabled;
-      this.view.dispatch({
-        effects: this.spellcheckCompartment.reconfigure(EditorView.contentAttributes.of({
-          spellcheck: String(this.spellcheckEnabled),
-          dir: "auto",
-        })),
-      });
+      effects.push(this.spellcheckCompartment.reconfigure(EditorView.contentAttributes.of({
+        spellcheck: String(this.spellcheckEnabled),
+        dir: "auto",
+      })));
     }
+    if (effects.length > 0) this.view.dispatch({ effects });
   }
 
   /// Il tasto destro sul margine mostra o nasconde i numeri di riga e le
@@ -727,11 +760,9 @@ export class TextEngine {
       const entries = await settings();
       if (this.disposed || generation !== this.settingsGeneration) return;
       const value = (key: string) => entries.find((entry) => entry.spec.key === key)?.value;
-      this.setSpellcheck(value(EDITOR_SPELLCHECK_KEY) !== false);
-      this.setVim(value(EDITOR_VIM_KEY) === true);
       const indent = value(EDITOR_INDENT_KEY);
       const typewriterOn = value(EDITOR_TYPEWRITER_KEY) === true;
-      this.setLayout({
+      const layout: LayoutPreferences = {
         lineNumbers: value(EDITOR_LINE_NUMBERS_KEY) !== false,
         lineWrap: value(EDITOR_LINE_WRAP_KEY) !== false,
         indent: indent === "tab" || indent === "4" ? indent : "2",
@@ -751,7 +782,8 @@ export class TextEngine {
         mathHelp: mathHelpOf(value(EDITOR_MATH_HELP_KEY)),
         mathDollar: value(EDITOR_MATH_DOLLAR_KEY) === true,
         tabFocus: value(EDITOR_TAB_FOCUS_KEY) === true,
-      });
+      };
+      this.applyInput({ spellcheck: value(EDITOR_SPELLCHECK_KEY) !== false, vim: value(EDITOR_VIM_KEY) === true, layout });
     } catch {
       // Defaults remain available before a vault is open or when settings fail.
     }
