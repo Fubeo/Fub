@@ -1139,11 +1139,16 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       suffixes: { [EXV_SUFFIX]: EXV_PROFILE },
       factory: {
         load: async () => {
-          const { mountExvSurface } = await import("../spatial/exv-surface");
+          const [{ mountExvSurface }, { lzStringCodec }] = await Promise.all([
+            import("../spatial/exv-surface"),
+            import("../spatial/lz-string"),
+          ]);
           return {
             mount: (_profile, context) => mountExvSurface(context, null, {
               // La Modifica: si sceglie, si sposta, si disegna, si cancella.
               edit: true,
+              // Il blocco `compressed-json` del plugin: si legge e si riscrive compresso.
+              codec: lzStringCodec,
               onChange: (change) => options.onChange(context.paneId, change),
               requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
               // Il collegamento `[[nota]]` di un elemento: si risolve dal

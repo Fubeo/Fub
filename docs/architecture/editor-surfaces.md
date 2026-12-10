@@ -93,9 +93,11 @@ Ctrl Z / Ctrl Y. Durante il gesto
 cambiano solo gli elementi in memoria; il file si riscrive una volta al
 rilascio (`exvWrite`), tocca `version`/`versionNonce`/`updated` degli elementi
 cambiati e tiene ogni campo che Fub non conosce. La cronologia è della
-superficie: i passi vicini (1,2 s) si uniscono, al massimo 200. In sola
-lettura, fuori da Modifica o con una scena compressa che Fub non sa leggere
-nessun gesto scrive.
+superficie: i passi vicini (1,2 s) si uniscono, al massimo 200. Il blocco
+`compressed-json` del plugin si legge e si riscrive compresso, a righe di 256
+caratteri, con `spatial/lz-string.ts` (LZ-String in base64, uguale al carattere
+alla libreria originale). In sola lettura, fuori da Modifica o con una scena
+che Fub non sa leggere nessun gesto scrive.
 
 Accanto al foglio il disegno di Excalidraw porta tre schede sue
 (`spatial/exv-side.ts`, operazioni in `spatial/exv-side-ops.ts`, come

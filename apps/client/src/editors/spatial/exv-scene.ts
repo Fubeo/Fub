@@ -11,7 +11,8 @@
 // - una scena che non si legge non si riscrive mai (`exvWrite` lancia).
 //
 // La compressione (`compressed-json`, LZ-String in base64) passa da un
-// `ExvCodec`: senza, un file compresso non si apre come disegno e resta una nota.
+// `ExvCodec` (quello vero è `lz-string.ts`): senza, un file compresso non si
+// apre come disegno e resta una nota.
 import { EXV_SUFFIX, excalidrawByHeader } from "../core/component-surfaces";
 
 /** Un elemento della scena: i campi che Fub usa; gli altri passano intatti. */

@@ -18,7 +18,7 @@ const scene = {
 const plain = (json = JSON.stringify(scene, null, "\t")) =>
   `${HEAD}# Excalidraw Data\n\n## Text Elements\nCiao ^abc12345\n\n## Sezione mia\nNon toccarmi.\n\n%%\n## Drawing\n\`\`\`json\n${json}\n\`\`\`\n%%\nCoda dopo il blocco.\n`;
 
-// Un codec finto per le prove: la compressione vera arriva con LZ-String.
+// Un codec finto per le prove: quello vero (`lz-string.ts`) ha le sue in `lz-string.test.ts`.
 const fake: ExvCodec = { decompress: (d) => atob(d), compress: (j) => btoa(j) };
 
 describe("exv-scene", () => {
