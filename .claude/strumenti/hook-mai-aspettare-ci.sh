@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop hook (Fub, server-di-fub): non si chiude il turno per aspettare la CI.
+# Stop hook (Fub): non si chiude il turno per aspettare la CI.
 # 1. Un worktree con un ramo spinto ha commit non spinti → blocca: si spinge
 #    subito, mai tenere fermo un push per «risparmiare» una corsa o aspettare
 #    che un'altra PR entri in main.
