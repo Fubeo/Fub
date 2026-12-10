@@ -180,7 +180,6 @@
     "shell-tooltip",
     "shell-tooltip--lungo",
     "shell-tooltip-lunga",
-    "shell-tooltip-tasti",
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
@@ -338,8 +337,6 @@
     "titlebar-btn",
     "titlebar-btn--m",
     "titlebar-btn--icon",
-    "rail-btn",
-    "mode-btn",
     "ha-novita",
     "in-corso",
     "sel-glide",
@@ -387,6 +384,7 @@
     "rail",
     "rail-main",
     "rail-foot",
+    "rail-btn",
     "rail-btn-manage",
     "rail-sep",
     "rail-notch",
@@ -403,6 +401,8 @@
     "status-side",
     "status-item",
     "status-item--button",
+    "status-mode",
+    "status-mode-arrow",
     "status-workspace",
     "status-workspace-arrow",
     "status-focus-exit",
@@ -557,6 +557,7 @@
     "tab-close",
     "tab-new",
     "pane-toolbar",
+    "pane-mode-current",
     "sheet-title",
     "crumb-sep",
     "crumb-name",
@@ -636,6 +637,7 @@
     "ph-grab",
     "ph-r",
     "pane-status-slot",
+    "mode-btn",
     "print-page",
     "cm-fub-markdown",
     "cm-line",
@@ -3096,6 +3098,9 @@
     "settings-layout",
     "settings-main",
     "settings-nav",
+    "settings-nav-list",
+    "settings-nav-sep",
+    "settings-modified-row",
     "settings-tabs",
     "settings-tab-glide",
     "settings-tab-group",
@@ -3104,20 +3109,16 @@
     "settings-tab-icon",
     "settings-tab-label",
     "settings-tab-count",
-    "settings-toc",
-    "settings-toc-title",
-    "settings-toc-list",
-    "settings-toc-link",
-    "settings-toc-name",
-    "settings-toc-badge",
-    "settings-toolbar",
     "settings-search",
     "settings-search-icon",
-    "settings-filter",
-    "settings-count",
+    "settings-search-clear",
+    "settings-search-wide",
     "settings-scroll",
     "settings-body",
     "settings-page-head",
+    "settings-page-head-row",
+    "settings-page-reset",
+    "settings-btn-quiet",
     "settings-page-title",
     "settings-page-lead",
     "settings-from",
@@ -3743,7 +3744,6 @@
     "shell-tooltip": "cornice",
     "shell-tooltip--lungo": "cornice",
     "shell-tooltip-lunga": "cornice",
-    "shell-tooltip-tasti": "cornice",
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
@@ -3901,8 +3901,6 @@
     "titlebar-btn": "cornice",
     "titlebar-btn--m": "cornice",
     "titlebar-btn--icon": "cornice",
-    "rail-btn": "cornice",
-    "mode-btn": "cornice",
     "ha-novita": "cornice",
     "in-corso": "cornice",
     "sel-glide": "cornice",
@@ -3950,6 +3948,7 @@
     "rail": "cornice",
     "rail-main": "cornice",
     "rail-foot": "cornice",
+    "rail-btn": "cornice",
     "rail-btn-manage": "cornice",
     "rail-sep": "cornice",
     "rail-notch": "cornice",
@@ -3966,6 +3965,8 @@
     "status-side": "cornice",
     "status-item": "cornice",
     "status-item--button": "cornice",
+    "status-mode": "cornice",
+    "status-mode-arrow": "cornice",
     "status-workspace": "cornice",
     "status-workspace-arrow": "cornice",
     "status-focus-exit": "cornice",
@@ -4120,6 +4121,7 @@
     "tab-close": "cornice",
     "tab-new": "cornice",
     "pane-toolbar": "cornice",
+    "pane-mode-current": "cornice",
     "sheet-title": "cornice",
     "crumb-sep": "cornice",
     "crumb-name": "cornice",
@@ -4199,6 +4201,7 @@
     "ph-grab": "cornice",
     "ph-r": "cornice",
     "pane-status-slot": "cornice",
+    "mode-btn": "cornice",
     "print-page": "contenuto",
     "cm-fub-markdown": "contenuto",
     "cm-line": "contenuto",
@@ -6659,6 +6662,9 @@
     "settings-layout": "cornice",
     "settings-main": "cornice",
     "settings-nav": "cornice",
+    "settings-nav-list": "cornice",
+    "settings-nav-sep": "cornice",
+    "settings-modified-row": "cornice",
     "settings-tabs": "cornice",
     "settings-tab-glide": "cornice",
     "settings-tab-group": "cornice",
@@ -6667,20 +6673,16 @@
     "settings-tab-icon": "cornice",
     "settings-tab-label": "cornice",
     "settings-tab-count": "cornice",
-    "settings-toc": "cornice",
-    "settings-toc-title": "cornice",
-    "settings-toc-list": "cornice",
-    "settings-toc-link": "cornice",
-    "settings-toc-name": "cornice",
-    "settings-toc-badge": "cornice",
-    "settings-toolbar": "cornice",
     "settings-search": "cornice",
     "settings-search-icon": "cornice",
-    "settings-filter": "cornice",
-    "settings-count": "cornice",
+    "settings-search-clear": "cornice",
+    "settings-search-wide": "cornice",
     "settings-scroll": "cornice",
     "settings-body": "cornice",
     "settings-page-head": "cornice",
+    "settings-page-head-row": "cornice",
+    "settings-page-reset": "cornice",
+    "settings-btn-quiet": "cornice",
     "settings-page-title": "cornice",
     "settings-page-lead": "cornice",
     "settings-from": "cornice",
@@ -7463,8 +7465,7 @@
       "hooks": [
         "shell-tooltip",
         "shell-tooltip--lungo",
-        "shell-tooltip-lunga",
-        "shell-tooltip-tasti"
+        "shell-tooltip-lunga"
       ],
       "states": [
         "rest"
@@ -7929,9 +7930,7 @@
       "hooks": [
         "titlebar-btn",
         "titlebar-btn--m",
-        "titlebar-btn--icon",
-        "rail-btn",
-        "mode-btn"
+        "titlebar-btn--icon"
       ],
       "states": [
         "rest",
@@ -8187,6 +8186,8 @@
         "status-side",
         "status-item",
         "status-item--button",
+        "status-mode",
+        "status-mode-arrow",
         "status-workspace",
         "status-workspace-arrow",
         "status-focus-exit",
@@ -8651,7 +8652,8 @@
       "part": "sheets",
       "hooks": [
         "pane-toolbar",
-        "muted"
+        "muted",
+        "pane-mode-current"
       ],
       "states": [
         "rest"
@@ -14417,9 +14419,7 @@
         "export-main",
         "export-icon",
         "export-icon-small",
-        "export-spacer",
-        "brand-mark",
-        "rail"
+        "export-spacer"
       ],
       "states": [
         "rest",
@@ -15074,6 +15074,9 @@
       "part": "settings",
       "hooks": [
         "settings-nav",
+        "settings-nav-list",
+        "settings-nav-sep",
+        "settings-modified-row",
         "settings-tabs",
         "settings-tab-glide",
         "settings-tab-group",
@@ -15081,13 +15084,7 @@
         "settings-tab",
         "settings-tab-icon",
         "settings-tab-label",
-        "settings-tab-count",
-        "settings-toc",
-        "settings-toc-title",
-        "settings-toc-list",
-        "settings-toc-link",
-        "settings-toc-name",
-        "settings-toc-badge"
+        "settings-tab-count"
       ],
       "states": [
         "rest",
@@ -15098,20 +15095,18 @@
       ]
     },
     {
-      "name": "settings-toolbar",
+      "name": "settings-search",
       "part": "settings",
       "hooks": [
-        "settings-toolbar",
         "settings-search",
         "settings-search-icon",
-        "settings-filter",
-        "settings-count"
+        "settings-search-clear",
+        "settings-search-wide"
       ],
       "states": [
         "rest",
         "hover",
         "pressed",
-        "selected",
         "focused"
       ]
     },
@@ -15122,6 +15117,9 @@
         "settings-scroll",
         "settings-body",
         "settings-page-head",
+        "settings-page-head-row",
+        "settings-page-reset",
+        "settings-btn-quiet",
         "settings-page-title",
         "settings-page-lead",
         "settings-from",
@@ -17788,9 +17786,9 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3561,
+    "hooks": 3562,
     "state_names": 7,
-    "assigned_states": 1451,
+    "assigned_states": 1450,
     "components": 433,
     "preference_tokens": 227
   }
