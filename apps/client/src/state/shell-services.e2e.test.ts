@@ -73,7 +73,11 @@ let activeSessions: { closeAll(): unknown } | null = null;
 function stepName(name: string, args: unknown[]): string {
   const first = args[0];
   if (name === "queryIndex" && first && typeof first === "object") {
-    return `queryIndex:${String((first as { kind?: unknown }).kind)}`;
+    const query = first as { kind?: unknown; plugin?: unknown };
+    // Le impostazioni di un plugin (i promemoria che all'avvio guardano i loro
+    // passati, per esempio) sono un'altra lettura da quelle della shell.
+    const plugin = query.kind === "settings" && typeof query.plugin === "string" ? `:${query.plugin}` : "";
+    return `queryIndex:${String(query.kind)}${plugin}`;
   }
   if ((name === "viewState" || name === "setViewState") && typeof first === "string") {
     return `${name}:${first}`;
