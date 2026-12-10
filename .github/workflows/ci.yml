@@ -329,6 +329,14 @@ jobs:
         # job in fila prima degli altri.
         include: ${{ fromJSON((github.event_name == 'pull_request' && github.event.pull_request.draft) && '[{"os":"ubuntu-latest","parte":1,"parti":1}]' || '[{"os":"ubuntu-latest","parte":1,"parti":1},{"os":"windows-latest","parte":1,"parti":3},{"os":"windows-latest","parte":2,"parti":3},{"os":"windows-latest","parte":3,"parti":3}]') }}
     steps:
+      # Il 2026-12-10 due corse di Linux (#611, #620) hanno finito il disco
+      # compilando gli esempi WASM dentro i test («No space left on device»):
+      # via gli SDK del runner che Fub non usa (Android, .NET, Haskell, ~20 GB).
+      - name: su Linux, spazio sul disco
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
       # Su Windows il collegamento di circa 270 eseguibili di prova costava da
