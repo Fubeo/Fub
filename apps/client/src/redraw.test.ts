@@ -225,7 +225,8 @@ describe("il prezzo di un ridisegno (§2.9)", () => {
     // cartella a ogni profondità non è un menu, è l'anagrafe travestita — ed è
     // la superficie che nessun altro presidio attraversa.
     await start(folderVault(250));
-    document.querySelector<HTMLElement>("#space-strip .space-chip.add")?.click();
+    // Il gesto vive nel tasto destro della striscia (la testa non ha il «+»).
+    document.querySelector<HTMLElement>("#space-strip .space-well")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
     for (let i = 0; i < 8; i += 1) await Promise.resolve();
     const entries = [...document.querySelectorAll("#context-menu button")];
     expect(entries).toHaveLength(LEVEL_PAGE.limit + 1);
