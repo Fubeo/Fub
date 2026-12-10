@@ -8,7 +8,7 @@
 // fine, ha ogni volta ciò che si vede: il commento in CriticMarkup, poi la
 // discussione nell'archivio `%%` in fondo, poi la nota pulita. Il cablaggio è
 // quello di `annotations.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingEntry, SyntaxForm } from "./host/contract";
 import type { FakeHost } from "./host/fake";
 import { MARKDOWN_SYNTAX } from "./rules/syntax.generated";
@@ -136,6 +136,13 @@ function press(label: string): void {
 function key(target: Element, init: KeyboardEventInit): void {
   target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();
