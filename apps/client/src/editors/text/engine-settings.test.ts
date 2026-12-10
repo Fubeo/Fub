@@ -15,6 +15,7 @@ import { forwardNotice } from "../../state/kernel";
 import {
   createTextEngine,
   EDITOR_CLOSE_BRACKETS_KEY,
+  EDITOR_LINE_NUMBERS_KEY,
   EDITOR_FOLD_GUTTER_KEY,
   EDITOR_SMART_LISTS_KEY,
   EDITOR_INDENT_GUIDES_KEY,
@@ -362,5 +363,36 @@ describe("text input settings", () => {
     cell.destroy();
     host.remove();
     field.remove();
+  });
+});
+
+describe("preferenze all'apertura", () => {
+  it("una vista nuova parte dalle preferenze lette dall'ultima, e tre cambi insieme sono un disegno solo", async () => {
+    const read = vi.mocked(settings);
+    read.mockReset();
+    read.mockResolvedValue([entry(EDITOR_LINE_NUMBERS_KEY, false), entry(EDITOR_SPELLCHECK_KEY, false), entry(EDITOR_VIM_KEY, true)]);
+    const first = document.createElement("div");
+    document.body.append(first);
+    const one = createTextEngine(first, { onChange: () => {}, onSelectionChange: () => {} });
+    const view = EditorView.findFromDOM(first)!;
+    const dispatch = vi.spyOn(view, "dispatch");
+    await vi.waitFor(() => expect(getCM(view)).not.toBeNull());
+    // Vim, numeri di riga e correttore cambiano in una transazione sola.
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(first.querySelector(".cm-lineNumbers")).toBeNull();
+    expect(view.contentDOM.getAttribute("spellcheck")).toBe("false");
+    // La seconda vista nasce già così, prima che la rilettura arrivi.
+    read.mockReturnValue(new Promise(() => {}));
+    const second = document.createElement("div");
+    document.body.append(second);
+    const two = createTextEngine(second, { onChange: () => {}, onSelectionChange: () => {} });
+    const view2 = EditorView.findFromDOM(second)!;
+    expect(second.querySelector(".cm-lineNumbers")).toBeNull();
+    expect(view2.contentDOM.getAttribute("spellcheck")).toBe("false");
+    expect(getCM(view2)).not.toBeNull();
+    one.destroy();
+    two.destroy();
+    first.remove();
+    second.remove();
   });
 });
