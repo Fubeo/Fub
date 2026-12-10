@@ -58,7 +58,6 @@
 2192 crates/fub-cli/tests/mcp.rs
 1614 crates/fub-disegno/src/apertura.rs
 1608 crates/fub-disegno/src/catalogo.rs
-1536 crates/fub-disegno/src/famiglie/mod.rs
 1594 crates/fub-disegno/src/gesti/selezione.rs
 1553 crates/fub-disegno/src/gesti/strumento.rs
 1513 crates/fub-disegno/src/profilo/unione.rs

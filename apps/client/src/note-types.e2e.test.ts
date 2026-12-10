@@ -5,7 +5,7 @@
 // le sue proprietà; «In evidenza» in una nota con un tipo scrive nel tipo, con
 // «Annulla»; un errore di scrittura lascia il disco com'era. Il cablaggio è
 // quello di `properties.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandSpec } from "./host/contract";
 import type { FakeHost } from "./host/fake";
 import { waiter } from "./test-wait";
@@ -106,6 +106,12 @@ async function newNoteFromPlus(): Promise<void> {
   note.click();
   await settle();
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  stopShell();
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   stopShell();
