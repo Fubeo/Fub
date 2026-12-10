@@ -26,6 +26,20 @@ describe("gli oggetti della scena", () => {
     expect(index.get("loose")?.layer).toBeNull();
   });
 
+  it("dentro un livello con molti figli si trovano al loro posto, anche in un gruppo", () => {
+    const many = Array.from({ length: 40 }, (_, i) => `<rect x="${i}" y="0" width="1" height="1"/>`).join("");
+    const { index } = open(doc(
+      `<rect id="fub-paper" fub:role="paper" x="0" y="0" width="100" height="100" fill="#ffffff"/>${LAYER}${many}`
+        + '<g id="tardi" transform="translate(50 0)"><rect id="dentro" x="0" y="0" width="10" height="10"/><circle cx="5" cy="5" r="1"/></g>'
+        + '</g>',
+    ));
+    expect(index.get("tardi")?.path).toEqual([1, 40]);
+    expect(index.get("dentro")?.path).toEqual([1, 40, 0]);
+    expect(index.get("@1.40.1")?.target).toEqual({ path: [1, 40, 1], tag: "circle" });
+    expect(index.get("@1.39")?.path).toEqual([1, 39]);
+    expect(index.get("@1.41")).toBeNull();
+  });
+
   it("conoscono i livelli, anche quelli che non si toccano", () => {
     const { index } = open(SHAPES);
     expect(index.layers.map((layer) => [layer.id, layer.locked, layer.hidden])).toEqual([
