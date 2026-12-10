@@ -17,9 +17,12 @@ if [ "${1:-}" = --via ]; then rm -f "$A/$x"; echo "#$x: segno tolto"; exit 0; fi
 foto=0; [ "${1:-}" = --foto ] && { foto=1; shift; }
 riga=${1:-}
 if [[ $x =~ ^[0-9]+$ ]]; then
-  read -r stato sha < <(gh pr view "$x" --json state,headRefOid -q '"\(.state) \(.headRefOid)"')
+  read -r stato ramo < <(gh pr view "$x" --json state,headRefName -q '"\(.state) \(.headRefName)"')
   [ "$stato" = OPEN ] || { echo "#$x non è aperta ($stato)"; exit 1; }
-  nf=$(gh api "repos/{owner}/{repo}/pulls/$x/commits?per_page=100" --paginate -q '.[].commit.message | split("\n")[0]' | grep -c "$FOTO_ROBOT")
+  # Il commit dal git, non da GitHub, che dopo una spinta tarda a vederlo.
+  git fetch -q origin main "+refs/heads/$ramo:refs/remotes/origin/$ramo" || exit 1
+  sha=$(git rev-parse "origin/$ramo")
+  nf=$(git log --format=%s "$sha" ^origin/main | grep -c "$FOTO_ROBOT")
   if [ "$nf" -gt 0 ] && [ $foto = 0 ]; then
     echo "#$x ha $nf commit di foto del robot: guardale (foto.sh $x), poi approva.sh $x --foto"; exit 1
   fi

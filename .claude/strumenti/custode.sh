@@ -49,7 +49,7 @@ approvata() { # <pr> <ramo> <sha>
   [ -f "$f" ] || return 1
   read -r a _ < "$f"
   [ "$a" = "$3" ] && return 0
-  git fetch -q origin main "refs/heads/$2" 2>/dev/null || return 1
+  git fetch -q origin main "+refs/heads/$2:refs/remotes/origin/$2" 2>/dev/null || return 1
   git merge-base --is-ancestor "$a" "$3" 2>/dev/null || return 1
   for c in $(git rev-list --first-parent "$a..$3"); do
     read -r -a p <<<"$(git rev-list --parents -n 1 "$c")"
@@ -92,7 +92,7 @@ giro() {
         else avviso "unione-$n-$sha" "#$n ($breve) verde e letta, ma non unita: $(tail -n 2 <<<"$out" | tr '\n' ' ')"; fi
         continue
       fi
-      git fetch -q origin main "refs/heads/$r" 2>/dev/null
+      git fetch -q origin main "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null
       if [ -f "$S/approvate/$n" ]; then read -r c _ < "$S/approvate/$n"; else c=origin/main; fi
       # Le foto del robot arrivate dopo la lettura (o tutte, senza lettura),
       # non quelle di altre PR entrate con main.
