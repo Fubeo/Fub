@@ -917,6 +917,16 @@ impl Famiglie {
             if preparazioni.in_corso[i] {
                 return Ok(Preparazione::InCorso);
             }
+            // Fra il primo sguardo e questo un altro lavoro può essere nato e
+            // finito: si guarda di nuovo col lucchetto, o ne partirebbe un
+            // secondo per niente. Il lavoro accende la casella prima di
+            // togliere «in corso», quindi qui il suo esito si vede.
+            if self.casella(famiglia).acceso() {
+                return Ok(Preparazione::Pronta);
+            }
+            if let Some(errore) = preparazioni.fallite[i].take() {
+                return Err(PluginError::Internal(errore.into()));
+            }
             preparazioni.in_corso[i] = true;
         }
         self.lavori.fetch_add(1, Ordering::SeqCst);
