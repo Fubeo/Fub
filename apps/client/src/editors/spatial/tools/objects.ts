@@ -1525,23 +1525,17 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     element,
     header,
     update(next, selection, total) {
-      // Le stesse voci di prima (è cambiata solo la scelta) tengono la loro
-      // numerazione: in un disegno grande sono decine di migliaia, e
-      // rifarla a ogni clic lasciava lavoro alla raccolta della memoria.
-      const same = next === entries;
       entries = next;
       count = total;
       selected = new Set(selection);
-      if (!same) {
-        docOrder = new Map();
-        const number = (list: readonly TreeEntry[]): void => {
-          for (const entry of list) {
-            docOrder.set(entry.key, docOrder.size);
-            number(entry.children);
-          }
-        };
-        number(entries);
-      }
+      docOrder = new Map();
+      const number = (list: readonly TreeEntry[]): void => {
+        for (const entry of list) {
+          docOrder.set(entry.key, docOrder.size);
+          number(entry.children);
+        }
+      };
+      number(entries);
       const following = !tree.contains(document.activeElement);
       const keys = selection.join("\n");
       if (following && keys !== followed && selection.length > 0) unfold(selection[0]!);
