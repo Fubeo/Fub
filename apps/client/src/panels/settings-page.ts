@@ -55,10 +55,16 @@ export function renderPageHead(page: LayoutPage): HTMLElement {
   head.className = "settings-page-head";
   head.dataset.settingsPageHead = page.id;
 
+  // Titolo e «Ripristina gruppo» su una riga (`.settings-page-head-row`),
+  // come `.set-head-t` del simulatore: il pulsante lo aggiunge il pannello,
+  // che sa quali voci della pagina hanno un valore scelto.
+  const line = document.createElement("div");
+  line.className = "settings-page-head-row";
   const title = document.createElement("h3");
   title.className = "settings-page-title";
   title.textContent = t(page.title);
-  head.append(title);
+  line.append(title);
+  head.append(line);
 
   if (page.lead) {
     const lead = document.createElement("p");

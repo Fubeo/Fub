@@ -95,21 +95,26 @@ import { SETTINGS_PAGES, placeOf } from "./settings-layout";
 import {
   modifiedCountsByPage,
   pageIdForEntry,
-  renderSettingsNav,
   resolvePageId,
   visibleNavButtons,
   visiblePages,
 } from "./settings-nav";
 import { renderCrossPageSearch, renderPage } from "./settings-page";
 import {
-  buildToc as buildTocState,
-  jumpToSection,
-  sectionsOf,
-  syncTocEntries as syncTocEntriesState,
-  tocItem,
-  updateTocCurrent as updateTocCurrentState,
-  type TocState,
-} from "./settings-toc";
+  bindSearchUi,
+  dressPageHead,
+  drawNav,
+  filters,
+  focusKeysFilter,
+  focusSearch,
+  resetFilterValues,
+  setThemeName,
+  settingsSearching,
+  syncToolbar,
+} from "./settings-ricerca";
+import { useSettingsIcons } from "./settings-icons";
+import { activeThemeName } from "./settings-temi";
+import { sectionsOf } from "./settings-sections";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import {
@@ -190,19 +195,9 @@ let tabsEl: HTMLElement;
 /// una scocca ridotta (i banchi dei test montano solo schede e corpo).
 let scrollEl: HTMLElement;
 
-/// Barra di ricerca e indice: facoltativi per la stessa ragione. Una scocca che
-/// non li ha resta un pannello che funziona, senza ricerca né indice.
-let toolbarEl: HTMLElement | null = null;
-
-let searchEl: HTMLInputElement | null = null;
-
-let modifiedEl: HTMLButtonElement | null = null;
-
+/// Il conto dei risultati, letto dal lettore di schermo; ricerca e filtri
+/// stanno in `settings-ricerca.ts`.
 let countEl: HTMLElement | null = null;
-
-let tocEl: HTMLElement | null = null;
-
-let tocListEl: HTMLElement | null = null;
 
 function optional<T extends HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
@@ -251,14 +246,6 @@ let searchMatches: Map<string, number> | null = null;
 /// ridisegno della stessa lo conserva.
 let renderedTab: SettingsTab | null = null;
 
-/// La sezione scelta con un clic nell'indice. Resta la voce attiva finché chi
-/// legge non scorre di suo: lo scorrimento che il clic avvia non può portare
-/// in cima le sezioni dell'ultimo schermo, e l'osservatore ne sceglierebbe
-/// un'altra.
-let chosenSection: string | null = null;
-
-/// I tasti con cui si scorre il corpo da tastiera.
-const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 const settingsTabsId = "settings-body";
 
@@ -412,12 +399,14 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   bodyEl = $("#settings-body");
   tabsEl = $("#settings-tabs");
   scrollEl = optional("settings-scroll") ?? bodyEl;
-  toolbarEl = optional("settings-toolbar");
-  searchEl = optional<HTMLInputElement>("settings-search");
-  modifiedEl = optional<HTMLButtonElement>("settings-modified");
+  const { searchEl, searchClearEl, modifiedEl, keysFilter } = bindSearchUi({
+    searchEl: optional<HTMLInputElement>("settings-search"),
+    searchClearEl: optional<HTMLButtonElement>("settings-search-clear"),
+    modifiedEl: optional<HTMLButtonElement>("settings-modified"),
+    modifiedCountEl: optional("settings-modified-count"),
+  });
+  lifetime.add(useSettingsIcons());
   countEl = optional("settings-count");
-  tocEl = optional("settings-toc");
-  tocListEl = optional("settings-toc-list");
   tabsEl.setAttribute("role", "tablist");
   bodyEl.setAttribute("role", "tabpanel");
   bodyEl.id = settingsTabsId;
@@ -427,9 +416,12 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   }
   const searchIcon = optional("settings-search-icon");
   if (searchIcon) searchIcon.innerHTML = icon("search");
+  if (searchClearEl && searchClearEl.childElementCount === 0) searchClearEl.innerHTML = icon("close");
+  const modifiedIcon = optional("settings-modified-icon");
+  if (modifiedIcon) modifiedIcon.innerHTML = icon("impostazioni-modificate");
   lifetime.listen($("#open-settings"), "click", () => void open());
   lifetime.listen(closeButton, "click", () => close());
-  renderSettingsNav(tabsEl, {
+  drawNav(tabsEl, {
     currentPage: tab,
     visible: new Set(SETTINGS_PAGES.map((p) => p.id)),
     modifiedCounts: new Map(),
@@ -456,53 +448,36 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   if (searchEl) {
     const field = searchEl;
     lifetime.listen(field, "input", () => {
-      const bucket = filterBucket(tab);
-      if (!bucket) return;
       pinnedRow = null;
-      chosenSection = null;
-      filters[bucket].query = field.value;
+      filters.settings.query = field.value;
       scrollEl.scrollTop = 0;
-      if (bucket === "shortcuts") applyFilter();
-      else void applyCrossPageFilter();
+      syncToolbar();
+      void applyCrossPageFilter();
+    });
+    // Escape su una ricerca scritta la azzera e basta: non chiude il pannello.
+    lifetime.listen(field, "keydown", (event) => {
+      if (event.key !== "Escape" || field.value === "") return;
+      event.preventDefault();
+      event.stopPropagation();
+      clearSettingsSearch();
+    });
+  }
+  if (searchClearEl) lifetime.listen(searchClearEl, "click", () => clearSettingsSearch());
+  if (keysFilter) {
+    const field = keysFilter.input;
+    lifetime.listen(field, "input", () => {
+      pinnedRow = null;
+      filters.shortcuts.query = field.value;
+      applyFilter();
     });
   }
   if (modifiedEl) {
     lifetime.listen(modifiedEl, "click", () => {
-      const bucket = filterBucket(tab);
-      if (!bucket) return;
       pinnedRow = null;
-      chosenSection = null;
-      filters[bucket].modified = !filters[bucket].modified;
+      filters.settings.modified = !filters.settings.modified;
       scrollEl.scrollTop = 0;
       syncToolbar();
-      if (bucket === "shortcuts") applyFilter();
-      else void applyCrossPageFilter();
-    });
-  }
-  lifetime.listen(scrollEl, "scroll", () => updateTocCurrent());
-  // Chi scorre di suo (rotella, dito, barra, tasti) riprende la voce attiva
-  // dalla posizione, anche se in fondo lo scorrimento non si muove più.
-  const ownScroll = (): void => {
-    if (chosenSection === null) return;
-    chosenSection = null;
-    updateTocCurrent();
-  };
-  lifetime.listen(scrollEl, "wheel", ownScroll, { passive: true });
-  lifetime.listen(scrollEl, "touchmove", ownScroll, { passive: true });
-  lifetime.listen(scrollEl, "pointerdown", (event) => {
-    if (event.target === scrollEl) ownScroll();
-  });
-  lifetime.listen(scrollEl, "keydown", (event) => {
-    if (!SCROLL_KEYS.has(event.key)) return;
-    // I tasti di un controllo sono del controllo, non dello scorrimento.
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("input, textarea, select, button, [contenteditable]") || target?.matches("[role]")) return;
-    ownScroll();
-  });
-  if (tocListEl) {
-    lifetime.listen(tocListEl, "click", (event) => {
-      const target = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-target]");
-      if (target?.dataset.target) jumpTo(target.dataset.target);
+      void applyCrossPageFilter();
     });
   }
   // Mod+F dentro il pannello cerca **nelle impostazioni**: il tasto della
@@ -510,10 +485,12 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   // tastiera globale salta un tasto già gestito (`defaultPrevented`).
   lifetime.listen(panelEl, "keydown", (event) => {
     if (event.key.toLowerCase() !== "f" || !(event.ctrlKey || event.metaKey)) return;
-    if (event.altKey || event.shiftKey || !searchEl || !toolbarEl || toolbarEl.hidden) return;
+    // Sulle scorciatoie (senza una ricerca in corso) cerca fra i tasti.
+    const field = tab === "scorciatoie" && !settingsSearching() && keysFilter?.input.isConnected ? keysFilter.input : searchEl;
+    if (event.altKey || event.shiftKey || !field) return;
     event.preventDefault();
-    searchEl.focus();
-    searchEl.select();
+    field.focus();
+    field.select();
   });
   lifetime.add(onLanguage(() => syncToolbar()));
   // Un'impostazione può cambiare **da fuori di qui**: un comando
@@ -664,7 +641,7 @@ function cleanupOpenState(): void {
   renderedTab = null;
   renderedForm = null;
   resetFilters();
-  if (searchEl) searchEl.value = "";
+  syncToolbar();
 }
 
 async function open(): Promise<void> {
@@ -708,8 +685,12 @@ export async function openSettingsAt(key: string): Promise<void> {
     rowEl.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
     flashRow(rowEl);
   }
-  const section = rowEl?.closest<HTMLElement>(".settings-section");
-  if (section?.id) jumpTo(section.id);
+  // Il fuoco va al titolo della sezione della riga: chi usa la tastiera o un
+  // lettore di schermo parte da lì (la riga è già al centro, niente scorrimento).
+  rowEl
+    ?.closest<HTMLElement>(".settings-section")
+    ?.querySelector<HTMLElement>(".settings-section-title")
+    ?.focus({ preventScroll: true });
 }
 
 export function close(): void {
@@ -762,24 +743,18 @@ async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
     tab = [...vis][0] ?? DEFAULT_PAGE;
   }
   const filter = filters.settings;
-  const searching = tab !== "scorciatoie" && (searchTerms(filter.query).length > 0 || filter.modified);
-  if (searching) {
+  void activeThemeName().then(setThemeName, () => undefined);
+  if (settingsSearching()) {
     const result = renderCrossPageSearch(
       lastEntries,
       filter.query,
       filter.modified,
       pinnedRow,
-      clearCurrentFilter,
-      (pageId) => {
-        filters.settings.query = "";
-        filters.settings.modified = false;
-        searchMatches = null;
-        syncToolbar();
-        selectTab(pageId, true);
-      },
+      clearSettingsSearch,
+      leaveSearchFor,
     );
     searchMatches = result.matchesByPage;
-    renderSettingsNav(tabsEl, {
+    drawNav(tabsEl, {
       currentPage: tab,
       visible: vis,
       modifiedCounts: modifiedCountsByPage(rows),
@@ -791,13 +766,24 @@ async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
     return result.nodes;
   }
   searchMatches = null;
-  renderSettingsNav(tabsEl, {
+  drawNav(tabsEl, {
     currentPage: tab,
     visible: vis,
     modifiedCounts: modifiedCountsByPage(rows),
     searchMatches: null,
   });
-  return renderPage(tab, lastEntries);
+  const nodes = await renderPage(tab, lastEntries);
+  dressPageHead(nodes, tab, lastEntries, rows);
+  return nodes;
+}
+
+/// Un risultato porta alla sua pagina: la ricerca si azzera e la pagina si apre.
+function leaveSearchFor(pageId: string): void {
+  filters.settings.query = "";
+  filters.settings.modified = false;
+  searchMatches = null;
+  syncToolbar();
+  selectTab(pageId, true);
 }
 
 async function renderWhole(): Promise<void> {
@@ -829,7 +815,6 @@ async function renderWhole(): Promise<void> {
   renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
   if (renderedTab === tab) restoreDrafts(drafts, bodyEl);
-  else chosenSection = null;
   rememberSavedValues(bodyEl);
   if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
   scrollEl.scrollTop = renderedTab === tab ? scrollTop : 0;
@@ -838,8 +823,7 @@ async function renderWhole(): Promise<void> {
   }
   renderedTab = tab;
   syncToolbar();
-  buildToc();
-  if (tab === "scorciatoie") applyFilter();
+  if (tab === "scorciatoie" && !searchMatches) applyFilter();
   else if (!searchMatches && countEl) countEl.textContent = "";
 }
 
@@ -991,7 +975,7 @@ async function refreshRows(): Promise<void> {
       (form.rows.has(entry.spec.key) && form.rows.get(entry.spec.key) !== rowSignature(entry)),
   );
   if (dirty.length === 0) {
-    renderSettingsNav(tabsEl, {
+    drawNav(tabsEl, {
       currentPage: tab,
       visible: visiblePages(entries),
       modifiedCounts: modifiedCountsByPage(entries),
@@ -1034,7 +1018,7 @@ async function refreshRows(): Promise<void> {
     const section = next.closest<HTMLElement>(".settings-section");
     if (section) touched.add(section);
   }
-  renderSettingsNav(tabsEl, {
+  drawNav(tabsEl, {
     currentPage: tab,
     visible: visiblePages(entries),
     modifiedCounts: modifiedCountsByPage(entries),
@@ -1070,36 +1054,14 @@ function refreshSectionHead(section: HTMLElement, group: Group): void {
     head.append(reset);
     if (resetHadFocus) reset.focus({ preventScroll: true });
   }
-  const link = tocListEl?.querySelector<HTMLButtonElement>(`button[data-target="${CSS.escape(section.id)}"]`);
-  const item = link?.closest("li");
-  if (!link || !item) return;
-  const next = tocItem(section);
-  next.hidden = item.hidden;
-  const nextLink = next.querySelector<HTMLButtonElement>("button")!;
-  if (link.hasAttribute("aria-current")) nextLink.setAttribute("aria-current", "true");
-  const linkHadFocus = document.activeElement === link;
-  item.replaceWith(next);
-  if (linkHadFocus) nextLink.focus({ preventScroll: true });
 }
 
-// --- ricerca e filtro -------------------------------------------------------
+// --- filtro delle scorciatoie ----------------------------------------------
 //
 // Due schede si cercano — la configurazione e le scorciatoie — e ciascuna ha
 // la sua ricerca: passare da una all'altra non deve lasciare «tema» a filtrare
 // le scorciatoie. Le righe portano già quel che serve per filtrarle
 // (`data-search`, `data-modified`), così il filtro non tocca l'IPC.
-
-type FilterableTab = "settings" | "shortcuts";
-
-interface Filter {
-  query: string;
-  modified: boolean;
-}
-
-const filters: Record<FilterableTab, Filter> = {
-  settings: { query: "", modified: false },
-  shortcuts: { query: "", modified: false },
-};
 
 /// La riga appena scritta resta in vista anche se il filtro ora la
 /// escluderebbe (azzerata sotto «Solo modificate», una combinazione cambiata
@@ -1109,29 +1071,28 @@ let pinnedRow: string | null = null;
 
 function resetFilters(): void {
   pinnedRow = null;
-  for (const filter of Object.values(filters)) {
-    filter.query = "";
-    filter.modified = false;
-  }
+  resetFilterValues();
 }
 
-function filterBucket(which: SettingsTab): FilterableTab | null {
-  if (which === "scorciatoie") return "shortcuts";
-  if (which === "info" || which === "vault") return null;
-  return "settings";
-}
-
-function clearCurrentFilter(): void {
-  const bucket = filterBucket(tab);
-  if (!bucket) return;
+/// Azzera la ricerca della colonna (e «Solo modificate») e torna alla pagina.
+function clearSettingsSearch(): void {
   pinnedRow = null;
-  filters[bucket].query = "";
-  filters[bucket].modified = false;
+  filters.settings.query = "";
+  filters.settings.modified = false;
   searchMatches = null;
   syncToolbar();
-  if (bucket === "shortcuts") applyFilter();
-  else void applyCrossPageFilter();
-  searchEl?.focus();
+  void applyCrossPageFilter();
+  focusSearch();
+}
+
+/// Azzera il filtro delle scorciatoie.
+function clearShortcutsFilter(): void {
+  pinnedRow = null;
+  filters.shortcuts.query = "";
+  filters.shortcuts.modified = false;
+  syncToolbar();
+  applyFilter();
+  focusKeysFilter();
 }
 
 /// Applica la ricerca cross-pagina in modo sincrono riusando `lastEntries`
@@ -1153,17 +1114,11 @@ function applyCrossPageFilter(): void {
     query,
     modified,
     pinnedRow,
-    clearCurrentFilter,
-    (pageId) => {
-      filters.settings.query = "";
-      filters.settings.modified = false;
-      searchMatches = null;
-      syncToolbar();
-      selectTab(pageId, true);
-    },
+    clearSettingsSearch,
+    leaveSearchFor,
   );
   searchMatches = result.matchesByPage;
-  renderSettingsNav(tabsEl, {
+  drawNav(tabsEl, {
     currentPage: tab,
     visible: vis,
     modifiedCounts: modifiedCountsByPage(rows),
@@ -1180,32 +1135,13 @@ function applyCrossPageFilter(): void {
   if (countEl) {
     countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
   }
-  buildToc();
-}
-
-/// La barra segue la pagina: si vede dove c'è qualcosa da cercare, e il campo
-/// dice che cosa cerca.
-function syncToolbar(): void {
-  if (!toolbarEl) return;
-  const bucket = filterBucket(tab);
-  toolbarEl.hidden = bucket === null;
-  if (!bucket) return;
-  const filter = filters[bucket];
-  if (searchEl) {
-    if (searchEl.value !== filter.query) searchEl.value = filter.query;
-    const shortcuts = bucket === "shortcuts";
-    searchEl.setAttribute("aria-label", t(shortcuts ? "settings.shortcuts.filter" : "settings.search"));
-    searchEl.placeholder = t(shortcuts ? "settings.shortcuts.filter_placeholder" : "settings.search.placeholder");
-  }
-  modifiedEl?.setAttribute("aria-pressed", String(filter.modified));
 }
 
 /// Nasconde ciò che il filtro esclude nella pagina Scorciatoie.
 function applyFilter(): void {
   for (const stale of bodyEl.querySelectorAll(".settings-empty")) stale.remove();
-  if (tab !== "scorciatoie") {
+  if (tab !== "scorciatoie" || searchMatches) {
     if (!searchMatches && countEl) countEl.textContent = "";
-    syncTocEntries();
     return;
   }
   const { query, modified } = filters.shortcuts;
@@ -1237,48 +1173,14 @@ function applyFilter(): void {
     clear.type = "button";
     clear.className = "settings-btn";
     clear.textContent = t("settings.search.clear");
-    clear.addEventListener("click", clearCurrentFilter);
+    clear.addEventListener("click", clearShortcutsFilter);
     empty.append(clear);
     bodyEl.append(empty);
   }
-  syncTocEntries();
-}
-
-// --- l'indice delle sezioni (delegato a `settings-toc.ts`) ------------------
-
-function tocState(): TocState {
-  return {
-    bodyEl,
-    scrollEl,
-    tocEl,
-    tocListEl,
-    get chosenSection() {
-      return chosenSection;
-    },
-    set chosenSection(value: string | null) {
-      chosenSection = value;
-    },
-  };
 }
 
 function sections(): HTMLElement[] {
   return sectionsOf(bodyEl);
-}
-
-function buildToc(): void {
-  buildTocState(tocState());
-}
-
-function syncTocEntries(): void {
-  syncTocEntriesState(tocState());
-}
-
-function updateTocCurrent(): void {
-  updateTocCurrentState(tocState());
-}
-
-function jumpTo(id: string): void {
-  jumpToSection(tocState(), id);
 }
 
 /// Scritture in volo e fallite, per chiave: è ciò che disegna l'esito vicino

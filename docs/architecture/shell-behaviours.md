@@ -281,6 +281,19 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Nuovo disegno, Cerca o esegui, Apri il grafo, Impostazioni, Aiuto) seguite
   dai cinque sottomenu (`appSubmenus`: File, Modifica, Vista, Vai, Strumenti).
   Sul telefono il marchio e la pillola restano quelli della cornice mobile.
+- **Il menu del vault** (`frame/vault-chip.ts`). Senza un vault il chip apre
+  subito la scelta di una cartella. Con un vault aperto apre, nell'ordine del
+  simulatore: i vault conosciuti (preferiti in testa, al più otto, quello
+  aperto spuntato, la cartella a destra); «Nuovo spazio…» e «Apri
+  vault…»; «Rinomina il vault…», importa ed esporta, copia completa e
+  ripristino; «Chiudi il vault». La rinomina scrive solo il nome nel registro
+  dei vault (`set_vault_look`, l'icona resta), il nome vuoto è quello della
+  cartella, e l'avviso offre «Annulla». La chiusura (`VaultSession.close`)
+  scrive prima ciò che è in sospeso e non chiude niente se qualcosa resta;
+  poi lascia un segno in `sessionStorage`, chiude il vault nell'host e
+  ricarica la finestra, che grazie al segno salta il vault iniziale e mostra
+  il benvenuto. Il segno vale per questa sessione: al prossimo avvio l'host
+  riapre l'ultimo vault, come sempre.
 - **Menu che si chiudono da soli** (`ui/menu-dismiss.ts`). Un menu contestuale
   o a tendina si chiude alla pressione fuori di lui, ascoltata in cattura, così
   lo chiude anche un clic su chi lo ferma (la freccia di una cartella); una
@@ -306,13 +319,17 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Invio, Esc o un clic su qualcosa che non prende il fuoco, il fuoco resta
   sulla voce e la segue al nome nuovo quando l'albero la ridisegna; un clic su
   un controllo lo lascia a quel controllo.
-- **Indice delle impostazioni.** «In questa pagina» (`panels/settings.ts`)
-  segna la sezione in lettura. Una voce scelta col clic resta la voce attiva
-  anche quando la sua sezione sta nell'ultimo schermo e lo scorrimento non può
-  portarla in cima, finché chi legge non scorre di suo (rotella, dito, barra,
-  tasti di scorrimento) o non cambia filtro o scheda. Scorrendo a mano è
-  attiva l'ultima sezione il cui titolo è salito in cima, e in fondo l'ultima
-  visibile.
+- **Ricerca e colonna delle impostazioni.** Come nel simulatore, la ricerca
+  sta in cima alla colonna (`panels/settings-ricerca.ts`) e cerca sempre in
+  tutte le pagine; la crocetta e Esc la azzerano. In fondo alla colonna,
+  «Solo modificate» è un interruttore, non una pagina: col numero delle voci
+  cambiate su tutte le pagine, acceso mostra solo quelle. Il primo gruppo si
+  chiama «Tema · nome del tema»; il nome arriva dopo la pagina, che non lo
+  aspetta. La testata di ogni pagina ha «Ripristina gruppo» quando qualcosa è
+  cambiato (`panels/settings-page-reset.ts`): riporta ai valori di serie
+  senza chiedere conferma e offre «Annulla» nell'avviso, che rimette solo le
+  voci rimaste di serie. Le Scorciatoie hanno il loro filtro sotto la
+  testata, e lì Mod+F porta a lui. Non c'è più l'indice «In questa pagina».
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
   salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli» (frase per specie,
