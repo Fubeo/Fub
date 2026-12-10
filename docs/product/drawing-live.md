@@ -31,7 +31,7 @@ il tablet entra, e «Mostra la sessione live» lo riapre.
   indirizzo e interfaccia, dispositivo e capacità della penna.
 
 L'indicatore è una riga sopra l'editor di ogni riquadro che mostra il
-disegno, anche in Lettura. Dice chi scrive e la latenza mediana, o quanto
+disegno, anche in Visualizzazione. Dice chi scrive e la latenza mediana, o quanto
 resta a un tablet caduto per tornare, e apre il pannello. Accanto c'è «Segui
 il tablet»: la vista del PC insegue quella del tablet, e salta senza
 animazione col moto ridotto. Chi muove la vista sul PC la riprende, e il

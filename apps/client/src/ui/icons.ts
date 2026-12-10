@@ -147,6 +147,12 @@ const SVG: Record<string, string> = {
   // «Filtra le note» nella testa del pannello Note (`filter` di `icons.js`).
   filter: '<path d="M5 7.5h14M8 12h8M10.75 16.5h2.5"/>',
   clock: '<path d="M19.05 9.45A7.5 7.5 0 1 1 15.15 5.2"/><path d="M12 7.75V12l2.75 1.75"/>',
+  // La civetta della Visualizzazione e la matita della Modifica (simulatore,
+  // `icons.js` 74 e 80): i disegni, i PDF ed Excalidraw le usano nel menu
+  // Modalità, quindi stanno nel set sempre caricato.
+  owl: '<path d="M7.15 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M16.85 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z"/><path d="M7.15 10.4h.01M16.85 10.4h.01"/><path d="M10.5 16.6l1.5 2.4 1.5-2.4"/>',
+  page: '<path d="M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/>',
+  pencil: '<path d="M5 19l0.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
   // monta prima della cornice; la cornice lo usa uguale.

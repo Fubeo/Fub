@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs grafo` (dopo `git fetch`), che legge PLAN-ui/grafo.html dal ramo piano/cornice-grafo al commit f0d8b7024b5a114d304bc4b0533ac83ce087ceda.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs grafo` (dopo `git fetch`), che legge PLAN-ui/grafo.html dal ramo piano/cornice-grafo al commit f09e29f4b6345251214195c360c935f38fae6cf3.",
   "prototipo": "grafo",
   "ramo": "piano/cornice-grafo",
-  "commit": "f0d8b7024b5a114d304bc4b0533ac83ce087ceda",
+  "commit": "f09e29f4b6345251214195c360c935f38fae6cf3",
   "file": "PLAN-ui/grafo.html",
   "sha256": "a5a0dbfc6eb5dc1ead20e968f59f60b71565bbd1421ad4b54bc52e50f5a6cab1",
   "traduzioni": {
@@ -587,38 +587,6 @@
           "font-size": "12px",
           "font-variant-numeric": "tabular-nums",
           "color": "rgb(158, 167, 161)",
-          "white-space": "nowrap"
-        },
-        "fub": {}
-      }
-    },
-    "grafo.stato-modo": {
-      "chiaro-1100": {
-        "prototipo": "footer.pane-status .status-item--button",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "display": "flex",
-          "align-items": "center",
-          "row-gap": "6px",
-          "column-gap": "6px",
-          "padding-left": "8px",
-          "padding-right": "8px",
-          "font-variant-numeric": "tabular-nums",
-          "white-space": "nowrap"
-        },
-        "fub": {}
-      },
-      "scuro-1100": {
-        "prototipo": "footer.pane-status .status-item--button",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "display": "flex",
-          "align-items": "center",
-          "row-gap": "6px",
-          "column-gap": "6px",
-          "padding-left": "8px",
-          "padding-right": "8px",
-          "font-variant-numeric": "tabular-nums",
           "white-space": "nowrap"
         },
         "fub": {}
