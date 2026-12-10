@@ -345,12 +345,15 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   justify-content: center;
 }
 
-/* Ogni foglio rimasto si stringe di un 9% per lato e prende lo spazio
-   libero, come nel simulatore (`.app[data-focus-mode] .pane` in frame.css):
-   la misura segue la finestra, non una larghezza fissa. */
+/* Ogni foglio rimasto si stringe di un 9% per lato, come nel simulatore
+   (`.app[data-focus-mode] .pane` in frame.css): la misura segue la finestra,
+   non una larghezza fissa. Differenza dal prototipo: là il 9% è un margine e
+   il foglio prende il resto; qui la larghezza è l'82% arrotondata a 2 px e il
+   foglio si centra, perché un margine in percentuale mette il bordo del
+   foglio a mezzo pixel e gli angoli arrotondati si disegnano diversi a fine
+   animazione e da fermi (regola 1 del banco del moto). */
 #app[data-focus-mode] #panes > .pane {
-  margin-inline: 9%;
-  flex-grow: 1;
+  flex: 0 1 round(down, 82%, 2px);
 }
 
 /* E la scrivania si spegne: un velo sopra il piano e sotto i fogli, che sono

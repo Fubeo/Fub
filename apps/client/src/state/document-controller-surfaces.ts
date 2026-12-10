@@ -44,7 +44,7 @@ import { attachmentDeposit } from "./document-controller-ports";
 import { openExport } from "./document-controller-export";
 import { synchronize, focusedVisiblyIn, showsFromBytes } from "./document-controller-draw";
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
-import { theme, noteReference, selectedMode, markMode, reveal } from "./document-controller-modes";
+import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
 import { heldReadOnly } from "./document-controller-save";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
@@ -693,6 +693,7 @@ function extensionOf(doc: string): string {
 /// che `rename` annuncia: se aveva il fuoco, il riquadro si segna il cursore
 /// (`renameCaret`) e il montaggio nuovo lo riprende.
 export function followRenameInPanes(from: string, to: string): void {
+  followRenameInModes(from, to);
   for (const r of panes.values()) {
     const shown = r.shown;
     const surface = r.surface;

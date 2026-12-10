@@ -34,9 +34,11 @@ const SIDE_BY_SIDE_MIN = 640;
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
+/// Nell'ordine del menu Modalità, che tiene quello dichiarato: Diviso,
+/// Sorgente, Anteprima.
 export const SVG_MODES: readonly SurfaceMode[] = [
-  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"] },
   { id: "live_preview", label: () => t("svg.mode.split"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "split" },
+  { id: "source", label: () => t("mode.source"), presentation: "surface", contextMode: "source", looks: ["tema"] },
   { id: "reading", label: () => t("svg.mode.preview"), presentation: "rendered", contextMode: "reading", looks: ["file"] },
 ];
 

@@ -2,7 +2,7 @@
 
 import { VECTOR_PROFILE } from "../editors/core/component-surfaces";
 import { type SurfaceScrollLink } from "../editors/core/registry";
-import { offersContext, offersMode, offersReadingToggle } from "../editors/core/surface-modes";
+import { offersContext, offersMode, offersModeToggle } from "../editors/core/surface-modes";
 import { discardDescription } from "./conflict-keep";
 import { paneMax } from "./chrome-prefs";
 import { canSplit } from "./layout-limits";
@@ -55,6 +55,7 @@ import {
   copyAnchorLink,
   selectedMode,
   focusedModes,
+  focusedSurface,
   editorActionReady,
   editorActionEnabled,
   runEditorAction,
@@ -114,16 +115,23 @@ export function registerCommands(): void {
   // ce l'ha — la «canvas» della tela per Live, la «read» di un profilo che
   // chiama così la sua lettura. C'è soltanto dove porterebbe a qualcosa: una
   // superficie con una modalità sola non ne offre nessuno (`surface-modes.ts`).
-  // Solo `Mod-e` ha un accordo: chi passa da Lettura a scrittura lo fa cento
-  // volte al giorno, chi guarda il sorgente nudo lo fa per capire cosa c'è
-  // scritto. Dalla scrittura porta in Lettura, dalla Lettura torna alla
-  // modalità di scrittura da cui si era partiti.
+  // Solo `Mod-e` ha un accordo: porta alla modalità compagna di quella
+  // d'apertura (la Lettura della nota, la Modifica di un disegno o di un PDF,
+  // il Sorgente della lavagna) e da lì torna indietro, come nel simulatore
+  // (`menus.js` 183-186). Col fuoco nell'editor di una scheda della lavagna
+  // (un disegno che si modifica dentro la scheda) non c'è: il simulatore lo
+  // ignora dentro `.lv-exlive` (`menus.js` 184), e cambiare la modalità della
+  // lavagna sotto chi disegna lo spegnerebbe.
   registerShellCommand({
     id: "shell.mode.reading",
     title: "commands.mode.reading",
     description: "commands.mode.reading.desc",
     layer: "surface",
-    available: () => offersReadingToggle(focusedModes()),
+    available: () => {
+      const surface = focusedSurface();
+      if (surface === undefined || !offersModeToggle(surface.modes, surface.defaultMode)) return false;
+      return document.activeElement?.closest(".canvas-card-drawing-editor") == null;
+    },
     run: () => void toggleReading(),
   });
   registerShellCommand({

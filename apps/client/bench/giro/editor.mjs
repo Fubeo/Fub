@@ -296,6 +296,9 @@ const svg = {
   async fai(pagina, giro) {
     primaDelRettangolo = await leggi(pagina, DISEGNO);
     await apriDallAlbero(pagina, null, DISEGNO);
+    // Si apre in Visualizzazione, come nel simulatore: si disegna in Modifica.
+    await pagina.waitForSelector(".vector-surface .vector-draw", { state: "attached" });
+    if (await pagina.$eval(".pane.focus .vector-surface .vector-draw", (d) => d.hidden).catch(() => false)) await pagina.keyboard.press("Control+e");
     await pagina.waitForSelector(".draw-editor .draw-surface");
     // Il disegno è pronto quando la barra di stato conta i suoi oggetti.
     await pagina.waitForFunction(() => /\d+ oggetti/.test(document.querySelector("#status-band, footer.pane-status")?.innerText ?? ""));

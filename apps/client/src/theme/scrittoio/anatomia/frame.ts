@@ -68,8 +68,6 @@ export const FRAME: PartAnatomy = {
         "status-side",
         "status-item",
         "status-item--button",
-        "status-mode",
-        "status-mode-arrow",
         "status-workspace",
         "status-workspace-arrow",
         "status-focus-exit",

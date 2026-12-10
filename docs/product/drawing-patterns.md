@@ -4,7 +4,7 @@
 > come in un disegno tecnico, in una mappa o in un grafico da stampare in
 > bianco e nero, o con un proprio disegno ripetuto come motivo.
 > **Risultato:** sapere come le campiture e i motivi stanno nel file e che
-> cosa ne fanno l'editor, i comandi, la Lettura e l'export.
+> cosa ne fanno l'editor, i comandi, la Visualizzazione e l'export.
 
 Il riempimento di un oggetto può essere una **campitura**: righe, righe
 incrociate o puntini che si ripetono, sopra un fondo o sul trasparente. Una
@@ -70,9 +70,9 @@ propone più una correzione: dare una campitura alle aree era della sezione
   lo stesso motivo del documento; in un altro disegno, che quel motivo non
   ha, il suo colore di ripiego.
 
-## In Lettura e nell'export
+## In Visualizzazione e nell'export
 
-In Lettura, in PNG, in JPEG e nell'SVG pulito le campiture e i motivi sono
+In Visualizzazione, in PNG, in JPEG e nell'SVG pulito le campiture e i motivi sono
 quelli del foglio; l'SVG pulito li scrive come motivi di SVG, senza ciò che
 serve soltanto a Fub. Nel PDF restano vettoriali, ripetuti dal lettore
 come sul foglio ([Disegni, esportare](drawing-export.md)).

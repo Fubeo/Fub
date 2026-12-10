@@ -14,8 +14,8 @@ Ogni superficie dichiara le modalità che supporta. Il documento Markdown offre
 **Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e
 **Lettura**: sono descritte in [Scrittura](editor-writing.md), coi livelli di
 presenza degli elementi sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
-come testo in **Sorgente**, **Diviso** (predefinita, con l'anteprima accanto
-o sotto) e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
+come testo in **Diviso** (predefinita, con l'anteprima accanto
+o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
 `.xlsx` usano invece la famiglia Grid. Il commutatore è il bottone con la
