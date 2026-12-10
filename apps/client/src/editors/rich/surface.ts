@@ -45,7 +45,7 @@ export const RICH_READING_MODE = "reading";
 export const RICH_MODES: readonly SurfaceMode[] = [
   { id: "document", label: () => t("mode.page"), description: () => t("rich.mode.page.desc"), presentation: "surface", contextMode: "live_preview", looks: ["file", "adattato"], icon: "page" },
   { id: "writing", label: () => t("mode.writing"), description: () => t("rich.mode.writing.desc"), presentation: "surface", contextMode: "live_preview", looks: ["tema"], icon: "pencil" },
-  { id: "reading", label: () => t("mode.reading"), description: () => t("rich.mode.reading.desc"), presentation: "surface", contextMode: "reading", looks: ["file", "adattato"], icon: "owl" },
+  { id: "reading", label: () => t("mode.reading"), description: () => t("rich.mode.reading.desc"), presentation: "surface", contextMode: "reading", looks: ["file", "adattato"], icon: "owl", toggle: false },
 ];
 /// Sotto questa larghezza (px) la vista è stretta: la carta le sta dentro, e
 /// il pannello del documento è un foglio che sale dal basso.
@@ -141,6 +141,9 @@ export const RICH_CHORDS: Readonly<Record<string, string>> = {
   "markdown.list.indent": "Tab",
   "markdown.list.dedent": "Shift-Tab",
   "rich.align.left": "Mod-l",
+  // Come in Word e nel simulatore (`docx-cmd.js`): in un documento `Mod-e`
+  // centra, e Lettura non si raggiunge con `Mod-e` (`toggle: false`).
+  "rich.align.center": "Mod-e",
   "rich.align.right": "Mod-r",
   "rich.align.justify": "Mod-j",
   "rich.indent.increase": "Mod-m",
