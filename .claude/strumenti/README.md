@@ -42,7 +42,7 @@ it only says whether the two copies differ.
 | `cl.sh <name> <script> [lines]` | Runs a script on the cluster under one lock, so heavy jobs queue instead of overlapping. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives, pushes; stops on a real conflict. |
-| `foto.sh <pr>` | Downloads the visual-bench artifact behind the bot's baseline commit and photographs its contact sheets, to look at before merging. |
+| `foto.sh <pr> [ultima \| <run>]` | Downloads the visual-bench artifact behind the bot's baseline commit (or, with `ultima` or no bot commit, of the PR's last run) and photographs only the scenes that differ from the baseline, to look at before merging. |
 | `leggi.sh <pr> [lines]` | The diff to read before merging, photos and generated files counted, not shown. |
 | `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos only after `FOTO_VISTE=1`; ticks the area line; removes worktree and local branch. |
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
