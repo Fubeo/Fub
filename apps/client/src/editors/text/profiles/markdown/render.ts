@@ -917,6 +917,10 @@ interface BlockRecord {
   readonly node: string;
   /// Le definizioni che il nodo porta al documento.
   readonly found?: Found;
+  /// Gli ID dei titoli che la resa del blocco scrive, in fila: un titolo
+  /// altrove che cambia la numerazione degli slug cambia questi, e il blocco
+  /// va reso di nuovo, senza toccare gli altri. Vuoto senza titoli.
+  readonly anchors?: string;
 }
 
 class LazyBlock implements MarkdownBlock {
@@ -1249,6 +1253,19 @@ export function movedBlock(block: MarkdownBlock, from: number): MarkdownBlock {
   return LazyBlock.moved(block, from);
 }
 
+/// Gli ID che `headingIds` dà ai titoli di un nodo che comincia a `from`.
+function headingAnchors(found: Found, from: number, headingIds: ReadonlyMap<number, string>): string {
+  return found.headings.length === 0 ? "" : found.headings.map((heading) => headingIds.get(heading.at + from) ?? "").join("\n");
+}
+
+/// Ciò da cui dipende il widget di `block`: le definizioni del documento e
+/// gli ID dei titoli che il blocco scrive. Un titolo che cambia altrove non
+/// rifà i widget che non ne scrivono gli ID.
+export function blockDependencies(block: MarkdownBlock, dependencies: string): string {
+  const anchors = block instanceof LazyBlock ? block.record.anchors : undefined;
+  return anchors ? `${dependencies}\n#${anchors}` : dependencies;
+}
+
 /// Il blocco reso davvero da cui `block` viene: lo stesso per una resa nuova.
 /// Chi ricava qualcosa dal solo testo di un blocco lo ricorda qui.
 export function blockOrigin(block: MarkdownBlock): object {
@@ -1328,8 +1345,9 @@ function renderTop(node: SyntaxNode, found: Found, context: TopContext): LazyBlo
   const from = node.from;
   const to = node.to;
   const slice = source.slice(from, to);
+  const anchors = headingAnchors(found, from, aux.headingIds);
   const block = (record: Omit<BlockRecord, "node" | "found">): LazyBlock =>
-    new LazyBlock({ ...record, node: node.name, found }, generation);
+    new LazyBlock({ ...record, node: node.name, found, anchors }, generation);
   switch (node.name) {
     case "HorizontalRule":
       return block({ from, to, kind: "hr", source: slice, id: null, render: () => `<hr${mdAttrs(from, to)}>` });
@@ -1523,10 +1541,12 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
   const detailsClose = new Set(details.pairs.map((pair) => pair.close.from));
   const detailsShape = htmlTops.map((top) => detailsOpen.has(top.from) ? "o" : detailsClose.has(top.from) ? "c" : "").join("");
   const collected = combineDefinitions(tops);
-  // Un indice (K4) cambia con i livelli e i testi dei titoli, non soltanto
-  // coi loro id: con un indice nella nota entrano nelle dipendenze.
-  const tocShape = hasToc ? collected.toc.map((entry) => `${entry.level}${entry.text}`) : null;
-  const written = JSON.stringify([buildDependencies(collected, source), [...collected.headingIds.values()], forms, detailsShape, tocShape]);
+  // Un indice (K4) cambia con i livelli, i testi e gli ID dei titoli: con un
+  // indice nella nota entrano nelle dipendenze. Senza indice gli ID dei
+  // titoli non ci stanno: li tiene ogni blocco che li scrive (`anchors`),
+  // così scrivere in un titolo non rifà la resa di tutti gli altri blocchi.
+  const tocShape = hasToc ? collected.toc.map((entry) => `${entry.level}${entry.text}#${entry.id}`) : null;
+  const written = JSON.stringify([buildDependencies(collected, source), forms, detailsShape, tocShape]);
   // Con altre definizioni ogni blocco può rendersi diverso. Uguali, si tiene
   // la stringa di prima: chi confronta i widget la trova identica senza
   // rileggerla.
@@ -1559,7 +1579,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
     const entry = { from: top.from, to: top.to, name: top.name, found: top.found, toc: top.toc, block: null as LazyBlock | null };
     entries.push(entry);
     if (frontmatter && top.from < frontmatter.to) continue;
-    if (top.before && reuse) {
+    if (top.before && reuse && top.before.record.anchors === headingAnchors(top.found, top.from, collected.headingIds)) {
       const moved = LazyBlock.moved(top.before, top.from);
       kept.add(moved.generation);
       blocks.push(moved);
@@ -1581,6 +1601,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
         source: source.slice(previousFrom, top.to),
         id: lone,
         node: "",
+        anchors: previousBlock.record.anchors,
         render: () => `<div${idAttr(lone)}${mdAttrs(previousFrom, previousTo)}>${previousBlock.html}</div>`,
       }, generation);
       blocks[blocks.length - 1] = merged;

@@ -42,6 +42,7 @@ import {
   wikilink,
 } from "../../../../rules/syntax";
 import {
+  blockDependencies,
   blockOrigin,
   blocksAround,
   findTrailingAnchor,
@@ -1421,7 +1422,7 @@ export function livePreview(
       return { decision: "s", ranges };
     }
     let decision = grid ? "t" : "r";
-    ranges.push(widgetOf(block, from, document.dependencies, state.readOnly, grid).range(from, to));
+    ranges.push(widgetOf(block, from, blockDependencies(block, document.dependencies), state.readOnly, grid).range(from, to));
     // Le righe dopo il blocco, fino al prossimo: dalla riga di `to` se
     // comincia lì, altrimenti dalla seguente.
     const { source } = document;
