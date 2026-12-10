@@ -349,11 +349,11 @@ export const S_TELEFONO = [
             if (r.height > 24.5 || r.width >= 44) return false;
             const x = r.left + r.width / 2;
             const y = r.top + r.height / 2;
-            // Il suo tocco non copre il bottone della modalità.
-            const mode = document.querySelector(".pane.focus > .pane-mode-current");
+            // Il suo tocco non copre la figura della modalità nella testata.
+            const mode = document.querySelector(".pane.focus .mode-btn");
             const m = mode?.getBoundingClientRect();
             const modeFree = !m || m.width === 0
-              || document.elementFromPoint(m.left + 1, m.top + m.height / 2)?.closest(".pane-mode-current") === mode;
+              || document.elementFromPoint(m.left + 1, m.top + m.height / 2)?.closest(".mode-btn") === mode;
             return modeFree
               && document.elementFromPoint(x, y - 10)?.closest(".pane-standing-chip") === chip
               && document.elementFromPoint(x, y + 10)?.closest(".pane-standing-chip") === chip;
@@ -365,21 +365,17 @@ export const S_TELEFONO = [
             standing.dataset.standing = "writes";
           }
         }, null, { timeout: 5_000 });
-        // Il fuoco della tastiera sul bottone della modalità: dal menu «…»
-        // un passo avanti (il documento non ha la barra di formato), così
-        // l'anello è quello di `:focus-visible`. Il bottone è il tondo sulla
-        // carta: l'anello sta dentro il suo rettangolo, cioè lo scarto è
-        // negativo e largo almeno quanto la linea (`shells/mobile/mobile.css`,
-        // PA T47).
+        // Il fuoco della tastiera sulla figura della modalità: sta subito
+        // prima di «…» nella testata (`panels/document-head.ts`, come nel
+        // prototipo), quindi dal menu un passo indietro; l'anello è quello di
+        // `:focus-visible`.
         await page.focus(".pane.focus [data-pane-menu]");
-        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
         await page.waitForFunction(() => {
           const mode = document.activeElement;
-          if (!(mode instanceof HTMLElement) || !mode.matches(".pane.focus .pane-mode-current:focus-visible")) return false;
+          if (!(mode instanceof HTMLElement) || !mode.matches(".pane.focus .mode-btn:focus-visible")) return false;
           const style = getComputedStyle(mode);
-          const width = parseFloat(style.outlineWidth);
-          const offset = parseFloat(style.outlineOffset);
-          return style.outlineStyle !== "none" && width > 0 && offset < 0 && -offset >= width;
+          return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
         }, null, { timeout: 5_000 });
         // Col fuoco della tastiera la didascalia del bottone arriva dopo 500 ms
         // di timer vero (`ui/tooltip.ts`): la si aspetta, perché è lo stato
@@ -414,7 +410,13 @@ export const S_TELEFONO = [
       title: "Il telefono: la linea del tempo della Base, il nome sopra la barra",
       query: "base=tempo",
       viewport: PHONE,
-      prepare: openTimeline,
+      // La scheda aperta prende il fuoco, e la sua didascalia «Opere.base»
+      // spunta mezzo secondo dopo: si aspetta che ci sia, se no la foto la
+      // prende o no a seconda della corsa.
+      prepare: async (page) => {
+        await openTimeline(page);
+        await page.waitForSelector(".shell-tooltip:not([hidden])", { timeout: 1500 }).catch(() => undefined);
+      },
     },
     // La barra dei fogli in piedi: la Home in tre colonne di due foglietti
     // chiusi, e uno di loro aperto sul posto.

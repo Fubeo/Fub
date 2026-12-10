@@ -89,17 +89,6 @@
   margin-top: var(--space-4);
 }
 
-/* ── Il tondo della modalità ha l'anello dentro ────────────────────────────
-   Dove galleggia (in piedi, e sdraiato quando l'altezza manca) il tondo sta
-   sulla carta del documento, che è bianca anche al buio: l'anello fuori dal
-   tondo, verde chiaro al buio, ci starebbe a 2,2:1. Dentro il tondo l'anello
-   sta sul suo fondo, `--bg-elev`, in tutte e due le luci. */
-@media (max-width: 599px), (max-height: 500px) {
-  :root[data-client-shell="mobile"] .pane > .pane-mode-current:focus-visible {
-    outline-offset: calc(-1 * var(--focus-ring-width) - var(--space-2));
-  }
-}
-
 :root[data-client-shell="mobile"] .mobile-incoming {
   position: fixed;
   z-index: var(--z-modal);
