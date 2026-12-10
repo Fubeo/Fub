@@ -73,7 +73,7 @@ nascosto del tutto si sceglie dall'albero degli oggetti.
 
 - **Duplicare, copiare e incollare** portano il ritaglio e la maschera con
   l'oggetto, ognuno coi suoi.
-- **In Lettura e nell'[export](drawing-export.md)**, in PNG, JPEG, PDF e
+- **In Visualizzazione e nell'[export](drawing-export.md)**, in PNG, JPEG, PDF e
   SVG pulito, i ritagli e le maschere sono quelli del foglio.
 
 ## Nel file

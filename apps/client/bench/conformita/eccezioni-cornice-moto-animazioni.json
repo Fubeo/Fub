@@ -9,6 +9,7 @@
   {
     "pezzo": "moto.levitazione.foglio",
     "proprieta": "durata.geometria",
+    "instabile": "La corsa della molla nell'app si ferma fra 315 e 360 ms a seconda dei fotogrammi del runner: nelle corse più veloci i campioni rientrano nella soglia e la differenza sparisce.",
     "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
     "motivo": "Il motore dell'app (`src/moto` SPRINGS.snap, stiffness 560 damping 38) si ferma a ~352–360 ms invece dei 383,3 ms campionati dal simulatore con soglia di quiete fissa a 60 Hz.",
     "riferimento": "piano/cornice-finestra T14"
@@ -16,6 +17,7 @@
   {
     "pezzo": "moto.levitazione.foglio",
     "proprieta": "campioni.geometria.altezza",
+    "instabile": "La corsa della molla nell'app si ferma fra 315 e 360 ms a seconda dei fotogrammi del runner: nelle corse più veloci i campioni rientrano nella soglia e la differenza sparisce.",
     "stati": ["chiaro-1100/pieno", "scuro-1100/pieno"],
     "motivo": "La molla `SPRINGS.snap` di `src/moto` (stiffness 560, damping 38) è smorzata diversamente dalla molla `snap` del simulatore: a metà corsa (t = 221,7 ms) l'altezza scalata è a 0,96 invece di 0,994–1,01; punto di partenza (0,974), ritardo (30 ms) e arrivo (1) coincidono.",
     "riferimento": "piano/cornice-finestra T14"

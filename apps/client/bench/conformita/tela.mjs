@@ -179,7 +179,7 @@ async function nudgeHub(page) {
 }
 
 async function switchGraphMode(page, index) {
-  await page.click("footer.pane-status .status-mode");
+  await page.click(".pane.focus .mode-btn");
   await page.waitForSelector('#context-menu [role="menuitemradio"]');
   await page.locator('#context-menu [role="menuitemradio"]').nth(index).click();
 }
