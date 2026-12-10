@@ -11,6 +11,9 @@
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  /* Altezza fissa e larghezza della griglia: un confine di layout, come la
+     riga sotto il foglio (`sheets.css`). */
+  contain: size layout style;
 }
 
 #app[data-status-off] #status-band {
