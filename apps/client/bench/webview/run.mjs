@@ -44,6 +44,7 @@ import { CANVAS_SCRIPT, COMMITS, L1_ROUNDS, OPENS, SIZES, builtModule, l1Values 
 import { INDEXING_SCRIPT } from "./indexing.mjs";
 import { TILES_SCRIPT } from "./tiles.mjs";
 import { S1_ROUNDS, S1_ROUND_GAP_MS, S1_TYPED, s1Note, s1Values } from "./typing.mjs";
+import { s2Run } from "./switching.mjs";
 import { commandLines, gtkWatcher, openWithGtkRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
 import { panGesture, panNote, requestedWindow, windowNote } from "./gesture.mjs";
 import { s11 } from "./pdf.mjs";
@@ -992,16 +993,11 @@ const SCENARIOS = {
     const samples = rounds.reduce((sum, r) => sum + r.input.key.count, 0);
     return { report: rounds[0], rounds, values: s1Values(rounds), samples, notes: [s1Note(rounds)] };
   },
-  /// Un vault di 10.000 note, venti passaggi da una nota all'altra.
+  /// Un vault di 10.000 note, `S2_ROUNDS` giri di venti passaggi da una nota
+  /// all'altra: il valore è la mediana dei p95 dei giri (`s2Values`, #601).
   async S2(session) {
-    await start(session);
-    for (let i = 0; i < 20; i++) {
-      // Lontane fra loro: il testo della nota prima non nomina quella dopo.
-      const n = 1 + ((i * 487) % 10_000);
-      await openByName(session, noteName(n), noteMark(n), "noteSwitch");
-    }
-    const report = await stop(session);
-    return { report, values: { "S2.noteSwitch.p95": report.marks.noteSwitch?.p95 ?? null }, samples: report.marks.noteSwitch?.count ?? 0 };
+    return s2Run(() => start(session), () => stop(session),
+      (n) => openByName(session, noteName(n), noteMark(n), "noteSwitch"));
   },
   /// Spostare e ingrandire una lavagna di 300 schede, 20 note vive.
   async S3(session) {

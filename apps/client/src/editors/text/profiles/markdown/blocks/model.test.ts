@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { type ChangeSpec, EditorState } from "@codemirror/state";
+import { type ChangeSpec, EditorState, type Transaction } from "@codemirror/state";
 import { markdownGrammar } from "../grammar";
 import { parsed, withParserSteps, withStoppedClock } from "../test-support";
 import { blockAt, blockModel, buildBlocks, updateBlocks, type Block } from "./model";
@@ -12,6 +12,12 @@ import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 
 function stateOf(doc: string): EditorState {
   return parsed(EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), blockModel] }));
+}
+
+/// La transazione con il suo stato già fatto (`Transaction.state` è pigro).
+function settled(transaction: Transaction): Transaction {
+  void transaction.state;
+  return transaction;
 }
 
 const shape = (blocks: readonly Block[]) => blocks.map((b) => `${b.kind}${b.level || ""}@${b.depth}:${b.from}-${b.to}^${b.parent}`);
@@ -162,12 +168,15 @@ describe("le modifiche", () => {
       );
       expect(syntaxTree(start).length, `${steps} passi`).toBeLessThan(start.doc.length);
       let model = buildBlocks(start);
-      const first = withParserSteps(steps, () => start.update({ changes: { from: 3, insert: "a" } }));
+      // Lo stato di una transazione nasce quando lo si legge la prima volta:
+      // lo si legge dentro l'orologio finto, o il parser lavorerebbe con
+      // quello vero e, sotto carico, si fermerebbe dove capita.
+      const first = withParserSteps(steps, () => settled(start.update({ changes: { from: 3, insert: "a" } })));
       expect(syntaxTree(first.state).length, `${steps} passi`).toBeLessThan(first.state.doc.length);
       halves.add(`${syntaxTree(start).length}/${syntaxTree(first.state).length}`);
       model = updateBlocks(model, first);
       expect(ensureSyntaxTree(first.state, first.state.doc.length, 60_000), `${steps} passi`).not.toBeNull();
-      const second = withStoppedClock(() => first.state.update({ changes: { from: 4, insert: "b" } }));
+      const second = withStoppedClock(() => settled(first.state.update({ changes: { from: 4, insert: "b" } })));
       expect(syntaxTree(second.state).length, `${steps} passi`).toBe(second.state.doc.length);
       model = updateBlocks(model, second);
       expect(shape(model.blocks), `${steps} passi`).toEqual(shape(buildBlocks(second.state).blocks));
