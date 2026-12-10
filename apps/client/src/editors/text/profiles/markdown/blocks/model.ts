@@ -270,15 +270,9 @@ export function updateBlocks(model: BlockModel, tr: Transaction): BlockModel {
   const after = syntaxTree(tr.state);
   if (!tr.docChanged) return before === after ? model : buildBlocks(tr.state);
   const doc = tr.state.doc;
-  // Il frontmatter cambia la lettura di quello che lo segue; un albero ancora
-  // a metà si rilegge quando arriva in fondo, e un modello letto da un albero
-  // a metà non ha i gruppi dopo il punto dove si era fermato.
-  if (
-    model.blocks[0]?.kind === "frontmatter" || frontmatterRange(doc) || after.length < doc.length ||
-    model.parsed < tr.startState.doc.length
-  ) {
-    return buildBlocks(tr.state);
-  }
+  // Un albero ancora a metà si rilegge quando arriva in fondo, e un modello
+  // letto da un albero a metà non ha i gruppi dopo il punto dove si era fermato.
+  if (after.length < doc.length || model.parsed < tr.startState.doc.length) return buildBlocks(tr.state);
   let fromA = Infinity;
   let toB = -1;
   tr.changes.iterChangedRanges((fa, _ta, _fb, tb) => {
@@ -286,7 +280,20 @@ export function updateBlocks(model: BlockModel, tr: Transaction): BlockModel {
     toB = Math.max(toB, tb);
   });
   const old = model.blocks;
-  const headEnd = restartGroup(old, fromA);
+  // Il frontmatter cambia la lettura di quello che lo segue: si rifà tutto
+  // quando nasce, sparisce o cambia lui. Una modifica sotto la sua ultima riga
+  // lo lascia com'era, e si segue come in una nota senza (quasi tutte le note
+  // vere ne hanno uno: rifarle a ogni battuta costava una lettura intera).
+  const oldFront = old[0]?.kind === "frontmatter" ? old[0] : null;
+  const front = frontmatterRange(doc);
+  if (oldFront || front) {
+    if (!oldFront || !front || fromA <= oldFront.to || lastLineEnd(doc, 0, front.to) !== oldFront.to) {
+      return buildBlocks(tr.state);
+    }
+  }
+  // Come `buildBlocks`: i nodi che cominciano dentro il frontmatter non sono blocchi.
+  const skipTo = front ? front.to : 0;
+  const headEnd = Math.max(oldFront ? 1 : 0, restartGroup(old, fromA));
   const head = old.slice(0, headEnd);
   const startB = headEnd < old.length ? tr.changes.mapPos(old[headEnd]!.from, -1) : doc.length;
   const restart = Math.min(startB, tr.changes.mapPos(fromA, -1));
@@ -306,7 +313,7 @@ export function updateBlocks(model: BlockModel, tr: Transaction): BlockModel {
   const fresh: Block[] = [];
   for (const node of topNodes(after, restart)) {
     if (node.name === "HTMLBlock") return buildBlocks(tr.state);
-    const drafts = fixParents(draftsOf([node], doc, 0), head.length + fresh.length);
+    const drafts = fixParents(draftsOf([node], doc, skipTo), head.length + fresh.length);
     // Le voci di un elenco che comincia prima di `restart` sono già in testa:
     // si saltano, e i genitori di quelle dopo scalano di tanto.
     let skipped = 0;
