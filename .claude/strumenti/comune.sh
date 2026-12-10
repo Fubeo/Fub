@@ -53,6 +53,10 @@ errori_job() {
       sed 's/^[^ ]* //; s/\x1b\[[0-9;]*m//g' |
       grep -aE '##\[error\]|✘|✗|FAIL|×|AssertionError|error(\[| TS|:)|panicked|non può|timed out|Timeout|No space left|ROSSO' |
       grep -avE 'Process completed with exit code|✓|visto:|^ *PASS |_ON_FAILURE' |
+      # Il banco di accessibilità elenca rientrati di 4 spazi gli «indecisi» di
+      # axe e i rilievi del debito dichiarato: non sono errori, il rosso è la
+      # riga «✗ <scena>». Senza, un `.kit-form-error[role]` passa per errore.
+      grep -avE '^ {4}[^ ]+ \((dark|light)\) \[[a-z0-9-]+\] ' |
       awk '!visto[$0]++' | cut -c1-260 | head -n "${2:-12}")
 }
 
