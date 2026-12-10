@@ -52,6 +52,7 @@ import { blockBytes, moveWithQuestions, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
 import { blocksOptions, type BlocksOptions } from "./options";
+import { chase, FRAME_60_MS } from "./chase";
 
 export { blocksOptions, type BlocksOptions } from "./options";
 
@@ -363,10 +364,6 @@ const TAG_IN_EASING = "cubic-bezier(0.3, 1.4, 0.5, 1)";
 const KEEP_IN = 4;
 /// Il rientro della carta attorno alle righe del blocco in mano (px).
 const CARD_PAD = 8;
-/// L'inclinazione più grande del blocco che corre di lato (gradi, prototipo 2954).
-const TILT_MAX = 1.1;
-/// Un fotogramma a 60 Hz (ms): la misura su cui sono tarati i passi di `follow`.
-const FRAME_60_MS = 1000 / 60;
 
 /// Il puntatore c'è (E18, «Al tocco»): basta che uno dei puntatori sappia
 /// passare sopra le cose. Un tablet con la tastiera e il mouse segue il
@@ -1676,11 +1673,8 @@ class HandlesView {
     return out;
   }
 
-  /// Il blocco in mano raggiunge il puntatore: in due o tre fotogrammi a
-  /// 60 Hz, e inclinandosi appena quando corre di lato. Soltanto `transform`.
-  /// I passi valgono per un fotogramma di 60 Hz e si riscalano sul tempo
-  /// davvero passato (`elapsed`, ms): a 120 o 144 Hz il blocco non diventa
-  /// più rigido, e dopo un fotogramma perso non resta indietro.
+  /// Il blocco in mano raggiunge il puntatore, al passo di `chase` per il
+  /// tempo passato (`elapsed`, ms). Soltanto `transform`.
   follow(drag: Drag, now = false, elapsed = FRAME_60_MS): void {
     const hold = drag.hold;
     if (!hold) return;
@@ -1689,17 +1683,7 @@ class HandlesView {
       hold.cx = hold.tx;
       hold.cy = hold.ty;
       hold.tilt = 0;
-    } else {
-      const frames = elapsed / FRAME_60_MS;
-      const step = (perFrame: number) => 1 - Math.pow(1 - perFrame, frames);
-      const vx = hold.tx - hold.cx;
-      hold.cx += vx * step(0.5);
-      hold.cy += (hold.ty - hold.cy) * step(0.72);
-      hold.tilt += (Math.max(-TILT_MAX, Math.min(TILT_MAX, vx * 0.045)) - hold.tilt) * step(0.18);
-      if (Math.abs(hold.tx - hold.cx) < 0.05) hold.cx = hold.tx;
-      if (Math.abs(hold.ty - hold.cy) < 0.05) hold.cy = hold.ty;
-      if (Math.abs(hold.tilt) < 0.005 && hold.cx === hold.tx) hold.tilt = 0;
-    }
+    } else chase(hold, elapsed);
     const tilt = hold.tilt === 0 ? "" : ` rotate(${hold.tilt.toFixed(3)}deg)`;
     hold.el.style.transform = `translate(${hold.cx.toFixed(2)}px, ${hold.cy.toFixed(2)}px)${tilt}`;
     // Arrivato: il ciclo si spegne, e si riaccende al prossimo movimento.
