@@ -5,7 +5,7 @@ import { observeResize } from "./view-resize";
 class FakeObserver {
   static made: FakeObserver[] = [];
   readonly watched = new Set<Element>();
-  constructor(readonly callback: () => void) { FakeObserver.made.push(this); }
+  constructor(readonly callback: (entries: Array<{ target: Element; borderBoxSize?: Array<{ blockSize: number }> }>) => void) { FakeObserver.made.push(this); }
   observe(element: Element) { this.watched.add(element); }
   unobserve(element: Element) { this.watched.delete(element); }
   disconnect() { this.watched.clear(); }
@@ -25,9 +25,25 @@ describe("observeResize", () => {
     expect(FakeObserver.made.length).toBe(2);
     const [shared] = FakeObserver.made;
     expect(shared!.watched.size).toBe(3);
-    shared!.callback();
+    shared!.callback([]);
     expect(requestMeasure).toHaveBeenCalledTimes(1);
     stops[1]!();
     expect([...shared!.watched]).toEqual([elements[0], elements[2]]);
+  });
+
+  it("passa l'altezza nuova a chi la chiede, e smette allo smontaggio", () => {
+    vi.stubGlobal("ResizeObserver", FakeObserver);
+    const view = { requestMeasure: vi.fn() } as unknown as EditorView;
+    const a = {} as Element;
+    const b = {} as Element;
+    const heights: number[] = [];
+    const stop = observeResize(view, a, (height) => heights.push(height));
+    observeResize(view, b);
+    const [shared] = FakeObserver.made;
+    shared!.callback([{ target: a, borderBoxSize: [{ blockSize: 42 }] }, { target: b, borderBoxSize: [{ blockSize: 7 }] }]);
+    expect(heights).toEqual([42]);
+    stop();
+    shared!.callback([{ target: a, borderBoxSize: [{ blockSize: 50 }] }]);
+    expect(heights).toEqual([42]);
   });
 });
