@@ -675,6 +675,31 @@ describe("il blocco in mano (E2)", () => {
     hand.handles.returning?.land();
   });
 
+  it("il blocco in mano segue il puntatore con lo stesso passo a 60 e a 120 Hz", () => {
+    const after = (hz: number) => {
+      const view = mount(DOC, 0);
+      rowsOf20(view);
+      const hand = grab(view, 0, 10);
+      hand.move(150);
+      const drag = hand.handles.drag!;
+      hand.handles.follow(drag, true);
+      const start = drag.hold!.cy;
+      hand.move(70);
+      // Un fotogramma di 60 Hz: uno a 60, due a 120.
+      const frames = hz / 60;
+      for (let n = 0; n < frames; n += 1) hand.handles.follow(drag, false, 1000 / hz);
+      const covered = (drag.hold!.cy - start) / (drag.hold!.ty - start);
+      hand.handles.endDrag(false);
+      hand.handles.returning?.land();
+      view.destroy();
+      return covered;
+    };
+    const slow = after(60);
+    const fast = after(120);
+    expect(slow).toBeCloseTo(0.72, 2);
+    expect(fast).toBeCloseTo(slow, 2);
+  });
+
   it("la finestra che perde il fuoco riporta il blocco al suo posto", () => {
     const view = mount(DOC, 0);
     rowsOf20(view);
