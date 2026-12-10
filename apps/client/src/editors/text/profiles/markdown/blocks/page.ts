@@ -306,6 +306,53 @@ function toBody(view: EditorView): void {
   view.focus();
 }
 
+/// L'immagine della copertina, tenuta fra un disegno della testata e il
+/// successivo. Ogni proprietà scritta rifà la testata: senza, la copertina
+/// rimontava la sua immagine, che si risolve e si carica di nuovo in modo
+/// asincrono, e per un attimo tornava al colore di fondo. La testata nuova
+/// riprende la stessa immagine se la sorgente non è cambiata; quella che
+/// nessuno riprende si smonta nel microtask dopo (il disegno nuovo arriva
+/// nello stesso giro, subito dopo la chiusura del vecchio).
+interface KeptCover {
+  readonly html: string;
+  readonly holder: HTMLElement;
+  dispose: () => void;
+}
+const keptCovers = new WeakMap<HTMLElement, KeptCover>();
+
+function keptCoverMount(
+  root: HTMLElement,
+  mount: ((target: HTMLElement, html: string) => () => void) | undefined,
+): ((target: HTMLElement, html: string) => () => void) | undefined {
+  if (!mount) return undefined;
+  return (target, html) => {
+    const kept = keptCovers.get(root);
+    let cover: KeptCover;
+    if (kept && kept.html === html) {
+      keptCovers.delete(root);
+      cover = kept;
+    } else {
+      // Un contenitore suo, che passa da una copertina all'altra; non conta
+      // nell'impaginazione (CSSOM: il CSP non lo ferma).
+      const holder = document.createElement("span");
+      holder.style.display = "contents";
+      cover = { html, holder, dispose: () => {} };
+      cover.dispose = mount(holder, html);
+    }
+    target.append(cover.holder);
+    return () => {
+      const other = keptCovers.get(root);
+      if (other && other !== cover) other.dispose();
+      keptCovers.set(root, cover);
+      queueMicrotask(() => {
+        if (keptCovers.get(root) !== cover) return;
+        keptCovers.delete(root);
+        cover.dispose();
+      });
+    };
+  };
+}
+
 /// Ciò che la testata chiede, fatto sull'editor. `root` è la testata
 /// disegnata: un riquadro che si chiude la rifà, se nel frattempo è cambiata.
 function hostFor(view: EditorView, root: HTMLElement): PageHost {
@@ -313,7 +360,7 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
   const subpage = options.subpage;
   return {
     writing: true,
-    mountImage: options.mountImage,
+    mountImage: keptCoverMount(root, options.mountImage),
     writeProperty: (key, value) => writeProperty(view, key, value),
     writePropertyChecked: (key, value, expected) => writePropertyChecked(view, key, value, expected),
     removeProperty: (key, expected) => removePropertyInNote(view, key, expected),
