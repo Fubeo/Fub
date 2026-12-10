@@ -1,0 +1,35 @@
+#!/bin/bash
+# allinea.sh <ramo>...: porta origin/main in ogni ramo, nel suo worktree:
+# prima il ramo remoto (le foto che il robot ci ha messo), poi main. Un
+# conflitto solo sui derivati del tema prende la versione di main e li
+# rigenera; un conflitto altrove ferma quel ramo (unione annullata). Se il
+# tema è cambiato rigenera e verifica i derivati, poi spinge. Una riga a ramo.
+. "$(dirname "$(readlink -f "$0")")/comune.sh"
+export TMPDIR=$FUB_LOG
+git -C "$FUB_REPO" fetch -q origin
+for b in "$@"; do
+  w=$(worktree_di "$b")
+  [ -n "$w" ] || { echo "$b: nessun worktree, salto"; continue; }
+  [ -z "$(git -C "$w" status --porcelain --untracked-files=no)" ] || { echo "$b: modifiche non salvate, salto"; continue; }
+  if git -C "$w" fetch -q origin "$b" 2>/dev/null && ! git -C "$w" merge -q --no-edit "origin/$b" > /dev/null 2>&1; then
+    git -C "$w" merge --abort 2>/dev/null; echo "$b: il ramo remoto non si unisce da solo"; continue
+  fi
+  if git -C "$w" merge-base --is-ancestor origin/main HEAD; then echo "$b: già allineato"; continue; fi
+  if ! git -C "$w" merge -q --no-edit origin/main > /dev/null 2>&1; then
+    resto=$(git -C "$w" diff --name-only --diff-filter=U |
+      grep -vE '(^|/)skin\.css$|theme/author/sample/|src/theme/.*\.generated\.|sheet-(dark|light)\.css$')
+    if [ -n "$resto" ]; then git -C "$w" merge --abort; echo "$b: CONFLITTO in $(tr '\n' ' ' <<<"$resto")"; continue; fi
+    u=$(git -C "$w" diff --name-only --diff-filter=U)
+    # shellcheck disable=SC2086
+    [ -n "$u" ] && git -C "$w" checkout -q --theirs -- $u && git -C "$w" add -- $u
+  fi
+  if git -C "$w" diff --name-only HEAD origin/main -- apps/client/src/theme apps/client/theme | grep -q .; then
+    [ -e "$w/apps/client/node_modules" ] || ln -s "$FUB_REPO/apps/client/node_modules" "$w/apps/client/node_modules"
+    (cd "$w/apps/client" && npm run -s theme:generate > /dev/null 2>&1 && npm run -s theme:verify > /dev/null 2>&1) ||
+      { echo "$b: tema non verificato, non spinto"; continue; }
+    git -C "$w" add -u apps/client/src/theme apps/client/theme
+  fi
+  if git -C "$w" rev-parse -q --verify MERGE_HEAD > /dev/null; then git -C "$w" commit -q --no-edit
+  elif ! git -C "$w" diff --cached --quiet; then git -C "$w" commit -q -m "chore(tema): contratto rigenerato dopo main"; fi
+  git -C "$w" push -q 2>&1 | grep -v '^remote:'; echo "$b: allineato $(git -C "$w" rev-parse --short HEAD)"
+done
