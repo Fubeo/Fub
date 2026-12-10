@@ -25,7 +25,7 @@ import { type BlockInfo, BlockType, Decoration, type DecorationSet, EditorView, 
 import { animate, halt, liveState, motionLevel, prepareExit, springValue, stagger, STAGGER_MAX, type Ghost, type Motion, type Pose, type SpringValue } from "../../../../../moto";
 import { openLifetime } from "../../../../../ui/lifetime";
 import { softCursor } from "../../../soft-cursor";
-import { blockGesture, type BlockGesture } from "../block-gesture";
+import { BORN, blockGesture, type BlockGesture } from "../block-gesture";
 import { liveStrings } from "../strings";
 import { blockModel, kindName, type Block } from "./model";
 import { sectionAt, siblingsOf } from "./move";
@@ -219,6 +219,7 @@ function breaksBetween(doc: EditorState["doc"], from: number, to: number): numbe
 /// posizione si riporta indietro. `null`: è nata ora.
 function originOf(update: ViewUpdate, ranges: readonly Changed[], gesture: BlockGesture, pos: number): number | null {
   const told = gesture.origin?.(pos);
+  if (told === BORN) return null;
   if (told !== undefined && told !== null) return told;
   const before = update.startState.doc;
   const after = update.state.doc;

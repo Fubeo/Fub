@@ -33,13 +33,14 @@ import { addAbove, addBelow } from "./add";
 import type { MenuFrom } from "./menu-from";
 import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
-import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
+import { type BlockRun, dropGaps, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
 import { isHiddenHeaderBlock, overPageHeader, pinnedHeadCount } from "./header-guard";
 import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
   announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose, SETTLE_EASING, SETTLE_MS,
 } from "./motion";
+import { dropSlots } from "./slots";
 import {
   besideSide, heldHeight, type Lean, leanOf, magnet, NEST_PX, neighbourAt, nextPlace, type PlaceGeometry, shiftOf,
   shownTop, sideways, slotTop, tailShift,
@@ -1093,14 +1094,20 @@ class HandlesView {
     const b = sibs.indexOf(run.last);
     const runTop = top(run.first);
     const height = Math.max(0, bottom(run.last) - runTop);
-    const gap = Math.max(0, b + 1 < sibs.length ? top(sibs[b + 1]!) - (runTop + height) : a > 0 ? runTop - bottom(sibs[a - 1]!) : 0);
+    // Ogni posto si apre quanto le righe vuote che il rilascio lascia lì.
+    const drops = dropGaps(view.state, blocks, sibs, a, b);
+    const at = (k: number) => sibs[k]!;
+    const { gap, slots } = dropSlots({
+      count: sibs.length, a, b, top: (k) => top(at(k)), bottom: (k) => bottom(at(k)),
+      blankPx: view.defaultLineHeight, between: drops.between, hole: drops.hole, at: drops.at,
+    });
     const neighbours = sibs.flatMap((i, k) => {
       if (k >= a && k <= b) return [];
       const t = top(i);
       return [{ top: t - (k > b ? height + gap : 0), height: Math.max(0, bottom(i) - t) }];
     });
     const pinned = pinnedHeadCount(this.view.state, blocks, sibs);
-    return { neighbours, origin: a, top: runTop, height, gap, floor: pinned, ...(a < pinned ? { fixed: true } : {}) };
+    return { neighbours, origin: a, top: runTop, height, gap, slots, floor: pinned, ...(a < pinned ? { fixed: true } : {}) };
   }
 
   /// Da coordinate del documento a quelle dello scorrimento.
@@ -1669,7 +1676,7 @@ class HandlesView {
       push(blocks[i]!.from, end, shiftOf(geo, k, place));
     });
     const tail = blocks[sibs[sibs.length - 1]!]!.to + 1;
-    push(tail, this.view.state.doc.length, tailShift(geo));
+    push(tail, this.view.state.doc.length, tailShift(geo, place));
     return out;
   }
 

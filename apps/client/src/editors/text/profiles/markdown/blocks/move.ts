@@ -5,7 +5,7 @@
 // Markdown si legga ancora come prima. I numeri delle voci li sistema la
 // rinumerazione (D4), che ascolta lo spostamento.
 import { EditorSelection, type EditorState, type SelectionRange, type StateCommand, type TransactionSpec } from "@codemirror/state";
-import { blockGesture } from "../block-gesture";
+import { BORN, blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
 import { pinnedHeadCount } from "./header-guard";
@@ -120,6 +120,32 @@ export interface MoveSpec extends TransactionSpec {
   moved: { from: number; to: number };
 }
 
+/// Le righe vuote che un rilascio metterebbe, senza comporre il testo: per
+/// la tratta `[a, b]` (posti fra i fratelli `sibs`) che va davanti al posto
+/// `p`, quelle fra il vicino sopra e la tratta (`left`) e fra la tratta e il
+/// vicino sotto (`right`); `hole` sono quelle che chiudono il buco lasciato.
+/// Le stesse regole di `moveSiblings`: il trascinamento le usa per aprire
+/// un posto alto quanto il rilascio.
+export function dropGaps(
+  state: EditorState,
+  blocks: readonly Block[],
+  sibs: readonly number[],
+  a: number,
+  b: number,
+): { readonly hole: string | null; between(k: number): string | null; at(p: number): { left: string | null; right: string | null } } {
+  const doc = state.doc;
+  const between = (k: number) => (k + 1 < sibs.length ? doc.sliceString(blocks[sibs[k]!]!.to, blocks[sibs[k + 1]!]!.from) : null);
+  const hole = a > 0 && b + 1 < sibs.length ? gapsForMove(blocks, sibs, a, b, b + 1, between)(a - 1, b + 1) : null;
+  return {
+    hole,
+    between,
+    at(p) {
+      const gapOf = gapsForMove(blocks, sibs, a, b, p, between);
+      return { left: p > 0 ? gapOf(p - 1, a) : null, right: p < sibs.length ? gapOf(b, p) : null };
+    },
+  };
+}
+
 /// La transazione che porta i fratelli `[first, last]` (indici di blocco)
 /// davanti al fratello `before`, o in fondo con `before === -1`. `null` se
 /// non si muove niente.
@@ -162,12 +188,15 @@ export function moveSiblings(
   let movedFrom = -1;
   // Ogni pezzo del testo nuovo con il suo posto di prima: i blocchi e, dopo
   // ciascuno, le righe vuote che venivano dopo di lui.
-  const pieces: { at: number; length: number; old: number }[] = [];
+  // Le righe vuote nuove oltre quelle che seguivano `prev` sono nate ora:
+  // contate dalla fine di `prev` cadrebbero sulle righe del blocco dopo.
+  const pieces: { at: number; length: number; old: number; known?: number }[] = [];
   order.forEach((k, i) => {
     if (i > 0) {
       const prev = order[i - 1]!;
       const gap = gapOf(prev, k);
-      pieces.push({ at: text.length, length: gap.length, old: blocks[sibs[prev]!]!.to });
+      const known = (gapAfter(prev) ?? "\n").length;
+      pieces.push({ at: text.length, length: gap.length, old: blocks[sibs[prev]!]!.to, known });
       text += gap;
     }
     if (k === a) movedFrom = text.length;
@@ -196,7 +225,8 @@ export function moveSiblings(
     // Sul confine fra due pezzi vince quello che comincia lì.
     const piece = pieces.find((each) => at >= each.at && at < each.at + each.length) ??
       pieces.find((each) => at === each.at + each.length);
-    return piece ? piece.old + (at - piece.at) : null;
+    if (!piece) return null;
+    return piece.known !== undefined && at - piece.at >= piece.known ? BORN : piece.old + (at - piece.at);
   };
   const moved = { from: from + movedFrom, to: from + movedFrom + (movedEnd - movedStart) };
   // Di serie è uno scambio, come da tastiera; il rilascio lo ridice.
