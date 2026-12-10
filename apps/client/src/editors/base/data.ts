@@ -717,7 +717,7 @@ export function parseBaseEmbed(node: UiNode): BaseEmbed | null {
 }
 /// La Tabella: la sola modalità della superficie, anche incorporata in una
 /// nota. Il riquadro le aggiunge il Sorgente (`baseSourceMode`,
-/// `editors/core/text-source-mode.ts`), come nel simulatore.
+/// `editors/text/source-mode.ts`), come nel simulatore.
 export function baseSurfaceModes(): SurfaceMode[] {
   return [{ id: "base", label: () => t("base.mode.table"), description: () => t("base.mode.table.desc"), icon: "table", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }];
 }

@@ -402,7 +402,7 @@ proietta Disegno (`draw`) su `live_preview` e Lettura (`read`) su `reading`; le
 annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.
 La Base proietta Tabella (`base`) su `live_preview` e Sorgente (`source`) su
 `source`: il Sorgente è un `TextEngine` YAML montato accanto alla tabella da
-`withTextSource` (`editors/core/text-source-mode.ts`), che mostra una vista
+`withTextSource` (`editors/text/source-mode.ts`), che mostra una vista
 sola, scrive nel buffer della sessione come una battuta e passa il testo alla
 tabella quando torna davanti. Una Base incorporata in una nota ha la sola Tabella.
 

@@ -5,11 +5,11 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { baseSourceMode, baseSurfaceModes } from "../base/data";
-import { findTextEditorOrThrow } from "../text/test-support";
-import type { EditorSurface, SurfaceMountContext } from "./registry";
-import type { DocumentUpdate, EditorChange } from "./text-operation";
-import { withTextSource } from "./text-source-mode";
-import { toggleCounterpart } from "./surface-modes";
+import { findTextEditorOrThrow } from "./test-support";
+import type { EditorSurface, SurfaceMountContext } from "../core/registry";
+import type { DocumentUpdate, EditorChange } from "../core/text-operation";
+import { withTextSource } from "./source-mode";
+import { toggleCounterpart } from "../core/surface-modes";
 import { icon } from "../../ui/icons";
 
 afterEach(() => document.body.replaceChildren());
