@@ -149,7 +149,9 @@ export const pinnedTitleEl = $("#pinned-title");
 
 export const pinnedListEl = $("#pinned-list");
 
-export const allTitleEl = $("#all-title");
+export const pinnedCountEl = $("#pinned-count");
+
+const filterToggleEl = $("#explorer-filter-toggle") as HTMLButtonElement;
 
 export const allCountEl = $("#all-count");
 
@@ -240,6 +242,7 @@ export function mountExplorer(lifetime: Lifetime): void {
   // gli attributi di `index.html`, che seguono la lingua.
   newNoteEl.replaceChildren(iconEl("compose") ?? "");
   sortButtonEl.replaceChildren(iconEl("sort") ?? "");
+  filterToggleEl.replaceChildren(iconEl("filter") ?? "");
   // Il «+» chiede il tipo (S34): apre sotto di sé il menu «Nuovo» dello
   // spazio attivo. Ctrl+N resta la nota diretta, senza menu. La nota e la
   // cartella le fa l'albero, per ogni porta del menu (anche il menu File):
@@ -430,9 +433,9 @@ export function mountExplorer(lifetime: Lifetime): void {
   lifetime.add(onEvent("document_removed", (event) => selection?.forget(event.id)));
   lifetime.add(onEvent("entry_renamed", (event) => selection?.forget(event.from)));
   lifetime.add(onEvent("entry_removed", (event) => selection?.forget(event.id)));
-  // «Tutte le note» sta subito sopra l'albero; la barra della scelta multipla
-  // sta subito sotto.
-  fileListEl.before(allTitleEl);
+  // «Note» (il conto e «Ordina») sta subito sopra l'albero, dopo appuntate e
+  // tipi; la barra della scelta multipla sta subito sotto.
+  fileListEl.before(filesTitleEl);
   // Il titolo del pannello è **di qui** e non del testo fermo di `index.html`:
   // a casa dice «Note», dentro uno spazio dice il nome dello spazio. Un
   // `data-i18n` sopra glielo riscriverebbe a «Note» a ogni cambio di lingua,
@@ -452,6 +455,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     },
     entries: filterEntries,
     open: openFiltered,
+    toggle: filterToggleEl,
   });
   lifetime.add(() => (filter = null));
   // I tipi di nota (E5) fra le appuntate e «Tutte le note».
