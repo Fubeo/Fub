@@ -1273,13 +1273,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     readingHold.release();
     const element = sourceElementAt(reading, from);
     if (!element) return;
-    // Un layout solo: `scrollIntoView` seguito dalla misura ne forzava due
-    // sul DOM appena montato (il più caro del passaggio a Lettura). La
-    // Lettura scorre da sé, quindi basta spostare il suo scrollTop di quanto
-    // il blocco dista dal bordo, meno il punto che stava sotto gli occhi.
-    const rect = reading.getBoundingClientRect();
-    const box = element.getBoundingClientRect();
-    reading.scrollTop += box.top - rect.top - (Number.isFinite(top) ? top : 0);
+    element.scrollIntoView({ block: "start" });
+    if (!Number.isFinite(top)) return;
+    try {
+      const rect = reading.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      reading.scrollTop += box.top - rect.top - top;
+    } catch {
+      // La misura è decorativa: l'ancoraggio per blocco è già a posto.
+    }
   }
 
   /// Scrive il simbolo dentro `[ ]`/`[x]`: solo quel carattere, solo se il buffer ha ancora una casella lì. Resta una
