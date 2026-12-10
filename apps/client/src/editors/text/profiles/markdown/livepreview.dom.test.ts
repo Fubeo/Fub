@@ -429,6 +429,27 @@ describe("tabelle in Live", () => {
     }
   });
 
+  it("una battuta o una freccia nel testo non cerca le griglie nel DOM", async () => {
+    const { parent, engine, cleanup } = editorWith(`${table}\nAltro testo`);
+    try {
+      const content = parent.querySelector<HTMLElement>(".cm-content")!;
+      const view = EditorView.findFromDOM(parent)!;
+      view.focus();
+      expect(view.hasFocus).toBe(true);
+      const search = vi.spyOn(content, "querySelectorAll");
+      const end = engine.getDoc().length;
+      view.dispatch({ selection: { anchor: end } });
+      view.dispatch({ changes: { from: end, insert: "x" }, selection: { anchor: end + 1 } });
+      expect(search.mock.calls.filter(([selector]) => String(selector).includes("tb-frame"))).toEqual([]);
+      // E una selezione portata dentro la tabella vi entra ancora.
+      view.dispatch({ selection: { anchor: "Testo\n\n| a | b |\n| --- | --- |\n| ".length } });
+      await Promise.resolve();
+      expect(parent.querySelector(".tb-grid")!.contains(document.activeElement)).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("scrivere in una cella cambia soltanto quella cella, e annulla la riporta", () => {
     const { parent, engine, cell, cleanup } = editorWith(table);
     try {
