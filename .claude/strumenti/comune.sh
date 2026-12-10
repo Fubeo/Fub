@@ -29,3 +29,46 @@ mie_pr() { (cd "$FUB_REPO" && gh pr list --author @me --json number -q length); 
 
 # La pausa del lavoro nuovo (pausa.sh): stampa il motivo, se c'è.
 in_pausa() { [ -f "$FUB_STATO/pausa" ] && cat "$FUB_STATO/pausa"; }
+
+# Il login GitHub di chi lavora, letto una volta sola.
+gh_utente() {
+  local io; io=$(cat "$FUB_STATO/gh-utente" 2>/dev/null)
+  [ -n "$io" ] || { io=$(cd "$FUB_REPO" && gh api user -q .login) && echo "$io" > "$FUB_STATO/gh-utente"; }
+  echo "$io"
+}
+
+# Il primo rigo dei commit di foto che il robot delle baseline mette sulle PR.
+FOTO_ROBOT='^test(banco): baseline dal runner'
+
+# errori_job <job> [righe]: le annotazioni di GitHub (file:riga e messaggio,
+# senza quelle generiche), poi le righe d'errore del log del job, senza
+# doppioni, al più [righe] (12). Va anche a corsa ancora in giro.
+errori_job() {
+  [ -n "${1:-}" ] || return 0
+  (cd "$FUB_REPO" &&
+    gh api "repos/{owner}/{repo}/check-runs/$1/annotations" 2>/dev/null |
+      jq -r '.[] | select(.message | test("Process completed with exit code|operation was canceled") | not)
+             | "  ! \(.path):\(.start_line) \(.message | gsub("\\s+"; " ") | .[0:240])"' | head -n 6
+    gh api "repos/{owner}/{repo}/actions/jobs/$1/logs" 2>/dev/null |
+      sed 's/^[^ ]* //; s/\x1b\[[0-9;]*m//g' |
+      grep -aE '##\[error\]|✘|✗|FAIL|×|AssertionError|error(\[| TS|:)|panicked|non può|timed out|Timeout|No space left|ROSSO' |
+      grep -avE 'Process completed with exit code|✓|visto:|^ *PASS |_ON_FAILURE' |
+      awk '!visto[$0]++' | cut -c1-260 | head -n "${2:-12}")
+}
+
+# instabile "<righe d'errore>": stampa l'issue se ogni riga è di un test
+# instabile noto (instabili.txt) o rumore generico; altrimenti fallisce.
+instabile() {
+  local testo=$1 issue re resto
+  [ -n "$testo" ] && [ -f "$FUB_DIR/instabili.txt" ] || return 1
+  while IFS=$'\t' read -r issue re; do
+    case $issue in '' | '#'*) continue ;; esac
+    grep -qE -- "$re" <<<"$testo" || continue
+    # Le righe di riepilogo («<passo>: ROSSO», «test run failed») non dicono
+    # quale test: non contano.
+    resto=$(grep -vE -- "$re" <<<"$testo" |
+      grep -vE '^\s*$|exit code [0-9]|npm (ERR|error)!? *$|##\[error\]\s*$|: ROSSO\s*$|^error: test run failed|test result: FAILED|Write-Output "::error::')
+    [ -z "$resto" ] && { echo "$issue"; return 0; }
+  done < "$FUB_DIR/instabili.txt"
+  return 1
+}

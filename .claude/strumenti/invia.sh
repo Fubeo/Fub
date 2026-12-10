@@ -5,8 +5,9 @@
 # file nuovi non aggiunti (si aggiungono a mano con git add, così non entra
 # niente per sbaglio), controlli statici rossi. Salva le modifiche tracciate
 # (add -u) più quelle già in stage, mai node_modules; spinge. Con corpo.md, se
-# il ramo non ha PR, la apre pronta, ma solo sotto FUB_MAX_PR PR mie aperte;
-# toglie dal corpo ogni riga di firma.
+# il ramo non ha PR, la apre pronta sotto FUB_MAX_PR PR aperte, altrimenti la
+# mette in coda (coda.sh; ANCHE_IN_PAUSA=1 per aprirla anche in pausa); toglie
+# dal corpo ogni riga di firma.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 w=$1; msg=$2; corpo=${3:-}; titolo=${4:-}
 [ -d "$w" ] && [ -n "$msg" ] || { echo "uso: invia.sh <worktree> \"<messaggio>\" [corpo.md \"titolo\"]"; exit 2; }
@@ -25,7 +26,10 @@ cd "$FUB_REPO" || exit 1
 n=$(gh pr list --head "$b" --json number -q '.[0].number')
 [ -n "$n" ] && { echo "PR già aperta: #$n"; exit 0; }
 mie=$(mie_pr)
-[ "$mie" -ge "$FUB_MAX_PR" ] && { echo "già $mie PR mie aperte: non apro (il ramo resta in coda)"; exit 0; }
+if [ "$mie" -ge "$FUB_MAX_PR" ]; then
+  echo "già $mie PR aperte: la mette in coda"
+  "$FUB_DIR/coda.sh" "$b" "${titolo:-$msg}" "$corpo" ${ANCHE_IN_PAUSA:+--anche-in-pausa}; exit 0
+fi
 pulito=$FUB_LOG/corpo-${b//\//_}.md
 grep -viE 'generated with|co-authored|claude-session|claude\.ai/code' "$corpo" > "$pulito"
 gh pr create --head "$b" --base main -t "${titolo:-$msg}" -F "$pulito" 2>&1 | tail -n 1

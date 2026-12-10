@@ -1,10 +1,16 @@
 #!/bin/bash
 # stato.sh: il quadro in una schermata, da guardare a inizio sessione o dopo
-# una compattazione: pausa, PR aperte, worktree (modifiche non salvate, commit
-# non spinti, già in main), cluster libero o occupato, disco qui e là.
+# una compattazione: pausa, custode (acceso o spento, ultimi fatti), PR aperte
+# e in coda, worktree (modifiche non salvate, commit non spinti, già in main),
+# cluster libero o occupato, disco qui e là.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
+if [ -f "$FUB_STATO/custode.pid" ] && kill -0 "$(cat "$FUB_STATO/custode.pid")" 2>/dev/null; then
+  echo "custode acceso (pid $(cat "$FUB_STATO/custode.pid"))"
+else echo "custode SPENTO: lancialo in background (custode.sh)"; fi
+[ -f "$FUB_STATO/eventi.log" ] && tail -n 6 "$FUB_STATO/eventi.log" | sed 's/^/  /'
 echo "--- PR"; "$FUB_DIR/pr.sh"
+q=$("$FUB_DIR/coda.sh"); [ -n "$q" ] && { echo "--- in coda"; echo "$q"; }
 echo "--- worktree"
 git -C "$FUB_REPO" fetch -q origin main
 git -C "$FUB_REPO" worktree list --porcelain |

@@ -2,13 +2,16 @@
 # pr.sh: una riga per PR aperta, con una sola chiamata a GitHub: numero, ramo,
 # controlli ok / in corso / rossi, i nomi dei rossi e i segni BOZZA, CONFLITTO,
 # PRONTA (mia, tutta verde, unibile: tocca a leggi.sh e termina.sh) oppure
-# «di <autore>» per le PR degli altri.
+# «di <autore>» per le PR degli altri; LETTA (approva.sh; LETTA+ se dopo la
+# lettura sono arrivati commit) e «aspetta #n» (dipende.sh).
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 cd "$FUB_REPO" || exit 1
-io=$(cat "$FUB_STATO/gh-utente" 2>/dev/null)
-[ -n "$io" ] || { io=$(gh api user -q .login) && echo "$io" > "$FUB_STATO/gh-utente"; }
-gh pr list --limit 50 --json number,headRefName,isDraft,mergeable,author,statusCheckRollup |
-jq -r --arg io "$io" '
+io=$(gh_utente)
+segni() { for f in "$FUB_STATO/$1"/*; do [ -f "$f" ] && printf '%s\t%s\n' "${f##*/}" "$(head -n "$2" "$f" | cut -d' ' -f1 | tr '\n' ' ')"; done; }
+lette=$(segni approvate 1 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
+attese=$(segni dipende 99 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
+gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,statusCheckRollup |
+jq -r --arg io "$io" --argjson lette "$lette" --argjson attese "$attese" '
   def stato: if .__typename == "StatusContext" then (.state | ascii_downcase)
              elif .status != "COMPLETED" then "pending"
              else (.conclusion // "" | ascii_downcase) end;
@@ -26,4 +29,6 @@ jq -r --arg io "$io" '
   + (if .author.login != $io then " (di \(.author.login))"
      elif (.isDraft | not) and .mergeable != "CONFLICTING" and ($ko | length) == 0 and $att == 0 and $ok > 0
      then " PRONTA" else "" end)
+  + (($lette[.number | tostring]) as $l | if $l == null then "" elif $l == .headRefOid then " LETTA" else " LETTA+" end)
+  + (($attese[.number | tostring]) as $a | if $a == null then "" else " aspetta #" + ($a | gsub(" "; " #")) end)
   + (if ($ko | length) > 0 then "  " + ($ko | map(.n[0:24]) | join("; ")) else "" end)'

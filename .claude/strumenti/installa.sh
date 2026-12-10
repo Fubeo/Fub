@@ -14,12 +14,12 @@ if [ -n "${1:-}" ]; then
   top=$(git -C "$src" rev-parse --show-toplevel); tmp=$(mktemp -d)
   git -C "$top" archive "$1" .claude/strumenti | tar -x -C "$tmp"; src=$tmp/.claude/strumenti
 fi
-for f in "$src"/*.sh "$src"/*.cjs; do
+for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt; do
   case $(basename "$f") in installa.sh | hook-*) continue ;; esac
   cp "$f" "$dest/"
 done
 chmod +x "$dest"/*.sh
-echo "installati $(ls "$src"/*.sh "$src"/*.cjs | grep -vc 'installa.sh\|hook-') file in $dest"
+echo "installati $(ls "$src"/*.sh "$src"/*.cjs "$src"/*.txt | grep -vc 'installa.sh\|hook-') file in $dest"
 if [ ! -f "$conf" ]; then
   repo=$(dirname "$(git -C "$src" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo /percorso/di/Fub/.git)")
   mkdir -p "$(dirname "$conf")"
