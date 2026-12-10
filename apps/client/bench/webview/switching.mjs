@@ -34,3 +34,19 @@ export function s2Values(rounds) {
 export function s2Summary(rounds) {
   return `giri: p95 ${rounds.map((r) => r?.p95 ?? "—").join("/")} ms, campioni ${rounds.map((r) => r?.count ?? 0).join("/")}`;
 }
+
+/// I giri di S2: `start` e `stop` aprono e chiudono la misura di un giro,
+/// `open(n)` passa alla nota `n`. Il referto è quello del primo giro.
+export async function s2Run(start, stop, open) {
+  const rounds = [];
+  let report = null;
+  for (let round = 0; round < S2_ROUNDS; round++) {
+    await start();
+    for (let i = 0; i < S2_SWITCHES; i++) await open(s2NoteNumber(round, i));
+    const done = await stop();
+    report ??= done;
+    rounds.push(done.marks.noteSwitch ?? null);
+  }
+  const samples = rounds.reduce((sum, r) => sum + (r?.count ?? 0), 0);
+  return { report, rounds, values: s2Values(rounds), samples, notes: [s2Summary(rounds)] };
+}
