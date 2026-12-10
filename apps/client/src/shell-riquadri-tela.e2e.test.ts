@@ -277,6 +277,27 @@ describe("i riquadri dopo un'attesa", () => {
     expect(document.querySelector(".pane-preview.markdown-rendered")?.textContent).toContain("mio A");
   });
 
+  it("il banner del conflitto resta lo stesso fra un evento e l'altro: il fuoco sul bottone non si perde", async () => {
+    const host = await start(VAULT);
+    editorViews()[0]!.dispatch({ changes: { from: 0, insert: "mio A " } });
+    await host.module.api.writeDocument("Benvenuto.md", "disco A\n", { kind: "dictated" });
+    const banner = () => document.querySelector<HTMLElement>(".pane [data-banner='document.conflict.body']");
+    await waitFor("la nota va in conflitto", () => banner()?.hidden === false);
+    const mine = banner()!.querySelector<HTMLButtonElement>("button[data-choice='mine']")!;
+    mine.focus();
+    // Un altro cambio da fuori e una passata del riquadro: lo stesso conflitto.
+    await host.module.api.writeDocument("Benvenuto.md", "disco B\n", { kind: "dictated" });
+    const { setMode } = await import("./panels/document");
+    await setMode("live");
+    await settle();
+    expect(banner()!.querySelector("button[data-choice='mine']"), "lo stesso bottone").toBe(mine);
+    expect(document.activeElement, "il fuoco resta sul bottone").toBe(mine);
+    // In Lettura il banner cambia davvero (la riga in più) e si ridisegna.
+    await setMode("reading");
+    await settle();
+    expect(banner()!.querySelector("[data-conflict-reading]")).not.toBeNull();
+  });
+
   it("due riquadri sulla stessa nota in conflitto: la riga solo in quello in Lettura", async () => {
     const host = await start(VAULT);
     await splitRight();
@@ -784,11 +805,10 @@ describe("la modalità di ogni famiglia di superfici", () => {
 
   it("il bottone solo dice la modalità accesa e la cambia da un menu di scelte", async () => {
     await start(VAULT);
-    const current = document.querySelector<HTMLButtonElement>(".pane.focus > .pane-mode-current")!;
+    const current = document.querySelector<HTMLButtonElement>(".pane.focus .pane-head .mode-btn")!;
     const pressed = () =>
       document.querySelector<HTMLElement>('.pane.focus .pane-head button[data-mode][aria-pressed="true"]')?.textContent;
     expect(current.hidden).toBe(false);
-    expect(current.textContent).toBe(pressed());
     expect(current.getAttribute("aria-label")).toContain(pressed()!);
     current.click();
     expect(current.getAttribute("aria-expanded")).toBe("true");
@@ -798,7 +818,7 @@ describe("la modalità di ogni famiglia di superfici", () => {
     radios.find((item) => item.querySelector(".menu-label")?.textContent === "Sorgente")!.click();
     await settle();
     expect(paneMode()).toBe("source");
-    expect(current.textContent).toBe("Sorgente");
+    expect(current.getAttribute("aria-label")).toContain("Sorgente");
     expect(current.getAttribute("aria-expanded")).toBe("false");
   });
 

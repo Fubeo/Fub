@@ -43,12 +43,6 @@ export const GRAFO_ICONS: Readonly<Record<string, readonly string[]>> = {
   ],
   "grafo-min": ["M6.5 12h11"],
   "grafo-note": SHEET,
-  "grafo-owl": [
-    "M7.15 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z",
-    "M16.85 5.65a4.75 4.75 0 1 0 0 9.5 4.75 4.75 0 0 0 0-9.5z",
-    "M7.15 10.4h.01M16.85 10.4h.01",
-    "M10.5 16.6l1.5 2.4 1.5-2.4",
-  ],
   "grafo-pause": ["M8.5 5.5v13M15.5 5.5v13"],
   "grafo-play": [
     "M8.25 6.2v11.6a.9.9 0 0 0 1.37.77l9.3-5.8a.9.9 0 0 0 0-1.54l-9.3-5.8a.9.9 0 0 0-1.37.77z",

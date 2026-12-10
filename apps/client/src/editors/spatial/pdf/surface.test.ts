@@ -127,12 +127,12 @@ afterEach(() => {
 });
 
 describe("la superficie", () => {
-  it("dichiara Annota e Lettura, con gli id del disegno", () => {
+  it("dichiara Visualizzazione e Modifica, con gli id del disegno", () => {
     const { surface } = mount(NEW, "Bando.pdf.fubann");
-    expect([surface.family, surface.profile, surface.defaultMode]).toEqual(["canvas", "pdf", "draw"]);
+    expect([surface.family, surface.profile, surface.defaultMode]).toEqual(["canvas", "pdf", "read"]);
     expect(PDF_MODES.map((mode) => [mode.id, mode.presentation, mode.contextMode, mode.label()])).toEqual([
-      ["draw", "surface", "live_preview", "Annota"],
-      ["read", "rendered", "reading", "Lettura"],
+      ["read", "rendered", "reading", "Visualizzazione"],
+      ["draw", "surface", "live_preview", "Modifica"],
     ]);
     expect(() => surface.setMode!("source")).toThrow(RangeError);
   });

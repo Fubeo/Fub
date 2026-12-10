@@ -3,10 +3,27 @@
 /* ── Il corpo: binario, cassetti, scrivania ──────────────────────────────── */
 
 #workspace {
-  grid-row: 2;
+  grid-row: 1 / 3;
+  grid-column: 1;
   display: flex;
   min-height: 0;
   min-width: 0;
+}
+
+/* Sotto la barra del titolo comincia la scrivania; il binario sale fino al
+   bordo (vedi `#topbar`). */
+#workspace > #layout {
+  margin-top: var(--titlebar-h);
+}
+
+/* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo.
+   Il selettore segue il percorso esatto, coi figli: con i discendenti
+   (`#app:has(#views-ribbon[hidden]) #topbar`) ogni `hidden` cambiato in
+   qualunque punto della pagina faceva ricalcolare lo stile di tutta l'app,
+   e con un disegno di 49 900 elementi la barra delle opzioni, che nasconde e
+   mostra i suoi pezzi a ogni strumento, pagava circa 4 ms a cambio (#588). */
+#app:has(> #workspace > .rail > #views-ribbon[hidden]) > #topbar {
+  margin-inline-start: 0;
 }
 
 .rail {

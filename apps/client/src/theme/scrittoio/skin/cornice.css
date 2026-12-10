@@ -180,7 +180,9 @@
     outline-offset: -2px;
   }
 
-  .titlebar-btn[aria-pressed="true"] {
+  .titlebar-btn[aria-pressed="true"],
+  .rail-btn[aria-pressed="true"],
+  .mode-btn {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }

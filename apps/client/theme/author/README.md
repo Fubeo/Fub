@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3574 hook**, **7 stati** (1456 assegnazioni su 434 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3572 hook**, **7 stati** (1456 assegnazioni su 434 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2952 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2950 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (176 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (446 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 746 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 745 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -133,9 +133,9 @@ gr-shape-triangle gr-shapes gr-sheet gr-show-formulas gr-sort gr-sort-asc gr-sor
 gr-sort-filter gr-styles gr-subtotal gr-sum gr-symbol gr-table gr-table-style gr-text gr-text-box
 gr-text-columns gr-theme gr-ungroup gr-unlock gr-unmerge gr-validation gr-view-normal gr-what-if
 gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder grafo-hand
-grafo-heat grafo-magnet grafo-min grafo-note grafo-owl grafo-pause grafo-play grafo-restore
-grafo-route grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid gridlines grip-dots
-grip-eyes grip-eyes-held hand hash heading heart help highlighter history home image import
+grafo-heat grafo-magnet grafo-min grafo-note grafo-pause grafo-play grafo-restore grafo-route
+grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid gridlines grip-dots grip-eyes
+grip-eyes-held hand hash heading heart help highlighter history home image import
 impostazioni-avanzate impostazioni-colore impostazioni-componenti impostazioni-copie
 impostazioni-editor impostazioni-file impostazioni-finestra impostazioni-generali impostazioni-info
 impostazioni-modificate impostazioni-ripristina impostazioni-scorciatoie impostazioni-scrivi
@@ -145,8 +145,8 @@ margine-branch margine-cloud margine-comment margine-compare margine-drop margin
 margine-highlighter margine-layers margine-nodes margine-note margine-pdf margine-pencil
 margine-task margine-type margine-user max media-dark-pages media-fit-width media-page-next
 media-page-previous media-show-annotations media-thumbnails media-two-pages menu min minus monitor
-moon more move music nib notes open-out outline page-width palette panel-left paste pdf-caret-up
-pdf-fit-page pdf-fit-width pdf-owl pdf-pencil pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker
+moon more move music nib notes open-out outline owl page page-width palette panel-left paste
+pdf-caret-up pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker
 pencil people pin plus prop-checkbox prop-date prop-list prop-number prop-people prop-select
 prop-sliders prop-status prop-tags prop-text prop-url properties publish query rc-align-center
 rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page rc-bullets
