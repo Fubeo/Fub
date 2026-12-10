@@ -4,7 +4,7 @@ import { parsed, withStarvedParser } from "../test-support";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { markdownGrammar } from "../grammar";
 import { blockModel } from "./model";
-import { modelOf, targetOf, transformTo, unwrap, type TransformTarget } from "./transform";
+import { modelOf, modelThrough, targetOf, transformTo, unwrap, type TransformTarget } from "./transform";
 
 // «Trasforma in» (H6): ogni coppia (da, a) tiene il contenuto, su blocchi di
 // una e di più righe.
@@ -121,5 +121,19 @@ describe("il modello di un gesto su una nota lunga appena aperta", () => {
     expect(state.field(blockModel).parsed, "il campo nasce dall'albero a metà").toBeLessThan(doc.length);
     expect(modelOf(state)).toHaveLength(400);
     expect(modelOf(state)[399]!.from).toBe(doc.lastIndexOf("Paragrafo"));
+  });
+});
+
+describe("il modello di Invio e Backspace su una nota lunga appena aperta", () => {
+  it("finisce l'albero solo fino alla riga dopo il cursore, non fino in fondo alla nota", () => {
+    const doc = Array.from({ length: 4000 }, (_, n) => `Paragrafo numero ${n}.`).join("\n\n") + "\n";
+    const state = withStarvedParser(() => EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), blockModel] }));
+    const head = doc.indexOf("Paragrafo numero 3.");
+    const blocks = modelThrough(state, head);
+    const at = blocks.findIndex((block) => block.from === head);
+    expect(at, "il blocco del cursore c'è, coi due prima").toBe(3);
+    expect(blocks[at]!.to).toBe(head + "Paragrafo numero 3.".length);
+    expect(blocks.length, "non ha letto tutta la nota").toBeLessThan(4000);
+    expect(modelOf(state), "il modello intero resta quello di prima").toHaveLength(4000);
   });
 });

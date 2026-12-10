@@ -250,6 +250,23 @@ export function modelOf(state: EditorState): readonly Block[] {
   return buildBlocks(state, tree ?? undefined).blocks;
 }
 
+/// Il modello che basta a un tasto che guarda solo i blocchi fino al cursore
+/// (Invio, Backspace): l'albero finito fino alla riga dopo quella di `pos`,
+/// non fino in fondo alla nota. Su una nota lunga appena aperta, col cursore
+/// in alto, `modelOf` farebbe aspettare il parser di tutto il resto (fino a
+/// `WHOLE_TREE_MS`) a ogni battuta; i blocchi prima del cursore, il suo e il
+/// confine dopo sono già quelli veri.
+export function modelThrough(state: EditorState, pos: number): readonly Block[] {
+  const model = state.field(blockModel, false);
+  const doc = state.doc;
+  const line = doc.lineAt(pos);
+  const upto = line.number < doc.lines ? doc.line(line.number + 1).to : doc.length;
+  if (model && model.parsed >= upto) return model.blocks;
+  const tree = ensureSyntaxTree(state, upto, WHOLE_TREE_MS);
+  if (!tree && model) return model.blocks;
+  return buildBlocks(state, tree ?? undefined).blocks;
+}
+
 /// Il comando: ogni blocco toccato diventa `target`. Un passo di annulla; il
 /// cursore resta allo stesso punto del contenuto.
 export function transformTo(target: TransformTarget, only?: readonly number[]): StateCommand {

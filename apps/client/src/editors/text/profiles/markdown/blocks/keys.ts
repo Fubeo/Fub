@@ -21,7 +21,7 @@ import { frontmatterRange } from "../render";
 import { type Block, type BlockKind, innermostAt, subtreeEnd } from "./model";
 import { cursorRun, moveRun, siblingsOf } from "./move";
 import { blockSelection, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, spanOf, vimNormal } from "./selection";
-import { modelOf, unwrap } from "./transform";
+import { modelOf, modelThrough, unwrap } from "./transform";
 
 type Command = (view: EditorView) => boolean;
 
@@ -72,7 +72,7 @@ export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { f
 
 const mergeUp: Command = (view) => {
   if (view.state.readOnly) return false;
-  const blocks = modelOf(view.state);
+  const blocks = modelThrough(view.state, view.state.selection.main.head);
   const range = mergeUpChange(view.state, blocks) ?? emptyParagraphChange(view.state, blocks);
   if (!range) return false;
   view.dispatch({ changes: range, selection: EditorSelection.cursor(range.from), userEvent: "delete.backward", scrollIntoView: true });
@@ -106,7 +106,7 @@ function paragraphBreakChange(state: EditorState, blocks: readonly Block[]): { f
 
 const paragraphBreak: Command = (view) => {
   if (view.state.readOnly) return false;
-  const change = paragraphBreakChange(view.state, modelOf(view.state));
+  const change = paragraphBreakChange(view.state, modelThrough(view.state, view.state.selection.main.head));
   if (!change) return false;
   view.dispatch({
     changes: change,
