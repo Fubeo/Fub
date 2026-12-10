@@ -42,8 +42,7 @@ import {
   wikilink,
 } from "../../../../rules/syntax";
 import {
-  blockDependencies,
-  blockOrigin,
+  blockDependencies, blockOrigin,
   blocksAround,
   findTrailingAnchor,
   frontmatterRange,
