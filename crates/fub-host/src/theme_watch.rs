@@ -17,6 +17,9 @@
 //! - **un debounce di circa 200 ms** ([`THEME_WATCH_DEBOUNCE`]): un editor che
 //!   salva con un rename (un file temporaneo, poi il nome vero) fa un cambio
 //!   solo, e cinquanta salvataggi di fila fanno pochi eventi, non cinquanta;
+//!   le notifiche dello stesso salvataggio che arrivano oltre il debounce (un
+//!   rename lento, su Windows) trovano gli stessi file con lo stesso
+//!   contenuto e non fanno un secondo evento;
 //! - **nessun lucchetto dell'host attraverso la consegna**: la callback legge
 //!   la cartella con le porte di [`crate::theme::theme_link`] e chiama
 //!   l'uscita (l'evento `fub://theme-changed` dell'app), senza prendere il
@@ -406,6 +409,7 @@ impl ThemeKeeper {
             known: self.known.clone(),
             alive: alive.clone(),
             shared: self.shared.clone(),
+            last: Arc::default(),
         };
         let announce = deliver.clone();
         match (self.start)(folder, deliver) {
@@ -526,6 +530,10 @@ struct Delivery {
     known: Arc<Mutex<Known>>,
     alive: Arc<AtomicBool>,
     shared: Arc<Shared>,
+    /// L'impronta dell'ultimo evento con file salvati: un gruppo di notifiche
+    /// che arriva oltre il debounce (un rename lento, su Windows) e trova gli
+    /// stessi file con lo stesso contenuto non è un cambio nuovo.
+    last: Arc<Mutex<Option<u64>>>,
 }
 
 #[cfg_attr(not(feature = "notify-watcher"), allow(dead_code))]
@@ -552,6 +560,9 @@ impl Delivery {
             self.shared.wake_recheck();
         }
         link.watched = self.alive.load(Ordering::Acquire);
+        if !self.is_new(&link, lost) {
+            return;
+        }
         {
             let mut known = held(&self.known);
             if link.id.is_some() {
@@ -567,6 +578,43 @@ impl Delivery {
             sink(&link);
         }
     }
+
+    /// Questo evento dice qualcosa di nuovo? Sì se l'osservatore ha smesso, se
+    /// non porta file salvati (un file tolto, una cartella cambiata), o se
+    /// lo stato, i file salvati o il loro contenuto non sono quelli
+    /// dell'ultimo evento con file salvati. Due salvataggi con lo stesso
+    /// contenuto non hanno niente da far rileggere alla shell.
+    fn is_new(&self, link: &ThemeLink, lost: bool) -> bool {
+        let mut last = held(&self.last);
+        if lost || link.changed.is_empty() {
+            *last = None;
+            return true;
+        }
+        let print = fingerprint(&self.folder, link);
+        if *last == Some(print) {
+            return false;
+        }
+        *last = Some(print);
+        true
+    }
+}
+
+/// L'impronta di un evento con file salvati: stato, id, nome, file e il loro
+/// contenuto (un file che non si legge conta come assente).
+#[cfg_attr(not(feature = "notify-watcher"), allow(dead_code))]
+fn fingerprint(folder: &Utf8Path, link: &ThemeLink) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    format!(
+        "{:?}|{:?}|{:?}|{}",
+        link.state, link.id, link.name, link.watched
+    )
+    .hash(&mut hasher);
+    for file in &link.changed {
+        file.hash(&mut hasher);
+        std::fs::read(folder.join(file)).ok().hash(&mut hasher);
+    }
+    hasher.finish()
 }
 
 /// I file salvati, relativi alla cartella e scritti con `/`: solo quelli che
@@ -912,12 +960,57 @@ mod tests {
             known: Arc::default(),
             alive: alive.clone(),
             shared: shared.clone(),
+            last: Arc::default(),
         };
         deliver.changed(Vec::new(), false);
         assert!(alive.load(Ordering::Acquire), "same folder, same watch");
         deliver.changed(Vec::new(), true);
         assert!(!alive.load(Ordering::Acquire));
         assert!(held(&shared.slot).recheck, "the keeper is told to remount");
+    }
+
+    /// Un gruppo di notifiche che arriva oltre il debounce (un rename lento)
+    /// con gli stessi file e lo stesso contenuto non fa un secondo evento; un
+    /// contenuto nuovo, un file tolto o un osservatore perso sì.
+    #[test]
+    fn the_same_save_seen_twice_is_one_event() {
+        let (_dir, root) = temporary();
+        let folder = root.join("carta");
+        write_theme(&folder, "acme.carta");
+        let seen = Arc::new(Mutex::new(Vec::<ThemeLink>::new()));
+        let sink: ThemeLinkSink = {
+            let seen = seen.clone();
+            Arc::new(move |link: &ThemeLink| held(&seen).push(link.clone()))
+        };
+        let deliver = Delivery {
+            config_dir: None,
+            folder: folder.clone(),
+            root: root_id(&folder),
+            sink: Arc::new(Mutex::new(Some(sink))),
+            known: Arc::default(),
+            alive: Arc::new(AtomicBool::new(true)),
+            shared: Arc::new(Shared::default()),
+            last: Arc::default(),
+        };
+        let skin = folder.join("skin.css");
+        let save = |text: &str| {
+            std::fs::write(&skin, text).unwrap();
+            deliver.changed([skin.clone().into_std_path_buf()], false);
+        };
+        let count = || held(&seen).len();
+        save(".a { color: red; }");
+        assert_eq!(count(), 1);
+        deliver.changed([skin.clone().into_std_path_buf()], false);
+        assert_eq!(count(), 1, "the late notifications of the same save");
+        save(".a { color: red; }");
+        assert_eq!(count(), 1, "the same content saved again");
+        save(".a { color: blue; }");
+        assert_eq!(count(), 2, "new content");
+        assert_eq!(held(&seen)[1].changed, ["skin.css"]);
+        deliver.changed(Vec::new(), false);
+        assert_eq!(count(), 3, "an event without saved files always goes out");
+        save(".a { color: blue; }");
+        assert_eq!(count(), 4, "after it, the same content is news again");
     }
 
     /// Un nome con `..`, o un file dietro una cartella che è un link
