@@ -36,10 +36,10 @@ describe("il passo del blocco in mano", () => {
   it("arrivato, il ciclo si spegne solo dopo una pausa da fermo, non al primo passo che arriva", () => {
     // Fotogrammi lunghi (macchina lenta): un passo solo arriva sul puntatore.
     const at = { ...start(), cx: 100, cy: 200, rest: 0 };
-    expect(arrived(at, 50), "fermo da 50 ms").toBe(false);
-    expect(arrived(at, 50), "fermo da 100 ms").toBe(false);
+    expect(arrived(at, 25), "fermo da 25 ms").toBe(false);
+    expect(arrived(at, 25), "fermo da 50 ms").toBe(false);
     at.tx = 101;
-    expect(arrived(at, 50), "il puntatore si muove: si riparte da zero").toBe(false);
+    expect(arrived(at, 25), "il puntatore si muove: si riparte da zero").toBe(false);
     expect(at.rest).toBe(0);
     at.cx = 101;
     let left = REST_MS;

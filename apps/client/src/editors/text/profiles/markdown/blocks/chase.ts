@@ -38,7 +38,10 @@ export function chase(at: Chase, elapsed = FRAME_60_MS): void {
 /// (ms). Con fotogrammi lunghi (una macchina lenta) un passo solo arriva, e
 /// spegnere subito vorrebbe dire togliere e rimettere lo strato a ogni
 /// `pointermove`: un trascinamento lento lo pagherebbe a ogni fotogramma.
-export const REST_MS = 120;
+/// Due fotogrammi a 30 Hz bastano; più a lungo lo strato resta acceso dopo
+/// che il blocco si è fermato, e alla ripresa del gesto lo si toglie e lo si
+/// rimette in due fotogrammi di fila (il banco del moto lo vede).
+export const REST_MS = 60;
 
 /// Il blocco è arrivato ed è fermo da almeno `REST_MS`: conta il tempo che
 /// passa da fermo e lo azzera appena il puntatore lo porta altrove.
