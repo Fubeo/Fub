@@ -7,6 +7,7 @@ import { linkModifier } from "./link-gesture";
 import type { MarkdownBlock } from "./render-types";
 import { mountMarkdown } from "./mount";
 import { withLineBreaks } from "../../line-breaks";
+import { observeResize } from "./view-resize";
 import type { LivePreviewCallbacks } from "./livepreview-model";
 
 /// L'estensione live preview, pronta da montare in `editor.ts` accanto a
@@ -297,13 +298,11 @@ export class MarkdownWidget extends WidgetType {
       });
     const measure = () => view.requestMeasure();
     root.addEventListener("markdown-resize", measure);
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") observer = new ResizeObserver(measure);
-    observer?.observe(root);
+    const unobserve = observeResize(view, root);
     mountedBlocks.set(root, {
       from: this.block.from, source: this.block.source, dependencies: this.dependencies, readOnly: this.readOnly,
       dispose: () => {
-        observer?.disconnect();
+        unobserve();
         root.removeEventListener("markdown-resize", measure);
         unmount();
       },

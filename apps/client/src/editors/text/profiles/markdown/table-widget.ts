@@ -37,6 +37,7 @@ import { blockSelection, runOfSelection, selectBlocks, setBlockSelection } from 
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
 import { generatedChartAfter, tableChart } from "./table-chart";
+import { observeResize } from "./view-resize";
 import { proposesSheet, sheetCells, type TableSheetPort } from "./table-sheet";
 import { slideBelow } from "./slide-below";
 import { TableGrid, type TableChartAction, type TableGridActions } from "./table-grid";
@@ -109,7 +110,7 @@ class TableController {
   readonly #view: EditorView;
   #widget: TableWidget;
   #parsed: ParsedTable;
-  readonly #observer: ResizeObserver | null = null;
+  readonly #unobserve: () => void;
   #typing: CellTyping | null = null;
 
   constructor(view: EditorView, widget: TableWidget, parsed: ParsedTable) {
@@ -137,10 +138,7 @@ class TableController {
       chart: () => this.#chart(),
       sheet: () => this.#sheet(),
     }, parsed);
-    if (typeof ResizeObserver !== "undefined") {
-      this.#observer = new ResizeObserver(() => this.#view.requestMeasure());
-      this.#observer.observe(this.grid.element);
-    }
+    this.#unobserve = observeResize(view, this.grid.element);
     this.#propose(parsed);
   }
 
@@ -219,7 +217,7 @@ class TableController {
 
   destroy(): void {
     byView.get(this.#view)?.delete(this);
-    this.#observer?.disconnect();
+    this.#unobserve();
     if (activeGrids.get(this.#view) === this.grid) {
       activeGrids.delete(this.#view);
       this.#widget.callbacks.tableGrid?.active(null);
