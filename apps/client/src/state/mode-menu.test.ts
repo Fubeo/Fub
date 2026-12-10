@@ -35,7 +35,7 @@ import { MARKDOWN_MODES } from "../editors/text/profiles/markdown/surface";
 import { SVG_MODES } from "../editors/text/profiles/svg";
 import { RICH_MODES } from "../editors/rich/surface";
 import { useRichIcons } from "../editors/rich/icons";
-import { PDF_MODES, VECTOR_MODES } from "../editors/spatial/modes";
+import { PDF_MODES, VECTOR_MODES, VECTOR_PANE_MODES } from "../editors/spatial/modes";
 import { CANVAS_MODES } from "../editors/canvas/surface";
 import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../ui/commands";
 import { icon, registerIcon } from "../ui/icons";
@@ -138,6 +138,13 @@ describe("l'ordine del menu delle modalità", () => {
     expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica"]);
   });
 
+  it("il disegno in un riquadro ha anche Sorgente, in fondo, con l'icona del codice", () => {
+    paneWith(layout.focus, VECTOR_PANE_MODES);
+    expect(labels(layout.focus)).toEqual(["Visualizzazione", "Modifica", "Sorgente"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["owl", "pencil", "code"]);
+    expect(modeMenuItems(layout.focus)[2]!.description).toBe("Il testo del file: ciò che scrivi cambia il disegno");
+  });
+
   it("senza lettura non c'è nessuna riga", () => {
     paneWith(layout.focus, MARKDOWN_MODES.filter((mode) => mode.contextMode !== "reading"));
     expect(labels(layout.focus)).toEqual(["Scrittura", "Sorgente"]);
@@ -232,11 +239,12 @@ describe("le scorciatoie delle modalità", () => {
     expect(hints).toEqual({ Scrittura: undefined, Sorgente: "Ctrl+Alt+S", Lettura: undefined });
   });
 
-  it("del documento solo la prima scrittura porta il tasto della Live", async () => {
+  it("del documento solo la prima scrittura porta il tasto della Live, e Lettura non ha Ctrl+E", async () => {
+    // In un documento `Mod-e` centra, come in Word e nel simulatore (`docx-cmd.js`).
     fromBackend.mockResolvedValue([settingEntry("keys.shell.mode.live", "Mod-Alt-l")]);
     await loadKeyOverrides();
     paneWith(layout.focus, RICH_MODES);
-    expect(modeMenuItems(layout.focus).map((item) => item.hint)).toEqual(["Ctrl+Alt+L", undefined, "Ctrl+E"]);
+    expect(modeMenuItems(layout.focus).map((item) => item.hint)).toEqual(["Ctrl+Alt+L", undefined, undefined]);
   });
 });
 
