@@ -1,7 +1,10 @@
 // Filtrare l'esplora per percorso.
 //
-// Il campo sta sopra l'albero, sempre: è l'unico campo del pannello File, con
-// la lente dentro, e il comando `shell.explorer.filter` gli dà il fuoco. Con del testo scritto l'albero cede il posto a un elenco piatto: ogni voce
+// Il campo sta sopra l'albero e si apre dal bottone «Filtra le note» della
+// testa del pannello (`toggle`), come `.explorer-filter` del simulatore: chiuso
+// non occupa posto; il bottone, il comando `shell.explorer.filter` o la sua
+// scorciatoia lo aprono e gli danno il fuoco, Esc o di nuovo il bottone lo
+// chiudono col testo. Senza bottone resta sempre aperto. Ha la lente dentro. Con del testo scritto l'albero cede il posto a un elenco piatto: ogni voce
 // e cartella dello spazio il cui percorso intero contiene tutte le parole.
 // Una parola col meno davanti (`-bozze`) toglie le voci che hanno un pezzo di
 // percorso che la contiene: una cartella che corrisponde sparisce con tutto il
@@ -45,12 +48,15 @@ export interface ExplorerFilterOptions {
   /// Tutte le voci dello spazio corrente.
   entries: () => Promise<FilterEntry[]>;
   open: (entry: FilterEntry) => void;
+  /// Il bottone che apre e chiude il campo (`aria-pressed`). Senza, il campo
+  /// resta sempre aperto.
+  toggle?: HTMLButtonElement;
 }
 
 export interface ExplorerFilter {
-  /// Dà il fuoco al campo.
+  /// Apre il campo (se ha un bottone) e gli dà il fuoco.
   show(): void;
-  /// Toglie il testo e rende l'albero; il campo resta.
+  /// Toglie il testo e rende l'albero; col bottone chiude anche il campo.
   hide(): void;
   /// I documenti sono cambiati: l'elenco si richiede alla prossima lettura.
   stale(): void;
@@ -72,6 +78,9 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
   });
   field.input.type = "search";
   box.append(field.element);
+  const toggle = options.toggle ?? null;
+  box.hidden = toggle !== null;
+  toggle?.setAttribute("aria-pressed", "false");
   const list = document.createElement("ul");
   list.className = "plain-list search-results";
   list.setAttribute("role", "list");
@@ -171,12 +180,14 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
   lifetime.listen(field.input, "keydown", (event) => {
     if (composingKey(event)) return;
     if (event.key === "Escape") {
-      // Vuoto, il campo non ha niente da togliere: Esc va a chi sta sopra
-      // (il cassetto sul telefono, per esempio).
-      if (field.input.value === "") return;
+      // Col bottone Esc chiude il campo e rende il fuoco al bottone, come il
+      // simulatore. Senza, vuoto il campo non ha niente da togliere: Esc va a
+      // chi sta sopra (il cassetto sul telefono, per esempio).
+      if (toggle === null && field.input.value === "") return;
       event.preventDefault();
       event.stopPropagation();
       hide();
+      if (toggle !== null) toggle.focus({ preventScroll: true });
     } else if (event.key === "Enter") {
       event.preventDefault();
       buttons()[0]?.click();
@@ -202,6 +213,8 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
       event.preventDefault();
       event.stopPropagation();
       hide();
+      if (toggle !== null) toggle.focus({ preventScroll: true });
+      else field.input.focus({ preventScroll: true });
     }
   });
 
@@ -213,7 +226,25 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
     list.hidden = true;
     list.replaceChildren();
     cover(false);
+    setOpen(false);
   };
+
+  const setOpen = (open: boolean): void => {
+    if (toggle === null) return;
+    box.hidden = !open;
+    toggle.setAttribute("aria-pressed", String(open));
+  };
+  const show = (): void => {
+    setOpen(true);
+    field.input.focus({ preventScroll: true });
+    field.input.select();
+  };
+  if (toggle !== null) {
+    lifetime.listen(toggle, "click", () => {
+      if (box.hidden) show();
+      else hide();
+    });
+  }
 
   // Smontato col filtro aperto, l'albero torna visibile per il montaggio dopo.
   lifetime.add(() => {
@@ -224,10 +255,7 @@ export function mountExplorerFilter(options: ExplorerFilterOptions): ExplorerFil
   });
 
   return {
-    show() {
-      field.input.focus({ preventScroll: true });
-      field.input.select();
-    },
+    show,
     hide,
     stale() {
       cached = null;
