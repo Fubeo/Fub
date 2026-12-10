@@ -307,6 +307,36 @@ function removalOf(state: EditorState, blocks: readonly Block[], run: BlockRun):
   return { from: start, to: Math.max(blocks[sibs[b + 1]!]!.from, blocks[run.last]!.to) };
 }
 
+/// Da dove viene ogni riga della finestra che `relocate` riscrive: le righe
+/// della tratta dalle sue righe di prima, una per una (il rientro cambia, il
+/// numero di righe no); il testo scavalcato da sé stesso. Contare le righe
+/// della finestra nell'ordine nuovo darebbe a ciascuna la riga sbagliata.
+function relocatedOrigin(
+  state: EditorState,
+  first: number,
+  gone: { from: number; to: number },
+  at: number,
+  done: { changes: { from: number }; placed: number },
+  text: string,
+): (pos: number) => number | null {
+  const doc = state.doc;
+  const firstLine = doc.lineAt(first).number;
+  const movedFrom = done.placed + 1;
+  const movedTo = movedFrom + text.length;
+  // Il testo scavalcato: prima della tratta se scende, dopo se sale.
+  const skipped = at <= gone.from ? { from: movedTo, old: at, length: gone.from - at } : { from: done.changes.from, old: gone.to, length: at - gone.to };
+  return (pos) => {
+    if (pos >= movedFrom && pos <= movedTo) {
+      let k = 0;
+      for (let i = text.indexOf("\n"); i !== -1 && movedFrom + i < pos; i = text.indexOf("\n", i + 1)) k += 1;
+      const n = firstLine + k;
+      return n <= doc.lines ? doc.line(n).from : null;
+    }
+    if (pos >= skipped.from && pos <= skipped.from + skipped.length) return skipped.old + (pos - skipped.from);
+    return null;
+  };
+}
+
 /// Una modifica sola che toglie `gone` e mette `insert` (righe divise da
 /// "\n") in `at`, fuori da `gone`; con dove comincia, nel documento nuovo, il
 /// testo messo.
@@ -353,7 +383,8 @@ export function outdentRun(state: EditorState, blocks: readonly Block[], run: Bl
 }
 
 function relocated(state: EditorState, blocks: readonly Block[], run: BlockRun, at: number, text: string): MoveSpec | null {
-  const done = relocate(state, removalOf(state, blocks, run), at, "\n" + text);
+  const gone = removalOf(state, blocks, run);
+  const done = relocate(state, gone, at, "\n" + text);
   if (!done) return null;
   // Un a capo è una posizione, qualunque sia il separatore della nota.
   const movedFrom = done.placed + 1;
@@ -370,9 +401,7 @@ function relocated(state: EditorState, blocks: readonly Block[], run: BlockRun, 
     scrollIntoView: true,
     annotations: blockGesture.of({ kind: "drop", lead: moved }),
     follow,
-    // Le righe riscritte non hanno un posto vecchio da dire: il moto le
-    // ritrova riportando le posizioni attraverso la modifica.
-    origin: () => null,
+    origin: relocatedOrigin(state, blocks[run.first]!.from, gone, at, done, text),
     moved,
   };
 }

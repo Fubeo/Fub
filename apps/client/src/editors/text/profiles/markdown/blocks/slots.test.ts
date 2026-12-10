@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { parsed } from "../test-support";
 import { markdownGrammar } from "../grammar";
 import { blockModel } from "./model";
-import { dropGaps, moveSiblings, siblingsOf } from "./move";
+import { dropGaps, moveSiblings, nestRun, siblingsOf } from "./move";
 import { dropSlots } from "./slots";
 import { BORN } from "../block-gesture";
 import { heldHeight, type PlaceGeometry, shownTop, slotTop, tailShift } from "./place";
@@ -63,8 +63,8 @@ function expectTrueSlots(doc: string, text: string): void {
 }
 
 /// Dove sta, nel documento nuovo, la riga che cominciava in `pos`.
-function realTop(state: EditorState, next: EditorState, spec: { changes: { from: number; to: number }; origin(pos: number): number | null }, pos: number): number | null {
-  const { from, to } = spec.changes;
+function realTop(state: EditorState, next: EditorState, spec: { changes?: unknown; origin(pos: number): number | null }, pos: number): number | null {
+  const { from, to } = spec.changes as { from: number; to: number };
   if (pos < from) return lineTop(next, pos);
   if (pos > to) return lineTop(next, pos + (next.doc.length - state.doc.length));
   for (let at = from; at <= from + (next.doc.length - state.doc.length) + (to - from); at++) {
@@ -108,5 +108,27 @@ describe("le righe vuote nate dallo spostamento", () => {
     expect(spec.origin(next.doc.line(2).from)).toBe(BORN);
     expect(spec.origin(next.doc.line(3).from)).toBe(state.doc.line(1).from);
     expect(spec.origin(next.doc.line(4).from)).toBe(state.doc.line(3).from);
+  });
+});
+
+describe("da dove vengono le righe di un annidamento", () => {
+  it("ogni riga della finestra riscritta viene da sé, non dalla riga allo stesso numero (analisi 1.4)", () => {
+    const state = stateOf("- uno\n- due\n  - figlio\n- tre\n- quattro");
+    const blocks = state.field(blockModel).blocks;
+    const uno = blocks.findIndex((b) => state.doc.sliceString(b.from, b.from + 5) === "- uno");
+    const tre = blocks.findIndex((b) => state.doc.sliceString(b.from, b.from + 5) === "- tre");
+    const spec = nestRun(state, blocks, { first: uno, last: uno }, tre)!;
+    const next = state.update(spec).state;
+    expect(next.doc.toString()).toBe("- due\n  - figlio\n- tre\n  - uno\n- quattro");
+    const from = (text: string) => spec.origin(next.doc.toString().indexOf(text));
+    const old = (text: string) => state.doc.toString().indexOf(text);
+    for (const text of ["- due", "  - figlio", "- tre", "- quattro"]) {
+      const got = from(text);
+      // Fuori dalla finestra il moto riporta la posizione da sé.
+      if (got !== null) expect(got, text).toBe(old(text));
+    }
+    expect(from("  - uno")).toBe(old("- uno"));
+    expect(from("- due")).toBe(old("- due"));
+    expect(from("- tre")).toBe(old("- tre"));
   });
 });
