@@ -10,9 +10,9 @@ import { ViewPlugin } from "@codemirror/view";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { currentTheme } from "../../theme/theme";
-import { createTextEngine } from "../text/engine";
-import type { EditorSurface, SurfaceMode, SurfaceMountContext } from "./registry";
-import type { EditorChange } from "./text-operation";
+import { createTextEngine } from "./engine";
+import type { EditorSurface, SurfaceMode, SurfaceMountContext } from "../core/registry";
+import type { EditorChange } from "../core/text-operation";
 
 export interface TextSourceOptions {
   /// La modalità del Sorgente, che si aggiunge a quelle della superficie.

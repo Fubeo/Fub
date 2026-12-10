@@ -740,7 +740,7 @@
 
 /* Uno script `.js` (`editors/text/profiles/script.ts`): la pagina Script o
    il Sorgente, una vista sola. Una superficie col Sorgente accanto (la Base:
-   `withTextSource` in `editors/core/text-source-mode.ts`): lo stesso. */
+   `withTextSource` in `editors/text/source-mode.ts`): lo stesso. */
 .pane-editor[data-script-mode],
 .pane-editor[data-text-source] {
   display: flex;

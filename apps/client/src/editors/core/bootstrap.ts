@@ -845,7 +845,7 @@ export function createDocumentSurfaceRegistry(
         const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
           import("../base/surface"),
           import("../base/data"),
-          import("./text-source-mode"),
+          import("../text/source-mode"),
         ]);
         return {
           mount(profile, context) {

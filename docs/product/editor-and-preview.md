@@ -11,43 +11,33 @@ Sul computer ogni riquadro ha una sola riga in alto (`.pane-head`): a sinistra i
 ## Modalità
 
 Ogni superficie dichiara le modalità che supporta. Il documento Markdown offre
-**Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e
-**Lettura**: sono descritte in [Scrittura](editor-writing.md), coi livelli di
-presenza degli elementi sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
-come testo in **Diviso** (predefinita, con l'anteprima accanto
-o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
-dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
-l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script
-`.js` (anche `.mjs`, `.cjs`) si apre in **Script**, la pagina da leggere: il
-icona 📜, il titolo, il percorso del file, le righe e il codice coi colori della
-sintassi (oltre 200 KB senza colori, per non fermare l'interfaccia); un rimando
-porta alla riga anche lì, e ciò che si scrive in un altro riquadro arriva alla
-pagina dopo una breve pausa. **Sorgente** lo scrive, senza numeri di riga, come
-il testo di una Base, e come lì ci si arriva dal selettore, non con `Ctrl E`. Fub
-non esegue gli script: la pagina del simulatore ha anche il pulsante
-«Esegui» e «Lo usano», che arriveranno con un motore di script con i suoi
-permessi. I documenti
-`.xlsx` usano invece la famiglia Grid, con **Modifica** e **Visualizzazione**
-(la stessa griglia in sola lettura: si sceglie e si copia, non si cambia; vedi
-la [griglia](grid-editor.md)). Il commutatore è il bottone con la
-figura della modalità nella testata del foglio, [sul telefono un tondo](../architecture/shell-behaviours.md);
-con una sola modalità non c'è, né i comandi di modalità, che trovano la
-modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
-la modalità scelta per ogni famiglia di superfici: una nota in Sorgente non fa
-aprire la tela seguente come JSON, e la tela non cambia la modalità in cui si
-riapre la nota. Le scorciatoie seguono il riquadro attivo. In un campo in cui
-si scrive, un accordo senza Ctrl e senza ⌘ resta del campo: Alt+← muove il
-cursore lì e torna indietro fuori. Una scorciatoia scrive `Mod` per ⌘ sul Mac e
-Ctrl altrove, e `Ctrl` per Control anche sul Mac: il giro delle schede in
-ordine d'uso è `Ctrl-Tab`, perché ⌘-Tab è del sistema. Fuori dal Mac `Ctrl-k` e
-`Mod-k` sono lo stesso tasto, e le impostazioni li segnalano come conflitto. Le
-impostazioni dicono anche quando un accordo lo prende il sistema (⌘-Tab sul
-Mac, Alt-F4 altrove): si salva lo stesso, ma lì non arriva. Sul Mac PgDn e PgUp
-si leggono `Fn↓` e `Fn↑`, come si premono. La modalità delle note in una
-finestra nuova viene da `editor.default-mode`; un riquadro diviso eredita
-quelle del riquadro da cui nasce. I divisori fra riquadri si trascinano, si
-spostano con le frecce e tornano a parti uguali con un doppio clic; le
-proporzioni restano nel layout finché la fila non cambia. **Affianca la
+**Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e **Lettura**:
+sono descritte in [Scrittura](editor-writing.md), coi livelli di presenza degli elementi
+sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
+come testo in **Diviso** (predefinita, con l'anteprima accanto o sotto), **Sorgente** e
+**Anteprima**, o come [disegno](drawing.md) con la feature `draw` dell'host. L'anteprima
+si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta
+lascia l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script `.js`
+ha **Script** e **Sorgente** ([gli script](script-files.md)). I documenti `.xlsx` usano
+la famiglia Grid, con **Modifica** e **Visualizzazione** (la stessa griglia in sola
+lettura; vedi la [griglia](grid-editor.md)). Il commutatore è il bottone con la figura
+della modalità nella testata del foglio, [sul telefono un
+tondo](../architecture/shell-behaviours.md); con una sola modalità non c'è, né i comandi
+di modalità, che trovano la modalità per ruolo (Scrittura, sulla tela, riporta alle
+carte). Il riquadro ricorda la modalità scelta per ogni famiglia di superfici: una nota
+in Sorgente non fa aprire la tela seguente come JSON, e la tela non cambia la modalità
+in cui si riapre la nota. Le scorciatoie seguono il riquadro attivo. In un campo in cui
+si scrive, un accordo senza Ctrl e senza ⌘ resta del campo: Alt+← muove il cursore lì e
+torna indietro fuori. Una scorciatoia scrive `Mod` per ⌘ sul Mac e Ctrl altrove, e
+`Ctrl` per Control anche sul Mac: il giro delle schede in ordine d'uso è `Ctrl-Tab`,
+perché ⌘-Tab è del sistema. Fuori dal Mac `Ctrl-k` e `Mod-k` sono lo stesso tasto, e le
+impostazioni li segnalano come conflitto. Le impostazioni dicono anche quando un accordo
+lo prende il sistema (⌘-Tab sul Mac, Alt-F4 altrove): si salva lo stesso, ma lì non
+arriva. Sul Mac PgDn e PgUp si leggono `Fn↓` e `Fn↑`, come si premono. La modalità delle
+note in una finestra nuova viene da `editor.default-mode`; un riquadro diviso eredita
+quelle del riquadro da cui nasce. I divisori fra riquadri si trascinano, si spostano con
+le frecce e tornano a parti uguali con un doppio clic; le proporzioni restano nel layout
+finché la fila non cambia. **Affianca la
 Lettura** apre la Lettura in un riquadro collegato che scorre con la sorgente.
 
 Il tema di serie è quieto: neutri con un filo della tinta dell'accento, una
