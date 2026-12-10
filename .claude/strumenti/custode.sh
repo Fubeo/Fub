@@ -12,11 +12,17 @@
 #   nei soli derivati del tema) e i rami che aspettavano un'unione
 #   (dipende.sh), così la loro CI riparte;
 # - apre le PR in coda (coda.sh) quando c'è posto e non c'è pausa;
-# - butta foto e log vecchi dalla cartella dei log quando il suo disco cala.
+# - porta l'esito delle prove presto sul cluster (invia.sh, prova.sh);
+# - chiude una PR che non cambierebbe più niente in main, col suo ramo;
+# - dopo un'unione che cambia gli strumenti li reinstalla da main;
+# - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
+# - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
+#   i worktree già uniti quando cala quello del repo.
 # Si ferma, e così sveglia l'agente che l'ha lanciato, solo quando serve un
-# giudizio: un rosso vero (con le righe d'errore già lette), un conflitto
-# vero, una PR verde ancora da leggere, foto del robot da guardare, main
-# rosso per un test non noto, un disco pieno, 8 ore passate. Ogni fatto va in
+# giudizio: un rosso vero (con le righe d'errore già lette), una prova sul
+# cluster rossa, un conflitto vero, una PR verde ancora da leggere, foto del
+# robot da guardare, main rosso per un test non noto, un disco pieno, 8 ore
+# passate. Ogni fatto va in
 # $FUB_STATO/eventi.log; lo stesso avviso non torna due volte per lo stesso
 # commit. --prova: un giro solo, dice cosa farebbe e non fa niente.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
@@ -63,7 +69,7 @@ approvata() { # <pr> <ramo> <sha>
 attese_di() { [ -f "$S/dipende/$1" ] && grep -xF -f <(printf '%s\n' $aperte) "$S/dipende/$1" | tr '\n' ' '; }
 
 giro() {
-  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t
+  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio
   dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
@@ -87,8 +93,15 @@ giro() {
       if approvata "$n" "$r" "$sha"; then
         { read -r _ foto; read -r riga; } < "$S/approvate/$n"
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
+        tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
         out=$(FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
         if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n"
+          # Gli strumenti cambiati in main si reinstallano subito (installa.sh
+          # sostituisce i file senza toccare quelli in uso: questo giro finisce
+          # col custode vecchio, il prossimo avvio prende il nuovo).
+          if [ -n "$tocca" ] && git fetch -q origin main && "$FUB_DIR/installa.sh" origin/main > /dev/null 2>&1; then
+            fatto "strumenti reinstallati da main dopo #$n: il custode nuovo parte alla prossima accensione"
+          fi
         else avviso "unione-$n-$sha" "#$n ($breve) verde e letta, ma non unita: $(tail -n 2 <<<"$out" | tr '\n' ' ')"; fi
         continue
       fi
@@ -178,6 +191,57 @@ giro() {
     else avviso "coda-$RAMO-$(date +%F)" "PR in coda per $RAMO non aperta: $out"; fi
   done
 
+  # Le prove presto sul cluster (invia.sh → prova.sh --relativi): un rosso
+  # sveglia, un verde si annota; l'esito di un commit già superato si butta.
+  for f in "$S"/prove/*; do
+    [ -f "$f" ] || continue
+    read -r c e ramo < "$f"
+    h=$(git ls-remote origin "refs/heads/$ramo" 2>/dev/null | cut -f1)
+    if [ "$h" != "$c" ]; then :
+    elif [ "$e" = verde ]; then fatto "prova sul cluster verde: $ramo (${c:0:9})"
+    else avviso "prova-$ramo-$c" "prova sul cluster ROSSA su $ramo (${c:0:9}), prima della CI:"$'\n'"$(tail -n +2 "$f")"; fi
+    [ $prova = 1 ] || rm -f "$f"
+  done
+
+  # Una PR mia che non cambierebbe più niente in main (tutto il suo contenuto
+  # è entrato con un'altra) si chiude col suo ramo; il worktree, se pulito, va
+  # via. Si guarda solo quando main si è mosso.
+  git fetch -q origin main 2>/dev/null
+  c=$(git rev-parse origin/main 2>/dev/null)
+  if [ -n "$c" ] && [ "$c" != "$(cat "$S/main-visto" 2>/dev/null)" ]; then
+    while IFS=$'\t' read -r n r <&5; do
+      git fetch -q origin "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null || continue
+      t=$(git merge-tree --write-tree origin/main "origin/$r" 2>/dev/null) || continue
+      [ "${t%%$'\n'*}" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
+      if [ $prova = 1 ]; then echo "farebbe: chiude #$n ($r), già tutta in main"; continue; fi
+      gh pr close "$n" --delete-branch -c "Tutto quello che questa PR porta è già in \`main\`: unirla non cambierebbe niente. Chiusa dal custode degli strumenti." > /dev/null 2>&1 || continue
+      rm -f "$S/approvate/$n" "$S/dipende/$n"; g=""
+      w=$(worktree_di "$r")
+      if [ -n "$w" ] && [ -z "$(git -C "$w" status --porcelain)" ]; then
+        rm -f "$w/apps/client/node_modules"
+        git worktree remove "$w" 2>/dev/null && git branch -D -q "$r" 2>/dev/null && g=", worktree tolto"
+      fi
+      fatto "chiusa #$n ($r): già tutta in main$g"
+    done 5< <(jq -r --arg io "$io" '.[] | select(.author.login == $io and (.isDraft | not) and .mergeable != "CONFLICTING") | "\(.number)\t\(.headRefName)"' <<<"$dati")
+    [ $prova = 1 ] || echo "$c" > "$S/main-visto"
+  fi
+
+  # La cartella principale segue main, se la macchina lo chiede
+  # (FUB_SEGUI_MAIN=1): da lì leggono la 1432, CLAUDE.md, le skill e le
+  # impostazioni del progetto. Solo avanti veloce, solo da main senza modifiche
+  # tracciate; dipendenze npm cambiate → avviso (npm ci e la 1432 da riavviare).
+  if [ "${FUB_SEGUI_MAIN:-0}" = 1 ] && [ "$(git branch --show-current)" = main ] &&
+     [ -z "$(git status --porcelain --untracked-files=no)" ] &&
+     [ "$(git rev-parse HEAD)" != "$c" ] && git merge-base --is-ancestor HEAD origin/main; then
+    vecchio=$(git rev-parse HEAD)
+    if [ $prova = 1 ]; then echo "farebbe: cartella principale avanti fino a main"
+    elif git merge --ff-only -q origin/main > /dev/null 2>&1; then
+      fatto "cartella principale avanti: ${vecchio:0:9} → $(git rev-parse --short HEAD)"
+      git diff --quiet "$vecchio" HEAD -- apps/client/package-lock.json package-lock.json ||
+        avviso "lock-${c:0:9}" "main ha cambiato le dipendenze npm: npm ci in apps/client della cartella principale, poi riavvia la 1432"
+    else avviso "segui-main-${c:0:9}" "la cartella principale non va avanti da sola fino a main (un file non tracciato sulla strada?)"; fi
+  fi
+
   # main: un rosso dopo un'unione si vede subito.
   read -r c t e < <(gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,status,conclusion \
     -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)
@@ -202,7 +266,17 @@ giro() {
     [ "$(liberi_mb "$FUB_LOG")" -lt "${FUB_LOG_MIN_MB:-3000}" ] &&
       avviso "disco-log-$(date +%F)" "disco dei log quasi pieno: $(liberi_mb "$FUB_LOG") MB liberi in $FUB_LOG"
   fi
-  [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ] && avviso "disco-repo-$(date +%F)" "disco del repo sotto 20 GB: pulisci.sh"
+  # Disco del repo: via i worktree già uniti (pulisci.sh --via), al più una
+  # volta l'ora; se non basta, sveglia.
+  if [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ]; then
+    if [ $prova = 1 ]; then echo "farebbe: pulisci.sh --via"
+    elif [ -z "$(find "$S/pulito" -mmin -60 2>/dev/null)" ]; then
+      touch "$S/pulito"
+      out=$("$FUB_DIR/pulisci.sh" --via 2>&1 | grep -E '^(tolto|disco)' | tr '\n' ' ')
+      [ -n "$out" ] && fatto "disco del repo basso, pulizia: $out"
+    fi
+    [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ] && avviso "disco-repo-$(date +%F)" "disco del repo sotto 20 GB anche dopo pulisci.sh --via: $(liberi_mb "$FUB_REPO") MB liberi"
+  fi
   [ "$(liberi_mb /tmp)" -lt 800 ] && avviso "disco-tmp-$(date +%F-%H)" "/tmp quasi pieno: $(liberi_mb /tmp) MB liberi (cache di Vitest?)"
   return 0
 }

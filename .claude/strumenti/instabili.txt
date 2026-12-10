@@ -3,3 +3,6 @@
 # <issue><TAB><regex estesa sulle righe d'errore del job (rossi.sh)>.
 # Si toglie la riga quando l'issue è chiusa.
 633	schede-vive-0[27]-(attiva|ruoli)|foglio-nella-nota
+# Guasti dell'infrastruttura di GitHub, non del codice: anche loro un rilancio
+# solo; se il job cade di nuovo, sveglia.
+infra	The runner has received a shutdown signal|lost communication with the server|Internal Server Error|Bad Gateway|Service Unavailable|Gateway Time-?out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|Failed to download action|Unable to download artifact|API rate limit exceeded|RPC failed|early EOF

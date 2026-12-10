@@ -17,7 +17,7 @@ for b in "$@"; do
   if git -C "$w" merge-base --is-ancestor origin/main HEAD; then echo "$b: già allineato"; continue; fi
   if ! git -C "$w" merge -q --no-edit origin/main > /dev/null 2>&1; then
     resto=$(git -C "$w" diff --name-only --diff-filter=U |
-      grep -vE '(^|/)skin\.css$|theme/author/sample/|src/theme/.*\.generated\.|sheet-(dark|light)\.css$')
+      grep -vE '(^|/)skin\.css$|theme/author/(sample/|README\.md$|contract\.json$)|src/theme/.*\.generated\.|sheet-(dark|light)\.css$')
     if [ -n "$resto" ]; then git -C "$w" merge --abort; echo "$b: CONFLITTO in $(tr '\n' ' ' <<<"$resto")"; continue; fi
     u=$(git -C "$w" diff --name-only --diff-filter=U)
     # shellcheck disable=SC2086

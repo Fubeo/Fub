@@ -7,7 +7,8 @@
 # (add -u) più quelle già in stage, mai node_modules; spinge. Con corpo.md, se
 # il ramo non ha PR, la apre pronta sotto FUB_MAX_PR PR aperte, altrimenti la
 # mette in coda (coda.sh; ANCHE_IN_PAUSA=1 per aprirla anche in pausa); toglie
-# dal corpo ogni riga di firma.
+# dal corpo ogni riga di firma. Se il ramo tocca il client, lancia in
+# background prova.sh --relativi sul cluster: il custode ne porta l'esito.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 w=$1; msg=$2; corpo=${3:-}; titolo=${4:-}
 [ -d "$w" ] && [ -n "$msg" ] || { echo "uso: invia.sh <worktree> \"<messaggio>\" [corpo.md \"titolo\"]"; exit 2; }
@@ -19,8 +20,17 @@ nuovi=$(git -C "$w" ls-files --others --exclude-standard | grep -v 'node_modules
 git -C "$w" add -u
 git -C "$w" diff --cached --name-only | grep -q node_modules && { git -C "$w" reset -q -- '*node_modules*'; echo "tolto node_modules dallo stage"; }
 if git -C "$w" diff --cached --quiet; then echo "niente da salvare"; else git -C "$w" commit -q -m "$msg" || exit 1; fi
+prima=$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)
 git -C "$w" push -q -u origin HEAD 2>&1 | grep -v '^remote:'
 b=$(git -C "$w" branch --show-current); echo "spinto $b $(git -C "$w" rev-parse --short HEAD)"
+# Una prova presto sul cluster, in background: tsc e i Vitest legati ai file
+# del client toccati. L'esito lo porta il custode, prima della CI.
+# FUB_PROVA_AUTO=0 la spegne.
+if [ -n "${FUB_CLUSTER:-}" ] && [ "${FUB_PROVA_AUTO:-1}" != 0 ] && [ "$prima" != "$(git -C "$w" rev-parse HEAD)" ] &&
+   git -C "$w" diff --name-only origin/main...HEAD -- apps/client | grep -q .; then
+  setsid nohup env PROVA_STATO=1 "$FUB_DIR/prova.sh" "$b" --relativi > "$FUB_LOG/prova-auto-${b//\//_}.out" 2>&1 < /dev/null &
+  echo "prova sul cluster partita (tsc e Vitest legati ai file toccati): l'esito arriva dal custode"
+fi
 [ -z "$corpo" ] && exit 0
 cd "$FUB_REPO" || exit 1
 n=$(gh pr list --head "$b" --json number -q '.[0].number')

@@ -2,8 +2,11 @@
 # stato.sh: il quadro in una schermata, da guardare a inizio sessione o dopo
 # una compattazione: pausa, custode (acceso o spento, ultimi fatti), PR aperte
 # e in coda, worktree (modifiche non salvate, commit non spinti, già in main),
-# cluster libero o occupato, disco qui e là.
+# cluster libero o occupato, disco qui e là. --breve (il gancio d'inizio
+# sessione e dopo ogni compattazione): niente cluster, solo i worktree con
+# qualcosa da dire.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
+breve=0; [ "${1:-}" = --breve ] && breve=1
 p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
 if [ -f "$FUB_STATO/custode.pid" ] && kill -0 "$(cat "$FUB_STATO/custode.pid")" 2>/dev/null; then
   echo "custode acceso (pid $(cat "$FUB_STATO/custode.pid"))"
@@ -23,9 +26,10 @@ git -C "$FUB_REPO" worktree list --porcelain |
     else s="$s senza-upstream"; fi
     git -C "$FUB_REPO" for-each-ref --format='%(upstream:track)' "refs/heads/$b" | grep -q gone && s="$s remoto-tolto"
     git -C "$w" merge-base --is-ancestor HEAD origin/main && [ "$(git -C "$w" rev-parse HEAD)" != "$(git -C "$w" rev-parse origin/main)" ] && s="$s in-main"
+    [ $breve = 1 ] && [ -z "$s" ] && continue
     printf '%-22s %-34s%s\n' "$(basename "$w")" "$b" "$s"
   done
-if [ -n "${FUB_CLUSTER:-}" ]; then
+if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
   echo "--- cluster"
   timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato
     echo "$l, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1
