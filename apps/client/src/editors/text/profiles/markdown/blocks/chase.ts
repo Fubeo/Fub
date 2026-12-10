@@ -33,3 +33,17 @@ export function chase(at: Chase, elapsed = FRAME_60_MS): void {
   if (Math.abs(at.ty - at.cy) < 0.05) at.cy = at.ty;
   if (Math.abs(at.tilt) < 0.005 && at.cx === at.tx) at.tilt = 0;
 }
+
+/// Quanto il blocco resta fermo sul puntatore prima che il ciclo si spenga
+/// (ms). Con fotogrammi lunghi (una macchina lenta) un passo solo arriva, e
+/// spegnere subito vorrebbe dire togliere e rimettere lo strato a ogni
+/// `pointermove`: un trascinamento lento lo pagherebbe a ogni fotogramma.
+export const REST_MS = 120;
+
+/// Il blocco è arrivato ed è fermo da almeno `REST_MS`: conta il tempo che
+/// passa da fermo e lo azzera appena il puntatore lo porta altrove.
+export function arrived(at: Chase & { rest: number }, elapsed: number): boolean {
+  const still = at.cx === at.tx && at.cy === at.ty && at.tilt === 0;
+  at.rest = still ? at.rest + elapsed : 0;
+  return at.rest >= REST_MS;
+}

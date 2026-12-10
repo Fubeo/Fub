@@ -53,7 +53,7 @@ import { blockBytes, moveWithQuestions, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
 import { blocksOptions, type BlocksOptions } from "./options";
-import { chase, FRAME_60_MS } from "./chase";
+import { arrived, chase, FRAME_60_MS, REST_MS } from "./chase";
 
 export { blocksOptions, type BlocksOptions } from "./options";
 
@@ -264,6 +264,8 @@ interface Hold {
   /// Il blocco in mano sta tornando a casa dopo il rilascio: la sua copia e
   /// il posto restano finché non arriva.
   flying: boolean;
+  /// Da quanto il blocco sta fermo sul puntatore (ms): vedi `arrived`.
+  rest: number;
 }
 
 /// Dove sarebbero le coordinate `seen` della riga di `pos` a corsa finita: il
@@ -1283,7 +1285,7 @@ class HandlesView {
       section: sectionAt(state, blocks, span.from, span), said: "",
       skew: Math.abs(skew) < 0.5 ? 0 : skew,
       sx, sy, otherIndex: new Map(others.map((i, k) => [i, k])), partedKey: "", slotAt: null,
-      tx: 0, ty: 0, cx: 0, cy: 0, tilt: 0, frames: null, flying: false,
+      tx: 0, ty: 0, cx: 0, cy: 0, tilt: 0, frames: null, flying: false, rest: 0,
     };
     const hold = drag.hold;
     drag.life.add(() => {
@@ -1693,8 +1695,8 @@ class HandlesView {
     } else chase(hold, elapsed);
     const tilt = hold.tilt === 0 ? "" : ` rotate(${hold.tilt.toFixed(3)}deg)`;
     hold.el.style.transform = `translate(${hold.cx.toFixed(2)}px, ${hold.cy.toFixed(2)}px)${tilt}`;
-    // Arrivato: il ciclo si spegne, e si riaccende al prossimo movimento.
-    if (hold.cx === hold.tx && hold.cy === hold.ty && hold.tilt === 0 && hold.frames) {
+    // Arrivato e fermo: il ciclo si spegne, e si riaccende al prossimo movimento.
+    if (arrived(hold, reduced || now ? REST_MS : elapsed) && hold.frames) {
       hold.frames();
       hold.frames = null;
       hold.el.style.willChange = "";

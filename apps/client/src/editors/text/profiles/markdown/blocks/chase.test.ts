@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chase, FRAME_60_MS, TILT_MAX, type Chase } from "./chase";
+import { arrived, chase, FRAME_60_MS, REST_MS, TILT_MAX, type Chase } from "./chase";
 
 const start = (): Chase => ({ tx: 100, ty: 200, cx: 0, cy: 0, tilt: 0 });
 
@@ -31,5 +31,19 @@ describe("il passo del blocco in mano", () => {
     expect(at.tilt).toBeLessThanOrEqual(TILT_MAX);
     for (let n = 0; n < 200; n += 1) chase(at);
     expect(at).toEqual({ tx: 100, ty: 200, cx: 100, cy: 200, tilt: 0 });
+  });
+
+  it("arrivato, il ciclo si spegne solo dopo una pausa da fermo, non al primo passo che arriva", () => {
+    // Fotogrammi lunghi (macchina lenta): un passo solo arriva sul puntatore.
+    const at = { ...start(), cx: 100, cy: 200, rest: 0 };
+    expect(arrived(at, 50), "fermo da 50 ms").toBe(false);
+    expect(arrived(at, 50), "fermo da 100 ms").toBe(false);
+    at.tx = 101;
+    expect(arrived(at, 50), "il puntatore si muove: si riparte da zero").toBe(false);
+    expect(at.rest).toBe(0);
+    at.cx = 101;
+    let left = REST_MS;
+    while (!arrived(at, 20)) left -= 20;
+    expect(left).toBeLessThanOrEqual(20);
   });
 });
