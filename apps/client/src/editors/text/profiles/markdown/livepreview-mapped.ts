@@ -191,6 +191,39 @@ function renderedRowIndex(mapped: HTMLElement, y: number, count = Math.max(1, (m
   return Math.min(rows - 1, Math.max(0, row));
 }
 
+/// Le altezze misurate dei blocchi resi, per testo sorgente: un blocco che
+/// esce dalla porzione disegnata e ci rientra (o la stessa riga in un'altra
+/// nota) torna con l'altezza vera invece che con una stima, e la barra di
+/// scorrimento non salta. Limitate, le più vecchie escono per prime.
+const knownHeights = new Map<string, number>();
+const KNOWN_HEIGHTS_MAX = 4000;
+
+export function rememberHeight(source: string, height: number): void {
+  if (!(height > 0)) return;
+  knownHeights.delete(source);
+  knownHeights.set(source, height);
+  if (knownHeights.size > KNOWN_HEIGHTS_MAX) knownHeights.delete(knownHeights.keys().next().value!);
+}
+
+/// La stima di un blocco mai visto: un'immagine o un incorporato è alto come
+/// un riquadro, una tabella o un recinto quanto le sue righe, il resto quanto
+/// il testo che porta.
+export function estimateBlockHeight(block: Pick<MarkdownBlock, "kind" | "source">): number {
+  const known = knownHeights.get(block.source);
+  if (known !== undefined) return known;
+  const source = block.source;
+  const lines = source.split("\n").length;
+  if (/^\s*!\[/.test(source) && lines === 1) return 240;
+  if (/^\s*(```|~~~)\s*mermaid/.test(source)) return 240;
+  if (block.kind === "table") return lines * 34 + 8;
+  if (block.kind === "math" || /^\s*(```|~~~)/.test(source)) return lines * 22 + 24;
+  return Math.max(1, Math.ceil(source.length / 70)) * 28 + 8;
+}
+
+export function forgetKnownHeights(): void {
+  knownHeights.clear();
+}
+
 export class MarkdownWidget extends WidgetType {
   /// Quanto il blocco comincia dopo l'inizio della riga su cui il widget sta.
   readonly offset: number;
@@ -208,7 +241,7 @@ export class MarkdownWidget extends WidgetType {
     this.offset = block.from - rangeFrom;
   }
   get estimatedHeight(): number {
-    return Math.max(1, Math.ceil(this.block.source.length / 70)) * 28 + 8;
+    return estimateBlockHeight(this.block);
   }
   /// La posizione non conta: un blocco spostato da una modifica sopra di lui
   /// tiene il suo DOM, e `realignMounted` ne corregge le coordinate.
@@ -298,7 +331,13 @@ export class MarkdownWidget extends WidgetType {
     const measure = () => view.requestMeasure();
     root.addEventListener("markdown-resize", measure);
     let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") observer = new ResizeObserver(measure);
+    const source = this.block.source;
+    // La misura che l'osservatore porta già, senza leggere il disegno.
+    if (typeof ResizeObserver !== "undefined") observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.borderBoxSize?.[0];
+      if (box) rememberHeight(source, box.blockSize);
+      measure();
+    });
     observer?.observe(root);
     mountedBlocks.set(root, {
       from: this.block.from, source: this.block.source, dependencies: this.dependencies, readOnly: this.readOnly,
