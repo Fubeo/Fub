@@ -118,16 +118,15 @@
             id="toggle-inspector"
             type="button"
             class="titlebar-btn titlebar-btn--icon"
-            data-i18n-label="menu.view.inspector"
-            data-i18n-title="menu.view.inspector"
-            aria-label="Mostra o nascondi l'ispettore"
+            data-i18n-label="frame.inspector.label"
+            aria-label="Barra destra"
             aria-pressed="false"
             aria-controls="right-pane"
           ></button>
           <button id="open-palette" type="button" data-i18n-label="commands.palette" aria-label="Esegui un comando" hidden></button>
           <span id="window-controls" class="window-controls" role="group" data-i18n-label="region.window_controls" aria-label="Controlli finestra">
             <button id="win-min" type="button" class="win-ctrl" data-i18n-label="window.min" aria-label="Minimizza"></button>
-            <button id="win-max" type="button" class="win-ctrl" data-i18n-label="window.max" aria-label="Massimizza"></button>
+            <button id="win-max" type="button" class="win-ctrl" data-i18n-label="window.max" aria-label="Finestra piena" aria-pressed="false"></button>
             <button id="win-close" type="button" class="win-ctrl win-ctrl--close" data-i18n-label="window.close" aria-label="Chiudi"></button>
           </span>
         </div>
@@ -141,7 +140,7 @@
              Stanno fuori dalla barra degli strumenti perché `panels/rail.ts`
              appende in coda a `#views-ribbon`: dentro, finirebbero prima
              delle icone nell'ordine del fuoco e dopo in quello che si vede. -->
-        <div id="rail" class="rail">
+        <nav id="rail" class="rail" data-i18n-label="region.rail_nav" aria-label="Viste">
           <button
             id="brand-menu"
             type="button"
@@ -158,17 +157,17 @@
             role="toolbar"
             aria-orientation="vertical"
             data-i18n-label="region.rail"
-            aria-label="Navigazione"
+            aria-label="Viste del vault"
           >
             <div id="rail-shell" class="rail-shell"></div>
           </div>
           <div id="rail-foot" class="rail-foot" role="group" data-i18n-label="frame.rail_foot" aria-label="Aiuto e preferenze">
-            <button id="open-help" type="button" class="rail-btn" data-i18n-label="frame.help" aria-label="Aiuto" aria-haspopup="menu" aria-expanded="false"></button>
+            <button id="open-help" type="button" class="rail-btn" data-i18n-label="frame.help" aria-label="Aiuto e scorciatoie"></button>
             <button id="open-settings" type="button" class="rail-btn" data-i18n-title="app.settings.hint" data-i18n-label="app.settings" aria-label="Impostazioni"></button>
             <button id="toggle-light" type="button" class="rail-btn" data-i18n-label="commands.light.toggle" aria-label="Cambia luce"></button>
           </div>
           <span id="rail-notch" class="rail-notch" aria-hidden="true" hidden></span>
-        </div>
+        </nav>
         <div id="layout" class="desk">
         <aside id="sidebar" class="sidebar" data-panel="files" data-i18n-label="region.notes" aria-label="Note e ricerca">
           <input

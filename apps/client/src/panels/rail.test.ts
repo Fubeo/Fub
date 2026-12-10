@@ -272,16 +272,16 @@ describe("le icone vanno a gruppi separati da un filo (UX-004)", () => {
       .map((node) => node.classList.contains("rail-sep") ? "|" : node.dataset.panel!);
   }
 
-  it("navigazione, archivio e sincronizzazione stanno in tre gruppi", () => {
+  it("navigazione, viste principali, archivio e sincronizzazione stanno in quattro gruppi", () => {
     setPrimaryViews([mainView("graph", "Grafo"), mainView("desk", "Scrivania")]);
     declare(sideView("trash", 3), sideView("templates", 4), sideView("sync", 20), sideView("conflicts", 22), sideView("sites", 23));
     syncRail();
-    expect(column()).toEqual(["files", "search", "graph", "desk", "|", "trash", "templates", "|", "sync", "conflicts", "sites"]);
+    expect(column()).toEqual(["files", "search", "|", "graph", "desk", "|", "trash", "templates", "|", "sync", "conflicts", "sites"]);
     const separators = [...document.querySelectorAll("#views-ribbon > .rail-sep")];
     expect(separators.every((separator) => separator.getAttribute("role") === "separator")).toBe(true);
     // Un secondo giro non accumula fili.
     syncRail();
-    expect(document.querySelectorAll("#views-ribbon > .rail-sep")).toHaveLength(2);
+    expect(document.querySelectorAll("#views-ribbon > .rail-sep")).toHaveLength(3);
   });
 
   it("un gruppo nascosto non lascia due fili di fila, e l'ordine scelto porta il filo con sé", () => {

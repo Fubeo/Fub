@@ -71,6 +71,7 @@ beforeEach(() => {
     command("shell.palette", "Mod-Shift-P"),
     command("shell.switcher", "Mod-O"),
     command("shell.settings", null),
+    command("shell.launcher.help", null),
   ];
   world.started.length = 0;
   world.language = "it";
@@ -96,7 +97,7 @@ describe("il piede del binario", () => {
   beforeEach(() => {
     document.body.innerHTML = `
       <div id="rail-foot" role="group">
-        <button id="open-help" type="button" class="rail-btn" aria-haspopup="menu" aria-expanded="false"></button>
+        <button id="open-help" type="button" class="rail-btn"></button>
         <button id="open-settings" type="button" class="rail-btn"></button>
         <button id="toggle-light" type="button" class="rail-btn"></button>
       </div>`;
@@ -109,21 +110,6 @@ describe("il piede del binario", () => {
   function menu(): HTMLElement | null {
     const shown = document.getElementById("context-menu");
     return shown && shown.dataset.shellMotion !== "exit" ? shown : null;
-  }
-
-  function entries(): { label: string; hint: string | null }[] {
-    return [...menu()!.querySelectorAll("button")].map((item) => ({
-      label: item.querySelector(".menu-label")?.textContent ?? "",
-      hint: item.querySelector(".menu-hint")?.textContent ?? null,
-    }));
-  }
-
-  function choose(label: string): void {
-    const item = [...menu()!.querySelectorAll("button")].find(
-      (candidate) => candidate.querySelector(".menu-label")?.textContent === label,
-    );
-    if (!item) throw new Error(`nessuna voce «${label}»`);
-    item.click();
   }
 
   it("disegna le figure di aiuto e preferenze, e dà all'aiuto il suo suggerimento", () => {
@@ -144,98 +130,20 @@ describe("il piede del binario", () => {
     expect(help().dataset.tip).toBe("frame.help (en)");
   });
 
-  it("l'aiuto premuto apre le sue tre voci, ognuna con i tasti veri del suo comando", () => {
+  it("l'aiuto premuto apre il lanciatore sui tasti, senza un menu in mezzo", () => {
     mountRailFoot(lifetime);
     help().click();
-    expect(entries()).toEqual([
-      // Nel menu i tasti si scrivono separati da uno spazio, coi nomi della
-      // lingua (qui la chiave, perché `t` è finta).
-      { label: "commands.palette", hint: "Ctrl context.key.shift P" },
-      { label: "frame.help.switcher", hint: "Ctrl O" },
-      // Un comando senza accordo non mostra tasti.
-      { label: "app.settings", hint: null },
-    ]);
-  });
-
-  it("si dichiara aperto, e il menu è il suo: legato al bottone e a fianco di lui", () => {
-    mountRailFoot(lifetime);
-    help().click();
-    expect(help().getAttribute("aria-expanded")).toBe("true");
-    expect(menu()!.getAttribute("aria-labelledby")).toBe("open-help");
-    expect(menu()!.style.left).toBe("50px");
-    expect(menu()!.style.top).toBe("600px");
-  });
-
-  it.each([
-    ["commands.palette", "shell.palette"],
-    ["frame.help.switcher", "shell.switcher"],
-    ["app.settings", "shell.settings"],
-  ])("la voce «%s» esegue %s, e il bottone torna chiuso", (label, id) => {
-    mountRailFoot(lifetime);
-    help().click();
-    choose(label);
-    expect(world.started).toEqual([id]);
-    expect(help().getAttribute("aria-expanded")).toBe("false");
+    expect(world.started).toEqual(["shell.launcher.help"]);
     expect(menu()).toBeNull();
+    // È un bottone semplice, come nel simulatore: non promette un menu.
+    expect(help().hasAttribute("aria-haspopup")).toBe(false);
   });
 
-  it("una voce il cui comando non c'è resta in elenco, e sceglierla non fa niente", () => {
+  it("senza il comando dell'aiuto, premerlo non fa niente", () => {
     world.commands = [];
     mountRailFoot(lifetime);
-    help().click();
-    expect(entries()).toEqual([
-      { label: "commands.palette", hint: null },
-      { label: "frame.help.switcher", hint: null },
-      { label: "app.settings", hint: null },
-    ]);
-    expect(() => choose("commands.palette")).not.toThrow();
+    expect(() => help().click()).not.toThrow();
     expect(world.started).toEqual([]);
-    expect(help().getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it("legge gli accordi a ogni apertura", () => {
-    mountRailFoot(lifetime);
-    help().click();
-    closeContextMenu();
-    world.commands = [command("shell.palette", "Mod-K")];
-    help().click();
-    expect(entries()[0]).toEqual({ label: "commands.palette", hint: "Ctrl K" });
-  });
-
-  it("Escape richiude il menu, e il bottone lo sa", () => {
-    mountRailFoot(lifetime);
-    help().click();
-    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    expect(menu()).toBeNull();
-    expect(help().getAttribute("aria-expanded")).toBe("false");
-    expect(world.started).toEqual([]);
-  });
-
-  it("il clic resta suo: non arriva a chi ascolta il documento", () => {
-    const witness = openLifetime();
-    const outside = vi.fn();
-    witness.listen(document, "click", outside);
-    mountRailFoot(lifetime);
-    help().click();
-    witness.close();
-    expect(outside).not.toHaveBeenCalled();
-  });
-
-  // DIFETTO (rail.ts:39-43). `aria-expanded="true"` è scritto prima di
-  // `showContextMenu`, che per prima cosa chiude il menu precedente e ne chiama
-  // `onClose`: quello riscrive `"false"`. Un secondo clic a menu aperto lascia
-  // quindi un menu aperto dichiarato chiuso. `ui/app-menu.ts` si protegge con
-  // una generazione nel suo `onClose`; qui non c'è. La prova chiede solo che
-  // ciò che il bottone dichiara sia ciò che si vede: vale sia che il secondo
-  // clic riapra il menu, sia che lo chiuda.
-  it("premuto di nuovo a menu aperto, dichiara ancora ciò che si vede", () => {
-    mountRailFoot(lifetime);
-    help().click();
-    // Il menu ha già il suo ascolto sul documento: il secondo clic non lo
-    // raggiunge, perché il bottone lo ferma.
-    vi.advanceTimersByTime(0);
-    help().click();
-    expect(help().getAttribute("aria-expanded")).toBe(String(menu() !== null));
   });
 
   it("senza il bottone dell'aiuto restano le preferenze e la luce", () => {
@@ -250,15 +158,14 @@ describe("il piede del binario", () => {
     el("open-settings").remove();
     expect(() => mountRailFoot(lifetime)).not.toThrow();
     help().click();
-    expect(entries()).toHaveLength(3);
+    expect(world.started).toEqual(["shell.launcher.help"]);
   });
 
   it("smontato, l'aiuto non apre più niente e non segue più la lingua", () => {
     mountRailFoot(lifetime);
     lifetime.close();
     help().click();
-    expect(menu()).toBeNull();
-    expect(help().getAttribute("aria-expanded")).toBe("false");
+    expect(world.started).toEqual([]);
     changeLanguage("en");
     expect(help().dataset.tip).toBe("frame.help");
   });

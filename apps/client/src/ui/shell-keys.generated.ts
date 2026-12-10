@@ -121,6 +121,7 @@ export const SHELL_KEYS = {
   "shell.launcher.tags": null,
   "shell.launcher.line": null,
   "shell.launcher.templates": null,
+  "shell.launcher.help": null,
   "shell.pane.focus.left": null,
   "shell.pane.focus.right": null,
   "shell.pane.focus.up": null,

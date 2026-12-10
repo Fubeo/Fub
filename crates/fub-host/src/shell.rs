@@ -264,6 +264,9 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     ("shell.launcher.tags", None),
     ("shell.launcher.line", None),
     ("shell.launcher.templates", None),
+    // L'aiuto dei tasti («Che cosa posso fare qui?»), il bottone «?» del
+    // binario. **Senza accordo**: dal lanciatore ci si arriva col prefisso `?`.
+    ("shell.launcher.help", None),
     // Il fuoco da un foglio a quello che gli sta accanto, per direzione.
     // **Senza accordo**: `Mod-Alt-frecce` è preso da più di un sistema, e chi
     // divide spesso se ne sceglie uno dalle scorciatoie.
