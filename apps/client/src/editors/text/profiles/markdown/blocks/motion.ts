@@ -769,16 +769,18 @@ class BlockMotion {
     const layerEl = view.scrollDOM.querySelector<HTMLElement>(":scope > .cm-cursorLayer");
     const cursor = layerEl?.querySelector(".cm-cursor-primary");
     if (!layerEl || !cursor) return;
+    // Letto qui, prima che CodeMirror ridisegni i cursori: è dove il
+    // cursore si vede adesso, scivolata in corso compresa (il livello è già
+    // spostato di quanto la molla segna).
     const was = cursor.getBoundingClientRect();
-    const shownX = this.cursorX?.get() ?? 0;
-    const shownY = this.cursorY?.get() ?? 0;
     view.requestMeasure({
       read: (v) => v.coordsAtPos(v.state.selection.main.head),
       write: (now) => {
         if (!now) return;
-        // `was` comprende lo spostamento visibile di allora.
-        const dx = was.left - shownX - now.left + shownX;
-        const dy = was.top - shownY - now.top + shownY;
+        // Il livello riparte da dove si vedeva: lo scarto fra lì e il posto
+        // nuovo, che la molla riporta a zero.
+        const dx = was.left - now.left;
+        const dy = was.top - now.top;
         if (Math.abs(dy) > view.scrollDOM.clientHeight || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5)) return;
         const write = (): void => {
           const x = this.cursorX?.get() ?? 0;
