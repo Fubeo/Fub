@@ -17789,7 +17789,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3562,
+    "hooks": 3561,
     "state_names": 7,
     "assigned_states": 1450,
     "components": 433,
