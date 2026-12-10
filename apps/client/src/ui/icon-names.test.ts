@@ -40,6 +40,7 @@ import { ensureMarginIcons } from "./margin/render";
 import { ensureFloatingBarIcons } from "../kit/floating-bar/icons";
 import { mountMarginIcons } from "./margin/icons";
 import { registerHistoryIcons } from "./history-icons";
+import { useSettingsIcons } from "../panels/settings-icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
 /// Un modulo nuovo che registra icone va aggiunto alla prova e all'elenco.
@@ -73,6 +74,7 @@ const REGISTRARS = [
   "../export/toolbar.ts",
   "./diagram-menu.ts",
   "./history-icons.ts",
+  "../panels/settings-icons.ts",
   "../kit/floating-bar/icons.ts",
 ];
 
@@ -116,6 +118,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureGridSideIcons();
     life.add(registerFormatIcons());
     life.add(registerHistoryIcons());
+    life.add(useSettingsIcons());
     commentIcons();
     createMiniBar({ surface: () => null, writing: () => true, focusPane: () => {}, runCommand: () => {} }).destroy();
     transclusionIcons();

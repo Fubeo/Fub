@@ -2,7 +2,7 @@
 // quattro gruppi (`SETTINGS_GROUPS`) e le pagine della mappa (`SETTINGS_PAGES`),
 // con il conto delle voci modificate e i contrassegni durante la ricerca.
 import type { SettingEntry } from "../host/contract";
-import { t } from "../i18n/strings";
+import { plural, t } from "../i18n/strings";
 import { createGlider, type Glider } from "../moto/glider";
 import { SPRINGS } from "../moto/spring";
 import { iconEl } from "../ui/icons";
@@ -98,6 +98,17 @@ export interface NavRenderState {
   readonly visible: ReadonlySet<string>;
   readonly modifiedCounts: ReadonlyMap<string, number>;
   readonly searchMatches?: ReadonlyMap<string, number> | null;
+  /// Il nome del tema montato: il primo gruppo si chiama «Tema · <nome>»,
+  /// come nel simulatore, perché quelle pagine regolano lui.
+  readonly themeName?: string;
+  /// Una ricerca o «Solo modificate» occupa il corpo: nessuna pagina è il
+  /// posto dove si è, e la guida si spegne.
+  readonly searching?: boolean;
+}
+
+function groupTitle(group: (typeof SETTINGS_GROUPS)[number], themeName: string | undefined): string {
+  const title = t(group.title);
+  return group.id === "tema" && themeName ? `${title} · ${themeName}` : title;
 }
 
 const navGliders = new WeakMap<HTMLElement, { readonly glider: Glider; readonly life: Lifetime }>();
@@ -129,7 +140,7 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
 
       const title = document.createElement("div");
       title.className = "settings-tab-group-title";
-      title.textContent = t(group.title);
+      title.textContent = groupTitle(group, nav.themeName);
       box.append(title);
 
       for (const pageId of group.pages) {
@@ -175,7 +186,7 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
     if (!box) continue;
     const titleEl = box.querySelector<HTMLElement>(".settings-tab-group-title");
     if (titleEl) {
-      const nextTitle = t(group.title);
+      const nextTitle = groupTitle(group, nav.themeName);
       if (titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
     }
     let anyVisible = false;
@@ -194,29 +205,37 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
 
       const selected = pageId === nav.currentPage;
       btn.setAttribute("aria-selected", String(selected));
+      btn.toggleAttribute("data-current", selected && !nav.searching);
       btn.tabIndex = selected ? 0 : -1;
 
       const countEl = btn.querySelector<HTMLElement>(".settings-tab-count");
       if (countEl) {
+        // Il numero accanto al nome non si legge col nome («Temi3»): il nome
+        // accessibile lo dice per esteso, come `aria-label` del simulatore.
+        const name = t(page.title);
         if (nav.searchMatches) {
           const hits = nav.searchMatches.get(pageId) ?? 0;
           countEl.textContent = hits > 0 ? String(hits) : "";
           countEl.hidden = hits === 0;
           btn.toggleAttribute("data-search-hit", hits > 0);
+          if (hits > 0) btn.setAttribute("aria-label", plural(hits, "settings.nav.hits.one", "settings.nav.hits", { page: name }));
+          else btn.removeAttribute("aria-label");
         } else {
           const mod = nav.modifiedCounts.get(pageId) ?? 0;
           countEl.textContent = mod > 0 ? String(mod) : "";
           countEl.hidden = mod === 0;
           btn.removeAttribute("data-search-hit");
+          if (mod > 0) btn.setAttribute("aria-label", plural(mod, "settings.nav.modified.one", "settings.nav.modified", { page: name }));
+          else btn.removeAttribute("aria-label");
         }
       }
     }
     box.hidden = !anyVisible;
   }
 
-  const activeBtn = tabsEl.querySelector<HTMLButtonElement>(
-    'button.settings-tab[aria-selected="true"]:not([hidden])',
-  );
+  const activeBtn = nav.searching
+    ? null
+    : tabsEl.querySelector<HTMLButtonElement>('button.settings-tab[aria-selected="true"]:not([hidden])');
   navGliders.get(tabsEl)?.glider.to(activeBtn);
 }
 
