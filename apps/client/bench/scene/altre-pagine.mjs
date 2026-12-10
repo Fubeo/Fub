@@ -401,7 +401,13 @@ export const S_TELEFONO = [
       title: "Il telefono: la linea del tempo della Base, il nome sopra la barra",
       query: "base=tempo",
       viewport: PHONE,
-      prepare: openTimeline,
+      // La scheda aperta prende il fuoco, e la sua didascalia «Opere.base»
+      // spunta mezzo secondo dopo: si aspetta che ci sia, se no la foto la
+      // prende o no a seconda della corsa.
+      prepare: async (page) => {
+        await openTimeline(page);
+        await page.waitForSelector(".shell-tooltip:not([hidden])", { timeout: 1500 }).catch(() => undefined);
+      },
     },
     // La barra dei fogli in piedi: la Home in tre colonne di due foglietti
     // chiusi, e uno di loro aperto sul posto.
