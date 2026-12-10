@@ -29,7 +29,7 @@ import type {
   MarkdownLinkDefinition,
   MarkdownRenderContext,
 } from "./render-types";
-import { detectFrontmatter, FIRST_LINE_WINDOW, openingLine, type FirstLine } from "./frontmatter-range";
+import { detectFrontmatter, FIRST_LINE_WINDOW, frontmatterRange, openingLine, type FirstLine } from "./frontmatter-range";
 export { detectFrontmatter, frontmatterRange, type FirstLine } from "./frontmatter-range";
 
 // Block-level renderer sharing one Lezer GFM parse between the two surfaces.
