@@ -680,13 +680,6 @@ export class TextEngine {
     this.reconfigureInput();
   }
 
-  private setLayout(next: LayoutPreferences): void {
-    const same = sameLayout(next, this.layout);
-    if (this.disposed || same) return;
-    this.layout = next;
-    this.reconfigureInput();
-  }
-
   /// Le preferenze rilette tutte insieme: una riconfigurazione sola.
   private applyInput(input: InputPreferences): void {
     if (this.disposed) return;
