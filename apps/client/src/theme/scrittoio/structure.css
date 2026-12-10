@@ -1682,6 +1682,12 @@ body {
   }
 }
 
+/* Il nome di una scheda in rinomina è largo quanto il testo, come nel
+   simulatore: `field-sizing` è misura, e la pelle non lo ammette. */
+.mtab-in {
+  field-sizing: content;
+}
+
 /* ── structure/frame-states.css ─────────────────────────────────────────── */
 
 /* La banda di stato, i menu sopra gli avvisi, il benvenuto, l'adattamento, il cassetto che si affaccia, la concentrazione, la barra del kit. */

@@ -250,21 +250,43 @@ export function modelOf(state: EditorState): readonly Block[] {
   return buildBlocks(state, tree ?? undefined).blocks;
 }
 
-/// Il modello che basta a un tasto che guarda solo i blocchi fino al cursore
-/// (Invio, Backspace): l'albero finito fino alla riga dopo quella di `pos`,
-/// non fino in fondo alla nota. Su una nota lunga appena aperta, col cursore
-/// in alto, `modelOf` farebbe aspettare il parser di tutto il resto (fino a
-/// `WHOLE_TREE_MS`) a ogni battuta; i blocchi prima del cursore, il suo e il
-/// confine dopo sono già quelli veri.
-export function modelThrough(state: EditorState, pos: number): readonly Block[] {
+/// Il modello per un gesto che guarda soltanto attorno a `pos` (Invio e
+/// Backspace coi blocchi: il blocco del cursore e quelli sopra). Se il campo
+/// ha già letto la riga vuota che chiude il blocco di `pos`, quel blocco e i
+/// precedenti non cambiano più e basta quello: finire l'albero di una nota
+/// lunga appena aperta, come fa `modelOf`, fermava il tasto fino a
+/// `WHOLE_TREE_MS`. Non basta la riga di `pos`: un `===` o una riga di
+/// tabella sotto, non ancora letti, farebbero del paragrafo un'altra cosa.
+/// Se il campo non è arrivato a quella riga vuota, si finisce l'albero fino
+/// a lì e non fino in fondo alla nota: i blocchi dopo non servono al gesto.
+export function modelNear(state: EditorState, pos: number): readonly Block[] {
   const model = state.field(blockModel, false);
-  const doc = state.doc;
-  const line = doc.lineAt(pos);
-  const upto = line.number < doc.lines ? doc.line(line.number + 1).to : doc.length;
-  if (model && model.parsed >= upto) return model.blocks;
+  if (model && (model.parsed >= state.doc.length || closedBefore(state, pos, model.parsed))) return model.blocks;
+  const upto = closingLineEnd(state, pos);
+  if (upto === null) return modelOf(state);
   const tree = ensureSyntaxTree(state, upto, WHOLE_TREE_MS);
-  if (!tree && model) return model.blocks;
   return buildBlocks(state, tree ?? undefined).blocks;
+}
+
+/// La fine della prima riga vuota dopo la riga di `pos`; `null` se non c'è.
+function closingLineEnd(state: EditorState, pos: number): number | null {
+  const doc = state.doc;
+  for (let n = doc.lineAt(pos).number + 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (line.text.trim() === "") return line.to;
+  }
+  return null;
+}
+
+/// Una riga vuota dopo la riga di `pos`, già letta (prima di `parsed`).
+function closedBefore(state: EditorState, pos: number, parsed: number): boolean {
+  const doc = state.doc;
+  for (let n = doc.lineAt(pos).number + 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (line.from >= parsed) return false;
+    if (line.text.trim() === "") return true;
+  }
+  return false;
 }
 
 /// Il comando: ogni blocco toccato diventa `target`. Un passo di annulla; il

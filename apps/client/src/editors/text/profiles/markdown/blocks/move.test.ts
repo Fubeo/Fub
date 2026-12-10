@@ -148,6 +148,11 @@ describe("la riga vuota che chiude un elenco resta al suo posto (#86, #91)", () 
     expect(moveTo(LIST, "- [ ] Tre", "- Altro")).toBe("## Da fare\n\n- [ ] Uno\n- [ ] Due\n\n- Punto\n- [ ] Tre\n- Altro");
   });
 
+  it("un elenco attaccato al suo titolo resta attaccato: la voce che sale in cima non apre una riga vuota sotto il titolo", () => {
+    expect(moveTo("# Titolo\n- Uno\n- Due", "- Due", "- Uno")).toBe("# Titolo\n- Due\n- Uno");
+    expect(moveTo("## Lista\n- a\n- b\n\nTesto", "Testo", "- a")).toBe("## Lista\nTesto\n\n- a\n- b");
+  });
+
   it("l'elenco in fondo alla nota: l'ultima voce sale e la prima scende senza righe in più", () => {
     const doc = "Testo\n\n- a\n- b\n- c\n";
     expect(moveTo(doc, "- c", "- a")).toBe("Testo\n\n- c\n- a\n- b\n");

@@ -1,3 +1,4 @@
+import type { MarkdownBlock } from "./render-types";
 import { describe, expect, it, vi } from "vitest";
 import { EditorSelection, EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
 import { EditorView, type DecorationSet } from "@codemirror/view";
@@ -14,6 +15,7 @@ import {
   renderMarkdown,
   renderMarkdownState,
   renderMarkdownStatePrefix,
+  blockDependencies,
   renderPatch,
   visitedBlocks,
 } from "./render";
@@ -284,6 +286,49 @@ describe("la resa incrementale della Live", () => {
       const next = renderMarkdownState(state, undefined, { document, changes: transaction.changes });
       expect(shape(next), toc).toEqual(shape(renderMarkdownState(state)));
     }
+  });
+
+  it("una battuta in un titolo, senza indice, rifà quel titolo e basta", () => {
+    const text = sectionsNote(50);
+    let state = stateOf(text);
+    let document = renderMarkdownState(state);
+    const at = text.indexOf("## Sezione 20") + "## Sezione 20".length;
+    for (const letter of "ab") {
+      const transaction = state.update({ changes: { from: at, insert: letter } });
+      state = transaction.state;
+      const next = renderMarkdownState(state, undefined, { document, changes: transaction.changes });
+      // Gli ID dei titoli non stanno nelle dipendenze di tutti i widget.
+      expect(next.dependencies).toBe(document.dependencies);
+      expect(freshBlocks(next)).toBe(1);
+      expect(shape(next)).toEqual(shape(renderMarkdownState(state)));
+      document = next;
+    }
+    expect(document.blocks.find((block) => block.source.startsWith("## Sezione 20"))!.html).toContain('id="sezione-20ba"');
+  });
+
+  it("un titolo che cambia la numerazione degli slug rifà i blocchi che la scrivono", () => {
+    const text = "# Uguale\n\nTesto.\n\n# Uguale\n\n> ## Uguale\n\nFine.\n";
+    let state = stateOf(text);
+    const document = renderMarkdownState(state);
+    expect(document.html).toContain('id="uguale-1"');
+    expect(document.html).toContain('id="uguale-2"');
+    const transaction = state.update({ changes: { from: 2, to: 8, insert: "Altro" } });
+    state = transaction.state;
+    const next = renderMarkdownState(state, undefined, { document, changes: transaction.changes });
+    expect(shape(next)).toEqual(shape(renderMarkdownState(state)));
+    const second = next.blocks.find((block) => block.source === "# Uguale")!;
+    const quote = next.blocks.find((block) => block.source.startsWith(">"))!;
+    expect(second.html).toContain('id="uguale"');
+    expect(quote.html).toContain('id="uguale-1"');
+    // Il widget di un blocco che scrive un ID nuovo non è quello di prima; il
+    // paragrafo in fondo sì.
+    const pick = (blocks: readonly MarkdownBlock[], index: number) => blocks[index < 0 ? blocks.length + index : index]!;
+    const before = (index: number) => blockDependencies(pick(document.blocks, index), document.dependencies);
+    const after = (index: number) => blockDependencies(pick(next.blocks, index), next.dependencies);
+    expect(next.blocks[2]).toBe(second);
+    expect(after(2)).not.toBe(before(2));
+    expect(after(3)).not.toBe(before(3));
+    expect(after(-1)).toBe(before(-1));
   });
 
   it("una definizione che cambia rifà tutti i blocchi, che potrebbero leggerla", () => {

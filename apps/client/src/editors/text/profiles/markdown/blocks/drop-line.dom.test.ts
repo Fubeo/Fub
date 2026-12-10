@@ -107,8 +107,9 @@ describe("trascinare un blocco: cade dove si apre il posto (IMP-614)", () => {
     const slot = hand.slot()!;
     expect(slot.dataset.home, "il posto si è spostato").toBeUndefined();
     // Il posto si apre subito sotto «elemento a», che sale dove stava il
-    // paragrafo (80–100): è lì che il paragrafo cadrà.
-    expect(slot.style.top).toBe("100px");
+    // paragrafo (80–100): il paragrafo cadrà lì sotto, dopo la riga vuota che
+    // lo stacca dalla voce, e il posto sta dove cadrà (analisi 1.1).
+    expect(slot.style.top).toBe(`${100 + view.defaultLineHeight}px`);
     hand.up(170);
     const after = view.state.doc.toString();
     // Il paragrafo resta il suo paragrafo, byte per byte; i blocchi che non
