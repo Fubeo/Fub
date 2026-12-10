@@ -73,6 +73,7 @@ scripts/check.sh --banchi     # plus the frontend benches
 ```
 
 - One line per step, logs in `target/check/`: open only a red step's log. `SALTA` is not a proof; the report says so.
+- Agent workflow steps (new branch, commit and PR, CI reds, wait, merge, align, cluster) have scripts in [`.claude/strumenti/`](.claude/strumenti/README.md): install them once per machine and use them instead of retyping the commands.
 - Narrow iteration commands (one crate, test or Vitest file): [`workflow.md`](docs/development/workflow.md); all others: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - `npm run typecheck` is the TS check that counts (`npm run build` doesn't type-check). Theme derivatives regenerate byte for byte: `npm run theme:generate && npm run theme:verify`.
 - Small output: `.claude/settings.json` quiets cargo and makes nextest print only failures (reset the variable for one command to see a full pass); `git diff --stat` before a full diff; `grep` CI logs for errors. Long commands (`vite build`, `vitest`, `cargo`, `tauri build`) go to `/tmp/<step>.log`, printing only the outcome and `tail -n 15` (open the log only on failure); `git push -q`. Never cut a diagnostic that can change the conclusion. `.ignore` hides generated and frozen copies from searches: name their path to search them.
