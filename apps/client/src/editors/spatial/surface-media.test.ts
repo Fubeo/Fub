@@ -8,7 +8,6 @@ import { createFakeHost, type FakeHost } from "../../host/fake";
 import type { EditorSurface } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
 import { doc } from "./scene/test-support";
-import { clearHistory, recentNotices } from "../../ui/notify";
 import { imageInfo, svgSize } from "../media/image-view";
 import { IMAGE_PLACEHOLDER } from "./painter/paint";
 import { READ_IMAGE_BYTES } from "./read-images";
@@ -70,16 +69,6 @@ function key(at: HTMLElement, init: KeyboardEventInit): void {
 }
 
 const undo = (at: HTMLElement = parent): void => key(at, { key: "z", ctrlKey: true });
-
-const shown = (at: HTMLElement = parent): { notice: string | null; adopt: boolean; draw: boolean; read: boolean } => {
-  const notice = at.querySelector<HTMLElement>(".vector-notice")!;
-  return {
-    notice: notice.hidden ? null : notice.querySelector(".vector-notice-text")!.textContent,
-    adopt: !at.querySelector<HTMLElement>(".vector-notice-action")!.hidden,
-    draw: !at.querySelector<HTMLElement>(".vector-draw")!.hidden,
-    read: !at.querySelector<HTMLElement>(".vector-read")!.hidden,
-  };
-};
 
 beforeEach(() => {
   box.host = createFakeHost();
