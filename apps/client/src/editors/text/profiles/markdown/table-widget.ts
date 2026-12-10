@@ -90,12 +90,16 @@ const activeGrids = new WeakMap<EditorView, TableGrid>();
 /// capo invece di aggiornarla.
 const pending = new WeakMap<EditorView, { from: number; selection: GridSelection; focused: boolean }>();
 
+/// Le griglie di ogni vista, registrate quando il widget nasce e tolte quando
+/// muore: la selezione le guarda a ogni battuta e freccia, e cercarle nel DOM
+/// (`querySelectorAll`) costava una visita di tutta la pagina ogni volta.
+const byView = new WeakMap<EditorView, Set<TableController>>();
+
 /// Le griglie montate di una vista.
 function mounted(view: EditorView): TableController[] {
   const found: TableController[] = [];
-  for (const element of view.contentDOM.querySelectorAll<HTMLElement>(".tb-frame")) {
-    const controller = controllers.get(element);
-    if (controller) found.push(controller);
+  for (const controller of byView.get(view) ?? []) {
+    if (controller.grid.element.isConnected) found.push(controller);
   }
   return found;
 }
@@ -214,6 +218,7 @@ class TableController {
   }
 
   destroy(): void {
+    byView.get(this.#view)?.delete(this);
     this.#observer?.disconnect();
     if (activeGrids.get(this.#view) === this.grid) {
       activeGrids.delete(this.#view);
@@ -530,6 +535,9 @@ export class TableWidget extends WidgetType {
     const controller = new TableController(view, this, parsed);
     const root = controller.grid.element;
     controllers.set(root, controller);
+    let registered = byView.get(view);
+    if (!registered) byView.set(view, (registered = new Set()));
+    registered.add(controller);
     // Ridisegnata da capo dopo una scrittura: la selezione torna dov'era.
     queueMicrotask(() => {
       const saved = pending.get(view);
