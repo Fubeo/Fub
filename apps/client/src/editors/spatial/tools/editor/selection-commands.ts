@@ -66,6 +66,21 @@ export function installSelectionCommands(ctx: EditorContext): void {
     leaveIsolation, isolable, isolateSelection, cancelGesture, cursorPoint, boundsOf, arranging,
     arrange
   } = ctx;
+  /// Quanti oggetti bloccati e quanti nascosti «Sblocca tutto» e «Mostra
+  /// tutto» troverebbero, per la scena dell'indice. Contarli gira tutto il
+  /// disegno, e il Design rilegge le voci a ogni scelta: in un disegno di
+  /// decine di migliaia di oggetti si contano una volta per scena. Ogni
+  /// modifica rifà la scena e quindi l'indice, e così isolare un gruppo.
+  const flagCounts = new WeakMap<object, { readonly locked: number; readonly hidden: number }>();
+  const countFlagged = (model: NonNullable<typeof ctx.engine.model>): { readonly locked: number; readonly hidden: number } => {
+    const index = currentIndex();
+    let counts = flagCounts.get(index);
+    if (counts === undefined) {
+      counts = { locked: flagged(model, isolatedNode(), "locked").length, hidden: flagged(model, isolatedNode(), "hidden").length };
+      flagCounts.set(index, counts);
+    }
+    return counts;
+  };
   // --- La selezione avanzata -------------------------------------------------
 
   ctx.keyedMenu = -Infinity;
@@ -225,8 +240,9 @@ export function installSelectionCommands(ctx: EditorContext): void {
         run: () => renameSelection(),
       });
     }
-    const locked = canEdit && model !== null ? flagged(model, isolatedNode(), "locked").length : 0;
-    const hidden = canEdit && model !== null ? flagged(model, isolatedNode(), "hidden").length : 0;
+    const counts = canEdit && model !== null ? countFlagged(model) : null;
+    const locked = counts?.locked ?? 0;
+    const hidden = counts?.hidden ?? 0;
     const unlockable = locked > 0;
     const showable = hidden > 0;
     const flags: MenuItem[] = [

@@ -227,7 +227,16 @@ describe("la selezione avanzata, nel Completo", () => {
     expect(banco.editor.engine.text).toContain(`<g id="${G}" display="none">`);
     banco.editor.undo();
     expect(spoken()).toBe("Annullato: Oggetti nascosti.");
+    // Il conto dei bloccati e dei nascosti si tiene per scena: il menu
+    // letto prima di Ripeti non lascia il suo conto al disegno di dopo.
+    selectionButton().click();
+    expect(item("Mostra tutto").getAttribute("aria-disabled")).toBe("true");
+    expect(item("Sblocca tutto").getAttribute("aria-disabled")).not.toBe("true");
+    closeContextMenu();
     banco.editor.redo();
+    selectionButton().click();
+    expect(item("Mostra tutto").getAttribute("aria-disabled")).not.toBe("true");
+    closeContextMenu();
     selectionButton().click();
     item("Sblocca tutto").click();
     expect(spoken()).toBe("1 oggetto sbloccato.");
