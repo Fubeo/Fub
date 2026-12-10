@@ -5,7 +5,6 @@
 import { type EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { mediaKindOfId } from "../../../media/media-types";
-import { t } from "../../../../i18n/strings";
 import { parseWikilinkInner } from "../../../../rules/syntax";
 import { formatKindOf } from "../../../../ui/format-kind";
 import { innermostAt } from "./blocks/model";
@@ -424,4 +423,9 @@ export function relinkEmbedIn(state: EditorState, range: EmbedRange, path: strin
     changes: { from: range.from + 3, to: range.to - 2, insert: inner },
     userEvent: "input",
   };
+}
+
+/// Il nome del file, senza cartelle.
+export function fileName(path: string): string {
+  return path.split("/").pop() || path;
 }

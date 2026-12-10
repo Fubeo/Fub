@@ -90,6 +90,7 @@ import {
   removeEmbedAt,
   repartEmbedAt,
   relinkEmbedIn,
+  fileName,
 } from "./live-card-embed";
 export {
   isLiveCardFile,
@@ -263,11 +264,6 @@ function headButton(className: string, iconName: string | null, label: string): 
   const figure = iconName ? iconNode(iconName) : null;
   button.replaceChildren(...(figure ? [figure] : []), element("span", "live-card-label", label));
   return button;
-}
-
-/// Il nome del file, senza cartelle.
-function fileName(path: string): string {
-  return path.split("/").pop() || path;
 }
 
 /// «{key} per uscire» col tasto nel suo riquadro.

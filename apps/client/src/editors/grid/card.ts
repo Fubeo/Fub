@@ -87,7 +87,7 @@ import { columnLabel, type GridPosition } from "./model";
 import { drawObject, GridMediaCache, objectLabel } from "./objects";
 import { hasBorders, paintBorders, paintCell } from "./paint";
 import { cellKey, validateBytesSession, validateBytesWindow } from "./workbook";
-import { axisSlots, axisSpan, lastSlot, type AxisMetric, type AxisSlot } from "./card-axis";
+import { axisSize, axisSlots, axisSpan, lastSlot, type AxisMetric, type AxisSlot } from "./card-axis";
 
 /// Ciò che la scheda di foglio chiede a chi la monta.
 export interface SheetCardPort {

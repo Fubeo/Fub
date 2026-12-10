@@ -29,7 +29,6 @@ import {
   SHEET_NOTE_ROW_HEIGHT,
   sheetPartAnswer,
 } from "./card";
-import type { GridHost } from "./engine";
 import { workbookHost } from "./test-support";
 import {
   type Bench,
