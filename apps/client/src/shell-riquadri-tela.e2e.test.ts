@@ -805,11 +805,10 @@ describe("la modalità di ogni famiglia di superfici", () => {
 
   it("il bottone solo dice la modalità accesa e la cambia da un menu di scelte", async () => {
     await start(VAULT);
-    const current = document.querySelector<HTMLButtonElement>(".pane.focus > .pane-mode-current")!;
+    const current = document.querySelector<HTMLButtonElement>(".pane.focus .pane-head .mode-btn")!;
     const pressed = () =>
       document.querySelector<HTMLElement>('.pane.focus .pane-head button[data-mode][aria-pressed="true"]')?.textContent;
     expect(current.hidden).toBe(false);
-    expect(current.textContent).toBe(pressed());
     expect(current.getAttribute("aria-label")).toContain(pressed()!);
     current.click();
     expect(current.getAttribute("aria-expanded")).toBe("true");
@@ -819,7 +818,7 @@ describe("la modalità di ogni famiglia di superfici", () => {
     radios.find((item) => item.querySelector(".menu-label")?.textContent === "Sorgente")!.click();
     await settle();
     expect(paneMode()).toBe("source");
-    expect(current.textContent).toBe("Sorgente");
+    expect(current.getAttribute("aria-label")).toContain("Sorgente");
     expect(current.getAttribute("aria-expanded")).toBe("false");
   });
 

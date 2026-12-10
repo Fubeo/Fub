@@ -62,8 +62,6 @@
 
   /* I fogli: fermi a ogni passo. */
   --sheet-gap: 8px;
-  /* Il foglio di testo che resta solo in concentrazione. */
-  --focus-sheet-width: 56rem;
   --tab-h: 34px;
   /* La linguetta più stretta tiene a vista una decina di lettere oltre la
      figura e la chiusura («2026-08-19» intero): sotto, i nomi diventavano
@@ -366,8 +364,17 @@ body {
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Come nel prototipo (`frame.css:20`, `.app` con `#topbar` sopra e il binario
+   da cima a fondo): il binario parte dal bordo alto, col marchio nell'angolo,
+   e la barra del titolo comincia dopo di lui. La barra resta nella sua riga
+   della griglia invece di passare in assoluto, e prende il puntatore anche
+   nei tratti vuoti: nell'app è il manico per trascinare la finestra
+   (`data-tauri-drag-region`), nel prototipo non c'è niente da trascinare. */
 #topbar {
   grid-row: 1;
+  grid-column: 1;
+  margin-inline-start: var(--rail-w);
+  z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
   align-items: center;
@@ -409,10 +416,16 @@ body {
   user-select: text;
 }
 
+/* I due lati sono alti quanto la riga (`--titlebar-h`, la `--line` del
+   simulatore), padding compreso, come `.titlebar-side` del simulatore:
+   altrimenti il destro allunga la riga della griglia e il sinistro scende
+   di 3 px. */
 #titlebar-left,
 #titlebar-right {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
+  height: var(--titlebar-h);
   min-width: 0;
   white-space: nowrap;
 }
@@ -513,11 +526,14 @@ body {
   min-width: 0;
 }
 
+/* I comandi della finestra sono alti quanto la barra: escono dal padding
+   verticale del loro lato, che resta quello del simulatore per gli altri. */
 #window-controls {
   display: inline-flex;
   align-items: stretch;
   flex: 0 0 auto;
   height: var(--titlebar-h);
+  margin-block: -2px -4px;
   -webkit-app-region: no-drag;
 }
 
@@ -622,10 +638,22 @@ body {
 /* ── Il corpo: binario, cassetti, scrivania ──────────────────────────────── */
 
 #workspace {
-  grid-row: 2;
+  grid-row: 1 / 3;
+  grid-column: 1;
   display: flex;
   min-height: 0;
   min-width: 0;
+}
+
+/* Sotto la barra del titolo comincia la scrivania; il binario sale fino al
+   bordo (vedi `#topbar`). */
+#workspace > #layout {
+  margin-top: var(--titlebar-h);
+}
+
+/* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo. */
+#app:has(#views-ribbon[hidden]) #topbar {
+  margin-inline-start: 0;
 }
 
 .rail {
@@ -850,16 +878,20 @@ body {
    divisori sotto l'ombra restano vivi. */
 #panes {
   --sheet-reach: 20px;
+  /* La testata del foglio sale di 3 px sotto la barra del titolo, come
+     `#panes { padding-top: calc(var(--line) - 3px) }` del simulatore
+     (`tabs.css`): le due righe stanno strette e il foglio ha più altezza. */
+  --sheet-rise: 3px;
   --reach-l: var(--sheet-reach);
   --reach-r: 0px;
   --reach-b: var(--sheet-reach);
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
-  height: calc(100% + var(--reach-b));
+  height: calc(100% + var(--reach-b) + var(--sheet-rise));
   overflow: hidden;
   display: flex;
-  margin: 0 calc(-1 * var(--reach-r)) calc(-1 * var(--reach-b)) calc(-1 * var(--reach-l));
+  margin: calc(-1 * var(--sheet-rise)) calc(-1 * var(--reach-r)) calc(-1 * var(--reach-b)) calc(-1 * var(--reach-l));
   padding: 0 calc(var(--sheet-gap) + var(--reach-r)) calc(var(--sheet-gap) + var(--reach-b)) var(--reach-l);
   pointer-events: none;
 }
@@ -1299,12 +1331,9 @@ body {
   order: 3;
 }
 
-/* La modalità si sceglie dalla banda: la testata non mostra più né i
-   segmenti né il bottone che li riassume. Il bottone è un figlio del foglio,
-   dopo la barra di formato, e si vede soltanto sul telefono, dove la banda
-   non c'è o si è ritirata (`mobile.css`). */
-.pane-toolbar > .segmented,
-.pane > .pane-mode-current {
+/* La modalità si sceglie dalla figura in alto a destra della testata
+   (`.mode-btn`, come nel simulatore): la testata non mostra i segmenti. */
+.pane-toolbar > .segmented {
   display: none;
 }
 
@@ -1709,8 +1738,8 @@ body {
 
 /* Un menu aperto non sta mai sotto un toast. La pila sta nel `body`, sopra
    `#app` che isola i suoi piani, e il menu nasce dentro `#app`: nessun
-   `z-index` lo porterebbe sopra. La voce della modalità apre il suo menu in
-   basso a destra, proprio dove scende la pila, e un guasto resta finché non lo
+   `z-index` lo porterebbe sopra. Un menu aperto in basso a destra (la
+   riga del foglio, il telefono) sta proprio dove scende la pila, e un guasto resta finché non lo
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
@@ -1958,9 +1987,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 
 /* La concentrazione: cassetti, linguette e barra di formato si ritirano;
-   restano il foglio, la barra del titolo attenuata e la banda, dove sta
-   «Esci dalla concentrazione». */
-#app[data-focus-mode] #rail,
+   restano il foglio, il binario e la barra del titolo attenuati e la banda,
+   dove sta «Esci dalla concentrazione». Il binario resta come nel prototipo
+   (`frame.css` della concentrazione): porta il marchio nell'angolo, e senza
+   di lui la barra del titolo, che comincia dopo il binario, lascerebbe un
+   buco vuoto in alto a sinistra. */
 #app[data-focus-mode] #sidebar,
 #app[data-focus-mode] #right-pane,
 #app[data-focus-mode] .layout-divider,
@@ -1995,11 +2026,15 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   justify-content: center;
 }
 
-/* Un foglio di testo rimasto solo si centra alla sua misura di lettura. Due
-   fogli affiancati, o una vista, tengono tutta la larghezza: là la scrivania
-   serve ancora. */
-#app[data-focus-mode] #panes > .pane:not(.con-vista):has(> [role="tabpanel"] > .pane-editor[data-markdown-mode]) {
-  flex: 0 1 var(--focus-sheet-width);
+/* Ogni foglio rimasto si stringe di un 9% per lato, come nel simulatore
+   (`.app[data-focus-mode] .pane` in frame.css): la misura segue la finestra,
+   non una larghezza fissa. Differenza dal prototipo: là il 9% è un margine e
+   il foglio prende il resto; qui la larghezza è l'82% arrotondata a 2 px e il
+   foglio si centra, perché un margine in percentuale mette il bordo del
+   foglio a mezzo pixel e gli angoli arrotondati si disegnano diversi a fine
+   animazione e da fermi (regola 1 del banco del moto). */
+#app[data-focus-mode] #panes > .pane {
+  flex: 0 1 round(down, 82%, 2px);
 }
 
 /* E la scrivania si spegne: un velo sopra il piano e sotto i fogli, che sono

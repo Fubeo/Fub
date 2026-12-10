@@ -237,6 +237,13 @@ describe("le eccezioni", () => {
     expect(r.inutili).toHaveLength(1);
   });
 
+  it("un'eccezione instabile non diventa mai «non più usata»", () => {
+    const instabile = eccezione("box-shadow", { instabile: "dipende dai fotogrammi" });
+    expect(applicaEccezioni([], [instabile]).inutili).toEqual([]);
+    expect(applicaEccezioni([differenza("box-shadow")], [instabile]).rosse).toEqual([]);
+    expect(validaEccezioni([{ ...instabile, instabile: " " }], [{ id: "p" } as Pezzo]).join()).toContain("instabile");
+  });
+
   it("ristrette a degli stati non coprono gli altri", () => {
     const r = applicaEccezioni([differenza("width", "scuro-700")], [eccezione("width", { stati: ["chiaro-700"] })]);
     expect(r.rosse).toHaveLength(1);
