@@ -596,24 +596,39 @@ describe("la riga dei suggerimenti (T14)", () => {
         },
       },
     };
-    // La riga rifà la misura quando la sua larghezza cambia: l'osservatore
-    // lo chiama il test, happy-dom non impagina.
-    const resized: (() => void)[] = [];
+    // Le misure arrivano dall'osservatore, dopo l'impaginazione: le dà il
+    // test, happy-dom non impagina. La riga non legge larghezze da sé.
+    let resized: ((entries: { target: Element; contentRect: { width: number } }[]) => void) | undefined;
+    const watched = new Set<Element>();
     vi.stubGlobal("ResizeObserver", class {
-      constructor(callback: () => void) {
-        resized.push(callback);
+      constructor(callback: typeof resized) {
+        resized = callback;
       }
-      observe() {}
-      disconnect() {}
+      observe(target: Element) {
+        watched.add(target);
+      }
+      disconnect() {
+        watched.clear();
+      }
     });
     mountStatusBand(life);
     vi.unstubAllGlobals();
     const row = el("status-hints");
-    // Lo spazio della riga: 200 px liberi, che la somma accorcia a 90; ogni
-    // voce ne vuole 70.
-    let room = 200;
-    Object.defineProperty(row, "clientWidth", { configurable: true, get: () => room });
-    Object.defineProperty(row, "scrollWidth", { configurable: true, get: () => row.querySelectorAll(".status-hints-item").length * 70 });
+    for (const read of ["clientWidth", "scrollWidth", "offsetWidth"]) {
+      Object.defineProperty(row, read, { configurable: true, get: () => { throw new Error(`la riga legge ${read}`); } });
+    }
+    // Ogni voce vuole 70 px e ogni punto 10; la riga ne ha 200, che la somma
+    // accorcia a 90.
+    const measure = (room: number): void => {
+      const entries = [...watched].map((target) => ({
+        target,
+        contentRect: {
+          width: target === row ? room : (target as HTMLElement).hidden ? 0 : target.classList.contains("status-hints-dot") ? 10 : 70,
+        },
+      }));
+      resized!(entries);
+    };
+    const visible = (): Element[] => [...row.querySelectorAll(".status-hints-item, .status-hints-dot")].filter((each) => !(each as HTMLElement).hidden);
     const hints = openHintSource(() => ({
       id: "tabella",
       items: [
@@ -624,18 +639,20 @@ describe("la riga dei suggerimenti (T14)", () => {
     }));
     hints.changed(true);
     await pause();
-    expect(row.querySelectorAll(".status-hints-item")).toHaveLength(2);
-    expect(row.lastElementChild?.classList.contains("status-hints-item")).toBe(true);
+    measure(200);
+    // 70 + 10 + 70 = 150 ci stanno, la terza no: due voci, l'ultima è una voce.
+    expect(visible().filter((each) => each.classList.contains("status-hints-item"))).toHaveLength(2);
+    expect(visible().at(-1)?.classList.contains("status-hints-item")).toBe(true);
     chosen = ["1.240", "860"];
-    room = 90;
     for (const listener of [...listeners]) listener();
     expect(document.getElementById("status-sum")?.hidden).toBe(false);
-    for (const callback of resized) callback();
+    measure(90);
     // Con la somma: una voce intera, senza il punto rimasto in fondo.
-    expect(row.querySelectorAll(".status-hints-item")).toHaveLength(1);
-    expect(row.querySelector(".status-hints-dot")).toBeNull();
-    // Invio si legge col nome del catalogo, qui la chiave di `t` finta.
-    expect(row.textContent).toBe("context.key.enter modifica");
+    expect(visible()).toHaveLength(1);
+    expect(visible()[0]!.textContent).toBe("context.key.enter modifica");
+    // Più spazio di nuovo: le voci nascoste tornano, con la misura di prima.
+    measure(400);
+    expect(visible()).toHaveLength(5);
   });
 });
 
