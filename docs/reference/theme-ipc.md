@@ -121,7 +121,9 @@ stati:
 L'evento `fub://theme-changed`, alla sola finestra principale, porta un
 `ThemeLink` dopo ogni salvataggio nella cartella collegata, a raffiche
 raccolte (200 ms): `changed` ha i file salvati, relativi alla cartella, al
-più otto. La shell rilegge il tema con `list_themes` e `read_theme`, lo passa
+più otto. Le notifiche tarde dello stesso salvataggio (un rename lento) che
+trovano gli stessi file con lo stesso contenuto non fanno un secondo evento;
+un evento senza file salvati, o con l'osservatore perso, parte sempre. La shell rilegge il tema con `list_themes` e `read_theme`, lo passa
 dal suo cancello e lo rimonta solo se regge: un fascio rifiutato lascia
 l'ultimo buono. Un evento dopo «Scollega» o con la modalità spenta non parte.
 
