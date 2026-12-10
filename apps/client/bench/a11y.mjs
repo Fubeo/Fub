@@ -143,7 +143,11 @@ async function aScene(page, scene, light, base, axeSource) {
     await prepareScene(page, scene, light, base, sceneUrl);
   } catch (e) {
     row.outcome = OUTCOMES.unstable;
-    row.reason = e.message.split("\n")[0];
+    // Di un'attesa scaduta conta anche che cosa aspettava: la prima riga
+    // («Timeout 30000ms exceeded») non lo dice, il registro di Playwright sì.
+    const lines = e.message.split("\n");
+    const waited = lines.find((line) => /^\s*- waiting for /.test(line));
+    row.reason = waited ? `${lines[0]} — ${waited.trim().slice(2)}` : lines[0];
     console.error(`✗ ${scene.id} (${light}): ${row.reason}`);
     return row;
   }
