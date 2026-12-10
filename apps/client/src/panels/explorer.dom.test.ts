@@ -103,7 +103,7 @@ async function start(options: Start = {}): Promise<FakeHost> {
 
 const row = (path: string) => document.querySelector<HTMLElement>(`#file-list li[data-path="${CSS.escape(path)}"] > .tree-row`);
 const countOf = (path: string) => row(path)?.querySelector<HTMLElement>(":scope > .row-count") ?? null;
-const allTitle = () => document.getElementById("all-title")!;
+const allTitle = () => document.getElementById("files-title")!;
 const allCount = () => document.getElementById("all-count")!;
 /// Il nome accessibile di un `treeitem`: lo dà l'elemento che `aria-labelledby` indica.
 const treeitemName = (path: string): string => {
@@ -172,15 +172,17 @@ describe("un documento col nome della sua cartella (UX-1809)", () => {
   });
 });
 
-describe("«Tutte le note» sopra l'albero", () => {
+describe("«Note» sopra l'albero", () => {
   it("dice il totale del vault, a ogni profondità, e il titolo lo legge con il numero", async () => {
     await start();
     expect(allTitle().hidden).toBe(false);
     expect(allTitle().getAttribute("role")).toBe("heading");
-    expect(allTitle().textContent?.replace(/\s+/g, " ").trim()).toBe("Tutte le note 6");
+    expect(allTitle().textContent?.replace(/\s+/g, " ").trim()).toBe("Note 6");
     expect(allCount().hidden).toBe(false);
-    // Sta subito sopra l'albero.
+    // Sta subito sopra l'albero, dopo appuntate e tipi; la testa del pannello
+    // ha gli spazi, «Filtra le note» e «Nuovo…».
     expect(allTitle().nextElementSibling?.id).toBe("file-list");
+    expect([...document.querySelectorAll("#files-head button[id]")].map((b) => b.id)).toEqual(["explorer-filter-toggle", "new-note"]);
   });
 
   it("dentro uno spazio il totale è quello dello spazio", async () => {
@@ -192,18 +194,19 @@ describe("«Tutte le note» sopra l'albero", () => {
     expect(chip).not.toBeNull();
     chip!.click();
     await waitFor("lo spazio acceso", () => allCount().textContent === "2");
-    // La striscia: un pozzetto con gli spazi, «+» fuori; il nome si vede
+    // La striscia: un pozzetto con gli spazi, senza «+»; il nome si vede
     // soltanto sull'acceso, e per chi ascolta resta l'etichetta.
     const lit = document.querySelector<HTMLButtonElement>('#space-strip > .space-well > .space-chip[aria-label="Progetti"]');
     expect(lit).not.toBeNull();
     expect(lit!.getAttribute("aria-pressed")).toBe("true");
     expect(lit!.querySelector(".space-chip-name")!.getAttribute("aria-hidden")).toBe("true");
     expect(lit!.querySelector(".space-chip-name")!.textContent).toBe("Progetti");
-    expect(document.querySelector("#space-strip > .space-chip.add")).not.toBeNull();
+    expect(document.querySelector("#space-strip .space-chip.add")).toBeNull();
   });
 
   it("col filtro aperto il titolo va con l'albero, e torna coi conti veri", async () => {
     await start();
+    document.getElementById("explorer-filter-toggle")!.click();
     const input = document.querySelector<HTMLInputElement>(".explorer-filter input")!;
     input.value = "guida";
     input.dispatchEvent(new Event("input"));

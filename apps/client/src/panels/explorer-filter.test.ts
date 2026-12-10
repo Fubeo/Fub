@@ -74,13 +74,49 @@ describe("il campo sopra l'albero", () => {
     { path: "Guida/schema.png", kind: "file" },
   ];
 
-  it("è sempre lì, dice che filtra le note, e il comando gli dà il fuoco", () => {
+  it("senza bottone è sempre lì, dice che filtra le note, e il comando gli dà il fuoco", () => {
     const { filter, input } = mount(async () => VAULT);
     expect(input.closest<HTMLElement>(".explorer-filter")!.hidden).toBe(false);
     expect(input.placeholder).toBe("Filtra le note");
     expect(document.activeElement).not.toBe(input);
     filter.show();
     expect(document.activeElement).toBe(input);
+  });
+
+  it("col bottone della testa è chiuso; il bottone o il comando lo aprono, Esc o il bottone lo chiudono", async () => {
+    lifetime = openLifetime();
+    const tree = document.createElement("ul");
+    const toggle = document.createElement("button");
+    document.body.append(toggle, tree);
+    const covering = vi.fn((on: boolean) => void (tree.hidden = on));
+    const filter = mountExplorerFilter({ lifetime, before: tree, covering, entries: async () => VAULT, open: vi.fn(), toggle });
+    const input = document.querySelector<HTMLInputElement>(".explorer-filter input")!;
+    const box = input.closest<HTMLElement>(".explorer-filter")!;
+    expect(box.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    toggle.click();
+    expect(box.hidden).toBe(false);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(input);
+    // Esc a campo vuoto lo chiude e rende il fuoco al bottone, come il simulatore.
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    input.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    expect(box.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+    // Il comando lo apre; col testo il bottone lo chiude e rende l'albero.
+    filter.show();
+    expect(box.hidden).toBe(false);
+    input.value = "guida";
+    input.dispatchEvent(new Event("input"));
+    await settle();
+    expect(tree.hidden).toBe(true);
+    toggle.click();
+    expect(box.hidden).toBe(true);
+    expect(input.value).toBe("");
+    expect(tree.hidden).toBe(false);
+    expect(filter.active()).toBe(false);
   });
 
   it("porta la lente dentro il campo, fuori dal nome accessibile", () => {
