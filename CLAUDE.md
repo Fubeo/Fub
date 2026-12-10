@@ -143,7 +143,7 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 ## Plan workflow
 
 - Roles, one session each: planner (`/pianifica`, Opus, effort xhigh), orchestrator (`/fub-orchestrator`, Opus, high), coders ([`coder.md`](.claude/agents/coder.md), Opus, medium). Details: [`fub-orchestrator`](.claude/skills/fub-orchestrator/SKILL.md), [`pianifica`](.claude/skills/pianifica/SKILL.md).
-- One session alone instead of orchestrator and coders: [`/fub-coder`](.claude/skills/fub-coder/SKILL.md) (Opus, medium), one task at a time, same plan, groups and CI rules.
+- One session alone instead of orchestrator and coders: [`/fub-coder`](.claude/skills/fub-coder/SKILL.md) (Opus, medium), one area or task at a time, one PR per area, never waiting for CI.
 - Running the work (group branches, agents and their limits, waiting for CI, clean-up, sentinels, testers) lives in those two skills, not in memory.
 - `PLAN.md` (+ `PLAN-ui/` for a prototype) on `piano/<slug>` is the only hand-off: messages only point at a pushed commit; the file counts. Follow it to the letter (tasks, dependencies, `Fatto quando`, `Prova`); re-read it every session and after a compaction. Plan vs code → code wins, written in the `Registro` of `DECISIONS.md`, never silently. Status lives in its `Stato:` lines; `DECISIONS.md` says what is decided alone vs asked, and logs choices made during the work.
 - Each plan starts in a new session (or after `/clear`); the orchestrator with a lower compaction threshold (e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60 claude`), compacting at natural pauses: state is in `PLAN.md` and git.

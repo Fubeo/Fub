@@ -4405,9 +4405,10 @@ kbd,
   font: var(--weight-medium) var(--text-base) / 1 var(--font-ui);
   cursor: pointer;
 }
+/* Al passaggio cambia solo il colore, come i segmenti del simulatore
+   (`tokens.css` 147). */
 .space-chip:hover,
 .space-chip:active {
-  background: var(--overlay-hover);
   color: var(--text);
 }
 /* La casa e gli spazi senza un'emoji scelta portano la figura a linea;
@@ -49575,9 +49576,16 @@ footer.pane-status .status-focus-exit:hover {
    che si chiudono quando la tieni); il bordo in basso si trascina per l'altezza. */
 .insp-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
-  padding: 6px 8px 4px;
+  /* Differenza dal simulatore (44 px, 11 px sopra): là la colonna comincia
+     sotto la barra del titolo, che la copre per 30 px, e 19 px di margine
+     della colonna più 11 della testata portano le schede 3 px sotto l'inizio
+     della testata del foglio. Qui la colonna comincia dove finisce la barra
+     del titolo, alla stessa altezza della testata del foglio: gli stessi 3 px
+     tengono le schede allineate come là, e la testata finisce dove finiva. */
+  height: 36px;
+  padding: 3px 8px 0;
   flex: none;
 }
 
@@ -49587,7 +49595,9 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden auto;
-  padding: 4px 8px 8px;
+  padding: 0 8px;
+  scrollbar-width: none;
+  border-radius: 10px;
 }
 
 .insp-head .mtabs {
@@ -49620,17 +49630,26 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mgroup[data-g="vault"] {
-  flex: 0 1 auto;
-  overflow: hidden;
+  flex: none;
 }
 
-.mgroup .mtab[aria-selected="true"]:not(.editing) {
+/* Se lo spazio non basta si stringe il nome della scheda scelta del file: le figure restano tutte in vista. */
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
   flex: 0 1 auto;
   min-width: 68px;
 }
 
-.mgroup .mtab[aria-selected="true"] > span {
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
   min-width: 0;
+}
+
+/* Le schede del Vault mostrano solo la figura: scelte non cambiano larghezza, e quindi nemmeno posto. */
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
+  padding: 0 7px;
+}
+
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
+  display: none;
 }
 
 .mnone {
@@ -49674,15 +49693,16 @@ footer.pane-status .status-focus-exit:hover {
   display: none;
 }
 
+/* Il passaggio cambia solo il colore, come nel simulatore (`margin.css` 25):
+   il fondo lo disegna la luce scorrevole `.thumb`, non la linguetta. */
 .mtabs .mtab:hover {
   color: var(--text);
+  background: none;
 }
 
 .mtabs .mtab[aria-selected="true"] {
   color: var(--text);
   padding: 0 9px 0 7px;
-  background: var(--sheet);
-  box-shadow: var(--shadow-1);
 }
 
 .mtabs .mtab[aria-selected="true"] > span {
@@ -49724,6 +49744,7 @@ footer.pane-status .status-focus-exit:hover {
   display: grid;
   place-items: center;
   color: var(--accent);
+  transition: background var(--duration-state) var(--ease);
 }
 
 .mtab-ico:hover,
@@ -49742,6 +49763,10 @@ footer.pane-status .status-focus-exit:hover {
   background: none;
   color: var(--text);
   font: 500 13px/20px var(--font-ui);
+}
+
+.mtab-in::selection {
+  background: var(--accent-wash);
 }
 
 .mtabs .mtab.over,
@@ -49780,6 +49805,7 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 100%;
   padding: 0 0 8px;
 }
 
@@ -49814,6 +49840,12 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 8px;
   cursor: grab;
   transition: background var(--duration-state) var(--ease);
+}
+
+/* Lo spazio tra il titolo e «…»: «…» sta sul bordo destro (simulatore,
+   `tokens.css` 142). */
+.box-h > .grow {
+  flex: 1;
 }
 
 .box-h:hover,
@@ -49913,6 +49945,8 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .box-more {
+  width: 22px;
+  height: 22px;
   opacity: 0;
   transition: opacity var(--duration-state) var(--ease);
 }
@@ -49967,6 +50001,7 @@ footer.pane-status .status-focus-exit:hover {
   outline: 0;
 }
 
+/* Il simulatore non ha l'anello (`outline: 0`): qui resta per chi ridimensiona da tastiera. */
 .box-size:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -50067,9 +50102,9 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .stack-empty {
-  padding: 12px 10px;
+  padding: 6px 10px 10px 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -50077,7 +50112,7 @@ footer.pane-status .status-focus-exit:hover {
   display: block;
   color: var(--text);
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .context-menu.icon-pick {
