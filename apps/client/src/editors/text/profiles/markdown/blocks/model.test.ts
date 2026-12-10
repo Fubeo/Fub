@@ -150,6 +150,46 @@ describe("le modifiche", () => {
     }
   });
 
+  // Quasi tutte le note vere cominciano con un frontmatter: le modifiche sotto
+  // si seguono come nelle altre, quelle dentro, o che lo creano o lo rompono,
+  // rifanno tutto. La parità col modello rifatto vale in tutti e due i casi.
+  const front = "---\ntags: [a, b]\ntitolo: Prova\n---\n";
+  it("con un frontmatter, una battuta sotto non rifà i blocchi di prima", () => {
+    const doc = `${front}\n${base}`;
+    const state = stateOf(doc);
+    const before = state.field(blockModel).blocks;
+    expect(before[0]!.kind).toBe("frontmatter");
+    const next = parsed(state.update({ changes: { from: doc.indexOf("Ultimo") + 3, insert: "x" } }).state);
+    const after = next.field(blockModel).blocks;
+    // Seguito, non rifatto: i blocchi prima della modifica sono gli stessi oggetti.
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(shape(after)).toEqual(shape(buildBlocks(next).blocks));
+  });
+
+  for (const glued of [false, true]) {
+    it(`con un frontmatter${glued ? " attaccato al testo" : ""}, battute a caso restano uguali al modello rifatto`, () => {
+      let state = stateOf(`${front}${glued ? "" : "\n"}${base}`);
+      let model = state.field(blockModel);
+      let seed = glued ? 11 : 5;
+      const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      const pieces = ["a", " ", "\n", "\n\n", "- ", "# ", "> ", "```", "---\n", "---", "a: b\n", "...\n", "^x", "\n\n^id1\n\n"];
+      for (let step = 0; step < 300; step++) {
+        const length = state.doc.length;
+        // Una volta su quattro nel frontmatter o sul suo bordo, le altre sotto.
+        const near = random() < 0.25;
+        const from = near ? Math.floor(random() * Math.min(length + 1, front.length + 2)) : Math.floor(random() * (length + 1));
+        const remove = random() < 0.3 ? Math.min(length - from, Math.floor(random() * 4)) : 0;
+        const insert = remove > 0 && random() < 0.5 ? "" : pieces[Math.floor(random() * pieces.length)]!;
+        const tr = state.update({ changes: { from, to: from + remove, insert } });
+        ensureSyntaxTree(tr.state, tr.state.doc.length, 5000);
+        model = updateBlocks(model, tr);
+        state = tr.state;
+        expect(shape(model.blocks), `passo ${step}`).toEqual(shape(buildBlocks(state).blocks));
+      }
+    });
+  }
+
   // Su una macchina carica il parser si ferma a metà nei suoi 20 ms: il
   // modello nato da quell'albero non ha i gruppi dopo il punto dove si era
   // fermato, e quando l'albero arriva in fondo non può tenere quelli di prima.

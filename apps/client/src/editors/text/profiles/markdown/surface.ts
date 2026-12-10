@@ -12,7 +12,7 @@
 import { currentTheme as getCurrentTheme, type Theme } from "../../../../theme/theme";
 import type { SyntaxForm } from "../../../../host/contract";
 import { byteToNormalizedCharIndices, normalizeLineBreaks } from "../../../../rules/offsets";
-import { isFolderPage, pageName, taskChecked } from "../../../../rules/mirrored";
+import { isFolderPage, pageName } from "../../../../rules/mirrored";
 import { renamedPageName, renamedPagePath } from "../../../../state/page-rename";
 import { onLanguage, resolvedLanguage, t } from "../../../../i18n/strings";
 import type { NoteFacts, NoteFactsSource } from "../../../../state/note-facts";
@@ -36,6 +36,7 @@ import { mountReadingHeader, type PageOptions, type PageRenameAnswer } from "./p
 import { relationPortFor } from "./page/relation-port";
 import { propertiesDisplay } from "../../properties-display";
 import { liveStrings } from "./strings";
+import { readingTaskPatcher, taskToggleAt } from "./reading-task";
 import { decodeHref } from "./link-syntax";
 import { pageIconsChanged } from "./livepreview";
 import { linkCardsChanged, type LinkCardSource } from "./link-card";
@@ -1010,13 +1011,15 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     },
   });
 
+  const readingTasks = readingTaskPatcher();
   const engine = createTextEngine(parent, {
     onChange: (change) => {
       closeSlashPalette(parent);
       opts.onChange(change);
-      // Una modifica locale in lettura (il task cliccato, un undo da
-      // scorciatoia) ridisegna la resa dal buffer corrente.
-      if (mode === "reading") renderReading();
+      // Una modifica locale in lettura (un undo da scorciatoia) ridisegna la
+      // resa dal buffer corrente; il task cliccato cambia solo la sua casella.
+      if (mode === "reading" && readingTasks.applied(reading, normalizeLineBreaks(engine.getDoc()))) placeReadingFacts();
+      else if (mode === "reading") renderReading();
     },
     onSelectionChange: () => {
       closeSlashPalette(parent);
@@ -1289,16 +1292,13 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   function toggleTaskAt(symbolOffset: number): void {
     if (readOnly) return;
     const text = normalizeLineBreaks(engine.getDoc());
-    if (!Number.isSafeInteger(symbolOffset) || symbolOffset < 0 || symbolOffset >= text.length) {
-      return;
-    }
-    if (!/^\[[^\]\r\n]\]$/u.test(text.slice(symbolOffset - 1, symbolOffset + 2))) return;
-    const symbol = text[symbolOffset] ?? "";
+    const insert = taskToggleAt(text, symbolOffset);
+    if (insert === null) return;
     // Dalla ricorrenza come la casella in Scrittura (`task-toggle.ts`).
-    engine.runCommand((target) => {
-      dispatchTaskToggles(target, [{ symbol: symbolOffset, insert: taskChecked(symbol) ? " " : "x" }], { userEvent: "input" });
+    readingTasks.during(text, symbolOffset, insert, () => engine.runCommand((target) => {
+      dispatchTaskToggles(target, [{ symbol: symbolOffset, insert }], { userEvent: "input" });
       return true;
-    });
+    }));
     reading.focus({ preventScroll: true });
   }
 

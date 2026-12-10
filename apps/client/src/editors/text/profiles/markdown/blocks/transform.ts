@@ -250,6 +250,30 @@ export function modelOf(state: EditorState): readonly Block[] {
   return buildBlocks(state, tree ?? undefined).blocks;
 }
 
+/// Il modello per un gesto che guarda soltanto attorno a `pos` (Invio e
+/// Backspace coi blocchi: il blocco del cursore e quelli sopra). Se il campo
+/// ha già letto la riga vuota che chiude il blocco di `pos`, quel blocco e i
+/// precedenti non cambiano più e basta quello: finire l'albero di una nota
+/// lunga appena aperta, come fa `modelOf`, fermava il tasto fino a
+/// `WHOLE_TREE_MS`. Non basta la riga di `pos`: un `===` o una riga di
+/// tabella sotto, non ancora letti, farebbero del paragrafo un'altra cosa.
+export function modelNear(state: EditorState, pos: number): readonly Block[] {
+  const model = state.field(blockModel, false);
+  if (model && (model.parsed >= state.doc.length || closedBefore(state, pos, model.parsed))) return model.blocks;
+  return modelOf(state);
+}
+
+/// Una riga vuota dopo la riga di `pos`, già letta (prima di `parsed`).
+function closedBefore(state: EditorState, pos: number, parsed: number): boolean {
+  const doc = state.doc;
+  for (let n = doc.lineAt(pos).number + 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (line.from >= parsed) return false;
+    if (line.text.trim() === "") return true;
+  }
+  return false;
+}
+
 /// Il comando: ogni blocco toccato diventa `target`. Un passo di annulla; il
 /// cursore resta allo stesso punto del contenuto.
 export function transformTo(target: TransformTarget, only?: readonly number[]): StateCommand {

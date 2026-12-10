@@ -560,7 +560,7 @@ export default defineConfig({
           // righe, con la grammatica che legge (note a piè di pagina, link,
           // ripiegabili, indice, testate dei callout, commenti CriticMarkup),
           // i valori di cella nel testo (T53: la Lettura li rende come testo),
-          // la sintassi del vault,
+          // la sintassi del vault, le proprietà in testa alla nota,
           // il sanificatore dell'HTML e le stringhe del profilo. La usano la
           // Live, la stampa, la copia in HTML e le anteprime; cambia con la
           // resa, non con i gesti dell'editor, e da sola non pesa sul chunk
@@ -571,7 +571,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il

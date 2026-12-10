@@ -29,6 +29,8 @@ import type {
   MarkdownLinkDefinition,
   MarkdownRenderContext,
 } from "./render-types";
+import { detectFrontmatter, FIRST_LINE_WINDOW, frontmatterRange, openingLine, type FirstLine } from "./frontmatter-range";
+export { detectFrontmatter, frontmatterRange, type FirstLine } from "./frontmatter-range";
 
 // Block-level renderer sharing one Lezer GFM parse between the two surfaces.
 // Live reuses CodeMirror's tree when complete, otherwise it parses the buffer.
@@ -37,65 +39,6 @@ import type {
 // Source attributes are UTF-16 offsets on LF-normalized text; inline detail
 // comes from `render-inline`. Allowed raw HTML blocks remain inert data until
 // the shared mount sanitizes them into fresh DOM nodes.
-
-// Initial `---` block (optional BOM) closed by `---`/`...`. The body must hold
-// a `:` (or be empty) so a leading rule plus heading is not misread.
-export function detectFrontmatter(source: string): { from: number; to: number } | null {
-  const first = openingLine(source, true)!;
-  if (!first.opens) return null;
-  const firstEnd = first.end;
-  let pos = firstEnd + 1;
-  for (;;) {
-    const next = source.indexOf("\n", pos);
-    const line = (next === -1 ? source.slice(pos) : source.slice(pos, next)).trim();
-    if (line === "---" || line === "...") {
-      const to = next === -1 ? source.length : next + 1;
-      const inner = source.slice(firstEnd + 1, pos);
-      if (inner.trim() === "" || inner.includes(":")) return { from: 0, to };
-      return null;
-    }
-    if (next === -1) return null;
-    pos = next + 1;
-  }
-}
-
-/// Quanto testo guardare in cima al documento: il frontmatter sta lì, e un
-/// documento enorme non va copiato per intero a ogni battuta.
-const FRONTMATTER_WINDOW = 64 * 1024;
-
-/// Quanta cima basta per dire se la prima riga apre un frontmatter: una riga
-/// più lunga non è `---`, salvo che sia `---` fra tanti spazi.
-const FIRST_LINE_WINDOW = 256;
-
-/// La prima riga di una sorgente: dove finisce (l'indice del suo `\n`, -1 se
-/// non c'è nella cima guardata) e se è `---`, cioè se il frontmatter potrebbe
-/// cominciare qui.
-export interface FirstLine {
-  readonly end: number;
-  readonly opens: boolean;
-}
-
-/// La regola unica di «la prima riga apre un frontmatter», per
-/// `frontmatterRange` e per la resa a ogni battuta (`firstLineOf`): dopo un
-/// BOM facoltativo, una riga che tolti gli spazi è `---` e finisce con un a
-/// capo, come la legge `detectFrontmatter`. `head` è la cima della sorgente,
-/// `whole` dice se è tutta. `null` quando la cima non basta a decidere: niente
-/// a capo, e ciò che c'è potrebbe ancora diventare `---` fra spazi.
-function openingLine(head: string, whole: boolean): FirstLine | null {
-  const start = head.startsWith("﻿") ? 1 : 0;
-  const end = head.indexOf("\n", start);
-  if (end !== -1) return { end, opens: head.slice(start, end).trim() === "---" };
-  if (whole || !/^\s*-{0,3}\s*$/.test(head.slice(start))) return { end: -1, opens: false };
-  return null;
-}
-
-/// Il frontmatter di un documento CodeMirror, guardando solo la sua cima: un
-/// documento che non comincia con `---` non si copia affatto.
-export function frontmatterRange(doc: { length: number; sliceString(from: number, to?: number): string }): { from: number; to: number } | null {
-  const head = doc.sliceString(0, Math.min(doc.length, FIRST_LINE_WINDOW));
-  if (openingLine(head, head.length === doc.length)?.opens === false) return null;
-  return detectFrontmatter(doc.sliceString(0, Math.min(doc.length, FRONTMATTER_WINDOW)));
-}
 
 /// La lingua dichiarata dal frontmatter (`lang: it-IT`, o `language:`), se
 /// c'è: il correttore controlla in quella, e la banda ci legge i numeri delle
@@ -917,6 +860,10 @@ interface BlockRecord {
   readonly node: string;
   /// Le definizioni che il nodo porta al documento.
   readonly found?: Found;
+  /// Gli ID dei titoli che la resa del blocco scrive, in fila: un titolo
+  /// altrove che cambia la numerazione degli slug cambia questi, e il blocco
+  /// va reso di nuovo, senza toccare gli altri. Vuoto senza titoli.
+  readonly anchors?: string;
 }
 
 class LazyBlock implements MarkdownBlock {
@@ -1249,6 +1196,19 @@ export function movedBlock(block: MarkdownBlock, from: number): MarkdownBlock {
   return LazyBlock.moved(block, from);
 }
 
+/// Gli ID che `headingIds` dà ai titoli di un nodo che comincia a `from`.
+function headingAnchors(found: Found, from: number, headingIds: ReadonlyMap<number, string>): string {
+  return found.headings.length === 0 ? "" : found.headings.map((heading) => headingIds.get(heading.at + from) ?? "").join("\n");
+}
+
+/// Ciò da cui dipende il widget di `block`: le definizioni del documento e
+/// gli ID dei titoli che il blocco scrive. Un titolo che cambia altrove non
+/// rifà i widget che non ne scrivono gli ID.
+export function blockDependencies(block: MarkdownBlock, dependencies: string): string {
+  const anchors = block instanceof LazyBlock ? block.record.anchors : undefined;
+  return anchors ? `${dependencies}\n#${anchors}` : dependencies;
+}
+
 /// Il blocco reso davvero da cui `block` viene: lo stesso per una resa nuova.
 /// Chi ricava qualcosa dal solo testo di un blocco lo ricorda qui.
 export function blockOrigin(block: MarkdownBlock): object {
@@ -1328,8 +1288,9 @@ function renderTop(node: SyntaxNode, found: Found, context: TopContext): LazyBlo
   const from = node.from;
   const to = node.to;
   const slice = source.slice(from, to);
+  const anchors = headingAnchors(found, from, aux.headingIds);
   const block = (record: Omit<BlockRecord, "node" | "found">): LazyBlock =>
-    new LazyBlock({ ...record, node: node.name, found }, generation);
+    new LazyBlock({ ...record, node: node.name, found, anchors }, generation);
   switch (node.name) {
     case "HorizontalRule":
       return block({ from, to, kind: "hr", source: slice, id: null, render: () => `<hr${mdAttrs(from, to)}>` });
@@ -1523,10 +1484,12 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
   const detailsClose = new Set(details.pairs.map((pair) => pair.close.from));
   const detailsShape = htmlTops.map((top) => detailsOpen.has(top.from) ? "o" : detailsClose.has(top.from) ? "c" : "").join("");
   const collected = combineDefinitions(tops);
-  // Un indice (K4) cambia con i livelli e i testi dei titoli, non soltanto
-  // coi loro id: con un indice nella nota entrano nelle dipendenze.
-  const tocShape = hasToc ? collected.toc.map((entry) => `${entry.level}${entry.text}`) : null;
-  const written = JSON.stringify([buildDependencies(collected, source), [...collected.headingIds.values()], forms, detailsShape, tocShape]);
+  // Un indice (K4) cambia con i livelli, i testi e gli ID dei titoli: con un
+  // indice nella nota entrano nelle dipendenze. Senza indice gli ID dei
+  // titoli non ci stanno: li tiene ogni blocco che li scrive (`anchors`),
+  // così scrivere in un titolo non rifà la resa di tutti gli altri blocchi.
+  const tocShape = hasToc ? collected.toc.map((entry) => `${entry.level}${entry.text}#${entry.id}`) : null;
+  const written = JSON.stringify([buildDependencies(collected, source), forms, detailsShape, tocShape]);
   // Con altre definizioni ogni blocco può rendersi diverso. Uguali, si tiene
   // la stringa di prima: chi confronta i widget la trova identica senza
   // rileggerla.
@@ -1559,7 +1522,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
     const entry = { from: top.from, to: top.to, name: top.name, found: top.found, toc: top.toc, block: null as LazyBlock | null };
     entries.push(entry);
     if (frontmatter && top.from < frontmatter.to) continue;
-    if (top.before && reuse) {
+    if (top.before && reuse && top.before.record.anchors === headingAnchors(top.found, top.from, collected.headingIds)) {
       const moved = LazyBlock.moved(top.before, top.from);
       kept.add(moved.generation);
       blocks.push(moved);
@@ -1581,6 +1544,7 @@ function wholeDocument(source: string, tree: Tree, forms?: readonly SyntaxForm[]
         source: source.slice(previousFrom, top.to),
         id: lone,
         node: "",
+        anchors: previousBlock.record.anchors,
         render: () => `<div${idAttr(lone)}${mdAttrs(previousFrom, previousTo)}>${previousBlock.html}</div>`,
       }, generation);
       blocks[blocks.length - 1] = merged;

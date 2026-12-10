@@ -33,13 +33,14 @@ import { addAbove, addBelow } from "./add";
 import type { MenuFrom } from "./menu-from";
 import { commentable, commentBlock, commentItem, showAs, showAsItem } from "./menu-extra";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
-import { type BlockRun, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
+import { type BlockRun, dropGaps, isListItem, moveRun, moveSiblings, nestRun, outdentRun, sectionAt, siblingsOf } from "./move";
 import { isHiddenHeaderBlock, overPageHeader, pinnedHeadCount } from "./header-guard";
 import { blockSelection, cursorBlock, deleteRun, duplicateRun, runOfSelection, setBlockSelection } from "./selection";
 import { canTransform, targetOf, transformTo, type TransformTarget, unwrap } from "./transform";
 import {
   announceGesture, dragPose, type DragPose, isPageHeader, LIFT_SCALE, ownsRow, partedShift, type PartedRun, samePose, setDragPose, SETTLE_EASING, SETTLE_MS,
 } from "./motion";
+import { dropSlots } from "./slots";
 import {
   besideSide, heldHeight, type Lean, leanOf, magnet, NEST_PX, neighbourAt, nextPlace, type PlaceGeometry, shiftOf,
   shownTop, sideways, slotTop, tailShift,
@@ -52,6 +53,7 @@ import { blockBytes, moveWithQuestions, registerMoveIcon } from "./move-to";
 import { type BoardPort, hasCard, registerBoardIcon } from "./to-board";
 import { edgeDepth, edgeScroll, type EdgeScroll } from "./autoscroll";
 import { blocksOptions, type BlocksOptions } from "./options";
+import { arrived, chase, FRAME_60_MS, REST_MS } from "./chase";
 
 export { blocksOptions, type BlocksOptions } from "./options";
 
@@ -262,6 +264,8 @@ interface Hold {
   /// Il blocco in mano sta tornando a casa dopo il rilascio: la sua copia e
   /// il posto restano finché non arriva.
   flying: boolean;
+  /// Da quanto il blocco sta fermo sul puntatore (ms): vedi `arrived`.
+  rest: number;
 }
 
 /// Dove sarebbero le coordinate `seen` della riga di `pos` a corsa finita: il
@@ -363,8 +367,6 @@ const TAG_IN_EASING = "cubic-bezier(0.3, 1.4, 0.5, 1)";
 const KEEP_IN = 4;
 /// Il rientro della carta attorno alle righe del blocco in mano (px).
 const CARD_PAD = 8;
-/// L'inclinazione più grande del blocco che corre di lato (gradi, prototipo 2954).
-const TILT_MAX = 1.1;
 
 /// Il puntatore c'è (E18, «Al tocco»): basta che uno dei puntatori sappia
 /// passare sopra le cose. Un tablet con la tastiera e il mouse segue il
@@ -1094,14 +1096,20 @@ class HandlesView {
     const b = sibs.indexOf(run.last);
     const runTop = top(run.first);
     const height = Math.max(0, bottom(run.last) - runTop);
-    const gap = Math.max(0, b + 1 < sibs.length ? top(sibs[b + 1]!) - (runTop + height) : a > 0 ? runTop - bottom(sibs[a - 1]!) : 0);
+    // Ogni posto si apre quanto le righe vuote che il rilascio lascia lì.
+    const drops = dropGaps(view.state, blocks, sibs, a, b);
+    const at = (k: number) => sibs[k]!;
+    const { gap, slots } = dropSlots({
+      count: sibs.length, a, b, top: (k) => top(at(k)), bottom: (k) => bottom(at(k)),
+      blankPx: view.defaultLineHeight, between: drops.between, hole: drops.hole, at: drops.at,
+    });
     const neighbours = sibs.flatMap((i, k) => {
       if (k >= a && k <= b) return [];
       const t = top(i);
       return [{ top: t - (k > b ? height + gap : 0), height: Math.max(0, bottom(i) - t) }];
     });
     const pinned = pinnedHeadCount(this.view.state, blocks, sibs);
-    return { neighbours, origin: a, top: runTop, height, gap, floor: pinned, ...(a < pinned ? { fixed: true } : {}) };
+    return { neighbours, origin: a, top: runTop, height, gap, slots, floor: pinned, ...(a < pinned ? { fixed: true } : {}) };
   }
 
   /// Da coordinate del documento a quelle dello scorrimento.
@@ -1277,7 +1285,7 @@ class HandlesView {
       section: sectionAt(state, blocks, span.from, span), said: "",
       skew: Math.abs(skew) < 0.5 ? 0 : skew,
       sx, sy, otherIndex: new Map(others.map((i, k) => [i, k])), partedKey: "", slotAt: null,
-      tx: 0, ty: 0, cx: 0, cy: 0, tilt: 0, frames: null, flying: false,
+      tx: 0, ty: 0, cx: 0, cy: 0, tilt: 0, frames: null, flying: false, rest: 0,
     };
     const hold = drag.hold;
     drag.life.add(() => {
@@ -1320,7 +1328,7 @@ class HandlesView {
     // griglia dei pixel di quando è nato, e il testo che il compositore sposta
     // si sfoca di mezzo pixel; fermo, senza, si ridisegna nitido dov'è.
     hold.el.style.willChange = "transform";
-    hold.frames = onFrame(() => this.follow(drag));
+    hold.frames = onFrame((elapsed) => this.follow(drag, false, elapsed));
   }
 
   /// Dove cadrebbe il blocco col puntatore dov'è: il posto fra i vicini, il
@@ -1670,13 +1678,13 @@ class HandlesView {
       push(blocks[i]!.from, end, shiftOf(geo, k, place));
     });
     const tail = blocks[sibs[sibs.length - 1]!]!.to + 1;
-    push(tail, this.view.state.doc.length, tailShift(geo));
+    push(tail, this.view.state.doc.length, tailShift(geo, place));
     return out;
   }
 
-  /// Il blocco in mano raggiunge il puntatore: in due o tre fotogrammi, e
-  /// inclinandosi appena quando corre di lato. Soltanto `transform`.
-  follow(drag: Drag, now = false): void {
+  /// Il blocco in mano raggiunge il puntatore, al passo di `chase` per il
+  /// tempo passato (`elapsed`, ms). Soltanto `transform`.
+  follow(drag: Drag, now = false, elapsed = FRAME_60_MS): void {
     const hold = drag.hold;
     if (!hold) return;
     const reduced = motionLevel() === "reduced";
@@ -1684,19 +1692,11 @@ class HandlesView {
       hold.cx = hold.tx;
       hold.cy = hold.ty;
       hold.tilt = 0;
-    } else {
-      const vx = hold.tx - hold.cx;
-      hold.cx += vx * 0.5;
-      hold.cy += (hold.ty - hold.cy) * 0.72;
-      hold.tilt += (Math.max(-TILT_MAX, Math.min(TILT_MAX, vx * 0.045)) - hold.tilt) * 0.18;
-      if (Math.abs(hold.tx - hold.cx) < 0.05) hold.cx = hold.tx;
-      if (Math.abs(hold.ty - hold.cy) < 0.05) hold.cy = hold.ty;
-      if (Math.abs(hold.tilt) < 0.005 && hold.cx === hold.tx) hold.tilt = 0;
-    }
+    } else chase(hold, elapsed);
     const tilt = hold.tilt === 0 ? "" : ` rotate(${hold.tilt.toFixed(3)}deg)`;
     hold.el.style.transform = `translate(${hold.cx.toFixed(2)}px, ${hold.cy.toFixed(2)}px)${tilt}`;
-    // Arrivato: il ciclo si spegne, e si riaccende al prossimo movimento.
-    if (hold.cx === hold.tx && hold.cy === hold.ty && hold.tilt === 0 && hold.frames) {
+    // Arrivato e fermo: il ciclo si spegne, e si riaccende al prossimo movimento.
+    if (arrived(hold, reduced || now ? REST_MS : elapsed) && hold.frames) {
       hold.frames();
       hold.frames = null;
       hold.el.style.willChange = "";
