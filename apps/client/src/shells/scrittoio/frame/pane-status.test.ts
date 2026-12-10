@@ -169,16 +169,16 @@ describe("la riga di stato del riquadro (T11)", () => {
     expect(footer.querySelector(".crumbs .cur")?.textContent).toBe("Mostra");
     expect(footer.querySelector<HTMLElement>(".status-save")?.dataset.state).toBe("done");
     expect(footer.querySelector(".status-words")?.textContent).toBe("42 parole");
-    expect(footer.querySelector(".status-mode .status-mode-name")?.textContent).toBe("Scrittura");
+    // La modalità non sta nella riga: la sceglie la figura nella testata del foglio.
+    expect(footer.querySelector(".status-mode")).toBeNull();
 
-    // Cambia il fuoco al secondo riquadro: percorso, salvataggio fallito, parole e modalità si aggiornano.
+    // Cambia il fuoco al secondo riquadro: percorso, salvataggio fallito e parole si aggiornano.
     world.layout.focus = "p2";
     emit("active-doc", "Note/Diario.md");
     expect(footer.querySelector(".crumbs .cur")?.textContent).toBe("Diario");
     expect(footer.querySelector<HTMLElement>(".status-save")?.dataset.state).toBe("fail");
     expect(footer.querySelector(".status-save span")?.textContent).toBe("finestra.status.failed");
     expect(footer.querySelector(".status-words")?.textContent).toBe("120 parole");
-    expect(footer.querySelector(".status-mode .status-mode-name")?.textContent).toBe("Lettura");
   });
 
   it("si spegne con data-status-off e si riaccende quando l'attributo se ne va", async () => {
@@ -259,45 +259,35 @@ describe("la riga di stato del riquadro (T11)", () => {
     try {
       const footer = mountPaneStatus(life)!;
       const words = footer.querySelector<HTMLElement>(".status-words")!;
-      const modeBtn = footer.querySelector<HTMLButtonElement>(".status-mode")!;
 
-      // Sul documento p1 restano le parole e la modalità della nota.
+      // Sul documento p1 restano le parole della nota.
       expect(words.textContent).toBe("42 parole");
-      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Scrittura");
 
       // Il fuoco passa al grafo p3 prima che arrivi il conto (count === null):
-      // .status-words resta nascosto e il selettore mostra Esplora.
+      // .status-words resta nascosto.
       world.layout.focus = "p3";
       emit("layout");
       expect(words.hidden).toBe(true);
       expect(words.textContent).toBe("");
-      expect(modeBtn.hidden).toBe(false);
-      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Esplora");
 
-      // Il clic apre il menu modalità.
-      modeBtn.click();
-      expect(world.modeMenuOpened).toBe(1);
 
-      // Arriva il conto e cambia la modalità in Modifica.
+      // Arriva il conto.
       gp.update({ count: { notes: 34, links: 44 } });
       expect(words.hidden).toBe(false);
       expect(words.textContent).toBe("34 note · 44 collegamenti");
 
       gp.update({ mode: "modifica" });
-      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Modifica");
 
-      // Cambio lingua col grafo a fuoco: aggiorna sia la modalità sia il conto.
+      // Cambio lingua col grafo a fuoco: aggiorna il conto.
       world.lang = "en";
       for (const fn of world.langListeners) fn();
-      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Edit");
       expect(words.textContent).toBe("34 notes · 44 links");
 
-      // Il fuoco torna al documento p1: torna senza scorie alle parole e alle modalità della nota.
+      // Il fuoco torna al documento p1: torna senza scorie alle parole della nota.
       world.layout.focus = "p1";
       emit("active-doc", "Progetti/Mostra.md");
       expect(words.hidden).toBe(false);
       expect(words.textContent).toBe("42 parole");
-      expect(modeBtn.querySelector(".status-mode-name")?.textContent).toBe("Scrittura");
     } finally {
       gp.dispose();
     }

@@ -14,12 +14,12 @@ Ogni superficie dichiara le modalità che supporta. Il documento Markdown offre
 **Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e
 **Lettura**: sono descritte in [Scrittura](editor-writing.md), coi livelli di
 presenza degli elementi sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
-come testo in **Sorgente**, **Diviso** (predefinita, con l'anteprima accanto
-o sotto) e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
+come testo in **Diviso** (predefinita, con l'anteprima accanto
+o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
 dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
 l'ultima buona, attenuata, sotto il motivo con riga e colonna. I documenti
-`.xlsx` usano invece la famiglia Grid. Il commutatore è la voce in fondo alla
-riga di stato del riquadro, [sul telefono un tondo](../architecture/shell-behaviours.md);
+`.xlsx` usano invece la famiglia Grid. Il commutatore è il bottone con la
+figura della modalità nella testata del foglio, [sul telefono un tondo](../architecture/shell-behaviours.md);
 con una sola modalità non c'è, né i comandi di modalità, che trovano la
 modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
 la modalità scelta per ogni famiglia di superfici: una nota in Sorgente non fa
@@ -428,7 +428,7 @@ calcolo](grid-editor.md).
 
 ## La riga di stato del riquadro
 
-Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco: a sinistra il percorso cliccabile (`nav.crumbs`), lo stato di salvataggio (`.status-save`) e le parole o la somma delle celle selezionate; al centro i suggerimenti dei tasti (`.status-hints`); a destra le voci della superficie, «Si scrive», il commutatore delle modalità e «Esci dalla concentrazione». A riga stretta (`@container stato`) spariscono prima i suggerimenti e poi le parole; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`. Con `Ctrl+Tab` (tocco breve sotto 170 ms) si torna subito al file precedente; tenendo giù `Ctrl` o cliccando `.ph-doc` si apre la tavola dei file aperti (`tab-switcher.ts`, ordine `open-order.ts`) con mappa dei riquadri `.ph-map` e anteprima estensibile per specie (`registerSwitcherPreview`, annullata con `AbortSignal`).
+Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco: a sinistra il percorso cliccabile (`nav.crumbs`), lo stato di salvataggio (`.status-save`) e le parole o la somma delle celle selezionate; al centro i suggerimenti dei tasti (`.status-hints`); a destra le voci della superficie, «Si scrive» e «Esci dalla concentrazione»; il commutatore delle modalità sta nella testata del foglio (`.mode-btn`). A riga stretta (`@container stato`) spariscono prima i suggerimenti e poi le parole; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`. Con `Ctrl+Tab` (tocco breve sotto 170 ms) si torna subito al file precedente; tenendo giù `Ctrl` o cliccando `.ph-doc` si apre la tavola dei file aperti (`tab-switcher.ts`, ordine `open-order.ts`) con mappa dei riquadri `.ph-map` e anteprima estensibile per specie (`registerSwitcherPreview`, annullata con `AbortSignal`).
 
 ## Dove si trova
 

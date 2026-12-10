@@ -47,10 +47,10 @@ andrebbe incollata, con la sua misura in pixel, e resta scelta con lo
 strumento selezione; un'immagine che non si apre più, o che il browser non sa
 leggere, lo dice.
 
-Un'immagine del vault si vede sul foglio e in Lettura finché il suo file c'è, e
+Un'immagine del vault si vede sul foglio e in Visualizzazione finché il suo file c'è, e
 quando il file cambia nome o cartella Fub riscrive il percorso nel disegno,
 come per un collegamento. Una che non si trova, o un indirizzo del web, è un
-riquadro tratteggiato: il disegno non carica niente dalla rete. In Lettura le
+riquadro tratteggiato: il disegno non carica niente dalla rete. In Visualizzazione le
 immagini del vault entrano nell'`<img>` coi loro byte, fino a 64 MiB per
 disegno, e oltre restano riquadri; il file non cambia. Lo stesso vale per
 l'[export](drawing-export.md), dove al posto del riquadro non c'è niente e
@@ -63,7 +63,7 @@ riceve incollate, o esce in SVG pulito, che le porta coi loro byte.
 
 Chi monta l'editor apre, legge e sceglie le immagini del vault con `images`;
 senza, un'immagine del vault è un riquadro e «Immagine dal vault…» non c'è.
-Le regole della Lettura stanno in `apps/client/src/editors/spatial/read-images.ts`,
+Le regole della Visualizzazione stanno in `apps/client/src/editors/spatial/read-images.ts`,
 la copia che si vede da sola, coi caratteri, in `picture.ts` accanto.
 
 ## La descrizione
