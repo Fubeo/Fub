@@ -8,7 +8,7 @@
 // vault…», non chiede niente. Il cablaggio è quello di `components.e2e.test.ts`
 // — `main.ts` sulla scocca vera, contro l'host finto — con l'host che parte
 // dallo stato «nuovo» dello scenario registrato dall'host vero.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import { waiter } from "./test-wait";
 
@@ -114,6 +114,13 @@ async function create(): Promise<void> {
 async function components(fake: FakeHost) {
   return fake.module.api.componentsMap("/vault");
 }
+
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   activeStop?.();
