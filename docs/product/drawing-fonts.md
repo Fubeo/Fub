@@ -53,7 +53,7 @@ La faccia si sceglie con le regole dei CSS: prima la larghezza, poi lo stile,
 poi il peso, e a pari merito una faccia statica, poi l'ordine dei file. Un
 carattere variabile vale per tutto il suo intervallo, e si fissa nel punto
 chiesto: un peso 600 esce 600, non il 700 più vicino. La faccia fissata è la
-stessa sul foglio, in Lettura e nell'export: gli stessi byte, gli stessi a
+stessa sul foglio, in Visualizzazione e nell'export: gli stessi byte, gli stessi a
 capo.
 
 Nessun grassetto e nessun corsivo si inventa: un carattere che non ha il
@@ -67,7 +67,7 @@ stessa faccia:
 
 - sul foglio del Disegno, e nelle anteprime del pannello degli
   [stili](drawing-styles.md) quando la faccia è già arrivata;
-- in Lettura, nell'immagine del disegno intero;
+- in Visualizzazione, nell'immagine del disegno intero;
 - nell'anteprima della finestra «[Esporta](drawing-export.md)» e nei PNG, JPEG
   e PDF che esporta; l'SVG pulito nomina il carattere e non lo porta con sé;
 - nel PNG che si [copia](drawing-clipboard.md) negli appunti;
@@ -127,7 +127,7 @@ apre.
   suo testo diventa tracciati, che si vedono uguali ma non si selezionano.
 - **Un foglio di stile**, in una parte di un SVG che Fub conserva senza
   modificarla, dà un carattere ai suoi testi senza che Fub sappia quali
-  sono. Sul foglio e in Lettura il primo nome che dice, se non è di Fub né
+  sono. Sul foglio e in Visualizzazione il primo nome che dice, se non è di Fub né
   del vault, si vede nel carattere di Fub che l'export userebbe; una famiglia
   generica come `sans-serif` che viene per prima, o un nome che viene prima di
   un carattere del vault, lo sceglie il browser, che può prenderlo dal
@@ -148,5 +148,5 @@ in `crates/fub-features/src/draw/typefaces.rs`. Il formato è descritto in
 
 Il banco di fedeltà (`apps/client/bench/fidelity.mjs`) prova una famiglia del
 vault in tondo, in grassetto, in corsivo a un peso fissato e in un pezzo più
-leggero: il foglio, la Lettura e il PNG danno gli stessi pixel, e il banco
-vede una Lettura che non porta dentro le facce del vault.
+leggero: il foglio, la Visualizzazione e il PNG danno gli stessi pixel, e il banco
+vede una Visualizzazione che non porta dentro le facce del vault.

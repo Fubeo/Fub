@@ -4,6 +4,15 @@ import { closeSidebarDrawer, openSettingsPage } from "./gesti-documenti.mjs";
 
 /// Apre il disegno dei connettori e aspetta che sia dipinto, col fuoco sulla
 /// tela.
+/// Un disegno si apre in Visualizzazione, come nel simulatore: chi vuole
+/// disegnare passa in Modifica con Ctrl+E, come farebbe una persona.
+export async function drawingInEdit(page) {
+  await page.waitForSelector(".vector-surface .vector-draw", { state: "attached" });
+  const reading = await page.$eval(".pane.focus .vector-surface .vector-draw", (draw) => draw.hidden).catch(() => false);
+  if (reading) await page.keyboard.press("Control+e");
+  await page.waitForSelector(".draw-editor .draw-surface");
+}
+
 export async function openDrawing(page) {
   const fixture = await page.evaluate(() => globalThis.__fubConnectorsBench?.fixture ?? null);
   if (fixture === null) throw new Error("la pagina non ha il disegno dei connettori");
@@ -13,8 +22,8 @@ export async function openDrawing(page) {
     await page.waitForSelector("#sidebar-scrim:not([hidden])");
   }
   await page.click(`#file-list .tree-row[data-path="${fixture.doc}"]`);
-  await page.waitForSelector(".draw-editor .draw-surface");
   if (compact) await closeSidebarDrawer(page);
+  await drawingInEdit(page);
   const objects = fixture.shapes.length + fixture.connectors.length + fixture.labels.length;
   await page.waitForFunction(
     (painted) => (document.querySelector(".draw-editor .draw-surface")?.querySelectorAll("[data-scene-id]").length ?? 0) >= painted,
@@ -51,7 +60,7 @@ export async function scegliPrimo(page) {
 export async function rigaSceltaInVista(page) {
   const inVista = () => page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
-    if (!tree) return true;
+    if (!tree) return null;
     const row = tree.querySelector('[aria-selected="true"]');
     if (!row) return false;
     const r = row.getBoundingClientRect();
@@ -63,10 +72,15 @@ export async function rigaSceltaInVista(page) {
     }
     return true;
   });
-  const fine = Date.now() + 3000;
+  // L'elenco dei Livelli può montarsi dopo il clic: senza elenco si aspetta
+  // ancora un secondo, poi la scena va avanti (un disegno senza la scheda).
+  const inizio = Date.now();
+  const fine = inizio + 3000;
   let diFila = 0;
   while (Date.now() < fine) {
-    diFila = (await inVista()) ? diFila + 1 : 0;
+    const stato = await inVista();
+    const pronto = stato === true || (stato === null && Date.now() - inizio > 1000);
+    diFila = pronto ? diFila + 1 : 0;
     if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
