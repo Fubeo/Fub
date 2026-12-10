@@ -250,6 +250,17 @@ export function modelOf(state: EditorState): readonly Block[] {
   return buildBlocks(state, tree ?? undefined).blocks;
 }
 
+/// Il modello per un gesto che guarda soltanto attorno a `pos` (Invio e
+/// Backspace coi blocchi: il blocco del cursore e quelli sopra). Se il campo
+/// è già andato oltre la riga di `pos` basta quello: finire l'albero di una
+/// nota lunga appena aperta, come fa `modelOf`, fermava il tasto fino a
+/// `WHOLE_TREE_MS`.
+export function modelNear(state: EditorState, pos: number): readonly Block[] {
+  const model = state.field(blockModel, false);
+  if (model && model.parsed > state.doc.lineAt(pos).to) return model.blocks;
+  return modelOf(state);
+}
+
 /// Il comando: ogni blocco toccato diventa `target`. Un passo di annulla; il
 /// cursore resta allo stesso punto del contenuto.
 export function transformTo(target: TransformTarget, only?: readonly number[]): StateCommand {

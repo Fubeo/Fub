@@ -4,7 +4,7 @@ import { parsed, withStarvedParser } from "../test-support";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { markdownGrammar } from "../grammar";
 import { blockModel } from "./model";
-import { modelOf, targetOf, transformTo, unwrap, type TransformTarget } from "./transform";
+import { modelNear, modelOf, targetOf, transformTo, unwrap, type TransformTarget } from "./transform";
 
 // «Trasforma in» (H6): ogni coppia (da, a) tiene il contenuto, su blocchi di
 // una e di più righe.
@@ -121,5 +121,17 @@ describe("il modello di un gesto su una nota lunga appena aperta", () => {
     expect(state.field(blockModel).parsed, "il campo nasce dall'albero a metà").toBeLessThan(doc.length);
     expect(modelOf(state)).toHaveLength(400);
     expect(modelOf(state)[399]!.from).toBe(doc.lastIndexOf("Paragrafo"));
+  });
+
+  it("Invio e Backspace in cima alla nota usano il campo a metà, senza finire l'albero", () => {
+    const doc = Array.from({ length: 400 }, (_, n) => `Paragrafo numero ${n}.`).join("\n\n") + "\n";
+    const state = withStarvedParser(() => EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), blockModel] }));
+    const model = state.field(blockModel);
+    expect(model.parsed).toBeLessThan(doc.length);
+    // Lo stesso elenco del campo: `modelOf` qui finirebbe l'albero e ne farebbe uno nuovo.
+    expect(modelOf(state)).not.toBe(model.blocks);
+    expect(modelNear(state, 5)).toBe(model.blocks);
+    // Oltre il punto dove il parser si è fermato vale il modello intero.
+    expect(modelNear(state, doc.length - 3)).toHaveLength(400);
   });
 });
