@@ -36,7 +36,6 @@ import {
 import { MINIBAR_SETTING, miniBarModeOf } from "./panels/mini-bar";
 import { listenForFailures, mountNotifications, notify, setWatcherOff } from "./ui/notify";
 import { listenForRenderingNotices } from "./ui/rendering-notice";
-import { writeClipboardText } from "./platform/clipboard";
 import { closeCommandPalette, openCommandPalette, startCommand } from "./ui/palette";
 import {
   allCommands,
@@ -77,7 +76,7 @@ import { confirm } from "./platform/confirm";
 import { registerBaseRenderer } from "./editors/base/renderer";
 import { applyRailMachineSettings, mountRail, refreshRailShortcuts, syncRail } from "./panels/rail";
 import { applySlashSettings } from "./panels/slash/prefs";
-import { mountStrings, onLanguage, resolvedLanguage, t, type Key } from "./i18n/strings";
+import { mountStrings, onLanguage, t } from "./i18n/strings";
 import { mountSplitter } from "./kit";
 import { mountActivity } from "./panels/activity";
 import { hostRemindersPort, mountReminders } from "./panels/reminders";
@@ -86,8 +85,8 @@ import { closeShellTab, openShellTab, registerShellTab } from "./state/shell-tab
 import { currentTheme, mountTheme } from "./theme/theme";
 import { fallito, fase, pronta } from "./avvio/consegna";
 import { onContentLookChange } from "./theme/content-look";
-import { focusedContextMode, focusedDocumentHistory, focusEditor, openingsSoFar } from "./state/document-controller";
-import { escapeLeavesConcentration, setConcentrating } from "./state/concentration";
+import { focusedContextMode, focusedDocumentHistory, openingsSoFar } from "./state/document-controller";
+import { mountConcentration, toggleFocusMode } from "./desktop-concentration";
 import { reducedMotion } from "./theme/reduced-motion";
 import {
   mountDocument,
@@ -133,7 +132,8 @@ import { newNoteInActiveSpace } from "./state/new-note";
 import { creationHost, paletteHost } from "./state/palette-host";
 import { vaultGestures } from "./ui/vault-gestures";
 import { FILES_STARTUP, FILES_STARTUP_NOTE, startupCommand, startupNote } from "./state/startup";
-import { slowPhase, startupClock, type StartupPhase, type StartupTimes } from "./state/startup-timing";
+import { startupClock } from "./state/startup-timing";
+import { reportSlowStartup } from "./state/startup-report";
 import { preferredPaneMode } from "./state/pane-mode";
 import { setSearchPort } from "./state/search-port";
 import { mountWheelTextSize, zoomBy } from "./state/zoom";
@@ -1336,32 +1336,6 @@ async function init(): Promise<Teardown> {
   return teardown;
 }
 
-const STARTUP_PHASE: Record<StartupPhase, Key> = {
-  page: "app.startup_phase.page",
-  shell: "app.startup_phase.shell",
-  vault: "app.startup_phase.vault",
-};
-
-/// Un avvio lento si dice, col tratto che è durato di più; i tempi di ogni
-/// tratto si copiano per chi deve capire perché.
-function reportSlowStartup(times: StartupTimes): void {
-  const slowest = slowPhase(times);
-  if (!slowest) return;
-  const format = new Intl.NumberFormat(resolvedLanguage(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const seconds = (ms: number) => format.format(ms / 1000);
-  const report = [
-    ...times.phases.map(({ phase, ms }) => `${t(STARTUP_PHASE[phase])}: ${seconds(ms)} s`),
-    `${t("app.slow_startup.total")}: ${seconds(times.total)} s`,
-  ].join("\n");
-  notify(t("app.slow_startup", { seconds: seconds(times.total), phase: t(STARTUP_PHASE[slowest]) }), "info", {
-    label: t("app.slow_startup.copy"),
-    run: () => void writeClipboardText(report).then(
-      () => notify(t("app.slow_startup.copied"), "info"),
-      () => notify(t("tabmenu.copy_failed"), "guasto"),
-    ),
-  });
-}
-
 /// L'ultimo vault, all'avvio. Se non si apre — un altro Fub lo tiene, il
 /// disco non risponde — la finestra non è un guasto: dice perché e mostra la
 /// scelta del vault, come al primo avvio. Prima l'errore chiudeva la vita della
@@ -1406,68 +1380,6 @@ async function openAtStartup(alive: () => boolean): Promise<void> {
   const id = startupCommand(choice);
   const entry = id === null ? undefined : allCommands().find((candidate) => candidate.id === id);
   if (entry) startCommand(entry, paletteHost);
-}
-
-/// Come si esce dalla concentrazione lo si dice una volta per finestra: chi
-/// l'ha letto lo sa, e ripeterlo a ogni ingresso riempirebbe le notifiche della
-/// stessa istruzione.
-let focusHinted = false;
-
-/// La scrittura senza cornice: cassetti, ispettore, linguette e barra di
-/// formato escono di scena, il binario e la barra del titolo si attenuano e
-/// tornano al passaggio (un pannello chiesto dal binario fa uscire dalla
-/// concentrazione); lo stesso comando, Esc o «Esci dalla concentrazione» nella banda
-/// li rimettono. Lo stato lo legge anche chi sta sotto la shell
-/// (`state/concentration.ts`); la pelle legge `data-focus-mode`.
-function toggleFocusMode(force?: boolean): void {
-  const app = document.getElementById("app");
-  if (!app) return;
-  const on = force ?? !app.hasAttribute("data-focus-mode");
-  app.toggleAttribute("data-focus-mode", on);
-  setConcentrating(on);
-  const exit = document.getElementById(FOCUS_EXIT_ID);
-  if (exit) {
-    // Il bottone che sparisce non si porta via il fuoco: torna al testo.
-    if (!on && exit === document.activeElement) focusEditor();
-    exit.hidden = !on;
-  }
-  if (on && !focusHinted) {
-    focusHinted = true;
-    notify(t("shell.focus_on"), "info");
-  }
-}
-
-const FOCUS_EXIT_ID = "status-focus-exit";
-
-/// «Esci dalla concentrazione», in testa alla parte destra della banda, e Esc.
-/// Esc esce soltanto se nessuno l'ha già preso: un menu, un dialogo, la
-/// sbirciata, un completamento o il «/» lo chiudono in cattura o nell'editor
-/// con `preventDefault`, e la concentrazione aspetta il prossimo. Con Vim
-/// acceso Esc resta di Vim, che lo prende sempre. Il tasto Esc dei Blocchi
-/// in concentrazione non seleziona il blocco (`blocks/selection.ts`).
-function mountConcentration(lifetime: Lifetime): void {
-  const end = document.getElementById("status-end");
-  if (end) {
-    const exit = document.createElement("button");
-    exit.type = "button";
-    exit.id = FOCUS_EXIT_ID;
-    exit.className = "status-item status-item--button status-focus-exit";
-    exit.hidden = !document.getElementById("app")?.hasAttribute("data-focus-mode");
-    const label = (): void => {
-      exit.textContent = t("shell.focus_exit");
-    };
-    label();
-    lifetime.add(onLanguage(label));
-    lifetime.listen(exit, "click", () => toggleFocusMode(false));
-    end.prepend(exit);
-    lifetime.add(() => exit.remove());
-  }
-  lifetime.listen(document, "keydown", (event: KeyboardEvent) => {
-    if (!escapeLeavesConcentration(event)) return;
-    event.preventDefault();
-    toggleFocusMode(false);
-  });
-  lifetime.add(() => setConcentrating(false));
 }
 
 async function pickVault(): Promise<void> {

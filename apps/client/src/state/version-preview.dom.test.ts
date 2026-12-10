@@ -127,4 +127,29 @@ describe("state/version-preview (Piano 4 T7)", () => {
 
     pane.remove();
   });
+
+  it("avvisa chi disegna la testata quando il riquadro prende e lascia la versione di prima", () => {
+    const pane = document.createElement("div");
+    const editor = document.createElement("div");
+    editor.className = "editor-body";
+    pane.append(editor);
+    document.body.append(pane);
+    const seen: boolean[] = [];
+    const preview = createVersionPreview({
+      hostFor: () => pane,
+      dismissNotePeek: () => {},
+      renderHeader: () => document.createElement("div"),
+      onHostChange: (host) => {
+        expect(host).toBe(pane);
+        seen.push(host.classList.contains("is-version-preview"));
+      },
+    });
+
+    preview.show(makePreview(), "note.md", () => {});
+    expect(seen).toEqual([true]);
+    preview.dispose();
+    expect(seen).toEqual([true, false]);
+
+    pane.remove();
+  });
 });

@@ -403,8 +403,6 @@
     "status-side",
     "status-item",
     "status-item--button",
-    "status-mode",
-    "status-mode-arrow",
     "status-workspace",
     "status-workspace-arrow",
     "status-focus-exit",
@@ -559,7 +557,6 @@
     "tab-close",
     "tab-new",
     "pane-toolbar",
-    "pane-mode-current",
     "sheet-title",
     "crumb-sep",
     "crumb-name",
@@ -3969,8 +3966,6 @@
     "status-side": "cornice",
     "status-item": "cornice",
     "status-item--button": "cornice",
-    "status-mode": "cornice",
-    "status-mode-arrow": "cornice",
     "status-workspace": "cornice",
     "status-workspace-arrow": "cornice",
     "status-focus-exit": "cornice",
@@ -4125,7 +4120,6 @@
     "tab-close": "cornice",
     "tab-new": "cornice",
     "pane-toolbar": "cornice",
-    "pane-mode-current": "cornice",
     "sheet-title": "cornice",
     "crumb-sep": "cornice",
     "crumb-name": "cornice",
@@ -8193,8 +8187,6 @@
         "status-side",
         "status-item",
         "status-item--button",
-        "status-mode",
-        "status-mode-arrow",
         "status-workspace",
         "status-workspace-arrow",
         "status-focus-exit",
@@ -8659,8 +8651,7 @@
       "part": "sheets",
       "hooks": [
         "pane-toolbar",
-        "muted",
-        "pane-mode-current"
+        "muted"
       ],
       "states": [
         "rest"
@@ -17796,7 +17787,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3564,
+    "hooks": 3561,
     "state_names": 7,
     "assigned_states": 1450,
     "components": 433,
