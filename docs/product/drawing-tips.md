@@ -87,7 +87,7 @@ risorse](../reference/scene-format-resources.md#le-punte-delle-linee).
   altro disegno, una punta uguale a una che c'è già usa quella.
 - **I connettori** che un disegno porta hanno le punte come ogni linea
   ([Disegni, connettori](drawing-connectors.md)).
-- **In Lettura e nell'export** le punte sono quelle del file, uguali a
+- **In Visualizzazione e nell'export** le punte sono quelle del file, uguali a
   quelle del foglio.
 
 ## Spazi e parti

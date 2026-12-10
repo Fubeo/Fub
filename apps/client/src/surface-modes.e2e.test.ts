@@ -15,7 +15,7 @@
 // profilo `svg` della famiglia `text`. La famiglia finta prova il meccanismo
 // da solo, senza dipendere da come il disegno vero si monta: quello lo prova
 // `drawing.e2e.test.ts`.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "./host/fake";
 import type { SettingEntry } from "./host/contract";
 import type { EditorSurface, SurfaceRegistration } from "./editors/core/registry";
@@ -281,6 +281,13 @@ async function activeTab() {
   return layout.activeTab();
 }
 
+// L'ultima shell si chiude prima che l'ambiente se ne vada (vedi live.e2e.test.ts).
+afterAll(() => {
+  activeStop?.();
+  activeStop = null;
+  document.body.innerHTML = "";
+});
+
 beforeEach(() => {
   activeStop?.();
   activeStop = null;
@@ -299,7 +306,8 @@ describe("i comandi delle modalità seguono il ruolo dichiarato", () => {
       ["Benvenuto.md", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["logo.svg", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["Plain.txt", []],
-      ["lavagna.canvas", ["shell.mode.live", "shell.mode.source"]],
+      // Ctrl+E alterna Modifica e Sorgente nella lavagna, come `toggleMode` del simulatore.
+      ["lavagna.canvas", ["shell.mode.reading", "shell.mode.live", "shell.mode.source"]],
       ["foto.png", []],
       ["rotta.canvas", []],
       ["schizzo.draw", ["shell.mode.reading", "shell.mode.live"]],
@@ -732,13 +740,12 @@ describe("la vista sorgente di una scheda", () => {
   });
 });
 
-// Sul computer la modalità si sceglie dalla banda (Scrittoio 2, T3): la voce
-// della banda è un bottone che dice la modalità del riquadro a fuoco e apre lo
-// stesso menu del tondo del telefono.
-describe("la modalità si sceglie dalla banda", () => {
-  const button = () =>
-    (document.getElementById("status-mode") ?? document.querySelector("footer.pane-status .status-mode")) as HTMLButtonElement;
-  const name = () => button().querySelector(".status-mode-name")?.textContent;
+// Sul computer la modalità si sceglie dalla figura in alto a destra del foglio,
+// come nel prototipo (`sheet.js` 190–224): dice la modalità del riquadro a
+// fuoco e apre lo stesso menu del tondo del telefono.
+describe("la modalità si sceglie dalla testata del foglio", () => {
+  const button = () => focusedPane().querySelector<HTMLButtonElement>(".mode-btn")!;
+  const name = () => /^Modalità: (.*)\. Cambia modalità$/.exec(button().getAttribute("aria-label") ?? "")?.[1];
   const radios = () => [...document.querySelectorAll<HTMLElement>("#context-menu [role=menuitemradio]")];
   const labelOf = (item: Element) => item.querySelector(".menu-label")?.textContent;
 
@@ -762,12 +769,46 @@ describe("la modalità si sceglie dalla banda", () => {
     expect(focusedPane().querySelector(".cm-editor")!.contains(document.activeElement)).toBe(true);
   });
 
-  it("Esc chiude il menu e il fuoco torna al bottone; ↑ lo apre", async () => {
+  it("su una versione di prima la figura dice la Lettura e si spegne, poi torna com'era", async () => {
+    // Prototipo, `sheet.js` 207 e 216–218: una versione di prima si legge soltanto.
+    await start();
+    await open("Benvenuto.md");
+    const { versionPreviewPort } = await import("./state/document-controller-ports");
+    const preview = versionPreviewPort();
+    preview.show(
+      {
+        ts: Date.UTC(2026, 11, 6, 10, 30),
+        kind: "text",
+        text: "Vecchio",
+        current: "Nuovo",
+        words: 1,
+        compare: false,
+        added: 0,
+        removed: 0,
+        close: { action: "history.close", payload: {} },
+        toggle: { action: "history.toggle", payload: {} },
+        restore: { action: "history.restore", payload: { ts: 1 } },
+        copy: { action: "history.copy", payload: { ts: 1 } },
+      },
+      "Benvenuto.md",
+      () => {},
+    );
+    await settle();
+    expect(button().disabled).toBe(true);
+    expect(button().getAttribute("aria-label")).toBe("Una versione di prima: sola lettura");
+    expect(button().dataset.icon, "il gufo della Lettura").toBe("owl");
+    preview.dispose();
+    await settle();
+    expect(button().disabled).toBe(false);
+    expect(name()).toBe("Scrittura");
+  });
+
+  it("Esc chiude il menu e il fuoco torna al bottone; ↓ lo apre", async () => {
     await start();
     await open("schizzo.draw");
     expect(name()).toBe("Disegno");
     button().focus();
-    button().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+    button().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
     await settle();
     expect(radios().map(labelOf)).toEqual(["Disegno", "Guarda"]);
     (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -778,8 +819,11 @@ describe("la modalità si sceglie dalla banda", () => {
     expect(paneMode()).toBe("draw");
   });
 
-  it("col cassetto aperto, Esc chiude solo il menu; il secondo Esc chiude il cassetto", async () => {
-    // La finestra minima: l'albero è un cassetto sopra il foglio.
+  it("col cassetto aperto la figura sta sotto il velo: prenderla chiude il cassetto", async () => {
+    // La finestra minima: l'albero è un cassetto sopra il foglio. La figura è
+    // nella testata del foglio coperto, non più nella banda sopra il velo: chi
+    // ci arriva (il Tab che esce dal cassetto) chiude il cassetto, come per
+    // ogni altra cosa del foglio, e il menu si apre sul foglio scoperto.
     const saved = Object.getOwnPropertyDescriptor(window, "innerWidth");
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
     try {
@@ -788,31 +832,32 @@ describe("la modalità si sceglie dalla banda", () => {
       const layout = document.getElementById("layout")!;
       await run("shell.sidebar.toggle");
       expect(layout.classList.contains("drawer-sidebar-open")).toBe(true);
-      const escape = () => {
-        const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-        (document.activeElement ?? document.body).dispatchEvent(event);
-        return event;
-      };
-
       button().focus();
+      await settle();
+      expect(layout.classList.contains("drawer-sidebar-open")).toBe(false);
       button().click();
       await settle();
       expect(radios().map(labelOf)).toEqual(["Scrittura", "Sorgente", "Lettura"]);
-      // Chi chiude il menu dice di aver gestito il tasto.
-      expect(escape().defaultPrevented).toBe(true);
-      await settle();
-      expect(document.querySelector("#context-menu [role=menuitemradio]")).toBeNull();
-      expect(button().getAttribute("aria-expanded")).toBe("false");
-      expect(document.activeElement).toBe(button());
-      expect(layout.classList.contains("drawer-sidebar-open")).toBe(true);
-
-      escape();
-      await settle();
-      expect(layout.classList.contains("drawer-sidebar-open")).toBe(false);
     } finally {
       if (saved) Object.defineProperty(window, "innerWidth", saved);
       else delete (window as { innerWidth?: number }).innerWidth;
     }
+  });
+
+  it("in concentrazione chi chiede un pannello esce dalla concentrazione", async () => {
+    // Il binario resta in concentrazione, come nel prototipo: un pannello
+    // chiesto da lui o da un comando non si apre sotto un `display: none`.
+    await start();
+    await open("Benvenuto.md");
+    const app = document.getElementById("app")!;
+    const sidebar = document.getElementById("sidebar")!;
+    expect(sidebar.hidden).toBe(false);
+    await run("shell.focus.toggle");
+    expect(app.hasAttribute("data-focus-mode")).toBe(true);
+    await run("shell.sidebar.toggle");
+    await settle();
+    expect(app.hasAttribute("data-focus-mode")).toBe(false);
+    expect(sidebar.hidden).toBe(false);
   });
 
   it("una superficie con una modalità sola non la dice", async () => {
