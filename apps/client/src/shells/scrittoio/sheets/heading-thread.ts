@@ -70,6 +70,8 @@ interface Thread {
   drawn: string | null;
   /// C'è già una domanda in partenza per questo giro di segnali.
   asked: boolean;
+  /// C'è già una misura attesa al prossimo fotogramma.
+  fitting: boolean;
 }
 
 export function mountHeadingThread(lifetime: Lifetime): void {
@@ -108,6 +110,21 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       if (wide) thread.nav.dataset.room = "wide";
       else delete thread.nav.dataset.room;
     }
+  };
+
+  /// La stessa misura, al prossimo fotogramma. Chi la chiede ha appena
+  /// cambiato il DOM (la modalità, il documento): leggerla subito forzava un
+  /// layout in più dentro lo stesso compito (~10 ms passando a Lettura su una
+  /// nota lunga); al fotogramma il layout si fa comunque per disegnare.
+  const fitSoon = (thread: Thread): void => {
+    // Senza titoli il filo sparisce subito: per saperlo non serve misurare.
+    if (thread.doc === null || thread.headings.length === 0) thread.nav.hidden = true;
+    if (thread.fitting) return;
+    thread.fitting = true;
+    requestAnimationFrame(() => {
+      thread.fitting = false;
+      if (!lifetime.closed && !thread.own.closed) fit(thread);
+    });
   };
 
   // --- il disegno -------------------------------------------------------------
@@ -226,6 +243,7 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       headings: [],
       drawn: null,
       asked: false,
+      fitting: false,
     };
     own.listen(nav, "click", (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>(".sheet-thread-item") : null;
@@ -298,7 +316,7 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       paint(thread);
       ask(thread);
     }
-    fit(thread);
+    fitSoon(thread);
   };
 
   const watch = watchParts(

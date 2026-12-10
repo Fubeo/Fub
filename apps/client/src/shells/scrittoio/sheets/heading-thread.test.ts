@@ -172,7 +172,9 @@ function kernel(type: string, event: Record<string, unknown> = {}): void {
 }
 
 /// Gli osservatori consegnano a fine giro; le promesse pure.
-const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+/// Un giro di segnali e il fotogramma dopo, dove il filo misura il margine.
+const settled = (): Promise<void> =>
+  new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => resolve()), 0));
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void; reject(error: unknown): void } {
   let resolve!: (value: T) => void;
