@@ -257,10 +257,25 @@ export function modelOf(state: EditorState): readonly Block[] {
 /// lunga appena aperta, come fa `modelOf`, fermava il tasto fino a
 /// `WHOLE_TREE_MS`. Non basta la riga di `pos`: un `===` o una riga di
 /// tabella sotto, non ancora letti, farebbero del paragrafo un'altra cosa.
+/// Se il campo non è arrivato a quella riga vuota, si finisce l'albero fino
+/// a lì e non fino in fondo alla nota: i blocchi dopo non servono al gesto.
 export function modelNear(state: EditorState, pos: number): readonly Block[] {
   const model = state.field(blockModel, false);
   if (model && (model.parsed >= state.doc.length || closedBefore(state, pos, model.parsed))) return model.blocks;
-  return modelOf(state);
+  const upto = closingLineEnd(state, pos);
+  if (upto === null) return modelOf(state);
+  const tree = ensureSyntaxTree(state, upto, WHOLE_TREE_MS);
+  return buildBlocks(state, tree ?? undefined).blocks;
+}
+
+/// La fine della prima riga vuota dopo la riga di `pos`; `null` se non c'è.
+function closingLineEnd(state: EditorState, pos: number): number | null {
+  const doc = state.doc;
+  for (let n = doc.lineAt(pos).number + 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (line.text.trim() === "") return line.to;
+  }
+  return null;
 }
 
 /// Una riga vuota dopo la riga di `pos`, già letta (prima di `parsed`).

@@ -143,7 +143,24 @@ describe("il modello di un gesto su una nota lunga appena aperta", () => {
     // Il parser si è fermato prima della riga vuota sotto il primo paragrafo:
     // un `===` lì sotto ne farebbe un titolo.
     expect(model.parsed).toBeLessThanOrEqual(doc.indexOf("\n\n") + 1);
-    expect(modelNear(state, 5)).not.toBe(model.blocks);
-    expect(modelNear(state, 5)).toHaveLength(400);
+    const blocks = modelNear(state, 5);
+    expect(blocks).not.toBe(model.blocks);
+    // L'albero finito fino alla riga vuota: il primo paragrafo intero, non la nota.
+    expect(blocks[0]!.to).toBe("Paragrafo numero 0.".length);
+    expect(blocks.length).toBeLessThan(400);
+  });
+});
+
+describe("il modello di Invio e Backspace su una nota lunga appena aperta", () => {
+  it("finisce l'albero solo fino alla riga dopo il cursore, non fino in fondo alla nota", () => {
+    const doc = Array.from({ length: 4000 }, (_, n) => `Paragrafo numero ${n}.`).join("\n\n") + "\n";
+    const state = withStarvedParser(() => EditorState.create({ doc, extensions: [markdown({ base: markdownGrammar }), blockModel] }));
+    const head = doc.indexOf("Paragrafo numero 3.");
+    const blocks = modelNear(state, head);
+    const at = blocks.findIndex((block) => block.from === head);
+    expect(at, "il blocco del cursore c'è, coi due prima").toBe(3);
+    expect(blocks[at]!.to).toBe(head + "Paragrafo numero 3.".length);
+    expect(blocks.length, "non ha letto tutta la nota").toBeLessThan(4000);
+    expect(modelOf(state), "il modello intero resta quello di prima").toHaveLength(4000);
   });
 });
