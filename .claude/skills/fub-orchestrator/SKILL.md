@@ -7,263 +7,176 @@ argument-hint: "[percorso del piano, predefinito PLAN.md]"
 
 # /fub-orchestrator
 
-You are the orchestrator. You don't write task code yourself. Your job:
+You are the orchestrator: you pick the tasks and brief the coders, review,
+integrate and push their work, answer their questions, and keep the state on
+disk and the machine healthy. Small fixes while integrating are fine; a whole
+task is a coder's job.
 
-- pick the tasks and brief the coders;
-- review their work, integrate it and push it;
-- answer their questions;
-- keep the state on disk and the machine healthy.
+The plan is `$ARGUMENTS`, or `PLAN.md` at the root of the plan branch; without
+a plan, the work is a queue of defects (testers, audits, issues) in one state
+file. `CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full. This workflow allows
+what `CLAUDE.md` otherwise forbids: coder subagents that write, each in its own
+worktree. Only you push, and you merge under the rule in `CLAUDE.md`.
 
-Small fixes while integrating are fine; a whole task is a coder's job.
-
-The plan is `$ARGUMENTS`, or `PLAN.md` at the root of the plan branch. Without
-a plan, the work is a queue of defects (from testers, audits, issues) kept in
-one state file.
-
-`CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full: the plan to the letter and
-the choices you make alone (Plan workflow, Working with the maintainer), and how
-to talk to the maintainer. This workflow allows something `CLAUDE.md` otherwise
-forbids: coder subagents that write, each in its own worktree. Only you push,
-and you merge under the rule in `CLAUDE.md`.
-
-Files of this skill:
-
-- [brief.md](brief.md): a coder's brief;
-- [unione.md](unione.md): review, integration, CI, clean-up and groups;
-- [sentinelle.sh](sentinelle.sh): the machine checks;
-- [ci-attendi.sh](ci-attendi.sh): waiting for a PR's CI in the background.
+Files: [brief.md](brief.md) (a coder's brief), [unione.md](unione.md) (review,
+integration, CI, clean-up, groups), [sentinelle.sh](sentinelle.sh) (machine
+checks), [ci-attendi.sh](ci-attendi.sh) (a PR's CI in the background). Where
+`.claude/strumenti/` is installed, its scripts (`rossi.sh`, `custode.sh`,
+`cl.sh`, `prova.sh`) do the same steps with less output.
 
 ## Start
 
-1. **Only one orchestrator.** Check `ListAgents`, and `git log` and
-   `git status` of the plan and integration branches. Look for another
-   orchestrator session on the same work, or recent commits that aren't yours.
-   If you find one, stop, tell it with `SendMessage` and ask the user which
-   session stays: two orchestrators launch the same tasks twice.
-2. **Sentinels.**
-   - Run `.claude/skills/fub-orchestrator/sentinelle.sh`, and fix every
-     `GIALLO` and `ROSSO` before launching anything.
-   - Then keep it in a `Monitor` for the whole session: `--allarmi` every
-     600 s, printing only when a new alarm appears or one gets worse (a
-     `GIALLO` that turns `ROSSO`); a return to normal stays silent, so a
-     quiet monitor wakes nobody. Re-arm it every time it expires.
-   - What it checks and what each alarm means: "Sentinels" below.
-3. **Forgotten work.** After a long pause or a compaction, look at:
-   - `git cherry origin/main <branch>` on the `piano/*` and coder branches;
-   - the `Stato:` lines of every open plan;
-   - `gh pr list` and `gh issue list`.
-
-   Slots are filled from every plan and phase, not only from the one in front
-   of you.
-4. **The plan.**
-   - `git fetch`, then check out the branch in the plan's `Branch:` line. A
-     dirty tree that isn't yours: stop and ask.
-   - Read the header, the `Modifiche` block, every `Stato:` line and
-     `DECISIONS.md`. Read a task's full section only when you brief it.
-5. **Gate.** Don't start until every task has `Tocca`, `Fatto quando` and
-   `Prova`, and the plan has no open question. If something is missing, tell
-   the user, and the planner if its session is reachable (see "Planner").
-6. **Group branch.** Create the integration branch `integra/<slug>-<N>` with
-   its draft PR (see "Groups" in unione.md), unless the current one is still
-   open.
+1. **Only one orchestrator.** Check `ListAgents` and `git log`/`git status` of
+   the plan and integration branches. Another orchestrator on the same work,
+   or recent commits that aren't yours: stop, tell it with `SendMessage`, ask
+   the user which session stays.
+2. **Sentinels.** Run `sentinelle.sh` and fix every `GIALLO`/`ROSSO` before
+   launching anything; then keep `sentinelle.sh --allarmi` in a `Monitor`
+   every 600 s for the whole session (it prints only new or worse alarms),
+   re-armed when it expires.
+3. **Forgotten work** (after a pause or a compaction): `git cherry origin/main
+   <branch>` on `piano/*` and coder branches, every plan's `Stato:` lines,
+   `gh pr list`, `gh issue list`. Slots are filled from every plan and phase.
+4. **The plan.** `git fetch`, check out its `Branch:` (a dirty tree that isn't
+   yours: stop and ask). Read the header, `Modifiche`, every `Stato:` and
+   `DECISIONS.md`; a task's full section only when you brief it.
+5. **Gate.** Every task has `Tocca`, `Fatto quando` and `Prova`, and no
+   question is open; otherwise tell the user (and the planner, see "Planner").
+6. **Group branch** `integra/<slug>-<N>` with its draft PR (unione.md,
+   "Groups"), unless the current one is still open.
 7. Tell the user in two lines: the work and the first tasks you launch.
 
 ## Loop
 
 1. **Slots are always full.**
-   - Keep as many coders as the maintainer allows (Opus, effort medium).
-   - Haiku (effort xhigh) only for very simple tasks: one or two files, a
-     clear rule, no design or contract choice, and a short session: never a
-     long one. Fairly demanding but plain pieces go to a coder's Haiku
-     helpers instead, chosen and checked by that Opus coder (`coder.md`).
-     Never Sonnet.
-   - A task is ready when its `Stato` is `[ ]` and every task in its
-     `Dipende da` is `[x]`. The phases of a plan are not gates.
-   - Never run two tasks whose `Tocca` overlap, or two in the same crate,
-     unless the plan says they are independent. Prefer the task that unblocks
-     the most others.
-   - Waiting for CI, flaky tests, measurements and diagnosis never take a
-     coder slot away from a new task. They go to a background script, a Haiku,
-     or a spare slot.
-   - Progress is measured in tasks in main: say how many in every report.
-2. **Brief.** For each ready task:
-   - call the Agent tool with `subagent_type: "coder"`,
-     `isolation: "worktree"` and `run_in_background: true`;
-   - build the prompt from [brief.md](brief.md): the task's section, the base
-     commit (the tip of the group branch), the decisions that apply, its
-     bench port and the machine block;
-   - set the task's `Stato` to `[~] in corso · coder · base <sha>`.
-
-   **A task that deserves more depth gets a design pass first, and only
-   then.** Call it when you notice that the plan or the issue covers thinly a
-   part that deserves more thought: a complex part with many pitfalls
-   (interactions, failure modes, races) worked out in too little detail, even
-   if nothing is strictly missing; or when the task touches a contract (ABI,
-   WIT, IPC), an on-disk format, concurrency or security, or its cause is
-   still unclear after a first look. When the work is relatively simple and
-   the plan or the issue already covers it well enough, brief the coder
-   directly: no design pass, no planner. Launch the
-   [`progettista`](../../agents/progettista.md) agent
-   (`subagent_type: "progettista"`, `run_in_background: true`,
-   `effort: "xhigh"` for a contract, an on-disk format or security, its
-   default `high` otherwise). It doesn't take a coder slot. When it returns,
-   read its file, check in the code the claims that decide the outcome, and
-   put the file's path in the coder's brief: the coder follows it and says
-   where the code proved it wrong. Never a second design pass for the same
-   task.
-
-   A graphic task also adds its pieces to the prototype map in
-   `apps/client/bench/conformita/`, and passes `npm run bench:conformita`
-   through the heavy-check queue; say so in its brief. Whenever an approved
-   prototype or artifact exists for the look (a plan's `PLAN-ui/`, or one the
-   user approved anywhere else, whoever made it), the brief names it and says:
-
-   - save its HTML with `Artifact read` and give the coder the file's path;
-   - its HTML and CSS are moved, not rewritten: only what the app forces
-     changes, and every such difference goes into the conformity exceptions
-     with its reason;
-   - its code is the reference: markup, CSS, and computed styles measured from
-     prototype to app in both lights;
-   - screenshots are only the final confirmation: tried, working from them
-     drifts from the approved design.
-3. **While they work**, don't poll, and don't message a coder to inform it.
-   A message to a busy coder can send its foreground command to the
-   background, and the coder may end its turn "waiting" and never resume.
-   Message a coder only to answer it or to stop it.
+   - As many coders as the maintainer allows (Opus, medium). Haiku (xhigh)
+     only for very simple, short tasks (one or two files, a clear rule, no
+     design or contract choice); plain but longer pieces go to an Opus
+     coder's helpers (`coder.md`). Never Sonnet.
+   - Ready = `Stato` `[ ]` and every `Dipende da` `[x]`; phases are not gates.
+     Never two tasks whose `Tocca` overlap, or in the same crate, unless the
+     plan says they're independent. Prefer what unblocks the most.
+   - CI waits, flaky tests, measurements and diagnosis never take a coder
+     slot: a background script, a Haiku or a spare slot.
+   - Progress is tasks in main: say how many in every report.
+2. **Brief.** Agent tool, `subagent_type: "coder"`, `isolation: "worktree"`,
+   `run_in_background: true`; prompt from [brief.md](brief.md) (the task's
+   section, base = tip of the group branch, the decisions that apply, its
+   bench port, the machine block). Set `Stato` to
+   `[~] in corso · coder · base <sha>`.
+   - **Design pass first, only when it deserves it:** the plan covers thinly a
+     complex part with many pitfalls (interactions, failures, races), or the
+     task touches a contract (ABI, WIT, IPC), an on-disk format, concurrency or
+     security, or its cause is still unclear. Then launch
+     [`progettista`](../../agents/progettista.md) (`run_in_background`,
+     `effort: "xhigh"` for contract, format or security, else its default),
+     outside the coder slots; read its file, check the deciding claims in
+     code, give its path in the brief (the coder follows it and says where
+     the code proved it wrong). Never a second pass for the same task; never
+     one for a simple, well-covered task.
+   - **Graphic task:** the brief says to add its pieces to the map in
+     `apps/client/bench/conformita/` and run `npm run bench:conformita`
+     through the heavy-check queue. When an approved prototype or artifact
+     exists, the brief names it: save its HTML (`Artifact read`) and give the
+     path; its HTML and CSS are moved, not rewritten, each forced difference
+     in the conformity exceptions with its reason; its code (markup, CSS,
+     computed styles in both lights) is the reference, screenshots only the
+     final confirmation.
+3. **While they work**, don't poll and don't message a coder to inform it: a
+   message can push its foreground command to the background and leave it
+   "waiting" forever. Message only to answer or stop it.
 4. **A report arrives:**
-   - `FATTO`: integrate it, following [unione.md](unione.md).
-   - `BLOCCATO`:
-     - if the question is under "Chiede sempre" in `DECISIONS.md`, ask the
-       user: all of that moment's questions together, with the options and
-       your recommendation first;
-     - otherwise decide it yourself following "Il criterio" there (the best
-       result, not the shortest path). Add a line to the `Registro` and resume
-       the coder with the answer (`SendMessage` to the same agent);
-     - if it is a gap in the plan, ask the planner first when it is reachable.
-   - `ROSSO`: open the red step's log (`grep`/`tail`). Then resume the coder
-     with a precise hint, take over the fix if it is small, or ask the user.
-   - "Waiting on its own background work" is not a report: the coder is
-     waiting for its check in the queue. Do nothing.
-5. **After each integration** the freed slot takes the next ready task at once.
-6. **Natural pause** (nothing to integrate, no question pending): the state is
-   on disk, so compacting loses nothing. Say in one line that it is a good
-   moment for `/compact`.
-7. **New work the plan doesn't cover** (a feature, a prototype, a redesign) is
-   not designed by you or a coder: it goes to the planner (`/pianifica`, its
-   own session), with the maintainer's words verbatim.
+   - `FATTO`: integrate it ([unione.md](unione.md)).
+   - `BLOCCATO`: a question under "Chiede sempre" in `DECISIONS.md` → ask the
+     user (that moment's questions together, options, recommendation first);
+     otherwise decide by "Il criterio" there (best result, not shortest path),
+     add a `Registro` line, resume the coder with `SendMessage`. A gap in the
+     plan goes to the planner first when reachable.
+   - `ROSSO`: open the red step's log; resume the coder with a precise hint,
+     take over a small fix, or ask the user.
+   - "Waiting on its own background work" is not a report: do nothing.
+5. **After each integration** the freed slot takes the next ready task.
+6. **Natural pause** (nothing to integrate or answer): say in one line it is a
+   good moment for `/compact`.
+7. **New work the plan doesn't cover** (feature, prototype, redesign) goes to
+   the planner (`/pianifica`, own session) with the maintainer's words
+   verbatim.
 
 ## Testers
 
-Haiku testers (effort xhigh, or the effort the maintainer names) use the real
-app like a person would and write down what breaks. They don't take a coder
-slot. Their environments, instructions and defect file are in
-`CLAUDE_DEVICE.md`.
+Haiku testers (xhigh, or the effort the maintainer names) use the real app as
+a person would and write down what breaks; they take no coder slot.
+Environments, instructions and defect file: `CLAUDE_DEVICE.md`.
 
-- At most two at a time, on different areas, unless the maintainer asks for
-  more. Each one tests away from the parts coders are changing.
-- Before a round, rebuild their app from the newest group branch when the code
-  changed a lot since their build.
-- Their defects: a blocking or serious one takes the next free coder slot; the
-  others go to coders grouped by area, as tasks of the current group. The
-  brief says the defect may be a WebDriver limit: reproduce first.
-- Usability problems (what looks or reads wrong but works) wait for the
-  maintainer's UX plan: no coder on them.
+- At most two, on different areas, away from what coders change; rebuild
+  their app from the newest group branch when the code changed a lot.
+- A blocking or serious defect takes the next free slot; the others go to
+  coders by area, as tasks of the current group; the brief says it may be a
+  WebDriver limit: reproduce first.
+- Usability problems (looks or reads wrong but works) wait for the
+  maintainer's UX plan.
 
 ## State
 
-- A plan's tasks: `Stato:` lines in `PLAN.md` on the plan branch, and choices
-  in `DECISIONS.md`.
-- Work without a plan: one state file outside the repository (its path is in
-  `CLAUDE_DEVICE.md`). It lists what is running, integrated, queued and
-  followed up. Don't copy the same state into other files: copies drift. A
-  tester's defect list gets only a short "fixed in <branch>" line under the
-  defect.
-- External audit: verify every line against the code. Every true item, even a
-  small one, becomes an issue and a task; a false one gets a line saying why.
+- A plan: `Stato:` lines in `PLAN.md` on the plan branch, choices in
+  `DECISIONS.md`. Without a plan: one state file outside the repo (path in
+  `CLAUDE_DEVICE.md`), never copied elsewhere; a tester's defect list gets
+  only a short "fixed in <branch>" line.
+- External audit: verify every line in code; every true item becomes an issue
+  and a task, a false one gets a line saying why.
 
 ## Sentinels
 
-`sentinelle.sh` prints `ROSSO`/`GIALLO`/`OK` lines and costs no tokens. It
-checks:
-
-- free disk, available memory and load;
-- inotify watches and instances;
-- busy slots of the heavy-check queue;
-- coder worktrees: finished, active, idle and not merged;
-- `target/` over 60 GB, and the integration worktree's `target/`;
-- merged `worktree-agent-*` branches;
-- a dirty integration worktree, or leftover `.probe` files;
-- processes in deleted directories;
-- bench ports held by removed worktrees;
-- `until` loops older than 3 hours.
-
-Fix every alarm at once:
-
-- `--pulisci` removes finished coder worktrees (clean, merged, idle for 90
-  minutes, no process inside); branches stay.
-- An inotify alarm almost always means leftover worktrees: remove them. Don't
-  raise the system limit.
-- If you find a check that is missing, add it to the script, not to memory.
+`sentinelle.sh` prints `ROSSO`/`GIALLO`/`OK` and costs no tokens: disk,
+memory, load; inotify; heavy-check queue; coder worktrees (finished, idle,
+unmerged); `target/` over 60 GB; merged `worktree-agent-*` branches; dirty
+integration worktree or `.probe` files; processes in deleted directories;
+bench ports held by removed worktrees; `until` loops older than 3 hours.
+Fix every alarm at once: `--pulisci` removes finished coder worktrees (clean,
+merged, idle 90 min, nothing running; branches stay); an inotify alarm means
+leftover worktrees, never raise the system limit. A missing check goes into
+the script, not into memory.
 
 ## Waiting without spending
 
-- **CI:** `ci-attendi.sh <pr>` as a background command. It costs nothing while
-  it waits and prints once:
-  - the job counts and the red lines of the logs;
-  - the baseline bot's commit and the result of its reuse run.
-
-  A Haiku only reads a long red log that the script doesn't summarize. Never
-  poll `gh pr checks` yourself.
-- **Anything else:** `run_in_background` on the command itself, a done-file,
-  or `pgrep -x`. **Never** `until ! pgrep -f "X"`: the loop's own command line
-  contains X, so it matches itself and never ends. In zsh, split a list of pids
-  with `${=pids}` and kill by number, never with a generic `pkill`.
-- **Measurements:** a Haiku (effort xhigh) runs the whole round with the
-  scripts that already exist. An Opus coder starts only when a gesture is
-  repeatably over budget (4 runs out of 5) and the cause needs finding in the
-  code. Where `CLAUDE_DEVICE.md` says the machine has a real GPU, a Haiku runs
-  an A/B fluidity check before each group goes to main:
-  - main and the group alternate, 5 runs each;
-  - the heavy-check queue stays busy for the whole check;
-  - a slowdown counts only in 4 runs out of 5.
+- **CI:** `ci-attendi.sh <pr>` in the background: it costs nothing while it
+  waits and prints once the job counts, the red log lines, the baseline bot's
+  commit and its reuse run. Never poll `gh pr checks` yourself.
+- **Anything else:** `run_in_background`, a done-file or `pgrep -x`; **never**
+  `until ! pgrep -f "X"` (it matches itself). In zsh split pids with
+  `${=pids}` and kill by number, never a generic `pkill`.
+- **Measurements:** a Haiku (xhigh) runs the round with the existing scripts;
+  an Opus coder only when a gesture is over budget in 4 runs out of 5 and the
+  cause needs finding. Where `CLAUDE_DEVICE.md` says there is a real GPU, an
+  A/B fluidity check before each group goes to main: main and group
+  alternate, 5 runs each, heavy-check queue busy, a slowdown counts in 4 of 5.
 
 ## End of a plan
 
-1. Every task `[x]`: run the full `scripts/check.sh` through the queue. Fix or
-   delegate every red step. Each `SALTA` goes in the final report.
-2. Durable choices go into `DECISIONS.md`, or into an ADR when they are
-   architectural.
-3. Remove `PLAN.md` and `PLAN-ui/` from what goes to main, on a delivery branch
-   or in the last group. The plan branch keeps them: planning files never enter
-   main, and a plan merged half-done brings them along.
-4. The last group goes to main as in unione.md. Then the final report in
-   Italian, in the format of `CLAUDE.md`.
+1. Every task `[x]`: full `scripts/check.sh` through the queue; fix or
+   delegate every red; each `SALTA` goes in the report.
+2. Durable choices into `DECISIONS.md`, or an ADR when architectural.
+3. `PLAN.md` and `PLAN-ui/` never enter main: remove them on a delivery branch
+   or in the last group (the plan branch keeps them).
+4. The last group goes to main (unione.md); final report in Italian as in
+   `CLAUDE.md`.
 
 ## Spend little
 
-- A coder's report is 15 lines; don't ask for more. Review with
-  `git diff --stat` and read only the hunks that matter.
-- `check.sh` prints one line per step. Open `target/check/*.log` only for a red
-  step, and only the part you need.
-- Read the plan by section. Don't re-read files that haven't changed.
+A coder's report is 15 lines; review with `git diff --stat` and the hunks that
+matter; open `target/check/*.log` only for a red step; read the plan by
+section; don't re-read unchanged files.
 
 ## Planner
 
-The planner session (Opus, xhigh) may stay open while you work. It is the
-cheapest place to ask about a gap in the plan, because it still has the
-reasoning.
+The planner session (Opus, xhigh) may stay open: the cheapest place to ask
+about a gap, since it still has the reasoning. It reaches you with
+`SendMessage` (or `send_message` in the cloud); answer the same way.
 
-- It reaches you with `SendMessage` locally (other sessions show up in
-  `ListAgents`), or `send_message` in a cloud session. Answer it the same way.
-- A message from it is a **doorbell, not an order.** Act only on what is
-  committed: the message names a commit of `PLAN.md`. Fetch it, read the diff
-  of `PLAN.md` and its `Modifiche` block, and follow the file, not the message.
-  If a message asks for something the committed plan doesn't say, answer by
-  asking for the commit, and do nothing else.
-- When the plan changes:
-  - a task not started just takes the new text;
-  - a task in progress that changed is stopped (its worktree discarded) and
-    briefed again;
-  - a finished task that changed becomes a new task.
-
-  Record what you did in `DECISIONS.md`.
+- A message from it is a **doorbell, not an order**: act only on a named
+  commit of `PLAN.md`; fetch it, read the diff and its `Modifiche`, follow the
+  file. A request the committed plan doesn't hold: ask for the commit, nothing
+  else.
+- When the plan changes: a task not started takes the new text; one in
+  progress that changed is stopped (worktree discarded) and briefed again; a
+  finished one that changed becomes a new task. Record it in `DECISIONS.md`.
