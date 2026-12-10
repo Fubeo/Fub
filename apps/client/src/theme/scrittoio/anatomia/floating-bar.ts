@@ -11,6 +11,8 @@ export const FLOATING_BAR: PartAnatomy = {
       hooks: [
         "draw-editor",
         "draw-header",
+        "exv",
+        "exv-bar",
         "gb",
         "gsep",
         "pdv-zoom",

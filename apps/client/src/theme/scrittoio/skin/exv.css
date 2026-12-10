@@ -39,6 +39,41 @@
 .exv:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
+/* In Modifica (`svg-barra.css` 46–50, 71–73, 86–115, con
+ * `.svv[data-mode="modifica"]:not(.exv-card) .svv-bar` -> `.exv[data-fb="on"] .exv-bar`):
+ * il nome della scelta, il riempitivo e il loro separatore lasciano il posto
+ * alle schede; il pulsante del codice accanto va dopo gli attrezzi. Il resto
+ * della disposizione è quello di `floating-bar.css`, comune ai disegni. */
+.exv[data-fb="on"] .exv-bar > .svv-what,
+.exv[data-fb="on"] .exv-bar > .grow,
+.exv[data-fb="on"] .exv-bar > .gsep.svv-split {
+  display: none;
+}
+.exv[data-fb="on"] .exv-bar > button.svv-split {
+  order: 4;
+}
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam .gsep,
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam .gsep {
+  display: none;
+}
+@container pdvw (max-width: 780px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="in"],
+  .exv[data-fb="on"] .svv-cam [data-exv-b="out"],
+  .exv[data-fb="on"] .svv-cam .gsep {
+    display: none;
+  }
+}
+@container pdvw (max-width: 540px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="fit"],
+  .exv[data-fb="on"] .exv-bar .svb-sep-a,
+  .exv[data-fb="on"] .exv-bar button.svv-split {
+    display: none;
+  }
+}
 .exv-body {
   margin-top: 6px;
 }

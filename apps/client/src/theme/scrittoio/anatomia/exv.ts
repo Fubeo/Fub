@@ -24,6 +24,14 @@ export const EXV: PartAnatomy = {
       states: [S("rest"), S("hover")],
       hooks: ["exv-ov", "svv-sel", "svv-hov", "svv-box", "svv-band", "svv-h", "exv-pt", "exv-bind", "exv-gone"],
     },
+    // La barra: fuori da Modifica tiene nascosti schede, preferiti e
+    // Libreria; in Modifica cede il nome della scelta alle schede (`exv.css`,
+    // come `svg-barra.css` 34–115 e 2500–2512 del simulatore).
+    {
+      name: "exv-bar",
+      states: SELECTABLE,
+      hooks: ["exv-bar", "svv-what", "grow", "gsep", "svv-split", "svv-cam", "svb-sep-a", "svb-cats", "svb-util", "svb-favbtn", "svb-sep", "svb-rib", "svb-lib-btn", "fb7-edit-banner", "fb7-library"],
+    },
     // Livelli, Design e Cronologia nell'ispettore (`exv-side.ts`).
     {
       name: "exv-side",

@@ -25097,6 +25097,41 @@ button.draw-isolation-crumb:hover {
 .exv:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
+/* In Modifica (`svg-barra.css` 46–50, 71–73, 86–115, con
+ * `.svv[data-mode="modifica"]:not(.exv-card) .svv-bar` -> `.exv[data-fb="on"] .exv-bar`):
+ * il nome della scelta, il riempitivo e il loro separatore lasciano il posto
+ * alle schede; il pulsante del codice accanto va dopo gli attrezzi. Il resto
+ * della disposizione è quello di `floating-bar.css`, comune ai disegni. */
+.exv[data-fb="on"] .exv-bar > .svv-what,
+.exv[data-fb="on"] .exv-bar > .grow,
+.exv[data-fb="on"] .exv-bar > .gsep.svv-split {
+  display: none;
+}
+.exv[data-fb="on"] .exv-bar > button.svv-split {
+  order: 4;
+}
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam .gsep,
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam .gsep {
+  display: none;
+}
+@container pdvw (max-width: 780px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="in"],
+  .exv[data-fb="on"] .svv-cam [data-exv-b="out"],
+  .exv[data-fb="on"] .svv-cam .gsep {
+    display: none;
+  }
+}
+@container pdvw (max-width: 540px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="fit"],
+  .exv[data-fb="on"] .exv-bar .svb-sep-a,
+  .exv[data-fb="on"] .exv-bar button.svv-split {
+    display: none;
+  }
+}
 .exv-body {
   margin-top: 6px;
 }
@@ -45104,18 +45139,26 @@ footer.pane-status .status-focus-exit:hover {
 .draw-editor:not([data-fb="on"]) .svb-util,
 .draw-editor:not([data-fb="on"]) .svb-favbtn,
 .draw-editor:not([data-fb="on"]) .svb-sep,
-.draw-editor:not([data-fb="on"]) .svb-rib {
+.draw-editor:not([data-fb="on"]) .svb-rib,
+.exv:not([data-fb="on"]) .svb-cats,
+.exv:not([data-fb="on"]) .svb-util,
+.exv:not([data-fb="on"]) .svb-favbtn,
+.exv:not([data-fb="on"]) .svb-sep,
+.exv:not([data-fb="on"]) .svb-rib {
   display: none !important;
 }
-.draw-editor[data-fb="on"] .draw-header {
+.draw-editor[data-fb="on"] .draw-header,
+.exv[data-fb="on"] .exv-bar {
   gap: 2px;
   padding: 3px 4px;
 }
-.draw-editor[data-fb="on"] .draw-header .gb {
+.draw-editor[data-fb="on"] .draw-header .gb,
+.exv[data-fb="on"] .exv-bar .gb {
   min-width: 26px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-cats {
+.draw-editor[data-fb="on"] .draw-header > .svb-cats,
+.exv[data-fb="on"] .exv-bar > .svb-cats {
   position: relative;
   order: 1;
   flex: 1 1 0;
@@ -45125,34 +45168,42 @@ footer.pane-status .status-focus-exit:hover {
   gap: 1px;
   overflow: hidden;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-util {
+.draw-editor[data-fb="on"] .draw-header > .svb-util,
+.exv[data-fb="on"] .exv-bar > .svb-util {
   order: 2;
   display: inline-flex;
   align-items: center;
   gap: 1px;
   flex: none;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-a {
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-a,
+.exv[data-fb="on"] .exv-bar > .svb-sep-a {
   order: 3;
 }
-.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom {
+.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom,
+.exv[data-fb="on"] .exv-bar .gb.pdv-zoom {
   min-width: 44px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svv-cam {
+.draw-editor[data-fb="on"] .draw-header > .svv-cam,
+.exv[data-fb="on"] .exv-bar > .svv-cam {
   order: 5;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-b {
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-b,
+.exv[data-fb="on"] .exv-bar > .svb-sep-b {
   order: 6;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-favbtn {
+.draw-editor[data-fb="on"] .draw-header > .svb-favbtn,
+.exv[data-fb="on"] .exv-bar > .svb-favbtn {
   order: 7;
 }
-.draw-editor[data-fb="on"] .draw-header .gsep {
+.draw-editor[data-fb="on"] .draw-header .gsep,
+.exv[data-fb="on"] .exv-bar .gsep {
   margin: 0 3px;
 }
 @container pdvw (max-width: 540px) {
-  .draw-editor[data-fb="on"] .draw-header .svb-sep-a {
+  .draw-editor[data-fb="on"] .draw-header .svb-sep-a,
+  .exv[data-fb="on"] .exv-bar .svb-sep-a {
     display: none;
   }
 }
@@ -45219,16 +45270,19 @@ footer.pane-status .status-focus-exit:hover {
   width: 15px;
   height: 15px;
 }
-.draw-header[data-svb-slim="true"] .svb-head {
+.draw-header[data-svb-slim="true"] .svb-head,
+.exv-bar[data-svb-slim="true"] .svb-head {
   padding: 0 6px;
   gap: 4px;
   font-size: 12px;
 }
-.draw-header[data-svb-compact="true"] .svb-head {
+.draw-header[data-svb-compact="true"] .svb-head,
+.exv-bar[data-svb-compact="true"] .svb-head {
   width: 28px;
   padding: 0;
 }
-.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl {
+.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl,
+.exv-bar[data-svb-compact="true"] .svb-head > .svb-lbl {
   display: none;
 }
 .svb-fs {
@@ -47249,16 +47303,21 @@ footer.pane-status .status-focus-exit:hover {
 
 .draw-editor:not([data-fb="on"]) .svb-lib-btn,
 .draw-editor:not([data-fb="on"]) .fb7-edit-banner,
-.draw-editor:not([data-fb="on"]) .fb7-library {
+.draw-editor:not([data-fb="on"]) .fb7-library,
+.exv:not([data-fb="on"]) .svb-lib-btn,
+.exv:not([data-fb="on"]) .fb7-edit-banner,
+.exv:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
-.draw-header[data-v61="on"] .svb-head {
+.draw-header[data-v61="on"] .svb-head,
+.exv-bar[data-v61="on"] .svb-head {
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
   gap: 6px;
 }
-.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
+.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after,
+.exv-bar[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -47270,21 +47329,25 @@ footer.pane-status .status-focus-exit:hover {
   background: var(--accent);
   opacity: 0.8;
 }
-.draw-header[data-v61="on"] .svb-head.spring-hold {
+.draw-header[data-v61="on"] .svb-head.spring-hold,
+.exv-bar[data-v61="on"] .svb-head.spring-hold {
   color: var(--accent) !important;
   background: var(--sel) !important;
   box-shadow: inset 0 0 0 1.5px var(--accent) !important;
 }
-.draw-header[data-v61="on"] .svb-add-tab {
+.draw-header[data-v61="on"] .svb-add-tab,
+.exv-bar[data-v61="on"] .svb-add-tab {
   width: 26px;
   height: 26px;
   border-radius: 8px;
   opacity: 0.82;
 }
-.draw-header[data-v61="on"] .svb-add-tab:hover {
+.draw-header[data-v61="on"] .svb-add-tab:hover,
+.exv-bar[data-v61="on"] .svb-add-tab:hover {
   opacity: 1;
 }
-.draw-header[data-fb="on"] > .svb-lib-btn {
+.draw-header[data-fb="on"] > .svb-lib-btn,
+.exv-bar[data-fb="on"] > .svb-lib-btn {
   order: 12;
   flex: none;
   height: 28px;
@@ -47302,25 +47365,32 @@ footer.pane-status .status-focus-exit:hover {
   white-space: nowrap;
   transition: background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease), transform 90ms var(--ease);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:hover {
+.draw-header[data-fb="on"] > .svb-lib-btn:hover,
+.exv-bar[data-fb="on"] > .svb-lib-btn:hover {
   background: var(--overlay-hover);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:active {
+.draw-header[data-fb="on"] > .svb-lib-btn:active,
+.exv-bar[data-fb="on"] > .svb-lib-btn:active {
   transform: scale(0.96);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
+.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"],
+.exv-bar[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
   background: var(--sel);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--fb7-guide);
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
   width: 28px;
   padding: 0;
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
   display: none;
 }
 :not([data-fb-customizing="true"]) > .draw-header .svb-add-tab,
@@ -47328,13 +47398,16 @@ footer.pane-status .status-focus-exit:hover {
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .v64-fld-menu,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-tile-pin,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-row-pin,
-:not([data-fb-customizing="true"]) .fav-add {
+:not([data-fb-customizing="true"]) .fav-add,
+:not([data-fb-customizing="true"]) > .exv-bar .svb-add-tab {
   display: none !important;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]) {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]),
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]) {
   cursor: grab;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active,
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]):active {
   cursor: grabbing;
 }
 [data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h {
@@ -47478,7 +47551,8 @@ footer.pane-status .status-focus-exit:hover {
 }
 /* App: la barra sostituisce la colonna degli strumenti, che resta nascosta: la griglia del corpo
    perde la sua prima colonna, sennò il foglio finisce nella colonna «auto» e diventa largo zero. */
-.draw-editor[data-fb="on"] > .draw-body {
+.draw-editor[data-fb="on"] > .draw-body,
+.exv[data-fb="on"] > .exv-body {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 /* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
@@ -47487,7 +47561,8 @@ footer.pane-status .status-focus-exit:hover {
   top: auto;
   bottom: 62px;
 }
-.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body {
+.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body,
+.exv[data-fb-lib="open"][data-fb-lib-narrow="false"] > .exv-body {
   margin-right: 328px;
 }
 .svz-opts {
@@ -48647,7 +48722,8 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--text);
   font: 13px/1.4 var(--font-ui);
 }
-.draw-editor > .fb7-library {
+.draw-editor > .fb7-library,
+.exv > .fb7-library {
   bottom: 36px;
 }
 .fb7-library[hidden] {
