@@ -940,17 +940,11 @@ body {
   padding-bottom: calc(var(--sheet-gap) + var(--reach-b));
 }
 
-/* La riga ha l'altezza fissa e la larghezza di `#panes`: con `contain: size
-   layout style` è un confine di layout, e i suggerimenti che cambiano dopo un
-   tratto rifanno il layout della riga sola, non del foglio accanto (con un
-   disegno di 50 000 elementi erano 40 ms a volta). Niente `paint`: i menu della
-   riga escono dal suo bordo. */
 #panes > footer.pane-status {
   flex: 0 0 var(--line, var(--titlebar-h));
   min-width: 0;
   pointer-events: auto;
   container: stato / inline-size;
-  contain: size layout style;
 }
 
 #panes > footer.pane-status[data-fit="none"],
