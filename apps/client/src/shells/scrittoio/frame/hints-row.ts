@@ -246,15 +246,28 @@ export function mountHintsRow(lifetime: Lifetime, band: HTMLElement, before: Ele
   // Una finestra più larga o più stretta rifà la misura con le voci di prima.
   if (typeof ResizeObserver !== "undefined") {
     let width = -1;
-    const observer = new ResizeObserver(() => {
-      const now = element.clientWidth;
+    let refit: ReturnType<typeof setTimeout> | undefined;
+    // La misura si rifà fuori dal giro del disegno della pagina: dentro la
+    // richiamata dell'osservatore, cambiare la riga costringe il browser a
+    // rifare subito stile e layout del fotogramma, foglio compreso (con un
+    // disegno di 50 000 elementi, 40 ms a volta dopo ogni tratto).
+    const observer = new ResizeObserver((entries) => {
+      const now = Math.round(entries[entries.length - 1]!.contentRect.width);
       if (now === width) return;
       width = now;
-      drawParts(element, parts);
-      fit(element);
+      if (refit !== undefined) return;
+      refit = setTimeout(() => {
+        refit = undefined;
+        if (lifetime.closed) return;
+        drawParts(element, parts);
+        fit(element);
+      }, 0);
     });
     observer.observe(element);
-    lifetime.add(() => observer.disconnect());
+    lifetime.add(() => {
+      observer.disconnect();
+      clearTimeout(refit);
+    });
   }
 
   const reads = new Race();
