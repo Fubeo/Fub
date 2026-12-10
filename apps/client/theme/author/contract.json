@@ -180,6 +180,7 @@
     "shell-tooltip",
     "shell-tooltip--lungo",
     "shell-tooltip-lunga",
+    "shell-tooltip-tasti",
     "titlebar-shortcut",
     "kit-popover",
     "kit-hover-card",
@@ -337,6 +338,8 @@
     "titlebar-btn",
     "titlebar-btn--m",
     "titlebar-btn--icon",
+    "rail-btn",
+    "mode-btn",
     "ha-novita",
     "in-corso",
     "sel-glide",
@@ -384,7 +387,6 @@
     "rail",
     "rail-main",
     "rail-foot",
-    "rail-btn",
     "rail-btn-manage",
     "rail-sep",
     "rail-notch",
@@ -401,8 +403,6 @@
     "status-side",
     "status-item",
     "status-item--button",
-    "status-mode",
-    "status-mode-arrow",
     "status-workspace",
     "status-workspace-arrow",
     "status-focus-exit",
@@ -557,7 +557,6 @@
     "tab-close",
     "tab-new",
     "pane-toolbar",
-    "pane-mode-current",
     "sheet-title",
     "crumb-sep",
     "crumb-name",
@@ -637,7 +636,6 @@
     "ph-grab",
     "ph-r",
     "pane-status-slot",
-    "mode-btn",
     "print-page",
     "cm-fub-markdown",
     "cm-line",
@@ -1021,6 +1019,13 @@
     "fub-syn-atom",
     "fub-syn-string",
     "fub-syn-invalid",
+    "fub-syn-xml-tag",
+    "fub-syn-xml-attr",
+    "fub-syn-xml-value",
+    "fub-syn-xml-entity",
+    "fub-syn-xml-punct",
+    "fub-syn-xml-comment",
+    "fub-syn-xml-invalid",
     "cm-lintRange",
     "cm-fub-proof-spelling",
     "cm-fub-proof-grammar",
@@ -1214,6 +1219,7 @@
     "grid-cell-editor-frame",
     "grid-notice",
     "grid-draft-notice",
+    "grid-view-say",
     "grid-sheets",
     "grid-comment-mark",
     "grid-comment-card",
@@ -2076,11 +2082,18 @@
     "draw-resources-swatches-label",
     "draw-resources-swatches-picker",
     "vector-notice",
+    "vector-source",
+    "vector-source-error",
+    "vector-source-error-icon",
+    "vector-surface",
+    "vector-read",
     "draw-vassoio",
     "draw-vassoio-what",
     "draw-vassoio-cam",
     "draw-zoom-row",
     "draw-zoom-preset",
+    "fub-src-error-line",
+    "fub-src-error",
     "draw-zoom-popover",
     "draw-zoom-body",
     "draw-zoom-menu",
@@ -2226,6 +2239,12 @@
     "lightbox-error",
     "svg-preview",
     "svg-error",
+    "script-page",
+    "script-file",
+    "script-file-head",
+    "script-file-path",
+    "script-meta",
+    "script-code",
     "media-audio",
     "media-video",
     "media-error",
@@ -3744,6 +3763,7 @@
     "shell-tooltip": "cornice",
     "shell-tooltip--lungo": "cornice",
     "shell-tooltip-lunga": "cornice",
+    "shell-tooltip-tasti": "cornice",
     "titlebar-shortcut": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
@@ -3901,6 +3921,8 @@
     "titlebar-btn": "cornice",
     "titlebar-btn--m": "cornice",
     "titlebar-btn--icon": "cornice",
+    "rail-btn": "cornice",
+    "mode-btn": "cornice",
     "ha-novita": "cornice",
     "in-corso": "cornice",
     "sel-glide": "cornice",
@@ -3948,7 +3970,6 @@
     "rail": "cornice",
     "rail-main": "cornice",
     "rail-foot": "cornice",
-    "rail-btn": "cornice",
     "rail-btn-manage": "cornice",
     "rail-sep": "cornice",
     "rail-notch": "cornice",
@@ -3965,8 +3986,6 @@
     "status-side": "cornice",
     "status-item": "cornice",
     "status-item--button": "cornice",
-    "status-mode": "cornice",
-    "status-mode-arrow": "cornice",
     "status-workspace": "cornice",
     "status-workspace-arrow": "cornice",
     "status-focus-exit": "cornice",
@@ -4121,7 +4140,6 @@
     "tab-close": "cornice",
     "tab-new": "cornice",
     "pane-toolbar": "cornice",
-    "pane-mode-current": "cornice",
     "sheet-title": "cornice",
     "crumb-sep": "cornice",
     "crumb-name": "cornice",
@@ -4201,7 +4219,6 @@
     "ph-grab": "cornice",
     "ph-r": "cornice",
     "pane-status-slot": "cornice",
-    "mode-btn": "cornice",
     "print-page": "contenuto",
     "cm-fub-markdown": "contenuto",
     "cm-line": "contenuto",
@@ -4585,6 +4602,13 @@
     "fub-syn-atom": "contenuto",
     "fub-syn-string": "contenuto",
     "fub-syn-invalid": "contenuto",
+    "fub-syn-xml-tag": "contenuto",
+    "fub-syn-xml-attr": "contenuto",
+    "fub-syn-xml-value": "contenuto",
+    "fub-syn-xml-entity": "contenuto",
+    "fub-syn-xml-punct": "contenuto",
+    "fub-syn-xml-comment": "contenuto",
+    "fub-syn-xml-invalid": "contenuto",
     "cm-lintRange": "segno",
     "cm-fub-proof-spelling": "segno",
     "cm-fub-proof-grammar": "segno",
@@ -4778,6 +4802,7 @@
     "grid-cell-editor-frame": "segno",
     "grid-notice": "cornice",
     "grid-draft-notice": "cornice",
+    "grid-view-say": "cornice",
     "grid-sheets": "cornice",
     "grid-comment-mark": "segno",
     "grid-comment-card": "cornice",
@@ -5640,11 +5665,18 @@
     "draw-resources-swatches-label": "cornice",
     "draw-resources-swatches-picker": "cornice",
     "vector-notice": "cornice",
+    "vector-source": "cornice",
+    "vector-source-error": "cornice",
+    "vector-source-error-icon": "cornice",
+    "vector-surface": "cornice",
+    "vector-read": "cornice",
     "draw-vassoio": "cornice",
     "draw-vassoio-what": "cornice",
     "draw-vassoio-cam": "cornice",
     "draw-zoom-row": "cornice",
     "draw-zoom-preset": "cornice",
+    "fub-src-error-line": "segno",
+    "fub-src-error": "segno",
     "draw-zoom-popover": "cornice",
     "draw-zoom-body": "cornice",
     "draw-zoom-menu": "cornice",
@@ -5790,6 +5822,12 @@
     "lightbox-error": "cornice",
     "svg-preview": "contenuto",
     "svg-error": "cornice",
+    "script-page": "contenuto",
+    "script-file": "contenuto",
+    "script-file-head": "contenuto",
+    "script-file-path": "contenuto",
+    "script-meta": "contenuto",
+    "script-code": "contenuto",
     "media-audio": "contenuto",
     "media-video": "contenuto",
     "media-error": "cornice",
@@ -7465,7 +7503,8 @@
       "hooks": [
         "shell-tooltip",
         "shell-tooltip--lungo",
-        "shell-tooltip-lunga"
+        "shell-tooltip-lunga",
+        "shell-tooltip-tasti"
       ],
       "states": [
         "rest"
@@ -7930,7 +7969,9 @@
       "hooks": [
         "titlebar-btn",
         "titlebar-btn--m",
-        "titlebar-btn--icon"
+        "titlebar-btn--icon",
+        "rail-btn",
+        "mode-btn"
       ],
       "states": [
         "rest",
@@ -8186,8 +8227,6 @@
         "status-side",
         "status-item",
         "status-item--button",
-        "status-mode",
-        "status-mode-arrow",
         "status-workspace",
         "status-workspace-arrow",
         "status-focus-exit",
@@ -8652,8 +8691,7 @@
       "part": "sheets",
       "hooks": [
         "pane-toolbar",
-        "muted",
-        "pane-mode-current"
+        "muted"
       ],
       "states": [
         "rest"
@@ -10000,7 +10038,14 @@
         "fub-syn-heading",
         "fub-syn-atom",
         "fub-syn-string",
-        "fub-syn-invalid"
+        "fub-syn-invalid",
+        "fub-syn-xml-tag",
+        "fub-syn-xml-attr",
+        "fub-syn-xml-value",
+        "fub-syn-xml-entity",
+        "fub-syn-xml-punct",
+        "fub-syn-xml-comment",
+        "fub-syn-xml-invalid"
       ],
       "states": [
         "rest"
@@ -10371,6 +10416,7 @@
         "grid-cell-editor-frame",
         "grid-notice",
         "grid-draft-notice",
+        "grid-view-say",
         "grid-sheets",
         "grid-comment-mark",
         "grid-comment-card",
@@ -12313,6 +12359,12 @@
       "part": "draw-vassoio",
       "hooks": [
         "vector-notice",
+        "vector-source",
+        "vector-source-error",
+        "vector-source-error-icon",
+        "vector-surface",
+        "vector-read",
+        "of-btn",
         "draw-vassoio",
         "draw-vassoio-what",
         "draw-vassoio-cam",
@@ -12326,6 +12378,25 @@
         "focused",
         "disabled",
         "selected"
+      ]
+    },
+    {
+      "name": "draw-source-editor",
+      "part": "draw-vassoio",
+      "hooks": [
+        "cm-editor",
+        "cm-scroller",
+        "cm-content",
+        "cm-line",
+        "cm-gutters",
+        "cm-lineNumbers",
+        "cm-gutterElement",
+        "fub-src-error-line",
+        "fub-src-error"
+      ],
+      "states": [
+        "rest",
+        "focused"
       ]
     },
     {
@@ -12690,6 +12761,26 @@
       ],
       "states": [
         "rest"
+      ]
+    },
+    {
+      "name": "script-page",
+      "part": "media",
+      "hooks": [
+        "pane-editor",
+        "script-page",
+        "script-file",
+        "script-file-head",
+        "script-file-path",
+        "script-meta",
+        "script-code"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
       ]
     },
     {
@@ -14419,7 +14510,9 @@
         "export-main",
         "export-icon",
         "export-icon-small",
-        "export-spacer"
+        "export-spacer",
+        "brand-mark",
+        "rail"
       ],
       "states": [
         "rest",
@@ -17786,10 +17879,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3562,
+    "hooks": 3581,
     "state_names": 7,
-    "assigned_states": 1450,
-    "components": 433,
+    "assigned_states": 1457,
+    "components": 435,
     "preference_tokens": 227
   }
 }
