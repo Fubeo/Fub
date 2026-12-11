@@ -156,6 +156,10 @@ const SVG: Record<string, string> = {
   page: '<path d="M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/>',
   pencil: '<path d="M5 19l0.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',
+  // «Riproduci» e «Ripiega l'anteprima» nel pannello dell'anteprima delle
+  // impostazioni (simulatore, `icons.js` 36 e 59).
+  play: '<path d="M8.25 6.2v11.6a.9.9 0 0 0 1.37.77l9.3-5.8a.9.9 0 0 0 0-1.54l-9.3-5.8a.9.9 0 0 0-1.37.77z"/>',
+  "caret-up": '<path d="M7.25 14.25L12 9.5l4.75 4.75"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
   // monta prima della cornice; la cornice lo usa uguale.
   more: '<path d="M5.75 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM12 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM18.25 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7z"/>',

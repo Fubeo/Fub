@@ -825,9 +825,12 @@
   container: settings / inline-size;
 }
 
-/* La finestrina della galleria dei temi: le sue misure sono in em, 1/48 della
-   sua larghezza (`cqw` nella pelle). Per lo stesso motivo sta qui. */
-.thw {
+/* La finestrina della galleria dei temi e quella dell'anteprima dal vivo, e il
+   riquadro delle scene: le loro misure sono in em, una frazione della loro
+   larghezza (`cqw` nella pelle). Per lo stesso motivo stanno qui. */
+.thw,
+.pw,
+.pv-stage {
   container-type: inline-size;
 }
 

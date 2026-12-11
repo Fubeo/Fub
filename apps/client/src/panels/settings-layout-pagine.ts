@@ -46,7 +46,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         id: "light",
         items: [
           { key: "appearance.theme", form: "cards", art: "win", live: true },
-          { key: "appearance.accent", form: "hue", live: true, hl: ".pw-side .on, .pw-page .lk, .pw-tabs .on" },
+          { key: "appearance.accent", form: "hue", live: true, hl: ".pw-side .pw-on, .pw-page .pw-lk, .pw-tabs .pw-on" },
           { key: "appearance.contrast", form: "cards", art: "win", live: true },
         ],
       },
@@ -114,7 +114,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
       {
         id: "motion",
         title: "settings.section.spazio.motion.title",
-        items: [{ key: "appearance.motion", form: "segmented", live: true }],
+        items: [{ key: "appearance.motion", form: "segmented", live: true, play: true }],
       },
     ],
   },
@@ -174,10 +174,10 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         items: [
           { key: "editor.live-guide", form: "switch", hl: ".pe-ghost" },
           { key: "editor.typography", form: "switch", ex: ['"ciao" -- e...', "«ciao» — e…"] },
-          { key: "editor.smart-lists", form: "switch", ex: ["- pane ↵", "- pane\n- ▏"] },
-          { key: "editor.close-brackets", form: "switch", ex: ["(", "(▏)"] },
-          { key: "editor.paste-html", form: "switch", ex: ["incolli  grassetto", "**grassetto**"] },
-          { key: "editor.spellcheck", form: "switch", hl: ".pe-doc .sp" },
+          { key: "editor.smart-lists", form: "switch", ex: ["- pane ↵", "- pane\n- ▏"], exOff: "- pane\n▏" },
+          { key: "editor.close-brackets", form: "switch", ex: ["(", "(▏)"], exOff: "(▏" },
+          { key: "editor.paste-html", form: "switch", ex: ["incolli  grassetto", "**grassetto**"], exOff: "grassetto" },
+          { key: "editor.spellcheck", form: "switch", hl: ".pe-doc .pe-sp" },
         ],
       },
       {
@@ -199,15 +199,15 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         title: "settings.section.scrivi.source.title",
         lay: "togs",
         items: [
-          { key: "editor.line-numbers", form: "switch", hl: ".pe-src .ln" },
-          { key: "editor.indent-guides", form: "switch", hl: ".pe-src .ig" },
-          { key: "editor.fold-gutter", form: "switch", hl: ".pe-src .fd" },
-          { key: "editor.vim", form: "switch", hl: ".pe-vim" },
+          { key: "editor.line-numbers", form: "switch", src: true, hl: ".pe-src .pe-sl-n" },
+          { key: "editor.indent-guides", form: "switch", src: true, hl: ".pe-src .pe-sl-ig" },
+          { key: "editor.fold-gutter", form: "switch", src: true, hl: ".pe-src .pe-sl-fd" },
+          { key: "editor.vim", form: "switch", src: true, hl: ".pe-vim" },
         ],
       },
       {
         id: "indent",
-        items: [{ key: "editor.indent", form: "segmented", hl: ".pe-src .in" }],
+        items: [{ key: "editor.indent", form: "segmented", src: true, hl: ".pe-src .pe-sl-in" }],
       },
       {
         id: "math",
@@ -550,7 +550,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
         id: "perf",
         title: "settings.section.avanzate.perf.title",
         items: [
-          { key: "appearance.rendering", form: "segmented" },
+          { key: "appearance.rendering", form: "segmented", restart: true },
           { key: "appearance.frame-rate", form: "pick" },
         ],
       },
