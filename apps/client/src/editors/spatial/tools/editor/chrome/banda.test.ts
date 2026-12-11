@@ -31,7 +31,9 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
     setOutline: vi.fn((on: boolean) => {
       ctx.outline = on;
     }),
-    showNavigator: vi.fn(),
+    setNavigator: vi.fn((on: boolean) => {
+      ctx.navigator = on;
+    }),
     selection: [],
     isolation: null,
     currentTitle: () => "Pianta della sala",
@@ -78,6 +80,13 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     banda.sync();
     expect(angle.hidden).toBe(false);
     expect(nav.hidden).toBe(false);
+
+    // Il clic accende il navigatore, e la voce dice che è acceso
+    nav.click();
+    expect(ctx.setNavigator).toHaveBeenCalledWith(true);
+    expect(nav.getAttribute("aria-pressed")).toBe("true");
+    nav.click();
+    expect(ctx.setNavigator).toHaveBeenLastCalledWith(false);
 
     life.close();
   });
