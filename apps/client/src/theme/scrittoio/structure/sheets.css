@@ -32,13 +32,16 @@
   pointer-events: none;
 }
 
-/* Senza cassetto accanto, il margine torna anche da quel lato. */
-#layout:not(:has(> #sidebar:not([hidden]))) > #panes,
+/* Senza cassetto accanto, il margine torna anche da quel lato. Niente
+   `:has()` fuori dal soggetto: con `[hidden]` nell'argomento ogni `hidden`
+   cambiato nella pagina la farebbe ripassare tutta (`check-has.mjs`);
+   `:where()` tiene la specificità della regola di prima. */
+#layout > #panes:not(#sidebar:not([hidden]) ~ :where(#panes)),
 #layout.layout-compact > #panes {
   padding-left: calc(var(--sheet-gap) + var(--reach-l));
 }
 
-#layout:has(> #right-pane:not([hidden])):not(.layout-compact):not(.layout-inspector-overlay) > #panes {
+#layout:not(.layout-compact):not(.layout-inspector-overlay) > #panes:has(~ #right-pane:not([hidden])) {
   --reach-r: var(--sheet-reach);
   padding-right: var(--reach-r);
 }
@@ -127,8 +130,8 @@
   pointer-events: none;
 }
 
-#panes:has(> .onboarding:not([hidden])) > .pane,
-#panes:has(> .onboarding:not([hidden])) > .pane-split {
+#panes > .pane:has(~ .onboarding:not([hidden])),
+#panes > .pane-split:has(~ .onboarding:not([hidden])) {
   display: none;
 }
 
@@ -323,7 +326,7 @@
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 
@@ -392,7 +395,7 @@
 }
 
 /* Con una scheda sola l'elenco non c'è, e il «+» si ferma sul bordo. */
-.pane-tabs:has(> [data-tab-menu][hidden]) > .tab-new {
+.pane-tabs > .tab-new:has(~ [data-tab-menu][hidden]) {
   right: 0;
 }
 
@@ -436,7 +439,7 @@
 
 /* Lo stato del documento sta subito dopo il percorso: il titolo, che di
    solito spinge il resto a destra (`sheets/sheets.css`), gli cede lo spazio. */
-.pane-toolbar:has(> .pane-standing:not([hidden]):not([data-standing="writes"])) > .muted {
+.pane-toolbar > .muted:has(~ .pane-standing:not([hidden]):not([data-standing="writes"])) {
   margin-right: 0;
 }
 

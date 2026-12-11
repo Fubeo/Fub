@@ -95,6 +95,12 @@ testo scelto), Seleziona tutto e le voci in più dell'editor. «Cerca
 nel documento» c'è dove l'editor ha la sua barra di ricerca: note, documenti
 di Word, codice; non su PDF, immagini, fogli e lavagne.
 
+Il menu ⋯ delle altre superfici (disegni, PDF, fogli, lavagne) tiene coi
+gesti del riquadro anche «Affianca la Lettura» e «Collega il riquadro» (o
+«Scollega»), come il menu del pannello del simulatore: su una superficie
+senza una Lettura da affiancare la prima resta grigia e dice che c'è soltanto
+per una nota che ha una Lettura.
+
 Ogni menu tiene al massimo nove voci e quattro gruppi al primo livello.
 L'eccezione è il menu ⋯ di una nota, che ne tiene fino a diciassette in due
 gruppi con il nome, Scrittura e Questa pagina, come il prototipo approvato

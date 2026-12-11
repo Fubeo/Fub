@@ -802,9 +802,15 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--border));
 }
 
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) .setting-label,
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) label {
-  color: var(--muted);
+/* Il colore lo decide la riga, che sa se il suo interruttore è spento (un
+   `:has()` sul soggetto), e lo passano i nomi: un `:has()` della riga davanti
+   ai nomi ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto. */
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) {
+  --togs-label: var(--muted);
+}
+.settings-section--togs .settings-card > .setting-row .setting-label,
+.settings-section--togs .settings-card > .setting-row label {
+  color: var(--togs-label, var(--text));
 }
 
 .settings-section--togs .settings-card > .setting-row .setting-text {

@@ -1,7 +1,7 @@
 // Il gestore del documento: i comandi dei riquadri e delle linguette.
 
 import { VECTOR_PROFILE } from "../editors/core/component-surfaces";
-import { type SurfaceScrollLink } from "../editors/core/registry";
+import { type SurfaceMode, type SurfaceScrollLink } from "../editors/core/registry";
 import { offersContext, offersMode, offersModeToggle } from "../editors/core/surface-modes";
 import { discardDescription } from "./conflict-keep";
 import { paneMax } from "./chrome-prefs";
@@ -521,6 +521,18 @@ export function linkCurrentPane(linked: boolean): void {
   void synchronize();
 }
 
+/// La modalità in cui il riquadro `r` resta scrivendo, se ha una Lettura da
+/// affiancare: quella corrente se non è la Lettura, sennò la Sorgente o la
+/// prima scrittura. `null` se la superficie non scorre collegata o non ha una
+/// Lettura (un disegno, un foglio): «Affianca la Lettura» lì non c'è.
+export function readingBesideWriting(r: Pane | undefined): SurfaceMode | null {
+  const surface = r?.surface;
+  if (!surface?.scrollLink || !surface.modes.some((mode) => mode.contextMode === "reading")) return null;
+  const current = selectedMode(r);
+  if (current && current.contextMode !== "reading") return current;
+  return surface.modes.find((mode) => mode.contextMode === "source") ?? surface.modes.find((mode) => mode.contextMode !== "reading") ?? null;
+}
+
 /// La Lettura accanto al testo (L03): il riquadro col fuoco resta nel modo in
 /// cui si scrive (la Sorgente, se era in Lettura), quello nuovo a destra
 /// mostra la Lettura dello stesso documento, e i due si collegano: scorrono
@@ -531,12 +543,8 @@ export async function showReadingBeside(): Promise<void> {
   const r = panes.get(id);
   const doc = activeDoc(id);
   const surface = r?.surface;
-  const reading = surface?.modes.find((mode) => mode.contextMode === "reading");
-  const current = selectedMode(r);
-  const writing = current && current.contextMode !== "reading"
-    ? current
-    : surface?.modes.find((mode) => mode.contextMode === "source") ?? surface?.modes.find((mode) => mode.contextMode !== "reading");
-  if (!surface?.scrollLink || !doc || !reading || !writing) {
+  const writing = readingBesideWriting(r);
+  if (!surface || !doc || !writing) {
     notify(t("commands.pane.reading_beside.unavailable"), "info");
     return;
   }

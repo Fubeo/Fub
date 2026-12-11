@@ -346,8 +346,8 @@
 /* Dove in cima non c'è nessuna cartella (uno spazio di sole note, un vault
    piatto) non c'è un gallone a cui fare posto: le note partono dalla
    verticale delle appuntate e del titolo. */
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.leaf::before,
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.troncata::before {
+.plain-list:not([data-folders]) > li > .tree-row.leaf::before,
+.plain-list:not([data-folders]) > li > .tree-row.troncata::before {
   display: none;
 }
 
