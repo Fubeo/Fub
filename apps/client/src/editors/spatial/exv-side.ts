@@ -114,6 +114,8 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
   let draft: { sel: string; k: ExvFieldKey; val: string } | null = null;
   let frame: number | null = null;
   let destroyed = false;
+  /// Il passo dopo l'uscita da un campo: a superficie chiusa non scatta più.
+  let blurTimer: ReturnType<typeof setTimeout> | null = null;
 
   const fileOk = (): boolean => deps.file()?.ok === true;
   const elements = (): readonly ExvElement[] => {
@@ -391,7 +393,8 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
       const input = event.target;
       if (!(input instanceof HTMLInputElement) || !input.matches(".svd-step .setting-step-input")) return;
       const id = input.id;
-      setTimeout(() => {
+      blurTimer = setTimeout(() => {
+        blurTimer = null;
         if (destroyed) return;
         const a = document.activeElement;
         if (a && a.id === id && a !== input) return;
@@ -518,6 +521,7 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
     refresh,
     destroy() {
       destroyed = true;
+      if (blurTimer !== null) clearTimeout(blurTimer);
       if (frame !== null && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(frame);
       frame = null;
     },
