@@ -33,7 +33,9 @@ function rollup(pid) {
   try {
     const text = readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
     const kib = (name) => Number(new RegExp(`^${name}:\\s+(\\d+) kB`, "m").exec(text)?.[1] ?? 0);
-    return { pss: kib("Pss"), rss: kib("Rss"), swap: kib("SwapPss") };
+    // La PSS divisa per tipo: memoria anonima (heap, JIT), file mappati e
+    // memoria condivisa (i buffer che WebKitGTK passa fra i processi).
+    return { pss: kib("Pss"), rss: kib("Rss"), swap: kib("SwapPss"), anon: kib("Pss_Anon"), file: kib("Pss_File"), shmem: kib("Pss_Shmem") };
   } catch {
     return null;
   }
@@ -97,6 +99,9 @@ export function cpuPercent(before, after, ms) {
   return groups;
 }
 
+/// Ciò che una lettura somma per gruppo.
+const SUMMED = ["pss", "rss", "swap", "anon", "file", "shmem"];
+
 /// Una lettura: i discendenti di `root`, uno per uno e raggruppati, in MiB.
 export function sample(root) {
   const found = descendants(root);
@@ -110,23 +115,17 @@ export function sample(root) {
   const groups = {};
   for (const proc of seen) {
     const key = group(proc.comm);
-    groups[key] ??= { processes: 0, pss: 0, rss: 0, swap: 0 };
+    groups[key] ??= { processes: 0, pss: 0, rss: 0, swap: 0, anon: 0, file: 0, shmem: 0 };
     groups[key].processes++;
-    groups[key].pss += proc.pss;
-    groups[key].rss += proc.rss;
-    groups[key].swap += proc.swap;
+    for (const field of SUMMED) groups[key][field] += proc[field];
   }
-  for (const value of Object.values(groups)) {
-    value.pss = mib(value.pss);
-    value.rss = mib(value.rss);
-    value.swap = mib(value.swap);
-  }
+  for (const value of Object.values(groups)) for (const field of SUMMED) value[field] = mib(value[field]);
   return {
     pss: mib(seen.reduce((sum, proc) => sum + proc.pss, 0)),
     rss: mib(seen.reduce((sum, proc) => sum + proc.rss, 0)),
     swap: mib(seen.reduce((sum, proc) => sum + proc.swap, 0)),
     groups,
-    processes: seen.map((proc) => ({ pid: proc.pid, comm: proc.comm, group: group(proc.comm), pss: mib(proc.pss), rss: mib(proc.rss), swap: mib(proc.swap) })),
+    processes: seen.map((proc) => ({ pid: proc.pid, comm: proc.comm, group: group(proc.comm), pss: mib(proc.pss), rss: mib(proc.rss), swap: mib(proc.swap), anon: mib(proc.anon), shmem: mib(proc.shmem) })),
   };
 }
 
@@ -271,8 +270,10 @@ export async function pageCount(session) {
 
 /// I valori dei giri di R1, scritti in `values`: per l'insieme e per ogni
 /// gruppo di processi il residuo dopo il primo e l'ultimo giro e la sua
-/// pendenza in MiB per giro; poi gli elementi della pagina dopo il primo e
-/// l'ultimo giro e la loro pendenza in elementi per giro. Restituisce le serie.
+/// pendenza in MiB per giro, e per ogni gruppo la pendenza della sola memoria
+/// anonima e della sola memoria condivisa (`residue(mem, group, field)`);
+/// poi gli elementi della pagina dopo il primo e l'ultimo giro e la loro
+/// pendenza in elementi per giro. Restituisce le serie.
 export function roundValues(rounds, groups, residue, values) {
   const trend = {};
   for (const group of [null, ...groups]) {
@@ -282,6 +283,12 @@ export function roundValues(rounds, groups, residue, values) {
     values[`${key}.primo.MiB`] = ys[0] ?? null;
     values[`${key}.ultimo.MiB`] = ys.at(-1) ?? null;
     values[`${key}.pendenza.MiB`] = pendenza(ys);
+    if (!group) continue;
+    for (const field of ["anon", "shmem"]) {
+      const part = rounds.map((r) => residue(r.closed, group, field));
+      trend[`${key}.${field}`] = part;
+      values[`${key}.${field}.pendenza.MiB`] = pendenza(part);
+    }
   }
   const elements = rounds.map((r) => r.page?.elements ?? null);
   trend["R1.giri.elementi"] = elements;

@@ -58,7 +58,8 @@ describe("pendenza dei giri di R1", () => {
 describe("i giri di R1, la pagina", () => {
   const giri = (elements: (number | null)[]) =>
     elements.map((n, i) => ({ closed: 100 + i, page: n === null ? null : { elements: n, animations: 0 } }));
-  const residue = (mem: unknown) => (typeof mem === "number" ? mem : null);
+  const residue = (mem: unknown, _group: string | null, field = "pss") =>
+    typeof mem === "number" ? (field === "pss" ? mem : field === "anon" ? mem / 2 : 0) : null;
 
   it("gli elementi fermi danno pendenza zero, anche se la memoria sale", () => {
     const values: Record<string, number | null> = {};
@@ -67,6 +68,17 @@ describe("i giri di R1, la pagina", () => {
     expect(values["R1.giri.elementi.pendenza"]).toBe(0);
     expect(values["R1.giri.elementi.ultimo"]).toBe(2193);
     expect(values["R1.giri.animazioni.ultimo"]).toBe(0);
+  });
+
+  it("per ogni gruppo si separa la pendenza della memoria anonima da quella condivisa", () => {
+    const values: Record<string, number | null> = {};
+    const trend = roundValues(giri(Array(15).fill(2193)), ["app"], residue, values);
+    expect(values["R1.giri.app.pendenza.MiB"]).toBe(1);
+    expect(values["R1.giri.app.anon.pendenza.MiB"]).toBe(0.5);
+    expect(values["R1.giri.app.shmem.pendenza.MiB"]).toBe(0);
+    expect(trend["R1.giri.app.anon"]).toHaveLength(15);
+    // L'insieme non ha la sua divisione: basta quella per gruppo.
+    expect(values["R1.giri.anon.pendenza.MiB"]).toBeUndefined();
   });
 
   it("una scheda che lascia i suoi elementi a ogni giro si vede", () => {

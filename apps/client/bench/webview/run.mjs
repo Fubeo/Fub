@@ -1596,7 +1596,7 @@ const SCENARIOS = {
     put("chiuse", closed);
     put("chiuse.tardi", late);
     const minus = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 10) / 10);
-    const residue = (mem, group) => minus(group ? mem?.groups[group]?.pss ?? null : mem?.pss ?? null, group ? empty?.groups[group]?.pss ?? null : empty?.pss ?? null);
+    const residue = (mem, group, field = "pss") => minus(group ? mem?.groups[group]?.[field] ?? null : mem?.[field] ?? null, group ? empty?.groups[group]?.[field] ?? null : empty?.[field] ?? null);
     values["R1.residuo.MiB"] = residue(late);
     for (const group of groups) values[`R1.residuo.${group}.MiB`] = residue(late, group);
     // I residui dei giri e gli elementi della pagina, con le loro pendenze.

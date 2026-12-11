@@ -42,6 +42,13 @@ ha restituito al sistema. I giri dicono se cresce: `R1.giri.primo.MiB` e
 stimatore di Theil e Sen), in MiB per giro; gli stessi valori ci sono per
 ogni gruppo. Una pendenza vicina a zero è memoria
 che torna o si riusa; una pendenza positiva è memoria che ogni giro lascia.
+Per ogni gruppo c'è anche la pendenza della sola memoria anonima
+(`R1.giri.app.anon.pendenza.MiB`: heap, JIT) e della sola memoria condivisa
+(`R1.giri.app.shmem.pendenza.MiB`: i buffer che WebKitGTK passa fra i
+processi), dalle righe `Pss_Anon` e `Pss_Shmem` di `smaps_rollup`; il referto
+le tiene anche per ogni processo. Dicono dove cresce un gruppo: sul runner
+(WebKitGTK 2.52) il processo dell'app sale di circa 6 MiB per giro, sul PC
+Debian (2.54, lo stesso Xvfb) resta piatto.
 Dopo ogni giro il banco conta anche gli elementi della pagina e le animazioni
 vive (`pageCount` in `memory.mjs`): `R1.giri.elementi.primo`,
 `R1.giri.elementi.ultimo` e `R1.giri.elementi.pendenza`, in elementi per

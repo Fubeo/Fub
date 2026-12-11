@@ -19,6 +19,6 @@ export interface R1Round {
 export function roundValues(
   rounds: readonly R1Round[],
   groups: readonly string[],
-  residue: (mem: unknown, group: string | null) => number | null,
+  residue: (mem: unknown, group: string | null, field?: "pss" | "anon" | "shmem") => number | null,
   values: Record<string, number | null>,
 ): Record<string, (number | null)[]>;
