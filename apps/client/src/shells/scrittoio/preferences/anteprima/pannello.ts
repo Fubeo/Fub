@@ -213,7 +213,7 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
       sceneRoot = getScene(target)!.render();
       stage.replaceChildren(sceneRoot);
       scaleEl.textContent = "";
-      if (!reducedMotion()) sceneRoot.animate([{ opacity: 0 }, { opacity: 1 }], 140);
+      if (!reducedMotion() && typeof sceneRoot.animate === "function") sceneRoot.animate([{ opacity: 0 }, { opacity: 1 }], 140);
     }
     paint();
     runClock();
@@ -248,7 +248,7 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
   /// «Riproduci»: il foglio che si apre, col passo scelto per le animazioni.
   const replay = (): void => {
     const sheet = stage.querySelector<HTMLElement>(".pw-sheet");
-    if (!sheet) return;
+    if (!sheet || typeof sheet.animate !== "function") return;
     const motion = get("appearance.motion");
     const none = motion === "reduced" || (motion === "system" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     const calm = motion === "calm";
@@ -269,10 +269,12 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
     runClock();
   });
   // Il foglio in scala segue il riquadro; un carattere arrivato ridisegna.
-  const resize = new ResizeObserver(() => {
-    if (scene === "foglio" && panel.isConnected) paint();
-  });
-  resize.observe(stage);
+  const resize = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => {
+      if (scene === "foglio" && panel.isConnected) paint();
+    })
+    : null;
+  resize?.observe(stage);
   const fontsDone = (): void => {
     if (panel.isConnected) paint();
   };
@@ -282,7 +284,7 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
     if (disposed) return;
     disposed = true;
     stopClock();
-    resize.disconnect();
+    resize?.disconnect();
     document.fonts?.removeEventListener("loadingdone", fontsDone);
   };
 
