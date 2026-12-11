@@ -43,9 +43,10 @@ Il disegno offre tre modalità, nell'ordine del menu:
 - **Sorgente** (il codice): il testo del file nello stesso riquadro; proietta
   su `source` ([Disegni, sorgente](drawing-source.md)).
 
-Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: non
-passa al prossimo che si apre, segue la rinomina, non va su disco (alla
-riapertura dell'app ogni disegno torna in Visualizzazione). Chi crea un disegno
+Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: passare
+un disegno in Modifica non porta in Modifica il prossimo che si apre. La scelta
+segue la rinomina, si perde chiudendo il riquadro e non si scrive su disco: alla
+riapertura dell'app ogni disegno torna in Visualizzazione. Chi crea un disegno
 («Nuovo disegno», anche dalla palette) lo trova in Modifica.
 
 In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,

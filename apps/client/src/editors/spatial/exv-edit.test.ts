@@ -1,0 +1,362 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EditorChange } from "../core/text-operation";
+import { mountExvSurface } from "./exv-surface";
+import { exvParse, type ExvElement } from "./exv-scene";
+import { t } from "../../i18n/strings";
+
+vi.mock("../../ui/web-viewer", () => ({ openWebLink: vi.fn() }));
+
+// La camera di una tela senza misura: zoom 1, l'origine a 28 px dal bordo.
+const PAD = 28;
+const HEAD = "---\n\nexcalidraw-plugin: parsed\n\n---\n";
+const ELEMENTS = [
+  // `fubCampo` è un campo che Fub non conosce: deve restare com'è.
+  { id: "r1", type: "rectangle", x: 10, y: 20, width: 100, height: 50, version: 3, fubCampo: { a: 1 } },
+  { id: "r2", type: "rectangle", x: 300, y: 20, width: 60, height: 60, backgroundColor: "#ffc9c9", version: 1 },
+];
+const file = (elements: unknown[] = ELEMENTS) =>
+  `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`json\n${JSON.stringify({ type: "excalidraw", version: 2, elements, appState: {}, files: {} }, null, "\t")}\n\`\`\`\n%%\n`;
+
+function mount(text = file()) {
+  const parent = document.createElement("div");
+  document.body.append(parent);
+  const changes: EditorChange[] = [];
+  const surface = mountExvSurface({ paneId: "p1", documentId: "Disegni/Prova.excalidraw.md", formatId: "markdown", parent } as never, null, {
+    edit: true,
+    onChange: (change) => changes.push(change),
+  });
+  surface.buffer!.setDoc(text);
+  surface.setMode("draw");
+  const root = parent.querySelector<HTMLElement>(".exv")!;
+  const stage = root.querySelector<HTMLElement>(".exv-stage")!;
+  return { surface, root, stage, changes };
+}
+
+const pointer = (stage: HTMLElement, type: string, x: number, y: number, extra: PointerEventInit = {}) =>
+  stage.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, isPrimary: true, clientX: PAD + x, clientY: PAD + y, ...extra }));
+const drag = (stage: HTMLElement, from: [number, number], to: [number, number], extra: PointerEventInit = {}) => {
+  pointer(stage, "pointerdown", from[0], from[1], extra);
+  pointer(stage, "pointermove", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, extra);
+  pointer(stage, "pointermove", to[0], to[1], extra);
+  pointer(stage, "pointerup", to[0], to[1], extra);
+};
+const key = (root: HTMLElement, k: string, init: KeyboardEventInit = {}) =>
+  root.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+const elements = (text: string): ExvElement[] => {
+  const f = exvParse(text);
+  if (!f.ok) throw new Error("il file non si legge");
+  return f.scene.elements;
+};
+const el = (text: string, id: string) => elements(text).find((e) => e.id === id)!;
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("exv-edit: la Modifica dei disegni", () => {
+  it("con gli strumenti offre la Modifica", () => {
+    const { surface } = mount();
+    expect(surface.modes?.map((m) => m.id)).toContain("draw");
+  });
+
+  it("spostare una forma scrive un solo cambiamento e tiene i campi sconosciuti", () => {
+    const { stage, changes } = mount();
+    drag(stage, [10, 45], [40, 75]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0].origin).toBe("input");
+    const r1 = el(changes[0].text, "r1");
+    expect([r1["x"], r1["y"]]).toEqual([40, 50]);
+    expect(r1["fubCampo"]).toEqual({ a: 1 });
+    expect(r1["version"]).toBe(4);
+    // l'altra forma non si tocca
+    expect(el(changes[0].text, "r2")["version"]).toBe(1);
+  });
+
+  it("un disegno nel formato vecchio si guarda: niente si scrive, e l'avviso dice perché", () => {
+    const old = file().replace("# Excalidraw Data\n\n%%\n## Drawing", "# Text Elements\n\n%%\n# Drawing");
+    const { root, stage, changes } = mount(old);
+    expect(root.querySelector(".exv-cam")).not.toBeNull();
+    drag(stage, [10, 45], [40, 75]);
+    key(root, "Delete");
+    expect(changes).toHaveLength(0);
+    expect(root.textContent).toContain(t("exv.legacy"));
+  });
+
+  it("dentro una forma vuota non la prende: si prende dal bordo", () => {
+    const { stage, changes } = mount();
+    drag(stage, [60, 45], [90, 75]);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("Ctrl Z annulla il passo e Ctrl Y lo rifà, con la loro origine", () => {
+    const { root, stage, changes } = mount();
+    const before = file();
+    drag(stage, [10, 45], [40, 75]);
+    key(root, "z", { ctrlKey: true });
+    expect(changes[1].origin).toBe("undo");
+    expect(changes[1].text).toBe(before);
+    key(root, "y", { ctrlKey: true });
+    expect(changes[2].origin).toBe("redo");
+    expect(changes[2].text).toBe(changes[0].text);
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Rifatto");
+  });
+
+  it("Esc a metà gesto rimette tutto com'era e non scrive", () => {
+    const { root, stage, changes } = mount();
+    pointer(stage, "pointerdown", 10, 45);
+    pointer(stage, "pointermove", 60, 90);
+    key(root, "Escape");
+    pointer(stage, "pointerup", 60, 90);
+    expect(changes).toHaveLength(0);
+    // il disegno è tornato al posto di prima
+    expect(root.querySelector(".exv-cam")!.innerHTML).not.toContain("translate(60");
+  });
+
+  it("in sola lettura nessun gesto scrive", () => {
+    const { surface, root, stage, changes } = mount();
+    surface.setReadOnly!(true);
+    drag(stage, [10, 45], [40, 75]);
+    key(root, "r");
+    drag(stage, [200, 200], [260, 240]);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("il rettangolo si disegna con il suo strumento e resta scelto", () => {
+    const { root, stage, changes } = mount();
+    key(root, "r");
+    drag(stage, [200, 200], [260, 240]);
+    expect(changes).toHaveLength(1);
+    const added = elements(changes[0].text).filter((e) => e.id !== "r1" && e.id !== "r2");
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ type: "rectangle", x: 200, y: 200, width: 60, height: 40 });
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(1);
+    // finita la forma, lo strumento torna alla scelta
+    expect(stage.dataset.tool).toBe("select");
+  });
+
+  it("una forma troppo piccola non resta", () => {
+    const { root, stage, changes } = mount();
+    key(root, "r");
+    drag(stage, [200, 200], [201, 230]);
+    expect(changes).toHaveLength(0);
+    expect(root.querySelectorAll(".exv-cam > *").length).toBe(2);
+  });
+
+  it("una freccia fra due forme si aggancia a entrambe", () => {
+    const { root, stage, changes } = mount();
+    key(root, "a");
+    drag(stage, [105, 45], [305, 50]);
+    expect(changes).toHaveLength(1);
+    const arrow = elements(changes[0].text).find((e) => e.type === "arrow")!;
+    expect((arrow["startBinding"] as { elementId: string }).elementId).toBe("r1");
+    expect((arrow["endBinding"] as { elementId: string }).elementId).toBe("r2");
+    const bound = (id: string) => (el(changes[0].text, id)["boundElements"] as Array<{ id: string }>).map((b) => b.id);
+    expect(bound("r1")).toContain(arrow.id);
+    expect(bound("r2")).toContain(arrow.id);
+  });
+
+  it("Canc elimina la scelta; la gomma cancella ciò che tocca", () => {
+    const { root, stage, changes } = mount();
+    pointer(stage, "pointerdown", 330, 50);
+    pointer(stage, "pointerup", 330, 50);
+    key(root, "Delete");
+    expect(changes).toHaveLength(1);
+    expect(el(changes[0].text, "r2").isDeleted).toBe(true);
+    key(root, "e");
+    drag(stage, [10, 45], [10, 50]);
+    expect(changes).toHaveLength(2);
+    expect(el(changes[1].text, "r1").isDeleted).toBe(true);
+  });
+
+  it("la banda sceglie ciò che contiene tutto", () => {
+    const { root, stage } = mount();
+    drag(stage, [0, 0], [200, 100]);
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(1);
+    drag(stage, [-5, -5], [400, 100]);
+    expect(root.querySelectorAll(".exv-ov .svv-sel")).toHaveLength(2);
+    expect(root.querySelector(".exv-ov .svv-box")).not.toBeNull();
+  });
+
+  it("la maniglia d'angolo stira la forma dal lato opposto", () => {
+    const { root, stage, changes } = mount();
+    pointer(stage, "pointerdown", 10, 45);
+    pointer(stage, "pointerup", 10, 45);
+    const se = root.querySelector<SVGRectElement>('.exv-ov .svv-h[data-h="se"]')!;
+    expect(se).not.toBeNull();
+    // l'angolo sta 4 px fuori dalla scatola: la forma arriva dove sta il puntatore, come nel simulatore
+    drag(stage, [114, 74], [164, 99]);
+    expect(changes).toHaveLength(1);
+    const r1 = el(changes[0].text, "r1");
+    expect([r1["x"], r1["y"], r1["width"], r1["height"]]).toEqual([10, 20, 154, 79]);
+    expect(r1["fubCampo"]).toEqual({ a: 1 });
+    key(root, "z", { ctrlKey: true });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Ridimensionato");
+  });
+
+  it("lo strumento testo scrive dove si clicca; Esc lo chiude e lo tiene", () => {
+    const { root, stage, changes } = mount();
+    key(root, "t");
+    pointer(stage, "pointerdown", 200, 220);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+    expect(document.activeElement).toBe(ta);
+    ta.value = "Ciao\nmondo  ";
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(ta.hidden).toBe(true);
+    expect(changes).toHaveLength(1);
+    const added = elements(changes[0].text).find((e) => e.type === "text")!;
+    expect(added).toMatchObject({ text: "Ciao\nmondo", originalText: "Ciao\nmondo", x: 200 });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Ciao");
+    expect(stage.dataset.tool).toBe("select");
+  });
+
+  it("un testo nuovo lasciato vuoto non scrive niente", () => {
+    const { root, stage, changes } = mount();
+    key(root, "t");
+    pointer(stage, "pointerdown", 200, 220);
+    root.querySelector<HTMLTextAreaElement>(".exv-type")!.blur();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("il doppio clic su una forma piena scrive dentro, a capo sulla sua larghezza", () => {
+    const { root, stage, changes } = mount();
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 330, clientY: PAD + 50 }));
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+    ta.value = "uno due tre quattro";
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(changes).toHaveLength(1);
+    const els = elements(changes[0].text);
+    const inner = els.find((e) => e.type === "text")!;
+    expect(inner["containerId"]).toBe("r2");
+    expect(String(inner["text"])).toContain("\n");
+    expect(el(changes[0].text, "r2")["boundElements"]).toEqual([{ type: "text", id: inner.id }]);
+    // annullare toglie il testo e la forma torna com'era
+    key(root, "z", { ctrlKey: true });
+    expect(changes[1].text).toBe(file());
+  });
+
+  it("un testo svuotato si toglie, e la tela non lo disegna mentre lo si batte", () => {
+    const text = file([...ELEMENTS, { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 25, text: "Vecchio", originalText: "Vecchio", fontSize: 20, version: 1 }]);
+    const { root, stage, changes } = mount(text);
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 20, clientY: PAD + 210 }));
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.value).toBe("Vecchio");
+    // mentre si batte, la tela non disegna il testo vecchio
+    expect(root.querySelector(".exv-cam")!.innerHTML).not.toContain("Vecchio");
+    ta.value = "";
+    ta.blur();
+    expect(changes).toHaveLength(1);
+    expect(el(changes[0].text, "t1").isDeleted).toBe(true);
+    key(root, "z", { ctrlKey: true });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Tolto il testo");
+  });
+
+  it("Ctrl D duplica di lato, con id e chiavi d'ordine nuovi; Ctrl C e Ctrl V incollano dove si è cliccato", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "d", { ctrlKey: true });
+    expect(changes).toHaveLength(1);
+    const after = elements(changes[0].text);
+    expect(after).toHaveLength(3);
+    const copy = after[2];
+    expect(copy.id).not.toBe("r2");
+    expect(copy).toMatchObject({ type: "rectangle", x: 310, y: 30, version: 2, backgroundColor: "#ffc9c9" });
+    expect(String(copy["index"]) > String(after[1]["index"] ?? "")).toBe(true);
+    key(root, "c", { ctrlKey: true });
+    expect(root.querySelector(".svv-what")!.textContent).toContain("Copiato");
+    pointer(stage, "pointerdown", 600, 400);
+    pointer(stage, "pointerup", 600, 400);
+    key(root, "v", { ctrlKey: true });
+    const pasted = elements(changes[changes.length - 1].text).slice(-1)[0];
+    expect(pasted).toMatchObject({ x: 570, y: 370, width: 60 });
+  });
+
+  it("Ctrl G raggruppa, Ctrl Maiusc G separa; Ctrl Maiusc [ porta in fondo", () => {
+    const { root, stage, changes } = mount();
+    key(root, "a", { ctrlKey: true });
+    key(root, "g", { ctrlKey: true });
+    const g = elements(changes[0].text).map((e) => e["groupIds"] as string[]);
+    expect(g[0]).toHaveLength(1);
+    expect(g[1]).toEqual(g[0]);
+    key(root, "g", { ctrlKey: true, shiftKey: true });
+    expect(elements(changes[1].text).map((e) => e["groupIds"])).toEqual([[], []]);
+    key(root, "Escape");
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "[", { ctrlKey: true, shiftKey: true, code: "BracketLeft" });
+    expect(elements(changes[2].text).map((e) => e.id)).toEqual(["r2", "r1"]);
+    // ancora in fondo: niente da scrivere
+    key(root, "[", { ctrlKey: true, shiftKey: true, code: "BracketLeft" });
+    expect(changes).toHaveLength(3);
+  });
+
+  it("frecce, Maiusc H, Ctrl Maiusc ← e il lucchetto", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "ArrowRight", { shiftKey: true });
+    expect(el(changes[0].text, "r2")).toMatchObject({ x: 305, y: 20 });
+    key(root, "ArrowDown");
+    // i passi vicini fanno un passo solo nella cronologia, ma il file si riscrive ogni volta
+    expect(el(changes[1].text, "r2")).toMatchObject({ x: 305, y: 21 });
+    key(root, "a", { ctrlKey: true });
+    key(root, "ArrowLeft", { ctrlKey: true, shiftKey: true });
+    expect(el(changes[2].text, "r2")).toMatchObject({ x: 10 });
+    key(root, "H", { shiftKey: true });
+    // capovolti attorno al centro della scelta: r1 va a destra, r2 a sinistra
+    expect(el(changes[3].text, "r1")).toMatchObject({ x: 10 - 50 + 100 - 100 + 50 - 40 + 40 });
+    key(root, "L", { ctrlKey: true, shiftKey: true });
+    const locked = elements(changes[4].text);
+    expect(locked.every((e) => e["locked"] === true)).toBe(true);
+    expect(root.querySelector(".svv-what")!.textContent).toContain("bloccato");
+    // chiusi: le frecce non li spostano e il clic non li prende
+    drag(stage, [60, 40], [60, 40]);
+    key(root, "ArrowRight");
+    expect(changes).toHaveLength(5);
+  });
+
+  it("Ctrl Alt C e Ctrl Alt V copiano lo stile dove serve", () => {
+    const { root, stage, changes } = mount();
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "c", { ctrlKey: true, altKey: true, code: "KeyC" } as KeyboardEventInit);
+    expect(changes).toHaveLength(0);
+    drag(stage, [10, 40], [10, 40]); // r1 è vuoto: si prende dal bordo
+    key(root, "v", { ctrlKey: true, altKey: true, code: "KeyV" } as KeyboardEventInit);
+    expect(el(changes[0].text, "r1")).toMatchObject({ backgroundColor: "#ffc9c9" });
+    // un campo che Fub non conosce resta
+    expect(el(changes[0].text, "r1")["fubCampo"]).toEqual({ a: 1 });
+  });
+
+  it("il tasto destro sceglie ciò che sta sotto e apre le azioni; Invio scrive nella forma", () => {
+    const { root, stage, changes } = mount();
+    stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + 330, clientY: PAD + 50 }));
+    const menu = document.querySelector<HTMLElement>("[role=menu]")!;
+    expect(menu).not.toBeNull();
+    const labels = [...menu.querySelectorAll("[role^=menuitem]")].map((b) => b.textContent ?? "");
+    expect(labels.some((l) => l.includes("Duplica"))).toBe(true);
+    expect(labels.some((l) => l.includes("Chiudi col lucchetto"))).toBe(true);
+    expect(labels.slice(-1)[0]).toContain("Inquadra la scelta");
+    [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((b) => b.textContent?.includes("Duplica"))!.click();
+    expect(elements(changes[0].text)).toHaveLength(3);
+    key(root, "Escape");
+    // sul vuoto: incolla, seleziona tutto, poi la camera
+    stage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: PAD + 200, clientY: PAD + 300 }));
+    const empty = [...document.querySelectorAll<HTMLElement>("[role=menu]")].slice(-1)[0]!;
+    const names = [...empty.querySelectorAll("[role^=menuitem]")].map((b) => b.textContent ?? "");
+    expect(names[0]).toContain("Incolla");
+    expect(names.some((l) => l.includes("Adatta"))).toBe(true);
+    key(document.activeElement as HTMLElement ?? root, "Escape");
+    drag(stage, [330, 50], [330, 50]);
+    key(root, "Enter");
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(ta.hidden).toBe(false);
+  });
+
+  it("un file compresso senza decompressore non si modifica", () => {
+    const COMPRESSED = `${HEAD}# Excalidraw Data\n\n%%\n## Drawing\n\`\`\`compressed-json\nN4Ig\n\`\`\`\n%%\n`;
+    const { root, stage, changes } = mount(COMPRESSED);
+    key(root, "r");
+    drag(stage, [200, 200], [260, 240]);
+    expect(changes).toHaveLength(0);
+  });
+});

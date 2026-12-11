@@ -39,8 +39,20 @@ riquadro o l'owner vengono smontati. Ogni famiglia dichiara anche l'insieme dei
 profili che sa montare: `formats`, `sources` e override possono selezionare
 soltanto profili registrati. Un profilo di override sconosciuto non crea una
 superficie implicita: la risoluzione continua lungo formato, specie e fallback.
+Prima del formato conta la fine del nome (`suffixes` della registrazione, la
+più lunga vince): una nota `.excalidraw.md` resta Markdown per il nucleo e si
+apre come disegno di Excalidraw. Una nota con `excalidraw-plugin` nella sua
+intestazione YAML è un disegno anche con un altro nome, come per il plugin di
+Obsidian: il pannello lo legge dal testo (`excalidrawByHeader`) e passa la fine
+del nome che il contenuto dichiara (`contentSuffix`), che conta come quella del
+nome e dopo di lei, solo se il componente dei disegni è acceso. È la superficie
+naturale del documento, non una scelta della scheda: vista sorgente e scelte
+della scheda si misurano su quella.
 Il test del registro rende questa regola un gate, insieme a collisioni,
 unregister e teardown delle istanze.
+
+Il disegno di Excalidraw (superficie, modifica, file compressi e schede
+accanto al foglio) ha la sua pagina: [disegno di Excalidraw](excalidraw-surface.md).
 
 L'override dell'utente è della scheda: `Tab.override` in
 `apps/client/src/state/layout.ts`, che il pannello passa al registro quando
@@ -126,7 +138,7 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
   i fogli) sopra il menu; il Markdown usa i gruppi della barra di formattazione;
 - `standing`: fin dove si scrive, perché, i posti («Vai» se hanno `run`, dietro
   `placesAsk`) e le azioni, per il chip di `panels/standing.ts` (rich, disegno). `writes`
-  («Si scrive») lo dice la banda (`standing-open`, `StandingChip.openFrom`), il perché (`reason`) il chip, nel suggerimento e nell'annuncio;
+  («Si scrive») lo dice il menu ⋯ del riquadro (`standing-open`, `StandingChip.openFrom`), il perché (`reason`) il chip, nel suggerimento e nell'annuncio;
 - `ownBar` dice che la superficie disegna la sua barra dei comandi (i
   documenti di Word, con la barra multifunzione del kit): la barra di
   formattazione della shell allora non si mostra, mentre la bolla della
