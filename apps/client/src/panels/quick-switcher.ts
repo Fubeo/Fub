@@ -55,7 +55,7 @@ import {
   rememberSearch,
 } from "../state/recent";
 import { createNote } from "../state/vault";
-import { stableIdentifier, trapFocus } from "../ui/a11y";
+import { focusLost, stableIdentifier, takeFocusReturn, trapFocus } from "../ui/a11y";
 import { registerShellCommand } from "../ui/commands";
 import { setTooltip } from "../ui/tooltip";
 import { markedTerms } from "../ui/highlight";
@@ -123,17 +123,22 @@ type Entry =
 let release: (() => void) | null = null;
 let invalidate: (() => void) | null = null;
 
-export function closeQuickSwitcher(): void {
+/// Chiude il selettore. Con `keepFocus` il fuoco non torna dove stava: lo porta
+/// chi chiude (l'apertura di un documento), che riceve l'elemento di prima per
+/// rimettercelo se poi nessuno lo prende.
+export function closeQuickSwitcher(options: { readonly keepFocus?: boolean } = {}): HTMLElement | null {
   invalidate?.();
   invalidate = null;
   hidePreview();
   const overlay = document.getElementById(OVERLAY_ID);
+  const back = options.keepFocus === true && overlay ? takeFocusReturn(overlay) : null;
   release?.();
   release = null;
   if (overlay) {
     overlay.querySelector(".palette-box")?.replaceChildren();
     exitSurface(overlay, () => overlay.remove());
   }
+  return back;
 }
 
 /// Il comando, dichiarato da chi ce l'ha (§18.2).
@@ -357,8 +362,19 @@ export function openQuickSwitcher(): void {
   };
 
   const open = (doc: string, mode: SwitcherOpenMode = "here") => {
-    closeQuickSwitcher();
-    void Promise.resolve(dispatchOpen(doc, mode)).catch((error: unknown) => notify(errorText(error), "guasto"));
+    // Chi sceglie un documento non torna dove stava: il fuoco lo porta
+    // l'apertura nel documento, come `closePalette(ran)` del simulatore.
+    // Rimetterlo prima sul vecchio editor ricalcolava lo stile di tutta la
+    // pagina sul percorso del gesto, in WebKit circa 10 ms, per un fuoco che
+    // durava un istante. Se l'apertura non lo prende (la Lettura, un errore)
+    // torna dov'era, alla fine. In un'altra finestra il documento si apre là,
+    // e qui il fuoco torna subito.
+    const back = closeQuickSwitcher({ keepFocus: mode !== "window" });
+    void Promise.resolve(dispatchOpen(doc, mode))
+      .catch((error: unknown) => notify(errorText(error), "guasto"))
+      .finally(() => {
+        if (back?.isConnected && focusLost()) back.focus();
+      });
   };
 
   /// La nota che la ricerca non ha trovato.
