@@ -5,7 +5,7 @@ import { pdfIdWithoutFragment, pdfPageFromFragment } from "../editors/media/pdf-
 import { mediaKindOfId } from "../editors/media/media-types";
 import { Queue } from "../ui/race";
 import { resolvedReference } from "../host/query";
-import { on, state } from "./store";
+import { on, setOpeningDoc, state } from "./store";
 import { documentSessions, flushPendingSave } from "./document-session";
 import {
   openIn,
@@ -145,6 +145,9 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
   // `docs/architecture/runtime-events-and-jobs.md`).
   if (options.unlessOpenedSince !== undefined && options.unlessOpenedSince !== openingsAsked) return;
   openingsAsked++;
+  const ticket = openingsAsked;
+  // La riga del file si accende adesso, non quando il buffer è caricato.
+  setOpeningDoc(id);
   // Dove sta il fuoco al gesto: alla fine si guarda se è ancora lì.
   const asked = document.activeElement;
   // Reserve the target before entering the shared flush queue. Otherwise the
@@ -187,6 +190,8 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
       if (selectedMode(panes.get(layout.focus))?.presentation !== "rendered" && focusStillOpening(asked, id)) focusEditor();
     });
   } finally {
+    // Un'apertura più nuova ha già messo il suo documento: non si tocca.
+    if (ticket === openingsAsked) setOpeningDoc(null);
     releaseIntent();
     // A failed or superseded opening must not leave the owner retained solely
     // by its reservation. A tab already present still counts as a watcher.

@@ -1105,3 +1105,26 @@ describe("la pagina di una cartella si chiama come la cartella, mai «_index»",
     expect(document.querySelector(".pane")!.textContent).not.toContain("_index");
   });
 });
+
+describe("la riga cliccata si accende al clic", () => {
+  it("la nota scelta è segnata mentre il suo testo arriva ancora", async () => {
+    await start({ file: { "Uno.md": "# Uno\n", "Due.md": "# Due\n" }, resources: {} });
+    const { openDocument } = await import("../state/document-controller");
+    const { markedDoc, state } = await import("../state/store");
+    await openDocument("Uno.md");
+    await quiet();
+    await waitFor("la riga di Due", () => row("Due.md") !== null);
+    // Senza attese: tutto quello che segue avviene nello stesso giro del
+    // gesto, prima di qualunque lettura del testo.
+    const opening = openDocument("Due.md", { gesture: true });
+    expect(state.currentDoc, "il testo non è ancora arrivato").toBe("Uno.md");
+    expect(markedDoc()).toBe("Due.md");
+    expect(row("Due.md")!.closest("li")!.getAttribute("aria-selected"), "la riga si accende subito").toBe("true");
+    expect(row("Uno.md")!.closest("li")!.getAttribute("aria-selected"), "e la vecchia si spegne").toBeNull();
+    await opening;
+    await quiet();
+    expect(state.currentDoc).toBe("Due.md");
+    expect(markedDoc()).toBe("Due.md");
+    expect(row("Due.md")!.closest("li")!.getAttribute("aria-selected")).toBe("true");
+  });
+});

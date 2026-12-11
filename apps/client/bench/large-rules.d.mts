@@ -18,3 +18,15 @@ export interface Judged {
 export declare function worst(values: readonly number[]): number;
 
 export declare function judgeSamples(samples: readonly number[], limits: number | readonly number[]): Judged;
+
+export declare const OPEN_BASE: number;
+
+export declare const OPEN_SCALE: ReadonlyMap<number, { ratio: number; capMs: number }>;
+
+export interface OpenLimit {
+  limitMs: number;
+  scaled: boolean;
+  ratio?: number;
+}
+
+export declare function openLimit(elements: number, fixedMs: number, baseMs: number | null | undefined): OpenLimit;
