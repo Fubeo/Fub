@@ -82,6 +82,10 @@ export function pwColors(win: HTMLElement, themeId: string, light: Theme, high: 
 }
 
 const flag = (value: unknown): "on" | "off" => (value ? "on" : "off");
+const media = (query: string): boolean => typeof matchMedia === "function" && matchMedia(query).matches;
+/// «Come il sistema»: la luce e il contrasto che il sistema chiede adesso.
+const systemDark = (): boolean => media("(prefers-color-scheme: dark)");
+const systemHigh = (): boolean => media("(prefers-contrast: more)");
 
 /// Riallinea la finestrina ai valori: luce, contrasto, tinta, barre, spazio,
 /// cornice, avvio, zoom, parti accese e ordine della barra di sinistra.
