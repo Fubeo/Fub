@@ -405,6 +405,17 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
           { key: "search.boost.tags", form: "step", step: 0.5 },
         ],
       },
+      // «Da Obsidian» del simulatore (`settings-data.js:368-374`): come Fub
+      // legge i file dei plugin. Per ora c'è il tratto dei disegni di
+      // Excalidraw; le altre quattro righe del simulatore (data dei compiti,
+      // date di Dataview, Esc di Templater, parole delle bacheche) aspettano
+      // il comportamento che regolano.
+      {
+        id: "obsidian",
+        title: "settings.section.componenti.obsidian.title",
+        hint: "settings.section.componenti.obsidian.hint",
+        items: [{ key: "draw.excalidraw-stroke", form: "segmented", live: true }],
+      },
       {
         id: "comp-desk",
         component: "fub.dashboard",

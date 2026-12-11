@@ -66,6 +66,7 @@ export const SETTINGS_KEYS = {
   "desk.tiles": { kind: "list", scope: "vault", group: "" },
   "developer.mode": { kind: "toggle", scope: "machine", group: "" },
   "developer.theme-folder": { kind: "text", scope: "machine", group: "" },
+  "draw.excalidraw-stroke": { kind: "choice", scope: "machine", group: "" },
   "draw.keys": { kind: "text", scope: "machine", group: "" },
   "draw.motore": { kind: "text", scope: "machine", group: "" },
   "draw.suggestions": { kind: "toggle", scope: "machine", group: "" },
