@@ -73,7 +73,7 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 
 - **Draft** PR → short CI (Linux, no benches); ready → full CI. On a PR `cosa cambia` skips what the diff cannot break (Rust tests for tool/bench-only diffs, Windows unless code outside `apps/client/`, `docs/`, `.claude/` changes): a job skipped that way counts as green. No PR waits for macOS/iOS.
 - `gh pr edit` fails here: `gh api -X PATCH repos/Fubeo/Fub/pulls/<n> -F body=@file`.
-- **Banco visivo.** Ready PR red only on `banco visivo` → `baseline.yml` commits the runner's photos to the branch and reruns CI with `riuso_di=<run>`; in that run skipped jobs count as run on the parent commit (the one exception to "never merge with a required job skipped"). Look at the bot's photos before merging; label `baseline-a-mano` opts out.
+- **Banco visivo.** Ready PR red only on `banco visivo` → `baseline.yml` commits the runner's photos to the branch and reruns CI with `riuso_di=<run>`; in that run skipped jobs count as run on the parent commit. Look at the bot's photos before merging; label `baseline-a-mano` opts out.
 
 ## Architecture
 
