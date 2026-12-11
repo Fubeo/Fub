@@ -208,10 +208,9 @@ Ciò che si perderebbe non chiude per forza tutto il documento:
 
 Il chip dice anche «Sola lettura», col perché, e il riquadro offre di cercare.
 In ogni stato, con dei commenti, offre «Leggi i commenti» (la loro scheda).
-Quando il file si riscrive tutto lo stato è normale, e lo dice la banda di
-stato: «Si scrive», con la spiegazione del chip (sul telefono in «…»).
-Accanto al chip, «Registra» dice che le modifiche si registrano; quando si
-scrive tutto, e il chip non c'è, lo dice la voce «Registra» della banda.
+Quando il file si riscrive tutto lo stato è normale, e lo dice il menu ⋯ del
+riquadro: «Si scrive», con la spiegazione del chip. Accanto al chip,
+«Registra» dice che le modifiche si registrano.
 
 Un salvataggio che tocca soltanto il testo è un **innesto**: il file resta
 com'era, byte per byte, tranne i paragrafi e le tabelle toccati, che arrivano
@@ -244,7 +243,7 @@ Limiti attuali:
   paragrafo no (valgono i predefiniti di Word), e un campo vuoto della
   spaziatura non dice quanto valgono. I bordi delle tabelle non si disegnano;
 - un foglio il cui testo non ci sta si allunga e non si spezza, quindi le
-  **Pagine** della banda di stato contano i fogli, non le pagine che Word
+  **Pagine** del menu ⋯ contano i fogli, non le pagine che Word
   stamperebbe. Una sezione che comincia a pagina pari o dispari apre un foglio
   solo, senza il foglio bianco; un salto dentro una tabella non apre un
   foglio; i numeri di pagina non ripartono a ogni sezione;
@@ -276,24 +275,25 @@ Un documento si guarda in tre modi, dal selettore accanto al percorso:
   che comincia a pagina nuova aprono un foglio, con l'intestazione, il piè e i
   numeri di pagina veri; fra due fogli c'è il nome dell'interruzione. La carta
   non si stringe col riquadro, si scorre. **Adatta larghezza** e **Pagina
-  intera**, nella banda di stato, la scalano alla vista, fra un decimo e il
+  intera**, nel menu ⋯ del riquadro, la scalano alla vista, fra un decimo e il
   doppio; un altro clic torna alla carta vera;
 - **Scrittura**: la colonna di una nota, con il carattere e i colori del
   tema. Restano titoli, elenchi, tabelle ed enfasi, e un'interruzione è una
   riga con il suo nome;
 - **Lettura**: la barra si ritira e resta la carta; Esc torna a Pagina.
 
-Mentre il documento ha il fuoco, la banda di stato dice il foglio del cursore
+Mentre il documento ha il fuoco, il menu ⋯ del riquadro (al telefono la banda
+in fondo) dice il foglio del cursore
 («Pagina 2 di 5», in Pagina e in Lettura), le parole («12 di 418 parole» con
 una selezione), la lingua che il file dice per il testo (in una finestra sotto
 gli 800 px si fa da parte: la dice già il correttore), **Si scrive** quando il
 file si riscrive tutto e **Registra** quando le modifiche si registrano. Le parole sono quelle di Proprietà › Conteggio, e
-un clic ci porta; il conteggio della nota, che la banda mostra per le altre
+un clic ci porta; il conteggio della nota, che il menu ⋯ mostra per le altre
 note, si fa da parte.
 
 **F6** porta il fuoco alla zona seguente della finestra, come in Office: la
 barra del documento, il foglio, l'ispettore con Commenti, Revisioni e
-Proprietà, la banda di stato, poi il pannello dei file se è aperto.
+Proprietà, la riga sotto il foglio quando c'è, poi il pannello dei file se è aperto.
 **Maiusc+F6** fa il giro al contrario. Una zona chiusa non si conta, e in Lettura la barra
 non c'è. F6 vale anche per gli altri fogli, una zona sola; la scorciatoia si cambia in
 Preferenze. Tab resta nel testo: **Esc, poi Tab** ne esce, come nelle [note](editor-writing.md#uscire-dal-testo-con-la-tastiera).

@@ -22,8 +22,8 @@ La barra usa un solo punto di Tab con navigazione a frecce tra i controlli;
 nella vista la pagina si sfoglia anche con le frecce destra/sinistra, PagSu/PagGiù,
 Spazio, Home e Fine, e il testo sopra le pagine è selezionabile. Il commutatore
 della cornice passa da **Visualizzazione** a **Modifica**, aprendo l'astuccio
-flottante delle annotazioni. La riga di stato sotto il foglio dice la pagina
-corrente e il conteggio delle annotazioni (`pagina 3 di 12 · 4 annotazioni`).
+flottante delle annotazioni. La nota grigia in cima al menu ⋯ del riquadro dice la
+pagina corrente e il conteggio delle annotazioni (`pagina 3 di 12 · 4 annotazioni`).
 Il menu del tasto destro offre copia/cita sulla selezione, «Copia il link alla
 pagina», «Mostra le annotazioni», «Annota» (che porta in Modifica), «Apri nella
 lavagna» (quando esiste già un `.fubann`), «Copia per incorporare», «Apri con

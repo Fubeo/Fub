@@ -7009,6 +7009,164 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   flex: 1 1 auto;
 }
 
+/* ── structure/exv.css ──────────────────────────────────────────────────── */
+
+/* Struttura della vista dei disegni di Excalidraw (`.exv`), come `.svv` di
+   `svg.css` e `obs-exv.css` del simulatore: la barra, poi la tela e il file
+   accanto; nel modo Sorgente il file prende il posto della tela. */
+.exv {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container: pdvw / inline-size;
+  --exv-paper: #ffffff;
+}
+.exv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.exv-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.exv-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+}
+.exv[data-dead] .exv-svg {
+  display: none;
+}
+.exv-src {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.exv:not([data-split]):not([data-mode="source"]) .exv-src,
+.exv[data-mode="source"] .exv-stage {
+  display: none;
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  flex: 0 0 min(46%, 600px);
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split] .exv-body {
+    flex-direction: column;
+  }
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    flex: 0 0 44%;
+  }
+}
+.exv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* I collegamenti degli elementi, sopra il disegno e alla misura dello schermo
+   (`svg.css` 32 del simulatore, `.svv-ov`): solo i tondi prendono il puntatore. */
+.exv .exv-ov {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.exv .exv-lk {
+  pointer-events: auto;
+}
+/* I punti di una linea scelta e le maniglie prendono il puntatore come i tondi. */
+.exv .exv-ov :is(.exv-pt, .svv-h) {
+  pointer-events: all;
+}
+/* Il testo che si batte sul disegno (`.exv-type` del simulatore, `obs-exv.css` 26):
+   sopra la tela, alla misura dello zoom, senza cornice. */
+.exv .exv-type {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs, 20px);
+  line-height: 1.25;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+}
+.exv .exv-type[hidden] {
+  display: none;
+}
+.exv[data-dead] .exv-ov,
+.exv[data-mode="source"] .exv-ov {
+  display: none;
+}
+/* L'avviso sopra la tela; quando il disegno non si legge, nel mezzo. */
+.exv .svv-msg {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+}
+.exv[data-dead] .svv-msg {
+  top: 50%;
+  translate: -50% -50%;
+}
+.exv .svv-msg[hidden],
+.exv-dock[hidden],
+.exv-style-pop[hidden],
+.exv[data-mode="source"] .svv-cam,
+.exv[data-mode="source"] .svv-split,
+.exv[data-dead] .svv-cam {
+  display: none;
+}
+
+/* La carta di notte: `invert()` e `hue-rotate()` non passano dal filtro della
+   pelle, quindi stanno qui come in `draw.css`. */
+.exv[data-paper="notte"] .exv-svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* Il puntatore dice che cosa farà un clic (`svg.css` 47-50, `svg-modi.css` 51).
+   Sta nella struttura perché la pelle non può portare `cursor: url(data:...)`. */
+.exv[data-mode="draw"] .exv-stage {
+  cursor: default;
+}
+.exv[data-mode="draw"] .exv-stage:not([data-tool="select"], [data-tool="hand"]) {
+  cursor: crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="hand"] {
+  cursor: grab;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="eraser"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='10' cy='10' r='7' stroke='white' stroke-width='3.5'/%3E%3Ccircle cx='10' cy='10' r='7' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") 10 10, crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-drag="move"] {
+  cursor: move;
+}
+
 /* ── structure/draw-banda.css ───────────────────────────────────────────── */
 
 /* Struttura della banda in fondo alla tavola e del navigatore (Piano 8). */

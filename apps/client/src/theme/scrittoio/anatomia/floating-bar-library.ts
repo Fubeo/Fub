@@ -10,6 +10,7 @@ export const FLOATING_BAR_LIBRARY: PartAnatomy = {
       states: SELECTABLE,
       hooks: [
         "draw-editor",
+        "exv",
         "fb7-add",
         "fb7-cat",
         "fb7-cat-acts",

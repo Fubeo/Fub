@@ -26,7 +26,7 @@ export const S_TESTATA = [
   ].map(([id, title, context, viewport]) => ({
     id,
     title,
-    query: "live=riga-attiva",
+    query: "live=riga-attiva&suggerimenti=1",
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await openLive(page, [], "top");

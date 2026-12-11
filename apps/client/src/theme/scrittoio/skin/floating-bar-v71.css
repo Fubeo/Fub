@@ -26,16 +26,21 @@
 
 .draw-editor:not([data-fb="on"]) .svb-lib-btn,
 .draw-editor:not([data-fb="on"]) .fb7-edit-banner,
-.draw-editor:not([data-fb="on"]) .fb7-library {
+.draw-editor:not([data-fb="on"]) .fb7-library,
+.exv:not([data-fb="on"]) .svb-lib-btn,
+.exv:not([data-fb="on"]) .fb7-edit-banner,
+.exv:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
-.draw-header[data-v61="on"] .svb-head {
+.draw-header[data-v61="on"] .svb-head,
+.exv-bar[data-v61="on"] .svb-head {
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
   gap: 6px;
 }
-.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
+.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after,
+.exv-bar[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -47,21 +52,25 @@
   background: var(--accent);
   opacity: 0.8;
 }
-.draw-header[data-v61="on"] .svb-head.spring-hold {
+.draw-header[data-v61="on"] .svb-head.spring-hold,
+.exv-bar[data-v61="on"] .svb-head.spring-hold {
   color: var(--accent) !important;
   background: var(--sel) !important;
   box-shadow: inset 0 0 0 1.5px var(--accent) !important;
 }
-.draw-header[data-v61="on"] .svb-add-tab {
+.draw-header[data-v61="on"] .svb-add-tab,
+.exv-bar[data-v61="on"] .svb-add-tab {
   width: 26px;
   height: 26px;
   border-radius: 8px;
   opacity: 0.82;
 }
-.draw-header[data-v61="on"] .svb-add-tab:hover {
+.draw-header[data-v61="on"] .svb-add-tab:hover,
+.exv-bar[data-v61="on"] .svb-add-tab:hover {
   opacity: 1;
 }
-.draw-header[data-fb="on"] > .svb-lib-btn {
+.draw-header[data-fb="on"] > .svb-lib-btn,
+.exv-bar[data-fb="on"] > .svb-lib-btn {
   order: 12;
   flex: none;
   height: 28px;
@@ -79,25 +88,32 @@
   white-space: nowrap;
   transition: background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease), transform 90ms var(--ease);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:hover {
+.draw-header[data-fb="on"] > .svb-lib-btn:hover,
+.exv-bar[data-fb="on"] > .svb-lib-btn:hover {
   background: var(--overlay-hover);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:active {
+.draw-header[data-fb="on"] > .svb-lib-btn:active,
+.exv-bar[data-fb="on"] > .svb-lib-btn:active {
   transform: scale(0.96);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
+.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"],
+.exv-bar[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
   background: var(--sel);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--fb7-guide);
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
   width: 28px;
   padding: 0;
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
   display: none;
 }
 :not([data-fb-customizing="true"]) > .draw-header .svb-add-tab,
@@ -105,13 +121,16 @@
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .v64-fld-menu,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-tile-pin,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-row-pin,
-:not([data-fb-customizing="true"]) .fav-add {
+:not([data-fb-customizing="true"]) .fav-add,
+:not([data-fb-customizing="true"]) > .exv-bar .svb-add-tab {
   display: none !important;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]) {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]),
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]) {
   cursor: grab;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active,
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]):active {
   cursor: grabbing;
 }
 [data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h {
@@ -255,7 +274,8 @@
 }
 /* App: la barra sostituisce la colonna degli strumenti, che resta nascosta: la griglia del corpo
    perde la sua prima colonna, sennò il foglio finisce nella colonna «auto» e diventa largo zero. */
-.draw-editor[data-fb="on"] > .draw-body {
+.draw-editor[data-fb="on"] > .draw-body,
+.exv[data-fb="on"] > .exv-body {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 /* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
@@ -264,7 +284,8 @@
   top: auto;
   bottom: 62px;
 }
-.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body {
+.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body,
+.exv[data-fb-lib="open"][data-fb-lib-narrow="false"] > .exv-body {
   margin-right: 328px;
 }
 .svz-opts {

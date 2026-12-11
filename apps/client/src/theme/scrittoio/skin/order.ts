@@ -52,6 +52,7 @@ export const ORDER = [
   "live-cards",
   "draw",
   "draw-vassoio",
+  "exv",
   "draw-banda",
   "draw-astuccio",
   "draw-opzioni",
