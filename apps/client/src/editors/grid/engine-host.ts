@@ -140,6 +140,9 @@ export interface GridEngineOptions {
   readonly onCommands?: () => void;
   /// Un comando chiede una finestra di dialogo alla shell.
   readonly onDialog?: (dialog: GridDialog) => void;
+  /// Vero se l'accordo è anche di un comando dell'app: in sola lettura la
+  /// griglia non lo ferma per dire che il foglio non si cambia.
+  readonly shellOwns?: (event: KeyboardEvent) => boolean;
   /// La cartella mostrata è cambiata: vista del foglio, tabelle o libro.
   readonly onView?: () => void;
   /// Il modo della cella è cambiato (`GridEngine.editMode`).

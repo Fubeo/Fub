@@ -18,9 +18,12 @@ echo "--- worktree"
 git -C "$FUB_REPO" fetch -q origin main
 git -C "$FUB_REPO" worktree list --porcelain |
   awk '/^worktree /{w = substr($0, 10)} /^branch /{print w "\t" substr($0, 19)}' | grep '/\.claude/worktrees/' |
+  { altri=0
   while IFS=$'\t' read -r w b; do
     s=""; m=$(git -C "$w" status --porcelain --untracked-files=no | wc -l)
     [ "$m" -gt 0 ] && s="$s non-salvati=$m"
+    # i worktree degli agenti di altre sessioni: in breve solo un conto, se non hanno modifiche
+    case "$(basename "$w")" in agent-*) [ $breve = 1 ] && [ "$m" = 0 ] && { altri=$((altri + 1)); continue; } ;; esac
     if a=$(git -C "$w" rev-list --count '@{upstream}..HEAD' 2>/dev/null); then
       [ "$a" -gt 0 ] && s="$s NON-SPINTI=$a"
     else s="$s senza-upstream"; fi
@@ -29,6 +32,7 @@ git -C "$FUB_REPO" worktree list --porcelain |
     [ $breve = 1 ] && [ -z "$s" ] && continue
     printf '%-22s %-34s%s\n' "$(basename "$w")" "$b" "$s"
   done
+  [ "$altri" -gt 0 ] && echo "($altri worktree agent-* di altre sessioni senza modifiche: stato.sh li elenca)"; }
 if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
   echo "--- cluster"
   timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato

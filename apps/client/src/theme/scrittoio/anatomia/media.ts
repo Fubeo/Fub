@@ -11,6 +11,8 @@ export const MEDIA: PartAnatomy = {
     { name: "media-viewer", layers: { "media-surface": "cornice", "zoom-bar": "cornice", "zoom-button": "cornice", "zoom-level": "cornice", "zoom-info": "cornice" }, states: [...INTERACTIVE, S("dragging")], hooks: ["media-surface", "media-image", "zoom-view", "zoom-stage", "zoom-content", "zoom-bar", "zoom-button", "zoom-level", "zoom-info"] },
     { name: "lightbox", layer: "cornice", layers: { "lightbox-body": "contenuto" }, states: INTERACTIVE, hooks: ["modale", "lightbox", "lightbox-header", "lightbox-caption", "lightbox-close", "lightbox-body", "lightbox-error"] },
     { name: "svg-preview", layers: { "pane-editor": "cornice", "svg-error": "cornice" }, states: REST, hooks: ["pane-editor", "svg-preview", "svg-error"] },
+    // La pagina Script di un file `.js` (`editors/text/profiles/script.ts`).
+    { name: "script-page", layers: { "pane-editor": "cornice" }, states: INTERACTIVE, hooks: ["pane-editor", "script-page", "script-file", "script-file-head", "script-file-path", "script-meta", "script-code"] },
     { name: "media-player", layers: { "media-error": "cornice" }, states: INTERACTIVE, hooks: ["media-audio", "media-video", "media-error"] },
     { name: "craft-card", layer: "cornice", states: INTERACTIVE, hooks: ["craft-card", "craft-info", "craft-empty", "craft-empty-name", "craft-empty-state", "craft-render"] },
     // La domanda sulle anteprime fatte dalle app e la riga «spente» (T23).

@@ -115,6 +115,8 @@ import { cellaLivelloDi } from "./livello-corrente";
 import { drawStanding, MOTORE_VETTORIALE } from "./motore/standing";
 import { components, onComponents } from "../../state/components";
 import { showComponent } from "../../ui/commands";
+import { openHintSource } from "../core/hints";
+import { drawingHints, typesHere } from "./hints";
 
 type VectorMode = "draw" | "read";
 
@@ -143,6 +145,9 @@ export interface VectorSurfaceOptions {
   onExport?(): void;
   /// Mostra o nasconde l'ispettore dello Scrittoio, dove stanno i pannelli del disegno.
   onToggleInspector?(): void;
+  /// «Mostra» nell'avviso di un sorgente rotto: passa alla modalità Sorgente.
+  /// Assente in una scheda, che non la offre.
+  onShowSource?(): void;
 }
 
 /// Le immagini del vault di un disegno: `path` è l'`href` com'è scritto nel
@@ -211,6 +216,16 @@ export function unreadableText(error: ReadError): string {
   return t("vector.unreadable", { reason, command: t("commands.doc.source.open") });
 }
 
+/// La riga (da 1) del byte UTF-8 `offset` di `text`: `ReadError` conta i
+/// byte, non i caratteri (`scene/read.ts`).
+export function lineOfByte(text: string, offset: number): number {
+  const bytes = new TextEncoder().encode(text);
+  const end = Math.max(0, Math.min(offset, bytes.length));
+  let line = 1;
+  for (let index = 0; index < end; index++) if (bytes[index] === 0x0a) line++;
+  return line;
+}
+
 export function fileName(id: string): string {
   return id.split("/").pop() || id;
 }
@@ -275,7 +290,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const adoptButton = document.createElement("button");
   adoptButton.type = "button";
   adoptButton.className = "primary vector-notice-action";
-  notice.append(noticeText, adoptButton);
+  // «Mostra», quando il testo si è rotto dopo una scena buona: porta alla
+  // modalità Sorgente, dove sta l'errore. Un pulsante suo, per non intrecciare
+  // due gesti in un solo ascoltatore.
+  const showSourceButton = document.createElement("button");
+  showSourceButton.type = "button";
+  showSourceButton.className = "vector-notice-action";
+  showSourceButton.hidden = true;
+  notice.append(noticeText, adoptButton, showSourceButton);
   const drawHost = document.createElement("div");
   drawHost.className = "vector-draw";
   const readHost = document.createElement("div");
@@ -319,6 +341,11 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// Il testo grezzo del documento, coi terminatori del file.
   let text = "";
   let opened: Opened | null = null;
+  /// Perché il testo di adesso non si legge, quando prima c'era una scena:
+  /// il disegno resta all'ultima versione buona, `goodText`.
+  let broken: ReadError | null = null;
+  /// Il testo dell'ultima scena mostrata.
+  let goodText = "";
   let editor: DrawEditor | null = null;
   let editorLife: Lifetime | null = null;
   /// I pannelli dell'editor di adesso, nell'ispettore dello Scrittoio (C1).
@@ -338,7 +365,36 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const statusListeners = new Set<() => void>();
   const statusChanged = (): void => {
     for (const listener of [...statusListeners]) listener();
+    hints?.changed();
   };
+  /// La riga dei suggerimenti (E6): i tasti della modalità di adesso, finché
+  /// il fuoco è nel disegno. La scheda di una nota non la apre: lì la riga è
+  /// di chi ospita la scheda.
+  const hints = compact ? null : openHintSource(() => {
+    const active = document.activeElement;
+    if (!root.isConnected || !root.contains(active) || typesHere(active)) return null;
+    const drawing = !drawHost.hidden && editor !== null ? editor : null;
+    if (drawing === null && readHost.hidden) return null;
+    const facts = drawing?.hintFacts() ?? null;
+    // In sola lettura i tasti della Modifica non partono: la riga tace.
+    if (facts !== null && !facts.editable) return null;
+    const engineTool = drawing?.engineTool ?? null;
+    return drawingHints({
+      ...(facts === null ? {} : { claims: facts.claims, letters: facts.letters, grid: facts.grid }),
+      mode: drawing === null ? "read" : "draw",
+      workspace: drawing?.workspace ?? workspace.workspace,
+      engineTool,
+      busy: engineTool !== null && drawing!.statoStrumento(engineTool)?.busy === true,
+      selected: (drawing?.selection.length ?? 0) > 0,
+    });
+  });
+  if (hints !== null) {
+    life.add(() => hints.close());
+    life.listen(root, "focusin", () => hints.changed(true));
+    life.listen(root, "focusout", () => hints.changed());
+    life.listen(root, "pointerup", () => hints.changed());
+    life.listen(root, "keyup", () => hints.changed());
+  }
   let view: ZoomView | null = null;
   let shownUrl: string | null = null;
   /// Il testo che l'immagine mostra: non si ridisegna uguale.
@@ -592,6 +648,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           toolbar: columnOf(workspace),
           onWorkspace: saveWorkspace,
           onWorkspaceChange: notifyWorkspace,
+          spaceMenu: workspaceBand,
           spazioSalvato: savedLayout,
           onToolbar: saveToolbar,
           // La carta è quella dei PDF (giorno, notte, orario: `svvPaper` del simulatore).
@@ -640,6 +697,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       ...(drawing === null ? {} : { motore: drawing }),
       onChange: (change) => {
         text = change.text;
+        // Ciò che si disegna è l'ultima versione buona: l'immagine che resta
+        // sotto un testo rotto deve averlo.
+        goodText = change.text;
         opened = { kind: "scene", engine: mounted.engine };
         noteSceneChange(change.text, change.op);
         options.onChange(change);
@@ -679,8 +739,20 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// Mostra `next`: in un editor che c'è già la scena si ricostruisce, e con
   /// `fresh` il documento è un altro e la cronologia riparte.
   const show = (next: Opened, fresh: boolean): void => {
+    // Un testo rotto dopo una scena buona non smonta l'editor: il disegno
+    // resta all'ultima versione buona, con la sua cronologia, finché il testo
+    // torna a leggersi (`svg-view.js` 457-466 del simulatore). Il testo rotto
+    // resta quello della sessione: un salvataggio non riscrive mai ciò che si
+    // è scritto.
+    if (next.kind === "unreadable" && !fresh && editor !== null && opened?.kind === "scene") {
+      broken = next.error;
+      paint();
+      return;
+    }
+    broken = null;
     opened = next;
     if (next.kind === "scene") {
+      goodText = text;
       if (editor === null) mountEditor(next.engine);
       else if (fresh) editor.load(next.engine);
       else editor.setEngine(next.engine);
@@ -886,23 +958,25 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   };
 
   const showImage = (): void => {
-    if (shownText === text && view !== null) {
+    // Da rotto si vede l'ultima versione buona, non il testo di adesso.
+    const pictured = broken !== null ? goodText : text;
+    if (shownText === pictured && view !== null) {
       const label = t("vector.read.label", { name: drawingName() });
       view.stage.setAttribute("aria-label", label);
       view.image.alt = label;
       showAbout();
       return;
     }
-    const refs = imageRefs(text);
+    const refs = imageRefs(pictured);
     // Restano lette soltanto le immagini che il testo ha ancora.
     const kept = new Set(refs.map((ref) => ref.path));
     for (const path of [...readImages.keys()]) if (!kept.has(path)) readImages.delete(path);
-    shownText = text;
-    readingFonts.useFonts(markupFonts(text).fonts);
-    display(shownPicture(text, refs));
+    shownText = pictured;
+    readingFonts.useFonts(markupFonts(pictured).fonts);
+    display(shownPicture(pictured, refs));
     showAbout();
-    void readFonts(text, refs);
-    void readVaultImages(text, refs);
+    void readFonts(pictured, refs);
+    void readVaultImages(pictured, refs);
   };
 
   // --- Lo stato a vista -----------------------------------------------------
@@ -915,6 +989,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (!drawHost.hidden && editor !== null) editor.focus();
     else if (!readHost.hidden && view !== null) view.stage.focus({ preventScroll: true });
     else if (!notice.hidden && !adoptButton.hidden) adoptButton.focus();
+    else if (!notice.hidden && !showSourceButton.hidden) showSourceButton.focus();
   };
 
   /// Chi annulla l'adozione dal foglio aveva il fuoco su un nodo che si
@@ -931,7 +1006,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     const foreign = state?.kind === "scene" && state.engine.status === "foreign";
     let message: string | null = null;
     let canAdopt = false;
-    if (state?.kind === "unreadable") {
+    if (broken !== null) {
+      message = t("vector.source_error", { line: String(broken.kind === "not-svg" ? 1 : lineOfByte(text, broken.offset)) });
+    } else if (state?.kind === "unreadable") {
       message = unreadableText(state.error);
     } else if (mode === "draw" && state?.kind === "inert") {
       message = t("vector.read_only", { reason: readOnlyText(state.engine.readOnly[0]!), command: t("commands.doc.source.open") });
@@ -948,8 +1025,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     notice.hidden = message === null;
     adoptButton.textContent = t("vector.foreign.edit");
     adoptButton.hidden = !canAdopt;
-    drawHost.hidden = !(mode === "draw" && state?.kind === "scene" && !foreign);
-    const image = state !== null && state.kind !== "unreadable" && (mode === "read" || state.kind === "inert" || foreign);
+    showSourceButton.textContent = t("vector.source_error.show");
+    showSourceButton.hidden = broken === null || options.onShowSource === undefined;
+    // Da rotto il foglio si nasconde: niente gesti su una scena che non è
+    // più il testo. Resta l'immagine dell'ultima versione buona, smorzata.
+    if (broken !== null) root.dataset.stale = "";
+    else delete root.dataset.stale;
+    drawHost.hidden = broken !== null || !(mode === "draw" && state?.kind === "scene" && !foreign);
+    const image = state !== null && state.kind !== "unreadable" && (broken !== null || mode === "read" || state.kind === "inert" || foreign);
     readHost.hidden = !image;
     if (image) showImage();
     if (hadFocus && drawHost.hidden) focusAfterUndo();
@@ -960,11 +1043,13 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       statusChanged();
     }
     standing.changed();
+    hints?.changed();
   };
 
   life.listen(adoptButton, "click", () => {
     if (editor?.adopt()) editor.focus();
   });
+  life.listen(showSourceButton, "click", () => options.onShowSource?.());
   life.add(onLanguage(paint));
 
   // --- Lo spazio di lavoro e la griglia -------------------------------------

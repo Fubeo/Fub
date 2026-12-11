@@ -85,7 +85,8 @@ afterEach(() => {
 describe("prima che il codice arrivi", () => {
   it("il riquadro aspetta, e tiene il testo della sessione", () => {
     const lazy = mount();
-    expect(lazy.modes.map((mode) => mode.id)).toEqual(["read", "draw"]);
+    // In un riquadro c'è anche «Sorgente», il testo del file.
+    expect(lazy.modes.map((mode) => mode.id)).toEqual(["read", "draw", "svg-source"]);
     expect(lazy.defaultMode).toBe("read");
     // Gli export del profilo ci sono già: il menu del riquadro non aspetta il
     // codice del disegno.
@@ -126,6 +127,9 @@ describe("prima che il codice arrivi", () => {
     expect(mount().setFullPage).toBeUndefined();
     surface!.destroy();
     const lazy = mount(true);
+    // Una scheda non ha «Sorgente»: il testo si cambia dal riquadro.
+    expect(lazy.modes.map((mode) => mode.id)).toEqual(["read", "draw"]);
+    expect(() => lazy.setMode("svg-source")).toThrow(RangeError);
     lazy.buffer!.setDoc(SOURCE);
     lazy.setFullPage!(true);
     await arrive();
@@ -189,7 +193,8 @@ describe("dopo", () => {
     await arrive();
     expect(told).toBeGreaterThan(0);
     expect(lazy.status!.counts).toBe(true);
-    expect(lazy.status!.items().map((item) => item.id)).toContain("zoom");
+    // Lo zoom lo dice la banda in fondo al foglio, non la riga della finestra.
+    expect(document.querySelector('.draw-banda:not([hidden]) [data-banda="zoom"]')?.textContent).toMatch(/\d+ %/);
   });
 
   it("il chip dello stato arriva con la superficie: prima non dice niente, e chi lo seguiva lo sa", async () => {

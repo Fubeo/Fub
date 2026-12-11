@@ -28,6 +28,7 @@ import { mountMediaSurface, profileForKind, type MediaSurfaceDeps } from "../med
 import { isErrorKind } from "../../host/errors";
 import { mediaKindOfId, mimeOfId } from "../media/media-types";
 import { mountSvgSurface, SVG_PROFILE } from "../text/profiles/svg";
+import { SCRIPT_PROFILE, isScriptDocument, mountScriptSurface } from "../text/profiles/script";
 import {
   CRAFT_FAMILY, CRAFT_FORMATS, CRAFT_OWNER, CRAFT_PROFILE, MEDIA_RAW_PROFILE, RAW_PROFILE, XMP_PROFILE, mountCraftSurface,
   type CraftSurfaceDeps,
@@ -732,19 +733,29 @@ export function createDocumentSurfaceRegistry(
     owner: "fub.shell.text",
     family: "text",
     defaultProfile: "plain-text",
-    profiles: ["markdown", SVG_PROFILE],
+    profiles: ["markdown", SVG_PROFILE, SCRIPT_PROFILE],
     formats: { markdown: "markdown" },
     sources: { text: "plain-text" },
     // Un file che nessun formato serve si scrive col profilo che la tabella
     // MIME della shell gli dà: un SVG accanto alla sua anteprima, il resto
-    // come testo semplice. Mai `null`: ciò che si legge come testo si mostra.
-    selectSourceProfile: (request, fallback) =>
-      request.documentId && mimeOfId(request.documentId) === "image/svg+xml" ? SVG_PROFILE : fallback,
+    // come testo semplice; uno script `.js` con la sua pagina accanto al
+    // Sorgente. Mai `null`: ciò che si legge come testo si mostra.
+    selectSourceProfile: (request, fallback) => {
+      if (!request.documentId) return fallback;
+      if (mimeOfId(request.documentId) === "image/svg+xml") return SVG_PROFILE;
+      return isScriptDocument(request.documentId) ? SCRIPT_PROFILE : fallback;
+    },
     factory: {
       mount(profile, context) {
         context.parent.replaceChildren();
         if (profile === SVG_PROFILE) {
           return mountSvgSurface(context, {
+            onChange: (change) => options.onChange(context.paneId, change),
+            onSelectionChange: () => options.onSelectionChange(context.paneId),
+          });
+        }
+        if (profile === SCRIPT_PROFILE) {
+          return mountScriptSurface(context, {
             onChange: (change) => options.onChange(context.paneId, change),
             onSelectionChange: () => options.onSelectionChange(context.paneId),
           });
@@ -832,12 +843,18 @@ export function createDocumentSurfaceRegistry(
     // shell condivide con gli altri editor.
     factory: {
       load: async () => {
-        const { appMapTiles, mountBaseSurface, vaultPropertyTypes } = await import("../base/surface");
+        const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
+          import("../base/surface"),
+          import("../base/data"),
+          import("../text/source-mode"),
+        ]);
         return {
           mount(profile, context) {
             // Il vault in cui la superficie nasce (FUB-001).
             const vault = openVaultRoot();
-            return mountBaseSurface(profile, context, {
+            // Tabella e, come nel simulatore, il Sorgente: il testo YAML del
+            // file, che si scrive come una nota.
+            const inner = (context: SurfaceMountContext) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
               invokeCommand: api.invokeCommand,
               viewState: api.viewState,
@@ -853,6 +870,12 @@ export function createDocumentSurfaceRegistry(
               // Le tessere della Mappa: dall'host, dai siti che questa
               // macchina ammette; il rimando porta alla riga che li ammette.
               mapTiles: appMapTiles(options.onOpenSettings),
+            });
+            return withTextSource(context, inner, {
+              mode: baseSourceMode(),
+              language: "YAML",
+              onChange: (change) => options.onChange(context.paneId, change),
+              onSelectionChange: () => options.onSelectionChange(context.paneId),
             });
           },
         };

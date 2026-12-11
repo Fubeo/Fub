@@ -3959,6 +3959,12 @@ kbd,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* La voce e il punto sono blocchi in riga: così l'osservatore della riga ne
+   riceve la larghezza dopo l'impaginazione, senza che nessuno la legga. */
+.status-hints-item,
+.status-hints-dot {
+  display: inline-block;
+}
 /* Il tasto: la pastiglia dei tasti del prototipo (`.win kbd`), più piccola
    nella riga. */
 .status-hints-key {
@@ -13597,6 +13603,33 @@ button.cm-fub-page-icon:focus-visible {
 .fub-syn-invalid {
   color: var(--syn-invalid);
 }
+/* La sintassi del profilo SVG (`svgSyntaxStyle` in `profiles/svg.ts`), con i
+   colori del sorgente del disegno nel simulatore (`.svs .sx-*`). L'errore
+   viene per ultimo: un nome di chiusura sbagliato è tag ed errore insieme. */
+.fub-syn-xml-tag {
+  color: var(--g2);
+}
+.fub-syn-xml-attr {
+  color: var(--g4);
+}
+.fub-syn-xml-value {
+  color: var(--g1);
+}
+.fub-syn-xml-entity {
+  color: var(--g3);
+}
+.fub-syn-xml-punct {
+  color: var(--muted);
+}
+.fub-syn-xml-comment {
+  color: var(--muted);
+  font-style: italic;
+}
+.fub-syn-xml-invalid {
+  color: var(--danger);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
 
 /* I segni della Live che non hanno una regola nel documento: il pallino di
    una voce, l'ondina del correttore. */
@@ -13631,6 +13664,23 @@ button.cm-fub-page-icon:focus-visible {
   font-family: var(--font-mono);
   font-size: var(--text-source);
   line-height: var(--leading-normal);
+}
+/* Il Sorgente di uno script `.js` (`editors/text/profiles/script.ts`) e di
+   una Base (`editors/text/source-mode.ts`): il testo del file come il
+   `.src` del simulatore (13/1,75, 28 × 40 px, 80 sotto), senza numeri, pieghe
+   né banda della riga attiva. */
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content {
+  padding: 28px 40px 80px;
+  color: var(--doc-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  line-height: 1.75;
+}
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-gutters {
+  display: none;
+}
+.pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content .cm-activeLine {
+  background-color: transparent;
 }
 /* Il margine dei numeri: grafite, senza filo e senza banda. Ha il colore della
    carta e non è trasparente, perché una riga lunga che scorre di lato gli
@@ -16569,6 +16619,21 @@ textarea.of-in {
   flex: 1 1 auto;
   margin: 0;
 }
+/* La riga della Visualizzazione: il gufo e che cosa si può fare, in grigio,
+   almeno alta quanto la fila delle sezioni (`.of-say` del simulatore,
+   `office.css`; `grid-mount.ts` la porta all'altezza della barra aperta che
+   sostituisce), con il filetto della barra ritirata sotto. */
+.grid-view-say {
+  gap: 8px;
+  min-height: calc(26px + 2 * var(--space-1) + 2 * var(--space-2));
+  padding: var(--space-2) calc(var(--space-4) + 8px);
+  background: var(--sheet);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.grid-view-say > svg { flex: none; }
 /* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
 .grid-sheets {
   border-top: 1px solid var(--border);
@@ -16967,6 +17032,15 @@ textarea.of-in {
 }
 .grid-dialog-border-cell {
   font-size: var(--text-sm);
+}
+
+
+/* In sola lettura (la Visualizzazione, o un vault che non si scrive) la
+   formula è in grigio, come nel simulatore (`xlsx.css`,
+   `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
+   non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
+.grid-surface[data-read-only="true"] .grid-formula-editor {
+  color: var(--muted);
 }
 
 /* ── skin/canvas.css ────────────────────────────────────────────────────── */
@@ -24896,6 +24970,92 @@ button.draw-isolation-crumb:hover {
   font-size: var(--text-sm);
 }
 
+/* La Sorgente come nel simulatore (`.svs`, `.svs-err`): il foglio del testo
+   rientra di 12 px su un fondo un tono sotto, con un filo quando ha il fuoco;
+   l'errore è una riga sotto, con l'icona nel colore del pericolo. Un disegno
+   rimasto all'ultima versione buona si spegne come `.svv[data-err]`. Sopra,
+   i 6 px di `.svv-body` del simulatore: in Sorgente qui non c'è il vassoio a
+   staccare il riquadro dalla banda. */
+.vector-source {
+  margin: 6px 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  overflow: hidden;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.vector-source:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.vector-source-error {
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 6px 5px 12px;
+  box-shadow: 0 -1px 0 var(--border);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.vector-source-error-icon {
+  color: var(--danger);
+}
+/* `ic('code', 14)` nel simulatore (`svsGutter`). */
+.vector-source-error-icon > svg {
+  width: 14px;
+  height: 14px;
+}
+.vector-source-error .of-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+/* Il testo della Sorgente come `.svs-hl` e `.svs-gut` del simulatore: tutto
+   su `--sheet-2`, il margine opaco (una riga lunga gli scorre sotto), i
+   numeri grigi al 70%, 12.5px su 20px. `.cm-editor` di serie ha `--doc-bg`
+   (editors.css): qui diventa trasparente, così si vede il fondo del riquadro.
+   I 12.5px sono letterali: nessun token di foundation li ha. */
+.vector-source .cm-editor {
+  background-color: transparent;
+  color: var(--text);
+}
+.vector-source .cm-editor .cm-content {
+  font-size: 12.5px;
+  line-height: 20px;
+  padding-block: 8px;
+}
+.vector-source .cm-content > .cm-line {
+  padding-inline: 12px;
+}
+.vector-source .cm-editor .cm-scroller .cm-gutters {
+  background-color: var(--sheet-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.vector-source .cm-editor .cm-scroller .cm-lineNumbers .cm-gutterElement {
+  padding: 0 10px 0 12px;
+  opacity: 0.7;
+}
+/* La riga che non si legge, come `.svs-be` e `.svs-ge` del simulatore: la
+   banda `--del-wash` sulla riga e nel margine, il numero in grassetto nel
+   colore del pericolo, a piena intensità. Pesa più della riga attiva
+   (editors.css) e del numero attivo. */
+.vector-source .cm-editor .cm-content .fub-src-error-line {
+  background-color: var(--del-wash);
+}
+.vector-source .cm-editor .cm-scroller .cm-gutterElement.fub-src-error {
+  background-color: var(--del-wash);
+}
+.vector-source .cm-editor .cm-scroller .cm-lineNumbers .cm-gutterElement.fub-src-error {
+  color: var(--danger);
+  font-weight: 600;
+  opacity: 1;
+}
+.vector-surface[data-stale] .vector-read {
+  /* Il simulatore aggiunge `filter: saturate(0.4)`: il cancello della pelle
+     non ammette `saturate()`, quindi il disegno si spegne col solo velo. */
+  opacity: 0.55;
+}
+
 .draw-vassoio {
   gap: 4px;
   padding: 4px 8px;
@@ -25014,6 +25174,19 @@ button.draw-banda-b:hover {
 }
 .draw-banda-b.draw-banda-on b {
   color: var(--accent-soft);
+}
+/* Il nome della scelta, o del disegno (`.svb-band-what`, `svg-barra.css`
+   787-797). */
+.draw-banda-what {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 6px;
 }
 .draw-banda-grow {
   flex: 1;
@@ -25563,11 +25736,13 @@ button.draw-banda-b:hover {
 .draw-menu-gruppo button[data-danger="true"] {
   color: var(--danger);
 }
+/* Come `.context-menu button kbd` del simulatore: la scorciatoia nel font
+   dell'interfaccia, a cifre di larghezza uguale. */
 .draw-menu-foglio kbd,
 .draw-menu-gruppo kbd {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 .draw-menu-foglio .svz-sub {
   color: var(--muted);
@@ -27493,6 +27668,103 @@ button.draw-banda-b:hover {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
+}
+
+/* La pagina di uno script `.js` (`editors/text/profiles/script.ts`): la
+   testata delle note, poi il file come nel simulatore (`obs-script.css`,
+   `.sc-file`, `.sc-file-h`, `.sc-js`). La colonna e i margini sono quelli
+   della Lettura di una nota. I colori del codice sono la tavolozza di sintassi
+   dell'editor (`--syn-*`), come i blocchi di codice delle note, invece dei
+   tre colori fissi del simulatore. */
+.script-page {
+  padding-top: var(--space-9);
+  padding-right: max(96px, calc((100% - var(--content-width) - 200px) / 2 + 96px));
+  padding-bottom: var(--space-11);
+  padding-left: max(104px, calc((100% - var(--content-width) - 200px) / 2 + 104px));
+  color: var(--doc-fg);
+}
+@media (max-width: 940px) {
+  .script-page {
+    padding-right: 48px;
+    padding-left: 64px;
+  }
+}
+@media (max-width: 620px) {
+  .script-page {
+    padding-right: 20px;
+    padding-left: 40px;
+  }
+}
+.script-file {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-menu);
+  box-shadow: inset 0 0 0 1px var(--doc-rule-soft);
+}
+.script-file-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px var(--space-5);
+  border-bottom: 1px solid var(--doc-rule-soft);
+  background: var(--doc-fill-soft);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+.script-file-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.script-meta {
+  flex: none;
+  color: var(--doc-gutter-fg);
+  font-family: var(--font-ui);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.script-code {
+  margin: 0;
+  padding: 10px var(--space-5);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  white-space: pre;
+  tab-size: 2;
+}
+.script-code:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.script-code [class*="tok-keyword"] {
+  color: var(--syn-keyword);
+}
+.script-code [class*="tok-typeName"],
+.script-code [class*="tok-number"] {
+  color: var(--syn-type);
+}
+.script-code [class*="tok-variableName"],
+.script-code [class*="tok-propertyName"] {
+  color: var(--syn-name);
+}
+.script-code [class*="tok-variableName2"],
+.script-code [class*="tok-bool"] {
+  color: var(--syn-literal);
+}
+.script-code [class*="tok-string"] {
+  color: var(--syn-string);
+}
+.script-code [class*="tok-comment"] {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+.script-code [class*="tok-operator"] {
+  color: var(--syn-operator);
 }
 
 /* ── skin/vassoio.css ───────────────────────────────────────────────────── */
@@ -32207,6 +32479,11 @@ h6.ui-heading {
    con la spiegazione sotto il nome cresce da sola (`menu-text`). */
 .context-menu:not(.menu-editor) {
   border-radius: calc(var(--radius-menu) + 2px);
+}
+/* Largo almeno quanto `.context-menu` del simulatore (`overlays.css:3`,
+   212 px); i 220 sopra sono il `.pop` dell'editor. */
+.context-menu:not(.menu-editor):not(.menu-at-point) {
+  min-width: 212px;
 }
 .context-menu:not(.menu-editor) .menu-items {
   padding: 5px;
