@@ -24,6 +24,19 @@ serve_cluster() {
     { echo "nessun cluster in $FUB_CONF (FUB_CLUSTER, FUB_CLUSTER_CLONE)" >&2; exit 2; }
 }
 
+# Il diff di un ramo rispetto a main, senza foto, derivati del tema e file
+# generati: imposta SHA, BASE e SEGNO (il patch-id del diff, che un'unione
+# pulita di main non cambia; vuoto se resta niente). Lo usano le prove che si
+# rifanno solo quando cambia il lavoro del ramo (rilettura.sh, app-vera.sh).
+ESCLUSI_DIFF=(':!apps/client/bench/baseline' ':!apps/client/theme/author' ':!**/*.generated.*'
+  ':!**/skin.css' ':!**/sheet-dark.css' ':!**/sheet-light.css' ':!**/package-lock.json')
+segno_diff() {
+  git -C "$FUB_REPO" fetch -q origin main "+refs/heads/$1:refs/remotes/origin/$1" || { echo "$1: ramo non spinto" >&2; return 1; }
+  SHA=$(git -C "$FUB_REPO" rev-parse "origin/$1")
+  BASE=$(git -C "$FUB_REPO" merge-base origin/main "origin/$1")
+  SEGNO=$(git -C "$FUB_REPO" diff "$BASE" "$SHA" -- . "${ESCLUSI_DIFF[@]}" | git -C "$FUB_REPO" patch-id --stable | cut -d' ' -f1)
+}
+
 # Quante PR aperte ho.
 mie_pr() { (cd "$FUB_REPO" && gh pr list --author @me --json number -q length); }
 
