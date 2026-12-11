@@ -25396,8 +25396,10 @@ button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
 .exv-side .tree-row.svh[role="button"] { cursor: pointer; }
 .svh > time.row-count { flex: none; margin-left: auto; }
 
-/* Il riquadro dello zoom (`svg.css` 71–79 del simulatore). La riga «Tratto» di
-   `obs-exv.css` 52–53 manca: l'app disegna sempre a mano, senza `ob.exstyle`. */
+/* Il riquadro dello zoom (`svg.css` 71–79 del simulatore), con la riga «Tratto»
+   di `obs-exv.css` 52–53 e i due bottoni di `.ob-seg` (`obs.css` 208–211):
+   `.ob-seg` -> `.exv-seg`, perché qui è un pezzo della vista e l'anatomia vuole
+   hook unici; `.exv .exv-zst` -> `.exv-zst`, che sta solo nel riquadro. */
 .pdv-zp.svz {
   width: 228px;
 }
@@ -25439,6 +25441,12 @@ button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.exv-zst { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 2px; color: var(--muted); font-size: 12.5px; }
+.exv-zsay { max-width: 220px; margin: 2px 6px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.exv-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg-hover); align-self: flex-start; }
+.exv-seg > button { height: 24px; padding: 0 9px; border-radius: 6px; color: var(--muted); font: 500 12.5px/1 var(--font-ui); transition: background 0.12s, color 0.12s; }
+.exv-seg > button:hover { color: var(--text); }
+.exv-seg > button[aria-checked="true"] { background: var(--chip); color: var(--text); box-shadow: var(--shadow-raise); }
 
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */
 

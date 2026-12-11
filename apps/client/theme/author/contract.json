@@ -2133,6 +2133,9 @@
     "pdv-zp",
     "pdv-zf",
     "ico",
+    "exv-zst",
+    "exv-zsay",
+    "exv-seg",
     "exv-side",
     "svl",
     "svo",
@@ -5764,6 +5767,9 @@
     "pdv-zp": "cornice",
     "pdv-zf": "cornice",
     "ico": "cornice",
+    "exv-zst": "cornice",
+    "exv-zsay": "cornice",
+    "exv-seg": "cornice",
     "exv-side": "cornice",
     "svl": "cornice",
     "svo": "cornice",
@@ -12588,7 +12594,10 @@
         "svz-p",
         "pdv-zp",
         "pdv-zf",
-        "ico"
+        "ico",
+        "exv-zst",
+        "exv-zsay",
+        "exv-seg"
       ],
       "states": [
         "rest",
@@ -18139,7 +18148,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3629,
+    "hooks": 3632,
     "state_names": 7,
     "assigned_states": 1488,
     "components": 442,

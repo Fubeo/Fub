@@ -15,6 +15,15 @@ si aprono con Invio o Spazio; aprire il disegno non scrive nulla. La riga dei
 suggerimenti, col fuoco nel disegno, dice i tasti della modalità
 (`exvHints` in `spatial/hints.ts`, come `exHints` del simulatore).
 
+Il tratto si guarda a mano, come lo disegna Excalidraw, o pulito come il resto
+di Fub: l'impostazione `draw.excalidraw-stroke` (`hand` o `clean`, di questa
+macchina, dichiarata da `fub.draw` in `crates/fub-features/src/draw.rs`) si
+sceglie in Impostazioni › Componenti › Da Obsidian e nella riga «Tratto» del
+riquadro dello zoom. Cambia la mano dei bordi, i riempimenti a tratteggio e la
+famiglia dei testi (anche quella del campo in cui si scrive); il file non
+cambia. I disegni aperti la seguono subito (`spatial/excalidraw-stroke.ts`); una
+scrittura che non riesce lo dice e torna al tratto di prima.
+
 In Modifica gli strumenti dell'astuccio lavorano sul disegno
 (`spatial/exv-edit.ts`, geometria in `spatial/exv-geom.ts`): scelta col clic,
 Maiusc e la banda (una forma senza riempimento si prende dal bordo),
