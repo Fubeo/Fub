@@ -293,9 +293,9 @@ l'IPC.
   dopo, e disegna i fogli (`.rich-sheet`) dietro il testo con i numeri veri.
   Un foglio il cui testo non ci sta si allunga. In Scrittura i tagli restano
   righe con il loro nome. Lo zoom (`fitScale`, «Adatta larghezza» e «Pagina
-  intera» dalla banda di stato con `SurfacePaperFit`) è lo `zoom` CSS della
+  intera» dal menu ⋯ del riquadro con `SurfacePaperFit`) è lo `zoom` CSS della
   scrivania, e le misure lette tornano in px della carta.
-- Le voci della banda di stato vengono da `EditorSurface.status`
+- Le voci di stato (nota e azioni del menu ⋯, al telefono la banda) vengono da `EditorSurface.status`
   (`editors/rich/status.ts`): il foglio del cursore (`RichEngine.sheetOf`), le
   parole di `countText`, le stesse del Conteggio, la lingua e «Registra». La
   superficie dichiara `counts`, e la banda nasconde la view `stats` di
