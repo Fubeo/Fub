@@ -8078,8 +8078,7 @@
         "vault-chip-icon",
         "vault-chip-name",
         "vault-chip-none",
-        "vault-chip-caret",
-        "sidebar"
+        "vault-chip-caret"
       ],
       "states": [
         "rest",
