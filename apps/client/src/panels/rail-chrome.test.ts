@@ -15,6 +15,7 @@ const fake = vi.hoisted(() => {
     entries: [] as SettingEntry[],
     writes: [] as Array<[string, unknown]>,
     menu: [] as Array<{ label?: string; run?: () => void }>,
+    onClose: undefined as (() => void) | undefined,
   };
 });
 vi.mock("../host/query", () => ({ settings: async () => fake.entries }));
@@ -27,8 +28,9 @@ vi.mock("../host/ipc", () => ({
 }));
 vi.mock("../state/kernel", () => ({ onEvent: () => () => {} }));
 vi.mock("../ui/menu", () => ({
-  showContextMenu: (_at: unknown, items: Array<{ label?: string; run?: () => void }>) => {
+  showContextMenu: (_at: unknown, items: Array<{ label?: string; run?: () => void }>, options?: { onClose?: () => void }) => {
     fake.menu = items;
+    fake.onClose = options?.onClose;
   },
 }));
 
@@ -71,6 +73,18 @@ describe("le icone nascoste della rail", () => {
     expect(button("files").hidden).toBe(true);
     await vi.waitFor(() => expect(fake.writes).toEqual([["chrome.rail.hidden", ["files"]]]));
     expect(localStorage.length).toBe(0);
+  });
+
+  it("il bottone «Altro» dice se il suo menu è aperto", async () => {
+    fake.entries = [entry("chrome.schema", 1)];
+    unmount = (await import("./rail")).mountRail();
+    await Promise.resolve();
+    const manage = document.querySelector<HTMLButtonElement>(".rail-btn-manage")!;
+    expect(manage.getAttribute("aria-expanded")).toBe("false");
+    manage.click();
+    expect(manage.getAttribute("aria-expanded")).toBe("true");
+    fake.onClose!();
+    expect(manage.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("«ripristina» riporta ordine e icone a quelli di partenza e la macchina li dimentica", async () => {
