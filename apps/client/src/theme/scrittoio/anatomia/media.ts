@@ -19,6 +19,8 @@ export const MEDIA: PartAnatomy = {
     { name: "craft-ask", layer: "cornice", states: INTERACTIVE, hooks: ["craft-ask", "craft-ask-text", "craft-ask-actions", "craft-ask-answer", "craft-ask-hint", "craft-off"] },
     { name: "craft-xmp", layer: "cornice", states: INTERACTIVE, hooks: ["craft-xmp", "craft-xmp-body", "craft-xmp-head", "craft-xmp-title", "craft-xmp-fields", "craft-xmp-field", "craft-xmp-absent", "craft-xmp-stars", "craft-xmp-star", "craft-xmp-label", "craft-xmp-swatch", "craft-xmp-tags", "craft-xmp-tag", "craft-xmp-edits", "craft-xmp-link", "craft-xmp-note"] },
     { name: "photo-data", layer: "cornice", states: INTERACTIVE, hooks: ["photo-data", "photo-data-line", "photo-data-tags", "photo-data-open"] },
+    // «Proprietà del file» e «Nelle note» nella barra destra.
+    { name: "media-side", layer: "cornice", states: INTERACTIVE, hooks: ["imv-side", "imv-side-note", "tree-row", "row-icon", "row-two", "quiet", "two", "vuoto", "sub"] },
     { name: "media-recorder", layer: "cornice", states: INTERACTIVE, hooks: ["media-recorder"] },
     { name: "web-viewer-bar", layer: "cornice", states: INTERACTIVE, hooks: ["web-viewer-bar", "web-viewer-address"] },
     // La pagina web incorporata in una nota (T37): il segnaposto «Carica».
