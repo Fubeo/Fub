@@ -104,12 +104,12 @@ use fub_abi::rules::media::mime_of;
 use fub_abi::rules::path::strip_ext;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
-use fub_abi::ui::UiOption;
 use fub_abi::traits::{FolderScope, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactHandle, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
     TransferNote, PLUGIN_EXPORT_LIMIT,
 };
+use fub_abi::ui::UiOption;
 use fub_format_svg::FORMAT_ID;
 use fub_scene::export::print::{self, Setup};
 use fub_scene::export::{
@@ -681,7 +681,10 @@ mod tests {
         // Un componente non cambia lo spazio di lavoro o la colonna e non
         // spegne i suggerimenti da sé: soltanto la cartella è di tutti.
         let writable: Vec<_> = specs.iter().map(|spec| spec.program_writable).collect();
-        assert_eq!(writable, [false, false, false, true, false, false, false, false]);
+        assert_eq!(
+            writable,
+            [false, false, false, true, false, false, false, false]
+        );
 
         let defaults: Vec<_> = specs.iter().map(|spec| spec.kind.default_value()).collect();
         assert_eq!(
