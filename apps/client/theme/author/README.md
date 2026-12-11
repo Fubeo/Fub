@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 748 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 749 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -75,28 +75,28 @@ canvas-ruler canvas-text caret-down caret-left caret-right caret-up check chevro
 close cloud code collapse-all collection command comment comment-check comment-send compare
 component compose copy copy-equation copy-html copy-image copy-latex copy-markdown copy-text cover
 cursor cut dashboard day-new desk diagram-down diagram-enlarge diagram-export diagram-mark
-diagram-right dock-bottom dock-left dock-right draw-access draw-access-info draw-access-warning
-draw-add-fill draw-add-stroke draw-align draw-align-bottom draw-align-center draw-align-left
-draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end draw-anchor-middle
-draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back draw-blend draw-bloat
-draw-brush draw-caret draw-color-more draw-commands draw-cover draw-crystallize draw-design
-draw-dimension draw-direct-select draw-distribute-x draw-distribute-y draw-duplicate draw-effects
-draw-ellipse draw-eraser draw-export draw-eye-off draw-eyedropper draw-fit draw-flare draw-flip-h
-draw-flip-v draw-free-transform draw-gradient draw-graph draw-grid-polar draw-grid-rect draw-group
-draw-hand draw-here draw-hidden draw-hide-ui draw-highlighter draw-history draw-image
-draw-into-layer draw-keys draw-landscape draw-lasso draw-layers draw-line draw-link draw-live-paint
-draw-live-paint-bucket draw-live-paint-selection draw-lock draw-magic-wand draw-mark draw-measure
-draw-measure-inspect draw-menu draw-mesh draw-more draw-navigator draw-none draw-note
-draw-objects-on-path draw-open-link draw-order draw-order-back draw-order-backward
-draw-order-forward draw-order-front draw-page-grid draw-paintbrush draw-parametric draw-pen
-draw-pen-nib draw-pencil draw-perspective draw-pf-crop draw-pf-divide draw-pf-exclude
-draw-pf-intersect draw-pf-merge draw-pf-minus draw-pf-minus-back draw-pf-outline draw-pf-trim
-draw-pf-unite draw-point-corner draw-point-cut draw-point-delete draw-point-join draw-point-smooth
-draw-polygon draw-portrait draw-pucker draw-puppet-warp draw-ratio draw-rect draw-redo draw-reshape
-draw-resources draw-rotate draw-rounded-rect draw-scale draw-scallop draw-scissors draw-section
-draw-select draw-selection draw-shape-builder draw-shear draw-simple draw-slice draw-snap
-draw-spiral draw-star draw-suggestion draw-swap draw-symbol-spray draw-symbols draw-text
-draw-text-bold draw-text-italic draw-text-strike draw-text-underline draw-tip-bar-end
+diagram-right diamond dock-bottom dock-left dock-right draw-access draw-access-info
+draw-access-warning draw-add-fill draw-add-stroke draw-align draw-align-bottom draw-align-center
+draw-align-left draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end
+draw-anchor-middle draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back
+draw-blend draw-bloat draw-brush draw-caret draw-color-more draw-commands draw-cover
+draw-crystallize draw-design draw-dimension draw-direct-select draw-distribute-x draw-distribute-y
+draw-duplicate draw-effects draw-ellipse draw-eraser draw-export draw-eye-off draw-eyedropper
+draw-fit draw-flare draw-flip-h draw-flip-v draw-free-transform draw-gradient draw-graph
+draw-grid-polar draw-grid-rect draw-group draw-hand draw-here draw-hidden draw-hide-ui
+draw-highlighter draw-history draw-image draw-into-layer draw-keys draw-landscape draw-lasso
+draw-layers draw-line draw-link draw-live-paint draw-live-paint-bucket draw-live-paint-selection
+draw-lock draw-magic-wand draw-mark draw-measure draw-measure-inspect draw-menu draw-mesh draw-more
+draw-navigator draw-none draw-note draw-objects-on-path draw-open-link draw-order draw-order-back
+draw-order-backward draw-order-forward draw-order-front draw-page-grid draw-paintbrush
+draw-parametric draw-pen draw-pen-nib draw-pencil draw-perspective draw-pf-crop draw-pf-divide
+draw-pf-exclude draw-pf-intersect draw-pf-merge draw-pf-minus draw-pf-minus-back draw-pf-outline
+draw-pf-trim draw-pf-unite draw-point-corner draw-point-cut draw-point-delete draw-point-join
+draw-point-smooth draw-polygon draw-portrait draw-pucker draw-puppet-warp draw-ratio draw-rect
+draw-redo draw-reshape draw-resources draw-rotate draw-rounded-rect draw-scale draw-scallop
+draw-scissors draw-section draw-select draw-selection draw-shape-builder draw-shear draw-simple
+draw-slice draw-snap draw-spiral draw-star draw-suggestion draw-swap draw-symbol-spray draw-symbols
+draw-text draw-text-bold draw-text-italic draw-text-strike draw-text-underline draw-tip-bar-end
 draw-tip-bar-start draw-tip-circle-end draw-tip-circle-start draw-tip-diamond-end
 draw-tip-diamond-start draw-tip-none draw-tip-other-end draw-tip-other-start draw-tip-square-end
 draw-tip-square-start draw-tip-triangle-end draw-tip-triangle-start draw-tip-vee-end
