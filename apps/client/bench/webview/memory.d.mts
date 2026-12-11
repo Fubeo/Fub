@@ -7,3 +7,18 @@
 /// La pendenza di una serie di residui in MiB per giro (Theil e Sen); `null`
 /// con meno di due letture.
 export function pendenza(ys: readonly (number | null)[]): number | null;
+
+/// Un giro di R1 come lo legge `roundValues`: il residuo e la pagina.
+export interface R1Round {
+  readonly closed: unknown;
+  readonly page: { readonly elements: number; readonly animations: number } | null;
+}
+
+/// Scrive in `values` i valori dei giri di R1 (residui per gruppo, elementi
+/// della pagina) e restituisce le serie.
+export function roundValues(
+  rounds: readonly R1Round[],
+  groups: readonly string[],
+  residue: (mem: unknown, group: string | null) => number | null,
+  values: Record<string, number | null>,
+): Record<string, (number | null)[]>;

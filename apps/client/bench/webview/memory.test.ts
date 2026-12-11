@@ -3,7 +3,7 @@
 // non la sposti come spostava la retta dei minimi quadrati (#284).
 import { describe, expect, it } from "vitest";
 
-import { pendenza } from "./memory.mjs";
+import { pendenza, roundValues } from "./memory.mjs";
 
 /// La retta dei minimi quadrati, quella che R1 usava prima: per confronto.
 function minimiQuadrati(ys: number[]): number {
@@ -52,5 +52,33 @@ describe("pendenza dei giri di R1", () => {
   it("con un numero pari di coppie è la media delle due di mezzo", () => {
     // Coppie: (1,2) 1, (1,3) 2, (1,4) 2, (2,3) 3, (2,4) 2.5, (3,4) 2 → 2, 2.
     expect(pendenza([0, 1, 4, 6])).toBe(2);
+  });
+});
+
+describe("i giri di R1, la pagina", () => {
+  const giri = (elements: (number | null)[]) =>
+    elements.map((n, i) => ({ closed: 100 + i, page: n === null ? null : { elements: n, animations: 0 } }));
+  const residue = (mem: unknown) => (typeof mem === "number" ? mem : null);
+
+  it("gli elementi fermi danno pendenza zero, anche se la memoria sale", () => {
+    const values: Record<string, number | null> = {};
+    roundValues(giri(Array(15).fill(2193)), [], residue, values);
+    expect(values["R1.giri.pendenza.MiB"]).toBe(1);
+    expect(values["R1.giri.elementi.pendenza"]).toBe(0);
+    expect(values["R1.giri.elementi.ultimo"]).toBe(2193);
+    expect(values["R1.giri.animazioni.ultimo"]).toBe(0);
+  });
+
+  it("una scheda che lascia i suoi elementi a ogni giro si vede", () => {
+    const values: Record<string, number | null> = {};
+    const trend = roundValues(giri(Array.from({ length: 15 }, (_, i) => 2193 + 340 * i)), [], residue, values);
+    expect(values["R1.giri.elementi.pendenza"]).toBe(340);
+    expect(trend["R1.giri.elementi"]).toHaveLength(15);
+  });
+
+  it("un giro in cui la pagina non ha risposto resta fuori", () => {
+    const values: Record<string, number | null> = {};
+    roundValues(giri([2193, null, 2193, 2193]), [], residue, values);
+    expect(values["R1.giri.elementi.pendenza"]).toBe(0);
   });
 });

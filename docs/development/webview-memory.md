@@ -42,6 +42,15 @@ ha restituito al sistema. I giri dicono se cresce: `R1.giri.primo.MiB` e
 stimatore di Theil e Sen), in MiB per giro; gli stessi valori ci sono per
 ogni gruppo. Una pendenza vicina a zero è memoria
 che torna o si riusa; una pendenza positiva è memoria che ogni giro lascia.
+Dopo ogni giro il banco conta anche gli elementi della pagina e le animazioni
+vive (`pageCount` in `memory.mjs`): `R1.giri.elementi.primo`,
+`R1.giri.elementi.ultimo` e `R1.giri.elementi.pendenza`, in elementi per
+giro, e `R1.giri.animazioni.ultimo`. La memoria sale e scende col GC e con le
+cache di WebKit, questi numeri no: una pendenza della memoria con gli elementi
+fermi è memoria del motore (JavaScriptCore, cache, allocatore), una pendenza
+degli elementi è una scheda chiusa che lascia qualcosa nel documento. Sul PC
+Debian, a `main` del 12 dicembre 2026, gli elementi restano 2193 in tutti e
+quindici i giri, senza animazioni vive.
 Il giro vale la lettura più bassa della sua quiete perché la WebView
 raccoglie quando vuole ciò che la lavagna lascia aprendosi: sul runner
 300–400 MiB, che senza la raccolta forzata una lettura sola trovava raccolti

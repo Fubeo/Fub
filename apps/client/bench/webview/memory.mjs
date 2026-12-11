@@ -252,3 +252,42 @@ export function pendenza(ys) {
   const median = slopes.length % 2 ? slopes[mid] : (slopes[mid - 1] + slopes[mid]) / 2;
   return Math.round(median * 100) / 100;
 }
+
+/// Che cosa la pagina tiene ancora a schede chiuse: gli elementi del documento
+/// e le animazioni vive. La memoria della WebView sale e scende col suo GC e
+/// con le cache di WebKit; questi numeri no. Una scheda chiusa che lascia
+/// qualcosa nel documento li fa salire a ogni giro (sul PC Debian, a `main`
+/// del 12 dicembre 2026: 2193 elementi e nessuna animazione in tutti e quindici
+/// i giri). `null` se la pagina non risponde.
+const PAGE_SCRIPT = 'return { elements: document.getElementsByTagName("*").length, animations: document.getAnimations().length };';
+
+export async function pageCount(session) {
+  try {
+    return await session.execute(PAGE_SCRIPT);
+  } catch {
+    return null;
+  }
+}
+
+/// I valori dei giri di R1, scritti in `values`: per l'insieme e per ogni
+/// gruppo di processi il residuo dopo il primo e l'ultimo giro e la sua
+/// pendenza in MiB per giro; poi gli elementi della pagina dopo il primo e
+/// l'ultimo giro e la loro pendenza in elementi per giro. Restituisce le serie.
+export function roundValues(rounds, groups, residue, values) {
+  const trend = {};
+  for (const group of [null, ...groups]) {
+    const ys = rounds.map((r) => residue(r.closed, group));
+    const key = group ? `R1.giri.${group}` : "R1.giri";
+    trend[key] = ys;
+    values[`${key}.primo.MiB`] = ys[0] ?? null;
+    values[`${key}.ultimo.MiB`] = ys.at(-1) ?? null;
+    values[`${key}.pendenza.MiB`] = pendenza(ys);
+  }
+  const elements = rounds.map((r) => r.page?.elements ?? null);
+  trend["R1.giri.elementi"] = elements;
+  values["R1.giri.elementi.primo"] = elements[0] ?? null;
+  values["R1.giri.elementi.ultimo"] = elements.at(-1) ?? null;
+  values["R1.giri.elementi.pendenza"] = pendenza(elements);
+  values["R1.giri.animazioni.ultimo"] = rounds.at(-1)?.page?.animations ?? null;
+  return trend;
+}

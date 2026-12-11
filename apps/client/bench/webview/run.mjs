@@ -37,7 +37,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
-import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pendenza, quiet, settled } from "./memory.mjs";
+import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, roundValues, settled } from "./memory.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { IDLE_RAF_SCRIPT, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
 import { CANVAS_SCRIPT, COMMITS, L1_ROUNDS, OPENS, SIZES, builtModule, l1Values } from "./canvas.mjs";
@@ -1568,6 +1568,7 @@ const SCENARIOS = {
       });
       rounds.push({
         round,
+        page: await pageCount(session),
         open,
         left: remained,
         soon: settle.soon,
@@ -1598,16 +1599,8 @@ const SCENARIOS = {
     const residue = (mem, group) => minus(group ? mem?.groups[group]?.pss ?? null : mem?.pss ?? null, group ? empty?.groups[group]?.pss ?? null : empty?.pss ?? null);
     values["R1.residuo.MiB"] = residue(late);
     for (const group of groups) values[`R1.residuo.${group}.MiB`] = residue(late, group);
-    // I residui dei giri, e la loro pendenza in MiB per giro.
-    const trend = {};
-    for (const group of [null, ...groups]) {
-      const ys = rounds.map((r) => residue(r.closed, group));
-      const key = group ? `R1.giri.${group}` : "R1.giri";
-      trend[key] = ys;
-      values[`${key}.primo.MiB`] = ys[0] ?? null;
-      values[`${key}.ultimo.MiB`] = ys.at(-1) ?? null;
-      values[`${key}.pendenza.MiB`] = pendenza(ys);
-    }
+    // I residui dei giri e gli elementi della pagina, con le loro pendenze.
+    const trend = roundValues(rounds, groups, residue, values);
     return {
       procedure: {
         settleMs: R1_SETTLE_MS,
@@ -2092,7 +2085,7 @@ async function main() {
           const limit = resolveLimit(entry, cap.effectiveMs);
           const over = limit !== undefined && (value === null || value > limit);
           if (over) failed++;
-          const unit = key.endsWith("MiB") ? "MiB" : key.endsWith(".chunks") || key.endsWith(".spegnibili") ? "chunk" : key.includes(".dryPaths") ? "path" : key.endsWith(".liveCards") ? "schede" : key === "F2.raf" ? "rAF" : key.includes(".cpu.") ? "% di un core" : "ms";
+          const unit = key.endsWith("MiB") ? "MiB" : key.startsWith("R1.giri.elementi") ? "elementi" : key.startsWith("R1.giri.animazioni") ? "animazioni" : key.endsWith(".chunks") || key.endsWith(".spegnibili") ? "chunk" : key.includes(".dryPaths") ? "path" : key.endsWith(".liveCards") ? "schede" : key === "F2.raf" ? "rAF" : key.includes(".cpu.") ? "% di un core" : "ms";
           const periods = typeof entry === "object" ? ` = ${entry.periodi} × ${cap.effectiveMs} ms${cap.capped ? ", tetto del motore" : ""}` : "";
           console.log(`${over ? "✗" : "✓"} ${key} = ${value ?? "—"} ${unit}${limit !== undefined ? ` (soglia ${limit}${periods})` : ""} · ${result.samples} campioni`);
         }
