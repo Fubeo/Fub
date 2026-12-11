@@ -19,6 +19,35 @@ cd "$FUB_REPO" || exit 1
 if [ "${1:-}" = --via ]; then rm -f "$A/$x"; echo "#$x: segno tolto"; exit 0; fi
 foto=0; [ "${1:-}" = --foto ] && { foto=1; shift; }
 riga=${1:-}
+# Prima di dirsi letto, una PR o un ramo in coda (che il custode unisce senza
+# ripassare da qui) chiede i controlli fatti sul diff di adesso: la seconda
+# lettura di Gemini (rilettura.sh), coi rilievi verificati nel codice; e, se
+# il ramo tocca il client o l'app, la prova nell'app Debian vera (app-vera.sh)
+# e il confronto col simulatore (simulatore.sh), coi cambi guardati. Quello
+# che manca parte da qui. SENZA_RILETTURA=1, SENZA_APP_VERA=1 o
+# SENZA_SIMULATORE=1 ne saltano uno (agy fuori uso, cluster spento: si dice
+# nel rapporto).
+controllo() { # <strumento> <ramo> <come chiamarlo> <in corso> <da fare>
+  case $("$FUB_DIR/$1" --stato "$2") in
+    fatta*|"non serve") return 0 ;;
+    "in corso") echo "$3: $4 è in corso, l'esito arriva nella casella" ;;
+    *) "$FUB_DIR/$1" "$2"; echo "$3: approva dopo $5" ;;
+  esac
+  return 1
+}
+controlli() { # <ramo> <come chiamarlo>
+  local ok=0
+  if [ "${FUB_RILETTURA:-1}" != 0 ] && [ "${SENZA_RILETTURA:-}" != 1 ]; then
+    controllo rilettura.sh "$1" "$2" "la seconda lettura" "aver verificato i rilievi della seconda lettura" || ok=1
+  fi
+  if [ -n "${FUB_CLUSTER:-}" ] && [ "${FUB_APP_VERA:-1}" != 0 ] && [ "${SENZA_APP_VERA:-}" != 1 ]; then
+    controllo app-vera.sh "$1" "$2" "la prova nell'app vera" "aver guardato la prova nell'app vera" || ok=1
+  fi
+  if [ -n "${FUB_CLUSTER:-}" ] && [ "${FUB_SIMULATORE:-1}" != 0 ] && [ "${SENZA_SIMULATORE:-}" != 1 ]; then
+    controllo simulatore.sh "$1" "$2" "il confronto col simulatore" "aver guardato il confronto col simulatore" || ok=1
+  fi
+  return $ok
+}
 if [[ $x =~ ^[0-9]+$ ]]; then
   read -r stato ramo < <(gh pr view "$x" --json state,headRefName -q '"\(.state) \(.headRefName)"')
   [ "$stato" = OPEN ] || { echo "#$x non è aperta ($stato)"; exit 1; }
@@ -29,38 +58,7 @@ if [[ $x =~ ^[0-9]+$ ]]; then
   if [ "$nf" -gt 0 ] && [ $foto = 0 ]; then
     echo "#$x ha $nf commit di foto del robot: guardale (foto.sh $x), poi approva.sh $x --foto"; exit 1
   fi
-  # La seconda lettura di Gemini (rilettura.sh): fatta sul diff di adesso,
-  # e i suoi rilievi verificati nel codice. SENZA_RILETTURA=1 la salta (agy
-  # fuori uso: si dice nel rapporto).
-  if [ "${FUB_RILETTURA:-1}" != 0 ] && [ "${SENZA_RILETTURA:-}" != 1 ]; then
-    r=$("$FUB_DIR/rilettura.sh" --stato "$ramo")
-    case $r in
-      fatta*) ;;
-      "in corso") echo "#$x: la seconda lettura è in corso, l'esito arriva nella casella"; exit 1 ;;
-      *) "$FUB_DIR/rilettura.sh" "$ramo"; echo "#$x: approva dopo aver verificato i rilievi della seconda lettura"; exit 1 ;;
-    esac
-  fi
-  # La prova nell'app Debian vera (app-vera.sh), per i rami che toccano il
-  # client o l'app: fatta sul diff di adesso, e i suoi cambi guardati.
-  # SENZA_APP_VERA=1 la salta (cluster spento: si dice nel rapporto).
-  if [ "${FUB_APP_VERA:-1}" != 0 ] && [ "${SENZA_APP_VERA:-}" != 1 ] && [ -n "${FUB_CLUSTER:-}" ]; then
-    r=$("$FUB_DIR/app-vera.sh" --stato "$ramo")
-    case $r in
-      fatta*|"non serve") ;;
-      "in corso") echo "#$x: la prova nell'app vera è in corso, l'esito arriva nella casella"; exit 1 ;;
-      *) "$FUB_DIR/app-vera.sh" "$ramo"; echo "#$x: approva dopo aver guardato la prova nell'app vera"; exit 1 ;;
-    esac
-  fi
-  # Il confronto col simulatore (simulatore.sh), se configurato e se il ramo
-  # tocca il client. SENZA_SIMULATORE=1 lo salta (detto nel rapporto).
-  if [ "${FUB_SIMULATORE:-1}" != 0 ] && [ "${SENZA_SIMULATORE:-}" != 1 ] && [ -n "${FUB_CLUSTER:-}" ]; then
-    r=$("$FUB_DIR/simulatore.sh" --stato "$ramo")
-    case $r in
-      fatta*|"non serve") ;;
-      "in corso") echo "#$x: il confronto col simulatore è in corso, l'esito arriva nella casella"; exit 1 ;;
-      *) "$FUB_DIR/simulatore.sh" "$ramo"; echo "#$x: approva dopo aver guardato il confronto col simulatore"; exit 1 ;;
-    esac
-  fi
+  controlli "$ramo" "#$x" || exit 1
   printf '%s %s\n%s\n' "$sha" "$foto" "$riga" > "$A/$x"
   echo "#$x letta a ${sha:0:9}: il custode la unisce quando la CI è tutta verde"
 else
@@ -68,6 +66,7 @@ else
   [ -f "$c" ] || { echo "$x non è né una PR né un ramo in coda (coda.sh)"; exit 1; }
   sha=$(git ls-remote origin "refs/heads/$x" | cut -f1)
   [ -n "$sha" ] || { echo "$x non è su origin"; exit 1; }
+  controlli "$x" "$x" || exit 1
   sed -i '/^LETTO=/d; /^RIGA=/d' "$c"
   printf 'LETTO=%q\nRIGA=%q\n' "$sha" "$riga" >> "$c"
   echo "$x letto a ${sha:0:9}: il custode apre la PR quando c'è posto e la unisce quando è verde"
