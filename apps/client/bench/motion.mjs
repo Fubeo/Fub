@@ -596,11 +596,15 @@ async function park(page, choreography) {
   // Il suggerimento non è lo stato della coreografia, che il puntatore resti
   // o no: arriva solo se la riga sotto il puntatore è già lì quando scade
   // l'attesa, o se un altro si è chiuso da poco (allora compare subito, come
-  // nel simulatore), cioè dipende da come ci si è arrivati. Si toglie, come
-  // si toglie l'hover.
+  // nel simulatore), cioè dipende da come ci si è arrivati. Si spegne per
+  // tutta la corsa, come si toglie l'hover: nasconderlo solo qui non basta,
+  // perché può ricomparire fra il parcheggio e lo scatto dopo l'inversione.
   await page.evaluate(() => {
-    const tip = document.getElementById("fub-tooltip");
-    if (tip) tip.hidden = true;
+    if (document.getElementById("moto-senza-suggerimento")) return;
+    const style = document.createElement("style");
+    style.id = "moto-senza-suggerimento";
+    style.textContent = "#fub-tooltip { visibility: hidden !important; }";
+    document.head.append(style);
   });
 }
 
