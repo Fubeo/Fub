@@ -183,6 +183,9 @@ function found(doc: string, html: string): HTMLElement {
   // Tab cambiava da un'apertura all'altra. La nota intera è un Invio più in là,
   // su «Apri»; il corpo resta scorrevole con la rotella e col dito.
   body.tabIndex = -1;
+  // Lo stesso per i blocchi che scorrono di lato (codice, tabelle larghe,
+  // formule): Chromium li fa fermate del Tab quando una riga esce.
+  for (const wide of body.querySelectorAll<HTMLElement>("pre, .markdown-table-scroll, .math-block")) wide.tabIndex = -1;
   const way = (how: OpenWay) => () => openNote(doc, how);
   card.append(
     head(pageName(doc), folderOf(doc)),

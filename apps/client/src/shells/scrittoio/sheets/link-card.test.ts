@@ -22,7 +22,11 @@ vi.mock("../../../host/query", () => ({
   },
   renderEmbed: async (doc: string, heading: string | null, block: string | null) => {
     world.embeds.push([doc, heading, block]);
-    return { doc_id: doc, html: `<p>Dentro ${doc} <a href="x.md">un link</a></p><script>alert(1)</script>`, parts: [] };
+    return {
+      doc_id: doc,
+      html: `<p>Dentro ${doc} <a href="x.md">un link</a></p><script>alert(1)</script><pre><code>pub fn contrasto()</code></pre><div class="markdown-table-scroll"><table><tr><td>1</td></tr></table></div>`,
+      parts: [],
+    };
   },
 }));
 vi.mock("../../../state/layout", () => ({ activeDoc: () => "Corrente.md" }));
@@ -110,6 +114,9 @@ describe("la scheda", () => {
     expect(body.querySelector("a")?.hasAttribute("href")).toBe(false);
     // Né il corpo, che Chromium farebbe fermata del Tab solo quando scorre.
     expect(body.getAttribute("tabindex")).toBe("-1");
+    // Né i blocchi che scorrono di lato, per la stessa ragione.
+    expect(body.querySelector("pre")?.getAttribute("tabindex")).toBe("-1");
+    expect(body.querySelector(".markdown-table-scroll")?.getAttribute("tabindex")).toBe("-1");
   });
 
   it("i tre gesti aprono dove dicono", async () => {
