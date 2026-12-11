@@ -247,6 +247,11 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   let counted: SurfaceCellSelectionSource | null = null;
   let stopCounting: (() => void) | null = null;
   lifetime.add(() => stopCounting?.());
+  /// Il fotogramma che riscrive la frase della somma, finché non è passato.
+  let resay = 0;
+  lifetime.add(() => {
+    if (resay !== 0) cancelAnimationFrame(resay);
+  });
   const drawSum = (): void => {
     const tab = state.vaultRoot ? activeTab() : null;
     const source = tab?.k === "doc" ? paneOf(layout.focus)?.surface?.cellSelection ?? null : null;
@@ -268,7 +273,9 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
     if (summary && wasHidden && footer.dataset.fit === "row") {
       const said = sum.voice.textContent;
       sum.voice.textContent = "";
-      requestAnimationFrame(() => {
+      if (resay !== 0) cancelAnimationFrame(resay);
+      resay = requestAnimationFrame(() => {
+        resay = 0;
         if (sum.voice.textContent === "") sum.voice.textContent = said;
       });
     }

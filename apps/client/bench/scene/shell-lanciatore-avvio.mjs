@@ -292,8 +292,19 @@ export const S_LANCIATORE = [
   // tastiera, così la foto dice anche dove sta il fuoco.
   {
     id: "save-state",
-    title: "Lo stato di salvataggio, aperto: che cosa è successo e che cosa si può fare",
+    title: "Lo stato di salvataggio di una nota in conflitto, aperto: che cosa è successo e che cosa si può fare",
     prepare: async (page) => {
+      // Il bottone si vede solo quando il salvataggio non riesce o va in
+      // conflitto (la riga sotto il foglio di solito non c'è, come nel
+      // simulatore): una battuta non salvata, poi il file cambia da fuori.
+      await page.click('.pane.focus .pane-editor .cm-content .cm-line:has-text("Questa è la nota")', { position: { x: 4, y: 8 } });
+      await page.keyboard.press("Home");
+      await page.keyboard.type("Scritto qui e non ancora salvato. ");
+      await page.evaluate(async () => {
+        const { api } = await import("/bench/fake-ipc.ts");
+        await api.writeDocument("Benvenuto.md", "# Benvenuto in Fub\n\nCambiata da un'altra app.\n", { kind: "dictated" });
+      });
+      await page.waitForSelector(".pane.focus [data-banner='document.conflict.body']:not([hidden])");
       await page.locator("footer.pane-status .status-save, .pane.focus .sheet-save").filter({ visible: true }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".kit-popover .sheet-save-panel");
