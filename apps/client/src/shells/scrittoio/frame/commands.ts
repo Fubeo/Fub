@@ -22,13 +22,14 @@ export function chordOf(id: string): string {
 
 /**
  * Nome, suggerimento e scorciatoia di un bottone che preme un comando: il
- * suggerimento aggiunge i tasti, l'attributo li annuncia.
+ * suggerimento aggiunge i tasti, l'attributo li annuncia. `tip`, se c'è, è la
+ * frase del suggerimento quando il nome breve non basta a dirla.
  */
-export function labelCommandButton(button: HTMLElement, name: string, id: string): void {
+export function labelCommandButton(button: HTMLElement, name: string, id: string, tip = name): void {
   const binding = allCommands().find((entry) => entry.id === id)?.binding ?? null;
   const chord = displayBinding(binding);
   button.setAttribute("aria-label", name);
-  setTooltip(button, chord ? `${name} (${chord})` : name);
+  setTooltip(button, chord ? `${tip} (${chord})` : tip);
   const aria = ariaBinding(binding);
   if (aria) button.setAttribute("aria-keyshortcuts", aria);
   else button.removeAttribute("aria-keyshortcuts");

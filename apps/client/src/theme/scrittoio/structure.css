@@ -532,7 +532,7 @@ body {
 
 #window-controls .win-ctrl {
   width: var(--win-ctrl-w);
-  height: var(--titlebar-h);
+  height: var(--win-ctrl-w);
   flex: none;
 }
 
@@ -543,15 +543,22 @@ body {
   min-width: 0;
 }
 
-/* I comandi della finestra sono alti quanto la barra: escono dal padding
-   verticale del loro lato, che resta quello del simulatore per gli altri. */
+/* I comandi della finestra stanno nel padding del loro lato come gli altri
+   bottoni, a 2 px l'uno dall'altro e a 6 dal bottone prima (simulatore,
+   `frame.css` 27). */
 #window-controls {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
   flex: 0 0 auto;
-  height: var(--titlebar-h);
-  margin-block: -2px -4px;
   -webkit-app-region: no-drag;
+}
+
+/* Su macOS i comandi passano in testa al lato sinistro: lì il margine verso
+   il bottone prima non ha un bottone prima. */
+.titlebar--darwin #window-controls {
+  margin-left: 0;
 }
 
 /* Il menu dell'applicazione si apre dal marchio: a riposo non occupa la
@@ -740,6 +747,13 @@ body {
 .rail .rail-btn svg {
   width: var(--rail-icon);
   height: var(--rail-icon);
+}
+
+/* I bottoni del piede sono della cornice, 24 px: la loro icona è da 16 come
+   negli altri bottoni della cornice (simulatore, `boot.js`). */
+.rail #rail-foot .rail-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* La tacca del pannello aperto: dove sta lo scrive `frame/rail.ts`. */
@@ -2036,6 +2050,20 @@ body[data-context-menu] > .toast-stack {
   #layout.layout-compact #divider-inspector {
     display: none;
   }
+}
+
+/* Con la barra sinistra chiusa il chip del vault si toglie, come nel
+   simulatore (`frame.css`, riga 26), che chiude la barra anche in
+   concentrazione: il vault si cambia allora dalla palette («Apri vault»).
+   Senza vault aperto resta, perché è la strada per aprirne uno. Nella
+   finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
+   non una scelta: il simulatore lì la tiene aperta e il chip resta.
+   Il selettore segue il percorso coi figli, come quello del binario spento
+   in `rail.css`: un `:has` con i discendenti ricalcolerebbe tutta la pagina
+   a ogni `hidden` cambiato (#588). */
+#app:has(> #workspace > #layout:not(.layout-compact) > #sidebar[hidden]) > #topbar .vault-chip:not([data-empty]),
+#app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
+  display: none;
 }
 
 /* La barra del titolo cede per gradi: prima il percorso nella pillola, poi il

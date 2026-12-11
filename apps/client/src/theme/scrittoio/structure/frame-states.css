@@ -279,6 +279,20 @@ body[data-context-menu] > .toast-stack {
   }
 }
 
+/* Con la barra sinistra chiusa il chip del vault si toglie, come nel
+   simulatore (`frame.css`, riga 26), che chiude la barra anche in
+   concentrazione: il vault si cambia allora dalla palette («Apri vault»).
+   Senza vault aperto resta, perché è la strada per aprirne uno. Nella
+   finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
+   non una scelta: il simulatore lì la tiene aperta e il chip resta.
+   Il selettore segue il percorso coi figli, come quello del binario spento
+   in `rail.css`: un `:has` con i discendenti ricalcolerebbe tutta la pagina
+   a ogni `hidden` cambiato (#588). */
+#app:has(> #workspace > #layout:not(.layout-compact) > #sidebar[hidden]) > #topbar .vault-chip:not([data-empty]),
+#app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
+  display: none;
+}
+
 /* La barra del titolo cede per gradi: prima il percorso nella pillola, poi il
    nome del vault, poi la pillola resta un'icona. */
 @media (max-width: 1100px) {

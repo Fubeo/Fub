@@ -99,7 +99,7 @@ describe("il bottone della luce e chi scrive (IMP-6401)", () => {
     await settled();
     expect(world.started).toEqual([LIGHT_COMMAND]);
     expect(document.activeElement).toBe(button());
-    expect(button().getAttribute("aria-label")).toBe("Passa alla luce notte");
+    expect(button().getAttribute("aria-label")).toBe("Passa alla notte");
   });
 
   it("smontato, il clic torna quello del browser: il bottone prende il fuoco", () => {
