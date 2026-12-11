@@ -75,6 +75,12 @@ const PAINT = /^(color|background-color|background|border(-(top|right|bottom|lef
 /// bersaglio (la fine del percorso dell'elemento), le proprietà e il motivo.
 export const PROTOTYPE_PAINT = Object.freeze([
   Object.freeze({
+    target: /^#(?:open-help|open-settings|toggle-light|win-min|win-max|win-close)$|button\.rail-btn[^ ]*(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "i bottoni del binario e i controlli della finestra prendono fondo e inchiostro in 120 ms al passaggio, come `.rail-btn` e `.titlebar-btn` del prototipo (simulatore, frame.css righe 12 e 53)",
+  }),
+  Object.freeze({
     target: /button\.cm-fub-block-grip(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:
