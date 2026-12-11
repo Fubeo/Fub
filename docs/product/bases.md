@@ -145,7 +145,7 @@ Contro una data (`is`, `is_not`, `greater_than`, `less_than` e le versioni con
 «October 2, 2026», un numero) non si confronta in ordine alfabetico: il filtro
 lo lascia fuori, tranne `is_not`, che lo tiene. Una nota senza la proprietà
 segue la regola di prima. `derive` dice in `not_dates`, per ogni proprietà,
-quante note hanno un valore che non è una data, e la riga di stato lo scrive
+quante note hanno un valore che non è una data, e il menu ⋯ del riquadro lo scrive
 accanto al conteggio, con l'invito a scrivere la data come `2026-11-19`. La
 Base non indovina le date scritte in altri modi: legge solo l'ISO e il formato
 che il vault dichiara (ADR 0003).
