@@ -62,7 +62,7 @@
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu) > .toast-stack {
+body[data-context-menu] > .toast-stack {
   visibility: hidden;
 }
 

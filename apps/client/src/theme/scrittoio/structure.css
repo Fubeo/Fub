@@ -1212,7 +1212,7 @@ body {
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 
@@ -1821,7 +1821,7 @@ body {
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu) > .toast-stack {
+body[data-context-menu] > .toast-stack {
   visibility: hidden;
 }
 
@@ -2609,8 +2609,7 @@ body:has(#context-menu) > .toast-stack {
 /* Il filo del totale prende il posto di quello sotto la riga prima, come
    nella tabella del prototipo coi bordi uniti: sulla resa della scheda e
    sulla griglia del foglio attivo (`engine-paint.ts`). */
-.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell,
-.live-card .look-adattato .grid-row:has(+ .grid-row > .cell-total) > .grid-cell {
+.live-card .look-adattato .grid-cell.cell-above-total {
   border-bottom-color: transparent;
 }
 .live-card .look-adattato .grid-cell.cell-error {

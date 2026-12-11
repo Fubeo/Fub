@@ -290,7 +290,7 @@
 .live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
   height: calc(var(--live-card-fit) + 14px);
 }
-.live-card .live-card-body:not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet[data-card-state="content"] {
+.live-card .live-card-body > .canvas-card-sheet[data-card-state="content"]:not(:has(.canvas-card-sheet-chart)) {
   width: calc(100% + 30px);
   height: calc(100% + 22px);
   margin: -22px 0 0 -30px;
@@ -347,7 +347,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.live-card[data-card-kind="sheet"]:has(.canvas-card-lost) .live-card-body {
+.live-card[data-card-kind="sheet"] .live-card-body:has(.canvas-card-lost) {
   height: auto;
   min-height: 0;
   cursor: default;

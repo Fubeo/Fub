@@ -476,6 +476,15 @@ export function showContextMenu(
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
   menuHost(at).appendChild(menu);
+  // Il menu aperto lo dice il `body` (`data-context-menu`), che la pelle legge
+  // per far posto ai toast: un `body:has(#context-menu)` davanti alla pila
+  // ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto. Chiuso
+  // questo, il segno resta se un altro menu ha già preso il suo posto.
+  document.body.toggleAttribute("data-context-menu", true);
+  lifetime.add(() => {
+    const open = document.getElementById("context-menu");
+    if (open === null || open === menu) document.body.removeAttribute("data-context-menu");
+  });
   if (anchor === null) placeInViewport(menu, x, y, at instanceof MouseEvent ? undefined : (at as MenuPoint).avoid);
   else placeBeside(menu, anchor, chrome.full);
   // Esce con l'immagine di `exitSurface`, non con una View Transition (WebKitGTK

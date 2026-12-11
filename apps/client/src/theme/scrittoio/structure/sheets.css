@@ -326,7 +326,7 @@
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 

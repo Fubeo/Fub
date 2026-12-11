@@ -359,6 +359,9 @@ export function patchTree(container: HTMLElement, key: string, node: UiNode): bo
   // la 0118 proprio dove nessuno guarda.
   const updated = withinForm(enclosedInForm(target), () => reconcile(target, node, mount.port));
   if (target === mount.root) mount.root = updated;
+  // Un patch dentro una tabella (una riga, una cella) può portare o togliere
+  // il suo bottone.
+  markButtonTable(updated.parentElement?.closest("table.ui-table") ?? null);
   return true;
 }
 
@@ -491,6 +494,14 @@ function findByKey(root: HTMLElement, key: string): HTMLElement | null {
 
 /// Aggiorna `el` perché mostri `next`, o lo sostituisce se non è possibile.
 /// Restituisce l'elemento che ora rappresenta il nodo (lo stesso, o il nuovo).
+/// Una tabella con un bottone in una cella (la griglia dei giorni) lo dice con
+/// `ui-table-buttons`, che la pelle veste: un `:has()` della tabella davanti
+/// alle sue celle ripasserebbe lo stile di tutta la pagina a ogni elemento
+/// aggiunto. Si rifà quando la tabella o una sua riga cambiano.
+function markButtonTable(table: Element | null): void {
+  table?.classList.toggle("ui-table-buttons", table.querySelector("td > .ui-button") !== null);
+}
+
 function reconcile(el: HTMLElement, next: UiNode, onAction: Port): HTMLElement {
   const drawn = rendered.get(el);
   const prev = drawn?.node;
@@ -673,12 +684,14 @@ function update(
       }
       const body = childrenContainer(el);
       children(body, next.rows, onAction);
+      markButtonTable(el);
       return sameColumns;
     }
     case "row":
       if (prev.node !== "row") return false;
       rowCells(el as HTMLTableRowElement, next.cells, onAction);
       connect(el, next.action, onAction);
+      markButtonTable(el.closest("table.ui-table"));
       return true;
     case "custom": {
       if (prev.node !== "custom" || prev.ns !== next.ns) return false;
@@ -1216,6 +1229,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
       body.className = "ui-children";
       for (const row of node.rows) body.appendChild(renderUiNode(row, onAction));
       el.appendChild(body);
+      markButtonTable(el);
       return el;
     }
     case "row": {

@@ -579,6 +579,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     toggled = null;
     view = { folders: new Map(), existing: new Set(), total: null };
     fileListEl.replaceChildren();
+    fileListEl.removeAttribute("data-folders");
   });
 }
 
@@ -802,6 +803,10 @@ function rebuildTree(): void {
       .querySelector<HTMLElement>(`.tree-row[draggable="true"][data-path="${CSS.escape(drag.path)}"]`)
       ?.replaceWith(held);
   }
+  // Una cartella in cima lo dice l'elenco (`data-folders`): senza, le note
+  // non tengono il posto del gallone. Un `:has()` della pelle davanti alle
+  // righe ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto.
+  fileListEl.toggleAttribute("data-folders", fileListEl.querySelector(":scope > li > .tree-row > .chevron") !== null);
   // Un vault (o uno spazio) senza niente dentro lo dice, e offre il primo gesto.
   // Le voci nascoste non fanno vuoto un vault che ha soltanto quelle.
   if (fileListEl.childElementCount === 0 && hiddenEntries === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {

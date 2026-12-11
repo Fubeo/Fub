@@ -4445,7 +4445,7 @@ kbd,
 .space-chip[aria-pressed="true"]:active {
   background: transparent;
 }
-.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+.space-well > .space-chip[aria-pressed="true"]:not(.thumb ~ *) {
   background: var(--chip);
   box-shadow: var(--shadow-raise);
 }
@@ -5540,8 +5540,8 @@ kbd,
 /* Dove in cima non c'è nessuna cartella (uno spazio di sole note, un vault
    piatto) non c'è un gallone a cui fare posto: le note partono dalla
    verticale delle appuntate e del titolo. */
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.leaf::before,
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.troncata::before {
+.plain-list:not([data-folders]) > li > .tree-row.leaf::before,
+.plain-list:not([data-folders]) > li > .tree-row.troncata::before {
   display: none;
 }
 
@@ -6066,7 +6066,8 @@ kbd,
   background: linear-gradient(to right, transparent, var(--bg-hover) 75%);
   pointer-events: none;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:focus-visible + .search-action::before,
+.search-results li:not(.search-tools) > .search-result + .search-action:is(:focus-visible, :has(~ :focus-visible))::before {
   background: linear-gradient(to right, transparent, var(--accent-wash) 75%);
 }
 .search-results li:not(.search-tools) > .search-action::after {
@@ -6089,28 +6090,28 @@ kbd,
   line-height: 20px;
   text-overflow: ellipsis;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action {
+.search-results li:not(.search-tools) > .search-action:is(:focus-visible, :has(~ :focus-visible), :focus-visible ~ *) {
   box-shadow: var(--space-2) 0 0 var(--accent-wash);
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-action + .search-action:is(:focus-visible, :has(~ :focus-visible), :focus-visible ~ *) {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--accent-wash);
 }
 /* Velatura e ombre sono del colore della riga: la seguono anche quando è
    premuta, o resterebbe una toppa più chiara attorno alle linguette. */
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:active + .search-action::before {
   background: linear-gradient(to right, transparent, var(--bg-active) 75%);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action {
   box-shadow: var(--space-2) 0 0 var(--bg-active);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action + .search-action {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--bg-active);
 }
 .search-results li:not(.search-tools) > .search-action:hover,
 .search-results li:not(.search-tools) > .search-action:active {
   background: var(--bg-active);
 }
-.search-results li:not(.search-tools):not(:hover):not(:has(:focus-visible)) > .search-action {
+.search-results li:not(.search-tools):not(:hover) > .search-action:not(:focus-visible, :has(~ :focus-visible), :focus-visible ~ *) {
   display: none;
 }
 /* In colori forzati i fondi sono del sistema e le linguette non si staccano
@@ -6538,7 +6539,7 @@ kbd,
 .tab-name-head {
   flex: 0 1 auto;
 }
-.tab-name:has(> .tab-name-tail) > .tab-name-head {
+.tab-name > .tab-name-head:has(+ .tab-name-tail) {
   min-width: 1.5em;
 }
 /* La coda non cede finché la testa ha da cedere; una coda lunga si ferma
@@ -11328,8 +11329,11 @@ button.cm-fub-page-icon:focus-visible {
 }
 /* Una pagina web incorporata (T37) non ha una larghezza da tirare: il
    segnaposto è uno solo, e la pagina si vede nel visore. */
-.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected:has([data-web-embed-site]) .cm-fub-image-handle {
-  display: none;
+.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected:has([data-web-embed-site]) {
+  --fub-image-handle: none;
+}
+.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected .cm-fub-image-handle {
+  display: var(--fub-image-handle, block);
 }
 /* La selezione del testo non si stende sotto l'immagine scelta: il contorno
    dice già che è presa, come in Word. */
@@ -12557,14 +12561,16 @@ button.cm-fub-page-icon:focus-visible {
    prendono soltanto le barre. */
 .cm-editor .cm-content .tb-adders {
   position: absolute;
-  inset: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
+  inset: 0 0 var(--tb-adders-bottom, calc(19px + var(--text-reading) * var(--leading-relaxed) / 2));
   display: block;
   min-height: 0;
   padding: 0;
   pointer-events: none;
 }
-.cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) .tb-adders {
-  bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
+/* La cornice sa se dopo di lei c'è la mezza riga d'aria (un `:has()` sul
+   soggetto) e lo passa alle barre. */
+.cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) {
+  --tb-adders-bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col puntatore sulla tabella la barra «Aggiungi una riga» compare sopra
    quella riga: il segnaposto le lascia il posto. */
@@ -22647,7 +22653,7 @@ input.canvas-toolbar-item {
 .live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
   height: calc(var(--live-card-fit) + 14px);
 }
-.live-card .live-card-body:not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet[data-card-state="content"] {
+.live-card .live-card-body > .canvas-card-sheet[data-card-state="content"]:not(:has(.canvas-card-sheet-chart)) {
   width: calc(100% + 30px);
   height: calc(100% + 22px);
   margin: -22px 0 0 -30px;
@@ -22704,7 +22710,7 @@ input.canvas-toolbar-item {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.live-card[data-card-kind="sheet"]:has(.canvas-card-lost) .live-card-body {
+.live-card[data-card-kind="sheet"] .live-card-body:has(.canvas-card-lost) {
   height: auto;
   min-height: 0;
   cursor: default;
@@ -29231,7 +29237,7 @@ button.draw-banda-b:hover {
   pointer-events: none;
 }
 
-.pdk-b:has(.pdk-tr) .ico {
+.pdk-b .pdk-tr ~ .ico {
   translate: 0 -1.5px;
 }
 
@@ -30288,8 +30294,8 @@ h6.ui-heading {
    dice la struttura) e strette, quindi la cella cede il suo rientro e il
    bottone sta nella cella invece di allargarla. Una testata più lunga della
    colonna si tronca con i puntini invece di sovrapporsi alla vicina. */
-.ui-table:has(td > .ui-button) th,
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons th,
+.ui-table.ui-table-buttons td {
   padding: var(--space-2) var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -30300,7 +30306,7 @@ h6.ui-heading {
 }
 /* Nella griglia dei giorni il numero della settimana sta a metà della riga,
    all'altezza dei bottoni accanto, invece che in cima alla cella. */
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons td {
   vertical-align: middle;
 }
 .ui-table td > .ui-button {
@@ -30559,7 +30565,7 @@ h6.ui-heading {
   stroke-width: 1.3px;
   height: 14px;
 }
-.ui-date-row:has(> input:disabled) > .ui-date-button {
+.ui-date-row > input:disabled ~ .ui-date-button {
   display: none;
 }
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un
@@ -30762,7 +30768,7 @@ h6.ui-heading {
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-icon {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-icon:has(+ .ui-text-input) {
   position: absolute;
   top: 50%;
   left: var(--space-4);
@@ -30795,7 +30801,7 @@ h6.ui-heading {
   border-color: var(--focus-ring);
   background: var(--sheet);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-button {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-text-input ~ .ui-button {
   min-height: 32px;
   padding: 0 var(--space-4);
 }
@@ -30886,11 +30892,11 @@ h6.ui-heading {
   align-items: start;
   column-gap: var(--space-3);
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-icon {
+.ui-list-item > .ui-list-item-icon:first-child {
   grid-row: span 2;
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-title,
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-subtitle {
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-title,
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-subtitle {
   grid-column: 2;
 }
 
@@ -32976,7 +32982,7 @@ h6.ui-heading {
   padding: 6px 9px 0;
   align-items: flex-start;
 }
-.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) > .menu-icon {
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row > .menu-icon:has(~ .menu-text) {
   margin-top: 2px;
 }
 /* Il titolo di un gruppo è una riga da 26 col testo in basso, rientrato
@@ -33805,7 +33811,7 @@ h6.ui-heading {
    prototipo) i gesti del blocco restano la figura sola, col nome nel
    suggerimento e in `aria-label`; lo stile e «Inserisci» tengono il nome. */
 @media (max-width: 940px) {
-  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style):has(svg:not(.format-bar-caret)) > .format-bar-text {
+  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style) > svg:not(.format-bar-caret) ~ .format-bar-text {
     display: none;
   }
 }
@@ -33898,7 +33904,7 @@ h6.ui-heading {
    i fissi che non entrano scendono in «…» prima di lui. I fili fra i gruppi
    sono quelli di `mobile.css`, e «+» è un pulsante della fila come gli
    altri, senza rialzo. */
-:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled:has(svg:not(.format-bar-caret)) > .format-bar-text,
+:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled > svg:not(.format-bar-caret) ~ .format-bar-text,
 :root[data-client-shell="mobile"] .format-bar-follow.kit-bar > .kit-bar-group + .kit-bar-group::before {
   display: none;
 }
@@ -35335,7 +35341,7 @@ h6.ui-heading {
 }
 /* Il titolo sopra un campo di ricerca (la scelta in un elenco) non ha la
    scatola a dargli il margine. */
-.modale .palette-box:has(> .palette-input) > .palette-heading {
+.modale .palette-box > .palette-heading:has(~ .palette-input) {
   padding: var(--space-6) var(--space-6) var(--space-2);
 }
 
@@ -35647,7 +35653,7 @@ h6.ui-heading {
   /* Un sommario di più righe (gli avvisi di una copia) va a capo dove dice. */
   white-space: pre-line;
 }
-.modale .palette-box:has(.palette-actions > .danger) > .palette-summary {
+.modale .palette-box > .palette-summary:has(~ .palette-actions > .danger) {
   color: var(--danger);
   font-weight: var(--weight-medium);
 }
@@ -39779,7 +39785,7 @@ footer.pane-status .status-focus-exit:hover {
 
 /* Il binario sale al bordo alto e lascerebbe il marchio nell'angolo: nell'area inerte non risponde,
    quindi non si mostra (il prototipo in esportazione ritira la barra in alto, `frame.css:228`). */
-:root:has(.export-space) .rail .brand-mark { visibility: hidden; }
+:root[data-export-space] .rail .brand-mark { visibility: hidden; }
 
 /* ── skin/export-pagina.css ─────────────────────────────────────────────── */
 
@@ -42673,9 +42679,15 @@ footer.pane-status .status-focus-exit:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--border));
 }
 
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) .setting-label,
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) label {
-  color: var(--muted);
+/* Il colore lo decide la riga, che sa se il suo interruttore è spento (un
+   `:has()` sul soggetto), e lo passano i nomi: un `:has()` della riga davanti
+   ai nomi ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto. */
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) {
+  --togs-label: var(--muted);
+}
+.settings-section--togs .settings-card > .setting-row .setting-label,
+.settings-section--togs .settings-card > .setting-row label {
+  color: var(--togs-label, var(--text));
 }
 
 .settings-section--togs .settings-card > .setting-row .setting-text {
@@ -48149,7 +48161,7 @@ footer.pane-status .status-focus-exit:hover {
 .svb-v64 .fbx-ts {
   display: none;
 }
-.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-sq="true"] .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-folded="true"] .fbx-t:has(.fbx-ts) .fbx-tl {
+.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-sq="true"] .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-folded="true"] .fbx-t .fbx-tl:has(+ .fbx-ts) {
   display: none;
 }
 .svb-v64:is([data-density="1"], [data-density="2"]) .fbx-ts, .svb-v64 .fbx[data-sq="true"] .fbx-ts, .svb-v64 .fbx[data-folded="true"] .fbx-ts {
@@ -50884,7 +50896,7 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item {
   position: static;
   display: flex;
   flex: 1 1 auto;
@@ -50902,14 +50914,14 @@ footer.pane-status .status-focus-exit:hover {
   outline: none;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item.clickable::after {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item.clickable::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-title {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -50917,7 +50929,7 @@ footer.pane-status .status-focus-exit:hover {
   text-overflow: ellipsis;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-subtitle {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-subtitle {
   flex: none;
   margin: 0;
   color: var(--muted);
@@ -50925,7 +50937,7 @@ footer.pane-status .status-focus-exit:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > :is(.ui-checkbox, .ui-button) {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button) {
   position: relative;
   z-index: 1;
   flex: none;
@@ -50933,15 +50945,14 @@ footer.pane-status .status-focus-exit:hover {
   transition: opacity var(--duration-state) var(--ease);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-button {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-button {
   min-height: 22px;
   padding: 0 6px;
   font-size: 12px;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):is(:hover, :focus-within) > :is(.ui-checkbox, .ui-button),
-.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked),
-.box-b .ui-list:has(input:checked) > .ui-stack[data-dir="row"] > .ui-checkbox {
+.box-b .ui-list > .ui-stack[data-dir="row"]:is(:hover, :focus-within) > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button),
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked) {
   opacity: 1;
 }
 

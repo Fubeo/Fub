@@ -365,7 +365,7 @@
 }
 /* Il titolo sopra un campo di ricerca (la scelta in un elenco) non ha la
    scatola a dargli il margine. */
-.modale .palette-box:has(> .palette-input) > .palette-heading {
+.modale .palette-box > .palette-heading:has(~ .palette-input) {
   padding: var(--space-6) var(--space-6) var(--space-2);
 }
 
@@ -677,7 +677,7 @@
   /* Un sommario di più righe (gli avvisi di una copia) va a capo dove dice. */
   white-space: pre-line;
 }
-.modale .palette-box:has(.palette-actions > .danger) > .palette-summary {
+.modale .palette-box > .palette-summary:has(~ .palette-actions > .danger) {
   color: var(--danger);
   font-weight: var(--weight-medium);
 }

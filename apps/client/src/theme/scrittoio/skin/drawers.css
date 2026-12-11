@@ -395,7 +395,7 @@
 .space-chip[aria-pressed="true"]:active {
   background: transparent;
 }
-.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+.space-well > .space-chip[aria-pressed="true"]:not(.thumb ~ *) {
   background: var(--chip);
   box-shadow: var(--shadow-raise);
 }

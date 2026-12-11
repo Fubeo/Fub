@@ -401,8 +401,8 @@ h6.ui-heading {
    dice la struttura) e strette, quindi la cella cede il suo rientro e il
    bottone sta nella cella invece di allargarla. Una testata più lunga della
    colonna si tronca con i puntini invece di sovrapporsi alla vicina. */
-.ui-table:has(td > .ui-button) th,
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons th,
+.ui-table.ui-table-buttons td {
   padding: var(--space-2) var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -413,7 +413,7 @@ h6.ui-heading {
 }
 /* Nella griglia dei giorni il numero della settimana sta a metà della riga,
    all'altezza dei bottoni accanto, invece che in cima alla cella. */
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons td {
   vertical-align: middle;
 }
 .ui-table td > .ui-button {
@@ -672,7 +672,7 @@ h6.ui-heading {
   stroke-width: 1.3px;
   height: 14px;
 }
-.ui-date-row:has(> input:disabled) > .ui-date-button {
+.ui-date-row > input:disabled ~ .ui-date-button {
   display: none;
 }
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un
@@ -875,7 +875,7 @@ h6.ui-heading {
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-icon {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-icon:has(+ .ui-text-input) {
   position: absolute;
   top: 50%;
   left: var(--space-4);
@@ -908,7 +908,7 @@ h6.ui-heading {
   border-color: var(--focus-ring);
   background: var(--sheet);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-button {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-text-input ~ .ui-button {
   min-height: 32px;
   padding: 0 var(--space-4);
 }
@@ -999,11 +999,11 @@ h6.ui-heading {
   align-items: start;
   column-gap: var(--space-3);
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-icon {
+.ui-list-item > .ui-list-item-icon:first-child {
   grid-row: span 2;
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-title,
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-subtitle {
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-title,
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-subtitle {
   grid-column: 2;
 }
 

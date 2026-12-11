@@ -434,7 +434,7 @@ Oltre al confine di CodeMirror, i guard del frontend impediscono:
   Blink fa ripassare lo stile di tutta la pagina a ogni elemento aggiunto o
   tolto e a ogni cambio di ciò che il suo argomento nomina, mentre sul
   soggetto (`.b:has(~ .a)`) costa zero (`check-has.mjs`: misure e riscritture
-  in testa; il conto di oggi, per file, può solo scendere);
+  in testa; non ne resta nessuno, e un'eccezione va scritta col suo perché);
 - mirror TypeScript non aggiornati;
 - parole del codice nei testi italiani: il glossario `apps/client/src/i18n/gergo.ts` dà la
   parola da usare («copia completa» per «snapshot»); la cercano `gergo.test.ts` nel catalogo

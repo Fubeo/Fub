@@ -15,9 +15,8 @@
 //
 // La guardia legge ogni foglio di stile scritto a mano del client (i generati,
 // che portano «GENERATO» in testa, ripetono i loro pezzi) e conta, per file, i
-// selettori con un `:has()` prima del composto soggetto. Il conto di oggi sta
-// in `EXCEPTIONS` e può solo scendere: una regola nuova così fa fallire, e una
-// riscritta va tolta anche dall'elenco.
+// selettori con un `:has()` prima del composto soggetto. Non ne ammette
+// nessuno: una regola nuova così fa fallire.
 //
 // `--elenco` stampa quelli che restano, uno per riga col file e la riga.
 //
@@ -32,30 +31,10 @@ import path from "node:path";
 
 const CLIENT = "apps/client/src/";
 
-/// I selettori di oggi, per file. Possono solo scendere (#588: riscriverli
-/// tutti toglie il ripasso della pagina a ogni elemento aggiunto o tolto).
-const EXCEPTIONS = new Map([
-  [`${CLIENT}shells/scrittoio/mobile/mobile.css`, 1],
-  [`${CLIENT}shells/scrittoio/sheets/sheets.css`, 9],
-  [`${CLIENT}theme/scrittoio/skin/astuccio.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/document-blocks.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/drawers.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/export.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/floating-bar-v71.css`, 3],
-  [`${CLIENT}theme/scrittoio/skin/launcher.css`, 2],
-  [`${CLIENT}theme/scrittoio/skin/live-cards.css`, 2],
-  [`${CLIENT}theme/scrittoio/skin/margine.css`, 8],
-  [`${CLIENT}theme/scrittoio/skin/menus.css`, 3],
-  [`${CLIENT}theme/scrittoio/skin/nodes.css`, 9],
-  [`${CLIENT}theme/scrittoio/skin/search.css`, 7],
-  [`${CLIENT}theme/scrittoio/skin/settings-campi.css`, 2],
-  [`${CLIENT}theme/scrittoio/skin/sheets.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/tabella.css`, 1],
-  [`${CLIENT}theme/scrittoio/skin/tree.css`, 2],
-  [`${CLIENT}theme/scrittoio/structure/frame-states.css`, 1],
-  [`${CLIENT}theme/scrittoio/structure/grid.css`, 2],
-  [`${CLIENT}theme/scrittoio/structure/sheets.css`, 1],
-]);
+/// Le eccezioni ammesse, per file: nessuna. Erano 58 selettori in 20 file,
+/// riscritti tutti (#588); una regola che non si può riscrivere entra qui col
+/// suo conto e il perché, e il conto può solo scendere.
+const EXCEPTIONS = new Map();
 
 const rootArgument = process.argv.slice(2).find((argument) => !argument.startsWith("--"));
 const root = path.resolve(rootArgument ?? process.cwd());

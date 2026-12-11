@@ -271,7 +271,7 @@
 .tab-name-head {
   flex: 0 1 auto;
 }
-.tab-name:has(> .tab-name-tail) > .tab-name-head {
+.tab-name > .tab-name-head:has(+ .tab-name-tail) {
   min-width: 1.5em;
 }
 /* La coda non cede finché la testa ha da cedere; una coda lunga si ferma
