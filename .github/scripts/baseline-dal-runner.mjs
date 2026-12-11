@@ -44,6 +44,12 @@ export const TEST = [
   "build + test (ubuntu-latest)",
   ...Array.from({ length: PARTI_WINDOWS }, (_, i) => `build + test (windows-latest, ${i + 1}/${PARTI_WINDOWS})`),
 ];
+/**
+ * Un job che gira soltanto su una PR pronta: dice che la corsa non era di una
+ * bozza anche quando Windows non c'è, perché la PR non tocca il codice che
+ * gira là (`windows` del job `cosa cambia`).
+ */
+export const PRONTA = "contrasto e tastiera (dark)";
 
 /** Il nome di una foto, come lo compone `photoFilename` del banco. */
 export const NOME_FOTO = /^[a-z0-9][a-z0-9-]*\.png$/;
@@ -325,7 +331,8 @@ export function convalida(zipFile, baselineRamo, baselineMain, uscita) {
  * il banco visivo. Vale soltanto se il commit della corsa ha un solo genitore,
  * è il `head_sha` di `corsa`, e aggiunge o cambia soltanto baseline; se
  * `corsa` è una `pull_request` dello stesso repository e workflow, sullo stesso
- * ramo (mai il predefinito), con la PR pronta (i test su Linux e Windows) e ogni
+ * ramo (mai il predefinito), con la PR pronta (i test su Linux e Windows, o
+ * soltanto Linux quando Windows non è servito: vedi `PRONTA`) e ogni
  * job verde o saltato tranne il banco visivo, che è caduto.
  */
 export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo, predefinito }) {
@@ -352,7 +359,15 @@ export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo
   }
 
   motivi.push(...soloBanco(job));
+  // Windows manca del tutto da una PR pronta che non tocca il codice che gira
+  // là; una parte sì e una no, o una bozza, non bastano.
+  const senzaWindows =
+    TEST.filter((n) => n.includes("windows")).every((n) => {
+      const j = job.find((x) => x.name === n);
+      return !j || j.conclusion === "skipped";
+    }) && job.some((x) => x.name === PRONTA && x.conclusion === "success");
   for (const nome of TEST) {
+    if (senzaWindows && nome.includes("windows")) continue;
     const j = job.find((x) => x.name === nome);
     if (!j || j.conclusion !== "success") motivi.push(`«${nome}» non è verde nella corsa (la PR era in bozza?)`);
   }
@@ -615,6 +630,16 @@ function selfTest() {
     prova("riuso: un job annullato", () => !riuso({ job: job.map((j) => (j.name === CAMBIA ? { ...j, conclusion: "cancelled" } : j)) }).riuso);
     prova("riuso: test soltanto su Linux (bozza)", () => !riuso({ job: job.filter((j) => !j.name.includes("windows")) }).riuso);
     prova("riuso: una parte di Windows che manca", () => !riuso({ job: job.filter((j) => j.name !== TEST.at(-1)) }).riuso);
+    const pronta = { name: PRONTA, status: "completed", conclusion: "success" };
+    prova("riuso: PR pronta senza Windows (tocca solo il client)", () =>
+      riuso({ job: [...job.filter((j) => !j.name.includes("windows")), pronta] }).riuso,
+    );
+    prova("riuso: PR pronta con una parte di Windows sola", () =>
+      !riuso({ job: [...job.filter((j) => j.name !== TEST.at(-1)), pronta] }).riuso,
+    );
+    prova("riuso: Windows saltato in bozza (il job della PR pronta saltato)", () =>
+      !riuso({ job: [...job.filter((j) => !j.name.includes("windows")), { ...pronta, conclusion: "skipped" }] }).riuso,
+    );
     prova("riuso: un job saltato va bene", () => riuso({ job: [...job, { name: "altro", status: "completed", conclusion: "skipped" }] }).riuso);
     prova("riuso: banco visivo verde (non c'era niente da rifare)", () => !riuso({ job: job.map((j) => (j.name === VISIVO ? { ...j, conclusion: "success" } : j)) }).riuso);
     prova("riuso: il diff tocca un file che non è una baseline", () => !riuso({ diff: `${base.diff}:100644 100644 ${"1".repeat(40)} ${"2".repeat(40)} M\tapps/client/src/main.ts\n` }).riuso);
@@ -683,6 +708,9 @@ function selfTest() {
       ci.includes("name: build + test (${{ matrix.os }}${{ matrix.parti > 1 && format(', {0}/{1}', matrix.parte, matrix.parti) || '' }})\n") &&
       matrice !== undefined &&
       JSON.stringify(JSON.parse(matrice).map(nomeDi)) === JSON.stringify(TEST),
+    );
+    prova("ci.yml: il job della PR pronta è questo", () =>
+      ci.includes("name: contrasto e tastiera (${{ matrix.light }})\n") && PRONTA === "contrasto e tastiera (dark)",
     );
     prova("ci.yml: il banco visivo non si salta mai col riuso", () => {
       const blocco = ci.split(/\n  visual:\n/)[1]?.split(/\n  [a-z][a-z0-9-]*:\n/)[0] ?? "";

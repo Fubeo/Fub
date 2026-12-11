@@ -26,7 +26,7 @@ Saving tokens **never** justifies an incomplete diagnosis, a skipped needed test
 ## Working with the maintainer
 
 - **Branch and PR.** Never work on `main`: one branch and one PR against `main` per change; push, PR and merge are part of the work. Few open PRs (6–8 at most): merge or close before opening more; a stale PR is realigned and merged, or closed with the reason.
-- **Merge your own PR** when ready (not draft), full CI green on its last commit, final diff read: `gh pr merge <n> --merge --delete-branch`. Never `--admin`; never with a required job red or skipped, except a known flaky test with its issue, rerun once and passed (and the `riuso` run, see CI). A wrong merge → revert or fix PR, never a push to `main`. `gh` not authenticated → ask.
+- **Merge your own PR** when ready (not draft), full CI green on its last commit, final diff read: `gh pr merge <n> --merge --delete-branch`. Never `--admin`; never with a required job red or skipped, except a known flaky test with its issue, rerun once and passed (and the `riuso` run or a `cosa cambia` skip, see CI). A wrong merge → revert or fix PR, never a push to `main`. `gh` not authenticated → ask.
 - **Ask and wait** on: licenses, trademarks, supply-chain policy; secrets, CI permissions; releases and tags; deleting user data; tests with people; a taste choice the maintainer asked to see; what a plan's `DECISIONS.md` lists under "Chiede sempre".
 - **Every other choice is yours**, for the best result, never the easiest path: quality, customization (easy for a beginner, configurable for an expert), security, efficiency. A usage choice becomes a setting with a safe default. Write each choice and its reason in the PR body and the report; don't end a report with questions.
 - **Subagents**, workflows, parallel sessions: only if the maintainer allows them for the task, then read-only; the plan-workflow skills and [`coder.md`](.claude/agents/coder.md) start their own agents within their limits.
@@ -71,7 +71,7 @@ Never hand-edit; each header names its command. Mirrors and fixtures: `UPDATE_MI
 
 Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` commits visual baselines). The rest (what runs on a draft, a ready PR and `main`, the paused macOS jobs, the nightly `notte` label, deeper fuzz, logs, cache, release gate): [`testing-and-quality.md`](docs/development/testing-and-quality.md#la-ci-in-breve).
 
-- **Draft** PR → short CI (Linux, no benches); ready → full CI incl. Windows. No PR waits for macOS/iOS.
+- **Draft** PR → short CI (Linux, no benches); ready → full CI. On a PR `cosa cambia` skips what the diff cannot break (Rust tests for tool/bench-only diffs, Windows unless code outside `apps/client/`, `docs/`, `.claude/` changes): a job skipped that way counts as green. No PR waits for macOS/iOS.
 - `gh pr edit` fails here: `gh api -X PATCH repos/Fubeo/Fub/pulls/<n> -F body=@file`.
 - **Banco visivo.** Ready PR red only on `banco visivo` → `baseline.yml` commits the runner's photos to the branch and reruns CI with `riuso_di=<run>`; in that run skipped jobs count as run on the parent commit (the one exception to "never merge with a required job skipped"). Look at the bot's photos before merging; label `baseline-a-mano` opts out.
 
