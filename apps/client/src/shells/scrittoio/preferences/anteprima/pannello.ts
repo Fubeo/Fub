@@ -135,6 +135,8 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
     const description = row?.querySelector(".setting-description");
     if (description) {
       const prose = document.createElement("p");
+      // In fascia stretta l'esempio prende il posto della descrizione.
+      if (item.ex) prose.className = "pv-desc-ex";
       prose.append(...[...description.childNodes].map((node) => node.cloneNode(true)));
       parts.push(prose);
     }
@@ -308,6 +310,17 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
 export function previewIn(body: ParentNode): PreviewPanelHandle | undefined {
   const panel = body.querySelector<HTMLElement>(":scope > .set-pv");
   return panel ? PANELS.get(panel) : undefined;
+}
+
+/// Mette una pagina nel corpo delle impostazioni: chiude il pannello di prima
+/// e dice al corpo se la pagina nuova ne ha uno (`pv-host`, il `has-pv` del
+/// simulatore). Una classe e non un `:has(> .set-pv)`: un `:has()` fuori dal
+/// soggetto fa ricalcolare lo stile di tutta la pagina a ogni nodo che entra o
+/// esce, anche in un disegno di 50.000 oggetti.
+export function replaceBody(body: HTMLElement, nodes: readonly Node[]): void {
+  previewIn(body)?.dispose();
+  body.replaceChildren(...nodes);
+  body.classList.toggle("pv-host", previewIn(body) !== undefined);
 }
 
 /// Il valore che una scelta sotto il puntatore porterebbe, nel tipo della voce.

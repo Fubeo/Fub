@@ -4,7 +4,7 @@ import type { SettingEntry, SettingValue } from "../../../../host/contract";
 import { placeOf } from "../../../../panels/settings-layout";
 import { Lifetime } from "../../../../ui/lifetime";
 import { firstDay, previewDate, previewHour, previewLink } from "../scene/index";
-import { bindPreview, createPreviewPanel, previewIn } from "./pannello";
+import { bindPreview, createPreviewPanel, previewIn, replaceBody } from "./pannello";
 import { registeredSceneIds } from "./scene";
 
 function entry(key: string, value: SettingValue, options: string[] = []): SettingEntry {
@@ -176,5 +176,24 @@ describe("anteprima dal vivo: puntatore e fuoco", () => {
     body.dispatchEvent(new PointerEvent("pointerleave"));
     expect(panel.querySelector<HTMLElement>(".pw")!.dataset.bars).toBe("marked");
     lifetime.close();
+  });
+});
+
+describe("anteprima dal vivo: il corpo della pagina", () => {
+  it("il corpo sa da una classe se la pagina ha l'anteprima, e la vecchia si chiude", () => {
+    const body = document.createElement("div");
+    document.body.append(body);
+    const first = createPreviewPanel("win", ENTRIES);
+    handles.push(first);
+    const dispose = vi.spyOn(first, "dispose");
+    const section = document.createElement("section");
+    replaceBody(body, [first.element, section]);
+    expect(body.classList.contains("pv-host")).toBe(true);
+    expect(previewIn(body)).toBe(first);
+
+    replaceBody(body, [document.createElement("section")]);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(body.classList.contains("pv-host")).toBe(false);
+    expect(previewIn(body)).toBeUndefined();
   });
 });

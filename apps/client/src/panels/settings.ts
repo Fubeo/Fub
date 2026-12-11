@@ -117,7 +117,7 @@ import { activeThemeName } from "./settings-temi";
 import { sectionsOf } from "./settings-sections";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
-import { bindPreview, previewIn } from "../shells/scrittoio/preferences/anteprima/pannello";
+import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
 import {
   markModified,
   mountSettingsShellTab,
@@ -812,8 +812,7 @@ async function renderWhole(): Promise<void> {
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
   setReplacingBody(true);
   try {
-    previewIn(bodyEl)?.dispose();
-    bodyEl.replaceChildren(...nodes);
+    replaceBody(bodyEl, nodes);
   } finally {
     setReplacingBody(false);
   }
@@ -1133,8 +1132,7 @@ function applyCrossPageFilter(): void {
   });
   setReplacingBody(true);
   try {
-    previewIn(bodyEl)?.dispose();
-    bodyEl.replaceChildren(...result.nodes);
+    replaceBody(bodyEl, result.nodes);
   } finally {
     setReplacingBody(false);
   }
