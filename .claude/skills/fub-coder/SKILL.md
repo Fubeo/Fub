@@ -62,8 +62,12 @@ Never end a turn to wait for CI, the cluster or a build: there is always the
 next area, another PR's red, docs, the `.deb`, clean-up. The guard merges,
 reruns known flaky tests (`instabili.txt`) and GitHub failures once, prepares
 the bot's photos, aligns branches, opens queued PRs, closes PRs already in
-`main`, frees disk. It ends only when judgement is needed, with what to look
-at in its output; handle it and start it again.
+`main`, frees disk. What needs judgement (a red, a cluster test red, a
+conflict, a PR to read, the bot's photos) goes to its inbox, never a wake-up:
+at the end of each step `casella.sh` prints it (the Stop hook blocks while it
+is not empty); handle it, then go back to the step's work. It ends, waking
+you, only for the urgent (`main` red, disk, npm lock): handle it and start it
+again.
 
 - **A red:** the change → fix, then `invia.sh` and `approva.sh`. A random fail,
   also on `main` → its issue, a line in `instabili.txt`, a fix in its own PR.

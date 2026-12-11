@@ -685,6 +685,11 @@ export const S_SCRITTURA = [
           if (scroller) scroller.scrollTop = 0;
         });
         if (scroll === "table") {
+          // Come per la scheda persa: senza disegnare tutta la nota CodeMirror
+          // stima l'altezza delle righe sopra la tabella, e la stima cambia da
+          // una corsa all'altra di 26 px. La tabella finisce allora a un
+          // mezzo pixel diverso e le sue righe scendono di un pixel nella foto.
+          await drawWholeLive(page);
           // La torta si disegna quando entra in vista.
           await page.evaluate(() => document.querySelector(".pane.focus .pane-editor .tb-frame")?.scrollIntoView({ block: "start" }));
           await page.waitForFunction(() => {
