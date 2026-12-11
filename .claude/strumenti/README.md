@@ -86,7 +86,10 @@ output already holds the red job's error lines or the photos to look at:
 - merges, through `unisci.sh`, an all-green PR whose head was read with
   `approva.sh`, also when the only commits after the read are clean merges of
   `main` (two parents, the second in `main`, the tree that `git merge-tree`
-  derives by itself);
+  derives by itself); before merging, a PR that changes visual baselines and
+  was tested before other baselines entered `main` (first-parent commits on
+  `apps/client/bench/baseline` after its CI run started) is aligned first,
+  so the two sets of photos are tested together;
 - reruns the failed jobs once when every red line belongs to a known flaky
   test listed in `instabili.txt` (`<issue><TAB><regex>`, see CLAUDE.md on
   flaky tests) or to a GitHub infrastructure failure (the `infra` line: a
