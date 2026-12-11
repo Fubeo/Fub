@@ -83,6 +83,19 @@ button.draw-banda-b:hover {
 .draw-banda-b.draw-banda-on b {
   color: var(--accent-soft);
 }
+/* Il nome della scelta, o del disegno (`.svb-band-what`, `svg-barra.css`
+   787-797). */
+.draw-banda-what {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 6px;
+}
 .draw-banda-grow {
   flex: 1;
 }

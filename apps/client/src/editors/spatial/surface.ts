@@ -115,6 +115,8 @@ import { cellaLivelloDi } from "./livello-corrente";
 import { drawStanding, MOTORE_VETTORIALE } from "./motore/standing";
 import { components, onComponents } from "../../state/components";
 import { showComponent } from "../../ui/commands";
+import { openHintSource } from "../core/hints";
+import { drawingHints, typesHere } from "./hints";
 
 type VectorMode = "draw" | "read";
 
@@ -363,7 +365,36 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const statusListeners = new Set<() => void>();
   const statusChanged = (): void => {
     for (const listener of [...statusListeners]) listener();
+    hints?.changed();
   };
+  /// La riga dei suggerimenti (E6): i tasti della modalità di adesso, finché
+  /// il fuoco è nel disegno. La scheda di una nota non la apre: lì la riga è
+  /// di chi ospita la scheda.
+  const hints = compact ? null : openHintSource(() => {
+    const active = document.activeElement;
+    if (!root.isConnected || !root.contains(active) || typesHere(active)) return null;
+    const drawing = !drawHost.hidden && editor !== null ? editor : null;
+    if (drawing === null && readHost.hidden) return null;
+    const facts = drawing?.hintFacts() ?? null;
+    // In sola lettura i tasti della Modifica non partono: la riga tace.
+    if (facts !== null && !facts.editable) return null;
+    const engineTool = drawing?.engineTool ?? null;
+    return drawingHints({
+      ...(facts === null ? {} : { claims: facts.claims, letters: facts.letters, grid: facts.grid }),
+      mode: drawing === null ? "read" : "draw",
+      workspace: drawing?.workspace ?? workspace.workspace,
+      engineTool,
+      busy: engineTool !== null && drawing!.statoStrumento(engineTool)?.busy === true,
+      selected: (drawing?.selection.length ?? 0) > 0,
+    });
+  });
+  if (hints !== null) {
+    life.add(() => hints.close());
+    life.listen(root, "focusin", () => hints.changed(true));
+    life.listen(root, "focusout", () => hints.changed());
+    life.listen(root, "pointerup", () => hints.changed());
+    life.listen(root, "keyup", () => hints.changed());
+  }
   let view: ZoomView | null = null;
   let shownUrl: string | null = null;
   /// Il testo che l'immagine mostra: non si ridisegna uguale.
@@ -617,6 +648,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           toolbar: columnOf(workspace),
           onWorkspace: saveWorkspace,
           onWorkspaceChange: notifyWorkspace,
+          spaceMenu: workspaceBand,
           spazioSalvato: savedLayout,
           onToolbar: saveToolbar,
           // La carta è quella dei PDF (giorno, notte, orario: `svvPaper` del simulatore).
@@ -1011,6 +1043,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       statusChanged();
     }
     standing.changed();
+    hints?.changed();
   };
 
   life.listen(adoptButton, "click", () => {

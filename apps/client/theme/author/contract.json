@@ -414,6 +414,8 @@
     "status-sum-dot",
     "status-hints",
     "status-hints-key",
+    "status-hints-item",
+    "status-hints-dot",
     "views-status",
     "files-panel",
     "plain-list",
@@ -2103,6 +2105,7 @@
     "draw-banda",
     "draw-banda-b",
     "draw-banda-on",
+    "draw-banda-what",
     "draw-banda-grow",
     "draw-astuccio",
     "draw-astuccio-grande",
@@ -4105,6 +4108,8 @@
     "status-sum-dot": "cornice",
     "status-hints": "cornice",
     "status-hints-key": "cornice",
+    "status-hints-item": "cornice",
+    "status-hints-dot": "cornice",
     "views-status": "cornice",
     "files-panel": "cornice",
     "plain-list": "cornice",
@@ -5794,6 +5799,7 @@
     "draw-banda": "cornice",
     "draw-banda-b": "cornice",
     "draw-banda-on": "cornice",
+    "draw-banda-what": "cornice",
     "draw-banda-grow": "cornice",
     "draw-astuccio": "cornice",
     "draw-astuccio-grande": "cornice",
@@ -8454,6 +8460,8 @@
         "status-sum-dot",
         "status-hints",
         "status-hints-key",
+        "status-hints-item",
+        "status-hints-dot",
         "views-status"
       ],
       "states": [
@@ -12643,6 +12651,7 @@
         "draw-banda",
         "draw-banda-b",
         "draw-banda-on",
+        "draw-banda-what",
         "draw-banda-grow"
       ],
       "states": [
@@ -18216,7 +18225,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3689,
+    "hooks": 3692,
     "state_names": 7,
     "assigned_states": 1462,
     "components": 436,
