@@ -56,6 +56,10 @@ function pairAt(state: EditorState, range: Span, pattern: RegExp): { from: numbe
   const { from, to } = range;
   const line = state.doc.lineAt(from);
   if (to > line.to) return null;
+  // Senza il primo carattere dei segni non c'è coppia: la riga non si scorre
+  // con la regola (è il caso di quasi ogni battuta).
+  const needle = NEEDLES.get(pattern);
+  if (needle && !line.text.includes(needle)) return null;
   const start = from - line.from;
   const end = to - line.from;
   for (const match of line.text.matchAll(pattern)) {
@@ -112,6 +116,17 @@ const PAIRS: readonly [CursorElement, RegExp][] = [
   ["underline", UNDERLINE_PAIR],
   ...HTML_PAIRS,
 ];
+
+/// L'inizio fisso di ogni coppia, per saltare la regola su una riga che non lo
+/// contiene.
+const NEEDLES = new Map<RegExp, string>([
+  [HIGHLIGHT_PAIR, "=="],
+  [COMMENT_PAIR, "%%"],
+  [WIKILINK_PAIR, "[["],
+  [EMBED_PAIR, "![["],
+  [UNDERLINE_PAIR, "<u>"],
+  ...[...HTML_PAIRS].map(([name, pattern]) => [pattern, `<${HTML_TWIN[name]}>`] as const),
+]);
 
 /// Un elemento coi suoi segni: `[from, openTo)` apre, `[closeFrom, to)` chiude.
 export interface ElementMarks {

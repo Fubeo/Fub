@@ -110,4 +110,16 @@ describe("ui/margin/render (T7)", () => {
 
     handle.teardown();
   });
+  it("accanto a «Struttura» il numero dei titoli, che segue l'albero", async () => {
+    const outline = makePanel("outline", "Struttura", "outline", "note");
+    stack.append(outline);
+    const handle = buildMargin({ pane, stack, panels: [outline], surfacePanels: [], round: 1, isCurrentRound: () => true, onShown: () => {} });
+    const badge = outline.querySelector<HTMLElement>("header.box-h > .box-n")!;
+    expect(badge.textContent).toBe("");
+    const body = outline.querySelector<HTMLElement>(".declared-view")!;
+    body.innerHTML = '<div class="ui-tree" role="tree"><div role="treeitem"><div role="group"><div role="treeitem"></div><div role="treeitem"></div></div></div></div>';
+    await new Promise((r) => setTimeout(r, 0));
+    expect(badge.textContent).toBe("3");
+    handle.teardown();
+  });
 });

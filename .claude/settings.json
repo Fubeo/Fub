@@ -1,5 +1,6 @@
 {
   "worktree": { "baseRef": "head" },
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "env": { "CARGO_TERM_QUIET": "true", "NEXTEST_STATUS_LEVEL": "fail" },
   "permissions": {
     "allow": [

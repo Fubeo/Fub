@@ -36,6 +36,14 @@ export interface Neighbour {
   readonly height: number;
 }
 
+/// Il posto di un rilascio: dove comincia (px, nello scorrimento) e di
+/// quanto si apre oltre l'altezza del blocco in mano (le righe vuote che il
+/// rilascio aggiunge, meno quelle che c'erano: può essere meno di zero).
+export interface Slot {
+  readonly top: number;
+  readonly open: number;
+}
+
 /// Ciò che si misura alla presa.
 export interface PlaceGeometry {
   /// I fratelli fuori dalla tratta in mano, in ordine.
@@ -45,8 +53,11 @@ export interface PlaceGeometry {
   /// Dove cominciava la tratta in mano, e quanto era alta davvero.
   readonly top: number;
   readonly height: number;
-  /// Lo spazio fra la tratta e il fratello vicino (px): il posto lo tiene.
+  /// Lo spazio (px) che se ne va con la tratta, oltre la sua altezza.
   readonly gap: number;
+  /// Il posto di ogni rilascio, uno in più dei vicini. Senza, ogni posto si
+  /// apre di `gap` e comincia dove comincia il vicino sotto.
+  readonly slots?: readonly Slot[];
   /// Il primo posto possibile: 1 quando il primo fratello è il frontmatter,
   /// che resta sempre il primo blocco.
   readonly floor: number;
@@ -59,9 +70,10 @@ export function heldHeight(height: number): number {
   return Math.min(Math.max(0, height), HELD_MAX);
 }
 
-/// Quanto spazio occupa il posto, col suo margine.
-function slotSpan(geo: PlaceGeometry): number {
-  return heldHeight(geo.height) + geo.gap;
+/// Quanto spazio occupa il posto `s`, col suo margine.
+function slotSpan(geo: PlaceGeometry, s: number): number {
+  const slot = geo.slots?.[s];
+  return Math.max(0, heldHeight(geo.height) + (slot ? slot.open : geo.gap));
 }
 
 /// Il posto nuovo per il centro `centre` del blocco in mano, partendo da
@@ -70,12 +82,11 @@ function slotSpan(geo: PlaceGeometry): number {
 export function nextPlace(geo: PlaceGeometry, current: number, centre: number): number {
   if (geo.fixed) return geo.origin;
   const n = geo.neighbours.length;
-  const span = slotSpan(geo);
   let s = Math.min(Math.max(current, geo.floor), n);
   for (let guard = 0; guard <= n + 1; guard++) {
     const below = geo.neighbours[s];
     const above = geo.neighbours[s - 1];
-    if (below && centre > below.top + span + below.height / 2) s++;
+    if (below && centre > below.top + slotSpan(geo, s) + below.height / 2) s++;
     else if (above && s > geo.floor && centre < above.top + above.height / 2) s--;
     else break;
   }
@@ -84,6 +95,8 @@ export function nextPlace(geo: PlaceGeometry, current: number, centre: number): 
 
 /// Dove comincia il posto `s` (px, nello scorrimento).
 export function slotTop(geo: PlaceGeometry, s: number): number {
+  const slot = geo.slots?.[s];
+  if (slot) return slot.top;
   const n = geo.neighbours.length;
   if (n === 0) return geo.top;
   if (s < n) return geo.neighbours[s]!.top;
@@ -96,12 +109,13 @@ export function slotTop(geo: PlaceGeometry, s: number): number {
 /// giù scende di quanto è alto il posto. A posto d'origine, sotto la tratta
 /// resta soltanto la differenza fra il blocco vero e quello compatto.
 export function shiftOf(geo: PlaceGeometry, k: number, s: number): number {
-  return (k >= geo.origin ? -(geo.height + geo.gap) : 0) + (k >= s ? slotSpan(geo) : 0);
+  return (k >= geo.origin ? -(geo.height + geo.gap) : 0) + (k >= s ? slotSpan(geo, s) : 0);
 }
 
-/// Di quanto scivola ciò che sta dopo l'ultimo fratello (il resto della nota).
-export function tailShift(geo: PlaceGeometry): number {
-  return slotSpan(geo) - (geo.height + geo.gap);
+/// Di quanto scivola ciò che sta dopo l'ultimo fratello (il resto della
+/// nota), col posto in `s`.
+export function tailShift(geo: PlaceGeometry, s: number = geo.origin): number {
+  return slotSpan(geo, s) - (geo.height + geo.gap);
 }
 
 /// Di quanto il blocco in mano segue di lato il puntatore spostato di `dx`.
@@ -145,7 +159,7 @@ export function besideSide(x: number, startX: number, left: number, right: numbe
 
 /// Dove si vede il fratello `k` col posto in `s`.
 export function shownTop(geo: PlaceGeometry, k: number, s: number): number {
-  return geo.neighbours[k]!.top + (k >= s ? slotSpan(geo) : 0);
+  return geo.neighbours[k]!.top + (k >= s ? slotSpan(geo, s) : 0);
 }
 
 /// Il fratello (indice fra i vicini) che si vede all'altezza `y`, o -1.

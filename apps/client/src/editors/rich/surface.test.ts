@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TextSelection } from "prosemirror-state";
 import { RICH_ACTIONS } from "./commands";
 import * as engineModule from "./engine";
-import { CLOSED_QUIET_MS, mountRichSurface, RICH_ACTION_IDS, RICH_CHORDS, RICH_PROFILE, RICH_READING_MODE } from "./surface";
+import { CLOSED_QUIET_MS, mountRichSurface, RICH_ACTION_IDS, RICH_CHORDS, RICH_MODES, RICH_PROFILE, RICH_READING_MODE } from "./surface";
+import { toggleCounterpart } from "../core/surface-modes";
 import { t } from "../../i18n/strings";
 import closedFixture from "../../__fixtures__/rich-closed.json";
 import { declareClipboard } from "../../platform/clipboard";
@@ -73,6 +74,11 @@ describe("la superficie ricca", () => {
     expect([...RICH_ACTION_IDS].sort()).toEqual([...RICH_ACTIONS.keys()].sort());
     const chords = Object.fromEntries([...RICH_ACTIONS].filter(([, a]) => a.chord).map(([id, a]) => [id, a.chord]));
     expect(RICH_CHORDS).toEqual(chords);
+  });
+
+  it("Ctrl+E centra il paragrafo e non porta a Lettura, come nel simulatore", () => {
+    expect(RICH_CHORDS["rich.align.center"]).toBe("Mod-e");
+    for (const opening of ["document", "writing", "reading"]) expect(toggleCounterpart(RICH_MODES, opening)).toBeUndefined();
   });
 
   it("tiene il buffer finché il motore non arriva, con le azioni note ma spente", async () => {

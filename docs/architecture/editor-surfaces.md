@@ -319,10 +319,16 @@ presentazione editabile o resa e proiezione sul `PaneMode` ABI. `PaneMode` non
 nomina le modalità di un formato: è la classe di vista che un provider può
 conoscere, cioè il documento com'è salvato (`source`), una resa in cui si scrive
 (`live_preview`) o una resa da leggere senza cursore (`reading`). La tela e il
-foglio proiettano la loro vista principale su `live_preview`, il sorgente JSON
+foglio proiettano la loro vista principale su `live_preview` (per il foglio
+Modifica, id `sheet`; la sua Visualizzazione, id `view`, va su `reading`), il sorgente JSON
 della tela su `source`, visori e superficie d'errore su `reading`. Il disegno
 proietta Disegno (`draw`) su `live_preview` e Lettura (`read`) su `reading`; le
 annotazioni di un PDF fanno lo stesso con Annota, che ha l'id `draw`, e Lettura.
+La Base proietta Tabella (`base`) su `live_preview` e Sorgente (`source`) su
+`source`: il Sorgente è un `TextEngine` YAML montato accanto alla tabella da
+`withTextSource` (`editors/text/source-mode.ts`), che mostra una vista
+sola, scrive nel buffer della sessione come una battuta e passa il testo alla
+tabella quando torna davanti. Una Base incorporata in una nota ha la sola Tabella.
 
 Gli id valgono dentro la famiglia della superficie: il layout ricorda una
 modalità per famiglia in ogni riquadro (`PaneState.modes`), e il `source` del
@@ -331,7 +337,9 @@ testo non decide come si apre una tela. Le superfici che si aprono in lettura
 per documento in ogni riquadro, solo in memoria (`documentModes` in
 `state/document-controller-modes.ts`), come `MODE[id] || 'visualizzazione'` del
 simulatore: passare un disegno in Modifica non porta in Modifica il prossimo
-che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. La
+che si apre, e dopo un riavvio ogni disegno torna in Visualizzazione. Lo
+stesso fa una superficie che lo dichiara (`modePerDocument`): il foglio di
+calcolo, perché ogni foglio si apra in Modifica come nel simulatore. La
 memoria segue il documento rinominato e si svuota col riquadro. Una famiglia senza voce si apre nella
 `defaultMode` della superficie, o nella prima dichiarata; un id che la
 superficie non supporta ripiega allo stesso modo, senza sovrascrivere la voce

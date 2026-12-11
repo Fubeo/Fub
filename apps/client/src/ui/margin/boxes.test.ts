@@ -75,6 +75,7 @@ describe("ui/margin/boxes (T11)", () => {
       lifetime: life,
       views,
       titleOf: (id) => id,
+      iconOf: () => undefined,
       getLayout: () => layout,
       setLayout: (next) => {
         layout = next;
@@ -126,6 +127,55 @@ describe("ui/margin/boxes (T11)", () => {
     expect(layout.tabs.find((t) => t.id === "n1")!.boxes.some((b) => b.view === "outline")).toBe(false);
     expect(layout.tabs.find((t) => t.id === "n2")!.boxes.some((b) => b.view === "outline")).toBe(true);
 
+    life.close();
+  });
+  it("il menu «+» è quello del simulatore: titolo del gruppo, figura e descrizione, schede nuove, aria-expanded", async () => {
+    const { closeContextMenu } = await import("../menu");
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    addBtn.setAttribute("aria-haspopup", "menu");
+    addBtn.setAttribute("aria-expanded", "false");
+    let group: "nota" | null = "nota";
+    const boxes = mountMarginBoxes({
+      pane,
+      stack,
+      stackBox,
+      mtabs,
+      guide,
+      addBtn,
+      lifetime: life,
+      views: [
+        { id: "outline", kind: "document" },
+        { id: "tasks", kind: "vault" },
+      ],
+      titleOf: (id) => (id === "outline" ? "Struttura" : id),
+      iconOf: (id) => (id === "outline" ? "outline" : undefined),
+      getLayout: () => layout,
+      setLayout: () => {},
+      getFileGroup: () => group,
+      onNewTab: () => {},
+    });
+
+    boxes.openAddMenu(addBtn, false);
+    expect(addBtn.getAttribute("aria-expanded")).toBe("true");
+    const menu = document.querySelector<HTMLElement>(".context-menu")!;
+    expect(menu.querySelector(".menu-group-label")?.textContent).toBe("Riquadri per le note");
+    const row = [...menu.querySelectorAll<HTMLElement>("[role^=menuitem]")].find((b) => b.textContent?.includes("Struttura"))!;
+    expect(row.querySelector(".menu-description")?.textContent).toBe("I titoli della nota: un clic porta al punto");
+    expect(row.querySelector(".menu-icon")).not.toBeNull();
+    expect(row.getAttribute("aria-checked")).toBe("true");
+    const labels = [...menu.querySelectorAll(".menu-label")].map((x) => x.textContent);
+    expect(labels).not.toContain("tasks");
+    expect(labels.slice(-2)).toEqual(["Nuova scheda per le note…", "Nuova scheda del Vault…"]);
+    closeContextMenu();
+    expect(addBtn.getAttribute("aria-expanded")).toBe("false");
+
+    group = null;
+    layout = { ...layout, side: "file" };
+    boxes.openAddMenu(addBtn, false);
+    const labels2 = [...document.querySelectorAll(".context-menu .menu-label")].map((x) => x.textContent);
+    expect(labels2).toEqual(["Nessun file a fuoco: le schede del file compaiono quando ne guardi uno.", "Nuova scheda del Vault…"]);
+    closeContextMenu();
     life.close();
   });
 });

@@ -1607,6 +1607,53 @@ body {
   display: none;
 }
 
+/* Uno script `.js` (`editors/text/profiles/script.ts`): la pagina Script o
+   il Sorgente, una vista sola. Una superficie col Sorgente accanto (la Base:
+   `withTextSource` in `editors/text/source-mode.ts`): lo stesso. */
+.pane-editor[data-script-mode],
+.pane-editor[data-text-source] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pane-editor[data-script-mode] > .cm-editor,
+.pane-editor[data-script-mode] > .script-page,
+.pane-editor[data-text-source] > .cm-editor {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-editor[data-script-mode] > .script-page {
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.pane-editor[data-script-mode="reading"] > .cm-editor {
+  display: none !important;
+}
+
+.pane-editor[data-script-mode="source"] > .script-page {
+  display: none;
+}
+
+/* La vista della Base resta alta quanto il suo contenuto, come senza
+   Sorgente (con poche righe non si allunga fino in fondo). */
+.pane-editor[data-text-source] > [data-source-twin] {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.pane-editor[data-text-source="off"] > .cm-editor {
+  display: none !important;
+}
+
+.pane-editor[data-text-source="on"] > [data-source-twin] {
+  display: none !important;
+}
+
 .pane-view {
   display: none;
   flex: 1;
@@ -1680,6 +1727,12 @@ body {
   .rp-bar {
     forced-color-adjust: none;
   }
+}
+
+/* Il nome di una scheda in rinomina è largo quanto il testo, come nel
+   simulatore: `field-sizing` è misura, e la pelle non lo ammette. */
+.mtab-in {
+  field-sizing: content;
 }
 
 /* ── structure/frame-states.css ─────────────────────────────────────────── */
@@ -3525,6 +3578,11 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
    qui restano le parti solo sue, la tavolozza e i campioni, e i piani della
    formula e della griglia che le salgono sopra. */
 .grid-ribbon-host { flex: none; min-width: 0; }
+/* In Visualizzazione la barra tace (`data-quiet`): resta la riga del gufo. */
+.grid-view-say { display: none; }
+.grid-ribbon-host[data-quiet] > .grid-view-say { display: flex; align-items: center; min-width: 0; }
+.grid-ribbon-host[data-quiet] > .grid-view-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-ribbon-host[data-quiet] > :not(.grid-view-say) { display: none; }
 .grid-ribbon-palette {
   display: flex;
   flex-direction: column;
@@ -8850,6 +8908,52 @@ textarea.draw-properties-input {
 }
 .vector-notice-action {
   min-height: 44px;
+}
+/* La Sorgente di un disegno: due host fratelli, uno solo visibile. Il testo
+   prende il riquadro e la riga d'errore resta sotto, fuori dallo scorrimento.
+   Il foglio diventa una colonna flessibile, se no i due host (e il palco del
+   disegno al loro interno) restano alti 0. */
+.pane-editor:has(> .vector-host) {
+  display: flex;
+  flex-direction: column;
+}
+.vector-source[data-svg-mode] > .svg-preview {
+  display: none;
+}
+.vector-host,
+.vector-source {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.vector-host[hidden],
+.vector-source[hidden],
+.vector-source-error[hidden] {
+  display: none;
+}
+.vector-source > .cm-editor {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.vector-source-error {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+.vector-source-error-text {
+  flex: 1;
+  min-width: 0;
+}
+.vector-source-error-icon,
+.vector-source-error .of-btn {
+  flex: none;
+}
+/* L'icona è un riquadro, non una riga di testo: senza, l'icona SVG in riga
+   si porta dietro lo spazio della linea di base. */
+.vector-source-error-icon {
+  display: flex;
 }
 /* La sessione live: l'indicatore è una riga fra l'avviso e l'editor, con lo
    stato che prende lo spazio e «Segui il tablet» accanto; tutti e due sono

@@ -1,0 +1,55 @@
+#!/bin/bash
+# installa.sh [ref]: copia gli strumenti in ${FUB_STRUMENTI_DIR:-~/.cache/fub-strumenti}
+# (la cartella che CLAUDE_DEVICE.md nomina). Senza ref prende questa cartella;
+# con un ref (es. origin/main) li prende da quel commit, senza checkout.
+# Scrive ~/.config/fub-strumenti.conf solo se manca, con i valori da
+# riempire. I ganci di Claude Code (hook-*.sh) non li tocca: dice solo se la
+# copia nel repo è diversa da quella installata in ~/.claude/hooks/fub-*.sh.
+# Ogni file si sostituisce con un mv, mai riscrivendolo: uno strumento in
+# esecuzione (il custode) continua a leggere la sua versione fino alla fine.
+set -e
+src=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+dest=${FUB_STRUMENTI_DIR:-$HOME/.cache/fub-strumenti}
+conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
+mkdir -p "$dest"
+if [ -n "${1:-}" ]; then
+  # Dalla copia installata (il custode dopo un'unione) il repo è FUB_REPO.
+  top=$(git -C "$src" rev-parse --show-toplevel 2>/dev/null || (. "$conf" && echo "$FUB_REPO")); tmp=$(mktemp -d)
+  git -C "$top" archive "$1" .claude/strumenti | tar -x -C "$tmp"; src=$tmp/.claude/strumenti
+elif [ "$src" = "$(cd "$dest" && pwd)" ]; then
+  echo "questa è già la copia installata: installa.sh <ref> per prenderli da un commit"; exit 0
+fi
+n=0
+for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt; do
+  b=$(basename "$f")
+  case $b in hook-*) continue ;; esac
+  cp "$f" "$dest/.$b.nuovo" && mv -f "$dest/.$b.nuovo" "$dest/$b"; n=$((n + 1))
+done
+chmod +x "$dest"/*.sh
+echo "installati $n file in $dest"
+if [ ! -f "$conf" ]; then
+  repo=$(dirname "$(git -C "$src" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo /percorso/di/Fub/.git)")
+  mkdir -p "$(dirname "$conf")"
+  cat > "$conf" <<CONF
+# Strumenti dell'agente di Fub: i valori di questa macchina (README in .claude/strumenti).
+FUB_REPO=$repo
+# FUB_LOG=/tmp/fub-strumenti
+# FUB_PATH=\$HOME/.cargo/bin:\$HOME/.local/opt/node/bin
+# FUB_MAX_PR=8
+# FUB_ISSUE_AREE=<numero dell'issue con le aree>
+# FUB_CLUSTER=<nome ssh del cluster>
+# FUB_CLUSTER_CLONE=<clone sul cluster, es. ~/fub-cluster/Fub-release>
+# FUB_CLUSTER_ENV='export CARGO_TARGET_DIR=...'
+# FUB_DEB_DIR='~/Fub-build'
+# FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>
+CONF
+  echo "scritto $conf: controlla i valori"
+fi
+for g in "$src"/hook-*.sh; do
+  b=$(basename "$g"); h=$HOME/.claude/hooks/fub-${b#hook-}
+  if [ ! -f "$h" ]; then echo "$b: non installato (si copia a mano in $h, vedi README)"
+  elif cmp -s "$g" "$h"; then echo "$b: uguale alla copia nel repo"
+  else echo "$b: DIVERSO dalla copia nel repo (non lo tocco: diff $g $h)"; fi
+done
+[ -n "${tmp:-}" ] && rm -rf "$tmp"
+exit 0
