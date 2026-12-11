@@ -225,6 +225,17 @@ giro() {
     [ $prova = 1 ] || rm -f "$f"
   done
 
+  # Gli allarmi del PC delle prove (la guardia della reattività di
+  # aggiorna-pc.sh): un peggioramento di main nell'app vera. Letti e svuotati
+  # ogni 20 minuti; un cluster spento non è un errore.
+  if [ -n "${FUB_CLUSTER:-}" ] && [ $(( $(date +%s) - $(stat -c %Y "$S/allarmi-visti" 2>/dev/null || echo 0) )) -ge 1200 ]; then
+    leggi='f=$HOME/.local/opt/fub/allarmi; [ -s "$f" ] && cat "$f"'
+    [ $prova = 1 ] || { touch "$S/allarmi-visti"; leggi="$leggi && : > \"\$f\""; }
+    while IFS= read -r riga; do
+      [ -n "$riga" ] && avviso "allarme-$(md5sum <<<"$riga" | cut -c1-12)" "PC delle prove: $riga"
+    done < <(timeout 30 ssh -o ConnectTimeout=5 -o BatchMode=yes "$FUB_CLUSTER" "$leggi" 2>/dev/null)
+  fi
+
   # Una PR mia che non cambierebbe più niente in main (tutto il suo contenuto
   # è entrato con un'altra) si chiude col suo ramo; il worktree, se pulito, va
   # via. Si guarda solo quando main si è mosso.

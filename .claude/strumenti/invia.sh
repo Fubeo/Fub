@@ -34,6 +34,9 @@ fi
 # Con un corpo il ramo è pronto per la PR: parte la seconda lettura di
 # Gemini, così è finita quando si approva. FUB_RILETTURA=0 la spegne.
 [ -n "$corpo" ] && [ "${FUB_RILETTURA:-1}" != 0 ] && "$FUB_DIR/rilettura.sh" "$b" 2>&1 | tail -n 1
+# E la prova nell'app Debian vera, se il ramo tocca il client o l'app.
+[ -n "$corpo" ] && [ "${FUB_APP_VERA:-1}" != 0 ] && [ -n "${FUB_CLUSTER:-}" ] && "$FUB_DIR/app-vera.sh" "$b" 2>&1 | tail -n 1
+[ -n "$corpo" ] && [ "${FUB_SIMULATORE:-1}" != 0 ] && [ -n "${FUB_CLUSTER:-}" ] && "$FUB_DIR/simulatore.sh" "$b" 2>&1 | tail -n 1
 [ -z "$corpo" ] && exit 0
 cd "$FUB_REPO" || exit 1
 n=$(gh pr list --head "$b" --json number -q '.[0].number')

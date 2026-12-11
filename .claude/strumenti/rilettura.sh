@@ -15,14 +15,8 @@ R=$FUB_STATO/riletture; mkdir -p "$R"
 stato=0; [ "${1:-}" = --stato ] && { stato=1; shift; }
 b=$1; [ -n "$b" ] || { echo "uso: rilettura.sh [--stato] <ramo>"; exit 2; }
 k=${b//\//_}
-git -C "$FUB_REPO" fetch -q origin main "+refs/heads/$b:refs/remotes/origin/$b" || { echo "$b: ramo non spinto"; exit 1; }
-sha=$(git -C "$FUB_REPO" rev-parse "origin/$b")
-base=$(git -C "$FUB_REPO" merge-base origin/main "origin/$b")
-# Le foto, i derivati del tema e i file generati non si rileggono: li
-# controllano il banco e theme:verify.
-escludi=(':!apps/client/bench/baseline' ':!apps/client/theme/author' ':!**/*.generated.*'
-  ':!**/skin.css' ':!**/sheet-dark.css' ':!**/sheet-light.css' ':!**/package-lock.json')
-segno=$(git -C "$FUB_REPO" diff "$base" "$sha" -- . "${escludi[@]}" | git -C "$FUB_REPO" patch-id --stable | cut -d' ' -f1)
+segno_diff "$b" || exit 1
+sha=$SHA base=$BASE segno=$SEGNO escludi=("${ESCLUSI_DIFF[@]}")
 if [ $stato = 1 ]; then
   if [ -z "$segno" ]; then echo "fatta: niente da rileggere"
   elif [ -f "$R/$k" ] && [ "$(head -n 1 "$R/$k")" = "$segno" ]; then echo "fatta $(sed -n 2p "$R/$k")"

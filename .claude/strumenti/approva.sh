@@ -6,7 +6,9 @@
 # il segno e la PR va riletta. Per un ramo in coda il segno passa alla PR
 # quando il custode la apre. approva.sh <pr> --via toglie il segno; senza
 # argomenti elenca i segni. Chiede anche la seconda lettura di Gemini del
-# diff di adesso (rilettura.sh): se manca la fa partire e non approva.
+# diff di adesso (rilettura.sh) e, se il ramo tocca il client o l'app, la
+# prova nell'app Debian vera (app-vera.sh) e il confronto col simulatore
+# (simulatore.sh): se manca la fa partire e non approva.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 A=$FUB_STATO/approvate; mkdir -p "$A"
 if [ $# -eq 0 ]; then
@@ -36,6 +38,27 @@ if [[ $x =~ ^[0-9]+$ ]]; then
       fatta*) ;;
       "in corso") echo "#$x: la seconda lettura è in corso, l'esito arriva nella casella"; exit 1 ;;
       *) "$FUB_DIR/rilettura.sh" "$ramo"; echo "#$x: approva dopo aver verificato i rilievi della seconda lettura"; exit 1 ;;
+    esac
+  fi
+  # La prova nell'app Debian vera (app-vera.sh), per i rami che toccano il
+  # client o l'app: fatta sul diff di adesso, e i suoi cambi guardati.
+  # SENZA_APP_VERA=1 la salta (cluster spento: si dice nel rapporto).
+  if [ "${FUB_APP_VERA:-1}" != 0 ] && [ "${SENZA_APP_VERA:-}" != 1 ] && [ -n "${FUB_CLUSTER:-}" ]; then
+    r=$("$FUB_DIR/app-vera.sh" --stato "$ramo")
+    case $r in
+      fatta*|"non serve") ;;
+      "in corso") echo "#$x: la prova nell'app vera è in corso, l'esito arriva nella casella"; exit 1 ;;
+      *) "$FUB_DIR/app-vera.sh" "$ramo"; echo "#$x: approva dopo aver guardato la prova nell'app vera"; exit 1 ;;
+    esac
+  fi
+  # Il confronto col simulatore (simulatore.sh), se configurato e se il ramo
+  # tocca il client. SENZA_SIMULATORE=1 lo salta (detto nel rapporto).
+  if [ "${FUB_SIMULATORE:-1}" != 0 ] && [ "${SENZA_SIMULATORE:-}" != 1 ] && [ -n "${FUB_CLUSTER:-}" ]; then
+    r=$("$FUB_DIR/simulatore.sh" --stato "$ramo")
+    case $r in
+      fatta*|"non serve") ;;
+      "in corso") echo "#$x: il confronto col simulatore è in corso, l'esito arriva nella casella"; exit 1 ;;
+      *) "$FUB_DIR/simulatore.sh" "$ramo"; echo "#$x: approva dopo aver guardato il confronto col simulatore"; exit 1 ;;
     esac
   fi
   printf '%s %s\n%s\n' "$sha" "$foto" "$riga" > "$A/$x"

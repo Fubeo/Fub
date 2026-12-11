@@ -54,7 +54,12 @@ A machine without them does the same steps by hand.
    the guard merges when the full CI is green and ticks the line. Next area at
    once. `approva.sh` waits for Gemini's second reading (`rilettura.sh`, started
    by `invia.sh` with the PR body): check each finding in the code, fix the real
-   ones, write the discarded ones and why in the PR body.
+   ones, write the discarded ones and why in the PR body. For a branch that
+   touches the client or the app it also waits for the real Debian app test
+   (`app-vera.sh`): look at every changed photo (before | after | difference)
+   and every worse number; an unintended change is a defect. And for the
+   simulator comparison (`simulatore.sh`): every `+` line is a new difference
+   from the approved prototype, to fix or to justify in the PR body.
 9. The area closes only after the try in the Debian app, written in the PR.
 
 ## CI: never wait

@@ -154,3 +154,62 @@ rm -f "$OPT/fallito"
 ls -t "$OPT"/fub-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2>/dev/null | tail -n +4 | xargs -r rm -f
 log "installata $corto"
 avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura di Fub."
+
+# La guardia della reattività: sulla versione appena installata, il giro
+# dell'app vera (`bench/webview/giro.mjs`) e gli scenari S1 (digitazione), S2
+# (cambio di nota) e S6 (avvio) del banco WebView, sotto Xvfb, ancora col
+# lucchetto. I numeri si confrontano con la mediana delle ultime cinque
+# versioni di main: oltre una volta e un quarto (e oltre un margine in ms) si
+# rimisura una volta, e se peggiora ancora va una riga in $OPT/allarmi, che il
+# custode dell'agente legge. Anche una tappa del giro che non arriva più o un
+# errore nuovo della pagina. L'app e le misure vanno nella cache di
+# `app-vera.sh` (~/fub-cluster/app-vera/<commit>), che le riusa come punto di
+# partenza delle PR. FUB_GUARDIA=0 la spegne.
+[ "${FUB_GUARDIA:-1}" = 0 ] && exit 0
+CACHE=$HOME/fub-cluster/app-vera; G=$CACHE/$nuovo
+mkdir -p "$G" && install -m 755 "$OPT/fub-$corto" "$G/fub" || exit 0
+X=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+cd "$FUB_CLONE/apps/client" || exit 0
+scenari() { timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
+[ -f "$G/giro/giro.json" ] || timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1
+[ -f "$G/scenari/referto.json" ] || scenari "$G/scenari"
+prima=$(grep -v "^$nuovo$" "$CACHE/main.txt" 2>/dev/null | tail -n 5)
+echo "$nuovo" >> "$CACHE/main.txt"
+confronta() { # <referti di adesso>: le righe dei numeri, «PEGGIORA» davanti
+  node - "$CACHE" "$*" $prima <<'NODE'
+const fs = require("node:fs");
+const [cache, now, ...before] = process.argv.slice(2);
+const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")).results ?? {}; } catch { return {}; } };
+const value = (r, key) => r[key.split(".")[0]]?.values?.[key];
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+const nows = now.split(" ").map(read);
+const past = before.map((c) => read(`${cache}/${c}/scenari/referto.json`));
+const KEYS = { "S1.keyToPaint.p95": 15, "S2.noteSwitch.p95": 15, "S6.coldStart": 150 };
+for (const [key, floor] of Object.entries(KEYS)) {
+  // Rimisurato: vale la misura migliore, il rumore va solo in su.
+  const ys = nows.map((r) => value(r, key)).filter((v) => typeof v === "number");
+  const xs = past.map((r) => value(r, key)).filter((v) => typeof v === "number");
+  if (!ys.length) { console.log(`PEGGIORA ${key}: nessuna misura (${Object.values(nows[0])[0]?.error ?? "il banco non è arrivato in fondo"})`); continue; }
+  const y = Math.min(...ys), x = median(xs);
+  if (x === null) { console.log(`${key}: ${Math.round(y)} ms (nessuna versione di prima)`); continue; }
+  console.log(`${y > x * 1.25 && y - x > floor ? "PEGGIORA " : ""}${key}: ${Math.round(y)} ms, mediana delle ultime ${xs.length} versioni ${Math.round(x)} ms`);
+}
+NODE
+}
+righe=$(confronta "$G/scenari/referto.json")
+if grep -q '^PEGGIORA' <<<"$righe"; then
+  rm -rf "$G/scenari-2"; scenari "$G/scenari-2"
+  righe=$(confronta "$G/scenari/referto.json" "$G/scenari-2/referto.json")
+fi
+precedente=$(tail -n 1 <<<"$prima")
+if [ -n "$precedente" ] && [ -f "$CACHE/$precedente/giro/giro.json" ]; then
+  # Le foto di main cambiano con le PR unite: contano solo le tappe perse e
+  # gli errori nuovi della pagina.
+  giro=$(node bench/webview/giro.mjs --confronta="$CACHE/$precedente/giro" --con="$G/giro" --out="$CACHE/confronti/main-$corto" | grep -E '^(tappa|errore)')
+fi
+log "guardia $corto: $(tr '\n' ';' <<<"$righe")"
+titolo=$(git -C "$FUB_CLONE" log -1 --format=%s | cut -c1-60)
+{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA }"; done
+  [ -n "${giro:-}" ] && while IFS= read -r r; do echo "main $corto, giro dell'app vera: $r"; done <<<"$giro"
+} >> "$OPT/allarmi"
+ls -dt "$CACHE"/[0-9a-f]*/ 2>/dev/null | tail -n +21 | xargs -r rm -rf
