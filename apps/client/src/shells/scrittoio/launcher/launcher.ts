@@ -1239,9 +1239,16 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     function leave(restore: boolean): void {
       if (life.closed) return;
       // Lo stato cambia subito: la superficie sparisce e il fuoco torna.
-      // L'uscita si prepara per prima: ferma la corsa d'entrata.
-      const leaving = prepareExit(surface);
-      const fading = prepareExit(veil);
+      // L'uscita si prepara per prima: ferma la corsa d'entrata. Chi chiude
+      // per aprire un documento (`restore` falso) se ne va di colpo, senza
+      // la dissolvenza del simulatore (`closePalette`): l'immagine copia la
+      // scheda e il velo e ne misura il layout, e la corsa di 120 ms va in
+      // pari con l'apertura. Sul PC Debian costava 6–8 ms prima che
+      // l'apertura cominciasse e circa 10 sullo schermo; il manutentore ha
+      // chiesto di togliere le animazioni del cambio. Esc, il velo e i
+      // comandi tengono la dissolvenza.
+      const leaving = restore ? prepareExit(surface) : null;
+      const fading = restore ? prepareExit(veil) : null;
       // La trappola, rilasciata, renderebbe lei il fuoco a chi l'aveva.
       if (!restore) takeFocusReturn(surface);
       life.close();
@@ -1251,8 +1258,8 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       // Chi smonta la shell non lascia un'immagine a metà corsa. L'uscita è
       // breve (120 ms, come `closePalette` nel prototipo): chi chiude ha già deciso.
       if (!lifetime.closed) {
-        leaving.play({ to: { opacity: 0 }, duration: DURATION.swap, easing: "ease-in", lifetime });
-        fading.play({ to: { opacity: 0 }, duration: DURATION.swap, lifetime });
+        leaving?.play({ to: { opacity: 0 }, duration: DURATION.swap, easing: "ease-in", lifetime });
+        fading?.play({ to: { opacity: 0 }, duration: DURATION.swap, lifetime });
       }
       if (!restore) return;
       if (origin?.isConnected) origin.focus();

@@ -14,6 +14,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { state } from "../../../state/store";
 import type { Listing, Row } from "./sources";
 import { world } from "./launcher.test-data";
+import { createManualDriver, setMotionDriver } from "../../../moto/driver";
 
 vi.mock("./sources", async () => (await import("./launcher.test-data")).factories["./sources"]!());
 vi.mock("../../../i18n/strings", async () => (await import("./launcher.test-data")).factories["../../../i18n/strings"]!());
@@ -147,5 +148,42 @@ describe("il fuoco quando non si apre niente", () => {
     press(field(), "Escape");
     expect(surface()).toBeNull();
     expect(document.activeElement).toBe(elsewhere);
+  });
+});
+
+// L'uscita del lanciatore: un'immagine (`prepareExit`) che sfuma in 120 ms.
+// Chiudendo per aprire un documento non c'è: copiarla e misurarla costava
+// 6–8 ms prima dell'apertura, e la corsa andava in pari con lei.
+describe("l'uscita del lanciatore", () => {
+  const ghost = (): Element | null => document.body.querySelector(":scope > [inert]");
+
+  beforeEach(() => {
+    // Un layout finto con un riquadro vero, e un moto che non è istantaneo:
+    // senza, `prepareExit` non farebbe immagini in nessuno dei due casi.
+    setMotionDriver(createManualDriver());
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
+  });
+
+  afterEach(() => {
+    setMotionDriver(null);
+  });
+
+  it("scegliendo una nota se ne va di colpo, senza immagine che sfuma", async () => {
+    world.opened = () => editor.focus();
+    launcher.open("all");
+    press(field(), "Enter");
+    expect(surface()).toBeNull();
+    expect(ghost()).toBeNull();
+    await settle();
+    expect(world.log).toEqual(["open Uno.md"]);
+    expect(ghost()).toBeNull();
+  });
+
+  it("con Esc sfuma come nel simulatore", () => {
+    launcher.open("all");
+    press(field(), "Escape");
+    // Resta solo l'immagine, inerte: la scheda vera non c'è più.
+    expect(document.querySelector(".launcher:not([inert] *, [inert])")).toBeNull();
+    expect(ghost()).not.toBeNull();
   });
 });
