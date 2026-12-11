@@ -18,7 +18,7 @@ import { placeOf, type LayoutItem } from "../../../../panels/settings-layout";
 import { isModified, optionLabel } from "../../../../panels/settings-model";
 import { reducedMotion } from "../../../../theme/reduced-motion";
 import { icon } from "../../../../ui/icons";
-import type { Lifetime } from "../../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { setTooltip } from "../../../../ui/tooltip";
 import type { PreviewGet } from "./finestrina";
 import { getScene, type PreviewValues } from "./scene";
@@ -274,23 +274,27 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
     runClock();
   });
   // Il foglio in scala segue il riquadro; un carattere arrivato ridisegna.
-  const resize = typeof ResizeObserver === "function"
-    ? new ResizeObserver(() => {
+  // happy-dom non ha `ResizeObserver`: lì il foglio resta alla misura di prima.
+  let resize: ResizeObserver | null = null;
+  if (typeof ResizeObserver === "function") {
+    resize = new ResizeObserver(() => {
       if (scene === "foglio" && panel.isConnected) paint();
-    })
-    : null;
-  resize?.observe(stage);
-  const fontsDone = (): void => {
-    if (panel.isConnected) paint();
-  };
-  document.fonts?.addEventListener("loadingdone", fontsDone);
+    });
+    resize.observe(stage);
+  }
+  const own = openLifetime();
+  if (document.fonts) {
+    own.listen(document.fonts, "loadingdone", () => {
+      if (panel.isConnected) paint();
+    });
+  }
 
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     stopClock();
     resize?.disconnect();
-    document.fonts?.removeEventListener("loadingdone", fontsDone);
+    own.close();
   };
 
   const handle: PreviewPanelHandle = { element: panel, update, focus, tryValue, dispose };
