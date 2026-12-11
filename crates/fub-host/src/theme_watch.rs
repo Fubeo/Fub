@@ -720,12 +720,8 @@ mod notify_folder {
                     match result {
                         Ok(events) => {
                             let gone = events.iter().any(|event| leaves_root(event, &root));
-                            // Chi ha solo guardato non ha cambiato niente.
-                            let touched: Vec<_> = events
-                                .into_iter()
-                                .filter(|event| !matches!(event.kind, EventKind::Access(_)))
-                                .flat_map(|event| event.event.paths)
-                                .collect();
+                            let touched =
+                                touched_paths(events.into_iter().map(|event| event.event));
                             if gone || !touched.is_empty() {
                                 deliver.changed(touched, gone);
                             }
@@ -767,6 +763,34 @@ mod notify_folder {
                 | EventKind::Modify(ModifyKind::Name(RenameMode::From | RenameMode::Any))
         );
         leaves && event.paths.first().is_some_and(|path| path == root)
+    }
+
+    /// I path che contano come toccati. Chi ha solo guardato non ha cambiato
+    /// niente; un file creato o scritto che adesso non c'è più è nato e morto
+    /// fra due giri, il temporaneo di un editor che salva con un rename: su
+    /// Windows la sua creazione può arrivare in un gruppo di notifiche e il
+    /// rename nel successivo, e quel primo gruppo, da solo, sarebbe un cambio
+    /// senza file. Un file tolto, o spostato via, conta anche se non c'è più.
+    pub(super) fn touched_paths(
+        events: impl IntoIterator<Item = notify::Event>,
+    ) -> Vec<std::path::PathBuf> {
+        let mut touched = Vec::new();
+        for event in events {
+            let short_lived = match event.kind {
+                EventKind::Access(_) => continue,
+                EventKind::Create(_) => true,
+                EventKind::Modify(ModifyKind::Name(_)) => false,
+                EventKind::Modify(_) => true,
+                _ => false,
+            };
+            touched.extend(
+                event
+                    .paths
+                    .into_iter()
+                    .filter(|path| !short_lived || std::fs::symlink_metadata(path).is_ok()),
+            );
+        }
+        touched
     }
 
     impl Drop for FolderWatch {
@@ -940,6 +964,50 @@ mod tests {
             &event(EventKind::Create(CreateKind::Folder), "/temi/dist"),
             root
         ));
+    }
+
+    /// Il temporaneo di un salvataggio con rename, già sparito, non è un
+    /// cambio: su Windows la sua creazione arriva a volte da sola, prima del
+    /// rename. Un file tolto o spostato via conta anche se non c'è più, e chi
+    /// ha solo letto non conta mai.
+    #[cfg(feature = "notify-watcher")]
+    #[test]
+    fn a_temporary_that_is_already_gone_is_not_a_change() {
+        use notify::event::{
+            AccessKind, CreateKind, DataChange, ModifyKind, RemoveKind, RenameMode,
+        };
+        use notify::{Event, EventKind};
+        let (_dir, root) = temporary();
+        let skin = root.join("skin.css").into_std_path_buf();
+        std::fs::write(&skin, "x").unwrap();
+        let gone = root.join(".skin.css.tmp").into_std_path_buf();
+        let event = |kind, path: &std::path::PathBuf| Event::new(kind).add_path(path.clone());
+        let written = EventKind::Modify(ModifyKind::Data(DataChange::Content));
+
+        let only_the_temporary = [
+            event(EventKind::Create(CreateKind::File), &gone),
+            event(written, &gone),
+        ];
+        assert!(notify_folder::touched_paths(only_the_temporary).is_empty());
+
+        let saved = [
+            event(EventKind::Create(CreateKind::File), &gone),
+            event(EventKind::Modify(ModifyKind::Name(RenameMode::From)), &gone),
+            event(EventKind::Modify(ModifyKind::Name(RenameMode::To)), &skin),
+        ];
+        assert_eq!(
+            notify_folder::touched_paths(saved),
+            [gone.clone(), skin.clone()]
+        );
+
+        let removed = [event(EventKind::Remove(RemoveKind::File), &gone)];
+        assert_eq!(notify_folder::touched_paths(removed), [gone.clone()]);
+
+        let read = [event(EventKind::Access(AccessKind::Read), &skin)];
+        assert!(notify_folder::touched_paths(read).is_empty());
+
+        let edited = [event(written, &skin)];
+        assert_eq!(notify_folder::touched_paths(edited), [skin]);
     }
 
     /// Una cartella rifatta sul posto con lo stesso inode (ext4 li riusa):
