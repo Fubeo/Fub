@@ -31,6 +31,6 @@ describe("il «+» della striscia", () => {
   });
 
   it("senza l'elenco si ferma sul bordo", () => {
-    expect(declarations(structure, ".pane-tabs:has(> [data-tab-menu][hidden]) > .tab-new").right).toBe("0");
+    expect(declarations(structure, ".pane-tabs > .tab-new:has(~ [data-tab-menu][hidden])").right).toBe("0");
   });
 });
