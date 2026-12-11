@@ -561,6 +561,48 @@ footer.pane-status .cap-r {
   flex: none;
 }
 
+/* Come nel simulatore (v13, `frame.css` 178) percorso, salvataggio e
+   conteggio non stanno sotto il foglio: il nome e la cartella sono nella
+   testata, le parole e il salvataggio nella riga di nota del menu ⋯. Resta
+   una sola eccezione, nostra: un salvataggio fallito o in conflitto si fa
+   vedere qui finché non si risolve, perché non deve passare inosservato.
+   Le viste `status_bar` (`.status-words`) si leggono nella nota del menu ⋯. */
+footer.pane-status > .cap-l {
+  display: none;
+}
+
+footer.pane-status[data-save-alert] > .cap-l {
+  display: inline-flex;
+}
+
+footer.pane-status > .cap-l > :not(.status-save),
+footer.pane-status:not([data-save-alert]) > .cap-l > .status-save {
+  display: none;
+}
+
+/* I bottoni della riga, `.status-item--button` del simulatore (`frame.css`
+   80–82): alti 24, il velo al passaggio, un piccolo affondo alla pressione. */
+footer.pane-status .status-item--button {
+  height: 24px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
+}
+
+footer.pane-status .status-item--button:hover,
+footer.pane-status .status-item--button[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+footer.pane-status .status-item--button:active {
+  transform: scale(0.97);
+}
+
 footer.pane-status .crumbs {
   display: inline-flex;
   align-items: center;
@@ -608,7 +650,7 @@ footer.pane-status .status-save {
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  min-width: 0;
+  min-width: 70px;
   flex: none;
 }
 
@@ -706,6 +748,10 @@ footer.pane-status .status-focus-exit:hover {
   font-weight: 600;
 }
 
-[data-focus-mode] footer.pane-status > :not(.cap-r) {
+/* In concentrazione resta solo «Esci»; un salvataggio fallito però si vede
+   anche qui (differenza voluta dal simulatore: un errore di scrittura non
+   passa inosservato). */
+[data-focus-mode] footer.pane-status:not([data-save-alert]) > :not(.cap-r),
+[data-focus-mode] footer.pane-status[data-save-alert] > :not(.cap-r, .cap-l) {
   visibility: hidden;
 }
