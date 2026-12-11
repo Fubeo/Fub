@@ -177,6 +177,18 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
     boxes: [{ view: "rich.side.properties", h: "fit" }],
   },
   {
+    // La scheda dei disegni di Excalidraw, come `e1` del simulatore (`vault.js:151`).
+    id: "e1",
+    group: "ex",
+    name: null,
+    icon: "layers",
+    boxes: [
+      { view: "ex.layers", h: "fit" },
+      { view: "ex.design", h: "fit" },
+      { view: "ex.history", h: "fill" },
+    ],
+  },
+  {
     id: "c1",
     group: "xlsx",
     name: null,
@@ -274,7 +286,7 @@ export function defaultLayout(): MarginLayout {
     v: 1,
     side: "file",
     vtab: "v1",
-    last: { nota: "n1", svg: "s1", docx: "x1", xlsx: "c1", canvas: "l1" },
+    last: { nota: "n1", svg: "s1", docx: "x1", ex: "e1", xlsx: "c1", canvas: "l1" },
     seq: 0,
     tabs: DEFAULT_TABS.map(cloneTab),
   };
