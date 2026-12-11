@@ -5,7 +5,8 @@
 # tutta verde, anche dopo unioni pulite di main; un commit di altro tipo toglie
 # il segno e la PR va riletta. Per un ramo in coda il segno passa alla PR
 # quando il custode la apre. approva.sh <pr> --via toglie il segno; senza
-# argomenti elenca i segni.
+# argomenti elenca i segni. Chiede anche la seconda lettura di Gemini del
+# diff di adesso (rilettura.sh): se manca la fa partire e non approva.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 A=$FUB_STATO/approvate; mkdir -p "$A"
 if [ $# -eq 0 ]; then
@@ -25,6 +26,17 @@ if [[ $x =~ ^[0-9]+$ ]]; then
   nf=$(git log --format=%s "$sha" ^origin/main | grep -c "$FOTO_ROBOT")
   if [ "$nf" -gt 0 ] && [ $foto = 0 ]; then
     echo "#$x ha $nf commit di foto del robot: guardale (foto.sh $x), poi approva.sh $x --foto"; exit 1
+  fi
+  # La seconda lettura di Gemini (rilettura.sh): fatta sul diff di adesso,
+  # e i suoi rilievi verificati nel codice. SENZA_RILETTURA=1 la salta (agy
+  # fuori uso: si dice nel rapporto).
+  if [ "${FUB_RILETTURA:-1}" != 0 ] && [ "${SENZA_RILETTURA:-}" != 1 ]; then
+    r=$("$FUB_DIR/rilettura.sh" --stato "$ramo")
+    case $r in
+      fatta*) ;;
+      "in corso") echo "#$x: la seconda lettura è in corso, l'esito arriva nella casella"; exit 1 ;;
+      *) "$FUB_DIR/rilettura.sh" "$ramo"; echo "#$x: approva dopo aver verificato i rilievi della seconda lettura"; exit 1 ;;
+    esac
   fi
   printf '%s %s\n%s\n' "$sha" "$foto" "$riga" > "$A/$x"
   echo "#$x letta a ${sha:0:9}: il custode la unisce quando la CI è tutta verde"
