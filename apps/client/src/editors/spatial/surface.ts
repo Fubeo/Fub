@@ -648,6 +648,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
           toolbar: columnOf(workspace),
           onWorkspace: saveWorkspace,
           onWorkspaceChange: notifyWorkspace,
+          spaceMenu: workspaceBand,
           spazioSalvato: savedLayout,
           onToolbar: saveToolbar,
           // La carta è quella dei PDF (giorno, notte, orario: `svvPaper` del simulatore).

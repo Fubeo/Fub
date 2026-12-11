@@ -86,7 +86,9 @@ dal vault per riferimento ([Disegni, immagini](drawing-images.md)).
 L'editor ha due spazi di lavoro: **Completo**, quello di partenza, offre
 tutto; **Semplice** offre gli strumenti per disegnare a mano o col dito, con
 caselle grandi, e il pulsante «Completo» in fondo alla colonna. Si sceglie dal
-menu ≡ «Disegno», con «Spazio di lavoro», o nelle Impostazioni, nel gruppo
+primo bottone della banda in fondo al foglio, «Spazio»
+([la banda del disegno](drawing-view.md#la-banda-del-disegno)), dal menu ≡
+«Disegno», con «Spazio di lavoro», o nelle Impostazioni, nel gruppo
 «Disegni»: è un'impostazione del vault, `draw.workspace`. «Personalizza la
 barra…», nello stesso menu, sceglie quali strumenti stanno nella colonna e in
 che ordine ([Disegni, spazio di lavoro e barra](drawing-custom.md)). Lo spazio

@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3595 hook**, **7 stati** (1463 assegnazioni su 436 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3596 hook**, **7 stati** (1463 assegnazioni su 436 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (2958 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (2959 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (178 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (459 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 749 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 750 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -79,12 +79,12 @@ diagram-right dock-bottom dock-left dock-right draw-access draw-access-info draw
 draw-add-fill draw-add-stroke draw-align draw-align-bottom draw-align-center draw-align-left
 draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end draw-anchor-middle
 draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back draw-blend draw-bloat
-draw-brush draw-color-more draw-commands draw-cover draw-crystallize draw-design draw-dimension
-draw-direct-select draw-distribute-x draw-distribute-y draw-duplicate draw-effects draw-ellipse
-draw-eraser draw-export draw-eye-off draw-eyedropper draw-fit draw-flare draw-flip-h draw-flip-v
-draw-free-transform draw-gradient draw-graph draw-grid-polar draw-grid-rect draw-group draw-hand
-draw-here draw-hidden draw-hide-ui draw-highlighter draw-history draw-image draw-into-layer
-draw-keys draw-landscape draw-lasso draw-layers draw-line draw-link draw-live-paint
+draw-brush draw-caret draw-color-more draw-commands draw-cover draw-crystallize draw-design
+draw-dimension draw-direct-select draw-distribute-x draw-distribute-y draw-duplicate draw-effects
+draw-ellipse draw-eraser draw-export draw-eye-off draw-eyedropper draw-fit draw-flare draw-flip-h
+draw-flip-v draw-free-transform draw-gradient draw-graph draw-grid-polar draw-grid-rect draw-group
+draw-hand draw-here draw-hidden draw-hide-ui draw-highlighter draw-history draw-image
+draw-into-layer draw-keys draw-landscape draw-lasso draw-layers draw-line draw-link draw-live-paint
 draw-live-paint-bucket draw-live-paint-selection draw-lock draw-magic-wand draw-mark draw-measure
 draw-measure-inspect draw-menu draw-mesh draw-more draw-navigator draw-none draw-note
 draw-objects-on-path draw-open-link draw-order draw-order-back draw-order-backward
