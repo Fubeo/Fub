@@ -19,6 +19,8 @@
 // in `EXCEPTIONS` e può solo scendere: una regola nuova così fa fallire, e una
 // riscritta va tolta anche dall'elenco.
 //
+// `--elenco` stampa quelli che restano, uno per riga col file e la riga.
+//
 // Come si riscrive: il `:has()` sul soggetto coi fratelli dopo
 // (`.a > .c:has(~ .b)`), un combinatore fra fratelli (`.a > .b[hidden] ~ .c`),
 // o uno stato scritto sull'ancora dal codice che cambia la cosa
@@ -210,6 +212,13 @@ try {
     process.exit(0);
   }
   const sheets = sheetsOf(root);
+  if (process.argv.includes("--elenco")) {
+    // Quelli che restano da riscrivere, uno per riga.
+    for (const [relative, text] of Object.entries(sheets)) {
+      for (const { line, selector } of findings(text)) console.log(`${relative}:${line}: ${selector}`);
+    }
+    process.exit(0);
+  }
   const errors = judge(sheets);
   if (errors.length > 0) {
     console.error(errors.join("\n"));
