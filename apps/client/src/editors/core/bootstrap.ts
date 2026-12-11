@@ -55,6 +55,9 @@ import {
   CANVAS_FAMILY,
   CANVAS_FORMAT,
   CANVAS_OWNER,
+  EXV_FAMILY,
+  EXV_PROFILE,
+  EXV_SUFFIX,
   CANVAS_PROFILE,
   CANVAS_SOURCE_PROFILE,
   FUBANN_FORMAT,
@@ -1124,6 +1127,45 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       formats: { [SVG_FORMAT]: VECTOR_PROFILE },
       sourceViews: { [VECTOR_PROFILE]: { family: "text", profile: SVG_PROFILE } },
       factory: { load: () => drawingFactory(options) },
+    }),
+  }, {
+    // I disegni di Excalidraw (`.excalidraw.md`): la nota resta Markdown per
+    // il vault, la fine del nome la mostra come disegno.
+    id: "spatial.exv",
+    registration: (options) => ({
+      owner: CANVAS_OWNER,
+      family: EXV_FAMILY,
+      defaultProfile: EXV_PROFILE,
+      suffixes: { [EXV_SUFFIX]: EXV_PROFILE },
+      factory: {
+        load: async () => {
+          const [{ mountExvSurface }, { lzStringCodec }] = await Promise.all([
+            import("../spatial/exv-surface"),
+            import("../spatial/lz-string"),
+          ]);
+          return {
+            mount: (_profile, context) => mountExvSurface(context, null, {
+              // La Modifica: si sceglie, si sposta, si disegna, si cancella.
+              edit: true,
+              // Il blocco `compressed-json` del plugin: si legge e si riscrive compresso.
+              codec: lzStringCodec,
+              onChange: (change) => options.onChange(context.paneId, change),
+              requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
+              // Il collegamento `[[nota]]` di un elemento: si risolve dal
+              // disegno, e una nota che manca si crea, come da un wikilink.
+              openWikilink: (page, beside) => beside && options.onOpenWikilinkBeside
+                ? options.onOpenWikilinkBeside(page, null, null, context.documentId)
+                : options.onOpenWikilink(page, null, null, context.documentId),
+              ...(options.resolveCardLink
+                ? {
+                  wikilinkExists: async (page: string) =>
+                    (await options.resolveCardLink!({ kind: "wiki", page, heading: null, block: null }, context.documentId)) !== null,
+                }
+                : {}),
+            }),
+          };
+        },
+      },
     }),
   }, {
     id: "spatial.pdf",
