@@ -3796,11 +3796,7 @@
     "jump-layer",
     "jump-mark",
     "cm-cursorLayer",
-    "sheet-ghost",
-    "pane-body",
-    "lev-in",
-    "lev-out",
-    "lev-ghost"
+    "sheet-ghost"
   ],
   "layers": {
     "app": "cornice",
@@ -7442,11 +7438,7 @@
     "jump-layer": "cornice",
     "jump-mark": "cornice",
     "cm-cursorLayer": "segno",
-    "sheet-ghost": "cornice",
-    "pane-body": "cornice",
-    "lev-in": "cornice",
-    "lev-out": "cornice",
-    "lev-ghost": "cornice"
+    "sheet-ghost": "cornice"
   },
   "content_gate": {
     "hooks": [
@@ -16807,20 +16799,6 @@
       "states": [
         "rest"
       ]
-    },
-    {
-      "name": "sheet-levitation",
-      "part": "motion",
-      "hooks": [
-        "pane",
-        "pane-body",
-        "lev-in",
-        "lev-out",
-        "lev-ghost"
-      ],
-      "states": [
-        "rest"
-      ]
     }
   ],
   "contrast_pairs": [
@@ -18227,10 +18205,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3644,
+    "hooks": 3640,
     "state_names": 7,
-    "assigned_states": 1499,
-    "components": 444,
+    "assigned_states": 1498,
+    "components": 443,
     "preference_tokens": 227
   }
 }
