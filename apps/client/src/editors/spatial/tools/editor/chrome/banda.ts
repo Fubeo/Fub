@@ -226,6 +226,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
 
   const richZoom = (): boolean => ctx.space === "full" && ctx.completoVoci?.() != null;
 
+  let lastShown = "";
   const sync = () => {
     const hidden = !ctx.editable() || !!ctx.compact;
     if (band.hidden !== hidden) {
@@ -267,7 +268,15 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     navBtn.classList.toggle("draw-banda-on", Boolean(ctx.navigator));
 
     paintXy();
-    keys.refresh();
+    // Il punto di tabulazione cambia solo se un bottone appare o sparisce: a
+    // ogni cambio di strumento il conto leggerebbe lo stile calcolato dei
+    // bottoni, e in un disegno di 50.000 oggetti ogni lettura così costa più
+    // di 10 ms. Le frecce rileggono comunque quali si vedono quando si premono.
+    const shown = `${angleBtn.hidden}${navBtn.hidden}`;
+    if (shown !== lastShown) {
+      lastShown = shown;
+      keys.refresh();
+    }
   };
 
   /// Il menu di un bottone della banda: sotto il bottone, col fuoco sulla
