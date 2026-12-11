@@ -19,6 +19,7 @@ interface Shown {
   readonly panel: SurfacePanel;
   readonly el: HTMLElement;
   readonly title: HTMLElement;
+  readonly body: HTMLElement;
   readonly unmount: () => void;
 }
 
@@ -96,17 +97,29 @@ export function mountDocumentPanels(lifetime: Lifetime): void {
     // quando ne arriva una in ritardo (le Risorse del disegno) le staccava e
     // rimontava, e il riquadro sotto il puntatore o col fuoco spariva.
     const kept = new Map(shown.map((each) => [each.panel, each] as const));
+    // Passando a un'altra nota le schede sono le stesse (Proprietà, Commenti)
+    // ma di un'altra superficie: si tiene la cornice con lo stesso id e si
+    // rimonta solo il corpo. Gli stessi elementi evitano all'ispettore di
+    // ricostruire la barra destra da capo a ogni cambio di nota.
+    const leftover = new Map(shown.filter((each) => !list.includes(each.panel)).map((each) => [each.panel.id, each] as const));
     covered = covers.join("\n");
     shown = list.map((panel) => {
-      const old = kept.get(panel);
-      if (old) {
-        kept.delete(panel);
-        return old;
+      const same = kept.get(panel);
+      if (same) return same;
+      const reused = leftover.get(panel.id);
+      if (reused) {
+        leftover.delete(panel.id);
+        reused.unmount();
+        reused.body.replaceChildren();
+        reused.title.dataset.icon = panel.icon;
+        const text = panel.title();
+        if (reused.title.textContent !== text) reused.title.textContent = text;
+        return { panel, el: reused.el, title: reused.title, body: reused.body, unmount: panel.mount(reused.body) };
       }
       const { el, title, body } = frame(panel);
-      return { panel, el, title, unmount: panel.mount(body) };
+      return { panel, el, title, body, unmount: panel.mount(body) };
     });
-    for (const gone of kept.values()) gone.unmount();
+    for (const gone of leftover.values()) gone.unmount();
     showSurfacePanels(shown.map((each) => each.el), covers);
   };
 
@@ -121,7 +134,9 @@ export function mountDocumentPanels(lifetime: Lifetime): void {
   lifetime.add(
     onLanguage(() => {
       for (const each of shown) each.title.textContent = each.panel.title();
-      if (shown.length > 0 || covered !== "") showSurfacePanels(shown.map((each) => each.el), covered === "" ? [] : covered.split("\n"));
+      // Gli stessi elementi con un titolo nuovo: l'ispettore si rifà apposta,
+      // perché le schede del margine leggono il titolo quando si costruiscono.
+      if (shown.length > 0 || covered !== "") showSurfacePanels(shown.map((each) => each.el), covered === "" ? [] : covered.split("\n"), { rebuild: true });
     }),
   );
 }

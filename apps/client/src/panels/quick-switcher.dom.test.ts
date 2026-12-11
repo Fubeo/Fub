@@ -231,6 +231,66 @@ describe("combobox del quick switcher", () => {
     stopAgain();
   });
 
+  it("scegliendo un documento il fuoco non torna a chi aveva aperto: lo porta l'apertura", async () => {
+    const opener = document.createElement("button");
+    const editor = document.createElement("div");
+    editor.tabIndex = -1;
+    document.body.append(opener, editor);
+    opener.focus();
+    let finish!: () => void;
+    const dispatch = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const unmount = mountQuickSwitcher(dispatch);
+    try {
+      const { input } = await openSwitcher(["notes/Alpha.md"]);
+      const back = vi.spyOn(opener, "focus");
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(dispatch).toHaveBeenCalledWith("notes/Alpha.md", "here");
+      expect(back).not.toHaveBeenCalled();
+      editor.focus();
+      finish();
+      await settleSearch();
+      expect(back).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(editor);
+    } finally {
+      unmount();
+    }
+  });
+
+  it("se l'apertura non prende il fuoco, o fallisce, torna a chi aveva aperto", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    for (const outcome of ["vuota", "errore"] as const) {
+      opener.focus();
+      const dispatch = vi.fn(() => (outcome === "errore" ? Promise.reject(new Error("no")) : Promise.resolve()));
+      const unmount = mountQuickSwitcher(dispatch);
+      try {
+        const { input } = await openSwitcher(["notes/Alpha.md"]);
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+        await settleSearch();
+        expect(document.activeElement, outcome).toBe(opener);
+        expect(fake.notify).toHaveBeenCalledTimes(outcome === "errore" ? 1 : 0);
+      } finally {
+        unmount();
+      }
+    }
+  });
+
+  it("aprendo in un'altra finestra il fuoco torna subito a chi aveva aperto", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const dispatch = vi.fn(() => new Promise<void>(() => {}));
+    const unmount = mountQuickSwitcher(dispatch);
+    try {
+      const { input } = await openSwitcher(["notes/Alpha.md"]);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, metaKey: true, shiftKey: true }));
+      expect(dispatch).toHaveBeenCalledWith("notes/Alpha.md", "window");
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      unmount();
+    }
+  });
+
   it("chiudendo rimuove la superficie e restituisce il fuoco", async () => {
     const opener = document.createElement("button");
     document.body.appendChild(opener);
