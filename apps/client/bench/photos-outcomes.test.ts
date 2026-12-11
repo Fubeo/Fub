@@ -8,8 +8,12 @@ import {
   SHEET_STYLE,
   combineShots,
   failures,
+  isNear,
+  NEAR_CLASS,
+  nearRecord,
   needsSecondShot,
   outcomeClass,
+  rowClass,
   stepSummary,
   unstableRecord,
   verifySummary,
@@ -127,6 +131,36 @@ describe("il riepilogo", () => {
   });
 });
 
+describe("sotto la soglia, ma non rumore", () => {
+  // Un'icona di 14 × 14 punti cambiata: un centinaio di pixel su 1280 × 800.
+  const icon = row(OUTCOMES.equal, { different: 120 });
+  // Il rumore fra due corse dello stesso codice: lo 0,003% dei pixel.
+  const noise = row(OUTCOMES.equal, { different: 30 });
+
+  it("una foto uguale con una differenza sopra il rumore si dice, quella col rumore no", () => {
+    expect(isNear(icon)).toBe(true);
+    expect(isNear(noise)).toBe(false);
+    expect(isNear(row(OUTCOMES.equal))).toBe(false);
+    // Una foto cambiata o ripresa ha già il suo esito.
+    expect(isNear(changed)).toBe(false);
+    expect(isNear(combineShots(changed, icon))).toBe(false);
+  });
+
+  it("non fa cadere il banco, ma ha la sua riga, la sua classe e il suo file", () => {
+    const { lines, exitCode } = verifySummary([icon, noise], { updateHint: HINT });
+    expect(exitCode).toBe(0);
+    expect(lines[0]).toBe("2/2 foto uguali alle baseline");
+    expect(lines[1]).toContain("1 uguali ma sotto la soglia");
+    expect(lines[1]).toContain("mini-barra-colore-dark.png (120 pixel)");
+    expect(rowClass(icon)).toBe(NEAR_CLASS);
+    expect(rowClass(noise)).toBe(outcomeClass(OUTCOMES.equal));
+    expect(nearRecord([icon, noise])).toEqual([
+      { scena: "mini-barra-colore", luce: "dark", foto: "mini-barra-colore-dark.png", pixel: 120 },
+    ]);
+    expect(stepSummary([icon])).toContain("uguale, ma 120 pixel diversi sotto la soglia");
+  });
+});
+
 /// Le classi a cui `SHEET_STYLE` dà una regola, ciascuna con le dichiarazioni
 /// della regola. Lo stile è piatto (niente `@media`), e basta leggere i blocchi.
 function styledClasses(style: string): Map<string, string> {
@@ -153,13 +187,17 @@ describe("il foglio di contatto ha i suoi colori", () => {
     }
   });
 
+  it("una foto sotto la soglia ha la sua classe e un colore", () => {
+    expect(styled.get(NEAR_CLASS), `la regola di .${NEAR_CLASS}`).toMatch(/(?:^|[\s;])color\s*:/);
+  });
+
   it("le classi degli esiti sono diverse fra loro", () => {
-    const names = Object.values(OUTCOMES).map(outcomeClass);
+    const names = [...Object.values(OUTCOMES).map(outcomeClass), NEAR_CLASS];
     expect(new Set(names).size).toBe(names.length);
   });
 
   it("il fotografo usa la classe e lo stile di qui", () => {
-    expect(photosSource).toContain("outcomeClass(r.outcome)");
+    expect(photosSource).toContain("rowClass(r)");
     expect(photosSource).toContain("${SHEET_STYLE}");
     expect(photosSource).not.toMatch(/<style>(?!\s*\$\{SHEET_STYLE\})/);
   });
