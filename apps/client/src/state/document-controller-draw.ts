@@ -157,7 +157,13 @@ export async function render(): Promise<void> {
   const held = focusInPanes();
   buildStructure();
   const active = activeDoc();
-  captureOpenSpots();
+  // Il punto si salva solo per i documenti che questo giro toglie dal loro
+  // riquadro: per gli altri la lettura forzava un layout (~10 ms passando a
+  // Lettura su una nota lunga) senza servire a niente.
+  captureOpenSpots((id, shown) => {
+    const next = paneState(id) ? activeTab(id) : null;
+    return !next || !sameTab(shown, next) || !sameOverride(tabOverride(shown), tabOverride(next));
+  });
   let failure: { error: unknown } | null = null;
   for (const id of layoutPanes()) {
     const r = panes.get(id);

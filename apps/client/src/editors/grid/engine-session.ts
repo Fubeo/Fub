@@ -13,6 +13,7 @@ import { errorText, isErrorKind } from "../../host/errors";
 import { operationFromText, type EditorChangeOrigin } from "../core/text-operation";
 import { gridJournalEntry, parseGridJournal, type GridJournal } from "../../state/grid-journal";
 import { t } from "../../i18n/strings";
+import { notify } from "../../ui/notify";
 import { positionOf, type GridPosition, type GridSheet, type GridCell } from "./model";
 import { type GridCellPatch } from "./operation";
 import { cellKey, validateBytesSession, validateBytesWindow, type WorkbookCell } from "./workbook";
@@ -31,6 +32,9 @@ import {
   shownWindows,
 } from "./engine-parts";
 import type { GridEngine } from "./engine";
+
+/// Quanto aspetta il secondo avviso della sola lettura (come il simulatore).
+const READ_ONLY_NOTICE_GAP = 1600;
 
 export const sessionMethods = {
   /// Se annulla e ripeti sono del provider: una cartella il cui catalogo li
@@ -86,6 +90,7 @@ export const sessionMethods = {
   _documentHistory(this: GridEngine, id: typeof UNDO | typeof REDO): boolean {
     // Mentre la cartella si riapre (dopo un salvataggio) il passo va in coda,
     // e arriva alla sessione nuova.
+    if (this._readOnly) this._noticeReadOnly();
     if ((!this._bytes && !this._bytesOpening) || this._readOnly || !this._serves(id)) return false;
     this._finishEditing(false, "input", false);
     this._give(id, "{}", true);
@@ -403,6 +408,21 @@ export const sessionMethods = {
   _refuse(this: GridEngine, message: string): void {
     this._bytesMessage = message;
     this._showNotice();
+  },
+
+  /// Il motivo della sola lettura detto da chi monta il foglio, al più una
+  /// volta ogni `READ_ONLY_NOTICE_GAP` ms: chi tiene premuto un tasto non
+  /// riempie gli avvisi. È un avviso che passa, come il `toast` del
+  /// simulatore (`xlsx-ops.js`), non l'avviso della griglia: tornando in
+  /// Modifica non resta a dire che il foglio non cambia, e non copre un
+  /// avviso vero (permesso negato, bozza persa). Ha un posto suo, così
+  /// un tasto ripetuto riscrive lo stesso avviso.
+  _noticeReadOnly(this: GridEngine): void {
+    const notice = this._readOnlyNotice;
+    const now = performance.now();
+    if (!notice || now - this._readOnlyNoticeAt < READ_ONLY_NOTICE_GAP) return;
+    this._readOnlyNoticeAt = now;
+    notify(notice, "info", undefined, { slot: "grid.read-only" });
   },
 
   /// La finestra letta che contiene `position` del foglio mostrato.

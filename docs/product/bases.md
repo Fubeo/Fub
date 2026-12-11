@@ -1,9 +1,8 @@
 # Basi (file `.base`)
 
-Una Base è un file `.base` che mostra le note del vault come tabella, schede,
-elenco, bacheca, mappa, calendario o linea del tempo. Il file è testo YAML
-che si legge e si scrive a mano: Fub lo cambia solo nelle righe che un comando
-tocca, e lascia il resto com'è.
+Una Base è un file `.base`, testo YAML che si scrive anche a mano, e mostra le
+note del vault come tabella, schede, elenco, bacheca, mappa, calendario o linea
+del tempo. Fub lo cambia solo nelle righe che un comando tocca.
 
 ```mermaid
 flowchart LR
@@ -51,13 +50,12 @@ come Base. La Base le disegna tutte e sette. Le altre chiavi sono facoltative:
 ## Calendario e linea del tempo
 
 Il calendario mostra le note nel giorno di una proprietà data, e si sposta
-una nota trascinandola su un altro giorno ([Il calendario della
-Base](bases-calendar.md)). La linea del tempo mostra ogni nota come una
-barra fra la proprietà d'inizio e quella di fine, o come un punto se manca la
-fine, e la barra si trascina per spostare le date ([La linea del tempo della
-Base](bases-timeline.md)). Tutte e due leggono le proprietà delle note,
-e le chiavi che dicono quali sono
-stanno nel blocco `fub:` della vista:
+una nota trascinandola su un altro giorno ([Il calendario della Base](bases-calendar.md)).
+La linea del tempo mostra ogni nota come una barra fra la proprietà d'inizio e
+quella di fine, o come un punto se manca la fine, e la barra si trascina per
+spostare le date ([La linea del tempo della Base](bases-timeline.md)). Tutte e
+due leggono le proprietà delle note; le chiavi che dicono quali sono stanno nel
+blocco `fub:` della vista:
 
 | Chiave in `fub` | Vista | A che serve |
 |---|---|---|
@@ -427,6 +425,14 @@ riepilogo in errore dice «errore» col perché nel titolo. Con la ricerca della
 barra il conteggio dice quante delle note della vista si vedono («3 di 50
 note»), e i riepiloghi, che restano su tutte le note della vista, si vedono più
 tenui e lo dicono («su tutte le 50 note della vista»).
+
+## Tabella e Sorgente
+
+Una Base in un riquadro ha due modalità, dal selettore nella testata del foglio
+(non con `Ctrl E`): **Tabella**, dove si ordina, si cerca e si scrivono le celle
+semplici, e **Sorgente**, il YAML del file, salvato come una nota, da cui la Tabella
+si rilegge. La scelta vale per quel file finché l'app resta aperta. Il Sorgente va
+a capo come l'editor e riceve i rimandi; una Base incorporata mostra la Tabella.
 
 ## Dove si vede una Base
 

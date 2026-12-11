@@ -45,7 +45,7 @@ Fub si guardano `key`, `code` e `ctrlKey` del `keydown` che arriva davvero.
 | Scenario | Gesto | Valore |
 |---|---|---|
 | S1 | 200 caratteri in fondo a una nota di 5.000 righe, cinque giri | p95 tasto → fotogramma, mediana dei giri |
-| S2 | venti passaggi fra note di un vault di 10.000 | p95 gesto → nota visibile |
+| S2 | venti passaggi fra note di un vault di 10.000, in tre giri su note sempre diverse | p95 gesto → nota visibile, mediana dei giri |
 | S3 | spostamento e zoom di una lavagna di 300 schede, 20 note vive, partiti quando la lavagna è ferma | p95 e massimo fra fotogrammi; l'apertura in ms, solo referto |
 | S4 | trascinamento del grafo di 10.000 nodi | p95 e massimo fra fotogrammi |
 | S5 | tratto di penna di 3 s su un disegno di 2.000 tracciati | massimo fra fotogrammi |
@@ -65,9 +65,8 @@ Fub si guardano `key`, `code` e `ctrlKey` del `keydown` che arriva davvero.
 | F3 | thread principale per gesto: la barra laterale dal comando (Ctrl+Alt+B, sei volte), il cambio scheda fra la nota lunga e una corta (Ctrl+PagGiù, otto volte), una cartella di trenta note aperta e chiusa nell'albero (otto volte) | per gesto, la mediana delle ripetizioni del tempo di thread principale bloccato; fotogrammi persi e CPU nel referto |
 | F4 | il cambio scheda fra una nota e un foglio `.xlsx` (`F4/Bilancio.xlsx`, 1.000 righe × 12 colonne) nello stesso riquadro: un giro a vuoto, poi sei andate e ritorni col clic sulla scheda | per lato (`F4.foglio`, `F4.nota`), la mediana dal primo `pointerdown` sulla scheda al fotogramma dopo la prima cella con `Riga 1` (o la riga della nota), in ms, senza soglie, e del thread principale bloccato (l'anello di F3): buco più lungo (`mainBlocked`) e somma dei buchi (`mainTotal`) |
 
-S1 scrive i 200 caratteri in cinque giri (`S1_ROUNDS` in `typing.mjs`), ognuno
-su una riga nuova, e dà la mediana dei p95 dei giri, come L1
-([misura](../misure/2026-11-17-banco-webview-s1-l1-runner.md), #293).
+S1 scrive in cinque giri (`S1_ROUNDS` in `typing.mjs`), ognuno su una riga nuova; S2 passa in tre (`S2_ROUNDS` in `switching.mjs`), mai sulla stessa nota, perché un fotogramma lungo del runner portava il p95 di venti passaggi da 400 a 800 ms (#601).
+Entrambi danno la mediana dei p95 dei giri, come L1 ([misura](../misure/2026-11-17-banco-webview-s1-l1-runner.md), #293).
 
 S9 misura anche il tasto fino al fotogramma in una scheda di nota della stessa
 lavagna (`S9.keyToPaint`, obiettivo 2 periodi dello schermo): la scheda va a zoom 0,5 al centro

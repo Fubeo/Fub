@@ -51,7 +51,7 @@ Si modificano:
   documento, gli stili di paragrafo che il documento propone o usa;
 - il paragrafo, dal gruppo **Paragrafo** di **Home** (le spaziature anche da
   **Layout**): allineamento a sinistra (`Ctrl+L`),
-  centrato, a destra (`Ctrl+R`) e giustificato (`Ctrl+J`); rientro sinistro a
+  centrato (`Ctrl+E`), a destra (`Ctrl+R`) e giustificato (`Ctrl+J`); rientro sinistro a
   passi di mezzo pollice (`Ctrl+M`, `Ctrl+Maiusc+M`); interlinea singola,
   1,5 e doppia (`Ctrl+1`, `Ctrl+5`, `Ctrl+2`) o 1,15, 2,5 e tripla; rientri,
   prima riga e spazi prima e dopo in punti. Un campo vuoto torna al valore

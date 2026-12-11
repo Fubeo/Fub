@@ -280,7 +280,8 @@ scritto non si riscrive; una voce con un commento, un'ancora, un alias o un
 testo a blocco non si riscrive, e il gesto apre lo YAML su di lei. Quando il
 frontmatter cambia da un altro riquadro la testata si rifà sul posto: il
 titolo che si sta scrivendo resta, e un riquadro aperto (l'icona, la
-copertina) resta aperto finché non si chiude. In Lettura la testata resta in
+copertina) resta aperto finché non si chiude; l'immagine della copertina, se
+la sorgente non cambia, resta la stessa e non torna un attimo al fondo. In Lettura la testata resta in
 cima anche quando la resa si rifà da sé (un embed arrivato). In sola lettura
 si guarda soltanto. La densità «Compatta» la stringe con il resto del foglio.
 Le scene `testata-*` e `mobile-testata` del banco la fotografano.

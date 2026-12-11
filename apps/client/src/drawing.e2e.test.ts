@@ -292,7 +292,7 @@ describe("un .svg è un disegno", () => {
     await waitFor("in Modifica", () => paneMode() === "draw");
     expect(focusedPane().querySelector(".vector-surface .draw-editor")).not.toBeNull();
     expect(mountedTextEditors()).toHaveLength(0);
-    expect(await offered(MODE_COMMANDS)).toEqual(["shell.mode.reading", "shell.mode.live"]);
+    expect(await offered(MODE_COMMANDS)).toEqual(["shell.mode.reading", "shell.mode.live", "shell.mode.source"]);
     expect(await offered(SOURCE_COMMANDS)).toEqual(["shell.doc.source.open", "shell.doc.source.side"]);
   });
 
@@ -447,6 +447,59 @@ describe("due riquadri sullo stesso disegno", () => {
     await settle();
     expect(painted(right!)).toEqual(["o1a2b3c4d"]);
     await waitFor("il disco torna com'era", () => last(written(host, "casa.svg")) === HOUSE);
+  });
+});
+
+describe("la modalità Sorgente di un disegno", () => {
+  it("mostra il testo nel riquadro, e ciò che si scrive arriva al disegno e al disco", async () => {
+    const host = await start();
+    await open("casa.svg");
+    await run("shell.mode.source");
+    expect(paneMode()).toBe("svg-source");
+    await waitFor("l'editor del testo", () => mountedTextEditors().length === 1);
+    const [editor] = mountedTextEditors();
+    expect(editor!.state.doc.toString()).toBe(HOUSE);
+    expect(focusedPane().querySelector<HTMLElement>(".vector-host")!.hidden).toBe(true);
+    const at = editor!.state.doc.toString().indexOf("  </g>");
+    editor!.dispatch({ changes: { from: at, insert: '    <ellipse id="o5e6f7a8b" cx="300" cy="200" rx="20" ry="10"/>\n' } });
+    await waitFor("la battuta arriva al disco", () => (last(written(host, "casa.svg")) ?? "").includes("o5e6f7a8b"));
+    await run("shell.mode.live");
+    await settle();
+    expect(paneMode()).toBe("draw");
+    expect(painted()).toEqual(["o1a2b3c4d", "o5e6f7a8b"]);
+  });
+
+  it("un testo rotto lascia il disegno all'ultima versione buona, con la riga", async () => {
+    await start();
+    await open("casa.svg");
+    drawRect();
+    await settle();
+    await run("shell.mode.source");
+    await waitFor("l'editor del testo", () => mountedTextEditors().length === 1);
+    const [editor] = mountedTextEditors();
+    const at = editor!.state.doc.toString().indexOf("  </g>");
+    editor!.dispatch({ changes: { from: at, insert: "    <rect\n" } });
+    await run("shell.mode.live");
+    await settle();
+    const notice = focusedPane().querySelector<HTMLElement>(".vector-notice")!;
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toMatch(/Il sorgente ha un errore alla riga \d+\. Il disegno resta all'ultima versione buona\./);
+    expect(focusedPane().querySelector(".draw-editor")).not.toBeNull();
+    expect(focusedPane().querySelector<HTMLElement>(".vector-read")!.hidden).toBe(false);
+    // «Mostra» riporta al testo.
+    [...notice.querySelectorAll<HTMLButtonElement>(".vector-notice-action")].find((button) => !button.hidden)!.click();
+    await settle();
+    expect(paneMode()).toBe("svg-source");
+  });
+
+  it("Ctrl E dalla Sorgente porta a Modifica, come nel simulatore", async () => {
+    await start();
+    await open("casa.svg");
+    await run("shell.mode.source");
+    await waitFor("l'editor del testo", () => mountedTextEditors().length === 1);
+    pressModE();
+    await settle();
+    expect(paneMode()).toBe("draw");
   });
 });
 

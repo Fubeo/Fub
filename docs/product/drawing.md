@@ -33,11 +33,15 @@ regge un disegno di decine di migliaia di elementi lo dicono i
 
 ## Modalità
 
-Il disegno offre due modalità, nell'ordine del menu: **Visualizzazione** (la
-civetta, predefinita; proietta su `reading`), il documento intero come immagine
-con lo zoom del visore, e **Modifica** (la matita; proietta su `live_preview`,
-quindi Live la raggiunge), la barra degli strumenti e il foglio. `Mod-E` passa
-dall'una all'altra. Il ruolo `source` non c'è: il testo si apre con «Apri come sorgente».
+Il disegno offre tre modalità, nell'ordine del menu:
+
+- **Visualizzazione** (la civetta), la predefinita: il documento intero come
+  immagine, con lo zoom del visore. Proietta su `reading`.
+- **Modifica** (la matita): la barra degli strumenti e il foglio. Proietta sul
+  ruolo `live_preview`, quindi il comando Live la raggiunge; `Mod-E` passa
+  dall'una all'altra.
+- **Sorgente** (il codice): il testo del file nello stesso riquadro; proietta
+  su `source` ([Disegni, sorgente](drawing-source.md)).
 
 Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: non
 passa al prossimo che si apre, segue la rinomina, non va su disco (alla
@@ -411,20 +415,8 @@ In tutti e tre i casi «Apri come sorgente» mostra il testo, per correggerlo.
 
 ## Apri come sorgente
 
-«Apri come sorgente», nella palette e nel menu del riquadro, mostra lo stesso
-documento come testo SVG, con l'anteprima accanto. È la stessa sessione: le
-modifiche non salvate restano e il disco non si rilegge. «Chiudi la vista
-sorgente» torna al disegno.
-
-La scelta è della linguetta. Resta col layout dopo un riavvio, e non passa alle
-altre linguette: un altro disegno nello stesso riquadro si apre come disegno.
-
-«Apri come sorgente accanto», negli stessi due posti, apre il testo in un
-riquadro nuovo a destra e lascia il disegno dov'è: ogni gesto si legge subito
-nel testo, e il testo scritto a mano si vede subito nel disegno. Il testo si
-apre senza anteprima, perché l'anteprima è il disegno accanto, e prende il
-fuoco. Se un altro riquadro mostra già il testo dello stesso disegno, il
-comando porta lì invece di aprirne un altro.
+«Apri come sorgente» e «Apri come sorgente accanto» mostrano lo stesso
+documento come testo SVG: vedi [Disegni, sorgente](drawing-source.md).
 
 ## Più riquadri sullo stesso disegno
 
