@@ -16,7 +16,7 @@ import { ensureFloatingBarIcons, floatingBarIcon } from "../../kit/floating-bar/
 import { floatingBarHub } from "../../kit/floating-bar/store";
 import type { FloatingBarController } from "../../kit/floating-bar/types";
 import { plural, t } from "../../i18n/strings";
-import { openLifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { showContextMenu, type MenuItem, type MenuPoint } from "../../ui/menu";
 import { isAllowedLink } from "../../ui/sanitize";
 import { openWebLink } from "../../ui/web-viewer";
@@ -356,6 +356,7 @@ export function mountExvSurface(
     const next = dir > 0 ? STEPS.find((s) => s > pct + 0.5) : [...STEPS].reverse().find((s) => s < pct - 0.5);
     if (next !== undefined) zoomTo(next / 100);
   };
+  let sizing = 0;
   const sized = (): void => {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
@@ -570,13 +571,14 @@ export function mountExvSurface(
   // ——— il riquadro dello zoom (`exvZoomPop`, `obs-exv.js:199-229`): adatta, inquadra la
   // scelta, misure fisse, e il tratto (a mano o pulito, solo per guardare).
   let zoomPop: HTMLElement | null = null;
-  let zoomOutside: ((event: PointerEvent) => void) | null = null;
+  // Il clic fuori che chiude il riquadro vive quanto il riquadro.
+  let zoomLife: Lifetime | null = null;
   const zoomPopOff = (): void => {
     if (!zoomPop) return;
     zoomPop.remove();
     zoomPop = null;
-    if (zoomOutside) removeEventListener("pointerdown", zoomOutside, true);
-    zoomOutside = null;
+    zoomLife?.close();
+    zoomLife = null;
     zoomLabel.setAttribute("aria-expanded", "false");
   };
   life.add(zoomPopOff);
@@ -675,11 +677,11 @@ export function mountExvSurface(
       zoomPopOff();
       zoomLabel.focus({ preventScroll: true });
     });
-    zoomOutside = (event: PointerEvent): void => {
+    zoomLife = openLifetime();
+    zoomLife.listen(window, "pointerdown", (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (target && !pop.contains(target) && !zoomLabel.contains(target)) zoomPopOff();
-    };
-    addEventListener("pointerdown", zoomOutside, true);
+    }, { capture: true });
     if (fromKeyboard) (pop.querySelector<HTMLElement>('[aria-pressed="true"]') ?? pop.querySelector("button"))?.focus({ preventScroll: true });
   };
   life.listen(bar, "click", (event: MouseEvent) => {
@@ -938,7 +940,8 @@ export function mountExvSurface(
       sourceSync();
       fb?.sync();
       side?.refresh();
-      requestAnimationFrame(sized);
+      cancelAnimationFrame(sizing);
+      sizing = requestAnimationFrame(sized);
     },
     setReadOnly(next) {
       readOnly = next;
@@ -975,6 +978,7 @@ export function mountExvSurface(
       fb?.sync();
     },
     destroy() {
+      cancelAnimationFrame(sizing);
       if (destroyed) return;
       destroyed = true;
       if (pending !== null) commitSource();
