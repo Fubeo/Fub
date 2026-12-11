@@ -47,7 +47,11 @@ export const VISTE = {
   stato: {
     stati: TUTTI,
     prototipo: { prepara: mostraRigaPrototipo },
-    app: { scena: "startup", prepara: mostraRigaApp },
+    // I suggerimenti sono spenti di serie, come nel simulatore: la riga
+    // accesa davvero è quella della scena coi suggerimenti accesi
+    // (`suggerimenti=1`), non una riga riscritta a mano che la riga stessa
+    // ridisegna spenta al primo cambiamento.
+    app: { scena: "riga-dei-suggerimenti", prepara: mostraRigaApp },
   },
 };
 
