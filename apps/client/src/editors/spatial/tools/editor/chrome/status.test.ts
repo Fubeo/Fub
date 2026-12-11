@@ -193,6 +193,19 @@ describe("la banda di stato del disegno", () => {
     expect(voce("navigator")).toBeUndefined();
   });
 
+  it("con la banda in fondo al foglio la riga non ripete niente del disegno, solo i contorni accesi", () => {
+    const { ctx, voce } = fingi({ spazio: "full", completo: true });
+    Object.assign(ctx, { drawBanda: { element: { hidden: false } } });
+    expect(voce("zoom")).toBeUndefined();
+    expect(voce("navigator")).toBeUndefined();
+    expect(voce("objects")).toBeUndefined();
+    Object.assign(ctx, { outline: true });
+    expect(voce("outline")).toBeDefined();
+    // La banda nascosta (sola lettura): le voci tornano.
+    Object.assign(ctx, { drawBanda: { element: { hidden: true } } });
+    expect(voce("zoom")).toBeDefined();
+  });
+
   it("comandoVista fa lo zoom del comando", () => {
     const { ctx, camera } = fingi();
     ctx.comandoVista("view.zoomIn");
