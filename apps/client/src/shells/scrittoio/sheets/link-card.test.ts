@@ -108,6 +108,8 @@ describe("la scheda", () => {
     expect(body.textContent).toContain("Dentro Guida/Nota.md");
     expect(body.querySelector("script")).toBeNull();
     expect(body.querySelector("a")?.hasAttribute("href")).toBe(false);
+    // Né il corpo, che Chromium farebbe fermata del Tab solo quando scorre.
+    expect(body.getAttribute("tabindex")).toBe("-1");
   });
 
   it("i tre gesti aprono dove dicono", async () => {

@@ -177,6 +177,12 @@ function found(doc: string, html: string): HTMLElement {
     link.removeAttribute("href");
     link.tabIndex = -1;
   }
+  // Nemmeno il corpo è una fermata del Tab. Chromium la dà da sé a un
+  // contenitore che scorre, quindi c'era o no secondo se il testo superava
+  // l'altezza della scheda, cioè secondo i caratteri già caricati: l'ordine del
+  // Tab cambiava da un'apertura all'altra. La nota intera è un Invio più in là,
+  // su «Apri»; il corpo resta scorrevole con la rotella e col dito.
+  body.tabIndex = -1;
   const way = (how: OpenWay) => () => openNote(doc, how);
   card.append(
     head(pageName(doc), folderOf(doc)),
