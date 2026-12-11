@@ -44,6 +44,7 @@ import {
   presentExport,
   presentPrint,
   presentSlides,
+  readingBesideWriting,
   runExport,
   selectedMode,
   setMode,
@@ -679,7 +680,7 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
       ...sourceItem,
       ...closing,
     ],
-  }) : paneItems(r, doc, offered, sourceItem, tools, closing, chooseOther, page);
+  }) : paneItems(r, doc, offered, [...sourceItem, ...linkItems(r, offered)], tools, closing, chooseOther, page);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
   // Il menu della nota è il `pageMenu` del simulatore: la veste dell'editor,
@@ -696,6 +697,24 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
       },
     }] : [],
   });
+}
+
+/// Affiancare la Lettura e collegare il riquadro, come nel menu del pannello
+/// del simulatore (`lkItems` di `legato.js`): «Affianca la Lettura» c'è
+/// sempre, e dove la superficie non ha una Lettura da affiancare (un disegno,
+/// un foglio) è spenta e dice perché. Il simulatore le mette in un gruppo in
+/// fondo; qui stanno coi gesti del riquadro (dividere, la sorgente accanto),
+/// perché il menu tiene al massimo quattro gruppi (`editor-menus.md`).
+function linkItems(r: Pane, offered: (id: string, label: string) => MenuItem[]): MenuItem[] {
+  const beside = offered("shell.pane.reading.beside", t("commands.pane.reading_beside"));
+  const readable = readingBesideWriting(r) !== null;
+  const link = paneState(r.id)?.link
+    ? offered("shell.pane.unlink", t("commands.pane.unlink"))
+    : offered("shell.pane.link", t("commands.pane.link"));
+  return [
+    ...beside.map((item): MenuItem => (readable ? item : { ...item, disabled: true, description: t("pane.menu.reading_beside_off") })),
+    ...link,
+  ];
 }
 
 /// Il menu ⋯ delle altre superfici: dividere, la sorgente, esportare e
