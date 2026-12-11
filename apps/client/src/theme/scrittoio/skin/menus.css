@@ -120,6 +120,11 @@
 .context-menu:not(.menu-editor) {
   border-radius: calc(var(--radius-menu) + 2px);
 }
+/* Largo almeno quanto `.context-menu` del simulatore (`overlays.css:3`,
+   212 px); i 220 sopra sono il `.pop` dell'editor. */
+.context-menu:not(.menu-editor):not(.menu-at-point) {
+  min-width: 212px;
+}
 .context-menu:not(.menu-editor) .menu-items {
   padding: 5px;
 }
@@ -316,6 +321,17 @@
   height: 1px;
   margin: 5px var(--space-4);
   background: var(--border);
+}
+
+/* La riga di nota in cima al menu ⋯ (com'è il documento: parole, salvato),
+   come `.context-menu .menu-note` del simulatore (`overlays.css` 23): testo
+   grigio piccolo, che va a capo. */
+.context-menu .menu-note {
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
 }
 
 /* **La voce distruttiva** scrive in rosso a riposo. Accesa non prende la

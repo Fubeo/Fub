@@ -74,11 +74,11 @@
   che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
   col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
   luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
+  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella banda del telefono. Lo
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
-  le impostazioni, «Configura», la modalità, «Si scrive», le voci che aprono
+  le impostazioni, «Configura», la modalità, le voci che aprono
   un menu o un pannello) prendono il fuoco e lo passano a ciò che aprono.
   Guardie: `editors/text/frame-command-focus.dom.test.ts` (con l'editor
   vero), `shells/scrittoio/frame/status-band.test.ts`,

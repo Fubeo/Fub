@@ -263,4 +263,31 @@ describe("il suggerimento della shell", () => {
     expect(tip.textContent).toBe("Rettangolo (R)");
     dispose();
   });
+  it("sul binario sta di fianco, a 8 px, centrato in altezza; altrove sotto o sopra secondo la metà", () => {
+    const rail = document.createElement("nav");
+    rail.className = "rail";
+    const button = document.createElement("button");
+    rail.append(button);
+    const low = document.createElement("button");
+    document.body.append(rail, low);
+    const box = (left: number, top: number, w: number, h: number) =>
+      ({ left, top, right: left + w, bottom: top + h, width: w, height: h, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(box(6, 100, 28, 28));
+    vi.spyOn(low, "getBoundingClientRect").mockReturnValue(box(300, window.innerHeight - 40, 24, 24));
+    attachTooltip(button, "Note");
+    attachTooltip(low, "Salvato");
+
+    button.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.style.left).toBe("42px");
+    button.dispatchEvent(new MouseEvent("mouseleave"));
+
+    // Da un suggerimento appena chiuso al vicino: subito, senza ritardo.
+    low.dispatchEvent(new MouseEvent("mouseenter", { clientX: 1, clientY: 1 }));
+    vi.advanceTimersByTime(0);
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toBe("Salvato");
+    expect(Number.parseInt(tip.style.top, 10)).toBeLessThan(window.innerHeight - 40);
+  });
 });

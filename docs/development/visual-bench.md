@@ -88,7 +88,7 @@ giornale della sessione, le finestre la mostrano, e il salvataggio la innesta
 nei byte, così la cartella riaperta tiene il valore. Non ricalcola le formule.
 Le altre scene della cartella rispondono ancora coi commit registrati.
 
-Le Statistiche nella barra di stato contano la nota davanti, come il provider
+Le Statistiche (vista `status_bar`, che si legge nella nota del menu ⋯) contano la nota davanti, come il provider
 vero (`bench/fake-stats.ts`): «Parole: N · Caratteri: M» dal sorgente della
 nota pubblicata col contesto, la selezione o il tempo di lettura in Lettura,
 «non è testo» davanti a un PDF, niente senza nota. Una nota nuova dice le sue
@@ -403,9 +403,9 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-lanciatore` — lanciatore rapido e modi (con animazioni)
 - `cornice-avvisi` — campanella, pannello unico e toast d'inchiostro (con animazioni)
 - `cornice-moto` — levitazione del foglio al cambio di file (animazioni)
-- `cornice-stato` — riga di stato `footer.pane-status` in fondo al riquadro
+- `cornice-stato` — riga sotto il foglio `footer.pane-status` (suggerimenti, concentrazione, somma, errore di salvataggio)
 - `cornice-posa` — trascinamento e anteprima di posa dei riquadri (`.dz-prev`, `.dz-tag`)
-- `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
+- `cornice-binario` — binario laterale, indicatore scorrevole e menu «Viste del binario» (con animazioni)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`

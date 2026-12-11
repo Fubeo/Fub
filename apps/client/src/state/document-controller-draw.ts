@@ -413,6 +413,9 @@ export function redrawTabs(doc: string): void {
     const r = panes.get(paneId);
     const p = paneState(paneId);
     if (r && p) view.drawTabs(r, p.tabs, p.active);
+    // La testata porta il puntino del nome (non salvato, conflitto, fallito):
+    // cambia con la sessione, come le tab.
+    if (r) view.drawToolbar(r);
   }
 }
 

@@ -10,6 +10,7 @@ import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
 import type { GridMenuHost } from "../grid/menu";
 import type { GridPalette } from "../grid/palette/commands";
 import type { GridActiveCellSource } from "../grid/compact";
+import type { GridSidePanels } from "../grid/riquadri/pannelli";
 import { t, type Key } from "../../i18n/strings";
 import { currentTheme } from "../../theme/theme";
 import type { PdfEngineLoader } from "../media/pdf-engine";
@@ -101,6 +102,11 @@ export function mountGrid(
   let dialogs: GridDialogs | null = null;
   let waiting: GridDialog | null = null;
   let destroyed = false;
+  // I riquadri della barra destra (Cella, Commenti, Proprietà del file)
+  // arrivano anche loro con un `import()`; fino ad allora non ce n'è nessuno.
+  let side: GridSidePanels | null = null;
+  const sideListeners = new Set<() => void>();
+  const sideChanged = (): void => side?.refresh();
   // Il modo della cella, nella banda di stato: «Pronto», «Inserisci» o
   // «Modifica», come nei fogli di calcolo.
   const statusListeners = new Set<() => void>();
@@ -118,16 +124,19 @@ export function mountGrid(
     onChange: (change) => {
       options.onChange(context.paneId, change, context.documentId);
       cellChanged();
+      sideChanged();
     },
     onSelectionChange: () => {
       options.onSelectionChange(context.paneId);
       ribbon?.schedule();
       cellChanged();
+      sideChanged();
     },
     onCommands: () => ribbon?.schedule(),
     onView: () => {
       ribbon?.schedule();
       cellChanged();
+      sideChanged();
     },
     onEditMode: () => {
       for (const listener of statusListeners) listener();
@@ -182,6 +191,14 @@ export function mountGrid(
       dialogs = mountGridDialogs(engine);
       if (waiting) dialogs.open(waiting);
       waiting = null;
+    },
+    () => {},
+  );
+  if (!compact) void import("../grid/riquadri/pannelli").then(
+    ({ createGridSidePanels }) => {
+      if (destroyed) return;
+      side = createGridSidePanels(engine, context.documentId);
+      for (const listener of sideListeners) listener();
     },
     () => {},
   );
@@ -276,6 +293,17 @@ export function mountGrid(
     miniBar: () => menu.gridMiniBar(menuHost),
     paletteCommands: () => palette?.commands() ?? [],
     ...(activeCell ? { activeCell } : {}),
+    // Cella, Commenti e Proprietà del file nella barra destra.
+    ...(compact ? {} : {
+      panels: {
+        list: () => side?.panels.list() ?? [],
+        subscribe(listener: () => void) {
+          sideListeners.add(listener);
+          return () => sideListeners.delete(listener);
+        },
+        onShow: () => () => {},
+      },
+    }),
     status: {
       counts: false,
       items: () => [viewing
@@ -298,6 +326,10 @@ export function mountGrid(
       dialogs?.destroy();
       dialogs = null;
       waiting = null;
+      side?.destroy();
+      side = null;
+      for (const listener of sideListeners) listener();
+      sideListeners.clear();
       engine.destroy();
     },
   };
