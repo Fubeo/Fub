@@ -189,6 +189,23 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
     ],
   },
   {
+    id: "c1",
+    group: "xlsx",
+    name: null,
+    icon: "f-xlsx",
+    boxes: [
+      { view: "grid.side.cell", h: "fit" },
+      { view: "grid.side.comments", h: "fill" },
+    ],
+  },
+  {
+    id: "c2",
+    group: "xlsx",
+    name: null,
+    icon: "properties",
+    boxes: [{ view: "grid.side.properties", h: "fit" }],
+  },
+  {
     id: "l1",
     group: "canvas",
     name: null,
@@ -269,7 +286,7 @@ export function defaultLayout(): MarginLayout {
     v: 1,
     side: "file",
     vtab: "v1",
-    last: { nota: "n1", svg: "s1", docx: "x1", ex: "e1", canvas: "l1" },
+    last: { nota: "n1", svg: "s1", docx: "x1", ex: "e1", xlsx: "c1", canvas: "l1" },
     seq: 0,
     tabs: DEFAULT_TABS.map(cloneTab),
   };
