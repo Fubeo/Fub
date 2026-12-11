@@ -422,10 +422,12 @@ function drawModeFigure(
   modes: readonly SurfaceMode[],
   active: SurfaceMode | undefined,
 ): void {
-  // Una versione di prima si legge soltanto (prototipo, `sheet.js` 207 e
-  // 216–218): la figura dice la Lettura, se il documento ne ha una, e si spegne.
+  // Una versione di prima si legge soltanto (prototipo, `sheet.js` 216–218):
+  // la figura dice la modalità di lettura del documento, se ne ha una, e si
+  // spegne. Si cerca per ruolo (`contextMode`), non per come si disegna: nel
+  // docx, nel PDF e nel foglio di calcolo la lettura è anch'essa una superficie.
   const previewing = r.root.classList.contains("is-version-preview");
-  const shown = previewing ? modes.find((mode) => mode.presentation === "rendered") ?? active : active;
+  const shown = previewing ? modes.find((mode) => mode.contextMode === "reading") ?? active : active;
   // Quella del documento, o quella del grafo, che non ha una superficie ma ha
   // le sue due modalità.
   const summary: ModeSummary | null =
@@ -442,13 +444,13 @@ function drawModeFigure(
     button.replaceChildren(...(glyph ? [glyph] : []));
     button.dataset.icon = summary.icon;
   }
+  // Il nome per chi ascolta resta quello della modalità anche su una versione
+  // di prima; cambia solo il suggerimento, come nel prototipo.
+  button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
   if (previewing) {
-    const label = t("document.toolbar.mode_old_version");
-    button.setAttribute("aria-label", label);
-    setTooltip(button, label);
+    setTooltip(button, t("document.toolbar.mode_old_version"));
     return;
   }
-  button.setAttribute("aria-label", t("document.toolbar.mode_change", { mode: summary.label }));
   const keys = modeMenuItems(r.id).find((item) => item.checked)?.hint;
   setTooltip(button, t("document.toolbar.mode_current", { mode: summary.label }), keys ? { tasti: keys } : undefined);
 }

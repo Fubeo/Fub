@@ -1,5 +1,6 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
+import type { Parser } from "@lezer/common";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 import { Race } from "../../../../ui/race";
 import type { Teardown } from "../../../../ui/lifetime";
@@ -17,21 +18,27 @@ export function highlightMarkdownCode(container: HTMLElement): Teardown {
       const support = await expected(description.load().catch(() => null));
       // A missing optional language chunk leaves readable, unmodified code.
       if (!support) return;
-      const source = code.textContent ?? "";
-      const fragment = document.createDocumentFragment();
-      let previous = 0;
-      highlightTree(support.language.parser.parse(source), classHighlighter, (from, to, classes) => {
-        if (from > previous) fragment.append(document.createTextNode(source.slice(previous, from)));
-        const span = document.createElement("span");
-        span.className = classes;
-        span.textContent = source.slice(from, to);
-        fragment.append(span);
-        previous = to;
-      });
-      if (previous < source.length) fragment.append(document.createTextNode(source.slice(previous)));
-      code.replaceChildren(fragment);
+      paintCode(code, support.language.parser);
       container.dispatchEvent(new Event("markdown-resize", { bubbles: true }));
     })));
   });
   return () => race.cancel();
+}
+
+/// Colora il testo di `code` con le classi `tok-*` del parser dato: le stesse
+/// della Lettura delle note, così la pelle ha una tavolozza sola.
+export function paintCode(code: HTMLElement, parser: Parser): void {
+  const source = code.textContent ?? "";
+  const fragment = document.createDocumentFragment();
+  let previous = 0;
+  highlightTree(parser.parse(source), classHighlighter, (from, to, classes) => {
+    if (from > previous) fragment.append(document.createTextNode(source.slice(previous, from)));
+    const span = document.createElement("span");
+    span.className = classes;
+    span.textContent = source.slice(from, to);
+    fragment.append(span);
+    previous = to;
+  });
+  if (previous < source.length) fragment.append(document.createTextNode(source.slice(previous)));
+  code.replaceChildren(fragment);
 }

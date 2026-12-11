@@ -8,6 +8,7 @@ import { settings } from "../host/query";
 import { settingTouches } from "./setting-change";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { panes } from "./document-controller-state";
+import type { Tab } from "./layout";
 
 export const RESUME_SPOTS_KEY = "resume.spots";
 export const RESUME_MAX_SPOTS = 400;
@@ -121,9 +122,14 @@ export function onResumed(listener: (spot: ResumedSpot) => void): () => void {
   };
 }
 
-export function captureOpenSpots(): void {
+/// Il punto di ogni riquadro con un documento, o solo di quelli per cui
+/// `leaving` dice che il documento sta per andarsene. Leggere il punto forza
+/// il layout: chi resta non ne ha bisogno, perché lo scorrimento si registra
+/// già da sé (`arriveSpots`) e lo si legge comunque quando se ne va.
+export function captureOpenSpots(leaving?: (paneId: string, shown: Tab) => boolean): void {
   for (const r of panes.values()) {
     if (r.shown?.k !== "doc" || !r.surface?.scrollLink) continue;
+    if (leaving && !leaving(r.id, r.shown)) continue;
     const pt = r.surface.scrollLink.point();
     if (pt) recordSpot(r.shown.doc, pt);
   }

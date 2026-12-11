@@ -770,7 +770,7 @@ describe("la modalità si sceglie dalla testata del foglio", () => {
   });
 
   it("su una versione di prima la figura dice la Lettura e si spegne, poi torna com'era", async () => {
-    // Prototipo, `sheet.js` 207 e 216–218: una versione di prima si legge soltanto.
+    // Prototipo, `sheet.js` 216–218: una versione di prima si legge soltanto.
     await start();
     await open("Benvenuto.md");
     const { versionPreviewPort } = await import("./state/document-controller-ports");
@@ -795,7 +795,9 @@ describe("la modalità si sceglie dalla testata del foglio", () => {
     );
     await settle();
     expect(button().disabled).toBe(true);
-    expect(button().getAttribute("aria-label")).toBe("Una versione di prima: sola lettura");
+    // Il nome resta quello della modalità (prototipo, `sheet.js` 218); il
+    // suggerimento dice perché il bottone è spento.
+    expect(button().getAttribute("aria-label")).toBe("Modalità: Lettura. Cambia modalità");
     expect(button().dataset.icon, "il gufo della Lettura").toBe("owl");
     preview.dispose();
     await settle();

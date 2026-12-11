@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Stop hook (Fub): non si chiude il turno per aspettare la CI.
+# 1. Un worktree con un ramo spinto ha commit non spinti → blocca: si spinge
+#    subito, mai tenere fermo un push per «risparmiare» una corsa o aspettare
+#    che un'altra PR entri in main. Vale anche in pausa.
+# 2. Una CI gira sui rami delle PR aperte → blocca, senza la via d'uscita
+#    «i passi restanti hanno bisogno della CI»: c'è sempre un'area aperta.
+#    Niente subagent (vietati dal manutentore fino a nuovo avviso).
+#    Tace in due casi (il manutentore, 2026-12-10): durante la pausa del lavoro
+#    nuovo (pausa.sh), perché non c'è altro da prendere; col custode acceso,
+#    perché è lui ad aspettare la CI e a svegliare la sessione.
+# Al più un blocco per turno, con un messaggio corto.
+input=$(cat)
+conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
+# shellcheck disable=SC1090
+[ -f "$conf" ] && . "$conf"
+[ -d "${FUB_REPO:-}/.git" ] || exit 0   # macchina senza strumenti: niente controllo
+stato=${FUB_STATO:-$HOME/.local/state/fub-strumenti}
+
+sid=$(jq -r '.session_id // "x"' <<<"$input")
+active=$(jq -r '.stop_hook_active // false' <<<"$input")
+count_file="${TMPDIR:-/tmp}/fub-ci-stop-$sid"
+if [ "$active" != true ]; then echo 0 >"$count_file"; fi
+count=$(cat "$count_file" 2>/dev/null || echo 0)
+[ "$count" -ge 1 ] && exit 0   # una volta per turno: il messaggio costa contesto
+
+block() {
+  echo $((count + 1)) >"$count_file"
+  jq -n --arg r "$1" '{decision:"block", reason:$r}'
+  exit 0
+}
+
+# 1. push trattenuti (solo i rami che hanno già un upstream: i worktree dei
+#    coder senza upstream non contano)
+ahead=""
+for wt in "$FUB_REPO"/.claude/worktrees/*/; do
+  [ -d "$wt" ] || continue
+  n=$(git -C "$wt" rev-list --count '@{upstream}..HEAD' 2>/dev/null) || continue
+  [ "${n:-0}" -gt 0 ] && ahead="$ahead $(basename "$wt")($n)"
+done
+if [ -n "$ahead" ]; then
+  block "Unpushed:$ahead. Push now, then keep working."
+fi
+
+# 2. CI in corso: non in pausa, non col custode acceso
+[ -f "$stato/pausa" ] && exit 0
+pid=$(cat "$stato/custode.pid" 2>/dev/null)
+[ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'custode\.sh$' && exit 0
+cd "$FUB_REPO" || exit 0
+branches=$(timeout 15 gh pr list --author @me --state open --json headRefName -q '.[].headRefName' 2>/dev/null) || exit 0
+[ -z "$branches" ] && exit 0
+runs=$( { timeout 15 gh run list --status in_progress -L 50 --json headBranch,databaseId -q '.[]|"\(.headBranch) \(.databaseId)"'
+          timeout 15 gh run list --status queued -L 50 --json headBranch,databaseId -q '.[]|"\(.headBranch) \(.databaseId)"'; } 2>/dev/null)
+busy=$(awk 'NR==FNR{b[$1]=1;next} ($1 in b){print $1" (run "$2")"}' <(printf '%s\n' "$branches") <(printf '%s\n' "$runs") | sort -u | head -8 | paste -sd, -)
+[ -z "$busy" ] && exit 0
+
+n=$(tr ',' '\n' <<<"$busy" | grep -c .)
+block "CI running on $n PR. Don't wait: continue unblocked work (no subagents)."

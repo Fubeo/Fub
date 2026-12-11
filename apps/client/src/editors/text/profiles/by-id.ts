@@ -2,6 +2,7 @@ import type { Extension } from "@codemirror/state";
 import { createMarkdownProfile } from "./markdown/profile";
 import { mountMarkdown } from "./markdown/mount";
 import { createPlainTextProfile } from "./plain-text";
+import { SCRIPT_PROFILE, scriptLanguage } from "./script";
 import { SVG_PROFILE, svgLanguage } from "./svg";
 
 /// What a text profile needs from a window that mounts it on a bare engine.
@@ -30,6 +31,7 @@ export function textProfileExtensions(
   }
   // La finestra staccata scrive il sorgente: l'anteprima resta del riquadro.
   if (profile === SVG_PROFILE) return () => svgLanguage();
+  if (profile === SCRIPT_PROFILE) return () => scriptLanguage();
   if (profile !== "markdown") return null;
   const markdown = createMarkdownProfile({
     callbacks: {

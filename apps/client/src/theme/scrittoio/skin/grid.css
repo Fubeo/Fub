@@ -442,6 +442,21 @@
   flex: 1 1 auto;
   margin: 0;
 }
+/* La riga della Visualizzazione: il gufo e che cosa si può fare, in grigio,
+   almeno alta quanto la fila delle sezioni (`.of-say` del simulatore,
+   `office.css`; `grid-mount.ts` la porta all'altezza della barra aperta che
+   sostituisce), con il filetto della barra ritirata sotto. */
+.grid-view-say {
+  gap: 8px;
+  min-height: calc(26px + 2 * var(--space-1) + 2 * var(--space-2));
+  padding: var(--space-2) calc(var(--space-4) + 8px);
+  background: var(--sheet);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.grid-view-say > svg { flex: none; }
 /* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
 .grid-sheets {
   border-top: 1px solid var(--border);
@@ -842,3 +857,11 @@
   font-size: var(--text-sm);
 }
 
+
+/* In sola lettura (la Visualizzazione, o un vault che non si scrive) la
+   formula è in grigio, come nel simulatore (`xlsx.css`,
+   `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
+   non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
+.grid-surface[data-read-only="true"] .grid-formula-editor {
+  color: var(--muted);
+}

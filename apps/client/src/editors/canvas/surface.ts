@@ -125,6 +125,7 @@ export interface CanvasMountSignature {
     { id: "source"; presentation: "surface"; contextMode: "source" },
     { id: "draw"; presentation: "surface"; contextMode: "live_preview" },
     { id: "read"; presentation: "rendered"; contextMode: "reading" },
+    { id: "svg-source"; presentation: "surface"; contextMode: "source" },
   ];
   /** «Apri come sorgente»: a drawing, and annotations, are also SVG text, with the preview beside. */
   readonly sourceViews: {
@@ -144,6 +145,7 @@ export const CANVAS_MOUNT: CanvasMountSignature = {
     { id: "source", presentation: "surface", contextMode: "source" },
     { id: "draw", presentation: "surface", contextMode: "live_preview" },
     { id: "read", presentation: "rendered", contextMode: "reading" },
+    { id: "svg-source", presentation: "surface", contextMode: "source" },
   ],
   sourceViews: {
     [VECTOR_PROFILE]: { family: "text", profile: "svg" },
