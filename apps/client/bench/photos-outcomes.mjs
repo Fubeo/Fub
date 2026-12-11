@@ -64,10 +64,40 @@ export const SHEET_STYLE = `  :root { color-scheme: dark; }
   img.primo { margin-top: 8px; border-color: #c9a227; }
   .esito-uguale, .esito-scritta { color: #66b98a; }
   .esito-cambiata, .esito-senza-baseline, .esito-instabile { color: #e0776f; }
-  .esito-instabile-ma-ripresa { color: #e0b84f; }
+  .esito-instabile-ma-ripresa, .esito-sotto-soglia { color: #e0b84f; }
   .guasto { color: #e0776f; font-family: ui-monospace, monospace; font-size: 13px;
             border: 1px dashed #b4453f; border-radius: 6px; padding: 24px; margin: 0; }
 `;
+
+/// **Sotto la soglia, ma non rumore.** Una foto con meno di un millesimo di
+/// pixel diversi è «uguale» e il banco non cade; ma un'icona nuova o cambiata
+/// (14 × 14 punti, un centinaio di pixel) sta tutta lì sotto, e il 11/12 la
+/// figura del «Rombo» nella barra di Excalidraw è entrata senza che nessuna
+/// foto la mostrasse. Il rumore misurato fra due corse dello stesso codice è
+/// lo 0,003% dei pixel (vedi la soglia in `photos.mjs`): da 0,005% in su la
+/// foto resta uguale, ma si dice (riepilogo, pagina della corsa, foglio di
+/// contatto con la differenza, `sottosoglia.json`), così chi approva la PR la
+/// guarda.
+export const NEAR_THRESHOLD = 0.00005;
+
+/// La classe del foglio per una foto uguale ma sotto la soglia.
+export const NEAR_CLASS = "esito-sotto-soglia";
+
+/// Se una foto uguale ha una differenza sotto la soglia ma sopra il rumore.
+export function isNear(row) {
+  return row.outcome === OUTCOMES.equal && (row.totale ?? 0) > 0 && (row.different ?? 0) / row.totale >= NEAR_THRESHOLD;
+}
+
+/// La classe di una riga del foglio: quella del suo esito, o quella delle
+/// foto sotto la soglia.
+export function rowClass(row) {
+  return isNear(row) ? NEAR_CLASS : outcomeClass(row.outcome);
+}
+
+/// Le foto sotto la soglia, nella forma di `sottosoglia.json`.
+export function nearRecord(report) {
+  return report.filter(isNear).map((r) => ({ scena: r.scene.id, luce: r.light, foto: r.name, pixel: r.different }));
+}
 
 /// Gli esiti che fanno cadere il banco in verifica.
 const FAILING = new Set([OUTCOMES.changed, OUTCOMES.withoutBaseline, OUTCOMES.unstable]);
@@ -134,6 +164,13 @@ export function verifySummary(report, { updateHint }) {
         recovered.map((r) => `${r.name} (${r.first.reason ?? r.first.outcome})`).join(", "),
     );
   }
+  const near = report.filter(isNear);
+  if (near.length) {
+    lines.push(
+      `${near.length} uguali ma sotto la soglia, non rumore (non fanno cadere il banco; da guardare nel foglio: sottosoglia.json): ` +
+        near.map((r) => `${r.name} (${r.different} pixel)`).join(", "),
+    );
+  }
   if (errors) {
     lines.push(`Se il cambiamento è quello che volevi, il gesto è «${updateHint}» — dopo aver guardato il foglio.`);
   }
@@ -145,12 +182,14 @@ export function verifySummary(report, { updateHint }) {
 export function stepSummary(report) {
   const recovered = report.filter((r) => r.outcome === OUTCOMES.recovered);
   const failing = report.filter((r) => FAILING.has(r.outcome));
-  if (!recovered.length && !failing.length) return "";
+  const near = report.filter(isNear);
+  if (!recovered.length && !failing.length && !near.length) return "";
   const out = ["### Banco visivo", ""];
   for (const r of failing) out.push(`- ✗ \`${r.name}\`: ${r.outcome}${r.reason ? ` · ${r.reason}` : ""}`);
   for (const r of recovered) {
     out.push(`- ⚠ \`${r.name}\`: instabile ma ripresa · al primo scatto ${r.first.reason ?? r.first.outcome}`);
   }
+  for (const r of near) out.push(`- · \`${r.name}\`: uguale, ma ${r.different} pixel diversi sotto la soglia`);
   out.push("");
   return out.join("\n");
 }

@@ -36,9 +36,18 @@ va aperta una issue. Il primo scatto sta in `.output/instabili/`, fuori da
 secondo scatto è diverso, la foto resta «cambiata». `--only=<id>,…` fotografa
 soltanto le scene chieste.
 
+Una foto uguale ma con una differenza sotto la soglia e sopra il rumore
+(almeno lo `0.005%` dei pixel, il rumore misurato è lo `0.003%`: un'icona di
+14 × 14 punti cambiata sta tutta qui) non fa cadere il banco, ma si dice: una
+riga nel riepilogo, una nella pagina della corsa, la foto con la sua
+differenza nel foglio di contatto, e `.output/sottosoglia.json`; la CI carica
+l'artefatto anche col job verde. Chi approva la PR la guarda
+(`foto.sh <pr> ultima`). Se il banco cade per un'altra scena, il robot di
+`baseline.yml` committa anche queste foto, che hanno la loro differenza.
+
 Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
 «scritta», rosso «cambiata», «senza baseline» e «instabile», giallo
-«instabile ma ripresa». Lo stile del foglio e la classe di ogni esito stanno in
+«instabile ma ripresa» e «sotto la soglia». Lo stile del foglio e la classe di ogni esito stanno in
 [`bench/photos-outcomes.mjs`](../../apps/client/bench/photos-outcomes.mjs), e
 `photos-outcomes.test.ts` controlla che ogni classe del foglio abbia la sua
 regola: un nome cambiato da una parte sola lascia il foglio senza colori.

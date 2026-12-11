@@ -3,7 +3,8 @@
 # è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso) e
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
 # (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
-# serve FOTO_VISTE=1, dopo averle guardate con foto.sh. Poi spunta la riga
+# serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
+# visivo segnala foto sotto la soglia. Poi spunta la riga
 # dell'issue delle aree (ISSUE=<n> per un'altra issue) e toglie worktree e
 # ramo locale. Il diff si legge prima, con leggi.sh.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
@@ -20,6 +21,16 @@ foto=$(gh api "repos/{owner}/{repo}/pulls/$n/commits?per_page=100" --paginate -q
   grep -c '^test(banco): baseline dal runner')
 if [ "$foto" -gt 0 ] && [ "${FOTO_VISTE:-}" != 1 ]; then
   echo "la PR ha $foto commit di foto del robot: guardale (foto.sh $n), poi FOTO_VISTE=1 unisci.sh $n"; exit 1
+fi
+# Foto uguali ma sotto la soglia e sopra il rumore (un'icona cambiata): il
+# banco visivo è verde e le dice in un'annotazione; si guardano come quelle
+# del robot (`foto.sh <pr> ultima`, poi `approva.sh <pr> --foto`).
+if [ "${FOTO_VISTE:-}" != 1 ]; then
+  cr=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
+    -q '.check_runs[] | select(.name | startswith("banco visivo")) | .id' 2>/dev/null | head -n 1)
+  if [ -n "$cr" ] && gh api "repos/{owner}/{repo}/check-runs/$cr/annotations" -q '.[].title' 2>/dev/null | grep -q "sotto soglia"; then
+    echo "il banco visivo ha foto sotto la soglia: guardale (foto.sh $n ultima), poi approva.sh $n --foto"; exit 1
+  fi
 fi
 gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
 [ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
