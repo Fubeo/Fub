@@ -191,7 +191,7 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
       const items = list.map((c) => {
         const none = c === "transparent";
         const say = none ? t("exv.side.none.lower") : c;
-        return `<button type="button" class="pdk-c svd-c" id="exd-${k}-${esc(c.replace("#", ""))}" data-exd-c="${k}" data-c="${esc(c)}" aria-pressed="${c === cur}" aria-label="${esc(`${title}: ${say}`)}" data-tip="${esc(none ? t("exv.side.none") : c)}"${none ? " data-none" : ""} style="--c:${esc(none ? "transparent" : ink(c, night))}"></button>`;
+        return `<button type="button" class="pdk-c svd-c" id="exd-${k}-${esc(c.replace("#", ""))}" data-exd-c="${k}" data-c="${esc(c)}" aria-pressed="${c === cur}" aria-label="${esc(`${title}: ${say}`)}" data-tip="${esc(none ? t("exv.side.none") : c)}"${none ? " data-none" : ""} data-ink="${esc(none ? "transparent" : ink(c, night))}"></button>`;
       });
       return `<div class="svd-sw" role="group" aria-label="${esc(title)}" data-k="design-sw-${k}">${items.join("")}</div>`;
     };
@@ -251,13 +251,19 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
   const html: Readonly<Record<PanelId, () => string>> = { layers: layersHtml, design: designHtml, history: historyHtml };
 
   /** Ridisegna un riquadro tenendo il fuoco dov'era (stesso id o stessa riga). */
+  // Il colore di ogni campione va in `--c` col CSSOM: la CSP rifiuta lo
+  // `style` scritto nel modello. Per questo il confronto è col modello di
+  // prima e non con `innerHTML`, che dopo porta anche lo stile.
+  const drawn = new WeakMap<HTMLElement, string>();
   const render = (root: HTMLElement, id: PanelId): void => {
     const next = html[id]();
-    if (root.innerHTML === next) return;
+    if (drawn.get(root) === next) return;
+    drawn.set(root, next);
     const active = document.activeElement instanceof HTMLElement && root.contains(document.activeElement) ? document.activeElement : null;
     const keep = active?.id ? `#${CSS.escape(active.id)}` : active?.dataset.k ? `[data-k="${CSS.escape(active.dataset.k)}"]` : null;
     const caret = active instanceof HTMLInputElement ? [active.selectionStart, active.selectionEnd] : null;
     root.innerHTML = next;
+    for (const swatch of root.querySelectorAll<HTMLElement>("[data-ink]")) swatch.style.setProperty("--c", swatch.dataset.ink ?? "");
     if (!keep) return;
     const back = root.querySelector<HTMLElement>(keep);
     if (!back) return;
