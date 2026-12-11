@@ -53,6 +53,8 @@ export interface ExvEditIO {
   text(): string;
   /** Scrive il file nuovo: la superficie lo rilegge e lo manda al documento. */
   write(next: string, origin: "input" | "undo" | "redo"): void;
+  /** Il tratto a mano (`draw.excalidraw-stroke`): il campo del testo prende la sua famiglia. Senza, a mano. */
+  hand?(): boolean;
   /** Rilegge la scena dal testo, per annullare un gesto a metà. */
   reload(): void;
   /** Ridisegna la tela e la sovrapposizione dagli elementi come sono ora. */
@@ -787,7 +789,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     typing = { t: q, c, isNew, was, w0: num(q["width"]) };
     ta.value = was;
     ta.hidden = false;
-    ta.dataset.f = family(q["fontFamily"], true);
+    ta.dataset.f = family(q["fontFamily"], io.hand?.() ?? true);
     ta.style.color = ink(col(q["strokeColor"]), night());
     ta.style.textAlign = typeof q["textAlign"] === "string" ? q["textAlign"] : "left";
     place();

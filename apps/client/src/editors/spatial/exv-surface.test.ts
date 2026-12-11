@@ -6,6 +6,21 @@ import { openWebLink } from "../../ui/web-viewer";
 
 vi.mock("../../ui/web-viewer", () => ({ openWebLink: vi.fn() }));
 
+// Il tratto (`excalidraw-stroke.ts`) senza l'host: chi guarda e ciò che si salva.
+const strokes = vi.hoisted(() => ({ now: "hand" as "hand" | "clean", watchers: new Set<(s: "hand" | "clean") => void>(), saved: [] as string[] }));
+vi.mock("./excalidraw-stroke", () => ({
+  currentExcalidrawStroke: () => strokes.now,
+  watchExcalidrawStroke: (apply: (s: "hand" | "clean") => void) => {
+    strokes.watchers.add(apply);
+    return () => strokes.watchers.delete(apply);
+  },
+  saveExcalidrawStroke: (s: "hand" | "clean") => {
+    strokes.saved.push(s);
+    strokes.now = s;
+    for (const w of [...strokes.watchers]) w(s);
+  },
+}));
+
 const paper = vi.hoisted(() => ({ night: false }));
 vi.mock("../pdf/paper", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../pdf/paper")>()),
@@ -40,6 +55,8 @@ function mount(options: Parameters<typeof mountExvSurface>[2] = {}) {
 }
 
 afterEach(() => {
+  strokes.now = "hand";
+  strokes.saved.length = 0;
   paper.night = false;
   vi.useRealTimers();
   document.body.replaceChildren();
@@ -165,6 +182,34 @@ describe("exv-surface", () => {
     root.querySelector<HTMLButtonElement>('[data-exv-b="out"]')!.click();
     root.querySelector<HTMLButtonElement>('[data-exv-b="out"]')!.click();
     expect(label.textContent).toBe("75%");
+  });
+
+  it("il riquadro dello zoom sceglie il tratto: il disegno cambia, il file no", () => {
+    const onChange = vi.fn();
+    const { surface, root } = mount({ onChange });
+    surface.buffer!.setDoc(file());
+    expect(root.querySelector(".exv-cam text")!.getAttribute("class")).toBe("exv-f-hand");
+    root.querySelector<HTMLElement>(".pdv-zoom")!.click();
+    const pop = root.querySelector<HTMLElement>(".exv-zp")!;
+    expect(pop.getAttribute("aria-label")).toBe("Zoom e tratto");
+    const [hand, clean] = [...pop.querySelectorAll<HTMLButtonElement>("[data-exv-st]")];
+    expect(hand!.getAttribute("aria-checked")).toBe("true");
+    clean!.click();
+    expect(strokes.saved).toEqual(["clean"]);
+    expect(clean!.getAttribute("aria-checked")).toBe("true");
+    expect(hand!.getAttribute("aria-checked")).toBe("false");
+    // Il riquadro resta aperto: si confronta un tratto con l'altro.
+    expect(root.querySelector(".exv-zp")).toBe(pop);
+    expect(root.querySelector(".exv-cam text")!.getAttribute("class")).toBe("exv-f-sans");
+    // Dalle Impostazioni (un'altra finestra): il disegno torna a mano.
+    for (const w of [...strokes.watchers]) w("hand");
+    expect(root.querySelector(".exv-cam text")!.getAttribute("class")).toBe("exv-f-hand");
+    expect(hand!.getAttribute("aria-checked")).toBe("true");
+    const watching = strokes.watchers.size;
+    surface.buffer!.commitPending!();
+    surface.destroy();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(strokes.watchers.size).toBe(watching - 1);
   });
 
   it("le parole della riga contano forme, linee, tratti e testi, o dicono che è vuoto", () => {

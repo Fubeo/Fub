@@ -72,6 +72,8 @@ export const EN_IMPOSTAZIONI: Record<keyof typeof IT_IMPOSTAZIONI, string> = {
   "settings.section.copie.publish.title": "Publish",
   "settings.section.componenti.apps.title": "External apps",
   "settings.section.componenti.apps.hint": "Files Fub does not open itself are handed to the app that knows them.",
+  "settings.section.componenti.obsidian.title": "From Obsidian",
+  "settings.section.componenti.obsidian.hint": "How Fub reads and writes plugin files: tasks, queries, templates, boards, drawings.",
   "settings.section.generali.profile.title": "Profile",
   "settings.section.generali.locale.title": "Language and formats",
   "settings.section.generali.privacy.title": "Privacy",

@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const host = vi.hoisted(() => ({
+  value: "hand" as unknown,
+  fail: false,
+  written: [] as unknown[],
+  changed: null as ((event: { key: string }) => void) | null,
+  notes: [] as string[],
+}));
+vi.mock("../../host/query", () => ({
+  settings: async () => [{ spec: { key: "draw.excalidraw-stroke" }, value: host.value }],
+}));
+vi.mock("../../host/ipc", () => ({
+  api: {
+    setSetting: async (_key: string, value: unknown) => {
+      if (host.fail) throw new Error("disco pieno");
+      host.written.push(value);
+    },
+  },
+}));
+vi.mock("../../state/kernel", () => ({
+  onEvent: (_name: string, handler: (event: { key: string }) => void) => {
+    host.changed = handler;
+    return () => (host.changed = null);
+  },
+}));
+vi.mock("../../ui/notify", () => ({ notify: (text: string) => host.notes.push(text) }));
+
+const { currentExcalidrawStroke, saveExcalidrawStroke, strokeOf, watchExcalidrawStroke } = await import("./excalidraw-stroke");
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("il tratto dei disegni di Excalidraw", () => {
+  beforeEach(() => {
+    host.value = "hand";
+    host.fail = false;
+    host.written.length = 0;
+    host.notes.length = 0;
+  });
+
+  it("un valore sconosciuto vale a mano", () => {
+    expect(strokeOf("clean")).toBe("clean");
+    expect(strokeOf("hand")).toBe("hand");
+    expect(strokeOf("pulito")).toBe("hand");
+    expect(strokeOf(undefined)).toBe("hand");
+  });
+
+  it("legge il valore, lo rilegge al suo cambio, e smette", async () => {
+    host.value = "clean";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    expect(seen).toEqual(["clean"]);
+    host.value = "hand";
+    host.changed!({ key: "editor.altro" });
+    await settle();
+    expect(seen).toEqual(["clean"]);
+    host.changed!({ key: "draw.excalidraw-stroke" });
+    await settle();
+    expect(seen).toEqual(["clean", "hand"]);
+    stop();
+    expect(host.changed).toBeNull();
+  });
+
+  it("scegliere lo dice subito ai disegni aperti e lo scrive", async () => {
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    saveExcalidrawStroke("clean");
+    expect(seen).toEqual(["hand", "clean"]);
+    expect(currentExcalidrawStroke()).toBe("clean");
+    await settle();
+    expect(host.written).toEqual(["clean"]);
+    stop();
+  });
+
+  it("una scrittura che non riesce lo dice e torna al tratto di prima", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    seen.length = 0;
+    host.fail = true;
+    const before = currentExcalidrawStroke();
+    const other = before === "hand" ? "clean" : "hand";
+    saveExcalidrawStroke(other);
+    await settle();
+    await settle();
+    expect(seen).toEqual([other, before]);
+    expect(currentExcalidrawStroke()).toBe(before);
+    expect(host.notes).toHaveLength(1);
+    expect(host.notes[0]).toContain("disco pieno");
+    stop();
+  });
+});

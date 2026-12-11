@@ -70,6 +70,8 @@ export const IT_IMPOSTAZIONI = {
   "settings.section.copie.publish.title": "Pubblicazione",
   "settings.section.componenti.apps.title": "App esterne",
   "settings.section.componenti.apps.hint": "I file che Fub non apre da sé li affida all'app che li conosce.",
+  "settings.section.componenti.obsidian.title": "Da Obsidian",
+  "settings.section.componenti.obsidian.hint": "Come Fub legge e scrive i file dei plugin: compiti, interrogazioni, modelli, bacheche, disegni.",
   "settings.section.generali.profile.title": "Profilo",
   "settings.section.generali.locale.title": "Lingua e formati",
   "settings.section.generali.privacy.title": "Privacy",

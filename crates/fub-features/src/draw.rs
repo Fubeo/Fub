@@ -104,6 +104,7 @@ use fub_abi::rules::media::mime_of;
 use fub_abi::rules::path::strip_ext;
 use fub_abi::settings::{SettingKind, SettingSpec};
 use fub_abi::text::{Arg, StringCatalog, Text};
+use fub_abi::ui::UiOption;
 use fub_abi::traits::{FolderScope, IndexQuery, IndexResult, ReadApi};
 use fub_abi::transfer::{
     ArtifactHandle, ArtifactSink, ExportProvider, ExportReport, ExportRequest, ExportTarget,
@@ -194,6 +195,12 @@ pub const DRAW_TOOLBAR_KEY: &str = "draw.toolbar";
 pub const DRAW_TEMPLATES_KEY: &str = "draw.templates";
 /// La cartella dei modelli quando nessuno ha scelto: `Templates`, nella radice.
 pub const DRAW_TEMPLATES_DEFAULT: &str = "Templates";
+/// Il tratto dei disegni di Excalidraw (`.excalidraw.md`): `hand`, a mano come
+/// li disegna Excalidraw, o `clean`, pulito come il resto di Fub. Cambia solo
+/// come si guardano: il file non cambia.
+pub const DRAW_EXCALIDRAW_STROKE_KEY: &str = "draw.excalidraw-stroke";
+/// I tratti, il primo è quello di serie.
+pub const DRAW_EXCALIDRAW_STROKES: [&str; 2] = ["hand", "clean"];
 /// L'impostazione dei suggerimenti brevi dell'editor.
 pub const DRAW_SUGGESTIONS_KEY: &str = "draw.suggestions";
 /// I tasti del Disegno completo cambiati dall'utente: un testo JSON con la sua
@@ -245,6 +252,10 @@ const S_KEYS: &str = "s_keys";
 const S_KEYS_DESC: &str = "s_keys_desc";
 const S_ENGINE_PREFS: &str = "s_engine_prefs";
 const S_ENGINE_PREFS_DESC: &str = "s_engine_prefs_desc";
+const S_EXCALIDRAW_STROKE: &str = "s_excalidraw_stroke";
+const S_EXCALIDRAW_STROKE_DESC: &str = "s_excalidraw_stroke_desc";
+const S_EXCALIDRAW_STROKE_HAND: &str = "s_excalidraw_stroke_hand";
+const S_EXCALIDRAW_STROKE_CLEAN: &str = "s_excalidraw_stroke_clean";
 
 /// Lo schema delle impostazioni dei disegni.
 ///
@@ -337,6 +348,21 @@ pub fn settings() -> Vec<SettingSpec> {
         .describing(Text::key(S_ENGINE_PREFS_DESC))
         .grouped(Text::key(S_GROUP))
         .for_machine(),
+        SettingSpec::new(
+            DRAW_EXCALIDRAW_STROKE_KEY,
+            Text::key(S_EXCALIDRAW_STROKE),
+            SettingKind::Choice {
+                default: DRAW_EXCALIDRAW_STROKES[0].into(),
+                options: DRAW_EXCALIDRAW_STROKES
+                    .iter()
+                    .zip([S_EXCALIDRAW_STROKE_HAND, S_EXCALIDRAW_STROKE_CLEAN])
+                    .map(|(value, label)| UiOption::new(*value, Text::key(label)))
+                    .collect(),
+            },
+        )
+        .describing(Text::key(S_EXCALIDRAW_STROKE_DESC))
+        .grouped(Text::key(S_GROUP))
+        .for_machine(),
     ]
 }
 
@@ -410,7 +436,16 @@ pub fn catalog() -> Vec<StringCatalog> {
              incrementi, guide, griglia, unità e i preset salvati. Si cambiano \
              nella sezione «Motore del disegno» qui sotto o dall'editor, e \
              valgono per questa macchina.",
-        ),
+        )
+        .with(S_EXCALIDRAW_STROKE, "Tratto dei disegni di Excalidraw")
+        .with(
+            S_EXCALIDRAW_STROKE_DESC,
+            "A mano come li disegna Excalidraw, o pulito come il resto di Fub. \
+             Cambia solo come li guardi: il file non cambia. Si sceglie anche \
+             dal riquadro dello zoom del disegno.",
+        )
+        .with(S_EXCALIDRAW_STROKE_HAND, "A mano")
+        .with(S_EXCALIDRAW_STROKE_CLEAN, "Pulito"),
         choice::in_english(annotated::in_english(annotate::in_english(
             create::in_english(StringCatalog::new("en")),
         )))
@@ -473,7 +508,16 @@ pub fn catalog() -> Vec<StringCatalog> {
              increments, guides, grid, units and the saved presets. They are \
              changed in the «Drawing engine» section below or from the \
              editor, and apply to this machine.",
-        ),
+        )
+        .with(S_EXCALIDRAW_STROKE, "Excalidraw drawing stroke")
+        .with(
+            S_EXCALIDRAW_STROKE_DESC,
+            "Hand-drawn as Excalidraw draws them, or clean like the rest of \
+             Fub. It only changes how you see them: the file does not change. \
+             Also chosen from the zoom box of the drawing.",
+        )
+        .with(S_EXCALIDRAW_STROKE_HAND, "Hand-drawn")
+        .with(S_EXCALIDRAW_STROKE_CLEAN, "Clean"),
     ])
 }
 
@@ -588,7 +632,7 @@ mod tests {
     }
 
     #[test]
-    fn the_settings_are_seven_in_one_group_with_their_defaults() {
+    fn the_settings_are_eight_in_one_group_with_their_defaults() {
         use fub_abi::settings::{SettingScope, SettingValue};
         let specs = settings();
         let keys: Vec<_> = specs.iter().map(|spec| spec.key.as_str()).collect();
@@ -601,7 +645,8 @@ mod tests {
                 "draw.templates",
                 "draw.suggestions",
                 "draw.keys",
-                "draw.motore"
+                "draw.motore",
+                "draw.excalidraw-stroke"
             ]
         );
         assert_eq!(
@@ -613,7 +658,8 @@ mod tests {
                 DRAW_TEMPLATES_KEY,
                 DRAW_SUGGESTIONS_KEY,
                 DRAW_KEYS_KEY,
-                DRAW_ENGINE_PREFS_KEY
+                DRAW_ENGINE_PREFS_KEY,
+                DRAW_EXCALIDRAW_STROKE_KEY
             ]
         );
         // Il vault, tranne i suggerimenti, i tasti e le preferenze del
@@ -628,13 +674,14 @@ mod tests {
                 SettingScope::Vault,
                 SettingScope::Machine,
                 SettingScope::Machine,
+                SettingScope::Machine,
                 SettingScope::Machine
             ]
         );
         // Un componente non cambia lo spazio di lavoro o la colonna e non
         // spegne i suggerimenti da sé: soltanto la cartella è di tutti.
         let writable: Vec<_> = specs.iter().map(|spec| spec.program_writable).collect();
-        assert_eq!(writable, [false, false, false, true, false, false, false]);
+        assert_eq!(writable, [false, false, false, true, false, false, false, false]);
 
         let defaults: Vec<_> = specs.iter().map(|spec| spec.kind.default_value()).collect();
         assert_eq!(
@@ -647,6 +694,7 @@ mod tests {
                 SettingValue::Toggle(true),
                 SettingValue::Text(String::new()),
                 SettingValue::Text(String::new()),
+                SettingValue::Text("hand".into()),
             ]
         );
         // Lo spazio è un id di testo: gli spazi di serie sono dieci, i due di

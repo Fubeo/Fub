@@ -255,7 +255,8 @@ fn the_drawing_settings_exist_only_with_the_draw_feature() {
                 "draw.templates",
                 "draw.suggestions",
                 "draw.keys",
-                "draw.motore"
+                "draw.motore",
+                "draw.excalidraw-stroke"
             ]
         );
         let entry = |key: &str| entries.iter().find(|entry| entry.spec.key == key).unwrap();
@@ -265,6 +266,7 @@ fn the_drawing_settings_exist_only_with_the_draw_feature() {
         assert_eq!(entry("draw.toolbar").value, SettingValue::List(vec![]));
         assert_eq!(entry("draw.templates").value, text("Templates"));
         assert_eq!(entry("draw.suggestions").value, SettingValue::Toggle(true));
+        assert_eq!(entry("draw.excalidraw-stroke").value, text("hand"));
         // Il vault le porta con sé, la macchina i suggerimenti.
         assert_eq!(entry("draw.workspace").spec.scope, SettingScope::Vault);
         assert_eq!(entry("draw.workspaces").spec.scope, SettingScope::Vault);
