@@ -430,11 +430,7 @@ Oltre al confine di CodeMirror, i guard del frontend impediscono:
   (`check-inline-theme.mjs`);
 - un `<style>` creato da uno script o uno `style` scritto come markup, che la
   CSP rifiuterebbe (`check-inline-styles.mjs`);
-- un `:has()` nuovo fuori dal soggetto di una regola (`.a:has(…) > .b`): in
-  Blink fa ripassare lo stile di tutta la pagina a ogni elemento aggiunto o
-  tolto e a ogni cambio di ciò che il suo argomento nomina, mentre sul
-  soggetto (`.b:has(~ .a)`) costa zero (`check-has.mjs`: misure e riscritture
-  in testa; non ne resta nessuno, e un'eccezione va scritta col suo perché);
+- un `:has()` fuori dal soggetto, che ripassa lo stile di tutta la pagina (`check-has.mjs`);
 - mirror TypeScript non aggiornati;
 - parole del codice nei testi italiani: il glossario `apps/client/src/i18n/gergo.ts` dà la
   parola da usare («copia completa» per «snapshot»); la cercano `gergo.test.ts` nel catalogo
