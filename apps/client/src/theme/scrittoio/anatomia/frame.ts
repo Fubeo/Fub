@@ -29,7 +29,7 @@ export const FRAME: PartAnatomy = {
     {
       name: "vault-chip",
       states: INTERACTIVE,
-      hooks: ["vault-chip", "vault-chip-icon", "vault-chip-name", "vault-chip-none", "vault-chip-caret", "sidebar"],
+      hooks: ["vault-chip", "vault-chip-icon", "vault-chip-name", "vault-chip-none", "vault-chip-caret"],
     },
     {
       name: "titlebar-nav-and-badge",
