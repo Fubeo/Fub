@@ -18,7 +18,7 @@
 // finale, e ciò che si muove è la differenza. Se il movimento manca non manca
 // niente.
 import { onLanguage, t } from "../../../i18n/strings";
-import { animate, DURATION, liveState } from "../../../moto";
+import { animate, liveState } from "../../../moto";
 import { focusPane } from "../../../state/layout";
 import { allCommands, ariaBinding, displayBinding } from "../../../ui/commands";
 import { iconEl } from "../../../ui/icons";

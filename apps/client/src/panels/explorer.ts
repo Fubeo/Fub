@@ -414,7 +414,8 @@ export function mountExplorer(lifetime: Lifetime): void {
   lifetime.add(on("vault", () => warming.reset()));
   selection = mountTreeSelection({
     list: fileListEl,
-    currentDoc: () => state.currentDoc,
+    // La nota che si sta aprendo conta già come aperta: la sua riga è accesa.
+    currentDoc: markedDoc,
     trash: async (paths) => (await trashManyWithConfirm(paths)) > 0,
     move: (paths) => pickMoveFolders(paths),
     group: (paths) => groupIntoNewFolder(paths),
