@@ -1,7 +1,8 @@
 // La mappa di conformità della riga di stato del riquadro
-// (`piano/cornice-finestra`, T11): `footer.pane-status`, `.crumbs`,
-// `.status-save`, `.status-hints`, `.status-hints kbd`, `.cap-r`,
-// `.status-focus-exit`.
+// (`piano/cornice-finestra`, T11): `footer.pane-status`, `.status-hints`,
+// `.status-hints kbd`, `.cap-r`, `.status-focus-exit`. Percorso e
+// salvataggio (`.cap-l`) non ci sono più: il simulatore li spegne sotto il
+// foglio (`frame.css` 178) e l'app fa lo stesso; stanno nella testata.
 import { STATI, TRADUZIONE, TRADUZIONI, TUTTI, prototipo } from "./cornice/comuni.mjs";
 
 export const PROTOTIPO = prototipo("cornice-stato");
@@ -24,15 +25,19 @@ async function mostraRigaPrototipo(page) {
 }
 
 async function mostraRigaApp(page) {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const f = document.querySelector("footer.pane-status");
     if (!f) return;
-    f.dataset.fit = "row";
     const hints = f.querySelector(".status-hints");
     if (hints && !hints.querySelector("kbd")) {
       hints.hidden = false;
       hints.innerHTML = '<span class="status-hints-item"><kbd class="status-hints-key">/</kbd> <span class="status-hints-say">inserisce un blocco</span></span>';
     }
+    // La riga ricalcola se stessa quando i suggerimenti cambiano (un
+    // osservatore, dopo questo script): si aspetta che lo faccia, poi la si
+    // accende come il `prepara` del prototipo.
+    await new Promise((fatto) => requestAnimationFrame(() => requestAnimationFrame(fatto)));
+    f.dataset.fit = "row";
     const exit = f.querySelector(".status-focus-exit");
     if (exit) exit.hidden = false;
   });
@@ -66,20 +71,6 @@ export const PEZZI = [
       "font-variant-numeric",
       "white-space",
     ],
-  },
-  {
-    id: "stato.percorso",
-    vista: "stato",
-    prototipo: "footer.pane-status .crumbs",
-    app: "footer.pane-status .crumbs",
-    proprieta: ["display", "align-items"],
-  },
-  {
-    id: "stato.salvato",
-    vista: "stato",
-    prototipo: "footer.pane-status .status-save",
-    app: "footer.pane-status .status-save",
-    proprieta: ["display", "align-items", "gap", "padding-left", "padding-right", "min-width"],
   },
   {
     id: "stato.suggerimenti",
