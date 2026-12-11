@@ -32,7 +32,9 @@ whether each pair differs.
 - `hook-mai-aspettare-ci.sh` (Stop): blocks a turn that ends with commits not
   pushed, or while CI is running on one's PRs; the CI part stays quiet during
   a pause (`pausa.sh`) and while the guard (`custode.sh`) runs, since the guard
-  waits for CI and wakes the session.
+  waits for CI and wakes the session. Outside the pause it also blocks while
+  an open area of the areas issue has no branch marked by `area.sh`, guard or
+  not: work does not stop between one area and the next.
 - `hook-guardia.sh` (PreToolUse on Bash): stops before it runs a commit, PR,
   issue or comment carrying an agent trailer or signature (also inside the
   body file passed with `-F`, `--body-file` or `body=@`), and `npm install`.
@@ -65,7 +67,8 @@ The project `.claude/settings.json` turns the harness attribution off
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives (skin, sample sheets, `theme/author/README.md` and `contract.json`), pushes; stops on a real conflict. |
 | `foto.sh <pr> [ultima \| <run>]` | Downloads the visual-bench artifact behind the bot's baseline commit (or, with `ultima` or no bot commit, of the PR's last run) and photographs only the scenes that differ from the baseline, to look at before merging. |
 | `leggi.sh <pr> [lines]` | The diff to read before merging, photos and generated files counted, not shown. |
-| `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos only after `FOTO_VISTE=1`; ticks the area line; removes worktree and local branch. |
+| `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos only after `FOTO_VISTE=1`; ticks the area line (given, or the one `area.sh` marked with the PR's branch); removes worktree and local branch. |
+| `area.sh [<issue line> <branch>]` | Marks an open area of the areas issue with its branch (`⏳ \`branch\``); without arguments lists the open areas with no branch. The Stop hook blocks while one is left, outside the pause. |
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
 | `pulisci.sh [--via]` | Worktrees already merged and with their remote branch gone; lists them, removes them only with `--via`. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. |
