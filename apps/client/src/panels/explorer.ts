@@ -27,7 +27,7 @@ import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./ex
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, setOrder } from "../state/organization";
-import { on, saveActiveSpace, saveExpanded, state } from "../state/store";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -494,6 +494,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     if (fileListEl.querySelector(".tree-empty") !== null) renderFileList();
   }));
   lifetime.add(on("active-doc", markActive));
+  lifetime.add(on("opening-doc", markActive));
   // «Mostra la nota aperta»: cambiando nota l'albero segue, senza aprire il
   // pannello se è chiuso (a quello pensa il comando «Rivela»).
   const autoReads = new Race();
@@ -932,7 +933,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     treeEntry(li, row, sub.path);
     if (subPage) {
       li.dataset.page = subPage;
-      if (subPage === state.currentDoc) li.setAttribute("aria-selected", "true");
+      if (subPage === markedDoc()) li.setAttribute("aria-selected", "true");
     }
     // `aria-expanded` solo su ciò che ha qualcosa da aprire: una cartella vuota
     // è una foglia, e annunciarla «compressa» prometterebbe un contenuto che
@@ -959,7 +960,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     li.appendChild(row);
     treeEntry(li, row, id);
     // Una nota non si espande: `aria-expanded` su una foglia annuncia «compressa» a chi non ha niente da aprire.
-    if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
+    if (id === markedDoc()) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
   for (const id of node.files) {
@@ -968,7 +969,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const row = fileRow(id);
     li.appendChild(row);
     treeEntry(li, row, id);
-    if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
+    if (id === markedDoc()) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
   // Fratelli lunghi con lo stesso inizio: resta in vista la parte che li distingue (UX-410).
@@ -1208,27 +1209,28 @@ async function revealAttachments(): Promise<void> {
 /// una lista piatta, e in una lista «quello corrente» si dice `aria-current`
 /// (la stessa distinzione del §2.1, in `ui/node.ts`).
 function markActive(): void {
+  const current = markedDoc();
   for (const li of fileListEl.querySelectorAll<HTMLElement>(
     'li[role="treeitem"][aria-selected="true"]',
   )) {
-    const isCurrent = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+    const isCurrent = li.dataset.path === current || li.dataset.page === current;
     if (!isCurrent && li.dataset.picked === undefined) li.removeAttribute("aria-selected");
   }
   for (const row of pinnedListEl.querySelectorAll<HTMLElement>(".tree-row.note")) {
-    if (row.dataset.path === state.currentDoc) row.setAttribute("aria-current", "true");
+    if (row.dataset.path === current) row.setAttribute("aria-current", "true");
     else row.removeAttribute("aria-current");
   }
 
-  if (!state.currentDoc) return;
+  if (!current) return;
   try {
-    const esc = CSS.escape(state.currentDoc);
+    const esc = CSS.escape(current);
     const li = fileListEl.querySelector<HTMLElement>(
       `li[role="treeitem"][data-path="${esc}"], li[role="treeitem"][data-page="${esc}"]`,
     );
     if (li) li.setAttribute("aria-selected", "true");
   } catch {
     for (const li of treeEntries()) {
-      const on = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+      const on = li.dataset.path === current || li.dataset.page === current;
       if (on) li.setAttribute("aria-selected", "true");
       else li.removeAttribute("aria-selected");
     }

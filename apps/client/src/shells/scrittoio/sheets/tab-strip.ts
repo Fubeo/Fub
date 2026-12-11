@@ -28,8 +28,6 @@ import { byId } from "../frame/dom";
 
 const NEW_NOTE = "shell.note.new";
 const SHAPE = "::before";
-/// Di quanto il contenuto arriva di lato, in px.
-const CONTENT_SHIFT = 12;
 
 /// La linguetta attiva di una striscia, com'era all'ultima occhiata.
 interface Seen {
@@ -220,22 +218,6 @@ export function mountTabStrips(lifetime: Lifetime): void {
     });
   };
 
-  /// Il contenuto del foglio arriva dal lato verso cui si è andati. Si anima il
-  /// pannello intero, mai il testo: la superficie dell'editor è già quella
-  /// nuova e non aspetta niente.
-  const reveal = (strip: HTMLElement, direction: number): void => {
-    const pane = paneOf(strip);
-    const panel = pane ? [...pane.children].find((child) => child.getAttribute("role") === "tabpanel") : null;
-    if (!(panel instanceof HTMLElement) || panel.hidden) return;
-    if (pane?.querySelector(":scope > .pane-head")) return;
-    animate(panel, {
-      from: { x: direction * CONTENT_SHIFT, opacity: 0 },
-      duration: DURATION.short,
-      whenReduced: "fade",
-      lifetime,
-    });
-  };
-
   /// Dove stanno le linguette di una striscia (e il «+»), per identità: posto
   /// nella striscia, scorrimento escluso, e il nodo, che può essere ancora in
   /// volo. Lo scorrimento si tiene a parte perché si muove da solo.
@@ -316,9 +298,6 @@ export function mountTabStrips(lifetime: Lifetime): void {
     if (!before) return;
     if (before.identity === now.identity && before.index === now.index) return;
     slide(before, now, carried.get(entry) ?? 0);
-    if (before.identity !== now.identity && before.index !== now.index) {
-      reveal(strip, Math.sign(now.index - before.index));
-    }
   };
 
   // Una striscia cambia nei figli (la vista li rifà) e nella selezione. Si
