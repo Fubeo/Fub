@@ -1,5 +1,6 @@
 //! Comandi composti di sola lettura sulla sessione grid (`fub.part`,
-//! `fub.sheetTabs` e `fub.filterState`, Piano 7 T40/T48): rispondono senza
+//! `fub.sheetTabs`, `fub.filterState` e `fub.comments`, Piano 7 T40/T46/T48;
+//! i riquadri del foglio stanno in `riquadri.rs`): rispondono senza
 //! aprire la facciata né portare la sessione nella modalità a comandi.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +27,8 @@ impl Instance {
             commands::SHEET_TABS => self.sheet_tabs(),
             commands::FILTER_STATE => self.filter_state(command),
             commands::COMMENTS => self.comments(),
+            commands::CELL_SIDE => self.cell_side(command),
+            commands::BOOK_FACTS => self.book_facts(command),
             other => Err(bad(format!("unknown read-only composed command: {other}"))),
         }
     }
@@ -207,7 +210,8 @@ impl Instance {
     }
 
     /// [`commands::COMMENTS`]: tutti i commenti della cartella ordinati per
-    /// foglio, riga e colonna (`{ comments: [{ sheet, cell, author, text, replies, resolved }] }`).
+    /// foglio, riga e colonna (`{ comments: [{ sheet, cell, author, text, replies, resolved, when }] }`;
+    /// `when` è la data ISO del file, o `null`).
     fn comments(&mut self) -> Result<GridCommandOutcome, PluginError> {
         let workbook = self.shown();
         let mut items: Vec<Json> = Vec::new();
@@ -219,10 +223,16 @@ impl Instance {
                 sheet.comments.iter().collect();
             entries.sort_by_key(|(cell, _)| (cell.row, cell.col));
             for (cell, comment) in entries {
+                // Le date di un commento a thread: la prima è del commento,
+                // le altre delle risposte; mancano per le note semplici.
+                let when = |index: usize| comment.dates.get(index).filter(|d| !d.is_empty());
                 let replies: Vec<Json> = comment
                     .replies
                     .iter()
-                    .map(|(author, text)| json!({ "author": author, "text": text }))
+                    .enumerate()
+                    .map(|(i, (author, text))| {
+                        json!({ "author": author, "text": text, "when": when(i + 1) })
+                    })
                     .collect();
                 items.push(json!({
                     "sheet": info.id,
@@ -231,13 +241,14 @@ impl Instance {
                     "text": comment.text,
                     "replies": replies,
                     "resolved": comment.resolved,
+                    "when": when(0),
                 }));
             }
         }
         Ok(self.readonly_outcome(json!({ "comments": items })))
     }
 
-    fn readonly_outcome(&mut self, result: Json) -> GridCommandOutcome {
+    pub(super) fn readonly_outcome(&mut self, result: Json) -> GridCommandOutcome {
         let journal = self.journal.to_text();
         let selection = self.selection();
         let (sheets, hidden) = self.sheet_list();

@@ -119,6 +119,7 @@ import {
   sheetSelection,
   withChart,
 } from "./fake-ipc-griglia";
+import { withSideReads } from "./fake-ipc-riquadri";
 import {
   RICH_DOC,
   EXPORT_FONTS_SCENE,
@@ -1425,6 +1426,10 @@ export const api: typeof host.module.api = {
     },
   }),
 };
+// Le letture dei riquadri del foglio stanno davanti a qualunque porta della
+// griglia abbia scelto la scena (`fake-ipc-riquadri.ts`): servite con
+// `?riquadri=si`, rifiutate altrove senza consumare gli esiti della scena.
+api.gridBytesCommand = withSideReads(api.gridBytesCommand);
 
 export const onKernelEvent = host.module.onKernelEvent;
 export const onClose = host.module.onClose;

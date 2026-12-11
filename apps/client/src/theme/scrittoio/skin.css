@@ -16198,6 +16198,195 @@ textarea.of-in {
   background: linear-gradient(to right, transparent 82%, #fff), linear-gradient(transparent 78%, #fff);
 }
 
+/* I riquadri del foglio nella barra destra (`editors/grid/riquadri/`), come
+   `xlsx-side` del simulatore. Le righe sono quelle dell'albero; le schede dei
+   commenti riprendono le `dx-*` dei documenti, che qui valgono dentro
+   `.xl-side`. I colori dei riferimenti sono quelli del campo della cella
+   (`--doc-author-N`), non i `--g2…` del simulatore: la formula nel riquadro
+   ha gli stessi colori dei contorni sulla griglia. */
+.xl-side .xl-r0 { color: var(--doc-author-1); }
+.xl-side .xl-r1 { color: var(--doc-author-2); }
+.xl-side .xl-r2 { color: var(--doc-author-3); }
+.xl-side .xl-r3 { color: var(--doc-author-4); }
+.xl-side .xl-r4 { color: var(--doc-author-5); }
+.xl-side .xl-r5 { color: var(--doc-author-6); }
+
+.xl-side .tree-row.xl-go > .row-icon {
+  color: var(--muted);
+}
+
+.xl-side .tree-row.quiet {
+  cursor: default;
+}
+
+.xl-side .tree-row.quiet:hover,
+.xl-side .tree-row.quiet:active {
+  background: none;
+}
+
+.xl-side .vuoto {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.xl-side .vuoto b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.xl-side .vuoto kbd {
+  padding: 3px 5px 2px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  font: 500 10.5px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+.xl-side .sub {
+  position: relative;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 0 2px 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.xl-side .sub span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.xl-side .note-card {
+  position: relative;
+  z-index: 1;
+  margin: 2px 1px 8px;
+  padding: 9px 12px 10px;
+  border-radius: 10px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  font-size: 13px;
+  white-space: normal;
+}
+
+.xl-side .note-card.click {
+  cursor: pointer;
+  outline-offset: 1px;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease), opacity 160ms var(--ease);
+}
+
+.xl-side .note-card.click:hover {
+  box-shadow: var(--shadow-raise, var(--shadow-1)), 0 6px 16px -10px rgb(0 0 0 / 30%);
+}
+
+.xl-side .note-card.click:active {
+  transform: scale(0.99);
+}
+
+.xl-side .note-card q {
+  display: -webkit-box;
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--amber, var(--warn));
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Il simulatore toglie le virgolette di `q` con `quotes: none`, che il
+   cancello delle pelli non ammette: qui le svuota il contenuto. */
+.xl-side .note-card q::before,
+.xl-side .note-card q::after {
+  content: "";
+}
+
+.xl-side .note-card b {
+  font-weight: 600;
+}
+
+.xl-side .note-card time {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.xl-side .note-card p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.xl-side .dx-card[aria-current="true"] {
+  box-shadow: var(--shadow-raise, var(--shadow-1)), inset 2px 0 0 var(--amber, var(--warn));
+}
+
+.xl-side .dx-card[data-done] {
+  opacity: 0.62;
+}
+
+.xl-side .dx-card-head {
+  display: flex;
+  align-items: baseline;
+}
+
+.xl-side .dx-cas {
+  display: inline-flex;
+  gap: 1px;
+  margin: -3px -5px -3px auto;
+  align-self: center;
+  opacity: 0;
+  transition: opacity var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-side .dx-card:hover .dx-cas,
+.xl-side .dx-card:focus-within .dx-cas {
+  opacity: 1;
+}
+
+.xl-side .dx-ca {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state, 90ms) var(--ease), color var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-side .dx-ca:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.xl-side .dx-ca[data-dx-drop]:hover {
+  color: var(--del, var(--danger));
+}
+
+.xl-side .dx-re {
+  margin-top: 7px;
+  padding: 6px 0 0 9px;
+  box-shadow: inset 2px 0 0 var(--border);
+}
+
+.xl-side .dx-re p {
+  margin: 1px 0 0;
+  color: var(--muted);
+}
+
 /* ── skin/grid.css ──────────────────────────────────────────────────────── */
 
 /* La pelle del foglio di calcolo: la griglia, la barra, le finestre e gli oggetti del foglio. */
@@ -16527,29 +16716,44 @@ textarea.of-in {
 .grid-formula-ref-6 {
   border: 2px solid var(--doc-author-6);
 }
-.grid-cell-editor .cm-formula-ref-1,
-.grid-formula-editor .cm-formula-ref-1 {
+/* Nella cella i riferimenti hanno i colori della carta; nella barra della
+   formula, che è cornice, quelli del tema (`--tema-author-N`, in
+   `structure/foundation.css`). */
+.grid-cell-editor .cm-formula-ref-1 {
   color: var(--doc-author-1);
 }
-.grid-cell-editor .cm-formula-ref-2,
-.grid-formula-editor .cm-formula-ref-2 {
+.grid-formula-editor .cm-formula-ref-1 {
+  color: var(--tema-author-1);
+}
+.grid-cell-editor .cm-formula-ref-2 {
   color: var(--doc-author-2);
 }
-.grid-cell-editor .cm-formula-ref-3,
-.grid-formula-editor .cm-formula-ref-3 {
+.grid-formula-editor .cm-formula-ref-2 {
+  color: var(--tema-author-2);
+}
+.grid-cell-editor .cm-formula-ref-3 {
   color: var(--doc-author-3);
 }
-.grid-cell-editor .cm-formula-ref-4,
-.grid-formula-editor .cm-formula-ref-4 {
+.grid-formula-editor .cm-formula-ref-3 {
+  color: var(--tema-author-3);
+}
+.grid-cell-editor .cm-formula-ref-4 {
   color: var(--doc-author-4);
 }
-.grid-cell-editor .cm-formula-ref-5,
-.grid-formula-editor .cm-formula-ref-5 {
+.grid-formula-editor .cm-formula-ref-4 {
+  color: var(--tema-author-4);
+}
+.grid-cell-editor .cm-formula-ref-5 {
   color: var(--doc-author-5);
 }
-.grid-cell-editor .cm-formula-ref-6,
-.grid-formula-editor .cm-formula-ref-6 {
+.grid-formula-editor .cm-formula-ref-5 {
+  color: var(--tema-author-5);
+}
+.grid-cell-editor .cm-formula-ref-6 {
   color: var(--doc-author-6);
+}
+.grid-formula-editor .cm-formula-ref-6 {
+  color: var(--tema-author-6);
 }
 /* La guida di una misura tirata, e la misura accanto. La guida sta sulla
    carta del file come i segni: ha il loro colore (`--grid-mark`), che resta
