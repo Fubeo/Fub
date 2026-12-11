@@ -120,8 +120,11 @@ jobs:
           else
             echo "webview=false" >> "$GITHUB_OUTPUT"
           fi
-          # Un file fuori dall'elenco basta: `grep -v` ne trova almeno uno.
-          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^CLAUDE\.md$' "$RUNNER_TEMP/cambiati"; then
+          # Un file fuori dall'elenco basta: `grep -v` ne trova almeno uno. Un
+          # file dell'elenco che un test Rust legge conta lo stesso (la mappa
+          # del disegno, letta da `crates/fub-disegno/tests/copertura.rs`).
+          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^CLAUDE\.md$' "$RUNNER_TEMP/cambiati" ||
+             grep -qxF '.github/scripts/check-disegno-mappa.mjs' "$RUNNER_TEMP/cambiati"; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else
             echo "rust=false" >> "$GITHUB_OUTPUT"

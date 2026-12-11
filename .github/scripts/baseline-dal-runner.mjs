@@ -331,8 +331,9 @@ export function convalida(zipFile, baselineRamo, baselineMain, uscita) {
  * il banco visivo. Vale soltanto se il commit della corsa ha un solo genitore,
  * è il `head_sha` di `corsa`, e aggiunge o cambia soltanto baseline; se
  * `corsa` è una `pull_request` dello stesso repository e workflow, sullo stesso
- * ramo (mai il predefinito), con la PR pronta (i test su Linux e Windows, o
- * soltanto Linux quando Windows non è servito: vedi `PRONTA`) e ogni
+ * ramo (mai il predefinito), con la PR pronta (i test su Linux e Windows;
+ * soltanto Linux quando Windows non è servito; nessuno dei due quando la PR
+ * non tocca niente che i test Rust leggano: vedi `PRONTA`) e ogni
  * job verde o saltato tranne il banco visivo, che è caduto.
  */
 export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo, predefinito }) {
@@ -360,14 +361,19 @@ export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo
 
   motivi.push(...soloBanco(job));
   // Windows manca del tutto da una PR pronta che non tocca il codice che gira
-  // là; una parte sì e una no, o una bozza, non bastano.
+  // là; una parte sì e una no, o una bozza, non bastano. Linux manca solo
+  // quando la PR non tocca niente che i test Rust leggano (`rust=false` in
+  // `ci.yml`), e allora manca anche Windows.
+  const saltato = (n) => {
+    const j = job.find((x) => x.name === n);
+    return !j || j.conclusion === "skipped";
+  };
   const senzaWindows =
-    TEST.filter((n) => n.includes("windows")).every((n) => {
-      const j = job.find((x) => x.name === n);
-      return !j || j.conclusion === "skipped";
-    }) && job.some((x) => x.name === PRONTA && x.conclusion === "success");
+    TEST.filter((n) => n.includes("windows")).every(saltato) && job.some((x) => x.name === PRONTA && x.conclusion === "success");
+  const senzaLinux = senzaWindows && TEST.filter((n) => !n.includes("windows")).every(saltato);
   for (const nome of TEST) {
     if (senzaWindows && nome.includes("windows")) continue;
+    if (senzaLinux && !nome.includes("windows")) continue;
     const j = job.find((x) => x.name === nome);
     if (!j || j.conclusion !== "success") motivi.push(`«${nome}» non è verde nella corsa (la PR era in bozza?)`);
   }
@@ -634,6 +640,13 @@ function selfTest() {
     prova("riuso: PR pronta senza Windows (tocca solo il client)", () =>
       riuso({ job: [...job.filter((j) => !j.name.includes("windows")), pronta] }).riuso,
     );
+    prova("riuso: PR pronta senza test Rust (tocca solo il banco)", () =>
+      riuso({ job: [...job.filter((j) => !TEST.includes(j.name)), pronta] }).riuso,
+    );
+    prova("riuso: Linux saltato ma Windows no", () =>
+      !riuso({ job: [...job.filter((j) => j.name !== TEST[0]), pronta] }).riuso,
+    );
+    prova("riuso: bozza senza test Rust", () => !riuso({ job: job.filter((j) => !TEST.includes(j.name)) }).riuso);
     prova("riuso: PR pronta con una parte di Windows sola", () =>
       !riuso({ job: [...job.filter((j) => j.name !== TEST.at(-1)), pronta] }).riuso,
     );

@@ -408,8 +408,10 @@ abbia tutte le sue luci o nessuna, e l'autoprova copre anche questo caso.
 Nella corsa rilanciata il job `cosa cambia` decide il **riuso**: se il commit
 ha per unico genitore la testa della corsa `riuso_di`, cambia solo
 `apps/client/bench/baseline/*.png` e in quella corsa ogni job tranne il banco
-visivo era verde o saltato, con i test su Linux e Windows, gli altri job si
-saltano e contano come in quella corsa; gira soltanto il banco visivo. Il
+visivo era verde o saltato, con i test su Linux e Windows (soltanto Linux
+quando la PR non tocca il codice che gira su Windows; nessuno dei due quando
+non tocca niente che i test Rust leggano, e allora conta che la PR fosse
+pronta), gli altri job si saltano e contano come in quella corsa; gira soltanto il banco visivo. Il
 riepilogo della corsa dice quali job riusa, o perché gira tutto. Il riuso non
 vale per il cancello del rilascio, che vuole ogni job verde.
 
