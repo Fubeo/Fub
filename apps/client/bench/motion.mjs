@@ -599,12 +599,10 @@ async function park(page, choreography) {
   // nel simulatore), cioè dipende da come ci si è arrivati. Si spegne per
   // tutta la corsa, come si toglie l'hover: nasconderlo solo qui non basta,
   // perché può ricomparire fra il parcheggio e lo scatto dopo l'inversione.
+  // Stile in linea con `important`: un foglio aggiunto con la stessa regola,
+  // provato sul banco del telefono, lo lasciava ancora visibile.
   await page.evaluate(() => {
-    if (document.getElementById("moto-senza-suggerimento")) return;
-    const style = document.createElement("style");
-    style.id = "moto-senza-suggerimento";
-    style.textContent = "#fub-tooltip { visibility: hidden !important; }";
-    document.head.append(style);
+    document.getElementById("fub-tooltip")?.style.setProperty("visibility", "hidden", "important");
   });
 }
 
