@@ -751,7 +751,7 @@
   overflow-wrap: anywhere;
   transition: color var(--duration-state) var(--ease);
 }
-.declared-view[data-view-id="tasks"] .ui-checkbox:has(input[type="checkbox"]:checked) .ui-field-label {
+.declared-view[data-view-id="tasks"] .ui-checkbox > input[type="checkbox"]:checked ~ .ui-field-label {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: var(--border-strong);

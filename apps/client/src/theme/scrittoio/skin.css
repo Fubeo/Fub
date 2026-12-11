@@ -904,7 +904,7 @@ kbd,
 .kit-field-icon + .kit-field-input {
   padding-left: calc(var(--space-4) + 16px + var(--space-3));
 }
-.kit-field-box:has(> .kit-field-clear:not([hidden])) > .kit-field-input {
+.kit-field-box > .kit-field-input:has(~ .kit-field-clear:not([hidden])) {
   padding-right: calc(var(--space-4) - var(--space-2) + 20px + var(--space-3));
 }
 
@@ -4801,7 +4801,7 @@ kbd,
   overflow-wrap: anywhere;
   transition: color var(--duration-state) var(--ease);
 }
-.declared-view[data-view-id="tasks"] .ui-checkbox:has(input[type="checkbox"]:checked) .ui-field-label {
+.declared-view[data-view-id="tasks"] .ui-checkbox > input[type="checkbox"]:checked ~ .ui-field-label {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: var(--border-strong);
@@ -6415,8 +6415,8 @@ kbd,
 }
 .tab-entry:hover,
 .tab-entry:hover + .tab-entry,
-.tab-entry:has(> .tab[aria-selected="true"]),
-.tab-entry:has(> .tab[aria-selected="true"]) + .tab-entry {
+.tab-entry.tab-entry-active,
+.tab-entry.tab-entry-active + .tab-entry {
   background-image: none;
 }
 /* La sagoma dell'attiva ha il colore del foglio e nessun rilievo suo: l'ombra
@@ -6979,7 +6979,7 @@ kbd,
   }
 }
 /* Il riquadro vuoto è scrivania: la sua testata non ha margini da foglio. */
-.pane:has(> .pane-tabs[hidden]) > .pane-toolbar {
+.pane > .pane-tabs[hidden] ~ .pane-toolbar {
   padding: 0 var(--space-2);
 }
 
@@ -7304,7 +7304,7 @@ kbd,
   box-shadow: -1px 0 0 var(--border), -24px 0 48px -24px rgb(0 0 0 / 30%);
   overflow: hidden;
 }
-.pane:has(> .pane-tabs[hidden]) > .note-peek {
+.pane > .pane-tabs[hidden] ~ .note-peek {
   top: 0;
 }
 :root[data-client-shell="mobile"] .note-peek {
@@ -22647,7 +22647,7 @@ input.canvas-toolbar-item {
 .live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
   height: calc(var(--live-card-fit) + 14px);
 }
-.live-card .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet {
+.live-card .live-card-body:not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet[data-card-state="content"] {
   width: calc(100% + 30px);
   height: calc(100% + 22px);
   margin: -22px 0 0 -30px;

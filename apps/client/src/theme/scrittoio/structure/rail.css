@@ -17,12 +17,12 @@
 }
 
 /* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo.
-   Il selettore segue il percorso esatto, coi figli: con i discendenti
-   (`#app:has(#views-ribbon[hidden]) #topbar`) ogni `hidden` cambiato in
-   qualunque punto della pagina faceva ricalcolare lo stile di tutta l'app,
-   e con un disegno di 49 900 elementi la barra delle opzioni, che nasconde e
-   mostra i suoi pezzi a ogni strumento, pagava circa 4 ms a cambio (#588). */
-#app:has(> #workspace > .rail > #views-ribbon[hidden]) > #topbar {
+   Il `:has()` sta sul soggetto e guarda i fratelli dopo: fuori dal soggetto
+   (`#app:has(…) > #topbar`), anche coi figli, Blink a ogni `hidden` cambiato
+   in qualunque punto della pagina la ripassava tutta, e in un disegno di
+   49 900 oggetti ogni pezzo della barra delle opzioni che si nasconde o si
+   mostra costava circa 3 ms (#588, `check-has.mjs`). */
+#app > #topbar:has(~ #workspace > .rail > #views-ribbon[hidden]) {
   margin-inline-start: 0;
 }
 

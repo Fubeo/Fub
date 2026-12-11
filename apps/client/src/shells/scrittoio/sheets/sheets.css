@@ -88,8 +88,12 @@
 .pane-empty:has(> .sheet-desk:not([hidden])) {
   position: relative;
 }
-.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-title,
-.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-actions {
+/* Il `:has()` sta sul soggetto e guarda avanti (la scrivania è l'ultima
+   figlia, `desk.ts`): fuori dal soggetto, con `[hidden]` nell'argomento,
+   ogni `hidden` cambiato nella pagina la farebbe ripassare tutta
+   (`check-has.mjs`). */
+.pane-empty > .pane-empty-title:has(~ .sheet-desk:not([hidden])),
+.pane-empty > .pane-empty-actions:has(~ .sheet-desk:not([hidden])) {
   display: none;
 }
 .sheet-desk[hidden] {

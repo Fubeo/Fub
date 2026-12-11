@@ -62,7 +62,7 @@
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu:not([hidden])) > .toast-stack {
+body:has(#context-menu) > .toast-stack {
   visibility: hidden;
 }
 
@@ -120,7 +120,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   padding: 0 calc(var(--rail-w) + var(--sheet-gap)) var(--sheet-gap) var(--sheet-gap);
 }
 
-#app[data-welcome] #workspace:has(> .rail > #views-ribbon[hidden]) #layout > #panes {
+#app[data-welcome] #workspace[data-ribbon-hidden] #layout > #panes {
   padding-right: var(--sheet-gap);
 }
 
@@ -184,7 +184,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   z-index: calc(var(--z-drawer) - 1);
 }
 
-#workspace:has(> .rail > #views-ribbon[hidden]) .drawer-scrim {
+#workspace[data-ribbon-hidden] .drawer-scrim {
   left: 0;
 }
 
