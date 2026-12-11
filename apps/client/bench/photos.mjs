@@ -162,6 +162,7 @@ async function main() {
   await rm(DIFFERENCES, { recursive: true, force: true });
   await rm(UNSTABLE, { recursive: true, force: true });
   await rm(UNSTABLE_RECORD, { force: true });
+  await rm(NEAR_RECORD, { force: true });
   await mkdir(CURRENT, { recursive: true });
   await mkdir(DIFFERENCES, { recursive: true });
   if (update) await mkdir(SET.baseline, { recursive: true });
@@ -241,6 +242,11 @@ async function secondShot(stage, scene, light, first) {
     // Vale il secondo, ed è diverso anche lui: il primo non serve a nessuno.
     for (const [, to] of moved) await rm(to, { force: true });
   } else {
+    // Il secondo scatto può essere uguale ma sotto la soglia, con la sua
+    // differenza: la foto ripresa mostra quella del primo scatto, e in
+    // `differenze/` resterebbe un file che il robot delle baseline
+    // committerebbe come foto cambiata.
+    await rm(join(DIFFERENCES, name), { force: true });
     console.error(`⚠ ${name}: instabile ma ripresa (al primo scatto ${first.reason ?? first.outcome})`);
   }
   return row;

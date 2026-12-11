@@ -26,9 +26,11 @@ fi
 # banco visivo è verde e le dice in un'annotazione; si guardano come quelle
 # del robot (`foto.sh <pr> ultima`, poi `approva.sh <pr> --foto`).
 if [ "${FOTO_VISTE:-}" != 1 ]; then
-  cr=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
-    -q '.check_runs[] | select(.name | startswith("banco visivo")) | .id' 2>/dev/null | head -n 1)
-  if [ -n "$cr" ] && gh api "repos/{owner}/{repo}/check-runs/$cr/annotations" -q '.[].title' 2>/dev/null | grep -q "sotto soglia"; then
+  # Il banco visivo più recente del commit (un rerun, o la corsa notturna di
+  # una bozza, ne lasciano più d'uno), e tutte le sue annotazioni.
+  cr=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" --paginate \
+    -q '.check_runs[] | select(.name | startswith("banco visivo")) | "\(.started_at) \(.id)"' 2>/dev/null | sort | tail -n 1 | cut -d' ' -f2)
+  if [ -n "$cr" ] && gh api "repos/{owner}/{repo}/check-runs/$cr/annotations?per_page=100" --paginate -q '.[].title' 2>/dev/null | grep -q "sotto soglia"; then
     echo "il banco visivo ha foto sotto la soglia: guardale (foto.sh $n ultima), poi approva.sh $n --foto"; exit 1
   fi
 fi
