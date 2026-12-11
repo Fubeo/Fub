@@ -13666,6 +13666,7 @@
         "menu-glide",
         "menu-lit",
         "menu-separator",
+        "menu-note",
         "menu-group",
         "menu-group-label",
         "menu-empty",
@@ -14450,7 +14451,8 @@
         "save-mark",
         "status-words",
         "status-hints",
-        "status-focus-exit"
+        "status-focus-exit",
+        "status-item--button"
       ],
       "states": [
         "rest",
