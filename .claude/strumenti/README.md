@@ -65,6 +65,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `prova.sh <branch> [--relativi \| vitest files]` | On the cluster: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
 | `cl.sh <name> <script> [lines]` | Runs a script on the cluster under one lock, so heavy jobs queue instead of overlapping. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
+| `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. |
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives (skin, sample sheets, `theme/author/README.md` and `contract.json`), pushes; a conflict only on bench baseline photos takes `main`'s (the robot reshoots them, the agent looks); stops on a real conflict. |
 | `foto.sh <pr> [ultima \| <run>]` | Downloads the visual-bench artifact behind the bot's baseline commit (or, with `ultima` or no bot commit, of the PR's last run) and photographs only the scenes that differ from the baseline, to look at before merging. |
 | `leggi.sh <pr> [lines]` | The diff to read before merging, photos and generated files counted, not shown. |
