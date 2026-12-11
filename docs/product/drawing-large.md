@@ -93,7 +93,10 @@ Le soglie, in CI a ogni push:
 - uno che **scrive** entro 250, 500 e 1 000 ms, per i tre disegni;
 - l'**assestamento** della vista, e un passo che ridisegna subito, entro
   100, 150 e 300 ms;
-- l'**apertura** entro 4, 6 e 10 secondi;
+- l'**apertura** entro 4, 6 e 10 secondi; per i due disegni grandi la soglia
+  segue la macchina: 3 e 6 volte l'apertura del disegno di 5 000 elementi
+  della stessa corsa, quando è più larga, con un tetto di 9 e 16 secondi
+  (`openLimit` in `bench/large-rules.mjs`);
 - nessun compito lungo, oltre 50 ms, fuori dai passi che rispondono,
   scrivono o ridisegnano e dagli assestamenti.
 
