@@ -22,7 +22,7 @@
 # giudizio: un rosso vero (con le righe d'errore già lette), una prova sul
 # cluster rossa, un conflitto vero, una PR verde ancora da leggere, foto del
 # robot da guardare, main rosso per un test non noto, un disco pieno, 8 ore
-# passate. Ogni fatto va in
+# passate; gli avvisi di 10 minuti escono insieme. Ogni fatto va in
 # $FUB_STATO/eventi.log; lo stesso avviso non torna due volte per lo stesso
 # commit. --prova: un giro solo, dice cosa farebbe e non fa niente.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
@@ -288,9 +288,17 @@ rapporto() {
 }
 if [ $prova = 1 ]; then giro; exit 0; fi
 fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
+# Il primo avviso non sveglia subito: per FUB_CUSTODE_RACCOLTA secondi (10
+# minuti di serie) il custode fa ancora i suoi giri e raccoglie gli altri, così
+# l'agente si sveglia una volta per più fatti invece che una per fatto. Ogni
+# risveglio rilegge tutto il contesto dell'agente: è il costo che si risparmia.
+primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   giro
-  [ ${#avvisi[@]} -gt 0 ] && { rapporto; exit 0; }
+  if [ ${#avvisi[@]} -gt 0 ]; then
+    [ $primo = 0 ] && primo=$(date +%s)
+    [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ] && { rapporto; exit 0; }
+  fi
   sleep "${FUB_CUSTODE_PASSO:-180}"
 done
 echo "custode: 8 ore senza bisogno di te"; rapporto
