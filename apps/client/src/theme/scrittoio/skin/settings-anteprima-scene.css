@@ -16,7 +16,9 @@
  *   esadecimali del simulatore: li riscrive comunque `pwColors`;
  * - niente filo, trama e raggio di «Notte»: nell'app quel tema non ha opzioni;
  * - `direction: rtl` non è nel vocabolario della pelle: il testo da destra a
- *   sinistra si mostra allineato a destra. */
+ *   sinistra si mostra allineato a destra;
+ * - `saturate()` non è fra le funzioni ammesse: la scena senza anteprima si
+ *   spegne solo con l'opacità. */
 
 /* ═══ il pannello ═══ */
 .set-pv { min-width: 0; white-space: normal; }
@@ -33,8 +35,8 @@
 .pv-fold > svg { width: 16px; height: 16px; transition: transform 180ms var(--ease); }
 .set-pv.pv-folded .pv-fold > svg { transform: rotate(180deg); }
 .set-pv.pv-folded .pv-stage, .set-pv.pv-folded .pv-cap, .set-pv.pv-folded .pv-scale, .set-pv.pv-folded .pv-play { display: none; }
-.pv-stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--border); transition: opacity 200ms var(--ease), filter 200ms var(--ease); }
-.pv-stage.pv-quiet { opacity: 0.45; filter: saturate(0.5); }
+.pv-stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--border); transition: opacity 200ms var(--ease); }
+.pv-stage.pv-quiet { opacity: 0.45; }
 .pv-sc { position: absolute; inset: 0; overflow: hidden; font-size: calc(100cqw / 32); line-height: 1.4; cursor: default; user-select: none; }
 .pv-cap { display: grid; align-content: start; justify-items: start; gap: 5px; min-width: 0; padding: 12px 2px 0; }
 .pv-cap > b { font-size: 14px; font-weight: 600; line-height: 1.3; }
