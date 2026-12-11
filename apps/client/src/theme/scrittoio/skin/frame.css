@@ -162,15 +162,6 @@
   color: var(--muted);
 }
 
-/* Con la barra sinistra chiusa il chip si toglie, come nel simulatore, che
-   chiude la barra anche in concentrazione: il vault si cambia allora dalla
-   palette («Apri vault»). Senza vault aperto resta, perché è la strada per
-   aprirne uno. */
-body:has(.sidebar[hidden]) .vault-chip:not([data-empty]),
-[data-focus-mode] .vault-chip:not([data-empty]) {
-  display: none;
-}
-
 .frame-nav {
   display: inline-flex;
   gap: 1px;
