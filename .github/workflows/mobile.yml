@@ -92,7 +92,7 @@ jobs:
           bash crates/fub-app/mobile/install-mobile.sh --gen crates/fub-app/gen --check
       - name: APK di debug per aarch64
         working-directory: crates/fub-app
-        run: cargo tauri android build --debug --apk --target aarch64
+        run: bash ../../.github/scripts/apk-android.sh aarch64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fub-android-debug
@@ -146,7 +146,7 @@ jobs:
           bash crates/fub-app/mobile/install-mobile.sh --gen crates/fub-app/gen --check
       - name: APK di debug per x86_64
         working-directory: crates/fub-app
-        run: cargo tauri android build --debug --apk --target x86_64
+        run: bash ../../.github/scripts/apk-android.sh x86_64
       # Senza KVM l'emulatore x86_64 non parte in tempi utili: il job lo dice
       # e fallisce, non salta in silenzio.
       - name: KVM acceso
