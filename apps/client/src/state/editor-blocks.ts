@@ -32,7 +32,7 @@ export type WritingChoice =
   | { readonly key: typeof HINTS_KEY | typeof TYPEWRITER_KEY; readonly value: boolean }
   | { readonly key: typeof LINK_CLICK_KEY; readonly value: LinkClick };
 
-const DEFAULT_CHOICES: WritingChoices = { hints: true, linkClick: "apri", typewriter: false };
+const DEFAULT_CHOICES: WritingChoices = { hints: false, linkClick: "apri", typewriter: false };
 const WATCHED: ReadonlySet<string> = new Set([EDITOR_BLOCKS_KEY, HINTS_KEY, LINK_CLICK_KEY, TYPEWRITER_KEY]);
 
 let known = true;
@@ -51,7 +51,7 @@ export function rememberBlocks(entries: readonly SettingEntry[]): boolean {
   known = value(EDITOR_BLOCKS_KEY) !== false;
   // Come le leggono i padroni: i suggerimenti accesi se non spenti, la
   // macchina da scrivere solo se accesa, un clic che non si conosce apre.
-  choices = { hints: value(HINTS_KEY) !== false, linkClick: linkClickOf(value(LINK_CLICK_KEY)), typewriter: value(TYPEWRITER_KEY) === true };
+  choices = { hints: value(HINTS_KEY) === true, linkClick: linkClickOf(value(LINK_CLICK_KEY)), typewriter: value(TYPEWRITER_KEY) === true };
   return known;
 }
 
