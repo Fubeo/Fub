@@ -30,7 +30,8 @@ installed as `~/.claude/hooks/fub-<name>.sh` and wired in
 whether each pair differs.
 
 - `hook-mai-aspettare-ci.sh` (Stop): blocks a turn that ends with commits not
-  pushed, or while CI is running on one's PRs; the CI part stays quiet during
+  pushed, with warnings in the guard's inbox (`casella.sh`, also during a
+  pause), or while CI is running on one's PRs; the CI part stays quiet during
   a pause (`pausa.sh`) and while the guard (`custode.sh`) runs, since the guard
   waits for CI and wakes the session.
 - `hook-guardia.sh` (PreToolUse on Bash): stops before it runs a commit, PR,
@@ -52,7 +53,8 @@ The project `.claude/settings.json` turns the harness attribution off
 | `statici.sh [worktree]` | CI's light Node checks (list read from `ci.yml`), in parallel, plus `rustfmt` on changed `.rs` and the theme check when the theme changed. Only reds. |
 | `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster in background; the guard reports its outcome. |
 | `pr.sh` | One line per open PR: ok / pending / red counts, red names, draft, conflict, `PRONTA` when mine and all green, `LETTA` when approved, `aspetta #n` when it depends on another PR. |
-| `custode.sh [--prova]` | The guard, run in background (one per machine). Every 3 minutes, one GitHub call for all PRs; handles alone what has a sure rule (below) and ends, waking the agent, only when judgement is needed; the warnings of 10 minutes (`FUB_CUSTODE_RACCOLTA`) come out together. `--prova`: one round, prints what it would do. |
+| `custode.sh [--prova]` | The guard, run in background (one per machine). Every 3 minutes, one GitHub call for all PRs; handles alone what has a sure rule (below); what needs judgement goes to the inbox (`casella.sh`) without waking the agent; it ends, waking the agent, only for the urgent (`main` red, disk, npm lock, main checkout stuck), and the urgent warnings of 10 minutes (`FUB_CUSTODE_RACCOLTA`) come out together. `--prova`: one round, prints what it would do. |
+| `casella.sh [--conta]` | The guard's inbox: the warnings that need judgement but can wait for the end of the agent's step (a real red with its error lines, a cluster test red, a real conflict, a green PR to read, the bot's photos). Prints them and moves them to `casella.letta`; `--conta` only counts. |
 | `approva.sh <pr \| branch> [--foto] [issue line]` | Marks the head commit as read (after `leggi.sh`, and `foto.sh` with `--foto`): the guard merges it once all green, also after clean merges of `main`. On a queued branch the mark passes to the PR the guard opens. |
 | `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes): the guard keeps quiet about it, then aligns it with `main` once they are merged. |
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. |
