@@ -61,7 +61,9 @@ confronta() { # <commit> <file d'uscita>
         timeout 300 node /tmp/fub-sim-cmp.mjs --diff "$area" --light "$luce" 2>&1 | grep -v '^== ' | sed "s|^|$area/$luce: |" >> "$2"
       done
     done
+    # Il banco spento esce con il segnale: non è l'esito del confronto.
     kill -- -$v 2>/dev/null; wait $v 2>/dev/null
+    exit 0
   )
 }
 confronta "$PRIMA" /tmp/fub-sim-prima.txt || exit 1
