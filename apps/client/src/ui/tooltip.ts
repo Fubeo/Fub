@@ -166,8 +166,11 @@ export function attachTooltip(target: HTMLElement, text: string, options?: Toolt
     registration.tasti = nextOptions?.tasti;
     if (current?.target === target) {
       paintContent(current.element);
+      // Col fuoco il suggerimento è pronto ma nascosto: si misura quando si
+      // mostra (`show`). Misurarlo qui forzava un layout a ogni testo nuovo
+      // (il bottone della modalità ne paga due passando a Lettura).
       if (next.trim() === "") registration.hide();
-      else position(current.element, target);
+      else if (!current.element.hidden) position(current.element, target);
     }
   };
   registration.dispose = () => {

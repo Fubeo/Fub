@@ -206,6 +206,26 @@ describe("il suggerimento della shell", () => {
     dispose();
   });
 
+  it("un testo nuovo col suggerimento nascosto non misura il bottone; visibile, sì", () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    const dispose = attachTooltip(button, "Modalità: Scrittura");
+    const rect = vi.spyOn(button, "getBoundingClientRect");
+    // Il fuoco prepara il suggerimento nascosto: il testo cambia (la modalità
+    // passa a Lettura) senza leggere il layout, che il cambio ha appena sporcato.
+    button.dispatchEvent(new FocusEvent("focus"));
+    setTooltip(button, "Modalità: Lettura");
+    expect(document.querySelector<HTMLElement>('[role="tooltip"]')?.textContent).toBe("Modalità: Lettura");
+    expect(rect).not.toHaveBeenCalled();
+
+    button.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    rect.mockClear();
+    setTooltip(button, "Modalità: Scrittura");
+    expect(rect).toHaveBeenCalled();
+    dispose();
+  });
+
   it("mette i tasti in piccolo dopo il nome, come il prototipo, e li toglie senza", () => {
     const button = document.createElement("button");
     document.body.append(button);

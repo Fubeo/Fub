@@ -30,7 +30,9 @@ installed as `~/.claude/hooks/fub-<name>.sh` and wired in
 whether each pair differs.
 
 - `hook-mai-aspettare-ci.sh` (Stop): blocks a turn that ends with commits not
-  pushed or while CI is running on one's PRs.
+  pushed, or while CI is running on one's PRs; the CI part stays quiet during
+  a pause (`pausa.sh`) and while the guard (`custode.sh`) runs, since the guard
+  waits for CI and wakes the session.
 - `hook-guardia.sh` (PreToolUse on Bash): stops before it runs a commit, PR,
   issue or comment carrying an agent trailer or signature (also inside the
   body file passed with `-F`, `--body-file` or `body=@`), and `npm install`.
@@ -45,7 +47,7 @@ The project `.claude/settings.json` turns the harness attribution off
 
 | Script | What it does |
 |---|---|
-| `stato.sh [--breve]` | Whole picture: pause, guard on or off and its last facts, PRs and queue, worktrees (unsaved, unpushed, merged), cluster busy or free, disk. Start of a session or after a compaction. `--breve`: no cluster, only worktrees with something to say (the SessionStart hook). |
+| `stato.sh [--breve]` | Whole picture: pause, guard on or off and its last facts, PRs and queue, worktrees (unsaved, unpushed, merged), cluster busy or free, disk. Start of a session or after a compaction. `--breve`: no cluster, only worktrees with something to say, and other sessions' clean `agent-*` worktrees as one count (the SessionStart hook). |
 | `nuovo.sh <branch> [dir]` | New worktree from fresh `origin/main`, no upstream, `node_modules` linked. Refuses an existing branch and, during a pause, any new branch. |
 | `statici.sh [worktree]` | CI's light Node checks (list read from `ci.yml`), in parallel, plus `rustfmt` on changed `.rs` and the theme check when the theme changed. Only reds. |
 | `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster in background; the guard reports its outcome. |

@@ -7,105 +7,79 @@ argument-hint: "[issue con l'elenco delle aree, o percorso del piano]"
 
 # /fub-coder
 
-You are the only agent on the work. You implement each area yourself, review
-your own work, push it, open its PR and merge it when the full CI is green. The
-orchestrator workflow (`/fub-orchestrator`) does the same with several coders
-in parallel; use this skill when one session carries the work.
+You are the only agent on the work: you implement each area, review it, push
+it, open its PR and get it merged once the full CI is green.
+`/fub-orchestrator` does the same with several coders.
 
-The work is `$ARGUMENTS`: a GitHub issue with one checkbox per area (the usual
-case: simulator conformity, tester defects, an audit), or a `PLAN.md` on a
-`piano/*` branch.
+The work is `$ARGUMENTS`: a GitHub issue with one checkbox per area (simulator
+conformity, tester defects, an audit), or a `PLAN.md` on a `piano/*` branch.
+`CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full; for one area also "Rules"
+and "Closing" of [`coder.md`](../../agents/coder.md). Subagents only while the
+maintainer allows them (memory; the latest instruction wins).
 
-`CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full: priorities, the maintainer's
-calls, the cluster, PR and merge rules, how to talk to the maintainer. For the
-work on one area the rules of [`coder.md`](../../agents/coder.md) apply too:
-"Rules" (you own the branch and the push) and "Closing".
+The scripts of [`.claude/strumenti/`](../../strumenti/README.md) do every
+procedural step below, by the repo's rules; run them from the installed copy.
+A machine without them does the same steps by hand.
 
-**Subagents:** only when the maintainer currently allows them (check the
-memory; the latest instruction wins). Without that permission you read,
-search, design and measure yourself; the cluster scripts do the heavy work.
+## Start (also after a compaction)
 
-## Start (also after a compaction or a long pause)
-
-1. **Nobody else on the same work:** `ListAgents`, `git worktree list`, the
-   open PRs. Never touch another session's worktree or branch.
-2. **Where things stand:** the open PRs and their CI in one line each
-   (`pr.sh`, see `CLAUDE_DEVICE.md`), the tracking issue's unticked areas, the
-   ready branches without a PR (`git branch -r --no-merged origin/main`), the
-   background jobs still running.
-3. **Drain before building.** With 5 or more ready branches waiting for a PR
-   slot, don't start a new area: merge, fix the reds, open the next PR.
+1. Nobody else on the same work: `ListAgents`, the worktrees, the open PRs.
+   Never touch another session's worktree or branch.
+2. `stato.sh` (the SessionStart hook already prints its short form): pause,
+   guard, PRs, queue, worktrees, cluster, disk. Guard off → start `custode.sh`
+   with `run_in_background`; it is the only waiter.
+3. With 5 or more ready branches waiting for a slot, no new area: drain first.
 
 ## One area
 
-1. **Pick** the next unticked area of the issue (or the next ready task of the
-   plan). Prefer what unblocks others: a fix that clears a red shared by many
-   PRs comes first.
-2. **Verify before fixing.** Every claim from an audit, a tester or the issue is
-   checked in the code; a false one gets a line in the issue saying why, a
-   minor one with little value gets a line saying it is left as is.
-3. **Prototype first.** A UI area follows the simulator: split it once, read
-   its code, compare by numbers (`cmp-area.mjs --diff`), move its HTML and CSS
-   into the app, and log each forced difference with its reason (`CLAUDE.md`,
-   "Looking at the UI").
-4. **Implement** in a worktree of a new branch from `origin/main`
-   (`.claude/worktrees/<name>`), never in the main checkout (it serves the live
-   preview): reproduce with a failing test, fix in the owning layer, update the
-   canonical `docs/` page in the same branch.
-5. **Prove on the cluster**, in the background (the scripts are listed in
-   `CLAUDE_DEVICE.md`; a machine without them runs the same steps by hand): `prova.sh <branch> <paths>`
-   (tsc + Vitest), `cl.sh` for benches, probes and Playwright, `deb.sh` for the
-   Debian package. Locally only one or two quick test files. One heavy job at
-   a time on the cluster; chain jobs in one command instead of a waiter loop.
-6. **Self-review** the final diff against the closing gate of `CLAUDE.md`.
-7. **Commit and push** (`tipo(scope): frase in italiano`, no co-author or
-   session lines). Write the PR body in a file outside the repo now, with the choices made alone and their reasons, and any test
-   expectation changed only to pass.
-8. **Open the PR** if fewer than 8 are open; otherwise the branch waits in the
-   queue with its body ready, and you go on to the next area.
-9. **Close the area** only after the try in the Debian app, written in the PR;
-   the merge ticks its line in the issue.
+1. **Pick** the next unticked area (or the plan's next ready task); what
+   unblocks others first, such as a red shared by many PRs.
+2. **Verify** every claim of an audit, tester or issue in the code; a false or
+   worthless one gets a line in the issue saying why.
+3. **UI:** follow the simulator's code (`CLAUDE.md`, "Looking at the UI").
+4. **Implement** in `nuovo.sh <branch>` (fresh `origin/main`, never the main
+   checkout): a failing test first, the fix in the owning layer, the canonical
+   `docs/` page in the same branch.
+5. **Prove:** `invia.sh` starts `prova.sh <branch> --relativi` on the cluster
+   after each push that touches the client, and the guard brings the outcome.
+   By hand: `prova.sh <branch> [files]`, `cl.sh` (benches, probes,
+   Playwright), `deb.sh` (Debian package). Locally only 1–2 quick test files.
+6. **Self-review** the diff against the closing gate; `statici.sh` runs CI's
+   light checks.
+7. **Send:** `invia.sh <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
+   commits, pushes and opens the PR, or queues it at the limit. The body,
+   outside the repo, holds the choices made alone with their reasons and any
+   test expectation changed only to pass.
+8. **Read and approve:** `leggi.sh <pr>`, then `approva.sh <pr> [issue line]`:
+   the guard merges when the full CI is green and ticks the line. Next area at
+   once.
+9. The area closes only after the try in the Debian app, written in the PR.
 
 ## CI: never wait
 
-- **Never end a turn to wait for CI**, a cluster job or a build. Start one
-  background watcher on the open PRs (one command, notified when it ends) and
-  go on with unblocked work: the next area, other PRs' reds, the queue,
-  simulator differences, docs, the `.deb`, clean-up.
-- **A red:** `rossi.sh <pr>` prints only the error lines. Decide whether it is
-  the change, a flaky test or the runner (disk, timeout):
-  - the change: fix it with a new commit;
-  - a test that fails at random, also on `main`: reproduce it on the cluster
-    under load and fix it in its own PR; meanwhile rerun once;
-  - the runner: rerun once, and fix the cause in CI if it repeats.
-- **`banco visivo` only:** the baseline bot commits the runner's photos and
-  reruns CI; look at its contact sheet before merging.
-- **Merge** with `unisci.sh <pr>` after reading the final diff: it merges only
-  a ready PR with nothing red or pending, ticks the issue line and removes the
-  worktree and branch. Then open the next queued PR in the freed slot, and
-  bring the new `main` into the queued branches (merge, never a rebase of
-  pushed work; regenerate theme files rather than hand-resolving them).
+Never end a turn to wait for CI, the cluster or a build: there is always the
+next area, another PR's red, docs, the `.deb`, clean-up. The guard merges,
+reruns known flaky tests (`instabili.txt`) and GitHub failures once, prepares
+the bot's photos, aligns branches, opens queued PRs, closes PRs already in
+`main`, frees disk. It ends only when judgement is needed, with what to look
+at in its output; handle it and start it again.
 
-## Waiting without spending
+- **A red:** the change → fix, then `invia.sh` and `approva.sh`. A random fail,
+  also on `main` → its issue, a line in `instabili.txt`, a fix in its own PR.
+  Fixed by another PR → `dipende.sh <pr> <other>`. The runner →
+  `rilancia.sh <pr>` once; fix the cause if it repeats.
+- **`banco visivo` only:** look at the bot's photos, then `approva.sh <pr>
+  --foto`.
+- **Pause** asked by the maintainer: `pausa.sh on "<reason>"`; only open PRs
+  are fixed until they say otherwise. The Stop hook stays quiet on CI during a
+  pause and while the guard runs; outside a pause the rule stands: never idle
+  while an area is open.
 
-- `run_in_background` on the command itself; never poll its output, never
-  `sleep` loops, never `until ! pgrep -f "X"` (it matches itself).
-- Long commands write to a log with a unique name and print only the outcome;
-  open the log only on failure.
-- `git -C` and absolute paths instead of `cd` into worktrees.
+## State and end
 
-## State
-
-- Areas: the tracking issue (one checkbox per area, ticked by the PR that
-  closes it; findings and measurements written there, so nothing is lost).
-- A plan's tasks: `Stato:` lines in `PLAN.md` on the plan branch, choices in
-  `DECISIONS.md`.
-- Ready branches on GitHub; their PR bodies in files outside the repo.
-
-## End
-
-1. Every area ticked or tracked; the queue empty or listed with what each
-   branch waits for.
-2. Remove your merged worktrees and branches; watch disk space.
-3. The final report in Italian, in the format of `CLAUDE.md`, with the open PRs
-   and what each one waits for.
+- Areas in the tracking issue (findings and measurements written there); a
+  plan's tasks in `PLAN.md` `Stato:` lines and `DECISIONS.md`; queue,
+  approvals and the guard's facts in the tools' state (`stato.sh`).
+- At the end: every area ticked or tracked, merged worktrees removed
+  (`pulisci.sh --via`), the report in Italian per `CLAUDE.md` with the open
+  PRs and what each waits for.
