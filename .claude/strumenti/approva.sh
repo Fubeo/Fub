@@ -17,6 +17,19 @@ cd "$FUB_REPO" || exit 1
 if [ "${1:-}" = --via ]; then rm -f "$A/$x"; echo "#$x: segno tolto"; exit 0; fi
 foto=0; [ "${1:-}" = --foto ] && { foto=1; shift; }
 riga=${1:-}
+# La seconda lettura di Gemini (rilettura.sh) del diff di adesso, coi suoi
+# rilievi verificati nel codice: la chiedono sia una PR sia un ramo in coda,
+# che il custode unisce senza ripassare da qui. Se manca la fa partire.
+# SENZA_RILETTURA=1 la salta (agy fuori uso: si dice nel rapporto).
+riletto() { # <ramo> <come chiamarlo>
+  { [ "${FUB_RILETTURA:-1}" = 0 ] || [ "${SENZA_RILETTURA:-}" = 1 ]; } && return 0
+  case $("$FUB_DIR/rilettura.sh" --stato "$1") in
+    fatta*) return 0 ;;
+    "in corso") echo "$2: la seconda lettura è in corso, l'esito arriva nella casella" ;;
+    *) "$FUB_DIR/rilettura.sh" "$1"; echo "$2: approva dopo aver verificato i rilievi della seconda lettura" ;;
+  esac
+  return 1
+}
 if [[ $x =~ ^[0-9]+$ ]]; then
   read -r stato ramo < <(gh pr view "$x" --json state,headRefName -q '"\(.state) \(.headRefName)"')
   [ "$stato" = OPEN ] || { echo "#$x non è aperta ($stato)"; exit 1; }
@@ -27,17 +40,7 @@ if [[ $x =~ ^[0-9]+$ ]]; then
   if [ "$nf" -gt 0 ] && [ $foto = 0 ]; then
     echo "#$x ha $nf commit di foto del robot: guardale (foto.sh $x), poi approva.sh $x --foto"; exit 1
   fi
-  # La seconda lettura di Gemini (rilettura.sh): fatta sul diff di adesso,
-  # e i suoi rilievi verificati nel codice. SENZA_RILETTURA=1 la salta (agy
-  # fuori uso: si dice nel rapporto).
-  if [ "${FUB_RILETTURA:-1}" != 0 ] && [ "${SENZA_RILETTURA:-}" != 1 ]; then
-    r=$("$FUB_DIR/rilettura.sh" --stato "$ramo")
-    case $r in
-      fatta*) ;;
-      "in corso") echo "#$x: la seconda lettura è in corso, l'esito arriva nella casella"; exit 1 ;;
-      *) "$FUB_DIR/rilettura.sh" "$ramo"; echo "#$x: approva dopo aver verificato i rilievi della seconda lettura"; exit 1 ;;
-    esac
-  fi
+  riletto "$ramo" "#$x" || exit 1
   printf '%s %s\n%s\n' "$sha" "$foto" "$riga" > "$A/$x"
   echo "#$x letta a ${sha:0:9}: il custode la unisce quando la CI è tutta verde"
 else
@@ -45,6 +48,7 @@ else
   [ -f "$c" ] || { echo "$x non è né una PR né un ramo in coda (coda.sh)"; exit 1; }
   sha=$(git ls-remote origin "refs/heads/$x" | cut -f1)
   [ -n "$sha" ] || { echo "$x non è su origin"; exit 1; }
+  riletto "$x" "$x" || exit 1
   sed -i '/^LETTO=/d; /^RIGA=/d' "$c"
   printf 'LETTO=%q\nRIGA=%q\n' "$sha" "$riga" >> "$c"
   echo "$x letto a ${sha:0:9}: il custode apre la PR quando c'è posto e la unisce quando è verde"
