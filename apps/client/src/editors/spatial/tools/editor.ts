@@ -131,6 +131,7 @@ import type { ImageCodec } from "./images";
 import { RECENT_COLORS } from "./palette";
 import type { Feature, ToolId, ToolProfile, Workspace } from "./registry";
 import type { SurfaceWorkspace } from "../../core/registry";
+import { fattiDeiSuggerimenti, type FattiDeiSuggerimenti } from "./editor/fatti-suggerimenti";
 import { checkedGrid } from "./editor/helpers";
 import type { EditorContext } from "./editor/context";
 import type { DrawChrome } from "./editor/chrome/hosts";
@@ -417,6 +418,9 @@ export interface DrawEditor {
   /// Le parti che lo spazio di adesso offre.
   readonly features: ReadonlySet<Feature>;
   readonly tool: ToolId;
+  /// Lo strumento del motore scelto, o `null` con quelli dell'editor: la riga
+  /// dei suggerimenti lo legge per dire che cosa fa un tracciato aperto.
+  readonly engineTool: string | null;
   /// Il colore e lo spessore dello strumento di adesso.
   readonly color: string;
   readonly width: number;
@@ -468,6 +472,8 @@ export interface DrawEditor {
   setEngineOption(id: string, chiave: string, valore: unknown): void;
   /// Lo stato dello strumento del motore `id` dall'ultimo esito che l'ha portato (K6 T8).
   statoStrumento(id: string): DrawingToolState | null;
+  /// Ciò che la riga dei suggerimenti chiede per non promettere un tasto che non c'è.
+  hintFacts(): FattiDeiSuggerimenti;
   /// Il colore dello strumento di adesso: uno della tavolozza o, dal livello
   /// Standard, uno a piacere, come lo legge `customColor`.
   setColor(color: string): void;
@@ -617,6 +623,9 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     get tool() {
       return ctx.tool;
     },
+    get engineTool() {
+      return ctx.motoreTool;
+    },
     get color() {
       return style().color;
     },
@@ -714,6 +723,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
     setEngineTool: (id) => sceltaMotore(id),
     setEngineOption: (id, chiave, valore) => ctx.opzioneMotore(id, chiave, valore),
     statoStrumento: (id) => ctx.statoStrumento(id),
+    hintFacts: () => fattiDeiSuggerimenti(ctx),
     setColor: (color) => setColor(color),
     setWidth,
     setShapeFill(fill) {
