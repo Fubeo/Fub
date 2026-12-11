@@ -42,6 +42,12 @@ env:
   FUB_FUZZ_CASI: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
   FUB_FUZZ_TRASFERIMENTO: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
 
+# Il repository apt di Microsoft che le immagini dei runner hanno già
+# (`microsoft-prod`) a volte risponde 403 o «non più firmato», e allora
+# `apt-get update` e `playwright install --with-deps` falliscono senza che il
+# codice c'entri. Nessun job installa pacchetti da lì: ogni passo che usa apt
+# lo toglie prima (`sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*`).
+
 jobs:
   # Una PR in bozza è lavoro in corso: riceve la CI corta (Linux, niente
   # banchi). Segnata pronta riceve tutto, i banchi solo se tocca il client, e
@@ -293,6 +299,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Dipendenze di sistema di Tauri
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
@@ -369,6 +376,7 @@ jobs:
       - name: Dipendenze di sistema di Tauri
         if: matrix.os == 'ubuntu-latest'
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev
@@ -478,6 +486,7 @@ jobs:
           shared-key: test
       - name: LibreOffice senza interfaccia
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-writer-nogui
       - name: un salvataggio innestato si legge come il file di partenza
@@ -632,7 +641,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
@@ -678,7 +689,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: la grafica segue il prototipo
         id: bench_conformita
@@ -729,7 +742,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
         run: npm run bench:a11y -- --light=${{ matrix.light }} --workers=4
@@ -755,7 +770,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: la scala del grafo resta riproducibile
         id: graph_scale
@@ -834,7 +851,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       # Le coreografie si misurano contro sé stesse, non contro una baseline:
       # stato finale uguale col moto e senza, nessun residuo, solo transform e
@@ -870,7 +889,9 @@ jobs:
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: i disegni si vedono uguali sul foglio, in Lettura e nell'export
         id: bench_fidelity
@@ -960,6 +981,7 @@ jobs:
           cache-dependency-path: apps/client/package-lock.json
       - name: Dipendenze di sistema di Tauri, WebKitWebDriver e un display virtuale
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libgtk-3-dev webkit2gtk-driver xvfb
