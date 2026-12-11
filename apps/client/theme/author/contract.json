@@ -414,6 +414,8 @@
     "status-sum-dot",
     "status-hints",
     "status-hints-key",
+    "status-hints-item",
+    "status-hints-dot",
     "views-status",
     "files-panel",
     "plain-list",
@@ -4009,6 +4011,8 @@
     "status-sum-dot": "cornice",
     "status-hints": "cornice",
     "status-hints-key": "cornice",
+    "status-hints-item": "cornice",
+    "status-hints-dot": "cornice",
     "views-status": "cornice",
     "files-panel": "cornice",
     "plain-list": "cornice",
@@ -8262,6 +8266,8 @@
         "status-sum-dot",
         "status-hints",
         "status-hints-key",
+        "status-hints-item",
+        "status-hints-dot",
         "views-status"
       ],
       "states": [
@@ -17937,7 +17943,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3593,
+    "hooks": 3595,
     "state_names": 7,
     "assigned_states": 1463,
     "components": 436,
