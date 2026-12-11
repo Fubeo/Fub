@@ -592,14 +592,12 @@ async function settle(page, done, manual) {
 /// si confronta lo stato, non un hover. Non dove lo stato dura finché il
 /// puntatore resta (lì si toglie solo il suggerimento).
 async function park(page, choreography) {
-  if (!choreography.holds) {
-    await page.mouse.move(0, 0);
-    return;
-  }
-  // Dove lo stato dura finché il puntatore resta, il puntatore resta; ma il
-  // suggerimento che compare dopo la sosta non è lo stato della coreografia:
-  // arriva solo se la riga sotto il puntatore è già lì quando scade l'attesa,
-  // cioè dipende da come ci si è arrivati. Si toglie, come si toglie l'hover.
+  if (!choreography.holds) await page.mouse.move(0, 0);
+  // Il suggerimento non è lo stato della coreografia, che il puntatore resti
+  // o no: arriva solo se la riga sotto il puntatore è già lì quando scade
+  // l'attesa, o se un altro si è chiuso da poco (allora compare subito, come
+  // nel simulatore), cioè dipende da come ci si è arrivati. Si toglie, come
+  // si toglie l'hover.
   await page.evaluate(() => {
     const tip = document.getElementById("fub-tooltip");
     if (tip) tip.hidden = true;
