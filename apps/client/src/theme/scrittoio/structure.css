@@ -2058,10 +2058,10 @@ body[data-context-menu] > .toast-stack {
    Senza vault aperto resta, perché è la strada per aprirne uno. Nella
    finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
    non una scelta: il simulatore lì la tiene aperta e il chip resta.
-   Il selettore segue il percorso coi figli, come quello del binario spento
-   in `rail.css`: un `:has` con i discendenti ricalcolerebbe tutta la pagina
-   a ogni `hidden` cambiato (#588). */
-#app:has(> #workspace > #layout:not(.layout-compact) > #sidebar[hidden]) > #topbar .vault-chip:not([data-empty]),
+   Lo stato della barra lo scrive `vault-chip.ts` sul chip (`data-bar-closed`):
+   un `:has()` su `#app` che guardasse la barra ricalcolerebbe lo stile di
+   tutta la pagina a ogni elemento inserito (#588). */
+#app > #topbar .vault-chip[data-bar-closed]:not([data-empty]),
 #app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
   display: none;
 }
