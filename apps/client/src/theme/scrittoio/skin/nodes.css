@@ -672,7 +672,7 @@ h6.ui-heading {
   stroke-width: 1.3px;
   height: 14px;
 }
-.ui-date-row > input:disabled ~ .ui-date-button {
+.ui-date-row > input[type]:disabled ~ .ui-date-button {
   display: none;
 }
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un

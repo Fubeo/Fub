@@ -874,6 +874,7 @@
     "image-remote-load",
     "cm-fub-image-selected",
     "cm-fub-image-handle",
+    "cm-fub-image-web",
     "cm-fub-image-size",
     "cm-fub-image-dialog",
     "cm-fub-image-shares",
@@ -2475,6 +2476,7 @@
     "ui-tree-item",
     "ui-row",
     "ui-table",
+    "ui-table-buttons",
     "ui-empty-cell",
     "ui-tab-bar",
     "ui-tab-button",
@@ -4518,6 +4520,7 @@
     "image-remote-load": "contenuto",
     "cm-fub-image-selected": "contenuto",
     "cm-fub-image-handle": "contenuto",
+    "cm-fub-image-web": "contenuto",
     "cm-fub-image-size": "contenuto",
     "cm-fub-image-dialog": "contenuto",
     "cm-fub-image-shares": "contenuto",
@@ -6119,6 +6122,7 @@
     "ui-tree-item": "cornice",
     "ui-row": "cornice",
     "ui-table": "cornice",
+    "ui-table-buttons": "cornice",
     "ui-empty-cell": "cornice",
     "ui-tab-bar": "cornice",
     "ui-tab-button": "cornice",
@@ -9732,6 +9736,7 @@
         "cm-fub-image",
         "cm-fub-image-selected",
         "cm-fub-image-handle",
+        "cm-fub-image-web",
         "cm-fub-image-size",
         "cm-fub-image-dialog",
         "cm-fub-image-shares",
@@ -13515,6 +13520,7 @@
       "part": "nodes",
       "hooks": [
         "ui-table",
+        "ui-table-buttons",
         "ui-empty-cell"
       ],
       "states": [
@@ -18203,7 +18209,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3642,
+    "hooks": 3644,
     "state_names": 7,
     "assigned_states": 1494,
     "components": 443,

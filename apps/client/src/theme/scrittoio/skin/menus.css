@@ -971,7 +971,7 @@
    prototipo) i gesti del blocco restano la figura sola, col nome nel
    suggerimento e in `aria-label`; lo stile e «Inserisci» tengono il nome. */
 @media (max-width: 940px) {
-  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style) > svg:not(.format-bar-caret) ~ .format-bar-text {
+  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style) > [data-icon]:not(.format-bar-caret) ~ .format-bar-text {
     display: none;
   }
 }
@@ -1064,7 +1064,7 @@
    i fissi che non entrano scendono in «…» prima di lui. I fili fra i gruppi
    sono quelli di `mobile.css`, e «+» è un pulsante della fila come gli
    altri, senza rialzo. */
-:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled > svg:not(.format-bar-caret) ~ .format-bar-text,
+:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled > [data-icon]:not(.format-bar-caret) ~ .format-bar-text,
 :root[data-client-shell="mobile"] .format-bar-follow.kit-bar > .kit-bar-group + .kit-bar-group::before {
   display: none;
 }
