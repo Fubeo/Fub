@@ -42,13 +42,16 @@ describe("il giro dell'app vera", () => {
     expect(compareImages(png(), png(0, 120))).toMatchObject({ changed: true, ratio: 1 });
   });
 
-  it("il confronto dice foto cambiate, mancanti, tappe perse ed errori nuovi", () => {
+  it("il confronto dice foto cambiate, mancanti, tappe perse, errori e avvisi nuovi", () => {
     const root = mkdtempSync(join(tmpdir(), "giro-test-"));
     run(join(root, "a"), { "nota-light.png": png(), "menu-dark.png": png(), "pdf-dark.png": png() }, {
-      commit: "a", steps: [{ id: "pdf", light: "dark", ok: true }], errors: ["vecchio"],
+      commit: "a", steps: [{ id: "pdf", light: "dark", ok: true, toasts: ["manca il dizionario"] }], errors: ["vecchio"],
     });
     run(join(root, "b"), { "nota-light.png": png(80), "menu-dark.png": png(), "pdf-dark.png": png() }, {
-      commit: "b", steps: [{ id: "pdf", light: "dark", ok: false, error: "attesa scaduta" }], errors: ["vecchio", "nuovo"],
+      commit: "b", steps: [
+        { id: "nota", light: "light", ok: true, toasts: ["manca il dizionario"] },
+        { id: "pdf", light: "dark", ok: false, error: "attesa scaduta", toasts: ["salvataggio non riuscito"] },
+      ], errors: ["vecchio", "nuovo"],
     });
     const report = compareRuns(join(root, "a"), join(root, "b"), join(root, "c"));
     expect(report.cambiate.map((r) => r.name)).toEqual(["nota-light.png"]);
@@ -60,6 +63,7 @@ describe("il giro dell'app vera", () => {
       "nota-light.png: 0.80% di pixel diversi",
       "tappa pdf (dark) non arriva più: attesa scaduta",
       "errore nuovo nella pagina: nuovo",
+      "avviso nuovo: salvataggio non riuscito",
     ]);
   });
 });

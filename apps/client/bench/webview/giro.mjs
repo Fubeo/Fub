@@ -143,6 +143,7 @@ export function compareRuns(beforeDir, afterDir, outDir) {
     // Tappe che dopo non arrivano più, ed errori della pagina nuovi.
     tappeFallite: (after.steps ?? []).filter((s) => !s.ok && (before.steps ?? []).some((p) => p.id === s.id && p.light === s.light && p.ok)),
     erroriNuovi: (after.errors ?? []).filter((e) => !(before.errors ?? []).includes(e)),
+    avvisiNuovi: [...new Set((after.steps ?? []).flatMap((s) => s.toasts ?? []))].filter((t) => !(before.steps ?? []).some((p) => (p.toasts ?? []).includes(t))),
   };
   writeFileSync(join(outDir, "confronto.json"), JSON.stringify(report, null, 2) + "\n");
   return report;
@@ -157,8 +158,18 @@ export function summary(report) {
   for (const r of report.cambiate) lines.push(`${r.name}: ${r.reason ?? `${(r.ratio * 100).toFixed(2)}% di pixel diversi`}`);
   for (const s of report.tappeFallite) lines.push(`tappa ${s.id} (${s.light}) non arriva più: ${s.error}`);
   for (const e of report.erroriNuovi) lines.push(`errore nuovo nella pagina: ${e.slice(0, 200)}`);
+  for (const t of report.avvisiNuovi ?? []) lines.push(`avviso nuovo: ${t.slice(0, 200)}`);
   return lines;
 }
+
+/// Il testo degli avvisi in pila (`#toasts`, `ui/notify.ts`), che poi si
+/// nasconde.
+const TOASTS_SCRIPT = `
+  const stack = document.getElementById("toasts");
+  if (!stack) return [];
+  stack.style.setProperty("visibility", "hidden", "important");
+  return [...stack.querySelectorAll(".toast-text")].map((t) => (t.textContent ?? "").replace(/\\s+/g, " ").trim()).filter(Boolean);
+`;
 
 /// Aspetta un elemento; l'errore dice quale.
 async function until(session, css) {
@@ -223,6 +234,12 @@ async function tour(app, out, light, options) {
         row.ok = false;
         row.error = String(error?.message ?? error).slice(0, 300);
       }
+      // Gli avvisi passeggeri (il dizionario che manca sul PC, un salvataggio)
+      // arrivano quando vogliono e renderebbero le foto instabili: il loro
+      // testo va nel referto, dove il confronto li conta, e la pila resta
+      // nascosta.
+      const toasts = (await session.execute(TOASTS_SCRIPT).catch(() => null)) ?? [];
+      if (toasts.length) row.toasts = toasts;
       writeFileSync(join(out, `${s.id}-${light}.png`), await session.screenshot());
       if (s.escape) await session.keys(KEY.escape).catch(() => null);
       steps.push(row);

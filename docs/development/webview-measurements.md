@@ -336,8 +336,10 @@ WebKitGTK, con lo stesso driver, su un vault piccolo (la copia di
 `tests/fixtures/prealpha-corpus`, un file per formato) e fotografa ogni
 tappa in tutte e due le luci: l'avvio, una nota in Scrittura e in Lettura,
 un documento, un foglio, un disegno, una lavagna, un PDF, le Impostazioni e
-il menu di Fub. Scrive le foto, le tappe che non sono arrivate e gli errori
-della pagina in `giro.json`.
+il menu di Fub. Scrive le foto, le tappe che non sono arrivate, gli errori
+della pagina e il testo degli avvisi in pila in `giro.json`; la pila degli
+avvisi resta fuori dalle foto, perché arriva quando vuole (un dizionario che
+manca sul PC, un salvataggio).
 
 ```bash
 xvfb-run -a node bench/webview/giro.mjs --app=../../target/release/fub \
@@ -346,8 +348,8 @@ node bench/webview/giro.mjs --confronta=/tmp/giro-main --con=/tmp/giro --out=/tm
 ```
 
 Il confronto usa le soglie del banco visivo: per ogni foto che cambia scrive
-prima | dopo | differenza, poi dice le tappe che non arrivano più e gli errori
-nuovi della pagina (`confronto.json`). Lo usano due strumenti dell'agente
+prima | dopo | differenza, poi dice le tappe che non arrivano più, gli errori
+nuovi della pagina e gli avvisi nuovi (`confronto.json`). Lo usano due strumenti dell'agente
 (`.claude/strumenti/`): `app-vera.sh` prova così ogni ramo che tocca il
 client o l'app contro il suo punto di partenza su `main`, insieme agli
 scenari S1, S2 e S6; `aggiorna-pc.sh`, dopo ogni versione di `main`
