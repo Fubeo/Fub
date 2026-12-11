@@ -330,7 +330,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   });
 
   life.listen(navBtn, "click", () => {
-    ctx.showNavigator?.(!ctx.navigator);
+    ctx.setNavigator(!ctx.navigator);
     sync();
   });
 
