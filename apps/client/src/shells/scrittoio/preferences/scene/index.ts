@@ -182,7 +182,7 @@ registerScene({
   id: "formula",
   render: () =>
     fromHtml(
-      `<div class="pv-sc sc-fx"><div class="fx-paper"><p>L'intensità cala col quadrato della distanza:</p><div class="fx-math"><i>I</i> = <span class="fx-frac"><b><i>P</i></b><b>4π<i>r</i><sup>2</sup></b></span><u></u></div><div class="fx-src"><code>I = \\frac{P}{4\\pi r^2} \\a<u></u></code><div class="fx-pop"><span class="fx-on">\\alpha</span><span>\\approx</span><span>\\angle</span></div><div class="fx-pal"><i>α</i><i>β</i><i>π</i><i>∑</i><i>∫</i><i>√</i><i>≤</i><i>→</i></div></div></div></div>`,
+      `<div class="pv-sc sc-fx"><div class="fx-paper"><p>L'intensità cala col quadrato della distanza:</p><div class="fx-math"><i>I</i> = <span class="fx-frac"><b><i>P</i></b><b class="fx-den">4π<i>r</i><sup>2</sup></b></span><u></u></div><div class="fx-src"><code>I = \\frac{P}{4\\pi r^2} \\a<u></u></code><div class="fx-pop"><span class="fx-on">\\alpha</span><span>\\approx</span><span>\\angle</span></div><div class="fx-pal"><i>α</i><i>β</i><i>π</i><i>∑</i><i>∫</i><i>√</i><i>≤</i><i>→</i></div></div></div></div>`,
     ),
   paint: (el, { get }) => {
     el.dataset["src"] = flag(get("editor.math.source"));

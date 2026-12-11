@@ -12,6 +12,7 @@ export const SETTINGS_ANTEPRIMA_SCENE: PartAnatomy = {
       hooks: [
         "fm-note",
         "fm-paper",
+        "fx-den",
         "fx-frac",
         "fx-math",
         "fx-on",
@@ -107,6 +108,7 @@ export const SETTINGS_ANTEPRIMA_SCENE: PartAnatomy = {
         "pv-val",
         "pw",
         "pw-body",
+        "pw-cfg",
         "pw-in",
         "pw-insp",
         "pw-lk",

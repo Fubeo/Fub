@@ -50,7 +50,7 @@ export function pwHTML(): string {
   const rail = PW_RAIL.map(([id, name]) => `<i data-r="${id}">${icon(name)}</i>`).join("");
   return (
     `<div class="pw"><div class="pw-in"><div class="pw-sys"><b></b><span></span><i></i><i></i><i></i></div><div class="pw-body">` +
-    `<div class="pw-rail">${rail}<span></span><i>${icon("settings")}</i></div>` +
+    `<div class="pw-rail">${rail}<span></span><i class="pw-cfg">${icon("settings")}</i></div>` +
     `<div class="pw-side"><div class="pw-tools"><i></i><i></i><span></span><i></i></div><u></u><u></u><u class="pw-on"></u><u></u><u></u><u></u></div>` +
     `<div class="pw-main"><div class="pw-tabs"><b></b><b class="pw-on"></b><b></b><b class="pw-st"></b><span></span><span class="pw-wc"><i></i><i></i><i></i></span></div>` +
     `<div class="pw-sheet"><div class="pw-tray"><i></i><i></i><i></i><s></s><i></i><i></i></div><div class="pw-page"><h6></h6><p></p><p class="pw-lk"></p><p></p><p></p><p></p></div><div class="pw-status"><i></i><span></span><i></i></div></div></div>` +

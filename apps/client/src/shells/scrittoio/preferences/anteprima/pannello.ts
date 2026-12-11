@@ -93,7 +93,12 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
   let disposed = false;
 
   const get: PreviewGet = (key) => (trying && trying[0] === key ? trying[1] : values[key]);
-  const sceneOf = (item: LayoutItem | undefined): string | undefined => (item ? item.scene ?? pageScene : undefined);
+  /// La scena di una voce: la sua, o quella della sua pagina (una voce trovata
+  /// con la ricerca può stare su un'altra pagina), o quella di adesso.
+  const sceneOf = (key: string | null): string | undefined => {
+    const place = key ? placeOf(key) : undefined;
+    return place ? place.item.scene ?? place.page.scene ?? pageScene : undefined;
+  };
 
   const paintFold = (): void => {
     panel.classList.toggle("pv-folded", folded);
@@ -181,10 +186,10 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
       },
     });
     for (const el of stage.querySelectorAll(".pv-hl")) el.classList.remove("pv-hl");
-    if (item?.hl && sceneOf(item) === scene) {
+    if (item?.hl && sceneOf(focusKey) === scene) {
       for (const el of stage.querySelectorAll(item.hl)) el.classList.add("pv-hl");
     }
-    stage.classList.toggle("pv-quiet", !!item && (sceneOf(item) ?? "none") === "none");
+    stage.classList.toggle("pv-quiet", !!item && (sceneOf(focusKey) ?? "none") === "none");
     play.hidden = !item?.play;
     caption();
   };
@@ -223,7 +228,7 @@ export function createPreviewPanel(pageScene: string, entries: readonly SettingE
     if (key === focusKey) return;
     focusKey = key;
     tick = 0;
-    const next = sceneOf(itemOf(key));
+    const next = sceneOf(key);
     if (next && next !== "none" && next !== scene) show(next);
     else {
       paint();

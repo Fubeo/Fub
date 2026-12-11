@@ -5,6 +5,8 @@
  * - le classi corte (`on`, `lk`, `mk`, `sp`, `sl`, `cv`, `we`, `folded`,
  *   `idle`, `live`, `.sc`) prendono il prefisso della loro parte: l'anatomia
  *   vuole hook unici in tutta la pelle;
+ * - i fratelli hanno un nome (`.pw-cfg`, `.fx-den`) al posto di `span + i`
+ *   e `b + b`: lo chiede il presidio dei fratelli;
  * - `container-type` di `.pw` e `.pv-stage` sta in `structure/sheets.css`:
  *   la pelle sanificata non lo ammette;
  * - il pannello non è in un `.set-body` a griglia con aree: le sezioni sono
@@ -102,7 +104,7 @@
 .pw-rail svg { width: 1.45em; height: 1.45em; }
 .pw-rail [data-r="files"] { background: var(--p-sel); color: var(--p-acc); }
 .pw-rail > span { flex: 1; order: 10; }
-.pw-rail > span + i { order: 11; }
+.pw-rail > .pw-cfg { order: 11; }
 .pw-side { flex: none; width: 10.4em; display: flex; flex-direction: column; gap: var(--dg); padding: 0.9em 0.9em 0 0.8em; }
 .pw-tools { display: flex; gap: 0.4em; margin-bottom: 0.3em; }
 .pw-tools i { width: 1.3em; height: 1.3em; border-radius: 0.35em; background: var(--p-mute); opacity: 0.55; }
@@ -265,7 +267,7 @@
 .fx-math { display: flex; align-items: center; justify-content: center; gap: 0.35em; padding: 0.35em 0 0.5em; font-size: 1.5em; }
 .fx-frac { display: inline-grid; justify-items: center; }
 .fx-frac b { padding: 0 0.35em; font-weight: 400; line-height: 1.25; }
-.fx-frac b + b { border-top: 0.06em solid currentColor; }
+.fx-frac .fx-den { border-top: 0.06em solid currentColor; }
 .fx-frac sup { font-size: 0.6em; }
 .fx-math > u { width: 0.07em; height: 1.3em; background: var(--accent); }
 .sc-fx[data-src="on"] .fx-math > u { display: none; }
