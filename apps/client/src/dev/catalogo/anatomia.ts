@@ -68,18 +68,26 @@ export function keepScrollersReachable(
   label: (frame: HTMLElement) => string,
 ): () => void {
   const observer = new ResizeObserver((entries) => {
-    for (const entry of entries) {
+    // Prima si misura ogni riquadro, poi si scrive: un attributo cambiato
+    // invalida il layout, e misurare dopo ogni scrittura rifaceva il layout
+    // dell'intera pagina una volta per riquadro. Con le scene dell'anteprima
+    // delle Impostazioni il catalogo restava fermo oltre 30 s prima del `load`.
+    const verdicts = entries.map((entry) => {
       const frame = entry.target as HTMLElement;
       const style = getComputedStyle(frame);
       const scrolls = ((style.overflowY === "auto" || style.overflowY === "scroll")
         && frame.scrollHeight > frame.clientHeight)
         || ((style.overflowX === "auto" || style.overflowX === "scroll")
           && frame.scrollWidth > frame.clientWidth);
+      return { frame, scrolls };
+    });
+    for (const { frame, scrolls } of verdicts) {
       if (scrolls) {
-        frame.tabIndex = 0;
-        frame.setAttribute("role", "region");
-        frame.setAttribute("aria-label", label(frame));
-      } else {
+        const name = label(frame);
+        if (frame.getAttribute("tabindex") !== "0") frame.tabIndex = 0;
+        if (frame.getAttribute("role") !== "region") frame.setAttribute("role", "region");
+        if (frame.getAttribute("aria-label") !== name) frame.setAttribute("aria-label", name);
+      } else if (frame.hasAttribute("tabindex") || frame.hasAttribute("role") || frame.hasAttribute("aria-label")) {
         frame.removeAttribute("tabindex");
         frame.removeAttribute("role");
         frame.removeAttribute("aria-label");
