@@ -70,9 +70,12 @@ gli elementi che stanno tutti prima della modifica tengono le voci di prima,
 gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
 megabyte che lo precedono. L'operazione di testo che il passo manda si
 prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
-quello dei gruppi e dei livelli che il passo non tocca. Restano da ricavare
-da capo l'indice degli oggetti e il loro albero; il primo passo dopo molti
-ridisegni della vista paga anche il garbage collector del browser.
+quello dei gruppi e dei livelli che il passo non tocca. Le righe
+dell'albero degli oggetti si riprendono per gli oggetti senza figli che
+hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
+Resta da ricavare da capo l'indice degli oggetti, che riprende però la
+misura di ogni oggetto non cambiato; il primo passo dopo molti ridisegni
+della vista paga anche il garbage collector del browser.
 
 ## Il banco
 
