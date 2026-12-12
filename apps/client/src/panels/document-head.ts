@@ -8,6 +8,7 @@ import { formatKindOf, formatTagOf } from "../ui/format-kind";
 import { iconEl, registerIcon } from "../ui/icons";
 import { emit, state } from "../state/store";
 import { documentSessions } from "../state/document-session";
+import { graphCountText, paneStatsItems } from "./pane-stats";
 import { canSplit } from "../state/layout-limits";
 import {
   activeDoc,
@@ -28,7 +29,6 @@ import { openTabSwitcher } from "../shells/scrittoio/tab-switcher/tab-switcher";
 import { openEntries } from "../state/open-order";
 import { pickMoveFolders } from "./explorer-rows";
 import { openTitleRename, titleRenameOffered } from "../state/title-rename";
-import { activeShell } from "../platform/capabilities";
 import {
   chooseExport,
   copyNoteLinks,
@@ -251,6 +251,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     menuBtn.dataset.act = "pane-menu";
     menuBtn.dataset.paneMenu = "";
     menuBtn.setAttribute("aria-haspopup", "menu");
+    menuBtn.addEventListener("pointerdown", notePressFocus);
     menuBtn.addEventListener("click", (event) => openPaneMenu(r, event));
 
     const closeBtn = document.createElement("button");
@@ -311,7 +312,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     nameEl.dataset.path = path;
     setTooltip(docBox, path);
-    bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
+    markSaving(bar, path);
   } else if (tab?.k === "view" || tab?.k === "shell") {
     fmtEl.replaceChildren();
     dirEl.textContent = "";
@@ -320,7 +321,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     delete nameEl.dataset.path;
     setTooltip(docBox, title);
-    bar.removeAttribute("data-dirty");
+    for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   } else {
     fmtEl.replaceChildren();
     dirEl.textContent = "";
@@ -328,7 +329,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     nameEl.textContent = "";
     delete nameEl.dataset.path;
     setTooltip(docBox, "");
-    bar.removeAttribute("data-dirty");
+    for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   }
 
   const count = paneState(r.id)?.tabs.length ?? 0;
@@ -456,6 +457,16 @@ function drawModeFigure(
   setTooltip(button, t("document.toolbar.mode_current", { mode: summary.label }), keys ? { tasti: keys } : undefined);
 }
 
+/// Il puntino accanto al nome: non salvato, e come è andato l'ultimo
+/// salvataggio (`attivita.css` del simulatore): ambra per un conflitto che
+/// aspetta, rosso per un salvataggio non riuscito.
+export function markSaving(bar: HTMLElement, path: string): void {
+  bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
+  const saving = documentSessions.get(path)?.saveState() ?? null;
+  bar.toggleAttribute("data-conflict", saving === "conflitto");
+  bar.toggleAttribute("data-fail", saving === "fallito");
+}
+
 export function drawToolbar(r: Pane): void {
   const bar = frameOf(r).toolbarEl;
   if (bar.classList.contains("pane-head")) {
@@ -502,6 +513,7 @@ export function drawToolbar(r: Pane): void {
     menu.type = "button";
     menu.dataset.paneMenu = "";
     menu.setAttribute("aria-haspopup", "menu");
+    menu.addEventListener("pointerdown", notePressFocus);
     menu.addEventListener("click", (event) => openPaneMenu(r, event));
     // Il formato non sta qui: lo dice la linguetta, con la sua figura.
     bar.append(nav, crumbs, frameOf(r).standing.element, status, group, createModeButton(r), menu);
@@ -589,7 +601,18 @@ function hostPaneStatus(slot: HTMLElement): void {
 
 /// Menu riquadro con sole azioni esistenti (U25). Registratore, slide e
 /// stampa seguono le capacità che la superficie montata dichiara.
+/// Il riquadro che aveva il fuoco quando si è premuto un ⋯: il `mousedown`
+/// del riquadro lo sposta prima del `click`, e le viste `status_bar` del
+/// nucleo arrivano dopo, con un giro IPC.
+let focusAtPress: string | null = null;
+function notePressFocus(): void {
+  focusAtPress = layout.focus;
+}
+
 function openPaneMenu(r: Pane, event: MouseEvent): void {
+  // Da tastiera (o senza un `pointerdown` prima) il fuoco è già lì.
+  const viewsFresh = (event.detail > 0 && focusAtPress !== null ? focusAtPress : layout.focus) === r.id;
+  focusAtPress = null;
   // La stampa, le slide e il registratore arrivano con un `import()`: si
   // chiedono adesso, e quando se ne sceglie uno il codice c'è già.
   loadPaneTools();
@@ -603,13 +626,13 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
     command(id) ? [{ label, hint: chord(id), run: () => runCommand(id) }] : [];
   const doc = activeDoc(r.id);
   const surface = r.surface;
-  // Sul telefono la testata non mostra «Si scrive» (`mobile.css`) e la banda
-  // non c'è: lo dice la prima voce di «…», che apre la stessa spiegazione del
-  // chip, accanto a «…». Gli altri stati restano nel chip, dove si vedono. La
-  // condizione è la stessa della regola, la shell del telefono.
+  // La testata non mostra «Si scrive» (lo stato normale) e la riga sotto il
+  // foglio non c'è più: lo dice la prima voce di «…», che apre la stessa
+  // spiegazione del chip, accanto a «…». Gli altri stati restano nel chip,
+  // dove si vedono.
   const standing = doc ? surface?.standing?.current() ?? null : null;
   const menuButton = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-  const writes: MenuItem[] = standing?.kind === "writes" && menuButton && activeShell().id === "mobile"
+  const writes: MenuItem[] = standing?.kind === "writes" && menuButton
     ? [{ label: standing.text, run: () => frameOf(r).standing.openFrom(menuButton) }]
     : [];
   // La vista sorgente si chiede a **questo** riquadro, non a quello col fuoco
@@ -683,11 +706,17 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
   }) : paneItems(r, doc, offered, [...sourceItem, ...linkItems(r, offered)], tools, closing, chooseOther, page);
   // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
   if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
+  // In testa, com'è il documento (parole, salvato): la nota del simulatore,
+  // che una riga separa dai gesti.
+  const stats = paneStatsItems(doc, doc ? surface?.status : null, doc ? "" : graphCountText(r.id), viewsFresh);
+  const first = writes[0] ?? items[0];
+  const rest = [...writes, ...items];
+  if (stats.length > 0 && first) rest[0] = { ...first, separator: true };
   // Il menu della nota è il `pageMenu` del simulatore: la veste dell'editor,
   // senza testata e senza il piede della ricerca. Le altre superfici tengono
   // la testata «Riquadro» e la ricerca.
   const noteMenu = Boolean(doc && markdownNote);
-  showContextMenu(menuButton ?? event, [...writes, ...items], { pointer: event.detail > 0,
+  showContextMenu(menuButton ?? event, [...stats, ...rest], { pointer: event.detail > 0,
     ...(noteMenu ? { editor: true, search: false } : { header: { icon: "layout-dashboard", kind: t("pane.menu.head") }, search: true }),
     searchable: sourceView || sourceShown ? [{
       label: t(sourceShown ? "commands.doc.source.close" : "commands.doc.source.open"),

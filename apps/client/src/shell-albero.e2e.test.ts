@@ -172,6 +172,28 @@ describe("navigazione accessibile dell'esploratore", () => {
     expect(document.activeElement?.closest(".cm-content")).not.toBeNull();
   });
 
+  it("cambiare nota pubblica il contesto una volta sola, col fuoco già nell'editor", async () => {
+    // Il giro di disegno pubblica la nota nuova appena cambia, e l'apertura
+    // chiede lo stesso contesto subito dopo: una pubblicazione sola (15 ms di
+    // IPC nell'app vera), e il fuoco all'editor non la aspetta.
+    const host = await start(VAULT);
+    const controller = await import("./state/document-controller");
+    await controller.openDocument("note/Spesa.md");
+    await settle();
+    const before = host.atGate("setActiveContext").length;
+    (document.querySelector<HTMLElement>("#file-list .tree-row") ?? document.body).focus();
+    const unlock = host.throttle("setActiveContext");
+    const opening = controller.openDocument("note/Riunione.md");
+    for (let i = 0; i < 40 && host.atGate("setActiveContext").length === before; i++) await settle();
+    await settle();
+    expect(document.activeElement?.closest(".cm-content"), "il fuoco non aspetta il kernel").not.toBeNull();
+    unlock();
+    await opening;
+    await settle();
+    const docs = host.atGate("setActiveContext").slice(before).map((call) => (call.args[0] as { doc: string | null }).doc);
+    expect(docs).toEqual(["note/Riunione.md"]);
+  });
+
   it("rivela la nota attiva dentro una cartella chiusa, senza togliere il fuoco all'editor", async () => {
     await start(VAULT);
     const noteItem = () =>

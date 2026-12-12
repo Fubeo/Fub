@@ -174,6 +174,21 @@ describe("le schede del documento", () => {
     expect(one.live.size).toBe(1);
   });
 
+  it("un'altra nota con le stesse schede tiene la cornice e rimonta solo il corpo", () => {
+    const one = surface(["doc.comments"]);
+    const two = surface(["doc.comments"]);
+    world.panes.set("p1", one.pane);
+    world.panes.set("p2", two.pane);
+    mountDocumentPanels(life);
+    const frame = last()[0]!;
+    world.focus = "p2";
+    emit("layout");
+    expect(last()[0], "la stessa cornice: l'ispettore non si rifà").toBe(frame);
+    expect(one.live.size).toBe(0);
+    expect(two.live.size).toBe(1);
+    expect(frame.querySelector(".surface-panel-body")!.childNodes.length, "il corpo del giro prima se n'è andato").toBe(1);
+  });
+
   it("chiuso il documento, o tolte le schede, se ne vanno", () => {
     const one = surface(["doc.comments"]);
     world.panes.set("p1", one.pane);

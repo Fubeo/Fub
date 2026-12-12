@@ -273,7 +273,7 @@ scrittura; il «+» della maniglia mette un blocco vuoto e ci apre il «/».
   blocco, che cosa fa in una frase, come scriverlo senza menu e gli argomenti
   rapidi («Scrivendo `##` · anche `/h2`»). La stella mette la voce fra i
   Preferiti; «Nascondi dal menu» la toglie dal «/», e resta un comando.
-- **I tasti** non stanno nel pannello: li dice la banda di stato.
+- **I tasti** non stanno nel pannello: li dice la riga dei suggerimenti sotto il foglio, quando è accesa.
 - **Trovare.** Scrivendo, l'elenco diventa uno solo, ordinato per
   pertinenza, con la parte trovata in evidenza, e in fondo «Cerca fra tutti i
   comandi». Con due lettere valgono gli inizi di parola, dei nomi in italiano
