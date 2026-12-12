@@ -64,6 +64,8 @@ const SETTLE_LIMIT_MS = 5_000;
 
 /// La nota che si apre dall'albero, e quella da cui si parte e a cui si torna.
 const NOTE = "Guida/Nota lunga.md";
+/// La linguetta si cerca nel documento, non a vista: con una scheda sola la
+/// striscia delle linguette è nascosta, come nel simulatore.
 const tabOf = (doc) => `.pane.focus .tab[aria-selected="true"][data-key*="${doc}"]`;
 
 /// Le interazioni. `first` e `settled` sono i budget in millisecondi della
@@ -296,7 +298,7 @@ async function measureTyping(stage, sections, mode) {
     await prepareScene(page, scene, "dark", stage.base, sceneUrl);
     await click(page, '#sidebar li[role="treeitem"][data-path="Guida"] .chevron');
     await click(page, '#sidebar .tree-row[data-path="Guida/Live.md"]');
-    await page.waitForSelector(tabOf("Guida/Live.md"));
+    await page.waitForSelector(tabOf("Guida/Live.md"), { state: "attached" });
     await chooseMode(page, mode);
     await page.waitForSelector(`.pane.focus[data-mode="${mode}"] .pane-editor .cm-content`);
     // Scrittura ha i Blocchi dentro: si misura con le maniglie montate.
@@ -461,7 +463,7 @@ async function measureSwitch(stage) {
     // La prima apertura di ciascuna paga i moduli e la sessione: non si misura.
     for (const note of SWITCH.notes) {
       await click(page, `#sidebar .tree-row[data-path="${note}"]`);
-      await page.waitForSelector(tabOf(note));
+      await page.waitForSelector(tabOf(note), { state: "attached" });
       await page.waitForSelector(".pane.focus .pane-editor .cm-content");
       await page.waitForTimeout(300);
     }

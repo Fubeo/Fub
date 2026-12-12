@@ -42,6 +42,7 @@
 - Come la shell carica soltanto gli editor dei componenti accesi? → [architecture/component-editors.md](../architecture/component-editors.md)
 - Come Fub rappresenta documenti di formati diversi senza perdere la sorgente? → [architecture/document-model.md](../architecture/document-model.md)
 - Come si dividono il lavoro fra sessione documento, superfici, motori e profili? → [architecture/editor-surfaces.md](../architecture/editor-surfaces.md)
+- Come funziona il disegno di Excalidraw (modifica, file compressi, schede accanto al foglio)? → [architecture/excalidraw-surface.md](../architecture/excalidraw-surface.md)
 - Chi decide l'aspetto del contenuto di una superficie (tema, file, adattato)? → [architecture/content-look.md](../architecture/content-look.md)
 - Che cosa succede alla superficie di una scheda di testo quando il riquadro passa a un'altra, e quando si libera? → [architecture/parked-surfaces.md](../architecture/parked-surfaces.md)
 - Come si modifica soltanto una sezione o un blocco di una nota, dentro un'altra, con la sua sessione? → [architecture/range-surface.md](../architecture/range-surface.md)

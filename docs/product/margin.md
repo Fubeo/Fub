@@ -42,6 +42,16 @@ a sinistra e valore accanto, che si corregge sul posto (il campo mostra la
 cornice solo quando lo si tocca; un elenco vi sta su una riga, `[mostra, tema]`, e si corregge nella stessa forma); «Rimuovi» compare al passaggio e il modulo
 per una proprietà nuova sta nella sezione chiusa «Nuova proprietà».
 
+Per un'immagine, un audio o un video le schede sono due, come nel prototipo.
+«Proprietà del file» dice formato, misure (per una foto anche i megapixel),
+durata, peso e cartella; per una foto aggiunge «Scatto», con macchina,
+obiettivo, esposizione, data e autore letti dall'EXIF del file (JPEG, PNG,
+WebP). Se il file non li porta, il riquadro lo dice. Le misure e la durata
+arrivano appena il lettore le sa. «Nelle note» elenca le note che mostrano o
+citano il file, con la frase dove lo fanno; un clic o Invio apre la nota, e
+l'elenco si rilegge quando cambiano dei link. Senza note il riquadro mostra
+come incorporarlo (`![[nome]]`).
+
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —
 oppure un'altezza fissa in pixel fra `76` e `1600`).
