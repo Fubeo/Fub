@@ -63,6 +63,44 @@ describe("i nomi e il filtro dell'albero, nel Completo", () => {
     expect(banco.changes.map((change) => change.origin)).toEqual(["input", "undo", "redo", "input"]);
   });
 
+  it("dopo un passo la riga che il documento ha prima del cambio dice lo stesso i nomi nuovi a cui è agganciata", () => {
+    // Il connettore viene prima nel documento: dopo il nome nuovo la scena
+    // tiene la sua voce, ma la riga deve dire il nome nuovo del capo.
+    const connector = '<path id="oc1c1c1c1" fub:shape="connector" fub:geom="straight 10 10 90 10" fub:from="oa1a1a1a1 auto" fub:to="ob2b2b2b2 auto" d="M10 10 L90 10" fill="none" stroke="#000000"/>';
+    mount(doc(`${LAYER}${connector}<rect id="oa1a1a1a1" x="0" y="0" width="20" height="10"><title>Ingresso</title></rect><rect id="ob2b2b2b2" x="80" y="0" width="20" height="10"><title>Verifica</title></rect></g>`));
+    button().click();
+    expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Verifica»/);
+    inTree("ArrowDown");
+    expect(banco.editor.selection).toEqual(["ob2b2b2b2"]);
+    inTree("F2");
+    // Il primo passo ritraccia anche il connettore; il secondo non lo tocca.
+    rename("Uscita");
+    expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Uscita»/);
+    const text = banco.editor.engine.text;
+    inTree("F2");
+    rename("Fine");
+    expect(banco.editor.engine.text.indexOf("<rect")).toBe(text.indexOf("<rect"));
+    expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Fine»/);
+    banco.editor.undo();
+    expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Uscita»/);
+  });
+
+  it("dopo un passo che sposta il testo che segue, le righe dopo dicono ancora il loro oggetto, il suo nome e lo stato", () => {
+    // Il nome nuovo allunga il primo rettangolo: gli altri restano gli stessi
+    // elementi, più avanti nel testo; uno è bloccato, uno ha un nome.
+    mount(doc(`${LAYER}<rect id="oa1a1a1a1" x="0" y="0" width="20" height="10"/><rect id="ob2b2b2b2" x="30" y="0" width="20" height="10"><title>Porta</title></rect><rect id="oc3c3c3c3" x="60" y="0" width="20" height="10" fub:locked="true"/></g>`));
+    button().click();
+    const before = labels();
+    inTree("End");
+    expect(banco.editor.selection).toEqual(["oa1a1a1a1"]);
+    inTree("F2");
+    rename("Finestra con un nome lungo");
+    expect(labels()).toEqual([before[0], before[1], before[2], "Rettangolo «Finestra con un nome lungo»"]);
+    inTree("F2");
+    rename("");
+    expect(labels()).toEqual(before);
+  });
+
   it("un oggetto senza id ne riceve uno, e resta scelto e sulla riga attiva", () => {
     mount(NAMED);
     button().click();

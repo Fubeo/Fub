@@ -73,9 +73,12 @@ riprendono in blocco, e le coordinate tengono anche la coda del testo che
 il passo lascia uguale, spostata della differenza di lunghezza: un tratto
 in un livello basso non rilegge i livelli sopra di lui. L'operazione di testo che il passo manda si
 prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
-quello dei gruppi e dei livelli che il passo non tocca. Restano da ricavare
-da capo l'indice degli oggetti e il loro albero; il primo passo dopo molti
-ridisegni della vista paga anche il garbage collector del browser.
+quello dei gruppi e dei livelli che il passo non tocca. Le righe
+dell'albero degli oggetti si riprendono per gli oggetti senza figli che
+hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
+Resta da ricavare da capo l'indice degli oggetti, che riprende però la
+misura di ogni oggetto non cambiato; il primo passo dopo molti ridisegni
+della vista paga anche il garbage collector del browser.
 
 ## Il banco
 
