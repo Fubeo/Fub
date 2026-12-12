@@ -47,7 +47,7 @@ import { emit } from "./store";
 import { settings } from "../host/query";
 import { onEvent } from "./kernel";
 import { settingTouches } from "./setting-change";
-import { panes, view } from "./document-controller-state";
+import { panes, view, type Pane } from "./document-controller-state";
 import { exportableNote, presentExport, offeredExports, chooseExport } from "./document-controller-export";
 import { synchronize, focusShownAfter, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
 import {
@@ -544,11 +544,13 @@ export async function showReadingBeside(): Promise<void> {
   const doc = activeDoc(id);
   const surface = r?.surface;
   const writing = readingBesideWriting(r);
-  if (!surface || !doc || !writing) {
+  const reading = surface?.modes.find((mode) => mode.contextMode === "reading");
+  const scrollLink = surface?.scrollLink;
+  if (!r || !surface || !scrollLink || !doc || !writing || !reading) {
     notify(t("commands.pane.reading_beside.unavailable"), "info");
     return;
   }
-  if (current?.id !== writing.id) await setMode(writing.id);
+  if (selectedMode(r)?.id !== writing.id) await setMode(writing.id);
   const link = paneState(id)?.link ?? "linked";
   const added = split(id, "row");
   if (!added) return;
@@ -558,7 +560,7 @@ export async function showReadingBeside(): Promise<void> {
   openIn(added, doc);
   focusPane(id);
   await synchronize();
-  const point = surface.scrollLink.point();
+  const point = scrollLink.point();
   if (point) panes.get(added)?.surface?.scrollLink?.follow(point);
 }
 
