@@ -165,6 +165,33 @@ describe("createOptionsBar", () => {
     }
   });
 
+  // Ogni lettura dopo una scrittura ricalcola lo stile di tutta la pagina: in
+  // un disegno grande più di 10 ms. «…» si misura solo quando serve, e una
+  // volta: il conto rifatto a ogni cambio di strumento non lo mostra e
+  // nasconde più per misurarlo.
+  it("misura «…» una volta sola, e solo quando qualcosa non ci sta", () => {
+    const bar = createOptionsBar({ label: "Opzioni", moreLabel: "Altre opzioni", lifetime: life });
+    document.body.append(bar.element);
+    sized(bar.element, 400);
+    const more = bar.element.querySelector<HTMLButtonElement>(".kit-options-more")!;
+    let measured = 0;
+    more.getBoundingClientRect = () => {
+      measured++;
+      return { width: 20, height: 24, x: 0, y: 0, left: 0, top: 0, right: 20, bottom: 24, toJSON: () => ({}) };
+    };
+    bar.setItems([control("a", 40), control("b", 40), control("c", 40)]);
+    bar.fit();
+    expect(bar.overflow()).toEqual([]);
+    expect(measured).toBe(0);
+    sized(bar.element, 110);
+    bar.fit();
+    expect(bar.overflow()).toEqual(["c"]);
+    bar.fit();
+    bar.setItems([control("a", 40), control("b", 40), control("c", 40)]);
+    expect(bar.overflow()).toEqual(["c"]);
+    expect(measured).toBe(1);
+  });
+
   it("rifare il conto non toglie il fuoco al controllo appena premuto", () => {
     const bar = createOptionsBar({ label: "Opzioni", moreLabel: "Altre opzioni", lifetime: life });
     document.body.append(bar.element);
