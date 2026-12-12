@@ -610,30 +610,50 @@ export function buildFragment(fragment: Fragment, parent: ContainerNode, resolve
 export function rawOf(node: SceneNode): string {
   if (node.kind !== "container") return node.raw;
   const out: string[] = [];
-  emit(node, out);
+  emit(node, out, null);
   return out.join("");
 }
 
-function emit(node: SceneNode, out: string[]): void {
+function emit(node: SceneNode, out: string[], texts: WeakMap<ContainerNode, string> | null): void {
   if (node.kind !== "container") {
     out.push(node.raw);
     return;
   }
-  out.push(node.head);
-  if (node.tail === null) return;
-  for (const part of node.parts) {
-    if (typeof part === "string") out.push(part);
-    else emit(part, out);
+  // La radice cambia a ogni modifica: si tiene il testo dei contenitori
+  // dentro di lei.
+  const kept = texts !== null && node.parent !== null;
+  if (kept) {
+    const known = texts.get(node);
+    if (known !== undefined) {
+      out.push(known);
+      return;
+    }
   }
-  out.push(node.tail);
+  const from = out.length;
+  out.push(node.head);
+  if (node.tail !== null) {
+    for (const part of node.parts) {
+      if (typeof part === "string") out.push(part);
+      else emit(part, out, texts);
+    }
+    out.push(node.tail);
+  }
+  if (kept) {
+    const text = out.splice(from).join("");
+    texts.set(node, text);
+    out.push(text);
+  }
 }
 
-/// Il testo grezzo del documento.
-export function materialize(model: DocumentModel): string {
+/// Il testo grezzo del documento. Con `texts` riprende il testo dei
+/// contenitori che ci sono già, e ci lascia quello degli altri: chi cambia
+/// un contenitore deve togliere il suo e quello di chi lo contiene
+/// ([`Tree`] lo fa).
+export function materialize(model: DocumentModel, texts: WeakMap<ContainerNode, string> | null = null): string {
   const out: string[] = [model.bom];
   for (const part of model.parts) {
     if (typeof part === "string") out.push(part);
-    else emit(part, out);
+    else emit(part, out, texts);
   }
   return out.join("");
 }
@@ -868,7 +888,9 @@ interface Pending {
 /// dove stava nel testo grezzo e le voci che ha dato, sue e di ciò che
 /// contiene, in ordine.
 interface Remembered {
-  readonly generation: number;
+  /// L'ultima derivazione che l'ha visto: si aggiorna sul posto, perché
+  /// riprendere decine di migliaia di voci non allochi niente.
+  generation: number;
   readonly start: number;
   readonly end: number;
   readonly details: Details;
@@ -886,9 +908,10 @@ export class SceneMemo {
   readonly nodes = new WeakMap<ElementPart, Remembered>();
 }
 
-function samePath(a: readonly number[], b: readonly number[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+/// Vero se `path` è `parent` seguito da `index`.
+function samePath(path: readonly number[], parent: readonly number[], index: number): boolean {
+  if (path.length !== parent.length + 1 || path[parent.length] !== index) return false;
+  for (let i = 0; i < parent.length; i++) if (path[i] !== parent[i]) return false;
   return true;
 }
 
@@ -943,7 +966,6 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
       }
       flush(pending, path);
       pending = null;
-      const childPath = [...path, index];
       const was = memo?.nodes.get(part);
       if (
         was !== undefined &&
@@ -952,12 +974,13 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
         was.start === part.start &&
         was.end === part.end &&
         was.details === part.details &&
-        samePath(was.path, childPath)
+        samePath(was.path, path, index)
       ) {
         for (const item of was.items) items.push(item);
-        memo!.nodes.set(part, { ...was, generation });
+        was.generation = generation;
         continue;
       }
+      const childPath = [...path, index];
       const from = items.length;
       const span = source.span(part.start, part.end);
       if (part.kind === "container") {

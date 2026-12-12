@@ -69,10 +69,10 @@ coordinate del testo si ricavano solo dove il passo ha cambiato il testo:
 gli elementi che stanno tutti prima della modifica tengono le voci di prima,
 gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
 megabyte che lo precedono. L'operazione di testo che il passo manda si
-prova solo sulle righe che cambiano. Restano da ricavare da capo l'indice
-degli oggetti e il loro albero, e il testo si ricompone intero a ogni passo;
-il primo passo dopo molti ridisegni della vista paga anche il garbage
-collector del browser.
+prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
+quello dei gruppi e dei livelli che il passo non tocca. Restano da ricavare
+da capo l'indice degli oggetti e il loro albero; il primo passo dopo molti
+ridisegni della vista paga anche il garbage collector del browser.
 
 ## Il banco
 

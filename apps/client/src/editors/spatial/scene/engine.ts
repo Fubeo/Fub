@@ -27,7 +27,6 @@ import {
   buildFragment,
   deriveItems,
   layout,
-  materialize,
   parseFragments,
   rememberHead,
   scopeKey,
@@ -331,7 +330,7 @@ export class SceneEngine extends SceneOps {
       if (done.length > 0) {
         this.unchanged = 0;
         this.sourceUnchanged = 0;
-        this.raw = materialize(this.tree!.model);
+        this.raw = this.tree!.text();
         this.lf = normalizeEol(this.raw);
       }
     }
@@ -355,7 +354,7 @@ export class SceneEngine extends SceneOps {
     const before = this.state;
     let operation: TextOperation = { beforeLength: this.lf.length, afterLength: this.lf.length, edits: [] };
     if (entries.length > 0) {
-      const raw = this.quiet && target !== null ? null : materialize(tree.model);
+      const raw = this.quiet && target !== null ? null : tree.text();
       // Il prefisso comune col testo di adesso: serve al conto dei byte e
       // dice quali voci della scena restano.
       const ends = raw === null ? null : commonEnds(this.raw, raw);

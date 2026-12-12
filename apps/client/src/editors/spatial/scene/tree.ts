@@ -8,7 +8,7 @@
 // rimette i nodi di prima, gli stessi oggetti, byte per byte.
 
 import type { Details } from "./classify";
-import { elementsIn, type ContainerNode, type DocumentModel, type ElementFacts, type ElementPart, type Part } from "./model";
+import { elementsIn, materialize, type ContainerNode, type DocumentModel, type ElementFacts, type ElementPart, type Part } from "./model";
 import type { Status } from "./read";
 
 /// Il tag di un contenitore con ciò che se ne ricava.
@@ -69,6 +69,10 @@ export class Tree {
   private lost = new Set<string>();
   private resourceCount = 0;
   private log: Entry[] = [];
+  /// Il testo dei contenitori già ricomposti (vedi [`materialize`]): ogni
+  /// modifica lo toglie al contenitore che tocca e a tutti quelli che lo
+  /// contengono.
+  private readonly texts = new WeakMap<ContainerNode, string>();
 
   constructor(
     readonly model: DocumentModel,
@@ -187,6 +191,7 @@ export class Tree {
       this.elements += elementsIn(part);
     }
     replaceRange(owner.parts, index, count, inserted);
+    this.changed(owner);
     this.log.push({ kind: "splice", owner, index, removed, inserted: [...inserted] });
     return removed;
   }
@@ -204,8 +209,18 @@ export class Tree {
     node.facts = state.facts;
     node.details = state.details;
     node.declarations = state.declarations;
+    this.changed(node);
     if (state.facts.id !== null) this.indexId(state.facts.id, node, true);
     this.log.push({ kind: "head", node, before, after: state });
+  }
+
+  /// Il testo del documento, ricomposto solo dove è cambiato.
+  text(): string {
+    return materialize(this.model, this.texts);
+  }
+
+  private changed(node: ContainerNode): void {
+    for (let at: ContainerNode | null = node; at !== null; at = at.parent) this.texts.delete(at);
   }
 
   setStatus(status: Status): void {

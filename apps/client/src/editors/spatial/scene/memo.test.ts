@@ -1,12 +1,14 @@
-// Le voci e le coordinate ricavate solo dove il testo cambia devono essere
-// quelle che si ricavano da capo: dopo ogni operazione, anche a caso e con
-// gli undo, con a capo `\r\n`, caratteri non ASCII e coppie surrogate.
+// Il testo, le voci e le coordinate ricavati solo dove il testo cambia
+// devono essere quelli che si ricavano da capo: dopo ogni operazione, anche
+// a caso e con gli undo, con a capo `\r\n`, caratteri non ASCII e coppie
+// surrogate.
 
 import { describe, expect, it } from "vitest";
 import { commonEnds } from "../../core/text-operation";
 import { SceneEngine } from "./engine";
 import { apply, applied, E1, END, END_G, L1, L2, PAPER, R2, R3, ROOT } from "./engine/test-support";
 import type { Op } from "./ops";
+import { materialize } from "./model";
 import { readScene } from "./read";
 import { SourceText } from "./text";
 
@@ -94,6 +96,7 @@ describe("le voci riprese dalla derivazione di prima", () => {
           const undo = undos.pop();
           if (undo === undefined) continue;
           applied(engine.undo(undo));
+          expect(engine.text, `passo ${step}: undo`).toBe(materialize(engine.model!));
           expect(engine.scene(), `passo ${step}: undo`).toEqual(readScene(engine.text).items);
           continue;
         }
@@ -101,6 +104,9 @@ describe("le voci riprese dalla derivazione di prima", () => {
         if (out.outcome !== "applied") continue;
         undos.push(out.undo);
         done++;
+        // Il testo ricomposto riprendendo i contenitori che non cambiano è
+        // quello ricomposto da capo.
+        expect(engine.text, `passo ${step}: ${JSON.stringify(op)}`).toBe(materialize(engine.model!));
         // A volte due operazioni di fila prima di chiedere la scena.
         if (next() < 0.2) continue;
         expect(engine.scene(), `passo ${step}: ${JSON.stringify(op)}`).toEqual(readScene(engine.text).items);
