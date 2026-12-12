@@ -24,6 +24,7 @@ import { composingKey } from "../kit/ime";
 import { toggleKept } from "./menu-keep";
 import { readKeys } from "./key-reading";
 import { ANCHOR_GAP, placeBeside, placeCascade, placeInViewport, placeStrip } from "./menu-place";
+import { registeredMenuSearch } from "./menu-search";
 
 export interface MenuItem {
   label: string;
@@ -193,40 +194,7 @@ export interface MenuHeader {
   readonly name?: string;
 }
 
-/// Chi cerca fra tutti i comandi quando le voci del menu non bastano, e il
-/// tasto che lo fa da fuori.
-export interface MenuSearch {
-  run(query: string): void;
-  hint(): string;
-  /// Cerca `query` nel vault o fra i tag: «Cerca nel vault», «Cerca le note
-  /// con questo tag», «Mostra nel pannello dei tag».
-  find?(where: MenuFind, query: string): void;
-}
-
-/// Dove cerca una voce del menu che porta fuori di lui.
-export type MenuFind = "vault" | "tags";
-
-let menuSearch: MenuSearch | null = null;
-
-/// Registra chi cerca fra tutti i comandi; torna come ritirarlo.
-export function registerMenuSearch(search: MenuSearch): () => void {
-  menuSearch = search;
-  return () => {
-    if (menuSearch === search) menuSearch = null;
-  };
-}
-
-/// Si può cercare nel vault o fra i tag da un menu, adesso.
-export function canMenuFind(): boolean {
-  return menuSearch?.find !== undefined;
-}
-
-/// Cerca `query` dove dice `where`; `false` se nessuno sa cercare.
-export function menuFind(where: MenuFind, query: string): boolean {
-  if (menuSearch?.find === undefined) return false;
-  menuSearch.find(where, query);
-  return true;
-}
+export { canMenuFind, menuFind, registerMenuSearch, type MenuFind, type MenuSearch } from "./menu-search";
 
 /// Le voci in più del menu principale: testata, appunti, ricerca.
 interface Chrome {
@@ -476,6 +444,15 @@ export function showContextMenu(
   menu.style.left = `${x}px`;
   menu.style.top = `${y}px`;
   menuHost(at).appendChild(menu);
+  // Il menu aperto lo dice il `body` (`data-context-menu`), che la pelle legge
+  // per far posto ai toast: un `body:has(#context-menu)` davanti alla pila
+  // ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto. Chiuso
+  // questo, il segno resta se un altro menu ha già preso il suo posto.
+  document.body.toggleAttribute("data-context-menu", true);
+  lifetime.add(() => {
+    const open = document.getElementById("context-menu");
+    if (open === null || open === menu) document.body.removeAttribute("data-context-menu");
+  });
   if (anchor === null) placeInViewport(menu, x, y, at instanceof MouseEvent ? undefined : (at as MenuPoint).avoid);
   else placeBeside(menu, anchor, chrome.full);
   // Esce con l'immagine di `exitSurface`, non con una View Transition (WebKitGTK
@@ -1380,7 +1357,7 @@ function renderMenu(
       ].slice(0, SEARCH_LIMIT);
       found = own.length + more.length;
     }
-    const all = menuSearch;
+    const all = registeredMenuSearch();
     if (rows.length === 0 && all !== null && !full) {
       const typed = query;
       const hint = all.hint();

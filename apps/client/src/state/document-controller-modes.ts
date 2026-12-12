@@ -465,10 +465,29 @@ export function runSlashCommand(owner: HTMLElement, command: string, selection: 
   );
 }
 
-export async function publishContext(): Promise<void> {
+/// La pubblicazione in volo e il contesto che porta: chi chiede lo stesso
+/// contesto mentre va aspetta quella, invece di rifare il giro col kernel. È
+/// il caso di ogni cambio di nota: il giro di disegno pubblica appena cambia
+/// la nota a fuoco, e `openDocument` lo chiede di nuovo subito dopo (15 ms di
+/// IPC in più nell'app vera, col fuoco all'editor che li aspettava).
+let publishing: { readonly key: string; readonly done: Promise<void> } | null = null;
+
+export function publishContext(): Promise<void> {
   window.clearTimeout(contextTimer);
+  const context = paneContext();
+  const key = JSON.stringify(context);
+  if (publishing?.key === key) return publishing.done;
+  // `.finally` richiama sempre dopo: `done` è già assegnata.
+  const done: Promise<void> = sendContext(context).finally(() => {
+    if (publishing?.done === done) publishing = null;
+  });
+  publishing = { key, done };
+  return done;
+}
+
+async function sendContext(context: ReturnType<typeof paneContext>): Promise<void> {
   try {
-    emit("stale-views", await api.setActiveContext(paneContext()));
+    emit("stale-views", await api.setActiveContext(context));
   } catch (e) {
     // Un vault non ancora aperto non ha un workspace: il contesto non ha dove
     // andare, e non è un errore da mostrare.

@@ -18,13 +18,17 @@
 # - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
 # - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
 #   i worktree già uniti quando cala quello del repo.
-# Si ferma, e così sveglia l'agente che l'ha lanciato, solo quando serve un
-# giudizio: un rosso vero (con le righe d'errore già lette), una prova sul
-# cluster rossa, un conflitto vero, una PR verde ancora da leggere, foto del
-# robot da guardare, main rosso per un test non noto, un disco pieno, 8 ore
-# passate; gli avvisi di 10 minuti escono insieme. Ogni fatto va in
-# $FUB_STATO/eventi.log; lo stesso avviso non torna due volte per lo stesso
-# commit. --prova: un giro solo, dice cosa farebbe e non fa niente.
+# Quello che chiede un giudizio va nella casella degli avvisi
+# ($FUB_STATO/casella, casella.sh la legge): un rosso vero (con le righe
+# d'errore già lette), una prova sul cluster rossa, un conflitto vero, una PR
+# verde ancora da leggere, foto del robot da guardare. L'agente la apre alla
+# fine di ogni passo (il gancio di fine turno gliela ricorda), così un avviso
+# non lo strappa a metà lavoro. Si ferma, e così sveglia l'agente che l'ha
+# lanciato, solo per l'urgente: main rosso per un test non noto, un disco
+# pieno, le dipendenze npm di main cambiate, la cartella principale che non
+# segue main, 8 ore passate. Ogni fatto va in $FUB_STATO/eventi.log; lo
+# stesso avviso non torna due volte per lo stesso commit. --prova: un giro
+# solo, dice cosa farebbe e non fa niente.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 prova=0; [ "${1:-}" = --prova ] && prova=1
 cd "$FUB_REPO" || exit 1
@@ -42,7 +46,25 @@ avviso() { # <chiave> <testo>: una volta sola per chiave
   local k=$1; shift
   grep -qxF "$k" "$S/avvisati" && return 0
   if [ $prova = 1 ]; then echo "avviserebbe: $*"; return 0; fi
-  echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"; avvisi+=("$*")
+  echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"
+  if urgente "$k"; then avvisi+=("$*"); return 0; fi
+  # Il resto aspetta l'agente nella casella: un avviso, poi una riga «--».
+  { echo "$(ora) $*"; echo "--"; } >> "$S/casella"
+}
+# Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
+urgente() { case $1 in main-*|disco-*|lock-*|segui-main-*) return 0 ;; *) return 1 ;; esac; }
+# Un instabile noto che cade spesso nasconde un difetto vero: dalla terza
+# caduta in 24 ore (PR e main insieme) l'avviso chiede la causa, non un altro
+# rilancio. <issues>: «#633 #588».
+ricorre() {
+  local i n ora_s; ora_s=$(date +%s)
+  for i in $(tr ' #' '\n\n' <<<"$1" | sort -u); do
+    [ "$i" = infra ] && continue
+    [ $prova = 1 ] || echo "$ora_s $i" >> "$S/instabili.log"
+    n=$(awk -v t=$((ora_s - 86400)) -v i="$i" '$1 >= t && $2 == i' "$S/instabili.log" 2>/dev/null | wc -l)
+    [ "$n" -ge 3 ] && avviso "ricorrente-$i-$(date +%F)" "l'instabile #$i è caduto $n volte in 24 ore: va cercata la causa, non solo rilanciato (gh issue view $i)"
+  done
+  return 0
 }
 segna() { [ $prova = 1 ] || echo "$1" >> "$S/avvisati"; }   # visto, senza svegliare
 liberi_mb() { df -Pm "$1" | awk 'NR == 2 {print $4}'; }
@@ -68,6 +90,20 @@ approvata() { # <pr> <ramo> <sha>
 # Le PR (fra quelle in dipende/<pr>) ancora aperte.
 attese_di() { [ -f "$S/dipende/$1" ] && grep -xF -f <(printf '%s\n' $aperte) "$S/dipende/$1" | tr '\n' ' '; }
 
+# La CI di una PR prova la PR sopra il main di quel momento: se dopo la sua
+# corsa in main sono entrate foto del banco e la PR stessa ne cambia, quelle
+# foto insieme non le ha provate nessuno (le foto di Excalidraw fatte prima
+# della riga in fondo hanno reso rossa main, 2026-12-11). Esito 0 = da
+# riallineare prima di unire.
+foto_stantie() { # $1 ramo, $2 testa della PR
+  local base inizio
+  base=$(git merge-base origin/main "$2" 2>/dev/null) || return 1
+  git diff --quiet "$base" "$2" -- apps/client/bench/baseline 2>/dev/null && return 1
+  inizio=$(gh run list --workflow ci.yml --branch "$1" --commit "$2" --event pull_request --limit 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
+  [ -n "$inizio" ] || return 1
+  [ -n "$(git log origin/main --first-parent --since="$inizio" --format=%h -- apps/client/bench/baseline 2>/dev/null | head -n 1)" ]
+}
+
 giro() {
   local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio
   dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
@@ -92,6 +128,14 @@ giro() {
     if [ "$ko" -eq 0 ]; then
       if approvata "$n" "$r" "$sha"; then
         { read -r _ foto; read -r riga; } < "$S/approvate/$n"
+        git fetch -q origin main 2>/dev/null
+        if foto_stantie "$r" "$sha"; then
+          if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (foto entrate in main dopo la corsa)"; continue; fi
+          out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+          if grep -q ': allineato' <<<"$out"; then fatto "#$n verde ma provata prima di foto nuove entrate in main: riallineata, ${out#*: }"
+          else avviso "stantia-$n-$sha" "#$n ($breve) verde ma provata prima di foto nuove entrate in main, e non si riallinea: $out"; fi
+          continue
+        fi
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
         out=$(FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
@@ -143,7 +187,7 @@ giro() {
         if [ "${t:-9}" -ge 2 ] || [ -f "$S/rilanciate/$c" ]; then
           avviso "instabile-$n-$sha-$c" "#$n ($breve) cade ancora per un test instabile noto ($issues) dopo un rilancio: va capito (rossi.sh $n)"
         elif [ $prova = 1 ]; then echo "farebbe: rilancio della corsa $c di #$n (instabile noto$issues)"
-        elif gh run rerun "$c" --failed > /dev/null 2>&1; then touch "$S/rilanciate/$c"; fatto "rilanciati i rossi di #$n ($breve): instabile noto$issues"
+        elif gh run rerun "$c" --failed > /dev/null 2>&1; then touch "$S/rilanciate/$c"; fatto "rilanciati i rossi di #$n ($breve): instabile noto$issues"; ricorre "$issues"
         else avviso "rilancio-$n-$c" "#$n ($breve): rilancio della corsa $c rifiutato"; fi
       done
     else
@@ -251,7 +295,12 @@ giro() {
       e=$(errori_job "$job" 8)
       if i=$(instabile "$e"); then issues="$issues #$i"; else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
     done 4< <(gh api "repos/{owner}/{repo}/actions/runs/$c/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"')
-    if [ $tutti_inst = 1 ]; then segna "main-$c"; fatto "main rosso solo per test instabili noti ($issues), corsa $c"
+    if [ $tutti_inst = 1 ]; then
+      segna "main-$c"; ricorre "$issues"
+      a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+      if [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
+        fatto "main rosso solo per test instabili noti ($issues): rilanciata la corsa $c"
+      else fatto "main rosso solo per test instabili noti ($issues), corsa $c"; fi
     else avviso "main-$c" "main rosso (corsa $c):"$'\n'"${rossi%$'\n'}"; fi
   fi
 
@@ -283,15 +332,17 @@ giro() {
 
 rapporto() {
   [ ${#fatti[@]} -gt 0 ] && { echo "fatto da solo:"; printf '  %s\n' "${fatti[@]}"; }
-  [ ${#avvisi[@]} -gt 0 ] && { echo "da vedere:"; printf '%s\n' "${avvisi[@]}"; }
+  [ ${#avvisi[@]} -gt 0 ] && { echo "urgente:"; printf '%s\n' "${avvisi[@]}"; }
+  [ -s "$S/casella" ] && echo "nella casella: $(grep -cx -- '--' "$S/casella") avvisi (casella.sh)"
   echo "---"; "$FUB_DIR/pr.sh"
 }
 if [ $prova = 1 ]; then giro; exit 0; fi
 fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
-# Il primo avviso non sveglia subito: per FUB_CUSTODE_RACCOLTA secondi (10
-# minuti di serie) il custode fa ancora i suoi giri e raccoglie gli altri, così
-# l'agente si sveglia una volta per più fatti invece che una per fatto. Ogni
-# risveglio rilegge tutto il contesto dell'agente: è il costo che si risparmia.
+# Solo un avviso urgente sveglia, e non subito: per FUB_CUSTODE_RACCOLTA
+# secondi (10 minuti di serie) il custode fa ancora i suoi giri e raccoglie gli
+# altri, così l'agente si sveglia una volta per più fatti. Ogni risveglio
+# rilegge tutto il contesto dell'agente: è il costo che si risparmia. Gli
+# avvisi che possono aspettare stanno nella casella e non svegliano.
 primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   giro

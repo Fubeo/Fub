@@ -41,6 +41,10 @@ export interface Signals {
   documents: [];
   /// Il documento aperto è cambiato, o si è chiuso (`null`).
   "active-doc": [doc: string | null];
+  /// Un'apertura chiesta dall'utente è partita (il documento) o è finita
+  /// (`null`). Arriva subito al gesto, prima del caricamento: chi evidenzia la
+  /// riga del file la sposta senza aspettare il buffer (`markedDoc`).
+  "opening-doc": [doc: string | null];
   /// L'organizzazione (icone, appuntate, ordinamenti, spazi, spazio attivo,
   /// cartelle aperte) è cambiata: la sidebar si ridisegna.
   organization: [];
@@ -152,6 +156,25 @@ function listenerFailed(signal: keyof Signals, error: unknown): void {
     t("store.listener_failed", { signal, reason: errorText(error) }),
     "guasto",
   );
+}
+
+/// Il documento che un'apertura in corso sta portando a fuoco, finché non è
+/// arrivato davvero (`state.currentDoc`).
+let openingDoc: string | null = null;
+
+/// Il documento da segnare come quello aperto nelle liste: quello appena
+/// chiesto, se un'apertura è in corso, altrimenti quello a fuoco. Così la riga
+/// cliccata si accende al clic, non a caricamento finito.
+export function markedDoc(): string | null {
+  return openingDoc ?? state.currentDoc;
+}
+
+/// Lo tiene `openDocument`: il documento all'inizio dell'apertura, `null` alla
+/// fine (riuscita, fallita o superata).
+export function setOpeningDoc(doc: string | null): void {
+  if (openingDoc === doc) return;
+  openingDoc = doc;
+  emit("opening-doc", doc);
 }
 
 export function emit<K extends keyof Signals>(

@@ -335,9 +335,9 @@ appena qualcuno inserisce un item nel mezzo.
 
 ## La CI in breve
 
-- Una PR **bozza** riceve la CI corta: solo Linux, senza banchi. Pronta per
-  la revisione gira la CI completa, Windows compreso; su `main` gira sempre
-  tutto.
+- PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa; `main`: tutto.
+- Su una PR `cosa cambia` salta ciò che il diff non può rompere (`rust`, `windows`,
+  regole e motivi nei commenti di `ci.yml`); un job saltato così è verde.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
   ogni notte, la CI completa sulla sua testa:
   [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` a mano sul
@@ -363,8 +363,8 @@ appena qualcuno inserisce un item nel mezzo.
 - I test dei workspace in `vendor/` (WordCraft, GridCraft, VectorCraft) sono
   un job loro, `motori in vendor`: su una PR girano solo se tocca `vendor/`,
   `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono soltanto quelli;
-  su `main` sempre. I test del workspace non hanno un filtro così: leggono
-  anche `apps/client/` e `docs/`.
+  su `main` sempre. I test del workspace hanno un filtro più stretto (`rust`,
+  sopra), perché leggono anche `apps/client/src` e `docs/`.
 - La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e
   gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
   ciò che finisce nell'app (`webview` del job `cosa cambia`).
@@ -408,10 +408,10 @@ abbia tutte le sue luci o nessuna, e l'autoprova copre anche questo caso.
 Nella corsa rilanciata il job `cosa cambia` decide il **riuso**: se il commit
 ha per unico genitore la testa della corsa `riuso_di`, cambia solo
 `apps/client/bench/baseline/*.png` e in quella corsa ogni job tranne il banco
-visivo era verde o saltato, con i test su Linux e Windows, gli altri job si
-saltano e contano come in quella corsa; gira soltanto il banco visivo. Il
-riepilogo della corsa dice quali job riusa, o perché gira tutto. Il riuso non
-vale per il cancello del rilascio, che vuole ogni job verde.
+visivo era verde o saltato, con i test su Linux e Windows (o solo quelli che
+`cosa cambia` non ha saltato, in una PR pronta), gli altri job si saltano e
+contano come in quella corsa; gira soltanto il banco visivo. Il riepilogo
+dice quali job riusa, o perché gira tutto; il cancello del rilascio no.
 
 Il banco visivo della corsa rilanciata fotografa la testa del ramo, non il
 merge di prova con `main`: se `main` nel frattempo ha cambiato la grafica può

@@ -4,6 +4,7 @@
 # FUB_MAX_PR. La apre il custode, in ordine d'arrivo; durante una pausa solo
 # con --anche-in-pausa. Dal corpo toglie le righe di firma. Per farla unire
 # da solo quando è verde: approva.sh <ramo>. coda.sh <ramo> --via la toglie;
+# coda.sh <ramo> --primo la passa davanti (una correzione che sblocca altre PR);
 # senza argomenti elenca la coda.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 C=$FUB_STATO/coda; mkdir -p "$C"
@@ -14,6 +15,11 @@ if [ $# -eq 0 ]; then
 fi
 ramo=$1; k=$C/${ramo//\//_}
 if [ "${2:-}" = --via ]; then rm -f "$k.conf" "$k.md"; echo "$ramo tolto dalla coda"; exit 0; fi
+if [ "${2:-}" = --primo ]; then
+  [ -f "$k.conf" ] || { echo "$ramo non è in coda"; exit 1; }
+  t=$(stat -c %Y "$(ls -tr "$C"/*.conf | head -1)"); touch -d "@$((t - 60))" "$k.conf" "$k.md"
+  echo "$ramo primo in coda"; exit 0
+fi
 titolo=${2:-}; corpo=${3:-}; pausa=0; [ "${4:-}" = --anche-in-pausa ] && pausa=1
 [ -n "$titolo" ] && [ -f "$corpo" ] || { echo "uso: coda.sh <ramo> \"<titolo>\" <corpo.md> [--anche-in-pausa]"; exit 2; }
 git -C "$FUB_REPO" ls-remote --exit-code origin "refs/heads/$ramo" > /dev/null || { echo "$ramo non è su origin: prima invia.sh"; exit 1; }

@@ -1,8 +1,9 @@
 #!/bin/bash
 # allinea.sh <ramo>...: porta origin/main in ogni ramo, nel suo worktree:
 # prima il ramo remoto (le foto che il robot ci ha messo), poi main. Un
-# conflitto solo sui derivati del tema prende la versione di main e li
-# rigenera; un conflitto altrove ferma quel ramo (unione annullata). Se il
+# conflitto solo sui derivati del tema o sulle foto di riferimento del banco
+# prende la versione di main (i derivati si rigenerano, le foto le rifà il
+# robot e l'agente le guarda); un conflitto altrove ferma quel ramo (unione annullata). Se il
 # tema è cambiato rigenera e verifica i derivati, poi spinge. Una riga a ramo.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 export TMPDIR=$FUB_LOG
@@ -17,7 +18,7 @@ for b in "$@"; do
   if git -C "$w" merge-base --is-ancestor origin/main HEAD; then echo "$b: già allineato"; continue; fi
   if ! git -C "$w" merge -q --no-edit origin/main > /dev/null 2>&1; then
     resto=$(git -C "$w" diff --name-only --diff-filter=U |
-      grep -vE '(^|/)skin\.css$|theme/author/(sample/|README\.md$|contract\.json$)|src/theme/.*\.generated\.|sheet-(dark|light)\.css$')
+      grep -vE '(^|/)skin\.css$|theme/author/(sample/|README\.md$|contract\.json$)|src/theme/.*\.generated\.|sheet-(dark|light)\.css$|^apps/client/bench/baseline/[^/]+\.png$')
     if [ -n "$resto" ]; then git -C "$w" merge --abort; echo "$b: CONFLITTO in $(tr '\n' ' ' <<<"$resto")"; continue; fi
     u=$(git -C "$w" diff --name-only --diff-filter=U)
     # shellcheck disable=SC2086

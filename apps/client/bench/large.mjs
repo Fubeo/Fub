@@ -177,7 +177,10 @@
 // dell'assestamento e dei passi che ridisegnano, 150 e 300 ms, stanno sopra
 // il riposo di più di tre volte e sopra la macchina piena (109 e 265 ms);
 // quelle dell'apertura, 4, 6 e 10 s, sopra la macchina piena (3,6, 4,6 e
-// 9,0 s). La lavagna di 5 000 elementi ha meno di 5 000 forme e non si
+// 9,0 s). Sui runner l'apertura dipende dal processore più di ogni passo: per
+// i due disegni grandi la soglia segue l'apertura del disegno di 5 000
+// elementi della stessa corsa, 3 e 6 volte tanto, con un tetto di 9 e 16 s
+// (`openLimit` in `large-rules.mjs`, coi numeri dei runner). La lavagna di 5 000 elementi ha meno di 5 000 forme e non si
 // assesta: il suo tempo, 100 ms, vale per una lavagna diversa che ne avesse
 // di più.
 //
@@ -218,7 +221,7 @@ import * as os from "node:os";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openStage, openPage, OUTPUT } from "./stage.mjs";
-import { REPEATS, judgeSamples, median, worst } from "./large-rules.mjs";
+import { OPEN_BASE, REPEATS, judgeSamples, median, openLimit, worst } from "./large-rules.mjs";
 
 /// I disegni che il banco apre se non gli si dice altro, coi loro tempi:
 /// l'apertura, un passo che scrive e un assestamento della vista, in
@@ -1309,7 +1312,11 @@ async function measure(stage, config, elements, first, report, tests) {
     }
     result.gate = { applied: config.standard, failures: [] };
     if (config.standard) {
-      if (!(result.open.openMs <= budget.openMs)) result.gate.failures.push(`apertura in ${result.open.openMs} ms, oltre i ${budget.openMs}`);
+      const baseMs = report.drawings[OPEN_BASE]?.open?.openMs ?? null;
+      const open = openLimit(elements, budget.openMs, baseMs);
+      result.open.limitMs = open.limitMs;
+      const why = open.scaled ? ` (${open.ratio} volte l'apertura di ${OPEN_BASE} elementi, ${baseMs} ms)` : "";
+      if (!(result.open.openMs <= open.limitMs)) result.gate.failures.push(`apertura in ${result.open.openMs} ms, oltre i ${open.limitMs}${why}`);
       for (const [name, run] of Object.entries(result.runs)) result.gate.failures.push(...verdict(name, run, budget));
     }
     if (pageErrors.length) result.pageErrors = pageErrors;

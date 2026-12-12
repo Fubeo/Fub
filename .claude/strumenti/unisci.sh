@@ -4,7 +4,8 @@
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
 # (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh. Poi spunta la riga
-# dell'issue delle aree (ISSUE=<n> per un'altra issue) e toglie worktree e
+# dell'issue delle aree (ISSUE=<n> per un'altra issue): quella data, o senza
+# testo quella segnata col ramo da area.sh («⏳ `<ramo>`»); poi toglie worktree e
 # ramo locale. Il diff si legge prima, con leggi.sh.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 n=$1; [ -n "$n" ] || { echo "uso: unisci.sh <pr> [riga dell'issue]"; exit 2; }
@@ -25,17 +26,22 @@ gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/
 [ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
 echo "unita #$n ($ramo, ${sha:0:9})"
 issue=${ISSUE:-${FUB_ISSUE_AREE:-}}
-if [ -n "${2:-}" ] && [ -n "$issue" ]; then
+riga=${2:-}
+[ -z "$riga" ] && [ -n "$issue" ] && gh issue view "$issue" --json body -q .body | grep -qF -- "⏳ \`$ramo\`" && riga="⏳ \`$ramo\`"
+if [ -n "$riga" ] && [ -n "$issue" ]; then
   f=$FUB_LOG/issue-$issue.md; gh issue view "$issue" --json body -q .body > "$f"
-  python3 - "$f" "$2" <<'PY' && gh api -X PATCH "repos/{owner}/{repo}/issues/$issue" -F body=@"$f" -q .number > /dev/null
+  python3 - "$f" "$riga" <<'PY' && gh api -X PATCH "repos/{owner}/{repo}/issues/$issue" -F body=@"$f" -q .number > /dev/null
 import sys
 p, t = sys.argv[1:]
 s = open(p).read().split('\n')
 hit = [i for i, l in enumerate(s) if l.startswith('- [ ]') and t in l]
-if len(hit) != 1:
+# Il segno del ramo (area.sh) può stare su più aree chiuse dalla stessa PR.
+if not hit or (len(hit) > 1 and not t.startswith('⏳')):
     print(f"riga dell'issue: {len(hit)} corrispondenze, niente spunta"); sys.exit(1)
-s[hit[0]] = s[hit[0]].replace('- [ ]', '- [x]', 1)
-open(p, 'w').write('\n'.join(s)); print('spuntata:', s[hit[0]][:80])
+for i in hit:
+    s[i] = s[i].replace('- [ ]', '- [x]', 1)
+    print('spuntata:', s[i][:80])
+open(p, 'w').write('\n'.join(s))
 PY
 fi
 wt=$(worktree_di "$ramo")

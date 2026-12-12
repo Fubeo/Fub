@@ -3,12 +3,19 @@
 # 1. Un worktree con un ramo spinto ha commit non spinti → blocca: si spinge
 #    subito, mai tenere fermo un push per «risparmiare» una corsa o aspettare
 #    che un'altra PR entri in main. Vale anche in pausa.
+# 1b. La casella degli avvisi del custode (casella.sh) non è vuota → blocca:
+#    il custode non sveglia per ciò che può aspettare, l'agente lo legge alla
+#    fine di ogni passo. Vale anche in pausa.
 # 2. Una CI gira sui rami delle PR aperte → blocca, senza la via d'uscita
 #    «i passi restanti hanno bisogno della CI»: c'è sempre un'area aperta.
 #    Niente subagent (vietati dal manutentore fino a nuovo avviso).
 #    Tace in due casi (il manutentore, 2026-12-10): durante la pausa del lavoro
 #    nuovo (pausa.sh), perché non c'è altro da prendere; col custode acceso,
 #    perché è lui ad aspettare la CI e a svegliare la sessione.
+# 3. Fuori dalla pausa, un'area aperta dell'issue delle aree senza il suo ramo
+#    (area.sh) → blocca, anche col custode acceso: il manutentore non vuole che
+#    il lavoro si fermi da solo fra un'area e l'altra (2026-12-11). In pausa, o
+#    con ogni area aperta già su un ramo, si chiude.
 # Al più un blocco per turno, con un messaggio corto.
 input=$(cat)
 conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
@@ -42,11 +49,27 @@ if [ -n "$ahead" ]; then
   block "Unpushed:$ahead. Push now, then keep working."
 fi
 
-# 2. CI in corso: non in pausa, non col custode acceso
+# 1b. la casella degli avvisi del custode: si apre alla fine di ogni passo,
+#     anche in pausa (sono correzioni di PR già aperte, non lavoro nuovo).
+if [ -s "$stato/casella" ]; then
+  k=$(grep -cx -- '--' "$stato/casella")
+  block "$k warning(s) in the guard's inbox: run casella.sh, handle them, then go back to your work."
+fi
+
 [ -f "$stato/pausa" ] && exit 0
+cd "$FUB_REPO" || exit 0
+
+# 3. aree aperte senza ramo
+if [ -n "${FUB_ISSUE_AREE:-}" ]; then
+  libere=$(timeout 15 gh issue view "$FUB_ISSUE_AREE" --json body -q .body 2>/dev/null | grep '^- \[ \]' | grep -vc '⏳')
+  if [ "${libere:-0}" -gt 0 ]; then
+    block "$libere open area(s) without a branch (area.sh lists them). Don't stop: start the next one now and mark it with area.sh <line> <branch>."
+  fi
+fi
+
+# 2. CI in corso: non col custode acceso
 pid=$(cat "$stato/custode.pid" 2>/dev/null)
 [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'custode\.sh$' && exit 0
-cd "$FUB_REPO" || exit 0
 branches=$(timeout 15 gh pr list --author @me --state open --json headRefName -q '.[].headRefName' 2>/dev/null) || exit 0
 [ -z "$branches" ] && exit 0
 runs=$( { timeout 15 gh run list --status in_progress -L 50 --json headBranch,databaseId -q '.[]|"\(.headBranch) \(.databaseId)"'

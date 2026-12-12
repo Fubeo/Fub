@@ -326,6 +326,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "pane.export_pdf": "Export to PDF…",
 "pane.menu.head": "Pane",
 "pane.menu.split_right": "Split right",
+"pane.menu.reading_beside_off": "Only for a note that has a Reading mode",
 "pane.menu.split_down": "Split down",
 "pane.menu.source_side": "Source beside",
 "pane.menu.export": "Export",
