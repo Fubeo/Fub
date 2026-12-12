@@ -130,6 +130,7 @@ import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
 import { distinguishSiblings } from "./tree-names";
+import { cancelHoverOpen, hoverOpening, scheduleHoverOpen } from "./explorer-hover";
 
 export const fileListEl = $("#file-list");
 
@@ -164,35 +165,9 @@ export const newNoteEl = $("#new-note");
 /// scelta multipla, tutte le scelte (`group`, la presa compresa).
 export let drag: { path: string; kind: "note" | "folder"; parent: string; group: string[] } | null = null;
 
-/// Sostando su una cartella chiusa durante un trascinamento la si apre, come in
-/// ogni file manager: così si arriva a una destinazione annidata senza mollare
-/// la nota. Il timer ha un solo posto e un solo padrone (`mountExplorer`).
-const HOVER_OPEN_MS = 700;
-
-let hoverPath: string | null = null;
-
-let hoverTimer: ReturnType<typeof setTimeout> | undefined;
-
-export function cancelHoverOpen(): void {
-  clearTimeout(hoverTimer);
-  hoverTimer = undefined;
-  hoverPath = null;
-}
-
-export function scheduleHoverOpen(path: string): void {
-  if (hoverPath === path) return;
-  cancelHoverOpen();
-  if (state.expanded.has(path)) return;
-  hoverPath = path;
-  hoverTimer = setTimeout(() => {
-    hoverTimer = undefined;
-    hoverPath = null;
-    // Un solo apri: se nel frattempo si è aperta da un'altra strada, resta così.
-    if (drag === null || state.expanded.has(path)) return;
-    state.expanded.add(path);
-    saveExpanded();
-    void refreshFromKernel(true);
-  }, HOVER_OPEN_MS);
+/// Apre `path` dopo la sosta, se il trascinamento nell'albero è ancora in corso.
+export function hoverOpen(path: string): void {
+  scheduleHoverOpen(path, () => drag !== null, () => void refreshFromKernel(true));
 }
 
 export let view: View = { folders: new Map(), existing: new Set(), total: null };
@@ -1440,7 +1415,7 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     e.preventDefault();
     clearDropMarks();
     row.classList.add(`drop-${gesture}`);
-    if (gesture === "into" && kind === "folder") scheduleHoverOpen(path);
+    if (gesture === "into" && kind === "folder") hoverOpen(path);
     else cancelHoverOpen();
   });
   row.addEventListener("dragleave", (e) => {
@@ -1448,7 +1423,7 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     // dragleave: la riga non è stata lasciata, e la sosta non va azzerata.
     if (e.relatedTarget instanceof Node && row.contains(e.relatedTarget)) return;
     row.classList.remove("drop-before", "drop-after", "drop-into");
-    if (hoverPath === path) cancelHoverOpen();
+    if (hoverOpening(path)) cancelHoverOpen();
   });
   row.addEventListener("drop", async (e) => {
     cancelHoverOpen();

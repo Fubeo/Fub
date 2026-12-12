@@ -311,7 +311,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   comando», nel comando, nel menu Modifica e nel segnaposto.
 - **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
-  `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o
+  `panels/explorer-hover.ts`); il timer è uno solo, e passare oltre, lasciare o
   finire il trascinamento lo azzera.
 - **Rinomina nell'albero.** Un nome rifiutato (non valido, già in uso, errore
   del kernel) riapre il campo con ciò che è stato scritto e la frase accanto,
