@@ -3,6 +3,9 @@
 # 1. Un worktree con un ramo spinto ha commit non spinti → blocca: si spinge
 #    subito, mai tenere fermo un push per «risparmiare» una corsa o aspettare
 #    che un'altra PR entri in main. Vale anche in pausa.
+# 1b. La casella degli avvisi del custode (casella.sh) non è vuota → blocca:
+#    il custode non sveglia per ciò che può aspettare, l'agente lo legge alla
+#    fine di ogni passo. Vale anche in pausa.
 # 2. Una CI gira sui rami delle PR aperte → blocca, senza la via d'uscita
 #    «i passi restanti hanno bisogno della CI»: c'è sempre un'area aperta.
 #    Niente subagent (vietati dal manutentore fino a nuovo avviso).
@@ -44,6 +47,13 @@ for wt in "$FUB_REPO"/.claude/worktrees/*/; do
 done
 if [ -n "$ahead" ]; then
   block "Unpushed:$ahead. Push now, then keep working."
+fi
+
+# 1b. la casella degli avvisi del custode: si apre alla fine di ogni passo,
+#     anche in pausa (sono correzioni di PR già aperte, non lavoro nuovo).
+if [ -s "$stato/casella" ]; then
+  k=$(grep -cx -- '--' "$stato/casella")
+  block "$k warning(s) in the guard's inbox: run casella.sh, handle them, then go back to your work."
 fi
 
 [ -f "$stato/pausa" ] && exit 0
