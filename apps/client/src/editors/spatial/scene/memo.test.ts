@@ -27,7 +27,7 @@ describe("le coordinate riprese da un testo che somiglia", () => {
   it("danno gli stessi byte, offset a LF e rientri di quelle fatte da capo", () => {
     const next = random(7);
     const piece = (): string => PIECES[Math.floor(next() * PIECES.length)]!;
-    for (let round = 0; round < 400; round++) {
+    for (let round = 0; round < 1500; round++) {
       let text = "";
       const size = 1 + Math.floor(next() * 40);
       if (next() < 0.3) text += "﻿";
@@ -41,12 +41,14 @@ describe("le coordinate riprese da un testo che somiglia", () => {
       let inserted = "";
       for (let i = Math.floor(next() * 3); i > 0; i--) inserted += piece();
       const after = text.slice(0, at) + inserted + text.slice(cut);
-      const [prefix] = commonEnds(text, after);
-      // Si può sapere meno di quanto resta uguale, mai di più.
+      const [prefix, suffix] = commonEnds(text, after);
+      // Si può sapere meno di quanto resta uguale, mai di più, in testa e in
+      // coda.
       const kept = next() < 0.5 ? prefix : Math.floor(next() * (prefix + 1));
-      const reused = new SourceText(after, before, kept);
+      const keptEnd = next() < 0.5 ? suffix : Math.floor(next() * (suffix + 1));
+      const reused = new SourceText(after, before, kept, keptEnd);
       const fresh = new SourceText(after);
-      const label = JSON.stringify([text, after, kept]);
+      const label = JSON.stringify([text, after, kept, keptEnd]);
       expect(reused.byteLength, label).toBe(fresh.byteLength);
       for (let i = 0; i <= after.length; i++) {
         expect(reused.byteOf(i), `${label} byte ${i}`).toBe(fresh.byteOf(i));

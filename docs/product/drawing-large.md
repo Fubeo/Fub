@@ -68,7 +68,10 @@ del disegno; ciò che scrive cresce con lei. Le voci della scena e le
 coordinate del testo si ricavano solo dove il passo ha cambiato il testo:
 gli elementi che stanno tutti prima della modifica tengono le voci di prima,
 gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
-megabyte che lo precedono. L'operazione di testo che il passo manda si
+megabyte che lo precedono. I primi figli di un livello uguali a prima si
+riprendono in blocco, e le coordinate tengono anche la coda del testo che
+il passo lascia uguale, spostata della differenza di lunghezza: un tratto
+in un livello basso non rilegge i livelli sopra di lui. L'operazione di testo che il passo manda si
 prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
 quello dei gruppi e dei livelli che il passo non tocca. Restano da ricavare
 da capo l'indice degli oggetti e il loro albero; il primo passo dopo molti
