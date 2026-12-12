@@ -81,6 +81,8 @@ export function createOptionsBar(options: OptionsBarOptions): OptionsBar {
   let hidden = new Set<number>();
   let popover: PopoverHandle | null = null;
   let frame: number | null = null;
+  /// La larghezza di «…», misurata la prima volta che serve.
+  let moreWidth: number | null = null;
 
   const element = document.createElement("div");
   element.className = "kit-options";
@@ -128,21 +130,30 @@ export function createOptionsBar(options: OptionsBarOptions): OptionsBar {
     const focused = document.activeElement;
     restore();
     more.hidden = true;
+    // Tutte le misure in una lettura sola, dopo le scritture: ogni lettura
+    // dopo una scrittura ricalcola lo stile, e in un disegno di 50.000
+    // oggetti un ricalcolo costa più di 10 ms anche per un pulsante solo.
     const widths = items.map((item) => item.element.getBoundingClientRect().width);
     const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
     const spaced = widths.map((width, index) => width + (index > 0 ? gap : 0));
-    more.hidden = false;
-    const moreWidth = more.getBoundingClientRect().width + gap;
-    more.hidden = true;
     // La riga sta dentro il riempimento della barra: conta solo lo spazio
     // fra i due bordi interni.
     const style = getComputedStyle(element);
     const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const available = element.clientWidth - padding;
+    // «…» serve solo se qualcosa non ci sta, e si misura una volta: dopo,
+    // la sua larghezza la tiene aggiornata il `ResizeObserver`.
+    if (moreWidth === null && spaced.reduce((sum, width) => sum + width, 0) > available) {
+      more.hidden = false;
+      const measured = more.getBoundingClientRect().width;
+      more.hidden = true;
+      if (measured > 0) moreWidth = measured;
+    }
     hidden = overflowing(
       spaced,
       items.map((item) => item.priority ?? 0),
-      element.clientWidth - padding,
-      moreWidth,
+      available,
+      (moreWidth ?? 0) + gap,
     );
     items.forEach((item, index) => (item.element.hidden = hidden.has(index)));
     more.hidden = hidden.size === 0;
@@ -214,9 +225,29 @@ export function createOptionsBar(options: OptionsBarOptions): OptionsBar {
 
   // La barra e ogni controllo: un controllo che il suo owner nasconde o
   // allarga rifà il conto come la barra che cambia misura.
+  // «…» è osservato per la sua larghezza: quando si vede e cambia misura (il
+  // testo più grande nelle Impostazioni) il conto la riprende da qui, senza
+  // una lettura in più; nascosto misura zero, e non conta.
   let observer: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== "undefined") observer = new ResizeObserver(schedule);
+  if (typeof ResizeObserver !== "undefined") {
+    observer = new ResizeObserver((entries) => {
+      let again = false;
+      for (const entry of entries) {
+        if (entry.target !== more) {
+          again = true;
+          continue;
+        }
+        const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+        if (width > 0 && width !== moreWidth) {
+          moreWidth = width;
+          again = true;
+        }
+      }
+      if (again) schedule();
+    });
+  }
   observer?.observe(element);
+  observer?.observe(more);
   lifetime.add(() => observer?.disconnect());
 
   // Un involucro che la barra ha nascosto misura zero qualunque cosa faccia
