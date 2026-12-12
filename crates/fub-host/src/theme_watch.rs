@@ -1001,7 +1001,7 @@ mod tests {
         );
 
         let removed = [event(EventKind::Remove(RemoveKind::File), &gone)];
-        assert_eq!(notify_folder::touched_paths(removed), [gone.clone()]);
+        assert_eq!(notify_folder::touched_paths(removed), [gone]);
 
         let read = [event(EventKind::Access(AccessKind::Read), &skin)];
         assert!(notify_folder::touched_paths(read).is_empty());
