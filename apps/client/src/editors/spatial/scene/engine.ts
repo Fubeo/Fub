@@ -153,6 +153,12 @@ export class SceneEngine extends SceneOps {
     return this.tree === null ? null : this.tree.holder(id);
   }
 
+  /// Quando è cambiato l'ultima volta il contenitore `node` del modello, o
+  /// ciò che contiene (vedi [`Tree.revision`]).
+  revision(node: ContainerNode): number {
+    return this.tree === null ? 0 : this.tree.revision(node);
+  }
+
   /// Le voci della scena corrente, le stesse che il lettore ricava dal testo.
   scene(): readonly Item[] {
     if (this.items === null) {
