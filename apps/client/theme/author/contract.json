@@ -546,6 +546,7 @@
     "ph-l",
     "ph-tabs",
     "tab-entry",
+    "tab-entry-active",
     "tab",
     "tab-name",
     "tab-name-head",
@@ -872,6 +873,7 @@
     "image-remote-load",
     "cm-fub-image-selected",
     "cm-fub-image-handle",
+    "cm-fub-image-web",
     "cm-fub-image-size",
     "cm-fub-image-dialog",
     "cm-fub-image-shares",
@@ -2357,6 +2359,10 @@
     "photo-data-line",
     "photo-data-tags",
     "photo-data-open",
+    "imv-side",
+    "imv-side-note",
+    "row-two",
+    "two",
     "media-recorder",
     "web-viewer-bar",
     "web-viewer-address",
@@ -2473,6 +2479,7 @@
     "ui-tree-item",
     "ui-row",
     "ui-table",
+    "ui-table-buttons",
     "ui-empty-cell",
     "ui-tab-bar",
     "ui-tab-button",
@@ -4184,6 +4191,7 @@
     "ph-l": "cornice",
     "ph-tabs": "cornice",
     "tab-entry": "cornice",
+    "tab-entry-active": "cornice",
     "tab": "cornice",
     "tab-name": "cornice",
     "tab-name-head": "cornice",
@@ -4510,6 +4518,7 @@
     "image-remote-load": "contenuto",
     "cm-fub-image-selected": "contenuto",
     "cm-fub-image-handle": "contenuto",
+    "cm-fub-image-web": "contenuto",
     "cm-fub-image-size": "contenuto",
     "cm-fub-image-dialog": "contenuto",
     "cm-fub-image-shares": "contenuto",
@@ -5995,6 +6004,10 @@
     "photo-data-line": "cornice",
     "photo-data-tags": "cornice",
     "photo-data-open": "cornice",
+    "imv-side": "cornice",
+    "imv-side-note": "cornice",
+    "row-two": "cornice",
+    "two": "cornice",
     "media-recorder": "cornice",
     "web-viewer-bar": "cornice",
     "web-viewer-address": "cornice",
@@ -6111,6 +6124,7 @@
     "ui-tree-item": "cornice",
     "ui-row": "cornice",
     "ui-table": "cornice",
+    "ui-table-buttons": "cornice",
     "ui-empty-cell": "cornice",
     "ui-tab-bar": "cornice",
     "ui-tab-button": "cornice",
@@ -8774,6 +8788,7 @@
         "ph-l",
         "ph-tabs",
         "tab-entry",
+        "tab-entry-active",
         "drop-before",
         "drop-after",
         "tab",
@@ -9718,6 +9733,7 @@
         "cm-fub-image",
         "cm-fub-image-selected",
         "cm-fub-image-handle",
+        "cm-fub-image-web",
         "cm-fub-image-size",
         "cm-fub-image-dialog",
         "cm-fub-image-shares",
@@ -13185,6 +13201,28 @@
       ]
     },
     {
+      "name": "media-side",
+      "part": "media",
+      "hooks": [
+        "imv-side",
+        "imv-side-note",
+        "tree-row",
+        "row-icon",
+        "row-two",
+        "quiet",
+        "two",
+        "vuoto",
+        "sub"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "media-recorder",
       "part": "media",
       "hooks": [
@@ -13501,6 +13539,7 @@
       "part": "nodes",
       "hooks": [
         "ui-table",
+        "ui-table-buttons",
         "ui-empty-cell"
       ],
       "states": [
@@ -18175,10 +18214,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3636,
+    "hooks": 3643,
     "state_names": 7,
-    "assigned_states": 1493,
-    "components": 442,
+    "assigned_states": 1498,
+    "components": 443,
     "preference_tokens": 227
   }
 }

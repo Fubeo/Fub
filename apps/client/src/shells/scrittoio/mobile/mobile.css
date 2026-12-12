@@ -421,7 +421,7 @@
 
   /* Col menu della barra aperto la barra resta: aprirlo porta il fuoco fuori
      dal testo. */
-  :root[data-client-shell="mobile"] .pane:not(:has(.cm-focused)) > .format-bar:not(:focus-within):not(:has([aria-expanded="true"])) {
+  :root[data-client-shell="mobile"] .pane > .format-bar:not(:focus-within):not(:has([aria-expanded="true"])):not(:has(~ * .cm-focused)) {
     display: none;
   }
 

@@ -18,13 +18,17 @@
 # - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
 # - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
 #   i worktree già uniti quando cala quello del repo.
-# Si ferma, e così sveglia l'agente che l'ha lanciato, solo quando serve un
-# giudizio: un rosso vero (con le righe d'errore già lette), una prova sul
-# cluster rossa, un conflitto vero, una PR verde ancora da leggere, foto del
-# robot da guardare, main rosso per un test non noto, un disco pieno, 8 ore
-# passate; gli avvisi di 10 minuti escono insieme. Ogni fatto va in
-# $FUB_STATO/eventi.log; lo stesso avviso non torna due volte per lo stesso
-# commit. --prova: un giro solo, dice cosa farebbe e non fa niente.
+# Quello che chiede un giudizio va nella casella degli avvisi
+# ($FUB_STATO/casella, casella.sh la legge): un rosso vero (con le righe
+# d'errore già lette), una prova sul cluster rossa, un conflitto vero, una PR
+# verde ancora da leggere, foto del robot da guardare. L'agente la apre alla
+# fine di ogni passo (il gancio di fine turno gliela ricorda), così un avviso
+# non lo strappa a metà lavoro. Si ferma, e così sveglia l'agente che l'ha
+# lanciato, solo per l'urgente: main rosso per un test non noto, un disco
+# pieno, le dipendenze npm di main cambiate, la cartella principale che non
+# segue main, 8 ore passate. Ogni fatto va in $FUB_STATO/eventi.log; lo
+# stesso avviso non torna due volte per lo stesso commit. --prova: un giro
+# solo, dice cosa farebbe e non fa niente.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 prova=0; [ "${1:-}" = --prova ] && prova=1
 cd "$FUB_REPO" || exit 1
@@ -42,8 +46,13 @@ avviso() { # <chiave> <testo>: una volta sola per chiave
   local k=$1; shift
   grep -qxF "$k" "$S/avvisati" && return 0
   if [ $prova = 1 ]; then echo "avviserebbe: $*"; return 0; fi
-  echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"; avvisi+=("$*")
+  echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"
+  if urgente "$k"; then avvisi+=("$*"); return 0; fi
+  # Il resto aspetta l'agente nella casella: un avviso, poi una riga «--».
+  { echo "$(ora) $*"; echo "--"; } >> "$S/casella"
 }
+# Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
+urgente() { case $1 in main-*|disco-*|lock-*|segui-main-*) return 0 ;; *) return 1 ;; esac; }
 segna() { [ $prova = 1 ] || echo "$1" >> "$S/avvisati"; }   # visto, senza svegliare
 liberi_mb() { df -Pm "$1" | awk 'NR == 2 {print $4}'; }
 
@@ -283,15 +292,17 @@ giro() {
 
 rapporto() {
   [ ${#fatti[@]} -gt 0 ] && { echo "fatto da solo:"; printf '  %s\n' "${fatti[@]}"; }
-  [ ${#avvisi[@]} -gt 0 ] && { echo "da vedere:"; printf '%s\n' "${avvisi[@]}"; }
+  [ ${#avvisi[@]} -gt 0 ] && { echo "urgente:"; printf '%s\n' "${avvisi[@]}"; }
+  [ -s "$S/casella" ] && echo "nella casella: $(grep -cx -- '--' "$S/casella") avvisi (casella.sh)"
   echo "---"; "$FUB_DIR/pr.sh"
 }
 if [ $prova = 1 ]; then giro; exit 0; fi
 fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
-# Il primo avviso non sveglia subito: per FUB_CUSTODE_RACCOLTA secondi (10
-# minuti di serie) il custode fa ancora i suoi giri e raccoglie gli altri, così
-# l'agente si sveglia una volta per più fatti invece che una per fatto. Ogni
-# risveglio rilegge tutto il contesto dell'agente: è il costo che si risparmia.
+# Solo un avviso urgente sveglia, e non subito: per FUB_CUSTODE_RACCOLTA
+# secondi (10 minuti di serie) il custode fa ancora i suoi giri e raccoglie gli
+# altri, così l'agente si sveglia una volta per più fatti. Ogni risveglio
+# rilegge tutto il contesto dell'agente: è il costo che si risparmia. Gli
+# avvisi che possono aspettare stanno nella casella e non svegliano.
 primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   giro
