@@ -363,9 +363,6 @@ export class CommentMargin {
         }
       });
     }
-    // Durante la levitazione del foglio il riquadro scala: rimisura finché
-    // torna a riposo per chiudere ogni residuo di sub-pixel.
-    if (page.closest(".pane[data-lev]")) this.schedule();
   }
 
   /// Apre (o chiude) il fumetto `id` dal suo segno, nello stretto.
@@ -565,7 +562,7 @@ function entry(comment: CommentView, slots: ReadonlyMap<string, number>): HTMLEl
 }
 
 /// Fattore di scala delle trasformazioni CSS su `el` e sui suoi antenati
-/// (es. la levitazione del foglio). A riposo è 1; durante una scala riporta i
+/// (es. lo zoom della pagina). A riposo è 1; durante una scala riporta i
 /// rettangoli di viewport alle coordinate locali della pagina.
 function ancestorScale(el: HTMLElement): { readonly x: number; readonly y: number } {
   let x = 1;

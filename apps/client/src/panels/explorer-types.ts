@@ -13,7 +13,7 @@
 import { onEvent } from "../state/kernel";
 import { listNoteTypes, NO_TYPES, type NoteType, type NoteTypeList } from "../state/note-types";
 import { TYPES_FOLDER_SETTING } from "../state/note-type-commands";
-import { on, state } from "../state/store";
+import { markedDoc, on, state } from "../state/store";
 import { t, onLanguage } from "../i18n/strings";
 import type { Lifetime } from "../ui/lifetime";
 import { drawTypeIcon } from "../ui/note-type-menu";
@@ -74,7 +74,7 @@ export function mountExplorerTypes(options: ExplorerTypesOptions): ExplorerTypes
   };
   const markActive = (): void => {
     for (const row of list.querySelectorAll<HTMLElement>(".tree-row")) {
-      if (row.dataset.path === state.currentDoc) row.setAttribute("aria-current", "true");
+      if (row.dataset.path === markedDoc()) row.setAttribute("aria-current", "true");
       else row.removeAttribute("aria-current");
     }
   };
@@ -106,6 +106,7 @@ export function mountExplorerTypes(options: ExplorerTypesOptions): ExplorerTypes
     if (event.key === TYPES_FOLDER_SETTING) soon();
   }));
   lifetime.add(on("active-doc", markActive));
+  lifetime.add(on("opening-doc", markActive));
   lifetime.add(onLanguage(render));
   void read();
   return { render };

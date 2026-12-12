@@ -311,7 +311,7 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   comando», nel comando, nel menu Modifica e nel segnaposto.
 - **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
-  `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o
+  `panels/explorer-hover.ts`); il timer è uno solo, e passare oltre, lasciare o
   finire il trascinamento lo azzera.
 - **Rinomina nell'albero.** Un nome rifiutato (non valido, già in uso, errore
   del kernel) riapre il campo con ciò che è stato scritto e la frase accanto,
@@ -352,4 +352,4 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   cambio; valori invalidi tornano al predefinito senza riscrivere il file.
 - **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
 - **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso.
-- **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Altre viste») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.
+- **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Viste del binario») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.

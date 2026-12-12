@@ -160,6 +160,23 @@ export function keepFocusWhereItIs(owns: (root: HTMLElement) => boolean): void {
   }
 }
 
+/// Chi chiude la superficie `root` porta lui il fuoco altrove, più tardi: la
+/// sua trappola, sciogliendosi, non lo riporta indietro, e chi chiude riceve
+/// l'elemento a cui sarebbe tornato, per rimetterlo lì se poi nessuno lo
+/// prende. È la scelta nel selettore rapido: il fuoco lo porta l'apertura nel
+/// documento, e riportarlo prima sul vecchio editor costava un ricalcolo dello
+/// stile di tutta la pagina sul percorso del gesto.
+export function takeFocusReturn(root: HTMLElement): HTMLElement | null {
+  for (let i = trapStack.length - 1; i >= 0; i--) {
+    const trap = trapStack[i]!;
+    if (trap.root !== root) continue;
+    const previous = trap.previous;
+    trap.previous = null;
+    return previous;
+  }
+  return null;
+}
+
 /// Il fuoco non sta da nessuna parte: l'elemento che lo aveva è stato tolto.
 export function focusLost(): boolean {
   const active = document.activeElement;

@@ -53,12 +53,19 @@
 .cm-editor .cm-content .tb-frame {
   display: flow-root;
   padding: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
+  /* `bottom` ripete lo stacco sotto, e non sposta niente: con `top` fissato
+     una cornice in posizione relativa lo ignora. Lo eredita il riquadro dei
+     «+» (`.tb-adders`), che così copre le celle e sa se sotto c'è la mezza
+     riga d'aria senza che una regola guardi la cornice dalle barre. */
+  top: 0;
+  bottom: calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col cursore sulla riga vuota dopo la tabella la riga si vede: prende la
    mezza riga d'aria e sale fin sotto la barra «Aggiungi una riga», così il
    testo che segue non si sposta. */
 .cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) {
   padding-bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
+  bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
 }
 .cm-editor .cm-content .tb-grid {
   margin-top: -15px;
@@ -402,14 +409,12 @@
    prendono soltanto le barre. */
 .cm-editor .cm-content .tb-adders {
   position: absolute;
-  inset: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
+  inset: 0 0 auto;
+  bottom: inherit;
   display: block;
   min-height: 0;
   padding: 0;
   pointer-events: none;
-}
-.cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) .tb-adders {
-  bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col puntatore sulla tabella la barra «Aggiungi una riga» compare sopra
    quella riga: il segnaposto le lascia il posto. */

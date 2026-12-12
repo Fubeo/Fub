@@ -17,161 +17,30 @@ import { closeContextMenu, menuFind, showContextMenu } from "../../../ui/menu";
 import { setSearchPort } from "../../../state/search-port";
 import { emit, state } from "../../../state/store";
 import type { Listing, Row } from "./sources";
+import { world } from "./launcher.test-data";
 
 type Answer = Listing | Promise<Listing>;
 
-const world = vi.hoisted(() => ({
-  answer: null as unknown as (mode: string, text: string) => unknown,
-  asked: [] as [string, string][],
-  log: [] as string[],
-  notices: [] as { text: string; tone: string }[],
-  split: "p1" as string | null,
-  created: "Nuova.md" as string | null,
-  /// Le note che il nome cercato trova: un nome già preso.
-  named: [] as string[],
-  /// Che cosa si è chiesto all'indice dei nomi.
-  namedAsked: [] as string[],
-  openFails: false,
-  languageListeners: new Set<() => void>(),
-  render: null as unknown as (doc: string) => Promise<{ html: string; parts: [] }>,
-  rendered: [] as string[],
-  /// L'ultima modifica di una nota, come la dà l'anagrafe.
-  modified: null as unknown as (doc: string) => Promise<number | null>,
-  /// Le note di cui si è chiesta la data, in ordine.
-  dated: [] as string[],
-  /// Quante volte il lanciatore ha dimenticato i file letti (e li rilegge).
-  forgot: 0,
-  /// Quante volte li ha riletti tenendo quelli di prima.
-  reread: 0,
-}));
+// Il mondo e i moduli finti stanno in `launcher.test-data.ts`.
 
-vi.mock("./sources", () => ({
-  TEMPLATE_COMMAND: "note.from_template",
-  answersAtOnce: (mode: string) => mode === "commands" || mode === "line" || mode === "blocks" || mode === "help",
-  selectable: (row: { kind: string }) => row.kind !== "group",
-  prefetchFiles: () => {
-    world.forgot += 1;
-  },
-  rereadFiles: () => {
-    world.reread += 1;
-  },
-  listing: (mode: string, text: string) => {
-    world.asked.push([mode, text]);
-    return world.answer(mode, text);
-  },
-}));
-// Le parole sono le chiavi, con gli argomenti accanto.
-vi.mock("../../../i18n/strings", () => ({
-  t: (key: string, args?: Record<string, unknown>) => (args ? `${key} ${JSON.stringify(args)}` : key),
-  plural: (count: number, one: string, other: string, args: Record<string, unknown> = {}) =>
-    `${count === 1 ? one : other} ${JSON.stringify({ count, n: count, ...args })}`,
-  onLanguage: (listener: () => void) => {
-    world.languageListeners.add(listener);
-    return () => world.languageListeners.delete(listener);
-  },
-}));
-vi.mock("../../../ui/icons", () => ({
-  iconEl: (name: string) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.dataset.icon = name;
-    return svg;
-  },
-}));
-vi.mock("../../../ui/notify", () => ({
-  notify: (text: string, tone = "info") => world.notices.push({ text, tone }),
-}));
-// La resa dell'anteprima: la decide il test, nota per nota.
-vi.mock("../../../host/query", () => ({
-  renderPreview: (doc: string) => {
-    world.rendered.push(doc);
-    return world.render(doc);
-  },
-  notesByName: async (text: string) => {
-    world.namedAsked.push(text);
-    return world.named;
-  },
-  settings: async () => [],
-}));
-// La data dell'anteprima: anche questa la decide il test.
-vi.mock("../../../state/note-facts", () => ({
-  modifiedFromEntries: (doc: string) => {
-    world.dated.push(doc);
-    return world.modified(doc);
-  },
-}));
-vi.mock("../../../ui/when", () => ({
-  relativeTime: (when: number) => `alle ${when}`,
-}));
-vi.mock("../../../host/ipc", () => ({
-  api: {
-    invokeCommand: async (id: string, args: unknown) => {
-      world.log.push(`invoke ${id} ${JSON.stringify(args)}`);
-      return { notify: "fatto", effect: { kind: "navigate", doc: "Da modello.md" }, undo: null };
-    },
-    setSetting: async (key: string, value: unknown) => {
-      world.log.push(`setSetting ${key} ${JSON.stringify(value)}`);
-    },
-  },
-}));
-vi.mock("../../../state/document-controller", () => ({
-  openDocument: async (doc: string) => { if (world.openFails) throw new Error("disco pieno"); world.log.push(`open ${doc}`); },
-  openDocumentAside: async (doc: string) => {
-    world.log.push("split p0 row");
-    if (world.openFails) { world.log.push(`close pane ${world.split ?? "p1"}`); throw new Error("disco pieno"); }
-    world.log.push(`open ${doc}`);
-  },
-  reveal: async (doc: string, location: { span: { start: number; end: number } }) => { world.log.push(`reveal ${doc} ${location.span.start}`); },
-  focusEditor: () => world.log.push("focus editor"),
-  copyNoteLinks: async (docs: string[]) => { world.log.push(`copy links ${docs.join(",")}`); },
-  peekDocument: async (doc: string) => { world.log.push(`peek ${doc}`); },
-}));
-vi.mock("../../../state/organization", () => ({
-  setPinned: async (doc: string, pinned: boolean) => {
-    world.log.push(`pin ${doc} ${pinned}`);
-  },
-}));
-vi.mock("../../../panels/explorer-rows", () => ({ pickMoveFolders: async (docs: string[]) => world.log.push(`move ${docs.join(",")}`) }));
-vi.mock("../../../state/people", () => ({
-  createPerson: async (name: string) => {
-    world.log.push(`person ${name}`);
-    return world.created;
-  },
-}));
-vi.mock("../../../state/document-windows", () => ({
-  openCurrentInNewWindow: async (doc: string) => {
-    world.log.push(`window ${doc}`);
-  },
-}));
-vi.mock("../../../state/layout", () => ({
-  layout: { focus: "p0" },
-  split: (id: string, direction: string) => {
-    world.log.push(`split ${id} ${direction}`);
-    return world.split;
-  },
-  closePane: (id: string) => world.log.push(`close pane ${id}`),
-}));
-vi.mock("../../../state/palette-host", () => ({
-  paletteHost: {
-    notify: (text: string) => world.log.push(`host notify ${text}`),
-    onEffect: async (effect: { kind: string }) => {
-      world.log.push(`effect ${effect.kind}`);
-    },
-  },
-}));
-vi.mock("../../../state/recent", () => ({
-  rememberSearch: (text: string) => world.log.push(`remember search ${text}`),
-}));
-vi.mock("../../../state/vault", () => ({
-  createNote: async (name?: string, folder?: string) => {
-    world.log.push(`create ${name} in ${folder ?? "-"}`);
-    return world.created;
-  },
-}));
-vi.mock("../../../ui/palette", () => ({
-  startCommand: (entry: { id: string }) => world.log.push(`start ${entry.id}`),
-  rememberCommand: (id: string) => world.log.push(`remember command ${id}`),
-  scopeLabel: () => "legge · una nota",
-}));
+vi.mock("./sources", async () => (await import("./launcher.test-data")).factories["./sources"]!());
+vi.mock("../../../i18n/strings", async () => (await import("./launcher.test-data")).factories["../../../i18n/strings"]!());
+vi.mock("../../../ui/icons", async () => (await import("./launcher.test-data")).factories["../../../ui/icons"]!());
+vi.mock("../../../ui/notify", async () => (await import("./launcher.test-data")).factories["../../../ui/notify"]!());
+vi.mock("../../../host/query", async () => (await import("./launcher.test-data")).factories["../../../host/query"]!());
+vi.mock("../../../state/note-facts", async () => (await import("./launcher.test-data")).factories["../../../state/note-facts"]!());
+vi.mock("../../../ui/when", async () => (await import("./launcher.test-data")).factories["../../../ui/when"]!());
+vi.mock("../../../host/ipc", async () => (await import("./launcher.test-data")).factories["../../../host/ipc"]!());
+vi.mock("../../../state/document-controller", async () => (await import("./launcher.test-data")).factories["../../../state/document-controller"]!());
+vi.mock("../../../state/organization", async () => (await import("./launcher.test-data")).factories["../../../state/organization"]!());
+vi.mock("../../../panels/explorer-rows", async () => (await import("./launcher.test-data")).factories["../../../panels/explorer-rows"]!());
+vi.mock("../../../state/people", async () => (await import("./launcher.test-data")).factories["../../../state/people"]!());
+vi.mock("../../../state/document-windows", async () => (await import("./launcher.test-data")).factories["../../../state/document-windows"]!());
+vi.mock("../../../state/layout", async () => (await import("./launcher.test-data")).factories["../../../state/layout"]!());
+vi.mock("../../../state/palette-host", async () => (await import("./launcher.test-data")).factories["../../../state/palette-host"]!());
+vi.mock("../../../state/recent", async () => (await import("./launcher.test-data")).factories["../../../state/recent"]!());
+vi.mock("../../../state/vault", async () => (await import("./launcher.test-data")).factories["../../../state/vault"]!());
+vi.mock("../../../ui/palette", async () => (await import("./launcher.test-data")).factories["../../../ui/palette"]!());
 
 import { ASK_DELAY_MS, SLOW_AFTER_MS, mountLauncher, type Launcher } from "./launcher";
 import { PREVIEW_DELAY_MS, PREVIEW_SLOW_MS } from "./preview";

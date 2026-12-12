@@ -41,7 +41,7 @@ import type {
   VaultStatus,
 } from "./contract";
 import type { HealthCheck } from "./enums.generated";
-import { EVERY_DOCUMENT, nameQuery, theseDocuments } from "./contract";
+import { EVERY_DOCUMENT, nameQuery, theseDocuments, type BacklinkRef } from "./contract";
 import { parseSearch, type SearchFault, type SearchFaultKind } from "../rules/search-syntax";
 import { t, type Key } from "../i18n/strings";
 
@@ -428,6 +428,13 @@ export async function noteTags(doc: string): Promise<string[]> {
 /// Dice quante, non quali: l'elenco è della scheda Collegamenti.
 export async function backlinkCount(doc: string): Promise<number> {
   return runQuery({ kind: "backlinks", target: doc, page: { offset: 0, limit: 1 } }).then((page) => page.total);
+}
+
+/// Le prime `limit` citazioni di `doc`, ciascuna con la frase dove sta: la
+/// usa «Nelle note» nella barra destra di un'immagine o di un video.
+export async function backlinkRefs(doc: string, limit: number): Promise<readonly BacklinkRef[]> {
+  const page = await runQuery({ kind: "backlinks", target: doc, page: { offset: 0, limit } });
+  return page.items;
 }
 
 /// Quante note citano `doc` e, se sono al più `limit` citazioni, quali

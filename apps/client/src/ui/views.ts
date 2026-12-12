@@ -1051,7 +1051,20 @@ let coveredViews: ReadonlySet<string> = new Set();
 
 /// Mette nell'ispettore i pannelli del documento al posto di quelli di prima,
 /// senza le view dichiarate che `covers` nomina.
-export function showSurfacePanels(panels: readonly HTMLElement[], covers: readonly string[] = []): void {
+export function showSurfacePanels(
+  panels: readonly HTMLElement[],
+  covers: readonly string[] = [],
+  options: { readonly rebuild?: boolean } = {},
+): void {
+  // Gli stessi pannelli (un'altra nota con le stesse schede): l'ispettore
+  // costruito resta buono, e la barra destra segue il documento da sé
+  // (`active-doc`). Rifarlo costava un giro intero della barra a ogni cambio.
+  const same =
+    panels.length === surfacePanels.length &&
+    panels.every((el, i) => el === surfacePanels[i]) &&
+    covers.length === coveredViews.size &&
+    covers.every((id) => coveredViews.has(id));
+  if (same && options.rebuild !== true && panels.every((el) => el.parentNode === viewsRightEl)) return;
   for (const el of surfacePanels) if (!panels.includes(el)) el.remove();
   surfacePanels = panels;
   coveredViews = new Set(covers);

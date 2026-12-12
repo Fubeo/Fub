@@ -21,6 +21,17 @@
   frecce si rifà a ogni passo e il fuoco passa a quello nuovo nello stesso
   posto (`layoutTree`). Il lanciatore, aprendosi, chiude il menu aperto
   sotto: un Esc lo chiude, e il fuoco torna a chi aveva aperto il menu.
+- **Fuoco dopo una scelta che apre un documento.** Il lanciatore e il
+  selettore rapido, chiudendosi per aprire una nota, un titolo, una riga o
+  una persona, non rendono il fuoco a chi l'aveva: lo prende il documento
+  aperto, come `closePalette(ran)` nel simulatore. `takeFocusReturn` di
+  `ui/a11y.ts` toglie il ritorno alla trappola prima che si rilasci. Il
+  `focus()` sull'editor di prima, in WebKit, ricalcolava stile e layout con lo
+  strato ancora nella pagina: circa 10 ms prima che l'apertura cominciasse.
+  Se il documento non prende il fuoco (in Lettura, o un'apertura fallita),
+  finito il gesto torna a chi l'aveva. Esc, il velo e i comandi lo rendono
+  subito. Le guardie sono `launcher-focus.test.ts` e
+  `quick-switcher.dom.test.ts`.
 - **Fuoco dopo un clic fuori da un menu.** Un menu (`showContextMenu` di
   `ui/menu.ts`: cartella, «Nuovo», «Ordina», vault, riquadro, «…») chiuso
   da un clic su ciò che prende il fuoco (il testo di una nota, un campo, un

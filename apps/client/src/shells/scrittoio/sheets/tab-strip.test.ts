@@ -180,20 +180,16 @@ describe("il raccordo che scorre", () => {
     expect(xOf(shape.keyframes[shape.keyframes.length - 1])).toBe(0);
   });
 
-  it("il contenuto arriva dal verso dello spostamento, e solo se cambia scheda", async () => {
+  it("cambiando scheda il contenuto compare subito, senza corsa", async () => {
     const { strip, panel } = pane("p1", ["a", "b", "c"], 0);
     mountTabStrips(lifetime);
     select(strip, 2);
     await settled();
-    const forward = driver.plays.find((play) => play.el === panel)!;
-    expect(forward.keyframes[0]).toMatchObject({ opacity: 0 });
-    expect(xOf(forward.keyframes[0])).toBeGreaterThan(0);
-
+    expect(driver.plays.some((play) => play.timing.pseudo === "::before"), "la sagoma della linguetta scorre").toBe(true);
     driver.advance(2000);
     select(strip, 1);
     await settled();
-    const back = driver.plays.filter((play) => play.el === panel)[1];
-    expect(xOf(back.keyframes[0])).toBeLessThan(0);
+    expect(driver.plays.some((play) => play.el === panel), "il foglio non si muove mai").toBe(false);
   });
 
   it("la stessa scheda che cambia posto scorre con la sua sagoma, ma il contenuto no", async () => {
@@ -263,15 +259,14 @@ describe("il raccordo che scorre", () => {
     expect(driver.plays.some((play) => play.el === late.strip.querySelectorAll(".tab-entry")[1])).toBe(true);
   });
 
-  it("col movimento ridotto la sagoma non scorre e il contenuto sfuma soltanto", async () => {
+  it("col movimento ridotto la sagoma non scorre e il contenuto non si muove", async () => {
     setMotionPreference("reduced");
     const { strip, panel } = pane("p1", ["a", "b"], 0);
     mountTabStrips(lifetime);
     select(strip, 1);
     await settled();
     expect(driver.plays.some((play) => play.timing.pseudo === "::before")).toBe(false);
-    const fade = driver.plays.find((play) => play.el === panel)!;
-    expect(fade.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(driver.plays.some((play) => play.el === panel)).toBe(false);
   });
 });
 
