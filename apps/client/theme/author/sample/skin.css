@@ -3065,8 +3065,10 @@ kbd,
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Senza fondo, come `#topbar` del simulatore (frame.css, riga 20): sotto c'è
+   il fondo della finestra. */
 .titlebar {
-  background: var(--bg);
+  background: transparent;
   color: var(--muted);
   font-family: var(--font-ui);
   font-size: var(--text-base);
@@ -3112,7 +3114,7 @@ kbd,
 }
 
 .brand-mark:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* Il glifo del marchio è il disegno: la forma minima (`marcuzzo-24.svg`) a
@@ -3125,11 +3127,6 @@ kbd,
 .brand-logo {
   width: 22px;
   height: 22px;
-  transition: transform var(--duration-state) var(--ease);
-}
-
-.brand-mark:hover .brand-logo {
-  transform: scale(1.04);
 }
 
 /* ── Il logo ────────────────────────────────────────────────────────────────
@@ -3163,7 +3160,8 @@ kbd,
 /* Coi colori forzati il logo diventa una sagoma nei colori del sistema: è
    una garanzia, e sta nella struttura (`structure.css`). */
 
-/* Il chip del vault: il nome in inchiostro, un quadratino d'ambra davanti. */
+/* Il chip del vault: il nome in inchiostro, la cartella davanti e la
+   freccina del menu dopo, in grigio (le disegna `frame/vault-chip.ts`). */
 .vault-chip {
   display: inline-flex;
   align-items: center;
@@ -3179,7 +3177,7 @@ kbd,
   font-weight: var(--weight-bold);
   white-space: nowrap;
   cursor: pointer;
-  transition: transform var(--duration-state) var(--ease);
+  transition: background var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .vault-chip:hover,
@@ -3191,27 +3189,18 @@ kbd,
   transform: scale(0.97);
 }
 
+/* La cartella, o l'icona scelta per il vault che ne prende il posto. */
 .vault-chip-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-xs);
-  background: var(--amber);
-}
-
-.vault-chip[data-empty] .vault-chip-icon {
-  background: var(--border-strong);
-}
-/* Il vault ha un'icona scelta: prende il posto del quadratino. */
-.vault-chip-icon:not(:empty) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: auto;
-  height: auto;
-  background: none;
   font-size: var(--text-base);
   line-height: 1;
+}
+
+.vault-chip[data-empty] .vault-chip-icon {
+  color: var(--muted);
 }
 
 .vault-chip-name {
@@ -3225,11 +3214,8 @@ kbd,
 
 .vault-chip-caret {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: translateY(-2px) rotate(45deg);
+  display: inline-flex;
+  color: var(--muted);
 }
 
 .frame-nav {
@@ -3338,26 +3324,30 @@ kbd,
   font-size: var(--text-xs);
 }
 
-/* I controlli della finestra: larghi quanto la struttura dice, alti quanto la
-   barra, senza raggio perché toccano l'angolo. */
+/* I controlli della finestra: bottoni della cornice come gli altri (24 px,
+   raggio 6), come nel simulatore. Il massimizza premuto non resta acceso:
+   è lo stato normale di una finestra piena. */
 .win-ctrl {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .win-ctrl:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 
 .win-ctrl:active {
-  background: var(--bg-active);
+  background: var(--overlay-active);
+  transform: scale(0.97);
 }
 
 .win-ctrl--close:hover,
@@ -3507,7 +3497,7 @@ kbd,
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: transform var(--duration-state) var(--ease);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .rail-foot .rail-btn {
@@ -3581,7 +3571,7 @@ kbd,
 }
 
 .rail[data-drawer="closed"] .rail-btn[aria-pressed="true"]:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 
@@ -3602,12 +3592,6 @@ kbd,
   margin: 3px 0;
   background: var(--border-strong);
   opacity: 0.7;
-}
-
-.rail-btn-manage {
-  font-family: var(--font-ui);
-  font-size: var(--text-lg);
-  line-height: 1;
 }
 
 /* Dove cadrà l'icona trascinata (UX-047): lo stesso tratto dell'albero —
@@ -28144,6 +28128,98 @@ button.draw-banda-b:hover {
   opacity: 0.6;
 }
 
+/* «Proprietà del file» e «Nelle note» di un'immagine, un audio o un video
+   nella barra destra (`editors/media/panels.ts`), come `img-info` e
+   `img-dove` del simulatore. Le righe sono quelle dell'albero; la riga fra
+   File e Scatto è il `--border` del tema, non la `--imv-rule-soft` del
+   simulatore, che ha lo stesso tono. */
+.imv-side .tree-row.quiet {
+  cursor: default;
+}
+
+.imv-side .tree-row.quiet:hover,
+.imv-side .tree-row.quiet:active {
+  background: none;
+}
+
+.imv-side .tree-row.two {
+  height: 44px;
+  align-items: flex-start;
+  padding-top: 5px;
+}
+
+.imv-side .tree-row.two > .row-icon {
+  margin-top: 2px;
+}
+
+.imv-side .row-two {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.imv-side .row-two b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.imv-side .row-two small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.imv-side .vuoto {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.imv-side .vuoto b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.imv-side .vuoto code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.imv-side .sub {
+  position: relative;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 0 2px 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.imv-side .sub[data-k^="img-info-h-"]:not([data-k$="-file"]) {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.imv-side .imv-side-note {
+  margin: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* La pagina di uno script `.js` (`editors/text/profiles/script.ts`): la
    testata delle note, poi il file come nel simulatore (`obs-script.css`,
    `.sc-file`, `.sc-file-h`, `.sc-js`). La colonna e i margini sono quelli
@@ -51412,33 +51488,6 @@ footer.pane-status .status-focus-exit:hover {
 /* Il moto delle superfici che entrano ed escono è di `src/moto`, chiamato da
    `ui/motion.ts`: qui non ci sono fotogrammi chiave. Restano le origini da cui
    una superficie cresce o scende. */
-
-.pane[data-lev]::before {
-  visibility: hidden;
-}
-.pane[data-lev] > .pane-body {
-  overflow: visible;
-}
-.lev-in,
-.lev-out,
-.lev-ghost {
-  overflow: hidden;
-  border-radius: var(--radius-sheet);
-  background: var(--sheet);
-  box-shadow: var(--shadow-sheet);
-  transform-origin: 50% 0;
-}
-.lev-in {
-  position: relative;
-  z-index: 2;
-}
-.lev-out,
-.lev-ghost {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
 
 .palette-box {
   transform-origin: top center;

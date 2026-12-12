@@ -801,13 +801,12 @@ function showVaultIcon(icon: string): void {
 ///
 /// Il nome con cui si riconosce il vault aperto — quello scelto nel registro
 /// dei vault, altrimenti la cartella — va nello store (`state.vaultName`), che
-/// lo annuncia: la testata dei fogli lo porta in testa al percorso. Il percorso
-/// intero resta nel suggerimento.
+/// lo annuncia: la testata dei fogli lo porta in testa al percorso. Il
+/// suggerimento è del chip intero (`frame/vault-chip.ts`), non del nome.
 function showVaultName(root: string): void {
   setVaultName(root ? folderName(root) : "");
   vaultPathEl.textContent = state.vaultName;
   showVaultIcon("");
-  setTooltip(vaultPathEl, root);
   drawWindowTitle();
   if (!root) return;
   void api.knownVaults().then((known) => {

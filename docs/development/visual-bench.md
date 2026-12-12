@@ -392,7 +392,7 @@ dei token in `bench/conformita/cornice/comuni.mjs` (`PROTOTIPO`, `STATI`,
 introdotto il simulatore (`--rev=<sha>`) invece di rileggere la punta mobile,
 così i valori attesi restano riproducibili finché il prototipo non cambia.
 
-Le quattordici mappe della cornice (conformità e animazioni dove previsto):
+Le tredici mappe della cornice (conformità e animazioni dove previsto):
 
 - `cornice-base` — token di superficie, inchiostro, bordo e misure di base
 - `cornice-pannelli` — foglio del riquadro, divisori e carte laterali
@@ -402,10 +402,9 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-albero` — albero dell'esplora file, righe e stato attivo (con animazioni)
 - `cornice-lanciatore` — lanciatore rapido e modi (con animazioni)
 - `cornice-avvisi` — campanella, pannello unico e toast d'inchiostro (con animazioni)
-- `cornice-moto` — levitazione del foglio al cambio di file (animazioni)
 - `cornice-stato` — riga sotto il foglio `footer.pane-status` (suggerimenti, concentrazione, somma, errore di salvataggio)
 - `cornice-posa` — trascinamento e anteprima di posa dei riquadri (`.dz-prev`, `.dz-tag`)
-- `cornice-binario` — binario laterale, indicatore scorrevole e menu «Altre viste» (con animazioni)
+- `cornice-binario` — binario laterale, indicatore scorrevole e menu «Viste del binario» (con animazioni)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`

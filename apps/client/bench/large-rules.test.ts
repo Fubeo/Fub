@@ -6,7 +6,7 @@
 // elementi costa meno di 60 ms, e un giro con tre compiti lunghi del runner
 // nella finestra lo ha portato a 184.
 import { describe, expect, it } from "vitest";
-import { REPEATS, judgeSamples, median, worst } from "./large-rules.mjs";
+import { OPEN_BASE, REPEATS, judgeSamples, median, openLimit, worst } from "./large-rules.mjs";
 
 describe("i passi ripetuti del banco delle scene grandi", () => {
   it("si ripetono un numero dispari di volte", () => {
@@ -60,5 +60,38 @@ describe("i passi ripetuti del banco delle scene grandi", () => {
     expect(median([4, 1, 2, 3])).toBe(2.5);
     expect(() => median([])).toThrow(RangeError);
     expect(() => median([Number.NaN])).toThrow(RangeError);
+  });
+});
+
+describe("l'apertura dei disegni grandi, in proporzione alla macchina", () => {
+  // I numeri delle corse di CI: 5 000, 20 000 e 49 900 elementi.
+  const runners = [
+    { cpu: "Xeon Platinum 8370C", base: 2250.5, mid: 5403.1, large: 11638 },
+    { cpu: "Xeon Platinum 8573C", base: 2031.4, mid: 4619, large: 10104.6 },
+    { cpu: "EPYC 7763", base: 2136.7, mid: 5251.6, large: 11057.6 },
+  ];
+
+  it("un runner lento apre in tempo, perché apre piano anche il disegno piccolo", () => {
+    for (const run of runners) {
+      expect(run.large, run.cpu).toBeGreaterThan(10_000);
+      expect(run.large <= openLimit(49_900, 10_000, run.base).limitMs, run.cpu).toBe(true);
+      expect(run.mid <= openLimit(20_000, 6_000, run.base).limitMs, run.cpu).toBe(true);
+    }
+  });
+
+  it("su una macchina veloce resta la soglia fissa", () => {
+    expect(openLimit(49_900, 10_000, 1_200)).toEqual({ limitMs: 10_000, scaled: false });
+  });
+
+  it("un'apertura che cresce più del disegno fa rosso anche su un runner lento", () => {
+    // Il 30 % in più sul runner più lento.
+    const slow = runners[0]!;
+    expect(slow.large * 1.3 <= openLimit(49_900, 10_000, slow.base).limitMs).toBe(false);
+  });
+
+  it("ha un tetto, e il disegno che fa da metro tiene la sua soglia", () => {
+    expect(openLimit(49_900, 10_000, 13_774).limitMs).toBe(16_000);
+    expect(openLimit(OPEN_BASE, 4_000, 2_000)).toEqual({ limitMs: 4_000, scaled: false });
+    expect(openLimit(49_900, 10_000, null)).toEqual({ limitMs: 10_000, scaled: false });
   });
 });

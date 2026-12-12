@@ -36,6 +36,8 @@ const DESCRIPTIONS: Readonly<Record<string, Key>> = {
   "pdf.outline": "margine.vista.pdf.outline",
   "pdf.notes": "margine.vista.pdf.notes",
   "pdf.info": "margine.vista.pdf.info",
+  "media.info": "margine.vista.media.info",
+  "media.notes": "margine.vista.media.notes",
   "draw.layers": "margine.vista.draw.layers",
   "draw.design": "margine.vista.draw.design",
   "draw.history": "margine.vista.draw.history",
