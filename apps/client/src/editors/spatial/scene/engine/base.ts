@@ -21,6 +21,7 @@ import { positive } from "../annotations";
 import {
   buildDocument,
   buildFragment,
+  SceneMemo,
   declarationsOf,
   deepest,
   elementChildren,
@@ -97,6 +98,13 @@ export abstract class SceneEngineBase {
   protected state = 0;
   protected counter = 0;
   protected items: readonly Item[] | null = null;
+  /// La memoria delle voci, e fino a quale indice grezzo il testo è rimasto
+  /// quello dell'ultima volta che si sono ricavate: le voci degli elementi
+  /// che stanno tutti lì dentro si riprendono (vedi [`SceneMemo`]).
+  protected memo = new SceneMemo();
+  protected unchanged = 0;
+  /// Lo stesso per le coordinate dell'ultimo testo chiesto.
+  protected sourceUnchanged = Infinity;
   /// Le coordinate dell'ultimo testo che si sono chieste: quelle del testo
   /// aperto le dà la lettura.
   protected coordinates: SourceText;
