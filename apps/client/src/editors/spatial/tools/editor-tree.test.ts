@@ -85,6 +85,22 @@ describe("i nomi e il filtro dell'albero, nel Completo", () => {
     expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Uscita»/);
   });
 
+  it("dopo un passo che sposta il testo che segue, le righe dopo dicono ancora il loro oggetto, il suo nome e lo stato", () => {
+    // Il nome nuovo allunga il primo rettangolo: gli altri restano gli stessi
+    // elementi, più avanti nel testo; uno è bloccato, uno ha un nome.
+    mount(doc(`${LAYER}<rect id="oa1a1a1a1" x="0" y="0" width="20" height="10"/><rect id="ob2b2b2b2" x="30" y="0" width="20" height="10"><title>Porta</title></rect><rect id="oc3c3c3c3" x="60" y="0" width="20" height="10" fub:locked="true"/></g>`));
+    button().click();
+    const before = labels();
+    inTree("End");
+    expect(banco.editor.selection).toEqual(["oa1a1a1a1"]);
+    inTree("F2");
+    rename("Finestra con un nome lungo");
+    expect(labels()).toEqual([before[0], before[1], before[2], "Rettangolo «Finestra con un nome lungo»"]);
+    inTree("F2");
+    rename("");
+    expect(labels()).toEqual(before);
+  });
+
   it("un oggetto senza id ne riceve uno, e resta scelto e sulla riga attiva", () => {
     mount(NAMED);
     button().click();

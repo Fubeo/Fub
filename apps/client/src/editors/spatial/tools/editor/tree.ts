@@ -116,12 +116,13 @@ interface KeptEntry {
   readonly entry: TreeEntry;
 }
 
-/// Vero se i nodi `a` e `b` danno la stessa voce: la stessa chiave, gli
-/// stessi nomi e lo stesso aggancio. L'oggetto della scena è lo stesso per
-/// chi chiede.
+/// Vero se i nodi `a` e `b` danno la stessa voce: la stessa chiave, lo
+/// stesso percorso, gli stessi nomi e lo stesso aggancio. L'elemento del
+/// disegno è lo stesso per chi chiede.
 function sameNode(a: OutlineNode, b: OutlineNode): boolean {
   return (
     a.key === b.key &&
+    samePath(a.item.path, b.item.path) &&
     a.name === b.name &&
     a.kind === b.kind &&
     a.target === b.target &&
@@ -134,6 +135,12 @@ function sameNode(a: OutlineNode, b: OutlineNode): boolean {
     a.joined?.label === b.joined?.label &&
     (a.joined === null) === (b.joined === null)
   );
+}
+
+function samePath(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /// Monta l'albero degli oggetti.
@@ -212,13 +219,15 @@ export function installTree(ctx: EditorContext): void {
   /// quando si disegnano: cambiare livello non rifà le voci, che in un
   /// disegno grande sono decine di migliaia.
   let currentKey: string | null = null;
-  /// Le voci degli oggetti senza figli dell'ultima volta, per voce della
-  /// scena: dopo un tratto in un disegno grande la scena tiene le voci di
-  /// ciò che il tratto non ha toccato, e rifare decine di migliaia di righe
-  /// uguali costava più di 20 ms. Una voce si riprende solo se tutto ciò che
-  /// la fa è uguale: l'oggetto che si sceglie, il blocco di chi la contiene,
-  /// ciò che il livello offre, il nome e le parole del nodo.
-  const kept = new WeakMap<ElementItem, KeptEntry>();
+  /// Le voci degli oggetti senza figli dell'ultima volta: dopo un tratto in
+  /// un disegno grande quasi tutte le righe restano uguali, e rifarne decine
+  /// di migliaia costava più di 20 ms. Si cercano per elemento del disegno,
+  /// che resta lo stesso anche quando un passo prima di lui sposta il suo
+  /// testo; uno che non si sceglie, per voce della scena. Una voce si
+  /// riprende solo se tutto ciò che la fa è uguale: l'oggetto che si
+  /// sceglie, il percorso, il blocco di chi la contiene, ciò che il livello
+  /// offre, il nome e le parole del nodo.
+  const kept = new WeakMap<object, KeptEntry>();
   const entriesOf = (
     nodes: readonly OutlineNode[],
     index: SceneIndex,
@@ -235,8 +244,11 @@ export function installTree(ctx: EditorContext): void {
       const refusal = layer ? null : locked ? "locked" : under;
       if (refusal !== null) refusals.set(node.key, refusal);
       const leaf = !layer && !holds && node.children.length === 0;
+      // Lo stesso elemento con lo stesso percorso dà la stessa voce della
+      // scena, salvo il posto nel testo, che la riga non usa.
+      const anchor: object = unit?.node.kind === "leaf" ? unit.node : node.item;
       if (leaf) {
-        const was = kept.get(node.item);
+        const was = kept.get(anchor);
         if (was !== undefined && was.unit === unit && was.under === under && was.moves === moves && was.mode === mode && sameNode(was.node, node)) return was.entry;
       }
       const inner = under ?? (!locked ? null : layer ? "layer_locked" : "container_locked");
@@ -261,7 +273,7 @@ export function installTree(ctx: EditorContext): void {
         label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
       };
       if (layer) Object.defineProperty(entry, "current", { get: () => node.key === currentKey, enumerable: true });
-      if (leaf) kept.set(node.item, { node, unit, under, moves, mode, entry });
+      if (leaf) kept.set(anchor, { node, unit, under, moves, mode, entry });
       return entry;
     });
 
