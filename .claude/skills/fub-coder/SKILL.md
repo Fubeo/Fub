@@ -53,7 +53,9 @@ A machine without them does the same steps by hand.
    test expectation changed only to pass.
 8. **Read and approve:** `leggi.sh <pr>`, then `approva.sh <pr> [issue line]`:
    the guard merges when the full CI is green and ticks the line. Next area at
-   once.
+   once. `approva.sh` waits for Gemini's second reading (`rilettura.sh`, started
+   by `invia.sh` with the PR body): check each finding in the code, fix the real
+   ones, write the discarded ones and why in the PR body.
 9. The area closes only after the try in the Debian app, written in the PR.
 
 ## CI: never wait

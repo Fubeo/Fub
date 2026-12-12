@@ -53,6 +53,19 @@ avviso() { # <chiave> <testo>: una volta sola per chiave
 }
 # Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
 urgente() { case $1 in main-*|disco-*|lock-*|segui-main-*) return 0 ;; *) return 1 ;; esac; }
+# Un instabile noto che cade spesso nasconde un difetto vero: dalla terza
+# caduta in 24 ore (PR e main insieme) l'avviso chiede la causa, non un altro
+# rilancio. <issues>: «#633 #588».
+ricorre() {
+  local i n ora_s; ora_s=$(date +%s)
+  for i in $(tr ' #' '\n\n' <<<"$1" | sort -u); do
+    [ "$i" = infra ] && continue
+    [ $prova = 1 ] || echo "$ora_s $i" >> "$S/instabili.log"
+    n=$(awk -v t=$((ora_s - 86400)) -v i="$i" '$1 >= t && $2 == i' "$S/instabili.log" 2>/dev/null | wc -l)
+    [ "$n" -ge 3 ] && avviso "ricorrente-$i-$(date +%F)" "l'instabile #$i è caduto $n volte in 24 ore: va cercata la causa, non solo rilanciato (gh issue view $i)"
+  done
+  return 0
+}
 segna() { [ $prova = 1 ] || echo "$1" >> "$S/avvisati"; }   # visto, senza svegliare
 liberi_mb() { df -Pm "$1" | awk 'NR == 2 {print $4}'; }
 
@@ -152,7 +165,7 @@ giro() {
         if [ "${t:-9}" -ge 2 ] || [ -f "$S/rilanciate/$c" ]; then
           avviso "instabile-$n-$sha-$c" "#$n ($breve) cade ancora per un test instabile noto ($issues) dopo un rilancio: va capito (rossi.sh $n)"
         elif [ $prova = 1 ]; then echo "farebbe: rilancio della corsa $c di #$n (instabile noto$issues)"
-        elif gh run rerun "$c" --failed > /dev/null 2>&1; then touch "$S/rilanciate/$c"; fatto "rilanciati i rossi di #$n ($breve): instabile noto$issues"
+        elif gh run rerun "$c" --failed > /dev/null 2>&1; then touch "$S/rilanciate/$c"; fatto "rilanciati i rossi di #$n ($breve): instabile noto$issues"; ricorre "$issues"
         else avviso "rilancio-$n-$c" "#$n ($breve): rilancio della corsa $c rifiutato"; fi
       done
     else
@@ -260,7 +273,12 @@ giro() {
       e=$(errori_job "$job" 8)
       if i=$(instabile "$e"); then issues="$issues #$i"; else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
     done 4< <(gh api "repos/{owner}/{repo}/actions/runs/$c/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"')
-    if [ $tutti_inst = 1 ]; then segna "main-$c"; fatto "main rosso solo per test instabili noti ($issues), corsa $c"
+    if [ $tutti_inst = 1 ]; then
+      segna "main-$c"; ricorre "$issues"
+      a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+      if [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
+        fatto "main rosso solo per test instabili noti ($issues): rilanciata la corsa $c"
+      else fatto "main rosso solo per test instabili noti ($issues), corsa $c"; fi
     else avviso "main-$c" "main rosso (corsa $c):"$'\n'"${rossi%$'\n'}"; fi
   fi
 
