@@ -38,7 +38,8 @@ A machine without them does the same steps by hand.
    worthless one gets a line in the issue saying why.
 3. **UI:** follow the simulator's code (`CLAUDE.md`, "Looking at the UI").
 4. **Implement** in `nuovo.sh <branch>` (fresh `origin/main`, never the main
-   checkout): a failing test first, the fix in the owning layer, the canonical
+   checkout), and mark the area with `area.sh <issue line> <branch>` (the merge
+   ticks it; the Stop hook blocks while an open area has no branch): a failing test first, the fix in the owning layer, the canonical
    `docs/` page in the same branch.
 5. **Prove:** `invia.sh` starts `prova.sh <branch> --relativi` on the cluster
    after each push that touches the client, and the guard brings the outcome.

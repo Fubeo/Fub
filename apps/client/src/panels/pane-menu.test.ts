@@ -168,16 +168,16 @@ describe("il menu ⋯ di una nota", () => {
   it("le caselle commutano e lasciano il menu aperto; le scelte finiscono nelle impostazioni", async () => {
     open(notePaneItems(menu()));
     const hints = button(t("pane.menu.hints"));
-    expect(hints.getAttribute("aria-checked")).toBe("true");
+    expect(hints.getAttribute("aria-checked"), "spenta di serie, come nel simulatore").toBe("false");
     hints.click();
     await settle();
     expect(menuEl(), "il menu resta aperto").not.toBeNull();
-    expect(hints.getAttribute("aria-checked")).toBe("false");
+    expect(hints.getAttribute("aria-checked")).toBe("true");
     hints.click();
     await settle();
     button(t("pane.menu.typewriter")).click();
     await settle();
-    expect(world.writes).toEqual([["editor.hints", false], ["editor.hints", true], ["editor.typewriter", true]]);
+    expect(world.writes).toEqual([["editor.hints", true], ["editor.hints", false], ["editor.typewriter", true]]);
     // Una voce senza casella chiude il menu, come sempre.
     button(t("pane.menu.copy_link")).click();
     expect(menuEl()).toBeNull();
@@ -235,8 +235,8 @@ describe("il menu ⋯ di una nota", () => {
     const hints = button(t("pane.menu.hints"));
     hints.click();
     await settle();
-    expect(hints.getAttribute("aria-checked")).toBe("false");
-    expect(world.writes).toEqual([["editor.hints", false]]);
+    expect(hints.getAttribute("aria-checked")).toBe("true");
+    expect(world.writes).toEqual([["editor.hints", true]]);
   });
 
   it("Larghezza piena che la nota non accetta più rimette la spunta e lo dice", () => {

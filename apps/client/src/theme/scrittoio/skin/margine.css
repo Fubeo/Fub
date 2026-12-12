@@ -617,7 +617,7 @@
   color: var(--muted);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item {
   position: static;
   display: flex;
   flex: 1 1 auto;
@@ -635,14 +635,14 @@
   outline: none;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item.clickable::after {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item.clickable::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-title {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -650,7 +650,7 @@
   text-overflow: ellipsis;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-subtitle {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-subtitle {
   flex: none;
   margin: 0;
   color: var(--muted);
@@ -658,7 +658,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > :is(.ui-checkbox, .ui-button) {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button) {
   position: relative;
   z-index: 1;
   flex: none;
@@ -666,15 +666,14 @@
   transition: opacity var(--duration-state) var(--ease);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-button {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-button {
   min-height: 22px;
   padding: 0 6px;
   font-size: 12px;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):is(:hover, :focus-within) > :is(.ui-checkbox, .ui-button),
-.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked),
-.box-b .ui-list:has(input:checked) > .ui-stack[data-dir="row"] > .ui-checkbox {
+.box-b .ui-list > .ui-stack[data-dir="row"]:is(:hover, :focus-within) > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button),
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked) {
   opacity: 1;
 }
 

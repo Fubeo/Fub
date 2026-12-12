@@ -29,8 +29,8 @@
 //
 // Le icone vanno a gruppi separati da un filo (`.rail-sep`), così chi cerca il
 // cestino o i conflitti non passa il mouse su dodici icone uguali. Il gruppo
-// non è un elenco di id della shell: lo dice la view stessa. Le icone shell e
-// le view principali sono la **navigazione**; le view della barra sinistra
+// non è un elenco di id della shell: lo dice la view stessa. Le icone shell
+// sono la **navigazione**, le view principali un gruppo loro; le view della barra sinistra
 // fanno gruppo per decina del loro `order` (0–9 l'archivio: cestino, modelli,
 // raccolte; 20–29 la sincronizzazione e la pubblicazione), la convenzione
 // scritta su `ViewSpec::order`. Il filo nasce fra due icone visibili vicine di
@@ -52,12 +52,16 @@ import { notify } from "../ui/notify";
 import type { SettingEntry } from "../host/contract";
 import { onEvent } from "../state/kernel";
 import { sidePanelVisible, toggleSidePanel } from "../ui/side-panels";
-import { allCommands, ariaBinding, displayBinding } from "../ui/commands";
+import { allCommands, ariaBinding } from "../ui/commands";
 import { openPrimaryView, opensWithoutParams, primaryViews, sidePanelView } from "../ui/primary-views";
 import { RAIL_DRAG_TYPE } from "../ui/drag-types";
 
-/// Il gruppo delle icone shell e delle view principali: la navigazione.
+/// Il gruppo delle icone shell: la navigazione nel vault.
 const NAVIGATION_GROUP = "nav";
+
+/// Il gruppo delle view principali (Grafo, Scrivania): un filo le separa dalle
+/// icone shell, come nel simulatore.
+const MAIN_GROUP = "main";
 
 /// Il gruppo di una view della barra sinistra: la decina del suo `order`.
 /// Un pannello senza spec sta con la prima decina, come una view che non
@@ -133,6 +137,10 @@ export function applyRailMachineSettings(entries: readonly SettingEntry[]): void
   const ribbon = document.getElementById("views-ribbon");
   if (ribbon) {
     ribbon.hidden = !chromeVisible;
+    // Lo stato lo porta anche lo spazio di lavoro, per le regole che stanno
+    // fuori dal binario (`frame-states.css`): un `:has()` su `[hidden]` fuori
+    // dal soggetto a ogni `hidden` della pagina la ripasserebbe tutta.
+    ribbon.closest("#workspace")?.toggleAttribute("data-ribbon-hidden", !chromeVisible);
     if (!geometryOrder) order = [...chromeOrder];
     if (!geometryHidden) hiddenPanels = [...chromeHidden];
     arrangeRail();
@@ -222,7 +230,7 @@ function railArranged(): boolean {
   return hiddenPanels.length > 0 || natural.some((id, index) => current[index] !== id);
 }
 
-function manageRail(at: MouseEvent, selected?: string): void {
+function manageRail(at: MouseEvent, selected?: string, opener?: HTMLElement): void {
   const buttons = railButtons();
   const names = buttons.map((button) => button.getAttribute("aria-label") ?? button.dataset.panel!);
   const items = buttons.flatMap((button, index) => {
@@ -237,7 +245,10 @@ function manageRail(at: MouseEvent, selected?: string): void {
     ];
   });
   if (railArranged()) items.push({ separator: true, label: t("rail.reset"), run: resetRail });
-  showContextMenu(at, items, { labelledBy: selected });
+  // Il bottone «Altro» dice se il suo menu è aperto, come gli altri bottoni
+  // che aprono un menu.
+  opener?.setAttribute("aria-expanded", "true");
+  showContextMenu(at, items, { labelledBy: selected, onClose: () => opener?.setAttribute("aria-expanded", "false") });
 }
 
 function shiftRail(id: string, delta: number): void {
@@ -399,10 +410,15 @@ export function mountRail(): Teardown {
   const manage = document.createElement("button");
   manage.type = "button";
   manage.className = "rail-btn rail-btn-manage";
-  manage.textContent = "⋯";
+  // L'icona «altro» del set, come il simulatore: non un carattere, che segue
+  // il carattere dell'interfaccia e non la griglia delle icone.
+  const more = iconEl("more");
+  if (more) manage.append(more);
+  manage.setAttribute("aria-haspopup", "menu");
   manage.setAttribute("aria-label", t("rail.manage"));
   setTooltip(manage, t("rail.manage"));
-  manage.addEventListener("click", (event) => manageRail(event));
+  manage.setAttribute("aria-expanded", "false");
+  manage.addEventListener("click", (event) => manageRail(event, undefined, manage));
   shell.append(manage);
   arrangeRail();
   updateLabel();
@@ -434,14 +450,15 @@ function updateLabel(): void {
 }
 
 /// Nome e suggerimento di un'icona sono la stessa frase («Il grafo dei
-/// collegamenti»), e il suggerimento aggiunge la scorciatoia che fa la stessa
-/// cosa.
+/// collegamenti»); la scorciatoia che fa la stessa cosa si annuncia
+/// (`aria-keyshortcuts`) ma non si legge nel suggerimento.
 export function labelRailButton(btn: HTMLElement, name: string, panel?: string): void {
   btn.setAttribute("aria-label", name);
   const id = panel ? RAIL_COMMANDS[panel] : undefined;
   const binding = id ? allCommands().find((entry) => entry.id === id)?.binding ?? null : null;
-  const chord = displayBinding(binding);
-  setTooltip(btn, chord ? `${name} (${chord})` : name);
+  // Il suggerimento dice solo il nome, come `data-tip` del binario nel
+  // simulatore (tree.js, riga 11); la scorciatoia resta per chi ascolta.
+  setTooltip(btn, name);
   // Il suggerimento si legge (`⌘⇧E`), l'attributo si annuncia (`Meta+Shift+E`).
   const aria = ariaBinding(binding);
   if (aria) btn.setAttribute("aria-keyshortcuts", aria);
@@ -478,7 +495,7 @@ export function syncRail(): void {
     const btn = createRailButton(spec.icon ?? "outline", "rail.notes", "rail.notes.hint");
     btn.classList.add("rail-btn-view", "rail-btn-main");
     btn.dataset.panel = spec.id;
-    btn.dataset.group = NAVIGATION_GROUP;
+    btn.dataset.group = MAIN_GROUP;
     btn.dataset.label = spec.title;
     btn.dataset.hint = spec.title;
     labelRailButton(btn, spec.title);
