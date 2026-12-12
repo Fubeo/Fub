@@ -28134,6 +28134,98 @@ button.draw-banda-b:hover {
   opacity: 0.6;
 }
 
+/* «Proprietà del file» e «Nelle note» di un'immagine, un audio o un video
+   nella barra destra (`editors/media/panels.ts`), come `img-info` e
+   `img-dove` del simulatore. Le righe sono quelle dell'albero; la riga fra
+   File e Scatto è il `--border` del tema, non la `--imv-rule-soft` del
+   simulatore, che ha lo stesso tono. */
+.imv-side .tree-row.quiet {
+  cursor: default;
+}
+
+.imv-side .tree-row.quiet:hover,
+.imv-side .tree-row.quiet:active {
+  background: none;
+}
+
+.imv-side .tree-row.two {
+  height: 44px;
+  align-items: flex-start;
+  padding-top: 5px;
+}
+
+.imv-side .tree-row.two > .row-icon {
+  margin-top: 2px;
+}
+
+.imv-side .row-two {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.imv-side .row-two b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.imv-side .row-two small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.imv-side .vuoto {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.imv-side .vuoto b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.imv-side .vuoto code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.imv-side .sub {
+  position: relative;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 0 2px 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.imv-side .sub[data-k^="img-info-h-"]:not([data-k$="-file"]) {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.imv-side .imv-side-note {
+  margin: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* La pagina di uno script `.js` (`editors/text/profiles/script.ts`): la
    testata delle note, poi il file come nel simulatore (`obs-script.css`,
    `.sc-file`, `.sc-file-h`, `.sc-js`). La colonna e i margini sono quelli

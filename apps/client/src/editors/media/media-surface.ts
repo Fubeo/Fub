@@ -17,13 +17,15 @@ import { onLanguage, t, type Key } from "../../i18n/strings";
 import { errorText } from "../../host/errors";
 import { MEDIA_MAX_INLINE_BYTES, mediaKindOfId, type MediaKind, type ResourceDescriptor } from "./media-types";
 import { openResourcePort, type ResourcePort, type ResourceTransport } from "./resource-port";
-import { decodeImage, mountImageView, type ImageView } from "./image-view";
+import { decodeImage, mountImageView, type DecodedImage, type ImageView } from "./image-view";
 import { ZOOM_STEP } from "./zoom-view";
 import { mountAudioView, mountVideoView } from "./player-view";
 import type { PdfAnnotationHost } from "../pdf/annotation-session";
 import { pdfIdWithoutFragment } from "./pdf-ids";
 import type { PdfEngineLoader } from "./pdf-engine";
 import { openWithChoices, shellOpenWith, type OpenWithHost } from "../../state/external-editors";
+import { readShotData } from "./exif";
+import { createMediaPanels, type MediaFacts, type MediaNotesPort } from "./panels";
 
 export interface MediaSurfaceDeps {
   transport: ResourceTransport;
@@ -56,6 +58,9 @@ export interface MediaSurfaceDeps {
   /// Accesso alla collezione delle sessioni documento per lo store vivo delle
   /// annotazioni della nuova vista PDF (T17). Senza, lo store resta in sola lettura.
   annotationHost?: PdfAnnotationHost;
+  /// Le note che mostrano o citano il file, per «Nelle note» della barra
+  /// destra. Senza, il riquadro dice che l'indice non risponde.
+  notes?: MediaNotesPort;
 }
 
 /// Come il visore PDF legge le annotazioni di un PDF: con le porte di lettura
@@ -115,6 +120,32 @@ export function mountMediaSurface(
   // La view montata, per il menu del tasto destro.
   let mounted: Mounted = null;
 
+  // Ciò che la barra destra mostra del file: arriva con il descrittore e si
+  // completa quando il lettore sa misure e durata.
+  let facts: MediaFacts | null = null;
+  const factListeners = new Set<() => void>();
+  function setFacts(next: MediaFacts): void {
+    if (!active) return;
+    facts = next;
+    for (const listener of [...factListeners]) listener();
+  }
+  function trackPlayer(element: HTMLElement): void {
+    const player = element.querySelector<HTMLMediaElement>("audio, video");
+    if (!player) return;
+    life.listen(player, "loadedmetadata", () => {
+      if (!facts) return;
+      const video = player instanceof HTMLVideoElement && player.videoWidth > 0;
+      setFacts({
+        ...facts,
+        duration: Number.isFinite(player.duration) ? player.duration : null,
+        ...(video ? { width: player.videoWidth, height: player.videoHeight } : {}),
+      });
+    });
+    life.listen(player, "error", () => {
+      if (facts) setFacts({ ...facts, failed: true });
+    });
+  }
+
   function message(key: Key): void {
     if (!active) return;
     status.textContent = t(key);
@@ -136,12 +167,15 @@ export function mountMediaSurface(
       pendingPort = port;
       if (!active) return;
       const descriptor = port.descriptor;
+      const mediaKind = kind === "image" || kind === "audio" || kind === "video" ? kind : null;
+      if (mediaKind) setFacts({ kind: mediaKind, format: formatOf(descriptor.id), bytes: descriptor.len });
       if ((kind === "audio" || kind === "video") && descriptor.len > MEDIA_MAX_INLINE_BYTES) {
         const view = kind === "audio"
           ? mountAudioView(descriptor, deps.assetUrl(descriptor.handle), life, deps.openExternal ? () => deps.openExternal!(descriptor.id) : undefined)
           : mountVideoView(descriptor, deps.assetUrl(descriptor.handle), life, deps.openExternal ? () => deps.openExternal!(descriptor.id) : undefined);
         root.append(view.element);
         mounted = { kind, element: view.element };
+        trackPlayer(view.element);
         const streamPort = port;
         life.add(() => void streamPort.close().catch(() => {}));
         pendingPort = null;
@@ -150,12 +184,23 @@ export function mountMediaSurface(
         const bytes = await port.readAll();
         if (!active) return;
         mounted = mountBytes(descriptor, bytes, life, deps, root);
+        if (mounted && facts) {
+          if (mounted.kind === "image") {
+            const decoded = mounted.decoded;
+            setFacts({ ...facts, format: decoded?.format ?? facts.format, width: decoded?.width, height: decoded?.height, shot: readShotData(bytes) });
+            const img = mounted.element.querySelector("img");
+            if (img) life.listen(img, "load", () => {
+              if (facts && img.naturalWidth > 0) setFacts({ ...facts, width: img.naturalWidth, height: img.naturalHeight });
+            });
+          } else trackPlayer(mounted.element);
+        }
       }
       status.remove();
       showPhotoData();
     } catch (error) {
       if (!active) return;
       status.textContent = t("viewer.show_failed", { reason: errorText(error) });
+      if (facts) setFacts({ ...facts, failed: true });
       // Una foto che la vista non sa mostrare (un TIFF, un HEIC) ha la sua
       // frase, e sotto i dati del suo XMP.
       showPhotoData();
@@ -188,6 +233,17 @@ export function mountMediaSurface(
     focus() {
       root.focus();
     },
+    panels: createMediaPanels(
+      {
+        documentId: pdfIdWithoutFragment(context.documentId),
+        facts: () => facts,
+        onFacts(listener) {
+          factListeners.add(listener);
+          return () => factListeners.delete(listener);
+        },
+        ...(deps.notes ? { notes: deps.notes } : {}),
+      },
+    ),
     contextMenu: (at) => mediaMenu(mounted, at, pdfIdWithoutFragment(context.documentId), deps),
     status: {
       counts: false,
@@ -221,7 +277,7 @@ function mountBytes(
       const image = decodeImage(descriptor, bytes);
       const view = mountImageView(image, descriptor.id, life);
       root.append(view.element);
-      return { kind, element: view.element, image: view };
+      return { kind, element: view.element, image: view, decoded: image };
     }
     case "audio": {
       const view = mountAudioView(descriptor, bytes, life, openExternal);
@@ -254,7 +310,15 @@ export type Mounted = {
   readonly kind: MediaKind;
   readonly element: HTMLElement;
   readonly image?: ImageView;
+  readonly decoded?: DecodedImage;
 } | null;
+
+/// Il nome breve del formato dall'estensione: `MP4`, `JPEG`.
+function formatOf(id: string): string {
+  const dot = id.lastIndexOf(".");
+  const ext = dot > id.lastIndexOf("/") ? id.slice(dot + 1).toUpperCase() : "";
+  return ext === "JPG" ? "JPEG" : ext || "—";
+}
 
 /// Il menu del tasto destro sul file mostrato. Sul lettore di audio e video
 /// resta quello del sistema, che ha già velocità e ripetizione. Esportato per
