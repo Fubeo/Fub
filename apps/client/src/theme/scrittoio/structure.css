@@ -676,12 +676,12 @@ body {
 }
 
 /* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo.
-   Il selettore segue il percorso esatto, coi figli: con i discendenti
-   (`#app:has(#views-ribbon[hidden]) #topbar`) ogni `hidden` cambiato in
-   qualunque punto della pagina faceva ricalcolare lo stile di tutta l'app,
-   e con un disegno di 49 900 elementi la barra delle opzioni, che nasconde e
-   mostra i suoi pezzi a ogni strumento, pagava circa 4 ms a cambio (#588). */
-#app:has(> #workspace > .rail > #views-ribbon[hidden]) > #topbar {
+   Il `:has()` sta sul soggetto e guarda i fratelli dopo: fuori dal soggetto
+   (`#app:has(…) > #topbar`), anche coi figli, Blink a ogni `hidden` cambiato
+   in qualunque punto della pagina la ripassava tutta, e in un disegno di
+   49 900 oggetti ogni pezzo della barra delle opzioni che si nasconde o si
+   mostra costava circa 3 ms (#588, `check-has.mjs`). */
+#app > #topbar:has(~ #workspace > .rail > #views-ribbon[hidden]) {
   margin-inline-start: 0;
 }
 
@@ -932,13 +932,16 @@ body {
   pointer-events: none;
 }
 
-/* Senza cassetto accanto, il margine torna anche da quel lato. */
-#layout:not(:has(> #sidebar:not([hidden]))) > #panes,
+/* Senza cassetto accanto, il margine torna anche da quel lato. Niente
+   `:has()` fuori dal soggetto: con `[hidden]` nell'argomento ogni `hidden`
+   cambiato nella pagina la farebbe ripassare tutta (`check-has.mjs`);
+   `:where()` tiene la specificità della regola di prima. */
+#layout > #panes:not(#sidebar:not([hidden]) ~ :where(#panes)),
 #layout.layout-compact > #panes {
   padding-left: calc(var(--sheet-gap) + var(--reach-l));
 }
 
-#layout:has(> #right-pane:not([hidden])):not(.layout-compact):not(.layout-inspector-overlay) > #panes {
+#layout:not(.layout-compact):not(.layout-inspector-overlay) > #panes:has(~ #right-pane:not([hidden])) {
   --reach-r: var(--sheet-reach);
   padding-right: var(--reach-r);
 }
@@ -1027,8 +1030,8 @@ body {
   pointer-events: none;
 }
 
-#panes:has(> .onboarding:not([hidden])) > .pane,
-#panes:has(> .onboarding:not([hidden])) > .pane-split {
+#panes > .pane:has(~ .onboarding:not([hidden])),
+#panes > .pane-split:has(~ .onboarding:not([hidden])) {
   display: none;
 }
 
@@ -1223,7 +1226,7 @@ body {
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 
@@ -1292,7 +1295,7 @@ body {
 }
 
 /* Con una scheda sola l'elenco non c'è, e il «+» si ferma sul bordo. */
-.pane-tabs:has(> [data-tab-menu][hidden]) > .tab-new {
+.pane-tabs > .tab-new:has(~ [data-tab-menu][hidden]) {
   right: 0;
 }
 
@@ -1336,7 +1339,7 @@ body {
 
 /* Lo stato del documento sta subito dopo il percorso: il titolo, che di
    solito spinge il resto a destra (`sheets/sheets.css`), gli cede lo spazio. */
-.pane-toolbar:has(> .pane-standing:not([hidden]):not([data-standing="writes"])) > .muted {
+.pane-toolbar > .muted:has(~ .pane-standing:not([hidden]):not([data-standing="writes"])) {
   margin-right: 0;
 }
 
@@ -1835,7 +1838,7 @@ body {
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu:not([hidden])) > .toast-stack {
+body[data-context-menu] > .toast-stack {
   visibility: hidden;
 }
 
@@ -1893,7 +1896,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   padding: 0 calc(var(--rail-w) + var(--sheet-gap)) var(--sheet-gap) var(--sheet-gap);
 }
 
-#app[data-welcome] #workspace:has(> .rail > #views-ribbon[hidden]) #layout > #panes {
+#app[data-welcome] #workspace[data-ribbon-hidden] #layout > #panes {
   padding-right: var(--sheet-gap);
 }
 
@@ -1957,7 +1960,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   z-index: calc(var(--z-drawer) - 1);
 }
 
-#workspace:has(> .rail > #views-ribbon[hidden]) .drawer-scrim {
+#workspace[data-ribbon-hidden] .drawer-scrim {
   left: 0;
 }
 
@@ -2058,10 +2061,10 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
    Senza vault aperto resta, perché è la strada per aprirne uno. Nella
    finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
    non una scelta: il simulatore lì la tiene aperta e il chip resta.
-   Il selettore segue il percorso coi figli, come quello del binario spento
-   in `rail.css`: un `:has` con i discendenti ricalcolerebbe tutta la pagina
-   a ogni `hidden` cambiato (#588). */
-#app:has(> #workspace > #layout:not(.layout-compact) > #sidebar[hidden]) > #topbar .vault-chip:not([data-empty]),
+   Lo stato della barra lo scrive `vault-chip.ts` sul chip (`data-bar-closed`):
+   un `:has()` su `#app` che guardasse la barra ricalcolerebbe lo stile di
+   tutta la pagina a ogni elemento inserito (#588). */
+#app > #topbar .vault-chip[data-bar-closed]:not([data-empty]),
 #app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
   display: none;
 }
@@ -2637,8 +2640,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 /* Il filo del totale prende il posto di quello sotto la riga prima, come
    nella tabella del prototipo coi bordi uniti: sulla resa della scheda e
    sulla griglia del foglio attivo (`engine-paint.ts`). */
-.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell,
-.live-card .look-adattato .grid-row:has(+ .grid-row > .cell-total) > .grid-cell {
+.live-card .look-adattato .grid-cell.cell-above-total {
   border-bottom-color: transparent;
 }
 .live-card .look-adattato .grid-cell.cell-error {

@@ -269,7 +269,7 @@
 .kit-field-icon + .kit-field-input {
   padding-left: calc(var(--space-4) + 16px + var(--space-3));
 }
-.kit-field-box:has(> .kit-field-clear:not([hidden])) > .kit-field-input {
+.kit-field-box > .kit-field-input:has(~ .kit-field-clear:not([hidden])) {
   padding-right: calc(var(--space-4) - var(--space-2) + 20px + var(--space-3));
 }
 

@@ -79,6 +79,18 @@ export function mountVaultChip(lifetime: Lifetime): void {
   };
   label();
   follow(lifetime, name, label);
+  // Con la barra sinistra chiusa il chip si toglie (`frame-states.css`); nella
+  // finestra stretta la barra è un cassetto chiuso da sé e il chip resta. Lo
+  // stato si scrive sul chip: un `:has()` su `#app` che guarda la barra
+  // ricalcolerebbe lo stile di tutta la pagina a ogni elemento inserito (#588).
+  const sidebar = byId("sidebar");
+  const layoutEl = byId("layout");
+  const barClosed = (): void => {
+    chip.toggleAttribute("data-bar-closed", sidebar?.hidden === true && layoutEl?.classList.contains("layout-compact") !== true);
+  };
+  barClosed();
+  if (sidebar) follow(lifetime, sidebar, barClosed, { attributes: ["hidden"] });
+  if (layoutEl) follow(lifetime, layoutEl, barClosed, { attributes: ["class"] });
   drawChipFigures(lifetime, chip);
   lifetime.add(onLanguage(label));
 

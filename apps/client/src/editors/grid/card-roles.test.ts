@@ -52,6 +52,14 @@ describe("cellRoles", () => {
     expect(cellRoles(text, [plain], { row: 5, column: 1 })).toEqual([]);
   });
 
+  it("segna la riga sopra i totali, anche quando è l'intestazione", () => {
+    const text = cell("Voce", { kind: "text", value: "Voce" });
+    expect(cellRoles(text, [TABLE], { row: 4, column: 2 })).toEqual(["above-total"]);
+    expect(cellRoles(text, [TABLE], { row: 4, column: 4 })).toEqual([]);
+    expect(cellRoles(text, [{ ...TABLE, totals_row: false }], { row: 4, column: 2 })).toEqual([]);
+    expect(cellRoles(text, [{ ...TABLE, rows: 2 }], { row: 2, column: 1 })).toEqual(["header", "above-total"]);
+  });
+
   it("riconosce numero, formula ed errore dal valore e dal contenuto", () => {
     const at = { row: 0, column: 0 };
     expect(cellRoles(cell("800", { kind: "number", value: 800 }), [], at)).toEqual(["number"]);
