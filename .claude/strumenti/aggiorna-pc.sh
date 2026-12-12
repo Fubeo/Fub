@@ -27,6 +27,7 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
   case "$1" in
     --installa)
       conf=$(mktemp)
+      trap 'rm -f "$conf"' EXIT
       {
         printf 'FUB_CLONE=%q\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
         printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
@@ -34,10 +35,12 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
         printf 'FUB_OGNI=%q\n' "${FUB_AGGIORNA_OGNI:-10min}"
       } > "$conf"
       ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna' || exit 1
-      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/fub-aggiorna" || exit 1
-      scp -q "$conf" "$FUB_CLUSTER:.config/fub-aggiorna/conf" || exit 1
-      rm -f "$conf"
-      exec ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/fub-aggiorna && ~/.local/bin/fub-aggiorna --accendi'
+      # Su un nome provvisorio, poi al suo posto: un giro che sta leggendo lo
+      # script non se lo vede cambiare sotto.
+      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-aggiorna.nuovo" || exit 1
+      scp -q "$conf" "$FUB_CLUSTER:.config/fub-aggiorna/.conf.nuovo" || exit 1
+      ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/.fub-aggiorna.nuovo && mv -f ~/.local/bin/.fub-aggiorna.nuovo ~/.local/bin/fub-aggiorna && mv -f ~/.config/fub-aggiorna/.conf.nuovo ~/.config/fub-aggiorna/conf && ~/.local/bin/fub-aggiorna --accendi'
+      exit $?
       ;;
     --stato)
       exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-aggiorna --mostra'
@@ -70,6 +73,8 @@ Description=Fub: costruisce e installa l'app quando main cambia
 [Service]
 Type=oneshot
 Nice=10
+# Un giro bloccato (rete, sospensione) non tiene fermo il timer per sempre.
+TimeoutStartSec=3h
 # bash -l: il PATH di cargo e node è quello del login, come per cl.sh.
 ExecStart=/bin/bash -lc '%h/.local/bin/fub-aggiorna'
 EOF
@@ -80,7 +85,6 @@ Description=Fub: guarda main ogni ${FUB_OGNI:-10min}
 [Timer]
 OnBootSec=3min
 OnUnitInactiveSec=${FUB_OGNI:-10min}
-Persistent=true
 
 [Install]
 WantedBy=timers.target
@@ -114,7 +118,7 @@ avvisa() {
 mkdir -p "$OPT"
 
 origine=$(git -C "$FUB_CLONE" remote get-url origin) || { log "clone $FUB_CLONE non trovato"; exit 1; }
-nuovo=$(git ls-remote "$origine" refs/heads/main | cut -f1)
+nuovo=$(timeout 120 git ls-remote "$origine" refs/heads/main | cut -f1)
 [ -n "$nuovo" ] || { log "main non raggiungibile"; exit 1; }
 [ "$nuovo" = "$(command cat "$OPT/versione" 2>/dev/null)" ] && exit 0
 # Un commit che non si costruisce non si riprova a ogni giro: si aspetta il prossimo.
@@ -124,13 +128,15 @@ nuovo=$(git ls-remote "$origine" refs/heads/main | cut -f1)
 exec 9>/tmp/fub-strumenti-cluster.lock
 flock -w 7200 9 || { log "lucchetto occupato da due ore: riprovo al prossimo giro"; exit 0; }
 
-eval "${FUB_ENV:-}"
+# Come in cl.sh e deb.sh, l'ambiente si legge senza `set -u`.
+set +u; eval "${FUB_ENV:-}"; set -u
 cd "$FUB_CLONE" || exit 1
-git fetch -q --depth 1 origin main && git checkout -qf --detach FETCH_HEAD || { log "fetch fallito"; exit 1; }
+timeout 600 git fetch -q --depth 1 origin main && git checkout -qf --detach FETCH_HEAD || { log "fetch fallito"; exit 1; }
 # Durante l'attesa del lucchetto main può essere andato avanti: vale ciò che
 # si costruisce davvero.
 nuovo=$(git rev-parse HEAD)
 [ "$nuovo" = "$(command cat "$OPT/versione" 2>/dev/null)" ] && exit 0
+[ "$nuovo" = "$(command cat "$OPT/fallito" 2>/dev/null)" ] && exit 0
 corto=$(git rev-parse --short=9 HEAD)
 # Le dipendenze npm del clone non si reinstallano qui (sono condivise con le
 # prove degli agenti): se il lockfile è cambiato dall'ultima build, il
@@ -154,8 +160,8 @@ if [ -f "$HOME/.local/bin/fub" ] && [ ! -L "$HOME/.local/bin/fub" ]; then
   log "il vecchio ~/.local/bin/fub è ora $OPT/fub-precedente-a-mano"
 fi
 mkdir -p "$HOME/.local/bin"
-ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale"
-ln -sfn "$OPT/fub-attuale" "$HOME/.local/bin/fub"
+{ ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale" \
+  && ln -sfn "$OPT/fub-attuale" "$HOME/.local/bin/fub"; } || { log "collegamenti non aggiornati: resta la versione di prima"; exit 1; }
 
 menu=$HOME/.local/share/applications/Fub.desktop
 if [ -f /usr/share/applications/Fub.desktop ] && [ ! -f "$menu" ]; then
@@ -166,7 +172,8 @@ fi
 deb=$(ls -t "${CARGO_TARGET_DIR:-$FUB_CLONE/target}"/release/bundle/deb/*.deb 2>/dev/null | head -n 1)
 [ -n "$deb" ] && mkdir -p "$FUB_DEB_DIR" && cp "$deb" "$FUB_DEB_DIR/${FUB_DEB_NOME:-$(basename "$deb")}"
 
-echo "$nuovo" > "$OPT/versione"
+# Scritta per intero o per niente: un disco pieno non lascia un file vuoto.
+{ echo "$nuovo" > "$OPT/.versione.nuova" && mv -f "$OPT/.versione.nuova" "$OPT/versione"; } || { log "versione non registrata"; exit 1; }
 [ -n "$blocco" ] && echo "$blocco" > "$OPT/lockfile"
 rm -f "$OPT/fallito"
 # Le ultime tre versioni bastano per tornare indietro a mano.
