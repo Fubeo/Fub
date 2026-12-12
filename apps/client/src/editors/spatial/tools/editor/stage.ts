@@ -542,7 +542,7 @@ export function installStage(ctx: EditorContext): void {
   /// Gli oggetti che si scelgono: quelli in cima, o i figli del gruppo
   /// isolato.
   const currentIndex = (): SceneIndex => {
-    if (ctx.index === null) ctx.index = ctx.engine.model === null ? EMPTY : indexer.index(ctx.engine.model, isolatedNode(), isolatedThrough());
+    if (ctx.index === null) ctx.index = ctx.engine.model === null ? EMPTY : indexer.index(ctx.engine.model, isolatedNode(), isolatedThrough(), (node) => ctx.engine.revision(node));
     return ctx.index;
   };
   ctx.currentIndex = currentIndex;

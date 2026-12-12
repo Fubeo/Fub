@@ -73,6 +73,9 @@ export class Tree {
   /// modifica lo toglie al contenitore che tocca e a tutti quelli che lo
   /// contengono.
   private readonly texts = new WeakMap<ContainerNode, string>();
+  /// L'ultima modifica di ogni contenitore cambiato, per [`Tree.revision`].
+  private readonly revisions = new WeakMap<ContainerNode, number>();
+  private clock = 0;
 
   constructor(
     readonly model: DocumentModel,
@@ -220,7 +223,19 @@ export class Tree {
   }
 
   private changed(node: ContainerNode): void {
-    for (let at: ContainerNode | null = node; at !== null; at = at.parent) this.texts.delete(at);
+    const now = ++this.clock;
+    for (let at: ContainerNode | null = node; at !== null; at = at.parent) {
+      this.texts.delete(at);
+      this.revisions.set(at, now);
+    }
+  }
+
+  /// Quando è cambiato l'ultima volta `node`, o qualcosa dentro di lui: un
+  /// numero che cresce a ogni modifica, 0 se da quando l'albero c'è non è
+  /// mai cambiato. Chi ricava qualcosa da un contenitore e da ciò che
+  /// contiene lo riprende finché il numero è lo stesso.
+  revision(node: ContainerNode): number {
+    return this.revisions.get(node) ?? 0;
   }
 
   setStatus(status: Status): void {

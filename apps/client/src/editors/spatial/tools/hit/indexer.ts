@@ -71,6 +71,44 @@ type Visit = (node: ElementPart, path: number[], layer: string | null, parent: M
 /// genitore.
 type ForeignVisit = (leaf: LeafNode, parent: Matrix, style: Style, path: readonly number[], clips: readonly Clip[] | null) => void;
 
+/// Ciò che l'indice ricorda di un livello in cima: dopo un passo in un altro
+/// livello i suoi oggetti si riprendono interi.
+/// Vero se le due liste dipingono gli stessi oggetti: un gruppo che non
+/// cambia resta lo stesso oggetto da una scena all'altra.
+function samePaints(a: readonly PaintNode[], b: readonly PaintNode[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+interface KeptLayer {
+  /// Quando era cambiato l'ultima volta il livello, o qualcosa dentro di
+  /// lui, e il suo posto fra i figli della radice.
+  readonly revision: number;
+  readonly at: number;
+  /// Il tag della radice: dà lo stile e i namespace a tutto il disegno.
+  readonly rootHead: string;
+  readonly units: readonly Unit[];
+  /// Il livello e i suoi sottolivelli, come li ha dati la visita.
+  readonly layers: readonly LayerInfo[];
+  /// Ciò che il disegno dipingeva per il livello: cambia anche quando il
+  /// livello entra o esce da uno strato immagine, e con lui le forme degli
+  /// oggetti.
+  readonly paints: readonly PaintNode[];
+  /// Se si può riprendere (vedi [`SceneIndexer.selfContained`]): si guarda
+  /// la prima volta che serve, perché il livello in cui si disegna cambia a
+  /// ogni passo e non deve pagarlo.
+  plain: boolean | null;
+}
+
+/// Come [`SceneIndexer.walk`] riprende un livello in cima: `reuse` dà vero se
+/// l'ha ripreso, `mark` e `remember` stanno intorno a una visita vera.
+interface LayerKeep {
+  reuse(layer: ContainerNode, at: number): boolean;
+  mark(): readonly [number, number, number];
+  remember(layer: ContainerNode, at: number, mark: readonly [number, number, number]): void;
+}
+
 /// Costruisce gli indici di un documento, ricordando la geometria delle
 /// forme che non cambiano fra una scena e l'altra.
 export class SceneIndexer {
@@ -87,6 +125,9 @@ export class SceneIndexer {
   /// dove stanno: dopo un tratto, l'indice nuovo misura di nuovo solo ciò
   /// che è cambiato.
   private known = new WeakMap<LeafNode, KnownUnit>();
+  /// Gli oggetti di ogni livello in cima dall'ultimo indice, se ognuno
+  /// dipende solo da ciò che il livello contiene (vedi [`selfContained`]).
+  private layerKept = new WeakMap<ContainerNode, KeptLayer>();
   /// Quanti simboli si stanno attraversando, uno dentro l'altro.
   private depth = 0;
   /// Mentre si misura un simbolo, quelli che il suo contenuto usa.
@@ -115,7 +156,13 @@ export class SceneIndexer {
   /// esterna: il contenuto di un simbolo sta nelle coordinate dell'istanza,
   /// con lo stile e i ritagli che lei gli dà. Così si isola un simbolo, o un
   /// gruppo del suo contenuto.
-  index(model: DocumentModel, scope: ContainerNode | null = null, through: readonly LeafNode[] = []): SceneIndex {
+  ///
+  /// Con `revision`, che dice quando è cambiato l'ultima volta un contenitore
+  /// o ciò che contiene (`SceneEngine.revision`), un livello in cima che non
+  /// è cambiato dall'indice precedente, con la stessa radice e allo stesso
+  /// posto, riprende i suoi oggetti: sono gli stessi. Vale solo se ognuno di
+  /// loro dipende soltanto da ciò che il livello contiene.
+  index(model: DocumentModel, scope: ContainerNode | null = null, through: readonly LeafNode[] = [], revision: ((node: ContainerNode) => number) | null = null): SceneIndex {
     const units: Unit[] = [];
     const layers: LayerInfo[] = [];
     const nested = new Lookup(
@@ -130,7 +177,35 @@ export class SceneIndexer {
       (leaf, path, parent, style, clips) => this.foreignBlock(leaf, path, parent, style, clips),
     );
     const foreign: ForeignBlock[] = [];
+    // I blocchi estranei visti, anche quelli che ora non disegnano niente:
+    // possono disegnare quando cambia altro, e il livello va rifatto.
+    let foreignSeen = 0;
     if (scope === null) {
+      const rootHead = model.root.head;
+      const keep: LayerKeep | null = revision === null ? null : {
+        reuse: (layer, at) => {
+          const was = this.layerKept.get(layer);
+          if (was === undefined || was.revision !== revision(layer) || was.at !== at || was.rootHead !== rootHead) return false;
+          if (!samePaints(was.paints, this.builder.paintsOf(layer))) return false;
+          was.plain ??= this.plainLayer(layer) && was.units.every((unit) => this.selfContained(unit.node));
+          if (!was.plain) return false;
+          for (const unit of was.units) units.push(unit);
+          for (const info of was.layers) layers.push(info);
+          return true;
+        },
+        mark: () => [units.length, layers.length, foreignSeen],
+        remember: (layer, at, [fromUnit, fromLayer, fromForeign]) => {
+          if (foreignSeen !== fromForeign) {
+            this.layerKept.delete(layer);
+            return;
+          }
+          // Un livello che non è cambiato resta com'era anche per la riprendibilità.
+          const was = this.layerKept.get(layer);
+          const now = revision(layer);
+          const plain = was !== undefined && was.revision === now ? was.plain : null;
+          this.layerKept.set(layer, { revision: now, at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain });
+        },
+      };
       this.walk(
         model,
         (layer) => !layer.locked && !layer.hidden,
@@ -140,9 +215,11 @@ export class SceneIndexer {
           push(units, this.unit(node, path, layer, parent, style, clips));
         },
         (leaf, parent, style, path, clips) => {
+          foreignSeen++;
           const block = this.foreignBlock(leaf, [...path], parent, style, clips);
           if (block !== null) foreign.push(block);
         },
+        keep,
       );
     } else {
       this.walk(model, () => false, layers, () => {});
@@ -371,6 +448,7 @@ export class SceneIndexer {
     layers: LayerInfo[],
     visit: Visit,
     foreign: ForeignVisit | null = null,
+    keep: LayerKeep | null = null,
   ): void {
     const root = model.root;
     const rootStyle = this.rootStyle(model);
@@ -398,8 +476,39 @@ export class SceneIndexer {
         return;
       }
       const layer = child.details!.layer!;
+      if (keep !== null && keep.reuse(child, index)) return;
+      const mark = keep?.mark();
       this.walkLayer(child, [index], layer.name, layer.locked, layer.hidden, rootStyle, enters, layers, visit, foreign);
+      if (keep !== null) keep.remember(child, index, mark!);
     });
+  }
+
+  /// Vero se il livello `layer` e i suoi sottolivelli non hanno ritagli né
+  /// maschere: rimandano a elementi fuori dal livello.
+  private plainLayer(layer: ContainerNode): boolean {
+    if (!plainAttrs(this.builder.headInfo(layer).attrs)) return false;
+    for (const part of layer.parts) {
+      if (typeof part !== "string" && part.kind === "container" && part.details?.role === "layer" && !this.plainLayer(part)) return false;
+    }
+    return true;
+  }
+
+  /// Vero se l'oggetto `node` dipende soltanto da ciò che contiene e da chi lo
+  /// contiene: niente istanze, copie, testi su un tracciato, ritagli,
+  /// maschere o punte, che rimandano ad altri elementi, e nessun blocco
+  /// estraneo.
+  private selfContained(node: ElementPart): boolean {
+    if (node.details === null) return false;
+    const attrs = this.attrsOf(node);
+    if (node.kind === "leaf") return attrs === null || standalone(node, attrs);
+    const role = node.details.role;
+    if (role === "instance" || role === "copy" || role === "symbol") return false;
+    if (attrs !== null && !plainAttrs(attrs)) return false;
+    for (const part of node.parts) {
+      if (typeof part === "string") continue;
+      if (part.kind === "other" || !this.selfContained(part)) return false;
+    }
+    return true;
   }
 
   /// Un livello, o un gruppo di una pagina che ne fa le veci: in `layers`, e
@@ -906,6 +1015,12 @@ interface KnownUnit {
 function standalone(leaf: LeafNode, attrs: readonly PaintAttr[]): boolean {
   const details = leaf.details!;
   if (details.role === "instance" || details.role === "copy" || details.textPath !== undefined) return false;
+  return plainAttrs(attrs);
+}
+
+/// Vero se gli attributi non rimandano ad altri elementi: niente ritagli,
+/// maschere o punte.
+function plainAttrs(attrs: readonly PaintAttr[]): boolean {
   return attrs.every(([name]) => name !== "clip-path" && name !== "mask" && !name.startsWith("marker"));
 }
 
