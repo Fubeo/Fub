@@ -117,6 +117,7 @@ import { activeThemeName } from "./settings-temi";
 import { sectionsOf } from "./settings-sections";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
+import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
 import {
   markModified,
   mountSettingsShellTab,
@@ -517,6 +518,9 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   }));
   // Quali campi ha toccato chi scrive: solo quelli possono avere una bozza da
   // portare oltre il ridisegno (#401).
+  // Puntatore, fuoco e scrittura portano le voci nell'anteprima dal vivo.
+  bindPreview(bodyEl, lifetime, (key) => lastEntries.find((entry) => entry.spec.key === key));
+  lifetime.add(() => previewIn(bodyEl)?.dispose());
   lifetime.listen(bodyEl, "input", (event) => {
     if (isDraftControl(event.target)) typedControls.add(event.target);
     forgetRowError(event.target);
@@ -808,7 +812,7 @@ async function renderWhole(): Promise<void> {
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
   setReplacingBody(true);
   try {
-    bodyEl.replaceChildren(...nodes);
+    replaceBody(bodyEl, nodes);
   } finally {
     setReplacingBody(false);
   }
@@ -964,6 +968,8 @@ async function refreshRows(): Promise<void> {
     return;
   }
   if (owner.closed || owner !== settingsLifetime || generation !== rowsGeneration || starts !== renderStarts) return;
+  // L'anteprima prende i valori nuovi anche quando le righe restano ferme.
+  previewIn(bodyEl)?.update(lastEntries);
   const form = renderedForm;
   if (!form || !isConfigPage(tab) || renderedTab !== tab || schemaOf(entries) !== form.schema) {
     await render();
@@ -1126,7 +1132,7 @@ function applyCrossPageFilter(): void {
   });
   setReplacingBody(true);
   try {
-    bodyEl.replaceChildren(...result.nodes);
+    replaceBody(bodyEl, result.nodes);
   } finally {
     setReplacingBody(false);
   }
