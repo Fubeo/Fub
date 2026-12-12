@@ -189,4 +189,13 @@ describe("i pulsanti dentro un'immagine (#454)", () => {
       expect(undoDepth(view.state)).toBe(0);
     });
   }
+
+  it("la figura di una pagina incorporata lo dice, e quella di un'immagine no", () => {
+    live("Testo ![](https://www.youtube.com/watch?v=abc) qui");
+    expect(image()!.classList.contains("cm-fub-image-web")).toBe(true);
+    for (const view of views.splice(0)) view.destroy();
+    document.body.replaceChildren();
+    live("Testo ![gatto](https://e.it/a.png) qui");
+    expect(image()!.classList.contains("cm-fub-image-web")).toBe(false);
+  });
 });

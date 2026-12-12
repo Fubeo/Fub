@@ -249,6 +249,16 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>(".sheet-thread-item") : null;
       if (button) jump(thread, Number(button.dataset.index));
     });
+    // Il fuoco della tastiera tiene aperto l'indice come il puntatore; quello
+    // lasciato da un clic no. Lo stato sta sull'indice (`data-keyboard`):
+    // un `:has(:focus-visible)` davanti ai titoli ripasserebbe lo stile di
+    // tutta la pagina a ogni elemento aggiunto. Durante `focusout` il fuoco
+    // ha già lasciato il titolo, e il `focusin` del prossimo lo rimette.
+    const keyboard = (): void => {
+      nav.toggleAttribute("data-keyboard", nav.querySelector(":focus-visible") !== null);
+    };
+    own.listen(nav, "focusin", keyboard);
+    own.listen(nav, "focusout", keyboard);
     own.listen(nav, "keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const all = items(thread);

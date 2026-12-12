@@ -137,6 +137,10 @@ export function applyRailMachineSettings(entries: readonly SettingEntry[]): void
   const ribbon = document.getElementById("views-ribbon");
   if (ribbon) {
     ribbon.hidden = !chromeVisible;
+    // Lo stato lo porta anche lo spazio di lavoro, per le regole che stanno
+    // fuori dal binario (`frame-states.css`): un `:has()` su `[hidden]` fuori
+    // dal soggetto a ogni `hidden` della pagina la ripasserebbe tutta.
+    ribbon.closest("#workspace")?.toggleAttribute("data-ribbon-hidden", !chromeVisible);
     if (!geometryOrder) order = [...chromeOrder];
     if (!geometryHidden) hiddenPanels = [...chromeHidden];
     arrangeRail();

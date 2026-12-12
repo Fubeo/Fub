@@ -10,15 +10,15 @@ import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import type { Lifetime } from "../ui/lifetime";
 import {
-  cancelHoverOpen,
   drag,
   entry,
   fileListEl,
   filesTitleEl,
+  hoverOpen,
   refreshFromKernel,
-  scheduleHoverOpen,
   selection,
 } from "./explorer";
+import { cancelHoverOpen } from "./explorer-hover";
 import { ensureSaved, moveFolderInto, notifyMoved, undoGesture } from "./explorer-entries";
 import { folderRowOf } from "./explorer-rows";
 
@@ -218,7 +218,7 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
     clearDropMarks();
     const row = folder ? folderRowOf(folder) : null;
     (row ?? filesTitleEl).classList.add("drop-into");
-    if (row && !state.expanded.has(folder)) scheduleHoverOpen(folder);
+    if (row && !state.expanded.has(folder)) hoverOpen(folder);
   };
   const drop = async (e: DragEvent) => {
     if (drag || !carriesFiles(e.dataTransfer)) return;

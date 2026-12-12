@@ -497,7 +497,7 @@
 .svb-v64 .fbx-ts {
   display: none;
 }
-.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-sq="true"] .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-folded="true"] .fbx-t:has(.fbx-ts) .fbx-tl {
+.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-sq="true"] .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-folded="true"] .fbx-t .fbx-tl:has(+ .fbx-ts) {
   display: none;
 }
 .svb-v64:is([data-density="1"], [data-density="2"]) .fbx-ts, .svb-v64 .fbx[data-sq="true"] .fbx-ts, .svb-v64 .fbx[data-folded="true"] .fbx-ts {

@@ -631,6 +631,10 @@ jobs:
         run: |
           node .github/scripts/check-inline-styles.mjs --self-test
           node .github/scripts/check-inline-styles.mjs
+      - name: nessun :has() nuovo fuori dal soggetto (ripassa tutta la pagina)
+        run: |
+          node .github/scripts/check-has.mjs --self-test
+          node .github/scripts/check-has.mjs
       - name: ogni ascoltatore globale della shell ha una Vita
         run: node .github/scripts/check-listeners.mjs
       - name: dentro un giro non si aspetta di nascosto
