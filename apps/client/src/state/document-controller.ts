@@ -233,6 +233,7 @@ export {
   paneBack,
   paneForward,
   linkCurrentPane,
+  readingBesideWriting,
   showReadingBeside,
 } from "./document-controller-commands";
 export {

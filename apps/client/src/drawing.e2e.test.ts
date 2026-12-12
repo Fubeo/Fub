@@ -911,6 +911,21 @@ describe("«Esporta…» su un disegno", () => {
     }
   });
 
+  it("in fondo al menu del riquadro: «Affianca la Lettura» spenta col motivo, e «Collega il riquadro»", async () => {
+    await start(withExport());
+    const { t } = await import("./i18n/strings");
+    await open("casa.svg");
+    focusedPane().querySelector<HTMLButtonElement>("[data-pane-menu]")!.click();
+    await settle();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>("#context-menu button")];
+    const labelOf = (button: HTMLButtonElement) => button.querySelector(".menu-label")?.textContent ?? "";
+    const beside = buttons.find((button) => labelOf(button) === t("commands.pane.reading_beside"))!;
+    expect(beside, "Affianca la Lettura").toBeDefined();
+    expect(beside.disabled || beside.getAttribute("aria-disabled") === "true").toBe(true);
+    expect(beside.querySelector(".menu-description")?.textContent).toBe(t("pane.menu.reading_beside_off"));
+    expect(buttons.some((button) => labelOf(button) === t("commands.pane.link"))).toBe(true);
+  });
+
   /// Le voci della nota stanno in cima al menu del riquadro, una per il PDF e
   /// una per gli altri formati (UX-210): niente sottomenu «Esporta ▸».
   const noteEntry = async (label: string): Promise<HTMLButtonElement> => {
