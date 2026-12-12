@@ -90,6 +90,20 @@ approvata() { # <pr> <ramo> <sha>
 # Le PR (fra quelle in dipende/<pr>) ancora aperte.
 attese_di() { [ -f "$S/dipende/$1" ] && grep -xF -f <(printf '%s\n' $aperte) "$S/dipende/$1" | tr '\n' ' '; }
 
+# La CI di una PR prova la PR sopra il main di quel momento: se dopo la sua
+# corsa in main sono entrate foto del banco e la PR stessa ne cambia, quelle
+# foto insieme non le ha provate nessuno (le foto di Excalidraw fatte prima
+# della riga in fondo hanno reso rossa main, 2026-12-11). Esito 0 = da
+# riallineare prima di unire.
+foto_stantie() { # $1 ramo, $2 testa della PR
+  local base inizio
+  base=$(git merge-base origin/main "$2" 2>/dev/null) || return 1
+  git diff --quiet "$base" "$2" -- apps/client/bench/baseline 2>/dev/null && return 1
+  inizio=$(gh run list --workflow ci.yml --branch "$1" --commit "$2" --event pull_request --limit 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
+  [ -n "$inizio" ] || return 1
+  [ -n "$(git log origin/main --first-parent --since="$inizio" --format=%h -- apps/client/bench/baseline 2>/dev/null | head -n 1)" ]
+}
+
 giro() {
   local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio
   dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
@@ -114,6 +128,14 @@ giro() {
     if [ "$ko" -eq 0 ]; then
       if approvata "$n" "$r" "$sha"; then
         { read -r _ foto; read -r riga; } < "$S/approvate/$n"
+        git fetch -q origin main 2>/dev/null
+        if foto_stantie "$r" "$sha"; then
+          if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (foto entrate in main dopo la corsa)"; continue; fi
+          out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+          if grep -q ': allineato' <<<"$out"; then fatto "#$n verde ma provata prima di foto nuove entrate in main: riallineata, ${out#*: }"
+          else avviso "stantia-$n-$sha" "#$n ($breve) verde ma provata prima di foto nuove entrate in main, e non si riallinea: $out"; fi
+          continue
+        fi
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
         out=$(FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
