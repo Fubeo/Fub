@@ -28,9 +28,9 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
     --installa)
       conf=$(mktemp)
       {
-        printf 'FUB_CLONE=%s\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
+        printf 'FUB_CLONE=%q\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
         printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
-        printf 'FUB_DEB_DIR=%s\nFUB_DEB_NOME=%q\n' "${FUB_DEB_DIR:-~/Fub-build}" "${FUB_DEB_NOME:-}"
+        printf 'FUB_DEB_DIR=%q\nFUB_DEB_NOME=%q\n' "${FUB_DEB_DIR:-~/Fub-build}" "${FUB_DEB_NOME:-}"
         printf 'FUB_OGNI=%q\n' "${FUB_AGGIORNA_OGNI:-10min}"
       } > "$conf"
       ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna' || exit 1
@@ -51,8 +51,11 @@ fi
 # Da qui in giù gira sul cluster.
 CONF=$HOME/.config/fub-aggiorna/conf
 [ -f "$CONF" ] && . "$CONF"
-eval "FUB_CLONE=${FUB_CLONE:-~/fub-cluster/Fub-release}"
-eval "FUB_DEB_DIR=${FUB_DEB_DIR:-~/Fub-build}"
+# I percorsi restano testo: solo una `~` in testa diventa la casa.
+FUB_CLONE=${FUB_CLONE:-~/fub-cluster/Fub-release}
+FUB_CLONE=${FUB_CLONE/#\~/$HOME}
+FUB_DEB_DIR=${FUB_DEB_DIR:-~/Fub-build}
+FUB_DEB_DIR=${FUB_DEB_DIR/#\~/$HOME}
 OPT=$HOME/.local/opt/fub
 REG=$OPT/aggiorna.log
 UNITA=$HOME/.config/systemd/user
@@ -95,6 +98,11 @@ EOF
     [ -f "$REG" ] && tail -n 6 "$REG"
     exit 0
     ;;
+  "") ;;
+  *)
+    echo "uso: aggiorna-pc.sh [--installa|--stato|--spegni|--accendi|--mostra]" >&2
+    exit 2
+    ;;
 esac
 
 log() { echo "$(date '+%m-%d %H:%M') $*" >> "$REG"; }
@@ -119,7 +127,17 @@ flock -w 7200 9 || { log "lucchetto occupato da due ore: riprovo al prossimo gir
 eval "${FUB_ENV:-}"
 cd "$FUB_CLONE" || exit 1
 git fetch -q --depth 1 origin main && git checkout -qf --detach FETCH_HEAD || { log "fetch fallito"; exit 1; }
+# Durante l'attesa del lucchetto main può essere andato avanti: vale ciò che
+# si costruisce davvero.
+nuovo=$(git rev-parse HEAD)
+[ "$nuovo" = "$(command cat "$OPT/versione" 2>/dev/null)" ] && exit 0
 corto=$(git rev-parse --short=9 HEAD)
+# Le dipendenze npm del clone non si reinstallano qui (sono condivise con le
+# prove degli agenti): se il lockfile è cambiato dall'ultima build, il
+# registro lo dice, perché una build fallita si capisca subito.
+blocco=$(sha256sum apps/client/package-lock.json 2>/dev/null | cut -c1-16)
+[ -n "$blocco" ] && [ -f "$OPT/lockfile" ] && [ "$blocco" != "$(command cat "$OPT/lockfile")" ] \
+  && log "apps/client/package-lock.json è cambiato: se la build fallisce, serve npm ci nel clone"
 log "costruisco $corto: $(git log -1 --format=%s | cut -c1-80)"
 if ! cargo tauri build --config crates/fub-app/tauri.conf.json --bundles deb > "$OPT/build.log" 2>&1; then
   echo "$nuovo" > "$OPT/fallito"
@@ -149,6 +167,7 @@ deb=$(ls -t "${CARGO_TARGET_DIR:-$FUB_CLONE/target}"/release/bundle/deb/*.deb 2>
 [ -n "$deb" ] && mkdir -p "$FUB_DEB_DIR" && cp "$deb" "$FUB_DEB_DIR/${FUB_DEB_NOME:-$(basename "$deb")}"
 
 echo "$nuovo" > "$OPT/versione"
+[ -n "$blocco" ] && echo "$blocco" > "$OPT/lockfile"
 rm -f "$OPT/fallito"
 # Le ultime tre versioni bastano per tornare indietro a mano.
 ls -t "$OPT"/fub-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2>/dev/null | tail -n +4 | xargs -r rm -f
