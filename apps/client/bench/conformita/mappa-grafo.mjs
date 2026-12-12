@@ -270,14 +270,9 @@ export const PEZZI = [
     app: ".gstage",
     proprieta: ["overflow-x", "overflow-y", "background-color"],
   },
-  {
-    id: "grafo.stato-conto",
-    vista: "esplora",
-    stati: LARGHI,
-    prototipo: "footer.pane-status .status-words",
-    app: "footer.pane-status .status-words",
-    proprieta: ["font-size", "font-variant-numeric", "color", "white-space"],
-  },
+  // Il conto di note e collegamenti non sta più sotto il foglio (il
+  // simulatore spegne `.cap-l`, `frame.css` 178): è nella riga di nota del
+  // menu ⋯ (`panels/pane-stats.ts`).
   // ── Modifica ──
   {
     id: "grafo.plancia",

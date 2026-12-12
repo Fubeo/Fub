@@ -264,6 +264,27 @@ describe("il nome del chip", () => {
     expect(chip().getAttribute("aria-label")).toBe("frame.vault_chip (en)");
   });
 
+  it("dice se la barra sinistra è chiusa, ma non quando è il cassetto della finestra stretta", async () => {
+    document.body.insertAdjacentHTML("beforeend", `<div id="layout"><aside id="sidebar"></aside></div>`);
+    const sidebar = document.getElementById("sidebar")!;
+    const layout = document.getElementById("layout")!;
+    mountVaultChip(lifetime);
+    expect(chip().hasAttribute("data-bar-closed")).toBe(false);
+
+    sidebar.hidden = true;
+    await settled();
+    expect(chip().hasAttribute("data-bar-closed")).toBe(true);
+
+    layout.classList.add("layout-compact");
+    await settled();
+    expect(chip().hasAttribute("data-bar-closed")).toBe(false);
+
+    layout.classList.remove("layout-compact");
+    sidebar.hidden = false;
+    await settled();
+    expect(chip().hasAttribute("data-bar-closed")).toBe(false);
+  });
+
   it("senza `#vault-chip-none` il nome e lo stato vuoto restano", () => {
     none().remove();
     expect(() => mountVaultChip(lifetime)).not.toThrow();

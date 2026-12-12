@@ -156,7 +156,7 @@ dell'evento al fotogramma dipinto. I budget sono gate CI, nel passo
 | Un passo che risponde a un comando: un tasto, la scelta, la pressione (come gli altri budget tranne l'apertura: mediana di tre giri, vedi [disegni grandi](drawing-large.md#il-banco)) | 100 ms | 100 ms | 100 ms | 48 ms | **CI-enforced** |
 | Un passo che scrive: il rilascio del tratto, Annulla | 250 ms | 500 ms | 1 000 ms | 432 ms | **CI-enforced** |
 | L'assestamento della vista, un passo che ridisegna subito | 100 ms | 150 ms | 300 ms | 86 ms | **CI-enforced** |
-| L'apertura, fino all'ultimo oggetto dipinto | 4 s | 6 s | 10 s | 3,08 s | **CI-enforced** |
+| L'apertura, fino all'ultimo oggetto dipinto (per 20 000 e 49 900, o 3 e 6 volte l'apertura di 5 000 della stessa corsa se è più larga, fino a 9 e 16 s: il tempo segue il processore del runner, vedi [disegni grandi](drawing-large.md#il-banco)) | 4 s | 6 s | 10 s | 3,08 s | **CI-enforced** |
 
 Nessun compito lungo, oltre 50 ms, cade fuori dai passi che rispondono,
 scrivono o ridisegnano e dagli assestamenti. Nelle scene grandi, da 5 000

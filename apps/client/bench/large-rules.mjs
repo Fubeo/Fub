@@ -56,3 +56,39 @@ export function judgeSamples(samples, limits) {
 export function worst(values) {
   return values.reduce((a, b) => Math.max(a, b), 0);
 }
+
+// # L'apertura, in proporzione alla macchina
+//
+// L'apertura si misura una volta per disegno, e il suo tempo dipende dal
+// processore del runner più di ogni altro passo: lo stesso `main` ha aperto
+// il disegno di 49 900 elementi in 7,7 s su un runner e in 11,6 su un altro
+// (Xeon Platinum 8370C), e sopra la soglia di 10 s anche su un EPYC 7763
+// (11,1) e su un Xeon Platinum 8573C (10,1): rosso in quasi metà delle corse,
+// senza che l'editor fosse cambiato. Sulle stesse macchine il rapporto con
+// l'apertura del disegno di 5 000 elementi, misurata poco prima nella stessa
+// corsa, resta fra 4,97 e 5,17 (e fra 2,27 e 2,46 per 20 000 elementi).
+//
+// Così l'apertura dei disegni grandi ha per soglia la più larga fra quella
+// fissa del suo disegno e `ratio` volte l'apertura di 5 000 elementi della
+// stessa corsa, mai oltre `capMs`. Una macchina lenta apre piano anche il
+// disegno piccolo e la soglia la segue; un'apertura che cresce più del
+// disegno (un costo quadratico) passa il rapporto e fa rosso. Il disegno di
+// 5 000 elementi tiene la sua soglia fissa, che ferma una lentezza uguale
+// dappertutto.
+
+/// Il disegno che fa da metro, e per gli altri il rapporto e il tetto.
+export const OPEN_BASE = 5_000;
+export const OPEN_SCALE = new Map([
+  [20_000, { ratio: 3, capMs: 9_000 }],
+  [49_900, { ratio: 6, capMs: 16_000 }],
+]);
+
+/// La soglia dell'apertura di un disegno di `elements` elementi, con la soglia
+/// fissa `fixedMs` e l'apertura del disegno di `OPEN_BASE` elementi della
+/// stessa corsa (`baseMs`, `null` se non c'è).
+export function openLimit(elements, fixedMs, baseMs) {
+  const scale = OPEN_SCALE.get(elements);
+  if (!scale || !(Number.isFinite(baseMs) && baseMs > 0)) return { limitMs: fixedMs, scaled: false };
+  const scaledMs = Math.min(scale.capMs, scale.ratio * baseMs);
+  return scaledMs > fixedMs ? { limitMs: Math.round(scaledMs), scaled: true, ratio: scale.ratio } : { limitMs: fixedMs, scaled: false };
+}

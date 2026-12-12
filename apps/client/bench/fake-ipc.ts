@@ -119,6 +119,8 @@ import {
   sheetSelection,
   withChart,
 } from "./fake-ipc-griglia";
+import { EXCALIDRAW } from "./fake-ipc-excalidraw";
+import { withSideReads } from "./fake-ipc-riquadri";
 import {
   RICH_DOC,
   EXPORT_FONTS_SCENE,
@@ -160,6 +162,7 @@ import {
   FORMAT_COMMANDS,
   SLASH_COMMANDS,
   TOOLBAR_SETTING_ROW,
+  HINTS_SETTING_ROW,
   ON_SHELL,
   SETTINGS,
   DRAW_WORKSPACE,
@@ -638,6 +641,8 @@ const options: Options = {
     ...(WORKBOOK_DOC === null ? {} : { [WORKBOOK_DOC]: "" }),
     // Le lavagne delle scene `lavagna-*`.
     ...BOARDS,
+    // I disegni di Excalidraw di `?excalidraw=1`.
+    ...EXCALIDRAW,
     // Il testo di un documento di videoscrittura è la sua proiezione.
     ...(RICH_DOC === null ? {} : { [RICH_DOC.doc]: RICH_DOC.text }),
     // La nota della Live, per le scene che la chiedono.
@@ -659,7 +664,7 @@ const options: Options = {
   root: ROOT,
   view: VIEWS,
   commands: BENCH_DECLARED,
-  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
+  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...HINTS_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -1424,6 +1429,10 @@ export const api: typeof host.module.api = {
     },
   }),
 };
+// Le letture dei riquadri del foglio stanno davanti a qualunque porta della
+// griglia abbia scelto la scena (`fake-ipc-riquadri.ts`): servite con
+// `?riquadri=si`, rifiutate altrove senza consumare gli esiti della scena.
+api.gridBytesCommand = withSideReads(api.gridBytesCommand);
 
 export const onKernelEvent = host.module.onKernelEvent;
 export const onClose = host.module.onClose;

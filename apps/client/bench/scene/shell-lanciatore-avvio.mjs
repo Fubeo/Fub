@@ -196,19 +196,17 @@ export const S_LANCIATORE = [
       await page.fill(".launcher-input", ">");
       await page.waitForSelector(".launcher-row-meta[data-mono]");
       await page.waitForSelector(".launcher-preview-card:not([hidden])");
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
     id: "launcher-recent",
-    title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota, i tasti nella banda",
+    title: "Il lanciatore a campo vuoto: le recenti e i comandi della nota",
     prepare: async (page) => {
       // Aperto dalla pillola, che si allarga sul posto: niente da scrivere.
       await page.keyboard.press("Control+o");
       await page.waitForSelector(".launcher-input:focus");
       await page.waitForSelector('.launcher-group:has-text("Recenti")');
       await previewShowsActiveRow(page);
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
@@ -224,7 +222,6 @@ export const S_LANCIATORE = [
       await page.fill(".launcher-input", "/tab");
       await page.waitForSelector('.launcher-row:has-text("Tabella")');
       await page.waitForSelector('.launcher-preview-card:not([hidden]) + .launcher-preview-meta .launcher-preview-key');
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
@@ -236,7 +233,6 @@ export const S_LANCIATORE = [
       await page.waitForSelector(".launcher-input:focus");
       await page.fill(".launcher-input", ">pass");
       await page.waitForSelector('.launcher-row:has-text("Passa a")');
-      await page.waitForSelector('.status-hints[data-context="launcher"]');
     },
   },
   {
@@ -296,8 +292,19 @@ export const S_LANCIATORE = [
   // tastiera, così la foto dice anche dove sta il fuoco.
   {
     id: "save-state",
-    title: "Lo stato di salvataggio, aperto: che cosa è successo e che cosa si può fare",
+    title: "Lo stato di salvataggio di una nota in conflitto, aperto: che cosa è successo e che cosa si può fare",
     prepare: async (page) => {
+      // Il bottone si vede solo quando il salvataggio non riesce o va in
+      // conflitto (la riga sotto il foglio di solito non c'è, come nel
+      // simulatore): una battuta non salvata, poi il file cambia da fuori.
+      await page.click('.pane.focus .pane-editor .cm-content .cm-line:has-text("Questa è la nota")', { position: { x: 4, y: 8 } });
+      await page.keyboard.press("Home");
+      await page.keyboard.type("Scritto qui e non ancora salvato. ");
+      await page.evaluate(async () => {
+        const { api } = await import("/bench/fake-ipc.ts");
+        await api.writeDocument("Benvenuto.md", "# Benvenuto in Fub\n\nCambiata da un'altra app.\n", { kind: "dictated" });
+      });
+      await page.waitForSelector(".pane.focus [data-banner='document.conflict.body']:not([hidden])");
       await page.locator("footer.pane-status .status-save, .pane.focus .sheet-save").filter({ visible: true }).first().focus();
       await page.keyboard.press("Enter");
       await page.waitForSelector(".kit-popover .sheet-save-panel");

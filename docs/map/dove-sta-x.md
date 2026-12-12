@@ -59,7 +59,8 @@
 | il lanciatore (Ctrl O) e il modo dei workspace (`\|`) | `apps/client/src/shells/scrittoio/launcher/` (`workspaces-mode.ts` per i workspace) |
 | la testata del riquadro (`.pane-head`), le schede e il menu del riquadro | `apps/client/src/panels/document-head.ts`, `document-tabs.ts`, `pane-menu.ts` |
 | le pillole della cornice in alto | `apps/client/src/shells/scrittoio/frame/pills.ts` |
-| la riga di stato del riquadro (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
+| la riga sotto il foglio (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
+| la nota e le azioni di stato nel menu ⋯ del riquadro | `apps/client/src/panels/pane-stats.ts` |
 | la campanella degli avvisi e dei lavori | `apps/client/src/ui/notify.ts` e `apps/client/src/ui/activity.ts` |
 | il commutatore rapido dei file aperti (`Ctrl+Tab`) e l'anteprima per specie | `apps/client/src/shells/scrittoio/tab-switcher/` (`preview.ts` per `registerSwitcherPreview`, `pane-map.ts` per `.ph-map`) |
 | le linguette della shell (`k: "shell"`) | `apps/client/src/state/shell-tabs.ts` e `apps/client/src/state/layout.ts` |

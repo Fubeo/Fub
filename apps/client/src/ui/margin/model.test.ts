@@ -63,6 +63,16 @@ describe("margin/model", () => {
     expect(allowedIn(svgView, "nota")).toBe(false);
   });
 
+  it("i disegni di Excalidraw hanno la loro scheda, anche in una disposizione salvata prima", () => {
+    const e1 = DEFAULT_TABS.find((t) => t.id === "e1")!;
+    expect(e1.group).toBe("ex");
+    expect(e1.boxes.map((b) => b.view)).toEqual(["ex.layers", "ex.design", "ex.history"]);
+    const old = { ...defaultLayout(), tabs: defaultLayout().tabs.filter((t) => t.group !== "ex"), last: { nota: "n1" } };
+    const seeded = withSeededGroups(old);
+    expect(seeded.tabs.filter((t) => t.group === "ex").map((t) => t.id)).toEqual(["e1"]);
+    expect(seeded.last.ex).toBe("e1");
+  });
+
   it("keeps draw.resources in s1 between draw.design and draw.history and skips unavailable views", () => {
     const s1 = DEFAULT_TABS.find((t) => t.id === "s1")!;
     expect(s1.boxes.map((b) => b.view)).toEqual([

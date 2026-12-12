@@ -69,7 +69,7 @@
   order: 1;
   min-width: min(160px, 100%);
 }
-.pane-toolbar:has(> .sheet-title-edit) > .segmented {
+.pane-toolbar > .sheet-title-edit ~ .segmented {
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -88,8 +88,12 @@
 .pane-empty:has(> .sheet-desk:not([hidden])) {
   position: relative;
 }
-.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-title,
-.pane-empty:has(> .sheet-desk:not([hidden])) > .pane-empty-actions {
+/* Il `:has()` sta sul soggetto e guarda avanti (la scrivania è l'ultima
+   figlia, `desk.ts`): fuori dal soggetto, con `[hidden]` nell'argomento,
+   ogni `hidden` cambiato nella pagina la farebbe ripassare tutta
+   (`check-has.mjs`). */
+.pane-empty > .pane-empty-title:has(~ .sheet-desk:not([hidden])),
+.pane-empty > .pane-empty-actions:has(~ .sheet-desk:not([hidden])) {
   display: none;
 }
 .sheet-desk[hidden] {
@@ -177,20 +181,20 @@
    tacche lasciano il posto ai titoli, rientrati quanto il loro livello. Il
    fuoco lasciato da un clic non lo tiene aperto: scelto il titolo, l'indice si
    richiude appena il puntatore se ne va. */
-.sheet-thread:is(:hover, :has(:focus-visible)) {
+.sheet-thread:is(:hover, [data-keyboard]) {
   width: 260px;
   padding: var(--space-2);
   overflow-y: auto;
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item {
   justify-content: flex-start;
   height: 26px;
   padding: 0 var(--space-4);
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-notch {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-notch {
   display: none;
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-text {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-text {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
@@ -198,14 +202,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item[data-level="2"] {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item[data-level="2"] {
   padding-left: var(--space-6);
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item[data-level="3"] {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item[data-level="3"] {
   padding-left: var(--space-8);
 }
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item[data-level="4"],
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item[data-level="5"],
-.sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item[data-level="6"] {
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item[data-level="4"],
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item[data-level="5"],
+.sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item[data-level="6"] {
   padding-left: var(--space-9);
 }

@@ -1,4 +1,4 @@
-// Testi dei tre riquadri del foglio nel margine: Cella, Commenti e Proprietà (Piano 7 T46).
+// Testi dei tre riquadri del foglio nel margine: Cella, Commenti e Proprietà del file.
 import { catalog } from "../../../i18n/strings";
 
 const IT = {
@@ -30,8 +30,7 @@ const IT = {
   average: "Media",
   min: "Minimo",
   max: "Massimo",
-  noComments: "Nessun commento in questa cartella.",
-  noCommentsHint: "Scegli una cella e usa «Nuovo commento» per aggiungerne uno.",
+  noComments: "Nessun commento in questo foglio.",
   deleteComment: "Elimina",
   sheets: "Fogli",
   activeSheet: "Foglio aperto",
@@ -40,6 +39,25 @@ const IT = {
   comments: "Commenti",
   tables: "Tabelle",
   folder: "Cartella",
+  numbers: "Numeri",
+  columnOne: "Colonna {name}",
+  columnMany: "Colonne {from}–{to}",
+  rowOne: "Riga {name}",
+  rowMany: "Righe {from}–{to}",
+  kindCheckbox: "Casella di controllo",
+  formatGeneral: "Generale",
+  formatNumber: "Numero",
+  formatCurrency: "Valuta",
+  formatPercent: "Percentuale",
+  formatDate: "Data in cifre",
+  formatTime: "Ora",
+  formatText: "Testo",
+  formatCustom: "Personalizzato",
+  partial: "Il conto si ferma prima della fine del foglio.",
+  noCommentsBefore: "Scegli una cella e premi ",
+  noCommentsKey: "Maiusc F2",
+  noCommentsAfter: ", oppure «Nuovo commento» nella sezione Revisione.",
+  vault: "Vault",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -71,8 +89,7 @@ const EN: Record<keyof typeof IT, string> = {
   average: "Average",
   min: "Min",
   max: "Max",
-  noComments: "No comments in this workbook.",
-  noCommentsHint: "Select a cell and use \"New comment\" to add one.",
+  noComments: "No comments on this sheet.",
   deleteComment: "Delete",
   sheets: "Sheets",
   activeSheet: "Active sheet",
@@ -81,6 +98,25 @@ const EN: Record<keyof typeof IT, string> = {
   comments: "Comments",
   tables: "Tables",
   folder: "Folder",
+  numbers: "Numbers",
+  columnOne: "Column {name}",
+  columnMany: "Columns {from}–{to}",
+  rowOne: "Row {name}",
+  rowMany: "Rows {from}–{to}",
+  kindCheckbox: "Checkbox",
+  formatGeneral: "General",
+  formatNumber: "Number",
+  formatCurrency: "Currency",
+  formatPercent: "Percentage",
+  formatDate: "Short date",
+  formatTime: "Time",
+  formatText: "Text",
+  formatCustom: "Custom",
+  partial: "The count stops before the end of the sheet.",
+  noCommentsBefore: "Select a cell and press ",
+  noCommentsKey: "Shift F2",
+  noCommentsAfter: ", or \"New comment\" in the Review section.",
+  vault: "Vault",
 };
 
 const RIQUADRI_CATALOG = catalog(IT, { en: EN });

@@ -36,6 +36,13 @@ const GLYPHS: Readonly<Record<string, readonly string[]>> = {
   ],
   "grip-eyes-held": ["M4.5 11.1q2.55 2.4 5.1 0", "M14.4 11.1q2.55 2.4 5.1 0"],
   desk: ["M7.25 4.5h2.5a2.75 2.75 0 0 1 2.75 2.75v2.5a2.75 2.75 0 0 1-2.75 2.75h-2.5A2.75 2.75 0 0 1 4.5 9.75v-2.5A2.75 2.75 0 0 1 7.25 4.5z", "M16 4.5h1.75a1.75 1.75 0 0 1 1.75 1.75v1a1.75 1.75 0 0 1-1.75 1.75H16a1.75 1.75 0 0 1-1.75-1.75v-1A1.75 1.75 0 0 1 16 4.5z", "M15.5 12.5h1.25a2.75 2.75 0 0 1 2.75 2.75v1.5a2.75 2.75 0 0 1-2.75 2.75h-1.5a2.75 2.75 0 0 1-2.75-2.75v-1.25", "M6.25 15.5h2a1.75 1.75 0 0 1 1.75 1.75v.5a1.75 1.75 0 0 1-1.75 1.75h-2a1.75 1.75 0 0 1-1.75-1.75v-.5A1.75 1.75 0 0 1 6.25 15.5z"],
+  // `icons.js` del simulatore: la linguetta «Cella» del margine di un foglio
+  // la mostra prima che arrivino i riquadri (`editors/grid/riquadri/pannelli.ts`).
+  "f-xlsx": [
+    "M13 3.75H8.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V9.25",
+    "M13 3.75v3.5a2 2 0 0 0 2 2h3.5",
+    "M5.5 12.25h13M5.5 16.25h13M10.5 12.25v8",
+  ],
   // Il menu del vault del simulatore (`menus.js` 5; figure in `icons.js` 80 e
   // `dialoghi.js` 62–63): «Rinomina il vault…», «Importa note…», «Esporta il vault…».
   pencil: ["M5 19l.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"],

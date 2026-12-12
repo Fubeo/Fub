@@ -29,8 +29,10 @@ import { runWorkspaceRow } from "./workspaces-mode";
 export type Step =
   /// Si resta aperti, con un'altra domanda.
   | { kind: "go"; mode: Reading["mode"]; text: string }
-  /// Il lanciatore si chiude, poi questo parte.
-  | { kind: "run"; run: () => void | Promise<void> }
+  /// Il lanciatore si chiude, poi questo parte. `opens`: il gesto apre o
+  /// mostra un documento, che prende il fuoco lui; chiudendo il lanciatore non
+  /// lo riporta a chi l'aveva (`launcher.ts`, `leaveFor`).
+  | { kind: "run"; run: () => void | Promise<void>; opens?: boolean }
   /// Non succede niente: la riga spiega, non apre (le voci d'aiuto).
   | { kind: "none" };
 
@@ -94,6 +96,7 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
     case "note":
       return {
         kind: "run",
+        opens: true,
         run: async () => {
           // Una nota trovata nel testo conclude una ricerca, e quella si ricorda.
           if (row.hit === "text" && asked.mode === "all" && asked.text.trim() !== "") rememberSearch(asked.text);
@@ -114,16 +117,17 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
         },
       };
     case "heading":
-      return { kind: "run", run: () => reveal(row.doc, point(row.at)) };
+      return { kind: "run", opens: true, run: () => reveal(row.doc, point(row.at)) };
     case "tag":
       return { kind: "go", mode: "all", text: `tag:#${row.name}` };
     case "line":
-      return { kind: "run", run: () => reveal(row.doc, point(row.at)) };
+      return { kind: "run", opens: true, run: () => reveal(row.doc, point(row.at)) };
     case "person":
-      return { kind: "run", run: () => openNote(row.doc, way) };
+      return { kind: "run", opens: true, run: () => openNote(row.doc, way) };
     case "create-person":
       return {
         kind: "run",
+        opens: true,
         run: async () => {
           const doc = await createPerson(row.name);
           if (!doc) return;
@@ -136,7 +140,11 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
       // col fuoco, come la barra di formato.
       return { kind: "run", run: () => startCommand(row.entry, paletteHost) };
     case "action":
-      return { kind: "run", run: () => runAction(row.action, row.doc) };
+      return {
+        kind: "run",
+        opens: row.action === "open" || row.action === "split" || row.action === "peek",
+        run: () => runAction(row.action, row.doc),
+      };
     case "setting":
       return { kind: "run", run: () => void showSetting(row.entry.spec.key) };
     case "workspace-save":

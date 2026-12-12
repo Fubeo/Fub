@@ -9,16 +9,9 @@ import { icon } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { setTooltip } from "../../../ui/tooltip";
-import { chordOf, run } from "./commands";
+import { run } from "./commands";
 import { beside, byId, follow, menuTrigger } from "./dom";
 import { mountLightSwitch } from "./light";
-
-/** Le voci dell'aiuto: comandi che ci sono già, con i loro tasti. */
-const HELP: readonly { readonly label: "commands.palette" | "frame.help.switcher" | "app.settings"; readonly command: string }[] = [
-  { label: "commands.palette", command: "shell.palette" },
-  { label: "frame.help.switcher", command: "shell.switcher" },
-  { label: "app.settings", command: "shell.settings" },
-];
 
 export function mountRailFoot(lifetime: Lifetime): void {
   const help = byId<HTMLButtonElement>("open-help");
@@ -29,21 +22,9 @@ export function mountRailFoot(lifetime: Lifetime): void {
     const label = (): void => setTooltip(help, t("frame.help"));
     label();
     lifetime.add(onLanguage(label));
-    const menu = menuTrigger(help);
-    lifetime.listen(help, "click", (event) => {
-      event.stopPropagation();
-      // Premuto a menu aperto lo chiude: è un bottone, non una porta a senso unico.
-      if (menu.open) {
-        menu.close();
-        return;
-      }
-      const items: MenuItem[] = HELP.map((entry) => ({
-        label: t(entry.label),
-        hint: chordOf(entry.command),
-        run: () => run(entry.command),
-      }));
-      menu.show(beside(help), items);
-    });
+    // Come il «?» del simulatore (`menus.js`): apre subito il lanciatore
+    // sull'aiuto dei tasti, senza un menu in mezzo.
+    lifetime.listen(help, "click", () => run("shell.launcher.help"));
   }
   mountLightSwitch(lifetime);
 }

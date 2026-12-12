@@ -310,6 +310,11 @@ export function showRemoteImages(
     if (embed) {
       img.hidden = true;
       img.after(webEmbedPlaceholder(embed, life, open));
+      // Nella Scrittura la figura che la porta lo dice (`cm-fub-image-web`):
+      // una pagina non ha una larghezza da tirare, e la pelle toglie la
+      // maniglia. Un `:has()` della figura davanti alla maniglia ripasserebbe
+      // lo stile di tutta la pagina a ogni elemento aggiunto.
+      img.closest(".cm-fub-image")?.classList.add("cm-fub-image-web");
       continue;
     }
     const alt = img.getAttribute("alt")?.trim() ?? "";

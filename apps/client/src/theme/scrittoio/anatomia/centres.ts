@@ -14,7 +14,7 @@ export const CENTRES: PartAnatomy = {
     {
       name: "pane-status-row",
       states: [S("rest"), S("hover"), S("focused")],
-      hooks: ["cap-l", "cap-r", "crumbs", "cur", "status-save", "save-mark", "status-words", "status-hints", "status-focus-exit"],
+      hooks: ["cap-l", "cap-r", "crumbs", "cur", "status-save", "save-mark", "status-words", "status-hints", "status-focus-exit", "status-item--button"],
     },
     // I due centri che scendono dalla barra del titolo. `panel-title`,
     // `link-button` e `muted` sono hook condivisi con altri pezzi: qui si

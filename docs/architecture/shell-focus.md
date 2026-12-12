@@ -21,6 +21,17 @@
   frecce si rifà a ogni passo e il fuoco passa a quello nuovo nello stesso
   posto (`layoutTree`). Il lanciatore, aprendosi, chiude il menu aperto
   sotto: un Esc lo chiude, e il fuoco torna a chi aveva aperto il menu.
+- **Fuoco dopo una scelta che apre un documento.** Il lanciatore e il
+  selettore rapido, chiudendosi per aprire una nota, un titolo, una riga o
+  una persona, non rendono il fuoco a chi l'aveva: lo prende il documento
+  aperto, come `closePalette(ran)` nel simulatore. `takeFocusReturn` di
+  `ui/a11y.ts` toglie il ritorno alla trappola prima che si rilasci. Il
+  `focus()` sull'editor di prima, in WebKit, ricalcolava stile e layout con lo
+  strato ancora nella pagina: circa 10 ms prima che l'apertura cominciasse.
+  Se il documento non prende il fuoco (in Lettura, o un'apertura fallita),
+  finito il gesto torna a chi l'aveva. Esc, il velo e i comandi lo rendono
+  subito. Le guardie sono `launcher-focus.test.ts` e
+  `quick-switcher.dom.test.ts`.
 - **Fuoco dopo un clic fuori da un menu.** Un menu (`showContextMenu` di
   `ui/menu.ts`: cartella, «Nuovo», «Ordina», vault, riquadro, «…») chiuso
   da un clic su ciò che prende il fuoco (il testo di una nota, un campo, un
@@ -74,11 +85,11 @@
   che agisce sull'app senza aprire niente lascia il fuoco dov'era al clic
   col mouse: chi scrive cambia luce e continua a scrivere nella nota. Sono la
   luce nel piede del binario, lo zoom al 100% e le voci della superficie che si dichiarano
-  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella riga di stato del riquadro. Lo
+  `inPlace` (zoom, rotazione e contorni del disegno, le copie della lavagna) nella banda del telefono. Lo
   fa `keepFocusOnPress` del kit (`kit/keep-focus.ts`), che ferma l'azione di
   serie del `mousedown`. Con la tastiera il fuoco arriva al pulsante col Tab
   e ci resta. I pulsanti che aprono qualcosa (le icone dei pannelli, l'aiuto,
-  le impostazioni, «Configura», la modalità, «Si scrive», le voci che aprono
+  le impostazioni, «Configura», la modalità, le voci che aprono
   un menu o un pannello) prendono il fuoco e lo passano a ciò che aprono.
   Guardie: `editors/text/frame-command-focus.dom.test.ts` (con l'editor
   vero), `shells/scrittoio/frame/status-band.test.ts`,

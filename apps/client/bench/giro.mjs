@@ -166,7 +166,10 @@ async function run(options) {
       luce,
       async apri(query = "") {
         const path = telefono ? "/mobile.html" : "/index.html";
-        const search = [`light=${luce}`, query].filter(Boolean).join("&");
+        // La riga dei suggerimenti è spenta di serie, come nel simulatore; il
+        // giro la accende (`suggerimenti=1`) perché i compiti di scrittura
+        // controllano i suoi tasti.
+        const search = [`light=${luce}`, "suggerimenti=1", query].filter(Boolean).join("&");
         await page.goto(`${stage.base}${path}?${search}`, { waitUntil: "load" });
         await page.waitForFunction(() => document.documentElement.dataset.bench === "ready", null, {
           timeout: READY_TIMEOUT_MS,

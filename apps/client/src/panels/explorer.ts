@@ -27,7 +27,7 @@ import { mountExplorerFilter, type ExplorerFilter, type FilterEntry } from "./ex
 import { CoalescingQueue, Race } from "../ui/race";
 import { onEvent } from "../state/kernel";
 import { loadOrganization, setOrder } from "../state/organization";
-import { on, saveActiveSpace, saveExpanded, state } from "../state/store";
+import { markedDoc, on, saveActiveSpace, saveExpanded, state } from "../state/store";
 import { openVaultRoot } from "../state/vault";
 import { offerOutside } from "../ui/vault-transfer";
 import {
@@ -130,6 +130,7 @@ import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
 import { distinguishSiblings } from "./tree-names";
+import { cancelHoverOpen, hoverOpening, scheduleHoverOpen } from "./explorer-hover";
 
 export const fileListEl = $("#file-list");
 
@@ -164,35 +165,9 @@ export const newNoteEl = $("#new-note");
 /// scelta multipla, tutte le scelte (`group`, la presa compresa).
 export let drag: { path: string; kind: "note" | "folder"; parent: string; group: string[] } | null = null;
 
-/// Sostando su una cartella chiusa durante un trascinamento la si apre, come in
-/// ogni file manager: così si arriva a una destinazione annidata senza mollare
-/// la nota. Il timer ha un solo posto e un solo padrone (`mountExplorer`).
-const HOVER_OPEN_MS = 700;
-
-let hoverPath: string | null = null;
-
-let hoverTimer: ReturnType<typeof setTimeout> | undefined;
-
-export function cancelHoverOpen(): void {
-  clearTimeout(hoverTimer);
-  hoverTimer = undefined;
-  hoverPath = null;
-}
-
-export function scheduleHoverOpen(path: string): void {
-  if (hoverPath === path) return;
-  cancelHoverOpen();
-  if (state.expanded.has(path)) return;
-  hoverPath = path;
-  hoverTimer = setTimeout(() => {
-    hoverTimer = undefined;
-    hoverPath = null;
-    // Un solo apri: se nel frattempo si è aperta da un'altra strada, resta così.
-    if (drag === null || state.expanded.has(path)) return;
-    state.expanded.add(path);
-    saveExpanded();
-    void refreshFromKernel(true);
-  }, HOVER_OPEN_MS);
+/// Apre `path` dopo la sosta, se il trascinamento nell'albero è ancora in corso.
+export function hoverOpen(path: string): void {
+  scheduleHoverOpen(path, () => drag !== null, () => void refreshFromKernel(true));
 }
 
 export let view: View = { folders: new Map(), existing: new Set(), total: null };
@@ -414,7 +389,8 @@ export function mountExplorer(lifetime: Lifetime): void {
   lifetime.add(on("vault", () => warming.reset()));
   selection = mountTreeSelection({
     list: fileListEl,
-    currentDoc: () => state.currentDoc,
+    // La nota che si sta aprendo conta già come aperta: la sua riga è accesa.
+    currentDoc: markedDoc,
     trash: async (paths) => (await trashManyWithConfirm(paths)) > 0,
     move: (paths) => pickMoveFolders(paths),
     group: (paths) => groupIntoNewFolder(paths),
@@ -494,6 +470,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     if (fileListEl.querySelector(".tree-empty") !== null) renderFileList();
   }));
   lifetime.add(on("active-doc", markActive));
+  lifetime.add(on("opening-doc", markActive));
   // «Mostra la nota aperta»: cambiando nota l'albero segue, senza aprire il
   // pannello se è chiuso (a quello pensa il comando «Rivela»).
   const autoReads = new Race();
@@ -579,6 +556,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     toggled = null;
     view = { folders: new Map(), existing: new Set(), total: null };
     fileListEl.replaceChildren();
+    fileListEl.removeAttribute("data-folders");
   });
 }
 
@@ -802,6 +780,10 @@ function rebuildTree(): void {
       .querySelector<HTMLElement>(`.tree-row[draggable="true"][data-path="${CSS.escape(drag.path)}"]`)
       ?.replaceWith(held);
   }
+  // Una cartella in cima lo dice l'elenco (`data-folders`): senza, le note
+  // non tengono il posto del gallone. Un `:has()` della pelle davanti alle
+  // righe ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto.
+  fileListEl.toggleAttribute("data-folders", fileListEl.querySelector(":scope > li > .tree-row > .chevron") !== null);
   // Un vault (o uno spazio) senza niente dentro lo dice, e offre il primo gesto.
   // Le voci nascoste non fanno vuoto un vault che ha soltanto quelle.
   if (fileListEl.childElementCount === 0 && hiddenEntries === 0 && state.vaultRoot !== "" && children(state.activeSpace ?? "")) {
@@ -932,7 +914,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     treeEntry(li, row, sub.path);
     if (subPage) {
       li.dataset.page = subPage;
-      if (subPage === state.currentDoc) li.setAttribute("aria-selected", "true");
+      if (subPage === markedDoc()) li.setAttribute("aria-selected", "true");
     }
     // `aria-expanded` solo su ciò che ha qualcosa da aprire: una cartella vuota
     // è una foglia, e annunciarla «compressa» prometterebbe un contenuto che
@@ -959,7 +941,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     li.appendChild(row);
     treeEntry(li, row, id);
     // Una nota non si espande: `aria-expanded` su una foglia annuncia «compressa» a chi non ha niente da aprire.
-    if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
+    if (id === markedDoc()) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
   for (const id of node.files) {
@@ -968,7 +950,7 @@ function renderChildren(path: string, ul: HTMLElement): void {
     const row = fileRow(id);
     li.appendChild(row);
     treeEntry(li, row, id);
-    if (id === state.currentDoc) li.setAttribute("aria-selected", "true");
+    if (id === markedDoc()) li.setAttribute("aria-selected", "true");
     ul.appendChild(li);
   }
   // Fratelli lunghi con lo stesso inizio: resta in vista la parte che li distingue (UX-410).
@@ -1208,27 +1190,28 @@ async function revealAttachments(): Promise<void> {
 /// una lista piatta, e in una lista «quello corrente» si dice `aria-current`
 /// (la stessa distinzione del §2.1, in `ui/node.ts`).
 function markActive(): void {
+  const current = markedDoc();
   for (const li of fileListEl.querySelectorAll<HTMLElement>(
     'li[role="treeitem"][aria-selected="true"]',
   )) {
-    const isCurrent = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+    const isCurrent = li.dataset.path === current || li.dataset.page === current;
     if (!isCurrent && li.dataset.picked === undefined) li.removeAttribute("aria-selected");
   }
   for (const row of pinnedListEl.querySelectorAll<HTMLElement>(".tree-row.note")) {
-    if (row.dataset.path === state.currentDoc) row.setAttribute("aria-current", "true");
+    if (row.dataset.path === current) row.setAttribute("aria-current", "true");
     else row.removeAttribute("aria-current");
   }
 
-  if (!state.currentDoc) return;
+  if (!current) return;
   try {
-    const esc = CSS.escape(state.currentDoc);
+    const esc = CSS.escape(current);
     const li = fileListEl.querySelector<HTMLElement>(
       `li[role="treeitem"][data-path="${esc}"], li[role="treeitem"][data-page="${esc}"]`,
     );
     if (li) li.setAttribute("aria-selected", "true");
   } catch {
     for (const li of treeEntries()) {
-      const on = li.dataset.path === state.currentDoc || li.dataset.page === state.currentDoc;
+      const on = li.dataset.path === current || li.dataset.page === current;
       if (on) li.setAttribute("aria-selected", "true");
       else li.removeAttribute("aria-selected");
     }
@@ -1432,7 +1415,7 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     e.preventDefault();
     clearDropMarks();
     row.classList.add(`drop-${gesture}`);
-    if (gesture === "into" && kind === "folder") scheduleHoverOpen(path);
+    if (gesture === "into" && kind === "folder") hoverOpen(path);
     else cancelHoverOpen();
   });
   row.addEventListener("dragleave", (e) => {
@@ -1440,7 +1423,7 @@ export function wireDrag(row: HTMLElement, path: string, kind: "note" | "folder"
     // dragleave: la riga non è stata lasciata, e la sosta non va azzerata.
     if (e.relatedTarget instanceof Node && row.contains(e.relatedTarget)) return;
     row.classList.remove("drop-before", "drop-after", "drop-into");
-    if (hoverPath === path) cancelHoverOpen();
+    if (hoverOpening(path)) cancelHoverOpen();
   });
   row.addEventListener("drop", async (e) => {
     cancelHoverOpen();

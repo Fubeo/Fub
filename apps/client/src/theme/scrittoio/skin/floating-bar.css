@@ -38,18 +38,26 @@
 .draw-editor:not([data-fb="on"]) .svb-util,
 .draw-editor:not([data-fb="on"]) .svb-favbtn,
 .draw-editor:not([data-fb="on"]) .svb-sep,
-.draw-editor:not([data-fb="on"]) .svb-rib {
+.draw-editor:not([data-fb="on"]) .svb-rib,
+.exv:not([data-fb="on"]) .svb-cats,
+.exv:not([data-fb="on"]) .svb-util,
+.exv:not([data-fb="on"]) .svb-favbtn,
+.exv:not([data-fb="on"]) .svb-sep,
+.exv:not([data-fb="on"]) .svb-rib {
   display: none !important;
 }
-.draw-editor[data-fb="on"] .draw-header {
+.draw-editor[data-fb="on"] .draw-header,
+.exv[data-fb="on"] .exv-bar {
   gap: 2px;
   padding: 3px 4px;
 }
-.draw-editor[data-fb="on"] .draw-header .gb {
+.draw-editor[data-fb="on"] .draw-header .gb,
+.exv[data-fb="on"] .exv-bar .gb {
   min-width: 26px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-cats {
+.draw-editor[data-fb="on"] .draw-header > .svb-cats,
+.exv[data-fb="on"] .exv-bar > .svb-cats {
   position: relative;
   order: 1;
   flex: 1 1 0;
@@ -59,34 +67,48 @@
   gap: 1px;
   overflow: hidden;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-util {
+.draw-editor[data-fb="on"] .draw-header > .svb-util,
+.exv[data-fb="on"] .exv-bar > .svb-util {
   order: 2;
   display: inline-flex;
   align-items: center;
   gap: 1px;
   flex: none;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-a {
+/* Il simulatore scrive i pulsanti di `utilHtml` dentro `.svb-util`; l'app li tiene in un
+   involucro (per non toccare il campione dello stile): l'involucro non fa scatola, così i
+   pulsanti restano elementi della fila come nel simulatore. */
+.svb-util-custom {
+  display: contents;
+}
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-a,
+.exv[data-fb="on"] .exv-bar > .svb-sep-a {
   order: 3;
 }
-.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom {
+.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom,
+.exv[data-fb="on"] .exv-bar .gb.pdv-zoom {
   min-width: 44px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svv-cam {
+.draw-editor[data-fb="on"] .draw-header > .svv-cam,
+.exv[data-fb="on"] .exv-bar > .svv-cam {
   order: 5;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-b {
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-b,
+.exv[data-fb="on"] .exv-bar > .svb-sep-b {
   order: 6;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-favbtn {
+.draw-editor[data-fb="on"] .draw-header > .svb-favbtn,
+.exv[data-fb="on"] .exv-bar > .svb-favbtn {
   order: 7;
 }
-.draw-editor[data-fb="on"] .draw-header .gsep {
+.draw-editor[data-fb="on"] .draw-header .gsep,
+.exv[data-fb="on"] .exv-bar .gsep {
   margin: 0 3px;
 }
 @container pdvw (max-width: 540px) {
-  .draw-editor[data-fb="on"] .draw-header .svb-sep-a {
+  .draw-editor[data-fb="on"] .draw-header .svb-sep-a,
+  .exv[data-fb="on"] .exv-bar .svb-sep-a {
     display: none;
   }
 }
@@ -153,16 +175,19 @@
   width: 15px;
   height: 15px;
 }
-.draw-header[data-svb-slim="true"] .svb-head {
+.draw-header[data-svb-slim="true"] .svb-head,
+.exv-bar[data-svb-slim="true"] .svb-head {
   padding: 0 6px;
   gap: 4px;
   font-size: 12px;
 }
-.draw-header[data-svb-compact="true"] .svb-head {
+.draw-header[data-svb-compact="true"] .svb-head,
+.exv-bar[data-svb-compact="true"] .svb-head {
   width: 28px;
   padding: 0;
 }
-.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl {
+.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl,
+.exv-bar[data-svb-compact="true"] .svb-head > .svb-lbl {
   display: none;
 }
 .svb-fs {

@@ -65,6 +65,13 @@ pub(crate) const FILTER_STATE: &str = "fub.filterState";
 /// Tutti i commenti della cartella ordinati per foglio, riga e colonna (Piano 7
 /// T46), senza muovere la selezione né entrare in modalità a comandi.
 pub(crate) const COMMENTS: &str = "fub.comments";
+/// Il riquadro «Cella» della barra destra: la cella attiva con valore, tipo,
+/// formato, formula, «Legge da» e «Usata da», o le misure dell'intervallo
+/// scelto. Legge soltanto, senza modalità a comandi.
+pub(crate) const CELL_SIDE: &str = "fub.cellSide";
+/// Il riquadro «Proprietà del file»: fogli, area usata e conti della
+/// cartella. Legge soltanto, senza modalità a comandi.
+pub(crate) const BOOK_FACTS: &str = "fub.bookFacts";
 /// I comandi composti di Fub, fuori dal catalogo della facciata: id, se
 /// cambia la cartella, parametri.
 const COMPOSED: &[(&str, bool, &str)] = &[
@@ -88,14 +95,27 @@ const COMPOSED: &[(&str, bool, &str)] = &[
     (
         COMMENTS,
         false,
-        "{} → {comments: [{sheet, cell, author, text, replies, resolved}]}",
+        "{} → {comments: [{sheet, cell, author, text, replies: [{author, text, when}], resolved, when}]}",
+    ),
+    (
+        CELL_SIDE,
+        false,
+        "{} sulla selezione → {kind: single, sheetName, cell, display, value, format, formula, stale, comment, precedents, precedentsTotal, dependents, dependentsTotal, dependentsPartial} | {kind: range, label, filled, stats, partial}",
+    ),
+    (
+        BOOK_FACTS,
+        false,
+        "{} → {sheets, activeSheet, usedArea, filled, formulas, comments, tables}",
     ),
 ];
 
 /// Vero per i comandi composti di sola lettura serviti da [`crate::grid`]
 /// senza aprire una transazione sulla facciata.
 pub(crate) fn reads_composed(id: &str) -> bool {
-    id == PART || id == SHEET_TABS || id == FILTER_STATE || id == COMMENTS
+    matches!(
+        id,
+        PART | SHEET_TABS | FILTER_STATE | COMMENTS | CELL_SIDE | BOOK_FACTS
+    )
 }
 
 /// I gruppi del catalogo che Fub non serve, ciascuno con il suo perché: file

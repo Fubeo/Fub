@@ -36,7 +36,8 @@
   color: var(--text);
   font: 13px/1.4 var(--font-ui);
 }
-.draw-editor > .fb7-library {
+.draw-editor > .fb7-library,
+.exv > .fb7-library {
   bottom: 36px;
 }
 .fb7-library[hidden] {

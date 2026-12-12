@@ -27,6 +27,7 @@ export const ORDER = [
   "pdf",
   "draw",
   "draw-vassoio",
+  "exv",
   "draw-banda",
   "draw-astuccio",
   "draw-opzioni",

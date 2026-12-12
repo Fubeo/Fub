@@ -23,6 +23,12 @@ export interface SurfaceRequest {
   readonly sourceKind: SourceKind;
   /** Optional vault id for source-family profile selection (e.g. local media). */
   readonly documentId?: string;
+  /**
+   * The name ending the document's content declares when its name does not
+   * (a note with `excalidraw-plugin` in its header is an `.excalidraw.md`).
+   * It counts like the name's own ending, after it.
+   */
+  readonly contentSuffix?: string;
   readonly override?: SurfaceOverride;
 }
 
@@ -957,6 +963,14 @@ export interface SurfaceRegistration {
   readonly formats?: Readonly<Record<string, string>>;
   readonly sources?: Readonly<Partial<Record<SourceKind, string>>>;
   /**
+   * Profile by name ending, for a kind of file that lives inside another
+   * format: `{ ".excalidraw.md": "exv" }` shows that note as a drawing while
+   * its `formatId` stays `markdown` (index and search unchanged). Checked
+   * before the format binding, case-insensitive, on `documentId`; when the
+   * owner unregisters, the format binding takes the file back.
+   */
+  readonly suffixes?: Readonly<Record<string, string>>;
+  /**
    * Select a registered profile when the source binding alone is too broad, or
    * `null` when this binding does not show the requested document.
    */
@@ -994,6 +1008,7 @@ interface RegistrationRecord extends SurfaceRegistration {
   readonly profileSet: ReadonlySet<string>;
   readonly formats: Readonly<Record<string, string>>;
   readonly sources: Readonly<Partial<Record<SourceKind, string>>>;
+  readonly suffixes: Readonly<Record<string, string>>;
   readonly sourceViews: Readonly<Record<string, SurfaceOverride>>;
   /** The factory once its code has arrived; the factory itself when it is not lazy. */
   loaded: SurfaceFactory | null;
@@ -1038,6 +1053,7 @@ export class DocumentSurfaceRegistry {
   readonly #families = new Map<SurfaceFamily, RegistrationRecord[]>();
   readonly #formats = new Map<string, Binding>();
   readonly #sources = new Map<SourceKind, Binding>();
+  readonly #suffixes = new Map<string, Binding>();
   readonly #mounted = new Set<MountedSurface>();
 
   register(registration: SurfaceRegistration): () => void {
@@ -1060,6 +1076,12 @@ export class DocumentSurfaceRegistry {
         required(`profile for source ${source}`, profile),
       ]),
     ) as Partial<Record<SourceKind, string>>;
+    const suffixes = Object.fromEntries(
+      Object.entries(registration.suffixes ?? {}).map(([suffix, profile]) => [
+        required("name suffix", suffix).toLowerCase(),
+        required(`profile for suffix ${suffix}`, profile),
+      ]),
+    );
     const sourceViews = Object.fromEntries(
       Object.entries(registration.sourceViews ?? {}).map(([profile, view]) => {
         const own = required("source view profile", profile);
@@ -1079,6 +1101,7 @@ export class DocumentSurfaceRegistry {
     for (const [binding, profile] of [
       ...Object.entries(formats).map(([key, value]) => [`format:${key}`, value] as const),
       ...Object.entries(sources).map(([key, value]) => [`source:${key}`, value] as const),
+      ...Object.entries(suffixes).map(([key, value]) => [`suffix:${key}`, value] as const),
     ]) {
       if (!profiles.has(profile)) {
         throw new TypeError(`surface binding ${binding} selects unregistered profile ${profile}`);
@@ -1107,6 +1130,12 @@ export class DocumentSurfaceRegistry {
         throw new SurfaceRegistrationConflict(`source:${source}`, occupied.registration.owner, owner);
       }
     }
+    for (const suffix of Object.keys(suffixes)) {
+      const occupied = this.#suffixes.get(suffix);
+      if (occupied) {
+        throw new SurfaceRegistrationConflict(`suffix:${suffix}`, occupied.registration.owner, owner);
+      }
+    }
 
     const record: RegistrationRecord = {
       owner,
@@ -1116,6 +1145,7 @@ export class DocumentSurfaceRegistry {
       factory: registration.factory,
       formats,
       sources,
+      suffixes,
       selectSourceProfile: registration.selectSourceProfile,
       sourceViews,
       loaded: isLazy(registration.factory) ? null : registration.factory,
@@ -1127,6 +1157,9 @@ export class DocumentSurfaceRegistry {
     }
     for (const [source, profile] of Object.entries(sources) as [SourceKind, string][]) {
       this.#sources.set(source, { registration: record, profile });
+    }
+    for (const [suffix, profile] of Object.entries(suffixes)) {
+      this.#suffixes.set(suffix, { registration: record, profile });
     }
 
     let active = true;
@@ -1187,6 +1220,8 @@ export class DocumentSurfaceRegistry {
         if (part) return { registration: part, profile };
       }
     }
+    const bySuffix = this.#suffixBinding(request.documentId) ?? this.#suffixBinding(request.contentSuffix);
+    if (bySuffix) return bySuffix;
     if (request.formatId) {
       const exact = this.#formats.get(request.formatId);
       if (exact) return exact;
@@ -1198,6 +1233,18 @@ export class DocumentSurfaceRegistry {
     }
     const error = this.#families.get("error")?.[0];
     return error ? { registration: error, profile: error.defaultProfile } : null;
+  }
+
+  /** The binding whose name ending `documentId` has (longest first), if any. */
+  #suffixBinding(documentId: string | undefined): Binding | null {
+    if (!documentId || this.#suffixes.size === 0) return null;
+    const hash = documentId.indexOf("#");
+    const name = (hash < 0 ? documentId : documentId.slice(0, hash)).toLowerCase();
+    let best: [string, Binding] | null = null;
+    for (const entry of this.#suffixes) {
+      if (name.endsWith(entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
+    }
+    return best?.[1] ?? null;
   }
 
   /** The part of `family` that registered `profile`. */
@@ -1336,6 +1383,9 @@ export class DocumentSurfaceRegistry {
     }
     for (const source of Object.keys(registration.sources) as SourceKind[]) {
       if (this.#sources.get(source)?.registration === registration) this.#sources.delete(source);
+    }
+    for (const suffix of Object.keys(registration.suffixes)) {
+      if (this.#suffixes.get(suffix)?.registration === registration) this.#suffixes.delete(suffix);
     }
 
     const failures: unknown[] = [];

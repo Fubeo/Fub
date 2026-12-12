@@ -1,116 +1,135 @@
-// Riquadro «Commenti» del margine (Piano 7 T46, portato da `PLAN-ui/src/xlsx-side.js` 39–44).
-// Elenca tutti i commenti della cartella letti da `fub.comments`, evidenzia con
-// `aria-current="true"` quello della cella attiva e consente salto ed eliminazione.
+// Riquadro «Commenti» della barra destra, come quello del simulatore
+// (`xlsx-side.js`): le schede dei commenti del foglio aperto, quella della
+// cella attiva segnata con `aria-current`; il clic porta alla cella, il
+// cestino lo elimina. Disegna soltanto: i dati li legge `pannelli.ts`.
 
 import { iconEl } from "../../../ui/icons";
+import { setTooltip } from "../../../ui/tooltip";
 import { gridSideText } from "./strings";
 
 export interface GridCommentReply {
   readonly author: string;
   readonly text: string;
+  /// Quando, già scritto per chi legge; vuoto se il file non lo dice.
+  readonly when: string;
 }
 
 export interface GridCommentItem {
   readonly sheet: string;
-  readonly sheetName?: string;
   readonly cell: string;
   readonly cellPreview?: string;
   readonly author: string;
   readonly text: string;
+  readonly when: string;
   readonly replies: readonly GridCommentReply[];
   readonly resolved: boolean;
 }
 
 export interface CommentsPanelOptions {
+  /// I commenti del foglio aperto, in ordine di riga e colonna.
   readonly items: readonly GridCommentItem[];
-  readonly activeSheet: string;
   readonly activeCell: string;
   readonly readOnly?: boolean;
   readonly onSelect: (item: GridCommentItem) => void;
   readonly onDelete?: (item: GridCommentItem) => void;
 }
 
+/// Chi scrive e quando, nella stessa riga.
+function byline(doc: Document, author: string, when: string): DocumentFragment {
+  const part = doc.createDocumentFragment();
+  const who = doc.createElement("b");
+  who.textContent = author;
+  part.append(who);
+  if (when !== "") {
+    const time = doc.createElement("time");
+    time.textContent = when;
+    part.append(time);
+  }
+  return part;
+}
+
+/// Il vuoto del simulatore: una riga in grassetto e come aggiungerne uno.
+function renderEmpty(doc: Document): HTMLDivElement {
+  const empty = doc.createElement("div");
+  empty.className = "vuoto";
+  const title = doc.createElement("b");
+  title.textContent = gridSideText("noComments");
+  const key = doc.createElement("kbd");
+  key.textContent = gridSideText("noCommentsKey");
+  empty.append(
+    title,
+    doc.createTextNode(gridSideText("noCommentsBefore")),
+    key,
+    doc.createTextNode(gridSideText("noCommentsAfter")),
+  );
+  return empty;
+}
+
 export function renderCommentsPanel(container: HTMLElement, opts: CommentsPanelOptions): void {
   const doc = container.ownerDocument;
   container.textContent = "";
-
   if (opts.items.length === 0) {
-    const empty = doc.createElement("div");
-    empty.className = "empty";
-    const title = doc.createElement("p");
-    title.textContent = gridSideText("noComments");
-    const hint = doc.createElement("small");
-    hint.textContent = gridSideText("noCommentsHint");
-    empty.append(title, hint);
-    container.append(empty);
+    container.append(renderEmpty(doc));
     return;
   }
-
-  const activeCellUpper = opts.activeCell.toUpperCase();
-
+  const here = opts.activeCell.toUpperCase();
   for (const item of opts.items) {
     const card = doc.createElement("div");
     card.className = "note-card click dx-card";
     card.setAttribute("role", "link");
     card.tabIndex = 0;
-    if (item.sheet === opts.activeSheet && item.cell.toUpperCase() === activeCellUpper) {
-      card.setAttribute("aria-current", "true");
-    }
+    if (item.cell.toUpperCase() === here) card.setAttribute("aria-current", "true");
+    if (item.resolved) card.dataset.done = "";
 
-    const q = doc.createElement("q");
-    const refLabel = item.sheetName ? `${item.sheetName}!${item.cell}` : item.cell;
-    q.textContent = item.cellPreview ? `${refLabel} · ${item.cellPreview}` : refLabel;
+    const quote = doc.createElement("q");
+    quote.textContent = item.cellPreview ? `${item.cell} · ${item.cellPreview}` : item.cell;
 
     const head = doc.createElement("div");
-    const who = doc.createElement("b");
-    who.textContent = item.author;
-    head.append(who);
-
+    head.className = "dx-card-head";
+    head.append(byline(doc, item.author, item.when));
     if (!opts.readOnly && opts.onDelete) {
       const actions = doc.createElement("span");
       actions.className = "dx-cas";
-      const delBtn = doc.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "dx-ca";
-      delBtn.setAttribute("aria-label", gridSideText("deleteComment"));
+      const drop = doc.createElement("button");
+      drop.type = "button";
+      drop.className = "dx-ca";
+      drop.dataset.dxDrop = "";
+      drop.setAttribute("aria-label", gridSideText("deleteComment"));
+      setTooltip(drop, gridSideText("deleteComment"));
       const trash = iconEl("trash");
-      if (trash) delBtn.append(trash);
+      if (trash) drop.append(trash);
       const onDelete = opts.onDelete;
-      delBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
+      drop.addEventListener("click", (event) => {
+        event.stopPropagation();
         onDelete(item);
       });
-      actions.append(delBtn);
+      drop.addEventListener("keydown", (event) => event.stopPropagation());
+      actions.append(drop);
       head.append(actions);
     }
 
     const body = doc.createElement("p");
     body.textContent = item.text;
-
-    card.append(q, head, body);
+    card.append(quote, head, body);
 
     for (const reply of item.replies) {
       const re = doc.createElement("div");
       re.className = "dx-re";
-      const rHead = doc.createElement("div");
-      const rWho = doc.createElement("b");
-      rWho.textContent = reply.author;
-      rHead.append(rWho);
-      const rText = doc.createElement("p");
-      rText.textContent = reply.text;
-      re.append(rHead, rText);
+      const replyHead = doc.createElement("div");
+      replyHead.append(byline(doc, reply.author, reply.when));
+      const text = doc.createElement("p");
+      text.textContent = reply.text;
+      re.append(replyHead, text);
       card.append(re);
     }
 
-    const trigger = () => opts.onSelect(item);
-    card.addEventListener("click", trigger);
-    card.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        trigger();
-      }
+    const select = () => opts.onSelect(item);
+    card.addEventListener("click", select);
+    card.addEventListener("keydown", (event) => {
+      if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      select();
     });
-
     container.append(card);
   }
 }

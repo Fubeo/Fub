@@ -61,6 +61,11 @@ aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
 altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
 sotto i 640 px tiene solo le voci che ci stanno.
 
+Nella nota grigia in cima al menu ⋯ del riquadro il disegno dice lo zoom,
+l'angolo della vista girata, la vista dei contorni e quanti oggetti ci sono o
+sono scelti; le voci che si premevano (raddrizzare la vista, tornare al disegno
+pieno, il menu dello zoom) sono azioni dello stesso menu.
+
 Nel Disegno completo lo zoom apre un menu: ingrandisci, riduci, zoom al 100%,
 adatta tavola alla finestra (la tavola di adesso; senza tavole, tutto), adatta
 tutto alla finestra, e sotto un campo dove si scrive la percentuale. Un

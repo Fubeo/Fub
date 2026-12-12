@@ -852,7 +852,7 @@
 }
 /* Una pagina web incorporata (T37) non ha una larghezza da tirare: il
    segnaposto è uno solo, e la pagina si vede nel visore. */
-.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected:has([data-web-embed-site]) .cm-fub-image-handle {
+.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected.cm-fub-image-web .cm-fub-image-handle {
   display: none;
 }
 /* La selezione del testo non si stende sotto l'immagine scelta: il contorno

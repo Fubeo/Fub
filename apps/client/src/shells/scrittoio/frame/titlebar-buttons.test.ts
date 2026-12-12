@@ -223,8 +223,8 @@ describe("il bottone dell'ispettore", () => {
   it("ha la sua figura, il nome, i tasti e la scorciatoia annunciata", () => {
     mountInspectorToggle(lifetime);
     expect(iconOf(toggle())).toBe("margin");
-    expect(toggle().getAttribute("aria-label")).toBe("menu.view.inspector");
-    expect(toggle().dataset.tip).toBe("menu.view.inspector (Ctrl+Alt+I)");
+    expect(toggle().getAttribute("aria-label")).toBe("frame.inspector.label");
+    expect(toggle().dataset.tip).toBe("frame.inspector.tip (Ctrl+Alt+I)");
     expect(toggle().getAttribute("aria-keyshortcuts")).toBe("Control+Alt+I");
   });
 
@@ -268,10 +268,10 @@ describe("il bottone dell'ispettore", () => {
     mountInspectorToggle(lifetime);
     world.commands = [command(INSPECTOR, null)];
     emit("commands");
-    expect(toggle().dataset.tip).toBe("menu.view.inspector");
+    expect(toggle().dataset.tip).toBe("frame.inspector.tip");
     expect(toggle().hasAttribute("aria-keyshortcuts")).toBe(false);
     changeLanguage("en");
-    expect(toggle().getAttribute("aria-label")).toBe("menu.view.inspector (en)");
+    expect(toggle().getAttribute("aria-label")).toBe("frame.inspector.label (en)");
   });
 
   it("senza il cassetto non monta niente", () => {
@@ -295,7 +295,7 @@ describe("il bottone dell'ispettore", () => {
     changeLanguage("en");
     await settled();
     expect(toggle().getAttribute("aria-pressed")).toBe("true");
-    expect(toggle().getAttribute("aria-label")).toBe("menu.view.inspector");
-    expect(toggle().dataset.tip).toBe("menu.view.inspector (Ctrl+Alt+I)");
+    expect(toggle().getAttribute("aria-label")).toBe("frame.inspector.label");
+    expect(toggle().dataset.tip).toBe("frame.inspector.tip (Ctrl+Alt+I)");
   });
 });
