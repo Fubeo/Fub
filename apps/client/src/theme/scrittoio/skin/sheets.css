@@ -148,8 +148,8 @@
 }
 .tab-entry:hover,
 .tab-entry:hover + .tab-entry,
-.tab-entry:has(> .tab[aria-selected="true"]),
-.tab-entry:has(> .tab[aria-selected="true"]) + .tab-entry {
+.tab-entry.tab-entry-active,
+.tab-entry.tab-entry-active + .tab-entry {
   background-image: none;
 }
 /* La sagoma dell'attiva ha il colore del foglio e nessun rilievo suo: l'ombra
@@ -271,7 +271,7 @@
 .tab-name-head {
   flex: 0 1 auto;
 }
-.tab-name:has(> .tab-name-tail) > .tab-name-head {
+.tab-name > .tab-name-head:has(+ .tab-name-tail) {
   min-width: 1.5em;
 }
 /* La coda non cede finché la testa ha da cedere; una coda lunga si ferma
@@ -712,7 +712,7 @@
   }
 }
 /* Il riquadro vuoto è scrivania: la sua testata non ha margini da foglio. */
-.pane:has(> .pane-tabs[hidden]) > .pane-toolbar {
+.pane > .pane-tabs[hidden] ~ .pane-toolbar {
   padding: 0 var(--space-2);
 }
 
@@ -1037,7 +1037,7 @@
   box-shadow: -1px 0 0 var(--border), -24px 0 48px -24px rgb(0 0 0 / 30%);
   overflow: hidden;
 }
-.pane:has(> .pane-tabs[hidden]) > .note-peek {
+.pane > .pane-tabs[hidden] ~ .note-peek {
   top: 0;
 }
 :root[data-client-shell="mobile"] .note-peek {

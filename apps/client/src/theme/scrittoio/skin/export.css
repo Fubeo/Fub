@@ -1851,4 +1851,4 @@
 
 /* Il binario sale al bordo alto e lascerebbe il marchio nell'angolo: nell'area inerte non risponde,
    quindi non si mostra (il prototipo in esportazione ritira la barra in alto, `frame.css:228`). */
-:root:has(.export-space) .rail .brand-mark { visibility: hidden; }
+:root[data-export-space] .rail .brand-mark { visibility: hidden; }

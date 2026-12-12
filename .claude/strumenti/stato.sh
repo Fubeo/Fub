@@ -11,6 +11,7 @@ p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
 if [ -f "$FUB_STATO/custode.pid" ] && kill -0 "$(cat "$FUB_STATO/custode.pid")" 2>/dev/null; then
   echo "custode acceso (pid $(cat "$FUB_STATO/custode.pid"))"
 else echo "custode SPENTO: lancialo staccato dalla sessione: setsid nohup ~/.cache/fub-strumenti/custode.sh >/dev/null 2>&1 </dev/null & disown (un «( … &)» muore con la shell dello strumento)"; fi
+[ -s "$FUB_STATO/casella" ] && echo "CASELLA: $(grep -cx -- '--' "$FUB_STATO/casella") avvisi da vedere (casella.sh)"
 [ -f "$FUB_STATO/eventi.log" ] && tail -n 6 "$FUB_STATO/eventi.log" | sed 's/^/  /'
 echo "--- PR"; "$FUB_DIR/pr.sh"
 q=$("$FUB_DIR/coda.sh"); [ -n "$q" ] && { echo "--- in coda"; echo "$q"; }
