@@ -2357,6 +2357,10 @@
     "photo-data-line",
     "photo-data-tags",
     "photo-data-open",
+    "imv-side",
+    "imv-side-note",
+    "row-two",
+    "two",
     "media-recorder",
     "web-viewer-bar",
     "web-viewer-address",
@@ -6105,6 +6109,10 @@
     "photo-data-line": "cornice",
     "photo-data-tags": "cornice",
     "photo-data-open": "cornice",
+    "imv-side": "cornice",
+    "imv-side-note": "cornice",
+    "row-two": "cornice",
+    "two": "cornice",
     "media-recorder": "cornice",
     "web-viewer-bar": "cornice",
     "web-viewer-address": "cornice",
@@ -13405,6 +13413,28 @@
       ]
     },
     {
+      "name": "media-side",
+      "part": "media",
+      "hooks": [
+        "imv-side",
+        "imv-side-note",
+        "tree-row",
+        "row-icon",
+        "row-two",
+        "quiet",
+        "two",
+        "vuoto",
+        "sub"
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "pressed",
+        "focused",
+        "disabled"
+      ]
+    },
+    {
       "name": "media-recorder",
       "part": "media",
       "hooks": [
@@ -18518,10 +18548,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3746,
+    "hooks": 3750,
     "state_names": 7,
-    "assigned_states": 1498,
-    "components": 443,
+    "assigned_states": 1503,
+    "components": 444,
     "preference_tokens": 227
   }
 }
