@@ -22,7 +22,7 @@ import { createList, createTabs, type ListHandle, type TabsHandle } from "../../
 import { DURATION, animate, motionLevel, prepareExit } from "../../../moto";
 import { pageName } from "../../../rules/mirrored";
 import { focusEditor } from "../../../state/document-controller";
-import { identifier, trapFocus } from "../../../ui/a11y";
+import { focusLost, identifier, takeFocusReturn, trapFocus } from "../../../ui/a11y";
 import { allCommands, ariaBinding, displayBinding, matchesBinding, readBinding } from "../../../ui/commands";
 import { scopeLabel } from "../../../ui/palette";
 import { highlighted, markedTerms } from "../../../ui/highlight";
@@ -689,15 +689,29 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     };
 
     /// Chiude e fa partire un gesto. Prima si chiude, e il fuoco torna a chi
-    /// l'aveva: il gesto che parte (un'apertura, un modulo di parametri, il
-    /// campo del pannello Cerca) lo prende da lì.
-    const leaveFor = (run: () => void | Promise<void>): void => {
-      close();
+    /// l'aveva: il gesto che parte (un modulo di parametri, il campo del
+    /// pannello Cerca) lo prende da lì.
+    ///
+    /// Un gesto che apre un documento (`opens`) ne prende il fuoco lui: qui
+    /// non torna all'editor di prima, come `closePalette(ran)` del simulatore.
+    /// In WebKit quel `focus()`, con lo strato del lanciatore ancora nella
+    /// pagina, ricalcolava stile e layout di tutto: circa 10 ms prima che
+    /// l'apertura cominciasse. Se il documento non lo prende (una Lettura,
+    /// un'apertura fallita), finito il gesto torna dove chiudendo sarebbe tornato.
+    const leaveFor = (run: () => void | Promise<void>, opens = false): void => {
+      leave(!opens);
+      const back = (): void => {
+        if (!opens || lifetime.closed || !focusLost()) return;
+        if (origin?.isConnected) origin.focus();
+        else if (origin === null) focusEditor();
+      };
       try {
         const running = run();
-        if (running instanceof Promise) running.catch(report);
+        if (running instanceof Promise) void running.catch(report).finally(back);
+        else back();
       } catch (error) {
         report(error);
+        back();
       }
     };
 
@@ -729,7 +743,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       }
       const next = step(row, way, { mode, text: input.value });
       if (next.kind === "go") setMode(next.mode, next.text);
-      else if (next.kind === "run") leaveFor(next.run);
+      else if (next.kind === "run") leaveFor(next.run, next.opens === true);
     };
 
     /// Porta la domanda nel pannello Cerca, se ce n'è una da portare.
@@ -999,7 +1013,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     const create = (): boolean => {
       const name = shown?.create;
       if (mode !== "all" || actionsOf !== null || stale || name === undefined || !state.vaultRoot) return false;
-      leaveFor(() => createNamed(name));
+      leaveFor(() => createNamed(name), true);
       return true;
     };
 
@@ -1217,11 +1231,19 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     life.add(onLanguage(() => close()));
 
     function close(): void {
+      leave(true);
+    }
+
+    /// Chiude. `restore`: il fuoco torna a chi l'aveva; senza, lo prende il
+    /// documento che il gesto apre (`leaveFor`).
+    function leave(restore: boolean): void {
       if (life.closed) return;
       // Lo stato cambia subito: la superficie sparisce e il fuoco torna.
       // L'uscita si prepara per prima: ferma la corsa d'entrata.
       const leaving = prepareExit(surface);
       const fading = prepareExit(veil);
+      // La trappola, rilasciata, renderebbe lei il fuoco a chi l'aveva.
+      if (!restore) takeFocusReturn(surface);
       life.close();
       layer.remove();
       closeOpen = null;
@@ -1232,6 +1254,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
         leaving.play({ to: { opacity: 0 }, duration: DURATION.swap, easing: "ease-in", lifetime });
         fading.play({ to: { opacity: 0 }, duration: DURATION.swap, lifetime });
       }
+      if (!restore) return;
       if (origin?.isConnected) origin.focus();
       else focusEditor();
     }

@@ -29,6 +29,19 @@ export const FUBANN_FORMAT = "fubann";
 /// I profili dei disegni di FubDraw nella famiglia `canvas`.
 export const VECTOR_PROFILE = "vector";
 export const PDF_PROFILE = "pdf";
+/// I disegni di Excalidraw: note Markdown (`formatId` resta `markdown`) che
+/// la fine del nome fa aprire come disegno (`suffixes` del registro).
+export const EXV_FAMILY = "excalidraw";
+export const EXV_PROFILE = "exv";
+export const EXV_SUFFIX = ".excalidraw.md";
+
+/// Una nota con `excalidraw-plugin:` nell'intestazione è un disegno anche con
+/// un altro nome, come per il plugin di Obsidian. Guarda solo l'intestazione.
+export function excalidrawByHeader(text: string): boolean {
+  if (!text.startsWith("---")) return false;
+  const end = text.indexOf("\n---", 3);
+  return end >= 0 && /(^|\n)excalidraw-plugin:/.test(text.slice(0, end));
+}
 
 export const RICH_OWNER = "fub.shell.rich";
 export const RICH_FAMILY = "rich";
@@ -80,6 +93,9 @@ const FILES: ReadonlyArray<readonly [extension: string, uis: readonly string[]]>
   ["xmp", [UI_CRAFT]],
 ];
 const BY_EXTENSION = new Map(FILES);
+/// Le fini di nome più lunghe di un'estensione, guardate prima di lei: un
+/// disegno di Excalidraw è una nota per il vault e un disegno per la shell.
+const BY_SUFFIX: ReadonlyArray<readonly [suffix: string, uis: readonly string[]]> = [[EXV_SUFFIX, [UI_SPATIAL]]];
 
 /// I pezzi di interfaccia che servono a mostrare il file `id` nel suo editor:
 /// vuoto per un file del nucleo. Il frammento di un PDF (`#page=3`) non conta.
@@ -88,6 +104,9 @@ export function uisForFile(id: string): readonly string[] {
   const base = path.slice(path.lastIndexOf("/") + 1);
   const point = base.lastIndexOf(".");
   if (point <= 0) return [];
+  const lower = base.toLowerCase();
+  const compound = BY_SUFFIX.find(([suffix]) => lower.endsWith(suffix) && lower.length > suffix.length);
+  if (compound) return compound[1];
   return BY_EXTENSION.get(base.slice(point + 1).toLowerCase()) ?? [];
 }
 

@@ -20,7 +20,7 @@ renderer.
 ## Muoversi
 
 La vista si sposta e si ingrandisce dal 5% al 400% (`ZOOM_LIMITS`, 0,05–4),
-con la rotella, i tasti, il pizzico e la banda di stato. I conti della camera
+con la rotella, i tasti, il pizzico e il menu dello zoom (dal menu ⋯ del riquadro). I conti della camera
 sono quelli di `spatial/camera.ts` (`zoomAtPoint`, `fit`, `stepCamera`).
 
 - **`+` e `-`** ingrandiscono e riducono a passi di 1,25 (`CANVAS_ZOOM_STEP`,
@@ -325,9 +325,9 @@ taglia il titolo.
   dalla vista, si illuminano (`data-card-twin`, un filo caldo e un alone,
   senza animazione; da lontano il filo resta di 2 px sullo schermo), e si
   spengono quando il pulsante perde passaggio e fuoco, o quando la copia da
-  cui si erano accese sparisce. La banda di stato dice «N copie di questo
-  file» per le copie illuminate, o per quelle della sola scheda scelta, e un
-  clic sulla voce le inquadra.
+  cui si erano accese sparisce. Il menu ⋯ del riquadro dice «N copie di questo
+  file» per le copie illuminate, o per quelle della sola scheda scelta, e la
+  voce le inquadra.
 
 ## Cercare
 

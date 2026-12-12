@@ -15,7 +15,7 @@ elif [ $breve = 1 ]; then
   # (unisce e allinea anche durante una pausa).
   setsid nohup "$FUB_DIR/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
   sleep 1; echo "custode era spento: riacceso ($(cat "$FUB_STATO/custode.pid" 2>/dev/null))"
-else echo "custode SPENTO: lancialo in background (custode.sh)"; fi
+else echo "custode SPENTO: lancialo staccato dalla sessione: setsid nohup ~/.cache/fub-strumenti/custode.sh >/dev/null 2>&1 </dev/null & disown (un «( … &)» muore con la shell dello strumento)"; fi
 [ -s "$FUB_STATO/casella" ] && echo "CASELLA: $(grep -cx -- '--' "$FUB_STATO/casella") avvisi da vedere (casella.sh)"
 [ -f "$FUB_STATO/eventi.log" ] && tail -n 6 "$FUB_STATO/eventi.log" | sed 's/^/  /'
 echo "--- PR"; "$FUB_DIR/pr.sh"

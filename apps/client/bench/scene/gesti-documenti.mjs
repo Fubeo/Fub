@@ -511,7 +511,7 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="false"]');
   }
-  const tree = '#rail .rail-btn[aria-label="L\'albero del vault"]';
+  const tree = '#views-ribbon .rail-btn[data-panel="files"]';
   if (width === "full" && await page.isVisible(`${tree}[aria-pressed="true"]`)) {
     const before = await page.evaluate(() => document.querySelector(".pane.focus .pane-editor").getBoundingClientRect().width);
     await page.click(tree);
