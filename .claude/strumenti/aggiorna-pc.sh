@@ -1,0 +1,215 @@
+#!/bin/bash
+# aggiorna-pc.sh: tiene l'app Fub del cluster (il PC Debian del manutentore)
+# allineata a `main`, senza sudo.
+#
+#   aggiorna-pc.sh --installa   (da questa macchina) copia lo script sul
+#                               cluster e accende il timer utente che lo lancia
+#   aggiorna-pc.sh --stato      (da questa macchina) versione installata, timer
+#                               e ultime righe del registro
+#   aggiorna-pc.sh --spegni     (da questa macchina) ferma il timer
+#   aggiorna-pc.sh              (sul cluster, dal timer) un giro: se `main` è
+#                               cambiato costruisce l'app e la installa
+#
+# Dove installa: l'eseguibile in ~/.local/opt/fub/fub-<commit> (tiene le
+# ultime tre versioni), il collegamento ~/.local/bin/fub, e una voce di menu
+# ~/.local/share/applications/Fub.desktop che lancia proprio quello (la voce
+# di sistema del pacchetto dice `fub` e basta, e quale `fub` parta dipende dal
+# PATH). Il pacchetto .deb costruito va anche in $FUB_DEB_DIR, come `deb.sh`.
+# Un Fub già aperto continua con la versione vecchia; la nuova parte alla
+# prossima apertura, e un avviso del desktop lo dice.
+#
+# Il giro prende lo stesso lucchetto dei lavori degli agenti (`cl.sh`), quindi
+# non si sovrappone mai a una prova: aspetta il suo turno.
+set -u
+
+if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--spegni" ]; then
+  . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
+  case "$1" in
+    --installa)
+      conf=$(mktemp)
+      {
+        printf 'FUB_CLONE=%s\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
+        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
+        printf 'FUB_DEB_DIR=%s\nFUB_DEB_NOME=%q\n' "${FUB_DEB_DIR:-~/Fub-build}" "${FUB_DEB_NOME:-}"
+        printf 'FUB_OGNI=%q\n' "${FUB_AGGIORNA_OGNI:-10min}"
+      } > "$conf"
+      ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna' || exit 1
+      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/fub-aggiorna" || exit 1
+      scp -q "$conf" "$FUB_CLUSTER:.config/fub-aggiorna/conf" || exit 1
+      rm -f "$conf"
+      exec ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/fub-aggiorna && ~/.local/bin/fub-aggiorna --accendi'
+      ;;
+    --stato)
+      exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-aggiorna --mostra'
+      ;;
+    --spegni)
+      exec ssh "$FUB_CLUSTER" 'systemctl --user disable --now fub-aggiorna.timer && echo "timer spento"'
+      ;;
+  esac
+fi
+
+# Da qui in giù gira sul cluster.
+CONF=$HOME/.config/fub-aggiorna/conf
+[ -f "$CONF" ] && . "$CONF"
+eval "FUB_CLONE=${FUB_CLONE:-~/fub-cluster/Fub-release}"
+eval "FUB_DEB_DIR=${FUB_DEB_DIR:-~/Fub-build}"
+OPT=$HOME/.local/opt/fub
+REG=$OPT/aggiorna.log
+UNITA=$HOME/.config/systemd/user
+
+case "${1:-}" in
+  --accendi)
+    mkdir -p "$UNITA" "$OPT"
+    command cat > "$UNITA/fub-aggiorna.service" <<EOF
+[Unit]
+Description=Fub: costruisce e installa l'app quando main cambia
+
+[Service]
+Type=oneshot
+Nice=10
+# bash -l: il PATH di cargo e node è quello del login, come per cl.sh.
+ExecStart=/bin/bash -lc '%h/.local/bin/fub-aggiorna'
+EOF
+    command cat > "$UNITA/fub-aggiorna.timer" <<EOF
+[Unit]
+Description=Fub: guarda main ogni ${FUB_OGNI:-10min}
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=${FUB_OGNI:-10min}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload && systemctl --user enable --now fub-aggiorna.timer >/dev/null 2>&1 \
+      && echo "timer acceso: ogni ${FUB_OGNI:-10min} (il primo giro parte adesso)" || { echo "timer non acceso"; exit 1; }
+    systemctl --user start --no-block fub-aggiorna.service
+    exit 0
+    ;;
+  --mostra)
+    echo "installata: $(command cat "$OPT/versione" 2>/dev/null || echo nessuna)"
+    echo "main ora:   $(git ls-remote "$(git -C "$FUB_CLONE" remote get-url origin)" refs/heads/main 2>/dev/null | cut -c1-12)"
+    echo "~/.local/bin/fub -> $(readlink -f "$HOME/.local/bin/fub" 2>/dev/null)"
+    systemctl --user list-timers fub-aggiorna.timer --no-pager 2>/dev/null | sed -n 2p
+    [ -f "$REG" ] && tail -n 6 "$REG"
+    exit 0
+    ;;
+esac
+
+log() { echo "$(date '+%m-%d %H:%M') $*" >> "$REG"; }
+avvisa() {
+  # L'avviso del desktop, se c'è una sessione grafica; senza, resta il registro.
+  DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus} \
+    notify-send -a Fub -i fub "$1" "$2" >/dev/null 2>&1 || true
+}
+mkdir -p "$OPT"
+
+origine=$(git -C "$FUB_CLONE" remote get-url origin) || { log "clone $FUB_CLONE non trovato"; exit 1; }
+nuovo=$(git ls-remote "$origine" refs/heads/main | cut -f1)
+[ -n "$nuovo" ] || { log "main non raggiungibile"; exit 1; }
+[ "$nuovo" = "$(command cat "$OPT/versione" 2>/dev/null)" ] && exit 0
+# Un commit che non si costruisce non si riprova a ogni giro: si aspetta il prossimo.
+[ "$nuovo" = "$(command cat "$OPT/fallito" 2>/dev/null)" ] && exit 0
+
+# Lo stesso lucchetto di `cl.sh`: mai insieme a una prova degli agenti.
+exec 9>/tmp/fub-strumenti-cluster.lock
+flock -w 7200 9 || { log "lucchetto occupato da due ore: riprovo al prossimo giro"; exit 0; }
+
+eval "${FUB_ENV:-}"
+cd "$FUB_CLONE" || exit 1
+git fetch -q --depth 1 origin main && git checkout -qf --detach FETCH_HEAD || { log "fetch fallito"; exit 1; }
+corto=$(git rev-parse --short=9 HEAD)
+log "costruisco $corto: $(git log -1 --format=%s | cut -c1-80)"
+if ! cargo tauri build --config crates/fub-app/tauri.conf.json --bundles deb > "$OPT/build.log" 2>&1; then
+  echo "$nuovo" > "$OPT/fallito"
+  log "build di $corto fallita (registro: $OPT/build.log)"
+  avvisa "Fub non aggiornato" "La versione $corto non si è costruita: resta quella di prima."
+  exit 1
+fi
+bin=${CARGO_TARGET_DIR:-$FUB_CLONE/target}/release/fub
+install -m 755 "$bin" "$OPT/.fub-$corto.nuovo" && mv -f "$OPT/.fub-$corto.nuovo" "$OPT/fub-$corto" || { log "copia fallita"; exit 1; }
+
+# Il vecchio eseguibile messo a mano in ~/.local/bin si tiene da parte, una volta.
+if [ -f "$HOME/.local/bin/fub" ] && [ ! -L "$HOME/.local/bin/fub" ]; then
+  mv "$HOME/.local/bin/fub" "$OPT/fub-precedente-a-mano"
+  log "il vecchio ~/.local/bin/fub è ora $OPT/fub-precedente-a-mano"
+fi
+mkdir -p "$HOME/.local/bin"
+ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale"
+ln -sfn "$OPT/fub-attuale" "$HOME/.local/bin/fub"
+
+menu=$HOME/.local/share/applications/Fub.desktop
+if [ -f /usr/share/applications/Fub.desktop ] && [ ! -f "$menu" ]; then
+  mkdir -p "$(dirname "$menu")"
+  sed "s|^Exec=fub|Exec=$HOME/.local/bin/fub|" /usr/share/applications/Fub.desktop > "$menu"
+fi
+
+deb=$(ls -t "${CARGO_TARGET_DIR:-$FUB_CLONE/target}"/release/bundle/deb/*.deb 2>/dev/null | head -n 1)
+[ -n "$deb" ] && mkdir -p "$FUB_DEB_DIR" && cp "$deb" "$FUB_DEB_DIR/${FUB_DEB_NOME:-$(basename "$deb")}"
+
+echo "$nuovo" > "$OPT/versione"
+rm -f "$OPT/fallito"
+# Le ultime tre versioni bastano per tornare indietro a mano.
+ls -t "$OPT"/fub-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2>/dev/null | tail -n +4 | xargs -r rm -f
+log "installata $corto"
+avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura di Fub."
+
+# La guardia della reattività: sulla versione appena installata, il giro
+# dell'app vera (`bench/webview/giro.mjs`) e gli scenari S1 (digitazione), S2
+# (cambio di nota) e S6 (avvio) del banco WebView, sotto Xvfb, ancora col
+# lucchetto. I numeri si confrontano con la mediana delle ultime cinque
+# versioni di main: oltre una volta e un quarto (e oltre un margine in ms) si
+# rimisura una volta, e se peggiora ancora va una riga in $OPT/allarmi, che il
+# custode dell'agente legge. Anche una tappa del giro che non arriva più o un
+# errore nuovo della pagina. L'app e le misure vanno nella cache di
+# `app-vera.sh` (~/fub-cluster/app-vera/<commit>), che le riusa come punto di
+# partenza delle PR. FUB_GUARDIA=0 la spegne.
+[ "${FUB_GUARDIA:-1}" = 0 ] && exit 0
+CACHE=$HOME/fub-cluster/app-vera; G=$CACHE/$nuovo
+mkdir -p "$G" && install -m 755 "$OPT/fub-$corto" "$G/fub" || exit 0
+X=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+cd "$FUB_CLONE/apps/client" || exit 0
+scenari() { timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
+[ -f "$G/giro/giro.json" ] || timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1
+[ -f "$G/scenari/referto.json" ] || scenari "$G/scenari"
+prima=$(grep -v "^$nuovo$" "$CACHE/main.txt" 2>/dev/null | tail -n 5)
+echo "$nuovo" >> "$CACHE/main.txt"
+confronta() { # <referti di adesso>: le righe dei numeri, «PEGGIORA» davanti
+  node - "$CACHE" "$*" $prima <<'NODE'
+const fs = require("node:fs");
+const [cache, now, ...before] = process.argv.slice(2);
+const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")).results ?? {}; } catch { return {}; } };
+const value = (r, key) => r[key.split(".")[0]]?.values?.[key];
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+const nows = now.split(" ").map(read);
+const past = before.map((c) => read(`${cache}/${c}/scenari/referto.json`));
+const KEYS = { "S1.keyToPaint.p95": 15, "S2.noteSwitch.p95": 15, "S6.coldStart": 150 };
+for (const [key, floor] of Object.entries(KEYS)) {
+  // Rimisurato: vale la misura migliore, il rumore va solo in su.
+  const ys = nows.map((r) => value(r, key)).filter((v) => typeof v === "number");
+  const xs = past.map((r) => value(r, key)).filter((v) => typeof v === "number");
+  if (!ys.length) { console.log(`PEGGIORA ${key}: nessuna misura (${Object.values(nows[0])[0]?.error ?? "il banco non è arrivato in fondo"})`); continue; }
+  const y = Math.min(...ys), x = median(xs);
+  if (x === null) { console.log(`${key}: ${Math.round(y)} ms (nessuna versione di prima)`); continue; }
+  console.log(`${y > x * 1.25 && y - x > floor ? "PEGGIORA " : ""}${key}: ${Math.round(y)} ms, mediana delle ultime ${xs.length} versioni ${Math.round(x)} ms`);
+}
+NODE
+}
+righe=$(confronta "$G/scenari/referto.json")
+if grep -q '^PEGGIORA' <<<"$righe"; then
+  rm -rf "$G/scenari-2"; scenari "$G/scenari-2"
+  righe=$(confronta "$G/scenari/referto.json" "$G/scenari-2/referto.json")
+fi
+precedente=$(tail -n 1 <<<"$prima")
+if [ -n "$precedente" ] && [ -f "$CACHE/$precedente/giro/giro.json" ]; then
+  # Le foto di main cambiano con le PR unite: contano solo le tappe perse e
+  # gli errori nuovi della pagina.
+  giro=$(node bench/webview/giro.mjs --confronta="$CACHE/$precedente/giro" --con="$G/giro" --out="$CACHE/confronti/main-$corto" | grep -E '^(tappa|errore)')
+fi
+log "guardia $corto: $(tr '\n' ';' <<<"$righe")"
+titolo=$(git -C "$FUB_CLONE" log -1 --format=%s | cut -c1-60)
+{ grep '^PEGGIORA' <<<"$righe" | while IFS= read -r r; do echo "main $corto ($titolo) è più lento nell'app vera: ${r#PEGGIORA }"; done
+  [ -n "${giro:-}" ] && while IFS= read -r r; do echo "main $corto, giro dell'app vera: $r"; done <<<"$giro"
+} >> "$OPT/allarmi"
+ls -dt "$CACHE"/[0-9a-f]*/ 2>/dev/null | tail -n +21 | xargs -r rm -rf
