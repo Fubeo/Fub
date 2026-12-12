@@ -687,6 +687,26 @@ describe("le schede del documento nell'ispettore", () => {
     listViews.mockReset();
     listViews.mockResolvedValue([]);
   });
+  it("gli stessi pannelli di nuovo (un'altra nota) non rifanno l'ispettore, se non lo si chiede", async () => {
+    listViews.mockResolvedValue([{ ...spec("outline", "right_sidebar"), follows: ["document"] }]);
+    const views = await loadViews();
+    await views.mountDeclaredViews();
+    const right = document.getElementById("views-right")!;
+    const tabs = () => [...right.querySelectorAll<HTMLButtonElement>(".inspector-tab")];
+    const comments = docPanel("doc.comments");
+    views.showSurfacePanels([comments]);
+    const before = tabs();
+    views.showSurfacePanels([comments]);
+    expect(tabs()).toEqual(before);
+    expect(tabs().every((tab, i) => tab === before[i]), "le stesse schede, non ricostruite").toBe(true);
+    // Un titolo cambiato (la lingua) le rifà apposta.
+    views.showSurfacePanels([comments], [], { rebuild: true });
+    expect(tabs().map((tab) => tab.dataset.viewId)).toEqual(["outline", "doc.comments"]);
+    expect(tabs()[1] === before[1], "rifatte su richiesta").toBe(false);
+    views.showSurfacePanels([]);
+    listViews.mockReset();
+    listViews.mockResolvedValue([]);
+  });
 });
 
 /// Ogni superficie che il contratto nomina è **classificata** da questa shell:
