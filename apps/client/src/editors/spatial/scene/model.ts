@@ -864,10 +864,48 @@ interface Pending {
   elements: [number, number];
 }
 
+/// Ciò che una derivazione lascia alla successiva: per ogni elemento visto,
+/// dove stava nel testo grezzo e le voci che ha dato, sue e di ciò che
+/// contiene, in ordine.
+interface Remembered {
+  readonly generation: number;
+  readonly start: number;
+  readonly end: number;
+  readonly details: Details;
+  readonly path: readonly number[];
+  readonly items: readonly Item[];
+}
+
+/// La memoria di [`deriveItems`] per un documento. Un tratto in un disegno
+/// grande cambia poche righe: le voci degli elementi che stanno tutti prima
+/// della modifica non cambiano, e si riprendono senza rifarle. Restano anche
+/// gli stessi oggetti, così chi ricava altro dalle voci può riconoscerle.
+export class SceneMemo {
+  /// La derivazione che ha scritto le voci che valgono adesso.
+  generation = 0;
+  readonly nodes = new WeakMap<ElementPart, Remembered>();
+}
+
+function samePath(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 /// Le voci della scena, ricavate dall'albero disposto su `source`: le stesse
 /// che `classifyDocument` ricava dal testo, con la stessa visita.
-export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
+///
+/// Con `memo` riprende le voci della derivazione precedente per gli elementi
+/// che finiscono entro `unchanged`, l'indice grezzo fino al quale il testo è
+/// rimasto quello di allora, se stanno ancora nello stesso posto, con lo
+/// stesso tag e lo stesso percorso: il testo prima di loro è lo stesso, e
+/// così le loro coordinate, il rientro e il nome. Le voci riprese sono le
+/// stesse di prima; tutte le altre si rifanno, come senza memoria.
+export function deriveItems(model: DocumentModel, source: SourceText, memo: SceneMemo | null = null, unchanged = 0): Item[] {
   const items: Item[] = [];
+  const previous = memo === null ? 0 : memo.generation;
+  const generation = previous + 1;
+  if (memo !== null) memo.generation = generation;
   const tags = (node: ContainerNode): Tags => ({
     open: source.span(node.start, node.openEnd),
     close: node.closeStart === null ? null : source.span(node.closeStart, node.end),
@@ -906,6 +944,21 @@ export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
       flush(pending, path);
       pending = null;
       const childPath = [...path, index];
+      const was = memo?.nodes.get(part);
+      if (
+        was !== undefined &&
+        was.generation === previous &&
+        part.end <= unchanged &&
+        was.start === part.start &&
+        was.end === part.end &&
+        was.details === part.details &&
+        samePath(was.path, childPath)
+      ) {
+        for (const item of was.items) items.push(item);
+        memo!.nodes.set(part, { ...was, generation });
+        continue;
+      }
+      const from = items.length;
       const span = source.span(part.start, part.end);
       if (part.kind === "container") {
         // Il nome di un contenitore viene dai figli di adesso.
@@ -916,6 +969,7 @@ export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
       } else {
         items.push(elementItem(part.details, childPath, span, source.indent(part.start), null));
       }
+      memo?.nodes.set(part, { generation, start: part.start, end: part.end, details: part.details, path: childPath, items: items.slice(from) });
     }
     flush(pending, path);
   };

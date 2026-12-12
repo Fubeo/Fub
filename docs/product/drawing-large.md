@@ -64,12 +64,15 @@ La lavagna di 5 000 elementi ha meno di 5 000 forme: la sua vista ridisegna
 a ogni passo, e non si assesta.
 
 Ciò che segue un gesto o risponde a un comando cresce poco con la misura
-del disegno; ciò che scrive cresce con lei. Ogni passo che scrive ricava di
-nuovo dal testo la scena, l'indice degli oggetti e il loro albero, circa
-6 ms ogni mille elementi, e il primo dopo molti ridisegni della vista paga
-anche il garbage collector del browser: per questo il rilascio a 49 900
-elementi arriva a 432 ms, e di solito ne costa meno di 300. Il modo di
-abbassarlo è ricavare dal testo solo la parte che il passo ha cambiato.
+del disegno; ciò che scrive cresce con lei. Le voci della scena e le
+coordinate del testo si ricavano solo dove il passo ha cambiato il testo:
+gli elementi che stanno tutti prima della modifica tengono le voci di prima,
+gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
+megabyte che lo precedono. L'operazione di testo che il passo manda si
+prova solo sulle righe che cambiano. Restano da ricavare da capo l'indice
+degli oggetti e il loro albero, e il testo si ricompone intero a ogni passo;
+il primo passo dopo molti ridisegni della vista paga anche il garbage
+collector del browser.
 
 ## Il banco
 
