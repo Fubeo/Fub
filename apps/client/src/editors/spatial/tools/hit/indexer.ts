@@ -83,6 +83,10 @@ interface KeptLayer {
   readonly units: readonly Unit[];
   /// Il livello e i suoi sottolivelli, come li ha dati la visita.
   readonly layers: readonly LayerInfo[];
+  /// Se si può riprendere (vedi [`SceneIndexer.selfContained`]): si guarda
+  /// la prima volta che serve, perché il livello in cui si disegna cambia a
+  /// ogni passo e non deve pagarlo.
+  plain: boolean | null;
 }
 
 /// Come [`SceneIndexer.walk`] riprende un livello in cima: `reuse` dà vero se
@@ -167,18 +171,19 @@ export class SceneIndexer {
         reuse: (layer, at) => {
           const was = this.layerKept.get(layer);
           if (was === undefined || was.revision !== revision(layer) || was.at !== at || was.rootHead !== rootHead) return false;
+          was.plain ??= this.plainLayer(layer) && was.units.every((unit) => this.selfContained(unit.node));
+          if (!was.plain) return false;
           for (const unit of was.units) units.push(unit);
           for (const info of was.layers) layers.push(info);
           return true;
         },
         mark: () => [units.length, layers.length, foreign.length],
         remember: (layer, at, [fromUnit, fromLayer, fromForeign]) => {
-          const own = units.slice(fromUnit);
-          if (foreign.length !== fromForeign || !this.plainLayer(layer) || !own.every((unit) => this.selfContained(unit.node))) {
+          if (foreign.length !== fromForeign) {
             this.layerKept.delete(layer);
             return;
           }
-          this.layerKept.set(layer, { revision: revision(layer), at, rootHead, units: own, layers: layers.slice(fromLayer) });
+          this.layerKept.set(layer, { revision: revision(layer), at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), plain: null });
         },
       };
       this.walk(
