@@ -22,16 +22,25 @@ const BOARD = JSON.stringify({
 });
 
 /// Ogni controllo della barra largo 100, «…» 30; la barra larga `width.value`.
-/// Gli osservatori della misura si chiamano a mano con `resize()`.
+/// Gli osservatori della misura si chiamano a mano con `resize()`, con una
+/// voce per ogni elemento osservato, come fa il browser.
 function fakeLayout(width: { value: number }) {
-  const callbacks: ResizeObserverCallback[] = [];
+  const observers: { callback: ResizeObserverCallback; targets: Set<Element> }[] = [];
   vi.stubGlobal("ResizeObserver", class {
+    private readonly watched: { callback: ResizeObserverCallback; targets: Set<Element> };
     constructor(callback: ResizeObserverCallback) {
-      callbacks.push(callback);
+      this.watched = { callback, targets: new Set() };
+      observers.push(this.watched);
     }
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    observe(target: Element): void {
+      this.watched.targets.add(target);
+    }
+    unobserve(target: Element): void {
+      this.watched.targets.delete(target);
+    }
+    disconnect(): void {
+      this.watched.targets.clear();
+    }
   });
   const rect = (w: number) => ({ width: w, height: 28, x: 0, y: 0, left: 0, top: 0, right: w, bottom: 28, toJSON: () => ({}) }) as DOMRect;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -44,7 +53,10 @@ function fakeLayout(width: { value: number }) {
   });
   return {
     resize: async () => {
-      for (const callback of callbacks) callback([], {} as ResizeObserver);
+      for (const { callback, targets } of observers) {
+        const entries = [...targets].map((target) => ({ target, contentRect: target.getBoundingClientRect() }) as unknown as ResizeObserverEntry);
+        callback(entries, {} as ResizeObserver);
+      }
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     },
   };
