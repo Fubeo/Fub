@@ -674,6 +674,21 @@ describe("rinomina e cestino dal registro dei comandi", () => {
     expect(document.querySelectorAll(".drop-into")).toHaveLength(0);
   });
 
+  it("anche i file portati da fuori aprono la cartella chiusa su cui si sosta", async () => {
+    await start(VAULT);
+    // Un trascinamento dal gestore dei file: nessuna voce dell'albero presa.
+    const fromOutside = (type: string): Event => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "dataTransfer", { value: { types: ["Files"], files: [], dropEffect: "" } });
+      return e;
+    };
+    const folder = noteItem("note")!.querySelector<HTMLElement>(".tree-row")!;
+    folder.dispatchEvent(fromOutside("dragover"));
+    await waitFor("la cartella si apre da sola", () => !!noteItem("note/Spesa.md"), 3000);
+    folder.dispatchEvent(new Event("dragleave", { bubbles: true }));
+    expect(document.querySelectorAll(".drop-into")).toHaveLength(0);
+  });
+
   it("nell'albero F2, Canc e il comando agiscono sulla voce col fuoco", async () => {
     const host = await start(VAULT);
     // La nota attiva è Benvenuto; il fuoco va sulla cartella e poi su una
