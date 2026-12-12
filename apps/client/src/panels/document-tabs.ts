@@ -533,6 +533,10 @@ function paintTab(tab: HTMLElement, target: Tab, selected: boolean, tabStop: boo
   tab.classList.toggle("tab-view", described.kind === "view");
   tab.classList.toggle("tab-pinned", target.pinned === true);
   tab.setAttribute("aria-selected", String(selected));
+  // L'attiva la dice anche la sua voce: la pelle spegne il filo della vicina
+  // con `.tab-entry-active + .tab-entry`. Un `:has()` su `aria-selected` fuori
+  // dal soggetto, a ogni cambio di scheda, ripasserebbe tutta la pagina.
+  tab.closest(".tab-entry")?.classList.toggle("tab-entry-active", selected);
   tab.tabIndex = tabStop ? 0 : -1;
   const source = tabOverride(target) ? t("document.tab.source_view") : null;
   const name = tab.querySelector<HTMLElement>(".tab-name")!;

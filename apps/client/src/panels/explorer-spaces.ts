@@ -1,7 +1,7 @@
 // L'esploratore: le note fissate, gli spazi, l'ordinamento e il comprimere o espandere tutto.
 import { vaultFolders } from "../host/query";
 import { setIcon, setPinned, setSpace } from "../state/organization";
-import { saveActiveSpace, saveExpanded, saveExplorerSort, state } from "../state/store";
+import { markedDoc, saveActiveSpace, saveExpanded, saveExplorerSort, state } from "../state/store";
 import { LEVEL_PAGE, childName, folderNoteOf, type ExplorerSort } from "../rules/organizer";
 import { iconEl } from "../ui/icons";
 import { Lifetime } from "../ui/lifetime";
@@ -57,7 +57,7 @@ export function renderPinned(): void {
     const pin = rowIcon(null, "pin");
     pin.classList.add("row-pin");
     row.prepend(pin);
-    if (id === state.currentDoc) row.setAttribute("aria-current", "true");
+    if (id === markedDoc()) row.setAttribute("aria-current", "true");
     li.appendChild(row);
     pinnedListEl.appendChild(li);
   }

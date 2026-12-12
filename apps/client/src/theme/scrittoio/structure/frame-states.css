@@ -62,7 +62,7 @@
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu:not([hidden])) > .toast-stack {
+body[data-context-menu] > .toast-stack {
   visibility: hidden;
 }
 
@@ -120,7 +120,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   padding: 0 calc(var(--rail-w) + var(--sheet-gap)) var(--sheet-gap) var(--sheet-gap);
 }
 
-#app[data-welcome] #workspace:has(> .rail > #views-ribbon[hidden]) #layout > #panes {
+#app[data-welcome] #workspace[data-ribbon-hidden] #layout > #panes {
   padding-right: var(--sheet-gap);
 }
 
@@ -184,7 +184,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   z-index: calc(var(--z-drawer) - 1);
 }
 
-#workspace:has(> .rail > #views-ribbon[hidden]) .drawer-scrim {
+#workspace[data-ribbon-hidden] .drawer-scrim {
   left: 0;
 }
 
@@ -277,6 +277,20 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   #layout.layout-compact #divider-inspector {
     display: none;
   }
+}
+
+/* Con la barra sinistra chiusa il chip del vault si toglie, come nel
+   simulatore (`frame.css`, riga 26), che chiude la barra anche in
+   concentrazione: il vault si cambia allora dalla palette («Apri vault»).
+   Senza vault aperto resta, perché è la strada per aprirne uno. Nella
+   finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
+   non una scelta: il simulatore lì la tiene aperta e il chip resta.
+   Lo stato della barra lo scrive `vault-chip.ts` sul chip (`data-bar-closed`):
+   un `:has()` su `#app` che guardasse la barra ricalcolerebbe lo stile di
+   tutta la pagina a ogni elemento inserito (#588). */
+#app > #topbar .vault-chip[data-bar-closed]:not([data-empty]),
+#app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
+  display: none;
 }
 
 /* La barra del titolo cede per gradi: prima il percorso nella pillola, poi il

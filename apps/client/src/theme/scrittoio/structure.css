@@ -532,7 +532,7 @@ body {
 
 #window-controls .win-ctrl {
   width: var(--win-ctrl-w);
-  height: var(--titlebar-h);
+  height: var(--win-ctrl-w);
   flex: none;
 }
 
@@ -543,15 +543,22 @@ body {
   min-width: 0;
 }
 
-/* I comandi della finestra sono alti quanto la barra: escono dal padding
-   verticale del loro lato, che resta quello del simulatore per gli altri. */
+/* I comandi della finestra stanno nel padding del loro lato come gli altri
+   bottoni, a 2 px l'uno dall'altro e a 6 dal bottone prima (simulatore,
+   `frame.css` 27). */
 #window-controls {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
   flex: 0 0 auto;
-  height: var(--titlebar-h);
-  margin-block: -2px -4px;
   -webkit-app-region: no-drag;
+}
+
+/* Su macOS i comandi passano in testa al lato sinistro: lì il margine verso
+   il bottone prima non ha un bottone prima. */
+.titlebar--darwin #window-controls {
+  margin-left: 0;
 }
 
 /* Il menu dell'applicazione si apre dal marchio: a riposo non occupa la
@@ -669,12 +676,12 @@ body {
 }
 
 /* Senza binario (`chrome.rail.visible` spento) la barra torna dal bordo.
-   Il selettore segue il percorso esatto, coi figli: con i discendenti
-   (`#app:has(#views-ribbon[hidden]) #topbar`) ogni `hidden` cambiato in
-   qualunque punto della pagina faceva ricalcolare lo stile di tutta l'app,
-   e con un disegno di 49 900 elementi la barra delle opzioni, che nasconde e
-   mostra i suoi pezzi a ogni strumento, pagava circa 4 ms a cambio (#588). */
-#app:has(> #workspace > .rail > #views-ribbon[hidden]) > #topbar {
+   Il `:has()` sta sul soggetto e guarda i fratelli dopo: fuori dal soggetto
+   (`#app:has(…) > #topbar`), anche coi figli, Blink a ogni `hidden` cambiato
+   in qualunque punto della pagina la ripassava tutta, e in un disegno di
+   49 900 oggetti ogni pezzo della barra delle opzioni che si nasconde o si
+   mostra costava circa 3 ms (#588, `check-has.mjs`). */
+#app > #topbar:has(~ #workspace > .rail > #views-ribbon[hidden]) {
   margin-inline-start: 0;
 }
 
@@ -740,6 +747,13 @@ body {
 .rail .rail-btn svg {
   width: var(--rail-icon);
   height: var(--rail-icon);
+}
+
+/* I bottoni del piede sono della cornice, 24 px: la loro icona è da 16 come
+   negli altri bottoni della cornice (simulatore, `boot.js`). */
+.rail #rail-foot .rail-btn svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* La tacca del pannello aperto: dove sta lo scrive `frame/rail.ts`. */
@@ -918,13 +932,16 @@ body {
   pointer-events: none;
 }
 
-/* Senza cassetto accanto, il margine torna anche da quel lato. */
-#layout:not(:has(> #sidebar:not([hidden]))) > #panes,
+/* Senza cassetto accanto, il margine torna anche da quel lato. Niente
+   `:has()` fuori dal soggetto: con `[hidden]` nell'argomento ogni `hidden`
+   cambiato nella pagina la farebbe ripassare tutta (`check-has.mjs`);
+   `:where()` tiene la specificità della regola di prima. */
+#layout > #panes:not(#sidebar:not([hidden]) ~ :where(#panes)),
 #layout.layout-compact > #panes {
   padding-left: calc(var(--sheet-gap) + var(--reach-l));
 }
 
-#layout:has(> #right-pane:not([hidden])):not(.layout-compact):not(.layout-inspector-overlay) > #panes {
+#layout:not(.layout-compact):not(.layout-inspector-overlay) > #panes:has(~ #right-pane:not([hidden])) {
   --reach-r: var(--sheet-reach);
   padding-right: var(--reach-r);
 }
@@ -1013,8 +1030,8 @@ body {
   pointer-events: none;
 }
 
-#panes:has(> .onboarding:not([hidden])) > .pane,
-#panes:has(> .onboarding:not([hidden])) > .pane-split {
+#panes > .pane:has(~ .onboarding:not([hidden])),
+#panes > .pane-split:has(~ .onboarding:not([hidden])) {
   display: none;
 }
 
@@ -1209,7 +1226,7 @@ body {
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 
@@ -1278,7 +1295,7 @@ body {
 }
 
 /* Con una scheda sola l'elenco non c'è, e il «+» si ferma sul bordo. */
-.pane-tabs:has(> [data-tab-menu][hidden]) > .tab-new {
+.pane-tabs > .tab-new:has(~ [data-tab-menu][hidden]) {
   right: 0;
 }
 
@@ -1322,7 +1339,7 @@ body {
 
 /* Lo stato del documento sta subito dopo il percorso: il titolo, che di
    solito spinge il resto a destra (`sheets/sheets.css`), gli cede lo spazio. */
-.pane-toolbar:has(> .pane-standing:not([hidden]):not([data-standing="writes"])) > .muted {
+.pane-toolbar > .muted:has(~ .pane-standing:not([hidden]):not([data-standing="writes"])) {
   margin-right: 0;
 }
 
@@ -1818,7 +1835,7 @@ body {
    si chiude: senza questa regola la voce che si vuole scegliere starebbe sotto
    l'avviso. Finché il menu è aperto la pila si fa da parte, e torna intera
    quando si chiude; la regione viva ha già detto il testo. */
-body:has(#context-menu:not([hidden])) > .toast-stack {
+body[data-context-menu] > .toast-stack {
   visibility: hidden;
 }
 
@@ -1876,7 +1893,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   padding: 0 calc(var(--rail-w) + var(--sheet-gap)) var(--sheet-gap) var(--sheet-gap);
 }
 
-#app[data-welcome] #workspace:has(> .rail > #views-ribbon[hidden]) #layout > #panes {
+#app[data-welcome] #workspace[data-ribbon-hidden] #layout > #panes {
   padding-right: var(--sheet-gap);
 }
 
@@ -1940,7 +1957,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   z-index: calc(var(--z-drawer) - 1);
 }
 
-#workspace:has(> .rail > #views-ribbon[hidden]) .drawer-scrim {
+#workspace[data-ribbon-hidden] .drawer-scrim {
   left: 0;
 }
 
@@ -2033,6 +2050,20 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
   #layout.layout-compact #divider-inspector {
     display: none;
   }
+}
+
+/* Con la barra sinistra chiusa il chip del vault si toglie, come nel
+   simulatore (`frame.css`, riga 26), che chiude la barra anche in
+   concentrazione: il vault si cambia allora dalla palette («Apri vault»).
+   Senza vault aperto resta, perché è la strada per aprirne uno. Nella
+   finestra stretta (`layout-compact`) la barra è un cassetto chiuso da sé,
+   non una scelta: il simulatore lì la tiene aperta e il chip resta.
+   Lo stato della barra lo scrive `vault-chip.ts` sul chip (`data-bar-closed`):
+   un `:has()` su `#app` che guardasse la barra ricalcolerebbe lo stile di
+   tutta la pagina a ogni elemento inserito (#588). */
+#app > #topbar .vault-chip[data-bar-closed]:not([data-empty]),
+#app[data-focus-mode] > #topbar .vault-chip:not([data-empty]) {
+  display: none;
 }
 
 /* La barra del titolo cede per gradi: prima il percorso nella pillola, poi il
@@ -2606,8 +2637,7 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 /* Il filo del totale prende il posto di quello sotto la riga prima, come
    nella tabella del prototipo coi bordi uniti: sulla resa della scheda e
    sulla griglia del foglio attivo (`engine-paint.ts`). */
-.live-card .look-adattato .canvas-card-sheet-row:has(+ .canvas-card-sheet-row > .cell-total) > .grid-cell,
-.live-card .look-adattato .grid-row:has(+ .grid-row > .cell-total) > .grid-cell {
+.live-card .look-adattato .grid-cell.cell-above-total {
   border-bottom-color: transparent;
 }
 .live-card .look-adattato .grid-cell.cell-error {
@@ -7004,6 +7034,164 @@ body:has(#context-menu:not([hidden])) > .toast-stack {
 }
 .draw-toolbar {
   flex: 1 1 auto;
+}
+
+/* ── structure/exv.css ──────────────────────────────────────────────────── */
+
+/* Struttura della vista dei disegni di Excalidraw (`.exv`), come `.svv` di
+   `svg.css` e `obs-exv.css` del simulatore: la barra, poi la tela e il file
+   accanto; nel modo Sorgente il file prende il posto della tela. */
+.exv {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container: pdvw / inline-size;
+  --exv-paper: #ffffff;
+}
+.exv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.exv-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.exv-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: hidden;
+}
+.exv[data-dead] .exv-svg {
+  display: none;
+}
+.exv-src {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.exv:not([data-split]):not([data-mode="source"]) .exv-src,
+.exv[data-mode="source"] .exv-stage {
+  display: none;
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  flex: 0 0 min(46%, 600px);
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split] .exv-body {
+    flex-direction: column;
+  }
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    flex: 0 0 44%;
+  }
+}
+.exv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* I collegamenti degli elementi, sopra il disegno e alla misura dello schermo
+   (`svg.css` 32 del simulatore, `.svv-ov`): solo i tondi prendono il puntatore. */
+.exv .exv-ov {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.exv .exv-lk {
+  pointer-events: auto;
+}
+/* I punti di una linea scelta e le maniglie prendono il puntatore come i tondi. */
+.exv .exv-ov :is(.exv-pt, .svv-h) {
+  pointer-events: all;
+}
+/* Il testo che si batte sul disegno (`.exv-type` del simulatore, `obs-exv.css` 26):
+   sopra la tela, alla misura dello zoom, senza cornice. */
+.exv .exv-type {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs, 20px);
+  line-height: 1.25;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+}
+.exv .exv-type[hidden] {
+  display: none;
+}
+.exv[data-dead] .exv-ov,
+.exv[data-mode="source"] .exv-ov {
+  display: none;
+}
+/* L'avviso sopra la tela; quando il disegno non si legge, nel mezzo. */
+.exv .svv-msg {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+}
+.exv[data-dead] .svv-msg {
+  top: 50%;
+  translate: -50% -50%;
+}
+.exv .svv-msg[hidden],
+.exv-dock[hidden],
+.exv-style-pop[hidden],
+.exv[data-mode="source"] .svv-cam,
+.exv[data-mode="source"] .svv-split,
+.exv[data-dead] .svv-cam {
+  display: none;
+}
+
+/* La carta di notte: `invert()` e `hue-rotate()` non passano dal filtro della
+   pelle, quindi stanno qui come in `draw.css`. */
+.exv[data-paper="notte"] .exv-svg {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* Il puntatore dice che cosa farà un clic (`svg.css` 47-50, `svg-modi.css` 51).
+   Sta nella struttura perché la pelle non può portare `cursor: url(data:...)`. */
+.exv[data-mode="draw"] .exv-stage {
+  cursor: default;
+}
+.exv[data-mode="draw"] .exv-stage:not([data-tool="select"], [data-tool="hand"]) {
+  cursor: crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="hand"] {
+  cursor: grab;
+}
+.exv[data-mode="draw"] .exv-stage[data-tool="eraser"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='10' cy='10' r='7' stroke='white' stroke-width='3.5'/%3E%3Ccircle cx='10' cy='10' r='7' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") 10 10, crosshair;
+}
+.exv[data-mode="draw"] .exv-stage[data-drag="move"] {
+  cursor: move;
 }
 
 /* ── structure/draw-banda.css ───────────────────────────────────────────── */

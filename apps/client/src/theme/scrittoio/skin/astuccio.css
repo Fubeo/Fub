@@ -148,7 +148,7 @@
   pointer-events: none;
 }
 
-.pdk-b:has(.pdk-tr) .ico {
+.pdk-b .pdk-tr ~ .ico {
   translate: 0 -1.5px;
 }
 

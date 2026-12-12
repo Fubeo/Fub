@@ -972,6 +972,13 @@ export function openExportSpace(options: ExportSpaceOptions): ExportSpace {
   toolbar.setProfile(profile.nome, false);
   renderSide();
   container.append(root);
+  // Lo spazio aperto lo dice la radice (`data-export-space`), che la pelle
+  // legge per il marchio del binario: un `:root:has(.export-space)` davanti
+  // al marchio ripasserebbe lo stile di tutta la pagina a ogni elemento
+  // aggiunto.
+  const page = root.ownerDocument.documentElement;
+  page.toggleAttribute("data-export-space", true);
+  lifetime.add(() => page.removeAttribute("data-export-space"));
   // Entra salendo di poco, come nel prototipo; col moto ridotto compare.
   if (!reducedMotion() && typeof root.animate === "function") {
     root.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });

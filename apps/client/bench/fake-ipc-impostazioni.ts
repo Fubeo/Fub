@@ -310,6 +310,24 @@ export const TOOLBAR_SETTING_ROW: readonly SettingEntry[] = TOOLBAR_FORM === nul
   source: "machine",
 }];
 
+/// `?suggerimenti=1`: la riga dei suggerimenti accesa (`editor.hints` di
+/// `crates/fub-host/src/settings/editor_specs.rs`), per le scene e il giro che
+/// guardano i suoi tasti. Senza, l'impostazione non c'è e la riga è spenta,
+/// come di serie e come nel simulatore.
+export const HINTS_SETTING_ROW: readonly SettingEntry[] = params.get("suggerimenti") !== "1" ? [] : [{
+  spec: {
+    key: "editor.hints",
+    label: "Riga dei suggerimenti",
+    description: "Sotto il foglio, i tasti utili per ciò che si sta facendo.",
+    group: "Editor",
+    scope: "machine",
+    kind: { kind: "toggle", default: false },
+    program_writable: false,
+  },
+  value: true,
+  source: "machine",
+}];
+
 /// Le settings: una per **ogni** specie di `SettingKind`, perché il pannello
 /// disegna un controllo diverso per ciascuna e una scena che ne mostrasse solo
 /// due fotograferebbe metà del form.

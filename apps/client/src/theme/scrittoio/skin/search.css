@@ -276,7 +276,8 @@
   background: linear-gradient(to right, transparent, var(--bg-hover) 75%);
   pointer-events: none;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:focus-visible + .search-action::before,
+.search-results li:not(.search-tools) > .search-result + .search-action:is(:focus-visible, :has(~ :focus-visible))::before {
   background: linear-gradient(to right, transparent, var(--accent-wash) 75%);
 }
 .search-results li:not(.search-tools) > .search-action::after {
@@ -299,28 +300,28 @@
   line-height: 20px;
   text-overflow: ellipsis;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action {
+.search-results li:not(.search-tools) > .search-action:is(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   box-shadow: var(--space-2) 0 0 var(--accent-wash);
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-action + .search-action:is(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--accent-wash);
 }
 /* Velatura e ombre sono del colore della riga: la seguono anche quando è
    premuta, o resterebbe una toppa più chiara attorno alle linguette. */
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:active + .search-action::before {
   background: linear-gradient(to right, transparent, var(--bg-active) 75%);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action {
   box-shadow: var(--space-2) 0 0 var(--bg-active);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action + .search-action {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--bg-active);
 }
 .search-results li:not(.search-tools) > .search-action:hover,
 .search-results li:not(.search-tools) > .search-action:active {
   background: var(--bg-active);
 }
-.search-results li:not(.search-tools):not(:hover):not(:has(:focus-visible)) > .search-action {
+.search-results li:not(.search-tools):not(:hover) > .search-action:not(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   display: none;
 }
 /* In colori forzati i fondi sono del sistema e le linguette non si staccano
