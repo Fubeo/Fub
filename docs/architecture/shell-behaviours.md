@@ -313,7 +313,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   nota, un titolo o una nota nuova, il lanciatore sparisce senza dissolvenza
   (`leave` in `shells/scrittoio/launcher/launcher.ts`): l'immagine d'uscita
   copiava scheda e velo e ne misurava il layout prima dell'apertura (6–8 ms
-  nell'app Debian), e i suoi 120 ms andavano in pari col documento nuovo.
+  nell'app Debian), e i suoi 140 ms (`DURATION.swap`; il simulatore ne usa
+  120) andavano in pari col documento nuovo.
   Il simulatore sfuma anche qui; il manutentore ha chiesto di togliere le
   animazioni del cambio. Esc, il velo e i comandi tengono la dissolvenza
   (`launcher-focus.test.ts`).

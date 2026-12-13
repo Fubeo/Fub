@@ -1242,7 +1242,7 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       // L'uscita si prepara per prima: ferma la corsa d'entrata. Chi chiude
       // per aprire un documento (`restore` falso) se ne va di colpo, senza
       // la dissolvenza del simulatore (`closePalette`): l'immagine copia la
-      // scheda e il velo e ne misura il layout, e la corsa di 120 ms va in
+      // scheda e il velo e ne misura il layout, e la corsa di 140 ms va in
       // pari con l'apertura. Sul PC Debian costava 6–8 ms prima che
       // l'apertura cominciasse e circa 10 sullo schermo; il manutentore ha
       // chiesto di togliere le animazioni del cambio. Esc, il velo e i
@@ -1256,7 +1256,8 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
       closeOpen = null;
       switchOpen = null;
       // Chi smonta la shell non lascia un'immagine a metà corsa. L'uscita è
-      // breve (120 ms, come `closePalette` nel prototipo): chi chiude ha già deciso.
+      // breve: chi chiude ha già deciso. Il prototipo (`closePalette`) usa
+      // 120 ms; qui vale `DURATION.swap` (140), il passo comune più vicino.
       if (!lifetime.closed) {
         leaving?.play({ to: { opacity: 0 }, duration: DURATION.swap, easing: "ease-in", lifetime });
         fading?.play({ to: { opacity: 0 }, duration: DURATION.swap, lifetime });

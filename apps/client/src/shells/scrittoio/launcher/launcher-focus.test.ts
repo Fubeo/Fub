@@ -151,7 +151,8 @@ describe("il fuoco quando non si apre niente", () => {
   });
 });
 
-// L'uscita del lanciatore: un'immagine (`prepareExit`) che sfuma in 120 ms.
+// L'uscita del lanciatore: un'immagine (`prepareExit`) che sfuma in 140 ms
+// (`DURATION.swap`).
 // Chiudendo per aprire un documento non c'è: copiarla e misurarla costava
 // 6–8 ms prima dell'apertura, e la corsa andava in pari con lei.
 describe("l'uscita del lanciatore", () => {
