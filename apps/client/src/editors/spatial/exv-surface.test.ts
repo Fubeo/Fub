@@ -212,6 +212,27 @@ describe("exv-surface", () => {
     expect(strokes.watchers.size).toBe(watching - 1);
   });
 
+  it("nel riquadro dello zoom le frecce cambiano il tratto, e i tasti non arrivano al disegno", () => {
+    const { surface, root } = mount();
+    surface.buffer!.setDoc(file());
+    root.querySelector<HTMLElement>(".pdv-zoom")!.click();
+    const pop = root.querySelector<HTMLElement>(".exv-zp")!;
+    const [hand, clean] = [...pop.querySelectorAll<HTMLButtonElement>("[data-exv-st]")];
+    // Un solo arresto del Tab: la scelta fatta.
+    expect([hand!.tabIndex, clean!.tabIndex]).toEqual([0, -1]);
+    const below = vi.fn();
+    root.addEventListener("keydown", below);
+    hand!.focus();
+    hand!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    expect(strokes.saved).toEqual(["clean"]);
+    expect(clean!.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(clean);
+    expect([hand!.tabIndex, clean!.tabIndex]).toEqual([-1, 0]);
+    clean!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(below).not.toHaveBeenCalled();
+    surface.destroy();
+  });
+
   it("le parole della riga contano forme, linee, tratti e testi, o dicono che è vuoto", () => {
     expect(exvWords([])).toBe("Disegno vuoto");
     expect(exvWords([

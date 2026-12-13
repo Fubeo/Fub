@@ -762,6 +762,9 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const z = io.scale();
     const fs = num(q["fontSize"], 20) * z;
     ta.style.setProperty("--fs", `${fs}px`);
+    // Il tratto può cambiare mentre si scrive (dalle Impostazioni, da
+    // un'altra finestra): il campo prende la famiglia nuova come la tela.
+    ta.dataset.f = family(q["fontFamily"], io.hand?.() ?? true);
     const lines = ta.value.split("\n").length;
     const [mw] = measure(ta.value || " ", num(q["fontSize"], 20), q["fontFamily"]);
     const w = Math.max(mw * z + fs, c ? (num(c["width"]) - 10) * z : fs * 2);

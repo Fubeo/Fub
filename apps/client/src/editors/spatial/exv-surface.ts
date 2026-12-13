@@ -588,6 +588,7 @@ export function mountExvSurface(
       stroke = next;
       for (const r of zoomPop?.querySelectorAll<HTMLElement>("[data-exv-st]") ?? []) {
         r.setAttribute("aria-checked", String(r.dataset.exvSt === next));
+        r.tabIndex = r.dataset.exvSt === next ? 0 : -1;
       }
       paint();
     }),
@@ -640,6 +641,9 @@ export function mountExvSurface(
       b.type = "button";
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", String(stroke === value));
+      // Un gruppo di scelte è un solo arresto del Tab: ci si entra sulla
+      // scelta fatta, e le frecce passano all'altra.
+      b.tabIndex = stroke === value ? 0 : -1;
       b.dataset.exvSt = value;
       b.textContent = t(`exv.stroke.${value}`);
       seg.append(b);
@@ -661,8 +665,7 @@ export function mountExvSurface(
       const x = (event.target as Element | null)?.closest<HTMLButtonElement>("button");
       if (!x || x.disabled) return;
       if (x.dataset.exvSt === "hand" || x.dataset.exvSt === "clean") {
-        saveExcalidrawStroke(x.dataset.exvSt);
-        for (const r of pop.querySelectorAll<HTMLElement>("[data-exv-st]")) r.setAttribute("aria-checked", String(r === x));
+        chooseStroke(x);
         return;
       }
       if (x.dataset.zm === "fit") fit();
@@ -671,11 +674,31 @@ export function mountExvSurface(
       zoomPopOff();
       if (event.detail === 0) zoomLabel.focus({ preventScroll: true });
     });
+    const chooseStroke = (x: HTMLElement): void => {
+      saveExcalidrawStroke(x.dataset.exvSt === "clean" ? "clean" : "hand");
+      for (const r of pop.querySelectorAll<HTMLElement>("[data-exv-st]")) {
+        r.setAttribute("aria-checked", String(r === x));
+        r.tabIndex = r === x ? 0 : -1;
+      }
+    };
+    // I tasti dentro il riquadro sono suoi: non arrivano all'editor sotto,
+    // che con una forma scelta la sposterebbe con le frecce o con Invio
+    // entrerebbe nel suo testo.
     pop.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
       event.stopPropagation();
-      zoomPopOff();
-      zoomLabel.focus({ preventScroll: true });
+      if (event.key === "Escape") {
+        zoomPopOff();
+        zoomLabel.focus({ preventScroll: true });
+        return;
+      }
+      const radio = (event.target as Element | null)?.closest<HTMLElement>("[data-exv-st]");
+      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+      if (radio === null || radio === undefined || step === 0) return;
+      event.preventDefault();
+      const radios = [...pop.querySelectorAll<HTMLElement>("[data-exv-st]")];
+      const next = radios[(radios.indexOf(radio) + step + radios.length) % radios.length]!;
+      chooseStroke(next);
+      next.focus({ preventScroll: true });
     });
     zoomLife = openLifetime();
     zoomLife.listen(window, "pointerdown", (event: PointerEvent) => {
