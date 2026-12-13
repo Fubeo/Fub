@@ -652,7 +652,7 @@ async function clipboardMarkdown(data: DataTransfer): Promise<string | null> {
 /// alla scheda vera appena montata; una vista distrutta prima non monta
 /// niente. Un `import()` fallito lascia la scheda com'è e si riprova alla
 /// scheda dopo.
-function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
+export function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
   let loaded: CardRenderer | null = null;
   let loading: Promise<CardRenderer> | null = null;
   return {
@@ -662,6 +662,10 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
       let view: CardView | null = null;
       let current: CardMode = mode;
       let destroyed = false;
+      // Chi entra prima che la scheda vera ci sia riceve `false`: la scheda
+      // vera non l'ha rifiutato e non lo saprebbe, quindi non suonerebbe
+      // `enterable`. L'entrata si ricorda qui e si ritenta appena c'è.
+      let wanted = false;
       loading ??= load().then(
         (renderer) => (loaded = renderer),
         (error: unknown) => {
@@ -674,6 +678,12 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
           if (destroyed || context.lifetime.closed) return;
           try {
             view = renderer.mount(node, host, current, context);
+            if (wanted) {
+              wanted = false;
+              // Pronta adesso: chi voleva entrare ci riprova. Se le celle
+              // si leggono ancora, la rifiuta lei e suonerà da sé.
+              if (view.enter?.() === true) context.enterable?.();
+            }
           } catch (error) {
             console.warn(`canvas: la scheda ${node.id} non si mostra (sheet)`, error);
           }
@@ -687,8 +697,15 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
         },
         resize: () => view?.resize?.(),
         themeChanged: () => view?.themeChanged?.(),
-        enter: () => view?.enter?.() ?? false,
-        leave: () => view?.leave?.(),
+        enter: () => {
+          if (view) return view.enter?.() ?? false;
+          wanted = true;
+          return false;
+        },
+        leave: () => {
+          wanted = false;
+          view?.leave?.();
+        },
         key: (event) => view?.key?.(event) ?? false,
         // Scrivere nelle celle (T42): prima che la scheda vera ci sia non si
         // scrive, e la tela la lascia attiva da leggere.
