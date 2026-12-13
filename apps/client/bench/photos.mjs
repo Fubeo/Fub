@@ -152,6 +152,10 @@ const UNSTABLE_RECORD = join(SET.output, "instabili.json");
 /// Le foto uguali ma con una differenza sotto la soglia e sopra il rumore
 /// (`isNear` in `photos-outcomes.mjs`).
 const NEAR_RECORD = join(SET.output, "sottosoglia.json");
+/// Le loro differenze, fuori da `differenze/`: il robot delle baseline
+/// committa ogni foto che ha lì la sua differenza, e una foto uguale non va
+/// committata.
+const NEAR = join(SET.output, "sottosoglia");
 const SHEET = join(SET.output, "foglio-di-contatto.html");
 
 async function main() {
@@ -163,8 +167,10 @@ async function main() {
   await rm(UNSTABLE, { recursive: true, force: true });
   await rm(UNSTABLE_RECORD, { force: true });
   await rm(NEAR_RECORD, { force: true });
+  await rm(NEAR, { recursive: true, force: true });
   await mkdir(CURRENT, { recursive: true });
   await mkdir(DIFFERENCES, { recursive: true });
+  await mkdir(NEAR, { recursive: true });
   if (update) await mkdir(SET.baseline, { recursive: true });
 
   const stage = await openStage();
@@ -243,10 +249,9 @@ async function secondShot(stage, scene, light, first) {
     for (const [, to] of moved) await rm(to, { force: true });
   } else {
     // Il secondo scatto può essere uguale ma sotto la soglia, con la sua
-    // differenza: la foto ripresa mostra quella del primo scatto, e in
-    // `differenze/` resterebbe un file che il robot delle baseline
-    // committerebbe come foto cambiata.
-    await rm(join(DIFFERENCES, name), { force: true });
+    // differenza in `sottosoglia/`: la foto ripresa mostra quella del primo
+    // scatto e non sta in `sottosoglia.json`, quindi quel file non serve.
+    await rm(join(NEAR, name), { force: true });
     console.error(`⚠ ${name}: instabile ma ripresa (al primo scatto ${first.reason ?? first.outcome})`);
   }
   return row;
@@ -303,7 +308,7 @@ async function aPhoto(page, scene, light, base) {
     row.outcome = OUTCOMES.equal;
     // Uguale, ma non rumore: la differenza resta da guardare nel foglio.
     if (isNear(row)) {
-      await writeFile(join(DIFFERENCES, name), PNG.sync.write(difference));
+      await writeFile(join(NEAR, name), PNG.sync.write(difference));
       row.reason = `${different} pixel diversi, sotto la soglia`;
     }
     return row;
@@ -343,7 +348,9 @@ async function sideBySide(report) {
     .map(({ scene, rows }) => {
       const columns = rows
         .map((r) => {
-          const difference = (r.outcome === OUTCOMES.changed || isNear(r)) && existsSync(join(DIFFERENCES, r.name));
+          const near = r.outcome !== OUTCOMES.changed && isNear(r);
+          const differenceDir = near ? "sottosoglia" : "differenze";
+          const difference = (r.outcome === OUTCOMES.changed || near) && existsSync(join(SET.output, differenceDir, r.name));
           const image =
             r.outcome === OUTCOMES.unstable
               ? `<p class="guasto">${esc(r.reason ?? "non fotografata")}</p>`
@@ -369,7 +376,7 @@ async function sideBySide(report) {
           return `<figure class="luce-${r.light}">
         <figcaption>${r.light === "dark" ? "scuro" : "chiaro"} · <span class="${rowClass(r)}">${esc(r.outcome)}</span>${reason}</figcaption>
         ${image}
-        ${difference ? `<img loading="lazy" class="differenza" src="differenze/${r.name}" alt="differenza">` : ""}
+        ${difference ? `<img loading="lazy" class="differenza" src="${differenceDir}/${r.name}" alt="differenza">` : ""}
         ${firstShot}
       </figure>`;
         })
