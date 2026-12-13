@@ -162,12 +162,25 @@ export function summary(report) {
   return lines;
 }
 
-/// Il testo degli avvisi in pila (`#toasts`, `ui/notify.ts`), che poi si
-/// nasconde.
+/// Gli avvisi in pila (`#toasts`, `ui/notify.ts`) restano tolti dalla pagina
+/// per tutto il giro: la pila si toglie quando si svuota e si rifà al
+/// prossimo avviso, e uno che arriva durante una tappa coprirebbe ciò che lei
+/// clicca («element click intercepted»). Un foglio costruito, non un
+/// `<style>`: la CSP dell'app di release scarta gli stili in linea senza il
+/// nonce. `display: none` e non `visibility: hidden`, che lascerebbe agli
+/// avvisi il loro posto sopra la pagina.
+const HIDE_TOASTS_SCRIPT = `
+  if (window.__fubGiroSenzaAvvisi) return;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#toasts { display: none !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  window.__fubGiroSenzaAvvisi = true;
+`;
+
+/// Il testo degli avvisi in pila.
 const TOASTS_SCRIPT = `
   const stack = document.getElementById("toasts");
   if (!stack) return [];
-  stack.style.setProperty("visibility", "hidden", "important");
   return [...stack.querySelectorAll(".toast-text")].map((t) => (t.textContent ?? "").replace(/\\s+/g, " ").trim()).filter(Boolean);
 `;
 
@@ -226,6 +239,7 @@ async function tour(app, out, light, options) {
     session = await openSession(base, app);
     await session.waitFor("return !!document.querySelector('#file-list .tree-row');", [], 120_000);
     await session.execute(ERRORS_SCRIPT);
+    await session.execute(HIDE_TOASTS_SCRIPT);
     for (const s of STEPS) {
       const row = { id: s.id, light, ok: true };
       try {
@@ -237,7 +251,7 @@ async function tour(app, out, light, options) {
       // Gli avvisi passeggeri (il dizionario che manca sul PC, un salvataggio)
       // arrivano quando vogliono e renderebbero le foto instabili: il loro
       // testo va nel referto, dove il confronto li conta, e la pila resta
-      // nascosta.
+      // nascosta (`HIDE_TOASTS_SCRIPT`).
       const toasts = (await session.execute(TOASTS_SCRIPT).catch(() => null)) ?? [];
       if (toasts.length) row.toasts = toasts;
       writeFileSync(join(out, `${s.id}-${light}.png`), await session.screenshot());
