@@ -578,6 +578,21 @@ describe("il filtro", () => {
     expect(formatIssues(checkAccessibility(host))).toBe("");
   });
 
+  it("la stessa voce ridata con un nome nuovo si cerca col nome nuovo", () => {
+    // Chi fa l'albero ridà la stessa voce quando l'oggetto non cambia, ma
+    // ciò che la descrive può cambiare (il colore che si vede).
+    let name = "Rettangolo";
+    const shape = object("r", true, { label: () => name });
+    const shapes = [layer("l1", [shape])];
+    mount(shapes);
+    tree.setFiltering(true);
+    find("blu");
+    expect(keys()).toEqual([]);
+    name = "Rettangolo blu";
+    tree.update(shapes, [], 1);
+    expect(keys()).toEqual(["l1°", "r"]);
+  });
+
   it("lascia le righe con tutte le parole, maiuscole e accenti a parte, e ciò che le contiene", () => {
     mount(FILTERED);
     tree.setFiltering(true);

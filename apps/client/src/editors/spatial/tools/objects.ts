@@ -363,8 +363,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   /// Le voci trovate, e quante sono oggetti.
   let hits = new Set<string>();
   let found = 0;
-  /// I nomi piegati, per voce: le voci cambiano con la scena, i nomi con la
-  /// lingua.
+  /// I nomi piegati, per voce, fino al prossimo aggiornamento o cambio di lingua.
   let folded = new WeakMap<TreeEntry, string>();
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   life.add(() => clearTimeout(searchTimer));
@@ -395,10 +394,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   });
 
   /// Le miniature disegnate, per voce, dalla meno usata; le voci che ne
-  /// aspettano una; e la miniatura che ogni voce chiede, una volta sola per
-  /// aggiornamento: chi fa l'albero può ridare la stessa voce a un disegno
-  /// cambiato (gli stili di chi la contiene, una risorsa), e la chiave della
-  /// miniatura va richiesta di nuovo.
+  /// aspettano una; e la miniatura che ogni voce chiede, una volta per aggiornamento.
   const thumbs = new Map<string, { readonly key: string; readonly el: Element | null; readonly life: Lifetime }>();
   const waiting = new Set<string>();
   let specs = new WeakMap<TreeEntry, TreeThumbnail | null>();
@@ -1529,7 +1525,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     header,
     update(next, selection, total) {
       entries = next;
-      specs = new WeakMap();
+      [specs, folded] = [new WeakMap(), new WeakMap()];
       count = total;
       selected = new Set(selection);
       docOrder = new Map();
