@@ -801,7 +801,9 @@ async function gesture(session, reps, act) {
     mainBlocked: blockedPerRepetition(recorded),
     ...(fine ? { fineBlocked: blockedPerRepetition(fine) } : {}),
     frames: frameStats(recorded.frames, cap?.effectiveMs ?? display.periodMs),
-    cpu,
+    // L'anello fine tiene occupato quasi un core per tutto il gesto: con lui
+    // la CPU dei processi non dice il gesto, e resta fuori dal referto.
+    cpu: fine ? null : cpu,
     longtasks: recorded.longtasks ? recorded.tasks.map(([, duration]) => Math.round(duration)) : "non supportati",
   };
 }
@@ -1180,7 +1182,7 @@ const SCENARIOS = {
   },
   /// Il PDF di quaranta pagine adattato alla larghezza (`pdf.mjs`).
   async S11(session) {
-    return s11(session, { openByName, pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
+    return s11(session, { toggleSidebar: () => chord2(session, CTRL, ALT, "b"), pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
   },
   async S4(session) {
     await session.click('#views-ribbon .rail-btn-main[data-panel="graph"]');

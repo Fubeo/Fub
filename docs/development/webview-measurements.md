@@ -251,7 +251,7 @@ la finestra. Le regole:
 
 | valore | soglia |
 |---|---|
-| fotogrammi, p95 (`S3`, `S9`, `S10`; `S11` 1,1 P: 17 ms a 60 Hz) | 1 P |
+| fotogrammi, p95 (`S3`, `S9`, `S10`; `S11` 1,1 P) | 1 P |
 | fotogrammi, massimo (`S3`, `S5`, `S7`, `S8`, `S9`, `S10`, `S11`) | 2 P |
 | tasto a schermo, p95 (`S1`, `S9`) | 2 P |
 | thread principale bloccato per gesto (`F3`, `S10`, mediana di `S11`; massimo di `S11` 2 P) | 1 P |
@@ -308,8 +308,8 @@ alto la misura è rumorosa.
 eseguire niente; per ripetizione vale il buco più lungo, la soglia guarda la mediana.
 In WebKitGTK l'anello gira ogni 8 ms anche a pagina ferma e un gesto più
 breve vi risulta 8–9 ms ([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525): F3, S10 e S11 contano
-`*.mainBlocked` con un anello di `MessageChannel` (`FINE_RECORDER_SCRIPT` in
-`frames.mjs`, buchi oltre 1 ms); il timer resta in `*.mainBlockedTimer`.
+`*.mainBlocked` con un anello di `MessageChannel` (`FINE_RECORDER_SCRIPT` in `frames.mjs`, buchi oltre 1 ms; occupa un core,
+e quei gesti non danno la CPU); il timer resta in `*.mainBlockedTimer`.
 
 ## Linux, con un comando solo
 
