@@ -481,6 +481,14 @@ export function installControls(ctx: EditorContext): void {
   ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
+    // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
+    // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
+    // che il gesto nuovo si veda.
+    if (treeTimer !== null) {
+      clearTimeout(treeTimer);
+      treeTimer = null;
+      treeDue = false;
+    }
     if (panelsFrame !== null || panelsTimer !== null) return;
     // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
     // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
