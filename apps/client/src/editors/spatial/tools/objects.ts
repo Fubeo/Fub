@@ -395,10 +395,13 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   });
 
   /// Le miniature disegnate, per voce, dalla meno usata; le voci che ne
-  /// aspettano una; e la miniatura che ogni voce chiede, una volta sola.
+  /// aspettano una; e la miniatura che ogni voce chiede, una volta sola per
+  /// aggiornamento: chi fa l'albero può ridare la stessa voce a un disegno
+  /// cambiato (gli stili di chi la contiene, una risorsa), e la chiave della
+  /// miniatura va richiesta di nuovo.
   const thumbs = new Map<string, { readonly key: string; readonly el: Element | null; readonly life: Lifetime }>();
   const waiting = new Set<string>();
-  const specs = new WeakMap<TreeEntry, TreeThumbnail | null>();
+  let specs = new WeakMap<TreeEntry, TreeThumbnail | null>();
   let thumbFrame = 0;
   life.add(() => {
     cancelAnimationFrame(thumbFrame);
@@ -1526,6 +1529,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     header,
     update(next, selection, total) {
       entries = next;
+      specs = new WeakMap();
       count = total;
       selected = new Set(selection);
       docOrder = new Map();
