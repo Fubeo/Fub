@@ -171,7 +171,9 @@ che non pubblica niente: su Android genera il progetto
 (`cargo tauri android init --ci`), fonde i template nativi con
 `crates/fub-app/mobile/install-mobile.sh` e ne verifica la fusione con
 `--check`, poi costruisce un APK di debug per aarch64, caricato come artefatto
-della corsa; sulle PR pronte e su `main` un APK per x86_64 si apre anche in un
+della corsa. La build passa da `.github/scripts/apk-android.sh`, che la riprova
+(fino a tre volte, dopo 60 e 120 s) solo quando Maven Central o il portale dei
+plugin di Gradle rispondono 429 al runner; sulle PR pronte e su `main` un APK per x86_64 si apre anche in un
 emulatore del runner, che dice se Fub parte e ne fotografa lo schermo. Non è
 un controllo richiesto.
 
