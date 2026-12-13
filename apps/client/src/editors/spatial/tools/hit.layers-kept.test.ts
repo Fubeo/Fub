@@ -28,7 +28,7 @@ function opened(source: string) {
     return new SceneIndexer(other, (id) => engine.holder(id)).index(engine.model!);
   };
   const apply = (op: Op) => expect(engine.apply(op).outcome).toBe("applied");
-  return { engine, kept, fresh, apply, unit };
+  return { engine, builder, kept, fresh, apply, unit };
 }
 
 /// Ciò che si può confrontare di un indice: chiave, livello, percorso e
@@ -52,6 +52,11 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
   it("un passo nel livello ripreso prima lo rifà", () => {
     const s = opened(doc(LAYERS));
     s.kept();
+    // Un passo nell'altro livello: il primo si riprende.
+    s.apply({ op: "set", id: "b1", attrs: { width: "30" } });
+    s.unit.mockClear();
+    s.kept();
+    expect(s.unit.mock.calls.map((call) => (call[0] as { facts: { id: string } }).facts.id)).toEqual(["b1"]);
     s.apply({ op: "set", id: "a1", attrs: { width: "50" } });
     expect(shape(s.kept())).toEqual(shape(s.fresh()));
     s.apply({ op: "remove", target: "a2" });
@@ -72,6 +77,29 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
     s.apply({ op: "remove", target: "la" });
     expect(shape(s.kept())).toEqual(shape(s.fresh()));
     expect(s.kept().get("b1")!.path).toEqual([0, 0]);
+  });
+
+  it("un livello con un blocco estraneo si rifà sempre, anche se ora non disegna niente", () => {
+    const s = opened(doc('<g id="la" fub:layer="Fondo"><use href="#b1"/><rect id="a1" x="0" y="0" width="10" height="10"/></g><g id="lb" fub:layer="Sopra"><rect id="b1" x="0" y="40" width="10" height="10" display="none"/></g>'));
+    s.kept();
+    s.kept();
+    s.apply({ op: "set", id: "b1", attrs: { display: null } });
+    const after = s.kept();
+    expect(after.foreign.length).toBe(s.fresh().foreign.length);
+    expect(after.foreign.length).toBeGreaterThan(0);
+  });
+
+  it("un livello che il disegno dipinge in un altro modo si rifà", () => {
+    const s = opened(doc(LAYERS));
+    s.kept();
+    s.apply({ op: "set", id: "b1", attrs: { width: "30" } });
+    // Come se il primo livello entrasse in uno strato immagine: non dipinge
+    // più i suoi gruppi.
+    const paintsOf = s.builder.paintsOf.bind(s.builder);
+    vi.spyOn(s.builder, "paintsOf").mockImplementation((node) => (node.kind === "container" && node.facts.id === "la" ? [] : paintsOf(node)));
+    s.unit.mockClear();
+    s.kept();
+    expect(s.unit.mock.calls.map((call) => (call[0] as { facts: { id: string } }).facts.id).sort()).toEqual(["a1", "a2", "b1"]);
   });
 
   it("un livello con oggetti che rimandano ad altri elementi si rifà sempre", () => {

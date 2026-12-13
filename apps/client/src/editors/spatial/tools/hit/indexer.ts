@@ -73,6 +73,14 @@ type ForeignVisit = (leaf: LeafNode, parent: Matrix, style: Style, path: readonl
 
 /// Ciò che l'indice ricorda di un livello in cima: dopo un passo in un altro
 /// livello i suoi oggetti si riprendono interi.
+/// Vero se le due liste dipingono gli stessi oggetti: un gruppo che non
+/// cambia resta lo stesso oggetto da una scena all'altra.
+function samePaints(a: readonly PaintNode[], b: readonly PaintNode[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 interface KeptLayer {
   /// Quando era cambiato l'ultima volta il livello, o qualcosa dentro di
   /// lui, e il suo posto fra i figli della radice.
@@ -83,6 +91,10 @@ interface KeptLayer {
   readonly units: readonly Unit[];
   /// Il livello e i suoi sottolivelli, come li ha dati la visita.
   readonly layers: readonly LayerInfo[];
+  /// Ciò che il disegno dipingeva per il livello: cambia anche quando il
+  /// livello entra o esce da uno strato immagine, e con lui le forme degli
+  /// oggetti.
+  readonly paints: readonly PaintNode[];
   /// Se si può riprendere (vedi [`SceneIndexer.selfContained`]): si guarda
   /// la prima volta che serve, perché il livello in cui si disegna cambia a
   /// ogni passo e non deve pagarlo.
@@ -165,25 +177,29 @@ export class SceneIndexer {
       (leaf, path, parent, style, clips) => this.foreignBlock(leaf, path, parent, style, clips),
     );
     const foreign: ForeignBlock[] = [];
+    // I blocchi estranei visti, anche quelli che ora non disegnano niente:
+    // possono disegnare quando cambia altro, e il livello va rifatto.
+    let foreignSeen = 0;
     if (scope === null) {
       const rootHead = model.root.head;
       const keep: LayerKeep | null = revision === null ? null : {
         reuse: (layer, at) => {
           const was = this.layerKept.get(layer);
           if (was === undefined || was.revision !== revision(layer) || was.at !== at || was.rootHead !== rootHead) return false;
+          if (!samePaints(was.paints, this.builder.paintsOf(layer))) return false;
           was.plain ??= this.plainLayer(layer) && was.units.every((unit) => this.selfContained(unit.node));
           if (!was.plain) return false;
           for (const unit of was.units) units.push(unit);
           for (const info of was.layers) layers.push(info);
           return true;
         },
-        mark: () => [units.length, layers.length, foreign.length],
+        mark: () => [units.length, layers.length, foreignSeen],
         remember: (layer, at, [fromUnit, fromLayer, fromForeign]) => {
-          if (foreign.length !== fromForeign) {
+          if (foreignSeen !== fromForeign) {
             this.layerKept.delete(layer);
             return;
           }
-          this.layerKept.set(layer, { revision: revision(layer), at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), plain: null });
+          this.layerKept.set(layer, { revision: revision(layer), at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain: null });
         },
       };
       this.walk(
@@ -195,6 +211,7 @@ export class SceneIndexer {
           push(units, this.unit(node, path, layer, parent, style, clips));
         },
         (leaf, parent, style, path, clips) => {
+          foreignSeen++;
           const block = this.foreignBlock(leaf, [...path], parent, style, clips);
           if (block !== null) foreign.push(block);
         },
