@@ -53,6 +53,8 @@ describe("document.html", () => {
     // La linguetta è fuori dalla vista ma non dall'albero di chi ascolta:
     // `.ph-tabs` della testata è nascosta, qui resta `sr-only` (document.css).
     expect(tab.closest(".ph-tabs")?.classList.contains("sr-only")).toBe(true);
+    // Fuori dalla vista non è una fermata del Tab: il fuoco non sparisce.
+    expect(tab.getAttribute("tabindex")).toBe("-1");
     // Il nome della linguetta è quello della testata.
     expect(tab.getAttribute("aria-labelledby")).toBe("document-window-name");
   });
