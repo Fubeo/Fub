@@ -209,9 +209,9 @@ ognuno è un passo di annulla.
   rifiutato come prima.
 - **Se il motore non può**, perché non c'è o perché la sua famiglia non si è
   caricata, l'editor scrive da sé le stesse modifiche: il file è lo stesso.
-- **Il motore che arriva dopo la scelta** aggiunge le righe dei livelli e
-  sposta quella dell'oggetto scelto: la scheda la riporta in vista, come alla
-  scelta.
+- **Il Completo che arriva dopo la scelta** aggiunge la scheda Risorse e
+  rimette in ordine i pannelli della barra: la scheda Livelli cambia posto e
+  tiene il suo scorrimento, così la riga scelta resta in vista.
 
 Le scene del banco `disegno-fam-livelli`, `disegno-fam-livelli-stati`,
 `disegno-fam-livelli-stati-800` e `disegno-fam-livelli-filtro` mostrano la

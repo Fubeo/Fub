@@ -45,10 +45,11 @@ export async function scegliPrimo(page) {
 
 /// La scheda Livelli con la riga scelta dentro la sua finestra. La scheda
 /// segue la scelta dopo il fotogramma (`panelsAfterFrame` in `controls.ts`)
-/// e solo quando è in vista; quando il motore diventa pronto dopo la
-/// scelta, l'elenco rifatto la sposta e `reveal` in `objects.ts` la riporta
-/// in vista (#587). La foto aspetta la riga in vista; se dopo 3 s non c'è, la
-/// porta in vista come fa `reveal` (`scrollIntoView` col blocco più vicino).
+/// e solo quando è in vista; quando il Completo arriva dopo la scelta, il
+/// pannello dei livelli cambia posto fra quelli della barra e tiene il suo
+/// scorrimento (`keepingScroll` in `ui/views.ts`, #587). La foto aspetta la
+/// riga in vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
+/// `objects.ts` (`scrollIntoView` col blocco più vicino).
 ///
 /// «In vista» vuol dire dentro ogni antenato che taglia (`.draw-objects-scroll`,
 /// il corpo del pannello, la colonna): con la scheda Livelli bassa il corpo del

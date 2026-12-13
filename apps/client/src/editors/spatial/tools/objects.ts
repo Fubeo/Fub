@@ -1540,7 +1540,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       const keys = selection.join("\n");
       if (following && keys !== followed && selection.length > 0) unfold(selection[0]!);
       followed = keys;
-      const [was, wasAt] = [active, indexOf(active)];
       flatten();
       // Una voce che se ne va si porta via il suo campo del nome, la sua
       // miniatura e il trascinamento che la porta.
@@ -1553,10 +1552,14 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       if (drag !== null && !drag.keys.every((key) => docOrder.has(key))) endDrag(false);
       dropMark = null;
       const first = following ? rows.find((row) => selected.has(row.entry.key))?.entry.key ?? null : null;
-      if (first !== null && first !== active) [active, anchor] = [first, first];
-      render();
-      // Anche quando l'elenco rifatto la sposta: il motore che arriva dopo la scelta aggiunge i livelli sopra.
-      if (first !== null && (first !== was || indexOf(first) !== wasAt)) reveal();
+      if (first !== null && first !== active) {
+        active = first;
+        anchor = first;
+        render();
+        reveal();
+      } else {
+        render();
+      }
       if (drag !== null) trackDrag(drag.x, drag.y);
     },
     focus() {
