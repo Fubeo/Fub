@@ -1025,9 +1025,11 @@ export const CRAFT_SETTINGS: readonly SettingEntry[] = params.get("craft") === "
 /// `chrome.sidebar.visible` e `chrome.inspector.visible`). Le scene della barra
 /// dei fogli li chiudono per dare al foglio tutta la larghezza: senza la
 /// dichiarazione la scrittura fallirebbe, e la foto terrebbe l'avviso «Non ho
-/// potuto ricordare come hai lasciato i pannelli». Solo con `workbook=1`, così
-/// le scene delle Impostazioni non cambiano.
-export const WORKBOOK_CHROME: readonly SettingEntry[] = WORKBOOK_DOC === null ? [] : [
+/// potuto ricordare come hai lasciato i pannelli». Lo stesso per le scene del
+/// grafo, che chiudono il pannello a destra: l'avviso compariva a metà del giro
+/// del Tab del banco a11y e se ne andava sotto il fuoco (`grafo-esplora`). Solo
+/// con `workbook=1` o `grafo=`, così le scene delle Impostazioni non cambiano.
+export const WORKBOOK_CHROME: readonly SettingEntry[] = WORKBOOK_DOC === null && !params.has("grafo") ? [] : [
   ["chrome.sidebar.visible", "Mostra il pannello a sinistra"],
   ["chrome.inspector.visible", "Mostra il pannello a destra"],
 ].map(([key, label]): SettingEntry => ({
