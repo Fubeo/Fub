@@ -50,5 +50,16 @@ describe("document.html", () => {
     const tabs = doc.getElementById("document-window-tabs") as HTMLElement;
     expect(tabs.getAttribute("role")).toBe("tablist");
     expect(tabs.getAttribute("aria-owns")).toBe(tab.id);
+    // Il nome della linguetta è quello della testata.
+    expect(tab.getAttribute("aria-labelledby")).toBe("document-window-name");
+  });
+
+  it("ha la testata a riga unica dei riquadri, non la barra di prima", () => {
+    const doc = parse(page);
+    const head = doc.querySelector("#document-window-sheet > header.pane-head") as HTMLElement;
+    expect(head).not.toBeNull();
+    expect([...head.children].map((child) => child.className)).toEqual(["ph-l", "grow ph-grab", "ph-r"]);
+    expect(doc.querySelector(".pane-toolbar, .pane-tabs")).toBeNull();
+    expect(head.querySelector(".pane-status-slot #document-window-link")).not.toBeNull();
   });
 });

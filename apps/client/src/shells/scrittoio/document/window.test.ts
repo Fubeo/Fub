@@ -247,13 +247,18 @@ describe("il foglio", () => {
     expect(world.mounted).toEqual(["caratteri:F", "foglio:L", "pelle:S"]);
   });
 
-  it("porta il nome sulla linguetta e nel titolo della finestra, il percorso nella testata", () => {
+  it("porta il nome nella testata, sulla linguetta e nel titolo della finestra; formato e cartella nella testata", () => {
     page(query());
     bootDocumentWindow(SERIES);
     expect(document.title).toBe("Oggi");
     expect(el("document-window-heading").textContent).toBe("Oggi");
     expect(el("document-window-name").textContent).toBe("Oggi");
-    expect(el("document-window-path").textContent).toBe("Diario/Oggi.md");
+    // La testata a riga unica della finestra principale: chip, cartella, nome.
+    const chip = el("document-window-format").querySelector<HTMLElement>(".ph-chip")!;
+    expect([chip.textContent, chip.dataset.f]).toEqual(["MD", "md"]);
+    expect(el("document-window-folder").textContent).toBe("Diario");
+    expect(el("document-window-doc").title).toBe("Diario/Oggi.md");
+    expect(el("document-window-tab").getAttribute("aria-labelledby")).toBe("document-window-name");
     expect(el("document-window-tabs").getAttribute("aria-label")).toBe("region.document");
     expect(el("document-window-keep").textContent).toBe("windows.keep_local");
     expect(el("document-window-discard").textContent).toBe("windows.discard_local");
