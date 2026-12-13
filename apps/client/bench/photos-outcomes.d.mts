@@ -38,6 +38,17 @@ export declare const SHEET_STYLE: string;
 export declare function needsSecondShot(row: PhotoRow, options: { update: boolean }): boolean;
 export declare function combineShots(first: PhotoRow, second: PhotoRow): PhotoRow;
 export declare function failures(report: readonly PhotoRow[]): number;
+export declare const NEAR_THRESHOLD: number;
+export declare const NEAR_CLASS: string;
+export declare function isNear(row: PhotoRow): boolean;
+export declare function rowClass(row: PhotoRow): string;
+export interface NearEntry {
+  scena: string;
+  luce: string;
+  foto: string;
+  pixel: number;
+}
+export declare function nearRecord(report: readonly PhotoRow[]): NearEntry[];
 export declare function unstableRecord(report: readonly PhotoRow[]): UnstableEntry[];
 export declare function verifySummary(
   report: readonly PhotoRow[],

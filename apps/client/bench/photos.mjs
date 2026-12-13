@@ -96,8 +96,10 @@ import {
   OUTCOMES,
   SHEET_STYLE,
   combineShots,
+  isNear,
+  nearRecord,
   needsSecondShot,
-  outcomeClass,
+  rowClass,
   stepSummary,
   unstableRecord,
   verifySummary,
@@ -147,6 +149,13 @@ const DIFFERENCES = join(SET.output, "differenze");
 /// lì, e il primo scatto di una scena instabile non deve diventare baseline.
 const UNSTABLE = join(SET.output, "instabili");
 const UNSTABLE_RECORD = join(SET.output, "instabili.json");
+/// Le foto uguali ma con una differenza sotto la soglia e sopra il rumore
+/// (`isNear` in `photos-outcomes.mjs`).
+const NEAR_RECORD = join(SET.output, "sottosoglia.json");
+/// Le loro differenze, fuori da `differenze/`: il robot delle baseline
+/// committa ogni foto che ha lì la sua differenza, e una foto uguale non va
+/// committata.
+const NEAR = join(SET.output, "sottosoglia");
 const SHEET = join(SET.output, "foglio-di-contatto.html");
 
 async function main() {
@@ -157,8 +166,11 @@ async function main() {
   await rm(DIFFERENCES, { recursive: true, force: true });
   await rm(UNSTABLE, { recursive: true, force: true });
   await rm(UNSTABLE_RECORD, { force: true });
+  await rm(NEAR_RECORD, { force: true });
+  await rm(NEAR, { recursive: true, force: true });
   await mkdir(CURRENT, { recursive: true });
   await mkdir(DIFFERENCES, { recursive: true });
+  await mkdir(NEAR, { recursive: true });
   if (update) await mkdir(SET.baseline, { recursive: true });
 
   const stage = await openStage();
@@ -236,6 +248,10 @@ async function secondShot(stage, scene, light, first) {
     // Vale il secondo, ed è diverso anche lui: il primo non serve a nessuno.
     for (const [, to] of moved) await rm(to, { force: true });
   } else {
+    // Il secondo scatto può essere uguale ma sotto la soglia, con la sua
+    // differenza in `sottosoglia/`: la foto ripresa mostra quella del primo
+    // scatto e non sta in `sottosoglia.json`, quindi quel file non serve.
+    await rm(join(NEAR, name), { force: true });
     console.error(`⚠ ${name}: instabile ma ripresa (al primo scatto ${first.reason ?? first.outcome})`);
   }
   return row;
@@ -290,6 +306,11 @@ async function aPhoto(page, scene, light, base) {
 
   if (different / row.totale <= DIFF_THRESHOLD) {
     row.outcome = OUTCOMES.equal;
+    // Uguale, ma non rumore: la differenza resta da guardare nel foglio.
+    if (isNear(row)) {
+      await writeFile(join(NEAR, name), PNG.sync.write(difference));
+      row.reason = `${different} pixel diversi, sotto la soglia`;
+    }
     return row;
   }
 
@@ -327,7 +348,9 @@ async function sideBySide(report) {
     .map(({ scene, rows }) => {
       const columns = rows
         .map((r) => {
-          const difference = r.outcome === OUTCOMES.changed && existsSync(join(DIFFERENCES, r.name));
+          const near = r.outcome !== OUTCOMES.changed && isNear(r);
+          const differenceDir = near ? "sottosoglia" : "differenze";
+          const difference = (r.outcome === OUTCOMES.changed || near) && existsSync(join(SET.output, differenceDir, r.name));
           const image =
             r.outcome === OUTCOMES.unstable
               ? `<p class="guasto">${esc(r.reason ?? "non fotografata")}</p>`
@@ -351,9 +374,9 @@ async function sideBySide(report) {
                   .join("\n")
               : "";
           return `<figure class="luce-${r.light}">
-        <figcaption>${r.light === "dark" ? "scuro" : "chiaro"} · <span class="${outcomeClass(r.outcome)}">${esc(r.outcome)}</span>${reason}</figcaption>
+        <figcaption>${r.light === "dark" ? "scuro" : "chiaro"} · <span class="${rowClass(r)}">${esc(r.outcome)}</span>${reason}</figcaption>
         ${image}
-        ${difference ? `<img loading="lazy" class="differenza" src="differenze/${r.name}" alt="differenza">` : ""}
+        ${difference ? `<img loading="lazy" class="differenza" src="${differenceDir}/${r.name}" alt="differenza">` : ""}
         ${firstShot}
       </figure>`;
         })
@@ -368,6 +391,7 @@ async function sideBySide(report) {
     .join("\n");
 
   const recovered = report.filter((r) => r.outcome === OUTCOMES.recovered);
+  const nearCount = report.filter(isNear).length;
   const changedItems = report.filter(
     (r) => r.outcome !== OUTCOMES.equal && r.outcome !== OUTCOMES.written && r.outcome !== OUTCOMES.recovered,
   );
@@ -385,6 +409,7 @@ ${SHEET_STYLE}</style>
   <p class="sommario"><b>${SET.scenes.length}</b> scene · <b>${report.length}</b> foto ·
      ${changedItems.length === 0 ? "tutte uguali alle baseline" : `<b>${changedItems.length}</b> da guardare`}
      ${recovered.length ? ` · <b>${recovered.length}</b> instabili ma riprese al secondo scatto (instabili.json)` : ""}
+     ${nearCount ? ` · <b>${nearCount}</b> uguali ma sotto la soglia, da guardare (sottosoglia.json)` : ""}
      · finestra ${WINDOW.width}×${WINDOW.height} se la scena non ne chiede un'altra · soglia ${DIFF_THRESHOLD * 100}% dei pixel</p>
 </header>
 ${sections}
@@ -422,11 +447,14 @@ async function summary(report) {
 
   const record = unstableRecord(report);
   if (record.length) await writeFile(UNSTABLE_RECORD, `${JSON.stringify(record, null, 2)}\n`);
+  const near = nearRecord(report);
+  if (near.length) await writeFile(NEAR_RECORD, `${JSON.stringify(near, null, 2)}\n`);
   // Sulla pagina della corsa di GitHub, dove si guarda prima del log.
   const step = stepSummary(report);
   if (step && process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, step);
   if (process.env.GITHUB_ACTIONS) {
     for (const r of record) console.log(`::warning title=Banco visivo instabile::${r.foto} è uguale solo al secondo scatto`);
+    for (const r of near) console.log(`::notice title=Banco visivo sotto soglia::${r.foto}: ${r.pixel} pixel diversi, da guardare se la PR li voleva`);
   }
 
   const { lines, exitCode } = verifySummary(report, { updateHint: SET.updateHint });

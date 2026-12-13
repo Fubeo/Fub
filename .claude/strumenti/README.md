@@ -77,7 +77,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives (skin, sample sheets, `theme/author/README.md` and `contract.json`), pushes; a conflict only on bench baseline photos takes `main`'s (the robot reshoots them, the agent looks); stops on a real conflict. |
 | `foto.sh <pr> [ultima \| <run>]` | Downloads the visual-bench artifact behind the bot's baseline commit (or, with `ultima` or no bot commit, of the PR's last run) and photographs only the scenes that differ from the baseline, to look at before merging. |
 | `leggi.sh <pr> [lines]` | The diff to read before merging, photos and generated files counted, not shown. |
-| `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos only after `FOTO_VISTE=1`; ticks the area line (given, or the one `area.sh` marked with the PR's branch); removes worktree and local branch. |
+| `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos, or photos the visual bench flags under the threshold (an annotation), only after `FOTO_VISTE=1`; ticks the area line (given, or the one `area.sh` marked with the PR's branch); removes worktree and local branch. |
 | `area.sh [<issue line> <branch>]` | Marks an open area of the areas issue with its branch (`⏳ \`branch\``); without arguments lists the open areas with no branch. The Stop hook blocks while one is left, outside the pause. |
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
 | `pulisci.sh [--via]` | Worktrees already merged and with their remote branch gone; lists them, removes them only with `--via`. |
