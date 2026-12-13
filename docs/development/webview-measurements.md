@@ -251,10 +251,10 @@ la finestra. Le regole:
 
 | valore | soglia |
 |---|---|
-| fotogrammi, p95 (`S3`, `S9`, `S10`) | 1 P |
-| fotogrammi, massimo (`S3`, `S5`, `S7`, `S8`, `S9`, `S10`) | 2 P |
+| fotogrammi, p95 (`S3`, `S9`, `S10`; `S11` 1,1 P: 17 ms a 60 Hz) | 1 P |
+| fotogrammi, massimo (`S3`, `S5`, `S7`, `S8`, `S9`, `S10`, `S11`) | 2 P |
 | tasto a schermo, p95 (`S1`, `S9`) | 2 P |
-| thread principale bloccato per gesto (`F3`, `S10`) | 1 P |
+| thread principale bloccato per gesto (`F3`, `S10`, mediana di `S11`; massimo di `S11` 2 P) | 1 P |
 | rAF a vuoto, mediana (`F1`) | 1,1 P |
 
 A 180 Hz il tasto a schermo deve stare in 11,1 ms, a 60 Hz in 33,3. Le

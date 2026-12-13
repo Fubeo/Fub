@@ -1180,7 +1180,7 @@ const SCENARIOS = {
   },
   /// Il PDF di quaranta pagine adattato alla larghezza (`pdf.mjs`).
   async S11(session) {
-    return s11(session, { pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
+    return s11(session, { openByName, pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
   },
   async S4(session) {
     await session.click('#views-ribbon .rail-btn-main[data-panel="graph"]');
