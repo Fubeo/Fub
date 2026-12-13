@@ -39,7 +39,7 @@ import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
 import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, roundValues, settled } from "./memory.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
-import { IDLE_RAF_SCRIPT, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
+import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
 import { CANVAS_SCRIPT, COMMITS, L1_ROUNDS, OPENS, SIZES, builtModule, l1Values } from "./canvas.mjs";
 import { INDEXING_SCRIPT } from "./indexing.mjs";
 import { TILES_SCRIPT } from "./tiles.mjs";
@@ -883,6 +883,7 @@ const SCENARIOS = {
       await session.waitFor("return !!document.querySelector(arguments[0]);", [treeRow(GESTURE_FOLDER)], 15_000);
     }
     await session.execute(RECORDER_SCRIPT);
+    await session.execute(FINE_RECORDER_SCRIPT);
     const acts = {
       barra: () => chord2(session, CTRL, ALT, "b"),
       scheda: () => chord(session, CTRL, PAGE_DOWN),
@@ -898,9 +899,10 @@ const SCENARIOS = {
       await act();
       await pause(GESTURE_WAIT_MS);
       gestures[name] = await gesture(session, GESTURE_REPS[name], act);
-      values[`F3.${name}.mainBlocked`] = gestures[name].mainBlocked.median;
+      values[`F3.${name}.mainBlocked`] = blockedOf(gestures[name]);
+      values[`F3.${name}.mainBlockedTimer`] = gestures[name].mainBlocked.median;
     }
-    const rows = Object.entries(gestures).map(([name, g]) => `${name}: bloccato ${g.mainBlocked.perRep.join("/")} ms, fotogrammi ${g.frames?.median ?? "—"}/${g.frames?.p90 ?? "—"} ms, persi ${g.frames?.lost ?? "—"}, CPU web ${g.cpu?.webview ?? "—"} %, long task ${Array.isArray(g.longtasks) ? g.longtasks.length : g.longtasks}`);
+    const rows = Object.entries(gestures).map(([name, g]) => `${name}: bloccato ${blockedText(g)}, fotogrammi ${g.frames?.median ?? "—"}/${g.frames?.p90 ?? "—"} ms, persi ${g.frames?.lost ?? "—"}, CPU web ${g.cpu?.webview ?? "—"} %, long task ${Array.isArray(g.longtasks) ? g.longtasks.length : g.longtasks}`);
     return { report: { gestures, timerGapMs: TIMER_GAP_MS }, values, samples: Object.values(GESTURE_REPS).reduce((a, b) => a + b, 0), notes: rows };
   },
   /// Il cambio scheda fra una nota e un foglio Excel di 1.000 × 12 celle,
@@ -1133,6 +1135,7 @@ const SCENARIOS = {
     await session.waitFor("return !!document.querySelector(arguments[0] + ' .grid-cell')", [S10_VIEW], 60_000);
     await pause(2_000);
     await session.execute(RECORDER_SCRIPT);
+    await session.execute(FINE_RECORDER_SCRIPT);
     // Una volta giù e su fuori dalla misura: la prima volta il foglio chiede
     // le finestre di righe all'host, e la misura è dello scorrimento.
     const scroll = await measuredScroll(session, S10_SCROLL_STEPS, S10_SCROLL_PX, S10_VIEW);
@@ -1158,14 +1161,16 @@ const SCENARIOS = {
         "S10.scroll.frameGap.p95": scroll.frames?.p95 ?? null,
         "S10.scroll.frameGap.max": scroll.frames?.max ?? null,
         "S10.scroll.busy.p95": scroll.busy.p95,
-        "S10.frecce.mainBlocked": keys.mainBlocked.median,
-        "S10.barra.mainBlocked": bar.mainBlocked.median,
+        "S10.frecce.mainBlocked": blockedOf(keys),
+        "S10.barra.mainBlocked": blockedOf(bar),
+        "S10.frecce.mainBlockedTimer": keys.mainBlocked.median,
+        "S10.barra.mainBlockedTimer": bar.mainBlocked.median,
       },
       samples: (scroll.frames?.count ?? 0) + S10_KEY_REPS + S10_SIDEBAR_REPS,
       notes: [
         `scorrimento: fotogrammi ${scroll.frames?.median ?? "—"}/${scroll.frames?.p95 ?? "—"}/${scroll.frames?.max ?? "—"} ms (mediana/p95/max), persi ${scroll.frames?.lost ?? "—"}; thread occupato p95 ${scroll.busy.p95} ms, max ${scroll.busy.max} ms, in tutto ${scroll.busy.totalMs} ms; CPU web ${scroll.cpu?.webview ?? "—"} %`,
-        `frecce: bloccato ${keys.mainBlocked.perRep.join("/")} ms, fotogrammi ${keys.frames?.median ?? "—"}/${keys.frames?.p90 ?? "—"} ms`,
-        `barra laterale: bloccato ${bar.mainBlocked.perRep.join("/")} ms, fotogrammi ${bar.frames?.median ?? "—"}/${bar.frames?.p90 ?? "—"} ms`,
+        `frecce: bloccato ${blockedText(keys)}, fotogrammi ${keys.frames?.median ?? "—"}/${keys.frames?.p90 ?? "—"} ms`,
+        `barra laterale: bloccato ${blockedText(bar)}, fotogrammi ${bar.frames?.median ?? "—"}/${bar.frames?.p90 ?? "—"} ms`,
       ],
     };
   },
