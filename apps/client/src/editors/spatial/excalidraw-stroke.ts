@@ -20,6 +20,10 @@ const DRAW_BUNDLE = "fub.draw";
 const watchers = new Set<(stroke: ExcalidrawStroke) => void>();
 /// L'ultimo tratto letto o scelto: a mano finché non si sa altro.
 let last: ExcalidrawStroke = "hand";
+/// Cresce a ogni scelta: una lettura partita prima non riscrive `last`.
+let version = 0;
+/// Le scritture, una dopo l'altra: su disco resta l'ultima scelta.
+let writes: Promise<unknown> = Promise.resolve();
 
 /// Un valore che non è un tratto conosciuto vale a mano, come quello di serie.
 export function strokeOf(value: unknown): ExcalidrawStroke {
@@ -31,9 +35,10 @@ export function currentExcalidrawStroke(): ExcalidrawStroke {
 }
 
 async function readStroke(): Promise<ExcalidrawStroke> {
+  const asked = version;
   try {
     const entry = (await settings(DRAW_BUNDLE)).find((item) => item.spec.key === EXCALIDRAW_STROKE_KEY);
-    if (entry) last = strokeOf(entry.value);
+    if (entry && asked === version) last = strokeOf(entry.value);
   } catch {
     // Senza le impostazioni vale l'ultimo tratto.
   }
@@ -65,18 +70,21 @@ export function watchExcalidrawStroke(apply: (stroke: ExcalidrawStroke) => void)
 }
 
 /// Sceglie il tratto dal riquadro dello zoom: i disegni aperti lo prendono
-/// subito; una scrittura che non riesce lo dice, e il tratto torna com'era.
+/// subito; le scritture vanno in fila, e una che non riesce lo dice. Se nel
+/// frattempo non se n'è scelto un altro, il tratto torna quello scritto
+/// davvero, riletto dalle impostazioni.
 export function saveExcalidrawStroke(stroke: ExcalidrawStroke): void {
-  const before = last;
-  if (stroke === before) return;
+  if (stroke === last) return;
+  const mine = ++version;
   last = stroke;
   for (const watcher of [...watchers]) watcher(stroke);
-  void Promise.resolve()
+  writes = writes
     .then(() => api.setSetting(EXCALIDRAW_STROKE_KEY, stroke))
-    .catch((error: unknown) => {
+    .catch(async (error: unknown) => {
       notify(t("exv.stroke.save_failed", { reason: errorText(error) }), "guasto");
-      if (last !== stroke) return;
-      last = before;
-      for (const watcher of [...watchers]) watcher(before);
+      if (mine !== version) return;
+      const actual = await readStroke();
+      if (mine !== version) return;
+      for (const watcher of [...watchers]) watcher(actual);
     });
 }

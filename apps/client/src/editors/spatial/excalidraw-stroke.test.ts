@@ -6,15 +6,22 @@ const host = vi.hoisted(() => ({
   written: [] as unknown[],
   changed: null as ((event: { key: string }) => void) | null,
   notes: [] as string[],
+  /// Se c'è, le letture aspettano lei: il valore è quello di quando partono.
+  gate: null as Promise<void> | null,
 }));
 vi.mock("../../host/query", () => ({
-  settings: async () => [{ spec: { key: "draw.excalidraw-stroke" }, value: host.value }],
+  settings: async () => {
+    const value = host.value;
+    if (host.gate) await host.gate;
+    return [{ spec: { key: "draw.excalidraw-stroke" }, value }];
+  },
 }));
 vi.mock("../../host/ipc", () => ({
   api: {
     setSetting: async (_key: string, value: unknown) => {
       if (host.fail) throw new Error("disco pieno");
       host.written.push(value);
+      host.value = value;
     },
   },
 }));
@@ -36,6 +43,41 @@ describe("il tratto dei disegni di Excalidraw", () => {
     host.fail = false;
     host.written.length = 0;
     host.notes.length = 0;
+    host.gate = null;
+  });
+
+  it("una lettura partita prima di una scelta non la disfa", async () => {
+    saveExcalidrawStroke("hand");
+    let open!: () => void;
+    host.gate = new Promise((resolve) => (open = resolve));
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    saveExcalidrawStroke("clean");
+    host.gate = null;
+    open();
+    await settle();
+    await settle();
+    expect(currentExcalidrawStroke()).toBe("clean");
+    expect(seen[seen.length - 1]).toBe("clean");
+    expect(host.written[host.written.length - 1]).toBe("clean");
+    stop();
+  });
+
+  it("due scelte di fila che non si scrivono lasciano il tratto che c'è su disco", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    host.fail = true;
+    saveExcalidrawStroke("clean");
+    saveExcalidrawStroke("hand");
+    saveExcalidrawStroke("clean");
+    for (let i = 0; i < 6; i++) await settle();
+    expect(host.notes).toHaveLength(3);
+    expect(currentExcalidrawStroke()).toBe("hand");
+    expect(seen[seen.length - 1]).toBe("hand");
+    stop();
   });
 
   it("un valore sconosciuto vale a mano", () => {
