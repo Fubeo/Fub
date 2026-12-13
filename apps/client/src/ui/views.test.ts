@@ -664,6 +664,32 @@ describe("le schede del documento nell'ispettore", () => {
     listViews.mockResolvedValue([]);
   });
 
+  it("un pannello che cambia posto tiene lo scorrimento di ciò che ha dentro (#587)", async () => {
+    listViews.mockResolvedValue([]);
+    const views = await loadViews();
+    await views.mountDeclaredViews();
+    const design = docPanel("draw.design");
+    const layers = docPanel("draw.layers");
+    // Come il browser: ciò che scorre, staccato, torna in cima.
+    if (!customElements.get("x-scorre")) {
+      customElements.define("x-scorre", class extends HTMLElement {
+        top = 0;
+        get scrollTop(): number { return this.top; }
+        set scrollTop(value: number) { this.top = value; }
+        disconnectedCallback(): void { this.top = 0; }
+      });
+    }
+    const list = document.createElement("x-scorre");
+    layers.querySelector(".declared-view")!.append(list);
+    views.showSurfacePanels([layers, design]);
+    list.scrollTop = 480;
+    // L'altro ordine: il pannello dei livelli si sposta dopo quello del documento.
+    views.showSurfacePanels([design, layers]);
+    expect(layers.compareDocumentPosition(design) & Node.DOCUMENT_POSITION_PRECEDING).not.toBe(0);
+    expect(list.scrollTop).toBe(480);
+    views.showSurfacePanels([]);
+  });
+
   it("le view che il documento lascia fuori non hanno scheda finché è a fuoco, e tornano dopo", async () => {
     listViews.mockResolvedValue([
       { ...spec("outline", "right_sidebar"), follows: ["document"] },
