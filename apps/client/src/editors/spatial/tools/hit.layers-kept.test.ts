@@ -28,7 +28,7 @@ function opened(source: string) {
     return new SceneIndexer(other, (id) => engine.holder(id)).index(engine.model!);
   };
   const apply = (op: Op) => expect(engine.apply(op).outcome).toBe("applied");
-  return { engine, builder, kept, fresh, apply, unit };
+  return { engine, builder, indexer, kept, fresh, apply, unit };
 }
 
 /// Ciò che si può confrontare di un indice: chiave, livello, percorso e
@@ -110,5 +110,12 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
     s.unit.mockClear();
     expect(shape(s.kept())).toEqual(shape(s.fresh()));
     expect(s.unit.mock.calls.map((call) => (call[0] as { facts: { id: string } }).facts.id).sort()).toEqual(["a1", "b1"]);
+    // Si guarda una volta sola che non si può riprendere, non a ogni passo.
+    const plain = vi.spyOn(s.indexer as unknown as { plainLayer: (...args: unknown[]) => boolean }, "plainLayer");
+    s.apply({ op: "set", id: "b1", attrs: { width: "40" } });
+    s.kept();
+    s.apply({ op: "set", id: "b1", attrs: { width: "50" } });
+    s.kept();
+    expect(plain).not.toHaveBeenCalled();
   });
 });

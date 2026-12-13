@@ -199,7 +199,11 @@ export class SceneIndexer {
             this.layerKept.delete(layer);
             return;
           }
-          this.layerKept.set(layer, { revision: revision(layer), at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain: null });
+          // Un livello che non è cambiato resta com'era anche per la riprendibilità.
+          const was = this.layerKept.get(layer);
+          const now = revision(layer);
+          const plain = was !== undefined && was.revision === now ? was.plain : null;
+          this.layerKept.set(layer, { revision: now, at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain });
         },
       };
       this.walk(
