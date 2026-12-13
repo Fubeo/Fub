@@ -610,30 +610,50 @@ export function buildFragment(fragment: Fragment, parent: ContainerNode, resolve
 export function rawOf(node: SceneNode): string {
   if (node.kind !== "container") return node.raw;
   const out: string[] = [];
-  emit(node, out);
+  emit(node, out, null);
   return out.join("");
 }
 
-function emit(node: SceneNode, out: string[]): void {
+function emit(node: SceneNode, out: string[], texts: WeakMap<ContainerNode, string> | null): void {
   if (node.kind !== "container") {
     out.push(node.raw);
     return;
   }
-  out.push(node.head);
-  if (node.tail === null) return;
-  for (const part of node.parts) {
-    if (typeof part === "string") out.push(part);
-    else emit(part, out);
+  // La radice cambia a ogni modifica: si tiene il testo dei contenitori
+  // dentro di lei.
+  const kept = texts !== null && node.parent !== null;
+  if (kept) {
+    const known = texts.get(node);
+    if (known !== undefined) {
+      out.push(known);
+      return;
+    }
   }
-  out.push(node.tail);
+  const from = out.length;
+  out.push(node.head);
+  if (node.tail !== null) {
+    for (const part of node.parts) {
+      if (typeof part === "string") out.push(part);
+      else emit(part, out, texts);
+    }
+    out.push(node.tail);
+  }
+  if (kept) {
+    const text = out.splice(from).join("");
+    texts.set(node, text);
+    out.push(text);
+  }
 }
 
-/// Il testo grezzo del documento.
-export function materialize(model: DocumentModel): string {
+/// Il testo grezzo del documento. Con `texts` riprende il testo dei
+/// contenitori che ci sono già, e ci lascia quello degli altri: chi cambia
+/// un contenitore deve togliere il suo e quello di chi lo contiene
+/// ([`Tree`] lo fa).
+export function materialize(model: DocumentModel, texts: WeakMap<ContainerNode, string> | null = null): string {
   const out: string[] = [model.bom];
   for (const part of model.parts) {
     if (typeof part === "string") out.push(part);
-    else emit(part, out);
+    else emit(part, out, texts);
   }
   return out.join("");
 }
@@ -864,10 +884,51 @@ interface Pending {
   elements: [number, number];
 }
 
+/// Ciò che una derivazione lascia alla successiva: per ogni elemento visto,
+/// dove stava nel testo grezzo e le voci che ha dato, sue e di ciò che
+/// contiene, in ordine.
+interface Remembered {
+  /// L'ultima derivazione che l'ha visto: si aggiorna sul posto, perché
+  /// riprendere decine di migliaia di voci non allochi niente.
+  generation: number;
+  readonly start: number;
+  readonly end: number;
+  readonly details: Details;
+  readonly path: readonly number[];
+  readonly items: readonly Item[];
+}
+
+/// La memoria di [`deriveItems`] per un documento. Un tratto in un disegno
+/// grande cambia poche righe: le voci degli elementi che stanno tutti prima
+/// della modifica non cambiano, e si riprendono senza rifarle. Restano anche
+/// gli stessi oggetti, così chi ricava altro dalle voci può riconoscerle.
+export class SceneMemo {
+  /// La derivazione che ha scritto le voci che valgono adesso.
+  generation = 0;
+  readonly nodes = new WeakMap<ElementPart, Remembered>();
+}
+
+/// Vero se `path` è `parent` seguito da `index`.
+function samePath(path: readonly number[], parent: readonly number[], index: number): boolean {
+  if (path.length !== parent.length + 1 || path[parent.length] !== index) return false;
+  for (let i = 0; i < parent.length; i++) if (path[i] !== parent[i]) return false;
+  return true;
+}
+
 /// Le voci della scena, ricavate dall'albero disposto su `source`: le stesse
 /// che `classifyDocument` ricava dal testo, con la stessa visita.
-export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
+///
+/// Con `memo` riprende le voci della derivazione precedente per gli elementi
+/// che finiscono entro `unchanged`, l'indice grezzo fino al quale il testo è
+/// rimasto quello di allora, se stanno ancora nello stesso posto, con lo
+/// stesso tag e lo stesso percorso: il testo prima di loro è lo stesso, e
+/// così le loro coordinate, il rientro e il nome. Le voci riprese sono le
+/// stesse di prima; tutte le altre si rifanno, come senza memoria.
+export function deriveItems(model: DocumentModel, source: SourceText, memo: SceneMemo | null = null, unchanged = 0): Item[] {
   const items: Item[] = [];
+  const previous = memo === null ? 0 : memo.generation;
+  const generation = previous + 1;
+  if (memo !== null) memo.generation = generation;
   const tags = (node: ContainerNode): Tags => ({
     open: source.span(node.start, node.openEnd),
     close: node.closeStart === null ? null : source.span(node.closeStart, node.end),
@@ -905,7 +966,22 @@ export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
       }
       flush(pending, path);
       pending = null;
+      const was = memo?.nodes.get(part);
+      if (
+        was !== undefined &&
+        was.generation === previous &&
+        part.end <= unchanged &&
+        was.start === part.start &&
+        was.end === part.end &&
+        was.details === part.details &&
+        samePath(was.path, path, index)
+      ) {
+        for (const item of was.items) items.push(item);
+        was.generation = generation;
+        continue;
+      }
       const childPath = [...path, index];
+      const from = items.length;
       const span = source.span(part.start, part.end);
       if (part.kind === "container") {
         // Il nome di un contenitore viene dai figli di adesso.
@@ -916,6 +992,7 @@ export function deriveItems(model: DocumentModel, source: SourceText): Item[] {
       } else {
         items.push(elementItem(part.details, childPath, span, source.indent(part.start), null));
       }
+      memo?.nodes.set(part, { generation, start: part.start, end: part.end, details: part.details, path: childPath, items: items.slice(from) });
     }
     flush(pending, path);
   };

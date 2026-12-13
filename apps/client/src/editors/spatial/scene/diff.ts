@@ -201,6 +201,21 @@ export function sceneOperation(before: string, after: string, max: number = MAX_
     if (edit !== null) edits.push(edit);
   }
   const operation: TextOperation = { beforeLength: before.length, afterLength: after.length, edits };
-  const check = tryApplyOperation(before, operation);
-  return check.kind === "applied" && check.text === after ? operation : whole;
+  // Prima di `head` e dopo `tailBefore` i due testi sono uguali per
+  // costruzione, e restano uguali anche dove una modifica scivolata li
+  // tocca: basta provare le modifiche su quel tratto, senza ricomporre un
+  // disegno di megabyte.
+  let low = head;
+  let high = tailBefore;
+  for (const edit of edits) {
+    low = Math.min(low, edit.from);
+    high = Math.max(high, edit.to);
+  }
+  const local: TextOperation = {
+    beforeLength: high - low,
+    afterLength: high + delta - low,
+    edits: edits.map((edit) => ({ ...edit, from: edit.from - low, to: edit.to - low })),
+  };
+  const check = tryApplyOperation(before.slice(low, high), local);
+  return check.kind === "applied" && check.text === after.slice(low, high + delta) ? operation : whole;
 }

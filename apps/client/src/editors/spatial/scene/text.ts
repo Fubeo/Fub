@@ -62,8 +62,9 @@ export interface Measured {
 /// I byte UTF-8 di `text`, da quelli di `known`, un testo che gli somiglia:
 /// si contano solo le unità fra il prefisso e il suffisso comuni. Una coppia
 /// surrogata sul bordo resta tutta nel mezzo, dove vale quattro byte.
-export function utf8LengthFrom(known: Measured, text: string): number {
-  let [prefix, suffix] = commonEnds(known.text, text);
+/// `ends`, se si sanno già, sono il prefisso e il suffisso comuni dei due.
+export function utf8LengthFrom(known: Measured, text: string, ends: readonly [number, number] = commonEnds(known.text, text)): number {
+  let [prefix, suffix] = ends;
   if (prefix > 0 && isHigh(text.charCodeAt(prefix - 1))) prefix--;
   if (suffix > 0 && isLow(text.charCodeAt(text.length - suffix))) suffix--;
   return known.bytes - utf8Length(known.text.slice(prefix, known.text.length - suffix)) + utf8Length(text.slice(prefix, text.length - suffix));
@@ -150,16 +151,34 @@ export class SourceText {
   private lineStarts: Int32Array | null = null;
   private lineCount = 0;
 
-  constructor(text: string) {
+  /// Con `before`, le coordinate di un testo uguale a `text` nelle prime
+  /// `kept` unità: di quella parte si riprende ciò che si sa, e si scorre
+  /// solo il resto. Un tratto in fondo a un disegno grande non rilegge i
+  /// megabyte che lo precedono.
+  constructor(text: string, before: SourceText | null = null, kept = 0) {
     this.text = text;
+    // Si riparte dalla differenza, mai fra le due metà di una coppia
+    // surrogata; le coppie `\r\n` e le righe si rileggono da un'unità prima,
+    // dove un `\r` può trovare adesso il suo `\n`.
+    let from = before === null ? 0 : Math.min(kept, before.text.length, text.length);
+    if (from > 0 && isLow(text.charCodeAt(from)) && isHigh(text.charCodeAt(from - 1))) from--;
     let wide = new Int32Array(16);
     let extra = new Int32Array(16);
     let count = 0;
     let total = 0;
+    if (before !== null && from > 0) {
+      count = countBelow(before.wide, before.wideCount, from);
+      wide = new Int32Array(Math.max(16, count * 2));
+      extra = new Int32Array(wide.length);
+      wide.set(before.wide.subarray(0, count));
+      extra.set(before.extra.subarray(0, count));
+      total = count === 0 ? 0 : extra[count - 1]!;
+    }
     // Il motore delle espressioni regolari salta l'ASCII molto più in fretta
     // di un ciclo sulle unità: si guardano una per una solo le serie di
     // caratteri non ASCII, che tengono anche entrambe le metà di una coppia.
     const runs = /[^\x00-\x7f]+/g;
+    runs.lastIndex = from;
     for (let run = runs.exec(text); run !== null; run = runs.exec(text)) {
       for (let i = run.index; i < runs.lastIndex; i++) {
         const c = text.charCodeAt(i);
@@ -187,12 +206,34 @@ export class SourceText {
 
     let crlf = new Int32Array(16);
     let pairs = 0;
-    for (let i = text.indexOf("\r\n"); i >= 0; i = text.indexOf("\r\n", i + 2)) {
+    // Una coppia che comincia prima di `from - 1` sta tutta nella parte
+    // uguale.
+    const pairsFrom = Math.max(0, from - 1);
+    if (before !== null && pairsFrom > 0) {
+      pairs = countBelow(before.crlf, before.crlfCount, pairsFrom);
+      crlf = new Int32Array(Math.max(16, pairs * 2));
+      crlf.set(before.crlf.subarray(0, pairs));
+    }
+    for (let i = text.indexOf("\r\n", pairsFrom); i >= 0; i = text.indexOf("\r\n", i + 2)) {
       if (pairs === crlf.length) crlf = grow(crlf);
       crlf[pairs++] = i;
     }
     this.crlf = crlf;
     this.crlfCount = pairs;
+    // La prima riga comincia dopo il BOM, che sta sempre nella parte uguale.
+    if (before?.lineStarts != null && from > 1) this.reuseLines(before.lineStarts, before.lineCount, from);
+  }
+
+  /// Le righe che cominciano prima di `from`, riprese da un testo uguale fino
+  /// a lì; le altre si cercano da `from - 1`, dove un terminatore può dare
+  /// una riga che comincia proprio a `from`.
+  private reuseLines(previous: Int32Array, previousCount: number, from: number): void {
+    const count = countBelow(previous, previousCount, from);
+    let starts = new Int32Array(Math.max(64, count * 2));
+    starts.set(previous.subarray(0, count));
+    const scanned = this.scanLines(starts, count, from - 1);
+    this.lineStarts = scanned.starts;
+    this.lineCount = scanned.count;
   }
 
   /// Il byte UTF-8 dell'indice UTF-16 grezzo `index`.
@@ -255,14 +296,22 @@ export class SourceText {
 
   private lines(): Int32Array {
     if (this.lineStarts !== null) return this.lineStarts;
+    const starts = new Int32Array(64);
+    starts[0] = bomUnits(this.text);
+    const scanned = this.scanLines(starts, 1, 0);
+    this.lineStarts = scanned.starts;
+    this.lineCount = scanned.count;
+    return scanned.starts;
+  }
+
+  /// Aggiunge a `starts`, che ne ha `count`, gli inizi delle righe dopo i
+  /// terminatori che stanno da `from` in poi.
+  private scanLines(starts: Int32Array<ArrayBuffer>, count: number, from: number): { starts: Int32Array; count: number } {
     const text = this.text;
-    let starts = new Int32Array(64);
-    let count = 0;
-    starts[count++] = bomUnits(text);
     // Si cercano i due terminatori con `indexOf`, che è nativo: un `\r`
     // prima del prossimo `\n` va a capo da solo, se non gli sta attaccato.
-    let lf = text.indexOf("\n");
-    let cr = text.indexOf("\r");
+    let lf = text.indexOf("\n", from);
+    let cr = text.indexOf("\r", from);
     while (lf >= 0 || cr >= 0) {
       let start: number;
       if (cr >= 0 && (lf < 0 || cr < lf)) {
@@ -276,9 +325,7 @@ export class SourceText {
       if (count === starts.length) starts = grow(starts);
       starts[count++] = start;
     }
-    this.lineStarts = starts;
-    this.lineCount = count;
-    return starts;
+    return { starts, count };
   }
 }
 
