@@ -676,6 +676,49 @@ describe("l'albero degli oggetti", () => {
     }
   });
 
+  it("un tratto e Annulla prima del fotogramma: l'albero arriva lo stesso alla scena giusta", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      button().click();
+      const before = labels();
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      // Ancora nessun fotogramma: il giro dei pannelli del tratto aspetta, e
+      // Annulla rifà subito i pannelli.
+      banco.editor.undo();
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      expect(labels()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("una pressione sull'albero che aspetta il fotogramma lo rifà e non sceglie la riga di prima", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      button().click();
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      banco.editor.setTool("select");
+      banco.editor.select([]);
+      banco.editor.undo();
+      const stale = [...tree().querySelectorAll<HTMLElement>(".draw-object")].find((row) => row.textContent?.includes("Tratto"))!;
+      expect(stale).toBeDefined();
+      const down = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerId: 1 });
+      stale.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      expect(labels().some((label) => label.startsWith("Tratto"))).toBe(false);
+      expect(banco.editor.selection).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Invio su un oggetto apre le sue proprietà, Canc lo elimina", () => {
     mount();
     button().click();

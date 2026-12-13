@@ -485,10 +485,19 @@ export function installControls(ctx: EditorContext): void {
     });
   };
   ctx.flushPanels = flushPanels;
-  // Un tasto o un clic nell'albero lavora sulle righe di adesso: se aspettano
-  // il fotogramma (un tratto, Annulla), si rifanno prima che il gesto le legga.
-  for (const type of ["keydown", "pointerdown"] as const) {
-    life.listen(ctx.tree.element, type, flushPanels, { capture: true });
+  // Un tasto nell'albero lavora sulle righe di adesso: se aspettano il
+  // fotogramma (un tratto, Annulla), si rifanno prima che il tasto le legga.
+  life.listen(ctx.tree.element, "keydown", flushPanels, { capture: true });
+  // Una pressione o un clic su righe vecchie si fermano: la riga sotto il
+  // puntatore era di prima, e rifatte le righe vi starebbe un altro oggetto.
+  // Si rifanno e basta; la pressione dopo trova le righe giuste.
+  for (const type of ["pointerdown", "click"] as const) {
+    life.listen(ctx.tree.element, type, (event) => {
+      if (!panelsDue && !treeDue) return;
+      flushPanels();
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true });
   }
   const panelsAfterFrame = (): void => {
     panelsDue = true;
@@ -519,7 +528,9 @@ export function installControls(ctx: EditorContext): void {
   /// disegno grande (circa 27 ms a 49.900 oggetti) non ritarda il disegno.
   const treeAfterFrame = (): void => {
     treeDue = true;
-    if (treeFrame !== null || treeTimer !== null || panelsFrame !== null || panelsTimer !== null) return;
+    // Il suo giro anche se i pannelli ne hanno uno: Annulla li rifà subito
+    // (`panelsDue` torna falso) e il loro giro allora non tocca l'albero.
+    if (treeFrame !== null || treeTimer !== null) return;
     treeFrame = requestAnimationFrame(() => {
       treeFrame = null;
       if (treeTimer !== null) return;
