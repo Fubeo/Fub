@@ -162,16 +162,19 @@ export function summary(report) {
   return lines;
 }
 
-/// Gli avvisi in pila (`#toasts`, `ui/notify.ts`) restano nascosti per tutto
-/// il giro: la pila si toglie quando si svuota e si rifà al prossimo avviso,
-/// e uno che arriva durante una tappa coprirebbe ciò che lei clicca
-/// («element click intercepted»). Un foglio di stile resta.
+/// Gli avvisi in pila (`#toasts`, `ui/notify.ts`) restano tolti dalla pagina
+/// per tutto il giro: la pila si toglie quando si svuota e si rifà al
+/// prossimo avviso, e uno che arriva durante una tappa coprirebbe ciò che lei
+/// clicca («element click intercepted»). Un foglio costruito, non un
+/// `<style>`: la CSP dell'app di release scarta gli stili in linea senza il
+/// nonce. `display: none` e non `visibility: hidden`, che lascerebbe agli
+/// avvisi il loro posto sopra la pagina.
 const HIDE_TOASTS_SCRIPT = `
-  if (document.getElementById("giro-senza-avvisi")) return;
-  const style = document.createElement("style");
-  style.id = "giro-senza-avvisi";
-  style.textContent = "#toasts { visibility: hidden !important; }";
-  document.head.appendChild(style);
+  if (window.__fubGiroSenzaAvvisi) return;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("#toasts { display: none !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  window.__fubGiroSenzaAvvisi = true;
 `;
 
 /// Il testo degli avvisi in pila.
