@@ -105,6 +105,13 @@ export async function s11(session, { toggleSidebar, pause, waitMs, gesture, meas
   // e il PDF in mezzo fa passare il cambio di scheda da 16 a 20 ms
   // (13 dicembre 2026), cioè misura un'altra cosa.
   const closed = await session.execute(`const tab = document.querySelector('.pane.focus .tab[role="tab"][aria-selected="true"]'); const close = tab?.closest(".tab-entry")?.querySelector(".tab-close"); close?.click(); return !!close;`);
+  // La pianta dei riquadri si scrive su disco poco dopo, e l'app si chiude
+  // appena lo scenario ritorna: si aspetta che la linguetta sia sparita, poi
+  // il tempo della scrittura, così al riavvio F3 non ritrova il PDF.
+  if (closed) {
+    await session.waitFor("return ![...document.querySelectorAll('.tab-name')].some((n) => n.textContent.includes('Dispense'));", [], 10_000).catch(() => notes.push("la linguetta del PDF non è sparita dopo il clic"));
+    await pause(waitMs);
+  }
   if (!closed) notes.push("la linguetta del PDF non si è chiusa: F3, dopo, gira le schede anche sul PDF");
   if (range < S11_MIN_RANGE_PX) notes.push(`la pagina adattata scorre solo ${range} px: la finestra è più alta della pagina, lo scorrimento misura poco`);
   if (back !== 1) notes.push("le pagine sfogliate non sono tornate alla prima: i clic su «Pagina successiva» e «Pagina precedente» non hanno girato tutte le pagine");
