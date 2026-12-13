@@ -481,7 +481,21 @@ export function installControls(ctx: EditorContext): void {
   ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
-    if (panelsFrame !== null || panelsTimer !== null) return;
+    // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
+    // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
+    // che il gesto nuovo si veda.
+    if (treeTimer !== null) {
+      clearTimeout(treeTimer);
+      treeTimer = null;
+      treeDue = false;
+    }
+    // Così anche i pannelli: il loro compito già in coda, dopo il fotogramma
+    // del gesto di prima, aspetta quello del gesto nuovo.
+    if (panelsTimer !== null) {
+      clearTimeout(panelsTimer);
+      panelsTimer = null;
+    }
+    if (panelsFrame !== null) return;
     // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
     // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
     // insieme superavano i 50 ms, e un tasto o un clic arrivato nel mezzo
@@ -494,11 +508,17 @@ export function installControls(ctx: EditorContext): void {
         treeDue = true;
         readFirst(syncSidePanels);
         if (treeTimer !== null) return;
+        // L'albero a sua volta in due: le voci, poi la pagina.
         treeTimer = setTimeout(() => {
           treeTimer = null;
           if (!treeDue || life.closed) return;
-          treeDue = false;
-          readFirst(() => syncTree());
+          readFirst(() => ctx.prepareTree());
+          treeTimer = setTimeout(() => {
+            treeTimer = null;
+            if (!treeDue || life.closed) return;
+            treeDue = false;
+            readFirst(() => syncTree());
+          }, 0);
         }, 0);
       }, 0);
     });
@@ -641,8 +661,8 @@ export function installControls(ctx: EditorContext): void {
     showHandles();
     // Le guide del righello stanno nella radice: si ridisegnano con la scena.
     ctx.showGuides();
-    syncTree();
-    syncProperties();
+    // Dentro `panelsAfterPaint` (un tratto) dopo il fotogramma.
+    ctx.syncSelectionPanels();
     ctx.emptyInvite?.sync({
       model: ctx.engine.model,
       editable: editable(),

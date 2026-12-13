@@ -169,7 +169,10 @@ export function installInkGestures(ctx: EditorContext): void {
   ctx.copiesText = copiesText;
 
   const finishInk = (g: InkGesture, stroke: FinishedStroke): void => {
-    const written = writeInk(g, stroke.split);
+    // L'albero degli oggetti e i pannelli accanto si rifanno dopo il
+    // fotogramma: nel disegno grande costavano 30–35 ms fra il rilascio del
+    // tratto e il suo disegno (profilo del 13/12, #573).
+    const written = ctx.panelsAfterPaint(() => writeInk(g, stroke.split));
     if (written === null) return;
     announce(`${t(g.tool === "highlighter" ? "draw.added.highlight" : "draw.added.stroke")}${copiesText(written.copies.length)} ${objects()}`);
     if (!stroke.split) offerAfterInk(g);
