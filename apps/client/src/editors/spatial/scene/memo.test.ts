@@ -127,8 +127,10 @@ describe("le voci riprese dalla derivazione di prima", () => {
     const engine = SceneEngine.open([ROOT, PAPER, L1, ...MANY, G, G_RECT, G_RECT2, "    </g>", R2, END_G, END].join("\n") + "\n");
     engine.scene();
     // Un passo dopo il gruppo, nello stesso livello: il gruppo sta fra i
-    // figli ripresi in blocco.
-    apply(engine, { op: "set", id: "o2b3c4d5e", attrs: { fill: "#e69f00" } } as Op);
+    // figli ripresi in blocco. Il colore è nuovo: il testo cambia davvero.
+    const changed = engine.text;
+    apply(engine, { op: "set", id: "o2b3c4d5e", attrs: { fill: "#0072b2" } } as Op);
+    expect(engine.text).not.toBe(changed);
     const before = engine.scene();
     // Poi uno dentro il gruppo, sulla sua seconda forma: la prima resta.
     apply(engine, { op: "set", id: "o9h9i0j1k", attrs: { fill: "#009e73" } } as Op);
