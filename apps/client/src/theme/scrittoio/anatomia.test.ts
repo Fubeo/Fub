@@ -72,12 +72,21 @@ describe("i pezzi della pelle e la loro anatomia", () => {
     const css = ORDER.map(partText).join("\n");
     const source = Object.values(shellSources).join("\n");
     const camel = (name: string) => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+    // Ciò che i sorgenti scrivono, letto una volta sola: cercare ogni nome
+    // nell'unione di tutti i sorgenti costava oltre 5 s sul runner della CI.
+    // Come `includes`, `data-foo` e `dataset.foo` valgono anche come inizio di
+    // un nome più lungo; il nome fra virgolette vale solo intero.
+    const prefixes = (found: Iterable<RegExpMatchArray>) => {
+      const all = new Set<string>();
+      for (const m of found) for (let i = 1; i <= m[1]!.length; i++) all.add(m[1]!.slice(0, i));
+      return all;
+    };
+    const written = prefixes(source.matchAll(/data-([a-z0-9-]+)/g));
+    const datasets = prefixes(source.matchAll(/dataset\.([A-Za-z0-9_$]+)/g));
+    const quoted = new Set([...source.matchAll(/"([A-Za-z0-9]+)"/g)].map((m) => m[1]!));
     const orphans = [...new Set([...css.matchAll(/\[data-([a-z0-9-]+)/g)].map((m) => m[1]!))]
       .filter((name) => !RENDERED_ATTRIBUTES.has(name))
-      .filter((name) =>
-        !source.includes(`data-${name}`) && !source.includes(`dataset.${camel(name)}`) &&
-        !source.includes(`"${camel(name)}"`)
-      );
+      .filter((name) => !written.has(name) && !datasets.has(camel(name)) && !quoted.has(camel(name)));
     expect(orphans).toEqual([]);
   });
 
