@@ -255,7 +255,9 @@ export class SourceText {
     }
     // Una coppia che comincia prima di `stop` è del mezzo: può finire nella
     // coda, che allora la ritrova uguale.
-    for (let i = text.indexOf("\r\n", pairsFrom); i >= 0 && i < stop; i = text.indexOf("\r\n", i + 2)) {
+    // La ricerca si ferma lì anche in un testo senza `\r`: un taglio non copia.
+    const paired = stop + 1 >= text.length ? text : text.slice(0, stop + 1);
+    for (let i = paired.indexOf("\r\n", pairsFrom); i >= 0 && i < stop; i = paired.indexOf("\r\n", i + 2)) {
       if (pairs === crlf.length) crlf = grow(crlf);
       crlf[pairs++] = i;
     }
@@ -367,9 +369,11 @@ export class SourceText {
   /// Aggiunge a `starts`, che ne ha `count`, gli inizi delle righe dopo i
   /// terminatori che stanno da `from` in poi, prima di `to`.
   private scanLines(starts: Int32Array<ArrayBuffer>, count: number, from: number, to = this.text.length): { starts: Int32Array<ArrayBuffer>; count: number } {
-    const text = this.text;
     // Si cercano i due terminatori con `indexOf`, che è nativo: un `\r`
     // prima del prossimo `\n` va a capo da solo, se non gli sta attaccato.
+    // Fino a `to` compreso, per vedere un `\n` attaccato all'ultimo `\r`; un
+    // taglio non copia, e un testo senza `\r` non si scorre fino in fondo.
+    const text = to + 1 >= this.text.length ? this.text : this.text.slice(0, to + 1);
     let lf = text.indexOf("\n", from);
     let cr = text.indexOf("\r", from);
     while (lf >= 0 || cr >= 0) {
