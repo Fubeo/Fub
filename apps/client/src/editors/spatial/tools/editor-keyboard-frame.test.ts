@@ -647,6 +647,37 @@ describe("l'albero degli oggetti", () => {
     expect(labels()).toEqual(["Livello 1", "Ellisse, Nero"]);
   });
 
+  it("dopo un tratto, Annulla e Ripeti si rifà dopo il fotogramma, non fra il gesto e il suo disegno", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      button().click();
+      const before = ["Livello 1", "Rettangolo, Nero"];
+      const settle = (): void => {
+        vi.advanceTimersToNextFrame();
+        vi.advanceTimersByTime(50);
+      };
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      expect(banco.editor.engine.text).toContain('fub:tool="pen"');
+      expect(labels()).toEqual(before);
+      settle();
+      const drawn = labels();
+      expect(drawn).toHaveLength(3);
+      banco.editor.undo();
+      expect(banco.editor.engine.text).not.toContain('fub:tool="pen"');
+      expect(labels()).toEqual(drawn);
+      settle();
+      expect(labels()).toEqual(before);
+      banco.editor.redo();
+      expect(labels()).toEqual(before);
+      settle();
+      expect(labels()).toEqual(drawn);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Invio su un oggetto apre le sue proprietà, Canc lo elimina", () => {
     mount();
     button().click();

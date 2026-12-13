@@ -641,8 +641,8 @@ export function installControls(ctx: EditorContext): void {
     showHandles();
     // Le guide del righello stanno nella radice: si ridisegnano con la scena.
     ctx.showGuides();
-    syncTree();
-    syncProperties();
+    // Dentro `panelsAfterPaint` (un tratto, Annulla) dopo il fotogramma.
+    ctx.syncSelectionPanels();
     ctx.emptyInvite?.sync({
       model: ctx.engine.model,
       editable: editable(),
