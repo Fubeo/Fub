@@ -9,6 +9,7 @@ const host = vi.hoisted(() => ({
   /// Se c'è, le letture aspettano lei: il valore è quello di quando partono.
   gate: null as Promise<void> | null,
   readFail: false,
+  handlers: new Set<(event: { key: string }) => void>(),
 }));
 vi.mock("../../host/query", () => ({
   settings: async () => {
@@ -28,9 +29,16 @@ vi.mock("../../host/ipc", () => ({
   },
 }));
 vi.mock("../../state/kernel", () => ({
+  // Ogni disegno ascolta per conto suo: `host.changed` lo dice a tutti.
   onEvent: (_name: string, handler: (event: { key: string }) => void) => {
-    host.changed = handler;
-    return () => (host.changed = null);
+    host.handlers.add(handler);
+    host.changed = (event) => {
+      for (const h of [...host.handlers]) h(event);
+    };
+    return () => {
+      host.handlers.delete(handler);
+      if (host.handlers.size === 0) host.changed = null;
+    };
   },
 }));
 vi.mock("../../ui/notify", () => ({ notify: (text: string) => host.notes.push(text) }));
@@ -47,6 +55,24 @@ describe("il tratto dei disegni di Excalidraw", () => {
     host.notes.length = 0;
     host.gate = null;
     host.readFail = false;
+  });
+
+  it("un cambio dalle Impostazioni arriva a tutti i disegni aperti", async () => {
+    host.value = "hand";
+    const one: string[] = [];
+    const two: string[] = [];
+    const stopOne = watchExcalidrawStroke((s) => one.push(s));
+    const stopTwo = watchExcalidrawStroke((s) => two.push(s));
+    await settle();
+    host.value = "clean";
+    // Ogni disegno ascolta il cambio e rilegge: partono due letture insieme.
+    host.changed!({ key: "draw.excalidraw-stroke" });
+    await settle();
+    await settle();
+    expect(one[one.length - 1]).toBe("clean");
+    expect(two[two.length - 1]).toBe("clean");
+    stopOne();
+    stopTwo();
   });
 
   it("una scelta che non si scrive torna all'ultimo tratto scritto anche senza le impostazioni", async () => {

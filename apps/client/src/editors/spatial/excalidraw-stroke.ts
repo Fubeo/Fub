@@ -47,8 +47,14 @@ async function readStroke(): Promise<ExcalidrawStroke> {
   try {
     const entry = (await settings(DRAW_BUNDLE)).find((item) => item.spec.key === EXCALIDRAW_STROKE_KEY);
     if (entry && asked === version && mine === reads && pending === 0) {
-      last = strokeOf(entry.value);
-      confirmed = last;
+      const read = strokeOf(entry.value);
+      confirmed = read;
+      // Vale per tutti i disegni aperti, non solo per chi ha chiesto: le
+      // letture partite insieme da più disegni tengono solo l'ultima.
+      if (read !== last) {
+        last = read;
+        for (const watcher of [...watchers]) watcher(read);
+      }
     }
   } catch {
     // Senza le impostazioni vale l'ultimo tratto.
@@ -62,20 +68,30 @@ async function readStroke(): Promise<ExcalidrawStroke> {
 export function watchExcalidrawStroke(apply: (stroke: ExcalidrawStroke) => void): () => void {
   let generation = 0;
   let stopped = false;
+  // Ogni disegno riceve un tratto una volta sola, anche se gli arriva sia
+  // dalla sua lettura sia da quella di un altro disegno.
+  let given: ExcalidrawStroke | null = null;
+  const give = (stroke: ExcalidrawStroke): void => {
+    if (stopped || stroke === given) return;
+    given = stroke;
+    apply(stroke);
+  };
   const read = (): void => {
     const ticket = ++generation;
     void readStroke().then((stroke) => {
-      if (!stopped && ticket === generation) apply(stroke);
+      // Una lettura superata torna un valore vecchio: vale solo se è ancora
+      // quello di adesso.
+      if (ticket === generation && stroke === last) give(stroke);
     });
   };
-  watchers.add(apply);
+  watchers.add(give);
   const stop = onEvent("setting_changed", (event) => {
     if (event.key === EXCALIDRAW_STROKE_KEY) read();
   });
   read();
   return () => {
     stopped = true;
-    watchers.delete(apply);
+    watchers.delete(give);
     stop();
   };
 }
