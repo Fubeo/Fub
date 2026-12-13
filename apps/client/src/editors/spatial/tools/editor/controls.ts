@@ -52,6 +52,8 @@ export interface ControlsContext {
   /// accessibilità, descrizioni, schede dell'ispettore) rimandati a dopo il
   /// fotogramma: la pressione che sceglie un oggetto dipinge prima la scelta.
   panelsAfterPaint: <T>(run: () => T) => T;
+  /// Come `panelsAfterPaint`, ma rimanda solo l'albero degli oggetti.
+  treeAfterPaint: <T>(run: () => T) => T;
   /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
   /// o dopo il fotogramma dentro `panelsAfterPaint`.
   syncSelectionPanels: () => void;
@@ -248,8 +250,7 @@ export function installControls(ctx: EditorContext): void {
       }
     }
     // Dentro la pressione che sceglie, l'albero degli oggetti aspetta il fotogramma.
-    if (panelsHeld > 0) panelsAfterFrame();
-    else syncTree();
+    syncTreeOrLater();
   }
   ctx.syncLayers = syncLayers;
   // Un altro editor sullo stesso disegno sceglie un altro livello: il
@@ -453,14 +454,19 @@ export function installControls(ctx: EditorContext): void {
   /// pressione (righe, attributi, il ricalcolo dello stile che si portano
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
+  /// Quanti giri di `treeAfterPaint` sono aperti: lì aspetta solo l'albero.
+  let treeHeld = 0;
   let panelsDue = false;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
   let treeTimer: ReturnType<typeof setTimeout> | null = null;
+  let treeFrame: number | null = null;
   const cancelPanels = (): void => {
     if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
+    if (treeFrame !== null) cancelAnimationFrame(treeFrame);
+    treeFrame = null;
     if (panelsTimer !== null) clearTimeout(panelsTimer);
     if (treeTimer !== null) clearTimeout(treeTimer);
     panelsFrame = null;
@@ -479,6 +485,11 @@ export function installControls(ctx: EditorContext): void {
     });
   };
   ctx.flushPanels = flushPanels;
+  // Un tasto o un clic nell'albero lavora sulle righe di adesso: se aspettano
+  // il fotogramma (un tratto, Annulla), si rifanno prima che il gesto le legga.
+  for (const type of ["keydown", "pointerdown"] as const) {
+    life.listen(ctx.tree.element, type, flushPanels, { capture: true });
+  }
   const panelsAfterFrame = (): void => {
     panelsDue = true;
     if (panelsFrame !== null || panelsTimer !== null) return;
@@ -503,14 +514,45 @@ export function installControls(ctx: EditorContext): void {
       }, 0);
     });
   };
+  /// Solo l'albero dopo il fotogramma, in un compito suo: Annulla e Ripeti
+  /// tengono il pannello delle proprietà pari al disegno, ma l'albero di un
+  /// disegno grande (circa 27 ms a 49.900 oggetti) non ritarda il disegno.
+  const treeAfterFrame = (): void => {
+    treeDue = true;
+    if (treeFrame !== null || treeTimer !== null || panelsFrame !== null || panelsTimer !== null) return;
+    treeFrame = requestAnimationFrame(() => {
+      treeFrame = null;
+      if (treeTimer !== null) return;
+      treeTimer = setTimeout(() => {
+        treeTimer = null;
+        if (!treeDue || life.closed) return;
+        treeDue = false;
+        readFirst(() => syncTree());
+      }, 0);
+    });
+  };
+  /// L'albero adesso, o dopo il fotogramma se un giro lo rimanda.
+  function syncTreeOrLater(): void {
+    if (panelsHeld > 0) panelsAfterFrame();
+    else if (treeHeld > 0) treeAfterFrame();
+    else syncTree();
+  }
   life.add(cancelPanels);
   ctx.syncSelectionPanels = (): void => {
     if (panelsHeld > 0) {
       panelsAfterFrame();
       return;
     }
-    syncTree();
+    syncTreeOrLater();
     syncProperties();
+  };
+  ctx.treeAfterPaint = <T,>(run: () => T): T => {
+    treeHeld++;
+    try {
+      return run();
+    } finally {
+      treeHeld--;
+    }
   };
   ctx.panelsAfterPaint = <T,>(run: () => T): T => {
     panelsHeld++;

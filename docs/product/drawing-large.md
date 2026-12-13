@@ -78,6 +78,10 @@ dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
 si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
+Con Annulla e Ripeti aspetta il fotogramma solo l'albero, in un compito suo:
+il pannello delle proprietà mostra subito il valore giusto. Un tasto o un
+clic nell'albero prima del fotogramma lo rifà subito, così lavora sempre
+sulle righe di adesso.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
 elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e

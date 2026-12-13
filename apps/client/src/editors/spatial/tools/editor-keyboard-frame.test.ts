@@ -647,7 +647,7 @@ describe("l'albero degli oggetti", () => {
     expect(labels()).toEqual(["Livello 1", "Ellisse, Nero"]);
   });
 
-  it("dopo un tratto si rifà dopo il fotogramma, non fra il rilascio e il disegno", () => {
+  it("dopo un tratto, Annulla e Ripeti si rifà dopo il fotogramma; un tasto nell'albero lo rifà prima", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
     try {
       mount();
@@ -660,9 +660,17 @@ describe("l'albero degli oggetti", () => {
       vi.advanceTimersToNextFrame();
       vi.advanceTimersByTime(50);
       expect(labels()).toHaveLength(3);
-      // Annulla resta nello stesso compito: chi lo preme legge subito il pannello giusto.
+      // Annulla: anche l'albero aspetta il fotogramma, in un compito suo.
       banco.editor.undo();
+      expect(labels()).toHaveLength(3);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(1);
       expect(labels()).toEqual(before);
+      // Ripeti, e un tasto nell'albero prima del fotogramma: lo rifà subito.
+      banco.editor.redo();
+      expect(labels()).toEqual(before);
+      key("Home", {}, tree());
+      expect(labels()).toHaveLength(3);
     } finally {
       vi.useRealTimers();
     }

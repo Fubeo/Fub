@@ -89,6 +89,8 @@ describe("i nomi e il filtro dell'albero, nel Completo", () => {
     expect(banco.editor.engine.text.indexOf("<rect")).toBe(text.indexOf("<rect"));
     expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Fine»/);
     banco.editor.undo();
+    // Dopo Annulla l'albero si rifà al primo tasto che lo legge (o dopo il fotogramma).
+    inTree("Home");
     expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Uscita»/);
   });
 
