@@ -327,7 +327,8 @@ un display usa `xvfb-run`. Prima gli serve WebKitWebDriver, cioè il pacchetto
 dice e si ferma. Gli argomenti
 in più vanno a `run.mjs`, per esempio `--only=R1,T1`. Su una sessione Wayland
 `misura.sh` non usa Xvfb: senza `--wayland` (o, sotto Xvfb, `--x11` con la
-variabile tolta) il banco si ferma, come dice la sezione che segue.
+variabile tolta) il banco si ferma, come dice la sezione che segue. Le foto
+dell'app vera, tappa per tappa: [Il giro dell'app vera](giro-app-vera.md).
 
 ## Linux e Windows, passo per passo
 

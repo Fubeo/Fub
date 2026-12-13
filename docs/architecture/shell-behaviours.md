@@ -317,7 +317,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   Il simulatore sfuma anche qui; il manutentore ha chiesto di togliere le
   animazioni del cambio. Esc, il velo e i comandi tengono la dissolvenza
   (`launcher-focus.test.ts`).
-- **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
+- **Cartelle che si aprono sostando.** Trascinando una nota, o file portati
+  da fuori (`wireOutsideDrops` di `panels/explorer-drag.ts`), una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
   `panels/explorer-hover.ts`); il timer è uno solo, e passare oltre, lasciare o
   finire il trascinamento lo azzera.

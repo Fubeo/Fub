@@ -324,6 +324,7 @@ export const IT_TELEFONO = {
 "pane.export_pdf": "Esporta in PDF…",
 "pane.menu.head": "Riquadro",
 "pane.menu.split_right": "Dividi a destra",
+"pane.menu.reading_beside_off": "C'è soltanto per una nota che ha una Lettura",
 "pane.menu.split_down": "Dividi in basso",
 "pane.menu.source_side": "Sorgente accanto",
 "pane.menu.export": "Esporta",

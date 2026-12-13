@@ -42,6 +42,14 @@ export interface LayoutItem {
   readonly ends?: readonly [string, string];
   readonly glyph?: string;
   readonly ex?: readonly [string, string];
+  /// Che cosa si ottiene con la voce spenta, se non è il testo scritto.
+  readonly exOff?: string;
+  /// La scena del foglio si volta in Sorgente per questa voce.
+  readonly src?: boolean;
+  /// La voce ha «Riproduci» nell'anteprima.
+  readonly play?: boolean;
+  /// Vale dal prossimo avvio.
+  readonly restart?: boolean;
   readonly attende?: string;
   readonly command?: string;
 }
