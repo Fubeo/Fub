@@ -38,6 +38,7 @@ import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
 import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, roundValues, settled } from "./memory.mjs";
+import { drag } from "./gesture.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
 import { CANVAS_SCRIPT, COMMITS, L1_ROUNDS, OPENS, SIZES, builtModule, l1Values } from "./canvas.mjs";
@@ -249,21 +250,6 @@ async function chord2(session, first, second, key) {
     { type: "keyDown", value: first }, { type: "keyDown", value: second }, { type: "keyDown", value: key },
     { type: "keyUp", value: key }, { type: "keyUp", value: second }, { type: "keyUp", value: first },
   ] }]);
-}
-
-/// Un trascinamento lungo `ms`, a passi di un fotogramma, col pulsante e la
-/// specie di puntatore dati.
-function drag({ x, y, dx, dy, ms, button = 0, pointerType = "mouse", origin = "viewport" }) {
-  const steps = Math.max(1, Math.round(ms / 16));
-  const actions = [{ type: "pointerMove", x, y, duration: 0, origin }, { type: "pointerDown", button }];
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    // Avanti e indietro: la scena torna dov'era e il gesto si può ripetere.
-    const wave = Math.sin(t * Math.PI * 2);
-    actions.push({ type: "pointerMove", x: Math.round(x + dx * wave), y: Math.round(y + dy * t), duration: 16, origin });
-  }
-  actions.push({ type: "pointerUp", button });
-  return [{ type: "pointer", id: pointerType === "pen" ? "penna" : "mouse", parameters: { pointerType }, actions }];
 }
 
 async function centerOf(session, css) {

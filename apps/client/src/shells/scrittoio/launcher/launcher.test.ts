@@ -522,13 +522,10 @@ describe("scegliere una riga", () => {
   it("un PDF e un'immagine trovati per nome portano l'icona della specie, e Invio li apre", async () => {
     world.answer = () => listed([note("R1/Stampa.pdf"), note("R1/Immagine.png"), note("Relazione.docx"), note("Due.md")]);
     launcher.open("all");
-    const icons = [...document.querySelectorAll<HTMLElement>(".launcher-row")].map(
-      (row) => row.querySelector<SVGElement>(".launcher-row-icon svg")?.dataset.icon ?? null,
-    );
-    expect(icons).toEqual(["book", "image", "format-word", "notes"]);
-    // Ogni riga dice che cos'è: il banco WebView riconosce così una nota
-    // trovata dalla riga che ne crea una con lo stesso nome.
-    expect([...document.querySelectorAll<HTMLElement>(".launcher-row")].map((row) => row.dataset.kind)).toEqual(["note", "note", "note", "note"]);
+    const rows = [...document.querySelectorAll<HTMLElement>(".launcher-row")];
+    expect(rows.map((row) => row.querySelector<SVGElement>(".launcher-row-icon svg")?.dataset.icon ?? null)).toEqual(["book", "image", "format-word", "notes"]);
+    // Ogni riga dice che cos'è (il banco WebView distingue una nota trovata da «Crea»).
+    expect(rows.map((row) => row.dataset.kind)).toEqual(["note", "note", "note", "note"]);
     expect(document.querySelector(".launcher-row-title")?.textContent).toBe("Stampa");
     press(field(), "Enter");
     await settle();
