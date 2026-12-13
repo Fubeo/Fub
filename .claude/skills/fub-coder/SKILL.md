@@ -74,7 +74,9 @@ conflict, a PR to read, the bot's photos) goes to its inbox, never a wake-up:
 at the end of each step `casella.sh` prints it (the Stop hook blocks while it
 is not empty); handle it, then go back to the step's work. It ends, waking
 you, only for the urgent (`main` red, disk, npm lock): handle it and start it
-again.
+again. Before ending a turn start `sveglia.sh` with `run_in_background` (the
+Stop hook blocks without it): it wakes you when the inbox fills or the guard
+stops, so an idle session does not leave notices waiting all night.
 
 - **A red:** the change → fix, then `invia.sh` and `approva.sh`. A random fail,
   also on `main` → its issue, a line in `instabili.txt`, a fix in its own PR.

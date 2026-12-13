@@ -6,6 +6,10 @@
 # 1b. La casella degli avvisi del custode (casella.sh) non è vuota → blocca:
 #    il custode non sveglia per ciò che può aspettare, l'agente lo legge alla
 #    fine di ogni passo. Vale anche in pausa.
+# 1c. Il custode gira e nessuna sveglia (sveglia.sh) aspetta la casella →
+#    blocca: senza, un turno chiuso resta fermo finché il manutentore non
+#    scrive, anche con PR verdi da leggere o rossi da rilanciare (la notte
+#    del 2026-12-12). Vale anche in pausa.
 # 2. Una CI gira sui rami delle PR aperte → blocca, senza la via d'uscita
 #    «i passi restanti hanno bisogno della CI»: c'è sempre un'area aperta.
 #    Niente subagent (vietati dal manutentore fino a nuovo avviso).
@@ -54,6 +58,12 @@ fi
 if [ -s "$stato/casella" ]; then
   k=$(grep -cx -- '--' "$stato/casella")
   block "$k warning(s) in the guard's inbox: run casella.sh, handle them, then go back to your work."
+fi
+
+# 1c. il custode senza una sveglia che aspetti i suoi avvisi
+vivo() { local p; p=$(cat "$stato/$1.pid" 2>/dev/null); [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q "$1\.sh\$"; }
+if vivo custode && ! vivo sveglia; then
+  block "No waiter on the guard's inbox: start sveglia.sh with run_in_background before ending the turn, so its notices wake you."
 fi
 
 [ -f "$stato/pausa" ] && exit 0

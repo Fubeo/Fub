@@ -1,0 +1,40 @@
+#!/bin/bash
+# sveglia.sh: da lanciare in background (run_in_background) prima di chiudere
+# un turno; finisce, e così sveglia l'agente, quando c'è qualcosa per lui.
+# Il custode, lanciato staccato o da un'altra sessione, non sveglia nessuno, e
+# gli avvisi della casella aspettano che qualcuno la apra: senza questa
+# attesa un'agente ferma lascia PR verdi non lette e rossi non rilanciati per
+# tutta la notte (2026-12-12).
+#
+# Finisce quando:
+# - la casella non è vuota: aspetta ancora FUB_CUSTODE_RACCOLTA secondi (10
+#   minuti di serie), come il custode, così un risveglio porta più avvisi;
+# - il custode non gira più (si è fermato per l'urgente, o è caduto);
+# - sono passate FUB_SVEGLIA_MAX secondi (8 ore).
+# Guarda solo file di questa macchina, un controllo al minuto: niente GitHub.
+# Il gancio di fine turno (hook-mai-aspettare-ci.sh) blocca la chiusura se il
+# custode gira e una sveglia no. Una sola sveglia alla volta: la seconda
+# prende il posto della prima.
+. "$(dirname "$(readlink -f "$0")")/comune.sh"
+S=$FUB_STATO; mkdir -p "$S"
+pidf=$S/sveglia.pid
+vecchio=$(cat "$pidf" 2>/dev/null)
+[ -n "$vecchio" ] && [ "$vecchio" != $$ ] && tr '\0' '\n' <"/proc/$vecchio/cmdline" 2>/dev/null | grep -q 'sveglia\.sh$' && kill "$vecchio" 2>/dev/null
+echo $$ > "$pidf"
+trap '[ "$(cat "$pidf" 2>/dev/null)" = $$ ] && rm -f "$pidf"' EXIT
+custode_vivo() {
+  local p; p=$(cat "$S/custode.pid" 2>/dev/null)
+  [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'custode\.sh$'
+}
+fine=$(( $(date +%s) + ${FUB_SVEGLIA_MAX:-28800} )); primo=0
+while [ "$(date +%s)" -lt "$fine" ]; do
+  if [ -s "$S/casella" ]; then
+    [ $primo = 0 ] && primo=$(date +%s)
+    if [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ]; then
+      echo "sveglia: $(grep -cx -- '--' "$S/casella") avvisi nella casella (casella.sh)"; exit 0
+    fi
+  fi
+  custode_vivo || { echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
+  sleep 60
+done
+echo "sveglia: $(( ${FUB_SVEGLIA_MAX:-28800} / 3600 )) ore senza avvisi"
