@@ -50,5 +50,21 @@ describe("document.html", () => {
     const tabs = doc.getElementById("document-window-tabs") as HTMLElement;
     expect(tabs.getAttribute("role")).toBe("tablist");
     expect(tabs.getAttribute("aria-owns")).toBe(tab.id);
+    // La linguetta è fuori dalla vista ma non dall'albero di chi ascolta:
+    // `.ph-tabs` della testata è nascosta, qui resta `sr-only` (document.css).
+    expect(tab.closest(".ph-tabs")?.classList.contains("sr-only")).toBe(true);
+    // Fuori dalla vista non è una fermata del Tab: il fuoco non sparisce.
+    expect(tab.getAttribute("tabindex")).toBe("-1");
+    // Il nome della linguetta è quello della testata.
+    expect(tab.getAttribute("aria-labelledby")).toBe("document-window-name");
+  });
+
+  it("ha la testata a riga unica dei riquadri, non la barra di prima", () => {
+    const doc = parse(page);
+    const head = doc.querySelector("#document-window-sheet > header.pane-head") as HTMLElement;
+    expect(head).not.toBeNull();
+    expect([...head.children].map((child) => child.className)).toEqual(["ph-l", "grow ph-grab", "ph-r"]);
+    expect(doc.querySelector(".pane-toolbar, .pane-tabs")).toBeNull();
+    expect(head.querySelector(".pane-status-slot #document-window-link")).not.toBeNull();
   });
 });

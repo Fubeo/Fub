@@ -1,9 +1,10 @@
 /* La struttura della finestra documento dello Scrittoio.
  *
- * Il foglio è quello della finestra principale (`.pane`, `.pane-tabs`,
- * `.pane-toolbar` in `theme/scrittoio/structure.css`): qui sta soltanto ciò che
- * una finestra con un foglio solo ha di suo — la scrivania attorno, lo stato
- * nella testata, l'avviso e le due scelte quando qualcosa resta in sospeso.
+ * Il foglio è quello della finestra principale (`.pane` e la testata a riga
+ * unica `.pane-head`, `theme/scrittoio/skin/pane-head.css`): qui sta soltanto
+ * ciò che una finestra con un foglio solo ha di suo — la scrivania attorno, lo
+ * stato nella testata, l'avviso e le due scelte quando qualcosa resta in
+ * sospeso.
  */
 
 /* La scrivania: il foglio ha attorno lo stesso margine che ha nella finestra
@@ -40,6 +41,35 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+}
+
+/* La testata non si trascina e il nome non apre il cambio di file: qui c'è un
+   foglio solo. Restano il chip, la cartella e il nome, senza il fondo al
+   passaggio del puntatore. */
+#document-window-sheet > .pane-head,
+#document-window-sheet > .pane-head .ph-doc {
+  cursor: default;
+}
+
+#document-window-sheet > .pane-head .ph-doc:is(:hover, :active) {
+  background: none;
+  color: var(--muted);
+  transform: none;
+}
+
+/* La linguetta c'è per chi ascolta, non per chi guarda: la finestra ha un
+   file solo. Nella finestra principale le pillole sono nascoste finché non
+   si aprono (`skin/pane-head.css`, `display: none`), e una linguetta così
+   sparirebbe anche per chi ascolta: qui resta, fuori dalla vista (`sr-only`). */
+#document-window-sheet > .pane-head .ph-tabs {
+  display: block;
+}
+
+/* Nella finestra principale lo stato del salvataggio sta nella riga in fondo,
+   e la testata lo mostra solo quando qualcosa non va. Questa finestra non ha
+   la riga in fondo: lo stato del collegamento resta sempre nella testata. */
+#document-window-sheet > .pane-head .pane-status-slot {
+  display: inline-flex;
 }
 
 /* Lo stato della finestra: punto e parola, a destra nella testata. Non si
