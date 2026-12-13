@@ -37,7 +37,7 @@ export const EXV: PartAnatomy = {
     {
       name: "exv-zoom",
       states: INTERACTIVE,
-      hooks: ["svz", "svz-r", "svz-p", "pdv-zp", "pdv-zf", "ico"],
+      hooks: ["svz", "svz-r", "svz-p", "pdv-zp", "pdv-zf", "ico", "exv-zst", "exv-zsay", "exv-seg"],
     },
     // Livelli, Design e Cronologia nell'ispettore (`exv-side.ts`).
     {
