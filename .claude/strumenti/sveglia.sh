@@ -39,8 +39,9 @@ while [ "$(date +%s)" -lt "$fine" ]; do
       echo "sveglia: $(grep -cx -- '--' "$S/casella") avvisi nella casella (casella.sh)"; exit 0
     fi
   fi
-  custode_vivo || { echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
   sleep 60
+  # Dopo l'attesa: un custode appena lanciato ha il tempo di scrivere il pid.
+  custode_vivo || { echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
 done
 if [ -s "$S/casella" ]; then
   echo "sveglia: $(grep -cx -- '--' "$S/casella") avvisi nella casella (casella.sh)"

@@ -30,6 +30,7 @@ stato=${FUB_STATO:-$HOME/.local/state/fub-strumenti}
 
 # Il processo `<nome>.sh` del file `<nome>.pid` dello stato gira.
 vivo() { local p; p=$(cat "$stato/$1.pid" 2>/dev/null); [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q "$1\.sh\$"; }
+manca_sveglia() { vivo custode && ! vivo sveglia; }
 SVEGLIA="No waiter on the guard's inbox: start sveglia.sh with run_in_background before ending the turn, so its notices wake you."
 
 sid=$(jq -r '.session_id // "x"' <<<"$input")
@@ -42,7 +43,7 @@ count=$(cat "$count_file" 2>/dev/null || echo 0)
 # blocco, al più una seconda volta.
 if [ "$count" -ge 1 ]; then
   [ "$count" -ge 2 ] && exit 0
-  if vivo custode && ! vivo sveglia; then
+  if manca_sveglia; then
     echo 2 >"$count_file"
     jq -n --arg r "$SVEGLIA" '{decision:"block", reason:$r}'
   fi
@@ -74,12 +75,13 @@ if [ -s "$stato/casella" ]; then
   block "$k warning(s) in the guard's inbox: run casella.sh, handle them, then go back to your work."
 fi
 
-# 1c. il custode senza una sveglia che aspetti i suoi avvisi
-if vivo custode && ! vivo sveglia; then
-  block "$SVEGLIA"
+# 1c. il custode senza una sveglia che aspetti i suoi avvisi: dopo gli altri
+#     controlli, perché un blocco per turno basta a zittirli (la sveglia ha la
+#     sua seconda occasione in cima).
+if [ -f "$stato/pausa" ]; then
+  manca_sveglia && block "$SVEGLIA"
+  exit 0
 fi
-
-[ -f "$stato/pausa" ] && exit 0
 cd "$FUB_REPO" || exit 0
 
 # 3. aree aperte senza ramo
@@ -89,6 +91,8 @@ if [ -n "${FUB_ISSUE_AREE:-}" ]; then
     block "$libere open area(s) without a branch (area.sh lists them). Don't stop: start the next one now and mark it with area.sh <line> <branch>."
   fi
 fi
+
+manca_sveglia && block "$SVEGLIA"
 
 # 2. CI in corso: non col custode acceso
 pid=$(cat "$stato/custode.pid" 2>/dev/null)
