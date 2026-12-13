@@ -6,6 +6,10 @@
 # 1b. La casella degli avvisi del custode (casella.sh) non è vuota → blocca:
 #    il custode non sveglia per ciò che può aspettare, l'agente lo legge alla
 #    fine di ogni passo. Vale anche in pausa.
+# 1c. Il custode gira e nessuna sveglia (sveglia.sh) aspetta la casella →
+#    blocca: senza, un turno chiuso resta fermo finché il manutentore non
+#    scrive, anche con PR verdi da leggere o rossi da rilanciare (la notte
+#    del 2026-12-12). Vale anche in pausa.
 # 2. Una CI gira sui rami delle PR aperte → blocca, senza la via d'uscita
 #    «i passi restanti hanno bisogno della CI»: c'è sempre un'area aperta.
 #    Niente subagent (vietati dal manutentore fino a nuovo avviso).
@@ -24,12 +28,27 @@ conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
 [ -d "${FUB_REPO:-}/.git" ] || exit 0   # macchina senza strumenti: niente controllo
 stato=${FUB_STATO:-$HOME/.local/state/fub-strumenti}
 
+# Il processo `<nome>.sh` del file `<nome>.pid` dello stato gira.
+vivo() { local p; p=$(cat "$stato/$1.pid" 2>/dev/null); [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q "$1\.sh\$"; }
+manca_sveglia() { vivo custode && ! vivo sveglia; }
+SVEGLIA="No waiter on the guard's inbox: start sveglia.sh with run_in_background before ending the turn, so its notices wake you."
+
 sid=$(jq -r '.session_id // "x"' <<<"$input")
 active=$(jq -r '.stop_hook_active // false' <<<"$input")
 count_file="${TMPDIR:-/tmp}/fub-ci-stop-$sid"
 if [ "$active" != true ]; then echo 0 >"$count_file"; fi
 count=$(cat "$count_file" 2>/dev/null || echo 0)
-[ "$count" -ge 1 ] && exit 0   # una volta per turno: il messaggio costa contesto
+# Una volta per turno: il messaggio costa contesto. Fa eccezione la sveglia
+# (1c): senza, il turno resta fermo, quindi si chiede anche dopo un altro
+# blocco, al più una seconda volta.
+if [ "$count" -ge 1 ]; then
+  [ "$count" -ge 2 ] && exit 0
+  if manca_sveglia; then
+    echo 2 >"$count_file"
+    jq -n --arg r "$SVEGLIA" '{decision:"block", reason:$r}'
+  fi
+  exit 0
+fi
 
 block() {
   echo $((count + 1)) >"$count_file"
@@ -56,7 +75,13 @@ if [ -s "$stato/casella" ]; then
   block "$k warning(s) in the guard's inbox: run casella.sh, handle them, then go back to your work."
 fi
 
-[ -f "$stato/pausa" ] && exit 0
+# 1c. il custode senza una sveglia che aspetti i suoi avvisi: dopo gli altri
+#     controlli, perché un blocco per turno basta a zittirli (la sveglia ha la
+#     sua seconda occasione in cima).
+if [ -f "$stato/pausa" ]; then
+  manca_sveglia && { count=1; block "$SVEGLIA"; }
+  exit 0
+fi
 cd "$FUB_REPO" || exit 0
 
 # 3. aree aperte senza ramo
@@ -66,6 +91,8 @@ if [ -n "${FUB_ISSUE_AREE:-}" ]; then
     block "$libere open area(s) without a branch (area.sh lists them). Don't stop: start the next one now and mark it with area.sh <line> <branch>."
   fi
 fi
+
+manca_sveglia && { count=1; block "$SVEGLIA"; }
 
 # 2. CI in corso: non col custode acceso
 pid=$(cat "$stato/custode.pid" 2>/dev/null)

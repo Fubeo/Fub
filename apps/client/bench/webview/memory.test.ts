@@ -90,7 +90,10 @@ describe("i giri di R1, la pagina", () => {
 
   it("un giro in cui la pagina non ha risposto resta fuori", () => {
     const values: Record<string, number | null> = {};
-    roundValues(giri([2193, null, 2193, 2193]), [], residue, values);
-    expect(values["R1.giri.elementi.pendenza"]).toBe(0);
+    // Il giro mancante non vale zero e non sposta gli altri: con 100 a giro
+    // la pendenza resta 100, ed è nella serie come `null` al suo posto.
+    const trend = roundValues(giri([2000, null, 2200, 2300]), [], residue, values);
+    expect(values["R1.giri.elementi.pendenza"]).toBe(100);
+    expect(trend["R1.giri.elementi"]).toEqual([2000, null, 2200, 2300]);
   });
 });

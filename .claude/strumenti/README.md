@@ -35,7 +35,10 @@ whether each pair differs.
   a pause (`pausa.sh`) and while the guard (`custode.sh`) runs, since the guard
   waits for CI and wakes the session. Outside the pause it also blocks while
   an open area of the areas issue has no branch marked by `area.sh`, guard or
-  not: work does not stop between one area and the next.
+  not: work does not stop between one area and the next. While the guard
+  runs it also blocks until a `sveglia.sh` waits in background (also during a
+  pause): a guard started detached wakes nobody, and its inbox notices would
+  wait until the maintainer writes.
 - `hook-guardia.sh` (PreToolUse on Bash): stops before it runs a commit, PR,
   issue or comment carrying an agent trailer or signature (also inside the
   body file passed with `-F`, `--body-file` or `body=@`), and `npm install`.
@@ -64,6 +67,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes): the guard keeps quiet about it, then aligns it with `main` once they are merged. |
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. `coda.sh <branch> --primo` moves it to the front (a fix that unblocks other PRs). |
 | `aspetta.sh <pr>...` | Run in background: ends when the CI of one of the PRs finishes, then prints `pr.sh`. |
+| `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
 | `rossi.sh <pr> [lines]` | For each red job: GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr>` | Reruns the failed jobs of a finished run, once: a run already rerun must be understood instead. |
 | `prova.sh <branch> [--relativi \| vitest files]` | On the cluster: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
