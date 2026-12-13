@@ -27,7 +27,7 @@ A machine without them does the same steps by hand.
    Never touch another session's worktree or branch.
 2. `stato.sh` (the SessionStart hook already prints its short form): pause,
    guard, PRs, queue, worktrees, cluster, disk. Guard off → start `custode.sh`
-   with `run_in_background`; it is the only waiter.
+   with `run_in_background`, and `sveglia.sh` beside it (it wakes you for the inbox).
 3. With 5 or more ready branches waiting for a slot, no new area: drain first.
 
 ## One area

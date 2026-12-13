@@ -28,12 +28,26 @@ conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
 [ -d "${FUB_REPO:-}/.git" ] || exit 0   # macchina senza strumenti: niente controllo
 stato=${FUB_STATO:-$HOME/.local/state/fub-strumenti}
 
+# Il processo `<nome>.sh` del file `<nome>.pid` dello stato gira.
+vivo() { local p; p=$(cat "$stato/$1.pid" 2>/dev/null); [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q "$1\.sh\$"; }
+SVEGLIA="No waiter on the guard's inbox: start sveglia.sh with run_in_background before ending the turn, so its notices wake you."
+
 sid=$(jq -r '.session_id // "x"' <<<"$input")
 active=$(jq -r '.stop_hook_active // false' <<<"$input")
 count_file="${TMPDIR:-/tmp}/fub-ci-stop-$sid"
 if [ "$active" != true ]; then echo 0 >"$count_file"; fi
 count=$(cat "$count_file" 2>/dev/null || echo 0)
-[ "$count" -ge 1 ] && exit 0   # una volta per turno: il messaggio costa contesto
+# Una volta per turno: il messaggio costa contesto. Fa eccezione la sveglia
+# (1c): senza, il turno resta fermo, quindi si chiede anche dopo un altro
+# blocco, al più una seconda volta.
+if [ "$count" -ge 1 ]; then
+  [ "$count" -ge 2 ] && exit 0
+  if vivo custode && ! vivo sveglia; then
+    echo 2 >"$count_file"
+    jq -n --arg r "$SVEGLIA" '{decision:"block", reason:$r}'
+  fi
+  exit 0
+fi
 
 block() {
   echo $((count + 1)) >"$count_file"
@@ -61,9 +75,8 @@ if [ -s "$stato/casella" ]; then
 fi
 
 # 1c. il custode senza una sveglia che aspetti i suoi avvisi
-vivo() { local p; p=$(cat "$stato/$1.pid" 2>/dev/null); [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q "$1\.sh\$"; }
 if vivo custode && ! vivo sveglia; then
-  block "No waiter on the guard's inbox: start sveglia.sh with run_in_background before ending the turn, so its notices wake you."
+  block "$SVEGLIA"
 fi
 
 [ -f "$stato/pausa" ] && exit 0
