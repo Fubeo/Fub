@@ -79,7 +79,7 @@ fi
 #     controlli, perché un blocco per turno basta a zittirli (la sveglia ha la
 #     sua seconda occasione in cima).
 if [ -f "$stato/pausa" ]; then
-  manca_sveglia && block "$SVEGLIA"
+  manca_sveglia && { count=1; block "$SVEGLIA"; }
   exit 0
 fi
 cd "$FUB_REPO" || exit 0
@@ -92,7 +92,7 @@ if [ -n "${FUB_ISSUE_AREE:-}" ]; then
   fi
 fi
 
-manca_sveglia && block "$SVEGLIA"
+manca_sveglia && { count=1; block "$SVEGLIA"; }
 
 # 2. CI in corso: non col custode acceso
 pid=$(cat "$stato/custode.pid" 2>/dev/null)
