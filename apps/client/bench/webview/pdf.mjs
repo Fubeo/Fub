@@ -29,11 +29,21 @@ const S11_CANVAS = ".pane.focus .pdv-page canvas.pdv-base";
 const S11_ZOOM = ".pane.focus .pdv-bar .pdv-zoom";
 const S11_FIT_WIDTH = '.pane.focus .pdv-zp .pdv-zf[data-zm="width"]';
 
-/// Lo scenario. `deps` porta gli attrezzi di `run.mjs`: `openByName`,
+/// Lo scenario. `deps` porta gli attrezzi di `run.mjs`:
 /// `pause`, `waitMs` (l'attesa dopo un gesto), `gesture` e `measuredScroll`.
-export async function s11(session, { openByName, pause, waitMs, gesture, measuredScroll }) {
-  // Il PDF non ha un testo da aspettare: si aspetta la tela della pagina.
-  await openByName(session, BIG_PDF.name, "");
+export async function s11(session, { pause, waitMs, gesture, measuredScroll }) {
+  // Il PDF si apre dall'albero dei file, non dal selettore per nome: col
+  // vault di diecimila note l'indice può non conoscerlo ancora dopo un minuto
+  // (il selettore offre solo «Crea questa nota», 13 dicembre 2026), e la misura
+  // comincia comunque dopo che la pagina è aperta. Il PDF non ha un testo da
+  // aspettare: si aspetta la tela della pagina.
+  const row = (path) => `li[role="treeitem"][data-path="${path}"] > .tree-row`;
+  const folder = BIG_PDF.file.slice(0, BIG_PDF.file.lastIndexOf("/"));
+  if (!(await session.execute("return !!document.querySelector(arguments[0]);", [row(BIG_PDF.file)]))) {
+    await session.click(row(folder));
+    await session.waitFor("return !!document.querySelector(arguments[0]);", [row(BIG_PDF.file)], 15_000);
+  }
+  await session.click(row(BIG_PDF.file));
   await session.waitFor("const canvas = document.querySelector(arguments[0]); return !!canvas && canvas.width > 0;", [S11_CANVAS], 60_000);
   // «Adatta alla larghezza» sta nella finestrella dello zoom: si apre, si preme se spenta, poi si richiude.
   await session.click(S11_ZOOM);
