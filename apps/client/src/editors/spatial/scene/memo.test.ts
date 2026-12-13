@@ -65,10 +65,15 @@ describe("le voci riprese dalla derivazione di prima", () => {
   const G_TITLE = "      <title>Gruppo è 😀</title>";
   const G_RECT = '      <rect id="o8h9i0j1k" x="1" y="2" width="3" height="4"/>';
   const DOC = [ROOT, "  <title>Città</title>", PAPER, L1, E1, G, G_TITLE, G_RECT, "    </g>", R2, END_G, L2, R3, END_G, END];
+  /// Abbastanza forme nel primo livello perché i suoi figli si riprendano in
+  /// blocco (`BULK_PARTS`).
+  const MANY = Array.from({ length: 300 }, (_, i) => `    <rect id="p${i.toString(36).padStart(4, "0")}zzzz" x="${i}" y="1" width="2" height="2"/>`);
+  const BIG = [ROOT, "  <title>Città</title>", PAPER, L1, E1, ...MANY, G, G_TITLE, G_RECT, "    </g>", R2, END_G, L2, R3, END_G, END];
 
+  for (const [name, doc] of [["piccolo", DOC], ["coi figli in blocco", BIG]] as const)
   for (const eol of ["\n", "\r\n"]) {
-    it(`sono quelle ricavate da capo dopo operazioni a caso e undo (${JSON.stringify(eol)})`, () => {
-      const engine = SceneEngine.open(DOC.join(eol) + eol);
+    it(`sono quelle ricavate da capo dopo operazioni a caso e undo (${name}, ${JSON.stringify(eol)})`, () => {
+      const engine = SceneEngine.open(doc.join(eol) + eol);
       const next = random(eol.length);
       const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
       const undos = [];
@@ -116,6 +121,22 @@ describe("le voci riprese dalla derivazione di prima", () => {
       expect(done).toBeGreaterThan(50);
     });
   }
+
+  it("un gruppo ripreso in blocco tiene i suoi figli anche al passo dopo", () => {
+    const G_RECT2 = '      <rect id="o9h9i0j1k" x="5" y="2" width="3" height="4"/>';
+    const engine = SceneEngine.open([ROOT, PAPER, L1, ...MANY, G, G_RECT, G_RECT2, "    </g>", R2, END_G, END].join("\n") + "\n");
+    engine.scene();
+    // Un passo dopo il gruppo, nello stesso livello: il gruppo sta fra i
+    // figli ripresi in blocco.
+    apply(engine, { op: "set", id: "o2b3c4d5e", attrs: { fill: "#e69f00" } } as Op);
+    const before = engine.scene();
+    // Poi uno dentro il gruppo, sulla sua seconda forma: la prima resta.
+    apply(engine, { op: "set", id: "o9h9i0j1k", attrs: { fill: "#009e73" } } as Op);
+    const after = engine.scene();
+    expect(after).toEqual(readScene(engine.text).items);
+    const at = before.findIndex((item) => item.kind === "element" && item.id === "o8h9i0j1k");
+    expect(after[at]).toBe(before[at]);
+  });
 
   it("restano gli stessi oggetti prima del punto che cambia", () => {
     const engine = SceneEngine.open(DOC.join("\n") + "\n");
