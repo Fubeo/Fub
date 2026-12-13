@@ -8,11 +8,13 @@ const host = vi.hoisted(() => ({
   notes: [] as string[],
   /// Se c'è, le letture aspettano lei: il valore è quello di quando partono.
   gate: null as Promise<void> | null,
+  readFail: false,
 }));
 vi.mock("../../host/query", () => ({
   settings: async () => {
     const value = host.value;
     if (host.gate) await host.gate;
+    if (host.readFail) throw new Error("impostazioni spente");
     return [{ spec: { key: "draw.excalidraw-stroke" }, value }];
   },
 }));
@@ -44,6 +46,39 @@ describe("il tratto dei disegni di Excalidraw", () => {
     host.written.length = 0;
     host.notes.length = 0;
     host.gate = null;
+    host.readFail = false;
+  });
+
+  it("una scelta che non si scrive torna all'ultimo tratto scritto anche senza le impostazioni", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    host.fail = true;
+    host.readFail = true;
+    saveExcalidrawStroke("clean");
+    for (let i = 0; i < 4; i++) await settle();
+    expect(currentExcalidrawStroke()).toBe("hand");
+    expect(seen[seen.length - 1]).toBe("hand");
+    stop();
+  });
+
+  it("il cambio annunciato da una scrittura mentre un'altra è in fila non riporta il tratto indietro", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    saveExcalidrawStroke("clean");
+    saveExcalidrawStroke("hand");
+    // La prima scrittura arriva e si annuncia mentre la seconda è in fila.
+    await Promise.resolve();
+    await Promise.resolve();
+    host.changed!({ key: "draw.excalidraw-stroke" });
+    for (let i = 0; i < 6; i++) await settle();
+    expect(host.written).toEqual(["clean", "hand"]);
+    expect(currentExcalidrawStroke()).toBe("hand");
+    expect(seen[seen.length - 1]).toBe("hand");
+    stop();
   });
 
   it("una lettura partita prima di una scelta non la disfa", async () => {

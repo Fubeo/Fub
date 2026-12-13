@@ -588,6 +588,7 @@ export function mountExvSurface(
       stroke = next;
       for (const r of zoomPop?.querySelectorAll<HTMLElement>("[data-exv-st]") ?? []) {
         r.setAttribute("aria-checked", String(r.dataset.exvSt === next));
+        r.tabIndex = r.dataset.exvSt === next ? 0 : -1;
       }
       paint();
     }),

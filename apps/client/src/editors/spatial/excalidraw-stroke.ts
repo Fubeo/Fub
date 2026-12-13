@@ -20,10 +20,17 @@ const DRAW_BUNDLE = "fub.draw";
 const watchers = new Set<(stroke: ExcalidrawStroke) => void>();
 /// L'ultimo tratto letto o scelto: a mano finché non si sa altro.
 let last: ExcalidrawStroke = "hand";
+/// L'ultimo tratto che si sa scritto: quello a cui si torna se una scelta
+/// non si scrive.
+let confirmed: ExcalidrawStroke = "hand";
 /// Cresce a ogni scelta: una lettura partita prima non riscrive `last`.
 let version = 0;
-/// Le scritture, una dopo l'altra: su disco resta l'ultima scelta.
+/// Cresce a ogni lettura: vale solo la risposta dell'ultima partita.
+let reads = 0;
+/// Le scritture, una dopo l'altra: su disco resta l'ultima scelta. Mentre ce
+/// n'è una in fila le letture non contano: direbbero un valore di passaggio.
 let writes: Promise<unknown> = Promise.resolve();
+let pending = 0;
 
 /// Un valore che non è un tratto conosciuto vale a mano, come quello di serie.
 export function strokeOf(value: unknown): ExcalidrawStroke {
@@ -36,9 +43,13 @@ export function currentExcalidrawStroke(): ExcalidrawStroke {
 
 async function readStroke(): Promise<ExcalidrawStroke> {
   const asked = version;
+  const mine = ++reads;
   try {
     const entry = (await settings(DRAW_BUNDLE)).find((item) => item.spec.key === EXCALIDRAW_STROKE_KEY);
-    if (entry && asked === version) last = strokeOf(entry.value);
+    if (entry && asked === version && mine === reads && pending === 0) {
+      last = strokeOf(entry.value);
+      confirmed = last;
+    }
   } catch {
     // Senza le impostazioni vale l'ultimo tratto.
   }
@@ -71,20 +82,27 @@ export function watchExcalidrawStroke(apply: (stroke: ExcalidrawStroke) => void)
 
 /// Sceglie il tratto dal riquadro dello zoom: i disegni aperti lo prendono
 /// subito; le scritture vanno in fila, e una che non riesce lo dice. Se nel
-/// frattempo non se n'è scelto un altro, il tratto torna quello scritto
-/// davvero, riletto dalle impostazioni.
+/// frattempo non se n'è scelto un altro, il tratto torna l'ultimo scritto.
 export function saveExcalidrawStroke(stroke: ExcalidrawStroke): void {
   if (stroke === last) return;
   const mine = ++version;
   last = stroke;
   for (const watcher of [...watchers]) watcher(stroke);
+  pending++;
   writes = writes
     .then(() => api.setSetting(EXCALIDRAW_STROKE_KEY, stroke))
-    .catch(async (error: unknown) => {
-      notify(t("exv.stroke.save_failed", { reason: errorText(error) }), "guasto");
-      if (mine !== version) return;
-      const actual = await readStroke();
-      if (mine !== version) return;
-      for (const watcher of [...watchers]) watcher(actual);
+    .then(
+      () => {
+        confirmed = stroke;
+      },
+      (error: unknown) => {
+        notify(t("exv.stroke.save_failed", { reason: errorText(error) }), "guasto");
+        if (mine !== version) return;
+        last = confirmed;
+        for (const watcher of [...watchers]) watcher(confirmed);
+      },
+    )
+    .finally(() => {
+      pending--;
     });
 }
