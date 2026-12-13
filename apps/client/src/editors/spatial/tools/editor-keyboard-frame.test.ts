@@ -676,11 +676,21 @@ describe("l'albero degli oggetti", () => {
       vi.advanceTimersToNextFrame();
       vi.advanceTimersByTime(50);
       expect(labels()).toHaveLength(5);
+      // Anche fra il fotogramma e il compito dei pannelli: quello aspetta il
+      // fotogramma del tratto nuovo, e l'albero dopo di lui.
+      drag([[40, 40], [90, 70]]);
+      vi.advanceTimersToNextFrame();
+      drag([[45, 45], [95, 75]]);
+      vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      expect(labels()).toHaveLength(5);
+      vi.advanceTimersByTime(50);
+      expect(labels()).toHaveLength(7);
       // Annulla resta nello stesso compito: chi lo preme legge subito il pannello giusto.
       banco.editor.undo();
-      expect(labels()).toHaveLength(4);
-      banco.editor.undo();
-      banco.editor.undo();
+      expect(labels()).toHaveLength(6);
+      for (let i = 0; i < 4; i++) banco.editor.undo();
       banco.editor.undo();
       expect(labels()).toEqual(before);
     } finally {

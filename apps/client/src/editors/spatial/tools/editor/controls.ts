@@ -489,7 +489,13 @@ export function installControls(ctx: EditorContext): void {
       treeTimer = null;
       treeDue = false;
     }
-    if (panelsFrame !== null || panelsTimer !== null) return;
+    // Così anche i pannelli: il loro compito già in coda, dopo il fotogramma
+    // del gesto di prima, aspetta quello del gesto nuovo.
+    if (panelsTimer !== null) {
+      clearTimeout(panelsTimer);
+      panelsTimer = null;
+    }
+    if (panelsFrame !== null) return;
     // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
     // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
     // insieme superavano i 50 ms, e un tasto o un clic arrivato nel mezzo
