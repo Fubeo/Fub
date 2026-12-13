@@ -152,16 +152,31 @@ export class SourceText {
   private lineCount = 0;
 
   /// Con `before`, le coordinate di un testo uguale a `text` nelle prime
-  /// `kept` unità: di quella parte si riprende ciò che si sa, e si scorre
-  /// solo il resto. Un tratto in fondo a un disegno grande non rilegge i
-  /// megabyte che lo precedono.
-  constructor(text: string, before: SourceText | null = null, kept = 0) {
+  /// `kept` unità e nelle ultime `keptEnd`: di quelle parti si riprende ciò
+  /// che si sa, spostando quel che sta in fondo, e si scorre solo il mezzo.
+  /// Un tratto in un disegno grande non rilegge i megabyte intorno.
+  constructor(text: string, before: SourceText | null = null, kept = 0, keptEnd = 0) {
     this.text = text;
     // Si riparte dalla differenza, mai fra le due metà di una coppia
     // surrogata; le coppie `\r\n` e le righe si rileggono da un'unità prima,
     // dove un `\r` può trovare adesso il suo `\n`.
     let from = before === null ? 0 : Math.min(kept, before.text.length, text.length);
     if (from > 0 && isLow(text.charCodeAt(from)) && isHigh(text.charCodeAt(from - 1))) from--;
+    // La coda uguale non tocca il mezzo e non comincia con la seconda metà
+    // di una coppia, né nel testo nuovo né nel vecchio: nei due la stessa
+    // unità vale come coppia o da sola. `stop` è dove finisce il mezzo nel
+    // testo nuovo, `oldStop` nel vecchio.
+    let tail = before === null ? 0 : Math.max(0, Math.min(keptEnd, text.length - from, before.text.length - from));
+    while (
+      tail > 0 &&
+      isLow(text.charCodeAt(text.length - tail)) &&
+      (isHigh(text.charCodeAt(text.length - tail - 1)) || isHigh(before!.text.charCodeAt(before!.text.length - tail - 1)))
+    ) {
+      tail--;
+    }
+    const stop = text.length - tail;
+    const oldStop = before === null ? 0 : before.text.length - tail;
+    const shift = stop - oldStop;
     let wide = new Int32Array(16);
     let extra = new Int32Array(16);
     let count = 0;
@@ -177,10 +192,13 @@ export class SourceText {
     // Il motore delle espressioni regolari salta l'ASCII molto più in fretta
     // di un ciclo sulle unità: si guardano una per una solo le serie di
     // caratteri non ASCII, che tengono anche entrambe le metà di una coppia.
+    // La ricerca si ferma a `stop`: un taglio del testo non lo copia.
+    const scanned = stop === text.length ? text : text.slice(0, stop);
     const runs = /[^\x00-\x7f]+/g;
     runs.lastIndex = from;
-    for (let run = runs.exec(text); run !== null; run = runs.exec(text)) {
-      for (let i = run.index; i < runs.lastIndex; i++) {
+    for (let run = runs.exec(scanned); run !== null; run = runs.exec(scanned)) {
+      const end = runs.lastIndex;
+      for (let i = run.index; i < end; i++) {
         const c = text.charCodeAt(i);
         const start = i;
         if (c < 0x800) {
@@ -199,6 +217,27 @@ export class SourceText {
         count++;
       }
     }
+    if (before !== null && tail > 0) {
+      // I caratteri della coda, spostati, coi byte in più del mezzo nuovo
+      // al posto di quelli del vecchio.
+      const first = countBelow(before.wide, before.wideCount, oldStop);
+      const added = total - (first === 0 ? 0 : before.extra[first - 1]!);
+      const need = count + before.wideCount - first;
+      if (need > wide.length) {
+        const bigger = new Int32Array(need);
+        bigger.set(wide.subarray(0, count));
+        wide = bigger;
+        const more = new Int32Array(need);
+        more.set(extra.subarray(0, count));
+        extra = more;
+      }
+      for (let j = first; j < before.wideCount; j++) {
+        wide[count] = before.wide[j]! + shift;
+        extra[count] = before.extra[j]! + added;
+        count++;
+      }
+      total = count === 0 ? 0 : extra[count - 1]!;
+    }
     this.wide = wide;
     this.extra = extra;
     this.wideCount = count;
@@ -214,24 +253,47 @@ export class SourceText {
       crlf = new Int32Array(Math.max(16, pairs * 2));
       crlf.set(before.crlf.subarray(0, pairs));
     }
-    for (let i = text.indexOf("\r\n", pairsFrom); i >= 0; i = text.indexOf("\r\n", i + 2)) {
+    // Una coppia che comincia prima di `stop` è del mezzo: può finire nella
+    // coda, che allora la ritrova uguale.
+    // La ricerca si ferma lì anche in un testo senza `\r`: un taglio non copia.
+    const paired = stop + 1 >= text.length ? text : text.slice(0, stop + 1);
+    for (let i = paired.indexOf("\r\n", pairsFrom); i >= 0 && i < stop; i = paired.indexOf("\r\n", i + 2)) {
       if (pairs === crlf.length) crlf = grow(crlf);
       crlf[pairs++] = i;
+    }
+    if (before !== null && tail > 0) {
+      for (let j = countBelow(before.crlf, before.crlfCount, oldStop); j < before.crlfCount; j++) {
+        if (pairs === crlf.length) crlf = grow(crlf);
+        crlf[pairs++] = before.crlf[j]! + shift;
+      }
     }
     this.crlf = crlf;
     this.crlfCount = pairs;
     // La prima riga comincia dopo il BOM, che sta sempre nella parte uguale.
-    if (before?.lineStarts != null && from > 1) this.reuseLines(before.lineStarts, before.lineCount, from);
+    if (before?.lineStarts != null && from > 1) this.reuseLines(before.lineStarts, before.lineCount, from, tail > 0 ? stop : text.length, oldStop, shift);
   }
 
   /// Le righe che cominciano prima di `from`, riprese da un testo uguale fino
   /// a lì; le altre si cercano da `from - 1`, dove un terminatore può dare
   /// una riga che comincia proprio a `from`.
-  private reuseLines(previous: Int32Array, previousCount: number, from: number): void {
+  ///
+  /// Con una coda uguale, i terminatori si cercano solo prima di `stop`, e le
+  /// righe che cominciano dopo `oldStop` nel testo vecchio si spostano di
+  /// `shift`: la riga che comincia proprio lì la dà il terminatore del mezzo.
+  private reuseLines(previous: Int32Array, previousCount: number, from: number, stop: number, oldStop: number, shift: number): void {
     const count = countBelow(previous, previousCount, from);
     let starts = new Int32Array(Math.max(64, count * 2));
     starts.set(previous.subarray(0, count));
-    const scanned = this.scanLines(starts, count, from - 1);
+    let scanned = this.scanLines(starts, count, from - 1, stop);
+    if (stop < this.text.length) {
+      starts = scanned.starts;
+      let total = scanned.count;
+      for (let j = countBelow(previous, previousCount, oldStop + 1); j < previousCount; j++) {
+        if (total === starts.length) starts = grow(starts);
+        starts[total++] = previous[j]! + shift;
+      }
+      scanned = { starts, count: total };
+    }
     this.lineStarts = scanned.starts;
     this.lineCount = scanned.count;
   }
@@ -305,19 +367,23 @@ export class SourceText {
   }
 
   /// Aggiunge a `starts`, che ne ha `count`, gli inizi delle righe dopo i
-  /// terminatori che stanno da `from` in poi.
-  private scanLines(starts: Int32Array<ArrayBuffer>, count: number, from: number): { starts: Int32Array; count: number } {
-    const text = this.text;
+  /// terminatori che stanno da `from` in poi, prima di `to`.
+  private scanLines(starts: Int32Array<ArrayBuffer>, count: number, from: number, to = this.text.length): { starts: Int32Array<ArrayBuffer>; count: number } {
     // Si cercano i due terminatori con `indexOf`, che è nativo: un `\r`
     // prima del prossimo `\n` va a capo da solo, se non gli sta attaccato.
+    // Fino a `to` compreso, per vedere un `\n` attaccato all'ultimo `\r`; un
+    // taglio non copia, e un testo senza `\r` non si scorre fino in fondo.
+    const text = to + 1 >= this.text.length ? this.text : this.text.slice(0, to + 1);
     let lf = text.indexOf("\n", from);
     let cr = text.indexOf("\r", from);
     while (lf >= 0 || cr >= 0) {
       let start: number;
       if (cr >= 0 && (lf < 0 || cr < lf)) {
+        if (cr >= to) break;
         start = cr + 1 === lf ? -1 : cr + 1;
         cr = text.indexOf("\r", cr + 1);
       } else {
+        if (lf >= to) break;
         start = lf + 1;
         lf = text.indexOf("\n", lf + 1);
       }

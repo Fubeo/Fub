@@ -223,10 +223,9 @@ export async function renderPage(
     nodes.push(await renderThemeStrip(() => selectTab("temi", false)));
   }
   if (page.scene) {
-    const values: Record<string, unknown> = {};
-    for (const entry of entries) values[entry.spec.key] = entry.value;
-    const preview = createPreviewPanel(page.scene, values);
-    nodes.push(preview.element);
+    // Tutte le voci, non solo quelle della pagina: una scena legge anche
+    // valori di altre pagine (il passo delle animazioni, il nome per la firma).
+    nodes.push(createPreviewPanel(page.scene, allEntries).element);
   }
   for (const section of page.sections) {
     const rendered = await renderSection(section, sectionIndex, byKey, allEntries, snapshot, isThemes, t(page.title));

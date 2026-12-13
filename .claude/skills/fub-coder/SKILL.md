@@ -27,7 +27,7 @@ A machine without them does the same steps by hand.
    Never touch another session's worktree or branch.
 2. `stato.sh` (the SessionStart hook already prints its short form): pause,
    guard, PRs, queue, worktrees, cluster, disk. Guard off → start `custode.sh`
-   with `run_in_background`; it is the only waiter.
+   with `run_in_background`, and `sveglia.sh` beside it (it wakes you for the inbox).
 3. With 5 or more ready branches waiting for a slot, no new area: drain first.
 
 ## One area
@@ -53,7 +53,14 @@ A machine without them does the same steps by hand.
    test expectation changed only to pass.
 8. **Read and approve:** `leggi.sh <pr>`, then `approva.sh <pr> [issue line]`:
    the guard merges when the full CI is green and ticks the line. Next area at
-   once.
+   once. `approva.sh` waits for Gemini's second reading (`rilettura.sh`, started
+   by `invia.sh` with the PR body): check each finding in the code, fix the real
+   ones, write the discarded ones and why in the PR body. For a branch that
+   touches the client or the app it also waits for the real Debian app test
+   (`app-vera.sh`): look at every changed photo (before | after | difference)
+   and every worse number; an unintended change is a defect. And for the
+   simulator comparison (`simulatore.sh`): every `+` line is a new difference
+   from the approved prototype, to fix or to justify in the PR body.
 9. The area closes only after the try in the Debian app, written in the PR.
 
 ## CI: never wait
@@ -67,7 +74,9 @@ conflict, a PR to read, the bot's photos) goes to its inbox, never a wake-up:
 at the end of each step `casella.sh` prints it (the Stop hook blocks while it
 is not empty); handle it, then go back to the step's work. It ends, waking
 you, only for the urgent (`main` red, disk, npm lock): handle it and start it
-again.
+again. Before ending a turn start `sveglia.sh` with `run_in_background` (the
+Stop hook blocks without it): it wakes you when the inbox fills or the guard
+stops, so an idle session does not leave notices waiting all night.
 
 - **A red:** the change → fix, then `invia.sh` and `approva.sh`. A random fail,
   also on `main` → its issue, a line in `instabili.txt`, a fix in its own PR.

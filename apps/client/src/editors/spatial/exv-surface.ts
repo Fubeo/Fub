@@ -33,6 +33,7 @@ import { exvParse, type ExvCodec, type ExvElement, type ExvFile } from "./exv-sc
 import type { Pt } from "./exv-render";
 import { mountExvFloatingBar } from "./floating-bar-exv";
 import { exvHints } from "./hints";
+import { saveExcalidrawStroke, watchExcalidrawStroke, currentExcalidrawStroke, type ExcalidrawStroke } from "./excalidraw-stroke";
 import { EXV_MODES } from "./modes";
 
 export { EXV_FAMILY, EXV_PROFILE };
@@ -220,6 +221,9 @@ export function mountExvSurface(
     sayTimer = setTimeout(sayWhat, 2400);
   };
 
+  // Il tratto (`draw.excalidraw-stroke`, nel simulatore `ob.exstyle`): a mano o
+  // pulito, solo per guardare. Lo cambiano le Impostazioni e il riquadro dello zoom.
+  let stroke: ExcalidrawStroke = currentExcalidrawStroke();
   // La Modifica (`exv-edit.ts`): i gesti cambiano gli elementi sul posto e,
   // al rilascio, il file si riscrive e va al documento come un'operazione.
   const editor: ExvEditor | null = host || !options.edit ? null : createExvEditor({
@@ -255,6 +259,7 @@ export function mountExvSurface(
     },
     say: flash,
     hidden: () => hidden,
+    hand: () => stroke === "hand",
     stage,
     ...(options.codec ? { codec: options.codec } : {}),
   }, { isCard: compact });
@@ -485,7 +490,7 @@ export function mountExvSurface(
     }
     root.removeAttribute("data-dead");
     say(file.legacy ? t("exv.legacy") : "");
-    const { defs, parts } = exvParts(file.scene, { hand: true, key }, labels, editor?.typing() ?? null, hidden);
+    const { defs, parts } = exvParts(file.scene, { hand: stroke === "hand", key }, labels, editor?.typing() ?? null, hidden);
     const fading = editor?.fading();
     const drawn = parts.map(([id, part]) => (fading?.has(id) ? `<g class="exv-gone">${part}</g>` : part));
     svg.innerHTML = `<defs>${defs}</defs><g class="exv-cam">${drawn.join("")}</g>`;
@@ -564,8 +569,7 @@ export function mountExvSurface(
     syncSplit();
   };
   // ——— il riquadro dello zoom (`exvZoomPop`, `obs-exv.js:199-229`): adatta, inquadra la
-  // scelta, misure fisse. La riga «Tratto» (a mano / pulito) del simulatore manca: l'app
-  // disegna sempre a mano e l'impostazione `ob.exstyle` non esiste ancora.
+  // scelta, misure fisse, e il tratto (a mano o pulito, solo per guardare).
   let zoomPop: HTMLElement | null = null;
   // Il clic fuori che chiude il riquadro vive quanto il riquadro.
   let zoomLife: Lifetime | null = null;
@@ -578,6 +582,17 @@ export function mountExvSurface(
     zoomLabel.setAttribute("aria-expanded", "false");
   };
   life.add(zoomPopOff);
+  life.add(
+    watchExcalidrawStroke((next) => {
+      if (next === stroke) return;
+      stroke = next;
+      for (const r of zoomPop?.querySelectorAll<HTMLElement>("[data-exv-st]") ?? []) {
+        r.setAttribute("aria-checked", String(r.dataset.exvSt === next));
+        r.tabIndex = r.dataset.exvSt === next ? 0 : -1;
+      }
+      paint();
+    }),
+  );
   const zoomRow = (key: "fit" | "sel", figure: string, label: string, kbd: string): HTMLButtonElement => {
     const b = document.createElement("button");
     b.type = "button";
@@ -598,7 +613,7 @@ export function mountExvSurface(
     }
     const pop = el("div", "pdv-zp svz exv-zp");
     pop.setAttribute("role", "dialog");
-    pop.setAttribute("aria-label", t("barra.svg.cam.zoom"));
+    pop.setAttribute("aria-label", t("exv.zoom.label"));
     const fitRow = zoomRow("fit", "fit", t("barra.svg.cam.fit"), t("exv.zoom.fit_kbd"));
     fitRow.setAttribute("aria-pressed", String(fitting));
     const selRow = zoomRow("sel", "target", t("exv.zoom.sel"), t("exv.zoom.sel_kbd"));
@@ -615,7 +630,28 @@ export function mountExvSurface(
       b.textContent = `${pct}%`;
       presets.append(b);
     }
-    pop.append(fitRow, selRow, el("i", "pdv-zh"), presets);
+    const strokeRow = el("div", "exv-zst");
+    const strokeName = el("span", "");
+    strokeName.textContent = t("exv.stroke");
+    const seg = el("div", "exv-seg");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", t("exv.stroke"));
+    for (const value of ["hand", "clean"] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(stroke === value));
+      // Un gruppo di scelte è un solo arresto del Tab: ci si entra sulla
+      // scelta fatta, e le frecce passano all'altra.
+      b.tabIndex = stroke === value ? 0 : -1;
+      b.dataset.exvSt = value;
+      b.textContent = t(`exv.stroke.${value}`);
+      seg.append(b);
+    }
+    strokeRow.append(strokeName, seg);
+    const strokeSay = el("p", "exv-zsay");
+    strokeSay.textContent = t("exv.stroke.say");
+    pop.append(fitRow, selRow, el("i", "pdv-zh"), presets, el("i", "pdv-zh"), strokeRow, strokeSay);
     zoomPop = pop;
     root.append(pop);
     const a = zoomLabel.getBoundingClientRect();
@@ -628,17 +664,41 @@ export function mountExvSurface(
     pop.addEventListener("click", (event) => {
       const x = (event.target as Element | null)?.closest<HTMLButtonElement>("button");
       if (!x || x.disabled) return;
+      if (x.dataset.exvSt === "hand" || x.dataset.exvSt === "clean") {
+        chooseStroke(x);
+        return;
+      }
       if (x.dataset.zm === "fit") fit();
       else if (x.dataset.zm === "sel") frameSel();
       else if (x.dataset.zto) zoomTo(Number(x.dataset.zto) / 100);
       zoomPopOff();
       if (event.detail === 0) zoomLabel.focus({ preventScroll: true });
     });
+    const chooseStroke = (x: HTMLElement): void => {
+      saveExcalidrawStroke(x.dataset.exvSt === "clean" ? "clean" : "hand");
+      for (const r of pop.querySelectorAll<HTMLElement>("[data-exv-st]")) {
+        r.setAttribute("aria-checked", String(r === x));
+        r.tabIndex = r === x ? 0 : -1;
+      }
+    };
+    // I tasti dentro il riquadro sono suoi: non arrivano all'editor sotto,
+    // che con una forma scelta la sposterebbe con le frecce o con Invio
+    // entrerebbe nel suo testo.
     pop.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
       event.stopPropagation();
-      zoomPopOff();
-      zoomLabel.focus({ preventScroll: true });
+      if (event.key === "Escape") {
+        zoomPopOff();
+        zoomLabel.focus({ preventScroll: true });
+        return;
+      }
+      const radio = (event.target as Element | null)?.closest<HTMLElement>("[data-exv-st]");
+      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+      if (radio === null || radio === undefined || step === 0) return;
+      event.preventDefault();
+      const radios = [...pop.querySelectorAll<HTMLElement>("[data-exv-st]")];
+      const next = radios[(radios.indexOf(radio) + step + radios.length) % radios.length]!;
+      chooseStroke(next);
+      next.focus({ preventScroll: true });
     });
     zoomLife = openLifetime();
     zoomLife.listen(window, "pointerdown", (event: PointerEvent) => {

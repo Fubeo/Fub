@@ -103,8 +103,11 @@ export abstract class SceneEngineBase {
   /// che stanno tutti lì dentro si riprendono (vedi [`SceneMemo`]).
   protected memo = new SceneMemo();
   protected unchanged = 0;
-  /// Lo stesso per le coordinate dell'ultimo testo chiesto.
+  /// Lo stesso per le coordinate dell'ultimo testo chiesto, dall'inizio e
+  /// dalla fine: una coda comune a due passi di fila è comune anche al primo
+  /// e all'ultimo testo, per la più corta delle due.
   protected sourceUnchanged = Infinity;
+  protected sourceTail = Infinity;
   /// Le coordinate dell'ultimo testo che si sono chieste: quelle del testo
   /// aperto le dà la lettura.
   protected coordinates: SourceText;

@@ -177,8 +177,9 @@ export class SceneEngine extends SceneOps {
   /// degli span delle voci di [`scene`]. Si ricavano una volta per testo.
   source(): SourceText {
     if (this.coordinates.text !== this.raw) {
-      this.coordinates = new SourceText(this.raw, this.coordinates, this.sourceUnchanged);
+      this.coordinates = new SourceText(this.raw, this.coordinates, this.sourceUnchanged, this.sourceTail);
       this.sourceUnchanged = Infinity;
+      this.sourceTail = Infinity;
     }
     return this.coordinates;
   }
@@ -336,6 +337,7 @@ export class SceneEngine extends SceneOps {
       if (done.length > 0) {
         this.unchanged = 0;
         this.sourceUnchanged = 0;
+        this.sourceTail = 0;
         this.raw = this.tree!.text();
         this.lf = normalizeEol(this.raw);
       }
@@ -379,6 +381,7 @@ export class SceneEngine extends SceneOps {
       if (raw !== null && !this.quiet) {
         this.unchanged = Math.min(this.unchanged, ends![0]);
         this.sourceUnchanged = Math.min(this.sourceUnchanged, ends![0]);
+        this.sourceTail = Math.min(this.sourceTail, ends![1]);
         const lf = normalizeEol(raw);
         operation = sceneOperation(this.lf, lf);
         this.raw = raw;

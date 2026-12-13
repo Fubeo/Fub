@@ -68,14 +68,20 @@ del disegno; ciò che scrive cresce con lei. Le voci della scena e le
 coordinate del testo si ricavano solo dove il passo ha cambiato il testo:
 gli elementi che stanno tutti prima della modifica tengono le voci di prima,
 gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
-megabyte che lo precedono. L'operazione di testo che il passo manda si
+megabyte che lo precedono. I primi figli di un livello uguali a prima si
+riprendono in blocco, e le coordinate tengono anche la coda del testo che
+il passo lascia uguale, spostata della differenza di lunghezza: un tratto
+in un livello basso non rilegge i livelli sopra di lui. L'operazione di testo che il passo manda si
 prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
-quello dei gruppi e dei livelli che il passo non tocca. L'indice con cui si
-scelgono gli oggetti riprende interi i livelli in cima che il passo non ha
-toccato, se nessuno dei loro oggetti rimanda ad altri elementi (ritagli,
-maschere, punte, istanze, copie, testi su un tracciato). Resta da ricavare
-da capo l'albero degli oggetti; il primo passo dopo molti
-ridisegni della vista paga anche il garbage collector del browser.
+quello dei gruppi e dei livelli che il passo non tocca. Le righe
+dell'albero degli oggetti si riprendono per gli oggetti senza figli che
+hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
+L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
+che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
+elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
+non contengono blocchi estranei; negli altri riprende la misura di ogni
+oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
+anche il garbage collector del browser.
 
 ## Il banco
 

@@ -891,12 +891,31 @@ interface Remembered {
   /// L'ultima derivazione che l'ha visto: si aggiorna sul posto, perché
   /// riprendere decine di migliaia di voci non allochi niente.
   generation: number;
+  /// La derivazione che ha guardato i suoi figli uno per uno. Finché lui si
+  /// riprende intero i figli non si guardano, e il loro ricordo resta di
+  /// quella: vale ancora se lui vale.
+  readonly walked: number;
   readonly start: number;
   readonly end: number;
   readonly details: Details;
   readonly path: readonly number[];
   readonly items: readonly Item[];
+  /// Per un contenitore con molti figli, i pezzi che aveva e, per ciascuno,
+  /// quante voci dei figli lo precedono e quanti elementi: dopo un passo i
+  /// primi figli rimasti uguali si riprendono in blocco, senza guardarli uno
+  /// per uno. Solo se nessun pezzo dava una voce estranea.
+  readonly children?: Children;
 }
+
+interface Children {
+  readonly parts: readonly Part[];
+  readonly items: Int32Array;
+  readonly elements: Int32Array;
+}
+
+/// Da quanti pezzi un contenitore tiene ciò che serve a riprendere i figli
+/// in blocco: sotto, guardarli uno per uno costa poco.
+const BULK_PARTS = 256;
 
 /// La memoria di [`deriveItems`] per un documento. Un tratto in un disegno
 /// grande cambia poche righe: le voci degli elementi che stanno tutti prima
@@ -950,17 +969,63 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
       indent: source.indent(pending.start),
     });
   };
-  const walk = (container: ContainerNode, path: readonly number[]): void => {
+  /// Le voci dei figli di `container`, dopo la sua; `prior` è ciò che la
+  /// derivazione precedente ha lasciato per lui, se valeva. Restituisce ciò
+  /// che serve alla prossima per riprendere i figli in blocco, o `null`.
+  const walk = (container: ContainerNode, path: readonly number[], prior: Remembered | null = null): Children | null => {
+    // Il ricordo di un figlio vale se l'ha scritto o visto la derivazione di
+    // prima, o se l'ha scritto l'ultima che ha guardato i figli di `prior`,
+    // che da allora si è ripreso intero.
+    const fresh = (was: Remembered): boolean => was.generation === previous || (prior !== null && was.generation === prior.walked);
     let pending: Pending | null = null;
     let elements = 0;
-    for (const part of container.parts) {
+    const parts = container.parts;
+    const base = items.length;
+    let record: { items: Int32Array; elements: Int32Array } | null = memo !== null && parts.length >= BULK_PARTS ? { items: new Int32Array(parts.length + 1), elements: new Int32Array(parts.length + 1) } : null;
+    // I primi pezzi uguali a quelli di allora e tutti prima della modifica:
+    // le loro voci sono quelle di allora, nello stesso ordine.
+    let first = 0;
+    const old = prior?.children;
+    if (old !== undefined) {
+      const limit = Math.min(old.parts.length, parts.length);
+      while (first < limit) {
+        const part = parts[first]!;
+        if (part !== old.parts[first] || (typeof part !== "string" && part.end > unchanged)) break;
+        first++;
+      }
+      if (first > 0) {
+        const end = 1 + old.items[first]!;
+        for (let at = 1; at < end; at++) items.push(prior!.items[at]!);
+        // Anche i figli ripresi in blocco sono visti da questa derivazione:
+        // senza, il prossimo passo dentro uno di loro lo rifarebbe da capo.
+        for (let at = 0; at < first; at++) {
+          const part = parts[at]!;
+          if (typeof part === "string" || part.kind === "other") continue;
+          const kept = memo!.nodes.get(part);
+          if (kept !== undefined && fresh(kept)) kept.generation = generation;
+        }
+        elements = old.elements[first]!;
+        if (record !== null) {
+          record.items.set(old.items.subarray(0, first + 1));
+          record.elements.set(old.elements.subarray(0, first + 1));
+        }
+      }
+    }
+    for (let at = first; at < parts.length; at++) {
+      if (record !== null) {
+        record.items[at] = items.length - base;
+        record.elements[at] = elements;
+      }
+      const part = parts[at]!;
       if (typeof part === "string") continue;
       if (part.kind === "other") {
+        record = null;
         pending = extend(pending, part, null, elements);
         continue;
       }
       const index = elements++;
       if (part.details === null) {
+        record = null;
         pending = extend(pending, part, index, elements);
         continue;
       }
@@ -969,7 +1034,7 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
       const was = memo?.nodes.get(part);
       if (
         was !== undefined &&
-        was.generation === previous &&
+        fresh(was) &&
         part.end <= unchanged &&
         was.start === part.start &&
         was.end === part.end &&
@@ -983,18 +1048,26 @@ export function deriveItems(model: DocumentModel, source: SourceText, memo: Scen
       const childPath = [...path, index];
       const from = items.length;
       const span = source.span(part.start, part.end);
+      let children: Children | null = null;
       if (part.kind === "container") {
         // Il nome di un contenitore viene dai figli di adesso.
         const title = titleOf(part);
         const details = title === null ? part.details : { ...part.details, title };
         items.push(elementItem(details, childPath, span, source.indent(part.start), tags(part)));
-        walk(part, childPath);
+        // Ciò che resta di lui vale se sta nello stesso posto con lo stesso
+        // percorso: allora i suoi primi figli rimasti uguali sono dove erano.
+        const before = was !== undefined && fresh(was) && was.start === part.start && samePath(was.path, path, index) ? was : null;
+        children = walk(part, childPath, before);
       } else {
         items.push(elementItem(part.details, childPath, span, source.indent(part.start), null));
       }
-      memo?.nodes.set(part, { generation, start: part.start, end: part.end, details: part.details, path: childPath, items: items.slice(from) });
+      memo?.nodes.set(part, { generation, walked: generation, start: part.start, end: part.end, details: part.details, path: childPath, items: items.slice(from), ...(children === null ? {} : { children }) });
     }
     flush(pending, path);
+    if (record === null) return null;
+    record.items[parts.length] = items.length - base;
+    record.elements[parts.length] = elements;
+    return { parts: parts.slice(), items: record.items, elements: record.elements };
   };
   let pending: Pending | null = null;
   // Per il documento la radice è l'elemento 0: l'epilogo comincia da 1.
