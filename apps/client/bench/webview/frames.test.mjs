@@ -2,7 +2,7 @@
 // (`cpuPercent` in `memory.mjs`).
 import { describe, expect, it } from "vitest";
 
-import { FINE_RECORDER_SCRIPT, blockedPerRepetition, frameStats, medianMs, parseWebkitGpu, renderPath, switchBlocked } from "./frames.mjs";
+import { FINE_RECORDER_SCRIPT, blockedOf, blockedPerRepetition, blockedText, frameStats, medianMs, parseWebkitGpu, renderPath, switchBlocked } from "./frames.mjs";
 import { cpuPercent } from "./memory.mjs";
 
 describe("i fotogrammi rispetto al periodo", () => {
@@ -131,5 +131,19 @@ describe("la CPU fra due letture", () => {
     // 220 tick = 2,2 s di CPU in 1 s: 220 % di un core.
     expect(cpuPercent(before, after, 1000)).toEqual({ webview: 220, app: 0 });
     expect(cpuPercent(null, after, 1000)).toBeNull();
+  });
+});
+
+describe("il thread bloccato di un gesto in soglia", () => {
+  const timer = { median: 8, perRep: [8, 9] };
+  it("col registratore fine, se c'è, perché il timer di WebKitGTK non scende sotto 8 ms (#525)", () => {
+    const g = { mainBlocked: timer, fineBlocked: { median: 2, perRep: [2, 3] } };
+    expect(blockedOf(g)).toBe(2);
+    expect(blockedText(g)).toBe("2/3 ms (registratore fine; col timer 8/9 ms)");
+  });
+  it("col timer dove lo scenario non ha montato il registratore fine", () => {
+    const g = { mainBlocked: timer };
+    expect(blockedOf(g)).toBe(8);
+    expect(blockedText(g)).toBe("8/9 ms");
   });
 });

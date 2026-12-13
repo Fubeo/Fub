@@ -58,6 +58,18 @@
     "S10.barra.mainBlocked": {
       "periodi": 1
     },
+    "S11.scroll.frameGap.p95": {
+      "periodi": 1.1
+    },
+    "S11.scroll.frameGap.max": {
+      "periodi": 2
+    },
+    "S11.pagina.mainBlocked": {
+      "periodi": 1
+    },
+    "S11.pagina.mainBlockedMax": {
+      "periodi": 2
+    },
     "I1.nota.p95": 50,
     "I1.tessera.p95": 50,
     "R1.residuo.MiB": 50,

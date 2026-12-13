@@ -73,3 +73,18 @@ export function windowNote(page, requested, tolerance = 2) {
   if (Math.abs(page.width - requested.width) <= tolerance && Math.abs(page.height - requested.height) <= tolerance) return null;
   return `la pagina è ${page.width} × ${page.height} invece dei ${requested.width} × ${requested.height} chiesti: il gestore di finestre ha deciso un'altra misura, e i numeri che dipendono da quanto si vede (schede, righe) non si confrontano uno a uno con la CI`;
 }
+
+/// Un trascinamento lungo `ms`, a passi di un fotogramma, col pulsante e la
+/// specie di puntatore dati.
+export function drag({ x, y, dx, dy, ms, button = 0, pointerType = "mouse", origin = "viewport" }) {
+  const steps = Math.max(1, Math.round(ms / 16));
+  const actions = [{ type: "pointerMove", x, y, duration: 0, origin }, { type: "pointerDown", button }];
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    // Avanti e indietro: la scena torna dov'era e il gesto si può ripetere.
+    const wave = Math.sin(t * Math.PI * 2);
+    actions.push({ type: "pointerMove", x: Math.round(x + dx * wave), y: Math.round(y + dy * t), duration: 16, origin });
+  }
+  actions.push({ type: "pointerUp", button });
+  return [{ type: "pointer", id: pointerType === "pen" ? "penna" : "mouse", parameters: { pointerType }, actions }];
+}

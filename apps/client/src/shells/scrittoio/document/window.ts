@@ -17,7 +17,8 @@ import { TextEngine } from "../../../editors/text/engine";
 import { textProfileExtensions } from "../../../editors/text/profiles/by-id";
 import { errorText } from "../../../host/errors";
 import { t } from "../../../i18n/strings";
-import { pageName } from "../../../rules/mirrored";
+import { isFolderPage, pageName } from "../../../rules/mirrored";
+import { formatChipOf } from "../../../ui/format-chip";
 import {
   attachChildBridge,
   type ChildBridge,
@@ -111,15 +112,29 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   document.title = name;
   if (heading) heading.textContent = name;
 
-  // La linguetta e la testata: il nome sulla linguetta, il percorso nella
-  // testata, come sul foglio della finestra principale.
+  // La testata a riga unica, come sui riquadri della finestra principale
+  // (`panels/document-head.ts`): il chip del formato, la cartella e il nome;
+  // il percorso intero nel suggerimento. La linguetta, per chi ascolta, prende
+  // il nome dalla testata.
   const tabs = document.getElementById("document-window-tabs");
+  const docBox = document.getElementById("document-window-doc");
+  const format = document.getElementById("document-window-format");
+  const folder = document.getElementById("document-window-folder");
   const tabName = document.getElementById("document-window-name");
-  const path = document.getElementById("document-window-path");
   const link = document.getElementById("document-window-link");
   tabs?.setAttribute("aria-label", t("region.document"));
   if (tabName) tabName.textContent = name;
-  if (path) path.textContent = request.document;
+  const chip = formatChipOf(request.document);
+  if (format && chip) {
+    const mark = document.createElement("i");
+    mark.className = "ph-chip";
+    mark.dataset.f = chip.key;
+    mark.textContent = chip.label;
+    format.replaceChildren(mark);
+  }
+  const parts = (isFolderPage(request.document) ? request.document.slice(0, request.document.lastIndexOf("/")) : request.document).split("/");
+  if (folder) folder.textContent = parts.length > 1 ? parts[parts.length - 2]! : "";
+  if (docBox) docBox.title = request.document;
   const say = (next: Link, detail: string): void => {
     if (!link) return;
     link.dataset.state = LINK_STATE[next];
