@@ -1524,8 +1524,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     element,
     header,
     update(next, selection, total) {
+      if (next !== entries) [specs, folded] = [new WeakMap(), new WeakMap()];
       entries = next;
-      [specs, folded] = [new WeakMap(), new WeakMap()];
       count = total;
       selected = new Set(selection);
       docOrder = new Map();

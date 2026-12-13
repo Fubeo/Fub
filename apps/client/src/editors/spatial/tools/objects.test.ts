@@ -588,8 +588,12 @@ describe("il filtro", () => {
     tree.setFiltering(true);
     find("blu");
     expect(keys()).toEqual([]);
+    // La stessa lista è solo un'altra selezione: i nomi restano quelli.
     name = "Rettangolo blu";
     tree.update(shapes, [], 1);
+    expect(keys()).toEqual([]);
+    // Una lista nuova è una scena nuova.
+    tree.update([...shapes], [], 1);
     expect(keys()).toEqual(["l1°", "r"]);
   });
 
