@@ -309,7 +309,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Un nome per il lanciatore.** Il comando che apre lo spazio comandi si chiama
   «Cerca o esegui un comando»; il suo modo dei comandi si chiama «Esegui un
   comando», nel comando, nel menu Modifica e nel segnaposto.
-- **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
+- **Cartelle che si aprono sostando.** Trascinando una nota, o file portati
+  da fuori (`wireOutsideDrops` di `panels/explorer-drag.ts`), una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
   `panels/explorer-hover.ts`); il timer è uno solo, e passare oltre, lasciare o
   finire il trascinamento lo azzera.
