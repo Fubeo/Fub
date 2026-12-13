@@ -42,8 +42,10 @@ Una foto uguale ma con una differenza sotto la soglia e sopra il rumore
 riga nel riepilogo, una nella pagina della corsa, la foto con la sua
 differenza nel foglio di contatto, e `.output/sottosoglia.json`; la CI carica
 l'artefatto anche col job verde. Chi approva la PR la guarda
-(`foto.sh <pr> ultima`). Se il banco cade per un'altra scena, il robot di
-`baseline.yml` committa anche queste foto, che hanno la loro differenza.
+(`foto.sh <pr> ultima`). La differenza sta in `.output/sottosoglia/`, fuori da
+`differenze/`: se il banco cade per un'altra scena, il robot di
+`baseline.yml` non committa queste foto, che sono uguali e porterebbero nelle
+baseline il rumore del runner.
 
 Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
 «scritta», rosso «cambiata», «senza baseline» e «instabile», giallo
