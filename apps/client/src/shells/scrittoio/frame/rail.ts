@@ -104,9 +104,15 @@ export function mountRailNotch(lifetime: Lifetime): void {
     try {
       overflowItems.length = 0;
       const nodes = [...ribbon.querySelectorAll<HTMLElement>(":scope > .rail-btn:not(.rail-overflow), :scope > .rail-sep")];
-      for (const node of nodes) delete node.dataset.railOverflow;
-      // Nasconde temporaneamente via style (non `hidden`) per non innescare il MutationObserver.
-      overflowBtn.style.display = "none";
+      // Si scrive solo ciò che cambia: ogni scrittura prima delle letture qui
+      // sotto obbliga a ricalcolare stile e impaginazione di tutta la finestra,
+      // e il binario si rimisura a ogni pannello aperto o chiuso (con un foglio
+      // grande aperto, Ctrl+Alt+B costava due impaginazioni in più).
+      for (const node of nodes) if (node.dataset.railOverflow !== undefined) delete node.dataset.railOverflow;
+      // Nasconde temporaneamente via style (non `hidden`) per non innescare il
+      // MutationObserver; nascosto da `hidden`, già non occupa posto.
+      const hideForMeasure = !overflowBtn.hidden;
+      if (hideForMeasure) overflowBtn.style.display = "none";
 
       const nextOverflow = new Set<HTMLElement>();
       if (ribbon.clientHeight > 0 && ribbon.scrollHeight > ribbon.clientHeight + 1) {
@@ -127,7 +133,7 @@ export function mountRailNotch(lifetime: Lifetime): void {
           nextOverflow.add(last);
         }
       }
-      overflowBtn.style.display = "";
+      if (overflowBtn.style.display !== "") overflowBtn.style.display = "";
       const wantHidden = overflowItems.length === 0;
       if (overflowBtn.hidden !== wantHidden) overflowBtn.hidden = wantHidden;
     } finally {
