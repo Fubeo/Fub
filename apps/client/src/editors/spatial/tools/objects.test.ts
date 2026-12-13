@@ -162,6 +162,23 @@ describe("le righe", () => {
     expect(rows()[2]!.getAttribute("aria-selected")).toBe("true");
   });
 
+  it("riportano in vista la riga scelta quando l'elenco rifatto la sposta (il motore che arriva dopo la scelta, #587)", () => {
+    const flat = [object("a"), object("b"), object("c")];
+    mount(flat, ["a"]);
+    const seen: string[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: HTMLElement) {
+      seen.push(this.dataset.key ?? "");
+    });
+    // Stessa scelta, stesso elenco: niente da riportare.
+    tree.update(flat, ["a"], 3);
+    expect(seen).toEqual([]);
+    // Arrivano i livelli: la riga scelta scende sotto quella del livello.
+    tree.update([layer("l1", [object("a"), object("b"), object("c")])], ["a"], 3);
+    expect(active()?.dataset.key).toBe("a");
+    expect(seen).toEqual(["a"]);
+    scroll.mockRestore();
+  });
+
   it("dicono la selezione in ordine di documento, anche con oggetti che una riga chiusa non mostra", () => {
     mount(ENTRIES, ["b"]);
     host.querySelector('[data-key="l2"] .draw-object-label')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
