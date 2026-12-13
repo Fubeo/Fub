@@ -31,6 +31,9 @@ let reads = 0;
 /// n'è una in fila le letture non contano: direbbero un valore di passaggio.
 let writes: Promise<unknown> = Promise.resolve();
 let pending = 0;
+/// Una lettura chiesta o arrivata mentre c'erano scritture in fila: si rifà
+/// quando la fila si vuota, per non perdere un cambio fatto altrove.
+let reread = false;
 
 /// Un valore che non è un tratto conosciuto vale a mano, come quello di serie.
 export function strokeOf(value: unknown): ExcalidrawStroke {
@@ -42,10 +45,21 @@ export function currentExcalidrawStroke(): ExcalidrawStroke {
 }
 
 async function readStroke(): Promise<ExcalidrawStroke> {
+  // Partita con scritture in fila, direbbe un valore di passaggio.
+  if (pending > 0) {
+    reread = true;
+    return last;
+  }
   const asked = version;
   const mine = ++reads;
   try {
     const entry = (await settings(DRAW_BUNDLE)).find((item) => item.spec.key === EXCALIDRAW_STROKE_KEY);
+    // Superata da una scelta o arrivata con scritture in fila: si rilegge,
+    // ora o quando la fila si vuota.
+    if (entry && (asked !== version || pending > 0)) {
+      if (pending > 0) reread = true;
+      else if (mine === reads) void readStroke();
+    }
     if (entry && asked === version && mine === reads && pending === 0) {
       const read = strokeOf(entry.value);
       confirmed = read;
@@ -120,5 +134,9 @@ export function saveExcalidrawStroke(stroke: ExcalidrawStroke): void {
     )
     .finally(() => {
       pending--;
+      if (pending === 0 && reread) {
+        reread = false;
+        void readStroke();
+      }
     });
 }

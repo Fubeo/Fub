@@ -9,6 +9,8 @@ const host = vi.hoisted(() => ({
   /// Se c'è, le letture aspettano lei: il valore è quello di quando partono.
   gate: null as Promise<void> | null,
   readFail: false,
+  /// Se c'è, gira subito dopo ogni scrittura riuscita.
+  afterWrite: null as (() => void) | null,
   handlers: new Set<(event: { key: string }) => void>(),
 }));
 vi.mock("../../host/query", () => ({
@@ -25,6 +27,7 @@ vi.mock("../../host/ipc", () => ({
       if (host.fail) throw new Error("disco pieno");
       host.written.push(value);
       host.value = value;
+      host.afterWrite?.();
     },
   },
 }));
@@ -55,6 +58,7 @@ describe("il tratto dei disegni di Excalidraw", () => {
     host.notes.length = 0;
     host.gate = null;
     host.readFail = false;
+    host.afterWrite = null;
   });
 
   it("un cambio dalle Impostazioni arriva a tutti i disegni aperti", async () => {
@@ -140,6 +144,50 @@ describe("il tratto dei disegni di Excalidraw", () => {
     saveExcalidrawStroke("hand");
     for (let i = 0; i < 6; i++) await settle();
     expect(host.notes).toHaveLength(2);
+    expect(currentExcalidrawStroke()).toBe("hand");
+    expect(seen[seen.length - 1]).toBe("hand");
+    stop();
+  });
+
+  it("una lettura partita fra due scelte non riporta quella di passaggio", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    let open!: () => void;
+    // La prima scrittura si annuncia: la lettura che parte vede «Pulito»,
+    // mentre «A mano» è ancora in fila.
+    host.afterWrite = () => {
+      host.afterWrite = null;
+      host.gate = new Promise((resolve) => (open = resolve));
+      host.changed!({ key: "draw.excalidraw-stroke" });
+      host.gate = null;
+    };
+    saveExcalidrawStroke("clean");
+    saveExcalidrawStroke("hand");
+    for (let i = 0; i < 4; i++) await settle();
+    expect(host.written).toEqual(["clean", "hand"]);
+    open?.();
+    for (let i = 0; i < 4; i++) await settle();
+    expect(currentExcalidrawStroke()).toBe("hand");
+    expect(seen[seen.length - 1]).toBe("hand");
+    stop();
+  });
+
+  it("un cambio fatto altrove mentre si scrive si rilegge alla fine", async () => {
+    host.value = "hand";
+    const seen: string[] = [];
+    const stop = watchExcalidrawStroke((s) => seen.push(s));
+    await settle();
+    // Un'altra finestra scrive «A mano» subito dopo la nostra scelta, e la
+    // sua lettura torna mentre la nostra scrittura non ha ancora finito.
+    host.afterWrite = () => {
+      host.afterWrite = null;
+      host.value = "hand";
+      host.changed!({ key: "draw.excalidraw-stroke" });
+    };
+    saveExcalidrawStroke("clean");
+    for (let i = 0; i < 6; i++) await settle();
     expect(currentExcalidrawStroke()).toBe("hand");
     expect(seen[seen.length - 1]).toBe("hand");
     stop();
