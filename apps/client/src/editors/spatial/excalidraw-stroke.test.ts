@@ -116,6 +116,10 @@ describe("il tratto dei disegni di Excalidraw", () => {
     const stop = watchExcalidrawStroke((s) => seen.push(s));
     saveExcalidrawStroke("clean");
     host.gate = null;
+    // La scrittura finisce prima che la lettura lenta torni: non c'è più
+    // niente in fila, e la lettura dice ancora il valore di prima.
+    for (let i = 0; i < 3; i++) await settle();
+    expect(host.written[host.written.length - 1]).toBe("clean");
     open();
     await settle();
     await settle();
@@ -131,11 +135,11 @@ describe("il tratto dei disegni di Excalidraw", () => {
     const stop = watchExcalidrawStroke((s) => seen.push(s));
     await settle();
     host.fail = true;
+    // La seconda parte da «Pulito», non dal disco: torna a ciò che il disco ha.
     saveExcalidrawStroke("clean");
     saveExcalidrawStroke("hand");
-    saveExcalidrawStroke("clean");
     for (let i = 0; i < 6; i++) await settle();
-    expect(host.notes).toHaveLength(3);
+    expect(host.notes).toHaveLength(2);
     expect(currentExcalidrawStroke()).toBe("hand");
     expect(seen[seen.length - 1]).toBe("hand");
     stop();
