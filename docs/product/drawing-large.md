@@ -76,9 +76,12 @@ prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
 quello dei gruppi e dei livelli che il passo non tocca. Le righe
 dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
-Resta da ricavare da capo l'indice degli oggetti, che riprende però la
-misura di ogni oggetto non cambiato; il primo passo dopo molti ridisegni
-della vista paga anche il garbage collector del browser.
+L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
+che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
+elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
+non contengono blocchi estranei; negli altri riprende la misura di ogni
+oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
+anche il garbage collector del browser.
 
 ## Il banco
 
