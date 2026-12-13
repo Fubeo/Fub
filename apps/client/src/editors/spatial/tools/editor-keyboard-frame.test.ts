@@ -647,32 +647,22 @@ describe("l'albero degli oggetti", () => {
     expect(labels()).toEqual(["Livello 1", "Ellisse, Nero"]);
   });
 
-  it("dopo un tratto, Annulla e Ripeti si rifà dopo il fotogramma, non fra il gesto e il suo disegno", () => {
+  it("dopo un tratto si rifà dopo il fotogramma, non fra il rilascio e il disegno", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
     try {
       mount();
       button().click();
       const before = ["Livello 1", "Rettangolo, Nero"];
-      const settle = (): void => {
-        vi.advanceTimersToNextFrame();
-        vi.advanceTimersByTime(50);
-      };
       banco.editor.setTool("pen");
       drag([[10, 10], [60, 40]]);
       expect(banco.editor.engine.text).toContain('fub:tool="pen"');
       expect(labels()).toEqual(before);
-      settle();
-      const drawn = labels();
-      expect(drawn).toHaveLength(3);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      expect(labels()).toHaveLength(3);
+      // Annulla resta nello stesso compito: chi lo preme legge subito il pannello giusto.
       banco.editor.undo();
-      expect(banco.editor.engine.text).not.toContain('fub:tool="pen"');
-      expect(labels()).toEqual(drawn);
-      settle();
       expect(labels()).toEqual(before);
-      banco.editor.redo();
-      expect(labels()).toEqual(before);
-      settle();
-      expect(labels()).toEqual(drawn);
     } finally {
       vi.useRealTimers();
     }

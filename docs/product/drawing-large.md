@@ -76,7 +76,7 @@ prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
 quello dei gruppi e dei livelli che il passo non tocca. Le righe
 dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
-Dopo un tratto, Annulla e Ripeti l'albero degli oggetti e i pannelli accanto
+Dopo un tratto l'albero degli oggetti e i pannelli accanto
 si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
