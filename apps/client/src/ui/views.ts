@@ -36,6 +36,7 @@
 // montata **lì**, con l'esemplare che è l'id del riquadro. È il punto in cui i
 // due registri del §1.2 si incontrano, che `ui/panel-host.ts` diceva sarebbe
 // arrivato con questa voce e non prima.
+import { keepingScroll } from "./keep-scroll";
 import { api } from "../host/ipc";
 import { Race } from "./race";
 import type { ActionRef, FieldValue, UiNode, ViewSpec, ViewSurface } from "../host/contract";
@@ -1078,8 +1079,11 @@ export function showSurfacePanels(
       el.parentNode === viewsRightEl &&
       (prev === null || (prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     if (!inPlace) {
-      if (prev) prev.after(el);
-      else viewsRightEl.append(el);
+      const at = prev;
+      keepingScroll(el, () => {
+        if (at) at.after(el);
+        else viewsRightEl.append(el);
+      });
     }
     prev = el;
   }

@@ -65,28 +65,41 @@
          pagina è per chi ascolta: prende il nome del documento. -->
     <main id="document-window" class="document-window-root" inert aria-busy="true">
       <h1 id="document-window-heading" class="sr-only">Fub</h1>
-      <section id="document-window-sheet" class="pane focus document-window-sheet">
-        <div class="pane-tabs">
-          <div id="document-window-tabs" role="tablist" aria-owns="document-window-tab"></div>
-          <div class="tab-entry">
-            <button
-              id="document-window-tab"
-              class="tab"
-              type="button"
-              role="tab"
-              aria-selected="true"
-              aria-controls="document-window-panel"
-            >
-              <span id="document-window-name" class="tab-name"></span>
-            </button>
+      <section id="document-window-sheet" class="pane focus document-window-sheet" data-focus>
+        <!-- La testata a riga unica dei riquadri della finestra principale
+             (`panels/document-head.ts`, `skin/pane-head.css`): formato,
+             cartella e nome a sinistra, lo stato del collegamento a destra.
+             La linguetta resta per chi ascolta, come là (`.ph-tablist`). -->
+        <header class="pane-head">
+          <div class="ph-l">
+            <div id="document-window-doc" class="ph-doc">
+              <span id="document-window-format" class="ph-fmt"></span>
+              <span id="document-window-folder" class="ph-dir"></span>
+              <span id="document-window-name" class="ph-name"></span>
+            </div>
+            <span id="document-window-tabs" class="sr-only ph-tablist" role="tablist" aria-owns="document-window-tab"></span>
+            <div class="ph-tabs sr-only">
+              <div class="tab-entry">
+                <button
+                  id="document-window-tab"
+                  class="tab"
+                  type="button"
+                  tabindex="-1"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="document-window-panel"
+                  aria-labelledby="document-window-name"
+                ></button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="pane-toolbar">
-          <span id="document-window-path" class="muted"></span>
-          <span class="pane-status-slot">
-            <span id="document-window-link" class="save-state document-window-link"></span>
-          </span>
-        </div>
+          <span class="grow ph-grab"></span>
+          <div class="ph-r">
+            <span class="pane-status-slot">
+              <span id="document-window-link" class="save-state document-window-link"></span>
+            </span>
+          </div>
+        </header>
         <p id="document-window-state" class="document-window-notice" role="status" aria-live="polite"></p>
         <div id="document-window-conflict" class="document-window-conflict" hidden>
           <button id="document-window-keep" class="kit-button" data-kind="primary" type="button"></button>
