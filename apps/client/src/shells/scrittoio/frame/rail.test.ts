@@ -341,6 +341,28 @@ describe("la tacca del binario", () => {
     expect(el("rail").dataset.drawer).toBe("closed");
   });
 
+  it("aprendo e chiudendo il cassetto, senza viste in più, non riscrive niente del binario prima di misurarlo", async () => {
+    markup(1);
+    const drawer = document.createElement("aside");
+    drawer.id = "sidebar";
+    document.body.append(drawer);
+    mountRailNotch(lifetime);
+    await settled();
+    // Ogni scrittura prima della misura obbligherebbe a reimpaginare tutta la
+    // finestra: col foglio grande aperto costavano due impaginazioni in più.
+    const writes: string[] = [];
+    const watcher = new MutationObserver((records) => {
+      for (const record of records) writes.push(`${(record.target as HTMLElement).className} ${record.attributeName}`);
+    });
+    watcher.observe(el("views-ribbon"), { subtree: true, attributes: true, attributeFilter: ["style", "data-rail-overflow", "hidden"] });
+    drawer.hidden = true;
+    await settled();
+    drawer.hidden = false;
+    await settled();
+    watcher.disconnect();
+    expect(writes.filter((write) => !write.startsWith("sel-glide"))).toEqual([]);
+  });
+
   it("non riscrive la propria visibilità al valore che ha già: seguirebbe se stessa senza fine", async () => {
     markup(1);
     const drawer = document.createElement("aside");
