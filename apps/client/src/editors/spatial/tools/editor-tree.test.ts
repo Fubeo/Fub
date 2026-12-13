@@ -8,6 +8,13 @@ import { LAYER } from "./test-support";
 import { banco, drag, key, mount, spoken, surface } from "./editor-test-support";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
+// Quante voci dell'albero si rifanno: ognuna nuova pulisce il suo nome.
+const naming = vi.hoisted(() => ({ cleaned: 0 }));
+vi.mock("./naming", async (real) => {
+  const actual = await real<typeof import("./naming")>();
+  return { ...actual, cleanName: (name: string) => (naming.cleaned++, actual.cleanName(name)) };
+});
+
 vi.mock("./png", async (real) => ({
   ...(await real<typeof import("./png")>()),
   rasterize: vi.fn(async (svg: string) => new Blob([svg], { type: "image/png" })),
@@ -83,6 +90,21 @@ describe("i nomi e il filtro dell'albero, nel Completo", () => {
     expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Fine»/);
     banco.editor.undo();
     expect(labels()[labels().length - 1]).toMatch(/^Connettore da «Ingresso» a «Uscita»/);
+  });
+
+  it("dopo un passo le righe degli oggetti che non cambiano si riprendono, anche spostate nel testo", () => {
+    const shapes = Array.from({ length: 40 }, (_, i) => `<rect id="o${String(i).padStart(2, "0")}aaaaaa" x="${i}" y="0" width="5" height="5"/>`).join("");
+    mount(doc(`${LAYER}${shapes}</g>`));
+    button().click();
+    // In fondo all'albero il primo del documento: il nome lo allunga e sposta
+    // il testo di tutti gli altri.
+    inTree("End");
+    expect(banco.editor.selection).toEqual(["o00aaaaaa"]);
+    inTree("F2");
+    naming.cleaned = 0;
+    rename("Primo");
+    expect(labels()[labels().length - 1]).toBe("Rettangolo «Primo»");
+    expect(naming.cleaned).toBeLessThan(10);
   });
 
   it("dopo un passo che sposta il testo che segue, le righe dopo dicono ancora il loro oggetto, il suo nome e lo stato", () => {
