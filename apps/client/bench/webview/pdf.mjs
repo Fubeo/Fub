@@ -101,6 +101,11 @@ export async function s11(session, { toggleSidebar, pause, waitMs, gesture, meas
     `pagine: bloccato ${blocked?.perRep.join("/") ?? "—"} ms (registratore fine; col timer ${pages.mainBlocked.perRep.join("/")} ms), fotogrammi ${pages.frames?.median ?? "—"}/${pages.frames?.p90 ?? "—"} ms; dopo il ritorno la pagina ${Number.isFinite(back) ? back : "—"}`,
     `a vuoto: registratore fine ${idle.fineBlocked?.median ?? "—"} ms, timer ${idle.mainBlocked.median ?? "—"} ms (mediana): il fondo di ciascuno a pagina ferma`,
   ];
+  // La linguetta del PDF si chiude: F3, dopo, gira le schede con Ctrl+PagGiù,
+  // e il PDF in mezzo fa passare il cambio di scheda da 16 a 20 ms
+  // (13 dicembre 2026), cioè misura un'altra cosa.
+  const closed = await session.execute(`const tab = document.querySelector('.pane.focus .tab[role="tab"][aria-selected="true"]'); const close = tab?.closest(".tab-entry")?.querySelector(".tab-close"); close?.click(); return !!close;`);
+  if (!closed) notes.push("la linguetta del PDF non si è chiusa: F3, dopo, gira le schede anche sul PDF");
   if (range < S11_MIN_RANGE_PX) notes.push(`la pagina adattata scorre solo ${range} px: la finestra è più alta della pagina, lo scorrimento misura poco`);
   if (back !== 1) notes.push("le pagine sfogliate non sono tornate alla prima: i clic su «Pagina successiva» e «Pagina precedente» non hanno girato tutte le pagine");
   return {
