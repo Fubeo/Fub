@@ -30,7 +30,7 @@ if [ "${FOTO_VISTE:-}" != 1 ]; then
   # Il banco visivo più recente del commit (un rerun, o la corsa notturna di
   # una bozza, ne lasciano più d'uno), e tutte le sue annotazioni.
   cr=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" --paginate \
-    -q '.check_runs[] | select(.name | startswith("banco visivo")) | "\(.started_at) \(.id)"' 2>/dev/null | sort | tail -n 1 | cut -d' ' -f2)
+    -q '.check_runs[] | select(.name | startswith("banco visivo")) | select(.started_at != null) | "\(.started_at) \(.id)"' 2>/dev/null | sort | tail -n 1 | cut -d' ' -f2)
   if [ -n "$cr" ] && gh api "repos/{owner}/{repo}/check-runs/$cr/annotations?per_page=100" --paginate -q '.[].title' 2>/dev/null | grep -q "sotto soglia"; then
     echo "il banco visivo ha foto sotto la soglia: guardale (foto.sh $n ultima), poi approva.sh $n --foto"; exit 1
   fi

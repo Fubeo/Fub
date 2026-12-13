@@ -249,10 +249,9 @@ async function secondShot(stage, scene, light, first) {
     for (const [, to] of moved) await rm(to, { force: true });
   } else {
     // Il secondo scatto può essere uguale ma sotto la soglia, con la sua
-    // differenza: la foto ripresa mostra quella del primo scatto, e in
-    // `differenze/` resterebbe un file che il robot delle baseline
-    // committerebbe come foto cambiata.
-    await rm(join(DIFFERENCES, name), { force: true });
+    // differenza in `sottosoglia/`: la foto ripresa mostra quella del primo
+    // scatto e non sta in `sottosoglia.json`, quindi quel file non serve.
+    await rm(join(NEAR, name), { force: true });
     console.error(`⚠ ${name}: instabile ma ripresa (al primo scatto ${first.reason ?? first.outcome})`);
   }
   return row;
