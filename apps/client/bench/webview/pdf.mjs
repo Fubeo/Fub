@@ -24,6 +24,8 @@ export const S11_IDLE_REPS = 8;
 /// Sotto quest'altezza da scorrere, in px, la pagina adattata quasi non
 /// scorre (una finestra molto alta) e il referto lo dice.
 const S11_MIN_RANGE_PX = 200;
+/// Nessuna animazione finita che giri ancora (la stessa prova di `giro.mjs`).
+const S11_STILL = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
 const S11_VIEW = ".pane.focus .pdv-scroll";
 const S11_CANVAS = ".pane.focus .pdv-page canvas.pdv-base";
 const S11_ZOOM = ".pane.focus .pdv-bar .pdv-zoom";
@@ -49,6 +51,9 @@ export async function s11(session, { toggleSidebar, pause, waitMs, gesture, meas
     await session.click(row(folder));
     await session.waitFor("return !!document.querySelector(arguments[0]);", [row(BIG_PDF.file)], 15_000);
   }
+  // La cartella che si apre fa scorrere le righe sotto: un clic a metà finisce
+  // sulla riga che passa sopra («element click intercepted»), come nel giro.
+  await session.waitFor(S11_STILL, [], 15_000);
   await session.click(row(BIG_PDF.file));
   await session.waitFor("const canvas = document.querySelector(arguments[0]); return !!canvas && canvas.width > 0;", [S11_CANVAS], 60_000);
   // «Adatta alla larghezza» sta nella finestrella dello zoom: si apre, si preme se spenta, poi si richiude.
