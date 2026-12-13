@@ -54,11 +54,18 @@ fi
 # Da qui in giù gira sul cluster.
 CONF=$HOME/.config/fub-aggiorna/conf
 [ -f "$CONF" ] && . "$CONF"
-# I percorsi restano testo: solo una `~` in testa diventa la casa.
-FUB_CLONE=${FUB_CLONE:-~/fub-cluster/Fub-release}
-FUB_CLONE=${FUB_CLONE/#\~/$HOME}
-FUB_DEB_DIR=${FUB_DEB_DIR:-~/Fub-build}
-FUB_DEB_DIR=${FUB_DEB_DIR/#\~/$HOME}
+# I percorsi restano testo, senza `eval`: solo `~` o `$HOME` in testa (da
+# soli o prima di `/`) diventano la casa, come li scrivono gli altri strumenti.
+casa() {
+  case $1 in
+    "~" | '$HOME') printf '%s' "$HOME" ;;
+    "~/"*) printf '%s' "$HOME/${1#\~/}" ;;
+    '$HOME/'*) printf '%s' "$HOME/${1#\$HOME/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+FUB_CLONE=$(casa "${FUB_CLONE:-~/fub-cluster/Fub-release}")
+FUB_DEB_DIR=$(casa "${FUB_DEB_DIR:-~/Fub-build}")
 OPT=$HOME/.local/opt/fub
 REG=$OPT/aggiorna.log
 UNITA=$HOME/.config/systemd/user
@@ -73,8 +80,10 @@ Description=Fub: costruisce e installa l'app quando main cambia
 [Service]
 Type=oneshot
 Nice=10
-# Un giro bloccato (rete, sospensione) non tiene fermo il timer per sempre.
-TimeoutStartSec=3h
+# Un giro bloccato (rete, sospensione) non tiene fermo il timer per sempre;
+# il limite sta sopra la somma delle attese dello script (lucchetto 2 h, rete,
+# build, guardia della reattività fino a 1 h e 40 min).
+TimeoutStartSec=6h
 # bash -l: il PATH di cargo e node è quello del login, come per cl.sh.
 ExecStart=/bin/bash -lc '%h/.local/bin/fub-aggiorna'
 EOF
