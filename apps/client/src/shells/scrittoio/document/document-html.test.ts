@@ -50,6 +50,9 @@ describe("document.html", () => {
     const tabs = doc.getElementById("document-window-tabs") as HTMLElement;
     expect(tabs.getAttribute("role")).toBe("tablist");
     expect(tabs.getAttribute("aria-owns")).toBe(tab.id);
+    // La linguetta è fuori dalla vista ma non dall'albero di chi ascolta:
+    // `.ph-tabs` della testata è nascosta, qui resta `sr-only` (document.css).
+    expect(tab.closest(".ph-tabs")?.classList.contains("sr-only")).toBe(true);
     // Il nome della linguetta è quello della testata.
     expect(tab.getAttribute("aria-labelledby")).toBe("document-window-name");
   });

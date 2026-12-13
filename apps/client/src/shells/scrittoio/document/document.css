@@ -57,6 +57,14 @@
   transform: none;
 }
 
+/* La linguetta c'è per chi ascolta, non per chi guarda: la finestra ha un
+   file solo. Nella finestra principale le pillole sono nascoste finché non
+   si aprono (`skin/pane-head.css`, `display: none`), e una linguetta così
+   sparirebbe anche per chi ascolta: qui resta, fuori dalla vista (`sr-only`). */
+#document-window-sheet > .pane-head .ph-tabs {
+  display: block;
+}
+
 /* Nella finestra principale lo stato del salvataggio sta nella riga in fondo,
    e la testata lo mostra solo quando qualcosa non va. Questa finestra non ha
    la riga in fondo: lo stato del collegamento resta sempre nella testata. */
