@@ -6,7 +6,7 @@
 # davvero non si può senza danno si aggiunge (o si alza) la sua riga a mano,
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
-2160 apps/client/bench/webview/run.mjs
+2153 apps/client/bench/webview/run.mjs
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
