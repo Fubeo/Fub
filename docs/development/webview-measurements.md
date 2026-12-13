@@ -304,20 +304,15 @@ nel referto il carico della macchina prima e dopo (`load`): con un carico
 alto la misura è rumorosa.
 
 **F3 e il thread principale.** WebKit non ha i long task. F3 tiene acceso
-un anello di `setTimeout(0)`: un buco fra due giri oltre 5 ms (il timer
-annidato si ferma a 4 ms) è tempo in cui il thread principale non ha potuto
-eseguire niente. Per ogni ripetizione del gesto vale il buco più lungo, e
-la soglia guarda la mediana delle ripetizioni; il referto tiene ogni
-ripetizione, il massimo e la somma dei buchi oltre 50 ms. Se il motore ha i
-long task, il referto li tiene accanto.
-
+un anello di `setTimeout(0)`: un buco oltre 5 ms è tempo in cui il thread
+principale non ha potuto eseguire niente. Per ripetizione vale il buco più
+lungo, la soglia guarda la mediana; il referto tiene ogni ripetizione, il
+massimo, la somma dei buchi oltre 50 ms e i long task, se il motore li ha.
 In WebKitGTK quell'anello gira ogni 8 ms anche a pagina ferma, e un gesto
-più breve vi risulta sempre 8–9 ms, sopra un periodo a 120 o 180 Hz
-([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525). Per
-questo F3, S10 (frecce e barra) e S11 tengono accanto un anello di
-`MessageChannel` (`FINE_RECORDER_SCRIPT` in `frames.mjs`) che conta i buchi
-oltre 1 ms, e il numero in soglia (`*.mainBlocked`) è il suo; quello col
-timer resta nel referto come `*.mainBlockedTimer`.
+più breve vi risulta 8–9 ms ([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525):
+F3, S10 e S11 tengono accanto un anello di `MessageChannel`
+(`FINE_RECORDER_SCRIPT` in `frames.mjs`) che conta i buchi oltre 1 ms, e
+`*.mainBlocked` è il suo; il timer resta nel referto (`*.mainBlockedTimer`).
 
 ## Linux, con un comando solo
 
