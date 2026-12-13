@@ -494,11 +494,17 @@ export function installControls(ctx: EditorContext): void {
         treeDue = true;
         readFirst(syncSidePanels);
         if (treeTimer !== null) return;
+        // L'albero a sua volta in due: le voci, poi la pagina.
         treeTimer = setTimeout(() => {
           treeTimer = null;
           if (!treeDue || life.closed) return;
-          treeDue = false;
-          readFirst(() => syncTree());
+          readFirst(() => ctx.prepareTree());
+          treeTimer = setTimeout(() => {
+            treeTimer = null;
+            if (!treeDue || life.closed) return;
+            treeDue = false;
+            readFirst(() => syncTree());
+          }, 0);
         }, 0);
       }, 0);
     });

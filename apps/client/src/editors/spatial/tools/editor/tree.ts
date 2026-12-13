@@ -87,6 +87,8 @@ export interface TreeContext {
     keys: string;
   } | null;
   syncTree: (now?: boolean) => void;
+  /// Le voci dell'albero pronte, senza toccare la pagina (`syncTree` le mostra).
+  prepareTree: () => void;
   canRename: (key: string) => boolean;
   renameRow: (key: string, name: string) => string | null;
   placing: (keys: readonly string[], drop: TreeDrop) => Placing | DrawKey | null;
@@ -345,7 +347,20 @@ export function installTree(ctx: EditorContext): void {
   /// adesso; con `now` anche se l'osservatore non l'ha ancora visto
   /// tornare.
   function syncTree(now = false): void {
-    if (tree.element.hidden || (!now && !treeInView)) return;
+    if (!prepareTree(now)) return;
+    treeStale = false;
+    // Il filtro e i nomi vengono coi livelli.
+    tree.setFiltering(has("layers"));
+    tree.update(ctx.treeShown!.entries, ctx.selection, ctx.treeShown!.count);
+  }
+  /// Le voci rifatte che l'albero non mostra ancora.
+  let treeStale = false;
+  /// La prima metà di `syncTree`: ricava le voci dell'albero senza toccare la
+  /// pagina. Vero se l'albero va poi rifatto. Dopo un tratto in un disegno
+  /// grande le due metà vanno in due compiti, perché insieme passavano i 50 ms
+  /// sul runner della CI.
+  function prepareTree(now = false): boolean {
+    if (tree.element.hidden || (!now && !treeInView)) return false;
     const index = currentIndex();
     const keys = ctx.selection.join("\n");
     const layer = has("layers") ? ctx.currentLayer() : null;
@@ -366,15 +381,15 @@ export function installTree(ctx: EditorContext): void {
       ctx.treeShown = { index, layer: current, mode, entries, refusals, count: countObjects(nodes), keys: "" };
     } else if (moved) {
       ctx.treeShown.layer = current;
-    } else if (ctx.treeShown.keys === keys) {
-      return;
+    } else if (ctx.treeShown.keys === keys && !treeStale) {
+      return false;
     }
     ctx.treeShown.keys = keys;
-    // Il filtro e i nomi vengono coi livelli.
-    tree.setFiltering(has("layers"));
-    tree.update(ctx.treeShown.entries, ctx.selection, ctx.treeShown.count);
+    treeStale = true;
+    return true;
   }
   ctx.syncTree = syncTree;
+  ctx.prepareTree = (): void => void prepareTree();
 
   /// Vero se la voce `key` si rinomina adesso; se no, lo dice e dice perché.
   /// Un oggetto che il disegno non sa riscrivere lo dice prima che si scriva

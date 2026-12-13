@@ -617,7 +617,10 @@ describe("l'albero degli oggetti", () => {
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextFrame();
       vi.advanceTimersToNextTimer();
-      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo.
+      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo, in
+      // due: prima le voci, poi la pagina.
+      expect(row().getAttribute("aria-selected")).toBe("false");
+      vi.advanceTimersToNextTimer();
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextTimer();
       expect(row().getAttribute("aria-selected")).toBe("true");
