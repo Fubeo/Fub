@@ -526,6 +526,9 @@ describe("scegliere una riga", () => {
       (row) => row.querySelector<SVGElement>(".launcher-row-icon svg")?.dataset.icon ?? null,
     );
     expect(icons).toEqual(["book", "image", "format-word", "notes"]);
+    // Ogni riga dice che cos'è: il banco WebView riconosce così una nota
+    // trovata dalla riga che ne crea una con lo stesso nome.
+    expect([...document.querySelectorAll<HTMLElement>(".launcher-row")].map((row) => row.dataset.kind)).toEqual(["note", "note", "note", "note"]);
     expect(document.querySelector(".launcher-row-title")?.textContent).toBe("Stampa");
     press(field(), "Enter");
     await settle();

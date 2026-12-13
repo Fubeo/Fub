@@ -192,7 +192,7 @@ const PICKER_FIRST = ".palette-list [role=option], .launcher-list [role=option]"
 /// L'inizio dell'id della voce «Crea questa nota» del selettore comune:
 /// `stableIdentifier("quick-switcher-option", "create:<nome>")`, cioè i punti
 /// di codice di `create:` in esadecimale, uniti da trattini.
-const SWITCHER_CREATE_ID = `quick-switcher-option-${Array.from("create:", (c) => c.codePointAt(0).toString(16)).join("-")}-`;
+const SWITCHER_CREATE_ID = `quick-switcher-option-${Array.from("crea:", (c) => c.codePointAt(0).toString(16)).join("-")}-`;
 
 /// Apre un documento col selettore rapido (Ctrl+O), come chi lo cerca per
 /// nome, e aspetta che il riquadro a fuoco dica `text`.
@@ -221,10 +221,14 @@ async function openByName(session, name, text, mark = null, timeoutMs = 60_000) 
   // che poi il selettore metterebbe davanti alla vera negli scenari dopo
   // (il riscaldamento e S1 scaduti sulla «Lunga» vuota). La voce da creare si
   // riconosce dall'id, `quick-switcher-option-` più il codice di `create:`
-  // (`entryKey` e `stableIdentifier`, `panels/quick-switcher.ts`).
+  // (`entryKey` e `stableIdentifier`, `panels/quick-switcher.ts`). Nel
+  // lanciatore dello Scrittoio la riga dice che cos'è (`data-kind`): finché il
+  // vault non è letto la prima con il nome è «Crea», e Invio creava una nota
+  // vuota accanto al documento aperto (S11, che aspettava la tela del PDF).
   await session.waitFor(`
     const first = document.querySelector(${JSON.stringify(PICKER_FIRST)});
     if (!first || !(first.textContent ?? '').includes(arguments[0])) return false;
+    if (first.dataset.kind !== undefined && first.dataset.kind !== "note") return false;
     return !first.id.startsWith(${JSON.stringify(SWITCHER_CREATE_ID)});
   `, [name], timeoutMs);
   if (mark) {
