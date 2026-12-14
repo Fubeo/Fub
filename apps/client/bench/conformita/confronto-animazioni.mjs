@@ -339,6 +339,9 @@ export function validaVoci(voci, stati) {
       if (typeof v[lato]?.gesto !== "function") errori.push(`voce «${v.id}»: manca ${lato}.gesto`);
     }
     if (typeof v.app?.scena !== "string") errori.push(`voce «${v.id}»: manca app.scena`);
+    if (v.attende !== undefined && (typeof v.attende !== "string" || v.attende.trim() === "")) {
+      errori.push(`voce «${v.id}»: «attende» nomina il lavoro che la porta nell'app (Tn, una PR o un ramo)`);
+    }
     if (!Array.isArray(v.elementi) || v.elementi.length === 0) errori.push(`voce «${v.id}»: nessun elemento`);
     const elementi = new Set();
     for (const e of v.elementi ?? []) {
@@ -363,6 +366,19 @@ export function validaVoci(voci, stati) {
     }
   }
   return errori;
+}
+
+/// Le voci da misurare nell'app e quelle che attendono il lavoro che le porta
+/// (`attende`, come i pezzi della mappa): queste si estraggono dal prototipo
+/// come le altre, ma la verifica non le confronta, né verdi né rosse; il
+/// referto le conta per lavoro. Con `ancheAttese` (`--attese`) si confrontano
+/// tutte, per misurare quel lavoro su un ramo che lo contiene. `solo` tiene le
+/// voci il cui id comincia così.
+export function vociDaMisurare(voci, { ancheAttese = false, solo } = {}) {
+  const scelte = voci.filter((v) => !solo || v.id.startsWith(solo));
+  const attese = ancheAttese ? [] : scelte.filter((v) => v.attende);
+  const perLavoro = Object.fromEntries([...Map.groupBy(attese, (v) => v.attende)].map(([lavoro, vv]) => [lavoro, vv.length]));
+  return { daMisurare: scelte.filter((v) => ancheAttese || !v.attende), attese, perLavoro };
 }
 
 /// Lo stato di una differenza delle animazioni: `<stato>/<moto>`, come lo

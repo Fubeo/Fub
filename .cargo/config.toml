@@ -1,6 +1,9 @@
 # I dati delle lingue che il correttore (`craft-proof`, in vendor/craft-libs)
 # incorpora quando si compila: la copia in vendor/craft-i18n, vedi il suo
-# UPSTREAM.md. Senza, il correttore inglese e la sillabazione di italiano,
-# tedesco, polacco e portoghese restano spenti.
+# UPSTREAM.md. `force` vince su una variabile della macchina; con
+# `CRAFT_I18N_REQUIRED` un file che manca ferma la compilazione invece di
+# lasciare spenti i dizionari inglesi SCOWL, che il correttore cercherebbe
+# allora fuori dal processo.
 [env]
-CRAFT_I18N_DIR = { value = "vendor/craft-i18n", relative = true }
+CRAFT_I18N_DIR = { value = "vendor/craft-i18n", relative = true, force = true }
+CRAFT_I18N_REQUIRED = { value = "1", force = true }

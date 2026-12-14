@@ -69,3 +69,46 @@ describe("editors/documenti/fonts/twins (Piano 7 T8)", () => {
     expect(flaky).toHaveBeenCalledTimes(2);
   });
 });
+
+/// I moduli di Node, importati col nome calcolato: il client non ha i tipi di
+/// Node (come in `editors/spatial/tools/gesti-vettori.test.ts`).
+interface NodeModules {
+  readonly fs: { existsSync(path: string): boolean; readFileSync(path: string, encoding?: "utf8"): string & Uint8Array };
+  readonly crypto: { createHash(kind: "sha256"): { update(data: Uint8Array): { digest(form: "hex"): string } } };
+  readonly url: { fileURLToPath(url: string): string };
+}
+async function nodeModules(): Promise<NodeModules> {
+  const prefix = "node:";
+  const fs = (await import(/* @vite-ignore */ `${prefix}fs`)) as NodeModules["fs"];
+  const crypto = (await import(/* @vite-ignore */ `${prefix}crypto`)) as NodeModules["crypto"];
+  const url = (await import(/* @vite-ignore */ `${prefix}url`)) as NodeModules["url"];
+  return { fs, crypto, url };
+}
+
+/// La cartella dei caratteri, dall'indirizzo di questo file: `fileURLToPath`
+/// lo rende un percorso anche su Windows (`C:\…`, senza la barra davanti), e
+/// sotto happy-dom `URL` non risolve gli indirizzi `file:`.
+function folder(url: NodeModules["url"]): string {
+  return `${url.fileURLToPath(import.meta.url).replace(/[\\/]src[\\/]editors[\\/]documenti[\\/]fonts[\\/][^\\/]+$/, "")}/public/fonts/documenti/`;
+}
+
+describe("i file dei caratteri gemelli", () => {
+  const styles = [[false, false], [true, false], [false, true], [true, true]] as const;
+
+  it("ogni file della tabella c'è, con l'impronta che dice PROVENIENZA.md", async () => {
+    const { fs, crypto, url } = await nodeModules();
+    const FOLDER = folder(url);
+    const provenance = fs.readFileSync(`${FOLDER}PROVENIENZA.md`, "utf8");
+    const files = new Set<string>();
+    for (const family of Object.keys(TWIN_FONT_TABLE)) {
+      for (const [bold, italic] of styles) files.add(resolveTwin(family, bold, italic)!.file);
+    }
+    expect(files.size).toBe(20);
+    for (const file of files) {
+      expect(fs.existsSync(`${FOLDER}${file}`), file).toBe(true);
+      const sha = crypto.createHash("sha256").update(fs.readFileSync(`${FOLDER}${file}`)).digest("hex");
+      const line = provenance.split("\n").find((row: string) => row.startsWith(`| \`${file}\` |`));
+      expect(line, file).toContain(sha);
+    }
+  });
+});

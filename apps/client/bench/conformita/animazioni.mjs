@@ -4,6 +4,7 @@
 //     npm run bench:animazioni                          # tutte le voci, le due luci, moto pieno e ridotto
 //     npm run bench:animazioni -- --light=dark          # una luce
 //     npm run bench:animazioni -- --only=menu           # le voci il cui id comincia così
+//     npm run bench:animazioni -- --attese              # anche le voci che attendono
 //     node bench/conformita/animazioni.mjs --estrai editor   # rigenera i valori attesi dal prototipo
 //
 // Le voci stanno nella mappa del prototipo (`ANIMAZIONI` di
@@ -27,7 +28,10 @@
 // ha un'eccezione (`eccezioni-<prototipo>-animazioni.json`, la forma di
 // `eccezioni-<prototipo>.json` con gli stati scritti `chiaro-1280/pieno`) né
 // una voce in `DA_COPRIRE_ANIMAZIONI`, se un elemento non si trova, se i valori
-// attesi non sono quelli della mappa. Il referto intero va in
+// attesi non sono quelli della mappa. Una voce con `attende` (il lavoro che la
+// porta nell'app, come i pezzi di `verifica.mjs`) si estrae come le altre, ma
+// la verifica non la confronta: il riepilogo la conta «in attesa», per lavoro,
+// e con `--attese` si confronta lo stesso. Il referto intero va in
 // `bench/.output/conformita/<prototipo>-animazioni.json`.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -70,6 +74,7 @@ import {
   scriviSelettore,
   statoMoto,
   validaVoci,
+  vociDaMisurare,
 } from "./confronto-animazioni.mjs";
 import { leggi, risolvi } from "./leggi.mjs";
 
@@ -82,6 +87,7 @@ const MOTI = ["pieno", "ridotto"];
 
 const opzione = (nome) => process.argv.find((a) => a.startsWith(`--${nome}=`))?.slice(`--${nome}=`.length);
 const estrai = process.argv.includes("--estrai");
+const ancheAttese = process.argv.includes("--attese");
 const luce = opzione("light");
 const solo = opzione("only");
 const soloPrototipo = opzione("prototipo") ?? process.argv.slice(2).find((a) => !a.startsWith("--"));
@@ -389,7 +395,8 @@ async function verificaApp(stage, { nome, mappa }) {
   const note = [];
   const righe = [];
   const guardati = new Set();
-  for (const voce of ANIMAZIONI.filter((v) => !solo || v.id.startsWith(solo))) {
+  const { daMisurare, attese, perLavoro } = vociDaMisurare(ANIMAZIONI, { ancheAttese, solo });
+  for (const voce of daMisurare) {
     const scena = SCENE.find((s) => s.id === voce.app.scena);
     if (!scena) {
       errori.push(`voce «${voce.id}»: la scena «${voce.app.scena}» non è in bench/scene.mjs`);
@@ -438,6 +445,12 @@ async function verificaApp(stage, { nome, mappa }) {
     `animazioni di ${nome} (${attesi.ramo} @ ${attesi.commit.slice(0, 9)}): ${guardati.size} misure; ` +
       `${volute.length} differenze con eccezione, ${daCoprire.length} da coprire`,
   );
+  if (attese.length) {
+    console.log(
+      `  in attesa (non confrontate, --attese per confrontarle): ` +
+        Object.entries(perLavoro).map(([lavoro, n]) => `${lavoro} ${n}`).join(", "),
+    );
+  }
   console.log(`  soglia: un fotogramma (${Math.round(FOTOGRAMMA * 10) / 10} ms) e ±${PROGRESSO} della corsa`);
   for (const e of errori) console.log(`ROSSO ${e}`);
   for (const m of mancanti) console.log(`ROSSO ${scriviMancante(m)}`);
@@ -446,14 +459,17 @@ async function verificaApp(stage, { nome, mappa }) {
     if (e.daCoprire) console.log(`ROSSO ${e.pezzo} ${e.proprieta} ora coincide col prototipo: toglilo da DA_COPRIRE_ANIMAZIONI`);
     else console.log(`ROSSO eccezione non più usata: ${e.pezzo} ${e.proprieta}${e.stati ? ` [${e.stati.join(", ")}]` : ""} (${e.riferimento}): toglila`);
   }
-  if (guardati.size === 0 && !solo) {
+  // Una mappa le cui voci attendono tutte il loro lavoro non è un verde vuoto:
+  // il riepilogo le ha contate «in attesa». Una voce da misurare e non
+  // misurata (stati filtrati via) lo è.
+  if (guardati.size === 0 && (daMisurare.length > 0 || attese.length === 0) && !solo) {
     console.log(`ROSSO ${nome}: nessuna animazione confrontata`);
     errori.push("nessuna animazione confrontata");
   }
   await mkdir(REFERTO, { recursive: true });
   await writeFile(
     join(REFERTO, `${nome}-animazioni.json`),
-    `${JSON.stringify({ prototipo: nome, commit: attesi.commit, errori, mancanti, rosse, eccezioni: volute, daCoprire, inutili: inutiliGuardate, note, campioni: righe }, null, 2)}\n`,
+    `${JSON.stringify({ prototipo: nome, commit: attesi.commit, attese: perLavoro, errori, mancanti, rosse, eccezioni: volute, daCoprire, inutili: inutiliGuardate, note, campioni: righe }, null, 2)}\n`,
   );
   return errori.length > 0 || mancanti.length > 0 || rosse.length > 0 || inutiliGuardate.length > 0;
 }

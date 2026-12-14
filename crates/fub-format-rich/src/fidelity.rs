@@ -30,6 +30,23 @@ pub(crate) fn same(a: &Document, b: &Document) -> bool {
 
 /// `reread` è `wanted` dopo una scrittura e una lettura del codec.
 pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, !has_default_table_style(wanted))
+}
+
+/// `reread` è `wanted` dopo un innesto e una lettura del codec. L'innesto
+/// tiene `word/styles.xml` del file com'era, e dal modello non si sa se quel
+/// file ha uno stile di tabella predefinito: il lettore toglie il segno a
+/// `TableNormal`, che abbia o no `w:default`. Il codec però non scrive mai
+/// margini a una tabella che non ne ha, quindi uno zero riletto su una
+/// tabella senza margini viene dal lettore.
+pub(crate) fn reads_back_grafted(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, true)
+}
+
+/// Il confronto, con `zeros_from_the_reader` che dice se i margini zero
+/// riletti su una tabella che non ne aveva vengono dal lettore (il file
+/// scritto non ha uno stile di tabella predefinito).
+fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: bool) -> bool {
     // Le immagini: il codec scrive soltanto quelle che il testo mostra, e
     // un'immagine tolta dal testo se ne va con il file. Un riferimento rimasto
     // senza la sua immagine resterebbe invece nel testo riletto, e lo farebbe
@@ -99,10 +116,6 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
             }
         }
     }
-    // Il documento ha uno stile di tabella predefinito: allora il lettore non
-    // dà margini zero alle tabelle, e uno zero riletto è vero. Prima di
-    // `canonical`, che toglie il segno di predefinito a `TableNormal`.
-    let zeros_from_the_reader = !has_default_table_style(wanted);
     let (mut kept, mut reread) = (canonical(kept), canonical(reread));
     // Le tabelle senza margini delle celle, in un file senza stile di tabella
     // predefinito: Word le disegna con margini zero, e il lettore lo scrive
@@ -846,6 +859,14 @@ mod tests {
         assert!(
             !reads_back(&wanted, &reread),
             "con `TableNormal` lo zero è scritto"
+        );
+        // Un innesto tiene `word/styles.xml` del file com'era, che può non
+        // avere uno stile di tabella predefinito anche se il modello ha
+        // `TableNormal`: lo zero su una tabella nuova senza margini è del
+        // lettore, e il salvataggio non si rifiuta.
+        assert!(
+            reads_back_grafted(&wanted, &reread),
+            "l'innesto rilegge con gli stili del file"
         );
         let mut styled = without_table_styles("corpo");
         let style = wordcraft_doc::Style {
