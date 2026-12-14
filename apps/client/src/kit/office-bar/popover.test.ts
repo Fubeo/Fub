@@ -50,6 +50,13 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(officePopNow()).toBeNull();
   });
 
+  it("Esc che chiude una composizione non chiude il riquadro", () => {
+    const a = anchor();
+    const p = officePop(a, (el) => el.append(document.createElement("input")))!;
+    p.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true }));
+    expect(officePopNow()).toBe(p);
+  });
+
   it("officeList: voci, scelta segnata, frecce che girano, la voce scelta esegue e rende il fuoco (Invio è il clic nativo del pulsante)", () => {
     const a = anchor();
     const run = vi.fn();

@@ -130,6 +130,29 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     life.close();
   });
 
+  it("anche il riquadro aperto da «Altri comandi» si chiude cambiando sezione o andando a riposo", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] },
+        { id: "insert", name: "Inserisci", icon: "plus", items: [{ id: "table", name: "Tabella", glyph: "T", run: vi.fn() }] },
+      ],
+    });
+    document.body.append(bar.el);
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    officeList(more, [{ t: "Normale" }]);
+    bar.setSection("insert", false);
+    expect(officePopNow()).toBeNull();
+    officeList(more, [{ t: "2 × 2" }]);
+    bar.say("Lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
+
   it("un componente già chiuso non apre un riquadro e non chiude quello aperto", () => {
     const life = openLifetime();
     const bar = createOfficeBar({

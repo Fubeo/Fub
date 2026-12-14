@@ -13,6 +13,7 @@
 import { animate, exitGhost, motionLevel } from "../../moto";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
+import { composingKey } from "../ime";
 import { adopt } from "../owned";
 
 export interface OfficePopOptions {
@@ -111,10 +112,11 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   el.style.left = `${x}px`;
   el.style.top = `${clamp(y, 6, a.height - h - 6)}px`;
   el.style.transformOrigin = `${clamp(b.left + b.width / 2 - a.left - x, 0, w)}px ${up ? "100%" : "0"}`;
-  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none" });
-
   const anchored = o.at ? null : anchor;
   const own = openLifetime();
+  // La corsa d'ingresso vive quanto il riquadro: chiuso a metà, anche senza
+  // l'uscita (moto ridotto, contenitore già staccato), si ferma con lui.
+  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none", lifetime: own });
   const me: Open = { el, anchor: anchored, done: o.done, own };
   now = me;
   const view = doc.defaultView;
@@ -147,7 +149,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   if (now !== me) return null;
   anchored?.setAttribute("aria-expanded", "true");
   own.listen(el, "keydown", (e) => {
-    if (e.key === "Escape") {
+    // Esc che chiude una composizione (IME) la annulla e basta.
+    if (e.key === "Escape" && !composingKey(e)) {
       e.stopPropagation();
       officePopOff(true);
       o.back?.();

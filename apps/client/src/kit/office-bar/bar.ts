@@ -397,10 +397,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
       if (!tb) continue;
       const show = !s.when || s.when(st);
       if (tb.hidden === show) {
-        tb.hidden = !show;
+        // La sezione scelta che sparisce lascia il posto alla prima prima di
+        // nascondere la sua linguetta: il segno parte da lei e scivola, invece
+        // di saltare perché la sua àncora è già nascosta.
         if (!show && curSec === s && spec.sections[0]) {
           setSection(spec.sections[0].id, true);
         }
+        tb.hidden = !show;
         place(false);
       }
     }
@@ -442,6 +445,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
       // Un riquadro aperto da un comando del gruppo vecchio resterebbe senza
       // àncora: si chiude con lui.
       officePopOffWithin(old);
+      // Anche quello aperto da «Altri comandi», che sta accanto al gruppo.
+      officePopOffWithin(moreBtn);
       // Come il simulatore: il gruppo vecchio esce sfumando verso il lato da
       // cui si viene, inerte, e se ne va a corsa finita.
       old.classList.add("is-out");
@@ -624,7 +629,10 @@ export function createOfficeBar<S = Record<string, unknown>>(
     else sayEl.replaceChildren();
     if (el.hasAttribute("data-quiet") === quiet) return;
     // A riposo i comandi spariscono: i loro riquadri si chiudono con loro.
-    if (quiet) officePopOffWithin(zoneEl);
+    if (quiet) {
+      officePopOffWithin(zoneEl);
+      officePopOffWithin(moreBtn);
+    }
     el.toggleAttribute("data-quiet", quiet);
     if (!quiet) {
       fit();
