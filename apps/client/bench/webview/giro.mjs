@@ -83,7 +83,11 @@ export const READY_TO_CLICK_SCRIPT = `
   seen[arguments[0]] = box;
   if (!steady || r.width === 0 || r.height === 0) return false;
   const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-  return !!hit && el.contains(hit);
+  if (!hit || !el.contains(hit)) return false;
+  // Pronto: la lettura si dimentica, così la prossima attesa sullo stesso
+  // elemento (un altro tentativo, un'altra tappa) rivuole due letture.
+  delete seen[arguments[0]];
+  return true;
 `;
 
 /// Un clic su un elemento che può muoversi: aspetta che sia fermo e

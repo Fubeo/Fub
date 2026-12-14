@@ -96,6 +96,9 @@ describe("il clic su una riga che si muove", () => {
       expect(at(60)).toBe(false); // si è mossa
       expect(at(60, true)).toBe(false); // ferma ma coperta
       expect(at(60)).toBe(true);
+      // Dopo un sì, la stessa posizione rivuole due letture.
+      expect(at(60)).toBe(false);
+      expect(at(60)).toBe(true);
     } finally {
       delete globalThis.SEL;
     }
@@ -113,8 +116,10 @@ describe("il clic su una riga che si muove", () => {
   });
 
   it("un secondo clic intercettato, o un altro errore, si dice", async () => {
-    const intercepted = { waitFor: async () => {}, click: async () => { throw new Error("element click intercepted"); } };
+    let tries = 0;
+    const intercepted = { waitFor: async () => {}, click: async () => { tries++; throw new Error("element click intercepted"); } };
     await expect(clickSteady(intercepted, "riga")).rejects.toThrow(/intercepted/);
+    expect(tries).toBe(2);
     let clicks = 0;
     const other = { waitFor: async () => {}, click: async () => { clicks++; throw new Error("no such element"); } };
     await expect(clickSteady(other, "riga")).rejects.toThrow(/no such element/);
