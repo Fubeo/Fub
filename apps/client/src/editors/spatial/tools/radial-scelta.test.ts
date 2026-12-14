@@ -129,10 +129,10 @@ describe("animazione della scelta nel radiale (Piano 8 T21)", () => {
     animateRadialCloseGhost(at, host, '[data-outer="2"]');
     const ghost = host.querySelector<HTMLElement>(".draw-radial-ghost")!;
     const onGhost = spia.calls.filter((c) => c.el === ghost);
-    const fade = onGhost.find((c) => c.frames.at(-1)!.opacity === 0)!;
+    const fade = onGhost.find((c) => c.frames[c.frames.length - 1]!.opacity === 0)!;
     expect(fade.frames.map((f) => f.transform)).toEqual([undefined, undefined]);
     expect(fade.opts).toMatchObject({ duration: 80, easing: "cubic-bezier(0.2,0,0.4,1)" });
-    const grow = onGhost.find((c) => c.frames.at(-1)!.transform === "scale(1.1)")!;
+    const grow = onGhost.find((c) => c.frames[c.frames.length - 1]!.transform === "scale(1.1)")!;
     expect(grow.opts).toMatchObject({ duration: 80, easing: "cubic-bezier(0.16,1,0.3,1)" });
     // Anche la voce scelta di un arco di fuori non resta nell'immagine che esce.
     expect(ghost.querySelector<HTMLElement>('[data-outer="2"]')!.style.visibility).toBe("hidden");

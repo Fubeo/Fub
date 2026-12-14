@@ -130,8 +130,8 @@
   top: 50%;
   left: 50%;
   z-index: -1;
-  width: calc(var(--r) * 2);
-  height: calc(var(--r) * 2);
+  width: calc(var(--r, 14px) * 2);
+  height: calc(var(--r, 14px) * 2);
   border-radius: 50%;
   pointer-events: none;
 }

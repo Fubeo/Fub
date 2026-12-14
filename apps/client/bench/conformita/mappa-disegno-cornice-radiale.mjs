@@ -88,20 +88,21 @@ export const PEZZI = [...pezzi("radiale-semplice"), ...pezzi("radiale-completo")
 export const DA_COPRIRE = [];
 /// La scelta di una voce dell'anello di dentro (T21): la bolla che corre e scoppia,
 /// l'immagine ferma che esce e la pillola col nome (`svrPicked`, `svrClose` con
-/// scelta, `svrFlash`; svg-v28.js 626–705). La voce è quella in alto, nel Semplice.
+/// scelta, `svrFlash`; svg-v28.js 626–705). La voce è la casella a destra (`e`), uno
+/// strumento: Annulla in alto è spento finché non c'è niente da annullare.
 export const ANIMAZIONI = [
   {
     id: "scelta.dentro",
     stati: ["chiaro-1280", "scuro-1280"],
     prototipo: {
       prepara: (page) => apriRadialeNelPrototipo(page, "simple"),
-      gesto: (page) => page.click('.svr [data-svr="n"]'),
+      gesto: (page) => page.click('.svr [data-svr="e"]'),
       attende: ".svr-flash",
     },
     app: {
       scena: "draw-open",
       prepara: (page) => apriRadialeNellApp(page, "simple"),
-      gesto: (page) => page.click('.draw-radial [data-direction="n"]'),
+      gesto: (page) => page.click('.draw-radial [data-direction="e"]'),
       attende: ".draw-radial-flash",
     },
     elementi: [
