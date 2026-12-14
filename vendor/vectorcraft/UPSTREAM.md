@@ -199,7 +199,7 @@ Misurati sulla copia di questo commit (2026-11-09, 16 thread, Rust 1.95,
   cartella con il `deny.toml` di Fub
   (`cargo deny --manifest-path vendor/vectorcraft/Cargo.toml --config deny.toml check`)
   trova avvisi, divieti e sorgenti in regola, e una sola licenza fuori
-  dall'elenco: `jpeg-encoder` 0.6 (`(MIT OR Apache-2.0) AND IJG`), che
+  dall'elenco: `jpeg-encoder` (`(MIT OR Apache-2.0) AND IJG`; 0.7.1 dal 2026-12-14, la versione di craft-libs, invece dello 0.6 dell'upstream), che
   `render` usa per l'esportazione JPEG e `doc` nei test. `deny.toml` non
   ammette IJG; il `cargo deny check` di Fub resta verde finché nessun suo
   crate dipende dal motore.
