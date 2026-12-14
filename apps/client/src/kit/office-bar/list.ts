@@ -55,7 +55,7 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         }
         if ("h" in it) {
           const sec = document.createElement("div");
-          sec.className = "sec";
+          sec.className = "of-lh";
           sec.textContent = it.h;
           el.append(sec);
           return;

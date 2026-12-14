@@ -49647,44 +49647,36 @@ footer.pane-status .status-focus-exit:hover {
   color: inherit;
 }
 
-.of-gl.i {
+.of-gl-i {
   font-style: italic;
   font-weight: 500;
 }
 
-.of-gl.u {
+.of-gl-u {
   text-decoration: underline;
   text-underline-offset: 2.5px;
   text-decoration-thickness: 1.2px;
   font-weight: 500;
 }
 
-.of-gl.s {
+.of-gl-s {
   text-decoration: line-through;
   text-decoration-thickness: 1.2px;
   font-weight: 500;
 }
 
-.of-gl.x {
+.of-gl-x {
   font: 500 13px/1 var(--font-ui);
   letter-spacing: -0.02em;
   width: 18px;
 }
 
-.of-gl.x sup,
-.of-gl.x sub {
+.of-gl-x sup,
+.of-gl-x sub {
   font-size: 9px;
 }
 
-/* nel menu «Altro» le lettere stanno al posto delle figure */
-.context-menu .of-mgl {
-  flex: none;
-  width: 16px;
-  min-width: 16px;
-  color: var(--muted);
-}
-
-.of-gl.n {
+.of-gl-n {
   font: 500 12.5px/1 var(--font-ui);
   width: auto;
   min-width: 18px;
@@ -49831,7 +49823,7 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 12px;
 }
 
-.of-pop .sec {
+.of-lh {
   height: 24px;
   padding: 0 9px;
   display: flex;
@@ -49975,7 +49967,7 @@ footer.pane-status .status-focus-exit:hover {
   background: var(--overlay-hover);
 }
 
-.gb.of-zb {
+.of-bar .of-zb {
   min-width: 52px;
   padding: 0 6px;
   color: var(--text);

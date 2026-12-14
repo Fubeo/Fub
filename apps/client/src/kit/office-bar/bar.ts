@@ -120,7 +120,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       }
       if (item.glyph) {
         const gl = doc.createElement("span");
-        gl.className = item.gcls ? `of-gl ${item.gcls}` : "of-gl";
+        gl.className = item.gcls ? `of-gl of-gl-${item.gcls}` : "of-gl";
         gl.textContent = item.glyph;
         return gl;
       }
@@ -536,14 +536,25 @@ export function createOfficeBar<S = Record<string, unknown>>(
         })
         .filter((c): c is OfficeControlSpec<S> => c !== undefined);
 
+      // Come il menu «Altri comandi» del simulatore (`office.js` 165): la
+      // figura del comando, o la sua lettera dove non ne ha; la scorciatoia;
+      // sotto il nome perché non si può, o il valore di adesso.
       showContextMenu(
         moreBtn,
-        hiddenControls.map((c) => ({
-          label: c.name,
-          checked: c.on ? Boolean(c.on(st)) : undefined,
-          disabled: Boolean(c.off && c.off(st)),
-          run: () => trigger(c, moreBtn, undefined, true),
-        })),
+        hiddenControls.map((c) => {
+          const why = c.off ? c.off(st) : "";
+          const note = why || (c.val ? c.val(st) : "");
+          return {
+            label: c.name,
+            ...(c.icon ? { icon: c.icon } : c.glyph ? { sample: { text: c.glyph, css: glyphLook(c.gcls) } } : {}),
+            ...(c.key ? { hint: c.key } : {}),
+            ...(note ? { description: note } : {}),
+            checked: c.on ? Boolean(c.on(st)) : undefined,
+            disabled: Boolean(why),
+            run: () => trigger(c, moreBtn, undefined, true),
+          };
+        }),
+        { label: officeText("moreTitle") },
       );
       return;
     }
@@ -631,4 +642,23 @@ export function createOfficeBar<S = Record<string, unknown>>(
       el.remove();
     },
   };
+}
+
+/// La lettera di un comando senza figura nel menu «Altri comandi»: il menu
+/// disegna le anteprime con proprietà CSS proprie, perciò l'aspetto delle
+/// classi `.of-gl-<gcls>` della pelle si ripete qui (corsivo, sottolineato,
+/// barrato, apici e pedici), come fa il simulatore con le stesse classi.
+function glyphLook(gcls: string | undefined): Record<string, string> {
+  switch (gcls) {
+    case "i":
+      return { "font-style": "italic" };
+    case "u":
+      return { "text-decoration": "underline" };
+    case "s":
+      return { "text-decoration": "line-through" };
+    case "x":
+      return { "font-size": "11px" };
+    default:
+      return { "font-weight": "600" };
+  }
 }

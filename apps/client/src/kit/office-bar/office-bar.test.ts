@@ -86,6 +86,39 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     life.close();
   });
 
+  it("il menu «Altri comandi» porta figura o lettera, scorciatoia e motivo come il simulatore", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: [
+            { id: "i", name: "Corsivo", key: "Ctrl I", glyph: "C", gcls: "i", pri: 1, run: vi.fn() },
+            { id: "pic", name: "Immagine", icon: "image", pri: 1, off: () => "Sola lettura", run: vi.fn() },
+          ],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    more.click();
+    const menu = document.querySelector<HTMLElement>(".context-menu")!;
+    expect(menu.getAttribute("aria-label")).toBe("Altri comandi");
+    const letter = menu.querySelector<HTMLElement>(".menu-sample")!;
+    expect(letter.textContent).toBe("C");
+    expect(letter.style.getPropertyValue("font-style")).toBe("italic");
+    expect(menu.textContent).toContain("Ctrl I");
+    expect(menu.textContent).toContain("Sola lettura");
+    life.close();
+  });
+
   it("il segno della sezione scelta si mostra appena ha un posto", () => {
     const life = openLifetime();
     const bar = createOfficeBar({

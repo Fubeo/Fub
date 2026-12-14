@@ -53,7 +53,7 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     const run = vi.fn();
     const p = officeList(a, [{ h: "Titoli" }, { t: "Normale", check: true }, "-", { t: "Titolo 1", d: "16 pt", hint: "Ctrl 1", run }])!;
     expect(p.getAttribute("role")).toBe("listbox");
-    expect(p.querySelector(".sec")?.textContent).toBe("Titoli");
+    expect(p.querySelector(".of-lh")?.textContent).toBe("Titoli");
     expect(p.querySelector("hr")).not.toBeNull();
     const opts = [...p.querySelectorAll<HTMLElement>(".of-opt")];
     expect(opts.map((o) => o.getAttribute("aria-selected"))).toEqual(["true", "false"]);

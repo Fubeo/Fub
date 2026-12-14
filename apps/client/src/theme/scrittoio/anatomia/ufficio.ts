@@ -39,13 +39,14 @@ export const UFFICIO: PartAnatomy = {
         "of-fn",
         "of-in",
         "of-plain",
-        // Le lettere dei comandi di formato (`gcls`), come nel simulatore:
-        // corsivo, sottolineato, apici e pedici; `s` e `n` le dichiarano già
-        // altre parti. Nel menu «Altro» la lettera sta al posto della figura.
-        "i",
-        "u",
-        "x",
-        "of-mgl",
+        // Le lettere dei comandi di formato: la classe `gcls` del simulatore
+        // (`i`, `u`, `s`, `x`, `n`) diventa `of-gl-<gcls>`, perché `s` e `n`
+        // sono già hook di altre parti e un hook ha una parte sola.
+        "of-gl-i",
+        "of-gl-u",
+        "of-gl-s",
+        "of-gl-x",
+        "of-gl-n",
         // L'interruttore «Carta adattata» del riquadro dello zoom.
         "tog",
       ],
@@ -60,6 +61,8 @@ export const UFFICIO: PartAnatomy = {
         "of-ot",
         "of-ock",
         "of-sec",
+        // Il titoletto di un gruppo in un elenco (`.sec` nel simulatore).
+        "of-lh",
         "of-swg",
         "of-colors",
         "of-cnone",
