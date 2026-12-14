@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import { describe, expect, it } from "vitest";
 
-import { CORPUS, LIGHTS, STEPS, compareImages, compareRuns, summary } from "./giro.mjs";
+import { CORPUS, LIGHTS, READY_TO_CLICK_SCRIPT, STEPS, clickSteady, compareImages, compareRuns, summary } from "./giro.mjs";
 
 const repo = join(import.meta.dirname, "../../../..");
 
@@ -65,5 +65,59 @@ describe("il giro dell'app vera", () => {
       "errore nuovo nella pagina: nuovo",
       "avviso nuovo: salvataggio non riuscito",
     ]);
+  });
+});
+
+/// Lo script del clic fermo, fatto girare su un documento finto: `box` è il
+/// riquadro della riga a ogni lettura, `covered` se il centro cade su altro.
+function readyScript() {
+  const run = new Function("window", "document", READY_TO_CLICK_SCRIPT.replace(/arguments\[0\]/g, "SEL"));
+  return (state) => {
+    const row = {
+      scrollIntoView() {},
+      getBoundingClientRect: () => state.box,
+      contains: (hit) => hit === row,
+    };
+    const document = { querySelector: () => row, elementFromPoint: () => (state.covered ? {} : row) };
+    return run.call(null, state.window, document);
+  };
+}
+
+describe("il clic su una riga che si muove", () => {
+  it("lo script dice pronto solo con la riga ferma fra due letture e scoperta", () => {
+    const script = READY_TO_CLICK_SCRIPT.replace(/arguments\[0\]/g, "SEL");
+    expect(script).toContain("elementFromPoint");
+    const ready = readyScript();
+    const window = {};
+    globalThis.SEL = "riga";
+    try {
+      const at = (y, covered = false) => ready({ window, box: { x: 0, y, width: 100, height: 20 }, covered });
+      expect(at(40)).toBe(false); // prima lettura
+      expect(at(60)).toBe(false); // si è mossa
+      expect(at(60, true)).toBe(false); // ferma ma coperta
+      expect(at(60)).toBe(true);
+    } finally {
+      delete globalThis.SEL;
+    }
+  });
+
+  it("un clic intercettato si riprova una volta, dopo un'altra attesa", async () => {
+    const calls = [];
+    let clicks = 0;
+    const session = {
+      waitFor: async () => { calls.push("attesa"); },
+      click: async () => { calls.push("clic"); if (clicks++ === 0) throw new Error("WebDriver 400: element click intercepted"); },
+    };
+    await clickSteady(session, "riga");
+    expect(calls).toEqual(["attesa", "clic", "attesa", "clic"]);
+  });
+
+  it("un secondo clic intercettato, o un altro errore, si dice", async () => {
+    const intercepted = { waitFor: async () => {}, click: async () => { throw new Error("element click intercepted"); } };
+    await expect(clickSteady(intercepted, "riga")).rejects.toThrow(/intercepted/);
+    let clicks = 0;
+    const other = { waitFor: async () => {}, click: async () => { clicks++; throw new Error("no such element"); } };
+    await expect(clickSteady(other, "riga")).rejects.toThrow(/no such element/);
+    expect(clicks).toBe(1);
   });
 });
