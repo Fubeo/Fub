@@ -17,7 +17,6 @@ import { createColorPicker, type ColorChoice } from "../../../../../kit/color/pi
 import { displayBinding } from "../../../../../ui/commands";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import type { MenuItem } from "../../../../../ui/menu";
 import { plural, t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
 import { gesture } from "../../edit";
@@ -25,6 +24,11 @@ import { PALETTE } from "../../palette";
 import { SAME } from "../../selecting";
 import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
 import type { EditorContext } from "../context";
+import type { CompletoMotore } from "./fila-motore";
+import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
+import { openRotateDialog } from "../../../chrome/ruota";
+import type { RigaTuttoPer } from "./command-search";
+import { azioniVoci } from "./commands";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
 export interface DesignTestaHandle {
@@ -33,17 +37,6 @@ export interface DesignTestaHandle {
   sync(): void;
   /// La lingua è cambiata: la prossima `sync` rifà tutto.
   relabel(): void;
-}
-
-/// Quante voci si possono usare in `items`, sottomenu compresi.
-export function countUsable(items: readonly MenuItem[]): number {
-  let count = 0;
-  for (const item of items) {
-    if (item.disabled === true) continue;
-    if (Array.isArray(item.items)) count += countUsable(item.items);
-    else if (item.run !== undefined) count += 1;
-  }
-  return count;
 }
 
 /// «2 riemp. · 3 contorni», come la scheda del colore.
@@ -55,6 +48,36 @@ function usesText(entry: ColoriUsatiEntry): string {
 }
 
 /// Monta la testa del Design in cima al pannello delle proprietà.
+/// Dove porta «Ruota…»: la finestrella dell'angolo nel Semplice, la finestra
+/// di `object.rotate` nel Completo col motore, il campo della rotazione senza.
+export function rotateRoute(workspace: string, motore: Pick<CompletoMotore, "conMotore" | "apriComando"> | null): "dialog" | "engine" | "field" {
+  if (workspace === "simple") return "dialog";
+  if (motore?.conMotore?.() === true && motore.apriComando !== undefined) return "engine";
+  return "field";
+}
+
+/// Chi fa un'azione rapida: il motore nel Completo che ce l'ha, il client
+/// altrimenti (la stessa azione sul modello).
+export function actionRoute(workspace: string, motore: Pick<CompletoMotore, "conMotore" | "eseguiComando"> | null): "engine" | "client" {
+  if (workspace === "simple") return "client";
+  return motore?.conMotore?.() === true && motore.eseguiComando !== undefined ? "engine" : "client";
+}
+
+/// Le righe del motore come righe del foglio «Tutto per»: la sezione è dove il
+/// comando abita nel menu («Altro» se non ha posto), «…» se apre una finestra.
+export function allForFromEngine(righe: readonly RigaTuttoPer[]): AllForEntry[] {
+  return righe.map((riga) => ({
+    id: riga.key,
+    group: riga.path === "" ? t("draw.design.allfor.other") : riga.path,
+    label: riga.label,
+    run: riga.run,
+    ...(riga.finestra ? { opensDialog: true } : {}),
+    ...(riga.hint === undefined ? {} : { shortcut: riga.hint }),
+    ...(riga.disabled ? { disabled: true } : {}),
+    ...(riga.description === undefined ? {} : { disabledReason: riga.description }),
+  }));
+}
+
 export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): DesignTestaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
@@ -91,14 +114,33 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     return key;
   };
 
-  /// Un pulsante del blocco: `key` lo ritrova dopo un rifacimento.
-  const button = (key: string, className: string, run: () => void): HTMLButtonElement => {
+  /// Un pulsante del blocco: `key` lo ritrova dopo un rifacimento. Nella sola
+  /// lettura un pulsante che cambia il disegno (`changes`) resta in vista ma
+  /// spento, col perché nel suggerimento e detto a chi ascolta quando si preme.
+  const button = (key: string, className: string, run: () => void, changes = true): HTMLButtonElement => {
     const control = doc.createElement("button");
     control.type = "button";
     control.className = className;
     control.dataset.designTesta = key;
-    built.listen(control, "click", () => run());
+    const why = changes && !ctx.editable() ? t("draw.disabled.read_only") : "";
+    if (why !== "") {
+      control.setAttribute("aria-disabled", "true");
+      control.title = why;
+    }
+    built.listen(control, "click", () => {
+      if (why !== "") ctx.announce(why);
+      else run();
+    });
     return control;
+  };
+
+  /// Nel Completo col motore un'azione rapida è il comando del motore (`id`,
+  /// senza la sua finestra); nel Semplice, o col motore che non c'è, la stessa
+  /// azione del client, che fa lo stesso sul modello.
+  const engineOr = (id: string, client: () => void): (() => void) => () => {
+    const motore = ctx.completoMotore?.() ?? null;
+    if (actionRoute(ctx.workspace, motore) === "engine") motore?.eseguiComando?.(id);
+    else client();
   };
 
   const quickButton = (key: string, icon: string, label: string, hint: string | null, run: () => void): HTMLButtonElement => {
@@ -112,10 +154,101 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     return control;
   };
 
-  const rotate = (): void => {
-    // «Ruota…» porta al campo della rotazione, dove si scrive l'angolo; dove
-    // il pannello non lo mostra, gira di 90° come la barretta.
-    if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
+  const rotate = (from: HTMLElement): void => {
+    // Nel Semplice «Ruota…» apre la finestrella dell'angolo (`svzRotateDlg`);
+    // nel Completo col motore, la finestra di `object.rotate` del motore.
+    // Senza motore porta al campo della rotazione del pannello, e dove il
+    // pannello non lo mostra gira di 90° come la barretta.
+    const motore = ctx.completoMotore?.() ?? null;
+    const dove = rotateRoute(ctx.workspace, motore);
+    if (dove === "dialog") openRotateDialog({ host: ctx.stage, returnFocus: from, onRotate: (deg) => ctx.rotateSelection(deg), lifetime: built });
+    else if (dove === "engine") motore?.apriComando?.("object.rotate");
+    else if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
+  };
+
+  // Nel Completo col motore le righe di «Tutto per» sono i comandi del motore
+  // che vogliono una scelta (`tuttoPer`): arrivano dopo, per la scelta e la
+  // revisione del disegno di quando si sono chieste, e rifanno il blocco.
+  // Finché non arrivano, o se il motore non risponde, valgono quelle del client.
+  let righeMotore: { readonly chiave: string; readonly righe: readonly RigaTuttoPer[] } | null = null;
+  let chiesta = "";
+  const chiaveMotore = (): string => {
+    const model = ctx.engine.model;
+    return `${model === null ? 0 : ctx.engine.revision(model.root)}|${ctx.selection.join(" ")}`;
+  };
+  const chiediRighe = (): void => {
+    const voci = ctx.workspace === "simple" ? null : (ctx.completoVoci?.() ?? null);
+    if (voci?.tuttoPer === undefined || ctx.completoMotore?.()?.conMotore?.() !== true || ctx.selection.length === 0) return;
+    const chiave = chiaveMotore();
+    if (chiave === chiesta || righeMotore?.chiave === chiave) return;
+    chiesta = chiave;
+    const riprova = (): void => {
+      chiesta = "";
+      chiediRighe();
+    };
+    void voci.tuttoPer([...ctx.selection], azioniVoci(ctx, riprova)).then(
+      (righe) => {
+        if (life.closed || chiaveMotore() !== chiave || righe === null) return;
+        righeMotore = { chiave, righe };
+        shown = "";
+        sync();
+      },
+      () => undefined,
+    );
+  };
+  const righeDelMotore = (): readonly RigaTuttoPer[] | null => {
+    if (ctx.workspace === "simple" || righeMotore === null || righeMotore.chiave !== chiaveMotore()) return null;
+    return ctx.completoMotore?.()?.conMotore?.() === true ? righeMotore.righe : null;
+  };
+
+  /// Le voci di «Tutto per questa scelta»: nel Completo col motore i suoi
+  /// comandi che vogliono una scelta, dove abitano nel menu; altrimenti le
+  /// azioni di Disponi del Design, poi quelle della selezione a gruppi, come
+  /// nel menu della barra.
+  const allForEntries = (): AllForEntry[] => {
+    const motore = righeDelMotore();
+    if (motore !== null && motore.length > 0) {
+      return allForFromEngine(motore);
+    }
+    const units = ctx.selectedUnits();
+    const out: AllForEntry[] = [];
+    const arrangeGroup = t("draw.design.allfor.arrange");
+    if (ctx.has("arrange")) {
+      const push = (id: string, label: string, shortcut: string | undefined, run: () => void, opensDialog = false): void => {
+        out.push({ id, group: arrangeGroup, label, run, ...(shortcut === undefined ? {} : { shortcut }), ...(opensDialog ? { opensDialog } : {}) });
+      };
+      push("duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection());
+      if (units.length === 1 && units[0]!.role === "group") push("ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection());
+      else if (units.length > 1) push("group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection());
+      if (units.length > 1) push("align", t("draw.design.align_center"), undefined, () => ctx.runAction("align-center"));
+      push("front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front"));
+    }
+    out.push({ id: "rotate", group: arrangeGroup, label: t("draw.design.rotate").replace(/…$/, ""), opensDialog: ctx.workspace === "simple", shortcut: "[ ]", run: () => rotate(allAnchor ?? ctx.stage) });
+    if (ctx.has("selection")) {
+      for (const group of ctx.selectionGroups()) {
+        group.items.forEach((item, at) => {
+          if (item.note === true || item.run === undefined) return;
+          const run = item.run;
+          out.push({
+            id: `${group.title}:${at}`,
+            group: group.title,
+            label: item.label,
+            run: () => void run(),
+            ...(item.hint === undefined ? {} : { shortcut: item.hint }),
+            ...(item.disabled === true ? { disabled: true } : {}),
+            ...(item.description === undefined ? {} : { disabledReason: item.description }),
+          });
+        });
+      }
+    }
+    return out;
+  };
+  let allAnchor: HTMLElement | null = null;
+  const openAllFor = (anchor: HTMLElement): void => {
+    allAnchor = anchor;
+    const units = ctx.selectedUnits();
+    const subjectLabel = units.length === 1 ? ctx.labelOf(units[0]!) : t("draw.design.allfor.objects", { count: units.length });
+    openAllForSheet({ anchor, subjectLabel, entries: allForEntries(), lifetime: built });
   };
 
   const quick = (): HTMLElement[] => {
@@ -131,32 +264,34 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     const grid = doc.createElement("div");
     grid.className = "draw-design-testa-g";
     if (arrange) {
-      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection()));
+      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), engineOr("edit.duplicate", () => ctx.duplicateSelection())));
       if (one && units[0]!.role === "group") {
-        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection()));
+        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), engineOr("object.ungroup", () => ctx.ungroupSelection())));
       } else if (units.length > 1) {
-        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection()));
+        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), engineOr("object.group", () => ctx.groupSelection())));
       }
-      if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, () => ctx.runAction("align-center")));
-      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front")));
+      if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, engineOr("align.horizontalCenter", () => ctx.runAction("align-center"))));
+      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), engineOr("object.arrange.bringToFront", () => ctx.runAction("order-front"))));
     }
-    grid.append(quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", rotate));
+    const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", () => rotate(rotateButton));
+    grid.append(rotateButton);
     if (selection) {
-      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), () => ctx.flagSelection("locked")));
-      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), () => ctx.flagSelection("hidden")));
+      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), engineOr("object.lock", () => ctx.flagSelection("locked"))));
+      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), engineOr("object.hide", () => ctx.flagSelection("hidden"))));
     }
     block.append(grid);
     if (selection) {
       const similar = doc.createElement("div");
       similar.className = "draw-design-testa-simi";
-      const same = button("same", "", () => ctx.selectSimilar(SAME));
+      const same = button("same", "", engineOr("select.same.fillAndStroke", () => ctx.selectSimilar(SAME)), false);
       same.textContent = t("draw.design.same");
-      const invert = button("invert", "", () => ctx.invertSelection());
+      const invert = button("invert", "", engineOr("select.inverse", () => ctx.invertSelection()), false);
       invert.textContent = t("draw.design.invert");
       similar.append(same, invert);
       block.append(similar);
-      const count = countUsable(ctx.selectionItems());
-      const all = button("all", "draw-design-testa-more", () => ctx.openMenu(all, ctx.selectionItems()));
+      // Le righe del foglio, come `svzQuick`: quelle che la scelta può usare.
+      const count = allForEntries().length;
+      const all = button("all", "draw-design-testa-more", () => openAllFor(all), false);
       all.setAttribute("aria-haspopup", "menu");
       all.setAttribute("aria-label", t("draw.design.all.label", { count }));
       const glyph = iconEl("draw-more");
@@ -238,8 +373,10 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     if (page !== null) row(t("draw.design.sheet.size"), ctx.measuresText([page.width, page.height]));
     row(t("draw.design.sheet.objects"), String(ctx.currentIndex().units.length));
     const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
-    if (used.length > 0 && ctx.editable()) {
-      block.append(heading(t("draw.design.colors"), t("draw.design.colors.note")));
+    if (used.length > 0) {
+      // Nella sola lettura i colori si leggono, ma non si cambiano: le righe
+      // restano, spente col perché.
+      block.append(heading(t("draw.design.colors"), ctx.editable() ? t("draw.design.colors.note") : ""));
       for (const entry of used) {
         const uses = usesText(entry);
         const control = button(`color ${entry.color}`, "draw-design-testa-crow", () => openRecolor(control, entry, used));
@@ -255,11 +392,16 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
         block.append(control);
       }
     }
-    const tips = button("tips", "draw-design-testa-sh", () => {
-      tipsOpen = !tipsOpen;
-      shown = "";
-      sync();
-    });
+    const tips = button(
+      "tips",
+      "draw-design-testa-sh",
+      () => {
+        tipsOpen = !tipsOpen;
+        shown = "";
+        sync();
+      },
+      false,
+    );
     tips.setAttribute("aria-expanded", String(tipsOpen));
     const chevron = iconEl("chevron");
     if (chevron !== null) tips.append(chevron);
@@ -291,7 +433,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   const signature = (): string => {
     const units = ctx.selectedUnits();
     if (units.length > 0) {
-      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? countUsable(ctx.selectionItems()) : 0].join("|");
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, ctx.editable()].join("|");
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;
@@ -307,12 +449,15 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   };
 
   function sync(): void {
-    const off = !ctx.editable() || ctx.engine.model === null;
+    // Nella sola lettura il blocco resta: le azioni spente col perché, il
+    // foglio senza scelta da leggere.
+    const off = ctx.engine.model === null;
     element.hidden = off;
     if (off) {
       shown = "";
       return;
     }
+    if (ctx.selectedUnits().length > 0) chiediRighe();
     const next = signature();
     if (next === shown) return;
     shown = next;
