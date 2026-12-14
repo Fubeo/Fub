@@ -214,15 +214,21 @@ pub(crate) fn pittura(
         return Err(DrawingRefusal::Unsupported);
     }
     let stroke_width = stile.width * scala(al_motore);
-    let appearance = if stile.fill_opacity.is_some() || stile.stroke_opacity.is_some() {
+    // L'opacità di uno strato senza colore non si scrive: resterebbe nella
+    // ricetta delle forme vive e la erediterebbe il colore dato dopo.
+    let fill_opacity = stile.fill_opacity.filter(|_| !matches!(fill, Paint::None));
+    let stroke_opacity = stile
+        .stroke_opacity
+        .filter(|_| !matches!(stroke, Paint::None));
+    let appearance = if fill_opacity.is_some() || stroke_opacity.is_some() {
         let mut app = Appearance::basic(fill.clone(), stroke.clone(), stroke_width);
         // Come si scrive nel file: arrotondata a tre decimali, e piena se
         // arrotondata arriva a 1 (lo stampo del motore scriverebbe «1»).
         let scritta = |op: f64| (((op.max(0.0) * 1000.0).round() / 1000.0).min(1.0)) as f32;
-        if let (Some(op), Some(fl)) = (stile.fill_opacity, app.fill_mut()) {
+        if let (Some(op), Some(fl)) = (fill_opacity, app.fill_mut()) {
             fl.opacity = scritta(op);
         }
-        if let (Some(op), Some(sl)) = (stile.stroke_opacity, app.stroke_mut()) {
+        if let (Some(op), Some(sl)) = (stroke_opacity, app.stroke_mut()) {
             sl.opacity = scritta(op);
         }
         Some(app)

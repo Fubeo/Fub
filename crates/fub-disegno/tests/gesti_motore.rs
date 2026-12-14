@@ -1036,3 +1036,31 @@ fn un_opacita_quasi_piena_si_scrive_piena_anche_dalle_forme_del_motore() {
         assert!(!testo.contains("stroke-opacity"), "{id}: {testo}");
     }
 }
+
+#[test]
+fn l_opacita_di_uno_strato_senza_colore_non_resta_nella_ricetta() {
+    for (id, stile) in [
+        (
+            "roundedRectangle",
+            json!({ "stroke": "#000000", "width": 2, "fill": null, "fill_opacity": 0.25 }),
+        ),
+        (
+            "polygon",
+            json!({ "stroke": "none", "width": 2, "fill": "#ffcc00", "stroke_opacity": 0.25 }),
+        ),
+    ] {
+        let esito = tirato_col_motore(id, stile);
+        assert_eq!(esito.refused, None, "{id}: {esito:?}");
+        // La ricetta della forma viva, in base64 dentro `<vectorcraft:recipe>`.
+        let testo = ops_di(&esito).to_string();
+        let dati = testo
+            .split("</vectorcraft:recipe>")
+            .next()
+            .and_then(|t| t.rsplit('>').next())
+            .expect("la ricetta");
+        let ricetta = vectorcraft_svg::base64_decode(dati).expect("base64");
+        let ricetta = String::from_utf8(ricetta).expect("UTF-8");
+        assert!(ricetta.contains("\"appearance\""), "{id}: {ricetta}");
+        assert!(!ricetta.contains("0.25"), "{id}: {ricetta}");
+    }
+}

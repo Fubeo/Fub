@@ -45,7 +45,8 @@ client li usa come risposte.
   (`null` per `select`): `stroke` e `fill` sono colori (`fill: null` o
   `"none"`, e `stroke: "none"`, non dipingono; con `stroke: "none"` si
   disegna soltanto una forma chiusa (rettangolo, ellisse, e del motore
-  `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`) che ha un
+  `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`,
+  `parametricShape` e il pennello a macchia `blobBrush`) che ha un
   riempimento: ai tratti, cioè linea, freccia, arco, spirale, griglie,
   matita, penna, pennello e Shaper, il motore darebbe un contorno nero non chiesto, e
   una forma senza contorno né riempimento non si vedrebbe, quindi il gesto è
