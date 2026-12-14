@@ -50,7 +50,23 @@ async function svuotaNellApp(page, spazio) {
   throw new Error("l'invito del foglio vuoto non è comparso dopo Ctrl A e Canc");
 }
 
+/// Nel simulatore: il disegno nel Semplice e il puntatore su una casella
+/// dell'astuccio con una famiglia, il cui fumetto ha la terza riga («Tieni
+/// premuto, tasto destro o ↑: gli altri …», `svg-v27.js` 121).
+async function fumettoNelPrototipo(page) {
+  await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
+  const casella = page.locator(`${P} .svz-scroll [data-tip*="Tieni premuto"]`).first();
+  await casella.waitFor({ state: "visible", timeout: 10000 });
+  await casella.hover();
+  await page.waitForSelector("#app .tip.svz-tip:not([hidden])", { timeout: 5000 });
+}
+
 export const VISTE = {
+  fumetto: {
+    stati: TUTTI,
+    prototipo: { prepara: fumettoNelPrototipo },
+    app: { scena: "draw-open" },
+  },
   "vuoto-semplice": {
     stati: TUTTI,
     prototipo: { prepara: (page) => svuotaNelPrototipo(page, "simple") },
@@ -79,8 +95,8 @@ export const PEZZI = [
   // Il fumetto lungo: nessun pulsante dell'app lo usa prima delle caselle
   // dell'astuccio (T9), che lo aprono passandoci sopra.
   ...attende("piano/cornice-disegno T9", [
-    { id: "fumetto.lungo", vista: "vuoto-semplice", prototipo: "#app .tip.svz-tip", app: ".shell-tooltip--lungo", proprieta: ["max-width", "white-space"] },
-    { id: "fumetto.riga", vista: "vuoto-semplice", prototipo: "#app .tip.svz-tip .svz-tipl", app: ".shell-tooltip--lungo .shell-tooltip-lunga", proprieta: ["display", "margin-top", "font-weight", "opacity", "line-height"] },
+    { id: "fumetto.lungo", vista: "fumetto", prototipo: "#app .tip.svz-tip", app: ".shell-tooltip--lungo", proprieta: ["max-width", "white-space"] },
+    { id: "fumetto.riga", vista: "fumetto", prototipo: "#app .tip.svz-tip .svz-tipl", app: ".shell-tooltip--lungo .shell-tooltip-lunga", proprieta: ["display", "margin-top", "font-weight", "opacity", "line-height"] },
   ]),
 ];
 
