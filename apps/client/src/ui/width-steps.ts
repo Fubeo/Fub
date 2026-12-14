@@ -67,6 +67,14 @@ function write(element: HTMLElement, width: number, remPx: number): void {
 function forget(element: HTMLElement): void {
   observer?.unobserve(element);
   followed.delete(element);
+  // L'ultimo seguito se ne va: l'osservatore e il righello con lui, e il
+  // prossimo `followWidthSteps` li ricrea.
+  if (followed.size === 0) {
+    observer?.disconnect();
+    observer = null;
+    ruler?.remove();
+    ruler = null;
+  }
 }
 
 function notified(entries: ResizeObserverEntry[]): void {
@@ -106,7 +114,7 @@ function notified(entries: ResizeObserverEntry[]): void {
 export function followWidthSteps(element: HTMLElement): void {
   if (followed.has(element) || typeof ResizeObserver === "undefined") return;
   followed.set(element, 0);
-  observer ??= new ResizeObserver(notified);
+  if (!observer) observer = new ResizeObserver(notified);
   if (!ruler) {
     ruler = document.createElement("div");
     ruler.setAttribute("aria-hidden", "true");

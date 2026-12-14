@@ -32,6 +32,7 @@ describe("l'osservatore", () => {
   it("scrive le soglie e non riscrive un valore uguale", () => {
     let notify: ((entries: ResizeObserverEntry[]) => void) | null = null;
     const observed: Element[] = [];
+    let disconnected = 0;
     vi.stubGlobal("ResizeObserver", class {
       constructor(callback: (entries: ResizeObserverEntry[]) => void) {
         notify = callback;
@@ -42,7 +43,9 @@ describe("l'osservatore", () => {
       unobserve(element: Element): void {
         observed.splice(observed.indexOf(element), 1);
       }
-      disconnect(): void {}
+      disconnect(): void {
+        disconnected += 1;
+      }
     });
     const pane = document.createElement("div");
     document.body.append(pane);
@@ -80,6 +83,9 @@ describe("l'osservatore", () => {
       // Tolto da nascosto non riceve notifiche: chi lo toglie lo lascia.
       unfollowWidthSteps(pane);
       expect(observed).not.toContain(pane);
+      // Era l'ultimo seguito: l'osservatore si stacca e il righello esce.
+      expect(disconnected).toBe(1);
+      expect(ruler.isConnected).toBe(false);
       pane.remove();
     });
   });
