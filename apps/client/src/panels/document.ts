@@ -85,6 +85,7 @@ import {
 } from "./document-frames";
 import { cancelTabReveal, drawTab, focusedTab, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
 import { drawToolbar } from "./document-head";
+import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 // Ciò che questo modulo esportava e che adesso è del controller: i percorsi
 // di import di chi lo usa non cambiano.
@@ -190,12 +191,19 @@ const view: PaneView = {
     // con lui, perché non sceglierebbe più niente.
     if (r.root.querySelector('.mode-btn[aria-expanded="true"]')) closeContextMenu();
     cancelTabReveal(r);
+    // Anche quando la shell si chiude senza togliere i riquadri.
+    unfollowWidthSteps(pane.root);
+    unfollowWidthSteps(pane.editorEl);
     frameOf(pane).formatBar.destroy();
     frameOf(pane).selectionBubble.destroy();
     frameOf(pane).standing.destroy();
     frameOf(pane).bar.dispose();
   },
   removePane: (pane) => {
+    // Si smette di seguirli qui: tolti da nascosti non riceverebbero più
+    // notifiche di larghezza.
+    unfollowWidthSteps(pane.root);
+    unfollowWidthSteps(pane.editorEl);
     pane.root.remove();
     frames.delete(pane.id);
   },
@@ -419,6 +427,7 @@ function splitDivider(split: SplitNode, index: number, container: HTMLElement, i
 function createPane(id: string): PaneElements {
   const root = document.createElement("section");
   root.className = "pane";
+  followWidthSteps(root);
   root.dataset.pane = id;
   // Ogni riquadro è una regione con un nome: senza, un lettore di schermo
   // annuncia N sezioni identiche e non c'è modo di sapere in quale si è
@@ -469,6 +478,7 @@ function createPane(id: string): PaneElements {
 
   const editorEl = document.createElement("div");
   editorEl.className = "pane-editor";
+  followWidthSteps(editorEl);
 
   // La seconda superficie del riquadro (§3.3). Non è `declared-view` come nella
   // sidebar e non deve esserlo: là una view è un pannello con un titolo che si

@@ -1,10 +1,12 @@
 /** L'anatomia del pezzo `skin/base-views.css`. La Base: le viste. */
-import { DRAGGABLE, INTERACTIVE, S, type PartAnatomy } from "./types";
+import { REST, DRAGGABLE, INTERACTIVE, S, type PartAnatomy } from "./types";
 
 export const BASE_VIEWS: PartAnatomy = {
   part: "base-views",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     { name: "base-surface", states: INTERACTIVE, hooks: ["base-body", "base-summaries"] },
     { name: "base-table", layer: "contenuto", states: [S("rest"), S("hover"), S("focused")], hooks: ["base-table", "base-table-viewport", "base-cell", "base-cell-error", "base-cell-opt", "base-cell-opt-empty", "base-head", "base-head-icon", "base-head-label", "base-head-sort", "base-title", "base-add-row", "base-add-row-button", "base-foot-count", "base-foot-summary", "base-foot-value", "base-foot-error", "base-foot-dimmed"] },
     { name: "base-cards", layer: "contenuto", states: [S("rest"), S("hover"), S("pressed"), S("focused")], hooks: ["base-cards", "base-list", "base-card", "base-field"] },

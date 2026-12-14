@@ -1608,25 +1608,23 @@ kbd,
 /* In un foglio stretto si stringono di un passo i margini della testata, i
    segmenti, il loro nome e il vassoio, che restano allineati: a 700 px le
    sezioni ci stanno tutte, anche quella della selezione. */
-@container sheet (max-width: 900px) {
-  .kit-ribbon-head {
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-  .kit-ribbon-tabs.kit-tabs {
-    gap: 0;
-  }
-  .kit-ribbon-tabs .kit-tab {
-    padding: 0 var(--space-3);
-    font-size: var(--text-sm);
-  }
-  .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
-    margin-inline-start: var(--space-2);
-  }
-  .kit-ribbon-toolbar,
-  .kit-ribbon-notice {
-    margin-inline: var(--space-3);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-head {
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs.kit-tabs {
+  gap: 0;
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab {
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
+  margin-inline-start: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-toolbar,
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-notice {
+  margin-inline: var(--space-3);
 }
 /* In colori forzati i fondi spariscono: la scelta la dice il contorno del
    kit (`.kit-tab[aria-selected]`), il pozzetto, il vassoio e i foglietti un
@@ -1664,10 +1662,8 @@ kbd,
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
-@container sheet (max-width: 900px) {
-  .kit-bar {
-    margin: 0 var(--space-3) var(--space-2);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-bar {
+  margin: 0 var(--space-3) var(--space-2);
 }
 /* Un foglietto è un cartoncino sul vassoio, come nella barra a schede. */
 .kit-bar .kit-bar-group {
@@ -8145,53 +8141,49 @@ kbd,
     padding-bottom: var(--space-10);
   }
 }
-@container sheet (max-width: 560px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 60px));
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
-    padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content,
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-top: var(--space-8);
-    padding-bottom: var(--space-10);
-  }
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 60px));
+  padding-right: 20px;
+  padding-left: 40px;
 }
-@container sheet (max-width: 480px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 36px));
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-    padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  /* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
-     blocco del cursore: il margine resta quello del gradino prima (40 px),
-     sempre, così il testo non si sposta quando compaiono. */
-  .pane-editor[data-markdown-mode="live_preview"] .cm-editor.cm-fub-blocks-touch .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-editor.cm-fub-blocks-touch .cm-content {
-    padding-left: 40px;
-  }
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
+  padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: 20px;
+  padding-left: 40px;
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-10);
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 36px));
+  padding-right: 18px;
+  padding-left: 18px;
+}
+.pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+  padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: 18px;
+  padding-left: 18px;
+}
+/* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
+   blocco del cursore: il margine resta quello del gradino prima (40 px),
+   sempre, così il testo non si sposta quando compaiono. */
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content {
+  padding-left: 40px;
 }
 
 /* ── Il corpo ────────────────────────────────────────────────────────────── */
@@ -10058,29 +10050,25 @@ button.cm-fub-page-icon:focus-visible {
     margin: calc(-1 * var(--space-8)) -20px 0 -40px;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-fub-page-cover {
-    margin: calc(-1 * var(--space-8)) -20px 0 -40px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-fub-page-cover {
+  margin: calc(-1 * var(--space-8)) -20px 0 -40px;
 }
-@container sheet (max-width: 480px) {
-  .cm-fub-page-cover {
-    height: 110px;
-    margin-right: -18px;
-    margin-left: -18px;
-  }
-  .cm-fub-page-title {
-    font-size: 31px;
-    line-height: 37px;
-  }
-  .cm-fub-page-prop {
-    grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
-  }
-  /* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
-     bordo. */
-  .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
-    margin-left: -40px;
-  }
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-cover {
+  height: 110px;
+  margin-right: -18px;
+  margin-left: -18px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-title {
+  font-size: 31px;
+  line-height: 37px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-prop {
+  grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
+}
+/* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
+   bordo. */
+:where(.pane-editor[data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
+  margin-left: -40px;
 }
 /* Il segno della scelta in vigore nel menu «…» della pagina. */
 .cm-fub-block-menu .cm-fub-page-check {
@@ -10800,12 +10788,10 @@ button.cm-fub-page-icon:focus-visible {
 .markdown-rendered .fub-column > :last-child {
   margin-bottom: 0;
 }
-@container sheet (max-width: 700px) {
-  .markdown-rendered .fub-columns,
-  .markdown-rendered .fub-columns[data-columns="3"],
-  .markdown-rendered .fub-columns[data-columns="4"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns,
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="3"],
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="4"] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .cm-editor .cm-content .cm-fub-column-label {
   color: var(--doc-gutter-fg);
@@ -17003,13 +16989,11 @@ textarea.of-in {
 }
 /* Sotto i 560 px «Comandi» resta col suo disegno e la freccina: il nome
    sta nel suggerimento e nel nome accessibile. */
-@container sheet (max-width: 560px) {
-  .grid-ribbon-quick .grid-ribbon-button {
-    padding: 0 var(--space-2);
-  }
-  .grid-ribbon-quick .grid-ribbon-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-button {
+  padding: 0 var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-label {
+  display: none;
 }
 
 
@@ -19574,11 +19558,9 @@ input.canvas-toolbar-item {
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .base-surface[data-embedded="true"],
-  .markdown-rendered .base-surface[data-embedded="true"] {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .base-surface[data-embedded="true"],
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .base-surface[data-embedded="true"] {
+  margin-right: 0;
 }
 /* Un `![[Nome.base#Vista]]` è la Base, non una nota riportata: niente filo
    a sinistra né rientro, come un'immagine incorporata. L'embed (la pelle del
@@ -19817,13 +19799,11 @@ input.canvas-toolbar-item {
 }
 /* Stretta, le viste non scelte restano icone; ancora più stretta, anche la
    scelta. Il titolo della linguetta dice il nome a chi passa col puntatore. */
-@container sheet (max-width: 700px) {
-  .base-tab {
-    padding: 0 var(--space-4);
-  }
-  .base-tab:not([aria-pressed="true"]) .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="700px"]) .base-tab {
+  padding: 0 var(--space-4);
+}
+:where(.pane-editor[data-sotto~="700px"]) .base-tab:not([aria-pressed="true"]) .base-tab-label {
+  display: none;
 }
 /* Tante viste che non stanno nella barra (`compact`, misurato dalla barra):
    lo stesso gesto della barra stretta, a qualunque larghezza. */
@@ -19840,10 +19820,8 @@ input.canvas-toolbar-item {
 .base-tabs.compact .base-tab:not([aria-pressed="true"]) .base-tab-label {
   display: none;
 }
-@container sheet (max-width: 420px) {
-  .base-tab .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .base-tab .base-tab-label {
+  display: none;
 }
 /* La barra su due file (`stacked`, misurato dalla barra quando nemmeno la
    vista scelta sta accanto agli strumenti, come al telefono): le linguette e
@@ -20629,43 +20607,41 @@ input.canvas-toolbar-item {
 }
 /* Al telefono il mese è una colonna di giorni: niente riga dei nomi né giorni
    degli altri mesi, e accanto al numero il nome del giorno. */
-@container sheet (max-width: 560px) {
-  .base-cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-  .base-cal-week:first-child,
-  .base-cal-day[data-out="true"] {
-    display: none;
-  }
-  .base-cal-day {
-    min-height: 0;
-    padding: 6px 10px;
-    border-right: 0;
-  }
-  .base-cal-weekday {
-    display: inline;
-    margin-left: var(--space-2);
-    color: var(--muted);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .base-cal-undated {
-    display: none;
-  }
-  /* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
-     menu si stringeva fino a «cons…». Va a capo su una riga sua, con
-     l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
-  .base-cal-head {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-  .base-cal-head > .base-view-key {
-    flex: 1 0 100%;
-    margin-left: 0;
-    padding-left: var(--space-6);
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-week:first-child,
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day[data-out="true"] {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day {
+  min-height: 0;
+  padding: 6px 10px;
+  border-right: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-weekday {
+  display: inline;
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-undated {
+  display: none;
+}
+/* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
+   menu si stringeva fino a «cons…». Va a capo su una riga sua, con
+   l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head > .base-view-key {
+  flex: 1 0 100%;
+  margin-left: 0;
+  padding-left: var(--space-6);
 }
 /* La linea del tempo (T34): le righe del prototipo (`.tl`, `.tl-a`, `.tl-s`,
    `.tl-r`, `.tl-t`, `.tl-b`). La testa è quella del calendario, con la scala
@@ -20908,27 +20884,25 @@ input.canvas-toolbar-item {
 }
 /* Al telefono il nome sta sopra la sua barra, e la riga della scala non ha
    la colonna dei nomi. */
-@container sheet (max-width: 560px) {
-  .base-tl {
-    min-width: 0;
-    padding: 6px 10px 14px;
-  }
-  .base-tl-axis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .base-tl-axis-label,
-  .base-tl-undated {
-    display: none;
-  }
-  .base-tl-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    height: auto;
-    padding-top: var(--space-2);
-  }
-  .base-tl-track {
-    height: 34px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-tl {
+  min-width: 0;
+  padding: 6px 10px 14px;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis-label,
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-undated {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  height: auto;
+  padding-top: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-track {
+  height: 34px;
 }
 .base-map-atlas {
   margin-block: var(--space-4);
@@ -21372,10 +21346,11 @@ input.canvas-toolbar-item {
   font-weight: 650;
   color: var(--muted);
 }
-@container sheet (max-width: 560px) {
-  .look-tema .rich-content {
-    padding: var(--space-8) var(--space-7) var(--space-10);
-  }
+/* L'aspetto `look-tema` sta sulla colonna stessa (`markLook`): la regola vale
+   sia lì sia su una scheda dentro. */
+:where(.pane-editor[data-sotto~="560px"]).look-tema .rich-content,
+:where(.pane-editor[data-sotto~="560px"]) .look-tema .rich-content {
+  padding: var(--space-8) var(--space-7) var(--space-10);
 }
 .look-tema .rich-content > .rich-para:first-child {
   margin-top: 0;
@@ -22254,11 +22229,9 @@ input.canvas-toolbar-item {
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
-  .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
+  margin-right: 0;
 }
 /* Mentre si scrive il vassoio diventa un foglio, col bordo d'accento. */
 .embed.transclusion-editing {
@@ -22885,11 +22858,9 @@ input.canvas-toolbar-item {
     width: min(var(--live-card-width), 100%);
   }
 }
-@container sheet (max-width: 560px) {
-  .live-card[data-card-width="set"] {
-    width: min(var(--live-card-width), 100%);
-    margin-left: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .live-card[data-card-width="set"] {
+  width: min(var(--live-card-width), 100%);
+  margin-left: 0;
 }
 :root[data-client-shell="mobile"] .live-card[data-card-width="set"] {
   width: min(var(--live-card-width), 100%);
@@ -24498,11 +24469,9 @@ button.draw-isolation-crumb:hover {
   margin: var(--space-1) 0 var(--space-3);
   color: var(--muted);
 }
-@container sheet (max-width: 40rem) {
-  .pdf-list {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-list {
+  border-left: 0;
+  border-top: 1px solid var(--border);
 }
 
 /* La sessione live. La riga dell'indicatore ha il fondo della barra
@@ -27144,10 +27113,8 @@ button.draw-banda-b:hover {
 }
 /* Nel foglio stretto la riga delle informazioni se ne va: il nome e il tipo
    stanno già in testata. */
-@container sheet (max-width: 420px) {
-  .zoom-info {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .zoom-info {
+  display: none;
 }
 
 /* Le immagini della nota e i diagrammi si aprono nella lightbox. */
@@ -34763,45 +34730,41 @@ h6.ui-heading {
   background: var(--accent-veil);
   color: var(--accent-soft);
 }
-@container sheet (min-width: 941px) {
-  .cm-editor .cm-content .cm-fub-diagram-live {
-    position: relative;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-end: calc(50% + 7px);
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    position: absolute;
-    top: calc(-1 * var(--diagram-lift, 0px));
-    inset-inline: calc(50% + 7px) 0;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
-    display: block;
-    height: var(--diagram-rest, 0px);
-    margin-top: -10px;
-  }
-  /* La didascalia sta sotto il disegno, nella sua metà. */
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-start: calc(50% + 7px);
-  }
-  /* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
-  .cm-fub-diagram-live > .mermaid-diagram img {
-    min-width: 0;
-  }
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live {
+  position: relative;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-end: calc(50% + 7px);
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  position: absolute;
+  top: calc(-1 * var(--diagram-lift, 0px));
+  inset-inline: calc(50% + 7px) 0;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
+  display: block;
+  height: var(--diagram-rest, 0px);
+  margin-top: -10px;
+}
+/* La didascalia sta sotto il disegno, nella sua metà. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-start: calc(50% + 7px);
+}
+/* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-fub-diagram-live > .mermaid-diagram img {
+  min-width: 0;
 }
 /* Il blocco si allarga come le schede, quando il foglio ha spazio. */
-@container sheet (min-width: 1181px) {
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    inset-inline-end: -64px;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-start: -64px;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-end: -64px;
-  }
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  inset-inline-end: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-start: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-end: -64px;
 }
 
 /* ── A tutta finestra ────────────────────────────────────────────────────── */
@@ -45801,28 +45764,22 @@ footer.pane-status .status-focus-exit:hover {
   font-size: 12px;
 }
 
-@container pane (max-width: 940px) {
-  .version-preview-page {
-    padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
-    padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
-  }
+:where(.pane[data-sotto~="940px"]) .version-preview-page {
+  padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
+  padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
 }
 
-@container pane (max-width: 620px) {
-  .version-preview-page {
-    padding-right: 24px;
-    padding-left: 40px;
-  }
+:where(.pane[data-sotto~="620px"]) .version-preview-page {
+  padding-right: 24px;
+  padding-left: 40px;
 }
 
-@container pane (max-width: 560px) {
-  .preview-banner small,
-  .preview-banner .preview-banner-btn:not(.is-icon) span {
-    display: none;
-  }
-  .preview-banner .preview-banner-btn:not(.is-icon) {
-    padding: 0 7px;
-  }
+:where(.pane[data-sotto~="560px"]) .preview-banner small,
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) span {
+  display: none;
+}
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) {
+  padding: 0 7px;
 }
 
 :root[data-motion="reduced"] .preview-banner-btn,
@@ -50175,9 +50132,11 @@ footer.pane-status .status-focus-exit:hover {
    foglio, non quella della finestra. Due fogli affiancati in una finestra
    larga sono stretti anche se la finestra non lo è.
 
-   I contenitori sono due: il riquadro (`.pane`, `container: pane`, nella
-   struttura), che tiene la barra di formato e la sbirciata, e la colonna
-   dell'editor (`.pane-editor`, `container: sheet`), larga quanto lui.
+   Le larghezze sono due: quella del riquadro (`.pane`), che tiene la barra
+   di formato e la sbirciata, e quella della colonna dell'editor
+   (`.pane-editor`), larga quanto lui. Le soglie passate le scrive
+   `ui/width-steps.ts` in `data-sotto`; le regole le leggono dentro
+   `:where()`, che non aggiunge specificità.
 
    Al telefono (`data-client-shell="mobile"`) il foglio è lo schermo e non un
    foglio della cornice: tiene i margini suoi di `document.css`. */
@@ -50188,26 +50147,24 @@ footer.pane-status .status-focus-exit:hover {
    18: queste regole vengono dopo e le vincono. La Lettura segue la Scrittura,
    così la pagina non salta di lato passando dall'una all'altra; la copertina
    segue i margini dai due lati. */
-@container sheet (max-width: 620px) {
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 84px));
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
-    padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
-  }
-  :root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .cm-fub-page-cover {
-    margin-right: -24px;
-    margin-left: -60px;
-  }
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="620px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 84px));
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
+  padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
+}
+:root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane-editor[data-sotto~="620px"]) .cm-fub-page-cover {
+  margin-right: -24px;
+  margin-left: -60px;
 }
 
 /* La barra tiene l'essenziale: da 540 px «Inserisci» resta il suo «+», col
@@ -50215,22 +50172,18 @@ footer.pane-status .status-focus-exit:hover {
    elenchi (da 340) li toglie la barra stessa (`panels/format-bar.ts`,
    `NARROW_GROUPS`): un gruppo tolto col CSS resterebbe raggiungibile con le
    frecce. */
-@container pane (max-width: 540px) {
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert > .format-bar-text {
-    display: none;
-  }
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert {
-    padding: 0 6px;
-  }
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert > .format-bar-text {
+  display: none;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert {
+  padding: 0 6px;
 }
 
 /* La sbirciata prende quasi tutto il foglio: della nota sotto resta a vista
    una striscia di 40 px. Al telefono resta larga quanto lo schermo
    (`sheets.css`, regola più forte). */
-@container pane (max-width: 620px) {
-  .note-peek {
-    width: calc(100% - 40px);
-  }
+:where(.pane[data-sotto~="620px"]) .note-peek {
+  width: calc(100% - 40px);
 }
 
 /* ── skin/sollevamento.css ──────────────────────────────────────────────── */

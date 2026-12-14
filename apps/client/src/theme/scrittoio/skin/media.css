@@ -205,10 +205,8 @@
 }
 /* Nel foglio stretto la riga delle informazioni se ne va: il nome e il tipo
    stanno già in testata. */
-@container sheet (max-width: 420px) {
-  .zoom-info {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .zoom-info {
+  display: none;
 }
 
 /* Le immagini della nota e i diagrammi si aprono nella lightbox. */

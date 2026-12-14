@@ -1080,9 +1080,11 @@ body {
 /* Il foglio sta sopra i vicini, perché la sua ombra cada su di loro e non
    sotto: l'ispettore viene dopo nel DOM e la coprirebbe. Divisori, cassetti
    e menu restano sopra. */
-/* Il riquadro misura sé stesso (`container: pane`, come il foglio della
-   cornice nuova): nel foglio stretto la pelle stringe la barra di formato e
-   allarga la sbirciata (`skin/fogli-stretti.css`). La sua larghezza la dà la
+/* Il riquadro misura sé stesso: `ui/width-steps.ts` scrive in `data-sotto`
+   le soglie di larghezza passate, e nel foglio stretto la pelle stringe la
+   barra di formato e allarga la sbirciata (`skin/fogli-stretti.css`). Non è
+   un contenitore di query: in WebKitGTK ogni suo cambio di larghezza
+   ricalcolerebbe lo stile di tutto il foglio. La sua larghezza la dà la
    divisione dei riquadri, mai il contenuto. */
 .pane {
   display: flex;
@@ -1092,8 +1094,10 @@ body {
   position: relative;
   z-index: var(--z-sheet);
   isolation: isolate;
-  container-type: inline-size;
-  container-name: pane;
+  /* Il contenimento che dava `container-type: inline-size` (dimensione in
+     linea e stile, senza layout), senza essere un contenitore di query: la
+     larghezza non dipende dal contenuto, come prima. */
+  contain: inline-size style;
 }
 
 /* La carta comincia `--tab-lap` sopra il fondo della striscia: lì la linguetta
@@ -1404,7 +1408,7 @@ body {
 }
 
 /* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
-   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+   presa del tocco e i tagli per la larghezza del riquadro (`frame.css` 200–204). */
 .pane-head {
   touch-action: none;
 }
@@ -1419,19 +1423,15 @@ body {
   display: none;
 }
 
-@container pane (max-width: 430px) {
-  .ph-dir {
-    display: none;
-  }
-  .ph-dir:not(:empty) + .ph-name::before {
-    content: none;
-  }
+:where(.pane[data-sotto~="430px"]) .ph-dir {
+  display: none;
+}
+:where(.pane[data-sotto~="430px"]) .ph-dir:not(:empty) + .ph-name::before {
+  content: none;
 }
 
-@container pane (max-width: 350px) {
-  .pane-head [data-act="split"] {
-    display: none;
-  }
+:where(.pane[data-sotto~="350px"]) .pane-head [data-act="split"] {
+  display: none;
 }
 
 /* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
@@ -1448,14 +1448,12 @@ body {
   mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
 }
 
-@container pane (max-width: 540px) {
-  .pane-head[data-pills] .ph-dir,
-  .pane-head[data-pills] .ph-name {
-    display: none;
-  }
-  .pane-head[data-pills] .ph-doc {
-    padding-right: 5px;
-  }
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-dir,
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-name {
+  display: none;
+}
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-doc {
+  padding-right: 5px;
 }
 
 .pane-status-slot {
@@ -1548,8 +1546,8 @@ body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  container-type: inline-size;
-  container-name: sheet;
+  /* Come sul riquadro: il contenimento di prima, senza la domanda. */
+  contain: inline-size style;
 }
 
 .pane-editor[data-markdown-mode] {
@@ -9364,13 +9362,11 @@ textarea.draw-properties-input {
    anche in una finestra larga) accanto non c'è posto per tutti e due, e la
    pagina larga meno di 26rem non si legge più: l'elenco va sotto, alto al
    più due quinti, e la pagina tiene tutta la larghezza. */
-@container sheet (max-width: 40rem) {
-  .pdf-body {
-    flex-direction: column;
-  }
-  .pdf-list {
-    flex: 0 1 40%;
-  }
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-body {
+  flex-direction: column;
+}
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-list {
+  flex: 0 1 40%;
 }
 @media (forced-colors: active) {
   .draw-width-bar,

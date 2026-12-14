@@ -973,25 +973,23 @@
 /* In un foglio stretto si stringono di un passo i margini della testata, i
    segmenti, il loro nome e il vassoio, che restano allineati: a 700 px le
    sezioni ci stanno tutte, anche quella della selezione. */
-@container sheet (max-width: 900px) {
-  .kit-ribbon-head {
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-  .kit-ribbon-tabs.kit-tabs {
-    gap: 0;
-  }
-  .kit-ribbon-tabs .kit-tab {
-    padding: 0 var(--space-3);
-    font-size: var(--text-sm);
-  }
-  .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
-    margin-inline-start: var(--space-2);
-  }
-  .kit-ribbon-toolbar,
-  .kit-ribbon-notice {
-    margin-inline: var(--space-3);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-head {
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs.kit-tabs {
+  gap: 0;
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab {
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
+  margin-inline-start: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-toolbar,
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-notice {
+  margin-inline: var(--space-3);
 }
 /* In colori forzati i fondi spariscono: la scelta la dice il contorno del
    kit (`.kit-tab[aria-selected]`), il pozzetto, il vassoio e i foglietti un
@@ -1029,10 +1027,8 @@
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
-@container sheet (max-width: 900px) {
-  .kit-bar {
-    margin: 0 var(--space-3) var(--space-2);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-bar {
+  margin: 0 var(--space-3) var(--space-2);
 }
 /* Un foglietto è un cartoncino sul vassoio, come nella barra a schede. */
 .kit-bar .kit-bar-group {

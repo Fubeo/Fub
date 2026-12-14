@@ -622,13 +622,11 @@
 }
 /* Sotto i 560 px «Comandi» resta col suo disegno e la freccina: il nome
    sta nel suggerimento e nel nome accessibile. */
-@container sheet (max-width: 560px) {
-  .grid-ribbon-quick .grid-ribbon-button {
-    padding: 0 var(--space-2);
-  }
-  .grid-ribbon-quick .grid-ribbon-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-button {
+  padding: 0 var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-label {
+  display: none;
 }
 
 
