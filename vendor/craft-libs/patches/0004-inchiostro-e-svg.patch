@@ -3,10 +3,9 @@ mano libera come parte InkML con un'immagine di ripiego, e lega un'immagine
 SVG al suo ripiego PNG (`asvg:svgBlip`, come Word): la lettura ritrova la
 parte SVG, il salvataggio la riscrive con la sua relazione. Fub l'aveva come
 patch di WordCraft 0.10; dalla 0.19 il codec DOCX è qui.
-
 diff --git a/crates/docx/src/ink.rs b/crates/docx/src/ink.rs
 new file mode 100644
-index 000000000..44b181f89
+index 0000000000..3d59b3ae16
 --- /dev/null
 +++ b/crates/docx/src/ink.rs
 @@ -0,0 +1,295 @@
@@ -306,7 +305,7 @@ index 000000000..44b181f89
 +    }
 +}
 diff --git a/crates/docx/src/lib.rs b/crates/docx/src/lib.rs
-index b5eafd387..ae2d535a0 100644
+index 09f090166e..d7dbe3a595 100644
 --- a/crates/docx/src/lib.rs
 +++ b/crates/docx/src/lib.rs
 @@ -19,6 +19,7 @@ mod crypt;
@@ -318,10 +317,10 @@ index b5eafd387..ae2d535a0 100644
  
  static APPLICATION_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 diff --git a/crates/docx/src/read/story/drawing.rs b/crates/docx/src/read/story/drawing.rs
-index d1e5bf2ce..6a97fafe4 100644
+index 7c4e3e29e7..d5b6c7d6b2 100644
 --- a/crates/docx/src/read/story/drawing.rs
 +++ b/crates/docx/src/read/story/drawing.rs
-@@ -301,6 +301,21 @@ impl Reader<'_> {
+@@ -328,6 +328,21 @@ impl Reader<'_> {
              return None;
          };
          let media = self.media_for(rels, embed)?;
@@ -344,22 +343,22 @@ index d1e5bf2ce..6a97fafe4 100644
          if let Some(sr) = pic.find("a:srcRect") {
              for (i, n) in ["l", "t", "r", "b"].iter().enumerate() {
 diff --git a/crates/docx/src/write/story/drawing.rs b/crates/docx/src/write/story/drawing.rs
-index 1cc57ffac..6333c0756 100644
+index 8216e774f0..7bb2ca67b1 100644
 --- a/crates/docx/src/write/story/drawing.rs
 +++ b/crates/docx/src/write/story/drawing.rs
-@@ -39,7 +39,10 @@ impl Writer<'_> {
+@@ -47,7 +47,10 @@ impl Writer<'_> {
          // Brightness, contrast and transparency (#1711, #1766) as `a:blip` effects (ECMA-376
          // §20.1.8.13 CT_Blip: an unbounded choice of effects, in any order).
          let fx = fx.clamped();
--        if fx.is_identity() {
+-        if !fx.changes_pixels() && fx.transparency == 0 {
 +        // An SVG picture: the PNG for readers without SVG, the SVG beside it (Office 2016). Added
 +        // in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
 +        let svg = crate::ink::svg_key_of(self.doc, media).and_then(|key| self.media_files.get(&key).cloned().map(|file| (key, file)));
-+        if fx.is_identity() && svg.is_none() {
++        if !fx.changes_pixels() && fx.transparency == 0 && svg.is_none() {
              w.empty("a:blip", &[("r:embed", &rid)]);
          } else {
              w.open("a:blip", &[("r:embed", &rid)]);
-@@ -49,6 +52,15 @@ impl Writer<'_> {
+@@ -57,6 +60,15 @@ impl Writer<'_> {
              if fx.bright != 0 || fx.contrast != 0 {
                  w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
              }

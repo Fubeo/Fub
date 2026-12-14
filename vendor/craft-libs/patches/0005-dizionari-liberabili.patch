@@ -4,9 +4,8 @@ nel budget di memoria: `loaded_dictionaries_bytes` e
 `release_dictionaries` e `release_hyphenation` li lasciano andare (si rileggono
 alla prossima richiesta). Un dizionario installato in memoria resta. Fub
 l'aveva come patch di WordCraft 0.10; dalla 0.19 il correttore è qui.
-
 diff --git a/crates/proof/src/affix.rs b/crates/proof/src/affix.rs
-index 53af2c3..a2401b9 100644
+index 9ef9148c5e..613f4934ec 100644
 --- a/crates/proof/src/affix.rs
 +++ b/crates/proof/src/affix.rs
 @@ -38,6 +38,7 @@
@@ -17,7 +16,7 @@ index 53af2c3..a2401b9 100644
  
  use crate::patterns::{FxHasher, FxMap};
  
-@@ -315,6 +316,43 @@ struct SfxGroup {
+@@ -186,6 +187,43 @@ struct SfxGroup {
      outer_rules: Vec<u32>,
  }
  
@@ -62,7 +61,7 @@ index 53af2c3..a2401b9 100644
  #[derive(Clone, Debug, Default)]
  pub struct AffixDict {
 diff --git a/crates/proof/src/dict.rs b/crates/proof/src/dict.rs
-index 3bcedb0..ed2c7c0 100644
+index 4c50cc5b4a..e0ffb9b23c 100644
 --- a/crates/proof/src/dict.rs
 +++ b/crates/proof/src/dict.rs
 @@ -13,6 +13,12 @@ pub struct Dictionary {
@@ -79,7 +78,7 @@ index 3bcedb0..ed2c7c0 100644
  /// Largest inflated dictionary, and most bytes of words kept from one (the bundled US English one
  /// is about 1 MB).
 diff --git a/crates/proof/src/english.rs b/crates/proof/src/english.rs
-index 6a6ac9a..80ff1da 100644
+index 15dbce2fdb..1a0707cab8 100644
 --- a/crates/proof/src/english.rs
 +++ b/crates/proof/src/english.rs
 @@ -34,7 +34,7 @@
@@ -147,7 +146,7 @@ index 6a6ac9a..80ff1da 100644
              || crate::in_user_dictionary(&p.to_lowercase())
              || (supplement && crate::known_in_supplement(&p.to_lowercase()))
      };
-@@ -665,7 +678,7 @@ mod tests {
+@@ -567,7 +580,7 @@ mod tests {
              let fallback = pick(None, lang);
              if crate::scowl::dict(lang).is_some() {
                  assert!(
@@ -157,10 +156,10 @@ index 6a6ac9a..80ff1da 100644
                  );
                  assert!(fallback.knows("21st") && !fallback.knows("becuase"), "{lang:?}");
 diff --git a/crates/proof/src/hyphen.rs b/crates/proof/src/hyphen.rs
-index cc9d4fb..f06e7a5 100644
+index ac4d5f76ee..4179206895 100644
 --- a/crates/proof/src/hyphen.rs
 +++ b/crates/proof/src/hyphen.rs
-@@ -29,7 +29,9 @@ pub use crate::dict;
+@@ -34,7 +34,9 @@ pub use crate::dict;
  
  pub use crate::patterns;
  
@@ -171,7 +170,7 @@ index cc9d4fb..f06e7a5 100644
  
  pub use crate::lang::ProofLang;
  pub use dict::Dictionary;
-@@ -40,11 +42,20 @@ pub use patterns::Patterns;
+@@ -45,11 +47,20 @@ pub use patterns::Patterns;
  // `hyph-de-1996.tex` (reformed spelling), unmodified, their licence headers in the files.
  use crate::data::{DE_PAT, EN_US_DIC, EN_US_PAT, IT_PAT, PL_PAT, PT_PAT};
  
@@ -195,7 +194,7 @@ index cc9d4fb..f06e7a5 100644
              if EN_US_DIC.is_empty() {
                  return Dictionary::default();
              }
-@@ -58,36 +69,43 @@ impl Dictionary {
+@@ -63,36 +74,43 @@ impl Dictionary {
  
  impl Patterns {
      /// The bundled US English patterns (parsed on first use).
@@ -254,7 +253,7 @@ index cc9d4fb..f06e7a5 100644
  /// Hyphenation limits from the paragraph's Hyphenation settings.
  #[derive(Clone, Copy, Debug)]
  pub struct Limits {
-@@ -160,9 +178,9 @@ fn core_breaks(core: &[char], lang: ProofLang) -> (Vec<usize>, Source) {
+@@ -187,9 +205,9 @@ fn core_breaks(core: &[char], lang: ProofLang) -> (Vec<usize>, Source) {
          return (out, Source::Rules);
      }
      match lang {
@@ -267,7 +266,7 @@ index cc9d4fb..f06e7a5 100644
          _ => {}
      }
      if lang == ProofLang::Ru && core.iter().all(|&c| crate::ru::is_cyrillic(c)) {
-@@ -238,7 +256,7 @@ fn pack_knows(pats: &Patterns, core: &[char]) -> bool {
+@@ -269,7 +287,7 @@ fn pack_knows(pats: &Patterns, core: &[char]) -> bool {
  
  /// Polish: exception words, then the patterns, then the Polish syllable heuristic.
  fn core_breaks_pl(core: &[char]) -> (Vec<usize>, Source) {
@@ -276,18 +275,28 @@ index cc9d4fb..f06e7a5 100644
  }
  
  /// [`core_breaks_pl`] with `pats` (the embedded Polish patterns or an installed pack's).
-diff --git a/crates/proof/src/lib.rs b/crates/proof/src/lib.rs
-index 3df6cd0..8fc02d4 100644
---- a/crates/proof/src/lib.rs
-+++ b/crates/proof/src/lib.rs
-@@ -351,6 +351,35 @@ pub fn pack_dictionary_file(lang: ProofLang) -> Option<std::path::PathBuf> {
+diff --git a/crates/proof/src/languages.rs b/crates/proof/src/languages.rs
+index e64e2cd77c..20b7c9e35a 100644
+--- a/crates/proof/src/languages.rs
++++ b/crates/proof/src/languages.rs
+@@ -1,8 +1,8 @@
+ //! The table of languages proofed against Hunspell dictionaries, and the dictionary-folder and load-error API.
+ 
+ use super::{
+-    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, id, it, pack_lang, pl, pt, ru,
+-    slot, tr,
++    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl, pt,
++    ru, scowl, slot, tr,
+ };
+ 
+ /// A language proofed against an installed Hunspell dictionary: all the functions below need to
+@@ -169,6 +169,34 @@ pub fn pack_dictionary_file(lang: ProofLang) -> Option<std::path::PathBuf> {
      pack_lang::dictionary_file(lang.spelling_locale()?)
  }
  
 +/// Estimated heap bytes of the Hunspell dictionaries read from disk so far, every language
 +/// together, of the decoded built-in English word list and of the parsed embedded SCOWL
-+/// dictionaries: the capacity of their tables and
-+/// strings, measured once when each is read. A
++/// dictionaries: the capacity of their tables and strings, measured once when each is read. A
 +/// dictionary given in memory (`install_dictionary`) isn't counted: [`release_dictionaries`]
 +/// keeps it. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
 +pub fn loaded_dictionaries_bytes() -> usize {
@@ -295,10 +304,10 @@ index 3df6cd0..8fc02d4 100644
 +}
 +
 +/// Drop the Hunspell dictionaries read from disk, every language's, the decoded built-in
-+/// English word list and the parsed SCOWL dictionaries; each is read again on its next use, from the same search path, so results
-+/// don't change. A check running on another thread
-+/// finishes with the dictionary it has. The user dictionary and the ignored words are kept.
-+/// Returns the estimated bytes released ([`loaded_dictionaries_bytes`]).
++/// English word list and the parsed SCOWL dictionaries; each is read again on its next use, from
++/// the same search path, so results don't change. A check running on another thread finishes
++/// with the dictionary it has. The user dictionary and the ignored words are kept. Returns the
++/// estimated bytes released ([`loaded_dictionaries_bytes`]).
 +pub fn release_dictionaries() -> usize {
 +    LANGUAGES.iter().map(|l| l.slot.release()).sum::<usize>() + english::release_words() + scowl::release()
 +}
@@ -316,25 +325,27 @@ index 3df6cd0..8fc02d4 100644
  /// Each language that reads an installed Hunspell dictionary, with the `.dic` file found for it
  /// now (`None`: not installed, so the language has no spelling marks).
  pub fn installed_dictionaries() -> Vec<(ProofLang, Option<std::path::PathBuf>)> {
-@@ -2656,8 +2685,11 @@ mod tests {
-             assert_eq!(english_source(l), Some(EnglishSource::Embedded));
-             assert_eq!(dictionary_load_error(l), None);
-         }
--        assert!(!std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
--        assert!(std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
-+        assert!(!std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
-+        assert!(
-+            std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()),
-+            "en-NZ reads en-GB"
-+        );
-         let notice = scowl::notice().unwrap();
-         for credit in ["Kevin Atkinson", "Geoff Kuenning", "clause 4 removed", "Benjamin Titze"] {
-             assert!(notice.contains(credit), "{credit}");
+diff --git a/crates/proof/src/lib.rs b/crates/proof/src/lib.rs
+index a9b5e9046a..fd8676dff2 100644
+--- a/crates/proof/src/lib.rs
++++ b/crates/proof/src/lib.rs
+@@ -138,7 +138,10 @@ pub use english::EnglishSource;
+ pub use grammar_en::check_grammar;
+ use grammar_en::grammar_en;
+ pub use lang::{PackLocale, ProofLang};
+-pub use languages::{dictionary_load_error, english_source, installed_dictionaries, pack_dictionary_file, set_dictionaries_folder};
++pub use languages::{
++    dictionary_load_error, english_source, installed_dictionaries, loaded_dictionaries_bytes, loaded_hyphenation_bytes, pack_dictionary_file,
++    release_dictionaries, release_hyphenation, set_dictionaries_folder,
++};
+ pub(crate) use languages::{language, reload_dictionaries};
+ pub(crate) use user_dict::in_user_dictionary;
+ pub use user_dict::{
 diff --git a/crates/proof/src/patterns.rs b/crates/proof/src/patterns.rs
-index cb5855d..8962fb3 100644
+index a6640dd1aa..250b9caf97 100644
 --- a/crates/proof/src/patterns.rs
 +++ b/crates/proof/src/patterns.rs
-@@ -111,6 +111,15 @@ pub struct Patterns {
+@@ -113,6 +113,15 @@ pub struct Patterns {
      exceptions: HashMap<String, Box<[usize]>>,
  }
  
@@ -350,8 +361,88 @@ index cb5855d..8962fb3 100644
  /// Which TeX block [`Patterns::parse`] is reading.
  #[derive(Clone, Copy, PartialEq, Eq)]
  enum Block {
+diff --git a/crates/proof/src/scowl.rs b/crates/proof/src/scowl.rs
+index cb101cd89d..2cff0edcca 100644
+--- a/crates/proof/src/scowl.rs
++++ b/crates/proof/src/scowl.rs
+@@ -20,14 +20,19 @@
+ //! SCOWL is under its own permissive licence and the affix files under Ispell's BSD licence;
+ //! [`notice`] is the upstream text, for an About window.
+ 
+-use std::sync::OnceLock;
++use std::sync::{Arc, OnceLock};
+ 
+ use crate::ProofLang;
+ use crate::affix::AffixDict;
+ use crate::data::{EN_AU_AFF, EN_AU_SPELLING, EN_CA_AFF, EN_CA_SPELLING, EN_GB_AFF, EN_GB_SPELLING, EN_US_AFF, EN_US_SPELLING, SCOWL_NOTICE};
+ 
+-/// Per English (American, British, Canadian, Australian): the loaded dictionary, or why it isn't there.
+-static DICTS: [OnceLock<Result<AffixDict, String>>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
++/// Per English (American, British, Canadian, Australian): the loaded dictionary, kept until
++/// [`release`] (Fub's vendored copy: `vendor/craft-libs/UPSTREAM.md`).
++static DICTS: [crate::slot::Held<AffixDict>; 4] = [const { crate::slot::Held::new() }; 4];
++
++/// Per English: why its dictionary failed to load. The embedded text doesn't change, so a failure
++/// is kept and the dictionary isn't parsed again.
++static ERRORS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
+ 
+ /// The slot, `.aff` and `.dic` text of `lang`'s dictionary.
+ fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
+@@ -40,20 +45,34 @@ fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
+ }
+ 
+ /// `lang`'s SCOWL dictionary (an English), when it is embedded and loads.
+-pub(crate) fn dict(lang: ProofLang) -> Option<&'static AffixDict> {
++pub(crate) fn dict(lang: ProofLang) -> Option<Arc<AffixDict>> {
+     let (i, aff, dic) = source(lang);
+-    if aff.is_empty() || dic.is_empty() {
++    if aff.is_empty() || dic.is_empty() || ERRORS.get(i)?.get().is_some() {
+         return None;
+     }
+-    let loaded = DICTS.get(i)?.get_or_init(|| {
+-        let d = AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
+-            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) });
+-        if let Err(e) = &d {
++    let loaded = DICTS.get(i)?.try_get(|| {
++        AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
++            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) })
++    });
++    match loaded {
++        Ok(d) => Some(d),
++        Err(e) => {
+             log::error!("embedded SCOWL dictionary for {lang:?}: {e}; English spelling falls back to the next source");
++            let _ = ERRORS[i].set(e);
++            None
+         }
+-        d
+-    });
+-    loaded.as_ref().ok()
++    }
++}
++
++/// Estimated heap bytes of the SCOWL dictionaries parsed so far.
++pub(crate) fn loaded_bytes() -> usize {
++    DICTS.iter().map(crate::slot::Held::bytes).sum()
++}
++
++/// Drops the parsed SCOWL dictionaries, parsed again on next use; returns their estimated bytes.
++/// A check holding one finishes with it.
++pub(crate) fn release() -> usize {
++    DICTS.iter().map(crate::slot::Held::release).sum()
+ }
+ 
+ /// Does `lang` read a British `-ise` dictionary (en-GB, and en-NZ… through it; en-AU)?
+@@ -64,7 +83,7 @@ pub(crate) fn is_british(lang: ProofLang) -> bool {
+ /// Why `lang`'s embedded SCOWL dictionary failed to load, once something tried to load it.
+ pub(crate) fn load_error(lang: ProofLang) -> Option<String> {
+     let (i, ..) = source(lang);
+-    let own = DICTS.get(i).and_then(|d| d.get()).and_then(|r| r.as_ref().err()).map(|e| format!("embedded SCOWL dictionary: {e}"));
++    let own = ERRORS.get(i).and_then(OnceLock::get).map(|e| format!("embedded SCOWL dictionary: {e}"));
+     // Australian English also reads the en-GB list (`crate::english`): its failure is reported too.
+     own.or_else(|| if lang == ProofLang::EnAu { load_error(ProofLang::EnGb).map(|e| format!("{e} (en-GB, also read for en-AU)")) } else { None })
+ }
 diff --git a/crates/proof/src/slot.rs b/crates/proof/src/slot.rs
-index 064fd72..c68e1d2 100644
+index 585b4a2e33..c2a39ccc86 100644
 --- a/crates/proof/src/slot.rs
 +++ b/crates/proof/src/slot.rs
 @@ -1,8 +1,12 @@
@@ -595,18 +686,15 @@ index 064fd72..c68e1d2 100644
      /// The `.dic` file of the installed dictionary, searching the dictionaries folder and the
      /// system locations now (File › Options › Proofing shows it); `None` when there is none, or
      /// when the dictionary in use was given with [`Self::install`] and so has no file.
-@@ -209,10 +356,72 @@ mod tests {
-         let slot: DictSlot<AffixDict> = DictSlot::new(&["zz_SLOT_RELOAD_TEST"], "Test");
-         let before = slot.read().reloads;
-         slot.reload();
--        let _ = slot.keep(before, Arc::new(AffixDict::default()));
-+        let _ = slot.keep(before, Arc::new(AffixDict::default()), 1);
-         assert!(slot.read().dict.is_none(), "the next check loads from the new folder");
-         let now = slot.read().reloads;
--        let _ = slot.keep(now, Arc::new(AffixDict::default()));
-+        let _ = slot.keep(now, Arc::new(AffixDict::default()), 1);
-         assert!(slot.read().dict.is_some(), "a load since the reload is kept");
+@@ -183,3 +330,71 @@ impl<D: Dictionary> DictSlot<D> {
+         !self.get().is_empty()
      }
+ }
++
++// Tests of the release added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
++#[cfg(test)]
++mod tests {
++    use super::*;
 +
 +    #[test]
 +    fn a_release_drops_what_was_read_from_disk_and_keeps_an_install() {
@@ -669,9 +757,9 @@ index 064fd72..c68e1d2 100644
 +        let _ = held.get(|| Data);
 +        assert_eq!(held.bytes(), 7, "the next one is kept");
 +    }
- }
++}
 diff --git a/crates/proof/src/tr/dict.rs b/crates/proof/src/tr/dict.rs
-index 117d537..1f465d2 100644
+index a14bc148f7..582dd02e99 100644
 --- a/crates/proof/src/tr/dict.rs
 +++ b/crates/proof/src/tr/dict.rs
 @@ -25,6 +25,10 @@ impl crate::slot::Dictionary for TrDict {
@@ -685,83 +773,3 @@ index 117d537..1f465d2 100644
  }
  
  impl TrDict {
-diff --git a/crates/proof/src/scowl.rs b/crates/proof/src/scowl.rs
-index cb101cd..2cff0ed 100644
---- a/crates/proof/src/scowl.rs
-+++ b/crates/proof/src/scowl.rs
-@@ -20,14 +20,19 @@
- //! SCOWL is under its own permissive licence and the affix files under Ispell's BSD licence;
- //! [`notice`] is the upstream text, for an About window.
- 
--use std::sync::OnceLock;
-+use std::sync::{Arc, OnceLock};
- 
- use crate::ProofLang;
- use crate::affix::AffixDict;
- use crate::data::{EN_AU_AFF, EN_AU_SPELLING, EN_CA_AFF, EN_CA_SPELLING, EN_GB_AFF, EN_GB_SPELLING, EN_US_AFF, EN_US_SPELLING, SCOWL_NOTICE};
- 
--/// Per English (American, British, Canadian, Australian): the loaded dictionary, or why it isn't there.
--static DICTS: [OnceLock<Result<AffixDict, String>>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
-+/// Per English (American, British, Canadian, Australian): the loaded dictionary, kept until
-+/// [`release`] (Fub's vendored copy: `vendor/craft-libs/UPSTREAM.md`).
-+static DICTS: [crate::slot::Held<AffixDict>; 4] = [const { crate::slot::Held::new() }; 4];
-+
-+/// Per English: why its dictionary failed to load. The embedded text doesn't change, so a failure
-+/// is kept and the dictionary isn't parsed again.
-+static ERRORS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
- 
- /// The slot, `.aff` and `.dic` text of `lang`'s dictionary.
- fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
-@@ -40,20 +45,34 @@ fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
- }
- 
- /// `lang`'s SCOWL dictionary (an English), when it is embedded and loads.
--pub(crate) fn dict(lang: ProofLang) -> Option<&'static AffixDict> {
-+pub(crate) fn dict(lang: ProofLang) -> Option<Arc<AffixDict>> {
-     let (i, aff, dic) = source(lang);
--    if aff.is_empty() || dic.is_empty() {
-+    if aff.is_empty() || dic.is_empty() || ERRORS.get(i)?.get().is_some() {
-         return None;
-     }
--    let loaded = DICTS.get(i)?.get_or_init(|| {
--        let d = AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
--            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) });
--        if let Err(e) = &d {
-+    let loaded = DICTS.get(i)?.try_get(|| {
-+        AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
-+            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) })
-+    });
-+    match loaded {
-+        Ok(d) => Some(d),
-+        Err(e) => {
-             log::error!("embedded SCOWL dictionary for {lang:?}: {e}; English spelling falls back to the next source");
-+            let _ = ERRORS[i].set(e);
-+            None
-         }
--        d
--    });
--    loaded.as_ref().ok()
-+    }
-+}
-+
-+/// Estimated heap bytes of the SCOWL dictionaries parsed so far.
-+pub(crate) fn loaded_bytes() -> usize {
-+    DICTS.iter().map(crate::slot::Held::bytes).sum()
-+}
-+
-+/// Drops the parsed SCOWL dictionaries, parsed again on next use; returns their estimated bytes.
-+/// A check holding one finishes with it.
-+pub(crate) fn release() -> usize {
-+    DICTS.iter().map(crate::slot::Held::release).sum()
- }
- 
- /// Does `lang` read a British `-ise` dictionary (en-GB, and en-NZ… through it; en-AU)?
-@@ -64,7 +83,7 @@ pub(crate) fn is_british(lang: ProofLang) -> bool {
- /// Why `lang`'s embedded SCOWL dictionary failed to load, once something tried to load it.
- pub(crate) fn load_error(lang: ProofLang) -> Option<String> {
-     let (i, ..) = source(lang);
--    let own = DICTS.get(i).and_then(|d| d.get()).and_then(|r| r.as_ref().err()).map(|e| format!("embedded SCOWL dictionary: {e}"));
-+    let own = ERRORS.get(i).and_then(OnceLock::get).map(|e| format!("embedded SCOWL dictionary: {e}"));
-     // Australian English also reads the en-GB list (`crate::english`): its failure is reported too.
-     own.or_else(|| if lang == ProofLang::EnAu { load_error(ProofLang::EnGb).map(|e| format!("{e} (en-GB, also read for en-AU)")) } else { None })
- }
