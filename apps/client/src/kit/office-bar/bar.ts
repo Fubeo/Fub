@@ -99,7 +99,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
   // al documento), quindi il menu non sa dire da sé di essere suo
   // (`closeContextMenuFrom` guarda dove tornerà il fuoco): lo ricorda lei.
   let menuOpener: HTMLElement | null = null;
-  const openMenu = (opener: HTMLElement, items: MenuItem[], options: ContextMenuOptions = {}): void => {
+  const openMenu = (opener: HTMLElement, items: readonly MenuItem[], options: ContextMenuOptions = {}): void => {
     // Il secondo clic sullo stesso comando chiude il suo menu.
     if (menuOpener === opener) {
       closeContextMenu();
