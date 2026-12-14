@@ -3196,3 +3196,12 @@ La più recente in cima: data · piano · decisione · perché.
   revisioni ODT); `getrandom` e `js-sys` escono da `odf` e `offcrypto` in
   wasm32: un salvataggio con password nel modulo del browser dice che non si
   può, come vuole il piano (nel client non si cifra).
+- **2026-12-14, `zip` tiene `getrandom` 0.4 in wasm32 (T7).** Il piano voleva
+  `zip` senza `getrandom` togliendo le feature che lo chiedono. In `zip` 9.1
+  però `getrandom` 0.4 con `wasm_js` è una dipendenza fissa per wasm32, non
+  legata a una feature; serve soltanto alla cifratura AES (spenta) e
+  all'estrazione su disco (`read/stream.rs`), che il motore non chiama. Resta
+  nell'albero, e la garanzia passa al test di T13 che vuole vuota la sezione
+  degli import del `.wasm` costruito: il codice mai chiamato non arriva al
+  modulo. Correggere `zip` stesso vorrebbe una copia di un crate di crates.io,
+  una scelta di catena di fornitura che spetta al manutentore.
