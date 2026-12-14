@@ -26298,6 +26298,8 @@ button.draw-banda-b:hover {
   font-size: 11.5px;
 }
 .draw-menu-elenco > button .svz-why {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
   font-size: 11.5px;
   font-style: italic;
