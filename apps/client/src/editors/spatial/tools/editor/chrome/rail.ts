@@ -10,7 +10,8 @@ import { createToolRail, type RailGroup, type RailTool, type ToolRail } from "..
 import { t, type DrawKey } from "../../../strings";
 import { toolKeyText, type ToolId, type ToolProfile, type ToolSpec } from "../../registry";
 import type { EditorContext } from "../context";
-import type { StrumentoCassetto } from "./drawer";
+import type { CassettoOptions } from "./drawer";
+import { apriPiuDelDisegno } from "./piu-disegno";
 import type { StrumentoMotoreColonna } from "../../../completo";
 
 /// Il bersaglio di una casella della colonna, in px: il lato di 44 px del kit
@@ -100,6 +101,15 @@ export function casellaMotore(id: string, strumento: StrumentoMotoreColonna): Ra
   return { id: `${PREFISSO_MOTORE}${id}`, label: stato ?? nome, icon: strumento.icona, description: stato ?? nome };
 }
 
+/// Le famiglie degli strumenti di Fub nel cassetto, nell'ordine in cui si leggono.
+const FAMIGLIE_DI_FUB = ["pick", "ink", "shape", "text"] as const;
+const NOME_FAMIGLIA_DI_FUB: Readonly<Record<(typeof FAMIGLIE_DI_FUB)[number], DrawKey>> = {
+  pick: "draw.chrome.drawer.group.pick",
+  ink: "draw.chrome.drawer.group.ink",
+  shape: "draw.chrome.drawer.group.shape",
+  text: "draw.chrome.drawer.group.text",
+};
+
 /// La casella «Tutti gli strumenti» della colonna del Completo: non è uno
 /// strumento, apre il cassetto.
 export const TUTTI_GLI_STRUMENTI = "all";
@@ -112,10 +122,7 @@ export interface CompletoColonna {
   /// Lo strumento del motore `id` come lo mostra la casella; `null` se non si
   /// sa ancora descrivere (la casella non lo mostra).
   strumentoMotore(id: string): StrumentoMotoreColonna | null;
-  cassetto(
-    anchor: HTMLElement,
-    opzioni: { readonly strumenti: readonly StrumentoCassetto[]; readonly corrente: string | null; readonly scegli: (id: string) => void; readonly modifica: () => void },
-  ): void;
+  cassetto(anchor: HTMLElement, opzioni: Omit<CassettoOptions, "anchor" | "lifetime">): void;
 }
 
 /// Le caselle, per gruppo: ogni casella elenca i suoi strumenti, il primo è
@@ -266,10 +273,22 @@ export function installRail(ctx: EditorContext): void {
     // Il cassetto si apre a destra del vassoio della colonna, con il bordo alto
     // allineato al suo (come nel prototipo), e non all'altezza della casella.
     const anchor = rail.element.parentElement ?? rail.element;
+    // Senza motore pronto il cassetto ha gli strumenti di Fub per famiglia;
+    // col motore, il Completo ci mette i suoi (`motore:<id>`).
     completo.cassetto(anchor, {
-      strumenti: ctx.tools.map((spec) => ({ id: spec.id, label: toolLabel(spec.id) as DrawKey, icon: spec.icon, keys: keysOf(spec).keys, famiglia: spec.group })),
-      corrente: ctx.tool,
-      scegli: (id) => ctx.pickTool(id as ToolId),
+      famiglie: FAMIGLIE_DI_FUB.map((id) => ({ id, nome: t(NOME_FAMIGLIA_DI_FUB[id]) })),
+      strumenti: ctx.tools.map((spec) => ({ id: spec.id, nome: t(toolLabel(spec.id) as DrawKey), icon: spec.icon, keys: keysOf(spec).keys, famiglia: spec.group })),
+      corrente: attivo(),
+      scegli: (id) => {
+        if (id.startsWith(PREFISSO_MOTORE)) {
+          ctx.sceltaMotore(id.slice(PREFISSO_MOTORE.length));
+          ctx.rail.setActive(attivo());
+          return;
+        }
+        ctx.pickTool(id as ToolId);
+      },
+      griglia: (dove) => apriPiuDelDisegno(ctx, dove, "sinistra", life),
+      semplice: () => ctx.setSpace("simple"),
       modifica: () => ctx.customizeToolbar(),
     });
   };

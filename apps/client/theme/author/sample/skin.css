@@ -26086,127 +26086,125 @@ button.draw-banda-b:hover {
 
 /* I fogli che galleggiano del disegno: tendina, cassetto e ricerca (Piano 8). */
 
-/* ── K6 · Il cassetto «Tutti gli strumenti» (T8) ────────────────────────── */
-.kit-popover.draw-drawer-popover {
-  padding: 0;
+/* Il cassetto «Tutti gli strumenti» della colonna (Piano 8 T10, `svzDrawer`): le
+   regole del simulatore (`svg-v27.css` 99–104, 111–125; le righe da `overlays.css`
+   3–22). In più del simulatore: lo strumento in uso ha l'accento di `.svz-fly
+   .svz-cur` (il simulatore segna la riga con `svz-cur` ma la colora solo nella
+   tendina), e l'errore del pezzo che non arriva è un foglio come gli altri. */
+.draw-cassetto,
+.draw-cassetto-errore-foglio {
+  padding: 5px;
+  font-size: 13px;
 }
-.draw-drawer-head {
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-6) var(--space-3);
+.draw-cassetto .svz-dh {
+  padding: 2px 4px 8px 8px;
 }
-.draw-drawer-title {
-  margin: 0;
+.draw-cassetto .svz-dh b {
   color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
+  font-size: 14px;
+  font-weight: 600;
 }
-.draw-drawer-note {
-  margin: 0;
+.draw-cassetto .svz-dh > span {
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
-.draw-drawer-field {
-  padding: 0 var(--space-6) var(--space-4);
+.draw-cassetto .svz-sr {
+  margin: 0 0 0 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: 13px;
 }
-.draw-drawer-groups {
-  gap: var(--space-5);
-  padding: 0 var(--space-4) var(--space-6);
+.draw-cassetto .svz-sr > .ico {
+  color: var(--muted);
+}
+.draw-cassetto .svz-sr input {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: 0;
+}
+.draw-cassetto .svz-dh .settings-btn {
+  font-size: 12.5px;
+}
+.draw-cassetto .svz-dh .settings-btn > .ico {
+  width: 15px;
+  height: 15px;
+}
+.draw-cassetto .svz-famnav button {
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  transition: background var(--state) var(--ease), color var(--state) var(--ease);
+}
+.draw-cassetto .svz-famnav button:hover {
+  background: var(--overlay-hover);
+}
+.draw-cassetto .svz-famnav button[aria-current="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-cassetto .svz-famnav button span {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.draw-cassetto .svz-cols {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
 }
-.draw-drawer-group {
-  gap: var(--space-2);
+.draw-cassetto .svz-cols button {
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  outline: 0;
+  transition: background var(--state) var(--ease);
 }
-.draw-drawer-heading {
-  margin: 0;
-  padding: 0 var(--space-2);
+.draw-cassetto .svz-cols button:hover,
+.draw-cassetto .svz-cols button:focus-visible {
+  background: var(--overlay-hover);
+}
+.draw-cassetto .svz-cols button > .ico {
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+}
+.draw-cassetto .svz-cols button.svz-cur,
+.draw-cassetto .svz-cols button.svz-cur > .ico {
+  color: var(--accent-soft);
+}
+.draw-cassetto .svz-cols button kbd {
+  color: var(--muted);
+  font: 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-cassetto .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-cassetto .sec > span {
+  font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+  opacity: 0.8;
 }
-.draw-drawer-grid {
-  gap: var(--space-1);
-}
-.draw-drawer-tool {
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-tool:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-tool[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-.draw-drawer-tool:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-drawer-icon {
-  color: var(--muted);
-}
-.draw-drawer-tool[aria-pressed="true"] .draw-drawer-icon {
-  color: inherit;
-}
-.draw-drawer-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.draw-drawer-keys {
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-}
-.draw-drawer-empty {
+.draw-cassetto .menu-note,
+.draw-cassetto-errore .menu-note {
   margin: 0;
-  padding: var(--space-6);
+  padding: 6px 9px 8px;
   color: var(--muted);
-  text-align: center;
-}
-
-/* Il pulsante «Modifica la colonna…» in fondo al cassetto: un testo del
-   kit, col colore dell'accento e il fuoco del kit. */
-.draw-drawer-edit {
-  align-self: flex-start;
-  margin: 0 var(--space-6) var(--space-6);
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-edit:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-
-/* La scatola del cassetto: una colonna che tiene ferma la testa e il campo
-   (scorrono solo i gruppi), e il nome dello strumento che va a capo. */
-.draw-drawer {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 32px));
-}
-.draw-drawer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* I fogli che galleggiano del disegno (Piano 8 T9 + T10, `svg-v27.css` 88–142). */

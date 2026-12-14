@@ -866,8 +866,8 @@ export async function openNavigatore(page) {
 export async function openDrawerScene(page, cerca = "") {
   await openDrawing(page);
   await page.click('.draw-rail .kit-rail-slot[data-slot="all"]');
-  await page.waitForSelector(".draw-drawer-popover .draw-drawer-tool");
-  if (cerca !== "") await page.fill(".draw-drawer-field input", cerca);
+  await page.waitForSelector(".draw-cassetto .svz-cols [role=menuitem]");
+  if (cerca !== "") await page.fill(".draw-cassetto .svz-sr input", cerca);
 }
 
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.
