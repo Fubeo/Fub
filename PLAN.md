@@ -684,7 +684,7 @@ Dal prototipo: `svg-v28.js` 408–594 (`SVR_G`, `SVR_DIRS`, `svrPos`, `svrTile`,
 Casi limite: una vista più piccola del radiale (in mezzo, come il prototipo); una voce senza icona né campione (lo spicchio vuoto, spento); otto voci di cui alcune `null` (lo spicchio c'è, vuoto e spento, come oggi); la luce che cambia col radiale aperto (i colori seguono i token); il radiale aperto due volte di fila (il primo si chiude senza la sua uscita, come `svrClose()` in testa a `svrOpen`); la finestra che perde il fuoco (si chiude); il moto ridotto.
 Fatto quando: il radiale, aperto in ognuno dei modi di oggi, ha la forma del prototipo ed entra con le sue molle; le cifre, le frecce, Esc e il clic su una voce funzionano come oggi; il radiale della lavagna non è cambiato; il banco `disegno-cornice-radiale` e `bench:animazioni` sono verdi; il banco dell'accessibilità è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Entrata sfalsata 8 pezzi + fantasma 120 ms su uscita senza scelta, `--draw-radial-shadow`, pulizia 2 regole in `draw-panels.css`, voce vuota spenta, `drawing-radial.md` + link, mappa.
+Stato: [x] fatto in `main` (2026-12-14, «il menu radiale entra ed esce come nel prototipo»).
 
 ## T18 · Le voci e i gesti del radiale
 
@@ -736,7 +736,7 @@ Dal prototipo: `svg.css` 7 (`--svv-paper`, `--svv-ink`, `--svv-edge`), 9–11 (l
 Casi limite: la carta «orario» che passa a notte con la vista aperta (si aggiorna da sola); due viste dello stesso disegno in due riquadri (stessa carta, due ascoltatori smontati ognuno col suo); un disegno senza pagina (`data-unbounded`: la superficie prende la carta, come oggi prende il bianco); un'immagine dentro il disegno con la carta scura (si ritinge anche lei, come nel prototipo; scritto in `drawing-view.md`); il tema scuro con la carta chiara scelta (la carta resta bianca); il PDF che non c'è ancora in `main` (solo carta chiara, nessun errore).
 Fatto quando: la carta del disegno ha lo sfondo, il bordo, l'ombra e gli angoli del prototipo nelle due luci; con la carta scura dei PDF il disegno si vede ritinto e un'esportazione SVG è uguale byte per byte a quella con la carta chiara; cambiare la carta in un PDF cambia subito il disegno aperto; il banco `disegno-cornice-carta` è verde nei sei stati, senza `attende` (o solo quello della carta scura, se il PDF non è ancora in `main`).
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (ramo `test/disegno-carta-casi`, 2026-12-14): test su tavole, due viste, disegno senza pagina ed esportazione; nota delle immagini in `drawing-view.md`; la mappa `disegno-cornice-carta` è già in `main`.
+Stato: [x] fatto in `main` (2026-12-14, «la carta del disegno copre tavole, disegno senza pagina, due viste ed esportazione»).
 
 ## T20 · La chiusura
 
@@ -825,4 +825,4 @@ Dal prototipo: `svg-tools.js` 21 (`SVK_FILL`), 27 (`fill: 'tinta'` di serie); `s
 Casi limite: il colore «nessuno» o `currentColor` come colore della forma (Tinta e Pieno lo scrivono come oggi lo scrive il contorno); una forma più piccola del minimo (non nasce, come oggi); lo strumento cambiato mentre il `.segm` ha la scelta (resta la scelta della sessione); un file aperto da Inkscape con `fill-opacity` già sugli oggetti (non cambia niente: vale per ciò che nasce); il motore non pronto (la strada del client scrive lo stesso).
 Fatto quando: un rettangolo disegnato senza toccare niente nasce con `fill-opacity="0.14"` del suo colore; con Vuoto nasce come oggi; con Pieno nasce pieno; il contagocce su una forma vuota porta a Vuoto; la copertura dei PDF e l'evidenziatore restano uguali a prima (le loro prove di oggi passano senza cambi); `sp/motore/gesti.ts` non cresce; il banco `disegno-cornice-opzioni` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: `.segm` visibile anche su forme motore del Completo (`fila-opzioni.ts:157`), `syncShapeFill()` nel contagocce, check `fillColor !== "none"`, casi limite test, docs, mappa.
+Stato: [x] fatto in `main` (2026-12-14, «il riempimento Vuoto, Tinta, Pieno anche nel Completo, e il contagocce aggiorna»).
