@@ -47,7 +47,7 @@ client li usa come risposte.
   disegna soltanto una forma chiusa (rettangolo, ellisse, e del motore
   `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`) che ha un
   riempimento: ai tratti, cioè linea, freccia, arco, spirale, griglie,
-  matita, penna e pennello, il motore darebbe un contorno nero non chiesto, e
+  matita, penna, pennello e Shaper, il motore darebbe un contorno nero non chiesto, e
   una forma senza contorno né riempimento non si vedrebbe, quindi il gesto è
   rifiutato come `unsupported`; gli strumenti che non disegnano una forma
   nuova, come la scelta, la rotazione o la gomma, lo accettano),

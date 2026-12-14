@@ -621,17 +621,22 @@ pub(crate) enum Disegna {
     Altro,
 }
 
-/// Che cosa traccia uno strumento del motore: le forme chiuse sono quelle di
-/// `formaConRiempimento` nel client; i tratti quelli che il motore dipinge di
-/// nero senza contorno (`create.rs`, `draw2/freehand.rs`, `draw2/anchors.rs`).
+/// Che cosa traccia uno strumento del motore. Le forme chiuse sono quelle di
+/// `formaConRiempimento` nel client, più la forma parametrica e il pennello a
+/// macchia, che senza contorno si dipinge col riempimento (`path.blob`). I
+/// tratti sono quelli che il motore dipinge di nero senza contorno
+/// (`create.rs`, `draw2/freehand.rs`, `draw2/anchors.rs`); fra questi lo
+/// Shaper, che riconosce la forma solo a gesto finito e per una linea inventa
+/// un contorno nero (`shape.line`).
 pub(crate) fn cosa_disegna(tool: &fub_abi::DrawingTool) -> Disegna {
     let fub_abi::DrawingTool::Engine { id } = tool else {
         return Disegna::Altro;
     };
     match id.as_str() {
-        "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star" => Disegna::Chiusa,
+        "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star" | "parametricShape"
+        | "blobBrush" => Disegna::Chiusa,
         "pen" | "curvature" | "smartPen" | "lineSegment" | "arc" | "spiral" | "rectangularGrid"
-        | "polarGrid" | "paintbrush" | "pencil" => Disegna::Tratto,
+        | "polarGrid" | "paintbrush" | "pencil" | "shaper" => Disegna::Tratto,
         _ => Disegna::Altro,
     }
 }
