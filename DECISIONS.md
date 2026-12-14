@@ -3187,3 +3187,14 @@ La più recente in cima: data · piano · decisione · perché.
   sul posto, e una memoria darebbe il foglio vuoto anche dopo il primo tratto.
   Il fumetto lungo, nella mappa `disegno-cornice-inviti`, aspetta T9: nessun
   pulsante dell'app lo usa prima delle caselle dell'astuccio.
+- **2026-12-14, inventario.** Lo stato dei passi viene dall'inventario del
+  codice (sola lettura, verificato a campione). Il codice ha cambiato una
+  premessa del piano: l'app monta di serie la barra fluttuante
+  (`chrome/barra-fluttuante.ts`, `piano/cornice-barra-fluttuante` T14), che
+  nasconde la colonna degli strumenti e la fila sinistra della testata. Quindi
+  l'astuccio nella colonna (T9) si vede solo con la barra spenta («Barra
+  fluttuante» nel menu ≡) e nel foglio di annotazioni di un PDF: passa dopo i
+  passi che si vedono anche con la barra (T8, T11, T12, T13, T15–T19, T21,
+  T22). Il banco dei disegni parte invece con la colonna (`fake-ipc.ts`,
+  `?barra=fluttuante` la accende): per questo le sue foto mostrano la veste
+  vecchia. Allinearlo all'app è un'area a parte.
