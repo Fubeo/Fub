@@ -1,0 +1,50 @@
+// Il gesto che il motore del disegno non ha fatto, detto a parole (`refused`
+// dell'esito): fuori da `gesti.ts` perché lo dice l'editor, non il gesto.
+import type { DrawingRefusal } from "../../../host/contract";
+import { t } from "../strings";
+import { layerRefusal, layerTitle } from "../tools/editor/helpers";
+import type { EditorContext } from "../tools/editor/context";
+import type { MotoreGesture } from "../tools/editor/types";
+import { motivoDelRifiutoDelloStrumento } from "./rifiuto";
+
+/// Un gesto che il motore non ha fatto: una parte che resta com'è e il
+/// disegno che si sta aprendo coi testi del motore, il resto come lo
+/// dicono gli strumenti di oggi.
+export function rifiutaGesto(ctx: EditorContext, g: MotoreGesture, refused: DrawingRefusal): void {
+  ctx.showHandles();
+  // Il Contagocce dice perché non legge un'immagine, con la sua frase (K6 T14, giro 7).
+  const strumento = typeof g.tool === "object" ? g.tool.engine.id : null;
+  if (motivoDelRifiutoDelloStrumento(refused, strumento) === "draw.contagocce.immagine") {
+    ctx.announce(t("draw.contagocce.immagine"));
+    return;
+  }
+  switch (refused) {
+    case "empty":
+      if (g.tool === "select") ctx.announceSelection();
+      return;
+    case "locked":
+    case "hidden": {
+      const layer = g.layer === null ? ctx.currentLayer() : (ctx.currentIndex().layers.find((each) => each.id === g.layer) ?? null);
+      const key = layer === null ? null : layerRefusal(layer);
+      if (layer === null || key === null) ctx.announce(t("draw.no_layer"));
+      else ctx.announce(t(key, { name: layerTitle(layer) }));
+      return;
+    }
+    case "unmapped":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.unmapped") }));
+      return;
+    case "unsupported":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.foreign") }));
+      return;
+    case "too_large":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.limit") }));
+      return;
+    case "not_ready":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.not_ready") }));
+      return;
+    case "stale":
+    case "closed":
+      ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
+      return;
+  }
+}

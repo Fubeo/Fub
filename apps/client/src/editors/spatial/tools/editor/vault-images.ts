@@ -392,7 +392,7 @@ export function installVaultImages(ctx: EditorContext): void {
         key === "d" &&
         !event.shiftKey &&
         (arranges("arrange") ||
-          (ctx.workspace === "simple" && folio === undefined && ctx.selection.length > 0 && editable() && ctx.lastSimpleMove.get() !== null))
+          (ctx.workspace === "simple" && folio === undefined && ctx.selection.length > 0 && editable()))
       ) {
         duplicateSelection();
       } else if (key === "g" && has("arrange") && editable()) {

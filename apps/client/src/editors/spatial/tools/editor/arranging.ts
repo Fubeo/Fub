@@ -38,6 +38,7 @@ import { keepLook, refused, type Refusal as Unkept } from "../styled";
 import { AXES, COPY_STEP_PX, EDGES, ORDERS } from "./constants";
 import type { EditorContext } from "./context";
 import { translated } from "./helpers";
+import { ripetiUltimaMossa } from "./sposta-copia";
 
 /// Come un comando che sposta gli elementi senza cambiarli tiene lo stile
 /// che si vede (vedi `styled.ts`).
@@ -201,30 +202,7 @@ export function installArranging(ctx: EditorContext): void {
     }
     cancelGesture();
     // Nel Semplice Ctrl+D ripete l'ultima mossa (copia o spostamento; Piano 8 T5).
-    if (simpleVector) {
-      const last = ctx.lastSimpleMove.get();
-      if (last !== null) {
-        ctx.keepLastSimpleMove = true;
-        try {
-          if (last.copia) {
-            const copied = withLabels(units);
-            const arranged = duplicateOps(ctx.engine.model!, copied, last.dx, last.dy, newIds());
-            if (arranged === null) {
-              announce(t("draw.duplicate.foreign"));
-              return;
-            }
-            const label = units.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.other";
-            if (arrange(label, arranged, translated(boundsOf(copied), last.dx, last.dy)) === null) return;
-            announce(`${plural(units.length, "draw.cornice.move.copied.one", "draw.cornice.move.copied.other", { count: units.length })} ${objects()}`);
-          } else {
-            ctx.moveSelection(units, last.dx, last.dy);
-          }
-        } finally {
-          ctx.keepLastSimpleMove = false;
-        }
-        return;
-      }
-    }
+    if (simpleVector && ripetiUltimaMossa(ctx, units)) return;
     // Con l'aggancio le copie si scostano di passi interi della griglia, e
     // ciò che ci stava sopra ci resta.
     const distance = COPY_STEP_PX / ctx.camera.scale;

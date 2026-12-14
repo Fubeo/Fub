@@ -64,6 +64,7 @@ quando il Completo la apre già in modifica. I pezzi di un passo non ancora
 fatto stanno dietro `attende("T<n>", …)`.
 
 - `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
+- `disegno-cornice-sposta` — la pastiglia e il suggerimento mentre si sposta nel Semplice (`.svz-pill`, `.svz-hint` contro `.draw-move-pill`, `.draw-move-hint`), senza e con Alt
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 

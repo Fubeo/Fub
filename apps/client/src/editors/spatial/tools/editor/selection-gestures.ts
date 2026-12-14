@@ -5,9 +5,8 @@
 import type { Bounds } from "../../scene/geometry";
 import { apply, compose, invert, translate, type Matrix, type Point } from "../../scene/matrix";
 import type { Elem } from "../../scene/serialize";
-import { plural, t } from "../../strings";
+import { t } from "../../strings";
 import type { PaintNode } from "../../painter/paint";
-import { duplicateOps } from "../arrange";
 import { movedMatrix, roundDelta, transformedMatrix, transformValue, type Destination } from "../edit";
 import { boundsAfter, numericMatrix, numericOps, UNCHANGED } from "../transform";
 import {
@@ -34,7 +33,8 @@ import { stilePerFormaClient } from "../../motore/stile-forme";
 import { clampToPage, towardPage } from "../page-bounds";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX, MIN_SHAPE_PX, RATIO_ROLES, ROTATE_STEP } from "./constants";
 import type { EditorContext } from "./context";
-import { holdsPath, scaleOf, translated } from "./helpers";
+import { holdsPath, scaleOf } from "./helpers";
+import { copiaSpostata } from "./sposta-copia";
 import type { SelectGesture, ShapeGesture } from "./types";
 
 /// Ciò che le forme e i gesti della selezione danno agli altri pezzi
@@ -359,22 +359,7 @@ export function installSelectionGestures(ctx: EditorContext): void {
       ctx.moveFeedback?.hide();
       const nonZero = Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6;
       if (ctx.workspace === "simple" && folio === undefined && ctx.alt && nonZero && ctx.engine.model !== null) {
-        const copied = ctx.withLabels(g.units);
-        const arranged = duplicateOps(ctx.engine.model, copied, dx, dy, newIds());
-        if (arranged !== null) {
-          ctx.keepLastSimpleMove = true;
-          try {
-            const label = copied.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.other";
-            if (ctx.arrange(label, arranged, translated(ctx.boundsOf(copied), dx, dy)) !== null) {
-              ctx.lastSimpleMove.record(dx, dy, true);
-              announce(plural(g.units.length, "draw.cornice.move.copied.one", "draw.cornice.move.copied.other", { count: g.units.length }));
-            }
-          } finally {
-            ctx.keepLastSimpleMove = false;
-          }
-        } else {
-          announce(t("draw.duplicate.foreign"));
-        }
+        copiaSpostata(ctx, g.units, dx, dy);
       } else {
         moveSelection(g.units, dx, dy);
         if (ctx.workspace === "simple" && folio === undefined && nonZero) {

@@ -57,6 +57,30 @@ si sposta la selezione o si sceglie col riquadro
   antiorario («42,4 · 45°»). Lasciato il gesto, la scritta sparisce. Con gli
   strumenti del motore (Disegno completo) le misure le disegna il motore.
 
+## Spostare nel Semplice
+
+Come il prototipo (`svg-v27.js`, `svzMoveLive`, `svzAltCopy`, `svzRepeat`):
+
+- Mentre si sposta una selezione, accanto al puntatore la pastiglia dice di
+  quanto ci si è mossi, con le frecce per il verso e i valori come la banda
+  (un decimale al più, la virgola: «→ 12  ↓ 24,5»). In cima alla tavola un
+  suggerimento ricorda i tasti: «Alt lascia una copia · Maiusc dritto»; con
+  Alt tenuto diventa «Alt Lasci una copia · poi Ctrl D la ripete». Il
+  suggerimento sta in alto come nel prototipo (il piano lo diceva in basso).
+  Le due scritte non vanno allo screen reader mentre si trascina: al
+  rilascio parla l'annuncio.
+- Con Alt tenuto al rilascio gli oggetti restano dov'erano e nasce una copia
+  spostata, in un passo di annulla «Copia spostata»; la selezione passa alla
+  copia. Uno spostamento nullo non copia. Il prototipo ne fa due passi
+  (duplica, poi sposta): qui è uno solo, così un annulla toglie la copia.
+- `Ctrl+D` ripete l'ultima mossa: dopo una copia ne fa un'altra allo stesso
+  passo, dopo uno spostamento sposta di nuovo («Ripetuto lo spostamento»).
+  Senza un'ultima mossa `Ctrl+D` duplica accanto, come Duplica. L'ultima
+  mossa si dimentica cambiando selezione, strumento o annullando.
+- Vale anche quando la Selezione passa dal motore del disegno: la pastiglia
+  segue l'anteprima del motore (griglia e guide comprese), e con Alt il gesto
+  del motore si annulla e la copia la scrive l'editor.
+
 ## Ruotare
 
 - La maniglia tonda ruota la selezione attorno al centro della cornice.

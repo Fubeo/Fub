@@ -50,7 +50,7 @@
 // L'inchiostro, l'evidenziatore, la gomma e la nota non passano mai di qua:
 // sono di Fub, e non chiamano il motore.
 
-import { DRAWING_COMMAND_TOOL_OPTION, DRAWING_COMMAND_TOOL_STATE, MAX_GESTURE_EVENTS, type DrawingAnchor, type DrawingFrame, type DrawingInput, type DrawingLoss, type DrawingOutcome, type DrawingOverlay, type DrawingPointer, type DrawingRefusal, type DrawingTool, type DrawingToolState } from "../../../host/contract";
+import { DRAWING_COMMAND_TOOL_OPTION, DRAWING_COMMAND_TOOL_STATE, MAX_GESTURE_EVENTS, type DrawingAnchor, type DrawingFrame, type DrawingInput, type DrawingLoss, type DrawingOutcome, type DrawingOverlay, type DrawingPointer, type DrawingTool, type DrawingToolState } from "../../../host/contract";
 import type { InkSample } from "../../../ink/sample";
 import type { Teardown } from "../../../ui/lifetime";
 import type { PaintNode } from "../painter/paint";
@@ -63,9 +63,12 @@ import { gesture as asGesture, transformedMatrix, transformValue } from "../tool
 import { agganciDelMotore } from "../tools/grid";
 import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/editor/constants";
 import type { EditorContext } from "../tools/editor/context";
-import { layerRefusal, layerTitle, matrixText } from "../tools/editor/helpers";
+import { matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
-import { motivoDelRifiuto, motivoDelRifiutoDelloStrumento } from "./rifiuto";
+import { motivoDelRifiuto } from "./rifiuto";
+import { rifiutaGesto } from "./rifiuto-gesto";
+import { pastigliaDelMotore } from "../tools/editor/chrome/sposta-avviso";
+import { mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
 import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } from "./sessione";
@@ -1142,6 +1145,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         const paths = ctx.followingDraft(g, g.matrix, transforms);
         ctx.painter.setDraft({ transforms, carried, paths });
       }
+      pastigliaDelMotore(ctx, g);
       ctx.showHandles();
     });
   };
@@ -1231,6 +1235,8 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   const motoreEnd = (g: MotoreGesture): void => {
     if (g.ended) return;
+    // Spostare nel Semplice con Alt lascia una copia, senza la mossa (T5).
+    if (rilascioDelMotore(ctx, g)) return;
     g.ended = true;
     if (g.frame !== null) cancelAnimationFrame(g.frame);
     g.frame = null;
@@ -1276,6 +1282,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       applyOutcome(g, esito, tap);
+      mossaDelMotoreScritta(ctx, g, esito);
       if (clic !== null) ctx.clicStrumento(clic.strumento, clic.punto);
       else if (typeof g.tool === "object" && esito.refused === null && esito.ops !== null) ctx.gestoFinito(g.tool.engine.id);
       seguiCambio(esito);
@@ -1580,7 +1587,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     clearPreview(g);
     if (outcome.refused !== null) {
       ctx.select(outcome.selection);
-      refuse(g, outcome.refused);
+      rifiutaGesto(ctx, g, outcome.refused);
       return;
     }
     const read = opsDellEsito(outcome.ops);
@@ -1657,51 +1664,10 @@ export function installGestiMotore(ctx: EditorContext): void {
     return t(turn > 0 ? "draw.rotated.clockwise" : "draw.rotated.counter", { angle: ctx.degreesText(Math.abs(turn)) });
   };
 
-  /// Un gesto che il motore non ha fatto: una parte che resta com'è e il
-  /// disegno che si sta aprendo coi testi del motore, il resto come lo
-  /// dicono gli strumenti di oggi.
-  const refuse = (g: MotoreGesture, refused: DrawingRefusal): void => {
-    ctx.showHandles();
-    // Il Contagocce dice perché non legge un'immagine, con la sua frase (K6 T14, giro 7).
-    const strumento = typeof g.tool === "object" ? g.tool.engine.id : null;
-    if (motivoDelRifiutoDelloStrumento(refused, strumento) === "draw.contagocce.immagine") {
-      ctx.announce(t("draw.contagocce.immagine"));
-      return;
-    }
-    switch (refused) {
-      case "empty":
-        if (g.tool === "select") ctx.announceSelection();
-        return;
-      case "locked":
-      case "hidden": {
-        const layer = g.layer === null ? ctx.currentLayer() : (ctx.currentIndex().layers.find((each) => each.id === g.layer) ?? null);
-        const key = layer === null ? null : layerRefusal(layer);
-        if (layer === null || key === null) ctx.announce(t("draw.no_layer"));
-        else ctx.announce(t(key, { name: layerTitle(layer) }));
-        return;
-      }
-      case "unmapped":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.unmapped") }));
-        return;
-      case "unsupported":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.foreign") }));
-        return;
-      case "too_large":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.limit") }));
-        return;
-      case "not_ready":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.not_ready") }));
-        return;
-      case "stale":
-      case "closed":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
-        return;
-    }
-  };
-
   const motoreCancel = (g: MotoreGesture): void => {
     if (g.ended) return;
     g.ended = true;
+    ctx.moveFeedback?.hide();
     interni.get(g)!.annullato = true;
     if (g.frame !== null) cancelAnimationFrame(g.frame);
     g.frame = null;
