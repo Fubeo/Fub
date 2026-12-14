@@ -50,7 +50,7 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 
 | Crate | Perché resta fuori |
 |---|---|
-| `craft-pdf` (e con lui `krilla`, `hayro`, `craft-svg`, `craft-stream-codecs`) | lo tira dentro soltanto `wordcraft-pdf`, cioè la stampa in PDF di WordCraft; Fub non lo compila: la patch di T4 mette `wordcraft-pdf` e `wordcraft-render` dietro una feature di `wordcraft-engine` |
+| `craft-pdf` (e con lui `krilla`, `hayro`, `craft-svg`, `craft-stream-codecs`) | lo tira dentro soltanto `wordcraft-pdf`, la stampa in PDF di WordCraft, che Fub non copia; `wordcraft-engine` lo nomina senza feature, e il compito che copierà il motore ce lo metterà dietro con una patch |
 | `craft-font-store`, `craft-font-catalog`, `craft-atomic` | lo scaricamento dei pacchetti di caratteri, solo nativo; Fub ha i suoi caratteri gemelli |
 | `craft-ssip` | la lettura ad alta voce su Linux (Speech Dispatcher), solo nativa |
 | `craft-heif`, `craft-video` | i decodificatori HEIF e AV1, dietro le feature non di default `heif` e `avif-decode` di `craft-image-codecs` (patch `0002`) |
