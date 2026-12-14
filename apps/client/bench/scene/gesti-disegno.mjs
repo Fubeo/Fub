@@ -216,9 +216,12 @@ export async function apriRicercaComandi(page) {
   await page.click('.draw-header button[aria-label="Disegno"]');
   // Il menu ≡ di oggi o quello a due piani (Piano 8 T12): la voce sta nel primo piano.
   await page.locator("#context-menu [role='menuitem'], .draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
-  // La ricerca della cornice (Piano 8 T10): il campo ha il fuoco, e l'indice è arrivato.
+  // La ricerca della cornice (Piano 8 T10): il campo c'è e l'indice non ha
+  // fallito. A ricerca vuota le sezioni possono non avere voci (nessun recente, una
+  // scelta senza comandi propri): che l'indice sia arrivato lo dice chi cerca, con
+  // le sue voci.
   await page.waitForSelector(".draw-ricerca .svz-sr input");
-  await page.waitForFunction(() => !document.querySelector(".draw-ricerca .draw-ricerca-riprova") && document.querySelector(".draw-ricerca .svz-res button[role=option]") !== null);
+  await page.waitForFunction(() => !document.querySelector(".draw-ricerca .draw-ricerca-riprova"));
 }
 
 /// La tavolozza del menu ≡ con la ricerca «sposta» (K6 T9a): le voci che
