@@ -2454,7 +2454,7 @@ fn with_document_xml(bytes: &[u8], xml: &str) -> Vec<u8> {
     let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for i in 0..z.len() {
         let mut f = z.by_index(i).unwrap();
-        let name = f.name().to_string();
+        let name = f.name().unwrap().to_string();
         out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
         if name == "word/document.xml" {
             std::io::Write::write_all(&mut out, xml.as_bytes()).unwrap();

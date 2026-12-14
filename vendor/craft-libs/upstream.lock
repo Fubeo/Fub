@@ -45,7 +45,7 @@ sha256 = "sha256:2523971c8e1dcd499768fead6a707083dd62b4fdef147d082dbc6c4122a05af
 
 [[patch]]
 path = "patches/0010-estensioni-delle-forme.patch"
-sha256 = "sha256:c3e378db5628b21ff7dc522feb9e056b09ffc4741d9615e6aed000a93ae087a3"
+sha256 = "sha256:edac454e4fc444af33d3fafa59e9978a240fda45737dc21442a669146adc68e4"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -788,7 +788,7 @@ upstream = "sha256:238a11043f01bac4f14e41fa3e04c1c9e048c528a54a511905ac2e1198cdd
 [[file]]
 path = "crates/docx/tests/it/roundtrip.rs"
 upstream = "sha256:eea130ddf6918d3bfc671598ceda1110b2ab0ea62f4410d73ff631bbb6ca3672"
-result = "sha256:4fd5a78639a382932521b8a0aa02e0d9972c488abc876ed8d347f6f1fdfea2ac"
+result = "sha256:03d98076a7a95b1d27c996ea1d10d690e6e1169770c68c606045ffbd1c5683cb"
 
 [[file]]
 path = "crates/docx/tests/it/row_property_exceptions.rs"
