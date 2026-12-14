@@ -454,8 +454,72 @@ fn le_opacita_dello_stile_arrivano_nel_file() {
         senza_contorno["attrs"].get("stroke-opacity").is_none(),
         "{senza_contorno}"
     );
+    // Senza contorno la forma la scrive la differenza: anche lì l'opacità
+    // del riempimento arriva nel file.
+    let tinta_senza_contorno = tirato_con_stile(
+        json!({ "stroke": "none", "width": 4, "fill": "#d93a2b", "fill_opacity": 0.14 }),
+    );
+    assert_eq!(
+        tinta_senza_contorno["attrs"]["fill-opacity"], "0.14",
+        "{tinta_senza_contorno}"
+    );
+    assert!(
+        tinta_senza_contorno["attrs"].get("stroke").is_none(),
+        "{tinta_senza_contorno}"
+    );
+    // Quasi 1 si arrotonda a pieno: niente `fill-opacity="1"`, in tutti e
+    // due i modi di scrivere.
+    for stroke in ["#000000", "none"] {
+        let quasi = tirato_con_stile(
+            json!({ "stroke": stroke, "width": 4, "fill": "#ffcc00", "fill_opacity": 0.9996 }),
+        );
+        assert!(quasi["attrs"].get("fill-opacity").is_none(), "{quasi}");
+    }
     // Senza i due campi il file è com'era prima del contratto nuovo.
     let prima = tirato_con_stile(json!({ "stroke": "#000000", "width": 4, "fill": "#ffcc00" }));
     assert!(prima["attrs"].get("fill-opacity").is_none(), "{prima}");
     assert!(prima["attrs"].get("stroke-opacity").is_none(), "{prima}");
+}
+
+#[test]
+fn senza_contorno_l_anteprima_si_vede() {
+    let (mut d, _) = apri(DISEGNO);
+    let mut g = richiesta(
+        "rect",
+        1.0,
+        "preview",
+        vec![evento("down", 20.0, 20.0), evento("drag", 80.0, 60.0)],
+    );
+    g.style = serde_json::from_value(json!({ "stroke": "none", "width": 4, "fill": "#ffcc00" }))
+        .expect("lo stile si legge");
+    let esito = d.gesto(g).expect("anteprima");
+    let forma = esito
+        .preview
+        .and_then(|p| p.shape)
+        .expect("la forma si vede");
+    assert_eq!(forma["attrs"]["fill"], "#ffcc00", "{forma}");
+    assert!(forma["attrs"].get("stroke").is_none(), "{forma}");
+}
+
+#[test]
+fn una_linea_senza_contorno_si_rifiuta() {
+    // Il motore dà sempre un contorno a una linea: nero, se tolto. Meglio
+    // rifiutare che scrivere un colore che nessuno ha scelto.
+    for tool in ["line", "arrow"] {
+        let (mut d, _) = apri(DISEGNO);
+        let mut g = richiesta(
+            tool,
+            1.0,
+            "commit",
+            vec![
+                evento("down", 20.0, 20.0),
+                evento("drag", 80.0, 60.0),
+                evento("up", 80.0, 60.0),
+            ],
+        );
+        g.style = serde_json::from_value(json!({ "stroke": "none", "width": 4, "fill": null }))
+            .expect("lo stile si legge");
+        let esito = d.gesto(g).expect("il gesto");
+        assert_eq!(esito.refused, Some(DrawingRefusal::Unsupported), "{tool}");
+    }
 }

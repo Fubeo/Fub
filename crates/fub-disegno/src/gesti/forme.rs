@@ -178,9 +178,14 @@ pub(crate) fn destinazione(cx: &Contesto<'_>) -> Result<Destinazione, DrawingRef
 /// I colori e lo spessore che lo stile del gesto dà agli oggetti nuovi del
 /// motore. Lo spessore è nello spazio del livello, come lo scrive il client;
 /// `al_motore` porta da lì al documento del motore.
+///
+/// `di_tratto` dice se lo strumento disegna un tratto (linea, freccia, arco):
+/// il motore gli dà sempre un contorno, nero se non ne ha, quindi un
+/// contorno tolto (`none`) si rifiuta invece di scrivere un nero non chiesto.
 pub(crate) fn pittura(
     stile: &DrawingStyle,
     al_motore: Affine,
+    di_tratto: bool,
 ) -> Result<PaintDefaults, DrawingRefusal> {
     // `none` è un colore che il client manda (il contorno tolto nel
     // Completo): niente pittura, come `fill: None`.
@@ -193,6 +198,9 @@ pub(crate) fn pittura(
             .ok_or(DrawingRefusal::Unsupported)
     };
     let stroke = pieno(&stile.stroke)?;
+    if di_tratto && matches!(stroke, Paint::None) {
+        return Err(DrawingRefusal::Unsupported);
+    }
     let fill = match &stile.fill {
         Some(c) => pieno(c)?,
         None => Paint::None,
@@ -456,7 +464,7 @@ impl Forma {
         // L'opacità di uno strato che dipinge, soltanto sotto 1: come la
         // scrive `differenza_scrittura::scrivi_aspetto` (la «Tinta» di una
         // forma nuova è un riempimento a 0,14).
-        let opacita = |o: f32| (o < 1.0).then(|| json!(numero(f64::from(o.max(0.0)), 3)));
+        let opacita = opacita_scritta;
         if attrs.get("fill").is_some_and(|f| f != "none") {
             if let Some(o) = nodo.appearance.fill().and_then(|f| opacita(f.opacity)) {
                 attrs.insert("fill-opacity".into(), o);
@@ -481,7 +489,8 @@ impl Strumento for Forma {
     fn prepara(&self, sessione: &mut Session, cx: &Contesto<'_>) -> Result<(), DrawingRefusal> {
         let stile = cx.gesto.style.as_ref().ok_or(DrawingRefusal::Unsupported)?;
         let dest = destinazione(cx)?;
-        sessione.paint = pittura(stile, dest.al_motore)?;
+        let di_tratto = matches!(self.tool, DrawingTool::Line | DrawingTool::Arrow);
+        sessione.paint = pittura(stile, dest.al_motore, di_tratto)?;
         // Niente guide magnetiche del motore: le forme di Fub si agganciano
         // solo alla griglia, che applica [`Strumento::evento`].
         sessione.prefs.snapping_tolerance = 0.0;
@@ -536,7 +545,19 @@ impl Strumento for Forma {
                 nuovo = Some(n.clone());
             }
         });
-        let (tag, mut attrs) = self.scrivi(&nuovo?, dest.al_motore.inverse())?;
+        // Come al rilascio: la forma che lo strumento non scrive da sé (un
+        // rettangolo senza contorno) la scrive la differenza.
+        let nuovo = nuovo?;
+        let locale = dest.al_motore.inverse();
+        let (tag, mut attrs) = self.scrivi(&nuovo, locale).or_else(|| {
+            crate::differenza_scrittura::elem(
+                &nuovo,
+                locale,
+                &crate::campioni::Riferimenti::default(),
+                false,
+            )
+            .ok()
+        })?;
         if misura(&tag, &attrs).is_none_or(|m| m < minimo(cx, &dest)) {
             return None;
         }
@@ -630,4 +651,11 @@ mod prove {
             Some(5.0)
         );
     }
+}
+
+/// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto
+/// se arrotondata resta sotto 1 (0,9996 è pieno, non «1»).
+pub(crate) fn opacita_scritta(o: f32) -> Option<Value> {
+    let v = (f64::from(o.max(0.0)) * 1000.0).round() / 1000.0;
+    (v < 1.0).then(|| json!(numero(v, 3)))
 }

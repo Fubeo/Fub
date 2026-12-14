@@ -539,7 +539,7 @@ pub(super) fn scrivi_aspetto(
     // L'opacità di uno strato, come la scrive l'esportazione del motore:
     // soltanto sotto 1, e soltanto se lo strato dipinge (la «Tinta» di una
     // forma nuova è un riempimento a 0,14).
-    let opacita = |o: f32| (o < 1.0).then(|| json!(numero(f64::from(o.max(0.0)), 3)));
+    let opacita = crate::gesti::forme::opacita_scritta;
     if let Some(o) = n
         .appearance
         .fill()

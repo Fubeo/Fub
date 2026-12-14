@@ -43,12 +43,15 @@ client li usa come risposte.
   si ripete nel `cmd` di ogni evento.
 - `style` è lo stile con cui lo strumento disegna, letto dall'editor
   (`null` per `select`): `stroke` e `fill` sono colori (`fill: null` o
-  `"none"`, e `stroke: "none"`, non dipingono), `width` lo spessore. Nei
+  `"none"`, e `stroke: "none"`, non dipingono; una linea, una freccia o un
+  arco del motore ha sempre un contorno, quindi con `stroke: "none"` il gesto
+  è rifiutato come `unsupported`), `width` lo spessore. Nei
   vettori `fill` è sempre `null`. `fill_opacity` e `stroke_opacity` (da 0 a
   1, assenti = 1) sono l'opacità del riempimento e del contorno: la «Tinta»
   di una forma è il riempimento a `0.14` (`motore/stile-forme.ts`). Il
   motore le scrive nel file come `fill-opacity` e `stroke-opacity`, con tre
-  decimali e soltanto sotto 1 e su uno strato che dipinge, come le scrive la
+  decimali e soltanto se arrotondata resta sotto 1, su uno strato che
+  dipinge, come le scrive la
   sua esportazione.
 - `events` sono in coordinate di scena: il test le converte in coordinate
   del client con la vista. `double_click` è nella forma ma nessun vettore lo

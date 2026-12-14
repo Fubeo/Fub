@@ -972,7 +972,9 @@ fn prepara(
         let al_motore = forme::destinazione(cx)
             .map(|d| d.al_motore)
             .unwrap_or(cx.copia.radice);
-        sessione.paint = forme::pittura(stile, al_motore)?;
+        // Linee e archi del motore hanno sempre un contorno.
+        let di_tratto = matches!(&cx.gesto.tool, fub_abi::DrawingTool::Engine { id } if matches!(id.as_str(), "lineSegment" | "arc"));
+        sessione.paint = forme::pittura(stile, al_motore, di_tratto)?;
     }
     let scelti: Vec<NodeId> = cx
         .gesto
