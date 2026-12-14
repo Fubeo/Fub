@@ -18,9 +18,10 @@ export const PEZZI = attende("T36", [
   { id: "vassoio.lettera", vista: "xl-aperto", prototipo: `${X} [data-c="b"]`, app: `${V} [data-c="b"]`, proprieta: ["height", "min-width", "font", "color"] },
   { id: "vassoio.valore", vista: "xl-aperto", prototipo: `${X} .of-f[data-c="fmt"]`, app: `${V} .of-f[data-c="fmt"]`, proprieta: ["width", "height", "padding", "border-radius", "font", "color", "background", "box-shadow"] },
   { id: "vassoio.separatore", vista: "xl-aperto", prototipo: `${X} .of-sec[data-sec="home"] > .gsep`, app: `${V} .of-sec[data-sec="home"] > .gsep`, proprieta: [...DIMENSIONI, "margin", "background"] },
-  // Una voce spenta col suo motivo: «Diminuisci decimali» sulla cella A1, che
-  // non ha un numero (`noNum`).
-  { id: "vassoio.spento", vista: "xl-aperto", prototipo: `${X} [data-c="dec-"][aria-disabled="true"]`, app: `${V} [data-c="dec-"][aria-disabled="true"]`, proprieta: ["color", "opacity", "cursor"] },
+  // Una voce spenta col suo motivo: Annulla, all'apertura, senza niente da
+  // annullare. «Diminuisci decimali» a 1280 sta in «Altri comandi», e il
+  // pezzo vuole una voce visibile.
+  { id: "vassoio.spento", vista: "xl-aperto", prototipo: `${X} .of-left [data-c="undo"][aria-disabled="true"]`, app: `${V} .of-left [data-c="undo"][aria-disabled="true"]`, proprieta: ["color", "opacity", "cursor"] },
   { id: "vassoio.contesto", vista: "xl-tabella", prototipo: `${X} .of-tab[data-ctx]`, app: `${V} .of-tab[data-ctx]`, proprieta: ["height", "padding", "border-radius", "font", "color"] },
   { id: "vassoio.contesto-comando", vista: "xl-tabella", prototipo: `${X} .of-sec[data-sec="table"] [data-c="t-total"]`, app: `${V} .of-sec[data-sec="table"] [data-c="t-total"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
 ]);
