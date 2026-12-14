@@ -649,7 +649,11 @@ fn touched_regions(
     wanted: &Document,
     pairs: &[(usize, usize)],
 ) -> BTreeSet<&'static str> {
-    let mut out = BTreeSet::new();
+    // La tabella dei caratteri: il codec copia quella del file, e se il file
+    // non ne ha una la scrive dai caratteri che il documento usa. Copiata, è
+    // uguale comunque; scritta, segue il modello come stili e corpo, e un
+    // carattere nuovo (un Titolo, un elenco, un tratto) la cambia.
+    let mut out = BTreeSet::from(["fonttable"]);
     let changed = |kind: PartKind| stories(base, kind) != stories(wanted, kind);
     let kept: BTreeSet<usize> = pairs.iter().map(|(_, w)| *w).collect();
     let body = pairs.len() != base.body.len() || kept.len() != wanted.body.len();
