@@ -3227,3 +3227,11 @@ La più recente in cima: data · piano · decisione · perché.
   simulatore: il suo foglio è lo stesso, con le voci di Fub, e lo provano i
   test del modulo. Le misure del vecchio menu (K6) escono dalla mappa
   `disegno-completo`: le confronta `disegno-cornice-menu`.
+
+- 2026-12-14 · T10, la ricerca: niente «Fissati da te», «Fissa» né casella accesa dopo la scelta,
+  perché servono all'astuccio (T9) che la barra fluttuante sostituisce; il puntino `data-eng` delle
+  righe non si porta (nell'app ogni voce funziona). Le righe spente si saltano con le frecce come nel
+  simulatore. L'ordine resta `rankCommands`, ma se qualche nome contiene la ricerca le lettere sparse
+  escono, come il simulatore che cerca solo i nomi che la contengono. «Per cominciare» nel Semplice
+  mostra i suoi strumenti: gli id del catalogo di Fub dipendono dalla lingua. La ricerca vive in
+  `drawing-view.md`, dove la pagina già la descriveva, non in `drawing-custom.md`.

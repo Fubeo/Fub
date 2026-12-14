@@ -504,7 +504,7 @@ Dal prototipo: `svg-v27.js` 320–425 (`svzCmdRows`, `svzRun`, `svzRowHtml`, `sv
 Casi limite: la ricerca aperta mentre si scrive un testo nel disegno (Ctrl / non la apre: il tasto va al testo, come oggi); una ricerca di 200 caratteri; nessun risultato; un comando che vuole la scelta e la scelta che sparisce mentre il foglio è aperto (la riga si spegne); il cassetto in un riquadro di 390 px (2 colonne, scorre); lo spazio cambiato dal «+» (l'astuccio si rifà, il foglio resta aperto e aggiorna la nota); la lingua inglese (i nomi originali del motore si trovano anche in italiano, come oggi).
 Fatto quando: Ctrl / apre la ricerca con le tre sezioni a vuoto e le pastiglie con una ricerca; Invio prende lo strumento e la sua casella si accende; il «+» apre il cassetto nei due spazi, «Griglia e guide» apre il foglio dello spazio e della griglia, e ogni interruttore cambia davvero la vista; dal cassetto del Semplice si arriva al menu del disegno; il banco `disegno-cornice-fogli` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: Migrazione di `command-search.ts` (`draw-ricerca`) e `drawer.ts` (`draw-cassetto`) dai vecchi K6, pulsante «Menu del disegno» nel cassetto Semplice, `.setting-step` e conteggi bloccati/nascosti in `piu.ts`, docs, mappa.
+Stato: [~] a metà: la ricerca `draw-ricerca` in prova (ramo `feat/disegno-cassetto`, mappa `disegno-cornice-fogli`); manca: `drawer.ts` (`draw-cassetto`) dai vecchi K6, pulsante «Menu del disegno» nel cassetto Semplice, `.setting-step` e conteggi bloccati/nascosti in `piu.ts`, le viste cassetto e «+» della mappa.
 
 ## T11 · La fila delle opzioni e lo spessore
 
