@@ -1,0 +1,33 @@
+[package]
+name = "wordcraft-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pagination, headers/footers, hit testing"
+
+[lints]
+workspace = true
+
+[features]
+default = ["bundled"]
+# Fub: the fonts compiled in (see wordcraft-fonts); the web client builds without.
+bundled = ["wordcraft-fonts/bundled"]
+
+[dependencies]
+wordcraft-geom = { workspace = true, features = ["image"] }
+wordcraft-doc = { workspace = true }
+wordcraft-fonts = { workspace = true }
+wordcraft-proof = { workspace = true }
+craft-metafile = { workspace = true }
+kurbo = { workspace = true }
+unicode-bidi = { workspace = true }
+unicode-linebreak = { workspace = true }
+unicode-segmentation = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+image = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+wordcraft-doc = { workspace = true, features = ["test-support"] }
+wordcraft-fonts = { workspace = true, features = ["test-support"] }

@@ -37,15 +37,20 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/docx/` | `crates/docx/` | `src/ink.rs` nuovo, `src/lib.rs` e `src/model_bridge.rs` per l'inchiostro e le impostazioni (patch `0002`) |
 | `crates/docbin/` | `crates/docbin/` | nessuna |
 | `crates/formats/` | `crates/formats/` | nessuna |
+| `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
+| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`) |
+| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`) |
+| `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | elenca soltanto il materiale di terzi che questa copia porta |
 
 I manifest dei crate sono quelli dell'upstream. Ereditano versione, edizione,
 licenza, lint e dipendenze da `Cargo.toml` di questa cartella, che è di Fub e
-non dell'upstream: un workspace con i cinque crate, fuori da quello di Fub
+non dell'upstream: un workspace con gli otto crate, fuori da quello di Fub
 (`exclude` nel `Cargo.toml` radice), con il suo `Cargo.lock`. Le librerie di
 craft-libs vengono dalla copia accanto, a percorso, al posto della dipendenza
-Git dell'upstream. Fub prende i cinque crate come dipendenze a percorso, con il
+Git dell'upstream. Fub prende i cinque crate del codec come dipendenze a
+percorso (`engine`, `layout` e `fonts` li prenderà il ponte del client), con il
 proprio lock; i test dell'upstream girano qui, anche in CI:
 
 ```text
@@ -67,7 +72,17 @@ Le patch di `patches/`, una per ragione:
   craft-libs aggiunge al codec DOCX (`new_ink`, `new_svg_picture`,
   `ink_markup`, `svg_of`), passando dal ponte fra i due modelli; `src/lib.rs`
   esporta anche `settings_kept_unowned` e `SETTINGS_ORIG` (patch `0003` di
-  craft-libs), e `src/model_bridge.rs` converte un oggetto da solo.
+  craft-libs), e `src/model_bridge.rs` converte un oggetto da solo;
+- `0004-motore-del-client`: `engine`, `layout` e `fonts` compilano per
+  `wasm32-unknown-unknown` senza nessun import, per il motore dei documenti
+  del client. Escono il disegno delle pagine, i PDF, la stampa, le icone, lo
+  scaricamento dei pacchetti di lingue e le scorciatoie di WordCraft (Fub fa
+  da sé pagine, PDF e scorciatoie): i comandi che li usavano rispondono «non
+  disponibile» e i loro test sono tolti o ristretti. L'ora e il fuso li dà Fub
+  (`set_host_clock`), il correttore parte spento, i caratteri inclusi stanno
+  dietro la feature `bundled`. Il piano voleva le parti escluse dietro una
+  feature `native`: non si può, perché anche spenta chiederebbe di copiare
+  `render` e `pdf`.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

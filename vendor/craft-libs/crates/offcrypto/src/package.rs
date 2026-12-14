@@ -520,9 +520,18 @@ fn padded(data: &[u8]) -> Zeroizing<Vec<u8>> {
 }
 
 pub(crate) fn random(n: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let mut v = Zeroizing::new(vec![0u8; n]);
-    getrandom::fill(&mut v).map_err(|e| bad(format!("no secure random numbers available ({e})")))?;
-    Ok(v)
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        let mut v = Zeroizing::new(vec![0u8; n]);
+        getrandom::fill(&mut v).map_err(|e| bad(format!("no secure random numbers available ({e})")))?;
+        Ok(v)
+    }
+    // Fub: the browser module has no imports, so no secure random numbers.
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    {
+        let _ = n;
+        Err(bad("no secure random numbers available (browser module)"))
+    }
 }
 
 /// Compare without stopping at the first difference.

@@ -275,9 +275,18 @@ fn unescape(s: &str) -> String {
 }
 
 fn random(n: usize) -> Result<Vec<u8>, CryptError> {
-    let mut v = vec![0u8; n];
-    getrandom::fill(&mut v).map_err(|e| CryptError::Unsupported(format!("no random numbers for encryption ({e})")))?;
-    Ok(v)
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        let mut v = vec![0u8; n];
+        getrandom::fill(&mut v).map_err(|e| CryptError::Unsupported(format!("no random numbers for encryption ({e})")))?;
+        Ok(v)
+    }
+    // Fub: the browser module has no imports, so no random numbers.
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    {
+        let _ = n;
+        Err(CryptError::Unsupported("no random numbers for encryption (browser module)".into()))
+    }
 }
 
 /// A package encrypted with `password`: every file but the `mimetype` and the manifest, the
