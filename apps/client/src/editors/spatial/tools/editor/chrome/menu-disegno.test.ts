@@ -209,4 +209,60 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
     await settle();
     expect(rows()).toHaveLength(31);
   });
+
+  it("un gruppo pigro che arriva dopo un altro gesto non copre il piano di adesso", async () => {
+    let lento!: (items: MenuItem[]) => void;
+    const pigro: MenuItem = { label: "Lento", items: () => new Promise<MenuItem[]>((done) => (lento = done)) };
+    const { handle } = open([pigro, oggetto()]);
+    void handle.openGroup(0);
+    await handle.openGroup(1);
+    expect(surface().querySelector(".sec")!.firstChild!.textContent).toBe("Oggetto");
+    lento([{ label: "Tardi", run: vi.fn() }]);
+    await settle();
+    expect(surface().querySelector(".sec")!.firstChild!.textContent).toBe("Oggetto");
+    expect(names()).not.toContain("Tardi");
+  });
+
+  it("il primo fuoco del primo piano salta una voce spenta", () => {
+    open([{ label: "Immagine dal vault…", disabled: true, description: "sola lettura", run: vi.fn() }, { label: "Esporta…", run: vi.fn() }]);
+    expect(document.activeElement?.textContent).toContain("Esporta");
+  });
+
+  it("una spunta che fallisce tardi non disfa un clic venuto dopo", async () => {
+    let primo!: (ok: boolean) => void;
+    const run = vi.fn().mockImplementationOnce(() => new Promise<boolean>((done) => (primo = done))).mockResolvedValue(true);
+    const item: MenuItem = { label: "Griglia", choice: "checkbox", keep: true, checked: false, run };
+    open([item]);
+    const voce = rows()[0]!;
+    voce.click();
+    voce.click();
+    voce.click();
+    await settle();
+    expect(item.checked).toBe(true);
+    primo(false);
+    await settle();
+    // Il terzo clic, riuscito, ha scritto la spunta: il fallimento del primo non la tocca.
+    expect(item.checked).toBe(true);
+    expect(voce.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("su una vita già chiusa non monta niente e il ≡ resta chiuso", () => {
+    const life = openLifetime();
+    life.close();
+    const at = anchor();
+    const handle = openDrawMenu({ anchor: at, items: [oggetto()], note: NOTE, lifetime: life });
+    expect(handle.closed).toBe(true);
+    expect(document.querySelector(".draw-menu-foglio")).toBeNull();
+    expect(at.getAttribute("aria-expanded")).not.toBe("true");
+    handle.back();
+    expect(document.querySelector(".draw-menu-foglio")).toBeNull();
+  });
+
+  it("chiuso il menu, la vita dell'editor non lo trattiene più", () => {
+    const life = openLifetime();
+    const add = vi.spyOn(life, "add");
+    for (let i = 0; i < 5; i += 1) openDrawMenu({ anchor: anchor(), items: [oggetto()], note: NOTE, lifetime: life }).close();
+    // `adopt` registra una sola chiusura per vita, qualunque sia il numero dei menu.
+    expect(add.mock.calls.length).toBeLessThanOrEqual(1);
+  });
 });

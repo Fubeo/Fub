@@ -17,6 +17,7 @@
 
 import { menuKeys, type MenuItem } from "../../../../../ui/menu";
 import { iconEl } from "../../../../../ui/icons";
+import { adopt } from "../../../../../kit/owned";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { t } from "../../../strings";
 import type { LatoStrumenti } from "../foglio-vuoto";
@@ -132,7 +133,8 @@ async function failed(outcome: unknown): Promise<boolean> {
 
 export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
   const life = openLifetime();
-  opts.lifetime.add(() => life.close());
+  // `adopt`: chiuso il menu, la vita dell'editor non trattiene più le sue voci.
+  life.add(adopt(opts.lifetime, () => life.close()));
   const doc = opts.anchor.ownerDocument;
   const roots = opts.items.filter((item) => !hasChildren(item) || groupShown(item));
 
@@ -140,6 +142,10 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
   let switching = false;
   let closed = false;
   let lastGroup = -1;
+  // I clic sulle spunte che restano aperte, per voce.
+  const clicks = new WeakMap<MenuItem, number>();
+  // Il piano chiesto per ultimo: un gruppo pigro che arriva dopo un altro gesto non lo copre.
+  let turn = 0;
 
   // Esc o un gesto fuori. Il fuoco torna al ≡ se non è andato altrove: WebKitGTK non mette il
   // fuoco su un pulsante cliccato, e il foglio lo renderebbe al corpo della pagina.
@@ -228,9 +234,12 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
       const was = item.checked === true;
       item.checked = !was;
       button.setAttribute("aria-checked", String(!was));
-      if (await failed(item.run?.())) {
+      const mine = (clicks.get(item) ?? 0) + 1;
+      clicks.set(item, mine);
+      // Torna indietro solo se nessun clic è venuto dopo: un fallimento vecchio non disfa uno nuovo.
+      if ((await failed(item.run?.())) && clicks.get(item) === mine) {
         item.checked = was;
-        button.setAttribute("aria-checked", String(was));
+        if (button.isConnected) button.setAttribute("aria-checked", String(was));
       }
       return;
     }
@@ -250,6 +259,8 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
   };
 
   const showRoot = (focusGroup: number): void => {
+    if (closed) return;
+    turn += 1;
     const wrap = list("draw-menu-elenco");
     roots.forEach((item, index) => {
       if (!hasChildren(item)) {
@@ -295,19 +306,22 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
       event.preventDefault();
       void openGroup(Number(group.dataset.gruppo));
     });
-    focusRow(surface, (rows) => (focusGroup < 0 ? undefined : rows.find((row) => row.dataset.gruppo === String(focusGroup))));
+    focusRow(surface, (rows) =>
+      focusGroup < 0 ? rows.find((row) => row.getAttribute("aria-disabled") !== "true") : rows.find((row) => row.dataset.gruppo === String(focusGroup)),
+    );
   };
 
   const openGroup = async (index: number): Promise<void> => {
     const source = roots[index];
     if (source === undefined || !hasChildren(source) || closed) return;
+    const mine = (turn += 1);
     let group: MenuItem;
     try {
       group = await resolved(source);
     } catch {
       return;
     }
-    if (closed) return;
+    if (closed || mine !== turn) return;
     lastGroup = index;
     const children = Array.isArray(group.items) ? group.items : [];
     const wrap = list("draw-menu-elenco");

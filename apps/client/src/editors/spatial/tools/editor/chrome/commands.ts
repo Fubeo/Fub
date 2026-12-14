@@ -99,6 +99,11 @@ function shown(ctx: EditorContext, control: HTMLElement): boolean {
 /// cedono ai sottomenu dell'indice; senza il Completo, il menu di Fub. Si apre nel foglio a due
 /// piani (T12); un secondo clic sul ≡ lo chiude, come `svzFloat` del simulatore.
 export function apriMenuDisegno(ctx: EditorContext, ancora: HTMLButtonElement): void {
+  // Un clic sul ≡ mentre il motore prepara le voci annulla l'apertura in corso.
+  if (inArrivo.has(ctx)) {
+    inArrivo.delete(ctx);
+    return;
+  }
   const prima = menuAperti.get(ctx);
   if (prima !== undefined) {
     if (!prima.handle.closed) {
@@ -114,11 +119,27 @@ export function apriMenuDisegno(ctx: EditorContext, ancora: HTMLButtonElement): 
     return;
   }
   const cedono = new Set([t("draw.view"), t("draw.selection.menu")]);
-  void completo.menu(() => [...ctx.selection], azioniVoci(ctx, () => apriMenuDisegno(ctx, ancora))).then((voci) => {
-    if (ctx.disposed) return;
-    mostraMenu(ctx, ancora, [...voci, ...ctx.drawMenuItems().filter((voce) => !cedono.has(voce.label))]);
-  });
+  const richiesta = {};
+  inArrivo.set(ctx, richiesta);
+  const fine = (): boolean => {
+    if (inArrivo.get(ctx) !== richiesta) return false;
+    inArrivo.delete(ctx);
+    return true;
+  };
+  void completo.menu(() => [...ctx.selection], azioniVoci(ctx, () => apriMenuDisegno(ctx, ancora))).then(
+    (voci) => {
+      // Solo l'ultima richiesta, nello stesso spazio, col ≡ ancora al suo posto.
+      if (!fine() || ctx.disposed || ctx.completoVoci?.() !== completo || !ancora.isConnected) return;
+      mostraMenu(ctx, ancora, [...voci, ...ctx.drawMenuItems().filter((voce) => !cedono.has(voce.label))]);
+    },
+    () => {
+      fine();
+    },
+  );
 }
+
+/// La richiesta di voci al motore in corso, per editor: l'ultima vince.
+const inArrivo = new WeakMap<EditorContext, object>();
 
 /// Fra la chiusura per un gesto sul ≡ e il suo clic passa meno di così.
 const RIAPRI_DOPO_MS = 300;
