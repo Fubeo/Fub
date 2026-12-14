@@ -3,10 +3,11 @@
 // elemento grafico (anche nascosto), ignorando `defs`, metadati, contenitori
 // vuoti e la carta/tavole di Fub (`fub:role="paper"` / `"board"`).
 
-import { displayBinding } from "../../../../ui/commands";
+import { displayBinding, keyName } from "../../../../ui/commands";
 import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../../scene/model";
 import { t } from "../../strings";
-import { toolSpec, type Workspace } from "../registry";
+import { TOOLS, type ToolSpec, type Workspace } from "../registry";
+import type { EditorContext } from "./context";
 
 const NO_INK_TAGS: ReadonlySet<string> = new Set([
   "defs",
@@ -21,22 +22,23 @@ const NO_INK_TAGS: ReadonlySet<string> = new Set([
   "switch",
 ]);
 
+const SKIP_SUBTREE_TAGS: ReadonlySet<string> = new Set([
+  "defs",
+  "title",
+  "desc",
+  "style",
+  "metadata",
+  "script",
+]);
+
 const FUB_CHROME_ROLES: ReadonlySet<string> = new Set(["paper", "board"]);
-
-const inkCache = new WeakMap<DocumentModel, boolean>();
-
-function nodeTag(node: ElementPart): string {
-  return node.facts.local;
-}
 
 function hasInkIn(node: ElementPart): boolean {
   const role = node.details?.role;
   if (role && FUB_CHROME_ROLES.has(role)) return false;
 
-  const tag = nodeTag(node).toLowerCase();
-  if (tag === "defs" || tag === "title" || tag === "desc" || tag === "style" || tag === "metadata" || tag === "script") {
-    return false;
-  }
+  const tag = node.facts.local.toLowerCase();
+  if (SKIP_SUBTREE_TAGS.has(tag)) return false;
   if (!NO_INK_TAGS.has(tag)) return true;
 
   if (node.kind === "container") {
@@ -49,22 +51,17 @@ function hasInkIn(node: ElementPart): boolean {
 
 /// Vero se il modello contiene almeno un elemento disegnato (anche nascosto).
 /// I gruppi e i livelli vuoti, i `defs`, i metadati e la pagina/tavole di Fub
-/// non contano come inchiostro. Si ferma al primo elemento trovato ed è memorizzato
-/// per revisione del `DocumentModel`.
+/// non contano come inchiostro. Si ferma al primo elemento trovato. Niente
+/// memoria per modello: il motore modifica lo stesso `DocumentModel` sul
+/// posto (`scene/tree.ts`), e una memoria lo darebbe vuoto anche dopo il
+/// primo tratto. Il giro intero costa solo su un foglio vuoto o quasi.
 export function haInchiostro(model: DocumentModel | null): boolean {
   if (model === null) return false;
-  const cached = inkCache.get(model);
-  if (cached !== undefined) return cached;
   const root: ContainerNode = model.root;
-  let found = false;
   for (const child of elementChildren(root)) {
-    if (hasInkIn(child)) {
-      found = true;
-      break;
-    }
+    if (hasInkIn(child)) return true;
   }
-  inkCache.set(model, found);
-  return found;
+  return false;
 }
 
 export type LatoStrumenti = "basso" | "sinistra" | "destra";
@@ -89,6 +86,12 @@ export function fraseLatoStrumenti(lato: LatoStrumenti): string {
   return t("draw.cornice.empty.side.basso");
 }
 
+/// Una voce di strumento dell'indice del motore: id dello strumento e tasto.
+export interface EngineToolKeyEntry {
+  readonly strumento: string;
+  readonly tasto: string | null;
+}
+
 export interface EmptySheetState {
   readonly model: DocumentModel | null;
   readonly editable: boolean;
@@ -96,6 +99,27 @@ export interface EmptySheetState {
   readonly workspace: Workspace;
   readonly engineActive: boolean;
   readonly compact?: boolean;
+  /// Voci dell'indice del motore (Completo); se omesso si legge dall'indice caricato.
+  readonly engineTools?: readonly EngineToolKeyEntry[];
+  /// Registro strumenti (Semplice); di serie `TOOLS` di `../registry`.
+  readonly tools?: readonly Pick<ToolSpec, "id" | "shortcut">[];
+  /// Tasto della ricerca comandi; di serie `Mod-/`.
+  readonly searchBinding?: string;
+}
+
+/// Lo stato dell'invito letto dall'editor: un posto solo, per chi lo
+/// ridisegna a ogni scena (`controls.ts`) e per chi lo ridisegna quando
+/// cambiano spazio, motore o lingua (`stage.ts`).
+export function statoFoglioVuoto(ctx: EditorContext, editable: boolean): EmptySheetState {
+  return {
+    model: ctx.engine.model,
+    editable,
+    healthy: ctx.engine.status === "fubdraw" && ctx.engine.model !== null,
+    workspace: ctx.workspace,
+    engineActive: ctx.completoMotore?.()?.conMotore?.() === true,
+    // `ctx.compact` non è mai impostato: la scheda passa `options.compact`.
+    compact: ctx.options.compact === true,
+  };
 }
 
 export interface EmptySheetInviteHandle {
@@ -104,34 +128,93 @@ export interface EmptySheetInviteHandle {
   destroy(): void;
 }
 
-function exampleKeys(workspace: Workspace, engineActive: boolean): readonly (readonly [string, string])[] {
-  if (workspace === "full" && engineActive) {
-    return [
-      ["M", t("draw.tool.rect").toLowerCase()],
-      ["P", "penna"],
-    ];
+/// Formatta il tasto di uno strumento con `displayBinding` della shell:
+/// una lettera singola senza modificatori viene resa maiuscola (`keyName`),
+/// i tasti del motore con `+` vengono portati nella forma della shell (`Cmd+` → `Mod-`).
+function formatToolKey(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  if (trimmed === "") return "";
+  if (trimmed.includes("+") || trimmed.includes("-")) {
+    const normalized = trimmed
+      .replace(/\bCmd\+/g, "Mod-")
+      .replace(/\b(Ctrl|Alt|Shift)\+/g, "$1-");
+    return displayBinding(normalized);
   }
-  const rectKey = toolSpec("rect").shortcut;
-  const penKey = toolSpec("pen").shortcut;
+  return keyName(displayBinding(trimmed));
+}
+
+/// Cache delle voci strumento dell'indice del motore, caricate pigramente solo nel Completo.
+let loadedEngineTools: readonly EngineToolKeyEntry[] | null = null;
+let loadingEngineTools: Promise<void> | null = null;
+const indexListeners = new Set<() => void>();
+
+function ensureEngineTools(): void {
+  if (loadedEngineTools !== null || loadingEngineTools !== null) return;
+  loadingEngineTools = import("../../completo/indice")
+    .then(({ indice }) => indice())
+    .then((idx) => {
+      const entries: EngineToolKeyEntry[] = [];
+      for (const voce of idx.voci) {
+        if ("strumento" in voce.chiamata) {
+          entries.push({ strumento: voce.chiamata.strumento, tasto: voce.tasto });
+        }
+      }
+      loadedEngineTools = entries;
+      for (const listener of [...indexListeners]) listener();
+    })
+    .catch(() => {
+      // Se l'indice non arriva si potrà riprovare alla prossima sincronia.
+    })
+    .finally(() => {
+      loadingEngineTools = null;
+    });
+}
+
+/// Coppie `[tasto, nome]` per la parentesi dell'invito: prese dal registro
+/// (`registry.ts`) nel Semplice e dall'indice del motore nel Completo col motore.
+/// Uno strumento senza lettera esce dalla parentesi.
+export function tastiEsempio(
+  workspace: Workspace,
+  engineActive: boolean,
+  opzioni?: {
+    readonly tools?: readonly Pick<ToolSpec, "id" | "shortcut">[];
+    readonly engineTools?: readonly EngineToolKeyEntry[];
+  },
+): readonly (readonly [string, string])[] {
   const pairs: [string, string][] = [];
-  if (rectKey) pairs.push([displayBinding(rectKey), t("draw.tool.rect").toLowerCase()]);
-  if (penKey) pairs.push([displayBinding(penKey), t("draw.tool.pen").toLowerCase()]);
+  if (workspace === "full" && engineActive) {
+    const entries = opzioni?.engineTools ?? loadedEngineTools ?? [];
+    const keyOf = (strumento: string): string => formatToolKey(entries.find((e) => e.strumento === strumento)?.tasto);
+    const rectKey = keyOf("rectangle");
+    const penKey = keyOf("pen");
+    if (rectKey !== "") pairs.push([rectKey, t("draw.cornice.empty.tool.rect")]);
+    if (penKey !== "") pairs.push([penKey, t("draw.cornice.empty.tool.pen")]);
+    return pairs;
+  }
+  const list = opzioni?.tools ?? TOOLS;
+  const rectKey = formatToolKey(list.find((spec) => spec.id === "rect")?.shortcut);
+  const penKey = formatToolKey(list.find((spec) => spec.id === "pen")?.shortcut);
+  if (rectKey !== "") pairs.push([rectKey, t("draw.cornice.empty.tool.rect")]);
+  if (penKey !== "") pairs.push([penKey, t("draw.cornice.empty.tool.ink")]);
   return pairs;
 }
 
 /// Costruisce l'invito del foglio vuoto con nodi DOM (`b`, `span`, `kbd`),
 /// mai con `innerHTML`, secondo `PLAN.md` Piano 8 T14.
-export function createEmptySheetInvite(host: HTMLElement): EmptySheetInviteHandle {
-  const doc = host.ownerDocument;
-  const el = doc.createElement("div");
+/// Se `host` è passato, appende l'invito in `host`; se è `null`, il chiamante
+/// lo monta dove serve (per esempio nella `tail` di `chrome.place`).
+export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc: Document = host?.ownerDocument ?? document): EmptySheetInviteHandle {
+  const el = ownerDoc.createElement("div");
   el.className = "draw-foglio-vuoto";
   el.setAttribute("aria-hidden", "true");
   el.hidden = true;
-  host.append(el);
+  if (host !== null) host.append(el);
 
   let lastState: EmptySheetState | null = null;
+  let destroyed = false;
 
   const paint = (state: EmptySheetState): void => {
+    if (destroyed) return;
     lastState = state;
     const show =
       !state.compact &&
@@ -142,46 +225,57 @@ export function createEmptySheetInvite(host: HTMLElement): EmptySheetInviteHandl
     el.hidden = !show;
     if (!show) return;
 
-    const title = doc.createElement("b");
-    title.textContent = t("draw.cornice.empty.title");
-
-    const line2 = doc.createElement("span");
-    line2.append(doc.createTextNode(t("draw.cornice.empty.pick", { side: fraseLatoStrumenti(latoCorrente) })));
-    const examples = exampleKeys(state.workspace, state.engineActive);
-    if (examples.length > 0) {
-      line2.append(doc.createTextNode(t("draw.cornice.empty.letter.prefix")));
-      examples.forEach(([keyText, name], i) => {
-        if (i > 0) line2.append(doc.createTextNode(", "));
-        const kbd = doc.createElement("kbd");
-        kbd.textContent = keyText;
-        line2.append(kbd, doc.createTextNode(` ${name}`));
-      });
-      line2.append(doc.createTextNode(t("draw.cornice.empty.letter.suffix")));
+    if (state.workspace === "full" && state.engineActive && state.engineTools === undefined && loadedEngineTools === null) {
+      ensureEngineTools();
     }
 
-    const line3 = doc.createElement("span");
+    const title = ownerDoc.createElement("b");
+    title.textContent = t("draw.cornice.empty.title");
+
+    const line2 = ownerDoc.createElement("span");
+    line2.append(ownerDoc.createTextNode(t("draw.cornice.empty.pick", { side: fraseLatoStrumenti(latoCorrente) })));
+    const examples = tastiEsempio(state.workspace, state.engineActive, {
+      tools: state.tools,
+      engineTools: state.engineTools,
+    });
+    if (examples.length > 0) {
+      line2.append(ownerDoc.createTextNode(t("draw.cornice.empty.letter.prefix")));
+      examples.forEach(([keyText, name], i) => {
+        if (i > 0) line2.append(ownerDoc.createTextNode(", "));
+        const kbd = ownerDoc.createElement("kbd");
+        kbd.textContent = keyText;
+        line2.append(kbd, ownerDoc.createTextNode(` ${name}`));
+      });
+      line2.append(ownerDoc.createTextNode(t("draw.cornice.empty.letter.suffix")));
+    }
+
+    const line3 = ownerDoc.createElement("span");
     if (state.workspace === "full" && state.engineActive) {
       line3.textContent = t("draw.cornice.empty.search.full");
     } else {
-      line3.append(doc.createTextNode(t("draw.cornice.empty.search.lead")));
-      const kbd = doc.createElement("kbd");
-      kbd.textContent = displayBinding("Mod-/");
-      line3.append(kbd, doc.createTextNode(t("draw.cornice.empty.search.tail")));
+      line3.append(ownerDoc.createTextNode(t("draw.cornice.empty.search.lead")));
+      const kbd = ownerDoc.createElement("kbd");
+      kbd.textContent = displayBinding(state.searchBinding ?? "Mod-/");
+      line3.append(kbd, ownerDoc.createTextNode(t("draw.cornice.empty.search.tail")));
     }
 
     el.replaceChildren(title, line2, line3);
   };
 
-  const onSide = () => {
-    if (lastState !== null) paint(lastState);
+  const repaint = () => {
+    if (!destroyed && lastState !== null) paint(lastState);
   };
-  latoListeners.add(onSide);
+  latoListeners.add(repaint);
+  indexListeners.add(repaint);
 
   return {
     element: el,
     sync: paint,
     destroy() {
-      latoListeners.delete(onSide);
+      if (destroyed) return;
+      destroyed = true;
+      latoListeners.delete(repaint);
+      indexListeners.delete(repaint);
       el.remove();
     },
   };

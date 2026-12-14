@@ -1,39 +1,306 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import { displayBinding } from "../../../../ui/commands";
+import { openLifetime } from "../../../../ui/lifetime";
+import { SceneEngine } from "../../scene/engine";
+import { createDrawEditor } from "../editor";
 import { open } from "../test-support";
-import { fraseLatoStrumenti, haInchiostro } from "./foglio-vuoto";
+import {
+  createEmptySheetInvite,
+  fraseLatoStrumenti,
+  haInchiostro,
+  setLatoStrumenti,
+  tastiEsempio,
+  type EngineToolKeyEntry,
+} from "./foglio-vuoto";
 
 function svgModel(body: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" width="400" height="300">${body}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300" width="400" height="300">${body}</svg>`;
   return open(svg).engine.model!;
 }
 
+const EMPTY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300" width="400" height="300"><rect id="fub-paper" fub:role="paper" x="0" y="0" width="400" height="300" fill="#ffffff"/><g id="l1" fub:layer="Livello 1"></g></svg>`;
+
 describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
-  it("considera vuoto un disegno con soli defs, title, gruppi vuoti e carta di Fub, e pieno con un oggetto anche nascosto", () => {
-    expect(haInchiostro(null)).toBe(false);
-    expect(
-      haInchiostro(
-        svgModel(
-          `<title>Vuoto</title><defs><linearGradient id="g1"><stop offset="0" stop-color="#000"/></linearGradient></defs><rect id="fub-paper" fub:role="paper" x="0" y="0" width="400" height="300" fill="#ffffff"/><g id="l1" fub:layer="Livello 1"><g id="empty-group"></g></g>`,
+  afterEach(() => {
+    setLatoStrumenti("sinistra");
+    document.body.innerHTML = "";
+  });
+
+  describe("haInchiostro", () => {
+    it("considera vuoto null e un disegno con soli defs, metadati e contenitori vuoti", () => {
+      expect(haInchiostro(null)).toBe(false);
+      expect(
+        haInchiostro(
+          svgModel(
+            `<title>Vuoto</title><desc>Nessun tratto</desc><style>.a{fill:red}</style><metadata/><defs><rect id="d1" width="10" height="10"/><linearGradient id="g1"><stop offset="0" stop-color="#000"/></linearGradient></defs><g id="l1" fub:layer="Livello 1"><g id="empty-group"></g><a href="#x"></a><switch></switch></g>`,
+          ),
         ),
-      ),
-    ).toBe(false);
+      ).toBe(false);
+    });
 
-    // Un oggetto nascosto conta come inchiostro (il foglio non è vuoto).
-    expect(
-      haInchiostro(
-        svgModel(`<g id="l1" fub:layer="Livello 1"><rect id="r1" x="10" y="10" width="20" height="20" display="none"/></g>`),
-      ),
-    ).toBe(true);
+    it("non conta la pagina e le tavole di Fub (fub:role paper e board)", () => {
+      expect(
+        haInchiostro(
+          svgModel(
+            `<rect id="fub-paper" fub:role="paper" fub:board="b1a2b3c4d" x="0" y="0" width="400" height="300" fill="#ffffff"/><view id="b1a2b3c4d" fub:role="board" viewBox="0 0 400 300"><title>Tavola 1</title></view><g id="l1" fub:layer="Livello 1"></g>`,
+          ),
+        ),
+      ).toBe(false);
+    });
 
-    // Un'immagine conta come inchiostro.
-    expect(
-      haInchiostro(
-        svgModel(`<g id="l1" fub:layer="Livello 1"><image id="i1" x="0" y="0" width="10" height="10" href="data:image/png;base64,"/></g>`),
-      ),
-    ).toBe(true);
+    it("conta un rect nascosto (il foglio non è vuoto, è nascosto) e un'immagine", () => {
+      expect(
+        haInchiostro(
+          svgModel(`<g id="l1" fub:layer="Livello 1"><rect id="r1" x="10" y="10" width="20" height="20" display="none"/></g>`),
+        ),
+      ).toBe(true);
+      expect(
+        haInchiostro(
+          svgModel(`<g id="l1" fub:layer="Livello 1"><g id="g1"><rect id="r2" x="10" y="10" width="20" height="20" visibility="hidden"/></g></g>`),
+        ),
+      ).toBe(true);
+      expect(
+        haInchiostro(
+          svgModel(`<g id="l1" fub:layer="Livello 1"><image id="i1" x="0" y="0" width="10" height="10" href="data:image/png;base64,"/></g>`),
+        ),
+      ).toBe(true);
+    });
+  });
 
-    expect(fraseLatoStrumenti("basso")).toBe("qui sotto");
-    expect(fraseLatoStrumenti("sinistra")).toBe("qui a sinistra");
-    expect(fraseLatoStrumenti("destra")).toBe("qui a destra");
+  describe("invito: lettere dei due spazi, lato, Completo col motore", () => {
+    it("costruisce tre righe con nodi DOM, lettere dal registro nel Semplice e ricerca Ctrl /", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const model = svgModel(`<g id="l1" fub:layer="Livello 1"></g>`);
+      const invite = createEmptySheetInvite(host);
+
+      invite.sync({
+        model,
+        editable: true,
+        healthy: true,
+        workspace: "simple",
+        engineActive: false,
+      });
+
+      expect(invite.element.hidden).toBe(false);
+      expect(invite.element.getAttribute("aria-hidden")).toBe("true");
+      expect(invite.element.children).toHaveLength(3);
+      expect(invite.element.children[0]!.tagName).toBe("B");
+      expect(invite.element.children[0]!.textContent).toBe("Il foglio è vuoto");
+
+      const line2 = invite.element.children[1]!;
+      expect(line2.tagName).toBe("SPAN");
+      expect(line2.textContent).toBe("Prendi uno strumento qui a sinistra (o la sua lettera: R rettangolo, P inchiostro)");
+      const kbds2 = [...line2.querySelectorAll("kbd")].map((k) => k.textContent);
+      expect(kbds2).toEqual(["R", "P"]);
+
+      const line3 = invite.element.children[2]!;
+      expect(line3.tagName).toBe("SPAN");
+      expect(line3.querySelector("kbd")?.textContent).toBe(displayBinding("Mod-/"));
+      expect(line3.textContent).toBe(`Non lo trovi? ${displayBinding("Mod-/")} e scrivi che cosa vuoi fare`);
+
+      invite.destroy();
+    });
+
+    it("nel Completo col motore usa le lettere dall'indice del motore e toglie Ctrl /", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const model = svgModel(`<g id="l1" fub:layer="Livello 1"></g>`);
+      const engineTools: readonly EngineToolKeyEntry[] = [
+        { strumento: "rectangle", tasto: "M" },
+        { strumento: "pen", tasto: "P" },
+      ];
+      const invite = createEmptySheetInvite(host);
+
+      invite.sync({
+        model,
+        editable: true,
+        healthy: true,
+        workspace: "full",
+        engineActive: true,
+        engineTools,
+      });
+
+      const line2 = invite.element.children[1]!;
+      expect(line2.textContent).toBe("Prendi uno strumento qui a sinistra (o la sua lettera: M rettangolo, P penna)");
+      expect([...line2.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["M", "P"]);
+
+      const line3 = invite.element.children[2]!;
+      expect(line3.querySelector("kbd")).toBeNull();
+      expect(line3.textContent).toBe("Non lo trovi? Cerca, in fondo agli strumenti, e scrivi che cosa vuoi fare");
+
+      invite.destroy();
+    });
+
+    it("esclude dalla parentesi uno strumento senza lettera, e toglie la parentesi se nessuno ne ha", () => {
+      expect(
+        tastiEsempio("simple", false, {
+          tools: [
+            { id: "rect", shortcut: "" },
+            { id: "pen", shortcut: "p" },
+          ],
+        }),
+      ).toEqual([["P", "inchiostro"]]);
+
+      expect(
+        tastiEsempio("full", true, {
+          engineTools: [
+            { strumento: "rectangle", tasto: "M" },
+            { strumento: "pen", tasto: null },
+          ],
+        }),
+      ).toEqual([["M", "rettangolo"]]);
+
+      const host = document.createElement("div");
+      const invite = createEmptySheetInvite(host);
+      invite.sync({
+        model: svgModel(`<g id="l1" fub:layer="Livello 1"></g>`),
+        editable: true,
+        healthy: true,
+        workspace: "full",
+        engineActive: true,
+        engineTools: [
+          { strumento: "rectangle", tasto: null },
+          { strumento: "pen", tasto: null },
+        ],
+      });
+      expect(invite.element.children[1]!.textContent).toBe("Prendi uno strumento qui a sinistra");
+      invite.destroy();
+    });
+
+    it("aggiorna la frase del lato dal vivo con setLatoStrumenti", () => {
+      expect(fraseLatoStrumenti("basso")).toBe("qui sotto");
+      expect(fraseLatoStrumenti("sinistra")).toBe("qui a sinistra");
+      expect(fraseLatoStrumenti("destra")).toBe("qui a destra");
+
+      const host = document.createElement("div");
+      const invite = createEmptySheetInvite(host);
+      invite.sync({
+        model: svgModel(`<g id="l1" fub:layer="Livello 1"></g>`),
+        editable: true,
+        healthy: true,
+        workspace: "simple",
+        engineActive: false,
+      });
+
+      setLatoStrumenti("basso");
+      expect(invite.element.children[1]!.textContent).toContain("qui sotto");
+      setLatoStrumenti("destra");
+      expect(invite.element.children[1]!.textContent).toContain("qui a destra");
+      setLatoStrumenti("sinistra");
+      expect(invite.element.children[1]!.textContent).toContain("qui a sinistra");
+      invite.destroy();
+    });
+
+    it("resta nascosto in sola lettura, con motore in errore, in scheda compatta o con inchiostro", () => {
+      const host = document.createElement("div");
+      const invite = createEmptySheetInvite(host);
+      const empty = svgModel(`<g id="l1" fub:layer="Livello 1"></g>`);
+      const inked = svgModel(`<g id="l1" fub:layer="Livello 1"><rect id="r1" x="0" y="0" width="10" height="10"/></g>`);
+
+      invite.sync({ model: empty, editable: false, healthy: true, workspace: "simple", engineActive: false });
+      expect(invite.element.hidden).toBe(true);
+
+      invite.sync({ model: empty, editable: true, healthy: false, workspace: "simple", engineActive: false });
+      expect(invite.element.hidden).toBe(true);
+
+      invite.sync({ model: empty, editable: true, healthy: true, workspace: "simple", engineActive: false, compact: true });
+      expect(invite.element.hidden).toBe(true);
+
+      invite.sync({ model: inked, editable: true, healthy: true, workspace: "simple", engineActive: false });
+      expect(invite.element.hidden).toBe(true);
+
+      invite.sync({ model: null, editable: true, healthy: true, workspace: "simple", engineActive: false });
+      expect(invite.element.hidden).toBe(true);
+
+      invite.destroy();
+    });
+  });
+
+  describe("montaggio in stage.ts", () => {
+    it("mostra l'invito nella tavola, lo toglie al primo tratto, lo rimette con Annulla e segue sola lettura", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const life = openLifetime();
+      const editor = createDrawEditor(host, SceneEngine.open(EMPTY_SVG), life, { workspace: "simple" });
+
+      const invite = host.querySelector<HTMLElement>(".draw-foglio-vuoto")!;
+      expect(invite).not.toBeNull();
+      // Nella tavola, come nel prototipo: centrato sul foglio, non sull'editor.
+      expect(invite.parentElement?.classList.contains("draw-stage")).toBe(true);
+      expect(invite.hidden).toBe(false);
+
+      // Primo tratto / forma: sparisce subito al cambio del modello.
+      const ok = editor.perform("draw.tool.rect", {
+        op: "add",
+        parent: "l1",
+        pos: { last: true },
+        elem: { tag: "rect", attrs: { id: "o1a2b3c4d", x: "10", y: "10", width: "40", height: "30", fill: "#000000" } },
+      });
+      expect(ok).toBe(true);
+      expect(invite.hidden).toBe(true);
+
+      // Annulla riporta al foglio vuoto: l'invito torna.
+      editor.undo();
+      expect(invite.hidden).toBe(false);
+
+      // In sola lettura l'invito si nasconde; tolta, torna.
+      editor.setReadOnly(true);
+      expect(invite.hidden).toBe(true);
+      editor.setReadOnly(false);
+      expect(invite.hidden).toBe(false);
+
+      life.close();
+      expect(host.querySelector(".draw-foglio-vuoto")).toBeNull();
+    });
+
+    it("segue la lingua inglese e italiana", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const orig = Object.getOwnPropertyDescriptor(Navigator.prototype, "language");
+      Object.defineProperty(navigator, "language", { value: "en-US", configurable: true });
+      try {
+        const invite = createEmptySheetInvite(host);
+        invite.sync({
+          model: svgModel(`<g id="l1" fub:layer="Livello 1"></g>`),
+          editable: true,
+          healthy: true,
+          workspace: "simple",
+          engineActive: false,
+        });
+        expect(invite.element.children[0]!.textContent).toBe("The canvas is empty");
+        expect(invite.element.children[1]!.textContent).toBe("Pick a tool on the left (or its key: R rectangle, P ink)");
+        expect(invite.element.children[2]!.textContent).toBe(`Can't find it? ${displayBinding("Mod-/")} and type what you want to do`);
+
+        invite.sync({
+          model: svgModel(`<g id="l1" fub:layer="Livello 1"></g>`),
+          editable: true,
+          healthy: true,
+          workspace: "full",
+          engineActive: true,
+          engineTools: [
+            { strumento: "rectangle", tasto: "M" },
+            { strumento: "pen", tasto: "P" },
+          ],
+        });
+        expect(invite.element.children[1]!.textContent).toBe("Pick a tool on the left (or its key: M rectangle, P pen)");
+        expect(invite.element.children[2]!.textContent).toBe("Can't find it? Search at the end of the tools and type what you want to do");
+        invite.destroy();
+      } finally {
+        if (orig) Object.defineProperty(navigator, "language", orig);
+        else Object.defineProperty(navigator, "language", { value: "it-IT", configurable: true });
+      }
+    });
+
+    it("non monta l'invito in una scheda compatta (cardChrome)", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const life = openLifetime();
+      createDrawEditor(host, SceneEngine.open(EMPTY_SVG), life, { workspace: "simple", compact: true });
+
+      expect(host.querySelector(".draw-foglio-vuoto")).toBeNull();
+      life.close();
+    });
   });
 });
