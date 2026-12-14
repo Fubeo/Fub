@@ -61,6 +61,13 @@ aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
 altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
 sotto i 640 px tiene solo le voci che ci stanno.
 
+«Passo della griglia e altro…» apre il foglio **Spazio di lavoro, griglia e
+guide**: lo spazio (Semplice o Completo) con la sua nota, gli interruttori della
+griglia, dell'aggancio, delle guide e dei contorni (solo nel Completo), il passo
+della griglia col campo a passi delle impostazioni (ai capi il pulsante resta
+raggiungibile e dice che è spento), e **Sblocca tutto N** e **Mostra tutto N**
+solo quando ci sono oggetti bloccati o nascosti che si possono cambiare.
+
 Nella nota grigia in cima al menu ⋯ del riquadro il disegno dice lo zoom,
 l'angolo della vista girata, la vista dei contorni e quanti oggetti ci sono o
 sono scelti; le voci che si premevano (raddrizzare la vista, tornare al disegno
@@ -164,6 +171,19 @@ girano ai capi; `Inizio` e `Fine` vanno al primo e all'ultimo. Le annotazioni
 di un PDF hanno la stessa testa, con le pagine in un foglietto. `Ctrl+.` la
 nasconde insieme al resto.
 
+## Il cassetto degli strumenti
+
+**Tutti gli strumenti**, in fondo alla colonna del Disegno completo, apre il
+cassetto: un foglio largo accanto alla colonna. In testa il conto, il filtro
+(trova anche il nome inglese dello strumento, senza maiuscole né accenti),
+«Griglia e guide», «Passa al Semplice» e «Modifica la colonna…»; sotto, le
+famiglie, che portano alla loro sezione; poi gli strumenti in colonne
+(quattro, tre o due secondo la larghezza), ogni famiglia con il suo conto e
+ogni strumento con il suo tasto, quello in uso segnato. Col motore il
+cassetto elenca gli strumenti del motore, nelle famiglie della colonna;
+senza, quelli di Fub. Freccia giù dal filtro entra nell'elenco, Esc chiude e
+torna alla casella.
+
 ## Cercare un comando
 
 `?` elenca i tasti dello spazio di adesso, e «Mostra tutto» quelli che il
@@ -172,23 +192,30 @@ Completo aggiunge. Un campo in cima cerca fra le righe, anche fra quelle tenute 
 posto: `H` è la Mano, `Spazio` tenuto la Mano, `Maiusc+F10` il menu
 della selezione, `Ctrl+Y` i contorni.
 
-`Ctrl+/` cerca fra i comandi del disegno: gli strumenti, Annulla e Ripeti, le
-voci del menu «Disegno» coi loro sottomenu, i pulsanti della barra e, con una
-selezione, le azioni della sua barra. Ogni comando ha il tasto e il posto da
-cui viene. Un comando spento dice perché, e i comandi usati da poco stanno in
-cima. Con uno strumento che disegna c'è anche «Menu radiale», che apre il
-radiale in mezzo alla vista da tastiera. La palette dello Scrittoio resta
-`Ctrl+Maiusc+P`.
+`Ctrl+/` (e «Cerca» della barra, o «Cerca un comando…» del menu ≡) apre la
+ricerca: un foglio che galleggia in alto, al centro del disegno, col campo e i
+risultati sotto. Cerca fra gli strumenti, Annulla e Ripeti, le voci del menu
+«Disegno» coi loro sottomenu, i pulsanti della barra e, con una selezione, le
+azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
 
-Con il Disegno completo aperto, `Ctrl+/` cerca fra i comandi del motore, dal
-loro indice: ogni voce col suo posto e il tasto che la fa partire ([i
-tasti](drawing-keys.md)), in italiano e in inglese. Un comando che non vale per
-la selezione resta visibile, spento, col suo perché; Invio su di lui non fa
-niente e ripete il perché. Il menu ≡ «Disegno» mostra gli stessi comandi a due
-piani, per gruppi, senza ricerca: una voce spenta dice il perché a destra del nome,
-e le frecce la saltano. Se l'indice non arriva, lo dicono tutti e due, con
-«Riprova». Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo
-dicono anche loro.
+- **A ricerca vuota** mostra da dove cominciare: con una selezione «Per questa
+  scelta» (le sue azioni), senza «Per cominciare» (gli strumenti nel Semplice,
+  i comandi di base nel Completo); sotto, «Di recente» coi comandi usati da poco.
+- **Scrivendo**, i risultati si dividono in Strumenti, Comandi e, nel Completo,
+  Design (le voci dell'ispettore); le pastiglie in alto contano ogni tipo e
+  filtrano. Le lettere trovate sono evidenziate; un nome che contiene la ricerca
+  passa avanti alle lettere sparse.
+- Ogni riga ha la figura dello strumento, il posto da cui viene e il tasto. Un
+  comando che non vale per la selezione resta visibile, spento, col suo perché:
+  le frecce lo saltano. Invio fa partire la riga accesa, Esc chiude e il fuoco
+  torna al disegno.
+
+Con il Disegno completo aperto la ricerca cerca fra i comandi del motore, dal
+loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Il menu ≡
+«Disegno» mostra gli stessi comandi a due piani, per gruppi, senza ricerca: una
+voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indice
+non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del
+Completo è pronta, l'indice è vuoto e lo dicono anche loro.
 
 ## Girare il foglio
 

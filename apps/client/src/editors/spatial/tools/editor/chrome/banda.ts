@@ -29,7 +29,7 @@ import { ensureDrawIcons } from "../../../icons";
 import { t } from "../../../strings";
 import { turnTo } from "../../../view";
 import type { EditorContext } from "../context";
-import { openPiuSheet } from "./piu";
+import { apriPiuDelDisegno } from "./piu-disegno";
 
 export interface DrawBandaHandle {
   readonly element: HTMLElement;
@@ -396,27 +396,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         label: t("draw.cornice.band.grid_more"),
         separator: true,
         run: () => {
-          openPiuSheet({
-            anchor: viewsBtn,
-            side: "basso",
-            state: () => ({
-              workspace: ctx.workspace,
-              gridShown: ctx.grid.shown,
-              snap: ctx.grid.snap,
-              guides: ctx.grid.shapes,
-              outline: ctx.outline,
-              step: ctx.grid.step,
-              lockedCount: 0,
-              hiddenCount: 0,
-            }),
-            onWorkspace: (ws) => ctx.setSpace(ws),
-            onToggleGrid: (on) => ctx.changeGrid({ ...ctx.grid, shown: on }),
-            onToggleSnap: (on) => ctx.changeGrid({ ...ctx.grid, snap: on }),
-            onToggleGuides: (on) => ctx.changeGrid({ ...ctx.grid, shapes: on }),
-            onToggleOutline: (on) => ctx.setOutline(on),
-            onStep: (step) => ctx.changeGrid({ ...ctx.grid, step }),
-            lifetime: life,
-          });
+          apriPiuDelDisegno(ctx, viewsBtn, "basso", life);
         },
       },
     ];

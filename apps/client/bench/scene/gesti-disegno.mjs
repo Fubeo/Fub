@@ -221,7 +221,12 @@ export async function apriRicercaComandi(page) {
   await page.click('.draw-header button[aria-label="Disegno"]');
   // Il menu ≡ a due piani (Piano 8 T12): la voce sta nel primo piano.
   await page.locator(".draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
-  await page.waitForSelector(".draw-commands-dialog .draw-commands-row");
+  // La ricerca della cornice (Piano 8 T10): il campo c'è e l'indice non ha
+  // fallito. A ricerca vuota le sezioni possono non avere voci (nessun recente, una
+  // scelta senza comandi propri): che l'indice sia arrivato lo dice chi cerca, con
+  // le sue voci.
+  await page.waitForSelector(".draw-ricerca .svz-sr input");
+  await page.waitForFunction(() => !document.querySelector(".draw-ricerca .draw-ricerca-riprova"));
 }
 
 /// La tavolozza del menu ≡ con la ricerca «sposta» (K6 T9a): le voci che
@@ -231,8 +236,8 @@ export async function openTavolozza(page) {
   // Un oggetto scelto, come nello stato «un punto scelto» del prototipo.
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta");
-  await page.waitForFunction(() => document.querySelectorAll(".draw-commands-dialog .draw-commands-row").length >= 5);
+  await page.fill(".draw-ricerca .svz-sr input", "sposta");
+  await page.waitForFunction(() => document.querySelectorAll(".draw-ricerca .svz-res button[role=option]").length >= 5);
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
 }
@@ -700,8 +705,8 @@ export async function openSaturaFinestra(page) {
   await openDrawing(page);
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "satura");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Satura…" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "satura");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Satura…" }).first().click();
   await page.waitForSelector(".kit-dialog.draw-effect-dialog .kit-number-input");
   await page.fill(".kit-dialog.draw-effect-dialog .kit-number-input", "40");
   await page.keyboard.press("Tab");
@@ -813,8 +818,8 @@ export async function openSpostaTracciato(page) {
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta tracciato");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Sposta tracciato" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "sposta tracciato");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Sposta tracciato" }).first().click();
   await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
   await page.waitForTimeout(400);
   await page.evaluate(() => document.fonts.ready);
@@ -857,8 +862,8 @@ export async function openNavigatore(page) {
 export async function openDrawerScene(page, cerca = "") {
   await openDrawing(page);
   await page.click('.draw-rail .kit-rail-slot[data-slot="all"]');
-  await page.waitForSelector(".draw-drawer-popover .draw-drawer-tool");
-  if (cerca !== "") await page.fill(".draw-drawer-field input", cerca);
+  await page.waitForSelector(".draw-cassetto .svz-cols [role=menuitem]");
+  if (cerca !== "") await page.fill(".draw-cassetto .svz-sr input", cerca);
 }
 
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.

@@ -3,6 +3,7 @@
 // passo della griglia e azioni «Sblocca tutto N» / «Mostra tutto N».
 
 import { createSegm } from "../../../../../kit/segm";
+import { iconEl } from "../../../../../ui/icons";
 import type { PopoverAnchor } from "../../../../../kit/popover";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { t } from "../../../strings";
@@ -115,39 +116,45 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
   const outlineRow = makeSwitch(t("draw.cornice.band.outline"), "Ctrl Y", st0.outline, opts.onToggleOutline);
   outlineRow.hidden = st0.workspace !== "full";
 
-  // Passo griglia
+  // Passo della griglia: lo `.setting-step` delle impostazioni (`set-step` del simulatore).
+  // Ai capi il pulsante resta col fuoco e dice `aria-disabled`, come nel simulatore.
   const stepRow = doc.createElement("div");
   stepRow.className = "draw-piu-row";
   const stepLabel = doc.createElement("span");
+  stepLabel.className = "draw-piu-label";
   stepLabel.textContent = t("draw.cornice.piu.grid_step");
   const stepBox = doc.createElement("span");
-  stepBox.className = "draw-piu-step";
+  stepBox.className = "setting-step draw-piu-step";
   let curStep = st0.step;
-  const minus = doc.createElement("button");
-  minus.type = "button";
-  minus.className = "draw-piu-step-b";
-  minus.textContent = "−";
-  minus.setAttribute("aria-label", `${t("draw.cornice.piu.grid_step")} −`);
-  const valEl = doc.createElement("span");
-  valEl.className = "draw-piu-step-v";
-  valEl.textContent = `${curStep} px`;
-  const plus = doc.createElement("button");
-  plus.type = "button";
-  plus.className = "draw-piu-step-b";
-  plus.textContent = "+";
-  plus.setAttribute("aria-label", `${t("draw.cornice.piu.grid_step")} +`);
-
-  const setStep = (next: number) => {
+  const stepButton = (label: string, icon: string): HTMLButtonElement => {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "setting-step-btn";
+    button.setAttribute("aria-label", label);
+    const svg = iconEl(icon);
+    if (svg !== null) button.append(svg);
+    return button;
+  };
+  const minus = stepButton(t("draw.cornice.piu.grid_step.less"), "minus");
+  const valEl = doc.createElement("output");
+  valEl.className = "setting-step-v";
+  valEl.setAttribute("aria-live", "polite");
+  const plus = stepButton(t("draw.cornice.piu.grid_step.more"), "plus");
+  const paintStep = (): void => {
+    valEl.textContent = String(curStep);
+    minus.setAttribute("aria-disabled", String(curStep <= GRID_STEPS[0]!));
+    plus.setAttribute("aria-disabled", String(curStep >= GRID_STEPS[GRID_STEPS.length - 1]!));
+  };
+  const step = (dir: -1 | 1): void => {
+    const next = nextGridStep(curStep, dir);
+    if (next === curStep) return;
     curStep = next;
-    valEl.textContent = `${curStep} px`;
-    minus.disabled = curStep <= GRID_STEPS[0]!;
-    plus.disabled = curStep >= GRID_STEPS[GRID_STEPS.length - 1]!;
+    paintStep();
     opts.onStep(curStep);
   };
-  minus.disabled = curStep <= GRID_STEPS[0]!;
-  plus.disabled = curStep >= GRID_STEPS[GRID_STEPS.length - 1]!;
-  life.listen(minus, "click", () => setStep(nextGridStep(curStep, -1)));
-  life.listen(plus, "click", () => setStep(nextGridStep(curStep, 1)));
+  paintStep();
+  life.listen(minus, "click", () => step(-1));
+  life.listen(plus, "click", () => step(1));
   stepBox.append(minus, valEl, plus);
   stepRow.append(stepLabel, stepBox);
 
@@ -157,6 +164,8 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
     const btn = doc.createElement("button");
     btn.type = "button";
     btn.className = "draw-piu-act";
+    const ico = iconEl("lock");
+    if (ico !== null) btn.append(ico);
     const lbl = doc.createElement("span");
     lbl.textContent = t("draw.cornice.piu.unlock_all");
     const cnt = doc.createElement("b");
@@ -173,6 +182,8 @@ export function openPiuSheet(opts: PiuSheetOptions): FloatingSheetHandle {
     const btn = doc.createElement("button");
     btn.type = "button";
     btn.className = "draw-piu-act";
+    const ico = iconEl("eye");
+    if (ico !== null) btn.append(ico);
     const lbl = doc.createElement("span");
     lbl.textContent = t("draw.cornice.piu.show_all");
     const cnt = doc.createElement("b");
