@@ -4,11 +4,11 @@
 // `.svz-hint`); le classi dell'app sono `draw-move-pill` e `draw-move-hint`.
 // Le due scritte non vanno allo screen reader mentre si trascina: al rilascio
 // lo dice l'annuncio.
-import { toScreen } from "../../../view";
-import { t } from "../../../strings";
-import type { EditorContext } from "../context";
-import { formatMovePill, traslazioneDi } from "../sposta-copia";
-import type { MotoreGesture } from "../types";
+import { toScreen } from "../../view";
+import { t } from "../../strings";
+import type { EditorContext } from "./context";
+import { formatMovePill, traslazioneDi } from "./sposta-copia";
+import type { MotoreGesture } from "./types";
 
 export interface MoveHintHandle {
   readonly pillEl: HTMLElement;

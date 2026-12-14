@@ -67,7 +67,7 @@ import { matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
 import { motivoDelRifiuto } from "./rifiuto";
 import { rifiutaGesto } from "./rifiuto-gesto";
-import { pastigliaDelMotore } from "../tools/editor/chrome/sposta-avviso";
+import { pastigliaDelMotore } from "../tools/editor/sposta-avviso";
 import { mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";

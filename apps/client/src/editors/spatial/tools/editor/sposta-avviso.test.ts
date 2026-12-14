@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createMoveFeedback } from "./sposta-avviso";
 
-describe("editors/spatial/tools/editor/chrome/sposta-avviso (Piano 8 T5)", () => {
+describe("editors/spatial/tools/editor/sposta-avviso (Piano 8 T5)", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });

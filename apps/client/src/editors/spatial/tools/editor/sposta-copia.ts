@@ -1,6 +1,6 @@
 // Spostare comodo nel Semplice (Piano 8 T5): l'ultima mossa, la copia che
 // Alt lascia al rilascio e Ctrl+D che la ripete, senza DOM. La pastiglia e il
-// suggerimento sono in `chrome/sposta-avviso.ts`. Dal prototipo:
+// suggerimento sono in `sposta-avviso.ts`. Dal prototipo:
 // `svg-v27.js` 739–780 (`svzMoveLive`, `svzAltCopy`, `svzRepeat`).
 import { resolvedLanguage } from "../../../../i18n/strings";
 import type { DrawingOutcome } from "../../../../host/contract";

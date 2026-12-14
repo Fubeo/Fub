@@ -44,7 +44,7 @@ import type { DrawSheet } from "../editor";
 import { cellaLivello, type CellaLivello, type LivelloScelto } from "../../livello-corrente";
 import type { EditorContext } from "./context";
 import { checkedGrid } from "./helpers";
-import type { MoveHintHandle } from "./chrome/sposta-avviso";
+import type { MoveHintHandle } from "./sposta-avviso";
 import { createSimpleMoveTracker, type SimpleMoveTracker } from "./sposta-copia";
 import type { DrawPaperController } from "./carta";
 import type { EmptySheetInviteHandle } from "./foglio-vuoto";

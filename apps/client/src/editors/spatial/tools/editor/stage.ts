@@ -30,7 +30,7 @@ import { createDrawBanda } from "./chrome/banda";
 import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
 import { createEmptySheetInvite } from "./foglio-vuoto";
-import { createMoveFeedback } from "./chrome/sposta-avviso";
+import { createMoveFeedback } from "./sposta-avviso";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
 import type { Entered, Sheet } from "./types";
