@@ -95,12 +95,12 @@ describe("riempimento Vuoto, Tinta, Pieno nell'editor (Piano 8 T23)", () => {
     } as unknown as EditorContext;
     installGestureBegin(fakeCtx);
 
-    fakeCtx.begin({ id: 1, pointerType: "mouse", pressure: 0.5, timeStamp: 10, continued: false, role: "ink" });
+    fakeCtx.begin({ id: 1, pointerType: "mouse", pressure: false, timeStamp: 10, continued: false, role: "ink" });
     expect(fakeCtx.shapeFill).toBe("vuoto");
     expect(syncShapeFill).toHaveBeenCalledTimes(1);
 
     fakeCtx.downAt = [95, 25];
-    fakeCtx.begin({ id: 2, pointerType: "mouse", pressure: 0.5, timeStamp: 20, continued: false, role: "ink" });
+    fakeCtx.begin({ id: 2, pointerType: "mouse", pressure: false, timeStamp: 20, continued: false, role: "ink" });
     expect(fakeCtx.shapeFill).toBe("pieno");
     expect(syncShapeFill).toHaveBeenCalledTimes(2);
 
