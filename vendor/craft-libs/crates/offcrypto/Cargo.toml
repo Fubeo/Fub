@@ -14,7 +14,7 @@ workspace = true
 craft-cfb = { workspace = true }
 craft-xml = { workspace = true }
 thiserror = { workspace = true }
-base64 = "0.23"
+base64 = "0.22"
 aes = "0.9"
 sha1 = "0.11"
 sha2 = "0.11"

@@ -116,6 +116,13 @@ function managedFiles(dir) {
   return out.sort();
 }
 
+/// Se `rel` sta sotto un percorso gestito di oggi. Un percorso tolto da
+/// `gestiti` (l'upstream l'ha spostato e Fub lo prende altrove) esce dal
+/// controllo della copia, e `update` ne toglie i file.
+function underManaged(rel, managed = MANAGED) {
+  return managed.some((m) => rel === m || rel.startsWith(`${m}/`));
+}
+
 function hashes(dir) {
   return new Map(managedFiles(dir).map((rel) => [rel, sha256(fs.readFileSync(path.join(dir, rel)))]));
 }
@@ -570,6 +577,7 @@ function untouched(lock) {
   const now = hashes(VENDOR);
   const problems = [];
   for (const entry of lock.file) {
+    if (!underManaged(entry.path)) continue;
     const wanted = entry.result ?? entry.upstream;
     if (wanted === ABSENT ? now.has(entry.path) : now.get(entry.path) !== wanted) problems.push(entry.path);
   }
@@ -649,6 +657,16 @@ function update(rev, source, tag) {
 
   // Tutti i passi sono riusciti: si sostituisce.
   for (const managed of MANAGED) fs.rmSync(path.join(VENDOR, managed), { recursive: true, force: true });
+  // I file dei percorsi tolti da `gestiti`, e le cartelle che restano vuote.
+  for (const { path: rel } of previous.lock.file) {
+    if (underManaged(rel)) continue;
+    fs.rmSync(path.join(VENDOR, rel), { force: true });
+    for (let d = path.dirname(rel); d !== "."; d = path.dirname(d)) {
+      const full = path.join(VENDOR, d);
+      if (!fs.existsSync(full) || fs.readdirSync(full).length > 0) break;
+      fs.rmdirSync(full);
+    }
+  }
   copyManaged(result, VENDOR);
   for (const { patch, text } of rewritten) fs.writeFileSync(path.resolve(VENDOR, patch), text);
   writeLock(lock);
@@ -923,6 +941,9 @@ function selfTest() {
   if (!applies(fresh, path.join(patches, "riscritta")).ok) problems.push("2-tre-vie: la patch riscritta non si applica sui file nuovi");
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
   problems.push(...removedPathCase());
+  for (const [rel, wanted] of [["crates/doc/a.rs", true], ["crates/doc", true], ["crates/docx/a.rs", false], ["crates/proof/a.rs", false]]) {
+    if (underManaged(rel, ["crates/doc"]) !== wanted) problems.push(`percorso tolto da gestiti: ${rel} ${wanted ? "è" : "non è"} gestito`);
+  }
   if (problems.length > 0) fail(`autoprova di vendor.mjs fallita:\n- ${problems.join("\n- ")}`);
   console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
 }

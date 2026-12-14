@@ -21,6 +21,144 @@ sola revisione per l'intero workspace Cargo:
   commento in testa con il motivo e il riferimento al piano, così il diff
   rimane verificabile al prossimo aggiornamento.
 
+### Chi usa i crate di craft-libs
+
+Dalla versione 0.19.1 WordCraft poggia sui crate di `vendor/craft-libs`
+(formati, immagini, XML, ZIP, correttore). Il grafo qui sotto è il seguito di
+quelli di [panoramica](overview.md) e [disegno](disegno.md):
+`crates/fub-abi/tests/dependency_invariant.rs` lo confronta con le dipendenze
+vere, come gli altri blocchi marcati `@grafo-dipendenze`. Di Fub soltanto
+`fub-features` nomina un crate di craft-libs, il correttore `craft-proof`.
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+
+    clx_fub_features["fub-features"]
+    clx_wordcraft_doc["wordcraft-doc"]
+    clx_wordcraft_docbin["wordcraft-docbin"]
+    clx_wordcraft_docx["wordcraft-docx"]
+    clx_wordcraft_formats["wordcraft-formats"]
+    clx_wordcraft_geom["wordcraft-geom"]
+    cl_cfb["craft-cfb"]
+    cl_codepage["craft-codepage"]
+    cl_dds["craft-dds"]
+    cl_doc_binary["craft-doc-binary"]
+    cl_docx["craft-docx"]
+    cl_drawingml["craft-drawingml"]
+    cl_flow["craft-flow"]
+    cl_html["craft-html"]
+    cl_image_codecs["craft-image-codecs"]
+    cl_jpeg["craft-jpeg"]
+    cl_latex["craft-latex"]
+    cl_markdown["craft-markdown"]
+    cl_math["craft-math"]
+    cl_metadata["craft-metadata"]
+    cl_metafile["craft-metafile"]
+    cl_mime["craft-mime"]
+    cl_odf["craft-odf"]
+    cl_ods["craft-ods"]
+    cl_offcrypto["craft-offcrypto"]
+    cl_opc["craft-opc"]
+    cl_proof["craft-proof"]
+    cl_rtf["craft-rtf"]
+    cl_sheet["craft-sheet"]
+    cl_tiff["craft-tiff"]
+    cl_wordmodel["craft-wordmodel"]
+    cl_xls["craft-xls"]
+    cl_xlsx["craft-xlsx"]
+    cl_xml["craft-xml"]
+    cl_zip["craft-zip"]
+
+    cl_doc_binary --> cl_cfb
+    cl_doc_binary --> cl_codepage
+    cl_doc_binary --> cl_wordmodel
+    cl_docx --> cl_drawingml
+    cl_docx --> cl_math
+    cl_docx --> cl_offcrypto
+    cl_docx --> cl_opc
+    cl_docx --> cl_wordmodel
+    cl_docx --> cl_xml
+    cl_drawingml --> cl_xml
+    cl_flow --> cl_wordmodel
+    cl_html --> cl_codepage
+    cl_html --> cl_flow
+    cl_html --> cl_math
+    cl_html --> cl_mime
+    cl_html --> cl_wordmodel
+    cl_image_codecs --> cl_dds
+    cl_image_codecs --> cl_jpeg
+    cl_image_codecs --> cl_metadata
+    cl_image_codecs --> cl_tiff
+    cl_latex --> cl_flow
+    cl_latex --> cl_math
+    cl_latex --> cl_mime
+    cl_latex --> cl_wordmodel
+    cl_markdown --> cl_flow
+    cl_markdown --> cl_html
+    cl_markdown --> cl_wordmodel
+    cl_math --> cl_xml
+    cl_metadata --> cl_tiff
+    cl_mime --> cl_codepage
+    cl_odf --> cl_flow
+    cl_odf --> cl_math
+    cl_odf --> cl_metafile
+    cl_odf --> cl_wordmodel
+    cl_odf --> cl_xml
+    cl_odf --> cl_zip
+    cl_ods --> cl_odf
+    cl_ods --> cl_sheet
+    cl_ods --> cl_xml
+    cl_offcrypto --> cl_cfb
+    cl_offcrypto --> cl_xml
+    cl_opc --> cl_xml
+    cl_opc --> cl_zip
+    cl_rtf --> cl_codepage
+    cl_rtf --> cl_flow
+    cl_rtf --> cl_metafile
+    cl_rtf --> cl_mime
+    cl_rtf --> cl_wordmodel
+    cl_wordmodel --> cl_math
+    cl_xls --> cl_cfb
+    cl_xls --> cl_sheet
+    cl_xlsx --> cl_drawingml
+    cl_xlsx --> cl_opc
+    cl_xlsx --> cl_sheet
+    cl_xlsx --> cl_xml
+    clx_fub_features --> cl_proof
+    clx_wordcraft_doc --> cl_codepage
+    clx_wordcraft_doc --> cl_zip
+    clx_wordcraft_docbin --> cl_doc_binary
+    clx_wordcraft_docbin --> cl_wordmodel
+    clx_wordcraft_docx --> cl_docx
+    clx_wordcraft_docx --> cl_wordmodel
+    clx_wordcraft_docx --> cl_xml
+    clx_wordcraft_formats --> cl_flow
+    clx_wordcraft_formats --> cl_html
+    clx_wordcraft_formats --> cl_latex
+    clx_wordcraft_formats --> cl_markdown
+    clx_wordcraft_formats --> cl_math
+    clx_wordcraft_formats --> cl_metafile
+    clx_wordcraft_formats --> cl_mime
+    clx_wordcraft_formats --> cl_odf
+    clx_wordcraft_formats --> cl_ods
+    clx_wordcraft_formats --> cl_rtf
+    clx_wordcraft_formats --> cl_sheet
+    clx_wordcraft_formats --> cl_wordmodel
+    clx_wordcraft_formats --> cl_xls
+    clx_wordcraft_formats --> cl_xlsx
+    clx_wordcraft_formats --> cl_zip
+    clx_wordcraft_geom --> cl_image_codecs
+    clx_wordcraft_geom --> cl_tiff
+    cl_docx -.-> cl_cfb
+    cl_latex -.-> cl_markdown
+    cl_xls -.-> cl_xls
+    cl_xlsx -.-> cl_xlsx
+    cl_zip -.-> cl_zip
+    clx_wordcraft_docx -.-> cl_zip
+    clx_wordcraft_formats -.-> cl_image_codecs
+```
+
 ## Buffer condivisi dei documenti nel budget di memoria
 
 Un motore come PdfCraft tiene il documento aperto in un buffer condiviso

@@ -1,0 +1,586 @@
+Fub: dizionari e sillabazione liberabili. Fub tiene i dizionari del correttore
+nel budget di memoria: `loaded_dictionaries_bytes` e
+`loaded_hyphenation_bytes` dicono quanto occupano quelli letti, e
+`release_dictionaries` e `release_hyphenation` li lasciano andare (si rileggono
+alla prossima richiesta). Un dizionario installato in memoria resta. Fub
+l'aveva come patch di WordCraft 0.10; dalla 0.19 il correttore è qui.
+
+diff --git a/crates/proof/src/affix.rs b/crates/proof/src/affix.rs
+index 53af2c312..b8306e517 100644
+--- a/crates/proof/src/affix.rs
++++ b/crates/proof/src/affix.rs
+@@ -38,6 +38,7 @@
+ 
+ use std::collections::HashMap;
+ use std::hash::Hasher;
++use std::mem::size_of;
+ 
+ use crate::patterns::{FxHasher, FxMap};
+ 
+@@ -315,6 +316,41 @@ struct SfxGroup {
+     outer_rules: Vec<u32>,
+ }
+ 
++impl Rule {
++    fn heap_bytes(&self) -> usize {
++        let cond: usize = self.cond.iter().map(|c| if let Cond::Set { chars, .. } = c { chars.len() * 4 } else { 0 }).sum();
++        self.strip.len() + self.add.len() + self.cond.len() * size_of::<Cond>() + cond + self.cond_text.len()
++    }
++}
++
++/// The main tables and strings; the compounding and homonym side tables, small next to them, are
++/// left out. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
++impl crate::slot::HeapBytes for AffixDict {
++    fn heap_bytes(&self) -> usize {
++        use crate::slot::map_bytes;
++        let rules = |r: &Vec<Rule>| r.capacity() * size_of::<Rule>() + r.iter().map(Rule::heap_bytes).sum::<usize>();
++        let ids = |v: &Vec<u32>| v.capacity() * 4;
++        let groups = |k: &Box<str>, g: &Vec<SfxGroup>| {
++            k.len() + g.capacity() * size_of::<SfxGroup>() + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
++        };
++        self.words.capacity()
++            + self.offs.capacity() * 4
++            + self.flags.capacity() * 4
++            + self.set_offs.capacity() * 4
++            + self.set_data.capacity() * 2
++            + self.table.capacity() * 4
++            + rules(&self.prefixes)
++            + rules(&self.suffixes)
++            + map_bytes(&self.sfx_index, groups)
++            + map_bytes(&self.pfx_index, |k, v| k.len() + ids(v))
++            + map_bytes(&self.mixed, |k, v| k.len() + ids(v))
++            + self.sfx_by_flag.capacity() * size_of::<Vec<u32>>()
++            + self.sfx_by_flag.iter().map(ids).sum::<usize>()
++            + self.rep.iter().map(|(a, b)| a.capacity() + b.capacity()).sum::<usize>()
++            + self.comments.iter().map(String::capacity).sum::<usize>()
++    }
++}
++
+ /// A stem list with affix rules (see the module docs).
+ #[derive(Clone, Debug, Default)]
+ pub struct AffixDict {
+diff --git a/crates/proof/src/dict.rs b/crates/proof/src/dict.rs
+index 3bcedb0b2..ed2c7c033 100644
+--- a/crates/proof/src/dict.rs
++++ b/crates/proof/src/dict.rs
+@@ -13,6 +13,12 @@ pub struct Dictionary {
+     masks: Vec<u64>,
+ }
+ 
++impl crate::slot::HeapBytes for Dictionary {
++    fn heap_bytes(&self) -> usize {
++        self.words.capacity() + self.offs.capacity() * 4 + self.masks.capacity() * 8
++    }
++}
++
+ const MAGIC: &[u8] = b"DCHYPH1\n";
+ /// Largest inflated dictionary, and most bytes of words kept from one (the bundled US English one
+ /// is about 1 MB).
+diff --git a/crates/proof/src/english.rs b/crates/proof/src/english.rs
+index 6a6ac9a07..ffbc1778b 100644
+--- a/crates/proof/src/english.rs
++++ b/crates/proof/src/english.rs
+@@ -34,7 +34,7 @@
+ //! [`crate::dictionary_load_error`]. Non-English text is never checked against any of these.
+ 
+ use std::path::{Path, PathBuf};
+-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
++use std::sync::{Arc, PoisonError, RwLock};
+ 
+ use crate::affix::AffixDict;
+ use crate::affix_suggest::{Split, Tuning};
+@@ -69,11 +69,24 @@ pub enum EnglishSource {
+     CoreList,
+ }
+ 
++/// The decoded [`WORDS`], kept until [`release_words`]. Fub's vendored copy holds them in a
++/// releasable slot instead of a static (`vendor/craft-libs/UPSTREAM.md`).
++static WORD_LIST: crate::slot::Held<Dictionary> = crate::slot::Held::new();
++
++/// Estimated heap bytes of the decoded built-in word list, if decoded.
++pub(crate) fn words_bytes() -> usize {
++    WORD_LIST.bytes()
++}
++
++/// Drops the decoded built-in word list, decoded again on next use; returns its estimated bytes.
++pub(crate) fn release_words() -> usize {
++    WORD_LIST.release()
++}
++
+ /// The words of [`WORDS`] (decoded on first use; empty if they fail to decode, which a test rules
+ /// out).
+-fn words() -> &'static Dictionary {
+-    static W: OnceLock<Dictionary> = OnceLock::new();
+-    W.get_or_init(|| {
++fn words() -> Arc<Dictionary> {
++    WORD_LIST.get(|| {
+         Dictionary::from_bytes(WORDS).unwrap_or_else(|e| {
+             log::error!("built-in English word list: {e}");
+             Dictionary::default()
+diff --git a/crates/proof/src/hyphen.rs b/crates/proof/src/hyphen.rs
+index cc9d4fbdf..f06e7a595 100644
+--- a/crates/proof/src/hyphen.rs
++++ b/crates/proof/src/hyphen.rs
+@@ -29,7 +29,9 @@ pub use crate::dict;
+ 
+ pub use crate::patterns;
+ 
+-use std::sync::OnceLock;
++use std::sync::Arc;
++
++use crate::slot::Held;
+ 
+ pub use crate::lang::ProofLang;
+ pub use dict::Dictionary;
+@@ -40,11 +42,20 @@ pub use patterns::Patterns;
+ // `hyph-de-1996.tex` (reformed spelling), unmodified, their licence headers in the files.
+ use crate::data::{DE_PAT, EN_US_DIC, EN_US_PAT, IT_PAT, PL_PAT, PT_PAT};
+ 
++/// The decoded US English word list (hyphenation and English spelling) and the parsed patterns,
++/// kept from first use until [`release_hyphenation`]. Fub's vendored copy holds them in releasable
++/// slots instead of statics (`vendor/craft-libs/UPSTREAM.md`).
++static EN_US: Held<Dictionary> = Held::new();
++static EN_US_PATTERNS: Held<Patterns> = Held::new();
++static PL: Held<Patterns> = Held::new();
++static PT: Held<Patterns> = Held::new();
++static IT: Held<Patterns> = Held::new();
++static DE: Held<Patterns> = Held::new();
++
+ impl Dictionary {
+     /// The bundled US English dictionary (decoded on first use).
+-    pub fn en_us() -> &'static Dictionary {
+-        static D: OnceLock<Dictionary> = OnceLock::new();
+-        D.get_or_init(|| {
++    pub fn en_us() -> Arc<Dictionary> {
++        EN_US.get(|| {
+             if EN_US_DIC.is_empty() {
+                 return Dictionary::default();
+             }
+@@ -58,36 +69,43 @@ impl Dictionary {
+ 
+ impl Patterns {
+     /// The bundled US English patterns (parsed on first use).
+-    pub fn en_us() -> &'static Patterns {
+-        static P: OnceLock<Patterns> = OnceLock::new();
+-        P.get_or_init(|| Patterns::parse(EN_US_PAT))
++    pub fn en_us() -> Arc<Patterns> {
++        EN_US_PATTERNS.get(|| Patterns::parse(EN_US_PAT))
+     }
+ 
+     /// The bundled Polish patterns and exception words (parsed on first use).
+-    pub fn pl() -> &'static Patterns {
+-        static P: OnceLock<Patterns> = OnceLock::new();
+-        P.get_or_init(|| Patterns::parse(PL_PAT))
++    pub fn pl() -> Arc<Patterns> {
++        PL.get(|| Patterns::parse(PL_PAT))
+     }
+ 
+     /// The bundled Portuguese patterns and exception words (parsed on first use).
+-    pub fn pt() -> &'static Patterns {
+-        static P: OnceLock<Patterns> = OnceLock::new();
+-        P.get_or_init(|| Patterns::parse(PT_PAT))
++    pub fn pt() -> Arc<Patterns> {
++        PT.get(|| Patterns::parse(PT_PAT))
+     }
+ 
+     /// The bundled Italian patterns (parsed on first use; the file has no exception words).
+-    pub fn it() -> &'static Patterns {
+-        static P: OnceLock<Patterns> = OnceLock::new();
+-        P.get_or_init(|| Patterns::parse(IT_PAT))
++    pub fn it() -> Arc<Patterns> {
++        IT.get(|| Patterns::parse(IT_PAT))
+     }
+ 
+     /// The bundled German patterns (parsed on first use; the file has no exception words).
+-    pub fn de() -> &'static Patterns {
+-        static P: OnceLock<Patterns> = OnceLock::new();
+-        P.get_or_init(|| Patterns::parse(DE_PAT))
++    pub fn de() -> Arc<Patterns> {
++        DE.get(|| Patterns::parse(DE_PAT))
+     }
+ }
+ 
++/// Estimated heap bytes of the hyphenation data decoded so far, measured when each was decoded.
++pub fn loaded_bytes() -> usize {
++    [EN_US_PATTERNS.bytes(), PL.bytes(), PT.bytes(), IT.bytes(), DE.bytes()].iter().sum::<usize>() + EN_US.bytes()
++}
++
++/// Drops the decoded hyphenation data (and the US English word list), decoded again on next use;
++/// a word being hyphenated on another thread finishes with what it has. Returns the estimated
++/// bytes released ([`loaded_bytes`]).
++pub fn release_hyphenation() -> usize {
++    [EN_US_PATTERNS.release(), PL.release(), PT.release(), IT.release(), DE.release()].iter().sum::<usize>() + EN_US.release()
++}
++
+ /// Hyphenation limits from the paragraph's Hyphenation settings.
+ #[derive(Clone, Copy, Debug)]
+ pub struct Limits {
+@@ -160,9 +178,9 @@ fn core_breaks(core: &[char], lang: ProofLang) -> (Vec<usize>, Source) {
+         return (out, Source::Rules);
+     }
+     match lang {
+-        ProofLang::Pt => return core_breaks_patterns(Patterns::pt(), core),
+-        ProofLang::It => return core_breaks_patterns(Patterns::it(), core),
+-        ProofLang::De => return core_breaks_patterns(Patterns::de(), core),
++        ProofLang::Pt => return core_breaks_patterns(&Patterns::pt(), core),
++        ProofLang::It => return core_breaks_patterns(&Patterns::it(), core),
++        ProofLang::De => return core_breaks_patterns(&Patterns::de(), core),
+         _ => {}
+     }
+     if lang == ProofLang::Ru && core.iter().all(|&c| crate::ru::is_cyrillic(c)) {
+@@ -238,7 +256,7 @@ fn pack_knows(pats: &Patterns, core: &[char]) -> bool {
+ 
+ /// Polish: exception words, then the patterns, then the Polish syllable heuristic.
+ fn core_breaks_pl(core: &[char]) -> (Vec<usize>, Source) {
+-    core_breaks_pl_with(Patterns::pl(), core)
++    core_breaks_pl_with(&Patterns::pl(), core)
+ }
+ 
+ /// [`core_breaks_pl`] with `pats` (the embedded Polish patterns or an installed pack's).
+diff --git a/crates/proof/src/lib.rs b/crates/proof/src/lib.rs
+index 3df6cd017..094d5ca9c 100644
+--- a/crates/proof/src/lib.rs
++++ b/crates/proof/src/lib.rs
+@@ -351,6 +351,34 @@ pub fn pack_dictionary_file(lang: ProofLang) -> Option<std::path::PathBuf> {
+     pack_lang::dictionary_file(lang.spelling_locale()?)
+ }
+ 
++/// Estimated heap bytes of the Hunspell dictionaries read from disk so far, every language
++/// together, and of the decoded built-in English word list: the capacity of their tables and
++/// strings, measured once when each is read. A
++/// dictionary given in memory (`install_dictionary`) isn't counted: [`release_dictionaries`]
++/// keeps it. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
++pub fn loaded_dictionaries_bytes() -> usize {
++    LANGUAGES.iter().map(|l| l.slot.loaded_bytes()).sum::<usize>() + english::words_bytes()
++}
++
++/// Drop the Hunspell dictionaries read from disk, every language's, and the decoded built-in
++/// English word list; each is read again on its next use, from the same search path, so results
++/// don't change. A check running on another thread
++/// finishes with the dictionary it has. The user dictionary and the ignored words are kept.
++/// Returns the estimated bytes released ([`loaded_dictionaries_bytes`]).
++pub fn release_dictionaries() -> usize {
++    LANGUAGES.iter().map(|l| l.slot.release()).sum::<usize>() + english::release_words()
++}
++
++/// Estimated heap bytes of the hyphenation data decoded so far ([`hyphen::loaded_bytes`]).
++pub fn loaded_hyphenation_bytes() -> usize {
++    hyphen::loaded_bytes()
++}
++
++/// Drop the decoded hyphenation data, decoded again on next use ([`hyphen::release_hyphenation`]).
++pub fn release_hyphenation() -> usize {
++    hyphen::release_hyphenation()
++}
++
+ /// Each language that reads an installed Hunspell dictionary, with the `.dic` file found for it
+ /// now (`None`: not installed, so the language has no spelling marks).
+ pub fn installed_dictionaries() -> Vec<(ProofLang, Option<std::path::PathBuf>)> {
+diff --git a/crates/proof/src/patterns.rs b/crates/proof/src/patterns.rs
+index cb5855d49..8962fb3d0 100644
+--- a/crates/proof/src/patterns.rs
++++ b/crates/proof/src/patterns.rs
+@@ -111,6 +111,15 @@ pub struct Patterns {
+     exceptions: HashMap<String, Box<[usize]>>,
+ }
+ 
++impl crate::slot::HeapBytes for Patterns {
++    fn heap_bytes(&self) -> usize {
++        use crate::slot::map_bytes;
++        self.alpha.other.capacity() * std::mem::size_of::<(char, u8)>()
++            + map_bytes(&self.map, |_, v| v.len())
++            + map_bytes(&self.exceptions, |k, v| k.capacity() + v.len() * std::mem::size_of::<usize>())
++    }
++}
++
+ /// Which TeX block [`Patterns::parse`] is reading.
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ enum Block {
+diff --git a/crates/proof/src/slot.rs b/crates/proof/src/slot.rs
+index 064fd72c8..8abb6d179 100644
+--- a/crates/proof/src/slot.rs
++++ b/crates/proof/src/slot.rs
+@@ -1,8 +1,11 @@
+ //! The installed Hunspell dictionary of a proofing language, in one shape for every language:
+ //! found on first use, replaced with [`DictSlot::install`] and forgotten with [`DictSlot::reload`].
+ 
++use std::collections::HashMap;
++use std::hash::BuildHasher;
++use std::mem::size_of;
+ use std::path::{Path, PathBuf};
+-use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
++use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+ 
+ use crate::affix::AffixDict;
+ 
+@@ -14,6 +17,76 @@ pub(crate) trait Dictionary: Default + Send + Sync {
+     fn parse(aff: &str, dic: &str) -> Result<Self, String>;
+     /// No words: the language has no spelling marks.
+     fn is_empty(&self) -> bool;
++    /// See [`HeapBytes`].
++    fn heap_bytes(&self) -> usize;
++}
++
++/// Estimated heap bytes of a structure: the capacity of its main buffers and tables, element
++/// sizes included, not what is in use. Allocator overhead isn't counted, nor data the structure
++/// only borrows (bundled text stays in the binary). Added in Fub's vendored copy, with the
++/// releases below (`vendor/craft-libs/UPSTREAM.md`).
++pub(crate) trait HeapBytes {
++    fn heap_bytes(&self) -> usize;
++}
++
++/// Heap bytes of the table of a `HashMap` with this capacity and `T`-sized entries: an entry and a
++/// control byte per bucket (the buckets are the capacity over the 7/8 load factor) plus one group
++/// of control bytes. The entries' own buffers are the caller's to add.
++pub(crate) fn table_bytes<T>(capacity: usize) -> usize {
++    let buckets = match capacity {
++        0 => return 0,
++        1..7 => capacity + 1,
++        _ => capacity / 7 * 8,
++    };
++    buckets * (size_of::<T>() + 1) + 16
++}
++
++/// [`table_bytes`] of `map`, plus `extra` for each entry's own buffers.
++pub(crate) fn map_bytes<K, V, S: BuildHasher>(map: &HashMap<K, V, S>, extra: impl Fn(&K, &V) -> usize) -> usize {
++    table_bytes::<(K, V)>(map.capacity()) + map.iter().map(|(k, v)| extra(k, v)).sum::<usize>()
++}
++
++/// Data decoded from the embedded files on first use (hyphenation patterns, the US English word
++/// list), kept until [`Held::release`]: then decoded again on next use. Readers share it through an
++/// `Arc`, so a release never takes it from a use in progress. One thread decodes while the others
++/// that need it wait for that one; a size query or a release never waits for a decode.
++pub(crate) struct Held<T> {
++    state: RwLock<Option<(Arc<T>, usize)>>,
++    decoding: Mutex<()>,
++}
++
++impl<T: HeapBytes> Held<T> {
++    pub(crate) const fn new() -> Self {
++        Held { state: RwLock::new(None), decoding: Mutex::new(()) }
++    }
++
++    fn held(&self) -> Option<Arc<T>> {
++        self.state.read().unwrap_or_else(PoisonError::into_inner).as_ref().map(|(t, _)| t.clone())
++    }
++
++    pub(crate) fn get(&self, decode: impl FnOnce() -> T) -> Arc<T> {
++        if let Some(t) = self.held() {
++            return t;
++        }
++        let _one = self.decoding.lock().unwrap_or_else(PoisonError::into_inner);
++        if let Some(t) = self.held() {
++            return t;
++        }
++        let t = Arc::new(decode());
++        let bytes = t.heap_bytes();
++        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some((t.clone(), bytes));
++        t
++    }
++
++    /// Drops the decoded data; returns its estimated bytes.
++    pub(crate) fn release(&self) -> usize {
++        self.state.write().unwrap_or_else(PoisonError::into_inner).take().map_or(0, |(_, bytes)| bytes)
++    }
++
++    /// Estimated bytes of the decoded data, measured when it was decoded.
++    pub(crate) fn bytes(&self) -> usize {
++        self.state.read().unwrap_or_else(PoisonError::into_inner).as_ref().map_or(0, |(_, bytes)| *bytes)
++    }
+ }
+ 
+ impl Dictionary for AffixDict {
+@@ -28,6 +101,10 @@ impl Dictionary for AffixDict {
+     fn is_empty(&self) -> bool {
+         AffixDict::is_empty(self)
+     }
++
++    fn heap_bytes(&self) -> usize {
++        HeapBytes::heap_bytes(self)
++    }
+ }
+ 
+ /// What every language's slot answers, whatever its dictionary type (the language table in
+@@ -41,6 +118,10 @@ pub(crate) trait Slot: Sync {
+     fn has_dictionary(&self) -> bool;
+     /// See [`DictSlot::reload`].
+     fn reload(&self);
++    /// See [`DictSlot::release`].
++    fn release(&self) -> usize;
++    /// See [`DictSlot::loaded_bytes`].
++    fn loaded_bytes(&self) -> usize;
+     /// See [`DictSlot::names`].
+     #[cfg(test)]
+     fn names(&self) -> &'static [&'static str];
+@@ -63,6 +144,14 @@ impl<D: Dictionary> Slot for DictSlot<D> {
+         DictSlot::reload(self);
+     }
+ 
++    fn release(&self) -> usize {
++        DictSlot::release(self)
++    }
++
++    fn loaded_bytes(&self) -> usize {
++        DictSlot::loaded_bytes(self)
++    }
++
+     #[cfg(test)]
+     fn names(&self) -> &'static [&'static str] {
+         DictSlot::names(self)
+@@ -74,6 +163,9 @@ impl<D: Dictionary> Slot for DictSlot<D> {
+ /// so a reload and an install can't interleave their two fields.
+ struct State<D> {
+     dict: Option<Arc<D>>,
++    /// [`Dictionary::heap_bytes`] of `dict` read from disk, measured when it was read (0 for one
++    /// given in memory, which [`DictSlot::release`] keeps).
++    bytes: usize,
+     in_memory: bool,
+     /// Counts reloads, so a load that started before one is not kept.
+     reloads: u64,
+@@ -90,7 +182,7 @@ pub(crate) struct DictSlot<D> {
+ 
+ impl<D: Dictionary> DictSlot<D> {
+     pub(crate) const fn new(names: &'static [&'static str], english: &'static str) -> Self {
+-        DictSlot { names, english, state: RwLock::new(State { dict: None, in_memory: false, reloads: 0 }) }
++        DictSlot { names, english, state: RwLock::new(State { dict: None, bytes: 0, in_memory: false, reloads: 0 }) }
+     }
+ 
+     fn read(&self) -> RwLockReadGuard<'_, State<D>> {
+@@ -122,18 +214,25 @@ impl<D: Dictionary> DictSlot<D> {
+             }
+             s.reloads
+         };
+-        self.keep(reloads, Arc::new(self.load_installed()))
++        let loaded = Arc::new(self.load_installed());
++        let bytes = loaded.heap_bytes();
++        self.keep(reloads, loaded, bytes)
+     }
+ 
+     /// Keep a dictionary loaded after `reloads` reloads. If the folder was reloaded since, the
+     /// load may have read the old folder: it serves this one check and the next one loads again.
+-    fn keep(&self, reloads: u64, loaded: Arc<D>) -> Arc<D> {
++    fn keep(&self, reloads: u64, loaded: Arc<D>, bytes: usize) -> Arc<D> {
+         let mut s = self.write();
+         if s.reloads != reloads {
+             return s.dict.clone().unwrap_or(loaded);
+         }
+         // Another thread (or an install) may have filled it meanwhile: that one wins.
+-        s.dict.get_or_insert(loaded).clone()
++        if let Some(d) = s.dict.as_ref() {
++            return d.clone();
++        }
++        s.dict = Some(loaded.clone());
++        s.bytes = bytes;
++        loaded
+     }
+ 
+     fn load_installed(&self) -> D {
+@@ -155,6 +254,7 @@ impl<D: Dictionary> DictSlot<D> {
+         let d = D::parse(aff, dic)?;
+         let mut slot = self.write();
+         slot.dict = Some(Arc::new(d));
++        slot.bytes = 0;
+         slot.in_memory = true;
+         Ok(())
+     }
+@@ -164,10 +264,30 @@ impl<D: Dictionary> DictSlot<D> {
+     pub(crate) fn reload(&self) {
+         let mut slot = self.write();
+         slot.dict = None;
++        slot.bytes = 0;
+         slot.in_memory = false;
+         slot.reloads = slot.reloads.wrapping_add(1);
+     }
+ 
++    /// Drops a dictionary read from disk, read again on its next use from the same search path; a
++    /// check running on another thread finishes with the one it has. One given in memory is kept.
++    /// Returns its estimated bytes ([`DictSlot::loaded_bytes`]). Added in Fub's vendored copy.
++    pub(crate) fn release(&self) -> usize {
++        let mut slot = self.write();
++        if slot.in_memory || slot.dict.is_none() {
++            return 0;
++        }
++        slot.dict = None;
++        // A read that started before the release is not kept: the memory goes now.
++        slot.reloads = slot.reloads.wrapping_add(1);
++        std::mem::take(&mut slot.bytes)
++    }
++
++    /// Estimated heap bytes of the dictionary read from disk, if one is held.
++    pub(crate) fn loaded_bytes(&self) -> usize {
++        self.read().bytes
++    }
++
+     /// The `.dic` file of the installed dictionary, searching the dictionaries folder and the
+     /// system locations now (File › Options › Proofing shows it); `None` when there is none, or
+     /// when the dictionary in use was given with [`Self::install`] and so has no file.
+@@ -209,10 +329,52 @@ mod tests {
+         let slot: DictSlot<AffixDict> = DictSlot::new(&["zz_SLOT_RELOAD_TEST"], "Test");
+         let before = slot.read().reloads;
+         slot.reload();
+-        let _ = slot.keep(before, Arc::new(AffixDict::default()));
++        let _ = slot.keep(before, Arc::new(AffixDict::default()), 1);
+         assert!(slot.read().dict.is_none(), "the next check loads from the new folder");
+         let now = slot.read().reloads;
+-        let _ = slot.keep(now, Arc::new(AffixDict::default()));
++        let _ = slot.keep(now, Arc::new(AffixDict::default()), 1);
+         assert!(slot.read().dict.is_some(), "a load since the reload is kept");
+     }
++
++    #[test]
++    fn a_release_drops_what_was_read_from_disk_and_keeps_an_install() {
++        let slot: DictSlot<AffixDict> = DictSlot::new(&["zz_SLOT_RELEASE_TEST"], "Test");
++        let now = slot.read().reloads;
++        let held = slot.keep(now, Arc::new(AffixDict::from_hunspell("", "1\nkot\n", &[]).unwrap()), 700);
++        assert_eq!(slot.loaded_bytes(), 700);
++        let started = slot.read().reloads;
++        assert_eq!(slot.release(), 700);
++        assert!(slot.read().dict.is_none() && slot.loaded_bytes() == 0);
++        assert!(held.check("kot"), "a check in progress keeps its dictionary");
++        let _ = slot.keep(started, Arc::new(AffixDict::default()), 9);
++        assert!(slot.read().dict.is_none(), "a read from before the release is not kept");
++        assert_eq!(slot.release(), 0, "nothing held, nothing released");
++        slot.install("", "1\nkot\n").unwrap();
++        assert_eq!((slot.loaded_bytes(), slot.release()), (0, 0));
++        assert!(slot.read().dict.is_some(), "a dictionary given in memory can't be read again");
++    }
++
++    #[test]
++    fn held_data_is_decoded_once_and_again_after_a_release() {
++        struct Data(usize);
++        impl HeapBytes for Data {
++            fn heap_bytes(&self) -> usize {
++                self.0
++            }
++        }
++        let held: Held<Data> = Held::new();
++        let decodes = std::cell::Cell::new(0);
++        let decode = || {
++            decodes.set(decodes.get() + 1);
++            Data(42)
++        };
++        assert_eq!(held.bytes(), 0);
++        let first = held.get(decode);
++        let _ = held.get(decode);
++        assert_eq!((decodes.get(), held.bytes()), (1, 42));
++        assert_eq!(held.release(), 42);
++        assert_eq!((held.bytes(), held.release(), first.0), (0, 0, 42));
++        let _ = held.get(decode);
++        assert_eq!(decodes.get(), 2);
++    }
+ }
+diff --git a/crates/proof/src/tr/dict.rs b/crates/proof/src/tr/dict.rs
+index 117d5378a..1f465d2a0 100644
+--- a/crates/proof/src/tr/dict.rs
++++ b/crates/proof/src/tr/dict.rs
+@@ -25,6 +25,10 @@ impl crate::slot::Dictionary for TrDict {
+     fn is_empty(&self) -> bool {
+         TrDict::is_empty(self)
+     }
++
++    fn heap_bytes(&self) -> usize {
++        crate::slot::HeapBytes::heap_bytes(&self.dict)
++    }
+ }
+ 
+ impl TrDict {

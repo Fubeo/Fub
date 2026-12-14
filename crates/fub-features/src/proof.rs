@@ -316,8 +316,8 @@ impl ProofIndex {
             (spelling, (!spelling).then_some(name))
         };
         let (spelling, missing_dictionary) = match lang {
-            // Le tre grafie dell'inglese usano lo stesso elenco di parole.
-            ProofLang::En | ProofLang::EnGb | ProofLang::EnCa => (true, None),
+            // Le grafie dell'inglese usano lo stesso elenco di parole.
+            ProofLang::En | ProofLang::EnGb | ProofLang::EnAu | ProofLang::EnCa => (true, None),
             ProofLang::It => hunspell(wordcraft_proof::it::has_dictionary, "it_IT"),
             ProofLang::Pt => hunspell(wordcraft_proof::pt::has_dictionary, "pt_BR"),
             ProofLang::Pl => hunspell(wordcraft_proof::pl::has_dictionary, "pl_PL"),
@@ -326,7 +326,20 @@ impl ProofIndex {
             ProofLang::Ru => hunspell(wordcraft_proof::ru::has_dictionary, "ru_RU"),
             ProofLang::Tr => hunspell(wordcraft_proof::tr::has_dictionary, "tr_TR"),
             ProofLang::Id => hunspell(wordcraft_proof::id::has_dictionary, "id_ID"),
-            ProofLang::Bg | ProofLang::De | ProofLang::Other => (false, None),
+            // Lo spagnolo ha un dizionario per variante, e ripiega sugli altri.
+            ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsUy => {
+                let spelling = self.dictionaries == Dictionaries::Machine
+                    && wordcraft_proof::es::has_dictionary(lang);
+                let name = match lang {
+                    ProofLang::EsMx => "es_MX",
+                    ProofLang::Es419 => "es_419",
+                    ProofLang::EsUy => "es_UY",
+                    _ => "es_ES",
+                };
+                (spelling, (!spelling).then_some(name))
+            }
+            // I pacchetti di lingua di WordCraft non sono in Fub.
+            ProofLang::Bg | ProofLang::De | ProofLang::Pack(_) | ProofLang::Other => (false, None),
         };
         LanguageSupport {
             code,
@@ -1203,12 +1216,16 @@ mod tests {
         let issues = &result.segments[0];
         assert_eq!(issues.len(), MAX_SUGGESTED_WORDS + 5);
         assert!(issues.iter().all(|i| i.kind == ProofIssueKind::Spelling));
-        assert!(issues
-            .iter()
-            .all(|i| i.suggestions.len() <= MAX_SUGGESTIONS));
-        assert!(issues[MAX_SUGGESTED_WORDS..]
-            .iter()
-            .all(|i| i.suggestions.is_empty()));
+        assert!(
+            issues
+                .iter()
+                .all(|i| i.suggestions.len() <= MAX_SUGGESTIONS)
+        );
+        assert!(
+            issues[MAX_SUGGESTED_WORDS..]
+                .iter()
+                .all(|i| i.suggestions.is_empty())
+        );
     }
 
     #[test]

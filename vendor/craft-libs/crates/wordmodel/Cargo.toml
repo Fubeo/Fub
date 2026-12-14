@@ -18,7 +18,7 @@ test-support = []
 # The equation tree and its forms (math, math_latex, math_linear, math_symbols, math_tree), with
 # symbol_fonts and Rgb, re-exported here under the paths they had.
 craft-math = { workspace = true }
-base64 = "0.23"
+base64 = "0.22"
 log = "0.4"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

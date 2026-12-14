@@ -16,7 +16,7 @@ serde = { workspace = true }
 quick-xml = "0.41"
 chrono = { workspace = true }
 # JPEG XL `brob` metadata boxes
-brotli-decompressor = { version = "6", default-features = false, features = ["std"] }
+brotli-decompressor = { version = "5", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 proptest = { workspace = true }

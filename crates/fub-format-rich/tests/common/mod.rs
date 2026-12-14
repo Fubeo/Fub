@@ -7,7 +7,7 @@ use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::props::NumRef;
 use wordcraft_doc::{
-    para_block, Block as WcBlock, CharProps, Document, InlineObject, Paragraph, Table,
+    Block as WcBlock, CharProps, Document, InlineObject, Paragraph, Table, para_block,
 };
 
 /// Un PNG di un pixel.
@@ -31,7 +31,7 @@ pub fn styled(t: &str, style: &str) -> Paragraph {
 /// elenco, una tabella, un'immagine e una nota.
 pub fn sample() -> Document {
     let mut d = Document::new();
-    let num = d.numbering.add_list(ListKind::Bullet);
+    let num = std::sync::Arc::make_mut(&mut d.numbering).add_list(ListKind::Bullet);
     let mut title = styled("Il titolo", "Heading1");
     title.runs[0].props.style = Some("Strong".into());
     let mut body = vec![para_block(title)];
@@ -104,6 +104,7 @@ pub fn sample() -> Document {
                 alt: "Un pixel".into(),
                 float: Default::default(),
                 crop: [0.0; 4],
+                fx: Default::default(),
                 ole: None,
             },
             &CharProps::default(),

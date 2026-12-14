@@ -34,7 +34,7 @@
 //! [`crate::dictionary_load_error`]. Non-English text is never checked against any of these.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::affix::AffixDict;
 use crate::affix_suggest::{Split, Tuning};
@@ -69,11 +69,24 @@ pub enum EnglishSource {
     CoreList,
 }
 
+/// The decoded [`WORDS`], kept until [`release_words`]. Fub's vendored copy holds them in a
+/// releasable slot instead of a static (`vendor/craft-libs/UPSTREAM.md`).
+static WORD_LIST: crate::slot::Held<Dictionary> = crate::slot::Held::new();
+
+/// Estimated heap bytes of the decoded built-in word list, if decoded.
+pub(crate) fn words_bytes() -> usize {
+    WORD_LIST.bytes()
+}
+
+/// Drops the decoded built-in word list, decoded again on next use; returns its estimated bytes.
+pub(crate) fn release_words() -> usize {
+    WORD_LIST.release()
+}
+
 /// The words of [`WORDS`] (decoded on first use; empty if they fail to decode, which a test rules
 /// out).
-fn words() -> &'static Dictionary {
-    static W: OnceLock<Dictionary> = OnceLock::new();
-    W.get_or_init(|| {
+fn words() -> Arc<Dictionary> {
+    WORD_LIST.get(|| {
         Dictionary::from_bytes(WORDS).unwrap_or_else(|e| {
             log::error!("built-in English word list: {e}");
             Dictionary::default()

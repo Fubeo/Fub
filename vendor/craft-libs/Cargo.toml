@@ -69,7 +69,7 @@ craft-metadata = { path = "crates/metadata", version = "0.1.0" }
 craft-wordmodel = { path = "crates/wordmodel", version = "0.1.0" }
 craft-xml = { path = "crates/xml", version = "0.1.0" }
 craft-zip = { path = "crates/zip", version = "0.1.0" }
-md5 = { package = "md-5", version = "0.10", default-features = false }
+md5 = { package = "md-5", version = "0.11", default-features = false }
 rayon = "1.12.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

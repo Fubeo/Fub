@@ -220,8 +220,7 @@ fn cambiando_stile_l_allineamento_che_ne_veniva_segue_il_nuovo() {
         .push(para_block(text("Del corpo", CharProps::default())));
     if document.styles.get("Quote").is_none() {
         let builtin = wordcraft_doc::StyleSheet::builtin();
-        document
-            .styles
+        std::sync::Arc::make_mut(&mut document.styles)
             .upsert(builtin.get("Quote").unwrap().clone());
     }
     let file = bytes(&document);
@@ -304,7 +303,7 @@ fn spezzare_un_paragrafo_tiene_le_proprietà_in_entrambi() {
 fn un_paragrafo_incollato_perde_gli_stili_che_qui_non_ci_sono() {
     let file = bytes(&sample());
     let mut d = sample();
-    d.styles.upsert(wordcraft_doc::Style {
+    std::sync::Arc::make_mut(&mut d.styles).upsert(wordcraft_doc::Style {
         id: "Estraneo".into(),
         name: "Estraneo".into(),
         ..Default::default()

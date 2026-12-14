@@ -17,7 +17,7 @@ use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::section::HeaderSet;
 use wordcraft_doc::{
     para_block, Block, CharProps, Document, InlineObject, NoteSeparators, Paragraph, PartKind,
-    Revision, RevisionKind,
+    Revision, RevisionKind, StyleKind,
 };
 
 use crate::stories::each_paragraph_mut;
@@ -66,6 +66,25 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
             reread.endnote_separators = NoteSeparators::default();
         }
     }
+    // La tabella dei caratteri: a un documento che non ne porta una il codec
+    // scrive la sua, con i caratteri che il testo usa, perché chi legge senza
+    // quel carattere ne scelga uno simile; riletta, sta fra le parti
+    // conservate. Soltanto quella, e soltanto se il documento non ne aveva.
+    if !wanted.passthrough.keys().any(|key| is_font_table(key)) {
+        reread.passthrough.remove(FONT_TABLE_PART);
+        // I caratteri che quella tabella dice con grazie il lettore li segna
+        // nelle impostazioni: vengono dalla tabella, non dal documento.
+        reread.settings.roman_fonts.clone_from(&wanted.settings.roman_fonts);
+    }
+    // L'elenco delle parti conservate nomina la tabella quando il lettore la
+    // trova, che venga dal file o dal codec; un innesto rilegge il file com'era.
+    // Conta che la tabella ci sia, e i suoi byte, che le parti confrontano.
+    drop_font_table_from_manifest(&mut kept);
+    drop_font_table_from_manifest(&mut reread);
+    // Le tabelle senza margini delle celle, in un file senza stile di tabella
+    // predefinito: Word le disegna con margini zero, e il lettore lo scrive
+    // nella tabella. Soltanto quelle che il documento lasciava senza.
+    unset_reread_zero_margins(&wanted.body, &mut reread.body);
     // Un commento fatto qui non ha l'id durevole di Word né la data UTC: il
     // codec li assegna scrivendo. Soltanto quelli che mancavano.
     for (id, comment) in kept.comments.iter_mut() {
@@ -96,6 +115,85 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
     match (serde_json::to_value(&kept), serde_json::to_value(&reread)) {
         (Ok(kept), Ok(reread)) => close(&kept, &reread),
         _ => false,
+    }
+}
+
+/// Toglie da `reread` i margini zero delle celle che il lettore dà a una
+/// tabella che in `wanted`, allo stesso posto, non ne ha: il codec non li
+/// scrive, e rileggendo il file senza stile di tabella predefinito diventano
+/// gli zeri con cui Word la disegna. Scende nelle celle.
+fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
+    for (wanted, reread) in wanted.iter().zip(reread.iter_mut()) {
+        let (Block::Table(want), Block::Table(got)) = (&**wanted, &**reread) else {
+            continue;
+        };
+        let unset = want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4]);
+        let cells = want.rows.iter().zip(&got.rows).any(|(w, g)| {
+            w.cells.iter().zip(&g.cells).any(|(w, g)| {
+                let mut copy = g.blocks.clone();
+                unset_reread_zero_margins(&w.blocks, &mut copy);
+                copy != g.blocks
+            })
+        });
+        if !unset && !cells {
+            continue;
+        }
+        let Block::Table(got) = Arc::make_mut(reread) else {
+            continue;
+        };
+        if unset {
+            got.props.cell_margins = None;
+        }
+        for (w, g) in want.rows.iter().zip(got.rows.iter_mut()) {
+            for (w, g) in w.cells.iter().zip(g.cells.iter_mut()) {
+                unset_reread_zero_margins(&w.blocks, &mut g.blocks);
+            }
+        }
+    }
+}
+
+/// Dove il codec scrive la tabella dei caratteri che costruisce.
+const FONT_TABLE_PART: &str = "word/fontTable.xml";
+
+/// Una tabella dei caratteri fra le parti conservate: i nomi delle parti non
+/// distinguono maiuscole e minuscole, come per il lettore del codec.
+fn is_font_table(key: &str) -> bool {
+    key.eq_ignore_ascii_case(FONT_TABLE_PART)
+}
+
+/// Dove il lettore del codec elenca le parti che conserva per riscriverle
+/// (`EMBEDDED_PARTS` di `craft-docx`, `package.rs`): una riga `P` per parte e
+/// una `R` per ognuna delle sue relazioni, separate da tabulazioni, con il
+/// nome della parte nel secondo campo.
+const EMBEDDED_PARTS: &str = "wordcraft:embedded.parts";
+
+/// Una riga dell'elenco delle parti conservate che nomina la tabella dei
+/// caratteri.
+fn font_table_line(line: &str) -> bool {
+    line.split('\t').nth(1).is_some_and(is_font_table)
+}
+
+/// Toglie la tabella dei caratteri dall'elenco delle parti conservate, e
+/// l'elenco stesso se non resta altro.
+fn drop_font_table_from_manifest(document: &mut Document) {
+    let Some(manifest) = document.passthrough.get(EMBEDDED_PARTS) else {
+        return;
+    };
+    let text = String::from_utf8_lossy(manifest);
+    if !text.lines().any(font_table_line) {
+        return;
+    }
+    let kept: String = text
+        .lines()
+        .filter(|line| !font_table_line(line))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    if kept.is_empty() {
+        document.passthrough.remove(EMBEDDED_PARTS);
+    } else {
+        document
+            .passthrough
+            .insert(EMBEDDED_PARTS.to_string(), Arc::new(kept.into_bytes()));
     }
 }
 
@@ -258,7 +356,52 @@ pub(crate) fn canonical(mut document: Document) -> Document {
         })
         .collect();
     canonical_revisions(&mut document);
+    canonical_default_styles(&mut document);
     document
+}
+
+/// Lo stile predefinito di un genere che ha l'id inglese (`Normal`,
+/// `DefaultParagraphFont`, `TableNormal`, `NoList`): il codec lo scrive
+/// predefinito quando nessun altro stile dello stesso genere lo è, con il segno
+/// nel modello o senza, e rileggendo il segno lo toglie, perché l'id basta.
+/// Senza un altro predefinito del suo genere, il segno non cambia il file.
+fn canonical_default_styles(document: &mut Document) {
+    let english = |kind: StyleKind, id: &str| {
+        matches!(
+            (kind, id),
+            (StyleKind::Paragraph, "Normal")
+                | (StyleKind::Character, "DefaultParagraphFont")
+                | (StyleKind::Table, "TableNormal")
+                | (StyleKind::Numbering, "NoList")
+        )
+    };
+    let alone = |styles: &[wordcraft_doc::Style], kind: StyleKind| {
+        !styles
+            .iter()
+            .any(|style| style.kind == kind && style.default && !english(kind, &style.id))
+    };
+    let redundant = |styles: &[wordcraft_doc::Style], style: &wordcraft_doc::Style| {
+        style.default && english(style.kind, &style.id) && alone(styles, style.kind)
+    };
+    if !document
+        .styles
+        .styles
+        .iter()
+        .any(|style| redundant(&document.styles.styles, style))
+    {
+        return;
+    }
+    let sheet = Arc::make_mut(&mut document.styles);
+    let clear: Vec<bool> = sheet
+        .styles
+        .iter()
+        .map(|style| redundant(&sheet.styles, style))
+        .collect();
+    for (style, clear) in sheet.styles.iter_mut().zip(clear) {
+        if clear {
+            style.default = false;
+        }
+    }
 }
 
 /// Le parti degli inchiostri (InkML, immagine di ripiego) nominate

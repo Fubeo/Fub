@@ -967,16 +967,19 @@ fn the_live_session_stays_outside_the_core() {
 
 /// I documenti che contengono il grafo, come li nominano i messaggi.
 const DIAGRAM_DOC: &str =
-    "../../../docs/architecture/overview.md (e ../../../docs/architecture/disegno.md)";
+    "../../../docs/architecture/overview.md (e ../../../docs/architecture/disegno.md, \
+     ../../../docs/architecture/motori-craft.md)";
 
 /// Gli stessi documenti, relativi alla radice del repo. La panoramica tiene il
 /// grafo di Fub; la pagina del disegno il seguito con `fub-disegno` e i crate
 /// di VectorCraft, che nella panoramica non stanno sotto la soglia di righe di
-/// una pagina (`.github/scripts/check-doc-size.mjs`). I blocchi marcati di
-/// tutti e due sono un grafo solo.
+/// una pagina (`.github/scripts/check-doc-size.mjs`); la pagina dei motori Craft
+/// i crate di craft-libs su cui poggia WordCraft. I blocchi marcati di tutti e
+/// tre sono un grafo solo.
 const DIAGRAM_DOCS: &[&str] = &[
     "docs/architecture/overview.md",
     "docs/architecture/disegno.md",
+    "docs/architecture/motori-craft.md",
 ];
 
 /// Il commento Mermaid che marca *quale* blocco è il grafo delle dipendenze.
@@ -1336,196 +1339,9 @@ fn the_diagram_parser_refuses_what_it_cannot_read() {
     );
 }
 
-/// Chi può dichiarare un crate di WordCraft, quale e di che genere: `None` è
-/// la dipendenza normale, `Some("dev")` quella di prova. Il motore entra in Fub
-/// da due adattatori soltanto, e un terzo è una decisione da prendere qui (vedi
-/// ../../../docs/decisions/0213-provenienza-dei-motori-esterni.md).
-const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
-    ("fub-format-rich", "wordcraft-doc", None),
-    ("fub-format-rich", "wordcraft-docx", None),
-    ("fub-format-rich", "wordcraft-formats", None),
-    ("fub-format-rich", "wordcraft-docbin", None),
-    ("fub-format-rich", "wordcraft-geom", Some("dev")),
-    ("fub-features", "wordcraft-proof", None),
-    ("fub-host", "wordcraft-formats", Some("dev")),
-];
-
-/// I crate che non devono vedere WordCraft nemmeno attraverso qualcun altro: il
-/// contratto, il core e ciò che un guest importa.
-const WORDCRAFT_FREE: &[&str] = &["fub-abi", "fub-kernel", "fub-sdk"];
-
-/// Chi può dichiarare un crate di GridCraft, come [`WORDCRAFT_OWNERS`]: il
-/// foglio di calcolo entra da un adattatore soltanto, che legge le cartelle di
-/// Excel (vedi ../../../docs/decisions/0214-gridcraft-motore-del-foglio-di-calcolo.md).
-const GRIDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
-    ("fub-format-xlsx", "gridcraft-calc", None),
-    ("fub-format-xlsx", "gridcraft-chart", None),
-    ("fub-format-xlsx", "gridcraft-core", None),
-    ("fub-format-xlsx", "gridcraft-engine", None),
-    ("fub-format-xlsx", "gridcraft-model", None),
-    ("fub-format-xlsx", "gridcraft-numfmt", None),
-    ("fub-format-xlsx", "gridcraft-xlsx", None),
-];
-
-/// I crate che non devono vedere GridCraft nemmeno attraverso qualcun altro.
-const GRIDCRAFT_FREE: &[&str] = &["fub-abi", "fub-kernel", "fub-sdk"];
-
-/// Chi può dichiarare un crate di VectorCraft, come [`GRIDCRAFT_OWNERS`]: il
-/// motore del disegno entra da un adattatore soltanto, `fub-disegno` (vedi
-/// ../../../docs/decisions/0239-il-disegno-sul-motore-vettoriale.md).
-const VECTORCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
-    ("fub-disegno", "vectorcraft-color", None),
-    ("fub-disegno", "vectorcraft-doc", None),
-    ("fub-disegno", "vectorcraft-engine", None),
-    ("fub-disegno", "vectorcraft-geom", None),
-    ("fub-disegno", "vectorcraft-svg", None),
-    ("fub-disegno", "vectorcraft-text", None),
-    ("fub-disegno", "vectorcraft-tools", None),
-];
-
-/// I crate che non devono vedere VectorCraft nemmeno attraverso qualcun altro.
-const VECTORCRAFT_FREE: &[&str] = &["fub-abi", "fub-kernel", "fub-sdk"];
-
-/// I crate di un motore (`family`) fra le dipendenze dichiarate di un membro,
-/// con il genere e se sono opzionali.
-fn engine_declared<'a>(
-    graph: &Graph<'a>,
-    member: &str,
-    family: &str,
-) -> Vec<(&'a str, Option<&'a str>, bool)> {
-    let pkg = arr(graph.metadata, "packages")
-        .iter()
-        .find(|p| str_of(p, "name") == member)
-        .unwrap_or_else(|| panic!("`{member}` non è nel workspace"));
-    arr(pkg, "dependencies")
-        .iter()
-        .filter(|d| in_families(str_of(d, "name"), &[family]))
-        .map(|d| {
-            (
-                str_of(d, "name"),
-                d.get("kind").and_then(Value::as_str),
-                d.get("optional").and_then(Value::as_bool).unwrap_or(false),
-            )
-        })
-        .collect()
-}
-
-/// Ogni membro che nomina un crate del motore `family` è fra i suoi
-/// proprietari, e ogni riga di `owners` c'è ancora. Si guardano **tutti** i
-/// membri, e tutti i generi di dipendenza: anche un test che costruisce un
-/// documento del motore lega quel crate al motore.
-fn only_owners_name(family: &str, owners: &[(&str, &str, Option<&str>)], hint: &str) {
-    let metadata = metadata();
-    let graph = Graph::new(&metadata);
-
-    let mut guilty = Vec::new();
-    for member in graph.members() {
-        // I crate del motore si nominano fra loro: non sono adattatori.
-        if in_families(member, &[family]) {
-            continue;
-        }
-        for (name, kind, _) in engine_declared(&graph, member, family) {
-            let allowed = owners
-                .iter()
-                .any(|(m, n, k)| *m == member && *n == name && *k == kind);
-            if !allowed {
-                guilty.push(format!("{member} → {name} ({})", kind.unwrap_or("normale")));
-            }
-        }
-    }
-    assert!(
-        guilty.is_empty(),
-        "{guilty:?}: dipendenze da {family} fuori dall'elenco dei proprietari.\n{hint}"
-    );
-
-    for (member, name, kind) in owners {
-        assert!(
-            engine_declared(&graph, member, family)
-                .iter()
-                .any(|(n, k, _)| n == name && k == kind),
-            "l'elenco dei proprietari di {family} ha {member} → {name}, che non c'è \
-             più: togli la riga, l'elenco descrive il presente."
-        );
-    }
-}
-
-/// Nessun crate di `free` raggiunge il motore `family` fra le dipendenze
-/// normali, nemmeno attraverso un altro.
-fn the_core_does_not_reach(family: &str, free: &[&str], what: &str) {
-    let metadata = metadata();
-    let graph = Graph::new(&metadata);
-
-    for member in free {
-        let reached: Vec<&str> = graph
-            .closure(member)
-            .into_iter()
-            .filter(|n| in_families(n, &[family]))
-            .collect();
-        assert!(
-            reached.is_empty(),
-            "`{member}` raggiunge {reached:?} fra le dipendenze normali: il\n\
-             contratto, il core e l'SDK non conoscono {what}."
-        );
-    }
-}
-
-/// I proprietari di WordCraft (F4 di `piano_motori_craft.md`): il motore cambia
-/// in fretta, e ogni crate che lo nomina è un posto in più da correggere a ogni
-/// aggiornamento.
-#[test]
-fn only_the_adapters_name_wordcraft() {
-    only_owners_name(
-        "wordcraft",
-        WORDCRAFT_OWNERS,
-        "Il motore entra da `fub-format-rich` (documenti) e da `fub-features`\n\
-         (correttore, feature `proof`). Un altro crate passa da quegli\n\
-         adattatori; se davvero serve, è una decisione da prendere aggiornando\n\
-         `WORDCRAFT_OWNERS` qui e l'ADR 0213, con chi possiede `fub-format-rich`.",
-    );
-}
-
-#[test]
-fn the_core_does_not_reach_wordcraft() {
-    the_core_does_not_reach("wordcraft", WORDCRAFT_FREE, "il motore dei documenti");
-}
-
-/// I proprietari di GridCraft: lo stesso confine, per il foglio di calcolo.
-#[test]
-fn only_the_adapter_names_gridcraft() {
-    only_owners_name(
-        "gridcraft",
-        GRIDCRAFT_OWNERS,
-        "Il motore entra soltanto da `fub-format-xlsx`. Un altro crate passa da\n\
-         quell'adattatore; se davvero serve, è una decisione da prendere\n\
-         aggiornando `GRIDCRAFT_OWNERS` qui e l'ADR 0214.",
-    );
-}
-
-#[test]
-fn the_core_does_not_reach_gridcraft() {
-    the_core_does_not_reach(
-        "gridcraft",
-        GRIDCRAFT_FREE,
-        "il motore del foglio di calcolo",
-    );
-}
-
-/// I proprietari di VectorCraft: lo stesso confine, per il disegno.
-#[test]
-fn only_the_adapter_names_vectorcraft() {
-    only_owners_name(
-        "vectorcraft",
-        VECTORCRAFT_OWNERS,
-        "Il motore del disegno entra soltanto da `fub-disegno`. Un altro crate\n\
-         passa da quell'adattatore; se davvero serve, è una decisione da\n\
-         prendere aggiornando `VECTORCRAFT_OWNERS` qui e l'ADR 0239.",
-    );
-}
-
-#[test]
-fn the_core_does_not_reach_vectorcraft() {
-    the_core_does_not_reach("vectorcraft", VECTORCRAFT_FREE, "il motore del disegno");
-}
+// I confini dei motori vendorizzati (WordCraft, craft-libs, GridCraft, VectorCraft).
+#[path = "dependency_invariant/motori.rs"]
+mod motori;
 
 /// Le cartelle di Excel restano una feature dell'host: una build di `fub-host`
 /// senza `xlsx` non contiene GridCraft.
@@ -1568,16 +1384,17 @@ fn the_spreadsheet_engine_stays_optional() {
 }
 
 /// Il correttore resta una feature: una build di `fub-features` senza `proof`
-/// non contiene WordCraft.
+/// non contiene WordCraft. Il correttore viene da craft-libs (`craft-proof`),
+/// che Fub chiama ancora `wordcraft-proof`.
 #[test]
 fn the_proofing_engine_stays_optional() {
     let metadata = metadata();
     let graph = Graph::new(&metadata);
 
-    let declared = engine_declared(&graph, "fub-features", "wordcraft");
+    let declared = motori::engine_declared(&graph, "fub-features", "craft");
     assert!(
         !declared.is_empty() && declared.iter().all(|(_, _, optional)| *optional),
-        "{declared:?}: in `fub-features` ogni crate di WordCraft è opzionale,\n\
+        "{declared:?}: in `fub-features` ogni crate di craft-libs è opzionale,\n\
          acceso soltanto dalla feature `proof`."
     );
     let features = arr(&metadata, "packages")

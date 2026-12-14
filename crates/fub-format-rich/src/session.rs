@@ -315,7 +315,9 @@ pub fn blank_in(codec: Codec, language: &str) -> Result<Vec<u8>, RichError> {
         return blank(codec);
     }
     let mut document = Document::new();
-    document.styles.default_chr.lang = Some(language.to_owned());
+    std::sync::Arc::make_mut(&mut document.styles)
+        .default_chr
+        .lang = Some(language.to_owned());
     codec.write(&document)
 }
 

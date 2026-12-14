@@ -5,8 +5,9 @@ Questa cartella contiene i crate di
 usa per i crate che Fub compilerà: la loro chiusura, non tutta la libreria.
 WordCraft li prende via Git a una revisione fissa, e `deny.toml` ammette
 soltanto crates.io (`unknown-git = "deny"`): per questo sono copiati qui.
-Per ora nessun crate di Fub li usa; li prenderà la copia di WordCraft v0.19.1
-(il piano dell'editor dei documenti, `piano/cornice-office`, compito T4).
+Li usa la copia di WordCraft v0.19.1 in `vendor/wordcraft/`; fra i crate di
+Fub, soltanto `fub-features` ne nomina uno, il correttore `craft-proof`, con il
+nome `wordcraft-proof` che gli dà il `Cargo.toml` radice.
 
 Il fork [`Fubeo/craft-libs`](https://github.com/Fubeo/craft-libs) è il mirror:
 il campo `mirror` di `upstream.lock` lo nomina, e `verify-upstream` prova la
@@ -61,7 +62,16 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | Patch | Che cosa fa |
 |---|---|
 | `0001-notice-del-materiale-copiato.patch` | il `NOTICE` elenca soltanto il materiale di terzi di questa copia: i dati di `craft-proof`, la provenienza di `craft-image-codecs` e l'avviso di `jpeg-encoder` |
-| `0002-senza-heif-e-av1.patch` | `craft-image-codecs` senza le feature `heif` e `avif-decode` e le loro dipendenze (`craft-heif`, `craft-video`); il codice dietro i loro `cfg` resta com'è, e il `Cargo.toml` di questa cartella dichiara i due nomi in `check-cfg` |
+| `0002-senza-heif-e-av1.patch` | `craft-image-codecs` senza le feature `heif` e `avif-decode` e le loro dipendenze (`craft-heif`, `craft-video`); il codice dietro i loro `cfg` resta com'è, e il `Cargo.toml` di questa cartella dichiara i due nomi in `check-cfg`. Esce anche il test di `avif` che rilegge la codifica HLG con il decodificatore AV1, l'unico che usa `craft-video` fuori da quei `cfg` |
+| `0003-settings-kept-unowned.patch` | `kept_unowned` in `docx/src/write/settings_merge.rs`, esportata come `settings_kept_unowned` con la chiave `SETTINGS_ORIG`: dice se un `settings.xml` scritto conserva, byte per byte, ogni figlio di `w:settings` che il modello non tiene. `fub-format-rich` rifiuta una scrittura che perderebbe impostazioni in silenzio. Era la patch `0003` della copia di WordCraft 0.10 |
+| `0004-inchiostro-e-svg.patch` | il modulo pubblico `docx/src/ink.rs` (l'inchiostro disegnato a mano come parte InkML con un'immagine di ripiego, l'immagine PNG con un SVG compagno) e il suo uso in `read/story/drawing.rs` e `write/story/drawing.rs`, che rileggono e riscrivono `asvg:svgBlip`. Era la patch `0004` della copia di WordCraft 0.10, portata sul modello di craft |
+| `0005-dizionari-liberabili.patch` | i dizionari letti dal disco, la lista di parole inglese e i dati di sillabazione decodificati si possono liberare: `loaded_dictionaries_bytes`, `release_dictionaries`, `loaded_hyphenation_bytes` e `release_hyphenation` in `proof/src/lib.rs`, con la stima dei byte (`HeapBytes`) e il posto liberabile `Held` in `slot.rs`. Un dizionario installato in memoria resta. Fub li iscrive nel budget di memoria. Era la patch `0005` della copia di WordCraft 0.10, portata sui posti che il correttore della 0.19 ha già (`DictSlot`) |
+
+| `0006-versioni-di-fub.patch` | le dipendenze che Fub ha già, alle versioni di Fub: `base64` 0.22, `miniz_oxide` 0.8, `sha1` 0.11 anche in `craft-xls`, `brotli-decompressor` 5, e `flate2` 1.1.9 con il backend Rust invece di zlib-rs in `craft-image-codecs`. Senza, `fub-app` porterebbe sei librerie in due versioni in più (`librerie_doppie`); le API usate sono le stesse. Il backend Rust non rifiuta un flusso zlib tagliato dentro la somma Adler-32 finale: i dati profondi EXR la controllano da sé |
+
+Le patch `0003`, `0004` e `0005` vanno proposte all'upstream, come prima a
+WordCraft; la `0006` è soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
+nel `Cargo.toml` di questa cartella, che è di Fub.
 
 `cargo deny check licenses advisories` sul workspace della copia, con il
 `deny.toml` di Fub: licenze tutte ammesse. Gli avvisi RUSTSEC su `zip` che il

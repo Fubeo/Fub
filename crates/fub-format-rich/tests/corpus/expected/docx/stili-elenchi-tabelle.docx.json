@@ -3,7 +3,7 @@
   "sha256": "c72ad55224f314f336eb42ca2fc6c4ab7ac7686f3e3b6e55879809116bf16e6b",
   "open": {
     "readonly": null,
-    "projection": "b8e6fa0cc11024291d723b18e88eb91421df0b8b209b009f22a58095f6975a92",
+    "projection": "abff1bb281788029e3ca002c7c544b0b4b1549654b514e682104eeca09126296",
     "blocks": 8,
     "comments": 0
   },
@@ -29,7 +29,7 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 15 caratteri in grassetto su 37, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "la copia HTML non porta: 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
     ],
     "txt": [
       "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
@@ -38,11 +38,9 @@
       "la copia LaTeX non porta: 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
     ],
     "rtf": [
-      "la copia RTF non porta: 15 caratteri in grassetto su 37, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
+      "la copia RTF non porta: 15 caratteri in grassetto su 37, 1 intestazione o piè di pagina, 1 campo"
     ],
-    "odt": [
-      "la copia OpenDocument non porta: 37 caratteri in grassetto, 1 nota a piè di pagina, 1 intestazione o piè di pagina, 1 campo"
-    ],
+    "odt": [],
     "wordxml": []
   },
   "edits": {

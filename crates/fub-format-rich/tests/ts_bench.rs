@@ -10,15 +10,15 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::{bytes, sample, styled, text, PNG};
-use fub_format_rich::{open, Codec, ReadOnly};
-use serde_json::{json, Value};
+use common::{PNG, bytes, sample, styled, text};
+use fub_format_rich::{Codec, ReadOnly, open};
+use serde_json::{Value, json};
 use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::{NoteKind, ShapeKind};
 use wordcraft_doc::props::NumRef;
 use wordcraft_doc::{
-    para_block, Block as WcBlock, CharProps, Document, InlineObject, Paragraph, PartKind,
-    SectionProps, Table,
+    Block as WcBlock, CharProps, Document, InlineObject, Paragraph, PartKind, SectionProps, Table,
+    para_block,
 };
 
 fn fixture() -> PathBuf {
@@ -59,8 +59,9 @@ fn pieces(parts: Vec<Piece>) -> Paragraph {
 /// titoli, un elenco numerato e uno puntato, una tabella.
 fn verbale() -> Document {
     let mut d = Document::new();
-    let numbered = d.numbering.add_list(ListKind::Numbered);
-    let bullet = d.numbering.add_list(ListKind::Bullet);
+    let numbering = std::sync::Arc::make_mut(&mut d.numbering);
+    let numbered = numbering.add_list(ListKind::Numbered);
+    let bullet = numbering.add_list(ListKind::Bullet);
     let mut body = vec![para_block(styled("Verbale della riunione", "Heading1"))];
     let mut when = text("18 ottobre 2026, sala grande. ", CharProps::default());
     let at = when.len();
@@ -164,6 +165,7 @@ fn oggetti() -> Document {
             alt: "Il cortile".into(),
             float: Default::default(),
             crop: [0.0; 4],
+            fx: Default::default(),
             ole: None,
         })),
         Piece::Text(" e una forma "),

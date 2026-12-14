@@ -351,6 +351,34 @@ pub fn pack_dictionary_file(lang: ProofLang) -> Option<std::path::PathBuf> {
     pack_lang::dictionary_file(lang.spelling_locale()?)
 }
 
+/// Estimated heap bytes of the Hunspell dictionaries read from disk so far, every language
+/// together, and of the decoded built-in English word list: the capacity of their tables and
+/// strings, measured once when each is read. A
+/// dictionary given in memory (`install_dictionary`) isn't counted: [`release_dictionaries`]
+/// keeps it. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
+pub fn loaded_dictionaries_bytes() -> usize {
+    LANGUAGES.iter().map(|l| l.slot.loaded_bytes()).sum::<usize>() + english::words_bytes()
+}
+
+/// Drop the Hunspell dictionaries read from disk, every language's, and the decoded built-in
+/// English word list; each is read again on its next use, from the same search path, so results
+/// don't change. A check running on another thread
+/// finishes with the dictionary it has. The user dictionary and the ignored words are kept.
+/// Returns the estimated bytes released ([`loaded_dictionaries_bytes`]).
+pub fn release_dictionaries() -> usize {
+    LANGUAGES.iter().map(|l| l.slot.release()).sum::<usize>() + english::release_words()
+}
+
+/// Estimated heap bytes of the hyphenation data decoded so far ([`hyphen::loaded_bytes`]).
+pub fn loaded_hyphenation_bytes() -> usize {
+    hyphen::loaded_bytes()
+}
+
+/// Drop the decoded hyphenation data, decoded again on next use ([`hyphen::release_hyphenation`]).
+pub fn release_hyphenation() -> usize {
+    hyphen::release_hyphenation()
+}
+
 /// Each language that reads an installed Hunspell dictionary, with the `.dic` file found for it
 /// now (`None`: not installed, so the language has no spelling marks).
 pub fn installed_dictionaries() -> Vec<(ProofLang, Option<std::path::PathBuf>)> {
