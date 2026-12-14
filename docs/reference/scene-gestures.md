@@ -46,10 +46,12 @@ client li usa come risposte.
   `"none"`, e `stroke: "none"`, non dipingono; con `stroke: "none"` si
   disegna soltanto una forma chiusa (rettangolo, ellisse, e del motore
   `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`) che ha un
-  riempimento: ai tratti, cioè linea, freccia, arco, matita, penna e
-  pennello, il motore darebbe un contorno nero non chiesto, e una forma senza
-  contorno né riempimento non si vedrebbe, quindi il gesto è rifiutato come
-  `unsupported`), `width` lo spessore. Nei
+  riempimento: ai tratti, cioè linea, freccia, arco, spirale, griglie,
+  matita, penna e pennello, il motore darebbe un contorno nero non chiesto, e
+  una forma senza contorno né riempimento non si vedrebbe, quindi il gesto è
+  rifiutato come `unsupported`; gli strumenti che non disegnano una forma
+  nuova, come la scelta, la rotazione o la gomma, lo accettano),
+  `width` lo spessore. Nei
   vettori `fill` è sempre `null`. `fill_opacity` e `stroke_opacity` (da 0 a
   1, assenti = 1) sono l'opacità del riempimento e del contorno: la «Tinta»
   di una forma è il riempimento a `0.14` (`motore/stile-forme.ts`). Il

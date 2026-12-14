@@ -179,15 +179,16 @@ pub(crate) fn destinazione(cx: &Contesto<'_>) -> Result<Destinazione, DrawingRef
 /// motore. Lo spessore è nello spazio del livello, come lo scrive il client;
 /// `al_motore` porta da lì al documento del motore.
 ///
-/// `chiusa` dice se lo strumento disegna una forma chiusa (rettangolo,
-/// ellisse, poligono, stella). Senza contorno (`none`) si disegna soltanto una
-/// forma chiusa che ha un riempimento: a un tratto (linea, arco, penna, matita,
-/// pennello) il motore dà un contorno nero che nessuno ha chiesto, e una forma
-/// senza né contorno né riempimento non si vede e non si rilegge.
+/// `disegna` dice che cosa traccia lo strumento. Senza contorno (`none`) un
+/// tratto (linea, arco, penna, matita, pennello) si rifiuta, perché il motore
+/// gli darebbe un contorno nero che nessuno ha chiesto, e così una forma chiusa
+/// senza riempimento, che non si vedrebbe e non si rileggerebbe. Gli strumenti
+/// che non disegnano (scelta, rotazione, gomma…) passano: lo stile li
+/// accompagna soltanto.
 pub(crate) fn pittura(
     stile: &DrawingStyle,
     al_motore: Affine,
-    chiusa: bool,
+    disegna: Disegna,
 ) -> Result<PaintDefaults, DrawingRefusal> {
     // `none` è un colore che il client manda (il contorno tolto nel
     // Completo): niente pittura, come `fill: None`.
@@ -204,7 +205,12 @@ pub(crate) fn pittura(
         Some(c) => pieno(c)?,
         None => Paint::None,
     };
-    if matches!(stroke, Paint::None) && (!chiusa || matches!(fill, Paint::None)) {
+    let invisibile = match disegna {
+        Disegna::Tratto => true,
+        Disegna::Chiusa => matches!(fill, Paint::None),
+        Disegna::Altro => false,
+    };
+    if matches!(stroke, Paint::None) && invisibile {
         return Err(DrawingRefusal::Unsupported);
     }
     let stroke_width = stile.width * scala(al_motore);
@@ -494,8 +500,12 @@ impl Strumento for Forma {
     fn prepara(&self, sessione: &mut Session, cx: &Contesto<'_>) -> Result<(), DrawingRefusal> {
         let stile = cx.gesto.style.as_ref().ok_or(DrawingRefusal::Unsupported)?;
         let dest = destinazione(cx)?;
-        let chiusa = matches!(self.tool, DrawingTool::Rect | DrawingTool::Ellipse);
-        sessione.paint = pittura(stile, dest.al_motore, chiusa)?;
+        let disegna = match self.tool {
+            DrawingTool::Rect | DrawingTool::Ellipse => Disegna::Chiusa,
+            DrawingTool::Line | DrawingTool::Arrow => Disegna::Tratto,
+            _ => Disegna::Altro,
+        };
+        sessione.paint = pittura(stile, dest.al_motore, disegna)?;
         // Niente guide magnetiche del motore: le forme di Fub si agganciano
         // solo alla griglia, che applica [`Strumento::evento`].
         sessione.prefs.snapping_tolerance = 0.0;
@@ -600,11 +610,30 @@ impl Strumento for Forma {
     }
 }
 
-/// Gli strumenti del motore che disegnano una forma chiusa (gli stessi di
-/// `formaConRiempimento` nel client): gli altri tracciano un tratto.
-pub(crate) fn forma_chiusa(tool: &fub_abi::DrawingTool) -> bool {
-    matches!(tool, fub_abi::DrawingTool::Engine { id }
-        if matches!(id.as_str(), "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star"))
+/// Che cosa traccia uno strumento, per lo stile senza contorno (`pittura`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Disegna {
+    /// Una forma chiusa, che può avere solo il riempimento.
+    Chiusa,
+    /// Un tratto, a cui il motore dà sempre un contorno.
+    Tratto,
+    /// Uno strumento che non disegna una forma nuova.
+    Altro,
+}
+
+/// Che cosa traccia uno strumento del motore: le forme chiuse sono quelle di
+/// `formaConRiempimento` nel client; i tratti quelli che il motore dipinge di
+/// nero senza contorno (`create.rs`, `draw2/freehand.rs`, `draw2/anchors.rs`).
+pub(crate) fn cosa_disegna(tool: &fub_abi::DrawingTool) -> Disegna {
+    let fub_abi::DrawingTool::Engine { id } = tool else {
+        return Disegna::Altro;
+    };
+    match id.as_str() {
+        "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star" => Disegna::Chiusa,
+        "pen" | "curvature" | "smartPen" | "lineSegment" | "arc" | "spiral" | "rectangularGrid"
+        | "polarGrid" | "paintbrush" | "pencil" => Disegna::Tratto,
+        _ => Disegna::Altro,
+    }
 }
 
 /// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto

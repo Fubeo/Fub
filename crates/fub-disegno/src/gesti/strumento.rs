@@ -970,8 +970,8 @@ fn prepara(
     };
     if let Some(stile) = &cx.gesto.style {
         let al_motore = forme::destinazione(cx).map_or(cx.copia.radice, |d| d.al_motore);
-        let chiusa = forme::forma_chiusa(&cx.gesto.tool);
-        sessione.paint = forme::pittura(stile, al_motore, chiusa)?;
+        let disegna = forme::cosa_disegna(&cx.gesto.tool);
+        sessione.paint = forme::pittura(stile, al_motore, disegna)?;
     }
     let scelti: Vec<NodeId> = cx
         .gesto

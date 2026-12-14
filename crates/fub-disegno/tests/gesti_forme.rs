@@ -505,7 +505,12 @@ fn senza_contorno_l_anteprima_si_vede() {
 fn una_linea_senza_contorno_si_rifiuta() {
     // Il motore dà sempre un contorno a una linea: nero, se tolto. Meglio
     // rifiutare che scrivere un colore che nessuno ha scelto.
-    for tool in ["line", "arrow"] {
+    for (tool, fill) in [
+        ("line", json!(null)),
+        ("arrow", json!(null)),
+        ("line", json!("#ffcc00")),
+        ("arrow", json!("#ffcc00")),
+    ] {
         let (mut d, _) = apri(DISEGNO);
         let mut g = richiesta(
             tool,
@@ -517,9 +522,13 @@ fn una_linea_senza_contorno_si_rifiuta() {
                 evento("up", 80.0, 60.0),
             ],
         );
-        g.style = serde_json::from_value(json!({ "stroke": "none", "width": 4, "fill": null }))
+        g.style = serde_json::from_value(json!({ "stroke": "none", "width": 4, "fill": fill }))
             .expect("lo stile si legge");
         let esito = d.gesto(g).expect("il gesto");
-        assert_eq!(esito.refused, Some(DrawingRefusal::Unsupported), "{tool}");
+        assert_eq!(
+            esito.refused,
+            Some(DrawingRefusal::Unsupported),
+            "{tool} {fill}"
+        );
     }
 }

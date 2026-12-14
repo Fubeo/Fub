@@ -996,6 +996,16 @@ fn senza_contorno_si_disegna_solo_una_forma_chiusa_che_ha_un_riempimento() {
             "{id}: {esito:?}"
         );
     }
+    // Gli strumenti che non disegnano non guardano il contorno tolto: lo stile
+    // li accompagna soltanto (il client lo manda a tutti tranne `select`).
+    for id in ["selection", "directSelection", "rotate", "eraser"] {
+        let esito = tirato_col_motore(id, niente.clone());
+        assert_ne!(
+            esito.refused,
+            Some(DrawingRefusal::Unsupported),
+            "{id}: {esito:?}"
+        );
+    }
     let esito = tirato_col_motore("rectangle", solo_riempimento);
     assert_eq!(esito.refused, None, "{esito:?}");
     let ops = ops_di(&esito);
