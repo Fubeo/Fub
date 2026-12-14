@@ -414,7 +414,7 @@ pub(super) fn scrivi_colore(r: &Riferimenti, p: Option<&Paint>) -> Result<String
 /// L'`Elem` comune di un oggetto nuovo, nello spazio del genitore (`locale`
 /// porta dal documento del motore lì): `rect`, `ellipse` e `line` quando la
 /// forma lo è ancora dopo il passaggio, altrimenti `path`.
-pub(super) fn elem(
+pub(crate) fn elem(
     n: &Node,
     locale: Affine,
     r: &Riferimenti,

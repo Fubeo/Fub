@@ -550,7 +550,7 @@ impl Strumento for Forma {
         let nuovo = nuovo?;
         let locale = dest.al_motore.inverse();
         let (tag, mut attrs) = self.scrivi(&nuovo, locale).or_else(|| {
-            crate::differenza_scrittura::elem(
+            crate::differenza::elem(
                 &nuovo,
                 locale,
                 &crate::campioni::Riferimenti::default(),
@@ -593,6 +593,18 @@ impl Strumento for Forma {
             esito.refused = Some(DrawingRefusal::Empty);
         }
     }
+}
+
+/// Linee e archi del motore hanno sempre un contorno.
+pub(crate) fn di_tratto(tool: &fub_abi::DrawingTool) -> bool {
+    matches!(tool, fub_abi::DrawingTool::Engine { id } if matches!(id.as_str(), "lineSegment" | "arc"))
+}
+
+/// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto
+/// se arrotondata resta sotto 1 (0,9996 è pieno, non «1»).
+pub(crate) fn opacita_scritta(o: f32) -> Option<Value> {
+    let v = (f64::from(o.max(0.0)) * 1000.0).round() / 1000.0;
+    (v < 1.0).then(|| json!(numero(v, 3)))
 }
 
 #[cfg(test)]
@@ -651,11 +663,4 @@ mod prove {
             Some(5.0)
         );
     }
-}
-
-/// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto
-/// se arrotondata resta sotto 1 (0,9996 è pieno, non «1»).
-pub(crate) fn opacita_scritta(o: f32) -> Option<Value> {
-    let v = (f64::from(o.max(0.0)) * 1000.0).round() / 1000.0;
-    (v < 1.0).then(|| json!(numero(v, 3)))
 }

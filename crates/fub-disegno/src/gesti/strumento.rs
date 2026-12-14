@@ -969,11 +969,8 @@ fn prepara(
         None => forme::destinazione(cx).ok().and_then(|d| d.livello),
     };
     if let Some(stile) = &cx.gesto.style {
-        let al_motore = forme::destinazione(cx)
-            .map(|d| d.al_motore)
-            .unwrap_or(cx.copia.radice);
-        // Linee e archi del motore hanno sempre un contorno.
-        let di_tratto = matches!(&cx.gesto.tool, fub_abi::DrawingTool::Engine { id } if matches!(id.as_str(), "lineSegment" | "arc"));
+        let al_motore = forme::destinazione(cx).map_or(cx.copia.radice, |d| d.al_motore);
+        let di_tratto = forme::di_tratto(&cx.gesto.tool);
         sessione.paint = forme::pittura(stile, al_motore, di_tratto)?;
     }
     let scelti: Vec<NodeId> = cx
