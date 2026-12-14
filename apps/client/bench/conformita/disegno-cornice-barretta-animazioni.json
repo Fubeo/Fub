@@ -51,7 +51,7 @@
        "prototipo": ".pane[data-focus] .svx-bar",
        "proprieta": [
         "opacity",
-        "transform"
+        "geometria"
        ],
        "contesto": "interfaccia"
       }
@@ -109,8 +109,7 @@
           42
          ],
          "valori": {
-          "opacity": "0",
-          "transform": "matrix(1, 0, 0, 1, 0, 4)"
+          "opacity": "0"
          }
         }
        }
@@ -126,8 +125,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.126237",
-          "transform": "matrix(1, 0, 0, 1, 0, 3.49505)"
+          "opacity": "0.126237"
          }
         }
        }
@@ -143,8 +141,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.147909",
-          "transform": "matrix(1, 0, 0, 1, 0, 3.40836)"
+          "opacity": "0.147909"
          }
         }
        }
@@ -160,8 +157,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.408511",
-          "transform": "matrix(1, 0, 0, 1, 0, 2.36596)"
+          "opacity": "0.408511"
          }
         }
        }
@@ -177,8 +173,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.635983",
-          "transform": "matrix(1, 0, 0, 1, 0, 1.45607)"
+          "opacity": "0.635983"
          }
         }
        }
@@ -194,8 +189,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.654473",
-          "transform": "matrix(1, 0, 0, 1, 0, 1.38211)"
+          "opacity": "0.654473"
          }
         }
        }
@@ -211,8 +205,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.802403",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.790386)"
+          "opacity": "0.802403"
          }
         }
        }
@@ -228,8 +221,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.897674",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.409306)"
+          "opacity": "0.897674"
          }
         }
        }
@@ -245,8 +237,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.904973",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.380108)"
+          "opacity": "0.904973"
          }
         }
        }
@@ -262,8 +253,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.960459",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.158164)"
+          "opacity": "0.960459"
          }
         }
        }
@@ -279,8 +269,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.990048",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.039806)"
+          "opacity": "0.990048"
          }
         }
        }
@@ -296,8 +285,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.991841",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.0326349)"
+          "opacity": "0.991841"
          }
         }
        }
@@ -313,8 +301,7 @@
           42
          ],
          "valori": {
-          "opacity": "1",
-          "transform": "none"
+          "opacity": "1"
          }
         }
        }
@@ -326,8 +313,7 @@
      "dopo": {
       "barra": {
        "proprieta": {
-        "opacity": "1",
-        "transform": "none"
+        "opacity": "1"
        },
        "fub": {}
       }
@@ -339,7 +325,7 @@
        "prototipo": ".pane[data-focus] .svx-bar",
        "proprieta": [
         "opacity",
-        "transform"
+        "geometria"
        ],
        "contesto": "interfaccia"
       }
@@ -372,8 +358,7 @@
           42
          ],
          "valori": {
-          "opacity": "1",
-          "transform": "none"
+          "opacity": "1"
          }
         }
        }
@@ -385,8 +370,7 @@
      "dopo": {
       "barra": {
        "proprieta": {
-        "opacity": "1",
-        "transform": "none"
+        "opacity": "1"
        },
        "fub": {}
       }
@@ -400,7 +384,7 @@
        "prototipo": ".pane[data-focus] .svx-bar",
        "proprieta": [
         "opacity",
-        "transform"
+        "geometria"
        ],
        "contesto": "interfaccia"
       }
@@ -458,8 +442,7 @@
           42
          ],
          "valori": {
-          "opacity": "0",
-          "transform": "matrix(1, 0, 0, 1, 0, 4)"
+          "opacity": "0"
          }
         }
        }
@@ -475,8 +458,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.126237",
-          "transform": "matrix(1, 0, 0, 1, 0, 3.49505)"
+          "opacity": "0.126237"
          }
         }
        }
@@ -492,8 +474,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.147909",
-          "transform": "matrix(1, 0, 0, 1, 0, 3.40836)"
+          "opacity": "0.147909"
          }
         }
        }
@@ -509,8 +490,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.408511",
-          "transform": "matrix(1, 0, 0, 1, 0, 2.36596)"
+          "opacity": "0.408511"
          }
         }
        }
@@ -526,8 +506,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.635983",
-          "transform": "matrix(1, 0, 0, 1, 0, 1.45607)"
+          "opacity": "0.635983"
          }
         }
        }
@@ -543,8 +522,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.654473",
-          "transform": "matrix(1, 0, 0, 1, 0, 1.38211)"
+          "opacity": "0.654473"
          }
         }
        }
@@ -560,8 +538,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.802403",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.790386)"
+          "opacity": "0.802403"
          }
         }
        }
@@ -577,8 +554,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.897674",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.409306)"
+          "opacity": "0.897674"
          }
         }
        }
@@ -594,8 +570,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.904973",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.380108)"
+          "opacity": "0.904973"
          }
         }
        }
@@ -611,8 +586,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.960459",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.158164)"
+          "opacity": "0.960459"
          }
         }
        }
@@ -628,8 +602,7 @@
           42
          ],
          "valori": {
-          "opacity": "0.990048",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.039806)"
+          "opacity": "0.990048"
          }
         }
        }
@@ -645,8 +618,7 @@
           42.000030517578125
          ],
          "valori": {
-          "opacity": "0.991841",
-          "transform": "matrix(1, 0, 0, 1, 0, 0.0326349)"
+          "opacity": "0.991841"
          }
         }
        }
@@ -662,8 +634,7 @@
           42
          ],
          "valori": {
-          "opacity": "1",
-          "transform": "none"
+          "opacity": "1"
          }
         }
        }
@@ -675,8 +646,7 @@
      "dopo": {
       "barra": {
        "proprieta": {
-        "opacity": "1",
-        "transform": "none"
+        "opacity": "1"
        },
        "fub": {}
       }
@@ -688,7 +658,7 @@
        "prototipo": ".pane[data-focus] .svx-bar",
        "proprieta": [
         "opacity",
-        "transform"
+        "geometria"
        ],
        "contesto": "interfaccia"
       }
@@ -721,8 +691,7 @@
           42
          ],
          "valori": {
-          "opacity": "1",
-          "transform": "none"
+          "opacity": "1"
          }
         }
        }
@@ -734,8 +703,7 @@
      "dopo": {
       "barra": {
        "proprieta": {
-        "opacity": "1",
-        "transform": "none"
+        "opacity": "1"
        },
        "fub": {}
       }
