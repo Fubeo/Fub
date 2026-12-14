@@ -197,7 +197,7 @@ Dal prototipo: nessuno
 Casi limite: il numero 0252 (il primo libero su `main` il 29/11) già preso da un'altra PR → prendere il primo libero e dirlo nel rapporto (l'orchestratore aggiorna il piano); un link relativo rotto fra le ADR; una regola di `CLAUDE.md` citata anche in `.claude/skills/` (cercarla e allinearla nello stesso commit).
 Fatto quando: l'ADR esiste ed è elencata; le quattro ADR vecchie puntano a lei; `CLAUDE.md` dice le due regole nuove; il controllo dei link della documentazione dentro `scripts/check.sh --rapido` è verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565 (ADR 0255: il numero 0252 era già preso)
 
 ## T2 · La copia di craft-libs, solo la chiusura
 
@@ -253,7 +253,7 @@ Dal prototipo: nessuno
 Casi limite: intestazione JSON malformata o con campi in più (rifiutata, tipata); `base` non numerica; `size` al tetto esatto e uno sopra; `lang` vuota (= nessuna); `missing` con centinaia di voci; un `kind` d'errore sconosciuto; la differenza fra «nessuna bozza» (`null`) e un errore.
 Fatto quando: il test di specchio fallisce se una forma Rust cambia senza rigenerare la fixture; i test TS della fixture e del finto sono verdi; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro (i comandi che scrivono li porta T16).
 Prova: scripts/check.sh --rapido (+ `cargo test -p fub-host --test ts_document_package`)
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T4 · WordCraft 0.19.1 nella copia e negli adattatori
 
@@ -312,7 +312,7 @@ Dal prototipo: `PLAN-ui/src/office.css`; `docx.css`; `graph.css` righe 3, 6, 10-
 Casi limite: un selettore con un id, un tag o una classe propria del simulatore (`body`, `#app`, `.pane`) → riscritto sul contenitore che l'app avrà, scritto; una proprietà calcolata dal JS nel simulatore (stile in linea) → proprietà personalizzata sul contenitore, mai `style=`; una `@keyframes` che esiste già col suo nome in un altro pezzo; le regole di moto ridotto (`prefers-reduced-motion`) che vanno conservate; il tema scuro (`dark.css` del simulatore) che diventa token; il cursore della gomma (`url()` nel simulatore), che la pelle non ammette → cursore di sistema `crosshair`, scritto.
 Fatto quando: i test di `apps/client/src/theme/scrittoio/anatomia.test.ts` verdi (classi = hook, nessun doppione, ogni `[data-*` ha uno scrittore, ordine, livelli); `npm run theme:verify` verde; l'elenco delle differenze nel rapporto; i valori calcolati si verificano davvero coi pezzi vivi da T9 in poi, area per area. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T6 · Le mappe della conformità e l'impalcatura del moto
 
@@ -385,7 +385,7 @@ Dal prototipo: nessuno
 Casi limite: un nome di famiglia con varianti («Calibri Light», «Arial Narrow»: nessun gemello, `null`); una richiesta che fallisce (nessuna cache dell'errore, nuovo tentativo alla richiesta dopo); due richieste in volo per lo stesso file (1 solo scaricamento); il peso complessivo (~10 MB in tutto: scritto nel rapporto, scaricati solo su domanda).
 Fatto quando: i 20 TTF esistono con licenze, `PROVENIENZA.md` (sha256 verificati) e voce in `THIRD_PARTY_NOTICES.md`; `npx vitest run src/editors/documenti/fonts/twins.test.ts` verde; `npm run typecheck` e `scripts/check.sh --rapido` verdi. Nessuna scrittura su disco dell'app: niente giro.
 Prova: scripts/check.sh --rapido (+ `npx vitest run src/editors/documenti/fonts/twins.test.ts`)
-Stato: [ ] da fare
+Stato: [~] in PR — #693 (i 20 TTF, licenze e impronte); il codice di `twins.ts` era già in `main` con #565
 
 ## T9 · Il vassoio comune nel kit
 
@@ -453,7 +453,7 @@ Dal prototipo: `PLAN-ui/src/docx-cmd.js` (dxStyleForm, dxEqEdit, DX_EQ_KEYS), `d
 Casi limite: nome di stile vuoto o già usato (errore nel campo, non si chiude); stile basato su sé stesso (vietato); misura fuori dai limiti (1-1638 pt); equazione vuota; frazione annidata; Esc e Invio; fuoco intrappolato nel modulo e restituito all'apertura; lettori di schermo (etichette dei campi).
 Fatto quando: i test dei moduli verdi (dati → campi, convalida, risultato tipato, annulla); `npm run bench:conformita -- --prototipo=documenti --only=moduli` verde in chiaro e in scuro; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: i moduli restituiscono dati; il giro dello stile e dell'equazione lo fa T27, che manda i comandi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T12 · Il montaggio del foglio esce da `bootstrap.ts`
 
@@ -470,7 +470,7 @@ Dal prototipo: nessuno.
 Casi limite: un test che importa da `bootstrap.ts` una costante spostata (`card.test.ts` importa `COMPONENT_EDITORS`, che resta: verificare con `grep` che nessun altro importi le costanti spostate); la cronologia di `git blame` (spostare il blocco intero, non riscriverlo, così `git log --follow -L` lo ritrova); il conteggio delle righe (`bootstrap.ts` deve scendere di circa 190 righe).
 Fatto quando: `wc -l apps/client/src/editors/core/bootstrap.ts` sotto 1310; `npm run typecheck` verde; i test del foglio e di `editors/core` (`npx vitest run src/editors/grid src/editors/core`) verdi senza cambiarne nessuno; `node .github/scripts/check-source-size.mjs` verde. Nessuna scrittura nuova: il salvataggio del foglio passa per lo stesso codice spostato, e i suoi test di oggi restano verdi senza cambiarli.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T13 · Il ponte del worker: `fub-docx-wasm`
 
@@ -534,7 +534,7 @@ Dal prototipo: `PLAN-ui/src/xlsx.css` (tutto, nelle due parti dette sopra); `LEG
 Casi limite: `.xl [hidden]` (riga 6) che vale per tutto il foglio → riscritto sulla radice vera senza toccare il resto della griglia; il colore di una linguetta che viene dal file (`--c` sul DOM, mai `style=` con un colore fisso); una regola della cornice che usa `.gb` dentro la barra della formula (`.xl-fx .gb`: diventa `.grid-formula-bar .gb`); il tema scuro; il contrasto alto (`sheet-*-high.css` non si toccano: se un valore nuovo non ha contrasto, il rapporto lo dice).
 Fatto quando: i test di `anatomia.test.ts` verdi; `npm run theme:verify` verde; l'elenco delle differenze nel rapporto. I valori calcolati si verificano davvero dopo, coi pezzi vivi: quelli della barra della formula quando T39 toglie `attende` dall'area `formula`, gli altri area per area (T36-T45). Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T16 · I comandi del pacchetto nell'host
 
@@ -575,7 +575,7 @@ Dal prototipo: nessuno
 Casi limite: compilazione lenta (la prima volta ~250 ms: il client dice «sto preparando» dopo 150 ms); due documenti aperti insieme; un `cmd` dopo `close`; una risposta che arriva dopo lo smontaggio; il `.wasm` che non si scarica (errore tipato con nuovo tentativo); memoria del worker (un documento chiuso libera il suo handle).
 Fatto quando: i test del protocollo e del client col worker finto verdi (ordine, sequenze vecchie scartate, morte del worker, smontaggio senza ascoltatori); `worker-core.test.ts` verde col modulo vero (compreso il giro: la serializzazione riaperta dal modulo dà lo stesso testo); `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T18 · Le bozze del pacchetto
 
@@ -613,7 +613,7 @@ Dal prototipo: `PLAN-ui/src/docx-paint.js` (dxPaint, dxLineText, dxItemPaint, dx
 Casi limite: un carattere che non arriva mai (si dipinge col ripiego del motore, nessuna attesa infinita); zoom 10% e 500%; schermo con densità 1, 1,5, 2; una pagina più grande del tetto (più tasselli); immagine rotta (cornice); 2000 tratti d'inchiostro su una pagina (`MAX_INK_PER_PAGE`); il tema scuro (la carta resta carta: la notte la decide T28).
 Fatto quando: test del pittore con una tela finta (ogni elemento della lista va nella chiamata giusta, nell'ordine), del broker (ordine documento → gemello → sistema, una sola nuova impaginazione) e di `faces.ts`; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T20 · I documenti di prova e il finto host del banco
 
@@ -871,7 +871,7 @@ Dal prototipo: `PLAN-ui/src/docx-side.js`, `docx.css` righe 142-145, 165, 171; s
 Casi limite: 1000 revisioni (elenco virtuale); commento lunghissimo; autore vuoto (si usa «Anonimo» tradotto); revisione in un'intestazione; documento di sola lettura (si legge, non si accetta); accettare mentre un salvataggio è in volo.
 Fatto quando: test dei pannelli col worker finto (accetta, rifiuta, rispondi, autore scritto nell'impostazione); **il test di giro** col modulo vero (il `globalSetup` di T13) e il finto host che tiene i byte, su un documento di T20 con due revisioni e un commento: una revisione accettata, l'altra rifiutata, una risposta al commento e il commento segnato risolto → serializzato e salvato → riaperto: le revisioni non ci sono più e il testo è quello giusto, la risposta c'è con l'autore dell'impostazione, il commento è risolto (`commentsExtended.xml`), le parti che non c'entrano sono uguali byte per byte; `npm run bench:conformita -- --prototipo=documenti --only=pannelli` verde in chiaro e in scuro; scene guardate nelle due luci e strette; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T30 · L'inchiostro nel documento
 
@@ -1013,7 +1013,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-bar.js` (`xlBarSpec`, voce per voce), `xlsx-ops
 Casi limite: un comando che legge e non modifica (`edit.find`, `review.nextComment`, `formulas.calculateNow`): niente giro, solo la presenza nel catalogo; `edit.undo` e `edit.redo` sono `legge` nel catalogo ma cambiano il giornale: niente giro qui, li prova già `annulla_e_ripeti_sono_del_documento` in `commands.rs`; un comando che apre una finestra dell'app (`formulas.insertFunction` senza nome): il giro si fa col parametro che la finestra darebbe (`name: "SUM"`); `insert.checkbox` su celle vuote (diventano FALSE); `data.removeDuplicates` su una tabella con intestazione; una cartella con un foglio nascosto (resta nascosto); una parte che Fub non conosce nel pacchetto (resta byte per byte: `common::Package`).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test vassoio --test commands` verde; il test fallisce se si cambia un id della tabella in uno inesistente (provato a mano e detto nel rapporto); `commands.rs` non ha più le funzioni spostate (`grep -n '^fn open\|^fn give' crates/fub-format-xlsx/tests/commands.rs` vuoto).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #565
 
 ## T36 · Il vassoio del foglio, dietro una bandiera
 
@@ -1098,7 +1098,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-edit.js` 61, 110-118 (`xlCommit`), 156-190 (`xl
 Casi limite: formula dentro una stringa (`="SOMMA("`: nessuna firma); funzione sconosciuta (nessuna firma, nessun errore finché il motore non lo dice); funzioni annidate (la firma è della più interna); cursore spostato col mouse (la firma segue); la barra della formula e la cella aperte sullo stesso testo (gli aiuti stanno sotto il campo che ha il fuoco); il riquadro che uscirebbe sotto il bordo (va sopra, come `xlHint`); la lettura delle funzioni che fallisce (completamento vuoto, nessun errore a schermo); conferma con la risposta in volo e un secondo Invio (una conferma sola); passaggio a un altro foglio con la formula aperta (la formula resta aperta, come oggi); cella della lavagna o della nota (fuori: `formula-bar.ts` non cambia).
 Fatto quando: test di `formula-aiuti.ts` col motore finto (una sola lettura di `formulas.functions` per sessione; parentesi chiuse alla conferma; errore che tiene aperta la cella; risposta lenta o fallita che conferma; risposta vecchia ignorata); test del profilo (firma con l'argomento giusto in grassetto, annidate, stringhe; classi del completamento; al più 7 voci); test di `engine` per ✕ e ✓ e per `.xl-fxe` nascosto fuori dalla scrittura; `npm run bench:conformita -- --prototipo=xlsx --only=formula` verde in chiaro e scuro a 1280 e 700, con l'eccezione del DOM del completamento scritta. Giro su disco: la formula con le parentesi chiuse si scrive per la strada di oggi (`_commit`); il test Rust che scrive una formula e la rilegge dopo apri-salva-riapri esiste già (cercarlo in `crates/fub-format-xlsx/tests/`, es. `commands.rs`); se manca, si aggiunge in `crates/fub-format-xlsx/tests/formula_scritta.rs` (nuovo, aggiunto a Tocca): `=SUM(A1:A3)` scritta, salvata, riaperta, stessa formula e stesso valore, le altre parti uguali byte per byte.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T40 · Il piede del foglio: linguette, nuovo foglio, somme della selezione
 
@@ -1120,7 +1120,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-edit.js` 50-55 (`xlStats`), 328-340 (`xlTabs`, 
 Casi limite: un foglio solo; molti fogli (le linguette scorrono, quella scelta si porta in vista); un foglio nascosto (nessuna linguetta, come oggi); un nome lunghissimo (la linguetta lo taglia, il nome intero nel suggerimento); sola lettura (niente «+», niente rinomina, il menu coi comandi spenti col motivo); una selezione di righe intere (le somme le dà il motore sull'area usata); celle con errori nella selezione (come le conta il motore); righe filtrate o nascoste (come le conta il motore: se le conta, la differenza col simulatore va scritta); `selection.stats` che fallisce (le somme spariscono, nessun messaggio); la carta compatta della lavagna (il piede resta nascosto come oggi).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test linguette` verde, e i test di `fub.part` di oggi verdi senza cambiarli; `wc -l crates/fub-format-xlsx/src/grid.rs` sotto 2481 e il tetto aggiornato; test di `piede.ts` (linguette, colore, tastiera, rinomina, «+», una lettura dei colori per comando, somme dopo la quiete, risposta vecchia scartata, smontaggio senza ascolti); `npm run bench:conformita -- --prototipo=xlsx --only=piede` verde in chiaro e scuro a 1280, 700 e 390; `npm run bench:animazioni -- --prototipo=xlsx --only=piede` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T41 · L'aspetto e il moto della griglia come nella cornice
 
@@ -1138,7 +1138,7 @@ Dal prototipo: `PLAN-ui/src/xlsx.js` 14 (`XL_REF`), 87-93 (`xlTone`, `xlInk`, `x
 Casi limite: tema scuro (la tela usa `ofNight` per i colori del file: nell'app i colori del file restano quelli della regola `content-look`, i segni della cornice cambiano con la luce); celle unite (il lampo copre l'unione intera); righe nascoste nell'area (il lampo non le disegna); comando su un altro foglio (nessun lampo sul foglio mostrato); 60+ aree (le prime 60); zoom al 50% e al 200% (spessori in px come nel simulatore, non scalati, se il simulatore non li scala); la carta compatta della lavagna (stessi hook, stesso aspetto); moto ridotto (niente lampo, selezione che salta).
 Fatto quando: test di `flashAreas` (crea e toglie i nodi, opacità che scende, niente con moto ridotto, niente dopo lo smontaggio) e di `engine-commands` (lampo dopo un comando che cambia celle, non dopo una scrittura a mano né dopo un cambio di foglio); `npm run bench:conformita -- --prototipo=xlsx --only=griglia` verde in chiaro e scuro a 1280 e 700, con le eccezioni scritte; `npm run bench:animazioni -- --prototipo=xlsx --only=griglia` verde; `npm run theme:generate && npm run theme:verify` senza differenze. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T42 · I due modi del foglio: Modifica e Visualizzazione
 
@@ -1159,7 +1159,7 @@ Dal prototipo: `PLAN-ui/src/sheet.js` 196 (i due modi con descrizione e icona); 
 Casi limite: cella aperta con testo nuovo quando si passa a Visualizzazione (si conferma; se il motore la rifiuta resta il comportamento di oggi alla chiusura); formula a metà con un riferimento scelto (si conferma come sopra); file di sola lettura in Modifica (tutto spento come oggi, nessun rifiuto parlato); file di sola lettura passato a Modifica dopo Visualizzazione (resta di sola lettura); due riquadri sullo stesso foglio, uno per modo (ognuno il suo: la sola lettura è del riquadro, non della sessione); un comando in volo quando si passa a Visualizzazione (finisce: il risultato arriva come oggi); la carta compatta della lavagna (un modo solo, come oggi: niente cambia); tanti tasti di fila in Visualizzazione (un avviso ogni 1,6 s, non uno per tasto); moto ridotto (nessuna differenza).
 Fatto quando: test di `suggerimenti.ts` (i quattro contesti, `null` senza fuoco, la fonte chiusa allo smontaggio, nessun avviso a ogni tasto); test di `mountGrid` (due modi con id, etichette e descrizioni; Visualizzazione → `data-mode` sulla radice e sola lettura; ritorno a Modifica in un file scrivibile e in uno di sola lettura; cella aperta confermata prima del cambio; `rest` del vassoio chiamato e tolto); test del motore (una battuta, F2, Canc e Incolla in Visualizzazione non scrivono e dicono il rifiuto una volta in 1,6 s; Copia funziona; `editMode()` dà `"point"` mentre si punta); `npm run bench:conformita -- --prototipo=xlsx --only=modi` verde in chiaro e scuro a 1280 e 700. Nessuna scrittura nuova su disco: niente giro (la conferma della cella al cambio di modo è la strada di oggi, `commitPending`).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T43 · Via la bandiera e il nastro del foglio
 
@@ -1216,7 +1216,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-edit.js` 457 (`xlsxInfo`), 458-465 (`xlsxThumb`
 Casi limite: un file rotto o protetto da password (niente miniatura: la riga del commutatore mostra l'icona, come per un file senza anteprima, e la sessione si chiude); un file che manca (`source` dà `null`); un foglio attivo vuoto (la tabella vuota con le sue righe); celle unite (il testo nella prima cella, le altre vuote); un file aperto con modifiche non salvate (la miniatura mostra le modifiche: la porta dà il giornale della sessione aperta); il file che cambia mentre la miniatura si fa (si scarta e si rifà alla revisione nuova); tema scuro (la miniatura resta bianca come la carta del file, come nel simulatore); 200 fogli di calcolo nella lista (coda, nessun blocco).
 Fatto quando: test di `thumb.ts` con l'host finto (`host/fake.ts` o quello dei test di `cell-reader.ts`: una lettura sola della finestra 18×5, sessione sempre chiusa anche se si annulla, cache per revisione, scarto del vecchio, file rotto, riga dei dati); i test di `cell-reader.ts` di oggi verdi senza cambiarli; `npm run bench:conformita -- --prototipo=xlsx --only=miniatura` verde in chiaro e scuro, con le eccezioni scritte. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T46 · I riquadri del foglio nel margine
 
@@ -1238,7 +1238,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-side.js` (tutto: `xlReads`, `xlUsers`, `xlBoxBo
 Casi limite: una cella con 300 precedenti (12 righe e «300» nel titolo); un riferimento a un altro foglio, anche nascosto (la riga c'è; il clic su un foglio nascosto non lo apre e dice perché); un riferimento a un altro file (la riga senza clic); un nome definito nella formula (`formulaReferences` lo colora come la cella aperta; «Legge da» dà il rettangolo del nome); una formula ciclica (il motore risponde: nessun blocco); una cella con errore; un intervallo di righe intere (le somme le dà il motore sull'area usata); sola lettura e Visualizzazione (si legge tutto, niente cestino); il file che si ricarica da disco mentre una lettura è in volo (si scarta e si rilegge); il margine chiuso (nessuna lettura); un commento lunghissimo (la carta lo taglia come quelle del documento); 500 commenti (la lista scorre; il composto li dà tutti, la carta li disegna a pezzi se servono più di 200 ms).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test commenti_letti` verde (lettura, ordine, nessun cambio di giornale, giro di `review.deleteComment`); test di `riquadri/` con l'host finto (una cella, un intervallo, le due tracce con 12 righe al più, clic che porta alla cella, risposta vecchia scartata, nessuna lettura a riquadro nascosto, cestino spento in sola lettura, smontaggio senza ascolti); test di `ui/margin/model.ts` per le due schede `c1` e `c2`; `npm run bench:conformita -- --prototipo=xlsx --only=riquadri` verde in chiaro e scuro a 1280 e 700, con le eccezioni scritte; `npm run theme:verify` senza differenze.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
 
 ## T47 · Il pennello, la riga Trova e lo zoom del foglio
 
@@ -1279,4 +1279,4 @@ Dal prototipo: `PLAN-ui/src/xlsx.js` 180-187 (`xlPaintFilter`); `xlsx-ops.js` 18
 Casi limite: un filtro su una colonna con 50.000 valori distinti (la risposta del motore arriva intera; il riquadro mostra la lista a pezzi se disegnarla supera 200 ms, la ricerca lavora sulla lista intera); un valore con caratteri strani o lunghissimo (`textContent`, la riga lo taglia); una colonna con criteri non a valori (`custom`, `top`, `aboveAverage`: il pulsante è pieno, le caselle mostrano «si vede» come lo dà il motore, e spuntare sostituisce il criterio con una lista di valori, come Excel; scritto nell'aiuto della voce); due colonne filtrate (ognuna il suo pulsante pieno); il filtro tolto da un'altra parte (Annulla, `data.filter`: lo stato si rilegge e i pulsanti spariscono); righe bloccate sopra il filtro; il rettangolo del filtro fuori dalla vista (nessun pulsante disegnato, nessuna lettura in più); la cella d'intestazione unita; lo zoom al 50% e al 200% (il pulsante segue lo zoom); la carta compatta della lavagna (nessun pulsante, come oggi nessun filtro visibile); un file con un filtro che il motore non sa leggere (nessun pulsante, il file resta com'è).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test filtro` verde (lettura, conteggi o la loro assenza scritta, giro di `data.filterBy` applica e cancella e di `data.filter` spento, nessun cambio di giornale dalla lettura); test di `filtro.ts` (letture solo dopo i comandi giusti, risposta vecchia scartata); test del motore (pulsanti nelle celle giuste, `data-on`, Alt + freccia giù, nessun pulsante fuori vista); test di `pop-filtro.ts` (ordina, ricerca locale, «(Seleziona tutto)» con `mixed`, un solo `data.filterBy` per più clic veloci, «Cancella filtro», «Fatto» che manda il comando in attesa, sola lettura, smontaggio senza ascolti); `npm run theme:generate && npm run theme:verify` senza differenze; `npm run bench:conformita -- --prototipo=xlsx --only=riquadri-pop` e `--only=griglia` verdi in chiaro e scuro per i pezzi di T48; `npm run bench:animazioni -- --prototipo=xlsx --only=pop` verde per la voce del filtro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] il nucleo è in `main` con #565; il resto da fare
