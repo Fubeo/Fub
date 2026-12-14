@@ -38,6 +38,10 @@ export const FAILURES = {
 export const PHONE = { width: 390, height: 844 };
 /// Il catalogo del kit intero, fino alla barra in una fila e alla colonna.
 export const KIT_WINDOW = { width: 1280, height: 960 };
+/// Il vassoio d'ufficio nei suoi nove stati, uno sotto l'altro: i contenitori
+/// dei riquadri tengono il posto per aprirli (la mappa di conformità li apre),
+/// e a 960 px la foto mostrava soltanto i primi due vassoi.
+export const KIT_DOCUMENTS_WINDOW = { width: 1280, height: 2420 };
 /// La finestra in cui, con l'albero aperto e l'ispettore chiuso, il foglio è
 /// largo 700 px: la misura «700 px» del prototipo della barra dei fogli.
 export const SHEET_700 = { width: 996, height: 800 };

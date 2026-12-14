@@ -16,6 +16,7 @@
 import "../src/theme/scrittoio/structure.css";
 import { holdForcedStates } from "../src/dev/catalogo/forza";
 import { renderKit } from "../src/dev/catalogo/kit";
+import { renderDocumentKit } from "./kit-documenti";
 import { mount } from "../src/theme/loader";
 import { SCRITTOIO_SERIES } from "../src/theme/scrittoio/series";
 import { openLifetime } from "../src/ui/lifetime";
@@ -60,20 +61,29 @@ table.append(COLUMNS.left, COLUMNS.right);
 root.append(header, table);
 
 let sections = 0;
-renderKit({
+function section(title: string, column: "left" | "right", ...content: Node[]): void {
+  const node = el("section", "sezione");
+  const heading = el("h2", undefined, title);
+  sections += 1;
+  heading.id = `sezione-${sections}`;
+  node.setAttribute("aria-labelledby", heading.id);
+  node.append(heading, ...content);
+  COLUMNS[column].append(node);
+}
+// Con `?documenti` (la scena `kit-documenti`) la pagina mostra solo le
+// sezioni dei documenti: le altre scene restano quelle di prima.
+if (params.has("documenti")) {
+  // Una colonna sola: il vassoio di un documento a tutta larghezza tiene
+  // fuori dal menu «Altro» i comandi che la mappa confronta.
+  table.style.gridTemplateColumns = "1fr";
+  renderDocumentKit(lifetime, section);
+}
+else renderKit({
   lifetime,
   // La lingua dei menu solo con `?lingua` (la scena `kit-lingua`): le altre
   // scene fotografano la cima della pagina, e restano quelle di prima.
   menuLanguage: params.has("lingua"),
-  section(title, column, ...content) {
-    const node = el("section", "sezione");
-    const heading = el("h2", undefined, title);
-    sections += 1;
-    heading.id = `sezione-${sections}`;
-    node.setAttribute("aria-labelledby", heading.id);
-    node.append(heading, ...content);
-    COLUMNS[column].append(node);
-  },
+  section,
 });
 
 // Il contenitore scorre e i suoi campioni prendono il fuoco: non gli serve un
