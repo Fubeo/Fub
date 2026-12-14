@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearTwinCacheForTests,
@@ -67,5 +69,26 @@ describe("editors/documenti/fonts/twins (Piano 7 T8)", () => {
     const recovered = await loadTwin("Cambria", false, false, flaky);
     expect(Array.from(recovered ?? [])).toEqual([9, 8]);
     expect(flaky).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("i file dei caratteri gemelli", () => {
+  const dir = new URL("../../../../public/fonts/documenti/", import.meta.url);
+  const styles = [[false, false], [true, false], [false, true], [true, true]] as const;
+
+  it("ogni file della tabella c'è, con l'impronta che dice PROVENIENZA.md", () => {
+    const provenance = readFileSync(new URL("PROVENIENZA.md", dir), "utf8");
+    const files = new Set<string>();
+    for (const family of Object.keys(TWIN_FONT_TABLE)) {
+      for (const [bold, italic] of styles) files.add(resolveTwin(family, bold, italic)!.file);
+    }
+    expect(files.size).toBe(20);
+    for (const file of files) {
+      const url = new URL(file, dir);
+      expect(existsSync(url), file).toBe(true);
+      const sha = createHash("sha256").update(readFileSync(url)).digest("hex");
+      expect(provenance, file).toContain(`| \`${file}\` |`);
+      expect(provenance.split("\n").find((line) => line.startsWith(`| \`${file}\``)), file).toContain(sha);
+    }
   });
 });
