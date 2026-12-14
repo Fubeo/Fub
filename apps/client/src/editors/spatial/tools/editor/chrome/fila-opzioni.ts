@@ -248,6 +248,9 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       rowLife = null;
       fillSegm = null;
       renderedSignature = "";
+      // Nascosta resta vuota: i gruppi della Penna e della Gomma non restano qui
+      // fuori posto, e la prossima volta la fila si rifà da capo.
+      el.replaceChildren();
       return;
     }
 

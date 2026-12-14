@@ -211,7 +211,7 @@ describe("fila delle opzioni dello strumento (Piano 8 T11 + T23)", () => {
     controls[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(document.activeElement).toBe(controls[1]);
     controls[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
-    expect(document.activeElement).toBe(controls.at(-1));
+    expect(document.activeElement).toBe(controls[controls.length - 1]);
     life.close();
   });
 

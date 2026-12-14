@@ -16,19 +16,15 @@ import { A, P, TUTTI, apriNelPrototipo, prototipo } from "./disegno-cornice/comu
 export { STATI, TRADUZIONE, TRADUZIONI } from "./disegno-cornice/comuni.mjs";
 export const PROTOTIPO = prototipo("opzioni");
 
-const STRUMENTO_SIM = { penna: "pen", rettangolo: "rect", contagocce: "drop" };
 const TASTO_APP = { penna: "p", rettangolo: "r", contagocce: "i" };
 
 /// Il simulatore in modifica nel Semplice, con lo strumento `quale` in mano.
 async function filaNelPrototipo(page, quale) {
   await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
-  await page.evaluate((t) => {
-    // `svkTool` e `svvLive` sono globali degli script del simulatore.
-    // eslint-disable-next-line no-undef
-    const v = [...svvLive][0];
-    // eslint-disable-next-line no-undef
-    svkTool(v, t);
-  }, STRUMENTO_SIM[quale]);
+  // I globali degli script del simulatore non si vedono da `page.evaluate`: lo
+  // strumento si prende col suo tasto, come nell'app (`svg-tools.js` 812,
+  // `svg-v27.js` 801), col fuoco sulla tavola dal clic di `apriNelPrototipo`.
+  await page.keyboard.press(TASTO_APP[quale]);
   await page.waitForSelector(`${P} .svz-opts:not([hidden])`, { timeout: 10000 });
   await page.waitForTimeout(300);
 }

@@ -84,7 +84,7 @@ export function installFilaMotore(ctx: EditorContext): void {
   // Sul foglio di un disegno la fila dello strumento va nella fila delle opzioni
   // (`fila-opzioni.ts`, T11), sopra la barra: la riga in alto non la mostra. La
   // fila delle opzioni c'è o non c'è dal montaggio (`stage.ts`, prima di qui).
-  const sulFoglio = ctx.toolOptionsRow;
+  const sulFoglio = ctx.toolOptionsRow ?? null;
   const righe = (voci: readonly OptionItem[]): OptionItem[] => {
     const inRiga = sulFoglio === null ? voci : [];
     return soloMotore() ? [...inRiga] : conLaFila(ctx.toolbarGroups, inRiga);
