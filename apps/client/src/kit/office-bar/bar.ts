@@ -72,6 +72,18 @@ export interface OfficeBarController<S = Record<string, unknown>> {
   destroy(): void;
 }
 
+
+/// La freccina dei campi e dei menu, a 12 pixel come `ic('caret-down', 12)`
+/// del simulatore.
+function caretIcon(cls?: string): SVGElement | null {
+  const el = iconEl("caret-down");
+  if (!el) return null;
+  el.setAttribute("width", "12");
+  el.setAttribute("height", "12");
+  if (cls) el.classList.add(cls);
+  return el;
+}
+
 export function createOfficeBar<S = Record<string, unknown>>(
   spec: OfficeBarSpec<S>,
 ): OfficeBarController<S> {
@@ -142,7 +154,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
       arr.setAttribute("aria-haspopup", "dialog");
       arr.setAttribute("aria-expanded", "false");
       arr.setAttribute("aria-label", `${item.name}: ${officeText("chooseColor")}`);
-      arr.textContent = "▾";
+      const arrCaret = caretIcon();
+      if (arrCaret) arr.append(arrCaret);
+      else arr.textContent = "▾";
 
       wrap.append(main, arr);
       return wrap;
@@ -165,6 +179,21 @@ export function createOfficeBar<S = Record<string, unknown>>(
       return btn;
     }
 
+    if (item.val) {
+      // Un campo, come `ctl()` del simulatore: dice che cosa c'è ora, largo
+      // `--w`, e un clic apre l'elenco.
+      btn.className = "gb of-f";
+      btn.style.setProperty("--w", `${item.w ?? 96}px`);
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      const val = doc.createElement("span");
+      val.className = "of-fv";
+      btn.append(val);
+      const caret = caretIcon();
+      if (caret) btn.append(caret);
+      return btn;
+    }
+
     btn.className = item.text ? "gb of-b of-t" : "gb of-b";
     if (item.on) btn.setAttribute("aria-pressed", "false");
     if (item.menu || item.open) {
@@ -178,17 +207,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
       span.textContent = item.text;
       btn.append(span);
     }
-    if (item.val) {
-      const val = doc.createElement("span");
-      val.className = "of-fv";
-      btn.append(val);
-    }
     if (item.menu && !item.plain) {
-      const caret = doc.createElement("span");
-      caret.className = "of-car";
-      caret.setAttribute("aria-hidden", "true");
-      caret.textContent = "▾";
-      btn.append(caret);
+      const caret = caretIcon("of-car");
+      if (caret) btn.append(caret);
     }
     return btn;
   };
@@ -241,7 +262,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
   moreBtn.setAttribute("aria-expanded", "false");
   moreBtn.setAttribute("aria-label", officeText("more"));
   moreBtn.dataset.tip = officeText("moreTip");
-  moreBtn.textContent = "…";
+  const moreIcon = iconEl("more");
+  if (moreIcon) moreBtn.append(moreIcon);
+  else moreBtn.textContent = "…";
 
   const sayEl = doc.createElement("span");
   sayEl.className = "of-say";
@@ -414,19 +437,55 @@ export function createOfficeBar<S = Record<string, unknown>>(
     secEl = fresh;
     el.dataset.sec = next.id;
 
-    if (old) old.remove();
+    const moving = anim && motionLevel() !== "reduced";
+    if (old) {
+      // Come il simulatore: il gruppo vecchio esce sfumando verso il lato da
+      // cui si viene, inerte, e se ne va a corsa finita.
+      old.classList.add("is-out");
+      old.inert = true;
+      if (moving) {
+        // La posa finale sta già sull'elemento: la corsa non tiene la sua
+        // (mai `fill: forwards`), e tra la fine e la rimozione non torna a 1.
+        old.style.setProperty("opacity", "0");
+        old.style.setProperty("transform", `translateX(${-10 * dir}px)`);
+        animate(old, {
+          from: { x: 0, opacity: 1 },
+          to: { x: -10 * dir, opacity: 0 },
+          duration: 110,
+          easing: "cubic-bezier(0.4, 0, 1, 1)",
+          lifetime: life,
+        }).finished.then(() => old.remove(), () => old.remove());
+      } else {
+        old.remove();
+      }
+    }
 
     sync();
     fit();
     place(anim);
 
-    if (anim && motionLevel() !== "reduced") {
-      animate(fresh, {
-        from: { x: 14 * dir, opacity: 0 },
-        spring: "snap",
-        whenReduced: "fade",
-        lifetime: life,
-      });
+    if (moving) {
+      const label = tabOf(next.id)?.querySelector("span");
+      if (label) animate(label, { from: { opacity: 0 }, duration: 140, lifetime: life });
+      // I comandi entrano di lato uno dopo l'altro, a scatti più lunghi tra un
+      // gruppo e l'altro (un separatore), fino a 120 ms. Nel simulatore
+      // l'opacità arriva a 1 al 70% della molla (`v * 1.4`); qui segue la
+      // molla intera, perché `animate` porta una sola curva per corsa.
+      let groups = 0;
+      let n = 0;
+      for (const c of fresh.children as HTMLCollectionOf<HTMLElement>) {
+        if (c.classList.contains("gsep")) {
+          groups++;
+          continue;
+        }
+        if (c.hidden || c.hasAttribute("data-gone")) continue;
+        animate(c, {
+          from: { x: 14 * dir, opacity: 0 },
+          spring: "snap",
+          delay: Math.min(groups * 22 + n++ * 5, 120),
+          lifetime: life,
+        });
+      }
     }
     spec.onSection?.(next.id);
   };

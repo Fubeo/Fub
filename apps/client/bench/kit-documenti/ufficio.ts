@@ -36,6 +36,7 @@ interface DocState {
   ls?: number;
   cell?: boolean;
   obj?: "img" | null;
+  wrap?: "inline" | "square" | "topbot" | "front" | "behind";
   revs?: number;
   [k: string]: unknown;
 }
@@ -161,7 +162,7 @@ function documentSpec(state: () => DocState, host: HTMLElement): OfficeBarSpec<D
       {
         id: "obj", name: "Oggetto", icon: "image", ctx: true, when: (s) => !!s.obj, items: [
           ...AVVOLGIMENTI.map(([mode, name, ic]): OfficeControlSpec<DocState> => ({
-            id: `ow-${mode}`, name, text: name.split(":")[0], icon: ic, pri: mode === "inline" || mode === "square" ? 8 : 6, on: () => mode === "inline", run: nothing,
+            id: `ow-${mode}`, name, text: name.split(":")[0], icon: ic, pri: mode === "inline" || mode === "square" ? 8 : 6, on: (s) => (s.wrap ?? "inline") === mode, run: nothing,
           })),
           "|",
           { id: "o-alt", name: "Testo alternativo", text: "Testo alternativo", icon: "text", pri: 4, open: nothing },
@@ -271,7 +272,7 @@ export function renderOfficeTray(lifetime: Lifetime, section: (title: string, co
       bar.say(`${icon("owl")}<span>Lettura: il documento com'è, senza segni di revisione. Si guarda e si cerca.</span>`),
     ),
     label("Sezione contestuale: un'immagine presa"),
-    sample("contesto", null, { ...REST, obj: "img" }, (bar) => bar.setSection("obj", false)),
+    sample("contesto", null, { ...REST, obj: "img", wrap: "square" }, (bar) => bar.setSection("obj", false)),
     label("Trova e sostituisci"),
     findSample(lifetime),
   );

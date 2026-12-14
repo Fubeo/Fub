@@ -128,7 +128,7 @@ const PEZZI_T9 = [
   { id: "ufficio.sezione-scelta", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"]`, app: `${kit("normale")} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "gap", "border-radius", "font", "color", ...ALLINEAMENTO] },
   { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > svg`, proprieta: [...DIMENSIONI, "color"] },
   { id: "ufficio.sezione", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-sec="insert"]`, app: `${kit("normale")} .of-tab[data-sec="insert"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
-  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > svg`, proprieta: ["color"] },
+  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("contesto")} .of-tab[data-ctx]:not([hidden]) > svg`, proprieta: ["color"] },
   { id: "ufficio.separatore", vista: "ufficio-vassoio", prototipo: `${P} .gsep.of-ts`, app: `${kit("normale")} .gsep.of-ts`, proprieta: [...DIMENSIONI, "margin", "background"] },
   { id: "ufficio.zona", vista: "ufficio-vassoio", prototipo: `${P} .of-zone`, app: `${kit("normale")} .of-zone`, proprieta: ["height"] },
   { id: "ufficio.gruppo", vista: "ufficio-vassoio", prototipo: `${P} .of-sec`, app: `${kit("normale")} .of-sec`, proprieta: ["height", "gap", ...ALLINEAMENTO] },
@@ -203,7 +203,9 @@ export const ANIMAZIONI = [
     },
     elementi: [
       { id: "ombra", prototipo: `${P} .of-thumb`, app: `${kit("normale")} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      { id: "gruppo", prototipo: `${P} .of-sec[data-sec="insert"]`, app: `${kit("normale")} .of-sec[data-sec="insert"]`, proprieta: ["geometria", "opacity"] },
+      // Il gruppo resta fermo: entrano i suoi comandi, uno dopo l'altro
+      // (`setSection` del simulatore). Si misura il primo.
+      { id: "comando", prototipo: `${P} .of-sec[data-sec="insert"] > :first-child`, app: `${kit("normale")} .of-sec[data-sec="insert"] > :first-child`, proprieta: ["geometria", "opacity"] },
     ],
   },
   {
@@ -217,8 +219,10 @@ export const ANIMAZIONI = [
     app: {
       scena: SCENA,
       gesto: (page) => page.click(`${kit("normale")} .of-arr[data-c="ink"]`),
-      attende: ".of-pop.of-colors",
+      attende: `${kit("normale")} .of-pop.of-colors`,
     },
-    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: ".of-pop.of-colors", proprieta: ["geometria", "opacity"] }],
+    // Lato app il riquadro si cerca nel suo stato: quello di «colori» è già
+    // aperto a riposo, e un selettore libero prenderebbe lui.
+    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: `${kit("normale")} .of-pop.of-colors`, proprieta: ["geometria", "opacity"] }],
   },
 ];

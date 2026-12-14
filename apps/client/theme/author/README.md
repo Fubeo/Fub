@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 802 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 807 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
@@ -166,7 +166,8 @@ rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay res
 row-head row-total rows-band search settings shape-auto shapes show-fx sigma sliders sort sort-az
 sort-za spacing sparkle split square star star-fav stats sticky stop sun sync table table-style tag
 target task tasks template text thumbs toc track transclusion-open trash type typeface undo unlock
-vault version-restore view warning wave wrap x-sub x-sup zoom-in
+vault version-restore view warning wave wrap wrap-behind wrap-front wrap-inline wrap-square
+wrap-topbot x-sub x-sup zoom-in
 ```
 
 ## Limiti e pubblicazione

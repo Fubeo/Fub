@@ -798,6 +798,11 @@
   "warning",
   "wave",
   "wrap",
+  "wrap-behind",
+  "wrap-front",
+  "wrap-inline",
+  "wrap-square",
+  "wrap-topbot",
   "x-sub",
   "x-sup",
   "zoom-in"
