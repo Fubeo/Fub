@@ -9,6 +9,7 @@ export const UFFICIO: PartAnatomy = {
       name: "office-bar",
       states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("selected"), S("disabled")],
       hooks: [
+        "gbar",
         "of-bar",
         "of-tabs",
         "of-tab",

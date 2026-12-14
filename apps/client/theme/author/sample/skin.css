@@ -14054,7 +14054,9 @@ button.cm-fub-page-icon:focus-visible {
 
 /* Il vassoio comune degli editor d'ufficio (`piano/cornice-office`, T5). */
 
-.of-bar {
+/* `.gbar.of-bar`: più forte di `.gbar`, che sta in un modulo che viene dopo
+   nell'ordine della pelle e dà 2 px fra i pulsanti. */
+.gbar.of-bar {
   gap: 0;
   overflow: hidden;
 }
