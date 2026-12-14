@@ -1078,11 +1078,12 @@ dependencies = [
  "chrono",
  "craft-cfb",
  "craft-codepage",
+ "craft-offcrypto",
  "craft-wordmodel",
  "image",
  "log",
+ "md4",
  "miniz_oxide",
- "sha1",
  "thiserror 2.0.19",
 ]
 
@@ -1113,6 +1114,7 @@ dependencies = [
 name = "craft-drawingml"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "craft-xml",
  "kurbo 0.13.1",
  "log",
@@ -1197,6 +1199,7 @@ name = "craft-math"
 version = "0.1.0"
 dependencies = [
  "craft-xml",
+ "roxmltree 0.21.2",
  "serde",
 ]
 
@@ -1324,6 +1327,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror 2.0.19",
+ "tiff",
 ]
 
 [[package]]
@@ -4498,6 +4502,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
 dependencies = [
  "cfg-if",
+ "digest 0.11.3",
+]
+
+[[package]]
+name = "md4"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd76fb0fd6b2e4be62a73f8e0858ca97f81babcb1af322dcaca196f735f17f80"
+dependencies = [
  "digest 0.11.3",
 ]
 
@@ -9513,7 +9526,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-doc"
-version = "0.19.1"
+version = "0.21.0"
 dependencies = [
  "base64 0.22.1",
  "craft-codepage",
@@ -9528,7 +9541,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-docbin"
-version = "0.19.1"
+version = "0.21.0"
 dependencies = [
  "craft-doc-binary",
  "craft-wordmodel",
@@ -9539,11 +9552,12 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-docx"
-version = "0.19.1"
+version = "0.21.0"
 dependencies = [
  "craft-docx",
  "craft-wordmodel",
  "craft-xml",
+ "log",
  "serde",
  "serde_json",
  "wordcraft-doc",
@@ -9551,7 +9565,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-formats"
-version = "0.19.1"
+version = "0.21.0"
 dependencies = [
  "chrono",
  "craft-flow",
@@ -9578,7 +9592,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-geom"
-version = "0.19.1"
+version = "0.21.0"
 dependencies = [
  "craft-image-codecs",
  "craft-tiff",

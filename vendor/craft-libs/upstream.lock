@@ -29,7 +29,7 @@ sha256 = "sha256:1c52744d3af358d19dc22fb26a740c8cba6288173bfd13c7bc5b802877243fd
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
-sha256 = "sha256:89a9534c2ff1cdd1496bd0007c2e9809a5ff4904f3b1e25416a5536e9c3c0c82"
+sha256 = "sha256:2086086a243044dc856f2c429b00234db29264efdce0a32ed6dd1ad9b830fcf5"
 
 [[patch]]
 path = "patches/0007-inglese-solo-incorporato.patch"
@@ -1139,7 +1139,7 @@ upstream = "sha256:171ba898f8cf5c8fce24a9bb1f33b506784bf37d1ceb3647932460befc2e6
 [[file]]
 path = "crates/image-codecs/Cargo.toml"
 upstream = "sha256:fef7597c21448d821da158684d01466588c72883e1cc68ef1a0f00bf0104dd29"
-result = "sha256:14bfeda05b6e0ca9adc319ac30a9622d418030b86de537c49ca296c41e3b659b"
+result = "sha256:06541d205d817485f67db758ae5fc33343e353e803beda41223f95f71d1cbf8a"
 
 [[file]]
 path = "crates/image-codecs/NOTICE"

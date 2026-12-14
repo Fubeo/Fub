@@ -169,7 +169,7 @@ export const MOTORI = {
     gestiti: ["crates/vectorcraft-format", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "rustfmt.toml"],
     gate: [["la copia è l'upstream più le patch", "node", "tools/vendor-craft/vendor.mjs", "craft-vectorcraft-format", "check"]],
   },
-  // La chiusura di craft-libs che WordCraft 0.19.1 usa per i crate che Fub
+  // La chiusura di craft-libs che WordCraft 0.21.0 usa per i crate che Fub
   // compila (doc, docx, docbin, formats, geom, engine, layout, fonts e
   // craft-proof), alla revisione che il suo `Cargo.lock` fissa. L'elenco e il
   // perché di ogni crate escluso stanno in `vendor/craft-libs/UPSTREAM.md`.
@@ -225,7 +225,7 @@ export const MOTORI = {
   // I dati delle lingue che il correttore di craft-libs (`craft-proof`)
   // incorpora quando si compila, da `CRAFT_I18N_DIR` (`.cargo/config.toml`):
   // soltanto i file che Fub portava già con WordCraft 0.10, alla revisione
-  // che WordCraft v0.19.1 fissa in `craft-i18n.rev`. Niente codice.
+  // che WordCraft v0.21.0 fissa in `craft-i18n.rev`. Niente codice.
   "craft-i18n": {
     nome: "craft-i18n (dati delle lingue)",
     repository: "https://github.com/storytold/craft-i18n",

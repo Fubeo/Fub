@@ -2,7 +2,7 @@ Fub: le dipendenze che Fub ha già, alle versioni di Fub, perché il grafo di fu
 non porti una seconda copia della stessa libreria (`librerie_doppie` in
 docs/reference/budgets.json): `base64` 0.22 invece di 0.23, `miniz_oxide` 0.8
 invece di 0.9, `sha1` 0.11 anche in craft-xls, `brotli-decompressor` 5 invece
-di 6, e `flate2` 1.1.9 con il backend Rust (`rust_backend`) invece di zlib-rs
+di 6, `jpeg-encoder` 0.6 invece di 0.7 (lo usa già vectorcraft), e `flate2` 1.1.9 con il backend Rust (`rust_backend`) invece di zlib-rs
 in craft-image-codecs. Le API usate sono le stesse; i test della copia lo
 controllano. Il backend Rust legge un flusso zlib tagliato dentro la somma
 Adler-32 finale senza errore, dove zlib-rs lo rifiuta: i dati profondi EXR
@@ -34,10 +34,10 @@ index 4da7f60729..a4af307214 100644
  log = "0.4"
  # The streaming readers of the Flat OPC file and of kept parts (not yet on craft-xml's pull reader).
 diff --git a/crates/image-codecs/Cargo.toml b/crates/image-codecs/Cargo.toml
-index e88d22e631..89a2024d56 100644
+index e88d22e631..2cbeeeaa92 100644
 --- a/crates/image-codecs/Cargo.toml
 +++ b/crates/image-codecs/Cargo.toml
-@@ -50,7 +50,7 @@ tiff = { version = "0.11", default-features = false, features = ["deflate", "fax
+@@ -50,11 +50,11 @@ tiff = { version = "0.11", default-features = false, features = ["deflate", "fax
  exr = { version = "1.73", default-features = false, optional = true }
  half = "2"
  serde_json = { workspace = true }
@@ -46,6 +46,11 @@ index e88d22e631..89a2024d56 100644
  image-webp = { version = "0.2", optional = true }
  zune-jpeg = "0.5"
  zune-core = "0.5"
+-jpeg-encoder = "0.7.1"
++jpeg-encoder = "0.6"
+ craft-jpeg = { workspace = true }
+ craft-metadata = { workspace = true }
+ craft-tiff = { workspace = true, features = ["plain-rgba16"] }
 diff --git a/crates/image-codecs/src/codecs/deep_exr.rs b/crates/image-codecs/src/codecs/deep_exr.rs
 index 6347378160..a64574ff95 100644
 --- a/crates/image-codecs/src/codecs/deep_exr.rs
