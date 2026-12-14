@@ -7,7 +7,11 @@ use super::{Budget, InkLine, InkShape};
 
 /// I tratti di un inchiostro tenuto, quando il suo InkML si legge: in punti
 /// dall'angolo dell'oggetto, i tratti portati nella sua misura.
-pub(super) fn ink_shape(document: &Document, object: &InlineObject, left: &Budget) -> Option<InkShape> {
+pub(super) fn ink_shape(
+    document: &Document,
+    object: &InlineObject,
+    left: &Budget,
+) -> Option<InkShape> {
     let InlineObject::Graphic { w, h, graphic, .. } = object else {
         return None;
     };

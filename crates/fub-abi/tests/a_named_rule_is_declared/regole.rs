@@ -351,7 +351,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/unproject.rs::initials",
+            "crates/fub-format-rich/src/unproject/commenti.rs::initials",
             (
                 Family::PerCharacterCase,
                 "non confronta niente: costruisce le iniziali di un autore di commento, la \

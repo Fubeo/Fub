@@ -28,13 +28,13 @@ use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::{Anchor, Float, NoteKind, Run, Wrap, OBJ};
 use wordcraft_doc::props::{Highlight, NumRef, Underline, VertAlign};
 use wordcraft_doc::{
-    Align as WcAlign, Block as WcBlock, CharProps, Comment, Document, InlineObject, ParaProps,
-    Paragraph, Part, PartKind, Revision, RevisionKind, SectionProps, StyleKind, StyleSheet,
+    Align as WcAlign, Block as WcBlock, CharProps, Document, InlineObject, ParaProps, Paragraph,
+    Part, PartKind, Revision, RevisionKind, SectionProps, StyleKind, StyleSheet,
 };
 
 use crate::projection::{
-    self, Align, AtomKeep, AtomKind, Block, CommentKeep, Inline, Layout, Line, Look, Mark, Para,
-    ParaKeep, Projection, Rev, Role, SectKeep,
+    self, Align, AtomKeep, AtomKind, Block, Inline, Layout, Line, Look, Mark, Para, ParaKeep,
+    Projection, Rev, Role, SectKeep,
 };
 use crate::RichError;
 use crate::{blob, fidelity, fresh, running, stories};
