@@ -86,7 +86,7 @@ export async function comando(page, id) {
   else {
     const nome = await b.getAttribute("aria-label");
     await page.locator(`${X} [data-more]`).first().evaluate((e) => e.click());
-    await page.locator(".context-menu").getByText(nome, { exact: true }).click();
+    await page.locator(".context-menu").getByText(nome, { exact: true }).evaluate((e) => e.click());
   }
   await dueFotogrammi(page);
 }

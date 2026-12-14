@@ -63,7 +63,7 @@ export const VISTE = {
   /// Il riquadro dello zoom (`xlvista`).
   "xl-zoom": {
     stati: LARGHI,
-    prototipo: { prepara: async (page) => { await apri(page); await page.locator(`${X} [data-c="zoom"]`).click(); await aspetta(".xl-zx")(page); } },
+    prototipo: { prepara: async (page) => { await apri(page); await page.locator(`${X} [data-c="zoom"]`).evaluate((e) => e.click()); await aspetta(".xl-zx")(page); } },
     app: { scena: "foglio-zoom" },
   },
   /// Il pennello acceso su una cella (`paint`, Home). Scena dell'app: nasce
