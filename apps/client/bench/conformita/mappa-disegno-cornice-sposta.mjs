@@ -2,8 +2,9 @@
 // `piano/cornice-disegno`): la pastiglia `.svz-pill` e il suggerimento
 // `.svz-hint` del simulatore contro `.draw-move-pill` e `.draw-move-hint`
 // dell'app, a metà di un trascinamento della selezione, senza e con Alt.
-// Dalle due parti si sceglie tutto (Ctrl A) e si trascina dal centro della
-// cornice di selezione, col tasto tenuto mentre si legge.
+// Nel simulatore si sceglie tutto (Ctrl A) e si trascina dal centro della
+// cornice di selezione; nell'app si trascina una forma dal suo centro. Il
+// tasto resta premuto mentre si legge.
 //
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-sposta   → disegno-cornice-sposta.json
@@ -18,7 +19,7 @@ export const PROTOTIPO = prototipo("sposta");
 /// suggerimento cambia al movimento.
 async function trascinaDa(page, cornice, pastiglia, alt) {
   const box = await page.locator(cornice).first().boundingBox();
-  if (!box) throw new Error(`la cornice di selezione non c'è (${cornice})`);
+  if (!box) throw new Error(`non c'è niente da trascinare (${cornice})`);
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -40,19 +41,19 @@ async function spostaNelPrototipo(page, alt) {
 }
 
 /// Nell'app: il Semplice dal menu della banda (il banco parte dal Completo),
-/// la Selezione, Ctrl A sul foglio a fuoco.
+/// la Selezione, poi si trascina una forma del disegno del banco dal suo
+/// centro (un clic in alto a sinistra cadrebbe sull'astuccio degli strumenti).
+const FORMA = `${A} .draw-surface :is(rect, ellipse)[data-scene-id]`;
 async function spostaNellApp(page, alt) {
   await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
   await page.click('.draw-banda [data-banda="space"]');
   await page.click("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.waitForSelector("#context-menu", { state: "hidden" });
-  const foglio = await page.locator(`${A} .draw-surface`).first().boundingBox();
-  if (!foglio) throw new Error("il foglio del disegno non c'è");
-  await page.mouse.click(foglio.x + 8, foglio.y + 8);
+  const forma = await page.locator(FORMA).first().boundingBox();
+  if (!forma) throw new Error("nel disegno del banco non c'è una forma da spostare");
+  await page.mouse.click(forma.x + forma.width / 2, forma.y + forma.height / 2);
   await page.keyboard.press("v");
-  await page.keyboard.press("Control+a");
-  await page.waitForSelector(`${A} .draw-selection`, { timeout: 5000 });
-  await trascinaDa(page, `${A} .draw-selection`, `${A} .draw-move-pill`, alt);
+  await trascinaDa(page, FORMA, `${A} .draw-move-pill`, alt);
 }
 
 export const VISTE = {
