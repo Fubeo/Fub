@@ -1,8 +1,8 @@
 {
- "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 6add239d95a59cac0f670e58cda46a2e20fe8b1f.",
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22.",
  "prototipo": "documenti",
  "ramo": "piano/cornice-office",
- "commit": "6add239d95a59cac0f670e58cda46a2e20fe8b1f",
+ "commit": "2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22",
  "file": "PLAN-ui/fub-simulatore.html",
  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
  "fotogramma": 16.666666666666668,
@@ -55,8 +55,8 @@
        ],
        "contesto": "interfaccia"
       },
-      "gruppo": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"]",
+      "primo-comando": {
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
        "proprieta": [
         "geometria",
         "opacity"
@@ -79,7 +79,7 @@
         "curva": "linear"
        }
       ],
-      "gruppo": []
+      "primo-comando": []
      },
      "fine": 383.3333333333333,
      "finestre": {
@@ -90,7 +90,7 @@
        287.5,
        383.333
       ],
-      "gruppo": [
+      "primo-comando": [
        0,
        95.833,
        191.667,
@@ -129,11 +129,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -156,11 +156,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -183,11 +183,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -210,11 +210,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -237,11 +237,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -264,11 +264,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -291,11 +291,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -318,11 +318,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -345,11 +345,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -372,11 +372,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -399,11 +399,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -426,11 +426,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -453,11 +453,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -480,11 +480,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -501,7 +501,7 @@
        },
        "fub": {}
       },
-      "gruppo": null
+      "primo-comando": null
      },
      "dopo": {
       "ombra": {
@@ -510,7 +510,7 @@
        },
        "fub": {}
       },
-      "gruppo": {
+      "primo-comando": {
        "proprieta": {
         "opacity": "1"
        },
@@ -528,8 +528,8 @@
        ],
        "contesto": "interfaccia"
       },
-      "gruppo": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"]",
+      "primo-comando": {
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
        "proprieta": [
         "geometria",
         "opacity"
@@ -539,7 +539,7 @@
      },
      "corse": {
       "ombra": [],
-      "gruppo": []
+      "primo-comando": []
      },
      "fine": 0,
      "finestre": {
@@ -550,7 +550,7 @@
        0,
        0
       ],
-      "gruppo": [
+      "primo-comando": [
        0,
        0,
        0,
@@ -576,11 +576,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -597,7 +597,7 @@
        },
        "fub": {}
       },
-      "gruppo": null
+      "primo-comando": null
      },
      "dopo": {
       "ombra": {
@@ -606,7 +606,7 @@
        },
        "fub": {}
       },
-      "gruppo": {
+      "primo-comando": {
        "proprieta": {
         "opacity": "1"
        },
@@ -626,8 +626,8 @@
        ],
        "contesto": "interfaccia"
       },
-      "gruppo": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"]",
+      "primo-comando": {
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
        "proprieta": [
         "geometria",
         "opacity"
@@ -650,7 +650,7 @@
         "curva": "linear"
        }
       ],
-      "gruppo": []
+      "primo-comando": []
      },
      "fine": 383.3333333333333,
      "finestre": {
@@ -661,7 +661,7 @@
        287.5,
        383.333
       ],
-      "gruppo": [
+      "primo-comando": [
        0,
        95.833,
        191.667,
@@ -700,11 +700,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -727,11 +727,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -754,11 +754,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -781,11 +781,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -808,11 +808,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -835,11 +835,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -862,11 +862,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -889,11 +889,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -916,11 +916,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -943,11 +943,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -970,11 +970,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -997,11 +997,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -1024,11 +1024,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -1051,11 +1051,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -1072,7 +1072,7 @@
        },
        "fub": {}
       },
-      "gruppo": null
+      "primo-comando": null
      },
      "dopo": {
       "ombra": {
@@ -1081,7 +1081,7 @@
        },
        "fub": {}
       },
-      "gruppo": {
+      "primo-comando": {
        "proprieta": {
         "opacity": "1"
        },
@@ -1099,8 +1099,8 @@
        ],
        "contesto": "interfaccia"
       },
-      "gruppo": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"]",
+      "primo-comando": {
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
        "proprieta": [
         "geometria",
         "opacity"
@@ -1110,7 +1110,7 @@
      },
      "corse": {
       "ombra": [],
-      "gruppo": []
+      "primo-comando": []
      },
      "fine": 0,
      "finestre": {
@@ -1121,7 +1121,7 @@
        0,
        0
       ],
-      "gruppo": [
+      "primo-comando": [
        0,
        0,
        0,
@@ -1147,11 +1147,11 @@
           "opacity": "1"
          }
         },
-        "gruppo": {
+        "primo-comando": {
          "rect": [
           763.890625,
           323.859375,
-          946.765625,
+          79.984375,
           28
          ],
          "valori": {
@@ -1168,7 +1168,7 @@
        },
        "fub": {}
       },
-      "gruppo": null
+      "primo-comando": null
      },
      "dopo": {
       "ombra": {
@@ -1177,7 +1177,7 @@
        },
        "fub": {}
       },
-      "gruppo": {
+      "primo-comando": {
        "proprieta": {
         "opacity": "1"
        },
