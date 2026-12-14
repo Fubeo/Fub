@@ -224,8 +224,8 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
     el.style.left = `${spot.x}px`;
     el.style.top = `${spot.y}px`;
     // Entra salendo di 4 px in 140 ms (`svg-modi.js` 588); col moto ridotto
-    // solo la dissolvenza.
-    if (was) animate(el, { from: { opacity: 0, y: 4 }, duration: DURATION.swap, easing: "ease-out", whenReduced: "fade", lifetime: life });
+    // compare subito, come il simulatore (niente corsa nemmeno d'opacità).
+    if (was) animate(el, { from: { opacity: 0, y: 4 }, duration: DURATION.swap, easing: "ease-out", whenReduced: "none", lifetime: life });
   };
 
   life.add(() => el.remove());

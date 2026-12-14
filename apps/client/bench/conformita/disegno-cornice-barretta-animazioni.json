@@ -1,0 +1,747 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai disegno-cornice-barretta` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-disegno al commit 74c959ae8baf6c36efa2813b9f9b325f44438e4c.",
+ "prototipo": "disegno-cornice-barretta",
+ "ramo": "piano/cornice-disegno",
+ "commit": "74c959ae8baf6c36efa2813b9f9b325f44438e4c",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "barretta.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .svx-bar",
+       "proprieta": [
+        "opacity",
+        "transform"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "barra": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0",
+          "transform": "matrix(1, 0, 0, 1, 0, 4)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.35443115234375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.126237",
+          "transform": "matrix(1, 0, 0, 1, 0, 3.49505)"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.2677307128906,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.147909",
+          "transform": "matrix(1, 0, 0, 1, 0, 3.40836)"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          418.225341796875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.408511",
+          "transform": "matrix(1, 0, 0, 1, 0, 2.36596)"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          417.3154296875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.635983",
+          "transform": "matrix(1, 0, 0, 1, 0, 1.45607)"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          417.2414855957031,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.654473",
+          "transform": "matrix(1, 0, 0, 1, 0, 1.38211)"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.6497497558594,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.802403",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.790386)"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.2686767578125,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.897674",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.409306)"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.2394714355469,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.904973",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.380108)"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.0175476074219,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.960459",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.158164)"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.899169921875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.990048",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.039806)"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.8919982910156,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.991841",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.0326349)"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "1",
+          "transform": "none"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1",
+        "transform": "none"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .svx-bar",
+       "proprieta": [
+        "opacity",
+        "transform"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": []
+     },
+     "fine": 0,
+     "finestre": {
+      "barra": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "1",
+          "transform": "none"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1",
+        "transform": "none"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .svx-bar",
+       "proprieta": [
+        "opacity",
+        "transform"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 140,
+     "finestre": {
+      "barra": [
+       0,
+       35,
+       70,
+       105,
+       140
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      18.333,
+      35,
+      51.667,
+      53.333,
+      70,
+      86.667,
+      88.333,
+      105,
+      121.667,
+      123.333,
+      140
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0",
+          "transform": "matrix(1, 0, 0, 1, 0, 4)"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.35443115234375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.126237",
+          "transform": "matrix(1, 0, 0, 1, 0, 3.49505)"
+         }
+        }
+       }
+      },
+      {
+       "t": 18.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          419.2677307128906,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.147909",
+          "transform": "matrix(1, 0, 0, 1, 0, 3.40836)"
+         }
+        }
+       }
+      },
+      {
+       "t": 35,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          418.225341796875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.408511",
+          "transform": "matrix(1, 0, 0, 1, 0, 2.36596)"
+         }
+        }
+       }
+      },
+      {
+       "t": 51.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          417.3154296875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.635983",
+          "transform": "matrix(1, 0, 0, 1, 0, 1.45607)"
+         }
+        }
+       }
+      },
+      {
+       "t": 53.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          417.2414855957031,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.654473",
+          "transform": "matrix(1, 0, 0, 1, 0, 1.38211)"
+         }
+        }
+       }
+      },
+      {
+       "t": 70,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.6497497558594,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.802403",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.790386)"
+         }
+        }
+       }
+      },
+      {
+       "t": 86.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.2686767578125,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.897674",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.409306)"
+         }
+        }
+       }
+      },
+      {
+       "t": 88.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.2394714355469,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.904973",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.380108)"
+         }
+        }
+       }
+      },
+      {
+       "t": 105,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          416.0175476074219,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.960459",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.158164)"
+         }
+        }
+       }
+      },
+      {
+       "t": 121.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.899169921875,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "0.990048",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.039806)"
+         }
+        }
+       }
+      },
+      {
+       "t": 123.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.8919982910156,
+          195,
+          42.000030517578125
+         ],
+         "valori": {
+          "opacity": "0.991841",
+          "transform": "matrix(1, 0, 0, 1, 0, 0.0326349)"
+         }
+        }
+       }
+      },
+      {
+       "t": 140,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "1",
+          "transform": "none"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1",
+        "transform": "none"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .svx-bar",
+       "proprieta": [
+        "opacity",
+        "transform"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": []
+     },
+     "fine": 0,
+     "finestre": {
+      "barra": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          756,
+          415.859375,
+          195,
+          42
+         ],
+         "valori": {
+          "opacity": "1",
+          "transform": "none"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1",
+        "transform": "none"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}
