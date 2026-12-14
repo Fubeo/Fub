@@ -111,10 +111,10 @@ parse (`crates/fub-kernel/tests/write_atomicity.rs`).
 
 | Motore | Dove | Chi lo usa |
 |---|---|---|
-| WordCraft v0.10.0 | `vendor/wordcraft/` (6 crate) | `fub-format-rich` e il correttore di `fub-features` |
+| WordCraft v0.19.1 | `vendor/wordcraft/` (5 crate, sopra craft-libs) | `fub-format-rich` |
 | GridCraft v0.11.1 | `vendor/gridcraft/` (10 crate) | `fub-format-xlsx` |
 | VectorCraft v0.20.0 | `vendor/vectorcraft/` (20 crate); le prove in `tools/motori-prova/vettori/` | `fub-disegno` |
-| craft-libs (revisione di WordCraft v0.19.1) | `vendor/craft-libs/` (31 crate: la chiusura che il WordCraft nuovo userà, senza PDF né disegno delle pagine) | ancora nessuno: la prenderà WordCraft v0.19.1 |
+| craft-libs (revisione di WordCraft v0.19.1) | `vendor/craft-libs/` (31 crate: la chiusura di WordCraft v0.19.1, senza PDF né disegno delle pagine) | WordCraft (per `fub-format-rich`) e il correttore di `fub-features` (`craft-proof`) |
 | PhotoCraft, LightCraft | `tools/motori-prova/foto/`, `luce/` | le prove di K7 e K8 |
 | PdfCraft | `tools/motori-prova/pdf/` | le prove; il client usa pdf.js (`editors/media/pdf-engine.ts`, vista in `editors/pdf/`) |
 
