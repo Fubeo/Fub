@@ -607,7 +607,7 @@ Dal prototipo: `svg-v27.js` 833–844 (`SVZ_NOINK`, `svzInk`, `svzEmptyPaint`); 
 Casi limite: un disegno con solo un gruppo vuoto (vuoto); un disegno con un'immagine (non vuoto); il primo tratto (l'invito sparisce al cambio del modello, senza aspettare il salvataggio); Annulla che torna al foglio vuoto (l'invito torna); la sola lettura e la modalità `read` (niente invito); il motore in errore (niente invito); un riquadro di 390 px; la lingua che cambia; un fumetto lungo vicino al bordo della finestra (resta dentro, come il fumetto di oggi).
 Fatto quando: un disegno nuovo in Modifica mostra le tre righe del prototipo con le lettere vere dello spazio; il primo tratto le toglie e Ctrl Z le rimette; in Visualizzazione non ci sono; un pulsante con la riga lunga mostra il fumetto a due righe largo al più 250 px, e ogni altro fumetto dell'app è uguale a prima; il banco `disegno-cornice-inviti` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR (2026-12-14, «il foglio vuoto invita a disegnare»): manca solo l'unione.
+Stato: [x] fatto in `main` (2026-12-15, «il foglio vuoto invita a disegnare»).
 
 ## T15 · Nel Design: azioni rapide, «Tutto per questa scelta», Ruota e i colori usati
 
