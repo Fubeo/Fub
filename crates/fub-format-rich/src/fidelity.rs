@@ -45,7 +45,9 @@ pub(crate) fn reads_back_grafted(wanted: &Document, reread: &Document) -> bool {
 
 /// Le fonti esterne della stampa unione in una mappa di relazioni conservata:
 /// tipo e destinazione di ciascuna, in ordine, senza il numero che il codec
-/// riassegna. `None` se la mappa non si legge.
+/// riassegna, e una volta sola: due relazioni con lo stesso tipo e la stessa
+/// destinazione (Word le scrive per `w:dataSource` e `w:odso/w:src`) il codec
+/// le accorpa in una (`PartRels::add`). `None` se la mappa non si legge.
 fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
     let mut reader = quick_xml::Reader::from_reader(rels);
     let mut found = Vec::new();
@@ -83,6 +85,7 @@ fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
         buf.clear();
     }
     found.sort();
+    found.dedup();
     Some(found)
 }
 
@@ -1065,5 +1068,15 @@ mod tests {
         let mut gone = a.clone();
         gone.passthrough.remove(MAIL_MERGE_RELS);
         assert!(!reads_back(&a, &gone));
+        // Due relazioni verso la stessa fonte, che il codec scrive come una.
+        let twice = format!(
+            r#"<Relationship Id="rId2" Type="{SOURCE}" Target="file:///indirizzi.xlsx" TargetMode="External"/>"#
+        );
+        let mut doubled = a.clone();
+        doubled.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///indirizzi.xlsx", &twice),
+        );
+        assert!(reads_back(&doubled, &b));
     }
 }
