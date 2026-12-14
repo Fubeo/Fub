@@ -3249,3 +3249,23 @@ La più recente in cima: data · piano · decisione · perché.
   scheda, portano solo alla sezione. Niente «Fissa» (le caselle si scelgono da «Modifica la colonna…»,
   che il simulatore non ha). Il pulsante «Menu del disegno» del cassetto del Semplice non c'è: il
   Semplice non ha la colonna, e il menu ≡ sta nella barra fluttuante (T12).
+- 2026-12-15, T11 (la fila delle opzioni): **dove sta** segue il codice del simulatore
+  (`svzOptsPlace`, svg-v27.js 607) e non il testo del piano: con la barra in basso la fila sta a
+  16 + altezza della barra + 8 px dal fondo, con la barra a un lato a 14 px dal fondo (il simulatore
+  non mette mai `data-at="top"`). In alto (`data-at="top"`, 10 px) va solo senza barra, cioè con la
+  colonna degli strumenti, che il simulatore non ha. La piega la ricalcolano un `ResizeObserver`
+  sulla tavola e sulla fila e un `MutationObserver` sul lato della barra, una volta per fotogramma.
+- 2026-12-15, T11: nel Completo la fila porta, dopo il nome, la fila del motore (`fila-motore.ts`)
+  al posto della frase «qui si vede soltanto»; con le forme del motore anche il riempimento (T23).
+  Con la Penna di Fub porta il gruppo della penna di oggi (galleria, «Le mie penne», opacità,
+  «Penna e dita»), con la Gomma il suo «come cancella»: funzioni dell'app che il simulatore non ha.
+  Lo spessore preciso della penna di oggi non si ripete nella fila (c'è il pulsante dello spessore).
+  Nel Semplice la penna di oggi resta assente, come nella riga di prima.
+- 2026-12-15, T11: la scheda di una nota e il foglio di un PDF tengono la riga di oggi coi colori e
+  gli spessori. `ctx.compact` non era mai impostato (la scheda passa `options.compact`), e la fila
+  compariva anche nelle schede: ora si legge `options.compact`. Lo stesso errore resta nella banda
+  (`stage.ts`, `createDrawBanda`), fuori da T11: segnalato.
+- 2026-12-15, T11: la mappa `disegno-cornice-opzioni` confronta la fila con Penna, Rettangolo e
+  Contagocce, la scheda dello spessore e la sua entrata; rettangolo arrotondato, poligono e stella
+  non hanno un tasto nell'app e arrivano col cassetto (T10), lo strumento del motore chiede la
+  famiglia pronta che la scena del banco non carica: tutti e due in `DA_COPRIRE`, coi test della fila.

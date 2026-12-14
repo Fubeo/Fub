@@ -535,7 +535,7 @@ Dal prototipo: `svg-v27.js` 537–703 (`svzOptsKind`, `svzOptsPaint`, `svzOptsPl
 Casi limite: lo strumento cambiato con la scheda aperta (la scheda si chiude); lo zoom che cambia con la scheda aperta (l'onda e «a N %» si rifanno); uno spessore di 0,01 pt e uno di 1000 mm; l'unità cambiata mentre si scrive (il numero si converte); la fila più larga di un riquadro di 390 px (piegata, nessun comando fuori dalla tavola); `[` premuto mentre si disegna un tratto (vale al tratto dopo, come oggi); la sola lettura (niente fila); il disegno in una scheda di una nota (resta la fila di oggi); il motore spento nel Completo (la fila del motore non c'è, nessun errore).
 Fatto quando: con la Penna la fila compare sopra l'astuccio coi 4 colori, lo spessore, la levigatura e la penna; con la stella c'è «Punte» e cambiarle cambia la stella che si disegna dopo; la scheda dello spessore cambia lo spessore col trascinamento, la rotella, le frecce e un numero scritto in pt, px o mm; `[` e `]` con un rettangolo cambiano lo spessore e mostrano l'anello; nella barra di oggi non restano colori né spessori e nessuna opzione di oggi è sparita (galleria, Le mie penne, gomma, opacità, Penna e dita); il banco `disegno-cornice-opzioni` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: `role="toolbar"`, montaggio `fila-motore`/galleria penne/Gomma dentro `fila-opzioni.ts`, pulizia `toolbar.ts`, posizionamento rispetto all'astuccio + `ResizeObserver`, entrata 150 ms, `readWidths()`, docs, mappa.
+Stato: [~] in lavoro sul ramo `feat/disegno-fila-opzioni` (2026-12-15): tutto il «manca» dell'inventario scritto; mancano il confronto col simulatore sul PC Debian e la PR.
 
 ## T12 · Il menu del disegno
 
