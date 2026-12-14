@@ -15,8 +15,9 @@ import { MIN_SIZE } from "../frame";
 import { lineBeyond } from "../grid";
 import { toolCommand } from "./chrome/commands";
 import { openRadial, type Radial, type RadialItem, type RadialOuterItem, type RadialPointer } from "../radial";
-import { currentRadial, currentWidths, saveRadial } from "../../preferences";
-import { placeInRadialSlot, toggleRadialPin } from "./radiale-voci";
+import { currentRadial, currentWidths, readRadial, readWidths, saveRadial } from "../../preferences";
+import { stepName } from "../history";
+import { placeInRadialSlot, syncRadialSlots, toggleRadialPin } from "./radiale-voci";
 import { formatWidthWithUnit } from "./spessore";
 import { nextTurn, normalTurn, panned, turnBy, turnTo, zoomAt } from "../../view";
 import type { Unit } from "../hit";
@@ -47,12 +48,6 @@ const TAP_MS = 300;
 /// Quanto può scorrere un dito di un tocco, in pixel: oltre è un pizzico o
 /// uno scorrimento.
 const TAP_SLOP_PX = 12;
-
-/// Gli strumenti che il menu radiale offre quando chi disegna ne ha usati
-/// meno di tre: prima quelli che si alternano di più alla penna.
-const FILL_TOOLS: readonly ToolId[] = [
-  "pen", "eraser", "select", "highlighter", "rect", "ellipse", "line", "arrow",
-];
 
 /// Ciò che la navigazione, il menu radiale e la tastiera dà agli altri pezzi dell'editor.
 export interface InputContext {
@@ -196,19 +191,9 @@ export function installInput(ctx: EditorContext): void {
   ctx.radialLift = -Infinity;
   ctx.down = null;
 
-  /// Le tre voci di una lista del menu radiale: le recenti che valgono, poi
-  /// quelle di riserva, senza quella di adesso.
-  const threeOf = <T,>(recent: readonly T[], fill: readonly T[], now: T, valid: (each: T) => boolean): (T | undefined)[] => {
-    const out: T[] = [];
-    for (const each of [...recent, ...fill]) {
-      if (out.length === 3) break;
-      if (each !== now && valid(each) && !out.includes(each)) out.push(each);
-    }
-    return [out[0], out[1], out[2]];
-  };
-
   /// Il nome di un colore: quello del campione, o il codice.
   const colorName = (code: string): string => {
+    if (code === "currentColor") return t("draw.cornice.radial.color_text");
     const swatch = swatchOf(code);
     if (swatch !== null) return t(swatch.label);
     return t(isLight(code) ? "draw.color.custom.light" : "draw.color.custom", { code });
@@ -222,7 +207,13 @@ export function installInput(ctx: EditorContext): void {
   /// a sinistra, allo stesso modo, i colori. Le caselle fissate (`draw.radial`)
   /// tengono il loro posto.
   const radialItems = (): (RadialItem | null)[] => {
-    const radialPrefs = currentRadial();
+    // All'apertura lo strumento e il colore di adesso entrano nelle caselle
+    // (`svrSync`): il meno usato che non è fissato lascia il posto.
+    const usable = (id: string): id is ToolId => ctx.tools.some((spec) => spec.id === id);
+    const now = style().color;
+    const synced = syncRadialSlots(currentRadial(), ctx.workspace, usable(ctx.tool) ? ctx.tool : null, now === "none" ? null : now);
+    const radialPrefs = synced.changed ? saveRadial(synced.state) : synced.state;
+    radialNote = synced.toolLeftOut ? t("draw.cornice.radial.all_pinned_tool") : synced.colorLeftOut ? t("draw.cornice.radial.all_pinned_color") : "";
     const wsPins = radialPrefs.pins[ctx.workspace];
     const wsSlots = radialPrefs.slots[ctx.workspace];
     const fromCatalog = (id: string, extra: Partial<RadialItem> = {}): RadialItem | null => {
@@ -237,15 +228,26 @@ export function installInput(ctx: EditorContext): void {
         ...extra,
       };
     };
-    const toolItem = (id: ToolId | undefined, slot: string): RadialItem | null => {
-      if (id === undefined) return null;
+    /// Il passo che Annulla disfa, o che Ripeti rifà: il dettaglio dice il suo nome.
+    const stepAt = (at: number): string | undefined => {
+      const step = ctx.history.steps()[at];
+      return step === undefined ? undefined : `«${stepName(step.label)}»`;
+    };
+    const undoDetail = ctx.history.done > 0 ? stepAt(ctx.history.done - 1) : undefined;
+    const redoDetail = stepAt(ctx.history.done);
+    /// Una casella di strumento: vuota se lo spazio non ha quello strumento.
+    const toolItem = (slot: "t0" | "t1" | "t2"): RadialItem | null => {
+      const id = wsSlots.tools[Number(slot[1])]!;
+      if (!usable(id)) return null;
       const item = fromCatalog(toolCommand(id));
       if (item === null) return null;
+      const on = id === ctx.tool;
       return {
         ...item,
         slot,
         pinned: wsPins[slot] === true,
-        active: id === ctx.tool,
+        active: on,
+        ...(on ? { detail: t("draw.cornice.radial.in_use") } : {}),
         flash: [item.label, ""],
         hint: toolKeyText(toolSpec(id).shortcut),
         run: () => {
@@ -255,48 +257,40 @@ export function installInput(ctx: EditorContext): void {
         },
       };
     };
-    const colorItem = (code: string | undefined, slot: string): RadialItem | null =>
-      code === undefined
-        ? null
-        : {
-            label: t("draw.radial.color", { color: colorName(code) }),
-            swatch: { color: code },
-            slot,
-            pinned: wsPins[slot] === true,
-            active: code.toLowerCase() === style().color.toLowerCase(),
-            flash: [colorName(code), ""],
-            run: () => {
-              const next = placeInRadialSlot(currentRadial(), ctx.workspace, "c", code);
-              if (next.placed) saveRadial(next.state);
-              setColor(code);
-              announce(t("draw.announce.color", { color: colorName(code) }));
-            },
-          };
-    const [tool1, tool2, tool3] = threeOf(ctx.recentTools, FILL_TOOLS, ctx.tool, (id) => ctx.tools.some((spec) => spec.id === id));
-    const palette = PALETTE.map((swatch) => swatch.color);
-    const [color1, color2, color3] = threeOf(ctx.recentColors, palette, style().color, (code) => swatchOf(code) !== null || has("colors"));
-
-    const pickSlotTool = (slot: string, slotIdx: 0 | 1 | 2, fallback: ToolId | undefined): ToolId | undefined => {
-      if (wsPins[slot]) {
-        const candidate = wsSlots.tools[slotIdx] as ToolId;
-        if (ctx.tools.some((spec) => spec.id === candidate)) return candidate;
-      }
-      return fallback;
+    const colorItem = (slot: "c0" | "c1" | "c2"): RadialItem | null => {
+      const code = wsSlots.colors[Number(slot[1])]!;
+      // «Colore del testo» solo dove c'è (`radialOuterArcs`).
+      if (code === "currentColor" && ctx.workspace !== "full") return null;
+      return {
+        label: t("draw.radial.color", { color: colorName(code) }),
+        swatch: { color: code },
+        slot,
+        pinned: wsPins[slot] === true,
+        active: code.toLowerCase() === now.toLowerCase(),
+        ...(code === "currentColor" ? {} : { detail: code.toUpperCase() }),
+        flash: [colorName(code), ""],
+        run: () => {
+          const next = placeInRadialSlot(currentRadial(), ctx.workspace, "c", code);
+          if (next.placed) saveRadial(next.state);
+          setColor(code);
+          announce(t("draw.announce.color", { color: colorName(code) }));
+        },
+      };
     };
-    const pickSlotColor = (slot: string, slotIdx: 0 | 1 | 2, fallback: string | undefined): string | undefined =>
-      wsPins[slot] ? wsSlots.colors[slotIdx] : fallback;
 
     return [
-      fromCatalog("draw.undo", { stay: true, why: t("draw.cornice.radial.undo_why") }),
-      toolItem(pickSlotTool("t1", 1, tool2), "t1"),
-      toolItem(pickSlotTool("t0", 0, tool1), "t0"),
-      toolItem(pickSlotTool("t2", 2, tool3), "t2"),
-      fromCatalog("draw.redo", { stay: true, why: t("draw.cornice.radial.redo_why") }),
-      colorItem(pickSlotColor("c2", 2, color3), "c2"),
-      colorItem(pickSlotColor("c0", 0, color1), "c0"),
-      colorItem(pickSlotColor("c1", 1, color2), "c1"),
+      fromCatalog("draw.undo", { stay: true, why: t("draw.cornice.radial.undo_why"), ...(undoDetail === undefined ? {} : { detail: undoDetail }) }),
+      toolItem("t1"),
+      toolItem("t0"),
+      toolItem("t2"),
+      fromCatalog("draw.redo", { stay: true, why: t("draw.cornice.radial.redo_why"), ...(redoDetail === undefined ? {} : { detail: redoDetail }) }),
+      colorItem("c2"),
+      colorItem("c0"),
+      colorItem("c1"),
     ];
   };
+  /// L'avviso dell'ultima apertura: le caselle tutte fissate.
+  let radialNote = "";
 
   const radialOuterArcs = (): { readonly leftArc: RadialOuterItem[]; readonly rightArc: RadialOuterItem[] } => {
     const full = ctx.workspace === "full";
@@ -325,6 +319,20 @@ export function installInput(ctx: EditorContext): void {
         run: () => {
           ctx.strokeNone = true;
           ctx.syncPenOptions();
+        },
+      });
+      // «Colore del testo» (`currentColor`): segue il colore del testo del tema.
+      const textName = t("draw.cornice.radial.color_text");
+      leftArc.push({
+        key: "text",
+        kind: "color",
+        color: "currentColor",
+        label: textName,
+        active: curColor === "currentcolor",
+        flash: [textName, ""],
+        run: () => {
+          setColor("currentColor");
+          announce(t("draw.announce.color", { color: textName }));
         },
       });
     }
@@ -391,6 +399,7 @@ export function installInput(ctx: EditorContext): void {
     const { leftArc, rightArc } = radialOuterArcs();
     ctx.radial = openRadial(x, y, radialItems(), {
       label: t("draw.radial"),
+      ...(radialNote ? { note: radialNote } : {}),
       center: { icon: toolIcon(ctx.tool), color: style().color },
       held,
       keyboard,
@@ -436,6 +445,11 @@ export function installInput(ctx: EditorContext): void {
     });
   }
   ctx.showRadial = showRadial;
+  // Le caselle fissate (`draw.radial`) e «I tuoi spessori» (`draw.widths`) si
+  // leggono all'apertura dell'editor: fino ad allora valgono quelli di serie, e
+  // dopo una riapertura dell'app la casella fissata è ancora al suo posto.
+  void readRadial();
+  void readWidths();
   life.add(() => ctx.radial?.close());
 
   const onPointer = (event: PointerEvent): void => {

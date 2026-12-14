@@ -13,23 +13,35 @@ e non deve leggere.
 ## Com'è fatto
 
 - **Gli otto spicchi** stanno attorno al centro: in alto **Annulla**, in basso
-  **Ripeti**, a destra gli ultimi tre strumenti usati prima di quello in mano
-  (il più recente in orizzontale, il secondo sopra, il terzo sotto) e a sinistra
-  gli ultimi tre colori. Finché se ne sono usati meno di tre, completano
-  l'anello gli strumenti che si alternano di più alla penna, a partire da gomma,
-  selezione ed evidenziatore, e i colori della tavolozza nel loro ordine. Gli
-  strumenti usati si ricordano finché il disegno è aperto; i colori sono i
-  recenti, che la macchina ricorda per tutti i disegni
-  ([Disegni, colori](drawing-colors.md#i-colori-recenti)).
-- **Il centro** mostra lo strumento in mano, cerchiato del colore corrente. Lo
-  strumento e il colore in mano non compaiono fra gli spicchi, perché ci sono
-  già. Mentre si indica uno spicchio attivo, il centro ne mostra l'anteprima e
-  una piccola tacca sul bordo ruota verso quella direzione.
+  **Ripeti**, a destra tre **caselle degli strumenti** e a sinistra tre
+  **caselle dei colori**. Le caselle stanno ferme, così la mano impara dove
+  trovare una voce: di serie rettangolo (a destra), penna (sopra) ed
+  evidenziatore (sotto); nero (a sinistra), vermiglio (sopra) e blu (sotto).
+  Il prototipo mette nero, rosso e blu fuori dalla tavolozza: qui sono gli
+  stessi tre della tavolozza di Fub, che hanno un nome e si leggono nelle due
+  luci.
+- **All'apertura** lo strumento e il colore in mano entrano nelle caselle, se
+  non ci sono già: prendono il posto della voce scelta dal menu meno di recente,
+  fra quelle non fissate. Aprire il menu non conta come un uso. Uno strumento
+  che lo spazio di lavoro non ha lascia la sua casella vuota.
+- **Fissare una casella**: il tasto destro su una casella la fissa (o la
+  libera), e una casella fissata non cambia più. Se le tre caselle di un tipo
+  sono fissate, lo strumento o il colore in mano resta fuori e la pillola lo
+  dice finché non si indica una voce. Le caselle e le puntine si ricordano per
+  ogni spazio di lavoro, anche dopo aver riaperto Fub.
+- **Il centro** mostra lo strumento in mano, cerchiato del colore corrente.
+  Mentre si indica uno spicchio attivo, il centro ne mostra l'anteprima e una
+  piccola tacca sul bordo ruota verso quella direzione.
 - **La pillola sopra l'anello** dice il nome della voce indicata e, accanto, il
-  suo tasto (per esempio «Gomma · E») oppure il motivo per cui una voce è
-  spenta.
+  suo dettaglio: il passo che Annulla o Ripeti disfa o rifà (per esempio
+  «Annulla · «Tratto»»), «in uso» sullo strumento in mano, il codice di un
+  colore; altrimenti il tasto dello strumento (per esempio «Gomma · E»), oppure
+  il motivo per cui una voce è spenta.
+- **Con Scegli e con Nodi** il tocco lungo e il clic destro aprono il menu della
+  selezione, non il radiale, anche con gli strumenti del motore nel Completo.
 - **Gli archi esterni**, quando presenti, affiancano l'anello con i colori a
-  sinistra e gli spessori a destra.
+  sinistra e gli spessori a destra. Nel Completo l'arco dei colori offre anche
+  «Nessuno» e il **Colore del testo**, che segue il colore del testo del tema.
 - **Una voce spenta o vuota** resta visibile ma attenuata, e non può essere
   scelta: per esempio Annulla e Ripeti quando non c'è niente da fare, oppure uno
   spicchio privo di icona e di colore.
