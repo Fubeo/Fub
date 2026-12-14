@@ -9,7 +9,7 @@ una.
 
 La mappa dell'editor dei documenti e del suo vassoio confronta l'app col
 simulatore del piano `piano/cornice-office` (`PLAN-ui/fub-simulatore.html`):
-un file per area in `bench/conformita/documenti/` (vassoio, moduli, pagina,
+un file per area in `bench/conformita/documenti/` (`ufficio` per il vassoio, moduli, pagina,
 schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
 correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
 cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il

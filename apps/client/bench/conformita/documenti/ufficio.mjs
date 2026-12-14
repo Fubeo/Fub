@@ -194,7 +194,15 @@ export const ANIMAZIONI = [
     id: "ufficio.cambio-sezione",
     stati: LARGHI,
     prototipo: {
-      prepara: (page) => apri(page),
+      // Nel prototipo un comando che non ci sta (`fit`, `office.js`) prende
+      // `hidden` ma resta visibile: `.gb` ha un `display` suo e manca la regola
+      // `.of-sec > [hidden]` (c'è solo per `.of-fr`). `fit` allora li nasconde
+      // tutti e `setSection` non ne anima nessuno: i campioni sarebbero fermi.
+      // La regola che manca rende `fit` come il suo codice lo intende.
+      prepara: async (page) => {
+        await apri(page);
+        await page.addStyleTag({ content: ".of-sec > [hidden] { display: none; }" });
+      },
       gesto: (page) => page.evaluate((s) => document.querySelector(s).click(), `${P} .of-tab[data-sec="insert"]`),
     },
     app: {
@@ -203,9 +211,10 @@ export const ANIMAZIONI = [
     },
     elementi: [
       { id: "ombra", prototipo: `${P} .of-thumb`, app: `${kit("normale")} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      // Il gruppo resta fermo: entrano i suoi comandi, uno dopo l'altro
-      // (`setSection` del simulatore). Si misura il primo.
-      { id: "comando", prototipo: `${P} .of-sec[data-sec="insert"] > :first-child`, app: `${kit("normale")} .of-sec[data-sec="insert"] > :first-child`, proprieta: ["geometria", "opacity"] },
+      // Il gruppo nuovo sta fermo: entrano i suoi comandi, uno dopo l'altro
+      // (`office.js` 149), saltando i separatori e quelli che non ci stanno.
+      // Si misura il primo che entra.
+      { id: "primo-comando", prototipo: `${P} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden])`, app: `${kit("normale")} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden])`, proprieta: ["geometria", "opacity"] },
     ],
   },
   {
