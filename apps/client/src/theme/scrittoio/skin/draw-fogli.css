@@ -5,8 +5,9 @@
    3–22). In più del simulatore: lo strumento in uso ha l'accento di `.svz-fly
    .svz-cur` (il simulatore segna la riga con `svz-cur` ma la colora solo nella
    tendina), e l'errore del pezzo che non arriva è un foglio come gli altri. */
-.draw-cassetto,
-.draw-cassetto-errore-foglio {
+/* `.draw-foglio.` davanti: `.context-menu` (padding 0) viene dopo nella pelle. */
+.draw-foglio.draw-cassetto,
+.draw-foglio.draw-cassetto-errore-foglio {
   padding: 5px;
   font-size: 13px;
 }
@@ -55,7 +56,7 @@
   color: var(--muted);
   font: inherit;
   font-size: 12px;
-  transition: background var(--state) var(--ease), color var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
 }
 .draw-cassetto .svz-famnav button:hover {
   background: var(--overlay-hover);
@@ -81,7 +82,7 @@
   font-size: 12.5px;
   text-align: left;
   outline: 0;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .draw-cassetto .svz-cols button:hover,
 .draw-cassetto .svz-cols button:focus-visible {
@@ -143,7 +144,7 @@
 
 /* La ricerca Ctrl+/ (Piano 8 T10, `svzSearch`): le regole del simulatore, tali e quali
    (`overlays.css` 3–22 per le righe del foglio, `svg-v27.css` 89–97, 99–104, 107–109, 141–142). */
-.draw-ricerca {
+.draw-foglio.draw-ricerca {
   padding: 5px;
   font-size: 13px;
 }
@@ -180,7 +181,7 @@
   color: var(--text);
   font: inherit;
   font-size: 12px;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .draw-ricerca .svz-chips > button:hover {
   background: var(--overlay-hover);
@@ -207,7 +208,7 @@
   text-align: left;
   white-space: nowrap;
   outline: 0;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .draw-ricerca .svz-res > button:hover,
 .draw-ricerca .svz-res > button.svz-on {

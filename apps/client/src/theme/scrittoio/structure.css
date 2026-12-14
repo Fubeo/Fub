@@ -7848,7 +7848,10 @@ body[data-context-menu] > .toast-stack {
   margin: 0 0 6px;
   padding: 0 4px;
 }
+/* Nel simulatore è `display: flex` da `.context-menu button` (`overlays.css` 4). */
 .draw-cassetto .svz-famnav button {
+  display: flex;
+  align-items: center;
   width: auto;
   height: 24px;
   white-space: nowrap;
