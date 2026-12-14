@@ -19,7 +19,8 @@ async function apriRadialeNelPrototipo(page, spazio) {
   // Maiusc F10 apre il radiale (`svg-v28.js` 791–798).
   await apriNelPrototipo(page, { spazio, modo: "modifica" });
   await page.keyboard.press("Shift+F10");
-  await page.waitForSelector(".svr .svr-at", { timeout: 10000 });
+  // Il posto (`.svr-at`) è largo zero: si aspetta il disegno, che ha una misura.
+  await page.waitForSelector(".svr .svr-svg", { timeout: 10000 });
   // L'entrata ha finito: le molle a riposo.
   await page.waitForTimeout(600);
 }
@@ -38,12 +39,12 @@ async function apriRadialeNellApp(page, spazio) {
   // Col menu della selezione (di serie) il radiale è la sua ultima voce
   // (`keys.ts`); senza, Maiusc F10 lo apre da sé. Il banco è in inglese.
   const primo = await Promise.race([
-    page.waitForSelector(".draw-radial .draw-radial-at", { timeout: 10000 }).then(() => "radiale"),
+    page.waitForSelector(".draw-radial .draw-radial-svg", { timeout: 10000 }).then(() => "radiale"),
     page.waitForSelector("#context-menu [role='menuitem']", { timeout: 10000 }).then(() => "menu"),
   ]);
   if (primo === "menu") {
     await page.click("#context-menu [role='menuitem']:has-text('Radial menu')");
-    await page.waitForSelector(".draw-radial .draw-radial-at", { timeout: 10000 });
+    await page.waitForSelector(".draw-radial .draw-radial-svg", { timeout: 10000 });
   }
   await page.waitForTimeout(600);
 }
