@@ -406,8 +406,10 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
               guides: ctx.grid.shapes,
               outline: ctx.outline,
               step: ctx.grid.step,
-              lockedCount: 0,
-              hiddenCount: 0,
+              ...((): { lockedCount: number; hiddenCount: number } => {
+                const { locked, hidden } = ctx.flaggedCounts();
+                return { lockedCount: locked, hiddenCount: hidden };
+              })(),
             }),
             onWorkspace: (ws) => ctx.setSpace(ws),
             onToggleGrid: (on) => ctx.changeGrid({ ...ctx.grid, shown: on }),
@@ -415,6 +417,8 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
             onToggleGuides: (on) => ctx.changeGrid({ ...ctx.grid, shapes: on }),
             onToggleOutline: (on) => ctx.setOutline(on),
             onStep: (step) => ctx.changeGrid({ ...ctx.grid, step }),
+            onUnlockAll: () => ctx.unflagAll("locked"),
+            onShowAll: () => ctx.unflagAll("hidden"),
             lifetime: life,
           });
         },

@@ -29,19 +29,24 @@
   align-items: center;
 }
 .draw-piu-step {
-  display: grid;
-  grid-template-columns: 28px 1fr 28px;
+  display: inline-grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
   align-items: center;
   width: 112px;
-  height: 28px;
-}
-.draw-piu-step-b {
-  height: 24px;
-  display: grid;
-  place-items: center;
+  gap: 0;
   padding: 0;
 }
-.draw-piu-step-v {
+.draw-piu-step .setting-step-btn {
+  justify-self: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.draw-piu-step .setting-step-btn > svg {
+  width: 14px;
+  height: 14px;
+}
+.draw-piu-step .setting-step-v {
   display: grid;
   place-items: center;
   text-align: center;

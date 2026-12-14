@@ -36,26 +36,19 @@
   font-family: var(--font-mono);
   font-size: 11px;
 }
-.draw-piu-step {
-  border-radius: 8px;
-  background: var(--bg-hover);
-  padding: 2px;
+/* Il campo a passi è lo `.setting-step` delle impostazioni (`.set-step` del
+ * simulatore); qui solo le misure di `.svx-step`: 112 px, i capi spenti al 35%. */
+.draw-piu-step .setting-step-btn {
+  color: var(--muted);
 }
-.draw-piu-step-b {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+.draw-piu-step .setting-step-btn:hover:not([aria-disabled="true"]) {
   color: var(--text);
-  cursor: pointer;
 }
-.draw-piu-step-b:hover {
-  background: var(--overlay-hover);
-}
-.draw-piu-step-b:disabled {
+.draw-piu-step .setting-step-btn[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }
-.draw-piu-step-v {
+.draw-piu-step .setting-step-v {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 13px;

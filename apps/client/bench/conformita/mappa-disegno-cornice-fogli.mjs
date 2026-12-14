@@ -39,10 +39,37 @@ async function vuotaNellApp(page) {
   await page.waitForFunction((af) => document.querySelector(`${af} .svz-chips`)?.childElementCount === 0, AF);
 }
 
+/// Il «+» (`svxMorePop`): in tutti e due dalla banda, Viste › «Passo della griglia e altro…».
+async function piuNelPrototipo(page) {
+  await apriNelPrototipo(page, { spazio: "full", modo: "modifica" });
+  await page.click(`${P} [data-svzb="views"]`);
+  await page.locator(".context-menu button[role=menuitem]").last().click();
+  await page.waitForSelector(".svx-more", { timeout: 5000 });
+}
+
+async function piuNellApp(page) {
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(AF, { state: "detached", timeout: 5000 });
+  await page.click('.draw-banda [data-banda="views"]');
+  await page.waitForSelector(".context-menu [role^=menuitem]", { timeout: 5000 });
+  await page.locator(".context-menu [role^=menuitem]").last().click();
+  await page.waitForSelector(".draw-piu-foglio", { timeout: 5000 });
+}
+
 export const VISTE = {
   vuota: { stati: TUTTI, prototipo: { prepara: vuotaNelPrototipo }, app: { scena: SCENA, prepara: vuotaNellApp } },
   cerca: { stati: TUTTI, prototipo: { prepara: cercaNelPrototipo }, app: { scena: SCENA } },
+  piu: { stati: TUTTI, prototipo: { prepara: piuNelPrototipo }, app: { scena: SCENA, prepara: piuNellApp } },
 };
+
+const PIU = ".svx-more";
+const APIU = ".draw-piu-foglio";
+const PIU_FOGLIO = ["width", "padding", "border-radius", "background-color", "box-shadow"];
+const PIU_TITOLETTO = ["margin", "color", "font-size", "font-weight", "line-height", "letter-spacing", "text-transform"];
+const PIU_NOTA = ["margin", "color", "font-size", "line-height"];
+const PIU_RIGA = ["display", "align-items", "justify-content", "min-height", "padding", "color", "font-size"];
+const PIU_PASSO = ["display", "width", "height", "border-radius", "background-color", "box-shadow"];
+const PIU_VALORE = ["color", "font-size", "font-weight", "text-align"];
 
 const FOGLIO = ["width", "padding", "border-radius", "background-color", "box-shadow", "font-size"];
 const CAMPO = ["display", "align-items", "gap", "height", "margin-bottom", "padding", "border-radius", "background-color", "color", "font-size"];
@@ -66,11 +93,18 @@ export const PEZZI = [
   { id: "cerca.conto", vista: "cerca", prototipo: `${PF} .svz-chips button b`, app: `${AF} .svz-chips button b`, proprieta: CONTO },
   { id: "cerca.riga", vista: "cerca", prototipo: `${PF} .svz-res [data-svzr]`, app: `${AF} .svz-res button[role=option]`, proprieta: RIGA },
   { id: "cerca.dove", vista: "cerca", prototipo: `${PF} .svz-res .svz-where`, app: `${AF} .svz-res .svz-where`, proprieta: DOVE },
+  { id: "piu.foglio", vista: "piu", prototipo: PIU, app: APIU, proprieta: PIU_FOGLIO },
+  { id: "piu.titoletto", vista: "piu", prototipo: `${PIU} .svx-mh`, app: `${APIU} .draw-piu-h`, proprieta: PIU_TITOLETTO },
+  { id: "piu.nota", vista: "piu", prototipo: `${PIU} .svx-mnote`, app: `${APIU} .draw-piu-note`, proprieta: PIU_NOTA },
+  { id: "piu.riga.passo", vista: "piu", prototipo: `${PIU} .svx-mrow`, app: `${APIU} .draw-piu-row:has(.draw-piu-step)`, proprieta: PIU_RIGA },
+  { id: "piu.passo", vista: "piu", prototipo: `${PIU} .svx-step`, app: `${APIU} .draw-piu-step`, proprieta: PIU_PASSO },
+  { id: "piu.passo.valore", vista: "piu", prototipo: `${PIU} .svx-step .st-v`, app: `${APIU} .draw-piu-step output`, proprieta: PIU_VALORE },
 ];
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
-// Il cassetto «Tutti gli strumenti» e il «+» dell'astuccio non ci sono: l'astuccio
-// (T9) è sostituito dalla barra fluttuante, che ha la sua Libreria (registro del piano).
+// Il cassetto «Tutti gli strumenti» non c'è: l'astuccio (T9) che lo apriva è
+// sostituito dalla barra fluttuante, che ha la sua Libreria (registro del piano);
+// il cassetto della colonna ha la sua PR. Il «+» si apre dalla banda.
 export const DA_COPRIRE = [
   { id: "semplice.ricerca", prototipo: PF, app: AF, perche: "il banco apre il Completo; la ricerca del Semplice è lo stesso foglio col segnaposto corto e senza «Design», provata in command-search.test.ts" },
 ];
