@@ -49,6 +49,10 @@ export interface MotionSpec {
   duration?: number;
   /// La curva di una corsa a tempo: `cubic-bezier()` o una parola chiave.
   easing?: string;
+  /// Quante volte l'opacità corre più svelta degli altri canali: arriva quando
+  /// la corsa è a `1 / fadeRate` e lì resta (il `o01(v * k)` del prototipo:
+  /// un riquadro si vede pieno prima di finire di posarsi). Di serie 1.
+  fadeRate?: number;
   /// Attesa prima di partire (ms): intanto l'elemento sta nella posa di partenza.
   delay?: number;
   /// Che cosa resta nel livello «ridotto»: niente, o la sola opacità in 90 ms.
@@ -291,6 +295,15 @@ function plot(
     return values;
   });
   if (frames === 0) return null;
+  const rate = spec.fadeRate ?? 1;
+  const fade = tracks[OPACITY];
+  if (!reduced && fade && rate > 1 && Number.isFinite(rate)) {
+    const start = from[OPACITY];
+    const span = to[OPACITY] - start;
+    if (span !== 0) {
+      tracks[OPACITY] = fade.map((value) => start + span * Math.min(1, Math.max(0, ((value - start) / span) * rate)));
+    }
+  }
   return {
     tracks,
     period,

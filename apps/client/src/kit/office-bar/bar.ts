@@ -1,7 +1,7 @@
 // Il vassoio comune d'ufficio `.of-bar` (documento Word/ODT e foglio XLSX/ODS, Piano 7 T9).
 // Porting tipato di `ofBar` (`PLAN-ui/src/office.js:90-220`) con contratto
 // `OfficeBarController` stabile per l'aggancio da `piano/cornice-barra-fluttuante` (T15-T16).
-import { animate, motionLevel } from "../../moto";
+import { animate, createGlider, motionLevel, SPRINGS } from "../../moto";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../ui/menu";
@@ -278,25 +278,14 @@ export function createOfficeBar<S = Record<string, unknown>>(
   const tabOf = (id: string): HTMLButtonElement | null =>
     tabsEl.querySelector<HTMLButtonElement>(`.of-tab[data-sec="${CSS.escape(id)}"]`);
 
+  // Il segno scivola da una sezione all'altra con la molla `snap`, come
+  // `glider()` del simulatore (`place`): posizione e larghezza insieme. La
+  // pelle lo tiene trasparente finché non ha un posto.
+  const thumb = createGlider(tabsEl, thumbEl, { spring: SPRINGS.snap, lifetime: life });
   const place = (anim = false): void => {
     const b = tabOf(curSec.id);
     if (!b) return;
-    const width = Math.max(0, b.offsetWidth);
-    const left = b.offsetLeft;
-    if (width === 0) return;
-    thumbEl.style.setProperty("width", `${width}px`);
-    thumbEl.style.setProperty("transform", `translateX(${left}px)`);
-    // Il segno parte trasparente (la pelle, come il simulatore, lo tiene a 0
-    // finché non ha un posto): appena ce l'ha si mostra, come `glider()`.
-    thumbEl.style.setProperty("opacity", "1");
-    if (anim && motionLevel() !== "reduced") {
-      animate(thumbEl, {
-        from: { opacity: 0.85 },
-        spring: "snap",
-        whenReduced: "none",
-        lifetime: life,
-      });
-    }
+    thumb.to(b, { instant: !anim });
   };
 
   const isVisibleNode = (n: Element): boolean =>
@@ -468,9 +457,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
       const label = tabOf(next.id)?.querySelector("span");
       if (label) animate(label, { from: { opacity: 0 }, duration: 140, lifetime: life });
       // I comandi entrano di lato uno dopo l'altro, a scatti più lunghi tra un
-      // gruppo e l'altro (un separatore), fino a 120 ms. Nel simulatore
-      // l'opacità arriva a 1 al 70% della molla (`v * 1.4`); qui segue la
-      // molla intera, perché `animate` porta una sola curva per corsa.
+      // gruppo e l'altro (un separatore), fino a 120 ms; l'opacità arriva a 1
+      // al 70% della molla (`v * 1.4` del simulatore).
       let groups = 0;
       let n = 0;
       for (const c of fresh.children as HTMLCollectionOf<HTMLElement>) {
@@ -482,6 +470,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
         animate(c, {
           from: { x: 14 * dir, opacity: 0 },
           spring: "snap",
+          fadeRate: 1.4,
           delay: Math.min(groups * 22 + n++ * 5, 120),
           lifetime: life,
         });

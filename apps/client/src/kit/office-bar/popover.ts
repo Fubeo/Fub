@@ -96,7 +96,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   el.style.left = `${x}px`;
   el.style.top = `${clamp(y, 6, a.height - h - 6)}px`;
   el.style.transformOrigin = `${clamp(b.left + b.width / 2 - a.left - x, 0, w)}px ${up ? "100%" : "0"}`;
-  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", whenReduced: "none" });
+  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none" });
 
   const anchored = o.at ? null : anchor;
   const me: Open = {

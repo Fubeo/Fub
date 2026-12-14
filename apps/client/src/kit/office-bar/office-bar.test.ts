@@ -99,14 +99,18 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     });
     document.body.append(bar.el);
     const thumb = bar.el.querySelector<HTMLElement>(".of-thumb")!;
-    expect(thumb.style.opacity).toBe("");
+    expect(thumb.style.opacity).not.toBe("1");
     for (const tab of bar.el.querySelectorAll<HTMLElement>(".of-tab")) {
       Object.defineProperty(tab, "offsetWidth", { configurable: true, get: () => 60 });
       Object.defineProperty(tab, "offsetLeft", { configurable: true, get: () => 10 });
+      Object.defineProperty(tab, "offsetTop", { configurable: true, get: () => 0 });
+      Object.defineProperty(tab, "offsetHeight", { configurable: true, get: () => 28 });
+      Object.defineProperty(tab, "offsetParent", { configurable: true, get: () => tab.parentElement });
     }
     bar.setSection("b", false);
     expect(thumb.style.opacity).toBe("1");
     expect(thumb.style.width).toBe("60px");
+    expect(thumb.style.transform).toContain("translate(10px, 0px)");
     life.close();
   });
 
