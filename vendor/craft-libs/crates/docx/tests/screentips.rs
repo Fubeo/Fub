@@ -90,6 +90,11 @@ fn a_ruby_inside_a_hyperlink_keeps_its_screentip() {
     let ruby = p.text.find(craft_wordmodel::para::OBJ).unwrap();
     assert_eq!(p.props_of_char(ruby).link_tooltip.as_deref(), Some("Nota"));
     let mut out = String::new();
-    zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap())).unwrap().by_name("word/document.xml").unwrap().read_to_string(&mut out).unwrap();
+    zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap()))
+        .unwrap()
+        .by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     assert_eq!(out.matches("<w:hyperlink").count(), 1, "{out}");
 }

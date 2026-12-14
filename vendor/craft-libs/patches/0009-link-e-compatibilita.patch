@@ -8,23 +8,24 @@ da conservare. Le prove dei test usavano un w:uri finto ("u"): ora quello
 vero che scrive settings.rs.
 
 diff --git a/crates/docx/src/read/story/runs.rs b/crates/docx/src/read/story/runs.rs
-index 475539319..542da6c92 100644
+index 475539319a..a3d7f13afd 100644
 --- a/crates/docx/src/read/story/runs.rs
 +++ b/crates/docx/src/read/story/runs.rs
-@@ -375,7 +375,7 @@ impl Reader<'_> {
+@@ -375,7 +375,8 @@ impl Reader<'_> {
          let (base, base_props) = part("w:rubyBase");
          let (ruby, ruby_props) = part("w:rt");
          let mut bp = base_props.unwrap_or_default();
 -        (bp.link, bp.link_history, bp.ins, bp.del) = (props.link.clone(), props.link_history, props.ins, props.del);
-+        (bp.link, bp.link_tooltip, bp.link_history, bp.ins, bp.del) = (props.link.clone(), props.link_tooltip.clone(), props.link_history, props.ins, props.del);
++        (bp.link, bp.link_tooltip, bp.link_history, bp.ins, bp.del) =
++            (props.link.clone(), props.link_tooltip.clone(), props.link_history, props.ins, props.del);
          if base.is_empty() {
              return;
          }
 diff --git a/crates/docx/src/write/settings_merge.rs b/crates/docx/src/write/settings_merge.rs
-index aa345874d..1a7ab7b4f 100644
+index aa345874d7..2b43a7064f 100644
 --- a/crates/docx/src/write/settings_merge.rs
 +++ b/crates/docx/src/write/settings_merge.rs
-@@ -312,12 +312,18 @@ fn compat_rank(name: &str) -> Option<usize> {
+@@ -312,12 +312,15 @@ fn compat_rank(name: &str) -> Option<usize> {
      CT_COMPAT_ORDER.iter().position(|n| *n == local)
  }
  
@@ -38,14 +39,11 @@ index aa345874d..1a7ab7b4f 100644
      e.name().as_ref() == b"w:compatSetting"
 -        && e.attributes().with_checks(false).flatten().any(|a| a.key.as_ref() == b"w:name" && a.value.as_ref() == b"compatibilityMode")
 +        && attrs.iter().any(|a| a.key.as_ref() == b"w:name" && a.value.as_ref() == b"compatibilityMode")
-+        && attrs
-+            .iter()
-+            .find(|a| a.key.as_ref() == b"w:uri")
-+            .is_none_or(|a| a.value.as_ref() == b"http://schemas.microsoft.com/office/word")
++        && attrs.iter().find(|a| a.key.as_ref() == b"w:uri").is_none_or(|a| a.value.as_ref() == b"http://schemas.microsoft.com/office/word")
  }
  
  /// The original `w:compat` with what the model owns in it taken from the generated one (`""`
-@@ -554,7 +560,7 @@ pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
+@@ -554,7 +557,7 @@ pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
  mod tests {
      use super::*;
  
@@ -54,7 +52,7 @@ index aa345874d..1a7ab7b4f 100644
  
      #[test]
      fn odd_or_hostile_originals_fall_back_or_merge_without_panicking() {
-@@ -590,6 +596,17 @@ mod tests {
+@@ -590,6 +593,17 @@ mod tests {
          }
      }
  
@@ -72,7 +70,7 @@ index aa345874d..1a7ab7b4f 100644
      #[test]
      fn a_compat_block_without_a_mode_gets_the_generated_one() {
          let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:compat><w:useFELayout/></w:compat></w:settings>"#;
-@@ -735,7 +752,7 @@ mod tests {
+@@ -735,7 +749,7 @@ mod tests {
  
      #[test]
      fn kept_unowned_sees_a_lost_or_changed_child() {
@@ -81,7 +79,7 @@ index aa345874d..1a7ab7b4f 100644
          let merged = merge(orig.as_bytes(), GEN.as_bytes()).unwrap();
          assert!(kept_unowned(orig.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
          // The generated part alone (a merge that fell back) loses the rsids and the zoom.
-@@ -791,7 +808,7 @@ mod tests {
+@@ -791,7 +805,7 @@ mod tests {
      fn a_compat_block_of_owned_switches_is_not_kept() {
          // Only a switch the model owns, turned off: nothing for the reader to keep, so a save
          // that writes no original settings isn't a loss.
@@ -91,10 +89,10 @@ index aa345874d..1a7ab7b4f 100644
          assert!(kept_unowned(off.as_bytes(), b""));
          let foreign = off.replace("<w:doNotExpandShiftReturn w:val=\"0\"/>", "<w:useFELayout/>");
 diff --git a/crates/docx/tests/screentips.rs b/crates/docx/tests/screentips.rs
-index 5f939b1a3..b62a2cc2d 100644
+index 5f939b1a3d..d013d3d97e 100644
 --- a/crates/docx/tests/screentips.rs
 +++ b/crates/docx/tests/screentips.rs
-@@ -78,3 +78,18 @@ fn oversized_screentips_share_one_utf8_bounded_value_and_save_at_the_same_size()
+@@ -78,3 +78,23 @@ fn oversized_screentips_share_one_utf8_bounded_value_and_save_at_the_same_size()
      assert!(xml.contains(&format!("w:tooltip=\"{kept}\"")));
      assert!(!xml.contains("trailing text"));
  }
@@ -110,6 +108,11 @@ index 5f939b1a3..b62a2cc2d 100644
 +    let ruby = p.text.find(craft_wordmodel::para::OBJ).unwrap();
 +    assert_eq!(p.props_of_char(ruby).link_tooltip.as_deref(), Some("Nota"));
 +    let mut out = String::new();
-+    zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap())).unwrap().by_name("word/document.xml").unwrap().read_to_string(&mut out).unwrap();
++    zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap()))
++        .unwrap()
++        .by_name("word/document.xml")
++        .unwrap()
++        .read_to_string(&mut out)
++        .unwrap();
 +    assert_eq!(out.matches("<w:hyperlink").count(), 1, "{out}");
 +}

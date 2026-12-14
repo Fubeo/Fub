@@ -320,10 +320,7 @@ fn is_compat_mode(child: &str) -> bool {
     let attrs: Vec<_> = e.attributes().with_checks(false).flatten().collect();
     e.name().as_ref() == b"w:compatSetting"
         && attrs.iter().any(|a| a.key.as_ref() == b"w:name" && a.value.as_ref() == b"compatibilityMode")
-        && attrs
-            .iter()
-            .find(|a| a.key.as_ref() == b"w:uri")
-            .is_none_or(|a| a.value.as_ref() == b"http://schemas.microsoft.com/office/word")
+        && attrs.iter().find(|a| a.key.as_ref() == b"w:uri").is_none_or(|a| a.value.as_ref() == b"http://schemas.microsoft.com/office/word")
 }
 
 /// The original `w:compat` with what the model owns in it taken from the generated one (`""`
