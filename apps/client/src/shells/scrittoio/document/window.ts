@@ -161,6 +161,9 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   host.id = "document-window-panel";
   host.className = "document-window-editor pane-editor";
   followWidthSteps(host);
+  // Il foglio della finestra è il suo riquadro (`.pane` in `document.html`):
+  // la testata e la barra di formato leggono la sua larghezza.
+  followWidthSteps(sheet);
   host.setAttribute("role", "tabpanel");
   host.setAttribute("aria-label", request.document);
   // La finestra staccata scrive il sorgente (`profiles/by-id.ts`): detto qui,

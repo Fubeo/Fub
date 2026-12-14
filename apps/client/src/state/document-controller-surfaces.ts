@@ -46,7 +46,7 @@ import { synchronize, focusedVisiblyIn, showsFromBytes } from "./document-contro
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
 import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
 import { heldReadOnly } from "./document-controller-save";
-import { followWidthSteps } from "../ui/width-steps";
+import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
 /// scrivono lo decide la superficie, nella sintassi del suo formato.
@@ -794,6 +794,9 @@ export function destroyParked(entry: ParkedSurface): void {
   } catch (error) {
     console.error(error);
   }
+  // Nascosta, la superficie da parte non riceve più notifiche di larghezza:
+  // l'osservatore la lascia qui, non quando sparisce.
+  unfollowWidthSteps(entry.host);
   entry.host.remove();
 }
 

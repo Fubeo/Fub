@@ -194,9 +194,10 @@
   position: relative;
   z-index: var(--z-sheet);
   isolation: isolate;
-  /* Il contenimento che dava `container-type: inline-size`, senza essere un
-     contenitore di query: chi sta dentro si dispone come prima. */
-  contain: inline-size layout style;
+  /* Il contenimento che dava `container-type: inline-size` (dimensione in
+     linea e stile, senza layout), senza essere un contenitore di query: la
+     larghezza non dipende dal contenuto, come prima. */
+  contain: inline-size style;
 }
 
 /* La carta comincia `--tab-lap` sopra il fondo della striscia: lì la linguetta
@@ -646,7 +647,7 @@
   min-height: 0;
   overflow: hidden;
   /* Come sul riquadro: il contenimento di prima, senza la domanda. */
-  contain: inline-size layout style;
+  contain: inline-size style;
 }
 
 .pane-editor[data-markdown-mode] {

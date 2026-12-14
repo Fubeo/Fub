@@ -3,7 +3,7 @@
 // Le soglie di larghezza del riquadro e del foglio (`width-steps.ts`): quali
 // scrive l'osservatore, e che la pelle non ne usi una che lui non scrive.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { STEPS_ABOVE, STEPS_BELOW, followWidthSteps, widthSteps } from "./width-steps";
+import { STEPS_ABOVE, STEPS_BELOW, followWidthSteps, unfollowWidthSteps, widthSteps } from "./width-steps";
 
 const sheets = import.meta.glob("/src/**/*.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
@@ -39,7 +39,9 @@ describe("l'osservatore", () => {
       observe(element: Element): void {
         observed.push(element);
       }
-      unobserve(): void {}
+      unobserve(element: Element): void {
+        observed.splice(observed.indexOf(element), 1);
+      }
       disconnect(): void {}
     });
     const pane = document.createElement("div");
@@ -61,6 +63,9 @@ describe("l'osservatore", () => {
       // 500 e 505 passano le stesse soglie: si scrive solo a 1000.
       expect(writes.sort()).toEqual(["data-sopra", "data-sotto"]);
       expect(pane.dataset.sopra).toBe("941px");
+      // Tolto da nascosto non riceve notifiche: chi lo toglie lo lascia.
+      unfollowWidthSteps(pane);
+      expect(observed).toEqual([]);
       pane.remove();
     });
   });

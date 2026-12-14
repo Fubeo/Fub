@@ -60,7 +60,9 @@ function write(element: HTMLElement, width: number, remPx: number): void {
 
 /// Segue la larghezza di `element` finché resta nel documento. Chiamarla di
 /// nuovo sullo stesso elemento non fa niente. Un elemento tolto dal documento
-/// smette di essere seguito: chi lo rimette lo segue di nuovo.
+/// mentre si vedeva smette di essere seguito alla notifica che segue (la sua
+/// larghezza va a zero); uno tolto quando era già nascosto non ne riceve:
+/// chi lo toglie chiama `unfollowWidthSteps`.
 export function followWidthSteps(element: HTMLElement): void {
   if (followed.has(element) || typeof ResizeObserver === "undefined") return;
   followed.add(element);
@@ -77,4 +79,10 @@ export function followWidthSteps(element: HTMLElement): void {
     }
   });
   observer.observe(element);
+}
+
+/// Smette di seguire `element`.
+export function unfollowWidthSteps(element: HTMLElement): void {
+  if (!followed.delete(element)) return;
+  observer?.unobserve(element);
 }
