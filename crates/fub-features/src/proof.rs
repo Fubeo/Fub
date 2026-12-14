@@ -1024,11 +1024,7 @@ mod tests {
             let result = check(&index, tag, &["Uma frase."]);
             assert_eq!(result.language.code, "pt", "{tag}");
             assert!(result.language.grammar, "{tag}");
-            assert_eq!(
-                result.language.missing_dictionary.as_deref(),
-                Some("pt_BR"),
-                "{tag}"
-            );
+            assert_eq!(result.language.missing_dictionary, Some("pt_BR"), "{tag}");
         }
     }
 
