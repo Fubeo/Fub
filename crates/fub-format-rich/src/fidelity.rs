@@ -761,7 +761,7 @@ mod tests {
         let wanted = nest(24, None);
         let mut reread = nest(24, Some([0.0; 4]));
         let started = std::time::Instant::now();
-        unset_reread_zero_margins(&wanted, &mut reread);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
         assert_eq!(reread, wanted);
         assert!(
             started.elapsed() < std::time::Duration::from_secs(2),
@@ -786,11 +786,11 @@ mod tests {
         let wanted = inner(None);
         let mut reread = inner(Some([0.0; 4]));
         let untouched = inner(Some([0.0; 4]));
-        unset_reread_zero_margins(&wanted, &mut reread);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
         assert_eq!(reread, wanted);
         // Una tabella che non cambia non si copia.
         let mut same = untouched.clone();
-        unset_reread_zero_margins(&untouched, &mut same);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &untouched, &mut same);
         assert!(Arc::ptr_eq(&same[0], &untouched[0]));
     }
 
@@ -843,7 +843,10 @@ mod tests {
         let (wanted, reread) = table_doc(without_table_styles("corpo"));
         assert!(reads_back(&wanted, &reread), "gli zeri del lettore");
         let (wanted, reread) = table_doc(Document::from_text("corpo"));
-        assert!(!reads_back(&wanted, &reread), "con `TableNormal` lo zero è scritto");
+        assert!(
+            !reads_back(&wanted, &reread),
+            "con `TableNormal` lo zero è scritto"
+        );
         let mut styled = without_table_styles("corpo");
         let style = wordcraft_doc::Style {
             id: "Griglia".into(),
