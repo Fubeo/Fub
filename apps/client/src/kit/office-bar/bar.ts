@@ -473,13 +473,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
       let groups = 0;
       let n = 0;
       for (const c of fresh.children as HTMLCollectionOf<HTMLElement>) {
-        // Un separatore nascosto (gruppo spento o finito fuori) non allunga
-        // lo scatto fra i comandi.
-        if (c.hidden || c.hasAttribute("data-gone")) continue;
+        // Come `setSection` del simulatore: anche un separatore nascosto conta
+        // per lo scatto fra i gruppi.
         if (c.classList.contains("gsep")) {
           groups++;
           continue;
         }
+        if (c.hidden || c.hasAttribute("data-gone")) continue;
         animate(c, {
           from: { x: 14 * dir, opacity: 0 },
           spring: "snap",
