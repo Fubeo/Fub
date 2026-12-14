@@ -28,6 +28,30 @@ ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 in `bench/moto-documenti/` e `bench/moto-xlsx/`) partono vuote e le riempiono
 gli stessi lavori.
 
+## Mappa del foglio (`mappa-xlsx`)
+
+La mappa del foglio di calcolo confronta l'app con lo stesso simulatore
+(`window.__fub.show("xlsx-conti")`, `window.__fub.XL`): un file per area in
+`bench/conformita/xlsx/` (vassoio, riquadri-pop, menu, formula, piede,
+griglia, modi, stretto, miniatura, riquadri), con le viste in `viste.mjs` e
+stati, simulatore e traduzione importati dalla mappa dei documenti
+(`xlsx/comuni.mjs`). Ogni pezzo attende il lavoro che lo porta (`T36`…`T48`; la
+pelle dello zoom `.pdv-z*` è mappata in `mappa-documenti`). La barra della formula si legge
+sugli hook della griglia attuale (`.grid-formula-bar`, `.grid-cell-name`,
+`.grid-formula-editor`), gli altri pezzi sulle classi `.xl-*` del tema del
+foglio. Il simulatore dipinge celle, intestazioni, selezione e maniglia su una
+tela: quei pezzi stanno in `DA_COPRIRE` col motivo e si confrontano sulle
+regole; lo specchio colorato della formula e la tela stessa sono voci escluse
+(«deciso in T15»), perché l'app colora i riferimenti con CodeMirror e ha una
+griglia di DOM. Il telefono manca al simulatore: i pezzi a 390 px sono voci da
+coprire, e la scena `foglio-telefono` li mostra. Le scene dell'app stanno in
+`bench/scene/foglio/` (una per area, montate da `scene/shell-foglio.mjs` dopo
+quelle della griglia) e usano la bandiera `foglio=vassoio`, che il lavoro del
+vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
+`foglio-funzioni`, `foglio-pennello`, `foglio-formula-completa`,
+`foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
+loro pezzi.
+
 ## Mappe della cornice (`mappa-cornice-<x>`)
 
 Le mappe della cornice nuova stanno in `bench/conformita/mappa-cornice-<x>.mjs`
