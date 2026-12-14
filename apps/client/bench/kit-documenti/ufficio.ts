@@ -284,6 +284,9 @@ function findSample(lifetime: Lifetime): HTMLElement {
   const box = document.createElement("div");
   box.className = "kit-of";
   box.dataset.kitOf = "trova";
+  // La riga sta in alto a destra del suo riquadro, come nel foglio.
+  box.style.position = "relative";
+  box.style.minHeight = "96px";
   const status = { current: 1, total: 2 };
   const row = createOfficeFindRow({
     canReplace: true,

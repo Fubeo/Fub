@@ -5,8 +5,10 @@
 // loro riquadri e i moduli di stili ed equazioni. Si registrano solo se
 // mancano: un nome già disegnato resta il suo.
 import { icon, registerIcon } from "../../ui/icons";
+import { ensureFloatingBarIcons } from "../floating-bar/icons";
 
 export const OFFICE_ICONS: Readonly<Record<string, readonly string[]>> = {
+  "al-just": ["M5 6.5h14M5 10.25h14M5 14h14M5 17.75h14"],
   "bucket": ["M11.5 5l6.25 6.25-5.6 5.6a2 2 0 0 1-2.8 0L5.9 13.4a2 2 0 0 1 0-2.8z","M5.6 12.25h11.4","M19.25 15.5c.9 1.2 1.25 1.9 1.25 2.5a1.25 1.25 0 0 1-2.5 0c0-.6.35-1.3 1.25-2.5z","M11.5 5L9.75 3.25"],
   "cell-borders": ["M7 4.75h10A2.25 2.25 0 0 1 19.25 7v10A2.25 2.25 0 0 1 17 19.25H7A2.25 2.25 0 0 1 4.75 17V7A2.25 2.25 0 0 1 7 4.75z","M12 8.25v.01M12 15.75v.01M8.25 12h.01M15.75 12h.01","M10.75 12h2.5M12 10.75v2.5"],
   "cell-size": ["M5.25 5.5v13M18.75 5.5v13","M8.5 12h7M10.5 10l-2 2 2 2M13.5 10l2 2-2 2"],
@@ -39,6 +41,7 @@ export const OFFICE_ICONS: Readonly<Record<string, readonly string[]>> = {
   "page-head": ["M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z","M8.75 8.25h6.5"],
   "page-num": ["M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z","M11 9.5l-.9 5M14 9.5l-.9 5M9.25 11h5.75M8.75 13.25h5.75"],
   "painter": ["M6 5.5h10.5A1.5 1.5 0 0 1 18 7v2a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 9V7A1.5 1.5 0 0 1 6 5.5z","M18 8h1.25a1 1 0 0 1 1 1v2.75a1 1 0 0 1-1 1H12.5a1 1 0 0 0-1 1V15","M10.5 15h2v4.5h-2z"],
+  "highlighter": ["M6.46 14.85L5.12 16.2L6.74 19.94L9.15 17.54","M6.46 14.85L6.6 12.73L13.89 5.45A1.5 1.5 0 0 1 16.01 5.45L18.55 7.99A1.5 1.5 0 0 1 18.55 10.11L11.27 17.4L9.15 17.54z","M8.72 10.61L13.39 15.28"],
   "paper": ["M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z","M9.5 14.5l5-5","M14.5 12.75V9.5h-3.25"],
   "percent": ["M17.75 6.25l-11.5 11.5","M7.5 5.75a2 2 0 1 0 0 4a2 2 0 0 0 0-4z","M16.5 14.25a2 2 0 1 0 0 4a2 2 0 0 0 0-4z"],
   "row-add": ["M5 6.5h14M5 17.5h14","M12 9.25v5.5M9.25 12h5.5"],
@@ -67,5 +70,8 @@ export const OFFICE_ICONS: Readonly<Record<string, readonly string[]>> = {
 /// Registra le figure del vassoio che mancano. Si chiama a ogni montaggio
 /// di una barra: costa un giro sul catalogo.
 export function ensureOfficeIcons(): void {
+  // Le figure che il vassoio d'ufficio divide con la barra fluttuante (annulla,
+  // ripeti, gli allineamenti): ci sono anche dove la barra non è montata.
+  ensureFloatingBarIcons();
   for (const [name, paths] of Object.entries(OFFICE_ICONS)) if (icon(name) === "") registerIcon(name, paths);
 }

@@ -72,7 +72,12 @@ function section(title: string, column: "left" | "right", ...content: Node[]): v
 }
 // Con `?documenti` (la scena `kit-documenti`) la pagina mostra solo le
 // sezioni dei documenti: le altre scene restano quelle di prima.
-if (params.has("documenti")) renderDocumentKit(lifetime, section);
+if (params.has("documenti")) {
+  // Una colonna sola: il vassoio di un documento a tutta larghezza tiene
+  // fuori dal menu «Altro» i comandi che la mappa confronta.
+  table.style.gridTemplateColumns = "1fr";
+  renderDocumentKit(lifetime, section);
+}
 else renderKit({
   lifetime,
   // La lingua dei menu solo con `?lingua` (la scena `kit-lingua`): le altre
