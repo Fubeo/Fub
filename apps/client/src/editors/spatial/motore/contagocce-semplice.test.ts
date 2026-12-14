@@ -81,5 +81,20 @@ describe("motore/contagocce-semplice (Piano 8 T4)", () => {
       fillMode: "empty",
       strokeWidth: 3,
     });
+
+    // 4. Nessuna selezione, clic su `b` (forma riempita) -> fillMode "solid".
+    const applyToStyleFilled = vi.fn();
+    expect(applyEyedropperSample({
+      selection: [],
+      isInsideSelection: () => false,
+      applyToSelection: vi.fn(),
+      applyToDrawingStyle: applyToStyleFilled,
+      announce: vi.fn(),
+    }, sampleB)).toBe("picked-for-style");
+    expect(applyToStyleFilled).toHaveBeenCalledWith({
+      color: "#dd4422",
+      fillMode: "solid",
+      strokeWidth: null,
+    });
   });
 });

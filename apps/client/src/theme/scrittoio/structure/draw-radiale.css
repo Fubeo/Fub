@@ -7,7 +7,9 @@
   touch-action: none;
   outline: 0;
 }
-.draw-radial-ring {
+.draw-radial-at,
+.draw-radial-ring,
+.draw-radial-body {
   position: absolute;
   width: 0;
   height: 0;
@@ -87,7 +89,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translate(-50%, -100%);
+  translate: -50% -100%;
   pointer-events: none;
 }
 .draw-radial-caption:empty {
@@ -134,4 +136,16 @@
   background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
   -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
   mask: radial-gradient(circle, transparent 17px, #000000 18px);
+}
+
+@media (forced-colors: active) {
+  .draw-radial-item[data-hot],
+  .draw-radial-arc-item[data-hot] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .draw-radial-notch {
+    fill: Highlight !important;
+    stroke: Highlight !important;
+  }
 }

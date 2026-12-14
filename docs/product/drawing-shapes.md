@@ -21,8 +21,22 @@ Il **Contagocce** (`I`) legge riempimento, contorno e spessore dalla forma
 visibile più in alto sotto il clic (anche dentro un gruppo; ignora oggetti
 bloccati, nascosti o immagini). Se c'è una selezione e il clic cade fuori da
 essa, applica lo stile alla selezione in un solo passo della cronologia;
-altrimenti aggiorna lo stile con cui si disegna. Dopo il clic resta attivo il
-contagocce.
+altrimenti aggiorna lo stile con cui si disegna: porta il riempimento su
+**Vuoto** se la forma toccata non è riempita, oppure su **Pieno** se lo è, e
+aggiorna subito la scelta nella fila delle opzioni. Dopo il clic resta attivo
+il contagocce.
+
+## Riempimento alla nascita
+
+Rettangolo, Rettangolo arrotondato, Ellisse, Poligono e Stella nascono di serie
+con la **Tinta** del loro colore: il contorno pieno e un riempimento leggero
+semitrasparente. Per disegnare forme **vuote** (solo contorno) o **piene** si
+usa la scelta **Vuoto / Tinta / Pieno** nella
+[fila delle opzioni dello strumento](drawing-options.md), disponibile sia nel
+Semplice sia nel Completo. La scelta vale soltanto per le forme disegnate dopo
+e resta per la sessione (non si salva alla chiusura); le forme già presenti sul
+foglio si cambiano dal [pannello delle proprietà](drawing-properties.md) o dal
+Design.
 
 ## Che cosa si fa con loro
 

@@ -10,6 +10,7 @@ export const DRAW_RADIALE: PartAnatomy = {
       states: SELECTABLE,
       hooks: [
         "draw-radial",
+        "draw-radial-at",
         "draw-radial-rs",
         "draw-radial-donut",
         "draw-radial-band",
