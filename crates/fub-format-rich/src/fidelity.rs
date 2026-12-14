@@ -17,7 +17,7 @@ use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::section::HeaderSet;
 use wordcraft_doc::{
     para_block, Block, CharProps, Document, InlineObject, NoteSeparators, Paragraph, PartKind,
-    Revision, RevisionKind,
+    Revision, RevisionKind, StyleKind, Table,
 };
 
 use crate::stories::each_paragraph_mut;
@@ -30,6 +30,23 @@ pub(crate) fn same(a: &Document, b: &Document) -> bool {
 
 /// `reread` è `wanted` dopo una scrittura e una lettura del codec.
 pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, !has_default_table_style(wanted))
+}
+
+/// `reread` è `wanted` dopo un innesto e una lettura del codec. L'innesto
+/// tiene `word/styles.xml` del file com'era, e dal modello non si sa se quel
+/// file ha uno stile di tabella predefinito: il lettore toglie il segno a
+/// `TableNormal`, che abbia o no `w:default`. Il codec però non scrive mai
+/// margini a una tabella che non ne ha, quindi uno zero riletto su una
+/// tabella senza margini viene dal lettore.
+pub(crate) fn reads_back_grafted(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, true)
+}
+
+/// Il confronto, con `zeros_from_the_reader` che dice se i margini zero
+/// riletti su una tabella che non ne aveva vengono dal lettore (il file
+/// scritto non ha uno stile di tabella predefinito).
+fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: bool) -> bool {
     // Le immagini: il codec scrive soltanto quelle che il testo mostra, e
     // un'immagine tolta dal testo se ne va con il file. Un riferimento rimasto
     // senza la sua immagine resterebbe invece nel testo riletto, e lo farebbe
@@ -66,6 +83,27 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
             reread.endnote_separators = NoteSeparators::default();
         }
     }
+    // La tabella dei caratteri: a un documento che non ne porta una il codec
+    // scrive la sua, con i caratteri che il testo usa, perché chi legge senza
+    // quel carattere ne scelga uno simile; riletta, sta fra le parti
+    // conservate. Soltanto quella, e soltanto se il documento non ne aveva.
+    if !wanted.passthrough.keys().any(|key| is_font_table(key)) {
+        reread.passthrough.remove(FONT_TABLE_PART);
+        // I caratteri che quella tabella dice con grazie il lettore li segna
+        // nelle impostazioni: vengono dalla tabella, non dal documento.
+        reread
+            .settings
+            .roman_fonts
+            .clone_from(&wanted.settings.roman_fonts);
+    }
+    // L'elenco delle parti conservate nomina la tabella quando il lettore la
+    // trova, che venga dal file o dal codec; un innesto rilegge il file com'era.
+    // Conta che la tabella ci sia, e i suoi byte, che le parti confrontano.
+    // Le sue relazioni (i caratteri incorporati) si confrontano invece quando
+    // il documento le aveva: una relazione persa o rinumerata non si nasconde.
+    let relations = font_table_relations(&kept);
+    drop_font_table_from_manifest(&mut kept, relations);
+    drop_font_table_from_manifest(&mut reread, relations);
     // Un commento fatto qui non ha l'id durevole di Word né la data UTC: il
     // codec li assegna scrivendo. Soltanto quelli che mancavano.
     for (id, comment) in kept.comments.iter_mut() {
@@ -79,6 +117,21 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
         }
     }
     let (mut kept, mut reread) = (canonical(kept), canonical(reread));
+    // Le tabelle senza margini delle celle, in un file senza stile di tabella
+    // predefinito: Word le disegna con margini zero, e il lettore lo scrive
+    // nella tabella, in ogni storia. Soltanto quelle che il documento lasciava
+    // senza, e il cui stile non ne dà. Dopo `canonical`, perché le parti
+    // (teste, piedi, note, commenti, caselle di testo) si ritrovino col loro
+    // numero.
+    if zeros_from_the_reader {
+        let styles = &kept.styles;
+        unset_reread_zero_margins(styles, &kept.body, &mut reread.body);
+        for (id, part) in &kept.parts {
+            if let Some(got) = reread.parts.get_mut(id) {
+                unset_reread_zero_margins(styles, &part.blocks, &mut got.blocks);
+            }
+        }
+    }
     if kept == reread {
         return true;
     }
@@ -96,6 +149,144 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
     match (serde_json::to_value(&kept), serde_json::to_value(&reread)) {
         (Ok(kept), Ok(reread)) => close(&kept, &reread),
         _ => false,
+    }
+}
+
+/// Toglie da `reread` i margini zero delle celle che il lettore dà a una
+/// tabella che in `wanted`, allo stesso posto, non ne ha: il codec non li
+/// scrive, e rileggendo il file senza stile di tabella predefinito diventano
+/// gli zeri con cui Word la disegna. Scende nelle celle.
+fn unset_reread_zero_margins(
+    styles: &wordcraft_doc::StyleSheet,
+    wanted: &[Arc<Block>],
+    reread: &mut [Arc<Block>],
+) {
+    for (wanted, reread) in wanted.iter().zip(reread.iter_mut()) {
+        if let Some(fixed) = unset_in(styles, wanted, reread) {
+            *reread = fixed;
+        }
+    }
+}
+
+/// La tabella `got` senza i margini zero che `want` non ha, sua e delle
+/// tabelle nelle sue celle; `None` se non cambia niente. Una passata sola:
+/// copia soltanto le tabelle che cambiano, e ogni cella la guarda una volta.
+fn unset_in(
+    styles: &wordcraft_doc::StyleSheet,
+    want: &Arc<Block>,
+    got: &Arc<Block>,
+) -> Option<Arc<Block>> {
+    let (Block::Table(want), Block::Table(table)) = (&**want, &**got) else {
+        return None;
+    };
+    let mut fixed: Option<Table> = None;
+    for (r, (w, g)) in want.rows.iter().zip(&table.rows).enumerate() {
+        for (c, (w, g)) in w.cells.iter().zip(&g.cells).enumerate() {
+            for (b, (w, g)) in w.blocks.iter().zip(&g.blocks).enumerate() {
+                if let Some(block) = unset_in(styles, w, g) {
+                    let copy = fixed.get_or_insert_with(|| table.clone());
+                    copy.rows[r].cells[c].blocks[b] = block;
+                }
+            }
+        }
+    }
+    if margins_unset(want, table) && !style_gives_margins(styles, want) {
+        fixed
+            .get_or_insert_with(|| table.clone())
+            .props
+            .cell_margins = None;
+    }
+    fixed.map(|table| Arc::new(Block::Table(table)))
+}
+
+/// La tabella riletta ha i margini zero che `want` non ha.
+fn margins_unset(want: &Table, got: &Table) -> bool {
+    want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4])
+}
+
+/// Lo stile della tabella dà i margini delle celle: allora il lettore non li
+/// azzera, come `no_default_margins` di `craft-docx`.
+fn style_gives_margins(styles: &wordcraft_doc::StyleSheet, table: &Table) -> bool {
+    table
+        .props
+        .style
+        .as_deref()
+        .and_then(|id| styles.table_style(id))
+        .is_some_and(|style| style.parts.cell_margins.is_some())
+}
+
+/// Il documento ha uno stile di tabella predefinito, o `TableNormal`, che il
+/// codec scrive predefinito quando nessun altro lo è.
+fn has_default_table_style(document: &Document) -> bool {
+    document
+        .styles
+        .styles
+        .iter()
+        .any(|style| style.kind == StyleKind::Table && (style.default || style.id == "TableNormal"))
+}
+
+/// Dove il codec scrive la tabella dei caratteri che costruisce.
+const FONT_TABLE_PART: &str = "word/fontTable.xml";
+
+/// Una tabella dei caratteri fra le parti conservate: i nomi delle parti non
+/// distinguono maiuscole e minuscole, come per il lettore del codec.
+fn is_font_table(key: &str) -> bool {
+    key.eq_ignore_ascii_case(FONT_TABLE_PART)
+}
+
+/// Dove il lettore del codec elenca le parti che conserva per riscriverle
+/// (`EMBEDDED_PARTS` di `craft-docx`, `package.rs`): una riga `P` per parte e
+/// una `R` per ognuna delle sue relazioni, separate da tabulazioni, con il
+/// nome della parte nel secondo campo.
+const EMBEDDED_PARTS: &str = "wordcraft:embedded.parts";
+
+/// Una riga dell'elenco delle parti conservate che nomina la tabella dei
+/// caratteri.
+fn font_table_line(line: &str) -> bool {
+    line.split('\t').nth(1).is_some_and(is_font_table)
+}
+
+/// Una riga `R`: una relazione della parte, non la parte.
+fn relation_line(line: &str) -> bool {
+    line.split('\t').next() == Some("R")
+}
+
+/// L'elenco delle parti conservate di `document` dà relazioni alla tabella
+/// dei caratteri.
+fn font_table_relations(document: &Document) -> bool {
+    document
+        .passthrough
+        .get(EMBEDDED_PARTS)
+        .is_some_and(|manifest| {
+            String::from_utf8_lossy(manifest)
+                .lines()
+                .any(|line| font_table_line(line) && relation_line(line))
+        })
+}
+
+/// Toglie la tabella dei caratteri dall'elenco delle parti conservate (con
+/// le sue relazioni, se non `keep_relations`), e l'elenco stesso se non resta
+/// altro.
+fn drop_font_table_from_manifest(document: &mut Document, keep_relations: bool) {
+    let Some(manifest) = document.passthrough.get(EMBEDDED_PARTS) else {
+        return;
+    };
+    let text = String::from_utf8_lossy(manifest);
+    let drop = |line: &str| font_table_line(line) && !(keep_relations && relation_line(line));
+    if !text.lines().any(drop) {
+        return;
+    }
+    let kept: String = text
+        .lines()
+        .filter(|line| !drop(line))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    if kept.is_empty() {
+        document.passthrough.remove(EMBEDDED_PARTS);
+    } else {
+        document
+            .passthrough
+            .insert(EMBEDDED_PARTS.to_string(), Arc::new(kept.into_bytes()));
     }
 }
 
@@ -258,7 +449,52 @@ pub(crate) fn canonical(mut document: Document) -> Document {
         })
         .collect();
     canonical_revisions(&mut document);
+    canonical_default_styles(&mut document);
     document
+}
+
+/// Lo stile predefinito di un genere che ha l'id inglese (`Normal`,
+/// `DefaultParagraphFont`, `TableNormal`, `NoList`): il codec lo scrive
+/// predefinito quando nessun altro stile dello stesso genere lo è, con il segno
+/// nel modello o senza, e rileggendo il segno lo toglie, perché l'id basta.
+/// Senza un altro predefinito del suo genere, il segno non cambia il file.
+fn canonical_default_styles(document: &mut Document) {
+    let english = |kind: StyleKind, id: &str| {
+        matches!(
+            (kind, id),
+            (StyleKind::Paragraph, "Normal")
+                | (StyleKind::Character, "DefaultParagraphFont")
+                | (StyleKind::Table, "TableNormal")
+                | (StyleKind::Numbering, "NoList")
+        )
+    };
+    let alone = |styles: &[wordcraft_doc::Style], kind: StyleKind| {
+        !styles
+            .iter()
+            .any(|style| style.kind == kind && style.default && !english(kind, &style.id))
+    };
+    let redundant = |styles: &[wordcraft_doc::Style], style: &wordcraft_doc::Style| {
+        style.default && english(style.kind, &style.id) && alone(styles, style.kind)
+    };
+    if !document
+        .styles
+        .styles
+        .iter()
+        .any(|style| redundant(&document.styles.styles, style))
+    {
+        return;
+    }
+    let sheet = Arc::make_mut(&mut document.styles);
+    let clear: Vec<bool> = sheet
+        .styles
+        .iter()
+        .map(|style| redundant(&sheet.styles, style))
+        .collect();
+    for (style, clear) in sheet.styles.iter_mut().zip(clear) {
+        if clear {
+            style.default = false;
+        }
+    }
 }
 
 /// Le parti degli inchiostri (InkML, immagine di ripiego) nominate
@@ -518,6 +754,156 @@ mod tests {
             text,
             CharProps::default(),
         )))]
+    }
+
+    /// Rilievo della seconda lettura: la versione di prima scendeva due volte
+    /// in ogni cella, e 24 tabelle annidate (il limite del lettore) costavano
+    /// 2^24 discese.
+    #[test]
+    fn nested_tables_lose_the_reread_zero_margins_in_one_pass() {
+        fn nest(depth: usize, margins: Option<[f32; 4]>) -> Vec<Arc<Block>> {
+            let mut blocks = para("dentro");
+            for _ in 0..depth {
+                let mut table = Table::new(1, 1, 100.0);
+                table.props.cell_margins = margins;
+                table.rows[0].cells[0].blocks = blocks;
+                blocks = vec![Arc::new(Block::Table(table))];
+            }
+            blocks
+        }
+        let wanted = nest(24, None);
+        let mut reread = nest(24, Some([0.0; 4]));
+        let started = std::time::Instant::now();
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
+        assert_eq!(reread, wanted);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+        // Soltanto la tabella più interna senza margini: le esterne li hanno
+        // da entrambe le parti e restano, la interna li perde.
+        let inner = |margins: Option<[f32; 4]>| {
+            let mut table = Table::new(1, 1, 100.0);
+            table.props.cell_margins = margins;
+            table.rows[0].cells[0].blocks = para("dentro");
+            let mut blocks = vec![Arc::new(Block::Table(table))];
+            for _ in 0..24 {
+                let mut table = Table::new(1, 1, 100.0);
+                table.props.cell_margins = Some([5.0; 4]);
+                table.rows[0].cells[0].blocks = blocks;
+                blocks = vec![Arc::new(Block::Table(table))];
+            }
+            blocks
+        };
+        let wanted = inner(None);
+        let mut reread = inner(Some([0.0; 4]));
+        let untouched = inner(Some([0.0; 4]));
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
+        assert_eq!(reread, wanted);
+        // Una tabella che non cambia non si copia.
+        let mut same = untouched.clone();
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &untouched, &mut same);
+        assert!(Arc::ptr_eq(&same[0], &untouched[0]));
+    }
+
+    #[test]
+    fn a_lost_relation_of_the_document_font_table_is_not_hidden() {
+        let with = |relation: &str| {
+            let mut document = Document::from_text("corpo");
+            document.passthrough.insert(
+                FONT_TABLE_PART.to_string(),
+                Arc::new(b"<w:fonts/>".to_vec()),
+            );
+            let manifest = format!("P\t{FONT_TABLE_PART}\tapplication/xml\n{relation}");
+            document
+                .passthrough
+                .insert(EMBEDDED_PARTS.to_string(), Arc::new(manifest.into_bytes()));
+            document
+        };
+        let wanted = with("R\tword/fontTable.xml\trId1\tfont\tfonts/font1.odttf\n");
+        assert!(reads_back(&wanted, &wanted));
+        let renumbered = with("R\tword/fontTable.xml\trId2\tfont\tfonts/font1.odttf\n");
+        assert!(!reads_back(&wanted, &renumbered));
+        assert!(!reads_back(&wanted, &with("")));
+    }
+
+    /// Un documento senza stile di tabella predefinito, come i file in cui il
+    /// lettore dà margini zero alle tabelle.
+    fn without_table_styles(text: &str) -> Document {
+        let mut document = Document::from_text(text);
+        Arc::make_mut(&mut document.styles)
+            .styles
+            .retain(|style| style.kind != StyleKind::Table);
+        document
+    }
+
+    /// Con uno stile di tabella predefinito, o con uno stile della tabella che
+    /// dà i margini, il lettore non li azzera: uno zero riletto è un cambio.
+    #[test]
+    fn reread_zero_margins_count_where_the_reader_would_not_give_them() {
+        let table_doc = |mut wanted: Document| {
+            let mut table = Table::new(1, 1, 100.0);
+            table.rows[0].cells[0].blocks = para("cella");
+            wanted.body.push(Arc::new(Block::Table(table)));
+            let mut reread = wanted.clone();
+            let Block::Table(got) = Arc::make_mut(reread.body.last_mut().unwrap()) else {
+                unreachable!()
+            };
+            got.props.cell_margins = Some([0.0; 4]);
+            (wanted, reread)
+        };
+        let (wanted, reread) = table_doc(without_table_styles("corpo"));
+        assert!(reads_back(&wanted, &reread), "gli zeri del lettore");
+        let (wanted, reread) = table_doc(Document::from_text("corpo"));
+        assert!(
+            !reads_back(&wanted, &reread),
+            "con `TableNormal` lo zero è scritto"
+        );
+        // Un innesto tiene `word/styles.xml` del file com'era, che può non
+        // avere uno stile di tabella predefinito anche se il modello ha
+        // `TableNormal`: lo zero su una tabella nuova senza margini è del
+        // lettore, e il salvataggio non si rifiuta.
+        assert!(
+            reads_back_grafted(&wanted, &reread),
+            "l'innesto rilegge con gli stili del file"
+        );
+        let mut styled = without_table_styles("corpo");
+        let style = wordcraft_doc::Style {
+            id: "Griglia".into(),
+            name: "Griglia".into(),
+            kind: StyleKind::Table,
+            table: Some(wordcraft_doc::styles::TableStyleParts {
+                cell_margins: Some([5.4, 0.0, 5.4, 0.0]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        Arc::make_mut(&mut styled.styles).styles.push(style);
+        let (mut wanted, mut reread) = table_doc(styled);
+        for document in [&mut wanted, &mut reread] {
+            let Block::Table(table) = Arc::make_mut(document.body.last_mut().unwrap()) else {
+                unreachable!()
+            };
+            table.props.style = Some("Griglia".into());
+        }
+        assert!(!reads_back(&wanted, &reread), "lo stile dà i margini");
+    }
+
+    #[test]
+    fn a_table_in_a_header_loses_the_reread_zero_margins_too() {
+        let mut wanted = without_table_styles("corpo");
+        let mut table = Table::new(1, 1, 100.0);
+        table.rows[0].cells[0].blocks = para("cella");
+        let h = wanted.add_part(PartKind::Header, vec![Arc::new(Block::Table(table))]);
+        wanted.last_section.headers.default = Some(h);
+        let mut reread = wanted.clone();
+        let Block::Table(got) = Arc::make_mut(&mut reread.parts.get_mut(&h).unwrap().blocks[0])
+        else {
+            unreachable!()
+        };
+        got.props.cell_margins = Some([0.0; 4]);
+        assert!(reads_back(&wanted, &reread));
     }
 
     #[test]

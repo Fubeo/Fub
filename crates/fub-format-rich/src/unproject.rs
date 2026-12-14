@@ -39,6 +39,9 @@ use crate::projection::{
 use crate::RichError;
 use crate::{blob, fidelity, fresh, running, stories};
 
+mod stili;
+pub(crate) use stili::{builtin_style, heading_style};
+
 /// Il documento che la proiezione descrive, a partire da `base`.
 pub(crate) fn unproject(projection: &Projection, base: &Document) -> Result<Document, RichError> {
     let mut document = base.clone();
@@ -597,6 +600,7 @@ fn paragraph(
                     alt: label.clone(),
                     float: Default::default(),
                     crop: [0.0; 4],
+                    fx: Default::default(),
                     ole: None,
                 };
                 place(&mut object, float.as_ref())?;
@@ -745,7 +749,7 @@ fn paragraph(
         None if para.page.is_some() || para.header.is_some() || para.footer.is_some() => {
             return Err(RichError::Malformed(
                 "a page on a paragraph that ends no section".into(),
-            ))
+            ));
         }
         None => None,
     };
@@ -821,7 +825,7 @@ fn note_styles(kind: NoteKind) -> (&'static str, &'static str) {
 /// Quelle che nessuno mostrava restano com'erano.
 /// Gli stili di Word del sommario, se la proiezione ne mette uno nuovo: il
 /// suo titolo e le sue voci li nominano prima che il sommario si incontri.
-fn toc_styles(blocks: &[Block], styles: &mut StyleSheet) {
+fn toc_styles(blocks: &[Block], styles: &mut Arc<StyleSheet>) {
     for block in blocks {
         match block {
             Block::Para(para) => {
@@ -1304,7 +1308,7 @@ fn with_role(
                 .map(|n| n.num)
                 .or(state.last_list[usize::from(ordered)])
                 .or_else(|| document.numbering.find_kind(kind(ordered)))
-                .unwrap_or_else(|| document.numbering.add_list(kind(ordered)));
+                .unwrap_or_else(|| Arc::make_mut(&mut document.numbering).add_list(kind(ordered)));
             props.numbering = Some(NumRef {
                 num,
                 level: level.min(8),
@@ -1437,23 +1441,6 @@ fn kind(ordered: bool) -> ListKind {
     }
 }
 
-/// Lo stile di titolo del livello: quello del documento se c'è, altrimenti
-/// quello predefinito di WordCraft, aggiunto al documento.
-pub(crate) fn heading_style(styles: &mut StyleSheet, level: u8) -> Option<String> {
-    let id = format!("Heading{level}");
-    if styles.get(&id).is_some() {
-        return Some(id);
-    }
-    if let Some(found) = styles
-        .styles
-        .iter()
-        .find(|s| s.kind == StyleKind::Paragraph && s.para.outline_level == Some(level - 1))
-    {
-        return Some(found.id.clone());
-    }
-    builtin_style(styles, &id)
-}
-
 /// Una tabella a cui la shell ha aggiunto o tolto colonne: la griglia si
 /// rifà dalle larghezze della prima riga senza celle unite, riportate alla
 /// larghezza di prima (o del testo); senza una riga così, a colonne uguali.
@@ -1517,31 +1504,6 @@ fn fit(table: &mut wordcraft_doc::Table) {
     }
 }
 
-/// `id` nel documento, copiato dagli stili predefiniti di WordCraft (con la
-/// catena da cui deriva) se il documento non lo ha; `None` se non c'è nemmeno
-/// fra quelli.
-pub(crate) fn builtin_style(styles: &mut StyleSheet, id: &str) -> Option<String> {
-    if styles.get(id).is_some() {
-        return Some(id.to_string());
-    }
-    let builtin = StyleSheet::builtin();
-    builtin.get(id)?;
-    let mut missing: Vec<&str> = vec![id];
-    while let Some(next) = missing.pop() {
-        if styles.get(next).is_some() {
-            continue;
-        }
-        let Some(style) = builtin.get(next) else {
-            continue;
-        };
-        missing.extend(style.based_on.as_deref());
-        missing.extend(style.linked.as_deref());
-        missing.extend(style.next.as_deref());
-        styles.upsert(style.clone());
-    }
-    Some(id.to_string())
-}
-
 /// Le proprietà di un tratto con l'enfasi voluta. `shown_style` è lo stile di
 /// paragrafo con cui la shell ha visto il tratto: un'enfasi uguale a quella
 /// vista lascia le proprietà come sono, una diversa diventa formattazione
@@ -1551,7 +1513,7 @@ fn with_marks(
     marks: &[Mark],
     href: Option<&str>,
     shown_style: Option<&str>,
-    styles: &mut StyleSheet,
+    styles: &mut Arc<StyleSheet>,
 ) -> CharProps {
     // Un link tolto si toglie prima di confrontare l'enfasi: con lui se ne va
     // lo stile «Hyperlink», e la sottolineatura che chi legge vedeva da quello

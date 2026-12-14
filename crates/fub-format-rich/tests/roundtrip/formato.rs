@@ -220,8 +220,7 @@ fn cambiando_stile_l_allineamento_che_ne_veniva_segue_il_nuovo() {
         .push(para_block(text("Del corpo", CharProps::default())));
     if document.styles.get("Quote").is_none() {
         let builtin = wordcraft_doc::StyleSheet::builtin();
-        document
-            .styles
+        std::sync::Arc::make_mut(&mut document.styles)
             .upsert(builtin.get("Quote").unwrap().clone());
     }
     let file = bytes(&document);
@@ -304,7 +303,7 @@ fn spezzare_un_paragrafo_tiene_le_proprietà_in_entrambi() {
 fn un_paragrafo_incollato_perde_gli_stili_che_qui_non_ci_sono() {
     let file = bytes(&sample());
     let mut d = sample();
-    d.styles.upsert(wordcraft_doc::Style {
+    std::sync::Arc::make_mut(&mut d.styles).upsert(wordcraft_doc::Style {
         id: "Estraneo".into(),
         name: "Estraneo".into(),
         ..Default::default()
@@ -354,5 +353,26 @@ fn un_campo_spezzato_si_ricompone_come_in_wordcraft() {
     assert!(
         rebuilt.objects.is_empty(),
         "il segno di fine rimasto solo se ne va"
+    );
+}
+
+/// Un `.docx` senza `word/fontTable.xml` (come `senza-perdite.docx`): il
+/// codec la scrive dai caratteri che il documento usa, quindi un Titolo 3 che
+/// porta un carattere nuovo la cambia. Il controllo di fedeltà la conta fra le
+/// parti che seguono il modello, non fra quelle da copiare uguali.
+#[test]
+fn un_carattere_nuovo_in_un_file_senza_tabella_dei_caratteri_si_salva() {
+    let file = include_bytes!("../corpus/docx/senza-perdite.docx").to_vec();
+    let mut p = projection(&file);
+    let at = p
+        .blocks
+        .iter()
+        .position(|b| matches!(b, Block::Para(para) if para.role == Role::Body))
+        .expect("un paragrafo di corpo");
+    para_mut(&mut p, at).role = Role::Heading { level: 3 };
+    let after = read(&saved(&file, &p));
+    assert_eq!(
+        paragraph(&after, at).props.style.as_deref(),
+        Some("Heading3")
     );
 }

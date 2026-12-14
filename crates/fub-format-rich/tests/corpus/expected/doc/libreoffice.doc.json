@@ -3,7 +3,7 @@
   "sha256": "374dbfd96667421b30cb63e9118fa273f4c9d3e649839f24abf58ad20f4e373f",
   "open": {
     "readonly": "import",
-    "projection": "bfcc030f728c9f9a62a075dec28539988b0896a9254cec9a3a42d3533a25e938",
+    "projection": "b315347e72f49b51e7cfb8952d74a5602ca035f9df2f65dd2d8a196f4a1f5afc",
     "blocks": 8,
     "comments": 0
   },
@@ -21,7 +21,7 @@
   "export": {
     "html": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 2 titoli, 33 caratteri in grassetto su 52, 1 nota a piè di pagina"
+      "la copia HTML non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina"
     ],
     "txt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
@@ -33,11 +33,11 @@
     ],
     "rtf": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia RTF non porta: 33 caratteri in grassetto su 52, 1 nota a piè di pagina"
+      "la copia RTF non porta: 43 caratteri in grassetto su 52"
     ],
     "odt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia OpenDocument non porta: 43 caratteri in grassetto su 52, 1 nota a piè di pagina"
+      "la copia OpenDocument non porta: 43 caratteri in grassetto su 52"
     ],
     "wordxml": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"

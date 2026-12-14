@@ -3,7 +3,7 @@
   "sha256": "8a5b53dcd3b99cc9ffa2e7af0647a5e0ab3e907ebebb1b9d28eb7750126cb62c",
   "open": {
     "readonly": null,
-    "projection": "2619006f8fc7ff8e77fae875e0d39464f0de798ea7433c9df1c8175621e3b154",
+    "projection": "67d6c8eb93df032e403fa05277b8210ac6b239a5995674e9e7c550783691b4ed",
     "blocks": 4,
     "comments": 0
   },
@@ -33,9 +33,7 @@
     "rtf": [
       "la copia RTF non porta: 2 campi"
     ],
-    "odt": [
-      "la copia OpenDocument non porta: 2 campi"
-    ],
+    "odt": [],
     "wordxml": []
   },
   "edits": {
