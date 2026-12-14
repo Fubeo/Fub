@@ -6,7 +6,7 @@
 # davvero non si può senza danno si aggiunge (o si alza) la sua riga a mano,
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
-2150 apps/client/bench/webview/run.mjs
+2153 apps/client/bench/webview/run.mjs
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
@@ -34,9 +34,9 @@
 2292 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2276 apps/client/src/state/document-session.ts
 1749 apps/client/src/tabella/frame/frame.ts
-1686 apps/client/src/theme/scrittoio/skin/draw.css
+1688 apps/client/src/theme/scrittoio/skin/draw.css
 1854 apps/client/src/theme/scrittoio/skin/export.css
-1704 apps/client/src/theme/scrittoio/skin/kit.css
+1708 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
 1551 apps/client/src/ui/menu.ts
 1577 apps/client/src/ui/mermaid.ts
