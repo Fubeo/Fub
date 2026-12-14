@@ -1,7 +1,18 @@
 /* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
 
-.draw-piu-foglio {
+/* `.context-menu` e `.setting-step` vengono dopo nella pelle e, con un selettore solo,
+ * vincerebbero (12 px d'angolo e niente margine, il passo delle impostazioni): la coppia
+ * di classi tiene le misure di `.pdk-pop.svx-more` e di `.set-step` del simulatore. */
+.draw-foglio.draw-piu-foglio {
   padding: 10px;
+  border-radius: 13px;
+}
+.draw-piu-foglio .draw-piu-step {
+  display: inline-grid;
+  gap: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--sheet-2);
 }
 .draw-piu {
   gap: 4px;

@@ -13218,6 +13218,7 @@
       "name": "draw-griglia",
       "part": "draw-griglia",
       "hooks": [
+        "draw-foglio",
         "draw-piu-foglio",
         "draw-piu",
         "draw-piu-h",
