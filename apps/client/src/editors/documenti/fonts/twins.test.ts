@@ -86,7 +86,7 @@ async function nodeModules(): Promise<NodeModules> {
 }
 
 /// La cartella dei caratteri, dall'indirizzo di questo file: `fileURLToPath`
-/// lo rende un percorso anche su Windows (`C:\\…`, senza la barra davanti), e
+/// lo rende un percorso anche su Windows (`C:\…`, senza la barra davanti), e
 /// sotto happy-dom `URL` non risolve gli indirizzi `file:`.
 function folder(url: NodeModules["url"]): string {
   return `${url.fileURLToPath(import.meta.url).replace(/[\\/]src[\\/]editors[\\/]documenti[\\/]fonts[\\/][^\\/]+$/, "")}/public/fonts/documenti/`;
