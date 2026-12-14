@@ -14,10 +14,14 @@ schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
 correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
 cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il
 simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo e ogni
-voce attende il lavoro del piano che lo porta (`attende: "T9"`…, o
-`piano/cornice-pdf` per la pelle dello zoom e dell'astuccio); le aree del
-vassoio e dei moduli si leggono nell'app sulla pagina del kit
-(`[data-kit-of=<stato>]`, scena `kit-documenti`). Il simulatore dei documenti
+voce che non c'è ancora attende il lavoro del piano che lo porta
+(`attende: "T11"`…, o `piano/cornice-pdf` per la pelle dello zoom e
+dell'astuccio). Le aree del vassoio e dei moduli si leggono nell'app sulla
+pagina del kit (`bench/kit.html?documenti`, scena `kit-documenti`): ogni stato
+sta nel suo `[data-kit-of=<stato>]`, i vassoi con le voci dello spec del
+documento del simulatore, e i riquadri (elenco, colori, zoom) li apre il
+`prepara` della vista col clic vero sul loro comando. La griglia della tabella
+è della barra del documento e attende la sua (`T27`). Il simulatore dei documenti
 non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
 ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 (`bench/motion-rules-documenti.mjs`, `motion-rules-xlsx.mjs`, un file per area
