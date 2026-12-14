@@ -61,7 +61,7 @@ async function fermo(page) {
 /// Apre il disegno nel riquadro col fuoco, nello spazio `spazio` (`simple` o
 /// `full`); con `modo: "modifica"` un clic sulla tavola e Ctrl E. Un simulatore
 /// che non risponde a `__fub.show` dà un errore chiaro, non un'attesa infinita.
-export async function apriNelPrototipo(page, { spazio = "simple", modo } = {}) {
+export async function apriNelPrototipo(page, { spazio = "simple", modo, file = PIANTA } = {}) {
   await page.evaluate(([id, spazio]) => {
     const fub = window.__fub;
     if (typeof fub?.show !== "function" || typeof fub?.setPut !== "function") {
@@ -69,12 +69,16 @@ export async function apriNelPrototipo(page, { spazio = "simple", modo } = {}) {
     }
     fub.setPut("draw.workspace", spazio);
     fub.show(id);
-  }, [PIANTA, spazio]);
+  }, [file, spazio]);
   await page.waitForSelector(`${P} .svv-page`, { timeout: 10000 });
   if (modo === "modifica") {
     const tavola = await page.locator(`${P} .svv-board`).first().boundingBox();
     if (tavola) await page.mouse.click(tavola.x + 8, tavola.y + 8);
-    await page.keyboard.press("Control+e");
+    // Il Completo apre il disegno già in modifica: Ctrl E lo riporterebbe
+    // alla vista.
+    const inModifica = () => page.evaluate((p) => document.querySelector(`${p} [data-mode]`)?.dataset.mode === "modifica", P);
+    if (!(await inModifica())) await page.keyboard.press("Control+e");
+    await page.waitForFunction((p) => document.querySelector(`${p} [data-mode]`)?.dataset.mode === "modifica", P, { timeout: 10000 });
   }
   await fermo(page);
 }
