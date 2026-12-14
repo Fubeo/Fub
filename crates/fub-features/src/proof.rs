@@ -534,7 +534,8 @@ fn language_of(tag: &str) -> Result<ProofLang, PluginError> {
         // WordCraft 0.19 dà al portoghese europeo un pacchetto suo (`pt-pt`),
         // che Fub non porta: resta il portoghese, con le sue regole e il
         // dizionario `pt_BR` della macchina, come prima della 0.19.
-        ProofLang::Pack(pack) if pack.as_str().eq_ignore_ascii_case("pt-pt") => ProofLang::Pt,
+        // I pacchetti hanno il nome in minuscolo (`PackLocale::as_str`).
+        ProofLang::Pack(pack) if pack.as_str() == "pt-pt" => ProofLang::Pt,
         lang => lang,
     })
 }
@@ -1028,11 +1029,7 @@ mod tests {
             let result = check(&index, tag, &["Uma frase."]);
             assert_eq!(result.language.code, "pt", "{tag}");
             assert!(result.language.grammar, "{tag}");
-            assert_eq!(
-                result.language.missing_dictionary.as_deref(),
-                Some("pt_BR"),
-                "{tag}"
-            );
+            assert_eq!(result.language.missing_dictionary, Some("pt_BR"), "{tag}");
         }
     }
 
