@@ -302,8 +302,7 @@ export function installStage(ctx: EditorContext): void {
       };
       ctx.relabels.push(ridisegna);
       life.add(ctx.status.subscribe(ridisegna));
-      const smetti = options.spaceMenu?.subscribe(ridisegna);
-      if (smetti) life.add(smetti);
+      if (options.spaceMenu) life.add(options.spaceMenu.subscribe(ridisegna));
       life.add(() => invite.destroy());
     }
     if (!ctx.compact) {
