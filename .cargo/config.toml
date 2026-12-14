@@ -1,0 +1,6 @@
+# I dati delle lingue che il correttore (`craft-proof`, in vendor/craft-libs)
+# incorpora quando si compila: la copia in vendor/craft-i18n, vedi il suo
+# UPSTREAM.md. Senza, il correttore inglese e la sillabazione di italiano,
+# tedesco, polacco e portoghese restano spenti.
+[env]
+CRAFT_I18N_DIR = { value = "vendor/craft-i18n", relative = true }

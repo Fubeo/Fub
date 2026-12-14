@@ -477,7 +477,8 @@ function versionRules(id = ID) {
   return [
     ["Cargo.toml", new RegExp(`^(${name} path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
     [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, true],
+    // Una copia di soli dati (craft-i18n) non ha crate né Cargo.toml.
+    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, !MOTORI[id] || MOTORI[id].gestiti.some((g) => g.startsWith("crates/"))],
   ];
 }
 
@@ -1010,6 +1011,8 @@ function versionCases() {
   // 1. Fub non nomina ancora il motore: va bene; senza [workspace.package] no.
   expect("zero righe in Fub", versionProblems("motore", files("[workspace]\n", pkg("1.0.0")), "1.0.0"), 0);
   expect("senza [workspace.package]", versionProblems("motore", files("[workspace]\n", "[workspace]\n"), "1.0.0"), 1);
+  // Una copia di soli dati, senza crate, non ha un Cargo.toml da cui leggere la versione.
+  expect("copia di soli dati", versionProblems("craft-i18n", files("[workspace]\n", ""), "0.1.0"), 0);
   // 2. Il crate con il nome della voce, nella cartella e in Fub.
   const lib = (v) => `craft-docpath = { path = "crates/docpath", version = "${v}" }\n`;
   const libFub = (v) => `craft-docpath = { path = "vendor/craft-docpath/crates/docpath", version = "${v}" }\n`;

@@ -222,4 +222,33 @@ export const MOTORI = {
       ["licenze e avvisi", "cargo", "deny", "--manifest-path", "vendor/craft-libs/Cargo.toml", "check"],
     ],
   },
+  // I dati delle lingue che il correttore di craft-libs (`craft-proof`)
+  // incorpora quando si compila, da `CRAFT_I18N_DIR` (`.cargo/config.toml`):
+  // soltanto i file che Fub portava già con WordCraft 0.10, alla revisione
+  // che WordCraft v0.19.1 fissa in `craft-i18n.rev`. Niente codice.
+  "craft-i18n": {
+    nome: "craft-i18n (dati delle lingue)",
+    repository: "https://github.com/storytold/craft-i18n",
+    mirror: "https://github.com/Fubeo/craft-i18n",
+    gestiti: [
+      "language-data/README.md",
+      "language-data/manifest.toml",
+      "language-data/en-us/en-us.dic",
+      "language-data/en-us/hyphenation.pat",
+      "language-data/en-us/en-extra.txt",
+      "language-data/en-us/en-variants.txt",
+      "language-data/de/hyphenation.pat",
+      "language-data/it/hyphenation.pat",
+      "language-data/pl/hyphenation.pat",
+      "language-data/pt/hyphenation.pat",
+      "language-data/ru/ru-extra.txt",
+      "LICENSE-MIT",
+      "LICENSE-APACHE",
+      "ATTRIBUTION.md",
+    ],
+    gate: [
+      ["la copia è l'upstream", "node", "tools/vendor-craft/vendor.mjs", "craft-i18n", "check"],
+      ["il correttore", "cargo", "test", "-p", "fub-features", "--no-fail-fast"],
+    ],
+  },
 };
