@@ -25,7 +25,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 ## Riferimento
 
 - repository: `https://github.com/storytold/wordcraft`
-- commit: `5d658dc033f3139926839bffd6ae0eef558c210c` (tag `v0.19.1`, 2026-11-25)
+- commit: `261c6192c03d90fe6de6ca2ccd4beae37f865159` (tag `v0.21.0`, 2026-12-09)
 - licenza del codice: `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`)
 
 ## Cosa è copiato
