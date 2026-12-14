@@ -15,6 +15,17 @@
 
 Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 
+- **Il foglio stretto si legge da un attributo.** Il riquadro (`.pane`) e
+  la colonna dell'editor (`.pane-editor`) non sono contenitori di query: in
+  WebKitGTK ogni cambio di larghezza di un contenitore ricalcola lo stile di
+  tutto ciò che contiene, e aprire la barra laterale sopra un foglio grande
+  costava 20–30 ms. Un solo `ResizeObserver` (`ui/width-steps.ts`) scrive le
+  soglie passate in `data-sotto` (larghezza minore o uguale) e `data-sopra`
+  (maggiore o uguale), e le cambia solo quando se ne passa una. La pelle le
+  legge come `:where(.pane-editor[data-sotto~="560px"]) .x`, che tiene la
+  specificità della regola. `ui/width-steps.test.ts` controlla che ogni
+  soglia dei fogli di stile sia nell'elenco e che non torni una domanda
+  `@container pane` o `@container sheet`.
 - **Le finestre si aprono dall'inizio.** Le superfici modali (il dialogo del
   kit, i dialoghi della shell, la palette, le preferenze) tengono il fuoco con
   `trapFocus` di `ui/a11y.ts`: il fuoco iniziale va dove deve andare senza far

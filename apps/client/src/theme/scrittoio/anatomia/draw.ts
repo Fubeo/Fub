@@ -1,10 +1,12 @@
 /** L'anatomia del pezzo `skin/draw.css`. L'editor dei disegni (FubDraw): la barra, il foglio e i pannelli. */
-import { S, SELECTABLE, type PartAnatomy } from "./types";
+import { REST, S, SELECTABLE, type PartAnatomy } from "./types";
 
 export const DRAW: PartAnatomy = {
   part: "draw",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     {
       name: "draw-editor",
       states: SELECTABLE,

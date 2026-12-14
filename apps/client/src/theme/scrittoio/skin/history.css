@@ -361,28 +361,22 @@
   font-size: 12px;
 }
 
-@container pane (max-width: 940px) {
-  .version-preview-page {
-    padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
-    padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
-  }
+:where(.pane[data-sotto~="940px"]) .version-preview-page {
+  padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
+  padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
 }
 
-@container pane (max-width: 620px) {
-  .version-preview-page {
-    padding-right: 24px;
-    padding-left: 40px;
-  }
+:where(.pane[data-sotto~="620px"]) .version-preview-page {
+  padding-right: 24px;
+  padding-left: 40px;
 }
 
-@container pane (max-width: 560px) {
-  .preview-banner small,
-  .preview-banner .preview-banner-btn:not(.is-icon) span {
-    display: none;
-  }
-  .preview-banner .preview-banner-btn:not(.is-icon) {
-    padding: 0 7px;
-  }
+:where(.pane[data-sotto~="560px"]) .preview-banner small,
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) span {
+  display: none;
+}
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) {
+  padding: 0 7px;
 }
 
 :root[data-motion="reduced"] .preview-banner-btn,

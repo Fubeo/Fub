@@ -26,6 +26,7 @@ import {
 } from "../../../state/document-bridge";
 import { mount, mountMirroredTheme, type MirroredTheme } from "../../../theme/loader";
 import { openLifetime } from "../../../ui/lifetime";
+import { followWidthSteps, unfollowWidthSteps } from "../../../ui/width-steps";
 
 /// Gli strati della serie, per quando il tema della finestra principale non è
 /// ancora arrivato.
@@ -181,6 +182,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     void consegna();
     return;
   }
+  // Le soglie di larghezza si seguono solo per una finestra valida: il ramo
+  // sopra stacca `host` e `sheet` prima che l'osservatore li veda mai.
+  followWidthSteps(host);
+  // Il foglio della finestra è il suo riquadro (`.pane` in `document.html`):
+  // la testata e la barra di formato leggono la sua larghezza.
+  followWidthSteps(sheet);
   const editor = new TextEngine(host, {
     onChange: (change) => {
       try {
@@ -284,6 +291,10 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   // La finestra documento vive quanto la pagina: il suo proprietario è questo
   // `Lifetime`, chiuso dallo stesso `pagehide` che smonta tutto il resto.
   const page = openLifetime();
+  page.add(() => {
+    unfollowWidthSteps(host);
+    unfollowWidthSteps(sheet);
+  });
   page.listen(keep, "click", () => {
     if (busy) return;
     calm();

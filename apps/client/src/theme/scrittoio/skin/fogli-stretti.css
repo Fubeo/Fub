@@ -5,9 +5,11 @@
    foglio, non quella della finestra. Due fogli affiancati in una finestra
    larga sono stretti anche se la finestra non lo è.
 
-   I contenitori sono due: il riquadro (`.pane`, `container: pane`, nella
-   struttura), che tiene la barra di formato e la sbirciata, e la colonna
-   dell'editor (`.pane-editor`, `container: sheet`), larga quanto lui.
+   Le larghezze sono due: quella del riquadro (`.pane`), che tiene la barra
+   di formato e la sbirciata, e quella della colonna dell'editor
+   (`.pane-editor`), larga quanto lui. Le soglie passate le scrive
+   `ui/width-steps.ts` in `data-sotto`; le regole le leggono dentro
+   `:where()`, che non aggiunge specificità.
 
    Al telefono (`data-client-shell="mobile"`) il foglio è lo schermo e non un
    foglio della cornice: tiene i margini suoi di `document.css`. */
@@ -18,26 +20,24 @@
    18: queste regole vengono dopo e le vincono. La Lettura segue la Scrittura,
    così la pagina non salta di lato passando dall'una all'altra; la copertina
    segue i margini dai due lati. */
-@container sheet (max-width: 620px) {
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 84px));
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
-    padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
-  }
-  :root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .cm-fub-page-cover {
-    margin-right: -24px;
-    margin-left: -60px;
-  }
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="620px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 84px));
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
+  padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
+}
+:root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane-editor[data-sotto~="620px"]) .cm-fub-page-cover {
+  margin-right: -24px;
+  margin-left: -60px;
 }
 
 /* La barra tiene l'essenziale: da 540 px «Inserisci» resta il suo «+», col
@@ -45,20 +45,16 @@
    elenchi (da 340) li toglie la barra stessa (`panels/format-bar.ts`,
    `NARROW_GROUPS`): un gruppo tolto col CSS resterebbe raggiungibile con le
    frecce. */
-@container pane (max-width: 540px) {
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert > .format-bar-text {
-    display: none;
-  }
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert {
-    padding: 0 6px;
-  }
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert > .format-bar-text {
+  display: none;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert {
+  padding: 0 6px;
 }
 
 /* La sbirciata prende quasi tutto il foglio: della nota sotto resta a vista
    una striscia di 40 px. Al telefono resta larga quanto lo schermo
    (`sheets.css`, regola più forte). */
-@container pane (max-width: 620px) {
-  .note-peek {
-    width: calc(100% - 40px);
-  }
+:where(.pane[data-sotto~="620px"]) .note-peek {
+  width: calc(100% - 40px);
 }

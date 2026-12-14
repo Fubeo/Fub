@@ -258,45 +258,41 @@
   background: var(--accent-veil);
   color: var(--accent-soft);
 }
-@container sheet (min-width: 941px) {
-  .cm-editor .cm-content .cm-fub-diagram-live {
-    position: relative;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-end: calc(50% + 7px);
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    position: absolute;
-    top: calc(-1 * var(--diagram-lift, 0px));
-    inset-inline: calc(50% + 7px) 0;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
-    display: block;
-    height: var(--diagram-rest, 0px);
-    margin-top: -10px;
-  }
-  /* La didascalia sta sotto il disegno, nella sua metà. */
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-start: calc(50% + 7px);
-  }
-  /* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
-  .cm-fub-diagram-live > .mermaid-diagram img {
-    min-width: 0;
-  }
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live {
+  position: relative;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-end: calc(50% + 7px);
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  position: absolute;
+  top: calc(-1 * var(--diagram-lift, 0px));
+  inset-inline: calc(50% + 7px) 0;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
+  display: block;
+  height: var(--diagram-rest, 0px);
+  margin-top: -10px;
+}
+/* La didascalia sta sotto il disegno, nella sua metà. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-start: calc(50% + 7px);
+}
+/* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-fub-diagram-live > .mermaid-diagram img {
+  min-width: 0;
 }
 /* Il blocco si allarga come le schede, quando il foglio ha spazio. */
-@container sheet (min-width: 1181px) {
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    inset-inline-end: -64px;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-start: -64px;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-end: -64px;
-  }
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  inset-inline-end: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-start: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-end: -64px;
 }
 
 /* ── A tutta finestra ────────────────────────────────────────────────────── */

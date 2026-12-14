@@ -132,11 +132,9 @@
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
-  .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
+  margin-right: 0;
 }
 /* Mentre si scrive il vassoio diventa un foglio, col bordo d'accento. */
 .embed.transclusion-editing {
