@@ -19,13 +19,14 @@ export const SCENE = [
     // confermata con Invio. Il simulatore resta nella cella e dice perché
     // sotto di lei (`.xl-err`); l'app di oggi fa quel che fa, e il modo in cui
     // lo dice arriva con T39. La scena non aspetta un testo che l'app non ha
-    // ancora: la quiete delle foto basta.
+    // ancora: la quiete delle foto basta. Nell'app la parentesi si chiude da
+    // sola (`=SUM(1,)`, che si legge): la formula monca è `=1+`.
     id: "foglio-formula-errore",
-    title: "Foglio: la formula «=SUM(1,» che non si legge, confermata nella cella B7",
+    title: "Foglio: la formula «=1+» che non si legge, confermata nella cella B7",
     query: "workbook=1&foglio=vassoio",
     prepare: async (page) => {
       await openWorkbook(page);
-      await writeInCell(page, 6, 1, "=SUM(1,");
+      await writeInCell(page, 6, 1, "=1+");
       await page.keyboard.press("Enter");
     },
   },

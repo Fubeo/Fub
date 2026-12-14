@@ -13,8 +13,11 @@ export const PEZZI = attende("T36", [
   { id: "vassoio.sezioni", vista: "xl-aperto", prototipo: `${X} .of-tabs`, app: `${V} .of-tabs`, proprieta: ["gap", ...ALLINEAMENTO] },
   { id: "vassoio.sezione-scelta", vista: "xl-aperto", prototipo: `${X} .of-tab[aria-selected="true"]`, app: `${V} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "border-radius", "font", "color"] },
   { id: "vassoio.ombra", vista: "xl-aperto", prototipo: `${X} .of-thumb`, app: `${V} .of-thumb`, proprieta: ["height", "border-radius", "background", "box-shadow", "opacity"] },
-  { id: "vassoio.comando", vista: "xl-aperto", prototipo: `${X} .of-sec[data-sec="home"] [data-c="sum"]`, app: `${V} .of-sec[data-sec="home"] [data-c="sum"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
-  { id: "vassoio.comando-icona", vista: "xl-aperto", prototipo: `${X} .of-sec[data-sec="home"] [data-c="sum"] .ico`, app: `${V} .of-sec[data-sec="home"] [data-c="sum"] svg`, proprieta: [...DIMENSIONI, "color"] },
+  // Nel riquadro del simulatore a 1280 restano in vista solo Formato numero,
+  // Grassetto e Corsivo (il resto sta in «Altri comandi»): il bottone tipo è
+  // Corsivo, e l'icona tipo quella di Annulla, sempre in vista a sinistra.
+  { id: "vassoio.comando", vista: "xl-aperto", prototipo: `${X} .of-sec[data-sec="home"] [data-c="i"]`, app: `${V} .of-sec[data-sec="home"] [data-c="i"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
+  { id: "vassoio.comando-icona", vista: "xl-aperto", prototipo: `${X} .of-left [data-c="undo"] .ico`, app: `${V} .of-left [data-c="undo"] svg`, proprieta: [...DIMENSIONI, "color"] },
   { id: "vassoio.lettera", vista: "xl-aperto", prototipo: `${X} [data-c="b"]`, app: `${V} [data-c="b"]`, proprieta: ["height", "min-width", "font", "color"] },
   { id: "vassoio.valore", vista: "xl-aperto", prototipo: `${X} .of-f[data-c="fmt"]`, app: `${V} .of-f[data-c="fmt"]`, proprieta: ["width", "height", "padding", "border-radius", "font", "color", "background", "box-shadow"] },
   { id: "vassoio.separatore", vista: "xl-aperto", prototipo: `${X} .of-sec[data-sec="home"] > .gsep`, app: `${V} .of-sec[data-sec="home"] > .gsep`, proprieta: [...DIMENSIONI, "margin", "background"] },
