@@ -1,11 +1,12 @@
 //! Le proprietà che WordCraft 0.21 legge in più (i posti del tema nei
-//! caratteri, il suggerimento e la cronologia di un link) non devono fermare il
-//! salvataggio quando il tratto le perde: cambiando carattere, o togliendo il
-//! link, il `.docx` non le scrive più e la rilettura deve dare lo stesso.
+//! caratteri, il suggerimento e la cronologia di un link) non arrivano al
+//! modello dei documenti di Fub: un paragrafo che le ha resta chiuso, cioè si
+//! mostra ma non si cambia, e il salvataggio lo riscrive com'era nel file. Il
+//! testo intorno si cambia come sempre.
 
 use std::io::Write;
 
-use fub_format_rich::{open, save, Codec, Saved};
+use fub_format_rich::{open, save, Codec, RichError, Saved};
 use serde_json::Value;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -49,65 +50,67 @@ fn saved(start: &[u8], projection: &Value) -> Vec<u8> {
     }
 }
 
-#[test]
-fn cambiare_carattere_a_un_tratto_a_tema_si_salva() {
-    let start = docx();
-    let opened = open(Codec::Docx, &start).unwrap();
-    assert_eq!(opened.readonly, None);
-    for font in [Some("Georgia"), None] {
-        let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
-        let run = texts(&mut p)
-            .into_iter()
-            .find(|t| t["x"] == "Testo a tema")
-            .unwrap();
-        match font {
-            Some(f) => run["f"]["font"] = Value::from(f),
-            // Il carattere del paragrafo: il tratto non ne nomina uno.
-            None => run["f"] = serde_json::json!({ "size": 30 }),
-        }
-        let out = saved(&start, &p);
-        let again = open(Codec::Docx, &out).unwrap().projection;
-        assert!(again.contains("Testo a tema"), "{again}");
-    }
+fn locked(p: &Value) -> Vec<bool> {
+    p["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["locked"] == true)
+        .collect()
 }
 
-#[test]
-fn togliere_un_link_col_suggerimento_o_senza_cronologia_si_salva() {
-    let start = docx();
-    let opened = open(Codec::Docx, &start).unwrap();
-    let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
-    let mut tolti = 0;
-    for run in texts(&mut p) {
-        if run.get("href").is_some() {
-            run.as_object_mut().unwrap().remove("href");
-            tolti += 1;
-        }
-    }
-    assert_eq!(tolti, 2, "i due link del file");
-    let out = saved(&start, &p);
-    let again = open(Codec::Docx, &out).unwrap().projection;
-    assert!(!again.contains("\"href\""), "{again}");
-}
-
-#[test]
-fn cambiare_l_indirizzo_di_un_link_toglie_il_suggerimento_di_prima() {
-    let start = docx();
-    let opened = open(Codec::Docx, &start).unwrap();
-    let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
-    let run = texts(&mut p)
-        .into_iter()
-        .find(|t| t["x"] == "il link")
-        .unwrap();
-    run["href"] = Value::from("https://altro.invalid/");
-    let out = saved(&start, &p);
+fn document_xml(bytes: &[u8]) -> String {
     let mut xml = String::new();
     std::io::Read::read_to_string(
-        &mut zip::ZipArchive::new(std::io::Cursor::new(&out))
+        &mut zip::ZipArchive::new(std::io::Cursor::new(bytes))
             .unwrap()
             .by_name("word/document.xml")
             .unwrap(),
         &mut xml,
     )
     .unwrap();
-    assert!(!xml.contains("Vai al sito"), "{xml}");
+    xml
+}
+
+#[test]
+fn un_paragrafo_col_tema_o_col_suggerimento_resta_chiuso() {
+    let start = docx();
+    let opened = open(Codec::Docx, &start).unwrap();
+    assert_eq!(opened.readonly, None);
+    let p: Value = serde_json::from_str(&opened.projection).unwrap();
+    assert_eq!(locked(&p), [true, true, false], "{}", opened.projection);
+}
+
+#[test]
+fn cambiare_un_paragrafo_chiuso_non_scrive_niente() {
+    let start = docx();
+    let opened = open(Codec::Docx, &start).unwrap();
+    for (at, text) in [(0, "Testo a tema"), (1, "il link")] {
+        let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
+        let run = texts(&mut p).into_iter().find(|t| t["x"] == text).unwrap();
+        run["x"] = Value::from("cambiato");
+        match save(Codec::Docx, &start, &p.to_string()) {
+            Err(RichError::Locked(Some(found))) => assert_eq!(found, at),
+            other => panic!("il blocco {at} doveva restare chiuso: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn il_resto_si_salva_e_i_paragrafi_chiusi_restano_come_nel_file() {
+    let start = docx();
+    let opened = open(Codec::Docx, &start).unwrap();
+    let mut p: Value = serde_json::from_str(&opened.projection).unwrap();
+    let run = texts(&mut p)
+        .into_iter()
+        .find(|t| t["x"] == "senza cronologia")
+        .unwrap();
+    run.as_object_mut().unwrap().remove("href");
+    let out = saved(&start, &p);
+    let xml = document_xml(&out);
+    assert!(xml.contains(r#"w:asciiTheme="minorHAnsi""#), "{xml}");
+    assert!(xml.contains(r#"w:tooltip="Vai al sito""#), "{xml}");
+    assert_eq!(xml.matches("<w:hyperlink").count(), 1, "{xml}");
+    let again = open(Codec::Docx, &out).unwrap().projection;
+    assert!(again.contains("senza cronologia"), "{again}");
 }

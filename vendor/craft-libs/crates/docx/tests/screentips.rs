@@ -87,7 +87,7 @@ fn a_ruby_inside_a_hyperlink_keeps_its_screentip() {
     zip.write_all(xml.as_bytes()).unwrap();
     let doc = craft_docx::read(&zip.finish().unwrap().into_inner()).unwrap();
     let p = doc.body[0].as_para().unwrap();
-    let ruby = p.text.find('漢').unwrap();
+    let ruby = p.text.find(craft_wordmodel::para::OBJ).unwrap();
     assert_eq!(p.props_of_char(ruby).link_tooltip.as_deref(), Some("Nota"));
     let mut out = String::new();
     zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap())).unwrap().by_name("word/document.xml").unwrap().read_to_string(&mut out).unwrap();

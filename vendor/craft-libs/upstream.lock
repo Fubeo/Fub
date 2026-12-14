@@ -41,7 +41,7 @@ sha256 = "sha256:bd149d1e2bc0449161e7b35a9e611bb5699d2d41afd8952dba3294443f7ad30
 
 [[patch]]
 path = "patches/0009-link-e-compatibilita.patch"
-sha256 = "sha256:940773fc38b4d3a197d6f978e827fa4152fda100f120a135080b6731de77bd9c"
+sha256 = "sha256:82545812048f675e5ed62b00c01ab976106297af75314a599ad0b0dcd2f25bb7"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -872,7 +872,7 @@ upstream = "sha256:965dd173fadedffba1031a434b8b8ed68ec18d7c5b777c0bc7b8bc7761e0c
 [[file]]
 path = "crates/docx/tests/screentips.rs"
 upstream = "sha256:0c2013c5eb48ebe8b6a9fbfe89c3d83c535cfa746c873feed0511e1617ad9168"
-result = "sha256:9c1693e6e7a329f7ce7a869a0decc9240e2766f1f4532e5106f716075c9b8784"
+result = "sha256:49411e3acc70fcf36f1fe5e2844a8d594ba6a91af85c0eee049569274c9d2e67"
 
 [[file]]
 path = "crates/drawingml/Cargo.toml"

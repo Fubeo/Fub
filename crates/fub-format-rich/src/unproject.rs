@@ -1443,8 +1443,6 @@ fn with_marks(
     // l'enfasi: il suo aspetto è quello che il link aggiunge.
     if let Some(href) = href.filter(|href| props.link.as_deref() != Some(href)) {
         props.link = Some(href.to_string());
-        // Il suggerimento (ScreenTip) era del link di prima.
-        props.link_tooltip = None;
         if props.style.is_none() {
             props.style = builtin_style(styles, "Hyperlink");
         }
@@ -1452,13 +1450,9 @@ fn with_marks(
     props
 }
 
-/// Toglie il link da un tratto, e con lui lo stile «Hyperlink» e i dati che
-/// stanno sul `w:hyperlink` (il suggerimento e la cronologia), come
-/// `CharProps::unlinked`: senza link non si scrivono e non si rileggerebbero.
+/// Toglie il link da un tratto, e con lui lo stile «Hyperlink».
 fn unlink(props: &mut CharProps) {
     props.link = None;
-    props.link_tooltip = None;
-    props.link_history = None;
     if props.style.as_deref() == Some("Hyperlink") {
         props.style = None;
     }
@@ -1480,11 +1474,6 @@ fn with_look(
 
     let font = look.font.clone().unwrap_or_else(|| plain.font.clone());
     if shown(&props).font != font {
-        // I posti del tema (`w:asciiTheme`, `w:hAnsiTheme`) valgono per il
-        // carattere di prima: con un altro (o con quello del paragrafo) il
-        // `.docx` non li scrive, e tenuti qui non si rileggerebbero.
-        props.font_ascii_theme = None;
-        props.font_hansi_theme = None;
         props.font = None;
         if shown(&props).font != font {
             props.font = Some(font);
