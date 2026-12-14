@@ -3235,3 +3235,17 @@ La più recente in cima: data · piano · decisione · perché.
   escono, come il simulatore che cerca solo i nomi che la contengono. «Per cominciare» nel Semplice
   mostra i suoi strumenti: gli id del catalogo di Fub dipendono dalla lingua. La ricerca vive in
   `drawing-view.md`, dove la pagina già la descriveva, non in `drawing-custom.md`.
+
+- 2026-12-14, T10 (il «+» e il cassetto): il foglio «Spazio di lavoro, griglia e guide» usa il campo a
+  passi delle Impostazioni (`.setting-step`, il `.set-step` del prototipo) e conta gli oggetti bloccati e
+  nascosti con `flaggedCounts` della selezione; agli estremi il pulsante è `aria-disabled`, non
+  `disabled`, perché il fuoco resti. Il cassetto «Tutti gli strumenti» va in una PR sua, sopra quella
+  della ricerca: l'astuccio che lo apriva nel simulatore è superato dalla barra fluttuante (T9), quindi
+  nell'app il cassetto si apre solo dalla casella in fondo alla colonna del Completo, accanto alla
+  colonna e non al centro. Col motore elenca gli strumenti dell'indice del motore nelle famiglie della
+  colonna (`motore:<id>`, il nome e l'icona di `strumentoMotore`, il tasto della regola, i nomi
+  dell'indice nelle due lingue per il filtro); senza motore quelli di Fub in quattro famiglie. Le
+  famiglie sono un gruppo di pulsanti con `aria-current` e non un `tablist`: non c'è un pannello per
+  scheda, portano solo alla sezione. Niente «Fissa» (le caselle si scelgono da «Modifica la colonna…»,
+  che il simulatore non ha). Il pulsante «Menu del disegno» del cassetto del Semplice non c'è: il
+  Semplice non ha la colonna, e il menu ≡ sta nella barra fluttuante (T12).
