@@ -63,7 +63,7 @@ describe("il costrutto delle icone", () => {
     // simulatore (gufo della Lettura, pagina, matita); poi la tabella della
     // Base nello stesso menu; infine «Riproduci» e la freccia che ripiega
     // l'anteprima dal vivo delle impostazioni; infine il punto di domanda
-    // del cassetto «Tutti gli strumenti» del disegno.
+    // della ricerca del disegno (la pastiglia «Aiuto»).
     expect(names).toHaveLength(101);
     expect(new Set(names).size).toBe(names.length);
 
