@@ -11,7 +11,9 @@
 // nel simulatore) o dentro un ospite dato: la pagina del kit lo mostra dentro
 // il suo stato.
 import { animate, exitGhost, motionLevel } from "../../moto";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
+import { adopt } from "../owned";
 
 export interface OfficePopOptions {
   /// Classi in più sul riquadro, oltre a `of-pop`.
@@ -33,13 +35,16 @@ export interface OfficePopOptions {
   readonly done?: () => void;
   /// Dove nasce; di serie `#app`, poi il `body`.
   readonly host?: HTMLElement;
+  /// La vita di chi lo apre: quando finisce, il riquadro si chiude.
+  readonly lifetime?: Lifetime;
 }
 
 interface Open {
   readonly el: HTMLElement;
   readonly anchor: HTMLElement | null;
   readonly done?: () => void;
-  readonly out: (e: PointerEvent) => void;
+  /// I suoi ascoltatori, e il legame con la vita di chi l'ha aperto.
+  readonly own: Lifetime;
 }
 
 let now: Open | null = null;
@@ -57,7 +62,7 @@ export function officePopOff(refocus = false): void {
   const o = now;
   if (!o) return;
   now = null;
-  removeEventListener("pointerdown", o.out, true);
+  o.own.close();
   if (o.anchor) {
     o.anchor.setAttribute("aria-expanded", "false");
     if (refocus && o.anchor.isConnected) o.anchor.focus({ preventScroll: true });
@@ -70,11 +75,19 @@ export function officePopOff(refocus = false): void {
   o.done?.();
 }
 
+/// Chiude il riquadro aperto se è nato da un comando dentro `root`, o vive
+/// dentro `root`: chi smonta una barra o un pannello non lascia riquadri orfani.
+export function officePopOffWithin(root: Node): void {
+  const o = now;
+  if (o && (root.contains(o.el) || (o.anchor !== null && root.contains(o.anchor)))) officePopOff();
+}
+
 /// Apre un riquadro sotto (o sopra) `anchor` e lo riempie con `fill`. Lo
 /// stesso comando lo richiude: allora restituisce `null`.
 export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, o: OfficePopOptions = {}): HTMLElement | null {
   const same = now !== null && now.anchor === anchor && !o.at;
   officePopOff();
+  if (o.lifetime?.closed) return null;
   dismissTooltip(anchor);
   if (same) return null;
   const doc = anchor.ownerDocument;
@@ -100,20 +113,39 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none" });
 
   const anchored = o.at ? null : anchor;
-  const me: Open = {
-    el,
-    anchor: anchored,
-    done: o.done,
-    out: (e) => {
-      const t = e.target instanceof Element ? e.target : null;
-      if (t && (el.contains(t) || anchored?.contains(t) || t.closest(".context-menu"))) return;
-      officePopOff();
-    },
-  };
+  const own = openLifetime();
+  const me: Open = { el, anchor: anchored, done: o.done, own };
   now = me;
-  addEventListener("pointerdown", me.out, true);
+  const view = doc.defaultView;
+  if (view)
+    own.listen(
+      view,
+      "pointerdown",
+      (e) => {
+        const t = e.target instanceof Element ? e.target : null;
+        if (t && (el.contains(t) || anchored?.contains(t) || t.closest(".context-menu"))) return;
+        officePopOff();
+      },
+      { capture: true },
+    );
+  // Il fuoco che esce verso un altro punto della pagina (Tab oltre l'ultimo
+  // pulsante) chiude il riquadro, come un clic fuori; senza destinazione
+  // (la finestra perde il fuoco) resta aperto.
+  own.listen(el, "focusout", (e) => {
+    const next = e.relatedTarget;
+    if (!(next instanceof Node) || el.contains(next) || anchored?.contains(next)) return;
+    if (next instanceof Element && next.closest(".context-menu")) return;
+    if (now === me) officePopOff();
+  });
+  if (o.lifetime) {
+    const release = adopt(o.lifetime, () => {
+      if (now === me) officePopOff();
+    });
+    own.add(release);
+  }
+  if (now !== me) return null;
   anchored?.setAttribute("aria-expanded", "true");
-  el.addEventListener("keydown", (e) => {
+  own.listen(el, "keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
       officePopOff(true);

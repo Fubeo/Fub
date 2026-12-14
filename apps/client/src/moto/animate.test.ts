@@ -90,6 +90,13 @@ describe("i fotogrammi chiave", () => {
     for (const frame of frames.slice(full)) expect(frame.opacity).toBe(1);
   });
 
+  it("una corsa a tempo ignora `fadeRate`: l'opacità segue la sua curva", () => {
+    animate(el, { from: { opacity: 0, y: 8 }, duration: 200, fadeRate: 1.6 });
+    const other = document.createElement("div");
+    animate(other, { from: { opacity: 0, y: 8 }, duration: 200 });
+    expect(driver.plays[0].keyframes).toEqual(driver.plays[1].keyframes);
+  });
+
   it("una molla è campionata, mai una `linear()`", () => {
     animate(el, { from: { x: 40 }, spring: "jelly" });
     const { timing, keyframes } = driver.plays[0];

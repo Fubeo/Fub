@@ -102,7 +102,10 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         const d = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
         if (d) {
           e.preventDefault();
-          (l[(i + d + l.length) % l.length] ?? l[0]).focus();
+          // Dal contenitore (nessuna opzione col fuoco) giù va alla prima, su
+          // all'ultima.
+          const next = i === -1 ? (d > 0 ? 0 : l.length - 1) : (i + d + l.length) % l.length;
+          (l[next] ?? l[0]).focus();
         } else if (e.key === "Home") {
           e.preventDefault();
           l[0].focus();

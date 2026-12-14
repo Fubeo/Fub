@@ -89,6 +89,42 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(officePopNow()).toBeNull();
   });
 
+  it("officeZoom: aprire e chiudere non lascia niente al pannello, e con un pannello chiuso non apre", () => {
+    const a = anchor();
+    const panel = openLifetime();
+    const add = vi.spyOn(panel, "add");
+    const opts = { min: 10, max: 400, ticks: [100], get: () => ({ z: 100, mode: "" }), onZoom: () => {}, onMode: () => {}, lifetime: panel };
+    for (let i = 0; i < 5; i++) {
+      officeZoom(a, opts);
+      officePopOff();
+    }
+    // Un solo legame col pannello, per tutte le aperture.
+    expect(add.mock.calls.length).toBeLessThanOrEqual(1);
+    panel.close();
+    expect(officeZoom(a, opts)).toBeNull();
+    expect(document.querySelector(".of-pop")).toBeNull();
+  });
+
+  it("il fuoco che esce verso la pagina chiude; senza destinazione resta aperto", () => {
+    const a = anchor();
+    const outside = anchor();
+    const p = officePop(a, (el) => el.append(document.createElement("button")))!;
+    const inner = p.querySelector("button")!;
+    inner.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    expect(officePopNow()).toBe(p);
+    inner.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: outside }));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("officeList: Freccia su dal contenitore va all'ultima opzione", () => {
+    const a = anchor();
+    const p = officeList(a, [{ t: "uno" }, { t: "due" }, { t: "tre" }], { })!;
+    const opts = [...p.querySelectorAll<HTMLElement>(".of-opt")];
+    p.focus();
+    key(p, "ArrowUp");
+    expect(document.activeElement).toBe(opts[2]);
+  });
+
   it("l'uscita toglie subito il riquadro vero: niente tasti durante la dissolvenza", () => {
     const a = anchor();
     const p = officePop(a, (el) => el.append(document.createElement("button")))!;

@@ -7,6 +7,7 @@ import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { ensureOfficeIcons } from "./icons";
+import { officePopOff, officePopOffWithin } from "./popover";
 import { officeText } from "./strings";
 
 export const OF_TIGHT = 520;
@@ -93,6 +94,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
 
   const doc = document;
   const el = doc.createElement("div");
+  // Smontata la barra, un riquadro aperto da un suo comando se ne va con lei.
+  life.add(() => officePopOffWithin(el));
   el.className = "gbar of-bar";
   el.setAttribute("role", "toolbar");
   el.setAttribute("aria-label", spec.label);
@@ -470,11 +473,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
       let groups = 0;
       let n = 0;
       for (const c of fresh.children as HTMLCollectionOf<HTMLElement>) {
+        // Un separatore nascosto (gruppo spento o finito fuori) non allunga
+        // lo scatto fra i comandi.
+        if (c.hidden || c.hasAttribute("data-gone")) continue;
         if (c.classList.contains("gsep")) {
           groups++;
           continue;
         }
-        if (c.hidden || c.hasAttribute("data-gone")) continue;
         animate(c, {
           from: { x: 14 * dir, opacity: 0 },
           spring: "snap",
@@ -541,6 +546,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
       // Come il menu «Altri comandi» del simulatore (`office.js` 165): la
       // figura del comando, o la sua lettera dove non ne ha; la scorciatoia;
       // sotto il nome perché non si può, o il valore di adesso.
+      // Il menu e un riquadro aperto da una sua voce non stanno insieme.
+      officePopOff();
       showContextMenu(
         moreBtn,
         hiddenControls.map((c) => {

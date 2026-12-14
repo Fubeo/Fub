@@ -3,7 +3,7 @@
 // `style.setProperty(...)` per le variabili `--p` e `--d` (zero `style=""`).
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import { officePop, officePopOff } from "./popover";
+import { officePop } from "./popover";
 import { officeText } from "./strings";
 
 export interface OfficeZoomFitChoice {
@@ -164,25 +164,21 @@ export function officeZoom(
   // Il riquadro vive meno del pannello: i suoi ascoltatori stanno in una vita
   // sua, chiusa quando il riquadro si chiude; se si chiude prima il pannello,
   // si chiude anche il riquadro.
+  if (opts.lifetime.closed) return null;
   const own = openLifetime();
-  let open = true;
   const el = officePop(anchor, (pop) => (handle = createOfficeZoomBox({ ...opts, lifetime: own, host: pop })), {
     label: officeText("zoom"),
     center: true,
     focus: '[aria-pressed="true"], input',
     host,
-    done: () => {
-      open = false;
-      own.close();
-    },
+    // Il legame col pannello vive quanto il riquadro: chiuso il riquadro, il
+    // pannello non tiene niente (aprire e chiudere non accumula).
+    lifetime: opts.lifetime,
+    done: () => own.close(),
   });
   if (!el) {
     own.close();
     return null;
   }
-  opts.lifetime.add(() => {
-    if (open) officePopOff();
-    own.close();
-  });
   return handle;
 }

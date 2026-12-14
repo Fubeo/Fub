@@ -64,6 +64,14 @@ export const OFFICE_ICONS: Readonly<Record<string, readonly string[]>> = {
   "wrap-square": ["M4.75 5.75h6.5v6.5h-6.5z","M14 6.5h5.25M14 11h5.25","M4.75 15.5h14.5M4.75 19h9"],
   "wrap-topbot": ["M4.75 5.75h14.5","M8.75 9.5h6.5v5h-6.5z","M4.75 18.25h14.5"],
   "x-sub": ["M5 5.5l7 9M12 5.5l-7 9","M15.25 14a1.9 1.9 0 0 1 3.8 0c0 1.6-3.8 2.6-3.8 4.5h4"],
+  // Dal simulatore (`icons.js`): figure che altri pezzi dell'app registrano
+  // per sé (l'astuccio, il calendario) o nessuno ancora (lo zoom); qui ci sono
+  // anche dove quei pezzi non sono montati.
+  "replay": ["M5.25 12a6.75 6.75 0 1 0 2-4.8","M5 4.75v3.5h3.5","M10.75 9.6v4.8l3.9-2.4z"],
+  "caret-left": ["M14.25 7.25L9.5 12l4.75 4.75"],
+  "fit-auto": ["M4.75 9V7.25a2.5 2.5 0 0 1 2.5-2.5H9M15 4.75h1.75a2.5 2.5 0 0 1 2.5 2.5V9M19.25 15v1.75a2.5 2.5 0 0 1-2.5 2.5H15M9 19.25H7.25a2.5 2.5 0 0 1-2.5-2.5V15","M9.4 15.5L12 8.5l2.6 7M10.3 13.25h3.4"],
+  "fit-width": ["M4.5 5.5v13M19.5 5.5v13","M8 12h8","M10.25 9.5L7.75 12l2.5 2.5M13.75 9.5l2.5 2.5-2.5 2.5"],
+  "fit-page": ["M4.75 9V7.25a2.5 2.5 0 0 1 2.5-2.5H9M15 4.75h1.75a2.5 2.5 0 0 1 2.5 2.5V9M19.25 15v1.75a2.5 2.5 0 0 1-2.5 2.5H15M9 19.25H7.25a2.5 2.5 0 0 1-2.5-2.5V15","M12.6 8.25h-2.1a1.25 1.25 0 0 0-1.25 1.25v5a1.25 1.25 0 0 0 1.25 1.25h3a1.25 1.25 0 0 0 1.25-1.25v-3.6z"],
   "x-sup": ["M5 10l7 9M12 10l-7 9","M15.25 6a1.9 1.9 0 0 1 3.8 0c0 1.6-3.8 2.6-3.8 4.5h4"],
 };
 

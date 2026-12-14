@@ -7,6 +7,8 @@ import {
   createOfficeFindRow,
   createOfficeZoomBox,
   ofNight,
+  officeList,
+  officePopNow,
 } from "./index";
 
 describe("kit/office-bar (Piano 7 T9)", () => {
@@ -83,6 +85,23 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(bar.el.hasAttribute("data-quiet")).toBe(false);
 
     bar.destroy();
+    life.close();
+  });
+
+  it("smontare la barra chiude un riquadro aperto da un suo comando", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    expect(officePopNow()).toBe(pop);
+    bar.destroy();
+    expect(officePopNow()).toBeNull();
+    expect(pop.isConnected).toBe(false);
     life.close();
   });
 

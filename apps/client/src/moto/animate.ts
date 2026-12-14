@@ -51,7 +51,9 @@ export interface MotionSpec {
   easing?: string;
   /// Quante volte l'opacità corre più svelta degli altri canali: arriva quando
   /// la corsa è a `1 / fadeRate` e lì resta (il `o01(v * k)` del prototipo:
-  /// un riquadro si vede pieno prima di finire di posarsi). Di serie 1.
+  /// un riquadro si vede pieno prima di finire di posarsi). Di serie 1. Solo
+  /// per le molle: una corsa a tempo va al motore come due pose, e la sua
+  /// opacità non si può accelerare senza campioni.
   fadeRate?: number;
   /// Attesa prima di partire (ms): intanto l'elemento sta nella posa di partenza.
   delay?: number;
@@ -297,7 +299,7 @@ function plot(
   if (frames === 0) return null;
   const rate = spec.fadeRate ?? 1;
   const fade = tracks[OPACITY];
-  if (!reduced && fade && rate > 1 && Number.isFinite(rate)) {
+  if (!reduced && !timed && fade && rate > 1 && Number.isFinite(rate)) {
     const start = from[OPACITY];
     const span = to[OPACITY] - start;
     if (span !== 0) {
