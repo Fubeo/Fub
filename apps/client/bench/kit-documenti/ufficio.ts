@@ -259,7 +259,7 @@ export function renderOfficeTray(lifetime: Lifetime, section: (title: string, co
     "left",
     label("Normale, sezione Home"),
     sample("normale", null, REST),
-    label("Un elenco: la dimensione, aperta dal suo campo"),
+    label("Un elenco: la dimensione, si apre dal suo campo"),
     sample("elenco", null, REST),
     label("Colori del testo: si aprono dalla freccia"),
     sample("colori", null, REST),
