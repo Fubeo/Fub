@@ -141,6 +141,7 @@ flowchart LR
 
     cl_doc_binary --> cl_cfb
     cl_doc_binary --> cl_codepage
+    cl_doc_binary --> cl_offcrypto
     cl_doc_binary --> cl_wordmodel
     cl_docx --> cl_drawingml
     cl_docx --> cl_math
