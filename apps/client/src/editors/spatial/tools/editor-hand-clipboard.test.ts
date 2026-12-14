@@ -362,7 +362,22 @@ describe("il catalogo dei comandi", () => {
     // `registry.test.ts`).
     const simpleOnly = new Set(TOOLS.filter((tool) => tool.simpleOnly).map((tool) => `comando draw.tool.${tool.id}`));
     expect(simpleOnly.size).toBeGreaterThan(0);
-    expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what))).toEqual([]);
+    // La barretta è del Semplice (T13 del piano del disegno): i suoi pulsanti
+    // entrano nel catalogo finché si vedono, e nel Completo la stessa azione
+    // ha un'altra strada, che qui deve esserci. «Elimina» e «Punti» non hanno
+    // una voce del catalogo in nessuno dei due spazi: Canc e il menu della
+    // scelta per il primo, lo strumento del motore per il secondo.
+    const barretta: Readonly<Record<string, string | null>> = {
+      "comando draw.barretta.dup": "comando draw.duplicate",
+      "comando draw.barretta.rot": "campo rotation",
+      "comando draw.barretta.lock": "comando draw.menu:selezione-avanzata/blocca",
+      "comando draw.barretta.unlock": "comando draw.menu:selezione-avanzata/sblocca-tutto",
+      "comando draw.barretta.text": "comando draw.tool.text",
+      "comando draw.barretta.del": null,
+      "comando draw.barretta.nodes": null,
+    };
+    for (const [what, other] of Object.entries(barretta)) if (other !== null && simple.has(what)) expect(full, `${what} → ${other}`).toContain(other);
+    expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what) && !(what in barretta))).toEqual([]);
     const more = [...full].filter((what) => !simple.has(what));
     for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "campo grid", "comando draw.unlink"]) {
       expect(more, what).toContain(what);

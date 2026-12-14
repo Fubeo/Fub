@@ -1,3 +1,4 @@
+import { DURATION, animate } from "../../../../moto";
 import { iconEl } from "../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
 import { attachTooltip } from "../../../../ui/tooltip";
@@ -6,8 +7,21 @@ import { t } from "../../strings";
 import { barrettaSpot, type ScreenBox } from "../bar";
 import type { EditorContext } from "./context";
 
+/// Un pulsante della barretta per il catalogo dei comandi (la ricerca e il
+/// radiale): c'è finché si vede.
+export interface BarrettaCommand {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly hint: string | null;
+  readonly disabled: boolean;
+  readonly run: () => void;
+}
+
 export interface BarrettaHandle {
   readonly element: HTMLElement;
+  /// I pulsanti che si vedono adesso, «Altro» escluso; vuoto se è nascosta.
+  commands(): readonly BarrettaCommand[];
   sync(selectionBox: ScreenBox | null, area: ScreenBox): void;
   destroy(): void;
 }
@@ -34,6 +48,28 @@ const BARRETTA_ICON_FALLBACK: Readonly<Record<BarrettaButtonId, string>> = {
 /// suggerimento dice perché, e premuto lo dice a chi ascolta, come la fila dei
 /// punti (`opzioni-punto.ts`). Il simulatore lo spegne con `disabled`, che
 /// toglie anche il suggerimento: il perché non si vedrebbe mai.
+/// Il tasto dei pulsanti che ne hanno uno, come nel menu della selezione.
+const BARRETTA_HINT: Partial<Record<BarrettaButtonId, string>> = {
+  dup: "Mod-d",
+  del: "Delete",
+};
+
+/// Ciò che la barretta non deve coprire, in pixel di `host`: gli strumenti
+/// che galleggiano sulla tavola (la barra fluttuante e la sua fila dei
+/// preferiti, o la colonna), come `hitsDock` di `svxBarPaint`.
+function obstaclesOf(host: HTMLElement): ScreenBox[] {
+  const root = host.closest(".draw-editor") ?? host;
+  const base = host.getBoundingClientRect();
+  const out: ScreenBox[] = [];
+  for (const dock of root.querySelectorAll<HTMLElement>(".pdk, .draw-rail")) {
+    if (dock.hidden || dock.closest("[hidden]") !== null) continue;
+    const r = dock.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
+  }
+  return out;
+}
+
 export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: Lifetime): BarrettaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
@@ -83,6 +119,8 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
   };
 
   let sig = "";
+  /// I pulsanti di adesso, per il catalogo dei comandi.
+  let shown: BarrettaCommand[] = [];
   /// Gli smontaggi dei suggerimenti dei pulsanti di adesso.
   let tips: (() => void)[] = [];
   const dropTips = (): void => {
@@ -124,13 +162,18 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
     };
 
     const entries = barrettaEntries(input);
+    const was = el.hidden;
     el.hidden = entries.length === 0 || selectionBox === null;
-    if (el.hidden) return;
+    if (el.hidden) {
+      shown = [];
+      return;
+    }
 
     const nextSig = entries.map((e) => (e === "|" ? "|" : `${e.id}:${e.label}:${e.disabledReason ?? ""}`)).join(",");
     if (nextSig !== sig) {
       sig = nextSig;
       dropTips();
+      shown = [];
       const frag = doc.createDocumentFragment();
       for (const entry of entries) {
         if (entry === "|") {
@@ -157,13 +200,17 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
           span.textContent = entry.label;
           btn.append(span);
         }
-        btn.addEventListener("click", () => {
+        const press = (): void => {
           if (entry.disabled) {
             if (why !== "") ctx.announce(`${entry.label}: ${why}`);
             return;
           }
           runAction(entry.id, btn);
-        });
+        };
+        btn.addEventListener("click", press);
+        if (entry.id !== "more") {
+          shown.push({ id: `draw.barretta.${entry.id}`, label: entry.label, icon: BARRETTA_ICON_FALLBACK[entry.id], hint: BARRETTA_HINT[entry.id] ?? null, disabled: entry.disabled === true, run: press });
+        }
         frag.append(btn);
       }
       el.replaceChildren(frag);
@@ -171,14 +218,21 @@ export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: 
 
     if (!selectionBox) return;
     const size = { w: el.offsetWidth || 220, h: el.offsetHeight || 42 };
-    const spot = barrettaSpot(selectionBox, size, area, { nodesMode: input.nodesMode });
-    el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+    const spot = barrettaSpot(selectionBox, size, area, { nodesMode: input.nodesMode, obstacles: obstaclesOf(host) });
+    // In `left` e `top`, come `svxBarPaint`: il `transform` resta libero per
+    // l'entrata.
+    el.style.left = `${spot.x}px`;
+    el.style.top = `${spot.y}px`;
+    // Entra salendo di 4 px in 140 ms (`svg-modi.js` 588); col moto ridotto
+    // compare subito, come il simulatore (niente corsa nemmeno d'opacità).
+    if (was) animate(el, { from: { opacity: 0, y: 4 }, duration: DURATION.swap, easing: "ease-out", whenReduced: "none", lifetime: life });
   };
 
   life.add(() => el.remove());
 
   return {
     element: el,
+    commands: () => (el.hidden ? [] : shown),
     sync,
     destroy() {
       life.close();
