@@ -91,6 +91,29 @@ export async function comando(page, id) {
   await dueFotogrammi(page);
 }
 
+/// Il vassoio del foglio nell'app: dentro la superficie della griglia.
+const BARRA_APP = `${A} .grid-surface .of-bar`;
+
+/// Una sezione del vassoio nell'app, come `sezione` nel simulatore.
+export async function sezioneApp(page, id) {
+  await page.evaluate((s) => document.querySelector(s).click(), `${A} .grid-surface .of-tab[data-sec="${id}"]`);
+  await page.waitForSelector(`${BARRA_APP}[data-sec="${id}"]`);
+  await dueFotogrammi(page);
+}
+
+/// Un comando del vassoio nell'app, come `comando`: se a questa larghezza è
+/// finito in «Altro» (`fit()` lo nasconde), lo si prende da lì.
+export async function comandoApp(page, id) {
+  const b = page.locator(`${BARRA_APP} [data-c="${id}"]:not([data-arrow])`).first();
+  if (await b.isVisible()) await b.click();
+  else {
+    const nome = await b.getAttribute("aria-label");
+    await page.locator(`${BARRA_APP} [data-more]`).first().click();
+    await page.locator(".context-menu").getByText(nome, { exact: true }).click();
+  }
+  await dueFotogrammi(page);
+}
+
 /// Il modo del foglio: `visualizzazione`, o quello di serie.
 export async function modo(page, m) {
   await page.evaluate((m) => window.__fub.setMode(window.__fub.focus(), m), m);

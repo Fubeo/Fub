@@ -10,8 +10,13 @@
 import { A, X, attende } from "./comuni.mjs";
 
 export const PEZZI = attende("T41", [
-  { id: "griglia.cella-in-scrittura", vista: "xl-formula", prototipo: `${X} .xl-ed[data-on]`, app: `${A} .grid-cell-editor-frame`, proprieta: ["border-radius", "background", "box-shadow"] },
-  { id: "griglia.nota", vista: "xl-nota", prototipo: `${X} .xl-note`, app: `${A} .xl-note`, proprieta: ["width", "padding", "border-radius", "background", "box-shadow", "font"] },
+  // Nell'app la cornice (`-frame`) sta sopra il testo e resta trasparente:
+  // la carta della cella aperta è sul suo contenitore (`grid.css`).
+  { id: "griglia.cella-in-scrittura", vista: "xl-formula", prototipo: `${X} .xl-ed[data-on]`, app: `${A} .grid-cell-editor-frame`, proprieta: ["border-radius", "box-shadow"] },
+  { id: "griglia.cella-in-scrittura-carta", vista: "xl-formula", prototipo: `${X} .xl-ed[data-on]`, app: `${A} .grid-cell-editor`, proprieta: ["background"] },
+  // Il cartellino del commento si apre su `document.body` (`comment-card.ts`,
+  // `kit/popover.ts`), fuori dal riquadro.
+  { id: "griglia.nota", vista: "xl-nota", prototipo: `${X} .xl-note`, app: ".grid-comment-card", proprieta: ["width", "padding", "border-radius", "background", "box-shadow", "font"] },
 ]);
 
 const TELA = "nel simulatore è dipinto sulla tela della griglia, senza un elemento da leggere: T41 confronta i colori sulle regole che la tela legge (`xlTone`)";

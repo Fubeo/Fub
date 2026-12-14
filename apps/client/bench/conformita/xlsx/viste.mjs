@@ -5,7 +5,7 @@
 // `xlvista`) e la scena dell'app che gli corrisponde (`scene/foglio/*.mjs`).
 // Le scene dell'app che il T34 non crea nascono col lavoro che porta i loro
 // pezzi, detto accanto.
-import { LARGHI, STRETTI, X, apri, cella, clicCella, comando, modo, sezione } from "./comuni.mjs";
+import { LARGHI, STRETTI, X, apri, cella, clicCella, comando, modo, sezione, sezioneApp } from "./comuni.mjs";
 
 const aspetta = (sel) => (page) => page.waitForSelector(sel);
 
@@ -26,7 +26,7 @@ export const VISTE = {
   "xl-tabella": {
     stati: LARGHI,
     prototipo: { prepara: async (page) => { await apri(page); await clicCella(page, "C8"); await sezione(page, "table"); } },
-    app: { scena: "foglio-vassoio-tabella" },
+    app: { scena: "foglio-vassoio-tabella", prepara: (page) => sezioneApp(page, "table") },
   },
   /// La galleria degli stili di tabella, dalla Home (`xltabella`, `t-style`).
   "xl-galleria": {

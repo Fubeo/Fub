@@ -3,7 +3,7 @@
 // Trova, lo zoom e il pennello T47 (la pelle dello zoom, `.pdv-z*`, il piano
 // del PDF); il filtro della colonna T48. Nell'app i riquadri nascono nel
 // contenitore del vassoio (`ofPop`), quindi fuori dalla superficie.
-import { LARGHI, X, A, apri, attende, clicCella, comando } from "./comuni.mjs";
+import { LARGHI, X, A, apri, attende, clicCella, comando, comandoApp } from "./comuni.mjs";
 
 const POP = ["padding", "border-radius", "background", "box-shadow"];
 
@@ -11,7 +11,8 @@ const T37 = [
   { id: "pop.galleria", vista: "xl-galleria", prototipo: ".of-pop.xl-gal", app: ".of-pop.xl-gal", proprieta: ["width", ...POP] },
   { id: "pop.galleria-titolo", vista: "xl-galleria", prototipo: ".xl-gal .xl-gh", app: ".xl-gal .xl-gh", proprieta: ["padding", "font", "color"] },
   { id: "pop.galleria-griglia", vista: "xl-galleria", prototipo: ".xl-gal .xl-gg", app: ".xl-gal .xl-gg", proprieta: ["gap", "grid-template-columns", "margin"] },
-  { id: "pop.galleria-voce", vista: "xl-galleria", prototipo: ".xl-gal .xl-gi", app: ".xl-gal .xl-gi", proprieta: ["padding", "border-radius", "background", "box-shadow", "gap"] },
+  // Una voce a riposo: quella dello stile della tabella è premuta.
+  { id: "pop.galleria-voce", vista: "xl-galleria", prototipo: '.xl-gal .xl-gi[aria-pressed="false"]', app: '.xl-gal .xl-gi[aria-pressed="false"]', proprieta: ["padding", "border-radius", "background", "box-shadow", "gap"] },
   { id: "pop.simboli", vista: "xl-simboli", prototipo: ".of-pop .xl-sym", app: ".of-pop .xl-sym", proprieta: ["gap", "grid-template-columns"] },
   { id: "pop.simbolo", vista: "xl-simboli", prototipo: ".xl-sym .xl-sy", app: ".xl-sym .xl-sy", proprieta: ["height", "border-radius", "font", "color"] },
   { id: "pop.funzioni", vista: "xl-funzioni", prototipo: ".of-pop.xl-fnl", app: ".of-pop.xl-fnl", proprieta: POP },
@@ -56,8 +57,9 @@ export const ANIMAZIONI = attende("T37", [
       attende: ".of-pop.xl-gal",
     },
     app: {
-      scena: "foglio-vassoio",
-      gesto: (page) => page.click(`${A} .grid-surface .of-bar [data-c="tstyle"]`),
+      // La cella in una tabella, come C8 nel simulatore.
+      scena: "foglio-vassoio-tabella",
+      gesto: (page) => comandoApp(page, "tstyle"),
       attende: ".of-pop.xl-gal",
     },
     elementi: [{ id: "riquadro", prototipo: ".of-pop.xl-gal", app: ".of-pop.xl-gal", proprieta: ["geometria", "opacity"] }],
