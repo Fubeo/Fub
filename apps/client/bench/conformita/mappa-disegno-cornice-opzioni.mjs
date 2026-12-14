@@ -4,9 +4,8 @@
 // Semplice, con la Penna, il Rettangolo e il Contagocce; la scheda aperta dal
 // pulsante dello spessore; l'entrata della scheda.
 //
-// Lo strumento si sceglie dalla tastiera nell'app (P, R, I col fuoco sul
-// foglio), come chi la usa; nel simulatore con `svkTool`, la funzione che
-// chiamano i suoi pulsanti (svg-tools.js 82): il simulatore non ha quei tasti.
+// Lo strumento si sceglie dalla tastiera (P, R, I col fuoco sul foglio), come chi
+// la usa, nell'app e nel simulatore (`svg-tools.js` 812, `svg-v27.js` 801).
 //
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-opzioni   → disegno-cornice-opzioni.json
