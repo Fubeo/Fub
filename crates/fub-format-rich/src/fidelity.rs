@@ -82,12 +82,11 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
     // L'elenco delle parti conservate nomina la tabella quando il lettore la
     // trova, che venga dal file o dal codec; un innesto rilegge il file com'era.
     // Conta che la tabella ci sia, e i suoi byte, che le parti confrontano.
-    drop_font_table_from_manifest(&mut kept);
-    drop_font_table_from_manifest(&mut reread);
-    // Le tabelle senza margini delle celle, in un file senza stile di tabella
-    // predefinito: Word le disegna con margini zero, e il lettore lo scrive
-    // nella tabella. Soltanto quelle che il documento lasciava senza.
-    unset_reread_zero_margins(&wanted.body, &mut reread.body);
+    // Le sue relazioni (i caratteri incorporati) si confrontano invece quando
+    // il documento le aveva: una relazione persa o rinumerata non si nasconde.
+    let relations = font_table_relations(&kept);
+    drop_font_table_from_manifest(&mut kept, relations);
+    drop_font_table_from_manifest(&mut reread, relations);
     // Un commento fatto qui non ha l'id durevole di Word né la data UTC: il
     // codec li assegna scrivendo. Soltanto quelli che mancavano.
     for (id, comment) in kept.comments.iter_mut() {
@@ -101,6 +100,17 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
         }
     }
     let (mut kept, mut reread) = (canonical(kept), canonical(reread));
+    // Le tabelle senza margini delle celle, in un file senza stile di tabella
+    // predefinito: Word le disegna con margini zero, e il lettore lo scrive
+    // nella tabella, in ogni storia. Soltanto quelle che il documento lasciava
+    // senza. Dopo `canonical`, perché le parti (teste, piedi, note, commenti,
+    // caselle di testo) si ritrovino col loro numero.
+    unset_reread_zero_margins(&kept.body, &mut reread.body);
+    for (id, part) in &kept.parts {
+        if let Some(got) = reread.parts.get_mut(id) {
+            unset_reread_zero_margins(&part.blocks, &mut got.blocks);
+        }
+    }
     if kept == reread {
         return true;
     }
@@ -127,48 +137,42 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
 /// gli zeri con cui Word la disegna. Scende nelle celle.
 fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
     for (wanted, reread) in wanted.iter().zip(reread.iter_mut()) {
-        let (Block::Table(want), Block::Table(got)) = (&**wanted, &**reread) else {
-            continue;
-        };
-        if !table_needs_unset(want, got) {
-            continue;
+        if let Some(fixed) = unset_in(wanted, reread) {
+            *reread = fixed;
         }
-        let unset = margins_unset(want, got);
-        let Block::Table(got) = Arc::make_mut(reread) else {
-            continue;
-        };
-        if unset {
-            got.props.cell_margins = None;
-        }
-        for (w, g) in want.rows.iter().zip(got.rows.iter_mut()) {
-            for (w, g) in w.cells.iter().zip(g.cells.iter_mut()) {
-                unset_reread_zero_margins(&w.blocks, &mut g.blocks);
+    }
+}
+
+/// La tabella `got` senza i margini zero che `want` non ha, sua e delle
+/// tabelle nelle sue celle; `None` se non cambia niente. Una passata sola:
+/// copia soltanto le tabelle che cambiano, e ogni cella la guarda una volta.
+fn unset_in(want: &Arc<Block>, got: &Arc<Block>) -> Option<Arc<Block>> {
+    let (Block::Table(want), Block::Table(table)) = (&**want, &**got) else {
+        return None;
+    };
+    let mut fixed: Option<Table> = None;
+    for (r, (w, g)) in want.rows.iter().zip(&table.rows).enumerate() {
+        for (c, (w, g)) in w.cells.iter().zip(&g.cells).enumerate() {
+            for (b, (w, g)) in w.blocks.iter().zip(&g.blocks).enumerate() {
+                if let Some(block) = unset_in(w, g) {
+                    let copy = fixed.get_or_insert_with(|| table.clone());
+                    copy.rows[r].cells[c].blocks[b] = block;
+                }
             }
         }
     }
+    if margins_unset(want, table) {
+        fixed
+            .get_or_insert_with(|| table.clone())
+            .props
+            .cell_margins = None;
+    }
+    fixed.map(|table| Arc::new(Block::Table(table)))
 }
 
 /// La tabella riletta ha i margini zero che `want` non ha.
 fn margins_unset(want: &Table, got: &Table) -> bool {
     want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4])
-}
-
-/// [`unset_reread_zero_margins`] cambierebbe la tabella riletta `got`, o una
-/// tabella nelle sue celle. Non copia niente, e scende una volta sola in ogni
-/// cella: una tabella annidata 24 volte costa quanto le sue celle.
-fn table_needs_unset(want: &Table, got: &Table) -> bool {
-    margins_unset(want, got)
-        || want.rows.iter().zip(&got.rows).any(|(w, g)| {
-            w.cells.iter().zip(&g.cells).any(|(w, g)| {
-                w.blocks
-                    .iter()
-                    .zip(&g.blocks)
-                    .any(|(w, g)| match (&**w, &**g) {
-                        (Block::Table(w), Block::Table(g)) => table_needs_unset(w, g),
-                        _ => false,
-                    })
-            })
-        })
 }
 
 /// Dove il codec scrive la tabella dei caratteri che costruisce.
@@ -192,19 +196,39 @@ fn font_table_line(line: &str) -> bool {
     line.split('\t').nth(1).is_some_and(is_font_table)
 }
 
-/// Toglie la tabella dei caratteri dall'elenco delle parti conservate, e
-/// l'elenco stesso se non resta altro.
-fn drop_font_table_from_manifest(document: &mut Document) {
+/// Una riga `R`: una relazione della parte, non la parte.
+fn relation_line(line: &str) -> bool {
+    line.split('\t').next() == Some("R")
+}
+
+/// L'elenco delle parti conservate di `document` dà relazioni alla tabella
+/// dei caratteri.
+fn font_table_relations(document: &Document) -> bool {
+    document
+        .passthrough
+        .get(EMBEDDED_PARTS)
+        .is_some_and(|manifest| {
+            String::from_utf8_lossy(manifest)
+                .lines()
+                .any(|line| font_table_line(line) && relation_line(line))
+        })
+}
+
+/// Toglie la tabella dei caratteri dall'elenco delle parti conservate (con
+/// le sue relazioni, se non `keep_relations`), e l'elenco stesso se non resta
+/// altro.
+fn drop_font_table_from_manifest(document: &mut Document, keep_relations: bool) {
     let Some(manifest) = document.passthrough.get(EMBEDDED_PARTS) else {
         return;
     };
     let text = String::from_utf8_lossy(manifest);
-    if !text.lines().any(font_table_line) {
+    let drop = |line: &str| font_table_line(line) && !(keep_relations && relation_line(line));
+    if !text.lines().any(drop) {
         return;
     }
     let kept: String = text
         .lines()
-        .filter(|line| !font_table_line(line))
+        .filter(|line| !drop(line))
         .map(|line| format!("{line}\n"))
         .collect();
     if kept.is_empty() {
@@ -707,6 +731,67 @@ mod tests {
             "{:?}",
             started.elapsed()
         );
+        // Soltanto la tabella più interna senza margini: le esterne li hanno
+        // da entrambe le parti e restano, la interna li perde.
+        let inner = |margins: Option<[f32; 4]>| {
+            let mut table = Table::new(1, 1, 100.0);
+            table.props.cell_margins = margins;
+            table.rows[0].cells[0].blocks = para("dentro");
+            let mut blocks = vec![Arc::new(Block::Table(table))];
+            for _ in 0..24 {
+                let mut table = Table::new(1, 1, 100.0);
+                table.props.cell_margins = Some([5.0; 4]);
+                table.rows[0].cells[0].blocks = blocks;
+                blocks = vec![Arc::new(Block::Table(table))];
+            }
+            blocks
+        };
+        let wanted = inner(None);
+        let mut reread = inner(Some([0.0; 4]));
+        let untouched = inner(Some([0.0; 4]));
+        unset_reread_zero_margins(&wanted, &mut reread);
+        assert_eq!(reread, wanted);
+        // Una tabella che non cambia non si copia.
+        let mut same = untouched.clone();
+        unset_reread_zero_margins(&untouched, &mut same);
+        assert!(Arc::ptr_eq(&same[0], &untouched[0]));
+    }
+
+    #[test]
+    fn a_lost_relation_of_the_document_font_table_is_not_hidden() {
+        let with = |relation: &str| {
+            let mut document = Document::from_text("corpo");
+            document.passthrough.insert(
+                FONT_TABLE_PART.to_string(),
+                Arc::new(b"<w:fonts/>".to_vec()),
+            );
+            let manifest = format!("P\t{FONT_TABLE_PART}\tapplication/xml\n{relation}");
+            document
+                .passthrough
+                .insert(EMBEDDED_PARTS.to_string(), Arc::new(manifest.into_bytes()));
+            document
+        };
+        let wanted = with("R\tword/fontTable.xml\trId1\tfont\tfonts/font1.odttf\n");
+        assert!(reads_back(&wanted, &wanted));
+        let renumbered = with("R\tword/fontTable.xml\trId2\tfont\tfonts/font1.odttf\n");
+        assert!(!reads_back(&wanted, &renumbered));
+        assert!(!reads_back(&wanted, &with("")));
+    }
+
+    #[test]
+    fn a_table_in_a_header_loses_the_reread_zero_margins_too() {
+        let mut wanted = Document::from_text("corpo");
+        let mut table = Table::new(1, 1, 100.0);
+        table.rows[0].cells[0].blocks = para("cella");
+        let h = wanted.add_part(PartKind::Header, vec![Arc::new(Block::Table(table))]);
+        wanted.last_section.headers.default = Some(h);
+        let mut reread = wanted.clone();
+        let Block::Table(got) = Arc::make_mut(&mut reread.parts.get_mut(&h).unwrap().blocks[0])
+        else {
+            unreachable!()
+        };
+        got.props.cell_margins = Some([0.0; 4]);
+        assert!(reads_back(&wanted, &reread));
     }
 
     #[test]

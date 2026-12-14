@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasher;
 use std::mem::size_of;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::affix::AffixDict;
@@ -49,15 +50,18 @@ pub(crate) fn map_bytes<K, V, S: BuildHasher>(map: &HashMap<K, V, S>, extra: imp
 /// Data decoded from the embedded files on first use (hyphenation patterns, the US English word
 /// list), kept until [`Held::release`]: then decoded again on next use. Readers share it through an
 /// `Arc`, so a release never takes it from a use in progress. One thread decodes while the others
-/// that need it wait for that one; a size query or a release never waits for a decode.
+/// that need it wait for that one; a size query or a release never waits for a decode. A decode
+/// that a release overtakes serves its caller but is not kept, as [`DictSlot::release`] does.
 pub(crate) struct Held<T> {
     state: RwLock<Option<(Arc<T>, usize)>>,
     decoding: Mutex<()>,
+    /// Bumped by every [`Held::release`], under the `state` lock.
+    releases: AtomicU64,
 }
 
 impl<T: HeapBytes> Held<T> {
     pub(crate) const fn new() -> Self {
-        Held { state: RwLock::new(None), decoding: Mutex::new(()) }
+        Held { state: RwLock::new(None), decoding: Mutex::new(()), releases: AtomicU64::new(0) }
     }
 
     fn held(&self) -> Option<Arc<T>> {
@@ -65,17 +69,18 @@ impl<T: HeapBytes> Held<T> {
     }
 
     pub(crate) fn get(&self, decode: impl FnOnce() -> T) -> Arc<T> {
-        if let Some(t) = self.held() {
-            return t;
+        match self.try_get(|| Ok::<T, std::convert::Infallible>(decode())) {
+            Ok(t) => t,
+            Err(never) => match never {},
         }
-        let _one = self.decoding.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(t) = self.held() {
-            return t;
+    }
+
+    /// Keeps `t` unless a release came after `since`.
+    fn keep(&self, t: &Arc<T>, since: u64) {
+        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        if self.releases.load(Ordering::Relaxed) == since {
+            *state = Some((t.clone(), t.heap_bytes()));
         }
-        let t = Arc::new(decode());
-        let bytes = t.heap_bytes();
-        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some((t.clone(), bytes));
-        t
     }
 
     /// [`Held::get`] for a decode that can fail: a failure is returned and nothing is kept.
@@ -87,15 +92,22 @@ impl<T: HeapBytes> Held<T> {
         if let Some(t) = self.held() {
             return Ok(t);
         }
+        // Read under the lock that `release` bumps it under.
+        let since = {
+            let _state = self.state.read().unwrap_or_else(PoisonError::into_inner);
+            self.releases.load(Ordering::Relaxed)
+        };
         let t = Arc::new(decode()?);
-        let bytes = t.heap_bytes();
-        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some((t.clone(), bytes));
+        self.keep(&t, since);
         Ok(t)
     }
 
-    /// Drops the decoded data; returns its estimated bytes.
+    /// Drops the decoded data, and a decode in progress will not keep its own; returns the
+    /// estimated bytes dropped.
     pub(crate) fn release(&self) -> usize {
-        self.state.write().unwrap_or_else(PoisonError::into_inner).take().map_or(0, |(_, bytes)| bytes)
+        let mut state = self.state.write().unwrap_or_else(PoisonError::into_inner);
+        self.releases.fetch_add(1, Ordering::Relaxed);
+        state.take().map_or(0, |(_, bytes)| bytes)
     }
 
     /// Estimated bytes of the decoded data, measured when it was decoded.
@@ -391,5 +403,25 @@ mod tests {
         assert_eq!((held.bytes(), held.release(), first.0), (0, 0, 42));
         let _ = held.get(decode);
         assert_eq!(decodes.get(), 2);
+    }
+
+    #[test]
+    fn a_decode_overtaken_by_a_release_serves_its_caller_and_is_not_kept() {
+        struct Data;
+        impl HeapBytes for Data {
+            fn heap_bytes(&self) -> usize {
+                7
+            }
+        }
+        let held: Held<Data> = Held::new();
+        // The release lands while the decode runs, as from another thread.
+        let got = held.get(|| {
+            assert_eq!(held.release(), 0);
+            Data
+        });
+        assert_eq!(got.heap_bytes(), 7);
+        assert_eq!(held.bytes(), 0, "the released decode stays out");
+        let _ = held.get(|| Data);
+        assert_eq!(held.bytes(), 7, "the next one is kept");
     }
 }

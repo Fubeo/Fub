@@ -526,7 +526,13 @@ fn language_of(tag: &str) -> Result<ProofLang, PluginError> {
     let normalized = wordcraft_proof::lang::normalize_tag(tag).ok_or_else(|| {
         PluginError::BadArgs(Text::message(E_LANGUAGE, vec![Arg::text(TAG, tag)]))
     })?;
-    Ok(ProofLang::from_tag(Some(&normalized)))
+    Ok(match ProofLang::from_tag(Some(&normalized)) {
+        // WordCraft 0.19 dà al portoghese europeo un pacchetto suo (`pt-pt`),
+        // che Fub non porta: resta il portoghese, con le sue regole e il
+        // dizionario `pt_BR` della macchina, come prima della 0.19.
+        ProofLang::Pack(pack) if pack.as_str().eq_ignore_ascii_case("pt-pt") => ProofLang::Pt,
+        lang => lang,
+    })
 }
 
 fn to_value<T: Serialize>(value: &T) -> Result<IndexResult, PluginError> {
@@ -1009,6 +1015,21 @@ mod tests {
         assert_eq!(issues[1].start, "The café: this ".len());
         assert_eq!(issues[1].kind, ProofIssueKind::Spelling);
         assert!(issues[1].suggestions.iter().any(|s| s == "sentence"));
+    }
+
+    #[test]
+    fn european_portuguese_is_portuguese() {
+        let index = ProofIndex::bundled_only();
+        for tag in ["pt-PT", "pt_PT", "pt-BR", "pt"] {
+            let result = check(&index, tag, &["Uma frase."]);
+            assert_eq!(result.language.code, "pt", "{tag}");
+            assert!(result.language.grammar, "{tag}");
+            assert_eq!(
+                result.language.missing_dictionary.as_deref(),
+                Some("pt_BR"),
+                "{tag}"
+            );
+        }
     }
 
     #[test]

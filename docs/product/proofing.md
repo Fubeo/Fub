@@ -47,9 +47,12 @@ restano le regole grammaticali della lingua: parole ripetute, spazi doppi,
 punteggiatura e confusioni frequenti come «un pò» o «qual'è». Altre
 impostazioni spengono la grammatica e fanno contare come corrette le parole in
 maiuscolo o con cifre.
-L'indonesiano non è fra le scelte dell'impostazione, ma una nota o un
-documento che lo dichiara (`lang: id`) si corregge come le altre lingue, con
-il dizionario `id_ID`.
+L'indonesiano e lo spagnolo non sono fra le scelte dell'impostazione, ma una
+nota o un documento che li dichiara si corregge come le altre lingue:
+l'indonesiano (`lang: id`) con il dizionario `id_ID`, lo spagnolo con quello
+della sua variante (`es_ES`, `es_MX` per `es-MX`, `es_419` per `es-419`,
+`es_UY` per `es-UY`). Il portoghese europeo (`pt-PT`) si corregge come il
+portoghese, con le sue regole e il dizionario `pt_BR`.
 
 Quando sulla macchina manca il dizionario della lingua, il correttore lo dice
 una volta sola finché Fub è aperto, con un avviso nel centro notifiche che
