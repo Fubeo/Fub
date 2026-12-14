@@ -3276,8 +3276,9 @@ La più recente in cima: data · piano · decisione · perché.
   («Colore: Blu») e reggono le due luci.
 - 2026-12-15, T18: `svrSync` all'apertura mette lo strumento e il colore di adesso nelle caselle
   senza contare un uso (`syncRadialSlots`); solo la scelta dal menu lo conta, come `svrPlace`.
-  Il colore del testo (`currentColor`) sta nell'arco sinistro del Completo e, se ci finisce, in una
-  casella del Completo; nel Semplice la casella resta vuota. Il dettaglio di una voce (il passo di
+  Il colore del testo (`currentColor`) che il prototipo mette nell'arco sinistro non c'è: il formato
+  dei disegni (§4, `scene/values.ts` `paint`) non lo ammette fra i colori, e `setColor` lo
+  rifiuterebbe; il piano lo chiedeva, vince il codice. Il dettaglio di una voce (il passo di
   Annulla, «in uso») passa davanti al tasto nella pillola, come `svg-v28.js:579`.
 - 2026-12-15, T18: «Nodi in `selectingTool()`» copre il menu del sistema al tocco lungo e il clic
   destro; il tocco lungo che tiene un gesto del motore a metà resta al motore (nessun menu).
