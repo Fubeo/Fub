@@ -222,7 +222,7 @@ export const MOTORI = {
     gate: [
       ["la copia è l'upstream più le patch", "node", "tools/vendor-craft/vendor.mjs", "craft-libs", "check"],
       ["i test della copia", "cargo", "test", "--manifest-path", "vendor/craft-libs/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"],
-      ["licenze e avvisi", "cargo", "deny", "check"],
+      ["licenze e avvisi", "cargo", "deny", "--manifest-path", "vendor/craft-libs/Cargo.toml", "check"],
     ],
   },
 };

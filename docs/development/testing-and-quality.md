@@ -360,9 +360,10 @@ appena qualcuno inserisce un item nel mezzo.
   e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
   di [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs),
   che l'autoprova confronta con la matrice.
-- I test dei workspace in `vendor/` (WordCraft, GridCraft, VectorCraft) sono
-  un job loro, `motori in vendor`: su una PR girano solo se tocca `vendor/`,
-  `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono soltanto quelli;
+- I test dei workspace in `vendor/` (WordCraft, GridCraft, VectorCraft,
+  craft-libs) sono un job loro, `motori in vendor`: su una PR girano solo se
+  tocca `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
+  soltanto quelli;
   su `main` sempre. I test del workspace hanno un filtro più stretto (`rust`,
   sopra), perché leggono anche `apps/client/src` e `docs/`.
 - La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e

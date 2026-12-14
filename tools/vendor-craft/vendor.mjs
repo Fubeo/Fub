@@ -442,18 +442,19 @@ function checkManifests(dir) {
 /// la versione di `[workspace.package]`. Una dipendenza a percorso senza
 /// versione è un carattere jolly per `cargo deny`.
 ///
-/// Il crate si chiama `<motore>-<crate>` (`vectorcraft-three-d`) o come la
-/// voce (`craft-docpath`, una libreria con un crate solo). Soltanto
+/// Una riga è del motore per il percorso, non per il nome: i crate di
+/// craft-libs si chiamano `craft-<crate>`, e Fub può dare a una dipendenza un
+/// nome suo (`wordcraft-proof = { package = "craft-proof", … }`). Soltanto
 /// `[workspace.package]` deve esserci: le righe del `Cargo.toml` di Fub
 /// arrivano quando Fub usa il motore, e fino ad allora sono zero.
 /// `[file, espressione, obbligatoria]`.
 function versionRules(id = ID) {
-  const name = `${id}(?:-[a-z0-9-]+)?`;
+  const name = `[a-z0-9_-]+ = \\{(?: package = "[a-z0-9_-]+",)?`;
   // Fra il percorso e la versione, le chiavi booleane (`default-features = false`).
   const flags = "(?: [a-z-]+ = (?:true|false),)*";
   return [
-    ["Cargo.toml", new RegExp(`^(${name} = \\{ path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} = \\{ path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
+    ["Cargo.toml", new RegExp(`^(${name} path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
+    [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
     [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, true],
   ];
 }
@@ -942,7 +943,8 @@ function removedPathCase() {
 
 /// Le regole delle versioni su manifest finti: zero righe nel Cargo.toml di
 /// Fub vanno bene ma senza `[workspace.package]` no; il crate che si chiama
-/// come la voce; il percorso con il trattino. Ogni caso ha il suo rosso.
+/// come la voce; il percorso con il trattino; il crate con un altro nome e la
+/// dipendenza rinominata. Ogni caso ha il suo rosso.
 function versionCases() {
   const problems = [];
   const files = (root, own) => (rel) => (rel === "Cargo.toml" ? root : rel.endsWith("/Cargo.toml") ? own : "");
@@ -962,6 +964,12 @@ function versionCases() {
   const dash = (v) => `motore-three-d = { path = "crates/three-d", default-features = false, version = "${v}" }\n`;
   expect("percorso con il trattino", versionProblems("motore", files("", pkg("2.0.0") + dash("2.0.0")), "2.0.0"), 0);
   expect("percorso con il trattino, versione vecchia", versionProblems("motore", files("", pkg("2.0.0") + dash("1.0.0")), "2.0.0"), 1);
+  // 4. Crate con un altro nome (`craft-*` di craft-libs) e una dipendenza di Fub
+  // rinominata: conta il percorso, non il nome.
+  const other = (v) => `craft-proof = { path = "crates/proof", version = "${v}" }\n`;
+  const renamed = (v) => `wordcraft-proof = { package = "craft-proof", path = "vendor/craft-libs/crates/proof", version = "${v}" }\n`;
+  expect("crate con un altro nome", versionProblems("craft-libs", files(renamed("0.1.0"), pkg("0.1.0") + other("0.1.0")), "0.1.0"), 0);
+  expect("crate con un altro nome, versione vecchia", versionProblems("craft-libs", files(renamed("0.0.9"), pkg("0.1.0") + other("0.0.9")), "0.1.0"), 2);
   return problems;
 }
 

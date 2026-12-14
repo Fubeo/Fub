@@ -13,7 +13,7 @@ sha256 = "sha256:7b126af6a79420d7d4b47c855a8b30dbfb8b7881c360be82189b371cce16e77
 
 [[patch]]
 path = "patches/0002-senza-heif-e-av1.patch"
-sha256 = "sha256:89f6da703c31a456fbd602392d89a65d9b4d9fc78caf206325396872ffd26f39"
+sha256 = "sha256:d3ae9f1b811feadddef5cd1aac39f08b05c9bd671bfc030200f69bfbfdcc58a1"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -1108,6 +1108,7 @@ upstream = "sha256:c8a9f58841fa0405fcf9eb904b3c1b427a4be07e6d36df49b86e816f56816
 [[file]]
 path = "crates/image-codecs/src/codecs/avif.rs"
 upstream = "sha256:5daac8440f78644f76809231335cc266bbd94ee04d9bf07e3b94b441a5215bfd"
+result = "sha256:952e7a8810babfe44bc6285fa3e1f19b1ed151e311e6e3ea718b1eb400fde1ca"
 
 [[file]]
 path = "crates/image-codecs/src/codecs/avif_decode.rs"
