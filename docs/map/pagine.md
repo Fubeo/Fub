@@ -121,6 +121,7 @@
 - Come si scrive e disegna a mano con la penna (tavoletta, dito, stilo)? → [product/drawing-pen.md](../product/drawing-pen.md)
 - Come si ottengono forme pulite dal tratto a mano libera? → [product/drawing-ink-shapes.md](../product/drawing-ink-shapes.md)
 - Come si fanno poligoni, stelle e forme dagli angoli arrotondati? → [product/drawing-shapes.md](../product/drawing-shapes.md)
+- Come funzionano la fila delle opzioni dello strumento e il riempimento Vuoto, Tinta, Pieno? → [product/drawing-options.md](../product/drawing-options.md)
 - Come si mette un'etichetta (testo) dentro una forma? → [product/drawing-labels.md](../product/drawing-labels.md)
 - Come si uniscono due oggetti con un connettore che li segue? → [product/drawing-connectors.md](../product/drawing-connectors.md)
 - Come si mette in ordine un disegno con molti oggetti (livelli e gruppi)? → [product/drawing-layers.md](../product/drawing-layers.md)
