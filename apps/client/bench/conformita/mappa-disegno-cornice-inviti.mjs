@@ -12,16 +12,22 @@ import { A, P, TUTTI, apriNelPrototipo, attende, prototipo } from "./disegno-cor
 export { STATI, TRADUZIONE, TRADUZIONI } from "./disegno-cornice/comuni.mjs";
 export const PROTOTIPO = prototipo("inviti");
 
-/// Svuota il disegno del simulatore e aspetta l'invito.
+const VUOTO = "svg-vuoto-banco";
+
+/// Apre nel simulatore un disegno vuoto e aspetta l'invito. La pianta non si
+/// svuota da tastiera: Ctrl A sceglie solo i livelli aperti, e la pianta ne
+/// ha di chiusi. Un file che il simulatore non conosce nasce dal suo `<svg>`
+/// vuoto (`svgDoc`), come un disegno nuovo.
 async function svuotaNelPrototipo(page, spazio) {
-  await apriNelPrototipo(page, { spazio, modo: "modifica" });
-  await page.keyboard.press("Control+a");
-  await page.keyboard.press("Delete");
+  await page.evaluate((id) => {
+    window.__fub.N[id] ??= { t: "Vuoto.svg", view: "svg", ico: "layers", path: [], dir: "", info: "" };
+  }, VUOTO);
+  await apriNelPrototipo(page, { spazio, modo: "modifica", file: VUOTO });
   await page.waitForSelector(`${P} .svz-empty:not([hidden])`, { timeout: 10000 });
 }
 
 /// Nell'app: lo spazio dal menu della banda (il banco parte dal Completo),
-/// poi lo stesso gesto del simulatore. Se il motore arriva fra il clic e
+/// poi Ctrl A e Canc sul disegno del banco, che non ha livelli chiusi. Se il motore arriva fra il clic e
 /// Ctrl A e si prende i tasti, il gesto si ripete (al più tre volte).
 async function svuotaNellApp(page, spazio) {
   if (spazio === "simple") {
