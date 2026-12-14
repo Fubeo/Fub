@@ -7,8 +7,9 @@ import { decodeInk } from "../ink/codec";
 import { doc } from "../scene/test-support";
 import { LAYER } from "./test-support";
 import { closeRadial } from "./radial";
+import { PALETTE } from "./palette";
 import { setReducedMotionPreference } from "../../../theme/reduced-motion";
-import { Init, SOURCE, banco, dialog, drag, enter, key, mount, pointer, property, propertyInput, size, spoken, submit, surface, well } from "./editor-test-support";
+import { Init, SOURCE, banco, dialog, drag, enter, key, mount, pointer, property, propertyInput, size, spoken, submit, surface } from "./editor-test-support";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
 vi.mock("./png", async (real) => ({
@@ -325,7 +326,10 @@ describe("il menu radiale", () => {
     voice("Colore: Blu").click();
     expect(spoken()).toBe("Colore: Blu.");
     banco.editor.setTool("pen");
-    expect(well().getAttribute("aria-label")).toBe("Colore: Blu");
+    // Sul foglio il pozzo non è più nella riga in alto: il colore scelto è quello
+    // premuto nella fila delle opzioni della Penna (T11).
+    const blu = PALETTE.find((swatch) => swatch.id === "blue")!.color;
+    expect(banco.host.querySelector('.draw-opzioni-col[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(blu);
     rightClick(100, 50);
     // Il colore e lo strumento di prima, in orizzontale: un gesto solo per
     // tornarci.
