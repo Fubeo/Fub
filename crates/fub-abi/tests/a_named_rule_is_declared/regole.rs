@@ -341,6 +341,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-rich/src/fidelity.rs::is_font_table",
+            (
+                Family::AsciiCase,
+                "riconosce la parte `word/fontTable.xml` fra quelle che il codec DOCX conserva, \
+                 come la riconosce il lettore del codec: i nomi delle parti di un pacchetto OPC \
+                 non distinguono maiuscole e minuscole, e sono ASCII. Non è un nome di nota né un \
+                 path del vault: è una chiave del pacchetto.",
+            ),
+        ),
+        (
             "crates/fub-format-rich/src/unproject.rs::initials",
             (
                 Family::PerCharacterCase,

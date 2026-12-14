@@ -74,6 +74,21 @@ Le tredici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`
 
+## Mappe del disegno nella cornice (`mappa-disegno-cornice-<parte>`)
+
+Le mappe della veste nuova del disegno (piano `piano/cornice-disegno`) stanno
+in `bench/conformita/mappa-disegno-cornice-<parte>.mjs`, una per passo del
+piano, e condividono simulatore, stati e gesti in
+`bench/conformita/disegno-cornice/comuni.mjs`. Il simulatore è
+`PLAN-ui/fub-simulatore.html` del ramo di piano; luce e larghezza si scelgono
+coi controlli della cornice, e lo stato da telefono resta fuori (il simulatore
+non ne ha uno). `apriNelPrototipo` apre la pianta (`svg-pianta`) nello spazio
+chiesto, Semplice o Completo, e la porta in modifica senza tornare alla vista
+quando il Completo la apre già in modifica. I pezzi di un passo non ancora
+fatto stanno dietro `attende("T<n>", …)`.
+
+- `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
+
 ## Prove della tela del grafo (`bench:grafo-tela`)
 
 Il banco della tela (`npm run bench:grafo-tela`, con `-- --port=<n>` e `-- --only=g1,g5`, sorgente in [`bench/conformita/tela.mjs`](../../apps/client/bench/conformita/tela.mjs)) legge la sonda solo-banco `window.bench.grafo` (`bench/fake-ipc-grafo.ts`) sul grafo `?grafo=cornice` e ripete le sei prove di `PLAN-ui/prove/scena-grafo2.mjs`: `g1` (trascinamento a otto dello snodo principale: lampeggianti ≤ 1, cambi di lato ≤ 14), `g2` (`labelDensity = 0,9`, otto + 24 passi di rotella), `g3` (spostamento di un palmo: lampeggianti = 0), `g4` (`temperature = 40`, respiro continuo 6 s con `inMoto === true`), `g5` (`labelDensity = 0,15`, vicini accesi sul passaggio e spenti all'uscita: `b > a` e `c <= a`) e `g6` (carico di prova da «Modifica» › «Motore» senza errori di pagina e con ritorno pulito al numero iniziale di nodi). Il referto va in `bench/.output/conformita/grafo-tela.json`.

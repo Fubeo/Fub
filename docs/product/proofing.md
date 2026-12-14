@@ -38,8 +38,8 @@ dell'interfaccia); una nota la cambia per sé con `lang` nel frontmatter. Le
 lingue sono italiano, inglese, portoghese, polacco, ceco, croato, russo e
 turco. L'inglese ha l'ortografia sempre, con la grafia della regione
 dell'etichetta: britannica per `en-GB` e le regioni che scrivono come il Regno
-Unito (`en-AU`, `en-IE`, …: «colour»), canadese per `en-CA`, americana per le
-altre («color»). Le
+Unito (`en-IE`, `en-NZ`, …: «colour»), australiana per `en-AU` (con le parole
+britanniche), canadese per `en-CA`, americana per le altre («color»). Le
 altre lingue hanno l'ortografia quando sulla macchina c'è il dizionario
 Hunspell della lingua (`it_IT`, `pt_BR`, …), per esempio quello di
 LibreOffice o del pacchetto `hunspell-it`. Senza dizionario
@@ -47,9 +47,12 @@ restano le regole grammaticali della lingua: parole ripetute, spazi doppi,
 punteggiatura e confusioni frequenti come «un pò» o «qual'è». Altre
 impostazioni spengono la grammatica e fanno contare come corrette le parole in
 maiuscolo o con cifre.
-L'indonesiano non è fra le scelte dell'impostazione, ma una nota o un
-documento che lo dichiara (`lang: id`) si corregge come le altre lingue, con
-il dizionario `id_ID`.
+L'indonesiano e lo spagnolo non sono fra le scelte dell'impostazione, ma una
+nota o un documento che li dichiara si corregge come le altre lingue:
+l'indonesiano (`lang: id`) con il dizionario `id_ID`, lo spagnolo con quello
+della sua variante (`es_ES`, `es_MX` per `es-MX`, `es_419` per `es-419`,
+`es_UY` per `es-UY`). Il portoghese europeo (`pt-PT`) si corregge come il
+portoghese, con le sue regole e il dizionario `pt_BR`.
 
 Quando sulla macchina manca il dizionario della lingua, il correttore lo dice
 una volta sola finché Fub è aperto, con un avviso nel centro notifiche che
@@ -62,7 +65,9 @@ grammatica, non i refusi). La pagina lo chiede al motore ogni volta che si
 apre e a ogni lettura dei componenti, con una sola domanda alla route. Un
 dizionario installato con Fub aperto si legge dopo un riavvio.
 
-Fub non porta con sé dizionari: li legge dalla macchina. Su Debian e Ubuntu
+Fub porta con sé soltanto i dizionari inglesi (SCOWL, per le grafie
+americana, britannica, canadese e australiana) e non ne legge altri di
+inglesi dalla macchina. Quelli delle altre lingue li legge dalla macchina. Su Debian e Ubuntu
 il dizionario italiano è il pacchetto `hunspell-it`; nel Flatpak i dizionari
 vengono dall'estensione delle lingue del runtime GNOME, che contiene soltanto
 le lingue del sistema.
@@ -79,8 +84,9 @@ dopo una modifica.
 
 - `crates/fub-features/src/proof.rs`: la feature `fub.proof`, con la route,
   i comandi del dizionario e le impostazioni.
-- `vendor/wordcraft/`: il motore di WordCraft, con provenienza e licenza in
-  `UPSTREAM.md`.
+- `vendor/craft-libs/crates/proof/`: il motore del correttore (craft-proof),
+  con provenienza, licenza e patch di Fub in `vendor/craft-libs/UPSTREAM.md`;
+  `vendor/craft-i18n/`: i dizionari inglesi e la sillabazione che incorpora.
 - `apps/client/src/editors/core/proof.ts`: il client condiviso dalle
   superfici.
 - `apps/client/src/editors/core/proof-host.ts`: le porte legate all'host e lo

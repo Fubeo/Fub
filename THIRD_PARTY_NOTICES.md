@@ -118,6 +118,18 @@ references», © WHATWG (Apple, Google, Mozilla, Microsoft),
 intatta, con URL, data e sha256, è in `vendor/whatwg-entities/`; la tabella
 derivata tiene soltanto i nomi con il `;` finale e i loro caratteri.
 
+## Caratteri gemelli dei documenti
+
+Carlito, Caladea, Liberation Sans, Liberation Serif e Liberation Mono, in
+`apps/client/public/fonts/documenti/`, sono distribuiti sotto la SIL Open Font
+License 1.1 e non sono modificati. Ogni famiglia ha accanto il suo testo di
+licenza (`OFL-Carlito.txt`, `OFL-Caladea.txt`, `OFL-Liberation.txt`);
+provenienza, versioni e impronte in `PROVENIENZA.md` della stessa cartella.
+
+- Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito), with Reserved Font Name "Carlito".
+- Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea).
+- Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine; Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
 ## Avvisi richiesti dalle dipendenze
 
 Le dipendenze dichiarate nei manifest non stanno in questo file, salvo quelle

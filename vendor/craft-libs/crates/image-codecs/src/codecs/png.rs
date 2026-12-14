@@ -1709,7 +1709,7 @@ fn filter_row(row: &[u8], prev: Option<&[u8]>, bpp: usize, scratch: &mut [u8], o
 
 const ADLER_MOD: u32 = 65_521;
 
-fn adler32(start: u32, data: &[u8]) -> u32 {
+pub(crate) fn adler32(start: u32, data: &[u8]) -> u32 {
     let (mut a, mut b) = (start & 0xffff, start >> 16);
     for chunk in data.chunks(5552) {
         for &x in chunk {

@@ -215,6 +215,13 @@ fn decompress(compression: Compression, packed: &[u8], expected: usize, what: &s
             if out.len() != expected {
                 return Err(err(format!("{what}: zlib data expands to {} bytes, expected {expected}", out.len())));
             }
+            // The Adler-32 trailer, checked here: not every flate2 backend refuses a stream cut
+            // inside it (the pure Rust one reads the data and stops at the end of the input).
+            let end = usize::try_from(zlib.total_in()).map_err(|_| malformed())?;
+            let trailer = end.checked_sub(4).and_then(|start| packed.get(start..end)).ok_or_else(malformed)?;
+            if u32::from_be_bytes(trailer.try_into().map_err(|_| malformed())?) != super::png::adler32(1, &out) {
+                return Err(malformed());
+            }
             differences_to_samples(&mut out);
             interleave_byte_blocks(&mut out)?;
             Ok(out)

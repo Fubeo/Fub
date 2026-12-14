@@ -59,8 +59,9 @@ fn pieces(parts: Vec<Piece>) -> Paragraph {
 /// titoli, un elenco numerato e uno puntato, una tabella.
 fn verbale() -> Document {
     let mut d = Document::new();
-    let numbered = d.numbering.add_list(ListKind::Numbered);
-    let bullet = d.numbering.add_list(ListKind::Bullet);
+    let numbering = std::sync::Arc::make_mut(&mut d.numbering);
+    let numbered = numbering.add_list(ListKind::Numbered);
+    let bullet = numbering.add_list(ListKind::Bullet);
     let mut body = vec![para_block(styled("Verbale della riunione", "Heading1"))];
     let mut when = text("18 ottobre 2026, sala grande. ", CharProps::default());
     let at = when.len();
@@ -164,6 +165,7 @@ fn oggetti() -> Document {
             alt: "Il cortile".into(),
             float: Default::default(),
             crop: [0.0; 4],
+            fx: Default::default(),
             ole: None,
         })),
         Piece::Text(" e una forma "),

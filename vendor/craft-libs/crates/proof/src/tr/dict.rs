@@ -25,6 +25,10 @@ impl crate::slot::Dictionary for TrDict {
     fn is_empty(&self) -> bool {
         TrDict::is_empty(self)
     }
+
+    fn heap_bytes(&self) -> usize {
+        crate::slot::HeapBytes::heap_bytes(&self.dict)
+    }
 }
 
 impl TrDict {

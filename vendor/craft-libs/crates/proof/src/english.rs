@@ -34,7 +34,7 @@
 //! [`crate::dictionary_load_error`]. Non-English text is never checked against any of these.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::affix::AffixDict;
 use crate::affix_suggest::{Split, Tuning};
@@ -69,11 +69,24 @@ pub enum EnglishSource {
     CoreList,
 }
 
+/// The decoded [`WORDS`], kept until [`release_words`]. Fub's vendored copy holds them in a
+/// releasable slot instead of a static (`vendor/craft-libs/UPSTREAM.md`).
+static WORD_LIST: crate::slot::Held<Dictionary> = crate::slot::Held::new();
+
+/// Estimated heap bytes of the decoded built-in word list, if decoded.
+pub(crate) fn words_bytes() -> usize {
+    WORD_LIST.bytes()
+}
+
+/// Drops the decoded built-in word list, decoded again on next use; returns its estimated bytes.
+pub(crate) fn release_words() -> usize {
+    WORD_LIST.release()
+}
+
 /// The words of [`WORDS`] (decoded on first use; empty if they fail to decode, which a test rules
 /// out).
-fn words() -> &'static Dictionary {
-    static W: OnceLock<Dictionary> = OnceLock::new();
-    W.get_or_init(|| {
+fn words() -> Arc<Dictionary> {
+    WORD_LIST.get(|| {
         Dictionary::from_bytes(WORDS).unwrap_or_else(|e| {
             log::error!("built-in English word list: {e}");
             Dictionary::default()
@@ -232,7 +245,10 @@ fn key(lang: ProofLang) -> &'static str {
 /// would rather use), for [`note_error`].
 fn load(lang: ProofLang) -> (Loaded, Option<(PathBuf, String)>) {
     let candidates = if crate::scowl::dict(lang).is_some() {
-        crate::hunspell::user_candidates(own_names(lang))
+        // Fub: with SCOWL embedded, English reads only it, never a file of the machine (the
+        // dictionaries folder, `WORDCRAFT_DICTIONARIES`, WordCraft's own folder): Fub's
+        // corrector promises not to read outside the process (`vendor/craft-libs/UPSTREAM.md`).
+        Vec::new()
     } else {
         exact_candidates(lang, crate::hunspell::candidates_exact)
     };
@@ -301,7 +317,7 @@ enum Speller {
     Hunspell(Arc<AffixDict>, PathBuf),
     /// `lang`'s own SCOWL dictionary (every English's, for English with no dialect: [`generic`]),
     /// and whether British `-ize` spellings are right too ([`ise_spelling`]).
-    Scowl(Vec<&'static AffixDict>, bool),
+    Scowl(Vec<Arc<AffixDict>>, bool),
     /// The built-in word list.
     List,
 }
@@ -418,15 +434,15 @@ pub(crate) fn ise_spelling(w: &str) -> Option<String> {
 /// Is `w` a word in American or Canadian English's SCOWL dictionary (`check` asks one): the
 /// `-ize` spellings British English takes are theirs (`organize`, never `advize` or `wize`).
 fn ize_elsewhere(w: &str, check: impl Fn(&AffixDict, &str) -> bool) -> bool {
-    [ProofLang::En, ProofLang::EnCa].into_iter().filter_map(crate::scowl::dict).any(|d| check(d, w))
+    [ProofLang::En, ProofLang::EnCa].into_iter().filter_map(crate::scowl::dict).any(|d| check(&d, w))
 }
 
 /// Against affix dictionaries (any of them): the word, or each part of a hyphenated one; with
 /// `supplement`, our supplement's words count too.
-fn affix_correct(ds: &[&AffixDict], w: &str, supplement: bool) -> bool {
+fn affix_correct<D: std::borrow::Borrow<AffixDict>>(ds: &[D], w: &str, supplement: bool) -> bool {
     let known = |p: &str| {
         p.chars().count() <= 1
-            || ds.iter().any(|d| d.check(p))
+            || ds.iter().any(|d| d.borrow().check(p))
             || crate::in_user_dictionary(&p.to_lowercase())
             || (supplement && crate::known_in_supplement(&p.to_lowercase()))
     };
@@ -665,7 +681,7 @@ mod tests {
             let fallback = pick(None, lang);
             if crate::scowl::dict(lang).is_some() {
                 assert!(
-                    matches!(&fallback, Speller::Scowl(ds, _) if ds.len() == if lang == ProofLang::EnAu { 2 } else { 1 } && std::ptr::eq(ds[0], crate::scowl::dict(lang).unwrap())),
+                    matches!(&fallback, Speller::Scowl(ds, _) if ds.len() == if lang == ProofLang::EnAu { 2 } else { 1 } && Arc::ptr_eq(&ds[0], &crate::scowl::dict(lang).unwrap())),
                     "{lang:?}"
                 );
                 assert!(fallback.knows("21st") && !fallback.knows("becuase"), "{lang:?}");

@@ -71,7 +71,10 @@ ellisse (`O`), linea (`L`) e freccia (`Maiusc+L`); la
 **Mano** (`H`) e lo **Zoom** (`Z`) muovono la vista in tutti e due gli spazi
 ([Disegni, vista](drawing-view.md#muovere-e-ingrandire-la-vista)). Il colore
 si sceglie col selettore, gli otto colori consigliati in cima, tondi e col
-nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre.
+nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre. Le forme
+chiuse nascono con un riempimento leggero del loro colore («Tinta») e si possono
+passare a Vuoto o Pieno dalla
+[fila delle opzioni dello strumento](drawing-options.md).
 
 Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
 muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.

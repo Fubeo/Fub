@@ -116,6 +116,13 @@ function managedFiles(dir) {
   return out.sort();
 }
 
+/// Se `rel` sta sotto un percorso gestito di oggi. Un percorso tolto da
+/// `gestiti` (l'upstream l'ha spostato e Fub lo prende altrove) esce dal
+/// controllo della copia, e `update` ne toglie i file.
+function underManaged(rel, managed = MANAGED) {
+  return managed.some((m) => rel === m || rel.startsWith(`${m}/`));
+}
+
 function hashes(dir) {
   return new Map(managedFiles(dir).map((rel) => [rel, sha256(fs.readFileSync(path.join(dir, rel)))]));
 }
@@ -470,7 +477,8 @@ function versionRules(id = ID) {
   return [
     ["Cargo.toml", new RegExp(`^(${name} path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
     [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, true],
+    // Una copia di soli dati (craft-i18n) non ha crate né Cargo.toml.
+    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, !MOTORI[id] || MOTORI[id].gestiti.some((g) => g.startsWith("crates/"))],
   ];
 }
 
@@ -570,6 +578,7 @@ function untouched(lock) {
   const now = hashes(VENDOR);
   const problems = [];
   for (const entry of lock.file) {
+    if (!underManaged(entry.path)) continue;
     const wanted = entry.result ?? entry.upstream;
     if (wanted === ABSENT ? now.has(entry.path) : now.get(entry.path) !== wanted) problems.push(entry.path);
   }
@@ -649,6 +658,16 @@ function update(rev, source, tag) {
 
   // Tutti i passi sono riusciti: si sostituisce.
   for (const managed of MANAGED) fs.rmSync(path.join(VENDOR, managed), { recursive: true, force: true });
+  // I file dei percorsi tolti da `gestiti`, e le cartelle che restano vuote.
+  for (const { path: rel } of previous.lock.file) {
+    if (underManaged(rel)) continue;
+    fs.rmSync(path.join(VENDOR, rel), { force: true });
+    for (let d = path.dirname(rel); d !== "."; d = path.dirname(d)) {
+      const full = path.join(VENDOR, d);
+      if (!fs.existsSync(full) || fs.readdirSync(full).length > 0) break;
+      fs.rmdirSync(full);
+    }
+  }
   copyManaged(result, VENDOR);
   for (const { patch, text } of rewritten) fs.writeFileSync(path.resolve(VENDOR, patch), text);
   writeLock(lock);
@@ -923,6 +942,9 @@ function selfTest() {
   if (!applies(fresh, path.join(patches, "riscritta")).ok) problems.push("2-tre-vie: la patch riscritta non si applica sui file nuovi");
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
   problems.push(...removedPathCase());
+  for (const [rel, wanted] of [["crates/doc/a.rs", true], ["crates/doc", true], ["crates/docx/a.rs", false], ["crates/proof/a.rs", false]]) {
+    if (underManaged(rel, ["crates/doc"]) !== wanted) problems.push(`percorso tolto da gestiti: ${rel} ${wanted ? "è" : "non è"} gestito`);
+  }
   if (problems.length > 0) fail(`autoprova di vendor.mjs fallita:\n- ${problems.join("\n- ")}`);
   console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
 }
@@ -989,6 +1011,8 @@ function versionCases() {
   // 1. Fub non nomina ancora il motore: va bene; senza [workspace.package] no.
   expect("zero righe in Fub", versionProblems("motore", files("[workspace]\n", pkg("1.0.0")), "1.0.0"), 0);
   expect("senza [workspace.package]", versionProblems("motore", files("[workspace]\n", "[workspace]\n"), "1.0.0"), 1);
+  // Una copia di soli dati, senza crate, non ha un Cargo.toml da cui leggere la versione.
+  expect("copia di soli dati", versionProblems("craft-i18n", files("[workspace]\n", ""), "0.1.0"), 0);
   // 2. Il crate con il nome della voce, nella cartella e in Fub.
   const lib = (v) => `craft-docpath = { path = "crates/docpath", version = "${v}" }\n`;
   const libFub = (v) => `craft-docpath = { path = "vendor/craft-docpath/crates/docpath", version = "${v}" }\n`;

@@ -28,9 +28,6 @@ export const MOTORI = {
       "crates/docx",
       "crates/docbin",
       "crates/formats",
-      "crates/proof",
-      "assets/hyphenation",
-      "assets/spelling",
       "LICENSE-MIT",
       "LICENSE-APACHE",
       "NOTICE",
@@ -223,6 +220,42 @@ export const MOTORI = {
       ["la copia è l'upstream più le patch", "node", "tools/vendor-craft/vendor.mjs", "craft-libs", "check"],
       ["i test della copia", "cargo", "test", "--manifest-path", "vendor/craft-libs/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"],
       ["licenze e avvisi", "cargo", "deny", "--manifest-path", "vendor/craft-libs/Cargo.toml", "check"],
+    ],
+  },
+  // I dati delle lingue che il correttore di craft-libs (`craft-proof`)
+  // incorpora quando si compila, da `CRAFT_I18N_DIR` (`.cargo/config.toml`):
+  // soltanto i file che Fub portava già con WordCraft 0.10, alla revisione
+  // che WordCraft v0.19.1 fissa in `craft-i18n.rev`. Niente codice.
+  "craft-i18n": {
+    nome: "craft-i18n (dati delle lingue)",
+    repository: "https://github.com/storytold/craft-i18n",
+    mirror: "https://github.com/Fubeo/craft-i18n",
+    gestiti: [
+      "language-data/README.md",
+      "language-data/manifest.toml",
+      "language-data/en-us/en-us.dic",
+      "language-data/en-us/hyphenation.pat",
+      "language-data/en-us/en-extra.txt",
+      "language-data/en-us/en-variants.txt",
+      "language-data/de/hyphenation.pat",
+      "language-data/it/hyphenation.pat",
+      "language-data/pl/hyphenation.pat",
+      "language-data/pt/hyphenation.pat",
+      "language-data/ru/ru-extra.txt",
+      // SCOWL: il correttore inglese per regione (approvato dal manutentore il
+      // 2026-12-14). Ogni cartella porta la sua licenza.
+      ...["en-us", "en-gb", "en-ca", "en-au"].flatMap((r) => [
+        `language-data/${r}/spelling.aff`,
+        `language-data/${r}/spelling.dic`,
+        `language-data/${r}/LICENCE-SCOWL.txt`,
+      ]),
+      "LICENSE-MIT",
+      "LICENSE-APACHE",
+      "ATTRIBUTION.md",
+    ],
+    gate: [
+      ["la copia è l'upstream", "node", "tools/vendor-craft/vendor.mjs", "craft-i18n", "check"],
+      ["il correttore", "cargo", "test", "-p", "fub-features", "--no-fail-fast"],
     ],
   },
 };

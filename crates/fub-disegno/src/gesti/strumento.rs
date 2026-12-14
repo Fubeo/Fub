@@ -969,10 +969,9 @@ fn prepara(
         None => forme::destinazione(cx).ok().and_then(|d| d.livello),
     };
     if let Some(stile) = &cx.gesto.style {
-        let al_motore = forme::destinazione(cx)
-            .map(|d| d.al_motore)
-            .unwrap_or(cx.copia.radice);
-        sessione.paint = forme::pittura(stile, al_motore)?;
+        let al_motore = forme::destinazione(cx).map_or(cx.copia.radice, |d| d.al_motore);
+        let disegna = forme::cosa_disegna(&cx.gesto.tool);
+        sessione.paint = forme::pittura(stile, al_motore, disegna)?;
     }
     let scelti: Vec<NodeId> = cx
         .gesto
