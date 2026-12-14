@@ -61,6 +61,12 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     const lockedBtn = bar.btn("locked")!;
     expect(lockedBtn.getAttribute("aria-disabled")).toBe("true");
     expect(lockedBtn.dataset.tip).toContain("Sola lettura");
+    // Da tastiera uno spento non si attiva: Invio non arriva al clic.
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    lockedBtn.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    // Ogni linguetta ha un nome, anche quelle senza l'etichetta in vista.
+    for (const t of bar.el.querySelectorAll<HTMLElement>(".of-tab")) expect(t.getAttribute("aria-label")).toBeTruthy();
 
     // Voce attiva aggiorna aria-pressed
     bar.btn("bold")!.click();

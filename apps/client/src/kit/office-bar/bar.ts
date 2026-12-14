@@ -243,6 +243,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
     tb.dataset.sec = s.id;
     if (s.ctx) tb.dataset.ctx = "";
     tb.dataset.tip = s.key ? `${s.name}|${s.key}` : s.name;
+    // L'etichetta si vede solo sulla sezione scelta: il nome resta per chi
+    // legge con lo screen reader anche sulle altre.
+    tb.setAttribute("aria-label", s.name);
     tb.tabIndex = -1;
     const ic = iconEl(s.icon);
     if (ic) tb.append(ic);
@@ -538,6 +541,23 @@ export function createOfficeBar<S = Record<string, unknown>>(
     sync();
   };
 
+  // Un comando spento non si attiva da tastiera: Invio e Spazio dicono solo
+  // perché, come il clic, senza il clic che il bottone genererebbe.
+  life.listen(
+    el,
+    "keydown",
+    (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const b = (e.target as Element | null)?.closest<HTMLElement>('[aria-disabled="true"]');
+      if (!b || !el.contains(b)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const c = b.dataset.c ? byId.get(b.dataset.c) : undefined;
+      const why = c?.off ? c.off(st) : "";
+      if (c && why) notify(`${c.name}: ${why}.`, "info");
+    },
+    { capture: true },
+  );
   life.listen(el, "click", (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
