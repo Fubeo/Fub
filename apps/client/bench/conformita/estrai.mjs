@@ -207,7 +207,12 @@ try {
                   const r = e.getBoundingClientRect();
                   const nascosto = e.closest("[hidden]");
                   return `${Math.round(r.width)}×${Math.round(r.height)} display=${getComputedStyle(e).display}${nascosto ? ` dentro [hidden] ${nascosto.tagName.toLowerCase()}.${nascosto.className}` : ""}`;
-                }).concat(tutti.length > 4 ? [`… ${tutti.length} in tutto`] : []);
+                }).concat(tutti.length > 4 ? [`… ${tutti.length} in tutto`] : [], tutti[0]?.parentElement ? (() => {
+                  // Il genitore del primo: la sua misura e i fratelli in vista.
+                  const g = tutti[0].parentElement;
+                  const fratelli = [...g.children].filter((f) => f.getBoundingClientRect().width > 0).map((f) => f.dataset.c ?? f.className);
+                  return [`genitore ${g.className} ${Math.round(g.getBoundingClientRect().width)} px nella finestra ${innerWidth} px, in vista: ${fratelli.join(" ")}`];
+                })() : []);
               }, pezzo.prototipo).catch(() => []);
               throw new Error(
                 `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo` +
