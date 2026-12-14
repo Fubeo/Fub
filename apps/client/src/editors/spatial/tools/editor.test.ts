@@ -53,14 +53,17 @@ describe("la barra e il foglio", () => {
     expect(toolbar.classList.contains("draw-header")).toBe(true);
     expect(toolbar.querySelector(".draw-toolbar")!.hasAttribute("role")).toBe(false);
     const groups = [...toolbar.querySelectorAll(".draw-toolbar .draw-group:not([hidden])")].map((group) => [group.getAttribute("role"), group.getAttribute("aria-label")]);
+    // Colore, spessori, penna e gomma stanno nella fila delle opzioni sul
+    // foglio (T11), non più nella testa.
     expect(groups).toEqual([
-      ["group", "Colore"],
-      ["radiogroup", "Spessore"],
-      ["group", "Penna"],
       ["group", "Modifica"],
       ["group", "Livelli"],
       ["group", "Vista"],
     ]);
+    const opzioni = banco.host.querySelector<HTMLElement>('.draw-opzioni[role="toolbar"]')!;
+    expect(opzioni.getAttribute("aria-label")).toBe("Opzioni dello strumento");
+    expect(opzioni.querySelectorAll(".draw-opzioni-col").length).toBeGreaterThan(0);
+    expect(opzioni.querySelector(".draw-opzioni-wbtn")).not.toBeNull();
     // Gli strumenti stanno nella colonna, a sinistra del foglio: le forme in
     // una casella con la tendina, che mostra il rettangolo.
     const rail = banco.host.querySelector('.draw-rail [role="toolbar"]')!;
@@ -75,11 +78,7 @@ describe("la barra e il foglio", () => {
     expect(tools[4]!.getAttribute("aria-keyshortcuts")).toBe("R ArrowRight");
     tools[4]!.focus();
     expect(document.getElementById(tools[4]!.getAttribute("aria-describedby")!)?.textContent).toMatch(/^Rettangolo \(R\) — .*Maiusc/);
-    // Il colore è un pozzo col nome, niente formine: apre il selettore, con
-    // gli otto colori consigliati in cima.
-    expect(well().getAttribute("aria-label")).toBe("Colore: Nero");
-    expect(toolbar.querySelectorAll(".draw-color, .draw-swatch")).toHaveLength(0);
-    expect(toolbar.querySelectorAll('.draw-width[role="radio"]')).toHaveLength(3);
+    expect(toolbar.querySelectorAll(".draw-color, .draw-swatch, .draw-width, .kit-color-well-button")).toHaveLength(0);
     expect(banco.host.querySelector<HTMLInputElement>(".draw-title-input")!.value).toBe("Prova");
     expect(banco.host.querySelector(".draw-title-label")!.textContent).toBe("Che cosa hai disegnato?");
     expect(surface().getAttribute("role")).toBe("application");
@@ -433,6 +432,9 @@ describe("gli strumenti", () => {
 });
 
 describe("l'evidenziatore e il colore", () => {
+  // Il pozzo del colore e i tre spessori restano nella testa della scheda di
+  // una nota (e del foglio di un PDF): sul foglio intero li porta la fila.
+  const CARD = { compact: true } as const;
   /// Se il selettore sceglie un colore qualunque, o soltanto i campioni.
   const free = (): boolean => {
     const open = picker().querySelector(".kit-color-input") !== null;
@@ -443,7 +445,7 @@ describe("l'evidenziatore e il colore", () => {
     [...banco.host.querySelectorAll<HTMLElement>(".draw-width")].map((control) => `${control.querySelector<HTMLElement>(".draw-width-bar")!.style.getPropertyValue("--draw-width")}${control.getAttribute("aria-checked") === "true" ? "*" : ""}`);
 
   it("il Semplice e il Completo hanno lo stesso evidenziatore e lo stesso colore a piacere", () => {
-    mount(SOURCE, { workspace: "simple" });
+    mount(SOURCE, { ...CARD, workspace: "simple" });
     expect(railNames()).toContain("Evidenziatore");
     expect(free()).toBe(true);
     key("q");
@@ -486,7 +488,7 @@ describe("l'evidenziatore e il colore", () => {
   });
 
   it("l'evidenziatore ha colore e spessori suoi, e la penna ritrova i propri", () => {
-    mount(SOURCE);
+    mount(SOURCE, CARD);
     expect(widths()).toEqual(["2px", "4px*", "8px"]);
     banco.editor.setColor("#d55e00");
     banco.editor.setTool("highlighter");
@@ -506,7 +508,9 @@ describe("l'evidenziatore e il colore", () => {
   });
 
   it("il selettore scrive un codice, e il colore resta fra i recenti", () => {
-    mount(SOURCE);
+    mount(SOURCE, CARD);
+    // Nella scheda la fila sul foglio non c'è: colore e spessori restano nella testa.
+    expect(banco.host.querySelector(".draw-opzioni")).toBeNull();
     expect(pickerGroups()).toEqual([["Consigliati", "Nero", "Blu", "Vermiglio", "Verde", "Porpora", "Arancione", "Azzurro", "Giallo"]]);
     expect(picker().querySelector('.kit-color-swatch[aria-pressed="true"]')?.getAttribute("aria-label")).toBe("Nero");
     typeColor("3A7BD5");
@@ -531,7 +535,7 @@ describe("l'evidenziatore e il colore", () => {
   });
 
   it("un codice della tavolozza sceglie il suo campione, e uno sbagliato non sceglie niente", () => {
-    mount(SOURCE);
+    mount(SOURCE, CARD);
     typeColor("#0072B2");
     expect(banco.editor.color).toBe("#0072b2");
     expect(spoken()).toBe("Colore: Blu.");

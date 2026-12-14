@@ -306,7 +306,8 @@ export function installStage(ctx: EditorContext): void {
       if (options.spaceMenu) life.add(options.spaceMenu.subscribe(ridisegna));
       life.add(() => invite.destroy());
     }
-    if (!ctx.compact) {
+    // La scheda di una nota tiene la riga di oggi (`options.compact`: `ctx.compact` non è impostato).
+    if (ctx.options.compact !== true) {
       ctx.openDrawColorSheet = (anchor) => {
         apriColoreDelDisegno(ctx, anchor);
       };

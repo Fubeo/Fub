@@ -216,7 +216,8 @@ export function installToolbar(ctx: EditorContext): void {
   // (`chrome/fila-opzioni.ts`, T11): la riga in alto non li ha. Il colore e gli
   // spessori di sempre si fanno lo stesso (li sincronizzano `controls.ts` e la
   // tastiera), ma restano fuori dal documento; la penna e la gomma le prende la fila.
-  const nellaFila = folio === undefined && ctx.compact !== true;
+  // `ctx.compact` non è mai impostato: la scheda di una nota passa `options.compact`.
+  const nellaFila = folio === undefined && ctx.options.compact !== true;
   /// Un gruppo della riga delle opzioni, con la sua priorità: un involucro
   /// lo porta, così la riga mostra e nasconde l'involucro e il gruppo resta
   /// del livello. `into` lo mette altrove, fuori dalla testa: lì non è un
