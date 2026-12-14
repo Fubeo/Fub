@@ -582,7 +582,7 @@ Dal prototipo: `svg-modi.js` 557–603 (`svxBarHide`, `svxSelKind`, `svxBarPaint
 Casi limite: una scelta che riempie la vista (la barretta in fondo alla vista, sopra la scelta); una scelta fuori dalla vista (la barretta sul bordo più vicino); una scelta mista di forme e testi (né Punti né Scrivi); un oggetto bloccato (solo Sblocca e Altro vivi); il trascinamento in corso (la barretta si nasconde e torna al rilascio); lo zoom e lo scorrimento (segue la scelta, al più una volta per fotogramma); il dito (i pulsanti di 34 px restano tali).
 Fatto quando: nel Semplice, scelto un rettangolo, la barretta compare sopra di lui con Punti, Duplica, Ruota di 90°, Blocca, Elimina e Altro, e ognuno funziona; con i punti compaiono Rendi curvo, Togli il punto e Fine; «Altro» contiene ogni azione della barra di oggi che la barretta non mostra; nel Completo la barra di oggi è uguale; il banco `disegno-cornice-barretta` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR (ramo `feat/disegno-barretta`, 2026-12-14): entrata di 140 ms, ostacoli (`.pdk`, colonna) col ripiego sotto, i pulsanti nella ricerca dei comandi, test dell'editor, `drawing-properties.md`, mappa `disegno-cornice-barretta`. Le azioni restano nella barretta e in «Altro» com'erano.
+Stato: [~] in coda (ramo `feat/disegno-barretta`, 2026-12-14): entrata di 140 ms, ostacoli col ripiego sotto, i pulsanti nella ricerca; mappa e animazioni `disegno-cornice-barretta` verdi.
 
 ## T14 · Il foglio vuoto e i fumetti lunghi
 
@@ -631,7 +631,7 @@ Dal prototipo: `svg-v27.js` 496–533 (`svzAllFor`, `svzRotateDlg`), 846–905 (
 Casi limite: un disegno con 50 colori (solo i primi 8, nessuna attesa: si contano una volta per cambio del modello); un colore scritto in due forme (`#F00` e `#ff0000`: lo stesso colore, si contano insieme); un colore dentro una sfumatura o un campione (non si cambia da qui: lo dice il fumetto); tutti gli oggetti di quel colore bloccati (niente passo, un avviso); la scelta che cambia col foglio «Tutto per» aperto (si chiude); Ruota di 0° (niente passo); un angolo non numerico (resta quello di prima); il motore spento nel Completo (i pulsanti del motore spenti col perché); la sola lettura (le azioni spente, il foglio senza scelta si legge).
 Fatto quando: con un oggetto scelto il Design ha in testa le azioni rapide e ognuna funziona nei due spazi; «Tutto per questa scelta» apre il foglio a tre colonne e una riga esegue il suo comando; Ruota… gira la scelta dell'angolo scritto in un passo; senza scelta il Design mostra misure, oggetti e colori usati, e un clic su un colore lo cambia ovunque in un passo che un Ctrl Z toglie; `properties.ts` non è cresciuto; il banco `disegno-cornice-barra` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso (ramo `feat/disegno-azioni-rapide`, 2026-12-14): «Ruota…» del Semplice e «Tutto per questa scelta» montati nel Design, con CSS, stringhe e icone; mancano: il Completo (motore `object.rotate`, righe dall'indice, motore spento), il foglio senza scelta in sola lettura, la mappa `disegno-cornice-barra`.
+Stato: [~] in coda (ramo `feat/disegno-azioni-rapide`, 2026-12-14): azioni rapide col motore e ripiego sul client, «Tutto per» dall'indice del motore, sola lettura; mappa `disegno-cornice-barra` verde a 1280 px.
 
 ## T16 · Il selettore del colore della cornice
 
