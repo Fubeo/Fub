@@ -18,6 +18,7 @@ import { inLayer, rootLayers } from "../layers";
 import { ARRANGE_SHOWN, BAR_FEATURES } from "./constants";
 import type { EditorContext } from "./context";
 import { layerState, layerTitle, union } from "./helpers";
+import { statoFoglioVuoto } from "./foglio-vuoto";
 import { composingKey } from "../../../../kit/ime";
 
 /// I caratteri di un nome XML dopo il primo: dove uno di loro segue `#id`,
@@ -620,6 +621,8 @@ export function installControls(ctx: EditorContext): void {
     ctx.toolbarFocus.sync(null);
     syncArrange();
     ctx.drawBanda?.sync();
+    // La sola lettura cambia qui, senza una scena nuova: l'invito la segue.
+    ctx.emptyInvite?.sync(statoFoglioVuoto(ctx, editable()));
     ctx.toolOptionsRow?.sync();
   };
 
@@ -663,14 +666,7 @@ export function installControls(ctx: EditorContext): void {
     ctx.showGuides();
     // Dentro `panelsAfterPaint` (un tratto) dopo il fotogramma.
     ctx.syncSelectionPanels();
-    ctx.emptyInvite?.sync({
-      model: ctx.engine.model,
-      editable: editable(),
-      healthy: ctx.engine.model !== null,
-      workspace: ctx.workspace,
-      engineActive: ctx.options.motore !== undefined,
-      compact: ctx.compact,
-    });
+    ctx.emptyInvite?.sync(statoFoglioVuoto(ctx, editable()));
     ctx.drawBanda?.sync();
     ctx.toolOptionsRow?.sync();
   };

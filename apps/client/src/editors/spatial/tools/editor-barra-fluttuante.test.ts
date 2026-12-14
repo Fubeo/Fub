@@ -125,6 +125,18 @@ describe("la barra fluttuante del disegno", () => {
     expect(banco.host.querySelector<HTMLElement>(".draw-editor")!.dataset.fb).toBeUndefined();
   });
 
+  it("in una scheda non monta la banda né la fila delle opzioni", () => {
+    // Il contesto prende `compact` dal montaggio: prima restava sempre vuoto
+    // e la scheda di una nota si portava dietro i pezzi dell'editor intero.
+    // Il foglio dei colori lo prova `editor-view-radial.test.ts`, da «Altri colori…».
+    mount(SOURCE, { compact: true, onExport: () => {} });
+    expect(banco.host.querySelector(".draw-banda")).toBeNull();
+    expect(banco.host.querySelector(".draw-opzioni")).toBeNull();
+    mount(SOURCE, { onExport: () => {} });
+    expect(banco.host.querySelector(".draw-banda")).not.toBeNull();
+    expect(banco.host.querySelector(".draw-opzioni")).not.toBeNull();
+  });
+
   it("spenta a editor aperto torna la colonna, senza resti; riaccesa torna la barra", () => {
     mount(SOURCE, { barra: "fluttuante", onExport: () => {} });
     const editor = banco.host.querySelector<HTMLElement>(".draw-editor")!;
