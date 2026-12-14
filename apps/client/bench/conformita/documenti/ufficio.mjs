@@ -44,14 +44,16 @@ export const VISTE = {
     prototipo: { prepara: async (page) => { await apri(page); await oggetto(page, { tipo: "img" }); } },
     app: { scena: SCENA },
   },
-  /// Un elenco aperto da un campo (gli stili della sezione Home).
+  /// Un elenco aperto da un campo: la dimensione del carattere della sezione
+  /// Home, un elenco generico. Quello degli stili (`.dx-stl`) alza le voci a
+  /// 36 px ed è mappato a parte (`moduli.stili-voce`).
   "ufficio-elenco": {
     stati: LARGHI,
     prototipo: {
       prepara: async (page) => {
         await apri(page);
         await scegli(page, "olio su tela");
-        await clic(page, `${P} .of-f[data-c="style"]`);
+        await clic(page, `${P} .of-f[data-c="size"]`);
         await page.waitForSelector(".of-pop.of-list");
       },
     },
@@ -121,7 +123,7 @@ const PEZZI_T9 = [
   { id: "ufficio.sezione-scelta", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"]`, app: `${kit("normale")} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "gap", "border-radius", "font", "color", ...ALLINEAMENTO] },
   { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > svg`, proprieta: [...DIMENSIONI, "color"] },
   { id: "ufficio.sezione", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-sec="insert"]`, app: `${kit("normale")} .of-tab[data-sec="insert"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
-  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > svg`, proprieta: ["color"] },
+  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-contesto", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("contesto")} .of-tab[data-ctx] > svg`, proprieta: ["color"] },
   { id: "ufficio.separatore", vista: "ufficio-vassoio", prototipo: `${P} .gsep.of-ts`, app: `${kit("normale")} .gsep.of-ts`, proprieta: [...DIMENSIONI, "margin", "background"] },
   { id: "ufficio.zona", vista: "ufficio-vassoio", prototipo: `${P} .of-zone`, app: `${kit("normale")} .of-zone`, proprieta: ["height"] },
   { id: "ufficio.gruppo", vista: "ufficio-vassoio", prototipo: `${P} .of-sec`, app: `${kit("normale")} .of-sec`, proprieta: ["height", "gap", ...ALLINEAMENTO] },
