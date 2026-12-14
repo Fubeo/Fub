@@ -65,8 +65,16 @@ Sopra le sezioni il pannello ha una testa che cambia con la selezione
   bloccati restano come sono e l'annuncio lo dice. Sotto, «Comodità» apre tre
   scorciatoie da ricordare.
 
-La testa non c'è in sola lettura. Le azioni passano dagli stessi comandi
-della barra e del menu: niente di nuovo da annullare o da salvare.
+In sola lettura la testa resta: le azioni che cambiano il disegno si vedono
+spente, col perché nel suggerimento e detto a chi ascolta; scegliere quelli
+uguali, invertire la scelta e «Tutto per questa scelta» restano accesi. Senza
+scelta il foglio si legge, coi colori usati spenti. Le azioni passano dagli
+stessi comandi della barra e del menu: niente di nuovo da annullare o da
+salvare. Nel Completo col motore sono i comandi del motore (`edit.duplicate`,
+`object.group`, `object.ungroup`, `align.horizontalCenter`,
+`object.arrange.bringToFront`, `object.lock`, `object.hide`,
+`select.same.fillAndStroke`, `select.inverse`); col motore fermo le fa il
+client, che fa lo stesso sul modello.
 
 ## Le sezioni
 

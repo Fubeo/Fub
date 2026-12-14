@@ -10,7 +10,7 @@ import { SceneEngine } from "../../../scene/engine";
 import { doc } from "../../../scene/test-support";
 import { createDrawEditor, type DrawChange, type DrawEditor } from "../../editor";
 import { LAYER } from "../../test-support";
-import { rotateRoute } from "./design-testa";
+import { actionRoute, rotateRoute } from "./design-testa";
 
 const RECT = (id: string, fill: string, extra = ""): string => `<rect id="${id}" x="${id.length * 7}" y="10" width="20" height="20" fill="${fill}"${extra}/>`;
 const BODY =
@@ -182,6 +182,34 @@ describe("le azioni rapide sulla scelta", () => {
   });
 });
 
+describe("la sola lettura", () => {
+  it("le azioni rapide restano in vista ma spente col perché, e non cambiano il disegno", () => {
+    mount();
+    editor.select(["oa"]);
+    editor.setReadOnly(true);
+    const before = editor.engine.text;
+    const duplicate = control("duplicate")!;
+    expect(duplicate.getAttribute("aria-disabled")).toBe("true");
+    expect(duplicate.title).toContain("sola lettura");
+    duplicate.click();
+    expect(editor.engine.text).toBe(before);
+    // Scegliere e guardare non cambiano il disegno: restano accese.
+    expect(control("invert")!.hasAttribute("aria-disabled")).toBe(false);
+    expect(control("all")!.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("senza scelta il foglio si legge, coi colori usati spenti", () => {
+    mount();
+    editor.setReadOnly(true);
+    expect(testa().hidden).toBe(false);
+    expect(testa().textContent).toContain("Il foglio");
+    const rows = [...testa().querySelectorAll<HTMLElement>(".draw-design-testa-crow")];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.getAttribute("aria-disabled")).toBe("true");
+    expect(control("tips")!.hasAttribute("aria-disabled")).toBe(false);
+  });
+});
+
 describe("rotateRoute", () => {
   it("Semplice: la finestrella; Completo col motore: la sua finestra; senza motore: il campo", () => {
     const apriComando = (): void => {};
@@ -191,5 +219,15 @@ describe("rotateRoute", () => {
     expect(rotateRoute("full", { conMotore: () => false, apriComando })).toBe("field");
     expect(rotateRoute("full", { conMotore: () => true })).toBe("field");
     expect(rotateRoute("full", null)).toBe("field");
+  });
+});
+
+describe("actionRoute", () => {
+  it("il motore nel Completo che c'è, il client nel Semplice o col motore fermo", () => {
+    const eseguiComando = (): void => {};
+    expect(actionRoute("full", { conMotore: () => true, eseguiComando })).toBe("engine");
+    expect(actionRoute("simple", { conMotore: () => true, eseguiComando })).toBe("client");
+    expect(actionRoute("full", { conMotore: () => false, eseguiComando })).toBe("client");
+    expect(actionRoute("full", null)).toBe("client");
   });
 });

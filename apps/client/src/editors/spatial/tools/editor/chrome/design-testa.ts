@@ -54,6 +54,13 @@ export function rotateRoute(workspace: string, motore: Pick<CompletoMotore, "con
   return "field";
 }
 
+/// Chi fa un'azione rapida: il motore nel Completo che ce l'ha, il client
+/// altrimenti (la stessa azione sul modello).
+export function actionRoute(workspace: string, motore: Pick<CompletoMotore, "conMotore" | "eseguiComando"> | null): "engine" | "client" {
+  if (workspace === "simple") return "client";
+  return motore?.conMotore?.() === true && motore.eseguiComando !== undefined ? "engine" : "client";
+}
+
 export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): DesignTestaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
@@ -90,14 +97,33 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     return key;
   };
 
-  /// Un pulsante del blocco: `key` lo ritrova dopo un rifacimento.
-  const button = (key: string, className: string, run: () => void): HTMLButtonElement => {
+  /// Un pulsante del blocco: `key` lo ritrova dopo un rifacimento. Nella sola
+  /// lettura un pulsante che cambia il disegno (`changes`) resta in vista ma
+  /// spento, col perché nel suggerimento e detto a chi ascolta quando si preme.
+  const button = (key: string, className: string, run: () => void, changes = true): HTMLButtonElement => {
     const control = doc.createElement("button");
     control.type = "button";
     control.className = className;
     control.dataset.designTesta = key;
-    built.listen(control, "click", () => run());
+    const why = changes && !ctx.editable() ? t("draw.disabled.read_only") : "";
+    if (why !== "") {
+      control.setAttribute("aria-disabled", "true");
+      control.title = why;
+    }
+    built.listen(control, "click", () => {
+      if (why !== "") ctx.announce(why);
+      else run();
+    });
     return control;
+  };
+
+  /// Nel Completo col motore un'azione rapida è il comando del motore (`id`,
+  /// senza la sua finestra); nel Semplice, o col motore che non c'è, la stessa
+  /// azione del client, che fa lo stesso sul modello.
+  const engineOr = (id: string, client: () => void): (() => void) => () => {
+    const motore = ctx.completoMotore?.() ?? null;
+    if (actionRoute(ctx.workspace, motore) === "engine") motore?.eseguiComando?.(id);
+    else client();
   };
 
   const quickButton = (key: string, icon: string, label: string, hint: string | null, run: () => void): HTMLButtonElement => {
@@ -180,34 +206,34 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     const grid = doc.createElement("div");
     grid.className = "draw-design-testa-g";
     if (arrange) {
-      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection()));
+      grid.append(quickButton("duplicate", "draw-duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), engineOr("edit.duplicate", () => ctx.duplicateSelection())));
       if (one && units[0]!.role === "group") {
-        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection()));
+        grid.append(quickButton("ungroup", "draw-ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), engineOr("object.ungroup", () => ctx.ungroupSelection())));
       } else if (units.length > 1) {
-        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection()));
+        grid.append(quickButton("group", "draw-group", t("draw.design.group"), displayBinding("Mod-g"), engineOr("object.group", () => ctx.groupSelection())));
       }
-      if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, () => ctx.runAction("align-center")));
-      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front")));
+      if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, engineOr("align.horizontalCenter", () => ctx.runAction("align-center"))));
+      grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), engineOr("object.arrange.bringToFront", () => ctx.runAction("order-front"))));
     }
     const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", () => rotate(rotateButton));
     grid.append(rotateButton);
     if (selection) {
-      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), () => ctx.flagSelection("locked")));
-      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), () => ctx.flagSelection("hidden")));
+      grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), engineOr("object.lock", () => ctx.flagSelection("locked"))));
+      grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), engineOr("object.hide", () => ctx.flagSelection("hidden"))));
     }
     block.append(grid);
     if (selection) {
       const similar = doc.createElement("div");
       similar.className = "draw-design-testa-simi";
-      const same = button("same", "", () => ctx.selectSimilar(SAME));
+      const same = button("same", "", engineOr("select.same.fillAndStroke", () => ctx.selectSimilar(SAME)), false);
       same.textContent = t("draw.design.same");
-      const invert = button("invert", "", () => ctx.invertSelection());
+      const invert = button("invert", "", engineOr("select.inverse", () => ctx.invertSelection()), false);
       invert.textContent = t("draw.design.invert");
       similar.append(same, invert);
       block.append(similar);
       // Le righe del foglio, come `svzQuick`: quelle che la scelta può usare.
       const count = allForEntries().length;
-      const all = button("all", "draw-design-testa-more", () => openAllFor(all));
+      const all = button("all", "draw-design-testa-more", () => openAllFor(all), false);
       all.setAttribute("aria-haspopup", "menu");
       all.setAttribute("aria-label", t("draw.design.all.label", { count }));
       const glyph = iconEl("draw-more");
@@ -289,8 +315,10 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     if (page !== null) row(t("draw.design.sheet.size"), ctx.measuresText([page.width, page.height]));
     row(t("draw.design.sheet.objects"), String(ctx.currentIndex().units.length));
     const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
-    if (used.length > 0 && ctx.editable()) {
-      block.append(heading(t("draw.design.colors"), t("draw.design.colors.note")));
+    if (used.length > 0) {
+      // Nella sola lettura i colori si leggono, ma non si cambiano: le righe
+      // restano, spente col perché.
+      block.append(heading(t("draw.design.colors"), ctx.editable() ? t("draw.design.colors.note") : ""));
       for (const entry of used) {
         const uses = usesText(entry);
         const control = button(`color ${entry.color}`, "draw-design-testa-crow", () => openRecolor(control, entry, used));
@@ -306,11 +334,16 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
         block.append(control);
       }
     }
-    const tips = button("tips", "draw-design-testa-sh", () => {
-      tipsOpen = !tipsOpen;
-      shown = "";
-      sync();
-    });
+    const tips = button(
+      "tips",
+      "draw-design-testa-sh",
+      () => {
+        tipsOpen = !tipsOpen;
+        shown = "";
+        sync();
+      },
+      false,
+    );
     tips.setAttribute("aria-expanded", String(tipsOpen));
     const chevron = iconEl("chevron");
     if (chevron !== null) tips.append(chevron);
@@ -342,7 +375,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   const signature = (): string => {
     const units = ctx.selectedUnits();
     if (units.length > 0) {
-      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0].join("|");
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, ctx.editable()].join("|");
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;
@@ -358,7 +391,9 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   };
 
   function sync(): void {
-    const off = !ctx.editable() || ctx.engine.model === null;
+    // Nella sola lettura il blocco resta: le azioni spente col perché, il
+    // foglio senza scelta da leggere.
+    const off = ctx.engine.model === null;
     element.hidden = off;
     if (off) {
       shown = "";
