@@ -40,6 +40,10 @@ function clampUnit(value: number | undefined): number {
   return Math.max(0, Math.min(1, value));
 }
 
+function isNonePaint(value: string | null | undefined): boolean {
+  return typeof value === "string" && value.trim().toLowerCase() === "none";
+}
+
 /// Vero se `tool` è una delle cinque forme chiuse che prendono Vuoto / Tinta / Pieno.
 export function formaConRiempimento(tool: DrawingTool | ShapeTool | string): boolean {
   if (typeof tool === "string") {
@@ -54,8 +58,9 @@ export function stilePerMotore(tool: DrawingTool, input: StileFormaInput): Drawi
   const strokeAlpha = clampUnit(input.strokeOpacity);
   const stroke = input.fullWorkspace && input.strokeNone ? "none" : input.color;
   const strokeOpacity = stroke !== "none" && strokeAlpha < 1 ? round3(strokeAlpha) : undefined;
+  const fullFillNone = input.fullWorkspace === true && isNonePaint(input.fillColor);
 
-  if (input.isPdfFolio || !formaConRiempimento(tool) || input.shapeFill === "vuoto") {
+  if (input.isPdfFolio || !formaConRiempimento(tool) || input.shapeFill === "vuoto" || fullFillNone) {
     return {
       stroke,
       width: input.width,
@@ -84,8 +89,9 @@ export function stilePerFormaClient(tool: ShapeTool, input: StileFormaInput): Sh
   const fillAlpha = clampUnit(input.fillOpacity);
   const strokeAlpha = clampUnit(input.strokeOpacity);
   const strokeOpacity = strokeAlpha < 1 ? round3(strokeAlpha) : undefined;
+  const fullFillNone = input.fullWorkspace === true && isNonePaint(input.fillColor);
 
-  if (input.shapeFill === "vuoto") {
+  if (input.shapeFill === "vuoto" || fullFillNone) {
     return {
       color: input.color,
       width: input.width,

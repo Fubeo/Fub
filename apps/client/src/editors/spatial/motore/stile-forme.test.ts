@@ -74,4 +74,85 @@ describe("motore/stile-forme (Piano 8 T23)", () => {
       width: 2,
     });
   });
+
+  it("nel Completo tratta fillColor \"none\" come Vuoto (nessun riempimento né fill-opacity)", () => {
+    for (const shapeFill of ["tinta", "pieno"] as const) {
+      expect(
+        stilePerMotore("rect", {
+          color: "#0072b2",
+          width: 2,
+          shapeFill,
+          fillColor: "none",
+          fillOpacity: 0.5,
+          strokeOpacity: 0.8,
+          fullWorkspace: true,
+        }),
+      ).toEqual({
+        stroke: "#0072b2",
+        width: 2,
+        fill: null,
+        stroke_opacity: 0.8,
+      });
+
+      expect(
+        stilePerFormaClient("rect", {
+          color: "#0072b2",
+          width: 2,
+          shapeFill,
+          fillColor: "none",
+          fillOpacity: 0.5,
+          strokeOpacity: 0.8,
+          fullWorkspace: true,
+        }),
+      ).toEqual({
+        color: "#0072b2",
+        width: 2,
+        fill: "none",
+        strokeOpacity: 0.8,
+      });
+    }
+
+    // Nel Semplice il fillColor del Completo non vale: il riempimento usa color.
+    expect(
+      stilePerMotore("rect", {
+        color: "#0072b2",
+        width: 2,
+        shapeFill: "tinta",
+        fillColor: "none",
+        fullWorkspace: false,
+      }),
+    ).toEqual({
+      stroke: "#0072b2",
+      width: 2,
+      fill: "#0072b2",
+      fill_opacity: TINTA_OPACITY,
+    });
+  });
+
+  it("scrive \"none\" e currentColor così come sono quando sono il colore della forma (caso limite)", () => {
+    for (const color of ["none", "currentColor"] as const) {
+      expect(stilePerMotore("rect", { color, width: 2, shapeFill: "tinta" })).toEqual({
+        stroke: color,
+        width: 2,
+        fill: color,
+        fill_opacity: TINTA_OPACITY,
+      });
+      expect(stilePerMotore("rect", { color, width: 2, shapeFill: "pieno" })).toEqual({
+        stroke: color,
+        width: 2,
+        fill: color,
+      });
+      expect(stilePerFormaClient("rect", { color, width: 2, shapeFill: "tinta" })).toEqual({
+        color,
+        width: 2,
+        fill: color,
+        fillOpacity: TINTA_OPACITY,
+      });
+      expect(stilePerFormaClient("rect", { color, width: 2, shapeFill: "pieno" })).toEqual({
+        color,
+        width: 2,
+        fill: color,
+      });
+    }
+  });
 });

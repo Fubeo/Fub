@@ -112,4 +112,87 @@ describe("fila delle opzioni dello strumento (Piano 8 T11 + T23)", () => {
 
     life.close();
   });
+
+  it("nel Completo mostra il solo .segm del riempimento (col separatore) per le cinque forme del motore", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const ctx = fakeCtx({ tool: "pen", workspace: "full", shapeFill: "tinta", motoreTool: null });
+    const life = openLifetime();
+    const row = createToolOptionsRow({ host, ctx, lifetime: life });
+
+    for (const engineTool of ["rectangle", "roundedRectangle", "ellipse", "polygon", "star"] as const) {
+      ctx.motoreTool = engineTool;
+      row.sync();
+      expect(row.element.hidden, engineTool).toBe(false);
+      expect(row.element.querySelectorAll(".draw-opzioni-sep")).toHaveLength(1);
+      expect(row.element.querySelector(".draw-opzioni-nome")).toBeNull();
+      expect(row.element.querySelectorAll(".draw-opzioni-col")).toHaveLength(0);
+      expect(row.element.querySelector(".draw-opzioni-wbtn")).toBeNull();
+      expect(row.element.querySelector(".draw-opzioni-step")).toBeNull();
+      const segBtns = Array.from(row.element.querySelectorAll<HTMLButtonElement>(".segm button"));
+      expect(segBtns.map((b) => b.textContent)).toEqual(["Vuoto", "Tinta", "Pieno"]);
+      expect(segBtns[1]!.getAttribute("aria-checked")).toBe("true");
+    }
+
+    // Cambiare la scelta nel Completo aggiorna ctx.shapeFill e resta passando a un'altra forma.
+    row.element.querySelector<HTMLButtonElement>('.segm button[data-v="pieno"]')!.click();
+    expect(ctx.shapeFill).toBe("pieno");
+    ctx.motoreTool = "rectangle";
+    row.sync();
+    expect(row.element.querySelector('.segm button[data-v="pieno"]')?.getAttribute("aria-checked")).toBe("true");
+
+    // Strumenti del motore diversi dalle 5 forme nascondono l'intera fila.
+    for (const nonShape of ["selection", "pen", "lineSegment", "arc", "spiral"] as const) {
+      ctx.motoreTool = nonShape;
+      row.sync();
+      expect(row.element.hidden, nonShape).toBe(true);
+    }
+
+    // In sola lettura o in scheda compatta non compare nemmeno sulle forme del motore.
+    ctx.motoreTool = "rectangle";
+    ctx.editable = () => false;
+    row.sync();
+    expect(row.element.hidden).toBe(true);
+
+    life.close();
+  });
+
+  it("sincronizza la pastiglia del .segm tramite ctx.syncShapeFill e mantiene la scelta cambiando strumento", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const ctx = fakeCtx({ tool: "rect", workspace: "simple", shapeFill: "tinta", motoreTool: null });
+    const life = openLifetime();
+    const row = createToolOptionsRow({ host, ctx, lifetime: life });
+    row.sync();
+
+    // Sync diretto (come dal contagocce o dalla scheda colore).
+    ctx.shapeFill = "vuoto";
+    ctx.syncShapeFill?.();
+    expect(row.element.querySelector('.segm button[data-v="vuoto"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(row.element.querySelector('.segm button[data-v="tinta"]')?.getAttribute("aria-checked")).toBe("false");
+
+    ctx.shapeFill = "pieno";
+    ctx.syncShapeFill?.();
+    expect(row.element.querySelector('.segm button[data-v="pieno"]')?.getAttribute("aria-checked")).toBe("true");
+
+    // Cambiare strumento verso uno senza riempimento e poi tornare a una forma mantiene "pieno".
+    ctx.tool = "pen";
+    row.sync();
+    ctx.tool = "line";
+    row.sync();
+    ctx.tool = "ellipse";
+    row.sync();
+    expect(ctx.shapeFill).toBe("pieno");
+    expect(row.element.querySelector('.segm button[data-v="pieno"]')?.getAttribute("aria-checked")).toBe("true");
+
+    // Anche su una forma del motore nel Completo syncShapeFill aggiorna il .segm.
+    ctx.workspace = "full";
+    ctx.motoreTool = "polygon";
+    row.sync();
+    ctx.shapeFill = "vuoto";
+    ctx.syncShapeFill?.();
+    expect(row.element.querySelector('.segm button[data-v="vuoto"]')?.getAttribute("aria-checked")).toBe("true");
+
+    life.close();
+  });
 });
