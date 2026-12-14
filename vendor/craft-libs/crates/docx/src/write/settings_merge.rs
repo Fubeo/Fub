@@ -312,12 +312,18 @@ fn compat_rank(name: &str) -> Option<usize> {
     CT_COMPAT_ORDER.iter().position(|n| *n == local)
 }
 
-/// Is this `w:compat` child Word's `compatibilityMode` setting?
+/// Is this `w:compat` child Word's `compatibilityMode` setting? Only Word's own, as the reader
+/// takes it (`read/meta.rs`): another `w:uri` names a different application's setting.
 fn is_compat_mode(child: &str) -> bool {
     let mut reader = quick_xml::Reader::from_str(child);
     let Ok(quick_xml::events::Event::Start(e) | quick_xml::events::Event::Empty(e)) = reader.read_event() else { return false };
+    let attrs: Vec<_> = e.attributes().with_checks(false).flatten().collect();
     e.name().as_ref() == b"w:compatSetting"
-        && e.attributes().with_checks(false).flatten().any(|a| a.key.as_ref() == b"w:name" && a.value.as_ref() == b"compatibilityMode")
+        && attrs.iter().any(|a| a.key.as_ref() == b"w:name" && a.value.as_ref() == b"compatibilityMode")
+        && attrs
+            .iter()
+            .find(|a| a.key.as_ref() == b"w:uri")
+            .is_none_or(|a| a.value.as_ref() == b"http://schemas.microsoft.com/office/word")
 }
 
 /// The original `w:compat` with what the model owns in it taken from the generated one (`""`
@@ -554,7 +560,7 @@ pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
 mod tests {
     use super::*;
 
-    const GEN: &str = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="u" w:val="15"/></w:compat></w:settings>"#;
+    const GEN: &str = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>"#;
 
     #[test]
     fn odd_or_hostile_originals_fall_back_or_merge_without_panicking() {
@@ -588,6 +594,17 @@ mod tests {
             let out = String::from_utf8(merge(orig.as_bytes(), GEN.as_bytes()).unwrap()).unwrap();
             assert!(out.contains(r#"w:name="a""#) && out.contains(r#"w:name="b""#), "{v}");
         }
+    }
+
+    #[test]
+    fn another_applications_compatibility_mode_is_kept() {
+        let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://example.com/app" w:val="1"/></w:compat></w:settings>"#;
+        assert!(has_unowned(orig.as_bytes()));
+        let out = merge(orig.as_bytes(), GEN.as_bytes()).unwrap();
+        let text = String::from_utf8(out.clone()).unwrap();
+        assert!(text.contains(r#"w:uri="http://example.com/app" w:val="1""#), "{text}");
+        assert_eq!(text.matches(r#"w:name="compatibilityMode""#).count(), 2, "{text}");
+        assert!(kept_unowned(orig.as_bytes(), &out), "{text}");
     }
 
     #[test]
@@ -735,7 +752,7 @@ mod tests {
 
     #[test]
     fn kept_unowned_sees_a_lost_or_changed_child() {
-        let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:zoom w:percent="90"/><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:defaultTabStop w:val="708"/><w:compat><w:useFELayout/><w:compatSetting w:name="compatibilityMode" w:uri="u" w:val="14"/></w:compat></w:settings>"#;
+        let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:zoom w:percent="90"/><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:defaultTabStop w:val="708"/><w:compat><w:useFELayout/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/></w:compat></w:settings>"#;
         let merged = merge(orig.as_bytes(), GEN.as_bytes()).unwrap();
         assert!(kept_unowned(orig.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
         // The generated part alone (a merge that fell back) loses the rsids and the zoom.
@@ -791,7 +808,7 @@ mod tests {
     fn a_compat_block_of_owned_switches_is_not_kept() {
         // Only a switch the model owns, turned off: nothing for the reader to keep, so a save
         // that writes no original settings isn't a loss.
-        let off = r#"<w:settings xmlns:w="w"><w:compat><w:doNotExpandShiftReturn w:val="0"/><w:compatSetting w:name="compatibilityMode" w:uri="u" w:val="15"/></w:compat></w:settings>"#;
+        let off = r#"<w:settings xmlns:w="w"><w:compat><w:doNotExpandShiftReturn w:val="0"/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>"#;
         assert!(!has_unowned(off.as_bytes()));
         assert!(kept_unowned(off.as_bytes(), b""));
         let foreign = off.replace("<w:doNotExpandShiftReturn w:val=\"0\"/>", "<w:useFELayout/>");

@@ -39,6 +39,10 @@ sha256 = "sha256:577270d89e3f99e463741c254718bf4bec8e77a080cf60a4c4d4bdf4d96e9d0
 path = "patches/0008-testkit-senza-geom-e-font.patch"
 sha256 = "sha256:bd149d1e2bc0449161e7b35a9e611bb5699d2d41afd8952dba3294443f7ad302"
 
+[[patch]]
+path = "patches/0009-link-e-compatibilita.patch"
+sha256 = "sha256:940773fc38b4d3a197d6f978e827fa4152fda100f120a135080b6731de77bd9c"
+
 [[file]]
 path = "ATTRIBUTION.md"
 upstream = "sha256:0e1a29c1c195d3685aa26560f3664366a6178e23df1beb7f4afd388b8bd7f7b9"
@@ -464,6 +468,7 @@ upstream = "sha256:4cad7a5e1ad58e1eb5ef4ee017ab601a16267c8ca5120e97ba46c0d393a3a
 [[file]]
 path = "crates/docx/src/read/story/runs.rs"
 upstream = "sha256:d36b774da3bac674eec3edef7afc0c130d4ad859ff61e3e43c5987f5271ae519"
+result = "sha256:f2ed12080119bda421b881de3b74bcf1eefc7ba07f58182c1e3017cdaaec58e8"
 
 [[file]]
 path = "crates/docx/src/read/story/vml.rs"
@@ -557,7 +562,7 @@ upstream = "sha256:73f886109dd41869a483da6621aa3671330e7a0a01d8cc4436e837c114557
 [[file]]
 path = "crates/docx/src/write/settings_merge.rs"
 upstream = "sha256:44321fa5248bf5804cffc3582d978fc7979168a91be2239adb8efc041dd8142a"
-result = "sha256:a6f41bcf265cc1059121b4b5caf87f7731429eb85054b0060c763684ed65aea6"
+result = "sha256:164605db9b3df3312109fb66066561e81680c0a683b798f443273cca5f8d38e5"
 
 [[file]]
 path = "crates/docx/src/write/story.rs"
@@ -867,6 +872,7 @@ upstream = "sha256:965dd173fadedffba1031a434b8b8ed68ec18d7c5b777c0bc7b8bc7761e0c
 [[file]]
 path = "crates/docx/tests/screentips.rs"
 upstream = "sha256:0c2013c5eb48ebe8b6a9fbfe89c3d83c535cfa746c873feed0511e1617ad9168"
+result = "sha256:9c1693e6e7a329f7ce7a869a0decc9240e2766f1f4532e5106f716075c9b8784"
 
 [[file]]
 path = "crates/drawingml/Cargo.toml"
