@@ -119,9 +119,9 @@ const PEZZI_T9 = [
   { id: "ufficio.sezioni", vista: "ufficio-vassoio", prototipo: `${P} .of-tabs`, app: `${kit("normale")} .of-tabs`, proprieta: ["gap", ...ALLINEAMENTO] },
   { id: "ufficio.ombra", vista: "ufficio-vassoio", prototipo: `${P} .of-thumb`, app: `${kit("normale")} .of-thumb`, proprieta: ["height", "border-radius", "background", "box-shadow", "opacity"] },
   { id: "ufficio.sezione-scelta", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"]`, app: `${kit("normale")} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "gap", "border-radius", "font", "color", ...ALLINEAMENTO] },
-  { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > .ico`, proprieta: [...DIMENSIONI, "color"] },
+  { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > svg`, proprieta: [...DIMENSIONI, "color"] },
   { id: "ufficio.sezione", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-sec="insert"]`, app: `${kit("normale")} .of-tab[data-sec="insert"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
-  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > .ico`, proprieta: ["color"] },
+  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > svg`, proprieta: ["color"] },
   { id: "ufficio.separatore", vista: "ufficio-vassoio", prototipo: `${P} .gsep.of-ts`, app: `${kit("normale")} .gsep.of-ts`, proprieta: [...DIMENSIONI, "margin", "background"] },
   { id: "ufficio.zona", vista: "ufficio-vassoio", prototipo: `${P} .of-zone`, app: `${kit("normale")} .of-zone`, proprieta: ["height"] },
   { id: "ufficio.gruppo", vista: "ufficio-vassoio", prototipo: `${P} .of-sec`, app: `${kit("normale")} .of-sec`, proprieta: ["height", "gap", ...ALLINEAMENTO] },
@@ -140,7 +140,7 @@ const PEZZI_T9 = [
   { id: "ufficio.quieto-riga", vista: "ufficio-quieto", prototipo: `${P} .of-bar[data-quiet] > .of-say`, app: `${kit("quieto")} .of-bar[data-quiet] > .of-say`, proprieta: ["gap", "padding", "font", "color", ...ALLINEAMENTO] },
   { id: "ufficio.contesto-sezione", vista: "ufficio-contesto", prototipo: `${P} .of-tab[data-ctx][aria-selected="true"]`, app: `${kit("contesto")} .of-tab[data-ctx][aria-selected="true"]`, proprieta: ["padding", "font", "color"] },
   { id: "ufficio.comando-testo", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"]`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"]`, proprieta: ["height", "padding", "gap", "font", "color"] },
-  { id: "ufficio.comando-testo-icona", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"] > .ico`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"] > .ico`, proprieta: ["color"] },
+  { id: "ufficio.comando-testo-icona", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"] > .ico`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"] > svg`, proprieta: ["color"] },
   // ── i riquadri ─────────────────────────────────────────────────────────────
   { id: "ufficio.elenco", vista: "ufficio-elenco", prototipo: ".of-pop.of-list", app: `${kit("elenco")} .of-pop.of-list`, proprieta: ["min-width", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
   { id: "ufficio.elenco-voce", vista: "ufficio-elenco", prototipo: '.of-pop.of-list .of-opt[aria-selected="false"]', app: `${kit("elenco")} .of-pop.of-list .of-opt[aria-selected="false"]`, proprieta: ["min-height", "padding", "gap", "border-radius", "background", "color"] },
@@ -191,7 +191,9 @@ export const ANIMAZIONI = attende("T9", [
     },
     elementi: [
       { id: "ombra", prototipo: `${P} .of-thumb`, app: `${kit("normale")} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      { id: "gruppo", prototipo: `${P} .of-sec[data-sec="insert"]`, app: `${kit("normale")} .of-sec[data-sec="insert"]`, proprieta: ["geometria", "opacity"] },
+      // Il gruppo nuovo sta fermo: entrano i suoi comandi, uno dopo l'altro
+      // (`office.js` 149). Si misura il primo.
+      { id: "primo-comando", prototipo: `${P} .of-sec[data-sec="insert"] > :first-child`, app: `${kit("normale")} .of-sec[data-sec="insert"] > :first-child`, proprieta: ["geometria", "opacity"] },
     ],
   },
   {
@@ -205,9 +207,11 @@ export const ANIMAZIONI = attende("T9", [
     app: {
       scena: SCENA,
       gesto: (page) => page.click(`${kit("normale")} .of-arr[data-c="ink"]`),
-      attende: ".of-pop.of-colors",
+      // Il campione a riposo della vista `ufficio-colori` è già sulla scena:
+      // il riquadro aperto dal gesto è l'altro.
+      attende: ".of-pop.of-colors:not([data-kit-of] *)",
     },
-    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: ".of-pop.of-colors", proprieta: ["geometria", "opacity"] }],
+    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: ".of-pop.of-colors:not([data-kit-of] *)", proprieta: ["geometria", "opacity"] }],
   },
 ]);
 
