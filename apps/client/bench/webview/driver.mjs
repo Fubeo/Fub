@@ -4,14 +4,19 @@
 // (Windows); su macOS un driver per WKWebView non c'è.
 const ELEMENT = "element-6066-11e4-a23f-4a5d6b6e9a4b";
 
-/// Che cosa sta sopra il centro dell'elemento: tag, id, classi e un po' di
+/// Che cosa sta sopra il punto in cui il driver clicca l'elemento: tag, id, classi e un po' di
 /// testo, per il referto.
 const COVER_SCRIPT = `
   const target = document.querySelector(arguments[0]);
   if (!target) return "l'elemento non c'è più";
+  // Il punto che clicca il driver: il centro della parte visibile
+  // (l'elemento tagliato dalla finestra), come vuole il W3C WebDriver.
   const box = target.getBoundingClientRect();
-  const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  if (!top) return "niente, il centro è fuori dalla finestra";
+  const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+  const top_ = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+  if (left >= right || top_ >= bottom) return "niente, l'elemento è fuori dalla finestra";
+  const top = document.elementFromPoint((left + right) / 2, (top_ + bottom) / 2);
+  if (!top) return "niente sotto il punto del clic";
   if (target.contains(top)) return "l'elemento stesso, ora";
   const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + [...el.classList].map((c) => "." + c).join("");
   const path = [];
