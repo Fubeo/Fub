@@ -57,7 +57,14 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-list");
       },
     },
-    app: { scena: SCENA },
+    app: {
+      scena: SCENA,
+      // Il riquadro si apre col clic vero sul comando del suo vassoio.
+      prepara: async (page) => {
+        await page.click(`${kit("elenco")} .of-f[data-c="size"]`);
+        await page.waitForSelector(`${kit("elenco")} .of-pop.of-list`);
+      },
+    },
   },
   /// La tavolozza aperta dalla freccia del colore del testo.
   "ufficio-colori": {
@@ -69,7 +76,14 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-colors");
       },
     },
-    app: { scena: SCENA },
+    app: {
+      scena: SCENA,
+      // Il riquadro si apre col clic vero sul comando del suo vassoio.
+      prepara: async (page) => {
+        await page.click(`${kit("colori")} .of-arr[data-c="ink"]`);
+        await page.waitForSelector(`${kit("colori")} .of-pop.of-colors`);
+      },
+    },
   },
   /// La griglia della tabella (sezione Inserisci).
   "ufficio-tabella": {
@@ -94,7 +108,14 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-zoom");
       },
     },
-    app: { scena: SCENA },
+    app: {
+      scena: SCENA,
+      // Il riquadro si apre col clic vero sul comando del suo vassoio.
+      prepara: async (page) => {
+        await page.click(`${kit("zoom")} .of-zb`);
+        await page.waitForSelector(`${kit("zoom")} .of-pop.of-zoom`);
+      },
+    },
   },
   /// La riga «Trova» con «Sostituisci» aperto (Ctrl+H) e un testo cercato.
   "ufficio-trova": {
@@ -152,10 +173,6 @@ const PEZZI_T9 = [
   { id: "ufficio.colori-griglia", vista: "ufficio-colori", prototipo: ".of-colors .of-swg", app: `${kit("colori")} .of-colors .of-swg`, proprieta: ["gap", "padding", "grid-template-columns"] },
   { id: "ufficio.colori-campione", vista: "ufficio-colori", prototipo: ".of-colors .of-swg > .of-sw", app: `${kit("colori")} .of-colors .of-swg > .of-sw`, proprieta: [...DIMENSIONI, "border-radius", "box-shadow"] },
   { id: "ufficio.colori-nessuno", vista: "ufficio-colori", prototipo: ".of-colors .of-cnone", app: `${kit("colori")} .of-colors .of-cnone`, proprieta: ["min-height", "padding", "gap", "border-radius", "margin"] },
-  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: `${kit("tabella")} .of-pop.of-tg`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
-  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: `${kit("tabella")} .of-tg .of-tgg`, proprieta: ["gap", "grid-template-columns"] },
-  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: `${kit("tabella")} .of-tg .of-tgg > i`, proprieta: ["height", "border-radius", "box-shadow", "background"] },
-  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
   { id: "ufficio.zoom", vista: "ufficio-zoom", prototipo: ".of-pop.of-zoom", app: `${kit("zoom")} .of-pop.of-zoom`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
   { id: "ufficio.zoom-adatta", vista: "ufficio-zoom", prototipo: ".of-zoom .tog", app: `${kit("zoom")} .of-zoom .tog`, proprieta: ["min-height", "padding", "border-radius", "font", "color"] },
   { id: "ufficio.trova", vista: "ufficio-trova", prototipo: `${P} .of-find`, app: `${kit("trova")} .of-find`, proprieta: ["padding", "border-radius", "background", "box-shadow", "color"] },
@@ -174,7 +191,16 @@ const PEZZI_PDF = [
   { id: "ufficio.zoom-tacca", vista: "ufficio-zoom", prototipo: '.of-zoom .pdv-zl[data-zto="100"]', app: `${kit("zoom")} .of-zoom .pdv-zl[data-zto="100"]`, proprieta: ["font", "color"] },
 ];
 
-export const PEZZI = [...attende("T9", PEZZI_T9), ...attende("piano/cornice-pdf", PEZZI_PDF)];
+/// La griglia della tabella la monta il vassoio vero del documento (T27,
+/// `docs/development/mappe-di-conformita.md`): la pagina del kit non la ha.
+const PEZZI_T27 = [
+  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: `${kit("tabella")} .of-pop.of-tg`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
+  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: `${kit("tabella")} .of-tg .of-tgg`, proprieta: ["gap", "grid-template-columns"] },
+  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: `${kit("tabella")} .of-tg .of-tgg > i`, proprieta: ["height", "border-radius", "box-shadow", "background"] },
+  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
+];
+
+export const PEZZI = [...attende("T9", PEZZI_T9), ...attende("T27", PEZZI_T27), ...attende("piano/cornice-pdf", PEZZI_PDF)];
 
 /// I moti del vassoio: il cambio di sezione (l'ombra scivola, i comandi
 /// entrano di lato) e un riquadro che nasce dal suo comando (`ofPop`: la molla
@@ -218,11 +244,10 @@ export const ANIMAZIONI = attende("T9", [
     app: {
       scena: SCENA,
       gesto: (page) => page.click(`${kit("normale")} .of-arr[data-c="ink"]`),
-      // Il campione a riposo della vista `ufficio-colori` è già sulla scena:
-      // il riquadro aperto dal gesto è l'altro.
-      attende: ".of-pop.of-colors:not([data-kit-of] *)",
+      // Il riquadro nasce nel contenitore del vassoio che lo apre.
+      attende: `${kit("normale")} .of-pop.of-colors`,
     },
-    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: ".of-pop.of-colors:not([data-kit-of] *)", proprieta: ["geometria", "opacity"] }],
+    elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: `${kit("normale")} .of-pop.of-colors`, proprieta: ["geometria", "opacity"] }],
   },
 ]);
 

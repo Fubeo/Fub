@@ -220,12 +220,18 @@ function openZoom(anchor: HTMLElement, host: HTMLElement): void {
 /// La vita della pagina: i vassoi e i loro riquadri durano quanto lei.
 let pageLife: Lifetime | null = null;
 
+/// L'altezza dei contenitori dove si apre un riquadro: il riquadro si misura
+/// e si posa dentro il contenitore (`popover.ts`), che senza spazio lo
+/// schiaccerebbe sopra la barra.
+const ROOM: Record<string, string> = { normale: "340px", elenco: "460px", colori: "340px", zoom: "320px" };
+
 /// Uno stato del vassoio, nel suo contenitore.
 function sample(stato: string, width: string | null, st: DocState, after?: (bar: ReturnType<typeof createOfficeBar<DocState>>, box: HTMLElement) => void): HTMLElement {
   const box = document.createElement("div");
   box.className = "kit-of";
   box.dataset.kitOf = stato;
   box.style.position = "relative";
+  if (ROOM[stato]) box.style.minHeight = ROOM[stato];
   if (width) box.style.width = width;
   const bar = createOfficeBar<DocState>({ ...documentSpec(() => st, box), lifetime: pageLife! });
   box.append(bar.el);

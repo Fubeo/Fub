@@ -10,6 +10,7 @@ import {
   officeList,
   officePopNow,
 } from "./index";
+import { officePop } from "./popover";
 
 describe("kit/office-bar (Piano 7 T9)", () => {
   afterEach(() => {
@@ -102,6 +103,48 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     bar.destroy();
     expect(officePopNow()).toBeNull();
     expect(pop.isConnected).toBe(false);
+    life.close();
+  });
+
+  it("cambiare sezione o andare a riposo chiude il riquadro aperto da un comando che sparisce", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] },
+        { id: "insert", name: "Inserisci", icon: "plus", items: [{ id: "table", name: "Tabella", glyph: "T", run: vi.fn() }] },
+      ],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    bar.setSection("insert", false);
+    expect(officePopNow()).toBeNull();
+    expect(pop.isConnected).toBe(false);
+    officeList(bar.btn("table")!, [{ t: "2 × 2" }]);
+    expect(officePopNow()).not.toBeNull();
+    bar.say("Lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
+
+  it("un componente già chiuso non apre un riquadro e non chiude quello aperto", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    const gone = openLifetime();
+    gone.close();
+    expect(officePop(bar.btn("style")!, () => {}, { lifetime: gone })).toBeNull();
+    expect(officePopNow()).toBe(pop);
+    bar.destroy();
     life.close();
   });
 

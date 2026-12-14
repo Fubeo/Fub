@@ -439,6 +439,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
 
     const moving = anim && motionLevel() !== "reduced";
     if (old) {
+      // Un riquadro aperto da un comando del gruppo vecchio resterebbe senza
+      // àncora: si chiude con lui.
+      officePopOffWithin(old);
       // Come il simulatore: il gruppo vecchio esce sfumando verso il lato da
       // cui si viene, inerte, e se ne va a corsa finita.
       old.classList.add("is-out");
@@ -620,6 +623,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (quiet) sayEl.innerHTML = textOrHtml;
     else sayEl.replaceChildren();
     if (el.hasAttribute("data-quiet") === quiet) return;
+    // A riposo i comandi spariscono: i loro riquadri si chiudono con loro.
+    if (quiet) officePopOffWithin(zoneEl);
     el.toggleAttribute("data-quiet", quiet);
     if (!quiet) {
       fit();

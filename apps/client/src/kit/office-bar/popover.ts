@@ -85,9 +85,10 @@ export function officePopOffWithin(root: Node): void {
 /// Apre un riquadro sotto (o sopra) `anchor` e lo riempie con `fill`. Lo
 /// stesso comando lo richiude: allora restituisce `null`.
 export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, o: OfficePopOptions = {}): HTMLElement | null {
+  // Un componente già chiuso non apre niente, e non chiude il riquadro altrui.
+  if (o.lifetime?.closed) return null;
   const same = now !== null && now.anchor === anchor && !o.at;
   officePopOff();
-  if (o.lifetime?.closed) return null;
   dismissTooltip(anchor);
   if (same) return null;
   const doc = anchor.ownerDocument;
