@@ -88,6 +88,17 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         el.append(b);
       });
       const buttons = (): HTMLElement[] => [...el.querySelectorAll<HTMLElement>("button")];
+      // Una sola opzione nel giro del Tab (la scelta, sennò la prima), che segue
+      // il fuoco: chi legge lo schermo e chi usa la tastiera entrano nell'elenco
+      // che scorre (regola `scrollable-region-focusable`).
+      const rove = (to: HTMLElement | undefined): void => {
+        if (!to) return;
+        for (const b of buttons()) b.tabIndex = b === to ? 0 : -1;
+      };
+      rove(el.querySelector<HTMLElement>('button[aria-selected="true"]') ?? buttons()[0]);
+      el.addEventListener("focusin", (e) => {
+        if (e.target instanceof HTMLElement && e.target.matches("button")) rove(e.target);
+      });
       el.addEventListener("click", (e) => {
         const b = e.target instanceof Element ? e.target.closest<HTMLElement>("button") : null;
         if (!b) return;

@@ -154,6 +154,17 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(document.activeElement).toBe(opts[2]);
   });
 
+  it("officeList: una sola opzione nel giro del Tab, la scelta, e segue il fuoco", () => {
+    const a = anchor();
+    const p = officeList(a, [{ t: "uno" }, { t: "due", check: true }, { t: "tre" }], {})!;
+    const opts = [...p.querySelectorAll<HTMLElement>(".of-opt")];
+    expect(opts.map((o) => o.tabIndex)).toEqual([-1, 0, -1]);
+    opts[1].focus();
+    key(opts[1], "ArrowDown");
+    expect(document.activeElement).toBe(opts[2]);
+    expect(opts.map((o) => o.tabIndex)).toEqual([-1, -1, 0]);
+  });
+
   it("l'uscita toglie subito il riquadro vero: niente tasti durante la dissolvenza", () => {
     const a = anchor();
     const p = officePop(a, (el) => el.append(document.createElement("button")))!;
