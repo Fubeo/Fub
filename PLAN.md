@@ -217,7 +217,7 @@ Dal prototipo: nessuno
 Casi limite: un crate senza `license` o con una licenza fuori dalla lista di `deny.toml` → fermarsi e dirlo all'orchestratore (le licenze le decide l'utente); dipendenze solo per `wasm32` (`getrandom` con `wasm_js`, `js-sys`): si copiano come sono, le toglie T7; un `[patch]` o una dipendenza git dentro la copia (vietati: riscriverli come `path` dentro la copia); il mirror `Fubeo/craft-libs` più vecchio della revisione (`vendor.mjs` lo segnala: aggiornarlo è un'azione su GitHub, dirlo nel rapporto); la copia molto grande (dirla in righe e MB nel rapporto).
 Fatto quando: `node tools/vendor-craft/vendor.mjs craft-libs check` verde; i test della copia verdi; `cargo deny check` verde; nessun crate di `crates/` cambia; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro (la copia non cambia ancora ciò che Fub scrive).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #687 (craft-libs alla revisione della 0.19.1)
 
 ## T3 · Il contratto del pacchetto dei documenti
 
@@ -280,7 +280,7 @@ Dal prototipo: nessuno
 Casi limite: una perdita nuova del codec 0.19.1 su un file del corpus (deve bloccare la riscrittura con un test di preservazione, mai perdere in silenzio); un tag di lingua che craft-proof scrive diverso; un `.doc` cifrato del corpus; un dizionario che non si libera più; il tempo di compilazione (dirlo nel rapporto se cresce di molto).
 Fatto quando: `cargo test -p fub-format-rich`, `-p fub-features` e `-p fub-host` verdi, compresi i test di giro di oggi (`tests/roundtrip.rs`, `tests/graft.rs`, `tests/preservation.rs`, `tests/odt.rs`: ogni documento del corpus aperto → salvato → riaperto con la 0.19.1 dà lo stesso testo, gli stessi stili e le parti non toccate uguali byte per byte; una differenza nuova ferma il task e va nel rapporto, mai un'attesa riscritta per farla passare); `vendor.mjs wordcraft check` e `vendor.mjs craft-libs check` verdi; `cargo deny check` verde; `librerie_doppie` ≤ 55; le fixture della proiezione uguali o con le differenze scritte; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in PR — #689 (WordCraft 0.19.1, craft-i18n e SCOWL), poi il ramo `feat/wordcraft-0-21` (0.21.0)
 
 ## T5 · Il tema del documento e del vassoio comune
 
@@ -333,7 +333,7 @@ Dal prototipo: le scene `PLAN-ui/scene/scena-ufficio.mjs`, `scena-dxk.mjs`, `sce
 Casi limite: un pezzo che nel simulatore esiste solo dopo un gesto (riquadro aperto, lazo attivo) → il gesto nei `comandi` della vista; un pezzo animato (si legge a riposo; il moto lo misura la sua voce di `ANIMAZIONI`); un pezzo dipinto sulla tela (non si confronta: si confronta la sua cornice DOM); il simulatore che cambia dopo questa mappa (rigenerare `documenti.json` e dirlo); `verifica.mjs` che rifiuta una mappa senza pezzi vivi (deve dire «in attesa», non «verde vuoto»).
 Fatto quando: `npm run bench:conformita -- --prototipo=documenti` dice tutti i pezzi «in attesa» e nessun errore; `npm run bench:animazioni -- --prototipo=documenti` dice tutte le voci «in attesa» ed esce con 0; `npm run bench:animazioni -- --prototipo=editor` dà lo stesso referto di prima (le voci senza `attende` non cambiano); con `--attese` legge i valori del simulatore per ogni pezzo; `npx vitest run bench/motion.test.ts bench/conformita/confronto.test.ts bench/conformita/confronto-animazioni.test.ts` verde con i due elenchi vuoti concatenati. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in PR — #690 (mappa e moto dei documenti)
 
 ## T7 · Il motore pronto per il client
 
@@ -412,7 +412,7 @@ Dal prototipo: `PLAN-ui/src/office.js` (tutto), `office.css`; la riga «Trova» 
 Casi limite: barra più larga della finestra (si stringe, poi scorre, mai a capo); un'etichetta lunghissima in inglese; una sezione senza voci accese; doppio Invio veloce; il riquadro aperto quando la barra si smonta (si chiude, nessun ascoltatore resta); fuoco dopo la chiusura; tema scuro; un nome d'icona già registrato da un altro modulo (`registerIcon` lancia e `icon-names.test.ts` fallisce: si cambia nome, mai si toglie l'altro); la riga «Trova» con un testo da cercare vuoto (conteggio vuoto, avanti e indietro spenti); `aria-live` che non deve ripetere lo stesso conteggio a ogni tasto.
 Fatto quando: i test del kit verdi (spec → DOM, voce spenta col suo motivo, sezione contestuale che compare e sparisce, barra a riposo con `say` e ritorno con `say("")`, tastiera, un'esecuzione per Invio/Spazio, riga «Trova» con e senza sostituzione, smontaggio senza ascoltatori); `npm run bench:conformita -- --prototipo=documenti --only=ufficio` verde in chiaro e in scuro (salvo i pezzi in attesa del piano PDF); scena `kit-documenti` guardata nelle due luci e stretta. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in coda — ramo `feat/vassoio-kit`, dopo la #690
 
 ## T10 · L'inchiostro sul disco
 

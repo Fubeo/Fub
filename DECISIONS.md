@@ -3172,3 +3172,13 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+- **2026-12-14, WordCraft 0.21.0 invece della 0.19.1 (T4).** Il manutentore ha
+  chiesto di guardare le versioni più recenti. La #689 porta la 0.19.1 come da
+  piano; il ramo `feat/wordcraft-0-21` la porta alla 0.21.0, con craft-libs e
+  craft-i18n alle revisioni che la 0.21 fissa. Le patch della copia restano le
+  stesse più una (`0008`, `craft-testkit` senza `geom` e `font-coverage`);
+  `jpeg-encoder` resta 0.6 per non avere una libreria doppia.
+- **2026-12-14, i dati delle lingue (T4).** Il manutentore ha scelto una copia di
+  craft-i18n sotto `Fubeo` e ha approvato la licenza SCOWL: l'inglese torna a
+  distinguere americano, britannico, canadese e australiano.
