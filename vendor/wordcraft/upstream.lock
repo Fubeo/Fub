@@ -3,7 +3,7 @@
 repository = "https://github.com/storytold/wordcraft"
 mirror = "https://github.com/Fubeo/wordcraft"
 rev = "261c6192c03d90fe6de6ca2ccd4beae37f865159"
-tag = ""
+tag = "v0.21.0"
 date = "2026-12-09"
 version = "0.21.0"
 
@@ -14,6 +14,10 @@ sha256 = "sha256:3361621c774b16d31e621a0b2d88697e7ae10f30c8cc67ab71050242e7f1f0d
 [[patch]]
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
 sha256 = "sha256:c92676d72361a5ef19e5711b3a86f38926762c909787c6fa94863d8297215f54"
+
+[[patch]]
+path = "patches/0003-caratteri-di-serie-aptos.patch"
+sha256 = "sha256:f1f197ab30d60aecf3da9fda1d630a063b2999d3d91e9fce4738fe0bf76bef75"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -259,6 +263,7 @@ upstream = "sha256:0a553a5757b31a841ee0a4d64b9f073c3465c56dbadd9cac103dea25816ae
 [[file]]
 path = "crates/doc/src/styles.rs"
 upstream = "sha256:4dbb5eaf74a2482242ca029516b90936c00b193d64dc360d77a52b2f3265b044"
+result = "sha256:9164a123e8d05138dc3d21eb55690f4da7fd9fc48effefba3205897cd120268c"
 
 [[file]]
 path = "crates/doc/src/symbol_fonts.rs"

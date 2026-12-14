@@ -498,10 +498,10 @@ impl Default for StyleSheet {
 
 /// The default heading colour.
 pub const HEADING_BLUE: Rgb = Rgb(0x0F, 0x47, 0x61);
-/// Default body/heading fonts (theme minor/major): Inter, which is bundled, so a new document never
-/// names a missing font. Both constants name the same family.
-pub const BODY_FONT: &str = "Inter";
-pub const HEADING_FONT: &str = "Inter";
+/// Default body/heading fonts (theme minor/major): Word's Aptos and Aptos Display. Fub does not
+/// bundle Inter, and a document that names no font should read as Word shows it.
+pub const BODY_FONT: &str = "Aptos";
+pub const HEADING_FONT: &str = "Aptos Display";
 
 fn chr() -> CharProps {
     CharProps::default()
