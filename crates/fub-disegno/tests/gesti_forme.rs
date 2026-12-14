@@ -389,3 +389,61 @@ fn aggancio_al_pixel_porta_il_rettangolo_su_interi_a_ogni_zoom() {
     ));
     assert_eq!((numero(&spento, "x"), numero(&spento, "y")), (10.4, 3.2));
 }
+
+/// Il rettangolo tirato con lo stile dato.
+fn tirato_con_stile(stile: Value) -> Value {
+    let (mut d, _) = apri(DISEGNO);
+    let mut g = richiesta(
+        "rect",
+        1.0,
+        "commit",
+        vec![
+            evento("down", 20.0, 20.0),
+            evento("drag", 80.0, 60.0),
+            evento("up", 80.0, 60.0),
+        ],
+    );
+    g.style = serde_json::from_value(stile).expect("lo stile si legge");
+    elem_aggiunto(&d.gesto(g).expect("il gesto"))
+}
+
+#[test]
+fn le_opacita_dello_stile_arrivano_nel_file() {
+    // La «Tinta»: il riempimento del colore della forma a 0,14.
+    let tinta = tirato_con_stile(
+        json!({ "stroke": "#d93a2b", "width": 4, "fill": "#d93a2b", "fill_opacity": 0.14 }),
+    );
+    assert_eq!(tinta["attrs"]["fill"], "#d93a2b", "{tinta}");
+    assert_eq!(tinta["attrs"]["fill-opacity"], "0.14", "{tinta}");
+    assert!(tinta["attrs"].get("stroke-opacity").is_none(), "{tinta}");
+    // Il contorno sotto 1, il riempimento pieno: si scrive solo il primo.
+    let contorno = tirato_con_stile(json!({
+        "stroke": "#000000", "width": 4, "fill": "#ffcc00",
+        "fill_opacity": 1, "stroke_opacity": 0.5
+    }));
+    assert_eq!(contorno["attrs"]["stroke-opacity"], "0.5", "{contorno}");
+    assert!(contorno["attrs"].get("fill-opacity").is_none(), "{contorno}");
+    // Opacità zero: si scrive, non sparisce.
+    let zero = tirato_con_stile(
+        json!({ "stroke": "#000000", "width": 4, "fill": "#ffcc00", "fill_opacity": 0 }),
+    );
+    assert_eq!(zero["attrs"]["fill-opacity"], "0", "{zero}");
+    // Senza riempimento l'opacità del riempimento non ha niente da dire.
+    let vuoto = tirato_con_stile(
+        json!({ "stroke": "#000000", "width": 4, "fill": null, "fill_opacity": 0.14 }),
+    );
+    assert_eq!(vuoto["attrs"]["fill"], "none", "{vuoto}");
+    assert!(vuoto["attrs"].get("fill-opacity").is_none(), "{vuoto}");
+    // Il contorno tolto (`none`, dal Completo): la forma nasce col solo
+    // riempimento, non è rifiutata.
+    let senza_contorno = tirato_con_stile(
+        json!({ "stroke": "none", "width": 4, "fill": "#ffcc00", "stroke_opacity": 0.5 }),
+    );
+    assert_eq!(senza_contorno["attrs"]["fill"], "#ffcc00", "{senza_contorno}");
+    assert!(senza_contorno["attrs"].get("stroke").is_none(), "{senza_contorno}");
+    assert!(senza_contorno["attrs"].get("stroke-opacity").is_none(), "{senza_contorno}");
+    // Senza i due campi il file è com'era prima del contratto nuovo.
+    let prima = tirato_con_stile(json!({ "stroke": "#000000", "width": 4, "fill": "#ffcc00" }));
+    assert!(prima["attrs"].get("fill-opacity").is_none(), "{prima}");
+    assert!(prima["attrs"].get("stroke-opacity").is_none(), "{prima}");
+}

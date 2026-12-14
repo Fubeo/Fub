@@ -182,7 +182,12 @@ pub(crate) fn pittura(
     stile: &DrawingStyle,
     al_motore: Affine,
 ) -> Result<PaintDefaults, DrawingRefusal> {
+    // `none` è un colore che il client manda (il contorno tolto nel
+    // Completo): niente pittura, come `fill: None`.
     let pieno = |c: &str| {
+        if c.trim() == "none" {
+            return Ok(Paint::None);
+        }
         Color::from_hex(c)
             .map(Paint::solid)
             .ok_or(DrawingRefusal::Unsupported)

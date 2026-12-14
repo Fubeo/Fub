@@ -42,8 +42,14 @@ client li usa come risposte.
   `snap.free` è Ctrl/⌘ tenuto per tutto il gesto, che scioglie l'aggancio, e
   si ripete nel `cmd` di ogni evento.
 - `style` è lo stile con cui lo strumento disegna, letto dall'editor
-  (`null` per `select`); `fill` è sempre `null`, perché gli strumenti di
-  forma non riempiono.
+  (`null` per `select`): `stroke` e `fill` sono colori (`fill: null` o
+  `"none"`, e `stroke: "none"`, non dipingono), `width` lo spessore. Nei
+  vettori `fill` è sempre `null`. `fill_opacity` e `stroke_opacity` (da 0 a
+  1, assenti = 1) sono l'opacità del riempimento e del contorno: la «Tinta»
+  di una forma è il riempimento a `0.14` (`motore/stile-forme.ts`). Il
+  motore le scrive nel file come `fill-opacity` e `stroke-opacity`, con tre
+  decimali e soltanto sotto 1 e su uno strato che dipinge, come le scrive la
+  sua esportazione.
 - `events` sono in coordinate di scena: il test le converte in coordinate
   del client con la vista. `double_click` è nella forma ma nessun vettore lo
   usa: nessuno strumento del client ne fa qualcosa.
