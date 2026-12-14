@@ -3170,3 +3170,20 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+- **2026-12-14, T2 (banco della cornice del disegno).** Luce e larghezza del
+  simulatore si scelgono coi controlli della cornice (`#luce`, `#finestra`),
+  non coi pulsanti `[data-set=…]` che il piano nomina: quelli appartengono
+  all'editor incorporato, nascosto, e non pilotano la cornice. Il simulatore
+  non ha una finestra da telefono: lo stato a 390 px resta fuori
+  (`TELEFONO` in `bench/conformita/disegno-cornice/comuni.mjs`) finché il
+  guscio non lo porta (`piano/cornice-finestra`).
+- **2026-12-14, T14 (foglio vuoto).** L'invito sta nella tavola
+  (`createEmptySheetInvite(stage)`), come nel prototipo (`v.stage.append`),
+  non nella `tail` di `chrome.place` che il piano indicava: la `tail` sta fuori
+  dalla tavola, nella radice dell'editor, e l'invito si centrerebbe sull'editor
+  intero (colonna e pannelli compresi) invece che sul foglio. `haInchiostro`
+  non tiene memoria per modello: il motore modifica lo stesso `DocumentModel`
+  sul posto, e una memoria darebbe il foglio vuoto anche dopo il primo tratto.
+  Il fumetto lungo, nella mappa `disegno-cornice-inviti`, aspetta T9: nessun
+  pulsante dell'app lo usa prima delle caselle dell'astuccio.
