@@ -9,17 +9,22 @@ vi.mock("../arrange", () => ({ duplicateOps: vi.fn(() => ({ ops: ["copia"] })) }
 import type { DrawingOutcome } from "../../../../host/contract";
 import { duplicateOps } from "../arrange";
 import type { Unit } from "../hit";
-import { createSimpleMoveTracker, mossaDelMotoreScritta, rilascioDelMotore } from "./sposta-copia";
+import { createSimpleMoveTracker, dritto, mossaAlRilascio, mossaDelMotoreScritta, rilascioDelMotore } from "./sposta-copia";
 import type { MotoreGesture } from "./types";
 
 const UNITS = [{ key: "r1" }] as unknown as readonly Unit[];
 
 function gesto(over: Partial<MotoreGesture> = {}): MotoreGesture {
-  return { tool: "select", intent: "move", matrix: [1, 0, 0, 1, 40, 20], units: UNITS, ended: false, last: null, ...over } as unknown as MotoreGesture;
+  return { tool: "select", intent: "move", matrix: [1, 0, 0, 1, 40, 20], units: UNITS, ended: false, last: null, pending: [], inFlight: false, ...over } as unknown as MotoreGesture;
 }
 
 function contesto(over: Record<string, unknown> = {}) {
+  // Dove stanno gli oggetti scelti: `sposta` li porta dove il motore li ha scritti.
+  let dove = { min: [20, 20], max: [60, 50] };
   const ctx = {
+    sposta: (dx: number, dy: number, cresce = 0) => {
+      dove = { min: [dove.min[0]! + dx, dove.min[1]! + dy], max: [dove.max[0]! + dx + cresce, dove.max[1]! + dy] };
+    },
     workspace: "simple",
     folio: undefined,
     alt: false,
@@ -27,7 +32,7 @@ function contesto(over: Record<string, unknown> = {}) {
     withLabels: (units: readonly Unit[]) => units,
     newIds: () => () => "n1",
     arrange: vi.fn(() => []),
-    boundsOf: () => ({ min: [20, 20], max: [60, 50] }),
+    boundsOf: () => dove,
     announce: vi.fn(),
     objects: () => "",
     lastSimpleMove: createSimpleMoveTracker(),
@@ -53,8 +58,51 @@ describe("tools/editor/sposta-copia sul motore (Piano 8 T5)", () => {
     expect(ctx.moveFeedback.hide).toHaveBeenCalled();
     expect(ctx.motoreCancel).not.toHaveBeenCalled();
     expect(ctx.lastSimpleMove.get()).toBeNull();
+    // Il motore scrive dove gli oggetti sono arrivati davvero, non l'ultima anteprima.
+    ctx.sposta(100, 20);
     mossaDelMotoreScritta(ctx as never, g, scritto());
-    expect(ctx.lastSimpleMove.get()).toEqual({ dx: 40, dy: 20, copia: false });
+    expect(ctx.lastSimpleMove.get()).toEqual({ dx: 100, dy: 20, copia: false });
+  });
+
+  it("un esito scritto che non sposta niente, o che cambia la misura, non lascia niente da ripetere", () => {
+    const fermo = contesto();
+    const g = gesto();
+    rilascioDelMotore(fermo as never, g);
+    mossaDelMotoreScritta(fermo as never, g, scritto({ ops: "[]" }));
+    expect(fermo.lastSimpleMove.get()).toBeNull();
+    const cresciuto = contesto();
+    const h = gesto();
+    rilascioDelMotore(cresciuto as never, h);
+    cresciuto.sposta(10, 0, 5);
+    mossaDelMotoreScritta(cresciuto as never, h, scritto());
+    expect(cresciuto.lastSimpleMove.get()).toBeNull();
+  });
+
+  it("con Alt e l'anteprima indietro, la copia va dove è il puntatore", () => {
+    const ultimo = { kind: "drag", x: 130, y: 50 } as never;
+    // Una richiesta in volo: l'anteprima di (40, 20) non è quella dell'ultimo punto.
+    expect(mossaAlRilascio(gesto({ inFlight: true, last: ultimo }), [30, 30])).toEqual([100, 20]);
+    expect(mossaAlRilascio(gesto({ pending: [ultimo], last: ultimo }), [30, 30])).toEqual([100, 20]);
+    // Nessuna anteprima ancora: lo scarto del puntatore, non l'originale spostato.
+    expect(mossaAlRilascio(gesto({ matrix: null, inFlight: true, last: ultimo }), [30, 30])).toEqual([100, 20]);
+    // L'anteprima è dell'ultimo punto: vale lei, con la griglia e le guide del motore.
+    expect(mossaAlRilascio(gesto({ last: ultimo }), [30, 30])).toEqual([40, 20]);
+    const ctx = contesto({ alt: true });
+    expect(rilascioDelMotore(ctx as never, gesto({ matrix: null, inFlight: true, last: ultimo }), [30, 30])).toBe(true);
+    expect(vi.mocked(duplicateOps).mock.calls[0]!.slice(2, 4)).toEqual([100, 20]);
+  });
+
+  it("più copie: il passo di annulla non ha il numero, l'annuncio sì", () => {
+    const due = [{ key: "r1" }, { key: "r2" }] as unknown as readonly Unit[];
+    const ctx = contesto({ alt: true });
+    rilascioDelMotore(ctx as never, gesto({ units: due }));
+    expect(ctx.arrange.mock.calls[0]![0]).toBe("draw.cornice.move.copied.step");
+    expect(ctx.announce.mock.calls[0]![0]).toContain("2");
+  });
+
+  it("Maiusc tiene lo scarto sull'asse più lungo", () => {
+    expect(dritto(30, 10)).toEqual([30, 0]);
+    expect(dritto(-5, 12)).toEqual([0, 12]);
   });
 
   it("un esito rifiutato o senza operazioni non diventa l'ultima mossa", () => {
@@ -87,6 +135,7 @@ describe("tools/editor/sposta-copia sul motore (Piano 8 T5)", () => {
       [{ alt: true }, { tool: "rect" as never }],
       [{ alt: true }, { matrix: null }],
       [{ alt: true }, { matrix: [1, 0, 0, 1, 0, 0] }],
+      // Uno spazio cambiato a metà gesto: la pastiglia sparisce lo stesso.
       [{ alt: true }, { matrix: [2, 0, 0, 2, 10, 10] }],
     ];
     for (const [over, g] of casi) {

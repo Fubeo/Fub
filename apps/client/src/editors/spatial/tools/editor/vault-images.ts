@@ -18,6 +18,7 @@ import { adattaTavola } from "./chrome/zoom-menu";
 import { cambiaUnita } from "./chrome/unita";
 import { uscitaDalFoglio } from "./chrome/pannelli-tab";
 import { installCropImage } from "./ritaglio-immagine";
+import { pastigliaDelMotore } from "./sposta-avviso";
 
 const ROTATE_STEP_SHIFT = 90;
 
@@ -247,6 +248,9 @@ export function installVaultImages(ctx: EditorContext): void {
     else if (ctx.current?.kind === "ink" && ctx.current.held !== null && event.key === "Shift") drawHeld(ctx.current);
     else if (ctx.current?.kind === "ink" && ctx.current.tool === "highlighter" && event.key === "Shift") drawInk(ctx.current);
     else if (ctx.current?.kind === "select" && (ctx.current.mode === "move" || ctx.current.mode === "resize" || ctx.current.mode === "rotate")) selectUpdate(ctx.current);
+    // Uno spostamento del motore nel Semplice: Alt cambia subito il
+    // suggerimento, senza aspettare che il puntatore si muova.
+    else if (ctx.current?.kind === "motore" && event.key === "Alt") pastigliaDelMotore(ctx, ctx.current);
   };
 
   // Col motore Tab nasconde i pannelli e non esce dal foglio: Fine e poi Tab ne
@@ -394,7 +398,7 @@ export function installVaultImages(ctx: EditorContext): void {
         (arranges("arrange") ||
           (ctx.workspace === "simple" && folio === undefined && ctx.selection.length > 0 && editable()))
       ) {
-        duplicateSelection();
+        duplicateSelection(true);
       } else if (key === "g" && has("arrange") && editable()) {
         if (event.shiftKey) ungroupSelection();
         else groupSelection();

@@ -4,6 +4,7 @@
 // `svg-v27.js` 739–780 (`svzMoveLive`, `svzAltCopy`, `svzRepeat`).
 import { resolvedLanguage } from "../../../../i18n/strings";
 import type { DrawingOutcome } from "../../../../host/contract";
+import type { Bounds } from "../../scene/geometry";
 import type { Matrix } from "../../scene/matrix";
 import { plural, t } from "../../strings";
 import { duplicateOps } from "../arrange";
@@ -85,7 +86,9 @@ export function copiaSpostata(ctx: ContestoCopia, units: readonly Unit[], dx: nu
   }
   ctx.keepLastSimpleMove = true;
   try {
-    const label = units.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.other";
+    // Il nome del passo di annulla non ha il numero: la cronologia lo legge
+    // senza argomenti (`stepName`), e «{count}» resterebbe scritto così.
+    const label = units.length === 1 ? "draw.cornice.move.copied.one" : "draw.cornice.move.copied.step";
     if (ctx.arrange(label, arranged, translated(ctx.boundsOf(copied), dx, dy)) === null) return false;
   } finally {
     ctx.keepLastSimpleMove = false;
@@ -116,8 +119,27 @@ export function ripetiUltimaMossa(ctx: ContestoCopia, units: readonly Unit[]): b
 
 type ContestoMotore = ContestoCopia & Pick<EditorContext, "workspace" | "folio" | "alt" | "motoreCancel" | "selectedUnits" | "moveFeedback">;
 
-/// Lo spostamento del motore che va ricordato quando il suo esito arriva.
-const mosseDelMotore = new WeakMap<MotoreGesture, readonly [number, number]>();
+/// Dove stavano gli oggetti di uno spostamento del motore prima del rilascio:
+/// quando l'esito è applicato, la mossa è quanto si sono spostati davvero.
+const mosseDelMotore = new WeakMap<MotoreGesture, Bounds>();
+
+/// La mossa di un gesto del motore al rilascio: la traslazione dell'anteprima
+/// se è quella dell'ultimo punto (nessun evento in coda, nessuna richiesta in
+/// volo: comprende la griglia e le guide del motore), altrimenti lo scarto del
+/// puntatore dal punto preso, che l'anteprima non ha ancora raggiunto.
+/// `null` senza né l'una né l'altro.
+export function mossaAlRilascio(g: Pick<MotoreGesture, "matrix" | "pending" | "inFlight" | "last">, from: readonly [number, number] | null): readonly [number, number] | null {
+  const anteprima = traslazioneDi(g.matrix);
+  if (anteprima !== null && g.pending.length === 0 && !g.inFlight) return anteprima;
+  if (g.last === null || from === null) return anteprima;
+  return [g.last.x - from[0], g.last.y - from[1]];
+}
+
+/// Lo scarto `dx, dy` portato sull'asse più lungo: Maiusc sposta dritto, in
+/// orizzontale o in verticale, come il suggerimento promette.
+export function dritto(dx: number, dy: number): [number, number] {
+  return Math.abs(dx) >= Math.abs(dy) ? [dx, 0] : [0, dy];
+}
 
 /// Al rilascio di un gesto del motore: se è uno spostamento della Selezione
 /// nel Semplice, la pastiglia sparisce; con Alt tenuto il gesto si annulla nel
@@ -125,26 +147,38 @@ const mosseDelMotore = new WeakMap<MotoreGesture, readonly [number, number]>();
 /// rilascio è fatto). Senza Alt ricorda la mossa, che `mossaDelMotoreScritta`
 /// fa ultima quando il motore la scrive. Senza un'anteprima (il motore che
 /// non ha ancora risposto) niente copia: il rilascio va come sempre.
-export function rilascioDelMotore(ctx: ContestoMotore, g: MotoreGesture): boolean {
-  if (g.tool !== "select" || g.intent !== "move" || ctx.workspace !== "simple" || ctx.folio !== undefined) return false;
+export function rilascioDelMotore(ctx: ContestoMotore, g: MotoreGesture, from: readonly [number, number] | null = null): boolean {
+  if (g.tool !== "select" || g.intent !== "move") return false;
+  // La pastiglia sparisce a ogni rilascio di uno spostamento, anche se lo
+  // spazio è cambiato a metà gesto.
   ctx.moveFeedback?.hide();
-  const mossa = traslazioneDi(g.matrix);
-  if (mossa === null || (Math.abs(mossa[0]) < 1e-6 && Math.abs(mossa[1]) < 1e-6)) return false;
+  if (ctx.workspace !== "simple" || ctx.folio !== undefined) return false;
+  const units = g.units.length > 0 ? g.units : ctx.selectedUnits();
   if (!ctx.alt) {
-    mosseDelMotore.set(g, mossa);
+    const prima = ctx.boundsOf(units);
+    if (prima !== null) mosseDelMotore.set(g, prima);
     return false;
   }
-  const units = g.units.length > 0 ? g.units : ctx.selectedUnits();
+  const mossa = mossaAlRilascio(g, from);
+  if (mossa === null || (Math.abs(mossa[0]) < 1e-6 && Math.abs(mossa[1]) < 1e-6)) return false;
   ctx.motoreCancel(g);
   copiaSpostata(ctx, units, mossa[0], mossa[1]);
   return true;
 }
 
-/// L'esito del rilascio è scritto: lo spostamento ricordato da
-/// `rilascioDelMotore` diventa l'ultima mossa.
-export function mossaDelMotoreScritta(ctx: Pick<EditorContext, "lastSimpleMove">, g: MotoreGesture, esito: DrawingOutcome): void {
-  const mossa = mosseDelMotore.get(g);
+/// L'esito del rilascio è applicato: quanto gli oggetti scelti si sono
+/// spostati davvero, rispetto a dove stavano al rilascio, diventa l'ultima
+/// mossa. Un esito rifiutato, vuoto o che il disegno non ha scritto non li
+/// sposta, e non lascia niente da ripetere; nemmeno un esito che li ha
+/// cambiati di misura.
+export function mossaDelMotoreScritta(ctx: Pick<EditorContext, "lastSimpleMove" | "boundsOf" | "selectedUnits">, g: MotoreGesture, esito: DrawingOutcome): void {
+  const prima = mosseDelMotore.get(g);
   mosseDelMotore.delete(g);
-  if (mossa === undefined || esito.refused !== null || esito.ops === null) return;
-  ctx.lastSimpleMove.record(mossa[0], mossa[1], false);
+  if (prima === undefined || esito.refused !== null || esito.ops === null) return;
+  const dopo = ctx.boundsOf(ctx.selectedUnits());
+  if (dopo === null) return;
+  const dx = dopo.min[0] - prima.min[0];
+  const dy = dopo.min[1] - prima.min[1];
+  const stessa = Math.abs(dopo.max[0] - prima.max[0] - dx) < 1e-6 && Math.abs(dopo.max[1] - prima.max[1] - dy) < 1e-6;
+  if (stessa) ctx.lastSimpleMove.record(dx, dy, false);
 }

@@ -3,6 +3,7 @@
 export const SPOSTA_IT = {
   "draw.cornice.move.copied.one": "Copia spostata",
   "draw.cornice.move.copied.other": "{count} copie spostate",
+  "draw.cornice.move.copied.step": "Copie spostate",
   "draw.cornice.move.repeated": "Ripetuto lo spostamento",
   "draw.cornice.move.hint.copy": "lascia una copia",
   "draw.cornice.move.hint.copying": "Lasci una copia",
@@ -16,6 +17,7 @@ export const SPOSTA_IT = {
 export const SPOSTA_EN: Record<keyof typeof SPOSTA_IT, string> = {
   "draw.cornice.move.copied.one": "Moved copy",
   "draw.cornice.move.copied.other": "{count} moved copies",
+  "draw.cornice.move.copied.step": "Moved copies",
   "draw.cornice.move.repeated": "Repeated move",
   "draw.cornice.move.hint.copy": "leaves a copy",
   "draw.cornice.move.hint.copying": "Leaving a copy",

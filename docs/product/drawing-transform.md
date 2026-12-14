@@ -70,16 +70,24 @@ Come il prototipo (`svg-v27.js`, `svzMoveLive`, `svzAltCopy`, `svzRepeat`):
   Le due scritte non vanno allo screen reader mentre si trascina: al
   rilascio parla l'annuncio.
 - Con Alt tenuto al rilascio gli oggetti restano dov'erano e nasce una copia
-  spostata, in un passo di annulla «Copia spostata»; la selezione passa alla
-  copia. Uno spostamento nullo non copia. Il prototipo ne fa due passi
+  spostata, in un passo di annulla «Copia spostata» («Copie spostate» per
+  più oggetti); la selezione passa alla copia. Uno spostamento nullo non copia. Il prototipo ne fa due passi
   (duplica, poi sposta): qui è uno solo, così un annulla toglie la copia.
 - `Ctrl+D` ripete l'ultima mossa: dopo una copia ne fa un'altra allo stesso
   passo, dopo uno spostamento sposta di nuovo («Ripetuto lo spostamento»).
-  Senza un'ultima mossa `Ctrl+D` duplica accanto, come Duplica. L'ultima
-  mossa si dimentica cambiando selezione, strumento o annullando.
+  Senza un'ultima mossa `Ctrl+D` duplica accanto, come Duplica. Ripete solo
+  il tasto: i pulsanti «Duplica» (la barretta, le azioni rapide) duplicano
+  sempre. L'ultima mossa si dimentica cambiando selezione, strumento o
+  annullando.
+- Maiusc tenuto sposta dritto: lo scarto resta sull'asse più lungo, in
+  orizzontale o in verticale.
 - Vale anche quando la Selezione passa dal motore del disegno: la pastiglia
   segue l'anteprima del motore (griglia e guide comprese), e con Alt il gesto
-  del motore si annulla e la copia la scrive l'editor.
+  del motore si annulla e la copia la scrive l'editor, dove è il puntatore
+  anche se l'anteprima del motore non l'ha ancora raggiunto. Senza Alt
+  l'ultima mossa è quanto il motore ha spostato davvero gli oggetti: un esito
+  che non li sposta non lascia niente da ripetere. Maiusc arriva al motore
+  come punto già dritto, perché il motore non lo usa per spostare.
 
 ## Ruotare
 

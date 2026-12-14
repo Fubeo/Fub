@@ -34,7 +34,7 @@ import { clampToPage, towardPage } from "../page-bounds";
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX, MIN_SHAPE_PX, RATIO_ROLES, ROTATE_STEP } from "./constants";
 import type { EditorContext } from "./context";
 import { holdsPath, scaleOf } from "./helpers";
-import { copiaSpostata } from "./sposta-copia";
+import { copiaSpostata, dritto } from "./sposta-copia";
 import type { SelectGesture, ShapeGesture } from "./types";
 
 /// Ciò che le forme e i gesti della selezione danno agli altri pezzi
@@ -115,7 +115,9 @@ export function installSelectionGestures(ctx: EditorContext): void {
   /// [`snappedDelta`]).
   const moveDelta = (g: SelectGesture): [number, number] => {
     if (g.from === null || g.end === null) return [0, 0];
-    return snappedDelta(g.end[0] - g.from[0], g.end[1] - g.from[1], g.source);
+    // Nel Semplice Maiusc sposta dritto, sull'asse più lungo (T5).
+    const [dx, dy] = ctx.shift && ctx.workspace === "simple" && folio === undefined ? dritto(g.end[0] - g.from[0], g.end[1] - g.from[1]) : [g.end[0] - g.from[0], g.end[1] - g.from[1]];
+    return snappedDelta(dx, dy, g.source);
   };
   ctx.moveDelta = moveDelta;
 

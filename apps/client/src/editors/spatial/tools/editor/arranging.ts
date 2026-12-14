@@ -68,7 +68,9 @@ export interface ArrangingContext {
   arranging: (feature: Feature, settle?: boolean) => Unit[] | null;
   keptLook: (arranged: Arranged, styled: Styled) => (Arranged & { readonly kept: string }) | null;
   arrange: (label: DrawKey, arranged: Arranged, extent?: Bounds | null, styled?: Styled | null) => string | null;
-  duplicateSelection: () => void;
+  /// `ripeti`: Ctrl+D, che nel Semplice ripete l'ultima mossa; i pulsanti
+  /// «Duplica» duplicano sempre.
+  duplicateSelection: (ripeti?: boolean) => void;
   orderSelection: (order: Order) => void;
   groupSelection: () => void;
   ungroupSelection: () => void;
@@ -191,7 +193,7 @@ export function installArranging(ctx: EditorContext): void {
   /// Copia gli oggetti scelti un passo più in basso a destra, sopra gli
   /// originali; la selezione passa alle copie, così un secondo Ctrl+D
   /// prosegue la fila.
-  function duplicateSelection(): void {
+  function duplicateSelection(ripeti = false): void {
     const simpleVector = ctx.workspace === "simple" && ctx.folio === undefined;
     if (!simpleVector && !has("arrange")) return;
     if (!editable()) return;
@@ -202,7 +204,7 @@ export function installArranging(ctx: EditorContext): void {
     }
     cancelGesture();
     // Nel Semplice Ctrl+D ripete l'ultima mossa (copia o spostamento; Piano 8 T5).
-    if (simpleVector && ripetiUltimaMossa(ctx, units)) return;
+    if (ripeti && simpleVector && ripetiUltimaMossa(ctx, units)) return;
     // Con l'aggancio le copie si scostano di passi interi della griglia, e
     // ciò che ci stava sopra ci resta.
     const distance = COPY_STEP_PX / ctx.camera.scale;

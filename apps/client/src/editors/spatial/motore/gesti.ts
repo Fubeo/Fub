@@ -68,7 +68,7 @@ import type { GestureBase, MotoreGesture } from "../tools/editor/types";
 import { motivoDelRifiuto } from "./rifiuto";
 import { rifiutaGesto } from "./rifiuto-gesto";
 import { pastigliaDelMotore } from "../tools/editor/sposta-avviso";
-import { mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
+import { dritto, mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
 import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } from "./sessione";
@@ -1088,12 +1088,22 @@ export function installGestiMotore(ctx: EditorContext): void {
     g.label = "draw.action.move";
   };
 
+  /// Nel Semplice uno spostamento con Maiusc va dritto (T5): il punto mandato
+  /// al motore resta sull'asse più lungo dal punto preso. Il motore non usa
+  /// Maiusc per spostare: il punto è la sola via.
+  const drittoSeMaiusc = (g: MotoreGesture, event: DrawingPointer): DrawingPointer => {
+    const from = interni.get(g)!.from;
+    if (event.kind !== "drag" || !event.shift || g.tool !== "select" || g.intent !== "move" || ctx.workspace !== "simple" || ctx.folio !== undefined || from === null) return event;
+    const [dx, dy] = dritto(event.x - from[0], event.y - from[1]);
+    return { ...event, x: from[0] + dx, y: from[1] + dy };
+  };
+
   const motoreSamples = (g: MotoreGesture, samples: readonly InkSample[]): void => {
     if (g.ended || interni.get(g)!.perso) return;
     for (const sample of samples) {
       const kind = g.last === null ? "down" : "drag";
       if (g.last === null) firstPoint(g, [sample.x, sample.y]);
-      const event = evento(kind, sample);
+      const event = drittoSeMaiusc(g, evento(kind, sample));
       // Il puntatore che torna sul punto di prima, coi tasti di prima (il
       // rilascio arriva anche come campione), non dice niente di nuovo.
       const last = g.last;
@@ -1202,6 +1212,7 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   /// Via l'anteprima del gesto.
   const clearPreview = (g: MotoreGesture): void => {
+    ctx.moveFeedback?.hide();
     g.matrix = null;
     g.marquee = null;
     ctx.showShape(null, IDENTITY);
@@ -1236,7 +1247,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   const motoreEnd = (g: MotoreGesture): void => {
     if (g.ended) return;
     // Spostare nel Semplice con Alt lascia una copia, senza la mossa (T5).
-    if (rilascioDelMotore(ctx, g)) return;
+    if (rilascioDelMotore(ctx, g, interni.get(g)?.from ?? null)) return;
     g.ended = true;
     if (g.frame !== null) cancelAnimationFrame(g.frame);
     g.frame = null;

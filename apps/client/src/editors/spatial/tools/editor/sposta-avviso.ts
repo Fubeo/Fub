@@ -7,6 +7,7 @@
 import { toScreen } from "../../view";
 import { t } from "../../strings";
 import type { EditorContext } from "./context";
+import { resolvedLanguage } from "../../../../i18n/strings";
 import { formatMovePill, traslazioneDi } from "./sposta-copia";
 import type { MotoreGesture } from "./types";
 
@@ -46,10 +47,12 @@ export function createMoveFeedback(host: HTMLElement): MoveHintHandle {
   // Come il prototipo: `<kbd>Alt</kbd> lascia una copia <span>· <kbd>Maiusc</kbd>
   // dritto</span>`, e con Alt `<kbd>Alt</kbd> Lasci una copia <span>· poi
   // <kbd>Ctrl D</kbd> la ripete</span>`: lo `span` è la parte tenue.
-  let lastAlt: boolean | null = null;
+  // Si ridipinge se cambia Alt o la lingua.
+  let dipinto = "";
   const paintHint = (alt: boolean): void => {
-    if (lastAlt === alt) return;
-    lastAlt = alt;
+    const chiave = `${alt}|${resolvedLanguage()}`;
+    if (dipinto === chiave) return;
+    dipinto = chiave;
     const tenue = doc.createElement("span");
     if (alt) tenue.append(`· ${t("draw.cornice.move.hint.then")} `, kbd(t("draw.cornice.move.key.repeat")), ` ${t("draw.cornice.move.hint.repeats")}`);
     else tenue.append("· ", kbd(t("draw.cornice.move.key.straight")), ` ${t("draw.cornice.move.hint.straight")}`);
