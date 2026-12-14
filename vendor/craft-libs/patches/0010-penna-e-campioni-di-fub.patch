@@ -1,0 +1,288 @@
+Fub: la penna e i campioni di un tratto disegnato in Fub (ADR 0255, punto 6).
+`Freeform` ha due campi opachi, `brush` (al più 256 byte) e `samples` (al
+più 1 MiB), che il codec DOCX scrive e rilegge nell'estensione
+`a:extLst/a:ext uri="https://fubeo.github.io/ns/ink/1"` della forma, con
+`fub:brush` e `fub:ink`: Word la ignora e la conserva. Un valore vuoto o
+oltre il limite si scarta e il tratto resta.
+diff --git a/crates/docx/src/ink.rs b/crates/docx/src/ink.rs
+index 3d59b3ae1..65b035da3 100644
+--- a/crates/docx/src/ink.rs
++++ b/crates/docx/src/ink.rs
+@@ -29,6 +29,10 @@ pub const INKML_CONTENT_TYPE: &str = "application/inkml+xml";
+ /// The `a:ext` URI of an SVG companion, and the namespace of its `asvg:svgBlip`.
+ pub const SVG_EXT: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
+ pub const SVG_NS: &str = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
++/// Fub: the `a:ext` URI, and the namespace, of the data Fub keeps on a freeform it drew: the pen
++/// (`fub:brush`) and the pressure and timing of the stroke (`fub:ink`). A reader without it skips
++/// the extension and shows the freeform as it is; Word may drop it on save.
++pub const FUB_INK_EXT: &str = "https://fubeo.github.io/ns/ink/1";
+ /// `Document::passthrough` key listing the SVG companions of pictures: one `picture media key \t
+ /// SVG media key` line each. Not a package part: WordCraft's own bookkeeping.
+ pub const SVG_PICTURES: &str = "wordcraft:svg.pictures";
+diff --git a/crates/docx/src/read/freeform.rs b/crates/docx/src/read/freeform.rs
+index c0f6b1e94..f13427f66 100644
+--- a/crates/docx/src/read/freeform.rs
++++ b/crates/docx/src/read/freeform.rs
+@@ -72,10 +72,28 @@ pub fn cust_geom(sppr: &El, w: f32, h: f32) -> Option<Freeform> {
+             paths.push(FreePath { pts: pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed: closed && !fill_none });
+         }
+     }
+-    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
++    let f = Freeform { w, h, paths, alpha: 1.0, ..Default::default() }.sanitized();
+     (!f.paths.is_empty()).then_some(f)
+ }
+ 
++/// Fub: the pen and samples of a freeform Fub drew, from the shape properties' `a:extLst`
++/// ([`crate::ink::FUB_INK_EXT`]). A missing, unknown or broken extension leaves `f` as it is;
++/// values over their caps are dropped by [`Freeform::sanitized`].
++pub fn fub_ink_ext(sppr: &El, f: &mut Freeform) {
++    let Some(ext) = sppr
++        .child("a:extLst")
++        .into_iter()
++        .flat_map(|l| l.children("a:ext"))
++        .find(|x| x.attr("uri").is_some_and(|u| u == crate::ink::FUB_INK_EXT))
++    else {
++        return;
++    };
++    let value = |local: &str| ext.els().find(|e| e.local() == local).map(El::text).filter(|t| !t.is_empty());
++    let (brush, samples) = (value("brush"), value("ink"));
++    let kept = std::mem::take(f);
++    *f = Freeform { brush, samples, ..kept }.sanitized();
++}
++
+ /// Largest VML path coordinate kept (coordinate-space units).
+ const MAX_VML: f64 = 1.0e12;
+ /// Characters of a VML `path` attribute read; the rest is ignored.
+@@ -176,7 +194,7 @@ pub fn vml_path(path: &str, coordsize: Option<&str>, coordorigin: Option<&str>,
+     }
+     d.end(false);
+     let paths = d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed }).collect();
+-    let freeform = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
++    let freeform = Freeform { w, h, paths, alpha: 1.0, ..Default::default() }.sanitized();
+     (!freeform.paths.is_empty()).then_some(VmlPath { freeform, no_fill, no_stroke })
+ }
+ 
+diff --git a/crates/docx/src/read/story/drawing.rs b/crates/docx/src/read/story/drawing.rs
+index d5b6c7d6b..137dc948c 100644
+--- a/crates/docx/src/read/story/drawing.rs
++++ b/crates/docx/src/read/story/drawing.rs
+@@ -682,6 +682,9 @@ impl Reader<'_> {
+         // A freeform: its custom geometry (#743: in a group too).
+         let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h)).map(|mut f| {
+             f.alpha = crate::read::freeform::line_alpha(ln);
++            if let Some(s) = sppr {
++                crate::read::freeform::fub_ink_ext(s, &mut f);
++            }
+             kind = ShapeKind::Freeform;
+             Arc::new(f)
+         });
+diff --git a/crates/docx/src/write/story/drawing.rs b/crates/docx/src/write/story/drawing.rs
+index 7bb2ca67b..10492de52 100644
+--- a/crates/docx/src/write/story/drawing.rs
++++ b/crates/docx/src/write/story/drawing.rs
+@@ -214,6 +214,9 @@ impl Writer<'_> {
+             }
+         }
+         effect_list(w, effects);
++        if let Some(f) = geom {
++            fub_ink_ext(w, f);
++        }
+         w.close("wps:spPr");
+         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
+         // from another (Create Link) shows the rest of that box's text: it names the chain and
+@@ -397,6 +400,24 @@ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::fre
+     }
+ }
+ 
++/// Fub: the pen and the samples of a freeform Fub drew, as an `a:extLst` of the shape properties
++/// (last in `CT_ShapeProperties`). Nothing when it has neither.
++fn fub_ink_ext(w: &mut W, f: &craft_wordmodel::freeform::Freeform) {
++    if f.brush.is_none() && f.samples.is_none() {
++        return;
++    }
++    w.open("a:extLst", &[]);
++    w.open("a:ext", &[("uri", crate::ink::FUB_INK_EXT)]);
++    if let Some(brush) = &f.brush {
++        w.leaf("fub:brush", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], brush);
++    }
++    if let Some(samples) = &f.samples {
++        w.leaf("fub:ink", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], samples);
++    }
++    w.close("a:ext");
++    w.close("a:extLst");
++}
++
+ /// A freeform's geometry as DrawingML custom geometry (`a:custGeom`): each path in EMUs of its
+ /// own coordinate space (the shape's size when it has none), from `a:moveTo` along `a:lnTo`.
+ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f32) {
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+index 945bb2fbb..811ded989 100644
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -2374,6 +2374,76 @@ fn ink_and_freeforms_round_trip_as_custom_geometry() {
+     assert_eq!(objs[2], pen, "the pen stroke comes back point for point");
+ }
+ 
++/// Fub: a freeform Fub drew keeps its pen and samples (`fub:brush`, `fub:ink`) in an `a:ext` of
++/// its shape properties; a reader that doesn't know the extension still reads the freeform, and
++/// a broken or foreign extension is ignored.
++#[test]
++fn fub_pen_and_samples_round_trip_on_a_freeform() {
++    use craft_wordmodel::freeform::{Freeform, InkTool};
++    let shape = |f: Freeform| InlineObject::Shape {
++        kind: ShapeKind::Freeform,
++        w: f.w,
++        h: f.h,
++        fill: None,
++        stroke: Some(Rgb(0, 0, 0x80)),
++        stroke_width: 2.0,
++        float: Float { wrap: Wrap::InFrontOfText, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x: 10.0, y: 5.0, ..Default::default() },
++        story: None,
++        freeform: Some(Arc::new(f)),
++        effects: Default::default(),
++        extra: Default::default(),
++    };
++    let stroke = Freeform {
++        brush: Some("stilografica;w=1.5".into()),
++        samples: Some("p0.5,0.25,-0.1;t0,16,17 & <fine>".into()),
++        ..Freeform::ink(InkTool::Pen, 50.0, 20.0, vec![[1.0, 1.0], [25.0, 19.0], [49.0, 2.0]])
++    };
++    let pen = shape(stroke.clone());
++    let mut p = Paragraph::with_text("Firma", CharProps::default());
++    p.insert_object(0, pen.clone(), &CharProps::default()).unwrap();
++    let d = doc_with(vec![p]);
++    let bytes = craft_docx::write(&d).unwrap();
++    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
++    let mut xml = String::new();
++    std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
++    assert!(xml.contains(r#"<a:ext uri="https://fubeo.github.io/ns/ink/1"><fub:brush xmlns:fub="https://fubeo.github.io/ns/ink/1">stilografica;w=1.5</fub:brush>"#), "{xml}");
++    assert!(xml.contains("&amp; &lt;fine&gt;</fub:ink>"), "{xml}");
++    let r = unstacked(rt(&d));
++    assert_eq!(paras(&r)[0].objects[0], pen, "pen, samples and geometry come back");
++
++    // The same shape with its extension renamed (as a reader without it sees it), emptied, or
++    // with a foreign one: the freeform reads, without pen or samples.
++    for (from, to) in [
++        ("https://fubeo.github.io/ns/ink/1\"><fub:brush", "https://example.com/other\"><fub:brush"),
++        ("stilografica;w=1.5", ""),
++    ] {
++        let mut changed = xml.replacen(from, to, 1);
++        if to.is_empty() {
++            changed = changed.replace("p0.5,0.25,-0.1;t0,16,17 &amp; &lt;fine&gt;", "");
++        }
++        let back = craft_docx::read(&with_document_xml(&bytes, &changed)).expect("read");
++        let InlineObject::Shape { freeform: Some(f), .. } = &paras(&back)[0].objects[0] else { panic!("a shape") };
++        assert_eq!((f.brush.as_deref(), f.samples.as_deref(), &f.paths), (None, None, &stroke.paths), "{from}");
++    }
++}
++
++/// `bytes` with `word/document.xml` replaced by `xml`.
++fn with_document_xml(bytes: &[u8], xml: &str) -> Vec<u8> {
++    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
++    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
++    for i in 0..z.len() {
++        let mut f = z.by_index(i).unwrap();
++        let name = f.name().to_string();
++        out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
++        if name == "word/document.xml" {
++            std::io::Write::write_all(&mut out, xml.as_bytes()).unwrap();
++        } else {
++            std::io::copy(&mut f, &mut out).unwrap();
++        }
++    }
++    out.finish().unwrap().into_inner()
++}
++
+ /// Shape effects (#275): `a:effectLst` with an outer shadow, a glow and soft edges round-trips,
+ /// and the effect extent leaves room for them.
+ #[test]
+diff --git a/crates/wordmodel/src/freeform.rs b/crates/wordmodel/src/freeform.rs
+index 6b46d3b0f..8e1eb20b6 100644
+--- a/crates/wordmodel/src/freeform.rs
++++ b/crates/wordmodel/src/freeform.rs
+@@ -11,6 +11,10 @@ pub const MAX_PATHS: usize = 256;
+ pub const MAX_INK_PER_PAGE: usize = 2_000;
+ /// Largest coordinate kept, in the path's own coordinate space.
+ const MAX_COORD: f32 = 1.0e6;
++/// Fub: longest [`Freeform::brush`] kept, bytes; a longer one is dropped.
++pub const MAX_BRUSH_BYTES: usize = 256;
++/// Fub: longest [`Freeform::samples`] kept, bytes; a longer one is dropped (the stroke stays).
++pub const MAX_SAMPLES_BYTES: usize = 1 << 20;
+ 
+ /// The pen an ink stroke was drawn with.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+@@ -92,18 +96,26 @@ pub struct Freeform {
+     /// `None` for ink from files that don't record it (replayed first, in document order).
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub order: Option<u32>,
++    /// Fub: the pen a stroke drawn in Fub was made with (`fub:brush`, Fub's own grammar), kept
++    /// opaque so the stroke can be edited again with the same pen. Added in Fub's vendored copy.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub brush: Option<String>,
++    /// Fub: the stroke's pressure and timing (`fub:ink`, delta-coded), kept opaque. Added in
++    /// Fub's vendored copy.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub samples: Option<String>,
+ }
+ 
+ impl Default for Freeform {
+     fn default() -> Self {
+-        Freeform { w: 0.0, h: 0.0, paths: Vec::new(), alpha: 1.0, ink: None, order: None }
++        Freeform { w: 0.0, h: 0.0, paths: Vec::new(), alpha: 1.0, ink: None, order: None, brush: None, samples: None }
+     }
+ }
+ 
+ impl Freeform {
+     /// An ink stroke through `pts` (shape-local points, already in the `w` × `h` frame).
+     pub fn ink(tool: InkTool, w: f32, h: f32, pts: Vec<[f32; 2]>) -> Freeform {
+-        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
++        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None, brush: None, samples: None }.sanitized()
+     }
+ 
+     /// The same geometry with non-finite points dropped, coordinates clamped, the counts capped
+@@ -122,6 +134,12 @@ impl Freeform {
+             }
+         }
+         self.paths.retain(|p| !p.pts.is_empty());
++        if self.brush.as_ref().is_some_and(|b| b.is_empty() || b.len() > MAX_BRUSH_BYTES) {
++            self.brush = None;
++        }
++        if self.samples.as_ref().is_some_and(|s| s.is_empty() || s.len() > MAX_SAMPLES_BYTES) {
++            self.samples = None;
++        }
+         self
+     }
+ 
+@@ -187,7 +205,7 @@ mod tests {
+     fn hostile_geometry_is_sanitized() {
+         let mut pts = vec![[f32::NAN, 1.0], [2.0, f32::INFINITY], [1.0, 2.0], [1e30, -1e30]];
+         pts.extend(std::iter::repeat_n([3.0, 3.0], MAX_POINTS * 2));
+-        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None }.sanitized();
++        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None, brush: None, samples: None }.sanitized();
+         assert_eq!((f.w, f.h, f.alpha), (0.0, 0.0, 1.0));
+         let p = &f.paths[0].pts;
+         assert_eq!(p.len(), MAX_POINTS);
+@@ -195,6 +213,23 @@ mod tests {
+         assert_eq!(p[1], [MAX_COORD, -MAX_COORD]);
+     }
+ 
++    #[test]
++    fn fub_pen_data_over_its_cap_is_dropped_and_the_stroke_stays() {
++        let base = Freeform::ink(InkTool::Pen, 10.0, 10.0, vec![[0.0, 0.0], [10.0, 0.0]]);
++        let kept = Freeform { brush: Some("biro".into()), samples: Some("p1,2;t3".into()), ..base.clone() }.sanitized();
++        assert_eq!((kept.brush.as_deref(), kept.samples.as_deref()), (Some("biro"), Some("p1,2;t3")));
++        let long = Freeform {
++            brush: Some("b".repeat(MAX_BRUSH_BYTES + 1)),
++            samples: Some("s".repeat(MAX_SAMPLES_BYTES + 1)),
++            ..base.clone()
++        }
++        .sanitized();
++        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths));
++        // At the cap exactly: kept.
++        let edge = Freeform { samples: Some("s".repeat(MAX_SAMPLES_BYTES)), ..base }.sanitized();
++        assert_eq!(edge.samples.map(|s| s.len()), Some(MAX_SAMPLES_BYTES));
++    }
++
+     #[test]
+     fn distance_to_a_stroke_scales_with_its_frame() {
+         let f = Freeform::ink(InkTool::Pen, 10.0, 10.0, vec![[0.0, 0.0], [10.0, 0.0]]);

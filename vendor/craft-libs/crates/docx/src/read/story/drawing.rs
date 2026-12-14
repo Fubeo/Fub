@@ -682,6 +682,9 @@ impl Reader<'_> {
         // A freeform: its custom geometry (#743: in a group too).
         let freeform = sppr.and_then(|s| crate::read::freeform::cust_geom(s, w, h)).map(|mut f| {
             f.alpha = crate::read::freeform::line_alpha(ln);
+            if let Some(s) = sppr {
+                crate::read::freeform::fub_ink_ext(s, &mut f);
+            }
             kind = ShapeKind::Freeform;
             Arc::new(f)
         });

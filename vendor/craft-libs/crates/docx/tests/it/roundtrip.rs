@@ -2374,6 +2374,76 @@ fn ink_and_freeforms_round_trip_as_custom_geometry() {
     assert_eq!(objs[2], pen, "the pen stroke comes back point for point");
 }
 
+/// Fub: a freeform Fub drew keeps its pen and samples (`fub:brush`, `fub:ink`) in an `a:ext` of
+/// its shape properties; a reader that doesn't know the extension still reads the freeform, and
+/// a broken or foreign extension is ignored.
+#[test]
+fn fub_pen_and_samples_round_trip_on_a_freeform() {
+    use craft_wordmodel::freeform::{Freeform, InkTool};
+    let shape = |f: Freeform| InlineObject::Shape {
+        kind: ShapeKind::Freeform,
+        w: f.w,
+        h: f.h,
+        fill: None,
+        stroke: Some(Rgb(0, 0, 0x80)),
+        stroke_width: 2.0,
+        float: Float { wrap: Wrap::InFrontOfText, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x: 10.0, y: 5.0, ..Default::default() },
+        story: None,
+        freeform: Some(Arc::new(f)),
+        effects: Default::default(),
+        extra: Default::default(),
+    };
+    let stroke = Freeform {
+        brush: Some("stilografica;w=1.5".into()),
+        samples: Some("p0.5,0.25,-0.1;t0,16,17 & <fine>".into()),
+        ..Freeform::ink(InkTool::Pen, 50.0, 20.0, vec![[1.0, 1.0], [25.0, 19.0], [49.0, 2.0]])
+    };
+    let pen = shape(stroke.clone());
+    let mut p = Paragraph::with_text("Firma", CharProps::default());
+    p.insert_object(0, pen.clone(), &CharProps::default()).unwrap();
+    let d = doc_with(vec![p]);
+    let bytes = craft_docx::write(&d).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
+    assert!(xml.contains(r#"<a:ext uri="https://fubeo.github.io/ns/ink/1"><fub:brush xmlns:fub="https://fubeo.github.io/ns/ink/1">stilografica;w=1.5</fub:brush>"#), "{xml}");
+    assert!(xml.contains("&amp; &lt;fine&gt;</fub:ink>"), "{xml}");
+    let r = unstacked(rt(&d));
+    assert_eq!(paras(&r)[0].objects[0], pen, "pen, samples and geometry come back");
+
+    // The same shape with its extension renamed (as a reader without it sees it), emptied, or
+    // with a foreign one: the freeform reads, without pen or samples.
+    for (from, to) in [
+        ("https://fubeo.github.io/ns/ink/1\"><fub:brush", "https://example.com/other\"><fub:brush"),
+        ("stilografica;w=1.5", ""),
+    ] {
+        let mut changed = xml.replacen(from, to, 1);
+        if to.is_empty() {
+            changed = changed.replace("p0.5,0.25,-0.1;t0,16,17 &amp; &lt;fine&gt;", "");
+        }
+        let back = craft_docx::read(&with_document_xml(&bytes, &changed)).expect("read");
+        let InlineObject::Shape { freeform: Some(f), .. } = &paras(&back)[0].objects[0] else { panic!("a shape") };
+        assert_eq!((f.brush.as_deref(), f.samples.as_deref(), &f.paths), (None, None, &stroke.paths), "{from}");
+    }
+}
+
+/// `bytes` with `word/document.xml` replaced by `xml`.
+fn with_document_xml(bytes: &[u8], xml: &str) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let name = f.name().to_string();
+        out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+        if name == "word/document.xml" {
+            std::io::Write::write_all(&mut out, xml.as_bytes()).unwrap();
+        } else {
+            std::io::copy(&mut f, &mut out).unwrap();
+        }
+    }
+    out.finish().unwrap().into_inner()
+}
+
 /// Shape effects (#275): `a:effectLst` with an outer shadow, a glow and soft edges round-trips,
 /// and the effect extent leaves room for them.
 #[test]

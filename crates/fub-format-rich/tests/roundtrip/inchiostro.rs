@@ -415,3 +415,141 @@ fn annullato_il_tratto_il_file_salvato_torna_ai_disegni_di_prima() {
     let empty = saved(&undone, &before);
     assert_eq!(drawings(&empty), base);
 }
+
+/// Le parti di un `.docx`, per nome, coi loro byte.
+fn parts(docx: &[u8]) -> std::collections::BTreeMap<String, Vec<u8>> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(docx)).unwrap();
+    (0..zip.len())
+        .map(|i| {
+            let mut part = zip.by_index(i).unwrap();
+            let mut bytes = Vec::new();
+            part.read_to_end(&mut bytes).unwrap();
+            (part.name().to_string(), bytes)
+        })
+        .collect()
+}
+
+/// Le forme libere del file, nell'ordine: penna e campioni di Fub, e posizione.
+fn freeforms(docx: &[u8]) -> Vec<(Option<String>, Option<String>, f32)> {
+    let mut out = Vec::new();
+    let mut document = read(docx);
+    document.objects_mut(&|_| true, &mut |o| {
+        if let InlineObject::Shape {
+            freeform: Some(f),
+            float,
+            ..
+        } = o
+        {
+            out.push((f.brush.clone(), f.samples.clone(), float.x));
+        }
+    });
+    out
+}
+
+/// L'inchiostro sul disco (ADR 0255, punto 6): una forma libera scritta da Fub
+/// porta la penna (`fub:brush`) e la pressione e il tempo (`fub:ink`) in
+/// un'estensione che Word ignora. Accanto, un inchiostro InkML resta com'è.
+/// Una modifica al testo riscrive solo la parte del corpo; spostata la forma,
+/// i due campi restano.
+#[test]
+fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
+    use std::sync::Arc;
+    use wordcraft_doc::freeform::{Freeform, InkTool};
+    use wordcraft_doc::para::{Anchor, Float, ShapeKind, Wrap};
+    // Un file con un inchiostro InkML (scritto come lo scrive Word)…
+    let file = bytes(&sample());
+    let mut with_ink = projection(&file);
+    para_mut(&mut with_ink, 1).c.push(new_atom(
+        AtomKind::Ink,
+        Some(ink_shape()),
+        None,
+        None,
+    ));
+    let inked = saved(&file, &with_ink);
+    // …e una forma libera con i dati di Fub.
+    let stroke = Freeform {
+        brush: Some("fountain".into()),
+        samples: Some("p0.25,0.25,0.25;t0,16,16".into()),
+        ..Freeform::ink(InkTool::Pen, 60.0, 20.0, vec![[1.0, 1.0], [30.0, 19.0], [59.0, 4.0]])
+    };
+    let mut document = read(&inked);
+    let shape = InlineObject::Shape {
+        kind: ShapeKind::Freeform,
+        w: 60.0,
+        h: 20.0,
+        fill: None,
+        stroke: Some(Rgb(0, 0x72, 0xb2)),
+        stroke_width: 2.0,
+        float: Float {
+            wrap: Wrap::InFrontOfText,
+            h_rel: Anchor::Column,
+            v_rel: Anchor::Paragraph,
+            x: 20.0,
+            y: 4.0,
+            ..Default::default()
+        },
+        story: None,
+        freeform: Some(Arc::new(stroke)),
+        effects: Default::default(),
+        extra: Default::default(),
+    };
+    let WcBlock::Para(para) = Arc::make_mut(&mut document.body[0]) else {
+        panic!("il primo blocco dell'esempio è un paragrafo")
+    };
+    para.insert_object(0, shape, &CharProps::default()).unwrap();
+    let start = bytes(&document);
+    let ink_parts: Vec<String> = parts(&start)
+        .into_keys()
+        .filter(|name| name.ends_with(".xml") && name.contains("/ink/"))
+        .collect();
+    assert_eq!(ink_parts.len(), 1, "un inchiostro InkML: {:?}", parts(&start).keys());
+    let expected = vec![(
+        Some("fountain".to_string()),
+        Some("p0.25,0.25,0.25;t0,16,16".to_string()),
+        20.0,
+    )];
+    assert_eq!(freeforms(&start), expected);
+
+    // Una parola in più nel testo: cambia solo il corpo.
+    let mut edited = projection(&start);
+    para_mut(&mut edited, 1).c.push(Inline::Text {
+        x: " e ancora".into(),
+        k: None,
+        m: Vec::new(),
+        href: None,
+        f: Look::default(),
+        ins: None,
+        del: None,
+    });
+    let after = saved(&start, &edited);
+    let (before_parts, after_parts) = (parts(&start), parts(&after));
+    assert_eq!(
+        before_parts.keys().collect::<Vec<_>>(),
+        after_parts.keys().collect::<Vec<_>>()
+    );
+    for (name, bytes) in &before_parts {
+        if name != "word/document.xml" {
+            assert_eq!(Some(bytes), after_parts.get(name), "{name} cambiata");
+        }
+    }
+    assert_eq!(freeforms(&after), expected);
+    assert!(main_xml(&after).contains("e ancora"));
+
+    // La forma spostata, come la sposterà il motore: i dati di Fub restano.
+    let mut moved = read(&after);
+    moved.objects_mut(&|_| true, &mut |o| {
+        if let InlineObject::Shape { freeform: Some(_), float, .. } = o {
+            float.x += 15.0;
+        }
+    });
+    let moved = bytes(&moved);
+    let moved_parts = parts(&moved);
+    for name in &ink_parts {
+        assert_eq!(moved_parts.get(name), after_parts.get(name), "{name} cambiata");
+    }
+    assert_eq!(
+        freeforms(&moved),
+        vec![(expected[0].0.clone(), expected[0].1.clone(), 35.0)]
+    );
+}

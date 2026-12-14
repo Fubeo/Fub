@@ -214,6 +214,9 @@ impl Writer<'_> {
             }
         }
         effect_list(w, effects);
+        if let Some(f) = geom {
+            fub_ink_ext(w, f);
+        }
         w.close("wps:spPr");
         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
         // from another (Create Link) shows the rest of that box's text: it names the chain and
@@ -395,6 +398,24 @@ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::fre
         (Some(tool), None) => format!("Ink {} {id}", ink_name(tool)),
         (None, _) => format!("Shape {id}"),
     }
+}
+
+/// Fub: the pen and the samples of a freeform Fub drew, as an `a:extLst` of the shape properties
+/// (last in `CT_ShapeProperties`). Nothing when it has neither.
+fn fub_ink_ext(w: &mut W, f: &craft_wordmodel::freeform::Freeform) {
+    if f.brush.is_none() && f.samples.is_none() {
+        return;
+    }
+    w.open("a:extLst", &[]);
+    w.open("a:ext", &[("uri", crate::ink::FUB_INK_EXT)]);
+    if let Some(brush) = &f.brush {
+        w.leaf("fub:brush", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], brush);
+    }
+    if let Some(samples) = &f.samples {
+        w.leaf("fub:ink", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], samples);
+    }
+    w.close("a:ext");
+    w.close("a:extLst");
 }
 
 /// A freeform's geometry as DrawingML custom geometry (`a:custGeom`): each path in EMUs of its

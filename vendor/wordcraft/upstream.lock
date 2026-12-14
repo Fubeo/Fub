@@ -19,6 +19,10 @@ sha256 = "sha256:cec9d29cf06ab34b37ff3fde12a731c870fefb7c0b18561be9392ec97621af2
 path = "patches/0003-motore-del-client.patch"
 sha256 = "sha256:0a892f7d8801e12e18dceb676d82987ab89225374ffa1f8c316b5631f955659e"
 
+[[patch]]
+path = "patches/0004-penna-e-campioni-di-fub.patch"
+sha256 = "sha256:40285ddd1089ecb73d414097a846ad4b6b03d08c9df66bd64b54e22ff4baef45"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -203,6 +207,7 @@ upstream = "sha256:870438caca5e57e593b073555860f8a288af51e1b721939b86bf08092afd9
 [[file]]
 path = "crates/doc/src/freeform.rs"
 upstream = "sha256:ecce8c8a2914de6232bd561c09329300143f58375c8371dfe5cb9a0ee0ac6682"
+result = "sha256:0ade21163680b2a38372642ecf5595a7e06831af07ea59c4ac0761dda924824f"
 
 [[file]]
 path = "crates/doc/src/graphic.rs"

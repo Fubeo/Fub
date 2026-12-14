@@ -72,8 +72,26 @@ pub fn cust_geom(sppr: &El, w: f32, h: f32) -> Option<Freeform> {
             paths.push(FreePath { pts: pts.into_iter().take(MAX_POINTS).map(scale).collect(), closed: closed && !fill_none });
         }
     }
-    let f = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
+    let f = Freeform { w, h, paths, alpha: 1.0, ..Default::default() }.sanitized();
     (!f.paths.is_empty()).then_some(f)
+}
+
+/// Fub: the pen and samples of a freeform Fub drew, from the shape properties' `a:extLst`
+/// ([`crate::ink::FUB_INK_EXT`]). A missing, unknown or broken extension leaves `f` as it is;
+/// values over their caps are dropped by [`Freeform::sanitized`].
+pub fn fub_ink_ext(sppr: &El, f: &mut Freeform) {
+    let Some(ext) = sppr
+        .child("a:extLst")
+        .into_iter()
+        .flat_map(|l| l.children("a:ext"))
+        .find(|x| x.attr("uri").is_some_and(|u| u == crate::ink::FUB_INK_EXT))
+    else {
+        return;
+    };
+    let value = |local: &str| ext.els().find(|e| e.local() == local).map(El::text).filter(|t| !t.is_empty());
+    let (brush, samples) = (value("brush"), value("ink"));
+    let kept = std::mem::take(f);
+    *f = Freeform { brush, samples, ..kept }.sanitized();
 }
 
 /// Largest VML path coordinate kept (coordinate-space units).
@@ -176,7 +194,7 @@ pub fn vml_path(path: &str, coordsize: Option<&str>, coordorigin: Option<&str>, 
     }
     d.end(false);
     let paths = d.done.into_iter().map(|(pts, closed)| FreePath { pts: pts.into_iter().map(scale).collect(), closed }).collect();
-    let freeform = Freeform { w, h, paths, alpha: 1.0, ink: None, order: None }.sanitized();
+    let freeform = Freeform { w, h, paths, alpha: 1.0, ..Default::default() }.sanitized();
     (!freeform.paths.is_empty()).then_some(VmlPath { freeform, no_fill, no_stroke })
 }
 

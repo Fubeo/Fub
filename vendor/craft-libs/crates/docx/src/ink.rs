@@ -29,6 +29,10 @@ pub const INKML_CONTENT_TYPE: &str = "application/inkml+xml";
 /// The `a:ext` URI of an SVG companion, and the namespace of its `asvg:svgBlip`.
 pub const SVG_EXT: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
 pub const SVG_NS: &str = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
+/// Fub: the `a:ext` URI, and the namespace, of the data Fub keeps on a freeform it drew: the pen
+/// (`fub:brush`) and the pressure and timing of the stroke (`fub:ink`). A reader without it skips
+/// the extension and shows the freeform as it is; Word may drop it on save.
+pub const FUB_INK_EXT: &str = "https://fubeo.github.io/ns/ink/1";
 /// `Document::passthrough` key listing the SVG companions of pictures: one `picture media key \t
 /// SVG media key` line each. Not a package part: WordCraft's own bookkeeping.
 pub const SVG_PICTURES: &str = "wordcraft:svg.pictures";
