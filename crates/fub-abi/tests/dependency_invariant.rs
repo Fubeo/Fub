@@ -1410,7 +1410,13 @@ fn the_proofing_engine_stays_optional() {
             .flatten()
             .filter_map(Value::as_str)
             .collect();
-        let pulls = names.iter().any(|e| e.starts_with("dep:wordcraft"));
+        // `dep:` per la dipendenza, `<nome>/<feature>` (anche `<nome>?/…`) per
+        // una sua feature, che accende la dipendenza: sia col nome che Fub le
+        // dà (`wordcraft-proof`) sia con quello di craft-libs.
+        let pulls = names.iter().any(|e| {
+            let e = e.strip_prefix("dep:").unwrap_or(e);
+            e.starts_with("wordcraft") || e.starts_with("craft-")
+        });
         assert!(
             feature == "proof" || !pulls,
             "la feature `{feature}` di `fub-features` accende WordCraft ({names:?}):\n\

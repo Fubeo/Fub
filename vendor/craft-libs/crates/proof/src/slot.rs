@@ -301,12 +301,13 @@ impl<D: Dictionary> DictSlot<D> {
     /// Returns its estimated bytes ([`DictSlot::loaded_bytes`]). Added in Fub's vendored copy.
     pub(crate) fn release(&self) -> usize {
         let mut slot = self.write();
-        if slot.in_memory || slot.dict.is_none() {
+        if slot.in_memory {
             return 0;
         }
-        slot.dict = None;
-        // A read that started before the release is not kept: the memory goes now.
+        // A read that started before the release is not kept, also one still reading while
+        // nothing is held yet: the memory goes now.
         slot.reloads = slot.reloads.wrapping_add(1);
+        slot.dict = None;
         std::mem::take(&mut slot.bytes)
     }
 
@@ -352,6 +353,17 @@ mod tests {
         slot.install("", "1\nkot\n").unwrap();
         assert_eq!((slot.loaded_bytes(), slot.release()), (0, 0));
         assert!(slot.read().dict.is_some(), "a dictionary given in memory can't be read again");
+    }
+
+    /// A read that started while nothing was held yet is not kept after a release either (the
+    /// last vault closing while a check was reading its dictionary).
+    #[test]
+    fn a_read_started_with_nothing_held_is_not_kept_after_a_release() {
+        let slot: DictSlot<AffixDict> = DictSlot::new(&["zz_SLOT_RELEASE_EMPTY_TEST"], "Test");
+        let started = slot.read().reloads;
+        assert_eq!(slot.release(), 0, "nothing held, nothing released");
+        let _ = slot.keep(started, Arc::new(AffixDict::default()), 9);
+        assert!(slot.read().dict.is_none() && slot.loaded_bytes() == 0, "the read is served, not kept");
     }
 
     #[test]
