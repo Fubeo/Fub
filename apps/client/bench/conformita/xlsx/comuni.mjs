@@ -52,6 +52,7 @@ export async function apri(page, id = CONTI) {
     await page.setViewportSize(v);
     await dueFotogrammi(page);
   }
+  if (process.env.SONDA_XL) console.log("SONDA", JSON.stringify(await page.evaluate(() => ({ pannelli: window.__fub.PANES.length, app: [...document.querySelector("#app").children].map((e) => `${e.id || e.className}:${Math.round(e.getBoundingClientRect().width)}`), lay: [...document.querySelectorAll(".pane")].map((e) => `${e.className}:${Math.round(e.getBoundingClientRect().width)}`) }))));
 }
 
 /// Il centro di una cella («E8»), in coordinate della pagina: la formula di
