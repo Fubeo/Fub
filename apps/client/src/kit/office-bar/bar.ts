@@ -4,7 +4,7 @@
 import { animate, createGlider, motionLevel, SPRINGS } from "../../moto";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import { closeContextMenuFrom, showContextMenu, type MenuItem } from "../../ui/menu";
+import { closeContextMenu, closeContextMenuFrom, showContextMenu, type ContextMenuOptions, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
 import { ensureOfficeIcons } from "./icons";
 import { officePopOff, officePopOffWithin } from "./popover";
@@ -94,10 +94,39 @@ export function createOfficeBar<S = Record<string, unknown>>(
 
   const doc = document;
   const el = doc.createElement("div");
+  // Il menu aperto da un comando della barra, e chi l'ha aperto. Un clic col
+  // mouse non porta il fuoco nella barra (il `mousedown` più sotto lo lascia
+  // al documento), quindi il menu non sa dire da sé di essere suo
+  // (`closeContextMenuFrom` guarda dove tornerà il fuoco): lo ricorda lei.
+  let menuOpener: HTMLElement | null = null;
+  const openMenu = (opener: HTMLElement, items: MenuItem[], options: ContextMenuOptions = {}): void => {
+    // Il secondo clic sullo stesso comando chiude il suo menu.
+    if (menuOpener === opener) {
+      closeContextMenu();
+      return;
+    }
+    closeContextMenu();
+    menuOpener = opener;
+    const popup = opener.hasAttribute("aria-haspopup");
+    opener.setAttribute("aria-expanded", "true");
+    showContextMenu(opener, items, {
+      ...options,
+      onClose: () => {
+        options.onClose?.();
+        if (popup) opener.setAttribute("aria-expanded", "false");
+        else opener.removeAttribute("aria-expanded");
+        if (menuOpener === opener) menuOpener = null;
+      },
+    });
+  };
+  const closeMenuWithin = (container: HTMLElement): void => {
+    if (menuOpener !== null && container.contains(menuOpener)) closeContextMenu();
+    else closeContextMenuFrom(container);
+  };
   // Smontata la barra, un riquadro aperto da un suo comando se ne va con lei.
   life.add(() => officePopOffWithin(el));
   // E anche un menu aperto da lei («Altri comandi», un comando a menu).
-  life.add(() => closeContextMenuFrom(el));
+  life.add(() => closeMenuWithin(el));
   el.className = "gbar of-bar";
   el.setAttribute("role", "toolbar");
   el.setAttribute("aria-label", spec.label);
@@ -468,8 +497,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
       // Anche quello aperto da «Altri comandi», che sta accanto al gruppo, e
       // il menu che uno dei due ha aperto.
       officePopOffWithin(moreBtn);
-      closeContextMenuFrom(old);
-      closeContextMenuFrom(moreBtn);
+      closeMenuWithin(old);
+      closeMenuWithin(moreBtn);
       // Come il simulatore: il gruppo vecchio esce sfumando verso il lato da
       // cui si viene, inerte, e se ne va a corsa finita.
       old.classList.add("is-out");
@@ -535,7 +564,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       return;
     }
     if (c.menu) {
-      showContextMenu(b, c.menu(st));
+      openMenu(b, c.menu(st));
       return;
     }
     if (c.open) {
@@ -576,7 +605,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
             checked: s === curSec,
             run: () => setSection(s.id, true),
           }));
-        showContextMenu(tb, items);
+        openMenu(tb, items);
       } else {
         setSection(tb.dataset.sec, true);
       }
@@ -596,7 +625,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       // sotto il nome perché non si può, o il valore di adesso.
       // Il menu e un riquadro aperto da una sua voce non stanno insieme.
       officePopOff();
-      showContextMenu(
+      openMenu(
         moreBtn,
         hiddenControls.map((c) => {
           const why = c.off ? c.off(st) : "";
@@ -661,7 +690,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       // Le misure nuove nascondono comandi e spostano gli altri: un riquadro
       // o un menu aperto resterebbe staccato dal suo comando.
       officePopOffWithin(el);
-      closeContextMenuFrom(el);
+      closeMenuWithin(el);
     });
     ro.observe(el);
     life.add(() => ro.disconnect());
@@ -677,7 +706,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       officePopOffWithin(zoneEl);
       officePopOffWithin(moreBtn);
       officePopOffWithin(leftEl);
-      closeContextMenuFrom(el);
+      closeMenuWithin(el);
     }
     el.toggleAttribute("data-quiet", quiet);
     if (!quiet) {

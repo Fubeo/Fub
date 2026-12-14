@@ -58,6 +58,35 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(officePopNow()).toBeNull();
   });
 
+  it("Esc in una finestra aperta sopra un riquadro senza fuoco chiude solo la finestra", () => {
+    const b = anchor();
+    officePop(b, (el) => el.append("senza fuoco"), { focus: false });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const campo = document.createElement("input");
+    dialog.append(campo);
+    document.body.append(dialog);
+    key(campo, "Escape");
+    expect(officePopNow()).not.toBeNull();
+  });
+
+  it("la finestra che cambia misura non chiude il riquadro mentre si scrive nel suo testo lungo", () => {
+    const a = anchor();
+    officePop(a, (el) => el.append(document.createElement("textarea")));
+    officePopNow()!.querySelector("textarea")!.focus();
+    window.dispatchEvent(new Event("resize"));
+    expect(officePopNow()).not.toBeNull();
+  });
+
+  it("Maiusc+Tab col fuoco sul fondo del riquadro lo chiude e torna al comando", () => {
+    const a = anchor();
+    officePop(a, (el) => el.append(document.createElement("input")));
+    const pop = officePopNow()!;
+    pop.focus();
+    pop.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
+    expect(officePopNow()).toBeNull();
+  });
+
   it("Esc chiude, riporta il fuoco al comando e chiama back; il clic fuori chiude", () => {
     const a = anchor();
     const back = vi.fn();

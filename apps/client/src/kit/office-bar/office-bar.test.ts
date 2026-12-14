@@ -364,4 +364,33 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(menu.isConnected).toBe(false);
     life.close();
   });
+
+  it("col fuoco rimasto nel documento, il menu di «Altri comandi» si richiude col secondo clic e se ne va con la barra", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", icon: "bold", pri: 1, run: vi.fn() }] }],
+    });
+    const testo = document.createElement("textarea");
+    document.body.append(testo, bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    // Il clic col mouse non porta il fuoco nella barra: resta nel documento.
+    testo.focus();
+    more.click();
+    expect(document.getElementById("context-menu")).not.toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    more.click();
+    expect(document.getElementById("context-menu")).toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    testo.focus();
+    more.click();
+    const menu = document.getElementById("context-menu")!;
+    bar.destroy();
+    expect(menu.isConnected).toBe(false);
+    life.close();
+  });
 });

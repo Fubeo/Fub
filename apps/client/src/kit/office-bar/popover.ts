@@ -167,7 +167,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
     if (e.key !== "Tab" || e.defaultPrevented) return;
     const inside = focusableElements(el);
     const edge = e.shiftKey ? inside[0] : inside[inside.length - 1];
-    if (inside.length > 0 && doc.activeElement !== edge) return;
+    // Il fuoco sul riquadro stesso (un clic sul suo fondo) vale un capo.
+    if (inside.length > 0 && doc.activeElement !== edge && doc.activeElement !== el) return;
     e.preventDefault();
     officePopOff(true);
   });
@@ -178,7 +179,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   if (view)
     own.listen(view, "resize", () => {
       const a = doc.activeElement;
-      if (a instanceof HTMLInputElement && el.contains(a)) return;
+      const scrive = a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+      if (scrive && el.contains(a)) return;
       if (now === me) officePopOff();
     });
   if (o.lifetime) {
@@ -201,7 +203,11 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
     const ours = t !== null && (el.contains(t) || anchored?.contains(t) === true);
     if (!ours && o.focus !== false) return;
     if (t !== null && t instanceof Element && t.closest(".context-menu")) return;
-    e.stopPropagation();
+    // Una finestra aperta sopra (col fuoco fuori dal riquadro) chiude lei.
+    if (!ours && t instanceof Element && t.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return;
+    // Un Esc chiude una cosa sola: nemmeno gli altri ascoltatori della pagina
+    // (una trappola del fuoco è anche lei sul documento, in cattura).
+    e.stopImmediatePropagation();
     officePopOff(true);
     o.back?.();
   }, { capture: true });
