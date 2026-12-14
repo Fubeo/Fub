@@ -39,7 +39,9 @@ async function svuotaNellApp(page, spazio) {
   const foglio = await page.locator(`${A} .draw-surface`).first().boundingBox();
   if (!foglio) throw new Error("il foglio del disegno non c'è");
   for (let prova = 0; prova < 3; prova += 1) {
-    await page.mouse.click(foglio.x + 30, foglio.y + 30);
+    // Al centro del foglio: in alto a sinistra, nel Semplice largo, galleggia
+    // l'astuccio degli strumenti, che si prenderebbe il clic e il fuoco.
+    await page.mouse.click(foglio.x + foglio.width / 2, foglio.y + foglio.height / 2);
     await page.keyboard.press("Control+a");
     await page.keyboard.press("Delete");
     const vuoto = await page
