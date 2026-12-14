@@ -10,7 +10,7 @@
 // sfumando in 90 ms, e nasce dentro la radice dell'app (`#app`, come `app`
 // nel simulatore) o dentro un ospite dato: la pagina del kit lo mostra dentro
 // il suo stato.
-import { animate, exitGhost, motionLevel } from "../../moto";
+import { animate, exitGhost, halt, motionLevel } from "../../moto";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
@@ -72,6 +72,10 @@ export function officePopOff(refocus = false): void {
   // dissolvenza niente fuoco, tasti o clic gli arrivano più.
   const el = o.el;
   if (motionLevel() !== "reduced") exitGhost(el, { to: { opacity: 0 }, duration: 90, easing: "ease", whenReduced: "none" });
+  // L'immagine d'uscita ha letto la posa a metà dell'ingresso: ora la corsa
+  // d'ingresso si ferma, anche quando l'uscita non c'è (moto ridotto,
+  // riquadro già staccato).
+  halt(el);
   el.remove();
   o.done?.();
 }
@@ -114,9 +118,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   el.style.transformOrigin = `${clamp(b.left + b.width / 2 - a.left - x, 0, w)}px ${up ? "100%" : "0"}`;
   const anchored = o.at ? null : anchor;
   const own = openLifetime();
-  // La corsa d'ingresso vive quanto il riquadro: chiuso a metà, anche senza
-  // l'uscita (moto ridotto, contenitore già staccato), si ferma con lui.
-  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none", lifetime: own });
+  animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none" });
   const me: Open = { el, anchor: anchored, done: o.done, own };
   now = me;
   const view = doc.defaultView;
@@ -149,13 +151,21 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   if (now !== me) return null;
   anchored?.setAttribute("aria-expanded", "true");
   own.listen(el, "keydown", (e) => {
-    // Esc che chiude una composizione (IME) la annulla e basta.
-    if (e.key === "Escape" && !composingKey(e)) {
-      e.stopPropagation();
-      officePopOff(true);
-      o.back?.();
-    } else if (!o.keys) e.stopPropagation();
+    if (e.key !== "Escape" && !o.keys) e.stopPropagation();
   });
+  // Esc chiude anche col fuoco sul comando che l'ha aperto, o rimasto fuori
+  // (`focus: false`): il tasto si ascolta sulla pagina, non solo sul
+  // riquadro. Esc che chiude una composizione (IME) la annulla e basta.
+  own.listen(doc, "keydown", (e) => {
+    if (e.key !== "Escape" || composingKey(e)) return;
+    const t = e.target instanceof Node ? e.target : null;
+    const ours = t !== null && (el.contains(t) || anchored?.contains(t) === true);
+    if (!ours && o.focus !== false) return;
+    if (t !== null && t instanceof Element && t.closest(".context-menu")) return;
+    e.stopPropagation();
+    officePopOff(true);
+    o.back?.();
+  }, { capture: true });
   if (o.focus !== false) {
     // Le parti del selettore in ordine di preferenza, non di documento: nel
     // simulatore `querySelector` prendeva la prima in pagina, e con «senza

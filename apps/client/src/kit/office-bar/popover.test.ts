@@ -34,6 +34,28 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(a.getAttribute("aria-expanded")).toBe("false");
     const q = officePop(b, (el) => el.append("due"));
     expect(officePopNow()).toBe(q);
+    // Un riquadro aperto lascia il posto a quello di un altro comando.
+    const doneB = vi.fn();
+    officePopOff();
+    const r = officePop(b, (el) => el.append("tre"), { done: doneB })!;
+    const s = officePop(a, (el) => el.append("quattro"))!;
+    expect(officePopNow()).toBe(s);
+    expect(r.isConnected).toBe(false);
+    expect(doneB).toHaveBeenCalledTimes(1);
+    expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelectorAll(".of-pop")).toHaveLength(1);
+  });
+
+  it("Esc chiude anche col fuoco sul comando, e col fuoco lasciato fuori", () => {
+    const a = anchor();
+    officePop(a, (el) => el.append(document.createElement("input")));
+    a.focus();
+    key(a, "Escape");
+    expect(officePopNow()).toBeNull();
+    const b = anchor();
+    officePop(b, (el) => el.append("senza fuoco"), { focus: false });
+    key(document.body, "Escape");
+    expect(officePopNow()).toBeNull();
   });
 
   it("Esc chiude, riporta il fuoco al comando e chiama back; il clic fuori chiude", () => {

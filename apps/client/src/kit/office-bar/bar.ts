@@ -102,6 +102,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
 
   const byId = new Map<string, OfficeControlSpec<S>>();
   let curSec: OfficeSectionSpec<S> = spec.sections[0]!;
+  // Vero mentre `sync` lascia una sezione contestuale che sparisce.
+  let leaving = false;
   let secEl: HTMLElement | null = null;
   let tight = false;
   let lastW = 0;
@@ -399,10 +401,20 @@ export function createOfficeBar<S = Record<string, unknown>>(
       if (tb.hidden === show) {
         // La sezione scelta che sparisce lascia il posto alla prima prima di
         // nascondere la sua linguetta: il segno parte da lei e scivola, invece
-        // di saltare perché la sua àncora è già nascosta.
-        if (!show && curSec === s && spec.sections[0]) {
-          setSection(spec.sections[0].id, true);
+        // di saltare perché la sua àncora è già nascosta. Il `sync` dentro
+        // `setSection` non tocca le linguette (le nasconderebbe e metterebbe
+        // il segno al suo posto prima della corsa).
+        if (!show && curSec === s && spec.sections[0] && !leaving) {
+          leaving = true;
+          try {
+            setSection(spec.sections[0].id, true);
+          } finally {
+            leaving = false;
+          }
+          tb.hidden = true;
+          continue;
         }
+        if (leaving) continue;
         tb.hidden = !show;
         place(false);
       }
