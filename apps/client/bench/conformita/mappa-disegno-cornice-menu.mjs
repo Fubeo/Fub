@@ -41,7 +41,13 @@ async function gruppoNelPrototipo(page) {
 /// scelto. Il menu aperto prima che il motore sia pronto ha la nota col tasto
 /// della ricerca (che col motore non c'è): si chiude e si riapre.
 async function primoNellApp(page) {
-  await page.keyboard.press("Escape");
+  // La scena lascia aperta la ricerca con «sposta»: il primo Esc svuota il campo,
+  // il secondo la chiude.
+  for (let prova = 0; prova < 3 && (await page.locator(".draw-commands-dialog:visible").count()) > 0; prova += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+  }
+  await page.waitForSelector(".draw-commands-dialog", { state: "hidden", timeout: 5000 });
   for (let prova = 0; ; prova += 1) {
     await page.click(ANCORA);
     await page.waitForSelector(".draw-menu-foglio [data-gruppo]", { timeout: 5000 });

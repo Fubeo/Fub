@@ -3,7 +3,6 @@
 // sostituisce colonna e fila di sinistra, toglie «Esporta» dalla testata (sta nel menu ≡),
 // lascia alla testata un solo punto di Tab, e solo il disegno da scrivania la chiede.
 import { describe, expect, it } from "vitest";
-import { closeContextMenu } from "../../../ui/menu";
 import { SOURCE, banco, key, mount, voceMenuDisegno, chiudiMenuDisegno } from "./editor-test-support";
 
 const header = (): HTMLElement => banco.host.querySelector<HTMLElement>('.draw-header[role="toolbar"]')!;
