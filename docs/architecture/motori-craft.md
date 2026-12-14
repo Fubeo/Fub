@@ -24,10 +24,10 @@ sola revisione per l'intero workspace Cargo:
 ### Chi usa i crate di craft-libs
 
 Dalla versione 0.19.1 WordCraft poggia sui crate di `vendor/craft-libs`
-(formati, immagini, XML, ZIP, correttore). Il grafo qui sotto è il seguito di
+(formati, immagini, XML, ZIP, correttore). Il grafo, disegnato a pezzi di al più venti crate perché resti leggibile, è il seguito di
 quelli di [panoramica](overview.md) e [disegno](disegno.md):
 `crates/fub-abi/tests/dependency_invariant.rs` lo confronta con le dipendenze
-vere, come gli altri blocchi marcati `@grafo-dipendenze`. Di Fub soltanto
+vere, unendo i pezzi come per gli altri blocchi marcati `@grafo-dipendenze`. Di Fub soltanto
 `fub-features` nomina un crate di craft-libs, il correttore `craft-proof`.
 
 ```mermaid
@@ -38,8 +38,73 @@ flowchart LR
     clx_wordcraft_doc["wordcraft-doc"]
     clx_wordcraft_docbin["wordcraft-docbin"]
     clx_wordcraft_docx["wordcraft-docx"]
+    cl_codepage["craft-codepage"]
+    cl_doc_binary["craft-doc-binary"]
+    cl_docx["craft-docx"]
+    cl_proof["craft-proof"]
+    cl_wordmodel["craft-wordmodel"]
+    cl_xml["craft-xml"]
+    cl_zip["craft-zip"]
+
+    clx_fub_features --> cl_proof
+    clx_wordcraft_doc --> cl_codepage
+    clx_wordcraft_doc --> cl_zip
+    clx_wordcraft_docbin --> cl_doc_binary
+    clx_wordcraft_docbin --> cl_wordmodel
+    clx_wordcraft_docx --> cl_docx
+    clx_wordcraft_docx --> cl_wordmodel
+    clx_wordcraft_docx --> cl_xml
+    clx_wordcraft_docx -.-> cl_zip
+```
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+
     clx_wordcraft_formats["wordcraft-formats"]
     clx_wordcraft_geom["wordcraft-geom"]
+    cl_flow["craft-flow"]
+    cl_html["craft-html"]
+    cl_image_codecs["craft-image-codecs"]
+    cl_latex["craft-latex"]
+    cl_markdown["craft-markdown"]
+    cl_math["craft-math"]
+    cl_metafile["craft-metafile"]
+    cl_mime["craft-mime"]
+    cl_odf["craft-odf"]
+    cl_ods["craft-ods"]
+    cl_rtf["craft-rtf"]
+    cl_sheet["craft-sheet"]
+    cl_tiff["craft-tiff"]
+    cl_wordmodel["craft-wordmodel"]
+    cl_xls["craft-xls"]
+    cl_xlsx["craft-xlsx"]
+    cl_zip["craft-zip"]
+
+    clx_wordcraft_formats --> cl_flow
+    clx_wordcraft_formats --> cl_html
+    clx_wordcraft_formats --> cl_latex
+    clx_wordcraft_formats --> cl_markdown
+    clx_wordcraft_formats --> cl_math
+    clx_wordcraft_formats --> cl_metafile
+    clx_wordcraft_formats --> cl_mime
+    clx_wordcraft_formats --> cl_odf
+    clx_wordcraft_formats --> cl_ods
+    clx_wordcraft_formats --> cl_rtf
+    clx_wordcraft_formats --> cl_sheet
+    clx_wordcraft_formats --> cl_wordmodel
+    clx_wordcraft_formats --> cl_xls
+    clx_wordcraft_formats --> cl_xlsx
+    clx_wordcraft_formats --> cl_zip
+    clx_wordcraft_formats -.-> cl_image_codecs
+    clx_wordcraft_geom --> cl_image_codecs
+    clx_wordcraft_geom --> cl_tiff
+```
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+
     cl_cfb["craft-cfb"]
     cl_codepage["craft-codepage"]
     cl_dds["craft-dds"]
@@ -54,21 +119,12 @@ flowchart LR
     cl_markdown["craft-markdown"]
     cl_math["craft-math"]
     cl_metadata["craft-metadata"]
-    cl_metafile["craft-metafile"]
     cl_mime["craft-mime"]
-    cl_odf["craft-odf"]
-    cl_ods["craft-ods"]
     cl_offcrypto["craft-offcrypto"]
     cl_opc["craft-opc"]
-    cl_proof["craft-proof"]
-    cl_rtf["craft-rtf"]
-    cl_sheet["craft-sheet"]
     cl_tiff["craft-tiff"]
     cl_wordmodel["craft-wordmodel"]
-    cl_xls["craft-xls"]
-    cl_xlsx["craft-xlsx"]
     cl_xml["craft-xml"]
-    cl_zip["craft-zip"]
 
     cl_doc_binary --> cl_cfb
     cl_doc_binary --> cl_codepage
@@ -79,6 +135,7 @@ flowchart LR
     cl_docx --> cl_opc
     cl_docx --> cl_wordmodel
     cl_docx --> cl_xml
+    cl_docx -.-> cl_cfb
     cl_drawingml --> cl_xml
     cl_flow --> cl_wordmodel
     cl_html --> cl_codepage
@@ -94,12 +151,38 @@ flowchart LR
     cl_latex --> cl_math
     cl_latex --> cl_mime
     cl_latex --> cl_wordmodel
+    cl_latex -.-> cl_markdown
     cl_markdown --> cl_flow
     cl_markdown --> cl_html
     cl_markdown --> cl_wordmodel
     cl_math --> cl_xml
     cl_metadata --> cl_tiff
     cl_mime --> cl_codepage
+```
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+
+    cl_cfb["craft-cfb"]
+    cl_codepage["craft-codepage"]
+    cl_drawingml["craft-drawingml"]
+    cl_flow["craft-flow"]
+    cl_math["craft-math"]
+    cl_metafile["craft-metafile"]
+    cl_mime["craft-mime"]
+    cl_odf["craft-odf"]
+    cl_ods["craft-ods"]
+    cl_offcrypto["craft-offcrypto"]
+    cl_opc["craft-opc"]
+    cl_rtf["craft-rtf"]
+    cl_sheet["craft-sheet"]
+    cl_wordmodel["craft-wordmodel"]
+    cl_xls["craft-xls"]
+    cl_xlsx["craft-xlsx"]
+    cl_xml["craft-xml"]
+    cl_zip["craft-zip"]
+
     cl_odf --> cl_flow
     cl_odf --> cl_math
     cl_odf --> cl_metafile
@@ -121,42 +204,13 @@ flowchart LR
     cl_wordmodel --> cl_math
     cl_xls --> cl_cfb
     cl_xls --> cl_sheet
+    cl_xls -.-> cl_xls
     cl_xlsx --> cl_drawingml
     cl_xlsx --> cl_opc
     cl_xlsx --> cl_sheet
     cl_xlsx --> cl_xml
-    clx_fub_features --> cl_proof
-    clx_wordcraft_doc --> cl_codepage
-    clx_wordcraft_doc --> cl_zip
-    clx_wordcraft_docbin --> cl_doc_binary
-    clx_wordcraft_docbin --> cl_wordmodel
-    clx_wordcraft_docx --> cl_docx
-    clx_wordcraft_docx --> cl_wordmodel
-    clx_wordcraft_docx --> cl_xml
-    clx_wordcraft_formats --> cl_flow
-    clx_wordcraft_formats --> cl_html
-    clx_wordcraft_formats --> cl_latex
-    clx_wordcraft_formats --> cl_markdown
-    clx_wordcraft_formats --> cl_math
-    clx_wordcraft_formats --> cl_metafile
-    clx_wordcraft_formats --> cl_mime
-    clx_wordcraft_formats --> cl_odf
-    clx_wordcraft_formats --> cl_ods
-    clx_wordcraft_formats --> cl_rtf
-    clx_wordcraft_formats --> cl_sheet
-    clx_wordcraft_formats --> cl_wordmodel
-    clx_wordcraft_formats --> cl_xls
-    clx_wordcraft_formats --> cl_xlsx
-    clx_wordcraft_formats --> cl_zip
-    clx_wordcraft_geom --> cl_image_codecs
-    clx_wordcraft_geom --> cl_tiff
-    cl_docx -.-> cl_cfb
-    cl_latex -.-> cl_markdown
-    cl_xls -.-> cl_xls
     cl_xlsx -.-> cl_xlsx
     cl_zip -.-> cl_zip
-    clx_wordcraft_docx -.-> cl_zip
-    clx_wordcraft_formats -.-> cl_image_codecs
 ```
 
 ## Buffer condivisi dei documenti nel budget di memoria
