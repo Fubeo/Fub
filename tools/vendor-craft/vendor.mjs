@@ -373,27 +373,42 @@ function missingLine(missing, rev) {
 // --- manifest --------------------------------------------------------------------
 
 /// Le dipendenze dirette di un manifest, per sezione: `[dependencies]`,
-/// `[dev-dependencies]`, `[build-dependencies]` e quelle per bersaglio.
-function dependencies(text) {
-  const out = new Set();
+/// `[dev-dependencies]`, `[build-dependencies]` e quelle per bersaglio. Una
+/// dipendenza è una riga `nome = …` della sezione o una sottotabella
+/// `[<sezione>.<nome>]` (la forma che usa `crates/odf` di craft-libs); per
+/// ciascuna dice se eredita dal workspace (`workspace = true`).
+function dependencyTable(text) {
+  const out = new Map();
   let section = null;
+  let table = null;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const header = /^\[(.+)\]$/.exec(line);
     if (header) {
       const name = header[1];
+      const sub = /^(.*(?:^|\.)(?:dev-|build-)?dependencies)\.([A-Za-z0-9_-]+)$/.exec(name);
       section = /(^|\.)(dev-|build-)?dependencies$/.test(name) ? name : null;
+      table = sub ? `${sub[1]}: ${sub[2]}` : null;
+      if (table && !out.has(table)) out.set(table, false);
       continue;
     }
-    const dep = section && /^([A-Za-z0-9_-]+)\s*=/.exec(line);
-    if (dep) out.add(`${section}: ${dep[1]}`);
+    if (table) {
+      if (/^workspace\s*=\s*true\b/.test(line)) out.set(table, true);
+      continue;
+    }
+    const dep = section && /^([A-Za-z0-9_-]+)\s*=(.*)$/.exec(line);
+    if (dep) out.set(`${section}: ${dep[1]}`, /\bworkspace\s*=\s*true\b/.test(dep[2]));
   }
   return out;
 }
 
+function dependencies(text) {
+  return new Set(dependencyTable(text).keys());
+}
+
 /// Le dipendenze che un manifest eredita con `workspace = true`.
 function inherited(text) {
-  return [...text.matchAll(/^([A-Za-z0-9_-]+)\s*=\s*\{[^}\n]*\bworkspace\s*=\s*true/gm)].map((m) => m[1]);
+  return [...dependencyTable(text)].filter(([, fromWorkspace]) => fromWorkspace).map(([key]) => key.split(": ")[1]);
 }
 
 /// Le dipendenze dichiarate in `[workspace.dependencies]` di un manifest.
@@ -853,7 +868,7 @@ function verifyUpstream(source) {
 
 /// Le tre vie su un upstream finto di due revisioni: una patch per stato.
 function selfTest() {
-  const problems = [...provenance(), ...versionCases()];
+  const problems = [...provenance(), ...versionCases(), ...dependencyCases()];
   MANAGED = ["src"];
   const lines = (n, edits = {}) => Array.from({ length: n }, (_, i) => edits[i + 1] ?? `riga ${i + 1}`).join("\n") + "\n";
   const tree = (files) => {
@@ -909,7 +924,7 @@ function selfTest() {
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
   problems.push(...removedPathCase());
   if (problems.length > 0) fail(`autoprova di vendor.mjs fallita:\n- ${problems.join("\n- ")}`);
-  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
+  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
 }
 
 /// Un percorso gestito che l'upstream ha tolto (WordCraft ha spostato
@@ -945,6 +960,25 @@ function removedPathCase() {
 /// Fub vanno bene ma senza `[workspace.package]` no; il crate che si chiama
 /// come la voce; il percorso con il trattino; il crate con un altro nome e la
 /// dipendenza rinominata. Ogni caso ha il suo rosso.
+/// Le dipendenze di un manifest, in riga e in sottotabella.
+function dependencyCases() {
+  const problems = [];
+  const text = [
+    "[package]", 'name = "x"', "",
+    "[dependencies]", 'a = "1"', "b = { workspace = true }", "",
+    "[dependencies.c]", "workspace = true", "features = [\"f\"]", "",
+    "[dependencies.d]", 'version = "2"', "",
+    "[target.'cfg(unix)'.dev-dependencies.e]", "workspace = true", "",
+    "[features]", 'g = ["a"]', "",
+  ].join("\n");
+  const deps = [...dependencies(text)].sort().join(", ");
+  const wanted = "dependencies: a, dependencies: b, dependencies: c, dependencies: d, target.'cfg(unix)'.dev-dependencies: e";
+  if (deps !== wanted) problems.push(`dipendenze: ${deps}, attese ${wanted}`);
+  const inh = inherited(text).sort().join(", ");
+  if (inh !== "b, c, e") problems.push(`ereditate: ${inh}, attese b, c, e`);
+  return problems;
+}
+
 function versionCases() {
   const problems = [];
   const files = (root, own) => (rel) => (rel === "Cargo.toml" ? root : rel.endsWith("/Cargo.toml") ? own : "");
