@@ -13,7 +13,12 @@
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-barra   → disegno-cornice-barra.json
 //   npm run bench:conformita -- --prototipo=disegno-cornice-barra
-import { TUTTI, apriNelPrototipo, prototipo } from "./disegno-cornice/comuni.mjs";
+import { apriNelPrototipo, prototipo } from "./disegno-cornice/comuni.mjs";
+
+/// A 760 px il simulatore chiude la colonna di destra (`#right-pane`), e il
+/// Design non c'è; l'app lo porta nel cassetto dell'ispettore, che le sue
+/// foto a 800 px già mostrano (`disegno-fam-colore-800`).
+const LARGHI = ["chiaro-1280", "scuro-1280"];
 
 export { STATI, TRADUZIONE, TRADUZIONI } from "./disegno-cornice/comuni.mjs";
 export const PROTOTIPO = prototipo("barra");
@@ -44,12 +49,12 @@ async function foglioNellApp(page) {
 
 export const VISTE = {
   scelta: {
-    stati: TUTTI,
+    stati: LARGHI,
     prototipo: { prepara: sceltaNelPrototipo },
     app: { scena: "disegno-fam-colore", prepara: (page) => page.waitForSelector(`${AS} .draw-design-testa-qa`, { timeout: 5000 }) },
   },
   foglio: {
-    stati: TUTTI,
+    stati: LARGHI,
     prototipo: { prepara: foglioNelPrototipo },
     app: { scena: "disegno-fam-colore", prepara: foglioNellApp },
   },
