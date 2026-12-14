@@ -190,6 +190,7 @@ export function animateRadialCloseGhost(
   const ghost = ringEl.cloneNode(true) as HTMLElement;
   ghost.classList.add("draw-radial-ghost");
   (ghost as HTMLElement & { inert: boolean }).inert = true;
+  ghost.setAttribute("inert", "");
   ghost.setAttribute("aria-hidden", "true");
   ghost.removeAttribute("role");
   ghost.removeAttribute("id");

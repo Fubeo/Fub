@@ -124,8 +124,9 @@ Oltre agli strumenti per disegnare, il Completo ha:
   numeri com'è fatta la selezione: [Disegni, proprietà](drawing-properties.md);
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
   miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
-- la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
-  della penna ([Disegni, vista, gesti e menu radiale](drawing-view.md));
+- la **vista ruotata**, i **gesti** delle dita, la curva della penna
+  ([Disegni, vista e gesti](drawing-view.md)) e il **menu radiale**
+  ([Disegni, menu radiale](drawing-radial.md));
 - la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
   in un colpo, e i segni ([Disegni, cronologia](drawing-history.md));
 - la verifica dell'**«Accessibilità»**, accanto al foglio: i problemi, ognuno
