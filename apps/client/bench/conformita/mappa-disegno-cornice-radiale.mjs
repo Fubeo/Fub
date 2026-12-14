@@ -96,13 +96,21 @@ export const ANIMAZIONI = [
     stati: ["chiaro-1280", "scuro-1280"],
     prototipo: {
       prepara: (page) => apriRadialeNelPrototipo(page, "simple"),
-      gesto: (page) => page.click('.svr [data-svr="e"]'),
+      // Con la tastiera: le voci del prototipo stanno sotto la tavola per il puntatore
+      // (lo sceglie l'angolo, `svrHot`), e un clic sopra colpisce la tavola.
+      gesto: async (page) => {
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Enter");
+      },
       attende: ".svr-flash",
     },
     app: {
       scena: "draw-open",
       prepara: (page) => apriRadialeNellApp(page, "simple"),
-      gesto: (page) => page.click('.draw-radial [data-direction="e"]'),
+      gesto: async (page) => {
+        await page.focus('.draw-radial [data-direction="e"]');
+        await page.keyboard.press("Enter");
+      },
       attende: ".draw-radial-flash",
     },
     elementi: [
