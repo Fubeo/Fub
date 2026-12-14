@@ -15,6 +15,7 @@
 // - un sottomenu che prepara le sue voci quando serve (`items` è una funzione) mostra «›» senza
 //   numero, e le voci arrivano all'apertura del gruppo.
 
+import type { PopoverPlacement } from "../../../../../kit/popover";
 import { menuKeys, type MenuItem } from "../../../../../ui/menu";
 import { iconEl } from "../../../../../ui/icons";
 import { adopt } from "../../../../../kit/owned";
@@ -46,6 +47,8 @@ export interface DrawMenuOptions {
   readonly items: readonly MenuItem[];
   readonly note: MenuNote;
   readonly side?: LatoStrumenti;
+  /// Dove si apre rispetto all'ancora; senza, lo dice `side`.
+  readonly placement?: PopoverPlacement;
   /// Quanto può essere alto il secondo piano (px): la tavola meno 24 px.
   readonly maxHeight?: () => number;
   readonly lifetime: Lifetime;
@@ -94,8 +97,10 @@ function collect(items: readonly MenuItem[], prefix: string, out: MenuRow[]): vo
 }
 
 /// Le sezioni del secondo piano di `children`, come `svzMenu`: le voci dirette in una sezione
-/// senza nome, al posto della prima; ogni sottomenu una sezione col suo nome, con le voci più
-/// profonde scritte per esteso. Le sezioni vuote non ci sono.
+/// senza nome, in cima; ogni sottomenu una sezione col suo nome, con le voci più profonde
+/// scritte per esteso. Le sezioni vuote non ci sono. Il simulatore mette la sezione senza
+/// nome al posto della prima voce diretta; nei suoi menu le voci dirette vengono prima, nel
+/// Completo no (`Oggetto` comincia con `Disponi`), e sotto un titolo sembrerebbero sue.
 export function groupSections(children: readonly MenuItem[]): MenuSection[] {
   const sections: { title: string | null; rows: MenuRow[] }[] = [];
   let loose: MenuRow[] | null = null;
@@ -107,7 +112,7 @@ export function groupSections(children: readonly MenuItem[]): MenuSection[] {
     } else if (!isLazy(child)) {
       if (loose === null) {
         loose = [];
-        sections.push({ title: null, rows: loose });
+        sections.unshift({ title: null, rows: loose });
       }
       loose.push({ item: child, label: child.label });
     }
@@ -177,6 +182,7 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
     const opened = openFloatingSheet({
       anchor: opts.anchor,
       ...(opts.side === undefined ? {} : { side: opts.side }),
+      ...(opts.placement === undefined ? {} : { placement: opts.placement }),
       content,
       role: "menu",
       label: t("draw.cornice.menu.label"),
@@ -212,6 +218,8 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
       const why = doc.createElement("i");
       why.className = "svz-why";
       why.textContent = item.description;
+      // Il motivo intero, anche quando la riga lo taglia.
+      why.title = item.description;
       button.append(why);
     } else if (inGroup) {
       const where = doc.createElement("span");

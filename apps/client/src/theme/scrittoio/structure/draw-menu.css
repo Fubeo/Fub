@@ -34,8 +34,11 @@
   flex: none;
   max-width: 46%;
 }
+/* Il simulatore non limita il motivo, perché i suoi sono corti («scegli qualcosa»);
+   quelli del Completo sono frasi intere, e senza limite schiaccerebbero il nome. */
 .draw-menu-elenco > button .svz-why {
   flex: none;
+  max-width: 46%;
 }
 .draw-menu-elenco .svz-sub {
   margin-left: auto;

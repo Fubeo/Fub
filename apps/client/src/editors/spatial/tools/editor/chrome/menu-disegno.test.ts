@@ -64,6 +64,13 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
     expect(sections[1]!.rows.map((row) => row.label)).toEqual(["In primo piano", "Allinea › A sinistra"]);
   });
 
+  it("le voci dirette stanno in cima anche quando il gruppo comincia con un sottomenu, come `Oggetto` del Completo", () => {
+    const [duplica, blocca, disponi] = oggetto().items as MenuItem[];
+    const sections = groupSections([disponi!, duplica!, blocca!]);
+    expect(sections.map((section) => section.title)).toEqual([null, "Disponi"]);
+    expect(sections[0]!.rows.map((row) => row.label)).toEqual(["Duplica", "Blocca"]);
+  });
+
   it("il primo piano ha i gruppi con «N ›», le voci dirette col tasto e la nota col tasto della ricerca", () => {
     const { at } = open([oggetto(), { label: "Vuoto", items: [] }, { label: "Esporta…", hint: "Ctrl+E", run: vi.fn() }]);
     expect(surface().classList.contains("draw-menu-foglio")).toBe(true);

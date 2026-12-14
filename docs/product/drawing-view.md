@@ -173,7 +173,7 @@ loro indice: ogni voce col suo posto e il tasto che la fa partire ([i
 tasti](drawing-keys.md)), in italiano e in inglese. Un comando che non vale per
 la selezione resta visibile, spento, col suo perché; Invio su di lui non fa
 niente e ripete il perché. Il menu ≡ «Disegno» mostra gli stessi comandi a due
-piani, per gruppi, senza ricerca: una voce spenta dice il perché sotto il nome,
+piani, per gruppi, senza ricerca: una voce spenta dice il perché a destra del nome,
 e le frecce la saltano. Se l'indice non arriva, lo dicono tutti e due, con
 «Riprova». Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo
 dicono anche loro.

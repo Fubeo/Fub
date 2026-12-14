@@ -110,8 +110,11 @@ export function apriMenuDisegno(ctx: EditorContext, ancora: HTMLButtonElement): 
       prima.handle.close();
       return;
     }
-    // Il gesto sul ≡ chiude il foglio prima del clic: quel clic non lo riapre.
-    if (prima.ancora === ancora && performance.now() - prima.chiusoAlle < RIAPRI_DOPO_MS) return;
+    // Il gesto sul ≡ chiude il foglio prima del clic: quel clic non lo riapre. Solo
+    // quel gesto: chiuso con un clic altrove, il ≡ premuto subito dopo lo riapre.
+    const premuto = premutoAlle.get(ancora) ?? Number.NEGATIVE_INFINITY;
+    const stessoGesto = Math.abs(premuto - prima.chiusoAlle) < STESSO_GESTO_MS;
+    if (prima.ancora === ancora && stessoGesto && performance.now() - prima.chiusoAlle < RIAPRI_DOPO_MS) return;
   }
   const completo = ctx.completoVoci?.() ?? null;
   if (completo === null) {
@@ -143,6 +146,10 @@ const inArrivo = new WeakMap<EditorContext, object>();
 
 /// Fra la chiusura per un gesto sul ≡ e il suo clic passa meno di così.
 const RIAPRI_DOPO_MS = 300;
+/// La chiusura e la pressione sul ≡ vengono dallo stesso gesto se distano meno di così.
+const STESSO_GESTO_MS = 50;
+/// Quando è stato premuto per l'ultima volta ogni ≡.
+const premutoAlle = new WeakMap<HTMLElement, number>();
 const menuAperti = new WeakMap<EditorContext, { handle: DrawMenuHandle; ancora: HTMLButtonElement; chiusoAlle: number }>();
 
 function mostraMenu(ctx: EditorContext, ancora: HTMLButtonElement, voci: readonly MenuItem[]): void {
@@ -153,8 +160,15 @@ function mostraMenu(ctx: EditorContext, ancora: HTMLButtonElement, voci: readonl
     ? { text: t("draw.cornice.menu.note.full_bare"), key: null }
     : { text: t("draw.cornice.menu.note.simple"), key: displayBinding("Mod-/") };
   const stato = { handle: null as unknown as DrawMenuHandle, ancora, chiusoAlle: Number.NEGATIVE_INFINITY };
+  if (!premutoAlle.has(ancora)) {
+    premutoAlle.set(ancora, Number.NEGATIVE_INFINITY);
+    ctx.life.listen(ancora, "pointerdown", () => premutoAlle.set(ancora, performance.now()), { capture: true });
+  }
   stato.handle = openDrawMenu({
     anchor: ancora,
+    // Il ≡ della testata sta in alto: il menu scende sotto, come quello del
+    // simulatore sopra l'astuccio in basso. Quello della barra fluttuante sale.
+    ...(ancora.closest(".draw-header") === null ? {} : { placement: "bottom" as const }),
     items: voci,
     note,
     maxHeight: () => ctx.surfaceSize().h - 24,
