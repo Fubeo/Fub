@@ -1,14 +1,1 @@
-[
-  {
-    "pezzo": "ufficio.cambio-sezione.primo-comando",
-    "proprieta": "da.geometria.x",
-    "motivo": "Nel simulatore `setSection` chiama `fit()` prima del ciclo delle molle: in quel momento tutti i comandi della sezione nuova sono `hidden` (misurato: 13 su 13), il ciclo li salta e nessuna molla parte; poi `fit()` li rimostra fermi. È un difetto del prototipo, il cui codice scrive l'entrata di lato (`spring(c, 'snap', … translateX(14 * dir * (1 - v)))`): l'app tiene l'entrata scritta.",
-    "riferimento": "src/kit/office-bar/bar.ts (setSection), simulatore dei documenti setSection"
-  },
-  {
-    "pezzo": "ufficio.cambio-sezione.primo-comando",
-    "proprieta": "da.opacity",
-    "motivo": "Lo stesso difetto del prototipo: il comando nascosto da `fit()` non riceve la molla, che nel suo codice parte trasparente (`opacity: o01(v * 1.4)`); l'app la tiene.",
-    "riferimento": "src/kit/office-bar/bar.ts (setSection), simulatore dei documenti setSection"
-  }
-]
+[]

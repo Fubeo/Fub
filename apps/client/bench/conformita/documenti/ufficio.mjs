@@ -201,12 +201,12 @@ const PEZZI_T27 = [
   { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
 ];
 
-export const PEZZI = [...attende("T9", PEZZI_T9), ...attende("T27", PEZZI_T27), ...attende("piano/cornice-pdf", PEZZI_PDF)];
+export const PEZZI = [...PEZZI_T9, ...attende("T27", PEZZI_T27), ...attende("piano/cornice-pdf", PEZZI_PDF)];
 
 /// I moti del vassoio: il cambio di sezione (l'ombra scivola, i comandi
 /// entrano di lato) e un riquadro che nasce dal suo comando (`ofPop`: la molla
 /// `snap` su opacità, traslazione e scala). La forma: `editor/animazioni.mjs`.
-export const ANIMAZIONI = attende("T9", [
+export const ANIMAZIONI = [
   {
     id: "ufficio.cambio-sezione",
     stati: LARGHI,
@@ -250,5 +250,5 @@ export const ANIMAZIONI = attende("T9", [
     },
     elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: `${kit("normale")} .of-pop.of-colors`, proprieta: ["geometria", "opacity"] }],
   },
-]);
+];
 
