@@ -280,8 +280,11 @@ export function createOfficeBar<S = Record<string, unknown>>(
 
   // Il segno scivola da una sezione all'altra con la molla `snap`, come
   // `glider()` del simulatore (`place`): posizione e larghezza insieme. La
-  // pelle lo tiene trasparente finché non ha un posto.
-  const thumb = createGlider(tabsEl, thumbEl, { spring: SPRINGS.snap, lifetime: life });
+  // pelle lo tiene trasparente finché non ha un posto. Senza osservare il
+  // binario: cambiando sezione le etichette cambiano la sua larghezza, e
+  // l'osservatore farebbe saltare il segno a metà corsa; la barra lo rimette
+  // al suo posto da sé quando cambia misura (`fit`).
+  const thumb = createGlider(tabsEl, thumbEl, { spring: SPRINGS.snap, lifetime: life, observe: false });
   const place = (anim = false): void => {
     const b = tabOf(curSec.id);
     if (!b) return;
