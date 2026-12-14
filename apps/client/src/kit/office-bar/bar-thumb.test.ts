@@ -4,7 +4,9 @@
 // misure, e qui conta solo come la barra lo chiama.
 import { describe, expect, it, vi } from "vitest";
 
-const calls: { tab: string | undefined; instant: boolean }[] = [];
+// Come il glider vero: una meta nascosta spegne il segno, e la corsa dopo
+// parte da spento (un salto).
+const calls: { tab: string | undefined; instant: boolean; hidden: boolean }[] = [];
 vi.mock("../../moto", async (importOriginal) => {
   const real = await importOriginal<typeof import("../../moto")>();
   return {
@@ -12,7 +14,7 @@ vi.mock("../../moto", async (importOriginal) => {
     motionLevel: () => "full",
     createGlider: () => ({
       to: (b: HTMLElement, o: { instant?: boolean } = {}) => {
-        calls.push({ tab: b.dataset.sec, instant: !!o.instant });
+        calls.push({ tab: b.dataset.sec, instant: !!o.instant, hidden: b.hidden });
       },
       destroy: () => {},
     }),
@@ -42,9 +44,11 @@ describe("kit/office-bar: il segno della sezione contestuale", () => {
     bar.sync();
     const tab = bar.el.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!;
     expect(tab.hidden).toBe(true);
+    // Il segno parte dalla linguetta che esce, ancora visibile, e corre su
+    // Home una volta sola: nessuna meta nascosta, nessun salto dopo la corsa.
+    expect(calls.some((c) => c.hidden)).toBe(false);
     const onHome = calls.filter((c) => c.tab === "home");
-    expect(onHome.length).toBeGreaterThan(0);
-    // Nessun salto sulla prima prima della corsa: il primo arrivo su Home è animato.
+    expect(onHome).toHaveLength(1);
     expect(onHome[0]!.instant).toBe(false);
     bar.destroy();
     life.close();

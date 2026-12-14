@@ -284,4 +284,22 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(ofNight("#1d1d1b")).toMatch(/^rgb\(/);
     life.close();
   });
+  it("a riposo si chiude anche il riquadro aperto da un comando a sinistra", async () => {
+    const { officePop, officePopNow } = await import("./popover");
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      left: [{ id: "z", name: "Zoom", icon: "zoom-in", open: (btn) => officePop(btn, (el) => el.append("zoom")) }],
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", glyph: "G", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    bar.el.querySelector<HTMLButtonElement>('.of-left [data-c="z"]')!.click();
+    expect(officePopNow()).not.toBeNull();
+    bar.say("Modalità lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
 });

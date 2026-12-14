@@ -412,6 +412,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
             leaving = false;
           }
           tb.hidden = true;
+          // `setSection` ha misurato i comandi con la linguetta ancora al suo
+          // posto: ora che lo spazio è libero, si rimisurano.
+          fit();
           continue;
         }
         if (leaving) continue;
@@ -644,6 +647,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (quiet) {
       officePopOffWithin(zoneEl);
       officePopOffWithin(moreBtn);
+      officePopOffWithin(leftEl);
     }
     el.toggleAttribute("data-quiet", quiet);
     if (!quiet) {
