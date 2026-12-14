@@ -218,6 +218,7 @@ try {
               }, pezzo.prototipo).catch(() => []);
               throw new Error(
                 `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo` +
+                  (crudi.length < pezzi.length ? " alla prima lettura" : " con le sentinelle dei token") +
                   (visti.length ? ` (trovati: ${visti.join("; ")})` : " (nessun elemento risponde)"),
               );
             }
