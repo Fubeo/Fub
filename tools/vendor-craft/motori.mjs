@@ -242,6 +242,13 @@ export const MOTORI = {
       "language-data/pl/hyphenation.pat",
       "language-data/pt/hyphenation.pat",
       "language-data/ru/ru-extra.txt",
+      // SCOWL: il correttore inglese per regione (approvato dal manutentore il
+      // 2026-12-14). Ogni cartella porta la sua licenza.
+      ...["en-us", "en-gb", "en-ca", "en-au"].flatMap((r) => [
+        `language-data/${r}/spelling.aff`,
+        `language-data/${r}/spelling.dic`,
+        `language-data/${r}/LICENCE-SCOWL.txt`,
+      ]),
       "LICENSE-MIT",
       "LICENSE-APACHE",
       "ATTRIBUTION.md",

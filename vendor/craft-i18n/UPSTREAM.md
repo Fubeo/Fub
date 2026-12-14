@@ -22,8 +22,9 @@ revisione anche lì.
 
 ## Cosa è copiato
 
-Soltanto i file che Fub portava già con WordCraft 0.10
-(`vendor/wordcraft/assets/`), con le stesse licenze:
+I file che Fub portava già con WordCraft 0.10 (`vendor/wordcraft/assets/`),
+con le stesse licenze, più i dizionari SCOWL, la cui licenza il manutentore ha
+approvato il 2026-12-14:
 
 | File | Che cosa | Licenza |
 |---|---|---|
@@ -32,6 +33,7 @@ Soltanto i file che Fub portava già con WordCraft 0.10
 | `en-us/en-extra.txt`, `en-us/en-variants.txt`, `ru/ru-extra.txt` | le parole aggiunte e le coppie americano/britannico di WordCraft | MIT OR Apache-2.0 |
 | `it/`, `de/`, `pl/hyphenation.pat` | i modelli di sillabazione di hyph-utf8 | MIT |
 | `pt/hyphenation.pat` | i modelli di sillabazione portoghesi di hyph-utf8 | BSD-3-Clause |
+| `en-us/`, `en-gb/`, `en-ca/`, `en-au/`: `spelling.aff`, `spelling.dic`, `LICENCE-SCOWL.txt` | i dizionari SCOWL del correttore inglese per regione (americano, britannico, canadese, australiano), circa 2 MB | SCOWL (permissiva: si conserva l'avviso) più la BSD di Ispell per i file degli affissi |
 
 Rispetto alla 0.10 cambiano soltanto due file, di contenuto: `en-us.dic` senza
 sei refusi comuni che la lista Moby dava per buoni (teh, abd, nad, ur, u, r) e
@@ -39,12 +41,6 @@ sei refusi comuni che la lista Moby dava per buoni (teh, abd, nad, ur, u, r) e
 
 ## Cosa resta fuori
 
-- **I dizionari SCOWL** (`en-*/spelling.aff`, `spelling.dic`,
-  `LICENCE-SCOWL.txt`): sono il correttore inglese per regione della 0.19
-  (americano, britannico, canadese, australiano). Sono dati nuovi, con una
-  licenza nuova per Fub (SCOWL, permissiva, più la BSD di Ispell): entrano
-  soltanto se il manutentore la approva. Senza, l'inglese usa la lista Moby
-  per ogni regione.
 - **I pacchetti delle altre lingue** (`manifest.toml`, `checks/`) e il resto
   del repository (crate di prova, traduzioni, strumenti).
 
