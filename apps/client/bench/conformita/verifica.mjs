@@ -300,8 +300,9 @@ try {
     }
     // Una mappa coi pezzi che attendono tutti il loro lavoro (quella dei
     // documenti, prima dei task che li portano) non è un verde vuoto: il
-    // riepilogo li ha contati «attendono».
-    if (statiFatti.size === 0 && attese.length === 0 && !solo && !soloViste) {
+    // riepilogo li ha contati «attendono». Basta però un pezzo scelto e non
+    // confrontato (stati filtrati via, per esempio) perché lo sia.
+    if (statiFatti.size === 0 && (scelti.length > 0 || attese.length === 0) && !solo && !soloViste) {
       console.log(`ROSSO ${nome}: nessun pezzo confrontato`);
       rosso = true;
     }

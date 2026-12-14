@@ -460,8 +460,9 @@ async function verificaApp(stage, { nome, mappa }) {
     else console.log(`ROSSO eccezione non più usata: ${e.pezzo} ${e.proprieta}${e.stati ? ` [${e.stati.join(", ")}]` : ""} (${e.riferimento}): toglila`);
   }
   // Una mappa le cui voci attendono tutte il loro lavoro non è un verde vuoto:
-  // il riepilogo le ha contate «in attesa».
-  if (guardati.size === 0 && attese.length === 0 && !solo) {
+  // il riepilogo le ha contate «in attesa». Una voce da misurare e non
+  // misurata (stati filtrati via) lo è.
+  if (guardati.size === 0 && (daMisurare.length > 0 || attese.length === 0) && !solo) {
     console.log(`ROSSO ${nome}: nessuna animazione confrontata`);
     errori.push("nessuna animazione confrontata");
   }
