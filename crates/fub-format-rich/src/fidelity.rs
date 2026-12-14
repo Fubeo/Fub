@@ -58,7 +58,10 @@ fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
                 let (mut kind, mut target, mut external) = (None, None, false);
                 for attribute in e.attributes() {
                     let attribute = attribute.ok()?;
-                    let value = attribute.unescape_value().ok()?.into_owned();
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .ok()?
+                        .into_owned();
                     match attribute.key.as_ref() {
                         b"Type" => kind = Some(value),
                         b"Target" => target = Some(value),
