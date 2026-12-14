@@ -34,25 +34,13 @@ export async function apri(page, id = CONTI) {
   await page.evaluate((id) => window.__fub.show(id), id);
   await page.waitForSelector(`${X} .xl-foot`);
   // Il simulatore parte con due pannelli affiancati, e il foglio ne prende
-  // metà (660 px a finestra piena: nel vassoio restano tre comandi). Le scene
+  // metà (e nel suo vassoio restano due o tre comandi). Le scene
   // dell'app aprono il foglio da solo: il simulatore chiude l'altro pannello.
   await page.evaluate(() => {
     for (const p of [...window.__fub.PANES]) if (!p.el.hasAttribute("data-focus")) window.__fub.closePane(p);
   });
   await page.waitForFunction(() => window.__fub.PANES.length === 1);
   await dueFotogrammi(page);
-  // Il vassoio del simulatore misura i comandi solo quando cambia la sua
-  // larghezza (`ResizeObserver`): misurati mentre la finestra si assestava,
-  // ne restano in vista due o tre. Un pixel in più e di nuovo quello di prima
-  // gli fanno rimisurare tutto a larghezza ferma.
-  const v = page.viewportSize();
-  if (v) {
-    await page.setViewportSize({ width: v.width + 1, height: v.height });
-    await dueFotogrammi(page);
-    await page.setViewportSize(v);
-    await dueFotogrammi(page);
-  }
-  if (process.env.SONDA_XL) console.log("SONDA", JSON.stringify(await page.evaluate(() => ({ pannelli: window.__fub.PANES.length, app: [...document.querySelector("#app").children].map((e) => `${e.id || e.className}:${Math.round(e.getBoundingClientRect().width)}`), lay: [...document.querySelectorAll(".pane")].map((e) => `${e.className}:${Math.round(e.getBoundingClientRect().width)}`) }))));
 }
 
 /// Il centro di una cella («E8»), in coordinate della pagina: la formula di

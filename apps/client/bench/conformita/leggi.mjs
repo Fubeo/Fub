@@ -19,12 +19,17 @@ export function leggiNellaPagina({ radice, richieste }) {
   // documento, che è dello stesso sito (`srcdoc`).
   const contenitore = radice ? document.querySelector(radice) : null;
   const base = !radice ? document : contenitore instanceof HTMLIFrameElement ? contenitore.contentDocument : contenitore;
-  return richieste.map(({ selettore, proprieta }) => {
+  return richieste.map(({ selettore, proprieta, marca }) => {
     if (!base) return null;
     const m = /^(.*?)(::(?:before|after))?$/.exec(selettore);
-    const elementi = [...base.querySelectorAll(m[1])];
-    const el = elementi.find((e) => e.getClientRects().length > 0);
+    // Con `marca`, la seconda lettura dello stesso pezzo legge l'elemento della
+    // prima anche se nel frattempo è sparito: le sentinelle dei token possono
+    // cambiare le misure, e un vassoio che si rimisura nasconde i comandi.
+    const marcato = marca ? base.querySelector(`[data-estratto="${marca}"]`) : null;
+    const elementi = marcato ? [] : [...base.querySelectorAll(m[1])];
+    const el = marcato ?? elementi.find((e) => e.getClientRects().length > 0);
     if (!el) return null;
+    if (marca) el.setAttribute("data-estratto", marca);
     const stile = getComputedStyle(el, m[2] ?? null);
     if (m[2] && (stile.content === "none" || stile.content === "normal")) return null;
     const valori = {};

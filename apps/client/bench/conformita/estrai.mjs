@@ -196,7 +196,7 @@ try {
             const proprieta = espandi(pezzo.proprieta);
             if (pezzo.gesto) await gesto(page, radiceSchermo, pezzo.gesto.tipo, pezzo.gesto.prototipo);
             await fermo(page);
-            const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta }]);
+            const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta, marca: pezzo.id }]);
             if (pezzo.gesto) await riposo(page);
             if (!letti) {
               // Perché non lo vede: quanti elementi risponde il selettore, e
@@ -218,7 +218,6 @@ try {
               }, pezzo.prototipo).catch(() => []);
               throw new Error(
                 `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo` +
-                  (crudi.length < pezzi.length ? " alla prima lettura" : " con le sentinelle dei token") +
                   (visti.length ? ` (trovati: ${visti.join("; ")})` : " (nessun elemento risponde)"),
               );
             }
