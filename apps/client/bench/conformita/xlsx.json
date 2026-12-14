@@ -1,0 +1,2502 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs xlsx` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2501ceb6a18146465fdb805418712a7739fc3018.",
+  "prototipo": "xlsx",
+  "ramo": "piano/cornice-office",
+  "commit": "2501ceb6a18146465fdb805418712a7739fc3018",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "vassoio.barra": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "0px",
+          "column-gap": "0px",
+          "background-color": "rgb(243, 247, 244)",
+          "background-image": "none",
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "box-shadow": "none",
+          "display": "flex",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "0px",
+          "column-gap": "0px",
+          "background-color": "rgb(27, 36, 30)",
+          "background-image": "none",
+          "border-top-width": "0px",
+          "border-top-style": "none",
+          "border-top-color": "none",
+          "border-right-width": "0px",
+          "border-right-style": "none",
+          "border-right-color": "none",
+          "border-bottom-width": "0px",
+          "border-bottom-style": "none",
+          "border-bottom-color": "none",
+          "border-left-width": "0px",
+          "border-left-style": "none",
+          "border-left-color": "none",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "box-shadow": "none",
+          "display": "flex",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.sezioni": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "1px",
+          "column-gap": "1px",
+          "display": "flex",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tabs",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "1px",
+          "column-gap": "1px",
+          "display": "flex",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.sezione-scelta": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "30px",
+          "padding-top": "0px",
+          "padding-right": "10px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "13px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tab[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "30px",
+          "padding-top": "0px",
+          "padding-right": "10px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "13px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.ombra": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-thumb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(255, 255, 255)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.06) 0px 0px 0px 1px, rgba(20, 44, 30, 0.1) 0px 1px 3px 0px",
+          "opacity": "1"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-thumb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(23, 34, 27)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 1px 3px 0px",
+          "opacity": "1"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.comando": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"home\"] [data-c=\"i\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "padding-top": "0px",
+          "padding-right": "6px",
+          "padding-bottom": "0px",
+          "padding-left": "6px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"home\"] [data-c=\"i\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "padding-top": "0px",
+          "padding-right": "6px",
+          "padding-bottom": "0px",
+          "padding-left": "6px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.comando-icona": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-left [data-c=\"undo\"] .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-left [data-c=\"undo\"] .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.lettera": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl [data-c=\"b\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl [data-c=\"b\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.valore": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-f[data-c=\"fmt\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "106px",
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "5px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-f[data-c=\"fmt\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "106px",
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "5px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.separatore": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"home\"] > .gsep",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "1px",
+          "height": "18px",
+          "margin-top": "0px",
+          "margin-right": "4px",
+          "margin-bottom": "0px",
+          "margin-left": "4px",
+          "background-color": "rgb(209, 218, 212)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"home\"] > .gsep",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "1px",
+          "height": "18px",
+          "margin-top": "0px",
+          "margin-right": "4px",
+          "margin-bottom": "0px",
+          "margin-left": "4px",
+          "background-color": "rgb(41, 51, 45)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.spento": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-left [data-c=\"undo\"][aria-disabled=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "opacity": "0.36",
+          "cursor": "pointer"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-left [data-c=\"undo\"][aria-disabled=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "opacity": "0.36",
+          "cursor": "pointer"
+        },
+        "fub": {}
+      }
+    },
+    "formula.barra": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "box-shadow": "rgb(209, 218, 212) 0px 1px 0px 0px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "box-shadow": "rgb(41, 51, 45) 0px 1px 0px 0px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      }
+    },
+    "formula.nome": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "62px",
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "6px",
+          "padding-bottom": "0px",
+          "padding-left": "6px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "normal",
+          "letter-spacing": "0.125px",
+          "color": "rgb(23, 34, 27)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "62px",
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "6px",
+          "padding-bottom": "0px",
+          "padding-left": "6px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "normal",
+          "letter-spacing": "0.125px",
+          "color": "rgb(228, 233, 230)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "formula.campo": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fxw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "4px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fxw",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "4px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      }
+    },
+    "formula.testo": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fin",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "24px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fin",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "24px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px"
+        },
+        "fub": {}
+      }
+    },
+    "formula.pulsante": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx .xl-fxb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "min-width": "26px",
+          "padding-top": "0px",
+          "padding-right": "4px",
+          "padding-bottom": "0px",
+          "padding-left": "4px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx .xl-fxb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "min-width": "26px",
+          "padding-top": "0px",
+          "padding-right": "4px",
+          "padding-bottom": "0px",
+          "padding-left": "4px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "formula.pulsante-icona": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx .xl-fxb .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx .xl-fxb .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.barra": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "box-shadow": "rgb(209, 218, 212) 0px -1px 0px 0px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "box-shadow": "rgb(41, 51, 45) 0px -1px 0px 0px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      }
+    },
+    "piede.fogli": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sheets",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sheets",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "piede.ombra": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sthumb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(255, 255, 255)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.06) 0px 0px 0px 1px, rgba(20, 44, 30, 0.1) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sthumb",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "background-color": "rgb(23, 34, 27)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      }
+    },
+    "piede.linguetta": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-st[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "12.5px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-st[aria-selected=\"false\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "11px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "row-gap": "7px",
+          "column-gap": "7px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "12.5px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.linguetta-scelta": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-st[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-st[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.punto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-dot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-dot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      }
+    },
+    "piede.aggiungi": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot .xl-add",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot .xl-add",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.scorrimento": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hbar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "5px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "color(srgb 0.0901961 0.133333 0.105882 / 0.3)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hbar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "5px",
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "background-color": "color(srgb 0.894118 0.913725 0.901961 / 0.3)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.contesto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tab[data-ctx]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "10px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "13px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-tab[data-ctx]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "10px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "13px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "vassoio.contesto-comando": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-total\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "9px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-total\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "9px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "pop.galleria": {
+      "chiaro-1280": {
+        "prototipo": ".of-pop.xl-gal",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "268px",
+          "padding-top": "8px",
+          "padding-right": "8px",
+          "padding-bottom": "8px",
+          "padding-left": "8px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".of-pop.xl-gal",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "268px",
+          "padding-top": "8px",
+          "padding-right": "8px",
+          "padding-bottom": "8px",
+          "padding-left": "8px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.galleria-titolo": {
+      "chiaro-1280": {
+        "prototipo": ".xl-gal .xl-gh",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "3px",
+          "padding-bottom": "7px",
+          "padding-left": "3px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "17.4px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-gal .xl-gh",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "1px",
+          "padding-right": "3px",
+          "padding-bottom": "7px",
+          "padding-left": "3px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "17.4px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "pop.galleria-griglia": {
+      "chiaro-1280": {
+        "prototipo": ".xl-gal .xl-gg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "6px",
+          "column-gap": "6px",
+          "grid-template-columns": "37px 37px 37px 37px 37px 37px",
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-gal .xl-gg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "6px",
+          "column-gap": "6px",
+          "grid-template-columns": "37px 37px 37px 37px 37px 37px",
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "0px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.galleria-voce": {
+      "chiaro-1280": {
+        "prototipo": ".xl-gal .xl-gi",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-right": "5px",
+          "padding-bottom": "6px",
+          "padding-left": "5px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgb(243, 247, 244)",
+          "background-image": "none",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-gal .xl-gi",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "6px",
+          "padding-right": "5px",
+          "padding-bottom": "6px",
+          "padding-left": "5px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgb(27, 36, 30)",
+          "background-image": "none",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.simboli": {
+      "chiaro-1280": {
+        "prototipo": ".of-pop .xl-sym",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "grid-template-columns": "24px 24px 24px 24px 24px 24px 24px 24px 24px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".of-pop .xl-sym",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "grid-template-columns": "24px 24px 24px 24px 24px 24px 24px 24px 24px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.simbolo": {
+      "chiaro-1280": {
+        "prototipo": ".xl-sym .xl-sy",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "14px",
+          "font-weight": "400",
+          "line-height": "14px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-sym .xl-sy",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "14px",
+          "font-weight": "400",
+          "line-height": "14px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "pop.funzioni": {
+      "chiaro-1280": {
+        "prototipo": ".of-pop.xl-fnl",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "5px",
+          "padding-right": "5px",
+          "padding-bottom": "5px",
+          "padding-left": "5px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".of-pop.xl-fnl",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "5px",
+          "padding-right": "5px",
+          "padding-bottom": "5px",
+          "padding-left": "5px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.funzione": {
+      "chiaro-1280": {
+        "prototipo": ".xl-fnl .of-opt",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "32px",
+          "padding-top": "3px",
+          "padding-right": "9px",
+          "padding-bottom": "3px",
+          "padding-left": "9px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-fnl .of-opt",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "32px",
+          "padding-top": "3px",
+          "padding-right": "9px",
+          "padding-bottom": "3px",
+          "padding-left": "9px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "pop.trova": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-find",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "normal",
+          "column-gap": "normal",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-find",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "normal",
+          "column-gap": "normal",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.zoom-azioni": {
+      "chiaro-1280": {
+        "prototipo": ".xl-zx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "5px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "0px",
+          "padding-top": "6px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "box-shadow": "rgb(209, 218, 212) 0px -1px 0px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-zx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "5px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "0px",
+          "padding-top": "6px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "box-shadow": "rgb(41, 51, 45) 0px -1px 0px 0px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.zoom-pulsante": {
+      "chiaro-1280": {
+        "prototipo": ".xl-zx .of-btn",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "normal",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-zx .of-btn",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "normal",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "pop.pennello": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-paint] .xl-scroll",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "copy"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-paint] .xl-scroll",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "copy"
+        },
+        "fub": {}
+      }
+    },
+    "pop.filtro": {
+      "chiaro-1280": {
+        "prototipo": ".of-pop.xl-filter",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "256px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "6px",
+          "padding-left": "6px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".of-pop.xl-filter",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "256px",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "padding-top": "6px",
+          "padding-right": "6px",
+          "padding-bottom": "6px",
+          "padding-left": "6px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "pop.filtro-valori": {
+      "chiaro-1280": {
+        "prototipo": ".xl-filter .xl-fos",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "max-height": "196px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-filter .xl-fos",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "max-height": "196px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset"
+        },
+        "fub": {}
+      }
+    },
+    "pop.filtro-tutti": {
+      "chiaro-1280": {
+        "prototipo": ".xl-filter .xl-fo[data-all]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "row-gap": "9px",
+          "column-gap": "9px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-filter .xl-fo[data-all]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "row-gap": "9px",
+          "column-gap": "9px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "500",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "pop.filtro-valore": {
+      "chiaro-1280": {
+        "prototipo": ".xl-filter .xl-fo:not([data-all])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "row-gap": "9px",
+          "column-gap": "9px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-filter .xl-fo:not([data-all])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "row-gap": "9px",
+          "column-gap": "9px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "pop.filtro-casella": {
+      "chiaro-1280": {
+        "prototipo": ".xl-filter .xl-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(0, 110, 70)",
+          "background-image": "none",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-filter .xl-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "14px",
+          "height": "14px",
+          "border-top-left-radius": "4px",
+          "border-top-right-radius": "4px",
+          "border-bottom-right-radius": "4px",
+          "border-bottom-left-radius": "4px",
+          "background-color": "rgb(83, 196, 142)",
+          "background-image": "none",
+          "box-shadow": "none"
+        },
+        "fub": {}
+      }
+    },
+    "menu.riquadro": {
+      "chiaro-1280": {
+        "prototipo": ".context-menu",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-width": "212px",
+          "padding-top": "5px",
+          "padding-right": "5px",
+          "padding-bottom": "5px",
+          "padding-left": "5px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".context-menu",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-width": "212px",
+          "padding-top": "5px",
+          "padding-right": "5px",
+          "padding-bottom": "5px",
+          "padding-left": "5px",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-left-radius": "12px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "menu.voce": {
+      "chiaro-1280": {
+        "prototipo": ".context-menu [role=\"menuitem\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "9px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "row-gap": "10px",
+          "column-gap": "10px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".context-menu [role=\"menuitem\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "9px",
+          "padding-bottom": "0px",
+          "padding-left": "9px",
+          "row-gap": "10px",
+          "column-gap": "10px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "formula.firma": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hint .xl-sig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "4px",
+          "padding-right": "8px",
+          "padding-bottom": "5px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hint .xl-sig",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "4px",
+          "padding-right": "8px",
+          "padding-bottom": "5px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "formula.firma-testo": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sig code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "16.8px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-sig code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "16.8px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "formula.aiuto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-width": "190px",
+          "padding-top": "4px",
+          "padding-right": "4px",
+          "padding-bottom": "4px",
+          "padding-left": "4px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-width": "190px",
+          "padding-top": "4px",
+          "padding-right": "4px",
+          "padding-bottom": "4px",
+          "padding-left": "4px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px"
+        },
+        "fub": {}
+      }
+    },
+    "formula.riferimento": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed .xl-r0",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(0, 101, 177)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed .xl-r0",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(120, 182, 246)"
+        },
+        "fub": {}
+      }
+    },
+    "griglia.cella-in-scrittura": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed[data-on]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 2px, rgba(0, 0, 0, 0.34) 0px 6px 18px -6px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed[data-on]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 2px, rgba(0, 0, 0, 0.34) 0px 6px 18px -6px"
+        },
+        "fub": {}
+      }
+    },
+    "formula.completa": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ac",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "flex-direction": "column"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ac",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "flex-direction": "column"
+        },
+        "fub": {}
+      }
+    },
+    "formula.completa-voce": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-aco[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "4px",
+          "padding-right": "8px",
+          "padding-bottom": "4px",
+          "padding-left": "8px",
+          "row-gap": "12px",
+          "column-gap": "12px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-aco[aria-selected=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "min-height": "26px",
+          "padding-top": "4px",
+          "padding-right": "8px",
+          "padding-bottom": "4px",
+          "padding-left": "8px",
+          "row-gap": "12px",
+          "column-gap": "12px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "formula.errore": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-err",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "5px",
+          "padding-right": "9px",
+          "padding-bottom": "5px",
+          "padding-left": "9px",
+          "max-width": "300px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "17.5px",
+          "letter-spacing": "normal",
+          "color": "rgb(202, 19, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-err",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "5px",
+          "padding-right": "9px",
+          "padding-bottom": "5px",
+          "padding-left": "9px",
+          "max-width": "300px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "17.5px",
+          "letter-spacing": "normal",
+          "color": "rgb(246, 109, 103)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.somme": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-stats",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "16px",
+          "column-gap": "16px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "400",
+          "line-height": "15.6px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-stats",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "16px",
+          "column-gap": "16px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "12px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "400",
+          "line-height": "15.6px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "piede.somma-valore": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-stats b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "3px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "15.6px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-stats b",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "0px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "3px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "15.6px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "griglia.nota": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-note",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "236px",
+          "padding-top": "9px",
+          "padding-right": "11px",
+          "padding-bottom": "10px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "17.5px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-note",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "236px",
+          "padding-top": "9px",
+          "padding-right": "11px",
+          "padding-bottom": "10px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12.5px",
+          "font-weight": "400",
+          "line-height": "17.5px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "modi.vassoio-quieto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-bar[data-quiet] > .of-say",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(87, 98, 91)",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .of-bar[data-quiet] > .of-say",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "16.9px",
+          "letter-spacing": "normal",
+          "color": "rgb(158, 167, 161)",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      }
+    },
+    "modi.formula": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-mode=\"visualizzazione\"] .xl-fin",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-mode=\"visualizzazione\"] .xl-fin",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "modi.cursore": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-mode=\"visualizzazione\"] .xl-scroll",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl[data-mode=\"visualizzazione\"] .xl-scroll",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      }
+    },
+    "stretto.vassoio": {
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .xl .of-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "0px",
+          "column-gap": "0px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .xl .of-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "padding-top": "3px",
+          "padding-right": "3px",
+          "padding-bottom": "3px",
+          "padding-left": "3px",
+          "row-gap": "0px",
+          "column-gap": "0px"
+        },
+        "fub": {}
+      }
+    },
+    "stretto.altro": {
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .xl .of-bar [data-more]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .xl .of-bar [data-more]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "min-width": "28px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "stretto.formula": {
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .xl .xl-fx",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "stretto.piede": {
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "4px",
+          "column-gap": "4px"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .xl .xl-foot",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "32px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "4px",
+          "column-gap": "4px"
+        },
+        "fub": {}
+      }
+    },
+    "miniatura.foglio": {
+      "chiaro-1280": {
+        "prototipo": ".xl-th",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "216px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgb(255, 255, 255)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.06) 0px 0px 0px 1px, rgba(20, 44, 30, 0.1) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-th",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "216px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgb(255, 255, 255)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      }
+    },
+    "miniatura.cella": {
+      "chiaro-1280": {
+        "prototipo": ".xl-th td",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "12px",
+          "padding-top": "0px",
+          "padding-right": "2.5px",
+          "padding-bottom": "0px",
+          "padding-left": "2.5px",
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgba(29, 29, 27, 0.12)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgba(29, 29, 27, 0.12)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgba(29, 29, 27, 0.12)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgba(29, 29, 27, 0.12)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-th td",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "12px",
+          "padding-top": "0px",
+          "padding-right": "2.5px",
+          "padding-bottom": "0px",
+          "padding-left": "2.5px",
+          "border-top-width": "1px",
+          "border-top-style": "solid",
+          "border-top-color": "rgba(29, 29, 27, 0.12)",
+          "border-right-width": "1px",
+          "border-right-style": "solid",
+          "border-right-color": "rgba(29, 29, 27, 0.12)",
+          "border-bottom-width": "1px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": "rgba(29, 29, 27, 0.12)",
+          "border-left-width": "1px",
+          "border-left-style": "solid",
+          "border-left-color": "rgba(29, 29, 27, 0.12)"
+        },
+        "fub": {}
+      }
+    },
+    "riquadri.formula": {
+      "chiaro-1280": {
+        "prototipo": ".xl-sf",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "4px",
+          "margin-right": "2px",
+          "margin-bottom": "6px",
+          "margin-left": "2px",
+          "padding-top": "7px",
+          "padding-right": "10px",
+          "padding-bottom": "8px",
+          "padding-left": "10px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(255, 255, 255)",
+          "background-image": "none",
+          "box-shadow": "rgba(20, 44, 30, 0.06) 0px 0px 0px 1px, rgba(20, 44, 30, 0.1) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-sf",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "margin-top": "4px",
+          "margin-right": "2px",
+          "margin-bottom": "6px",
+          "margin-left": "2px",
+          "padding-top": "7px",
+          "padding-right": "10px",
+          "padding-bottom": "8px",
+          "padding-left": "10px",
+          "border-top-left-radius": "9px",
+          "border-top-right-radius": "9px",
+          "border-bottom-right-radius": "9px",
+          "border-bottom-left-radius": "9px",
+          "background-color": "rgb(23, 34, 27)",
+          "background-image": "none",
+          "box-shadow": "rgba(255, 255, 255, 0.06) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 1px 3px 0px"
+        },
+        "fub": {}
+      }
+    },
+    "riquadri.formula-testo": {
+      "chiaro-1280": {
+        "prototipo": ".xl-sf code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "16.8px",
+          "letter-spacing": "normal",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-sf code",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "16.8px",
+          "letter-spacing": "normal",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "riquadri.riga": {
+      "chiaro-1280": {
+        "prototipo": ".xl-kv",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "6px",
+          "column-gap": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".xl-kv",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "row-gap": "6px",
+          "column-gap": "6px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "13px",
+          "font-weight": "400",
+          "line-height": "18.85px",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "riquadri.vai": {
+      "chiaro-1280": {
+        "prototipo": ".tree-row.xl-go",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "cursor": "pointer"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".tree-row.xl-go",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "26px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "cursor": "pointer"
+        },
+        "fub": {}
+      }
+    }
+  }
+}
