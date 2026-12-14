@@ -47,7 +47,7 @@ function hasInkIn(node: ElementPart): boolean {
     }
     return false;
   }
-  // Un `<svg>` annidato, uno `<switch>` o un gruppo estraneo restano foglie
+  // Un `svg` annidato, uno `switch` o un gruppo estraneo restano foglie
   // del modello (`scene/model.ts`): si guarda il loro testo, senza i rami
   // che non si vedono, come fa `svzInk` sui figli.
   return node.elements > 0 && foglieConInchiostro(node.raw);
