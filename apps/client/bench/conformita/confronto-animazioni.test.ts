@@ -21,6 +21,7 @@ import {
   progresso,
   scriviSelettore,
   validaVoci,
+  vociDaMisurare,
 } from "./confronto-animazioni.mjs";
 import { ANIMAZIONI, DA_COPRIRE_ANIMAZIONI, STATI } from "./mappa-editor.mjs";
 import estratti from "./editor-animazioni.json";
@@ -198,6 +199,24 @@ describe("la forma delle voci", () => {
 
   it("una proprietà che non si campiona è un errore", () => {
     expect(validaVoci([voce({ proprieta: ["width"] })], {})).toHaveLength(1);
+  });
+
+  it("una voce in attesa non è né verde né rossa: non si misura, si conta per lavoro", () => {
+    const pronta = voce({});
+    const attesa = { ...voce({}), id: "prova.attesa", attende: "T9" };
+    const altra = { ...voce({}), id: "prova.altra", attende: "T9" };
+    const { daMisurare, attese, perLavoro } = vociDaMisurare([pronta, attesa, altra]);
+    expect(daMisurare.map((v) => v.id)).toEqual(["prova.voce"]);
+    expect(attese.map((v) => v.id)).toEqual(["prova.attesa", "prova.altra"]);
+    expect(perLavoro).toEqual({ T9: 2 });
+    // Con `--attese` si misurano tutte, e niente resta in attesa.
+    const tutte = vociDaMisurare([pronta, attesa], { ancheAttese: true });
+    expect(tutte.daMisurare).toHaveLength(2);
+    expect(tutte.attese).toEqual([]);
+    // `--only` restringe anche quelle in attesa.
+    expect(vociDaMisurare([pronta, attesa], { solo: "prova.voce" }).attese).toEqual([]);
+    expect(validaVoci([attesa], {})).toEqual([]);
+    expect(validaVoci([{ ...attesa, attende: " " }], {})).toHaveLength(1);
   });
 
   it("una copertura nomina un elemento vero, un aspetto noto e un perché", () => {
