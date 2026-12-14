@@ -63,8 +63,15 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `0001-notice-del-materiale-copiato.patch` | il `NOTICE` elenca soltanto il materiale di terzi di questa copia: i dati di `craft-proof`, la provenienza di `craft-image-codecs` e l'avviso di `jpeg-encoder` |
 | `0002-senza-heif-e-av1.patch` | `craft-image-codecs` senza le feature `heif` e `avif-decode` e le loro dipendenze (`craft-heif`, `craft-video`); il codice dietro i loro `cfg` resta com'è, e il `Cargo.toml` di questa cartella dichiara i due nomi in `check-cfg` |
 
-Gli avvisi RUSTSEC su `zip` che il piano temeva non ci sono (`cargo deny`
-sul workspace della copia): nessuna patch per `zip`.
+`cargo deny check licenses advisories` sul workspace della copia, con il
+`deny.toml` di Fub: licenze tutte ammesse. Gli avvisi RUSTSEC su `zip` che il
+piano temeva non ci sono (la copia ha `zip` 9.1.3): nessuna patch per `zip`.
+`serde_json`, `serde` e `pin-project-lite` nel lock sono alle versioni del
+`Cargo.lock` di Fub, che chiudono RUSTSEC-2026-0649, -0650, -0659 e tre crate
+ritirati. Resta un avviso: `chrono` 0.4.45 senza manutenzione
+(RUSTSEC-2026-0543). Fub ha la stessa versione, e `deny.toml` lo segnala solo
+per le dipendenze dirette del workspace (`unmaintained = "workspace"`): qui lo
+è, in Fub sarà indiretta.
 
 ## Il workspace
 
