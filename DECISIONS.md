@@ -3200,3 +3200,16 @@ La più recente in cima: data · piano · decisione · perché.
   T22). Il banco dei disegni parte invece con la colonna (`fake-ipc.ts`,
   `?barra=fluttuante` la accende): per questo le sue foto mostrano la veste
   vecchia. Allinearlo all'app è un'area a parte.
+- **2026-12-14, T15 (testa del Design).** Le azioni rapide passano dal
+  motore quando il motore c'è (`actionRoute`: Completo aperto e motore
+  pronto), altrimenti dal client: il prototipo, col motore spento, le mostra
+  spente; qui fanno lo stesso lavoro col codice del client, perché un pulsante
+  spento senza motivo visibile confonde. Il segno «·» che il prototipo mette
+  dopo i comandi del motore (`[data-eng]`) non c'è: è un aiuto di sviluppo del
+  simulatore, non una cosa che dice qualcosa a chi usa Fub. In sola lettura il
+  blocco resta visibile con i pulsanti che cambiano il disegno spenti
+  (`aria-disabled` e il perché nel titolo), come le altre sezioni; uguali,
+  inverti, tutto e i consigli restano attivi. Le righe di «Tutto per questa
+  scelta» vengono dall'indice del motore (`tuttoPer`, le voci spente con
+  `no_selection` senza scelta); il foglio, Ruota e il fumetto dei colori si
+  aprono sopra la tavola e li copre la mappa dei fogli (T9).
