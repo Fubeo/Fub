@@ -3182,3 +3182,17 @@ La più recente in cima: data · piano · decisione · perché.
 - **2026-12-14, i dati delle lingue (T4).** Il manutentore ha scelto una copia di
   craft-i18n sotto `Fubeo` e ha approvato la licenza SCOWL: l'inglese torna a
   distinguere americano, britannico, canadese e australiano.
+- **2026-12-14, T7 senza la feature `native`.** Il piano voleva le parti che
+  il modulo del browser non porta (stampa e PDF, immagini delle pagine,
+  scorciatoie personalizzate, icone, archivio dei pacchetti di lingua) dietro
+  una feature `native` del motore. Non si può: Cargo risolve anche le
+  dipendenze opzionali, quindi `wordcraft-render`, `wordcraft-pdf`,
+  `craft-keymap`, `wordcraft-font-store` e il catalogo dei caratteri
+  andrebbero copiati comunque, ed è proprio il codice che la copia non porta.
+  Le patch del motore li tolgono: i loro comandi rispondono `Disabled`
+  (`customizeKeyboard`, `printPdf`, `strictReport`, `exportPng`,
+  `insert.icon`) e i test che li provavano escono con loro. Il tempo arriva da
+  Fub con `set_host_clock` (impaginazione, date inserite, date delle
+  revisioni ODT); `getrandom` e `js-sys` escono da `odf` e `offcrypto` in
+  wasm32: un salvataggio con password nel modulo del browser dice che non si
+  può, come vuole il piano (nel client non si cifra).
