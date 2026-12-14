@@ -316,8 +316,11 @@ describe("il menu radiale", () => {
     surface().focus();
     rightClick(100, 50);
     expect(altriColori()).not.toBeNull();
+    let premuto = 0;
+    well().addEventListener("click", () => void (premuto += 1));
     altriColori().click();
     expect(foglioColori()).toBeNull();
+    expect(premuto).toBe(1);
   });
 
   it("il clic destro con la penna lo apre: annulla in alto, gli strumenti di prima a destra, i colori a sinistra", () => {
