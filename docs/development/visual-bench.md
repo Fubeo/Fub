@@ -17,7 +17,8 @@ Le baseline coprono le scene in
 [`bench/scene.mjs`](../../apps/client/bench/scene.mjs) (i pezzi in `bench/scene/`), in luce scura e chiara.
 Le scene del foglio nella cornice (`foglio-*`, in `bench/scene/foglio/`, una
 per area della sua mappa) seguono quelle della griglia: `foglio-stretto` a
-700×800 come gli stati `*-700` della mappa, `foglio-telefono` a 390×844.
+800×800 (la finestra minima di una scena da scrivania; gli stati `*-700`
+della mappa li stringe solo `verifica.mjs`), `foglio-telefono` a 390×844.
 L'ambiente di riferimento usa Ubuntu, Node 22, Chromium della revisione
 Playwright fissata dal lockfile e i font del runner, inclusi DejaVu Sans Mono.
 Prima di usare un ambiente Ubuntu ricostruito, eseguire il banco sul commit

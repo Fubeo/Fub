@@ -46,7 +46,7 @@ export const ANIMAZIONI = attende("T36", [
     app: { scena: "foglio-vassoio", gesto: (page) => page.click(`${V} .of-tab[data-sec="insert"]`) },
     elementi: [
       { id: "ombra", prototipo: `${X} .of-thumb`, app: `${V} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden])`, app: `${V} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden])`, proprieta: ["geometria", "opacity"] },
+      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, app: `${V} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, proprieta: ["geometria", "opacity"] },
     ],
   },
 ]);
