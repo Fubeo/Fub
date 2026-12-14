@@ -267,6 +267,8 @@ sua scena, nascono lì. La riga di riepilogo conta i pezzi che attendono, per
 lavoro. Per misurare la PR prima di unirla, su un ramo locale che la contiene:
 `npm run bench:conformita -- --attese`. Chi la unisce toglie `attende` dai suoi
 pezzi, e da quel momento ogni differenza è rossa come le altre.
+Una mappa i cui pezzi attendono tutti è verde e lo dice («attendono …»), non
+«nessun pezzo confrontato».
 
 L'accessibilità verifica la pagina resa, non soltanto una tabella teorica di
 colori. La carta dei fogli è uno pseudo-elemento, che axe non sa leggere dietro
@@ -393,6 +395,31 @@ estratti non sono quelli delle voci, o se una copertura non copre più niente.
 `{ id: "<voce>.<elemento>", proprieta: ["durata.opacity", …], perche }`: chi
 corregge il moto nell'app toglie la sua voce. Il referto intero, con i
 campioni dei due lati, va in `bench/.output/conformita/editor-animazioni.json`.
+
+Una voce di `ANIMAZIONI` può avere `attende` come un pezzo: `--estrai` la
+legge dal prototipo come le altre, la verifica non la misura e la conta «in
+attesa» per lavoro, `--attese` la misura lo stesso. Il banco campiona le corse
+di `document.getAnimations()` (CSS e Web Animations): un moto mosso da una
+molla in JavaScript nel prototipo non ha campioni e non diventa una voce.
+
+### Mappa dei documenti (`mappa-documenti`)
+
+La mappa dell'editor dei documenti e del suo vassoio confronta l'app col
+simulatore del piano `piano/cornice-office` (`PLAN-ui/fub-simulatore.html`):
+un file per area in `bench/conformita/documenti/` (vassoio, moduli, pagina,
+schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
+correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
+cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il
+simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo e ogni
+voce attende il lavoro del piano che lo porta (`attende: "T9"`…, o
+`piano/cornice-pdf` per la pelle dello zoom e dell'astuccio); le aree del
+vassoio e dei moduli si leggono nell'app sulla pagina del kit
+(`[data-kit-of=<stato>]`, scena `kit-documenti`). Il simulatore dei documenti
+non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
+ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
+(`bench/motion-rules-documenti.mjs`, `motion-rules-xlsx.mjs`, un file per area
+in `bench/moto-documenti/` e `bench/moto-xlsx/`) partono vuote e le riempiono
+gli stessi lavori.
 
 ### Mappe della cornice (`mappa-cornice-<x>`)
 

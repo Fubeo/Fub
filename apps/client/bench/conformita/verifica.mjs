@@ -298,7 +298,10 @@ try {
         console.log(`ROSSO eccezione non più usata: ${e.pezzo} ${e.proprieta}${e.stati ? ` [${e.stati.join(", ")}]` : ""} (${e.riferimento}): toglila`);
       }
     }
-    if (statiFatti.size === 0 && !solo && !soloViste) {
+    // Una mappa coi pezzi che attendono tutti il loro lavoro (quella dei
+    // documenti, prima dei task che li portano) non è un verde vuoto: il
+    // riepilogo li ha contati «attendono».
+    if (statiFatti.size === 0 && attese.length === 0 && !solo && !soloViste) {
       console.log(`ROSSO ${nome}: nessun pezzo confrontato`);
       rosso = true;
     }
