@@ -1096,7 +1096,7 @@
     },
     "pop.galleria-voce": {
       "chiaro-1280": {
-        "prototipo": ".xl-gal .xl-gi",
+        "prototipo": ".xl-gal .xl-gi[aria-pressed=\"false\"]",
         "contesto": "interfaccia",
         "proprieta": {
           "padding-top": "6px",
@@ -1109,14 +1109,14 @@
           "border-bottom-left-radius": "8px",
           "background-color": "rgb(243, 247, 244)",
           "background-image": "none",
-          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1.5px inset",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
           "row-gap": "2px",
           "column-gap": "2px"
         },
         "fub": {}
       },
       "scuro-1280": {
-        "prototipo": ".xl-gal .xl-gi",
+        "prototipo": ".xl-gal .xl-gi[aria-pressed=\"false\"]",
         "contesto": "interfaccia",
         "proprieta": {
           "padding-top": "6px",
@@ -1129,7 +1129,7 @@
           "border-bottom-left-radius": "8px",
           "background-color": "rgb(27, 36, 30)",
           "background-image": "none",
-          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1.5px inset",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
           "row-gap": "2px",
           "column-gap": "2px"
         },
@@ -1819,8 +1819,6 @@
           "border-top-right-radius": "2px",
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
-          "background-color": "rgb(252, 254, 253)",
-          "background-image": "none",
           "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 2px, rgba(0, 0, 0, 0.34) 0px 6px 18px -6px"
         },
         "fub": {}
@@ -1833,9 +1831,27 @@
           "border-top-right-radius": "2px",
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
-          "background-color": "rgb(19, 28, 22)",
-          "background-image": "none",
           "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 2px, rgba(0, 0, 0, 0.34) 0px 6px 18px -6px"
+        },
+        "fub": {}
+      }
+    },
+    "griglia.cella-in-scrittura-carta": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed[data-on]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .xl .xl-ed[data-on]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none"
         },
         "fub": {}
       }
