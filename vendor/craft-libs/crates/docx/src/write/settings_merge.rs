@@ -724,6 +724,7 @@ mod tests {
         assert!(!self_closing.contains("compat"), "{self_closing}");
         assert!(self_closing.contains(r#"<w:rsidRoot w:val="00112233"/>"#), "{self_closing}");
         assert_eq!(self_closing, merged_with("<w:compat></w:compat>"));
+    }
 
     #[test]
     fn kept_unowned_sees_a_lost_or_changed_child() {

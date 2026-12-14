@@ -36,7 +36,7 @@ index b0afa81ea8..f1abe1691b 100644
  mod props;
  #[cfg(test)]
 diff --git a/crates/docx/src/write/settings_merge.rs b/crates/docx/src/write/settings_merge.rs
-index 323e9b7cfa..2de185357c 100644
+index 323e9b7cfa..bee8e6b6a0 100644
 --- a/crates/docx/src/write/settings_merge.rs
 +++ b/crates/docx/src/write/settings_merge.rs
 @@ -482,6 +482,67 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
@@ -115,10 +115,10 @@ index 323e9b7cfa..2de185357c 100644
      }
  
      #[test]
-@@ -662,5 +724,47 @@ mod tests {
-         assert!(!self_closing.contains("compat"), "{self_closing}");
+@@ -663,4 +725,47 @@ mod tests {
          assert!(self_closing.contains(r#"<w:rsidRoot w:val="00112233"/>"#), "{self_closing}");
          assert_eq!(self_closing, merged_with("<w:compat></w:compat>"));
+     }
 +
 +    #[test]
 +    fn kept_unowned_sees_a_lost_or_changed_child() {
@@ -161,5 +161,5 @@ index 323e9b7cfa..2de185357c 100644
 +        // An option added to the block is a change, not the mode.
 +        let added = String::from_utf8(merged).unwrap().replace("<w:compat>", "<w:compat><w:useFELayout/>");
 +        assert!(!kept_unowned(orig.as_bytes(), added.as_bytes()));
-     }
++    }
  }
