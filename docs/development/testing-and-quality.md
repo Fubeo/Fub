@@ -363,9 +363,8 @@ appena qualcuno inserisce un item nel mezzo.
 - I test dei workspace in `vendor/` (WordCraft, GridCraft, VectorCraft,
   craft-libs) sono un job loro, `motori in vendor`: su una PR girano solo se
   tocca `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
-  soltanto quelli;
-  su `main` sempre. I test del workspace hanno un filtro più stretto (`rust`,
-  sopra), perché leggono anche `apps/client/src` e `docs/`.
+  soltanto quelli; su `main` sempre. I test del workspace hanno un filtro più
+  stretto (`rust`, sopra), perché leggono anche `apps/client/src` e `docs/`.
 - La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e
   gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
   ciò che finisce nell'app (`webview` del job `cosa cambia`).
