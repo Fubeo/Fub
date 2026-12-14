@@ -199,8 +199,19 @@ try {
             const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta }]);
             if (pezzo.gesto) await riposo(page);
             if (!letti) {
+              // Perché non lo vede: quanti elementi risponde il selettore, e
+              // com'è ciascuno (misura, `hidden`, display, chi lo nasconde).
+              const visti = await page.evaluate((sel) => {
+                const tutti = [...document.querySelectorAll(sel)];
+                return tutti.slice(0, 4).map((e) => {
+                  const r = e.getBoundingClientRect();
+                  const nascosto = e.closest("[hidden]");
+                  return `${Math.round(r.width)}×${Math.round(r.height)} display=${getComputedStyle(e).display}${nascosto ? ` dentro [hidden] ${nascosto.tagName.toLowerCase()}.${nascosto.className}` : ""}`;
+                }).concat(tutti.length > 4 ? [`… ${tutti.length} in tutto`] : []);
+              }, pezzo.prototipo).catch(() => []);
               throw new Error(
-                `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo`,
+                `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo` +
+                  (visti.length ? ` (trovati: ${visti.join("; ")})` : " (nessun elemento risponde)"),
               );
             }
             return letti;
