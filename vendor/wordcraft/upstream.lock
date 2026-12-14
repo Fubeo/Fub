@@ -13,7 +13,7 @@ sha256 = "sha256:3361621c774b16d31e621a0b2d88697e7ae10f30c8cc67ab71050242e7f1f0d
 
 [[patch]]
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
-sha256 = "sha256:cec9d29cf06ab34b37ff3fde12a731c870fefb7c0b18561be9392ec97621af2b"
+sha256 = "sha256:c92676d72361a5ef19e5711b3a86f38926762c909787c6fa94863d8297215f54"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -340,7 +340,7 @@ result = "sha256:50d6f54a0af9b9d4dad017c87c6ff105c050d8129102026763bae4c4ab0bfee
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:b611a07ef318072d4ec1a6a372257d786a111676a3b16537e93ab41cd21fb301"
-result = "sha256:0fa20842be12cecf03abe1831bf82735757b374be2cfd291060c6bc3768c639e"
+result = "sha256:99550aa3e7f78f3473c48cf3b85ea20eea703d9e5a2234b5c2d776faac95842d"
 
 [[file]]
 path = "crates/docx/src/model_bridge.rs"
