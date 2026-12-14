@@ -349,6 +349,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
     let moved = false;
 
     for (const b of el.querySelectorAll<HTMLElement>("[data-c]")) {
+      // Il gruppo che sta uscendo (`.is-out`) è già inerte: non si aggiorna.
+      if (b.closest(".is-out")) continue;
       const c = byId.get(b.dataset.c ?? "");
       if (!c) continue;
       if (c.when) {
@@ -549,7 +551,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
             ...(c.icon ? { icon: c.icon } : c.glyph ? { sample: { text: c.glyph, css: glyphLook(c.gcls) } } : {}),
             ...(c.key ? { hint: c.key } : {}),
             ...(note ? { description: note } : {}),
-            checked: c.on ? Boolean(c.on(st)) : undefined,
+            // La spunta del simulatore (`check`): il menu la disegna, con
+            // `menuitemcheckbox`, solo per le voci che dicono di averla.
+            ...(c.on ? { choice: "checkbox" as const, checked: Boolean(c.on(st)) } : {}),
             disabled: Boolean(why),
             run: () => trigger(c, moreBtn, undefined, true),
           };
@@ -633,7 +637,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
     get section() {
       return curSec.id;
     },
-    btn: (id) => el.querySelector<HTMLElement>(`[data-c="${CSS.escape(id)}"]:not([data-arrow])`),
+    btn: (id) =>
+      [...el.querySelectorAll<HTMLElement>(`[data-c="${CSS.escape(id)}"]:not([data-arrow])`)].find((b) => !b.closest(".is-out")) ?? null,
     get st() {
       return st;
     },

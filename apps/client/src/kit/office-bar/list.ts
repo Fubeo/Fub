@@ -69,7 +69,7 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         b.tabIndex = -1;
         const ot = document.createElement("span");
         ot.className = "of-ot";
-        if (it.style) ot.setAttribute("style", it.style);
+        if (it.style) ot.style.cssText = it.style;
         if (it.html) ot.innerHTML = it.html;
         else ot.textContent = it.t ?? "";
         b.append(ot);

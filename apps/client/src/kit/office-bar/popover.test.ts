@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openLifetime } from "../../ui/lifetime";
 import { OF_INK, officeColors, officeList, officePop, officePopNow, officePopOff } from "./index";
+import { officeZoom } from "./zoom-box";
 
 function anchor(): HTMLButtonElement {
   const b = document.createElement("button");
@@ -48,7 +50,7 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(officePopNow()).toBeNull();
   });
 
-  it("officeList: voci, scelta segnata, frecce che girano, Invio esegue", () => {
+  it("officeList: voci, scelta segnata, frecce che girano, la voce scelta esegue e rende il fuoco (Invio è il clic nativo del pulsante)", () => {
     const a = anchor();
     const run = vi.fn();
     const p = officeList(a, [{ h: "Titoli" }, { t: "Normale", check: true }, "-", { t: "Titolo 1", d: "16 pt", hint: "Ctrl 1", run }])!;
@@ -68,6 +70,30 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(officePopNow()).toBeNull();
     expect(document.activeElement).toBe(a);
+  });
+
+  it("officeZoom: il riquadro chiuso lascia la sua vita, e chiudere il pannello chiude il riquadro", () => {
+    const a = anchor();
+    const panel = openLifetime();
+    const onZoom = vi.fn();
+    const opts = { min: 10, max: 400, ticks: [100], get: () => ({ z: 100, mode: "" }), onZoom, onMode: () => {}, lifetime: panel };
+    const first = officeZoom(a, opts)!;
+    const range = first.element.querySelector<HTMLInputElement>('input[type="range"]')!;
+    officePopOff();
+    range.value = "150";
+    range.dispatchEvent(new Event("input"));
+    expect(onZoom).not.toHaveBeenCalled();
+    officeZoom(a, opts);
+    expect(officePopNow()).not.toBeNull();
+    panel.close();
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("l'uscita toglie subito il riquadro vero: niente tasti durante la dissolvenza", () => {
+    const a = anchor();
+    const p = officePop(a, (el) => el.append(document.createElement("button")))!;
+    officePopOff();
+    expect(p.isConnected).toBe(false);
   });
 
   it("officeColors: senza colore in testa, campioni con nome, frecce per riga", () => {

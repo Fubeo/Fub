@@ -10,7 +10,7 @@
 // sfumando in 90 ms, e nasce dentro la radice dell'app (`#app`, come `app`
 // nel simulatore) o dentro un ospite dato: la pagina del kit lo mostra dentro
 // il suo stato.
-import { animate, motionLevel } from "../../moto";
+import { animate, exitGhost, motionLevel } from "../../moto";
 import { dismissTooltip } from "../../ui/tooltip";
 
 export interface OfficePopOptions {
@@ -62,10 +62,11 @@ export function officePopOff(refocus = false): void {
     o.anchor.setAttribute("aria-expanded", "false");
     if (refocus && o.anchor.isConnected) o.anchor.focus({ preventScroll: true });
   }
+  // Esce come immagine: il riquadro vero se ne va subito, così durante la
+  // dissolvenza niente fuoco, tasti o clic gli arrivano più.
   const el = o.el;
-  el.style.pointerEvents = "none";
-  if (motionLevel() === "reduced") el.remove();
-  else void animate(el, { to: { opacity: 0 }, duration: 90, easing: "ease", whenReduced: "none" }).finished.then(() => el.remove());
+  if (motionLevel() !== "reduced") exitGhost(el, { to: { opacity: 0 }, duration: 90, easing: "ease", whenReduced: "none" });
+  el.remove();
   o.done?.();
 }
 

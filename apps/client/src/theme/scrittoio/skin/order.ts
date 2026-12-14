@@ -39,6 +39,7 @@ export const ORDER = [
   "tabella",
   "math",
   "editors",
+  "ufficio",
   "docx",
   "xlsx",
   "grid",
@@ -97,10 +98,6 @@ export const ORDER = [
   "floating-bar-v71",
   "floating-bar-deck",
   "floating-bar-library",
-  // dopo le basi `.gb` dei vassoi (`vassoio`, `floating-bar`): come nel
-  // simulatore, dove `office.css` segue `graph.css`, i bottoni d'ufficio
-  // (`.of-b`, `.of-zb`, la fila senza spazi) vincono a parità di peso.
-  "ufficio",
   "fogli-stretti",
   "sollevamento",
   "calendario",

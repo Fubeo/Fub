@@ -2,8 +2,8 @@
 // Porting fedele di `ofZoomBox` (`PLAN-ui/src/office.js:65-89`), usando solo
 // `style.setProperty(...)` per le variabili `--p` e `--d` (zero `style=""`).
 import { iconEl } from "../../ui/icons";
-import type { Lifetime } from "../../ui/lifetime";
-import { officePop } from "./popover";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { officePop, officePopOff } from "./popover";
 import { officeText } from "./strings";
 
 export interface OfficeZoomFitChoice {
@@ -161,11 +161,28 @@ export function officeZoom(
   host?: HTMLElement,
 ): OfficeZoomBoxHandle | null {
   let handle: OfficeZoomBoxHandle | null = null;
-  const el = officePop(anchor, (pop) => (handle = createOfficeZoomBox({ ...opts, host: pop })), {
+  // Il riquadro vive meno del pannello: i suoi ascoltatori stanno in una vita
+  // sua, chiusa quando il riquadro si chiude; se si chiude prima il pannello,
+  // si chiude anche il riquadro.
+  const own = openLifetime();
+  let open = true;
+  const el = officePop(anchor, (pop) => (handle = createOfficeZoomBox({ ...opts, lifetime: own, host: pop })), {
     label: officeText("zoom"),
     center: true,
     focus: '[aria-pressed="true"], input',
     host,
+    done: () => {
+      open = false;
+      own.close();
+    },
   });
-  return el ? handle : null;
+  if (!el) {
+    own.close();
+    return null;
+  }
+  opts.lifetime.add(() => {
+    if (open) officePopOff();
+    own.close();
+  });
+  return handle;
 }
