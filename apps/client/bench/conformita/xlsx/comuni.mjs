@@ -33,6 +33,13 @@ const dueFotogrammi = (page) => page.evaluate(() => new Promise((r) => requestAn
 export async function apri(page, id = CONTI) {
   await page.evaluate((id) => window.__fub.show(id), id);
   await page.waitForSelector(`${X} .xl-foot`);
+  // Il simulatore parte con due pannelli affiancati, e il foglio ne prende
+  // metà (660 px a finestra piena: nel vassoio restano tre comandi). Le scene
+  // dell'app aprono il foglio da solo: il simulatore chiude l'altro pannello.
+  await page.evaluate(() => {
+    for (const p of [...window.__fub.PANES]) if (!p.el.hasAttribute("data-focus")) window.__fub.closePane(p);
+  });
+  await page.waitForFunction(() => window.__fub.PANES.length === 1);
   await dueFotogrammi(page);
   // Il vassoio del simulatore misura i comandi solo quando cambia la sua
   // larghezza (`ResizeObserver`): misurati mentre la finestra si assestava,
