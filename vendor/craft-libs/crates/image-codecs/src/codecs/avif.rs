@@ -281,5 +281,4 @@ mod tests {
         assert_eq!(&color[4..6], &[0, 9], "BT.2020 non-constant luminance matrix");
         assert!(!avif.windows(4).any(|window| window == b"clli"), "HLG does not signal PQ content-light metadata");
     }
-
 }

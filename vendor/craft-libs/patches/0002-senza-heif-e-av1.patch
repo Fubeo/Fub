@@ -45,10 +45,10 @@ diff --git a/crates/image-codecs/src/codecs/avif.rs b/crates/image-codecs/src/co
 index 042b5684b..a2063c9ba 100644
 --- a/crates/image-codecs/src/codecs/avif.rs
 +++ b/crates/image-codecs/src/codecs/avif.rs
-@@ -282,32 +282,4 @@ mod tests {
+@@ -282,32 +282,3 @@ mod tests {
          assert!(!avif.windows(4).any(|window| window == b"clli"), "HLG does not signal PQ content-light metadata");
      }
- 
+-
 -    #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
 -    #[test]
 -    fn hlg_encoded_pixels_preserve_reference_white_and_peak() {
