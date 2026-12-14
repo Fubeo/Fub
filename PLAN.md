@@ -354,7 +354,7 @@ Dal prototipo: nessuno
 Casi limite: una dipendenza che chiede `wasm-bindgen` solo per una feature di default di un crate di crates.io; il tempo (`std::time::SystemTime::now` in wasm32 va in panico: va trovato e passato come argomento); un `HashMap` con seme casuale (`RandomState` non usa import in wasm32-unknown-unknown, ma va verificato); i test nativi del motore con la feature `native` che devono restare verdi.
 Fatto quando: `cargo build --manifest-path vendor/wordcraft/Cargo.toml -p wordcraft-engine -p wordcraft-layout -p wordcraft-fonts --no-default-features --target wasm32-unknown-unknown --release` riesce; `cargo tree` con lo stesso target non mostra `js-sys`, `wasm-bindgen` né `getrandom`; `cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked` verde; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde. Nessuna scrittura nuova su disco: i giri di T4 restano verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso — ramo `feat/motore-client` (patch 0003 di wordcraft e 0009 di craft-libs; prove sul cluster)
 
 ## T8 · I caratteri gemelli
 
