@@ -104,7 +104,9 @@ centro del foglio compare un invito in tre righe che non intercetta i gesti:
   parentesi;
 - come cercare un comando: `Ctrl+/` (o `⌘/` su macOS) nel Semplice e senza
   motore, oppure **Tutti gli strumenti** in fondo alla colonna nel Completo col
-  motore attivo (lì `Ctrl+/` è del motore). Le lettere e la ricerca cambiano
+  motore attivo (lì `Ctrl+/` è del motore), se quella colonna si vede: con la
+  barra fluttuante o con una colonna scelta da chi usa il pulsante non c'è, e
+  l'invito torna a indicare la ricerca dei comandi. Le lettere e la ricerca cambiano
   appena l'indice del motore arriva o il motore si spegne.
 
 L'invito sparisce appena si disegna il primo elemento (anche se nascosto; la

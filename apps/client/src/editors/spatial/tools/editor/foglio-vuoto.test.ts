@@ -1,8 +1,27 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Chi si iscrive al cambio di lingua: il montaggio deve ridisegnare l'invito.
+const ascoltaLingua = vi.hoisted(() => [] as (() => void)[]);
+vi.mock("../../../../i18n/strings", async (original) => {
+  const vero = await original<typeof import("../../../../i18n/strings")>();
+  return {
+    ...vero,
+    onLanguage: (listener: () => void) => {
+      ascoltaLingua.push(listener);
+      const via = vero.onLanguage(listener);
+      return () => {
+        const i = ascoltaLingua.indexOf(listener);
+        if (i >= 0) ascoltaLingua.splice(i, 1);
+        via();
+      };
+    },
+  };
+});
 import { displayBinding } from "../../../../ui/commands";
 import { openLifetime } from "../../../../ui/lifetime";
 import { SceneEngine } from "../../scene/engine";
+import { elementChildren } from "../../scene/model";
 import { createDrawEditor } from "../editor";
 import { open } from "../test-support";
 import {
@@ -53,6 +72,21 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
       expect(haInchiostro(svgModel(`<g id="l1" fub:layer="Livello 1"><svg x="0" y="0" width="50" height="50"><rect width="10" height="10"/></svg></g>`))).toBe(true);
       expect(haInchiostro(svgModel(`<switch><rect width="10" height="10"/></switch>`))).toBe(true);
       expect(haInchiostro(svgModel(`<svg x="0" y="0" width="50" height="50"><defs><rect id="d2" width="10" height="10"/></defs><g/><!-- <rect/> --></svg>`))).toBe(false);
+      // Un gruppo con un attributo che il modello non sa modificare resta foglia.
+      const estraneo = svgModel(`<g transform="skewX(10" data-x="1"><rect width="10" height="10"/></g>`);
+      expect(elementChildren(estraneo.root).some((c) => c.kind === "leaf" && c.facts.local === "g")).toBe(true);
+      expect(haInchiostro(estraneo)).toBe(true);
+      expect(haInchiostro(svgModel(`<g transform="skewX(10" data-x="1"><title>t</title></g>`))).toBe(false);
+    });
+
+    it("legge le foglie tag per tag: prefissi, CDATA, rami annidati, un > tra virgolette", () => {
+      const ns = `<svg xmlns:svg="http://www.w3.org/2000/svg" x="0" y="0" width="5" height="5">`;
+      expect(haInchiostro(svgModel(`${ns}<svg:defs><svg:linearGradient id="g"/></svg:defs></svg>`))).toBe(false);
+      expect(haInchiostro(svgModel(`${ns}<svg:rect width="1" height="1"/></svg>`))).toBe(true);
+      expect(haInchiostro(svgModel(`<svg x="0" y="0" width="5" height="5"><defs><defs></defs><rect width="10" height="10"/></defs></svg>`))).toBe(false);
+      expect(haInchiostro(svgModel(`<svg x="0" y="0" width="5" height="5"><desc><![CDATA[<rect/>]]></desc></svg>`))).toBe(false);
+      expect(haInchiostro(svgModel(`<svg x="0" y="0" width="5" height="5"><title data-a="x>y"/></svg>`))).toBe(false);
+      expect(haInchiostro(svgModel(`<svg x="0" y="0" width="5" height="5"><title data-a="x>y"/><rect width="1" height="1"/></svg>`))).toBe(true);
     });
 
     it("conta un rect nascosto (il foglio non è vuoto, è nascosto) e un'immagine", () => {
@@ -126,6 +160,7 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
         workspace: "full",
         engineActive: true,
         engineTools,
+        allTools: true,
       });
 
       const line2 = invite.element.children[1]!;
@@ -135,6 +170,10 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
       const line3 = invite.element.children[2]!;
       expect(line3.querySelector("kbd")).toBeNull();
       expect(line3.textContent).toBe("Non lo trovi? Apri «Tutti gli strumenti», in fondo agli strumenti, e cercalo per nome");
+
+      // Senza quel pulsante (barra fluttuante, colonna scelta) manda alla ricerca.
+      invite.sync({ model, editable: true, healthy: true, workspace: "full", engineActive: true, engineTools, allTools: false });
+      expect(invite.element.children[2]!.textContent).toBe(`Non lo trovi? ${displayBinding("Mod-/")} e scrivi che cosa vuoi fare`);
 
       invite.destroy();
     });
@@ -286,7 +325,26 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
       expect(host.querySelector(".draw-foglio-vuoto")).toBeNull();
     });
 
-    it("segue la lingua inglese e italiana", () => {
+    it("ridisegna l'invito montato quando cambia la lingua", () => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const life = openLifetime();
+      createDrawEditor(host, SceneEngine.open(EMPTY_SVG), life, { workspace: "simple" });
+      const invite = host.querySelector<HTMLElement>(".draw-foglio-vuoto")!;
+      expect(invite.children[0]!.textContent).toBe("Il foglio è vuoto");
+      const orig = Object.getOwnPropertyDescriptor(Navigator.prototype, "language");
+      Object.defineProperty(navigator, "language", { value: "en-US", configurable: true });
+      try {
+        for (const run of [...ascoltaLingua]) run();
+        expect(invite.children[0]!.textContent).toBe("The canvas is empty");
+      } finally {
+        if (orig) Object.defineProperty(navigator, "language", orig);
+        else Object.defineProperty(navigator, "language", { value: "it-IT", configurable: true });
+        life.close();
+      }
+    });
+
+    it("l'invito da solo segue la lingua inglese e italiana", () => {
       const host = document.createElement("div");
       document.body.append(host);
       const orig = Object.getOwnPropertyDescriptor(Navigator.prototype, "language");
@@ -314,6 +372,7 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
             { strumento: "rectangle", tasto: "M" },
             { strumento: "pen", tasto: "P" },
           ],
+          allTools: true,
         });
         expect(invite.element.children[1]!.textContent).toBe("Pick a tool on the left (or its key: M rectangle, P pen)");
         expect(invite.element.children[2]!.textContent).toBe("Can't find it? Open “All tools” at the end of the tools and search for it by name");

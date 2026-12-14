@@ -53,19 +53,78 @@ function hasInkIn(node: ElementPart): boolean {
   return node.elements > 0 && foglieConInchiostro(node.raw);
 }
 
-const RAMI_INVISIBILI = /<(defs|title|desc|style|metadata|script)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1\s*>)/gi;
-const APERTURE = /<([A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)/g;
-
+/// Il testo di una foglia del modello letto tag per tag: salta commenti,
+/// CDATA, istruzioni e dichiarazioni, legge gli attributi tra virgolette
+/// (un `>` lì dentro non chiude il tag), toglie il prefisso del nome e salta
+/// interi i rami che non si vedono, contando gli annidamenti. Il testo viene
+/// da un documento già letto bene: un pezzo che non torna vale inchiostro,
+/// così l'invito non copre mai un disegno.
 function foglieConInchiostro(raw: string): boolean {
-  const visibile = raw.replace(/<!--[\s\S]*?-->/g, "").replace(RAMI_INVISIBILI, "");
+  let i = 0;
   let prima = true;
-  for (const m of visibile.matchAll(APERTURE)) {
+  /// Dentro un ramo invisibile: quanti suoi tag aperti restano da chiudere.
+  let salta = 0;
+  const n = raw.length;
+  while (i < n) {
+    const lt = raw.indexOf("<", i);
+    if (lt < 0) return false;
+    if (raw.startsWith("<!--", lt)) {
+      const end = raw.indexOf("-->", lt + 4);
+      if (end < 0) return true;
+      i = end + 3;
+      continue;
+    }
+    if (raw.startsWith("<![CDATA[", lt)) {
+      const end = raw.indexOf("]]>", lt + 9);
+      if (end < 0) return true;
+      i = end + 3;
+      continue;
+    }
+    if (raw[lt + 1] === "?" || raw[lt + 1] === "!") {
+      const end = raw.indexOf(">", lt + 2);
+      if (end < 0) return true;
+      i = end + 1;
+      continue;
+    }
+    const chiude = raw[lt + 1] === "/";
+    let j = lt + (chiude ? 2 : 1);
+    const nameStart = j;
+    while (j < n && !/[\s/>]/.test(raw[j]!)) j++;
+    const qname = raw.slice(nameStart, j);
+    if (qname === "") return true;
+    // Fino al `>` del tag, saltando i valori tra virgolette.
+    while (j < n && raw[j] !== ">") {
+      const c = raw[j]!;
+      if (c === '"' || c === "'") {
+        const end = raw.indexOf(c, j + 1);
+        if (end < 0) return true;
+        j = end + 1;
+        continue;
+      }
+      j++;
+    }
+    if (j >= n) return true;
+    const autochiuso = raw[j - 1] === "/";
+    i = j + 1;
+    const local = qname.slice(qname.indexOf(":") + 1).toLowerCase();
+    if (chiude) {
+      if (salta > 0) salta--;
+      continue;
+    }
+    if (salta > 0) {
+      if (!autochiuso) salta++;
+      continue;
+    }
     // Il primo è l'elemento stesso (un contenitore).
     if (prima) {
       prima = false;
       continue;
     }
-    if (!NO_INK_TAGS.has(m[2]!.toLowerCase())) return true;
+    if (SKIP_SUBTREE_TAGS.has(local)) {
+      if (!autochiuso) salta = 1;
+      continue;
+    }
+    if (!NO_INK_TAGS.has(local)) return true;
   }
   return false;
 }
@@ -128,6 +187,10 @@ export interface EmptySheetState {
   readonly searchBinding?: string;
   /// Il lato dell'astuccio di questo riquadro; se omesso vale `setLatoStrumenti`.
   readonly lato?: LatoStrumenti;
+  /// Si vede il pulsante «Tutti gli strumenti» in fondo alla colonna del
+  /// Completo. Con la barra fluttuante, o con una colonna scelta da chi usa,
+  /// non c'è: l'invito manda alla ricerca dei comandi.
+  readonly allTools?: boolean;
 }
 
 /// Lo stato dell'invito letto dall'editor: un posto solo, per chi lo
@@ -144,7 +207,16 @@ export function statoFoglioVuoto(ctx: EditorContext, editable: boolean): EmptySh
     compact: ctx.options.compact === true,
     // Stretto, la colonna va sotto il foglio (`chrome/workspace.ts`).
     lato: ctx.root.dataset.narrow !== undefined ? "basso" : undefined,
+    allTools: colonnaDiSerieVisibile(ctx),
   };
+}
+
+/// La colonna del Completo di serie, che finisce con «Tutti gli strumenti»,
+/// si vede (`chrome/rail.ts`): la barra fluttuante la nasconde, e una colonna
+/// scelta da chi usa non ha quel pulsante.
+function colonnaDiSerieVisibile(ctx: EditorContext): boolean {
+  if ((ctx.completo?.() ?? null) === null || ctx.column.length > 0) return false;
+  return ctx.railColumn.isConnected && ctx.railColumn.closest("[hidden]") === null;
 }
 
 export interface EmptySheetInviteHandle {
@@ -283,7 +355,7 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
     }
 
     const line3 = ownerDoc.createElement("span");
-    if (state.workspace === "full" && state.engineActive) {
+    if (state.workspace === "full" && state.engineActive && state.allTools === true) {
       line3.textContent = t("draw.cornice.empty.search.full", { all: t("draw.chrome.column.all") });
     } else {
       line3.append(ownerDoc.createTextNode(t("draw.cornice.empty.search.lead")));
