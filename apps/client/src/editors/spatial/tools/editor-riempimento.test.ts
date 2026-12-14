@@ -145,6 +145,17 @@ describe("riempimento Vuoto, Tinta, Pieno nell'editor (Piano 8 T23)", () => {
       /<rect id="o[a-z0-9]{8}" x="100" y="50" width="50" height="50" fill="#0072b2" stroke="#0072b2" stroke-width="4"\/>/,
     );
 
+    fillSegmButton("vuoto").click();
+    key("ArrowDown", { shiftKey: true });
+    key("ArrowDown", { shiftKey: true });
+    key(" ");
+    key("ArrowRight", { shiftKey: true });
+    key("ArrowDown", { shiftKey: true });
+    key(" ");
+    expect(banco.editor.engine.text).toMatch(
+      /<rect id="o[a-z0-9]{8}" x="150" y="200" width="50" height="50" fill="none" stroke="#0072b2" stroke-width="4"\/>/,
+    );
+
     // 2. Annotazioni PDF (`folio !== undefined`): Invio aggiunge forme vuote e copertura opaca.
     banco.editor.dispose();
     mount(doc(`${LAYER}</g>`), { profile: "pdf", sheet: pdfSheet(), workspace: "full" });

@@ -8,7 +8,7 @@
 import { createColorPicker, type ColorChoice } from "../../../../../kit/color/picker";
 import { createSegm } from "../../../../../kit/segm";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { formaConRiempimento } from "../../../motore/stile-forme";
+import { formaConRiempimento, strumentoConRiempimento } from "../../../motore/stile-forme";
 import { t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
 import { gesture } from "../../edit";
@@ -50,7 +50,9 @@ export function apriColoreDelDisegno(
   ctx.life.add(() => life.close());
   const doc = ctx.root.ownerDocument;
   const full = ctx.workspace === "full";
-  let target: "fill" | "stroke" = full && formaConRiempimento(ctx.tool) ? "fill" : "stroke";
+  // Lo strumento del motore, se in mano, conta più di quello di Fub.
+  const conRiempimento = (): boolean => strumentoConRiempimento(ctx.tool, ctx.motoreTool);
+  let target: "fill" | "stroke" = full && conRiempimento() ? "fill" : "stroke";
   let paintKind: "solid" | "linear" | "radial" = "solid";
 
   const hostWrap = doc.createElement("div");
@@ -163,7 +165,7 @@ export function apriColoreDelDisegno(
             strokeColor: ctx.strokeNone ? "none" : ctx.style().color,
             fillLabel: t("draw.cornice.color.fill"),
             strokeLabel: t("draw.cornice.color.stroke"),
-            fillDisabled: !formaConRiempimento(ctx.tool),
+            fillDisabled: !conRiempimento(),
             swapLabel: t("draw.cornice.color.swap"),
             onTarget: (next) => {
               target = next;

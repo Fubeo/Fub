@@ -52,15 +52,24 @@ export function formaConRiempimento(tool: DrawingTool | ShapeTool | string): boo
   return ENGINE_SHAPES.has(tool.engine.id);
 }
 
+/// Vero se lo strumento in mano disegna una forma chiusa: quello del motore
+/// (`motoreTool`, un id come `rectangle`) se c'è, altrimenti quello di Fub.
+export function strumentoConRiempimento(tool: string, motoreTool: string | null | undefined): boolean {
+  return motoreTool ? ENGINE_SHAPES.has(motoreTool) : formaConRiempimento(tool);
+}
+
 /// Stile per `DrawingStyle` del motore (`motore/gesti.ts`, `baseDelGesto`).
 export function stilePerMotore(tool: DrawingTool, input: StileFormaInput): DrawingStyle {
   const fillAlpha = clampUnit(input.fillOpacity);
   const strokeAlpha = clampUnit(input.strokeOpacity);
   const stroke = input.fullWorkspace && input.strokeNone ? "none" : input.color;
   const strokeOpacity = stroke !== "none" && strokeAlpha < 1 ? round3(strokeAlpha) : undefined;
-  const fullFillNone = input.fullWorkspace === true && isNonePaint(input.fillColor);
+  const fillColor = input.fullWorkspace && input.fillColor ? input.fillColor : input.color;
+  // Il motore vuole `fill: null` per nessun riempimento: «none» non è un
+  // colore che sa leggere, da qualunque parte arrivi.
+  const fillNone = isNonePaint(fillColor);
 
-  if (input.isPdfFolio || !formaConRiempimento(tool) || input.shapeFill === "vuoto" || fullFillNone) {
+  if (input.isPdfFolio || !formaConRiempimento(tool) || input.shapeFill === "vuoto" || fillNone) {
     return {
       stroke,
       width: input.width,
@@ -69,7 +78,6 @@ export function stilePerMotore(tool: DrawingTool, input: StileFormaInput): Drawi
     };
   }
 
-  const fillColor = (input.fullWorkspace && input.fillColor) ? input.fillColor : input.color;
   const effectiveFillAlpha = round3((input.shapeFill === "tinta" ? TINTA_OPACITY : 1) * fillAlpha);
   return {
     stroke,
