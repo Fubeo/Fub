@@ -160,8 +160,9 @@ forma come oggetto con `type`, accanto al colore `[r, g, b]`, il 4 i tipi di
 WordCraft 0.19.1 (sulle librerie di craft-libs), che tengono ogni campo del 3
 e ne aggiungono soltanto di facoltativi, il 5 quelli di WordCraft 0.21, che
 allo stesso modo tengono ogni campo del 4 e ne aggiungono di facoltativi, il 6
-la penna (`brush`) e la pressione e il tempo (`samples`) di un tratto
-disegnato in Fub nella forma libera, facoltativi. Il
+le estensioni delle proprietà di una forma che il modello non legge
+(`extensions`, facoltative), dove Fub tiene la penna e i campioni dei suoi
+tratti. Il
 codec legge gli schemi che elenca, ciascuno con la sua regola: dallo 0 al 6, perché
 ciascuno ha la forma del successivo senza i suoi campi facoltativi. La
 versione 3 ha le chiavi della 4, senza inchiostri e disegni; la 2 quelle

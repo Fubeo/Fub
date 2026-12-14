@@ -11,10 +11,6 @@ pub const MAX_PATHS: usize = 256;
 pub const MAX_INK_PER_PAGE: usize = 2_000;
 /// Largest coordinate kept, in the path's own coordinate space.
 const MAX_COORD: f32 = 1.0e6;
-/// Fub: longest [`Freeform::brush`] kept, bytes; a longer one is dropped.
-pub const MAX_BRUSH_BYTES: usize = 256;
-/// Fub: longest [`Freeform::samples`] kept, bytes; a longer one is dropped (the stroke stays).
-pub const MAX_SAMPLES_BYTES: usize = 1 << 20;
 
 /// The pen an ink stroke was drawn with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -96,26 +92,18 @@ pub struct Freeform {
     /// `None` for ink from files that don't record it (replayed first, in document order).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<u32>,
-    /// Fub: the pen a stroke drawn in Fub was made with (`fub:brush`, Fub's own grammar), kept
-    /// opaque so the stroke can be edited again with the same pen. Added in Fub's vendored copy.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub brush: Option<String>,
-    /// Fub: the stroke's pressure and timing (`fub:ink`, delta-coded), kept opaque. Added in
-    /// Fub's vendored copy.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub samples: Option<String>,
 }
 
 impl Default for Freeform {
     fn default() -> Self {
-        Freeform { w: 0.0, h: 0.0, paths: Vec::new(), alpha: 1.0, ink: None, order: None, brush: None, samples: None }
+        Freeform { w: 0.0, h: 0.0, paths: Vec::new(), alpha: 1.0, ink: None, order: None }
     }
 }
 
 impl Freeform {
     /// An ink stroke through `pts` (shape-local points, already in the `w` × `h` frame).
     pub fn ink(tool: InkTool, w: f32, h: f32, pts: Vec<[f32; 2]>) -> Freeform {
-        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None, brush: None, samples: None }.sanitized()
+        Freeform { w, h, paths: vec![FreePath { pts, closed: false }], alpha: tool.alpha(), ink: Some(tool), order: None }.sanitized()
     }
 
     /// The same geometry with non-finite points dropped, coordinates clamped, the counts capped
@@ -134,12 +122,6 @@ impl Freeform {
             }
         }
         self.paths.retain(|p| !p.pts.is_empty());
-        if self.brush.as_ref().is_some_and(|b| b.is_empty() || b.len() > MAX_BRUSH_BYTES) {
-            self.brush = None;
-        }
-        if self.samples.as_ref().is_some_and(|s| s.is_empty() || s.len() > MAX_SAMPLES_BYTES) {
-            self.samples = None;
-        }
         self
     }
 
@@ -205,29 +187,12 @@ mod tests {
     fn hostile_geometry_is_sanitized() {
         let mut pts = vec![[f32::NAN, 1.0], [2.0, f32::INFINITY], [1.0, 2.0], [1e30, -1e30]];
         pts.extend(std::iter::repeat_n([3.0, 3.0], MAX_POINTS * 2));
-        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None, brush: None, samples: None }.sanitized();
+        let f = Freeform { w: f32::NAN, h: -4.0, paths: vec![FreePath { pts, closed: false }], alpha: 7.0, ink: None, order: None }.sanitized();
         assert_eq!((f.w, f.h, f.alpha), (0.0, 0.0, 1.0));
         let p = &f.paths[0].pts;
         assert_eq!(p.len(), MAX_POINTS);
         assert_eq!(p[0], [1.0, 2.0]);
         assert_eq!(p[1], [MAX_COORD, -MAX_COORD]);
-    }
-
-    #[test]
-    fn fub_pen_data_over_its_cap_is_dropped_and_the_stroke_stays() {
-        let base = Freeform::ink(InkTool::Pen, 10.0, 10.0, vec![[0.0, 0.0], [10.0, 0.0]]);
-        let kept = Freeform { brush: Some("biro".into()), samples: Some("p1,2;t3".into()), ..base.clone() }.sanitized();
-        assert_eq!((kept.brush.as_deref(), kept.samples.as_deref()), (Some("biro"), Some("p1,2;t3")));
-        let long = Freeform {
-            brush: Some("b".repeat(MAX_BRUSH_BYTES + 1)),
-            samples: Some("s".repeat(MAX_SAMPLES_BYTES + 1)),
-            ..base.clone()
-        }
-        .sanitized();
-        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths.clone()));
-        // At the cap exactly: kept.
-        let edge = Freeform { samples: Some("s".repeat(MAX_SAMPLES_BYTES)), ..base }.sanitized();
-        assert_eq!(edge.samples.map(|s| s.len()), Some(MAX_SAMPLES_BYTES));
     }
 
     #[test]

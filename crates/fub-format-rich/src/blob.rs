@@ -50,8 +50,9 @@ use crate::RichError;
 ///   del 3 resta, e quelli nuovi sono tutti facoltativi;
 /// - 5: i tipi di WordCraft 0.21, che tengono ogni campo del 4 e ne
 ///   aggiungono di facoltativi;
-/// - 6: la forma libera ha in più, facoltativi, la penna (`brush`) e la
-///   pressione e il tempo (`samples`) di un tratto disegnato in Fub (ADR 0255,
+/// - 6: una forma ha in più, facoltative, le estensioni delle sue proprietà
+///   che il modello non legge (`extensions`: URI e markup com'erano), fra cui
+///   quella in cui Fub tiene la penna e i campioni dei suoi tratti (ADR 0255,
 ///   punto 6).
 pub const OPAQUE_SCHEMA: u32 = 6;
 
@@ -75,8 +76,8 @@ pub(crate) fn readable(schema: u32) -> bool {
         // tiene ogni campo e ne aggiunge di facoltativi (la bozza del 4 si
         // rilegge uguale, `tests/opaque_schema.rs`).
         4 => true,
-        // Il 5 è la forma del 6 senza `brush` e `samples` della forma libera,
-        // facoltativi: in un suo dato mancano e valgono assenti.
+        // Il 5 è la forma del 6 senza le `extensions` di una forma,
+        // facoltative: in un suo dato mancano e valgono nessuna.
         5 => true,
         OPAQUE_SCHEMA => true,
         _ => false,

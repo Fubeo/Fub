@@ -214,9 +214,7 @@ impl Writer<'_> {
             }
         }
         effect_list(w, effects);
-        if let Some(f) = geom {
-            fub_ink_ext(w, f);
-        }
+        kept_extensions(w, &extra.extensions);
         w.close("wps:spPr");
         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
         // from another (Create Link) shows the rest of that box's text: it names the chain and
@@ -400,21 +398,16 @@ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::fre
     }
 }
 
-/// Fub: the pen and the samples of a freeform Fub drew, as an `a:extLst` of the shape properties
-/// (last in `CT_ShapeProperties`). Nothing when it has neither.
-fn fub_ink_ext(w: &mut W, f: &craft_wordmodel::freeform::Freeform) {
-    if f.brush.is_none() && f.samples.is_none() {
+/// Fub: the extensions a shape keeps for other programs, as they were read, in an `a:extLst`
+/// (last in `CT_ShapeProperties`). Nothing when there are none. Added in Fub's vendored copy.
+fn kept_extensions(w: &mut W, list: &[craft_wordmodel::connector::KeptExtension]) {
+    if list.is_empty() {
         return;
     }
     w.open("a:extLst", &[]);
-    w.open("a:ext", &[("uri", crate::ink::FUB_INK_EXT)]);
-    if let Some(brush) = &f.brush {
-        w.leaf("fub:brush", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], brush);
+    for e in list {
+        w.raw(&e.xml);
     }
-    if let Some(samples) = &f.samples {
-        w.leaf("fub:ink", &[("xmlns:fub", crate::ink::FUB_INK_EXT)], samples);
-    }
-    w.close("a:ext");
     w.close("a:extLst");
 }
 

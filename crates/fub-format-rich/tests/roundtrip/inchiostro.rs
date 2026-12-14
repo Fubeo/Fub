@@ -425,23 +425,30 @@ fn parts(docx: &[u8]) -> std::collections::BTreeMap<String, Vec<u8>> {
             let mut part = zip.by_index(i).unwrap();
             let mut bytes = Vec::new();
             part.read_to_end(&mut bytes).unwrap();
-            (part.name().to_string(), bytes)
+            (part.name().unwrap().into_owned(), bytes)
         })
         .collect()
 }
 
-/// Le forme libere del file, nell'ordine: penna e campioni di Fub, e posizione.
-fn freeforms(docx: &[u8]) -> Vec<(Option<String>, Option<String>, f32)> {
+/// Le forme libere del file, nell'ordine: le estensioni che tengono (URI e
+/// markup) e la posizione.
+fn freeforms(docx: &[u8]) -> Vec<(Vec<(String, String)>, f32)> {
     let mut out = Vec::new();
     let mut document = read(docx);
     document.objects_mut(&|_| true, &mut |o| {
         if let InlineObject::Shape {
-            freeform: Some(f),
+            freeform: Some(_),
             float,
+            extra,
             ..
         } = o
         {
-            out.push((f.brush.clone(), f.samples.clone(), float.x));
+            let kept = extra
+                .extensions
+                .iter()
+                .map(|e| (e.uri.clone(), e.xml.to_string()))
+                .collect();
+            out.push((kept, float.x));
         }
     });
     out
@@ -449,14 +456,21 @@ fn freeforms(docx: &[u8]) -> Vec<(Option<String>, Option<String>, f32)> {
 
 /// L'inchiostro sul disco (ADR 0255, punto 6): una forma libera scritta da Fub
 /// porta la penna (`fub:brush`) e la pressione e il tempo (`fub:ink`) in
-/// un'estensione che Word ignora. Accanto, un inchiostro InkML resta com'è.
-/// Una modifica al testo riscrive solo la parte del corpo; spostata la forma,
-/// i due campi restano.
+/// un'estensione delle proprietà della forma, che Word ignora e il motore tiene
+/// com'era (`ShapeExtra::extensions`, generica: vale per l'estensione di
+/// qualunque programma). Accanto, un inchiostro InkML resta com'è. Una modifica
+/// al testo riscrive solo la parte del corpo; spostata la forma, l'estensione
+/// resta.
 #[test]
 fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
     use std::sync::Arc;
+    use wordcraft_doc::connector::{KeptExtension, ShapeExtra};
     use wordcraft_doc::freeform::{Freeform, InkTool};
     use wordcraft_doc::para::{Anchor, Float, ShapeKind, Wrap};
+    const FUB: &str = "https://fubeo.github.io/ns/ink/1";
+    let markup = format!(
+        r#"<a:ext uri="{FUB}"><fub:brush xmlns:fub="{FUB}">fountain</fub:brush><fub:ink xmlns:fub="{FUB}">p0.25,0.25,0.25;t0,16,16</fub:ink></a:ext>"#
+    );
     // Un file con un inchiostro InkML (scritto come lo scrive Word)…
     let file = bytes(&sample());
     let mut with_ink = projection(&file);
@@ -465,16 +479,12 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
         .push(new_atom(AtomKind::Ink, Some(ink_shape()), None, None));
     let inked = saved(&file, &with_ink);
     // …e una forma libera con i dati di Fub.
-    let stroke = Freeform {
-        brush: Some("fountain".into()),
-        samples: Some("p0.25,0.25,0.25;t0,16,16".into()),
-        ..Freeform::ink(
-            InkTool::Pen,
-            60.0,
-            20.0,
-            vec![[1.0, 1.0], [30.0, 19.0], [59.0, 4.0]],
-        )
-    };
+    let stroke = Freeform::ink(
+        InkTool::Pen,
+        60.0,
+        20.0,
+        vec![[1.0, 1.0], [30.0, 19.0], [59.0, 4.0]],
+    );
     let mut document = read(&inked);
     let shape = InlineObject::Shape {
         kind: ShapeKind::Freeform,
@@ -494,7 +504,13 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
         story: None,
         freeform: Some(Arc::new(stroke)),
         effects: Default::default(),
-        extra: Default::default(),
+        extra: ShapeExtra {
+            extensions: vec![KeptExtension {
+                uri: FUB.into(),
+                xml: Arc::new(markup.clone()),
+            }],
+            ..Default::default()
+        },
     };
     let WcBlock::Para(para) = Arc::make_mut(&mut document.body[0]) else {
         panic!("il primo blocco dell'esempio è un paragrafo")
@@ -511,12 +527,21 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
         "un inchiostro InkML: {:?}",
         parts(&start).keys()
     );
-    let expected = vec![(
-        Some("fountain".to_string()),
-        Some("p0.25,0.25,0.25;t0,16,16".to_string()),
-        20.0,
-    )];
-    assert_eq!(freeforms(&start), expected);
+    // Riletta, l'estensione ha lo stesso contenuto, nella forma in cui il
+    // motore la riscrive da lì in poi.
+    let expected = freeforms(&start);
+    assert_eq!(expected.len(), 1);
+    assert_eq!(expected[0].1, 20.0);
+    let [(uri, kept)] = expected[0].0.as_slice() else {
+        panic!("un'estensione: {expected:?}")
+    };
+    assert_eq!(uri, FUB);
+    for value in [
+        ">fountain</fub:brush>",
+        ">p0.25,0.25,0.25;t0,16,16</fub:ink>",
+    ] {
+        assert!(kept.contains(value), "{kept}");
+    }
 
     // Una parola in più nel testo: cambia solo il corpo.
     let mut edited = projection(&start);
@@ -564,8 +589,5 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
             "{name} cambiata"
         );
     }
-    assert_eq!(
-        freeforms(&moved),
-        vec![(expected[0].0.clone(), expected[0].1.clone(), 35.0)]
-    );
+    assert_eq!(freeforms(&moved), vec![(expected[0].0.clone(), 35.0)]);
 }

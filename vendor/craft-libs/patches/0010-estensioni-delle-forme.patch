@@ -1,0 +1,296 @@
+Fub: una forma tiene le estensioni delle sue proprietà che il modello non
+legge (`a:extLst/a:ext` di `wps:spPr`), com'erano e nell'ordine, e il codec
+DOCX le riscrive al salvataggio: i dati di un altro programma sopravvivono.
+`ShapeExtra::extensions` (`KeptExtension`: URI e markup autonomo) è generico;
+al più 16 estensioni e 1 MiB per forma, dentro il budget delle estensioni del
+file. Un'estensione con markup in uno spazio dei nomi che il lettore non sa
+nominare si lascia fuori, perché non si riscriverebbe intera; per questo lo
+spazio dei nomi di Fub (`https://fubeo.github.io/ns/ink/1`) è fra quelli noti.
+Fub ci tiene la penna e i campioni dei tratti che disegna (ADR 0255, punto 6).
+diff --git a/crates/docx/src/read/story/drawing.rs b/crates/docx/src/read/story/drawing.rs
+index d5b6c7d..781c16c 100644
+--- a/crates/docx/src/read/story/drawing.rs
++++ b/crates/docx/src/read/story/drawing.rs
+@@ -685,9 +685,33 @@ impl Reader<'_> {
+             kind = ShapeKind::Freeform;
+             Arc::new(f)
+         });
++        extra.extensions = sppr.map(|s| self.kept_extensions(s)).unwrap_or_default();
+         InlineObject::Shape { kind, w, h, fill, stroke, stroke_width, float, story, freeform, effects, extra }
+     }
+ 
++    /// Fub: the extensions of shape properties `sppr` (`a:extLst/a:ext`) kept for the program
++    /// that wrote them, as standalone markup within the caps of
++    /// [`craft_wordmodel::connector::KeptExtension::capped`] and the file's extension budget.
++    /// One with markup in a namespace the reader doesn't name is left out: it would not be
++    /// written back whole. Added in Fub's vendored copy.
++    fn kept_extensions(&mut self, sppr: &El) -> Vec<craft_wordmodel::connector::KeptExtension> {
++        let found = sppr.child("a:extLst").into_iter().flat_map(|l| l.children("a:ext")).filter_map(|x| {
++            let uri = x.attr("uri").filter(|u| !u.is_empty())?;
++            let xml = crate::xml::standalone_markup(x)?;
++            Some(craft_wordmodel::connector::KeptExtension { uri: uri.to_string(), xml: Arc::new(xml) })
++        });
++        let kept = craft_wordmodel::connector::KeptExtension::capped(found.collect());
++        let mut out = Vec::new();
++        for e in kept {
++            if e.xml.len() > self.chunks.extensions {
++                break;
++            }
++            self.chunks.extensions -= e.xml.len();
++            out.push(e);
++        }
++        out
++    }
++
+     /// Keep drawing id `id` on a shape read from a file (see [`Reader::glued`]).
+     fn set_shape_id(&mut self, obj: &mut InlineObject, id: Option<&str>) {
+         if let InlineObject::Shape { extra, .. } = obj
+diff --git a/crates/docx/src/write/story/drawing.rs b/crates/docx/src/write/story/drawing.rs
+index 7bb2ca6..caf5f97 100644
+--- a/crates/docx/src/write/story/drawing.rs
++++ b/crates/docx/src/write/story/drawing.rs
+@@ -214,6 +214,7 @@ impl Writer<'_> {
+             }
+         }
+         effect_list(w, effects);
++        kept_extensions(w, &extra.extensions);
+         w.close("wps:spPr");
+         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
+         // from another (Create Link) shows the rest of that box's text: it names the chain and
+@@ -397,6 +398,19 @@ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::fre
+     }
+ }
+ 
++/// Fub: the extensions a shape keeps for other programs, as they were read, in an `a:extLst`
++/// (last in `CT_ShapeProperties`). Nothing when there are none. Added in Fub's vendored copy.
++fn kept_extensions(w: &mut W, list: &[craft_wordmodel::connector::KeptExtension]) {
++    if list.is_empty() {
++        return;
++    }
++    w.open("a:extLst", &[]);
++    for e in list {
++        w.raw(&e.xml);
++    }
++    w.close("a:extLst");
++}
++
+ /// A freeform's geometry as DrawingML custom geometry (`a:custGeom`): each path in EMUs of its
+ /// own coordinate space (the shape's size when it has none), from `a:moveTo` along `a:lnTo`.
+ fn cust_geom(w: &mut W, f: &craft_wordmodel::freeform::Freeform, sw: f32, sh: f32) {
+diff --git a/crates/docx/src/xml.rs b/crates/docx/src/xml.rs
+index de7c768..918620c 100644
+--- a/crates/docx/src/xml.rs
++++ b/crates/docx/src/xml.rs
+@@ -73,8 +73,58 @@ const OTHER_NAMESPACES: &[(&str, &str)] = &[
+     ("ep", "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"),
+     ("op", "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"),
+     ("vt", "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"),
++    // Fub: the extension Fub keeps on shapes it drew (`ShapeExtra::extensions`): named here so
++    // its markup reads with a prefix and is kept. Added in Fub's vendored copy.
++    ("fub", "https://fubeo.github.io/ns/ink/1"),
+ ];
+ 
++/// Fub: `e` as markup that stands on its own, declaring the namespaces of the prefixes it uses;
++/// `None` when part of it is in a namespace the reader doesn't name (it would be lost), or it is
++/// deeper than [`MAX_DEPTH`]. For extensions kept as they were (`ShapeExtra::extensions`).
++/// Added in Fub's vendored copy.
++pub fn standalone_markup(e: &El) -> Option<String> {
++    fn prefixes<'a>(e: &'a El, out: &mut Vec<&'a str>, depth: usize) -> bool {
++        if depth > MAX_DEPTH || e.name.starts_with("?:") {
++            return false;
++        }
++        let names = std::iter::once(e.name.as_str()).chain(e.attrs.iter().map(|(k, _)| k.as_str()));
++        for name in names {
++            if name.starts_with("?:") {
++                return false;
++            }
++            if name == "xmlns" || name.starts_with("xmlns:") {
++                continue;
++            }
++            if let Some((p, _)) = name.split_once(':')
++                && p != "xml"
++                && !out.contains(&p)
++            {
++                out.push(p);
++            }
++        }
++        e.els().all(|c| prefixes(c, out, depth + 1))
++    }
++    let mut used = Vec::new();
++    if !prefixes(e, &mut used, 0) {
++        return None;
++    }
++    // The declarations as read name the producer's prefixes, not the canonical ones written.
++    fn undeclared(e: &El) -> El {
++        let attrs = e.attrs.iter().filter(|(k, _)| k != "xmlns" && !k.starts_with("xmlns:")).cloned().collect();
++        let kids = e.kids.iter().map(|k| if let Node::El(c) = k { Node::El(undeclared(c)) } else { k.clone() }).collect();
++        El { name: e.name.clone(), attrs, kids }
++    }
++    let xml = undeclared(e).to_xml();
++    let rest = xml.get(1 + e.name.len()..).filter(|_| !xml.is_empty())?;
++    let mut s = format!("<{}", e.name);
++    for p in used {
++        let (_, u) = NAMESPACES.iter().chain(OTHER_NAMESPACES).find(|(q, _)| *q == p)?;
++        s.push_str(&format!(" xmlns:{p}=\"{}\"", esc(u)));
++    }
++    s.push_str(rest);
++    Some(s)
++}
++
+ /// ISO/IEC 29500 Strict namespaces map onto the transitional prefixes.
+ const STRICT: &[(&str, &str)] = &[
+     ("w", "http://purl.oclc.org/ooxml/wordprocessingml/main"),
+diff --git a/crates/docx/tests/it/roundtrip.rs b/crates/docx/tests/it/roundtrip.rs
+index 945bb2f..38d0ae7 100644
+--- a/crates/docx/tests/it/roundtrip.rs
++++ b/crates/docx/tests/it/roundtrip.rs
+@@ -2374,6 +2374,97 @@ fn ink_and_freeforms_round_trip_as_custom_geometry() {
+     assert_eq!(objs[2], pen, "the pen stroke comes back point for point");
+ }
+ 
++/// Fub: a shape keeps the extensions of its properties it doesn't read (`a:extLst/a:ext`), as
++/// they were and in order, so another program's data survives a save; one with markup in a
++/// namespace the reader can't name is left out, and the shape still reads.
++#[test]
++fn shape_property_extensions_are_kept_as_they_were() {
++    use craft_wordmodel::connector::{KeptExtension, ShapeExtra};
++    use craft_wordmodel::freeform::{Freeform, InkTool};
++    const FUB: &str = "https://fubeo.github.io/ns/ink/1";
++    let fub = format!(
++        r#"<a:ext uri="{FUB}"><fub:brush xmlns:fub="{FUB}">stilografica;w=1.5</fub:brush><fub:ink xmlns:fub="{FUB}">p0.5;t0,16 &amp; &lt;fine&gt;</fub:ink></a:ext>"#
++    );
++    let stroke = Freeform::ink(InkTool::Pen, 50.0, 20.0, vec![[1.0, 1.0], [25.0, 19.0], [49.0, 2.0]]);
++    let shape = |extensions: Vec<KeptExtension>| InlineObject::Shape {
++        kind: ShapeKind::Freeform,
++        w: 50.0,
++        h: 20.0,
++        fill: None,
++        stroke: Some(Rgb(0, 0, 0x80)),
++        stroke_width: 2.0,
++        float: Float { wrap: Wrap::InFrontOfText, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x: 10.0, y: 5.0, ..Default::default() },
++        story: None,
++        freeform: Some(Arc::new(stroke.clone())),
++        effects: Default::default(),
++        extra: ShapeExtra { extensions, ..Default::default() },
++    };
++    let pen = shape(vec![KeptExtension { uri: FUB.into(), xml: Arc::new(fub.clone()) }]);
++    let mut p = Paragraph::with_text("Firma", CharProps::default());
++    p.insert_object(0, pen.clone(), &CharProps::default()).unwrap();
++    let d = doc_with(vec![p]);
++    let bytes = craft_docx::write(&d).unwrap();
++    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
++    let mut xml = String::new();
++    std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
++    assert!(xml.contains(&format!("<a:extLst>{fub}</a:extLst></wps:spPr>")), "{xml}");
++    let r = unstacked(rt(&d));
++    let InlineObject::Shape { extra, freeform: Some(f), .. } = &paras(&r)[0].objects[0] else { panic!("a shape") };
++    assert_eq!(f.paths, stroke.paths, "the stroke comes back");
++    assert_eq!(extra.extensions.len(), 1);
++    assert_eq!(extra.extensions[0].uri, FUB);
++    let main = |d: &Document| {
++        let bytes = craft_docx::write(d).unwrap();
++        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
++        let mut x = String::new();
++        std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut x).unwrap();
++        x[x.find("<a:extLst>").unwrap()..x.find("</a:extLst>").unwrap()].to_string()
++    };
++    // Read back, the markup declares its namespaces itself and keeps its content; from then on
++    // each save writes it the same.
++    let once = main(&r);
++    for value in [">stilografica;w=1.5</fub:brush>", ">p0.5;t0,16 &amp; &lt;fine&gt;</fub:ink>"] {
++        assert!(once.contains(value), "{once}");
++    }
++    assert_eq!(main(&unstacked(rt(&r))), once, "saved again, the extension is the same markup");
++
++    // An extension in a namespace the reader doesn't name, before Fub's: left out, Fub's kept.
++    let foreign = xml.replacen("<a:extLst>", r#"<a:extLst><a:ext uri="urn:other"><o2:x xmlns:o2="urn:other">1</o2:x></a:ext>"#, 1);
++    let back = craft_docx::read(&with_document_xml(&bytes, &foreign)).expect("read");
++    let InlineObject::Shape { extra, freeform: Some(f), .. } = &paras(&back)[0].objects[0] else { panic!("a shape") };
++    assert_eq!(f.paths, stroke.paths);
++    assert_eq!(extra.extensions.iter().map(|e| e.uri.as_str()).collect::<Vec<_>>(), [FUB]);
++}
++
++#[test]
++fn kept_extensions_are_capped() {
++    use craft_wordmodel::connector::{KeptExtension, MAX_KEPT_EXTENSION_BYTES, MAX_KEPT_EXTENSIONS};
++    let one = |uri: String, n: usize| KeptExtension { uri, xml: Arc::new("x".repeat(n)) };
++    let many: Vec<_> = (0..MAX_KEPT_EXTENSIONS + 3).map(|i| one(format!("u{i}"), 4)).collect();
++    assert_eq!(KeptExtension::capped(many).len(), MAX_KEPT_EXTENSIONS);
++    let big = vec![one("a".into(), MAX_KEPT_EXTENSION_BYTES), one("b".into(), 1)];
++    assert_eq!(KeptExtension::capped(big).len(), 1, "past the bytes cap the rest is left out");
++    let twice = vec![one("a".into(), 1), one("a".into(), 2), one(String::new(), 1)];
++    assert_eq!(KeptExtension::capped(twice).len(), 1, "one URI once, none without a URI");
++}
++
++/// `bytes` with `word/document.xml` replaced by `xml`.
++fn with_document_xml(bytes: &[u8], xml: &str) -> Vec<u8> {
++    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
++    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
++    for i in 0..z.len() {
++        let mut f = z.by_index(i).unwrap();
++        let name = f.name().to_string();
++        out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
++        if name == "word/document.xml" {
++            std::io::Write::write_all(&mut out, xml.as_bytes()).unwrap();
++        } else {
++            std::io::copy(&mut f, &mut out).unwrap();
++        }
++    }
++    out.finish().unwrap().into_inner()
++}
++
+ /// Shape effects (#275): `a:effectLst` with an outer shadow, a glow and soft edges round-trips,
+ /// and the effect extent leaves room for them.
+ #[test]
+diff --git a/crates/wordmodel/src/connector.rs b/crates/wordmodel/src/connector.rs
+index 4a48860..796e694 100644
+--- a/crates/wordmodel/src/connector.rs
++++ b/crates/wordmodel/src/connector.rs
+@@ -225,6 +225,47 @@ pub struct ShapeExtra {
+     /// line, and is drawn across [`HorizontalRule::pct`] of it or at the shape's own width.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub hr: Option<HorizontalRule>,
++    /// Extensions of the shape's properties this model doesn't read (DOCX: each `a:ext` of
++    /// `wps:spPr/a:extLst` another program wrote), kept as they were and saved back, in order.
++    /// At most [`MAX_KEPT_EXTENSIONS`] of at most [`MAX_KEPT_EXTENSION_BYTES`] together. Added in
++    /// Fub's vendored copy.
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub extensions: Vec<KeptExtension>,
++}
++
++/// The most extensions one shape keeps ([`ShapeExtra::extensions`]).
++pub const MAX_KEPT_EXTENSIONS: usize = 16;
++/// The most bytes of markup one shape's kept extensions take together.
++pub const MAX_KEPT_EXTENSION_BYTES: usize = 1 << 20;
++
++/// One extension a shape keeps for another program: its URI (`a:ext/@uri`) and its markup, a
++/// standalone `a:ext` element with the namespace declarations it needs. Added in Fub's vendored
++/// copy.
++#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
++#[serde(default, rename_all = "camelCase")]
++pub struct KeptExtension {
++    pub uri: String,
++    pub xml: std::sync::Arc<String>,
++}
++
++impl KeptExtension {
++    /// `list` within the caps: the first [`MAX_KEPT_EXTENSIONS`] with a URI and markup, while
++    /// their markup fits [`MAX_KEPT_EXTENSION_BYTES`]; one URI once (the first wins).
++    pub fn capped(list: Vec<KeptExtension>) -> Vec<KeptExtension> {
++        let mut left = MAX_KEPT_EXTENSION_BYTES;
++        let mut out: Vec<KeptExtension> = Vec::new();
++        for e in list {
++            if out.len() == MAX_KEPT_EXTENSIONS || e.xml.len() > left {
++                break;
++            }
++            if e.uri.is_empty() || e.xml.is_empty() || out.iter().any(|o| o.uri == e.uri) {
++                continue;
++            }
++            left -= e.xml.len();
++            out.push(e);
++        }
++        out
++    }
+ }
+ 
+ /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:
