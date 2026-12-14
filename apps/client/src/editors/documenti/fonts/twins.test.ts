@@ -75,23 +75,29 @@ describe("editors/documenti/fonts/twins (Piano 7 T8)", () => {
 interface NodeModules {
   readonly fs: { existsSync(path: string): boolean; readFileSync(path: string, encoding?: "utf8"): string & Uint8Array };
   readonly crypto: { createHash(kind: "sha256"): { update(data: Uint8Array): { digest(form: "hex"): string } } };
+  readonly url: { fileURLToPath(url: string): string };
 }
 async function nodeModules(): Promise<NodeModules> {
   const prefix = "node:";
   const fs = (await import(/* @vite-ignore */ `${prefix}fs`)) as NodeModules["fs"];
   const crypto = (await import(/* @vite-ignore */ `${prefix}crypto`)) as NodeModules["crypto"];
-  return { fs, crypto };
+  const url = (await import(/* @vite-ignore */ `${prefix}url`)) as NodeModules["url"];
+  return { fs, crypto, url };
 }
 
-/// La cartella dei caratteri, come percorso calcolato dall'indirizzo di questo
-/// file: sotto happy-dom `URL` non risolve gli indirizzi `file:`.
-const FOLDER = `${decodeURIComponent(import.meta.url.replace(/^file:\/\//, "")).replace(/\/src\/editors\/documenti\/fonts\/[^/]+$/, "")}/public/fonts/documenti/`;
+/// La cartella dei caratteri, dall'indirizzo di questo file: `fileURLToPath`
+/// lo rende un percorso anche su Windows (`C:\\…`, senza la barra davanti), e
+/// sotto happy-dom `URL` non risolve gli indirizzi `file:`.
+function folder(url: NodeModules["url"]): string {
+  return `${url.fileURLToPath(import.meta.url).replace(/[\\/]src[\\/]editors[\\/]documenti[\\/]fonts[\\/][^\\/]+$/, "")}/public/fonts/documenti/`;
+}
 
 describe("i file dei caratteri gemelli", () => {
   const styles = [[false, false], [true, false], [false, true], [true, true]] as const;
 
   it("ogni file della tabella c'è, con l'impronta che dice PROVENIENZA.md", async () => {
-    const { fs, crypto } = await nodeModules();
+    const { fs, crypto, url } = await nodeModules();
+    const FOLDER = folder(url);
     const provenance = fs.readFileSync(`${FOLDER}PROVENIENZA.md`, "utf8");
     const files = new Set<string>();
     for (const family of Object.keys(TWIN_FONT_TABLE)) {
