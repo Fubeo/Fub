@@ -73,7 +73,57 @@ const OTHER_NAMESPACES: &[(&str, &str)] = &[
     ("ep", "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"),
     ("op", "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"),
     ("vt", "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"),
+    // Fub: the extension Fub keeps on shapes it drew (`ShapeExtra::extensions`): named here so
+    // its markup reads with a prefix and is kept. Added in Fub's vendored copy.
+    ("fub", "https://fubeo.github.io/ns/ink/1"),
 ];
+
+/// Fub: `e` as markup that stands on its own, declaring the namespaces of the prefixes it uses;
+/// `None` when part of it is in a namespace the reader doesn't name (it would be lost), or it is
+/// deeper than [`MAX_DEPTH`]. For extensions kept as they were (`ShapeExtra::extensions`).
+/// Added in Fub's vendored copy.
+pub fn standalone_markup(e: &El) -> Option<String> {
+    fn prefixes<'a>(e: &'a El, out: &mut Vec<&'a str>, depth: usize) -> bool {
+        if depth > MAX_DEPTH || e.name.starts_with("?:") {
+            return false;
+        }
+        let names = std::iter::once(e.name.as_str()).chain(e.attrs.iter().map(|(k, _)| k.as_str()));
+        for name in names {
+            if name.starts_with("?:") {
+                return false;
+            }
+            if name == "xmlns" || name.starts_with("xmlns:") {
+                continue;
+            }
+            if let Some((p, _)) = name.split_once(':')
+                && p != "xml"
+                && !out.contains(&p)
+            {
+                out.push(p);
+            }
+        }
+        e.els().all(|c| prefixes(c, out, depth + 1))
+    }
+    let mut used = Vec::new();
+    if !prefixes(e, &mut used, 0) {
+        return None;
+    }
+    // The declarations as read name the producer's prefixes, not the canonical ones written.
+    fn undeclared(e: &El) -> El {
+        let attrs = e.attrs.iter().filter(|(k, _)| k != "xmlns" && !k.starts_with("xmlns:")).cloned().collect();
+        let kids = e.kids.iter().map(|k| if let Node::El(c) = k { Node::El(undeclared(c)) } else { k.clone() }).collect();
+        El { name: e.name.clone(), attrs, kids }
+    }
+    let xml = undeclared(e).to_xml();
+    let rest = xml.get(1 + e.name.len()..).filter(|_| !xml.is_empty())?;
+    let mut s = format!("<{}", e.name);
+    for p in used {
+        let (_, u) = NAMESPACES.iter().chain(OTHER_NAMESPACES).find(|(q, _)| *q == p)?;
+        s.push_str(&format!(" xmlns:{p}=\"{}\"", esc(u)));
+    }
+    s.push_str(rest);
+    Some(s)
+}
 
 /// ISO/IEC 29500 Strict namespaces map onto the transitional prefixes.
 const STRICT: &[(&str, &str)] = &[

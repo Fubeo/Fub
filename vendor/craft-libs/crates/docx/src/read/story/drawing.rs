@@ -685,7 +685,31 @@ impl Reader<'_> {
             kind = ShapeKind::Freeform;
             Arc::new(f)
         });
+        extra.extensions = sppr.map(|s| self.kept_extensions(s)).unwrap_or_default();
         InlineObject::Shape { kind, w, h, fill, stroke, stroke_width, float, story, freeform, effects, extra }
+    }
+
+    /// Fub: the extensions of shape properties `sppr` (`a:extLst/a:ext`) kept for the program
+    /// that wrote them, as standalone markup within the caps of
+    /// [`craft_wordmodel::connector::KeptExtension::capped`] and the file's extension budget.
+    /// One with markup in a namespace the reader doesn't name is left out: it would not be
+    /// written back whole. Added in Fub's vendored copy.
+    fn kept_extensions(&mut self, sppr: &El) -> Vec<craft_wordmodel::connector::KeptExtension> {
+        let found = sppr.child("a:extLst").into_iter().flat_map(|l| l.children("a:ext")).filter_map(|x| {
+            let uri = x.attr("uri").filter(|u| !u.is_empty())?;
+            let xml = crate::xml::standalone_markup(x)?;
+            Some(craft_wordmodel::connector::KeptExtension { uri: uri.to_string(), xml: Arc::new(xml) })
+        });
+        let kept = craft_wordmodel::connector::KeptExtension::capped(found.collect());
+        let mut out = Vec::new();
+        for e in kept {
+            if e.xml.len() > self.chunks.extensions {
+                break;
+            }
+            self.chunks.extensions -= e.xml.len();
+            out.push(e);
+        }
+        out
     }
 
     /// Keep drawing id `id` on a shape read from a file (see [`Reader::glued`]).

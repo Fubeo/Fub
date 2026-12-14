@@ -23,6 +23,10 @@ sha256 = "sha256:f1f197ab30d60aecf3da9fda1d630a063b2999d3d91e9fce4738fe0bf76bef7
 path = "patches/0004-motore-del-client.patch"
 sha256 = "sha256:9d09e34a053d833b6f4a3cbc099e1b97b23dfd83c5dddce57420d7f26af79e62"
 
+[[patch]]
+path = "patches/0005-estensioni-delle-forme.patch"
+sha256 = "sha256:99e20d1b45710362a6dab1898f95e7a096fb16cbfca6f6fac8528182d4d8bbe7"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -159,6 +163,7 @@ upstream = "sha256:698dd0036be0529eab6056150d6eb101f6edec0a2ba078c545a8e915cc20e
 [[file]]
 path = "crates/doc/src/connector.rs"
 upstream = "sha256:46f7690fc5881d77b4315dc723fc63d591424891dc0f165e199035d9fa3de4c5"
+result = "sha256:61262d75fb5382776f41b6ee636bd7863cf6ccbcf3b76bb5254adb09aeb37ffd"
 
 [[file]]
 path = "crates/doc/src/control.rs"

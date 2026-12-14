@@ -2374,6 +2374,97 @@ fn ink_and_freeforms_round_trip_as_custom_geometry() {
     assert_eq!(objs[2], pen, "the pen stroke comes back point for point");
 }
 
+/// Fub: a shape keeps the extensions of its properties it doesn't read (`a:extLst/a:ext`), as
+/// they were and in order, so another program's data survives a save; one with markup in a
+/// namespace the reader can't name is left out, and the shape still reads.
+#[test]
+fn shape_property_extensions_are_kept_as_they_were() {
+    use craft_wordmodel::connector::{KeptExtension, ShapeExtra};
+    use craft_wordmodel::freeform::{Freeform, InkTool};
+    const FUB: &str = "https://fubeo.github.io/ns/ink/1";
+    let fub = format!(
+        r#"<a:ext uri="{FUB}"><fub:brush xmlns:fub="{FUB}">stilografica;w=1.5</fub:brush><fub:ink xmlns:fub="{FUB}">p0.5;t0,16 &amp; &lt;fine&gt;</fub:ink></a:ext>"#
+    );
+    let stroke = Freeform::ink(InkTool::Pen, 50.0, 20.0, vec![[1.0, 1.0], [25.0, 19.0], [49.0, 2.0]]);
+    let shape = |extensions: Vec<KeptExtension>| InlineObject::Shape {
+        kind: ShapeKind::Freeform,
+        w: 50.0,
+        h: 20.0,
+        fill: None,
+        stroke: Some(Rgb(0, 0, 0x80)),
+        stroke_width: 2.0,
+        float: Float { wrap: Wrap::InFrontOfText, h_rel: Anchor::Column, v_rel: Anchor::Paragraph, x: 10.0, y: 5.0, ..Default::default() },
+        story: None,
+        freeform: Some(Arc::new(stroke.clone())),
+        effects: Default::default(),
+        extra: ShapeExtra { extensions, ..Default::default() },
+    };
+    let pen = shape(vec![KeptExtension { uri: FUB.into(), xml: Arc::new(fub.clone()) }]);
+    let mut p = Paragraph::with_text("Firma", CharProps::default());
+    p.insert_object(0, pen.clone(), &CharProps::default()).unwrap();
+    let d = doc_with(vec![p]);
+    let bytes = craft_docx::write(&d).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
+    assert!(xml.contains(&format!("<a:extLst>{fub}</a:extLst></wps:spPr>")), "{xml}");
+    let r = unstacked(rt(&d));
+    let InlineObject::Shape { extra, freeform: Some(f), .. } = &paras(&r)[0].objects[0] else { panic!("a shape") };
+    assert_eq!(f.paths, stroke.paths, "the stroke comes back");
+    assert_eq!(extra.extensions.len(), 1);
+    assert_eq!(extra.extensions[0].uri, FUB);
+    let main = |d: &Document| {
+        let bytes = craft_docx::write(d).unwrap();
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+        let mut x = String::new();
+        std::io::Read::read_to_string(&mut z.by_name("word/document.xml").unwrap(), &mut x).unwrap();
+        x[x.find("<a:extLst>").unwrap()..x.find("</a:extLst>").unwrap()].to_string()
+    };
+    // Read back, the markup declares its namespaces itself and keeps its content; from then on
+    // each save writes it the same.
+    let once = main(&r);
+    for value in [">stilografica;w=1.5</fub:brush>", ">p0.5;t0,16 &amp; &lt;fine&gt;</fub:ink>"] {
+        assert!(once.contains(value), "{once}");
+    }
+    assert_eq!(main(&unstacked(rt(&r))), once, "saved again, the extension is the same markup");
+
+    // An extension in a namespace the reader doesn't name, before Fub's: left out, Fub's kept.
+    let foreign = xml.replacen("<a:extLst>", r#"<a:extLst><a:ext uri="urn:other"><o2:x xmlns:o2="urn:other">1</o2:x></a:ext>"#, 1);
+    let back = craft_docx::read(&with_document_xml(&bytes, &foreign)).expect("read");
+    let InlineObject::Shape { extra, freeform: Some(f), .. } = &paras(&back)[0].objects[0] else { panic!("a shape") };
+    assert_eq!(f.paths, stroke.paths);
+    assert_eq!(extra.extensions.iter().map(|e| e.uri.as_str()).collect::<Vec<_>>(), [FUB]);
+}
+
+#[test]
+fn kept_extensions_are_capped() {
+    use craft_wordmodel::connector::{KeptExtension, MAX_KEPT_EXTENSION_BYTES, MAX_KEPT_EXTENSIONS};
+    let one = |uri: String, n: usize| KeptExtension { uri, xml: Arc::new("x".repeat(n)) };
+    let many: Vec<_> = (0..MAX_KEPT_EXTENSIONS + 3).map(|i| one(format!("u{i}"), 4)).collect();
+    assert_eq!(KeptExtension::capped(many).len(), MAX_KEPT_EXTENSIONS);
+    let big = vec![one("a".into(), MAX_KEPT_EXTENSION_BYTES), one("b".into(), 1)];
+    assert_eq!(KeptExtension::capped(big).len(), 1, "past the bytes cap the rest is left out");
+    let twice = vec![one("a".into(), 1), one("a".into(), 2), one(String::new(), 1)];
+    assert_eq!(KeptExtension::capped(twice).len(), 1, "one URI once, none without a URI");
+}
+
+/// `bytes` with `word/document.xml` replaced by `xml`.
+fn with_document_xml(bytes: &[u8], xml: &str) -> Vec<u8> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+        if name == "word/document.xml" {
+            std::io::Write::write_all(&mut out, xml.as_bytes()).unwrap();
+        } else {
+            std::io::copy(&mut f, &mut out).unwrap();
+        }
+    }
+    out.finish().unwrap().into_inner()
+}
+
 /// Shape effects (#275): `a:effectLst` with an outer shadow, a glow and soft edges round-trips,
 /// and the effect extent leaves room for them.
 #[test]
