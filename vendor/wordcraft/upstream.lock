@@ -3,7 +3,7 @@
 repository = "https://github.com/storytold/wordcraft"
 mirror = "https://github.com/Fubeo/wordcraft"
 rev = "5d658dc033f3139926839bffd6ae0eef558c210c"
-tag = "v0.19.1"
+tag = ""
 date = "2026-11-25"
 version = "0.19.1"
 
@@ -13,7 +13,7 @@ sha256 = "sha256:9f425729e47bac41875e8a5ec849bdf9a0000568e761a9a2841d8357621d8a3
 
 [[patch]]
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
-sha256 = "sha256:6ff749b00365c66dcfa801ef15674ae77f8f306caee1f1d2a6175cba1a960108"
+sha256 = "sha256:cec9d29cf06ab34b37ff3fde12a731c870fefb7c0b18561be9392ec97621af2b"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -340,7 +340,7 @@ result = "sha256:50d6f54a0af9b9d4dad017c87c6ff105c050d8129102026763bae4c4ab0bfee
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:36a24db386176703ef6c2297e20567cecfe0253c91bf39f643b7850fa61804a6"
-result = "sha256:45f7ea724da2b2a99cbde168fd2ecdf34cb05344d4084e64329d4e42528fbec5"
+result = "sha256:31d1fe236bb1cb67563f810b7873ff70857d85d141ad0d05a3d6d7fdfef6243a"
 
 [[file]]
 path = "crates/docx/src/model_bridge.rs"

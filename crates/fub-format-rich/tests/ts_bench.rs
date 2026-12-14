@@ -10,15 +10,15 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::{PNG, bytes, sample, styled, text};
-use fub_format_rich::{Codec, ReadOnly, open};
-use serde_json::{Value, json};
+use common::{bytes, sample, styled, text, PNG};
+use fub_format_rich::{open, Codec, ReadOnly};
+use serde_json::{json, Value};
 use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::{NoteKind, ShapeKind};
 use wordcraft_doc::props::NumRef;
 use wordcraft_doc::{
-    Block as WcBlock, CharProps, Document, InlineObject, Paragraph, PartKind, SectionProps, Table,
-    para_block,
+    para_block, Block as WcBlock, CharProps, Document, InlineObject, Paragraph, PartKind,
+    SectionProps, Table,
 };
 
 fn fixture() -> PathBuf {

@@ -7,7 +7,7 @@ use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::props::NumRef;
 use wordcraft_doc::{
-    Block as WcBlock, CharProps, Document, InlineObject, Paragraph, Table, para_block,
+    para_block, Block as WcBlock, CharProps, Document, InlineObject, Paragraph, Table,
 };
 
 /// Un PNG di un pixel.

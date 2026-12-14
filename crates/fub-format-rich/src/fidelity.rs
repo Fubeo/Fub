@@ -74,7 +74,10 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
         reread.passthrough.remove(FONT_TABLE_PART);
         // I caratteri che quella tabella dice con grazie il lettore li segna
         // nelle impostazioni: vengono dalla tabella, non dal documento.
-        reread.settings.roman_fonts.clone_from(&wanted.settings.roman_fonts);
+        reread
+            .settings
+            .roman_fonts
+            .clone_from(&wanted.settings.roman_fonts);
     }
     // L'elenco delle parti conservate nomina la tabella quando il lettore la
     // trova, che venga dal file o dal codec; un innesto rilegge il file com'era.

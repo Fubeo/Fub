@@ -1216,16 +1216,12 @@ mod tests {
         let issues = &result.segments[0];
         assert_eq!(issues.len(), MAX_SUGGESTED_WORDS + 5);
         assert!(issues.iter().all(|i| i.kind == ProofIssueKind::Spelling));
-        assert!(
-            issues
-                .iter()
-                .all(|i| i.suggestions.len() <= MAX_SUGGESTIONS)
-        );
-        assert!(
-            issues[MAX_SUGGESTED_WORDS..]
-                .iter()
-                .all(|i| i.suggestions.is_empty())
-        );
+        assert!(issues
+            .iter()
+            .all(|i| i.suggestions.len() <= MAX_SUGGESTIONS));
+        assert!(issues[MAX_SUGGESTED_WORDS..]
+            .iter()
+            .all(|i| i.suggestions.is_empty()));
     }
 
     #[test]

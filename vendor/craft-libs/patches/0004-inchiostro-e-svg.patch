@@ -9,7 +9,7 @@ new file mode 100644
 index 000000000..44b181f89
 --- /dev/null
 +++ b/crates/docx/src/ink.rs
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,295 @@
 +//! New native ink and SVG pictures, for callers that make them rather than read them. Added in
 +//! Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
 +//!
@@ -185,7 +185,16 @@ index 000000000..44b181f89
 +    let companion = free_media(doc, "drawing", "svg");
 +    doc.media.insert(companion.clone(), Arc::new(svg.to_vec()));
 +    link_svg(doc, &media, &companion);
-+    Ok(InlineObject::Image { media, w: finite_len(w), h: finite_len(h), alt: alt.to_string(), float, crop: [0.0; 4], fx: Default::default(), ole: None })
++    Ok(InlineObject::Image {
++        media,
++        w: finite_len(w),
++        h: finite_len(h),
++        alt: alt.to_string(),
++        float,
++        crop: [0.0; 4],
++        fx: Default::default(),
++        ole: None,
++    })
 +}
 +
 +/// Record `svg` (a media key) as the SVG companion of picture `media`.

@@ -331,7 +331,9 @@ impl crate::slot::HeapBytes for AffixDict {
         let rules = |r: &Vec<Rule>| r.capacity() * size_of::<Rule>() + r.iter().map(Rule::heap_bytes).sum::<usize>();
         let ids = |v: &Vec<u32>| v.capacity() * 4;
         let groups = |k: &Box<str>, g: &Vec<SfxGroup>| {
-            k.len() + g.capacity() * size_of::<SfxGroup>() + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
+            k.len()
+                + g.capacity() * size_of::<SfxGroup>()
+                + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
         };
         self.words.capacity()
             + self.offs.capacity() * 4

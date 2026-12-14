@@ -142,9 +142,10 @@ index 41ba32991..d84fc7769 100644
  
  pub use craft_docx::{
      DEFAULT_SPIN_COUNT, DocxError, EmbeddedFont, Flavor, MAX_PASSWORD_CHARS, MAX_SOURCES, MAX_XML_FILE, PASSWORD_REQUIRED, PasswordCheck,
-     WRONG_PASSWORD, XmlKind, check_password, check_protection_password, encrypt, encrypt_standard_for_tests, encrypt_with_spin_count, package_title,
+-    WRONG_PASSWORD, XmlKind, check_password, check_protection_password, encrypt, encrypt_standard_for_tests, encrypt_with_spin_count, package_title,
 -    protection_hash, sniff_xml,
-+    protection_hash, settings_kept_unowned, sniff_xml, SETTINGS_ORIG,
++    SETTINGS_ORIG, WRONG_PASSWORD, XmlKind, check_password, check_protection_password, encrypt, encrypt_standard_for_tests, encrypt_with_spin_count,
++    package_title, protection_hash, settings_kept_unowned, sniff_xml,
  };
  
  pub fn decrypt(bytes: &[u8], password: Option<&str>) -> Result<Vec<u8>, DocxError> {

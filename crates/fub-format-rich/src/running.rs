@@ -15,8 +15,8 @@ use wordcraft_doc::{
     SectionProps,
 };
 
-use crate::RichError;
 use crate::projection::{PageField, Piece, RunningText};
+use crate::RichError;
 
 /// Il testo con cui un campo di numero di pagina si riconosce.
 fn page_field(instr: &str) -> Option<PageField> {

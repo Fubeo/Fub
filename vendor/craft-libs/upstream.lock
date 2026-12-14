@@ -17,15 +17,15 @@ sha256 = "sha256:ff0a30e86ac647465f1b999069a9b14c9090d5795f2589d0917244d1e0c6596
 
 [[patch]]
 path = "patches/0003-settings-kept-unowned.patch"
-sha256 = "sha256:556d9dd1253b4b01dfa53fe93a04c0121723902f5665bf985a4fcbbff7750e16"
+sha256 = "sha256:655da1428bc4949325f90a59835691950a3b039b0deecebe42539194e49504fd"
 
 [[patch]]
 path = "patches/0004-inchiostro-e-svg.patch"
-sha256 = "sha256:854c4211d5cf7c5169282942a964f05a2180c136da2ba48fc874763bd6844368"
+sha256 = "sha256:a1776ee8030ccd2c0e3536f28518ffb32074cde20f742751e50890e0e15d666f"
 
 [[patch]]
 path = "patches/0005-dizionari-liberabili.patch"
-sha256 = "sha256:842c75d2279b16d9f742742e9f55ac6d76e97628fc4603bcc7507056015f4a85"
+sha256 = "sha256:42731a2e5e0da6b164e390e16eae3f2b071fa1c83de89bc3f0273d4c1420413e"
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
@@ -305,12 +305,12 @@ upstream = "sha256:af8af54fd31f506d9f933f04ac91b35fe2d81f3527216c0b75a3555004238
 [[file]]
 path = "crates/docx/src/ink.rs"
 upstream = "none"
-result = "sha256:705db7d004da08325b5856aaa182d028cc3806d7fede466094405f504e3b668c"
+result = "sha256:23131f60a6963740294c4ecf24c31fd4f26d6799408e79095b827a9c30c02418"
 
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:7e0bef2a0a1eb0a4b375cb66123847a75bfdc327dc5a7df3e4d99a264b2e75ed"
-result = "sha256:0afaeeb526fbb7c959b1d85054922a29d9121ea263ab1f2534060f1582bea040"
+result = "sha256:bc13ef4645846d08095b6f3bff8617f13914bc99ce3f9adea5427cbebde01810"
 
 [[file]]
 path = "crates/docx/src/package.rs"
@@ -2791,7 +2791,7 @@ upstream = "sha256:085810f30fc290e160a09adf2eb7e3d548b6e3acce3424c5a50394d9e01cd
 [[file]]
 path = "crates/proof/src/affix.rs"
 upstream = "sha256:a5d8e6728673e48f5a63bf0d669683853a2cac988cec6ba9625affc40e3d38f2"
-result = "sha256:8edb5fa333235da693d7d0c0320a5d554f0f41d58153261a915c0858547ef15c"
+result = "sha256:7d7bf98592b701b8c5bdc76189e4fd2bd5d13cbac72f3646bbe608c7537beb83"
 
 [[file]]
 path = "crates/proof/src/affix/compound.rs"

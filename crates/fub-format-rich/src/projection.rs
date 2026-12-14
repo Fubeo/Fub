@@ -19,12 +19,12 @@
 //! Ciò che l'host produce è sempre la versione 2 con lo schema corrente; ciò
 //! che la shell rimanda ha la versione e lo schema che aveva ricevuto.
 
-use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use wordcraft_doc::graphic::{GraphicItem, GraphicKind};
-use wordcraft_doc::para::{NoteKind, OBJ, Wrap};
+use wordcraft_doc::para::{NoteKind, Wrap, OBJ};
 use wordcraft_doc::section::SectionStart;
 
 use wordcraft_doc::props::{Highlight, LineSpacing, TextColor, Underline, VertAlign};

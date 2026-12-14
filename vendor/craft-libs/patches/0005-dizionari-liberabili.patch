@@ -17,7 +17,7 @@ index 53af2c312..b8306e517 100644
  
  use crate::patterns::{FxHasher, FxMap};
  
-@@ -315,6 +316,41 @@ struct SfxGroup {
+@@ -315,6 +316,43 @@ struct SfxGroup {
      outer_rules: Vec<u32>,
  }
  
@@ -36,7 +36,9 @@ index 53af2c312..b8306e517 100644
 +        let rules = |r: &Vec<Rule>| r.capacity() * size_of::<Rule>() + r.iter().map(Rule::heap_bytes).sum::<usize>();
 +        let ids = |v: &Vec<u32>| v.capacity() * 4;
 +        let groups = |k: &Box<str>, g: &Vec<SfxGroup>| {
-+            k.len() + g.capacity() * size_of::<SfxGroup>() + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
++            k.len()
++                + g.capacity() * size_of::<SfxGroup>()
++                + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
 +        };
 +        self.words.capacity()
 +            + self.offs.capacity() * 4

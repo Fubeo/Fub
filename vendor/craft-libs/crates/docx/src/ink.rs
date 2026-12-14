@@ -173,7 +173,16 @@ pub fn new_svg_picture(doc: &mut Document, svg: &[u8], png: &[u8], w: f32, h: f3
     let companion = free_media(doc, "drawing", "svg");
     doc.media.insert(companion.clone(), Arc::new(svg.to_vec()));
     link_svg(doc, &media, &companion);
-    Ok(InlineObject::Image { media, w: finite_len(w), h: finite_len(h), alt: alt.to_string(), float, crop: [0.0; 4], fx: Default::default(), ole: None })
+    Ok(InlineObject::Image {
+        media,
+        w: finite_len(w),
+        h: finite_len(h),
+        alt: alt.to_string(),
+        float,
+        crop: [0.0; 4],
+        fx: Default::default(),
+        ole: None,
+    })
 }
 
 /// Record `svg` (a media key) as the SVG companion of picture `media`.
