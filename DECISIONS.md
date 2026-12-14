@@ -3213,3 +3213,17 @@ La più recente in cima: data · piano · decisione · perché.
   scelta» vengono dall'indice del motore (`tuttoPer`, le voci spente con
   `no_selection` senza scelta); il foglio, Ruota e il fumetto dei colori si
   aprono sopra la tavola e li copre la mappa dei fogli (T9).
+- **2026-12-14, T12 (menu ≡ a due piani).** Il modulo è nuovo
+  (`ed/chrome/menu-disegno.ts`): quello che Gemini aveva scritto in
+  `spatial/chrome/` non era montato da nessuno e non seguiva il prototipo, ed è
+  stato tolto. Ogni piano è un foglio del kit (`openFloatingSheet`): Esc, clic
+  fuori e il fuoco che torna al ≡ li fa il popover. La vecchia barra in alto
+  tiene ≡, «Pagina e griglia», «Tasti» ed «Esporta»: la barra fluttuante
+  (di serie) la nasconde, e con la colonna toglierli lascerebbe senza modo di
+  arrivare al menu. La spunta delle scelte sta nella struttura del tema, non
+  nella pelle, perché la pelle non accetta immagini `data:`. La nota in fondo
+  porta il tasto della ricerca solo nel Semplice: nel Completo col motore
+  `Ctrl /` è un altro comando di VectorCraft. Il Semplice non ha il ≡ nel
+  simulatore: il suo foglio è lo stesso, con le voci di Fub, e lo provano i
+  test del modulo. Le misure del vecchio menu (K6) escono dalla mappa
+  `disegno-completo`: le confronta `disegno-cornice-menu`.

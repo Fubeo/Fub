@@ -557,7 +557,7 @@ Dal prototipo: `svg-v27.js` 426–455 (`svzMenu`); `svg-v27.css` 105–106, 151.
 Casi limite: un gruppo vuoto (non si mostra); un gruppo con una voce sola (si apre lo stesso); la selezione che cambia con il foglio aperto (le voci spente si rifanno alla riapertura, come oggi); il motore che si spegne con il foglio aperto (il foglio si chiude); nomi lunghi (si tagliano coi puntini, il nome intero nel fumetto); la lingua inglese.
 Fatto quando: il ≡ dell'astuccio (Completo) e «Menu del disegno» del cassetto (Semplice) aprono il foglio a due piani con le stesse voci di oggi; ogni voce di oggi si trova e funziona (una prova le conta: nessuna persa); nella barra di oggi non restano ≡, «Pagina e griglia», «Tasti» ed «Esporta»; il banco `disegno-cornice-menu` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà *(prod: da fare)* in `main` (inventario del 2026-12-14); manca: `sp/chrome/menu-disegno.ts` non è montato in `ed/toolbar.ts`, non usa `ch/fogli.ts`, manca di icone/i18n, barra non pulita, mancano casi limite, docs e mappa.
+Stato: [~] in prova (ramo `feat/disegno-menu-due-piani`, 2026-12-14): modulo nuovo `ed/chrome/menu-disegno.ts` sui fogli del kit, montato nella barra fluttuante e nella testata; la vecchia barra resta per la colonna (registro); mappa `disegno-cornice-menu`.
 
 ## T13 · La barretta sopra la scelta
 
