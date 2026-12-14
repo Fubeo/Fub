@@ -86,5 +86,30 @@ export const PEZZI = [...pezzi("radiale-semplice"), ...pezzi("radiale-completo")
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
 export const DA_COPRIRE = [];
-export const ANIMAZIONI = [];
+/// La scelta di una voce dell'anello di dentro (T21): la bolla che corre e scoppia,
+/// l'immagine ferma che esce e la pillola col nome (`svrPicked`, `svrClose` con
+/// scelta, `svrFlash`; svg-v28.js 626–705). La voce è quella in alto, nel Semplice.
+export const ANIMAZIONI = [
+  {
+    id: "scelta.dentro",
+    stati: ["chiaro-1280", "scuro-1280"],
+    prototipo: {
+      prepara: (page) => apriRadialeNelPrototipo(page, "simple"),
+      gesto: (page) => page.click('.svr [data-svr="n"]'),
+      attende: ".svr-flash",
+    },
+    app: {
+      scena: "draw-open",
+      prepara: (page) => apriRadialeNellApp(page, "simple"),
+      gesto: (page) => page.click('.draw-radial [data-direction="n"]'),
+      attende: ".draw-radial-flash",
+    },
+    elementi: [
+      { id: "bolla", prototipo: ".svr-keep .svr-bub", app: ".draw-radial-keep .draw-radial-bub", proprieta: ["geometria", "opacity"] },
+      { id: "bagliore", prototipo: ".svr-keep .svr-bloom", app: ".draw-radial-keep .draw-radial-bloom", proprieta: ["geometria", "opacity"] },
+      { id: "immagine", prototipo: ".svr-at.svr-ghost:not(.svr-keep)", app: ".draw-radial-ghost", proprieta: ["opacity"] },
+      { id: "pillola", prototipo: ".svr-flash", app: ".draw-radial-flash", proprieta: ["geometria", "opacity"] },
+    ],
+  },
+];
 export const DA_COPRIRE_ANIMAZIONI = [];

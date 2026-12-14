@@ -34,6 +34,8 @@ export const DRAW_RADIALE: PartAnatomy = {
         "draw-radial-keep",
         "draw-radial-bub",
         "draw-radial-bloom",
+        "draw-radial-hw-keep",
+        "draw-radial-pulse",
         "draw-radial-flash",
       ],
     },
