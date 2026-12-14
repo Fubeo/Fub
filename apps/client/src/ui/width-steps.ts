@@ -75,7 +75,11 @@ export function followWidthSteps(element: HTMLElement): void {
         followed.delete(target);
         continue;
       }
-      write(target, entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width, remPx);
+      const width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+      // Nascosto (una superficie messa da parte, un riquadro chiuso) misura
+      // zero: si tengono le soglie dell'ultima larghezza vera, che tornano
+      // giuste quando riappare.
+      if (width > 0) write(target, width, remPx);
     }
   });
   observer.observe(element);

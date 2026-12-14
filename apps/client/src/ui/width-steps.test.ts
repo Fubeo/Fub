@@ -63,6 +63,9 @@ describe("l'osservatore", () => {
       // 500 e 505 passano le stesse soglie: si scrive solo a 1000.
       expect(writes.sort()).toEqual(["data-sopra", "data-sotto"]);
       expect(pane.dataset.sopra).toBe("941px");
+      // Nascosto misura zero: le soglie restano quelle di prima.
+      notify!(entry(0));
+      expect(pane.dataset.sopra).toBe("941px");
       // Tolto da nascosto non riceve notifiche: chi lo toglie lo lascia.
       unfollowWidthSteps(pane);
       expect(observed).toEqual([]);
