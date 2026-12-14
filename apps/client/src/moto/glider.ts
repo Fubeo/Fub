@@ -175,6 +175,10 @@ export function createGlider(
       painting = false;
       paint();
     } else {
+      // La misura nuova è già sullo stile: la scala si ridipinge subito sulla
+      // larghezza di adesso, perché fino al primo fotogramma non si veda quella
+      // d'arrivo.
+      paint();
       x.set(tx);
       y.set(ty);
       w.set(tw);

@@ -410,6 +410,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
     const nextIndex = spec.sections.indexOf(next);
     const dir = prevIndex >= 0 ? Math.sign(nextIndex - prevIndex) || 1 : 1;
     const old = secEl;
+    // Il segno parte da dove sta davvero la sezione di prima: la sua misura
+    // può essere cambiata da quando l'ha raggiunto (i caratteri caricati).
+    if (anim) place(false);
     curSec = next;
 
     for (const b of tabsEl.querySelectorAll<HTMLButtonElement>(".of-tab")) {
@@ -603,6 +606,11 @@ export function createOfficeBar<S = Record<string, unknown>>(
   };
 
   if (spec.sections[0]) setSection(spec.sections[0].id, false);
+  // Le etichette cambiano misura quando arrivano i caratteri: il segno si
+  // rimette sulla sezione scelta, senza corsa.
+  void doc.fonts?.ready.then(() => {
+    if (!life.closed) place(false);
+  });
 
   return {
     el,
