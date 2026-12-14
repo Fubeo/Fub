@@ -1,8 +1,8 @@
 {
- "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22.",
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 6f44ebab4e77c1067073196ec58c7c98c7bcfb51.",
  "prototipo": "documenti",
  "ramo": "piano/cornice-office",
- "commit": "2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22",
+ "commit": "6f44ebab4e77c1067073196ec58c7c98c7bcfb51",
  "file": "PLAN-ui/fub-simulatore.html",
  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
  "fotogramma": 16.666666666666668,
@@ -56,7 +56,7 @@
        "contesto": "interfaccia"
       },
       "primo-comando": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :not(.gsep):not([hidden])",
        "proprieta": [
         "geometria",
         "opacity"
@@ -79,9 +79,22 @@
         "curva": "linear"
        }
       ],
-      "primo-comando": []
+      "primo-comando": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
      },
-     "fine": 383.3333333333333,
+     "fine": 425.3333333333333,
      "finestre": {
       "ombra": [
        0,
@@ -112,7 +125,8 @@
       304.167,
       366.666,
       383.333,
-      383.3333333333333
+      400,
+      425.3333333333333
      ],
      "campioni": [
       {
@@ -131,13 +145,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          777.890625,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0"
          }
         }
        }
@@ -158,13 +172,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          776.8812866210938,
           323.859375,
-          79.984375,
+          79.98443603515625,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.100931"
          }
         }
        }
@@ -185,13 +199,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          768.8632202148438,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.902738"
          }
         }
        }
@@ -212,13 +226,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          767.260009765625,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.987526"
          }
         }
        }
@@ -239,7 +253,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          766.0366821289062,
           323.859375,
           79.984375,
           28
@@ -266,7 +280,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.975341796875,
           323.859375,
           79.984375,
           28
@@ -293,9 +307,9 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8265991210938,
           323.859375,
-          79.984375,
+          79.98443603515625,
           28
          ],
          "valori": {
@@ -320,7 +334,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.7572631835938,
           323.859375,
           79.984375,
           28
@@ -347,7 +361,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.7844848632812,
           323.859375,
           79.984375,
           28
@@ -374,7 +388,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8099365234375,
           323.859375,
           79.984375,
           28
@@ -401,7 +415,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8325805664062,
           323.859375,
           79.984375,
           28
@@ -428,7 +442,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.88134765625,
           323.859375,
           79.984375,
           28
@@ -467,7 +481,34 @@
        }
       },
       {
-       "t": 383.3333333333333,
+       "t": 400,
+       "letture": {
+        "ombra": {
+         "rect": [
+          512,
+          323.859375,
+          88,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "primo-comando": {
+         "rect": [
+          763.890625,
+          323.859375,
+          79.984375,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 425.3333333333333,
        "letture": {
         "ombra": {
          "rect": [
@@ -529,7 +570,7 @@
        "contesto": "interfaccia"
       },
       "primo-comando": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :not(.gsep):not([hidden])",
        "proprieta": [
         "geometria",
         "opacity"
@@ -627,7 +668,7 @@
        "contesto": "interfaccia"
       },
       "primo-comando": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :not(.gsep):not([hidden])",
        "proprieta": [
         "geometria",
         "opacity"
@@ -650,9 +691,22 @@
         "curva": "linear"
        }
       ],
-      "primo-comando": []
+      "primo-comando": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
      },
-     "fine": 383.3333333333333,
+     "fine": 425.3333333333333,
      "finestre": {
       "ombra": [
        0,
@@ -683,7 +737,8 @@
       304.167,
       366.666,
       383.333,
-      383.3333333333333
+      400,
+      425.3333333333333
      ],
      "campioni": [
       {
@@ -702,13 +757,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          777.890625,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0"
          }
         }
        }
@@ -729,13 +784,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          776.8812866210938,
           323.859375,
-          79.984375,
+          79.98443603515625,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.100931"
          }
         }
        }
@@ -756,13 +811,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          768.8632202148438,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.902738"
          }
         }
        }
@@ -783,13 +838,13 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          767.260009765625,
           323.859375,
           79.984375,
           28
          ],
          "valori": {
-          "opacity": "1"
+          "opacity": "0.987526"
          }
         }
        }
@@ -810,7 +865,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          766.0366821289062,
           323.859375,
           79.984375,
           28
@@ -837,7 +892,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.975341796875,
           323.859375,
           79.984375,
           28
@@ -864,9 +919,9 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8265991210938,
           323.859375,
-          79.984375,
+          79.98443603515625,
           28
          ],
          "valori": {
@@ -891,7 +946,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.7572631835938,
           323.859375,
           79.984375,
           28
@@ -918,7 +973,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.7844848632812,
           323.859375,
           79.984375,
           28
@@ -945,7 +1000,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8099365234375,
           323.859375,
           79.984375,
           28
@@ -972,7 +1027,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.8325805664062,
           323.859375,
           79.984375,
           28
@@ -999,7 +1054,7 @@
         },
         "primo-comando": {
          "rect": [
-          763.890625,
+          763.88134765625,
           323.859375,
           79.984375,
           28
@@ -1038,7 +1093,34 @@
        }
       },
       {
-       "t": 383.3333333333333,
+       "t": 400,
+       "letture": {
+        "ombra": {
+         "rect": [
+          512,
+          323.859375,
+          88,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "primo-comando": {
+         "rect": [
+          763.890625,
+          323.859375,
+          79.984375,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 425.3333333333333,
        "letture": {
         "ombra": {
          "rect": [
@@ -1100,7 +1182,7 @@
        "contesto": "interfaccia"
       },
       "primo-comando": {
-       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :first-child",
+       "prototipo": ".pane[data-focus] .of-sec[data-sec=\"insert\"] > :not(.gsep):not([hidden])",
        "proprieta": [
         "geometria",
         "opacity"
