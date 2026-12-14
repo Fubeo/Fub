@@ -144,6 +144,10 @@ esito, tranne il file ostile qui sotto.
 - **Lo scrittore aggiunge `word/fontTable.xml`** a un documento che non l'ha, e
   il lettore lo conserva fra le parti; la prova a vuoto non lo conta come
   differenza.
+- **Il correttore inglese segna «café»**: dalla 0.19 l'inglese si controlla
+  con le liste di `craft-proof` (Moby, e SCOWL se c'è), e nessuna delle due
+  ha la parola con l'accento (SCOWL ha «cafe»). Il test di `fub-features` che
+  usava «café» per provare gli offset in byte la conta ora fra gli errori.
 - **Gli stili predefiniti con id inglese** (`Normal`, `TableNormal`, …)
   perdono il segno di predefinito in rilettura quando il file lo scrive
   esplicitamente; la prova a vuoto confronta gli stili senza quel segno.

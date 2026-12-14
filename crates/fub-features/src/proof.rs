@@ -996,11 +996,13 @@ mod tests {
         let result = check(&index, "en-US", &[segment]);
         assert!(result.language.spelling);
         let issues = &result.segments[0];
-        assert_eq!(spans(segment, issues), ["sentense"]);
+        // Dalla 0.19 di WordCraft «café» non è nelle liste inglesi (né in
+        // Moby né in SCOWL, che ha «cafe»): è segnato anche lui.
+        assert_eq!(spans(segment, issues), ["café", "sentense"]);
         // Gli offset sono byte UTF-8: «é», prima della parola, ne vale due.
-        assert_eq!(issues[0].start, "The café: this ".len());
-        assert_eq!(issues[0].kind, ProofIssueKind::Spelling);
-        assert!(issues[0].suggestions.iter().any(|s| s == "sentence"));
+        assert_eq!(issues[1].start, "The café: this ".len());
+        assert_eq!(issues[1].kind, ProofIssueKind::Spelling);
+        assert!(issues[1].suggestions.iter().any(|s| s == "sentence"));
     }
 
     #[test]
