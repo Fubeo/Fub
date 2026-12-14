@@ -49,8 +49,8 @@ use wordcraft_doc::{Block, Document, Part, PartKind};
 use crate::fidelity::{each_paragraph, shown};
 use crate::flow::{self, Token};
 use crate::inventory::{
-    self, equal_differences, inventory, open_differences, Counts, Difference, Inventory,
-    InventoryError, Key, DOCUMENT,
+    self, Counts, DOCUMENT, Difference, Inventory, InventoryError, Key, equal_differences,
+    inventory, open_differences,
 };
 use crate::parallel;
 

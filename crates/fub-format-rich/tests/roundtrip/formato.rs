@@ -371,5 +371,8 @@ fn un_carattere_nuovo_in_un_file_senza_tabella_dei_caratteri_si_salva() {
         .expect("un paragrafo di corpo");
     para_mut(&mut p, at).role = Role::Heading { level: 3 };
     let after = read(&saved(&file, &p));
-    assert_eq!(paragraph(&after, at).props.style.as_deref(), Some("Heading3"));
+    assert_eq!(
+        paragraph(&after, at).props.style.as_deref(),
+        Some("Heading3")
+    );
 }
