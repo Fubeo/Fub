@@ -125,7 +125,7 @@ describe("la barra fluttuante del disegno", () => {
     expect(banco.host.querySelector<HTMLElement>(".draw-editor")!.dataset.fb).toBeUndefined();
   });
 
-  it("in una scheda non monta la banda, la fila delle opzioni né il foglio dei colori", () => {
+  it("in una scheda non monta la banda né la fila delle opzioni", () => {
     // Il contesto prende `compact` dal montaggio: prima restava sempre vuoto
     // e la scheda di una nota si portava dietro i pezzi dell'editor intero.
     // Il foglio dei colori lo prova `editor-view-radial.test.ts`, da «Altri colori…».
