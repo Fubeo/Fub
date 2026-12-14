@@ -104,7 +104,7 @@ export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): R
   const body = document.createElement("div");
   const campo = document.createElement("div");
   campo.className = "svz-sr";
-  const lente = iconEl("search", 16);
+  const lente = iconEl("search");
   if (lente !== null) campo.append(lente);
   const input = document.createElement("input");
   input.type = "text";
@@ -131,7 +131,7 @@ export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): R
   input.setAttribute("aria-controls", res.id);
   const nota = document.createElement("div");
   nota.className = "svz-allx";
-  const aiuto = iconEl("help", 15);
+  const aiuto = iconEl("help");
   if (aiuto !== null) nota.append(aiuto);
   const notaTesto = document.createElement("span");
   notaTesto.textContent = t("draw.cornice.ricerca.note");
@@ -208,7 +208,7 @@ export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): R
     button.tabIndex = -1;
     if (voce.disabled) button.setAttribute("aria-disabled", "true");
     if (voce.tipo === "strumento" && voce.icon !== undefined) {
-      const icona = iconEl(voce.icon, 16);
+      const icona = iconEl(voce.icon);
       if (icona !== null) button.append(icona);
     }
     const nome = document.createElement("span");
