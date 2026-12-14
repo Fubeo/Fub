@@ -113,7 +113,9 @@ la usa solo con i testi.
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
 scura o scura di notte (20–7), come scelto nella finestrella dello zoom di un
 PDF. Sulla carta scura il disegno si vede ritinto al contrario, con le tinte
-che restano le loro; il file salvato e l'esportazione non cambiano.
+che restano le loro; il file salvato e l'esportazione non cambiano. Si ritinge
+anche un'immagine messa nel disegno, come nel prototipo; le tavole sono fogli
+della stessa carta, e un disegno senza pagina la prende su tutta la superficie.
 
 La griglia di trasparenza mette la carta a scacchi, dove il foglio non ha un
 fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
@@ -229,64 +231,8 @@ lettura i tocchi non fanno niente.
 
 ## Il menu radiale
 
-Con uno strumento che disegna, la penna e il dito aprono attorno al
-puntatore il **menu radiale**: otto voci in cerchio, sempre allo stesso
-posto, così la mano impara la direzione e non deve leggere.
-
-- In alto **Annulla**, in basso **Ripeti**, spenti se non c'è niente da fare.
-- A destra gli ultimi tre strumenti usati prima di quello in mano: il più
-  recente in orizzontale, il secondo sopra, il terzo sotto.
-- A sinistra, allo stesso modo, gli ultimi tre colori.
-
-Al centro c'è l'icona dello strumento in mano, in un anello del colore di
-adesso. Lo strumento e il colore in mano non sono fra le voci, perché ci sono
-già. Finché se ne sono usati meno di tre, completano le voci gli strumenti che
-si alternano di più alla penna, a partire da gomma, selezione ed
-evidenziatore, e i colori della tavolozza nel loro ordine. Gli strumenti usati
-si ricordano finché il disegno è aperto; i colori sono i recenti, che la
-macchina ricorda per tutti i disegni
-([Disegni, colori](drawing-colors.md#i-colori-recenti)).
-
-Il menu si apre:
-
-- col **tasto laterale della penna**: tenendolo premuto si appoggia la penna,
-  e il menu si apre lì. Si va verso la voce e si alza la penna. Il tasto
-  può fare altro, si sceglie in «Penna e dita»;
-- col **tocco lungo di un dito**, sui sistemi che lo fanno valere come clic
-  destro. Il tocco non lascia un punto sul foglio, e il menu resta aperto per
-  il tocco che sceglie;
-- col mouse e da tastiera, dalla voce **«Menu radiale»** in fondo al menu
-  del clic destro, che si apre anche con `Maiusc+F10` o col tasto del menu.
-
-Mentre il puntatore è giù conta la direzione: oltre 28 pixel dal centro, la
-voce è quella verso cui punta, anche lontano dalle voci, così il gesto può
-essere rapido e largo. Rilasciato al centro, o su una voce spenta, il menu
-resta aperto. Sopra il cerchio una scritta dice la voce sotto il puntatore,
-col suo tasto: «Gomma · E».
-
-`Esc`, un clic fuori, che non arriva al foglio, o un altro clic destro
-chiudono il menu senza scegliere; si chiude anche se la finestra cambia
-misura o perde il fuoco. Scelta una voce, il menu si chiude e il fuoco torna
-dov'era.
-
-Da tastiera il fuoco va alla prima voce che si può scegliere. Le frecce
-girano attorno al cerchio, `→` e `↓` in senso orario, `←` e `↑` al
-contrario, `Home` e `Fine` vanno alla prima e all'ultima voce, e `Invio` o
-`Spazio` sceglie. Le cifre scelgono la voce nella direzione che hanno sul
-tastierino numerico: `8` in alto, `9` in alto a destra, `6` a destra, fino a
-`7` in alto a sinistra; `5` chiude. Il lettore di schermo legge un menu con le
-sue voci e le loro scorciatoie.
-
-Il clic destro del mouse apre con ogni strumento il menu del foglio
-([Disegni, selezione](drawing-selection.md#il-menu-della-selezione)), che
-finisce con «Menu radiale»: con la Selezione sceglie prima l'oggetto sotto il
-puntatore, con gli altri strumenti resta sulla selezione che c'è. Dove il
-menu della selezione non c'è, `Maiusc+F10` apre il menu radiale. In sola
-lettura il menu radiale non c'è.
-
-Il menu resta diritto anche sul foglio girato. Compare crescendo appena dal
-centro; col movimento ridotto del sistema compare e sparisce senza
-animazione.
+Attorno al puntatore si apre un anello a otto spicchi con Annulla, Ripeti,
+strumenti e colori: vedi [Disegni, menu radiale](drawing-radial.md).
 
 ## Penna e dita
 

@@ -57,7 +57,7 @@
 1614 crates/fub-disegno/src/apertura.rs
 1608 crates/fub-disegno/src/catalogo.rs
 1594 crates/fub-disegno/src/gesti/selezione.rs
-1553 crates/fub-disegno/src/gesti/strumento.rs
+1552 crates/fub-disegno/src/gesti/strumento.rs
 1513 crates/fub-disegno/src/profilo/unione.rs
 1926 crates/fub-features/src/backlinks.rs
 1971 crates/fub-features/src/base.rs
@@ -73,8 +73,8 @@
 1780 crates/fub-format-markdown/tests/transfer_e2e.rs
 1916 crates/fub-format-rich/src/flow.rs
 1604 crates/fub-format-rich/src/graft.rs
-1824 crates/fub-format-rich/src/projection.rs
-1674 crates/fub-format-rich/src/unproject.rs
+1714 crates/fub-format-rich/src/projection.rs
+1560 crates/fub-format-rich/src/unproject.rs
 1685 crates/fub-format-rich/tests/odt.rs
 2324 crates/fub-format-xlsx/src/grid.rs
 1576 crates/fub-host/src/automation.rs

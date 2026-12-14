@@ -176,6 +176,7 @@ export function installGestureBegin(ctx: EditorContext): void {
           applyToDrawingStyle: ({ color, fillMode, strokeWidth }) => {
             if (color !== null && customColor(color) !== null) ctx.setColor(color);
             ctx.shapeFill = fillMode === "empty" ? "vuoto" : "pieno";
+            ctx.syncShapeFill?.();
             if (strokeWidth !== null) ctx.setWidth(strokeWidth);
           },
           announce: (msg) => ctx.announce(msg),

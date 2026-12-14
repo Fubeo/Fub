@@ -89,6 +89,33 @@ una copia col nome nuovo per titolo. Il modello resta com'è. Se la cartella è
 vuota o non c'è, la finestra dice dove mettere i disegni da usare come
 modelli.
 
+## Il foglio vuoto
+
+Quando si apre un disegno senza oggetti disegnati in modalità **Modifica**, al
+centro del foglio compare un invito in tre righe che non intercetta i gesti:
+
+- **«Il foglio è vuoto»**;
+- dove prendere uno strumento («qui a sinistra» con la colonna di lato, «qui
+  sotto» quando la finestra o il riquadro stretti la portano sotto il foglio)
+  e le lettere degli strumenti di esempio nello
+  spazio corrente — dal registro nello spazio **Semplice** (`R` rettangolo,
+  `P` inchiostro) e dall'indice del motore nel **Completo** con motore attivo
+  (`M` rettangolo, `P` penna); uno strumento senza lettera non compare fra
+  parentesi;
+- come cercare un comando: `Ctrl+/` (o `⌘/` su macOS) nel Semplice e senza
+  motore, oppure **Tutti gli strumenti** in fondo alla colonna nel Completo col
+  motore attivo (lì `Ctrl+/` è del motore), se quella colonna si vede: con la
+  barra fluttuante o con una colonna scelta da chi usa il pulsante non c'è, e
+  l'invito torna a indicare la ricerca dei comandi. Le lettere e la ricerca cambiano
+  appena l'indice del motore arriva o il motore si spegne.
+
+L'invito sparisce appena si disegna il primo elemento (anche se nascosto; la
+pagina, le tavole, `defs`, metadati e gruppi vuoti non contano; dentro un
+`<svg>` annidato, uno `<switch>` o un gruppo estraneo conta ciò che c'è) e torna se
+**Annulla** riporta il foglio vuoto. Non compare in modalità Visualizzazione,
+in sola lettura, con il disegno in errore o in una scheda dentro una nota;
+sotto i 470 px di larghezza della vista le righe vanno a capo.
+
 ## I suggerimenti brevi
 
 Alcuni gesti dell'editor non si vedono finché qualcuno non li dice. Il

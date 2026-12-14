@@ -138,8 +138,9 @@ l'eseguibile. Ognuna ha la sua eccezione in `deny.toml`, con il perché.
 
 ### jpeg-encoder
 
-`jpeg-encoder` 0.6 (`(MIT OR Apache-2.0) AND IJG`) scrive i JPEG del motore
-del disegno; lo porta `vectorcraft-render`. La trasformata discreta del coseno
+`jpeg-encoder` 0.7 (`(MIT OR Apache-2.0) AND IJG`) scrive i JPEG del motore
+del disegno e delle immagini dei documenti; lo portano `vectorcraft-render` e
+`craft-image-codecs`. La trasformata discreta del coseno
 deriva dal codice dell'Independent JPEG Group, passato da mozjpeg e
 libjpeg-turbo: i file `src/fdct.rs` e `src/avx2/fdct.rs` del crate. La
 licenza IJG chiede, a chi la usa in un programma, di riconoscerlo nella
