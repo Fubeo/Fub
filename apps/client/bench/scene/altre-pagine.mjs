@@ -18,7 +18,7 @@ import {
   touchFormula,
   touchGridHandles,
 } from "./gesti-scrittura.mjs";
-import { DOCUMENT_WINDOW, KIT_WINDOW, PHONE } from "./misure.mjs";
+import { DOCUMENT_WINDOW, KIT_DOCUMENTS_WINDOW, KIT_WINDOW, PHONE } from "./misure.mjs";
 
 export const S_KIT = [
     {
@@ -45,7 +45,7 @@ export const S_KIT = [
       id: "kit-documenti",
       title: "Il kit: il vassoio d'ufficio dei documenti nei suoi stati",
       query: "documenti",
-      viewport: KIT_WINDOW,
+      viewport: KIT_DOCUMENTS_WINDOW,
       prepare: async (page) => {
         // I vassoi si stringono e si mettono a riposo al primo giro del
         // ResizeObserver: si aspetta quello stretto.
