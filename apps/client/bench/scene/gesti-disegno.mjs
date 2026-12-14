@@ -187,25 +187,21 @@ export async function openMenuOggetto(page) {
   // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
   // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
   await scegliPrimo(page);
-  // Il menu si costruisce quando si apre. Prima che il motore sia pronto «Cerca un
-  // comando…» porta ancora «Ctrl /», che col motore è un altro comando
-  // (`toolbar.ts`): la voce più larga cambia e il menu con lei (conformità,
-  // «menu.voce.aperta»). Il menu aperto troppo presto si chiude e si riapre.
+  // Il menu ≡ a due piani (Piano 8 T12) si costruisce quando si apre. Prima che il
+  // motore sia pronto la nota in fondo porta il tasto della ricerca, che col motore
+  // è un altro comando (`commands.ts`): il menu aperto troppo presto si chiude e si
+  // riapre. Poi il secondo piano di «Oggetto», come nel simulatore.
   for (let prova = 0; ; prova += 1) {
     await page.click(".draw-header button[aria-label=\"Disegno\"]");
-    await page.waitForSelector("#context-menu [role='menuitem']:has-text('Oggetto')");
-    const conTasto = await page.locator("#context-menu [role='menuitem']:has-text('Cerca un comando') .kit-row-keys").count();
-    if (conTasto === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: «Cerca un comando…» porta ancora il tasto");
+    await page.waitForSelector(".draw-menu-foglio [data-gruppo]:has-text('Oggetto')");
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
     await page.keyboard.press("Escape");
-    await page.waitForSelector("#context-menu", { state: "hidden", timeout: 2000 }).catch(() => undefined);
+    await page.waitForSelector(".draw-menu-foglio", { state: "hidden", timeout: 2000 }).catch(() => undefined);
     await page.waitForTimeout(500);
   }
-  await page.hover("#context-menu [role='menuitem']:has-text('Oggetto')");
-  // Il terzo livello (K6 T9c): Oggetto › Tracciato, aperto come nel prototipo.
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.hover(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Sposta tracciato')");
+  await page.click(".draw-menu-foglio [data-gruppo]:has-text('Oggetto')");
+  await page.waitForSelector(".draw-menu-gruppo .sec");
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
 }

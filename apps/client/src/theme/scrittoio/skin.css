@@ -26231,82 +26231,98 @@ button.draw-banda-b:hover {
 
 /* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
 
-/* Il menu del disegno a due piani (Piano 8 T12, `svg-v27.css` 95–97, 105–106, 151). */
+/* Il menu ≡ del disegno a due piani (Piano 8 T12). Le regole del simulatore, tali e quali:
+   il foglio dei menu (`overlays.css` 3–22, `.context-menu`) e i suoi pezzi dei fogli che
+   galleggiano (`svg-v27.css` 89–97, 105–106, 151). Il foglio è il popover del kit
+   (`.context-menu.draw-foglio`): il passo di 5 px sta nell'elenco dentro (`.draw-menu-elenco`). */
 
 .draw-menu-foglio,
 .draw-menu-gruppo {
-  padding: 6px;
-  border-radius: var(--radius-menu, 12px);
+  border-radius: 12px;
   background: var(--sheet);
-  box-shadow: var(--shadow-pop, var(--shadow-3));
-  color: var(--text);
-  font-family: var(--font-ui);
+  box-shadow: var(--shadow-pop);
   font-size: 13px;
 }
-.draw-menu-foglio button,
-.draw-menu-gruppo button {
-  height: 30px;
+.draw-menu-elenco {
+  padding: 5px;
+  scrollbar-width: none;
+}
+.draw-menu-elenco > button {
+  height: 32px;
   padding: 0 9px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background: none;
   color: var(--text);
   font: inherit;
-  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--state) var(--ease);
 }
-.draw-menu-foglio button:hover,
-.draw-menu-gruppo button:hover {
+.draw-menu-elenco > button:hover,
+.draw-menu-elenco > button:focus-visible {
   background: var(--overlay-hover);
 }
-.draw-menu-foglio button:focus-visible,
-.draw-menu-gruppo button:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
+.draw-menu-elenco > button:active {
+  background: var(--overlay-active);
 }
-.draw-menu-foglio button[aria-disabled="true"],
-.draw-menu-gruppo button[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
+.draw-menu-elenco > button > .ico {
+  color: var(--muted);
 }
-.draw-menu-foglio button[data-danger="true"],
-.draw-menu-gruppo button[data-danger="true"] {
-  color: var(--danger);
+.draw-menu-elenco > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-/* Come `.context-menu button kbd` del simulatore: la scorciatoia nel font
-   dell'interfaccia, a cifre di larghezza uguale. */
-.draw-menu-foglio kbd,
-.draw-menu-gruppo kbd {
+.draw-menu-elenco > button kbd {
+  padding-left: 14px;
   color: var(--muted);
   font: 12px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
-.draw-menu-foglio .svz-sub {
-  color: var(--muted);
-  font-style: normal;
-  font-size: 12px;
+.draw-menu-elenco > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
 }
-.draw-menu-gruppo .sec {
-  padding: 0 9px;
+.draw-menu-elenco > button[aria-disabled="true"]:hover {
+  background: none;
+}
+.draw-menu-elenco > button.danger,
+.draw-menu-elenco > button.danger > .ico {
+  color: var(--danger);
+}
+.draw-menu-elenco > button .svz-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 26px;
+  font-size: 11.5px;
+}
+.draw-menu-elenco > button .svz-why {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.draw-menu-elenco .svz-sub {
+  color: var(--muted);
+}
+.draw-menu-elenco .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.draw-menu-gruppo .sec > span {
+.draw-menu-elenco .sec > span {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
   opacity: 0.8;
 }
-.draw-menu-foglio .menu-note {
-  margin: 4px 0 0;
-  padding: 6px 9px 2px;
-  border-top: 1px solid var(--border);
+.draw-menu-elenco .menu-note {
+  margin: 0;
+  padding: 6px 9px 8px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
