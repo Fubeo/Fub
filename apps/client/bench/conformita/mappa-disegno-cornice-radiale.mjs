@@ -43,7 +43,10 @@ async function apriRadialeNellApp(page, spazio) {
     page.waitForSelector("#context-menu [role='menuitem']", { timeout: 10000 }).then(() => "menu"),
   ]);
   if (primo === "menu") {
-    await page.click("#context-menu [role='menuitem']:has-text('Radial menu')");
+    // Per tastiera, come chi lo usa: il radiale è l'ultima voce del menu,
+    // qualunque sia la sua etichetta.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
     await page.waitForSelector(".draw-radial .draw-radial-svg", { timeout: 10000 });
   }
   await page.waitForTimeout(600);

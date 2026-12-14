@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "pezzo": "radiale-semplice.strato",
+    "proprieta": "z-index",
+    "motivo": "Nel prototipo `.svr` sta dentro la tela del disegno e il suo 45 conta solo lì. Nell'app lo strato del radiale è appeso alla finestra (position: fixed), sopra pannelli e barre: usa `--z-menu` (50), lo stesso dei menu contestuali, che il radiale chiude quando si apre."
+  },
+  {
+    "pezzo": "radiale-completo.strato",
+    "proprieta": "z-index",
+    "motivo": "Come radiale-semplice.strato: nell'app lo strato del radiale sta sulla finestra al livello dei menu (`--z-menu`, 50), non dentro la tela come nel prototipo."
+  },
+  {
+    "pezzo": "radiale-semplice.posto",
+    "proprieta": "pointer-events",
+    "motivo": "Nel prototipo tutto il radiale ignora il puntatore e i clic si riconoscono dalla geometria in JS. Nell'app le voci sono pulsanti veri (tastiera, lettori di schermo, clic): `pointer-events: none` sul loro contenitore, che si eredita, li renderebbe non cliccabili."
+  },
+  {
+    "pezzo": "radiale-completo.posto",
+    "proprieta": "pointer-events",
+    "motivo": "Come radiale-semplice.posto: nell'app le voci del radiale sono pulsanti veri e il loro contenitore non può ignorare il puntatore."
+  }
+]
