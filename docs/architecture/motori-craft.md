@@ -23,16 +23,20 @@ sola revisione per l'intero workspace Cargo:
 
 ### I dati delle lingue
 
-Il correttore `craft-proof` non porta in sé dizionari e modelli di
-sillabazione: li incorpora quando si compila dalla cartella che
+Il correttore `craft-proof` porta in sé soltanto la lista di parole inglese
+Moby; gli altri dizionari e i modelli di sillabazione li incorpora quando si
+compila dalla cartella che
 `CRAFT_I18N_DIR` nomina, e Fub la fissa in `.cargo/config.toml` sulla copia
 `vendor/craft-i18n/` (i file che Fub portava già con WordCraft 0.10, i
 dizionari inglesi SCOWL approvati il 2026-12-14 e l'elenco `manifest.toml`,
 alla revisione di `craft-i18n.rev` di WordCraft v0.19.1; il perché e le licenze in
 [`vendor/craft-i18n/UPSTREAM.md`](../../vendor/craft-i18n/UPSTREAM.md)). Senza
-quella cartella il correttore inglese e la sillabazione di italiano, tedesco,
-polacco e portoghese restano spenti, senza errori: per questo la cartella sta
-nel repository e non in una variabile della macchina.
+quella cartella l'inglese perderebbe le varianti per regione e cercherebbe i
+dizionari Hunspell della macchina, e la sillabazione di italiano, tedesco,
+polacco e portoghese resterebbe spenta: per questo la cartella sta nel
+repository, `.cargo/config.toml` la impone (`force`) e chiede che ci sia tutta
+(`CRAFT_I18N_REQUIRED = "1"`: un file che manca è un errore di compilazione,
+non un avviso).
 
 ### Chi usa i crate di craft-libs
 
