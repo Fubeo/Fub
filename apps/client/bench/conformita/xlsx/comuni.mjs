@@ -34,6 +34,17 @@ export async function apri(page, id = CONTI) {
   await page.evaluate((id) => window.__fub.show(id), id);
   await page.waitForSelector(`${X} .xl-foot`);
   await dueFotogrammi(page);
+  // Il vassoio del simulatore misura i comandi solo quando cambia la sua
+  // larghezza (`ResizeObserver`): misurati mentre la finestra si assestava,
+  // ne restano in vista due o tre. Un pixel in più e di nuovo quello di prima
+  // gli fanno rimisurare tutto a larghezza ferma.
+  const v = page.viewportSize();
+  if (v) {
+    await page.setViewportSize({ width: v.width + 1, height: v.height });
+    await dueFotogrammi(page);
+    await page.setViewportSize(v);
+    await dueFotogrammi(page);
+  }
 }
 
 /// Il centro di una cella («E8»), in coordinate della pagina: la formula di
