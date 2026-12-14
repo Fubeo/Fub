@@ -1116,15 +1116,6 @@ textarea.draw-properties-input {
   .draw-touch-strokes line {
     stroke: CanvasText !important;
   }
-  /* Il menu radiale: la voce indicata col colore della scelta, anche senza
-     fondo. */
-  .draw-radial-item[data-hot] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  .draw-radial-center[data-pointing]::after {
-    border-bottom-color: Highlight !important;
-  }
   /* La galleria di «Nuovo disegno»: la scheda scelta ha l'anello
      dell'evidenza, oltre al pulsante di scelta; la carta bianca del modello
      vuoto tiene il suo bordo del testo. */
