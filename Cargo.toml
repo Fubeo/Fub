@@ -96,6 +96,8 @@ exclude = [
     "vendor/vectorcraft",
     "vendor/craft-docpath",
     "vendor/craft-vectorcraft-format",
+    # La chiusura di craft-libs che WordCraft userà (vendor/craft-libs/UPSTREAM.md).
+    "vendor/craft-libs",
 ]
 
 [workspace.package]

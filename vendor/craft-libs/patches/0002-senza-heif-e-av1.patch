@@ -1,0 +1,80 @@
+Fub: la copia non porta i decodificatori HEIF (craft-heif) e AV1 (craft-video), che
+servono soltanto alle feature non di default `heif` e `avif-decode`: le feature e le
+loro dipendenze escono dal manifest, il codice dietro i loro cfg resta com'è. Esce
+anche il test di `avif` che rilegge con il decodificatore AV1 la codifica HLG: è
+l'unico che usa craft-video fuori da quei cfg.
+
+diff --git a/crates/image-codecs/Cargo.toml b/crates/image-codecs/Cargo.toml
+index 9b11af4..ea45cda 100644
+--- a/crates/image-codecs/Cargo.toml
++++ b/crates/image-codecs/Cargo.toml
+@@ -18,10 +18,6 @@ threads = ["ravif?/threading", "rav1e?/threading"]
+ sgi = []
+ sunraster = []
+ avif = ["image/avif", "dep:ravif", "dep:rav1e", "dep:avif-serialize"]
+-heif = ["dep:craft-heif"]
+-# AVIF decode: craft-video's clean-room pure-Rust AV1 decoder. Native targets only (on wasm32 a
+-# decoder panic aborts instead of becoming an error), so wasm32 builds leave AVIF unreadable.
+-avif-decode = ["dep:craft-video", "craft-video/av1-decode"]
+ 
+ [dependencies]
+ craft-dds = { workspace = true }
+@@ -42,7 +38,6 @@ craft-jpeg = { workspace = true }
+ craft-metadata = { workspace = true }
+ craft-tiff = { workspace = true }
+ zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"] }
+-craft-heif = { workspace = true, optional = true }
+ ravif = { version = "0.13", default-features = false, optional = true }
+ rav1e = { version = "0.8", default-features = false, optional = true }
+ avif-serialize = { version = "0.8", optional = true }
+@@ -52,7 +47,6 @@ hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["st
+ # DDS encodes rows of blocks on several threads, as the other parallel codecs here do on native targets.
+ craft-dds = { workspace = true, features = ["parallel"] }
+ rayon = { workspace = true }
+-craft-video = { workspace = true, optional = true }
+ exr = { version = "1.73", default-features = false, features = ["rayon"] }
+ 
+ [dev-dependencies]
+@@ -62,5 +56,4 @@ sha2 = { version = "0.10", default-features = false, features = ["std"] }
+ craft-media-testkit = { workspace = true }
+ 
+ [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+-craft-video = { workspace = true, features = ["av1-decode"] }
+ jxl-oxide = { version = "=0.12.6", default-features = false, features = ["rayon"] }
+diff --git a/crates/image-codecs/src/codecs/avif.rs b/crates/image-codecs/src/codecs/avif.rs
+index 042b5684b..a2063c9ba 100644
+--- a/crates/image-codecs/src/codecs/avif.rs
++++ b/crates/image-codecs/src/codecs/avif.rs
+@@ -282,32 +282,3 @@ mod tests {
+         assert!(!avif.windows(4).any(|window| window == b"clli"), "HLG does not signal PQ content-light metadata");
+     }
+-
+-    #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
+-    #[test]
+-    fn hlg_encoded_pixels_preserve_reference_white_and_peak() {
+-        let mut rgb = Vec::new();
+-        for _ in 0..32 {
+-            for x in 0..64 {
+-                let level = if x < 32 { 1.0 } else { crate::cicp::HLG_PEAK_NITS / super::HDR_REFERENCE_WHITE_NITS };
+-                rgb.extend_from_slice(&[level; 3]);
+-            }
+-        }
+-        let avif = super::encode_avif_hdr(64, 32, &rgb, 100, 10, None, super::HdrTransfer::Hlg).unwrap();
+-        let mut offset = 0;
+-        let payload = loop {
+-            let header = avif.get(offset..offset + 8).expect("complete AVIF box header");
+-            let size = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize;
+-            assert!(size >= 8 && offset + size <= avif.len(), "valid AVIF box size");
+-            if &header[4..] == b"mdat" {
+-                break &avif[offset + 8..offset + size];
+-            }
+-            offset += size;
+-        };
+-        let mut decoder = craft_video::av1::decode::Decoder::new();
+-        let mut frames = decoder.decode(payload).unwrap();
+-        frames.extend(decoder.flush_result().unwrap());
+-        let luma = &frames.first().expect("encoded AV1 frame").planes[0];
+-        assert!((i32::from(luma[16 * 64 + 16]) - 767).abs() <= 5, "diffuse white");
+-        assert!((i32::from(luma[16 * 64 + 48]) - 1023).abs() <= 5, "peak white");
+-    }
+ }

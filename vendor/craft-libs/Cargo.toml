@@ -1,0 +1,93 @@
+# Il workspace della copia di craft-libs (`vendor/craft-libs/`): di Fub, non
+# dell'upstream. Elenca soltanto i crate copiati e le dipendenze che ereditano,
+# con le versioni dell'upstream alla revisione di `upstream.lock`.
+[workspace]
+resolver = "3"
+members = [
+  "crates/cfb",
+  "crates/codepage",
+  "crates/dds",
+  "crates/doc-binary",
+  "crates/docx",
+  "crates/drawingml",
+  "crates/flow",
+  "crates/html",
+  "crates/image-codecs",
+  "crates/jpeg",
+  "crates/latex",
+  "crates/markdown",
+  "crates/math",
+  "crates/metadata",
+  "crates/metafile",
+  "crates/mime",
+  "crates/odf",
+  "crates/ods",
+  "crates/offcrypto",
+  "crates/opc",
+  "crates/proof",
+  "crates/rtf",
+  "crates/sheet",
+  "crates/tiff",
+  "crates/wordmodel",
+  "crates/xls",
+  "crates/xlsx",
+  "crates/xml",
+  "crates/zip",
+  "crates/testkit",
+  "crates/media-testkit",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+
+[workspace.dependencies]
+miniz_oxide = "0.8"
+kurbo = "0.13"
+thiserror = "2"
+craft-cfb = { path = "crates/cfb", version = "0.1.0" }
+craft-codepage = { path = "crates/codepage", version = "0.1.0" }
+craft-drawingml = { path = "crates/drawingml", version = "0.1.0" }
+craft-flow = { path = "crates/flow", version = "0.1.0" }
+craft-html = { path = "crates/html", version = "0.1.0" }
+craft-jpeg = { path = "crates/jpeg", version = "0.1.0" }
+craft-markdown = { path = "crates/markdown", version = "0.1.0" }
+craft-math = { path = "crates/math", version = "0.1.0" }
+craft-media-testkit = { path = "crates/media-testkit", version = "0.1.0" }
+craft-mime = { path = "crates/mime", version = "0.1.0" }
+craft-odf = { path = "crates/odf", version = "0.1.0" }
+craft-metafile = { path = "crates/metafile", version = "0.1.0" }
+craft-offcrypto = { path = "crates/offcrypto", version = "0.1.0" }
+craft-opc = { path = "crates/opc", version = "0.1.0" }
+craft-dds = { path = "crates/dds", version = "0.1.0" }
+craft-sheet = { path = "crates/sheet", version = "0.1.0" }
+craft-tiff = { path = "crates/tiff", version = "0.1.0" }
+craft-metadata = { path = "crates/metadata", version = "0.1.0" }
+craft-wordmodel = { path = "crates/wordmodel", version = "0.1.0" }
+craft-xml = { path = "crates/xml", version = "0.1.0" }
+craft-zip = { path = "crates/zip", version = "0.1.0" }
+md5 = { package = "md-5", version = "0.10", default-features = false }
+rayon = "1.12.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+proptest = "1"
+encoding_rs = "0.8"
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+craft-testkit = { path = "crates/testkit", version = "0.1.0" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(craft_pdf_unicode_fixtures)", 'cfg(feature, values("heif", "avif-decode"))'] }
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+[workspace.lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"

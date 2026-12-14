@@ -230,6 +230,8 @@ jobs:
         run: node tools/vendor-craft/vendor.mjs vectorcraft check
       - name: le copie di craft-docpath e craft-vectorcraft-format sono l'upstream del loro lock
         run: node tools/vendor-craft/vendor.mjs craft-docpath check && node tools/vendor-craft/vendor.mjs craft-vectorcraft-format check
+      - name: la copia di craft-libs è l'upstream del lock più le patch di vendor/craft-libs/patches
+        run: node tools/vendor-craft/vendor.mjs craft-libs check
       - name: le patch dei motori si portano a tre vie (upstream finto, senza rete)
         run: node tools/vendor-craft/vendor.mjs self-test
       - name: i dati di vendor hanno lo sha256 di tools/vendor-craft/dati.mjs, e ogni cartella di vendor è dichiarata
@@ -472,7 +474,9 @@ jobs:
     # compilazione con il profilo ottimizzato del suo manifest). Su una PR
     # girano solo se `cosa cambia` dice che i loro ingressi sono toccati; su
     # `main`, sul cron e a mano sempre. Niente cache: il budget di 10 GB è
-    # già pieno, e questo job non è il più lungo della corsa.
+    # già pieno, e questo job non è il più lungo della corsa. Ogni workspace
+    # toglie la sua cartella di build appena finisce: i quattro insieme
+    # riempirebbero il disco del runner, e nessuno riusa quella di un altro.
     name: motori in vendor (WordCraft, GridCraft, VectorCraft)
     needs: changes
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.motori == 'true')
@@ -483,15 +487,19 @@ jobs:
       - name: i test dei motori di WordCraft, nel workspace loro e con il loro lock
         env:
           CARGO_TARGET_DIR: target/wordcraft
-        run: cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked --no-fail-fast
+        run: cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
       - name: i test dei motori di GridCraft, nel workspace loro e con il loro lock
         env:
           CARGO_TARGET_DIR: target/gridcraft
-        run: cargo test --manifest-path vendor/gridcraft/Cargo.toml --workspace --locked --no-fail-fast
+        run: cargo test --manifest-path vendor/gridcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
       - name: i test dei motori di VectorCraft, nel workspace loro e con il loro lock
         env:
           CARGO_TARGET_DIR: target/vectorcraft
-        run: cargo test --manifest-path vendor/vectorcraft/Cargo.toml --workspace --locked --no-fail-fast
+        run: cargo test --manifest-path vendor/vectorcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
+      - name: i test della copia di craft-libs, nel workspace suo e con il suo lock
+        env:
+          CARGO_TARGET_DIR: target/craft-libs
+        run: cargo test --manifest-path vendor/craft-libs/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
 
   libreoffice:
     name: i docx innestati, riletti da LibreOffice
