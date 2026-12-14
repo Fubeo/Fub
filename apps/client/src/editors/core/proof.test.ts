@@ -81,6 +81,13 @@ describe("proofLanguage", () => {
     expect(proofLanguage("en-AU")).toBe("en-AU");
     expect(proofLanguage(" ES_419 ")).toBe("es-419");
     expect(proofLanguage("it")).toBe("it");
+    expect(proofLanguage("sr-Latn-RS")).toBe("sr-Latn-RS");
+  });
+
+  it("lascia fuori estensioni e varianti, che il motore rifiuta oltre i 35 caratteri", () => {
+    expect(proofLanguage("en-Latn-US-u-ca-gregory-kf-upper-kn-true")).toBe("en-Latn-US");
+    expect(proofLanguage("de-DE-1996")).toBe("de-DE");
+    expect(proofLanguage("en-x-private")).toBe("en");
     expect(proofLanguage("non una lingua")).toBeNull();
     expect(proofLanguage(undefined)).toBeNull();
   });

@@ -153,13 +153,20 @@ export function primaryLanguage(tag: string | null | undefined): string | null {
 
 /// La lingua da chiedere al motore: il tag intero, con la regione, perché il
 /// motore ne tiene conto (la grafia britannica per `en-GB`, australiana per
-/// `en-AU`, il dizionario `es_MX` per `es-MX`); `_` diventa `-`. `null` se non
-/// ha la forma di un tag.
+/// `en-AU`, il dizionario `es_MX` per `es-MX`); `_` diventa `-`. Restano la
+/// lingua, la scrittura e la regione: le estensioni (`-u-ca-gregory`) e le
+/// varianti il correttore non le usa, e il motore rifiuta un tag oltre i 35
+/// caratteri, che spegnerebbe il correttore su tutto il documento. `null` se
+/// non ha la forma di un tag.
 export function proofLanguage(tag: string | null | undefined): string | null {
   const text = (tag ?? "").trim();
   if (primaryLanguage(text) === null) return null;
   const [primary, ...rest] = text.split(/[-_]/);
-  return [primary.toLowerCase(), ...rest].join("-");
+  const out = [primary.toLowerCase()];
+  let i = 0;
+  if (/^[A-Za-z]{4}$/.test(rest[i] ?? "")) out.push(rest[i++]);
+  if (/^(?:[A-Za-z]{2}|\d{3})$/.test(rest[i] ?? "")) out.push(rest[i]);
+  return out.join("-");
 }
 
 /// Un tratto del segmento e da dove viene nel documento. Le posizioni nel
