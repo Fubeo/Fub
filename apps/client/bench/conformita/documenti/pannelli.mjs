@@ -18,7 +18,7 @@ export const PEZZI = attende("T29", [
   { id: "pannelli.registra", vista: "pannelli-revisioni", prototipo: ".dx-side-top .tog[data-dx-track]", app: ".dx-side-top .tog[data-dx-track]", proprieta: ["min-height", "padding", "border-radius", "font", "color"] },
   { id: "pannelli.revisione", vista: "pannelli-revisioni", prototipo: ".dx-card[data-dx-rev]", app: ".dx-card[data-dx-rev]", proprieta: ["padding", "border-radius", "background", "box-shadow", "font", "color"] },
   { id: "pannelli.commento", vista: "pannelli-revisioni", prototipo: ".dx-card[data-dx-cm]", app: ".dx-card[data-dx-cm]", proprieta: ["padding", "border-radius", "background", "box-shadow", "font", "color"] },
-  { id: "pannelli.azioni", vista: "pannelli-revisioni", prototipo: ".dx-card[data-dx-rev] .dx-cas", app: ".dx-card[data-dx-rev] .dx-cas", proprieta: ["gap", "margin", "opacity"] },
+  { id: "pannelli.azioni", vista: "pannelli-revisioni", prototipo: ".dx-card[data-dx-rev] .dx-cas", app: ".dx-card[data-dx-rev] .dx-cas", proprieta: ["gap", "margin-top", "margin-right", "margin-bottom", "opacity"] }, // il margine sinistro è `auto`: in pixel dipende dalla larghezza del pannello e dal testo di autore e data
   { id: "pannelli.azione", vista: "pannelli-revisioni", prototipo: ".dx-card[data-dx-rev] .dx-ca[data-dx-acc]", app: ".dx-card[data-dx-rev] .dx-ca[data-dx-acc]", proprieta: ["width", "height", "border-radius", "color"] },
   { id: "pannelli.risposta", vista: "pannelli-revisioni", prototipo: ".dx-card .dx-re", app: ".dx-card .dx-re", proprieta: ["margin", "padding", "box-shadow"] },
   { id: "pannelli.tutte", vista: "pannelli-revisioni", prototipo: ".dx-side-all", app: ".dx-side-all", proprieta: ["gap", "padding"] },
