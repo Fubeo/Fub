@@ -149,6 +149,9 @@ export interface Completo {
   conMotore(): boolean;
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
   eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// Fa partire il comando `id` del motore con la sua finestra, se ne ha una
+  /// («Ruota…» del Design, T15 del piano del disegno).
+  apriComando(id: string): void;
   /// Le parole `testo` per il testo in area `elemento`, dal campo «Testo»
   /// dell'ispettore: passano da `text.editRange`, che rifà gli a capo nel
   /// riquadro, con un passo d'annulla solo e i rifiuti detti come per ogni
@@ -1185,6 +1188,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     },
     eseguiComando(id, valori = {}) {
       void eseguiPerId(id, valori, { senzaFinestra: true });
+    },
+    apriComando(id) {
+      void eseguiPerId(id);
     },
     strumentoDelTasto(evento) {
       if (ctx.motore === null || indiceArrivato === null) return null;

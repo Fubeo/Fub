@@ -48,8 +48,9 @@ Sopra le sezioni il pannello ha una testa che cambia con la selezione
   passi di 15°, di serie 90°, che si scrive anche a mano con la virgola; Ruota
   (o Invio) gira la scelta attorno al suo centro in un passo di Annulla, 0° non
   fa niente, un testo che non è un numero lascia l'angolo di prima; Annulla, Esc
-  o un clic fuori chiudono. Nel Completo porta per ora al campo della rotazione
-  (o gira di 90° dove il campo non c'è).
+  o un clic fuori chiudono. Nel Completo col motore apre la finestra di
+  `object.rotate` del motore; senza motore porta al campo della rotazione (o
+  gira di 90° dove il campo non c'è).
 - **Tutto per questa scelta** apre accanto al pulsante un foglio a tre colonne
   (`apps/client/src/editors/spatial/chrome/tutto-per.ts`), titolato col nome
   dell'oggetto scelto o «N oggetti»: una sezione per posto (Disponi, Appunti,

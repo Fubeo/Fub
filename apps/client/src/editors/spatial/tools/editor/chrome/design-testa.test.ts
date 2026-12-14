@@ -10,6 +10,7 @@ import { SceneEngine } from "../../../scene/engine";
 import { doc } from "../../../scene/test-support";
 import { createDrawEditor, type DrawChange, type DrawEditor } from "../../editor";
 import { LAYER } from "../../test-support";
+import { rotateRoute } from "./design-testa";
 
 const RECT = (id: string, fill: string, extra = ""): string => `<rect id="${id}" x="${id.length * 7}" y="10" width="20" height="20" fill="${fill}"${extra}/>`;
 const BODY =
@@ -178,5 +179,17 @@ describe("le azioni rapide sulla scelta", () => {
     control("lock")!.click();
     expect(editor.engine.text).toMatch(/id="oa"[^>]*fub:locked="true"/);
     expect(changes).toHaveLength(1);
+  });
+});
+
+describe("rotateRoute", () => {
+  it("Semplice: la finestrella; Completo col motore: la sua finestra; senza motore: il campo", () => {
+    const apriComando = (): void => {};
+    expect(rotateRoute("simple", null)).toBe("dialog");
+    expect(rotateRoute("simple", { conMotore: () => true, apriComando })).toBe("dialog");
+    expect(rotateRoute("full", { conMotore: () => true, apriComando })).toBe("engine");
+    expect(rotateRoute("full", { conMotore: () => false, apriComando })).toBe("field");
+    expect(rotateRoute("full", { conMotore: () => true })).toBe("field");
+    expect(rotateRoute("full", null)).toBe("field");
   });
 });

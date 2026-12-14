@@ -24,6 +24,7 @@ import { PALETTE } from "../../palette";
 import { SAME } from "../../selecting";
 import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
 import type { EditorContext } from "../context";
+import type { CompletoMotore } from "./fila-motore";
 import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
 import { openRotateDialog } from "../../../chrome/ruota";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
@@ -45,6 +46,14 @@ function usesText(entry: ColoriUsatiEntry): string {
 }
 
 /// Monta la testa del Design in cima al pannello delle proprietà.
+/// Dove porta «Ruota…»: la finestrella dell'angolo nel Semplice, la finestra
+/// di `object.rotate` nel Completo col motore, il campo della rotazione senza.
+export function rotateRoute(workspace: string, motore: Pick<CompletoMotore, "conMotore" | "apriComando"> | null): "dialog" | "engine" | "field" {
+  if (workspace === "simple") return "dialog";
+  if (motore?.conMotore?.() === true && motore.apriComando !== undefined) return "engine";
+  return "field";
+}
+
 export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): DesignTestaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
@@ -103,14 +112,15 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   };
 
   const rotate = (from: HTMLElement): void => {
-    // Nel Semplice «Ruota…» apre la finestrella dell'angolo (`svzRotateDlg`).
-    // Nel Completo porta per ora al campo della rotazione del pannello; dove
-    // il pannello non lo mostra, gira di 90° come la barretta.
-    if (ctx.workspace === "simple") {
-      openRotateDialog({ host: ctx.stage, returnFocus: from, onRotate: (deg) => ctx.rotateSelection(deg), lifetime: built });
-      return;
-    }
-    if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
+    // Nel Semplice «Ruota…» apre la finestrella dell'angolo (`svzRotateDlg`);
+    // nel Completo col motore, la finestra di `object.rotate` del motore.
+    // Senza motore porta al campo della rotazione del pannello, e dove il
+    // pannello non lo mostra gira di 90° come la barretta.
+    const motore = ctx.completoMotore?.() ?? null;
+    const dove = rotateRoute(ctx.workspace, motore);
+    if (dove === "dialog") openRotateDialog({ host: ctx.stage, returnFocus: from, onRotate: (deg) => ctx.rotateSelection(deg), lifetime: built });
+    else if (dove === "engine") motore?.apriComando?.("object.rotate");
+    else if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
   };
 
   /// Le voci di «Tutto per questa scelta»: le azioni di Disponi del Design,
