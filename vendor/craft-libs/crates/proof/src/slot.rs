@@ -78,6 +78,21 @@ impl<T: HeapBytes> Held<T> {
         t
     }
 
+    /// [`Held::get`] for a decode that can fail: a failure is returned and nothing is kept.
+    pub(crate) fn try_get<E>(&self, decode: impl FnOnce() -> Result<T, E>) -> Result<Arc<T>, E> {
+        if let Some(t) = self.held() {
+            return Ok(t);
+        }
+        let _one = self.decoding.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(t) = self.held() {
+            return Ok(t);
+        }
+        let t = Arc::new(decode()?);
+        let bytes = t.heap_bytes();
+        *self.state.write().unwrap_or_else(PoisonError::into_inner) = Some((t.clone(), bytes));
+        Ok(t)
+    }
+
     /// Drops the decoded data; returns its estimated bytes.
     pub(crate) fn release(&self) -> usize {
         self.state.write().unwrap_or_else(PoisonError::into_inner).take().map_or(0, |(_, bytes)| bytes)

@@ -45,7 +45,9 @@ use crate::RichError;
 ///   di un oggetto mobile (`z` del `float`), il riempimento del contorno di
 ///   una forma (`outlineFill`), la misura di una filigrana (`size`), e il
 ///   riempimento di una forma o di un'area di disegno che, se trasparente o
-///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`.
+///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`;
+/// - 4: i tipi di WordCraft 0.19.1, sulle librerie di craft-libs: ogni campo
+///   del 3 resta, e quelli nuovi sono tutti facoltativi.
 pub const OPAQUE_SCHEMA: u32 = 4;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema

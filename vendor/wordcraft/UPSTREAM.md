@@ -96,29 +96,14 @@ pubblicabili.
 `rustfmt.toml` sta qui per chi formatta questi file con le regole
 dell'upstream.
 
-## Dati inclusi e licenze
+## Dati delle lingue
 
-Le licenze vengono da `ATTRIBUTION.md` e `NOTICE` dell'upstream; le impronte
-sono state ricalcolate sui file copiati.
-
-| File | Origine | Licenza | SHA-256 |
-|---|---|---|---|
-| `assets/hyphenation/en-us.dic` | Moby Hyphenator II di Grady Ward (Project Gutenberg #3204), convertito dai contributori di DesignCraft | pubblico dominio | `66ce9023…df63f1` |
-| `assets/hyphenation/en-us.pat` | pattern addestrati dalla lista Moby dai contributori di DesignCraft | CC0-1.0 | `0ad44763…88b8` |
-| `assets/hyphenation/it.pat` | `hyph-it.tex` di hyph-utf8, Claudio Beccari | MIT (offerto anche sotto LPPL 1.3+) | `6ce56ed6…6a47` |
-| `assets/hyphenation/pl.pat` | `hyph-pl.tex` di hyph-utf8, Kołodziejska, Jackowski, Ryćko | MIT | `83ddbbd2…8843` |
-| `assets/hyphenation/pt.pat` | `hyph-pt.tex` di hyph-utf8, de Rezende, Dias Almeida, Araujo, Benevides | BSD-3-Clause | `c110a39e…41f2` |
-| `assets/spelling/en-extra.txt` | scritto dai contributori di WordCraft | MIT OR Apache-2.0 | `33805dd7…dd57` |
-| `assets/spelling/ru-extra.txt` | scritto dai contributori di WordCraft | MIT OR Apache-2.0 | `12ca009a…9505` |
-
-Le note di copyright dei pattern TeX sono nell'intestazione di ogni file.
-
-## Cosa non è incluso
-
-I dizionari Hunspell (`it_IT`, `pl_PL`, `pt_BR`, `ru_RU`, `cs_CZ`, `hr_HR`,
-`tr_TR`, `id_ID`) non sono inclusi, come nell'upstream: il dizionario italiano è sotto
-GPL. Il crate li legge dal sistema quando ci sono; senza, la lingua non ha
-segni d'ortografia ma conserva le regole grammaticali.
+Dalla 0.19 il correttore e la sillabazione sono in craft-libs
+(`vendor/craft-libs/crates/proof/`), e i loro dati (la lista di parole, i
+modelli di sillabazione, i dizionari inglesi SCOWL) in
+[`vendor/craft-i18n/`](../craft-i18n/UPSTREAM.md), con le licenze. Questa
+copia non ha più `assets/`. I dizionari Hunspell delle altre lingue non sono
+inclusi: il correttore li legge dalla macchina quando ci sono.
 
 ## Perdite note
 

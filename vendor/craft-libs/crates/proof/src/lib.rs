@@ -352,21 +352,22 @@ pub fn pack_dictionary_file(lang: ProofLang) -> Option<std::path::PathBuf> {
 }
 
 /// Estimated heap bytes of the Hunspell dictionaries read from disk so far, every language
-/// together, and of the decoded built-in English word list: the capacity of their tables and
+/// together, of the decoded built-in English word list and of the parsed embedded SCOWL
+/// dictionaries: the capacity of their tables and
 /// strings, measured once when each is read. A
 /// dictionary given in memory (`install_dictionary`) isn't counted: [`release_dictionaries`]
 /// keeps it. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
 pub fn loaded_dictionaries_bytes() -> usize {
-    LANGUAGES.iter().map(|l| l.slot.loaded_bytes()).sum::<usize>() + english::words_bytes()
+    LANGUAGES.iter().map(|l| l.slot.loaded_bytes()).sum::<usize>() + english::words_bytes() + scowl::loaded_bytes()
 }
 
-/// Drop the Hunspell dictionaries read from disk, every language's, and the decoded built-in
-/// English word list; each is read again on its next use, from the same search path, so results
+/// Drop the Hunspell dictionaries read from disk, every language's, the decoded built-in
+/// English word list and the parsed SCOWL dictionaries; each is read again on its next use, from the same search path, so results
 /// don't change. A check running on another thread
 /// finishes with the dictionary it has. The user dictionary and the ignored words are kept.
 /// Returns the estimated bytes released ([`loaded_dictionaries_bytes`]).
 pub fn release_dictionaries() -> usize {
-    LANGUAGES.iter().map(|l| l.slot.release()).sum::<usize>() + english::release_words()
+    LANGUAGES.iter().map(|l| l.slot.release()).sum::<usize>() + english::release_words() + scowl::release()
 }
 
 /// Estimated heap bytes of the hyphenation data decoded so far ([`hyphen::loaded_bytes`]).
@@ -2684,8 +2685,8 @@ mod tests {
             assert_eq!(english_source(l), Some(EnglishSource::Embedded));
             assert_eq!(dictionary_load_error(l), None);
         }
-        assert!(!std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
-        assert!(std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
+        assert!(!std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
+        assert!(std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
         let notice = scowl::notice().unwrap();
         for credit in ["Kevin Atkinson", "Geoff Kuenning", "clause 4 removed", "Benjamin Titze"] {
             assert!(notice.contains(credit), "{credit}");

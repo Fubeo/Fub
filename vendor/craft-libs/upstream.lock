@@ -25,11 +25,15 @@ sha256 = "sha256:a1776ee8030ccd2c0e3536f28518ffb32074cde20f742751e50890e0e15d666
 
 [[patch]]
 path = "patches/0005-dizionari-liberabili.patch"
-sha256 = "sha256:42731a2e5e0da6b164e390e16eae3f2b071fa1c83de89bc3f0273d4c1420413e"
+sha256 = "sha256:a5a6ecb62a2c241f1e2f19aa312de231ceeca1375efbb8f345a120985a3caa10"
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
 sha256 = "sha256:e3083b6643aaccff691a64a9fc688c01cdb4889f1eae84a71ccfab36023cfa05"
+
+[[patch]]
+path = "patches/0007-inglese-solo-incorporato.patch"
+sha256 = "sha256:1481f3e9a2626913fd4a92a79d22922095ac614a699b27d55c4baf4dfb32fdb0"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -2837,7 +2841,7 @@ upstream = "sha256:41740058da18b94adabda0bf9750878fdb5322ae49165f89ce4167d9056e1
 [[file]]
 path = "crates/proof/src/english.rs"
 upstream = "sha256:8e5a820c9ea15636a7e80a83997a6fa87edaa51b881964d225ca18e576daaeaf"
-result = "sha256:2602e42e971f597b4a3de2edb3a324ad8f535114a4f66c0bce5dd09bbc8ff485"
+result = "sha256:19be26553a60f796361da51cb8b4dacdededa1ade347a67b6c7eb16cf31cfeae"
 
 [[file]]
 path = "crates/proof/src/es/grammar.rs"
@@ -2923,7 +2927,7 @@ upstream = "sha256:d9ae1317af38dcc6bd139e6a22bc02d74c6da36b095fc3a6a9a3207093e69
 [[file]]
 path = "crates/proof/src/lib.rs"
 upstream = "sha256:3fb1db1dd5af3ecebbe2eec2b1d122ca825203f7cd76b101bab336db3ca0ed49"
-result = "sha256:0c657a6ab89d84b059ccb4a28541f1dc0245e28f3d29c88888e5b72cff1a2979"
+result = "sha256:6d06d4714c55273f1d3c4a2b9e8cff555fe60871f344b1eb8da5b9a9124ccad0"
 
 [[file]]
 path = "crates/proof/src/no_data.rs"
@@ -3001,11 +3005,12 @@ upstream = "sha256:7b38baa6a271cbe2138c94a0f08d36068d5efed313ecf35ab7ccfdc22a3b9
 [[file]]
 path = "crates/proof/src/scowl.rs"
 upstream = "sha256:b212e9f91201962300b7f453f897b5962ffdc0a12c9345015adec0f5300cd29f"
+result = "sha256:5e681470f53137329e6d04fba81110b8035483321d3e0f37397ea225958bc97c"
 
 [[file]]
 path = "crates/proof/src/slot.rs"
 upstream = "sha256:b26d643d425cfffb23fbb799bdf1bf3efa00edbbf389c8e54327b055523a745a"
-result = "sha256:6441fa74e72505ccb296b032e9a9d1dcedeb3c5b737ee0f0331edbb463567917"
+result = "sha256:efa778d0a28ad5c3e1512653a9bcc9c011a0dfbfaacba0cb9a971d7fce966d78"
 
 [[file]]
 path = "crates/proof/src/spelling.rs"

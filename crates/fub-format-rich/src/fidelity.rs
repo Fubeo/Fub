@@ -17,7 +17,7 @@ use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::section::HeaderSet;
 use wordcraft_doc::{
     para_block, Block, CharProps, Document, InlineObject, NoteSeparators, Paragraph, PartKind,
-    Revision, RevisionKind, StyleKind,
+    Revision, RevisionKind, StyleKind, Table,
 };
 
 use crate::stories::each_paragraph_mut;
@@ -130,17 +130,10 @@ fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
         let (Block::Table(want), Block::Table(got)) = (&**wanted, &**reread) else {
             continue;
         };
-        let unset = want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4]);
-        let cells = want.rows.iter().zip(&got.rows).any(|(w, g)| {
-            w.cells.iter().zip(&g.cells).any(|(w, g)| {
-                let mut copy = g.blocks.clone();
-                unset_reread_zero_margins(&w.blocks, &mut copy);
-                copy != g.blocks
-            })
-        });
-        if !unset && !cells {
+        if !table_needs_unset(want, got) {
             continue;
         }
+        let unset = margins_unset(want, got);
         let Block::Table(got) = Arc::make_mut(reread) else {
             continue;
         };
@@ -153,6 +146,29 @@ fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
             }
         }
     }
+}
+
+/// La tabella riletta ha i margini zero che `want` non ha.
+fn margins_unset(want: &Table, got: &Table) -> bool {
+    want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4])
+}
+
+/// [`unset_reread_zero_margins`] cambierebbe la tabella riletta `got`, o una
+/// tabella nelle sue celle. Non copia niente, e scende una volta sola in ogni
+/// cella: una tabella annidata 24 volte costa quanto le sue celle.
+fn table_needs_unset(want: &Table, got: &Table) -> bool {
+    margins_unset(want, got)
+        || want.rows.iter().zip(&got.rows).any(|(w, g)| {
+            w.cells.iter().zip(&g.cells).any(|(w, g)| {
+                w.blocks
+                    .iter()
+                    .zip(&g.blocks)
+                    .any(|(w, g)| match (&**w, &**g) {
+                        (Block::Table(w), Block::Table(g)) => table_needs_unset(w, g),
+                        _ => false,
+                    })
+            })
+        })
 }
 
 /// Dove il codec scrive la tabella dei caratteri che costruisce.
@@ -664,6 +680,33 @@ mod tests {
             text,
             CharProps::default(),
         )))]
+    }
+
+    /// Rilievo della seconda lettura: la versione di prima scendeva due volte
+    /// in ogni cella, e 24 tabelle annidate (il limite del lettore) costavano
+    /// 2^24 discese.
+    #[test]
+    fn nested_tables_lose_the_reread_zero_margins_in_one_pass() {
+        fn nest(depth: usize, margins: Option<[f32; 4]>) -> Vec<Arc<Block>> {
+            let mut blocks = para("dentro");
+            for _ in 0..depth {
+                let mut table = Table::new(1, 1, 100.0);
+                table.props.cell_margins = margins;
+                table.rows[0].cells[0].blocks = blocks;
+                blocks = vec![Arc::new(Block::Table(table))];
+            }
+            blocks
+        }
+        let wanted = nest(24, None);
+        let mut reread = nest(24, Some([0.0; 4]));
+        let started = std::time::Instant::now();
+        unset_reread_zero_margins(&wanted, &mut reread);
+        assert_eq!(reread, wanted);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

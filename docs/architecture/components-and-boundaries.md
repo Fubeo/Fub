@@ -37,7 +37,7 @@ in [map/repo.md](../map/repo.md#i-motori-di-terzi).
 | `fub-format-craft` | i file delle app Craft (`.vectorcraft`, `.pcraft`, `.figcraft` e gli XMP di LightCraft): provider a byte con metadati, testo e file collegati, e il contratto `CraftPreview` dell'anteprima, secondo i [loro formati](../reference/craft-formats.md) | il motore delle app, ogni scrittura dei file, l'avvio delle app esterne, host, storage, superficie della shell |
 | `fub-importers` | import ed export ufficiali e comandi di conversione | kernel, Tauri |
 | `fub-features` | provider ufficiali indipendenti | conoscenza del desktop |
-| `wordcraft-proof` | correttore di WordCraft vendorizzato in `vendor/wordcraft/`, usato soltanto dalla feature `proof` | dipendenze da Fub |
+| `craft-proof` (importato come `wordcraft_proof`) | correttore di craft-libs vendorizzato in `vendor/craft-libs/crates/proof/`, con i dizionari e la sillabazione di `vendor/craft-i18n/`, usato soltanto dalla feature `proof` | dipendenze da Fub |
 | `wordcraft-doc`, `-docx`, `-docbin`, `-formats`, `-geom` | modello del documento, codec DOCX, lettore di Word 97-2003, importatori ed esportatori e unità di misura di WordCraft, vendorizzati in `vendor/wordcraft/`, usati soltanto da `fub-format-rich` | dipendenze da Fub |
 | `gridcraft-core`, `-formula`, `-functions`, `-numfmt`, `-model`, `-calc`, `-xlsx` | dominio del foglio di calcolo di GridCraft: modello, formule e funzioni di Excel, formati numerici, calcolo e codec, vendorizzati in `vendor/gridcraft/`, usati soltanto da `fub-format-xlsx` | dipendenze da Fub |
 | `fub-wasm-host` | Wasmtime, binding, traduzione, store e lifecycle dei plugin installati | policy duplicata |

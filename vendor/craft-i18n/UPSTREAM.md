@@ -33,6 +33,7 @@ approvato il 2026-12-14:
 | `en-us/en-extra.txt`, `en-us/en-variants.txt`, `ru/ru-extra.txt` | le parole aggiunte e le coppie americano/britannico di WordCraft | MIT OR Apache-2.0 |
 | `it/`, `de/`, `pl/hyphenation.pat` | i modelli di sillabazione di hyph-utf8 | MIT |
 | `pt/hyphenation.pat` | i modelli di sillabazione portoghesi di hyph-utf8 | BSD-3-Clause |
+| `manifest.toml`, `README.md` | l'elenco delle lingue e dei loro file, che il correttore legge quando si compila | MIT OR Apache-2.0 |
 | `en-us/`, `en-gb/`, `en-ca/`, `en-au/`: `spelling.aff`, `spelling.dic`, `LICENCE-SCOWL.txt` | i dizionari SCOWL del correttore inglese per regione (americano, britannico, canadese, australiano), circa 2 MB | SCOWL (permissiva: si conserva l'avviso) più la BSD di Ispell per i file degli affissi |
 
 Rispetto alla 0.10 cambiano soltanto due file, di contenuto: `en-us.dic` senza
@@ -41,7 +42,7 @@ sei refusi comuni che la lista Moby dava per buoni (teh, abd, nad, ur, u, r) e
 
 ## Cosa resta fuori
 
-- **I pacchetti delle altre lingue** (`manifest.toml`, `checks/`) e il resto
+- **I pacchetti delle altre lingue** (le loro cartelle, `checks/`) e il resto
   del repository (crate di prova, traduzioni, strumenti).
 
 ## Aggiornare

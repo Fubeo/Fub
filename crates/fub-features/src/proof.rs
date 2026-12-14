@@ -341,10 +341,16 @@ impl ProofIndex {
             // I pacchetti di lingua di WordCraft non sono in Fub.
             ProofLang::Bg | ProofLang::De | ProofLang::Pack(_) | ProofLang::Other => (false, None),
         };
+        // `is_proofed` di una lingua dei pacchetti (e del tedesco e del bulgaro)
+        // cerca il suo dizionario sul disco: per Fub non ha strumenti.
+        let grammar = match lang {
+            ProofLang::Bg | ProofLang::De | ProofLang::Pack(_) | ProofLang::Other => false,
+            _ => lang.is_proofed(),
+        };
         LanguageSupport {
             code,
             spelling,
-            grammar: lang.is_proofed(),
+            grammar,
             missing_dictionary,
         }
     }
