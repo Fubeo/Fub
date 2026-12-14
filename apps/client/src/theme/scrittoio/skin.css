@@ -26258,7 +26258,7 @@ button.draw-banda-b:hover {
   text-align: left;
   white-space: nowrap;
   outline: 0;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .draw-menu-elenco > button:hover,
 .draw-menu-elenco > button:focus-visible {
