@@ -316,14 +316,17 @@ index 3df6cd0..8fc02d4 100644
  /// Each language that reads an installed Hunspell dictionary, with the `.dic` file found for it
  /// now (`None`: not installed, so the language has no spelling marks).
  pub fn installed_dictionaries() -> Vec<(ProofLang, Option<std::path::PathBuf>)> {
-@@ -2656,8 +2685,8 @@ mod tests {
+@@ -2656,8 +2685,11 @@ mod tests {
              assert_eq!(english_source(l), Some(EnglishSource::Embedded));
              assert_eq!(dictionary_load_error(l), None);
          }
 -        assert!(!std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
 -        assert!(std::ptr::eq(scowl::dict(ProofLang::EnGb).unwrap(), scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
 +        assert!(!std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
-+        assert!(std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
++        assert!(
++            std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()),
++            "en-NZ reads en-GB"
++        );
          let notice = scowl::notice().unwrap();
          for credit in ["Kevin Atkinson", "Geoff Kuenning", "clause 4 removed", "Benjamin Titze"] {
              assert!(notice.contains(credit), "{credit}");

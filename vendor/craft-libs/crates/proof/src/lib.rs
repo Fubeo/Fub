@@ -2686,7 +2686,10 @@ mod tests {
             assert_eq!(dictionary_load_error(l), None);
         }
         assert!(!std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::EnAu).unwrap()), "en-AU reads its own");
-        assert!(std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()), "en-NZ reads en-GB");
+        assert!(
+            std::sync::Arc::ptr_eq(&scowl::dict(ProofLang::EnGb).unwrap(), &scowl::dict(ProofLang::from_tag(Some("en-NZ"))).unwrap()),
+            "en-NZ reads en-GB"
+        );
         let notice = scowl::notice().unwrap();
         for credit in ["Kevin Atkinson", "Geoff Kuenning", "clause 4 removed", "Benjamin Titze"] {
             assert!(notice.contains(credit), "{credit}");
