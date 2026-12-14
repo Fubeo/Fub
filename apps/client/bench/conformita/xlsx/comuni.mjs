@@ -72,10 +72,13 @@ export async function sezione(page, id) {
 /// prende da lì (`run` di `scena-foglio.mjs`).
 export async function comando(page, id) {
   const b = page.locator(`${X} [data-c="${id}"]:not([data-arrow])`).first();
-  if (await b.isVisible()) await b.click();
+  // Clic dal DOM, come `sezione`: nel simulatore il riquadro vuoto della
+  // cronologia (`.sheet-banner`, `display: flex` anche con `hidden`) sta sopra
+  // il vassoio e prenderebbe il clic del mouse.
+  if (await b.isVisible()) await b.evaluate((e) => e.click());
   else {
     const nome = await b.getAttribute("aria-label");
-    await page.locator(`${X} [data-more]`).click();
+    await page.locator(`${X} [data-more]`).first().evaluate((e) => e.click());
     await page.locator(".context-menu").getByText(nome, { exact: true }).click();
   }
   await dueFotogrammi(page);
