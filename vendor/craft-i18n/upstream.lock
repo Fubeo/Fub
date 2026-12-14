@@ -1,0 +1,112 @@
+# La provenienza della copia di craft-i18n (dati delle lingue), per `tools/vendor-craft/vendor.mjs`.
+# Non si modifica a mano: la scrive `update`. Un tag è informativo, lo SHA no.
+repository = "https://github.com/storytold/craft-i18n"
+mirror = "https://github.com/Fubeo/craft-i18n"
+rev = "e56d26244bbac099bfd42e23fb12f78a4be418a7"
+tag = ""
+date = "2026-11-14"
+version = "0.1.0"
+
+[[file]]
+path = "ATTRIBUTION.md"
+upstream = "sha256:81de447e3bdba6c4d73ad8fe1c7e36de4a58049113cdb0475975cbcd3365ddd8"
+
+[[file]]
+path = "LICENSE-APACHE"
+upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+
+[[file]]
+path = "LICENSE-MIT"
+upstream = "sha256:55c6959261d5cc6c6234c7e636383c2d1ea65b21abcddc181fad1c8a2d2bea5b"
+
+[[file]]
+path = "language-data/README.md"
+upstream = "sha256:73b4ab6e7847454c4e115765dbce1377f200550fe820741ce71c14cca48d378b"
+
+[[file]]
+path = "language-data/de/hyphenation.pat"
+upstream = "sha256:374ad1ce3263f8a2791ec070ef9b516c532dae64456f3fb656e617e8ae53a9d3"
+
+[[file]]
+path = "language-data/en-au/LICENCE-SCOWL.txt"
+upstream = "sha256:1c1dfb5a2331ec9492b9692917760aff5aaadbb6a4c71dc1fd6eb70a82f185ca"
+
+[[file]]
+path = "language-data/en-au/spelling.aff"
+upstream = "sha256:ac336f168b018b45aa15ce510184632980dbc80841b599713f46be456e70dc6f"
+
+[[file]]
+path = "language-data/en-au/spelling.dic"
+upstream = "sha256:2252ef7866813727361b62017fede34da7888e7ab278163055cb931bcb368189"
+
+[[file]]
+path = "language-data/en-ca/LICENCE-SCOWL.txt"
+upstream = "sha256:e9c5ac6a3bbd051172c85b558e0471b96f9a13f941cfe468d41893bdeb745933"
+
+[[file]]
+path = "language-data/en-ca/spelling.aff"
+upstream = "sha256:aea72d514c3cddf174c4a5370472ea71ad996ff85e275e98bc70b6e173e2f8ec"
+
+[[file]]
+path = "language-data/en-ca/spelling.dic"
+upstream = "sha256:0f0c1251da839f68a894fc26e5cb20e689932e19c27ae7067f35d21362c910a6"
+
+[[file]]
+path = "language-data/en-gb/LICENCE-SCOWL.txt"
+upstream = "sha256:72827bd23b623a253f7928657d68a7b020eea3c7ab8bdfbb1e61323bc8b010c4"
+
+[[file]]
+path = "language-data/en-gb/spelling.aff"
+upstream = "sha256:e5478627cc7413a2874134b518c9a3dc667a8886414c72ed47eea65185bd3a88"
+
+[[file]]
+path = "language-data/en-gb/spelling.dic"
+upstream = "sha256:4fdb00d235ac2f0634f455f757ba15036261f1557e1b693ac264ee42dbd7c7eb"
+
+[[file]]
+path = "language-data/en-us/LICENCE-SCOWL.txt"
+upstream = "sha256:d63c711523fc9504fb71e1278489c6d7bb8cafcba75158c107cd17844955470f"
+
+[[file]]
+path = "language-data/en-us/en-extra.txt"
+upstream = "sha256:33805dd7fce89e5f07f53b9ad969165251ead0058a339910e9009bfbc86ddd57"
+
+[[file]]
+path = "language-data/en-us/en-us.dic"
+upstream = "sha256:66c44b8946486f2288e2de59d28b07d6e48272ec416a197acddc9e941fb5064d"
+
+[[file]]
+path = "language-data/en-us/en-variants.txt"
+upstream = "sha256:a46f345893d19b35268e51f9d17bb1b67417aaa5767cae4517771af3b50374b2"
+
+[[file]]
+path = "language-data/en-us/hyphenation.pat"
+upstream = "sha256:0ad447633731c6c9faaf02ac1b327934eaac8aab23f658624d6c67ffe44b88b8"
+
+[[file]]
+path = "language-data/en-us/spelling.aff"
+upstream = "sha256:526e1dc32d1c0e8806dd72809c017b5546f2104b08b9424a4c47311aca526cca"
+
+[[file]]
+path = "language-data/en-us/spelling.dic"
+upstream = "sha256:ab012ae86ce4b46b60db5b150869288de9c4a87bc747911764e582125b1b961e"
+
+[[file]]
+path = "language-data/it/hyphenation.pat"
+upstream = "sha256:6ce56ed6ed2ca7c0688838e366e6595e0429f984f4fc6e96ec045cebb1e76a47"
+
+[[file]]
+path = "language-data/manifest.toml"
+upstream = "sha256:2f4e88908dc85a030e789465b2631d70409e5e4474f7044ab87cf182f8c055b9"
+
+[[file]]
+path = "language-data/pl/hyphenation.pat"
+upstream = "sha256:83ddbbd21bc06a44bc4f4a4c49c38782e809cff5f026b764c044daa29e818843"
+
+[[file]]
+path = "language-data/pt/hyphenation.pat"
+upstream = "sha256:c110a39e501db372d1d755e1c64464321a2efa7d8e9617f66001000389b941f2"
+
+[[file]]
+path = "language-data/ru/ru-extra.txt"
+upstream = "sha256:12ca009a9b4d4b62a0f6d561f0a17d9b5aab2d6794c77d42cdf139a9831e9505"

@@ -232,6 +232,8 @@ jobs:
         run: node tools/vendor-craft/vendor.mjs craft-docpath check && node tools/vendor-craft/vendor.mjs craft-vectorcraft-format check
       - name: la copia di craft-libs è l'upstream del lock più le patch di vendor/craft-libs/patches
         run: node tools/vendor-craft/vendor.mjs craft-libs check
+      - name: la copia di craft-i18n è l'upstream del lock
+        run: node tools/vendor-craft/vendor.mjs craft-i18n check
       - name: le patch dei motori si portano a tre vie (upstream finto, senza rete)
         run: node tools/vendor-craft/vendor.mjs self-test
       - name: i dati di vendor hanno lo sha256 di tools/vendor-craft/dati.mjs, e ogni cartella di vendor è dichiarata

@@ -29,7 +29,9 @@ pub use crate::dict;
 
 pub use crate::patterns;
 
-use std::sync::OnceLock;
+use std::sync::Arc;
+
+use crate::slot::Held;
 
 pub use crate::lang::ProofLang;
 pub use dict::Dictionary;
@@ -40,11 +42,20 @@ pub use patterns::Patterns;
 // `hyph-de-1996.tex` (reformed spelling), unmodified, their licence headers in the files.
 use crate::data::{DE_PAT, EN_US_DIC, EN_US_PAT, IT_PAT, PL_PAT, PT_PAT};
 
+/// The decoded US English word list (hyphenation and English spelling) and the parsed patterns,
+/// kept from first use until [`release_hyphenation`]. Fub's vendored copy holds them in releasable
+/// slots instead of statics (`vendor/craft-libs/UPSTREAM.md`).
+static EN_US: Held<Dictionary> = Held::new();
+static EN_US_PATTERNS: Held<Patterns> = Held::new();
+static PL: Held<Patterns> = Held::new();
+static PT: Held<Patterns> = Held::new();
+static IT: Held<Patterns> = Held::new();
+static DE: Held<Patterns> = Held::new();
+
 impl Dictionary {
     /// The bundled US English dictionary (decoded on first use).
-    pub fn en_us() -> &'static Dictionary {
-        static D: OnceLock<Dictionary> = OnceLock::new();
-        D.get_or_init(|| {
+    pub fn en_us() -> Arc<Dictionary> {
+        EN_US.get(|| {
             if EN_US_DIC.is_empty() {
                 return Dictionary::default();
             }
@@ -58,34 +69,41 @@ impl Dictionary {
 
 impl Patterns {
     /// The bundled US English patterns (parsed on first use).
-    pub fn en_us() -> &'static Patterns {
-        static P: OnceLock<Patterns> = OnceLock::new();
-        P.get_or_init(|| Patterns::parse(EN_US_PAT))
+    pub fn en_us() -> Arc<Patterns> {
+        EN_US_PATTERNS.get(|| Patterns::parse(EN_US_PAT))
     }
 
     /// The bundled Polish patterns and exception words (parsed on first use).
-    pub fn pl() -> &'static Patterns {
-        static P: OnceLock<Patterns> = OnceLock::new();
-        P.get_or_init(|| Patterns::parse(PL_PAT))
+    pub fn pl() -> Arc<Patterns> {
+        PL.get(|| Patterns::parse(PL_PAT))
     }
 
     /// The bundled Portuguese patterns and exception words (parsed on first use).
-    pub fn pt() -> &'static Patterns {
-        static P: OnceLock<Patterns> = OnceLock::new();
-        P.get_or_init(|| Patterns::parse(PT_PAT))
+    pub fn pt() -> Arc<Patterns> {
+        PT.get(|| Patterns::parse(PT_PAT))
     }
 
     /// The bundled Italian patterns (parsed on first use; the file has no exception words).
-    pub fn it() -> &'static Patterns {
-        static P: OnceLock<Patterns> = OnceLock::new();
-        P.get_or_init(|| Patterns::parse(IT_PAT))
+    pub fn it() -> Arc<Patterns> {
+        IT.get(|| Patterns::parse(IT_PAT))
     }
 
     /// The bundled German patterns (parsed on first use; the file has no exception words).
-    pub fn de() -> &'static Patterns {
-        static P: OnceLock<Patterns> = OnceLock::new();
-        P.get_or_init(|| Patterns::parse(DE_PAT))
+    pub fn de() -> Arc<Patterns> {
+        DE.get(|| Patterns::parse(DE_PAT))
     }
+}
+
+/// Estimated heap bytes of the hyphenation data decoded so far, measured when each was decoded.
+pub fn loaded_bytes() -> usize {
+    [EN_US_PATTERNS.bytes(), PL.bytes(), PT.bytes(), IT.bytes(), DE.bytes()].iter().sum::<usize>() + EN_US.bytes()
+}
+
+/// Drops the decoded hyphenation data (and the US English word list), decoded again on next use;
+/// a word being hyphenated on another thread finishes with what it has. Returns the estimated
+/// bytes released ([`loaded_bytes`]).
+pub fn release_hyphenation() -> usize {
+    [EN_US_PATTERNS.release(), PL.release(), PT.release(), IT.release(), DE.release()].iter().sum::<usize>() + EN_US.release()
 }
 
 /// Hyphenation limits from the paragraph's Hyphenation settings.
@@ -160,9 +178,9 @@ fn core_breaks(core: &[char], lang: ProofLang) -> (Vec<usize>, Source) {
         return (out, Source::Rules);
     }
     match lang {
-        ProofLang::Pt => return core_breaks_patterns(Patterns::pt(), core),
-        ProofLang::It => return core_breaks_patterns(Patterns::it(), core),
-        ProofLang::De => return core_breaks_patterns(Patterns::de(), core),
+        ProofLang::Pt => return core_breaks_patterns(&Patterns::pt(), core),
+        ProofLang::It => return core_breaks_patterns(&Patterns::it(), core),
+        ProofLang::De => return core_breaks_patterns(&Patterns::de(), core),
         _ => {}
     }
     if lang == ProofLang::Ru && core.iter().all(|&c| crate::ru::is_cyrillic(c)) {
@@ -238,7 +256,7 @@ fn pack_knows(pats: &Patterns, core: &[char]) -> bool {
 
 /// Polish: exception words, then the patterns, then the Polish syllable heuristic.
 fn core_breaks_pl(core: &[char]) -> (Vec<usize>, Source) {
-    core_breaks_pl_with(Patterns::pl(), core)
+    core_breaks_pl_with(&Patterns::pl(), core)
 }
 
 /// [`core_breaks_pl`] with `pats` (the embedded Polish patterns or an installed pack's).

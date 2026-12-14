@@ -15,6 +15,26 @@ sha256 = "sha256:7b126af6a79420d7d4b47c855a8b30dbfb8b7881c360be82189b371cce16e77
 path = "patches/0002-senza-heif-e-av1.patch"
 sha256 = "sha256:ff0a30e86ac647465f1b999069a9b14c9090d5795f2589d0917244d1e0c65965"
 
+[[patch]]
+path = "patches/0003-settings-kept-unowned.patch"
+sha256 = "sha256:655da1428bc4949325f90a59835691950a3b039b0deecebe42539194e49504fd"
+
+[[patch]]
+path = "patches/0004-inchiostro-e-svg.patch"
+sha256 = "sha256:a1776ee8030ccd2c0e3536f28518ffb32074cde20f742751e50890e0e15d666f"
+
+[[patch]]
+path = "patches/0005-dizionari-liberabili.patch"
+sha256 = "sha256:064d85788701ea44a05d27f3346cbed529876c4d5b2ecf5c95af150d316746f0"
+
+[[patch]]
+path = "patches/0006-versioni-di-fub.patch"
+sha256 = "sha256:e3083b6643aaccff691a64a9fc688c01cdb4889f1eae84a71ccfab36023cfa05"
+
+[[patch]]
+path = "patches/0007-inglese-solo-incorporato.patch"
+sha256 = "sha256:1481f3e9a2626913fd4a92a79d22922095ac614a699b27d55c4baf4dfb32fdb0"
+
 [[file]]
 path = "ATTRIBUTION.md"
 upstream = "sha256:98f7e9705ece13c3e1a94703315b36230d77a275811f71327e8d3d5c270f0a69"
@@ -111,6 +131,7 @@ upstream = "sha256:d5ce8a6573ee49b450400d9bf3641fccfb2c12a433308ba4b96e790e41d5b
 [[file]]
 path = "crates/doc-binary/Cargo.toml"
 upstream = "sha256:33b1394aff7e546765895881618942dd10a48f872df09b99ae46e3c5ec3228d6"
+result = "sha256:f81e0c059a9209f3c82ab073bfcde3199fe7dc353de45a30c4524d74fdc0974d"
 
 [[file]]
 path = "crates/doc-binary/README.md"
@@ -251,6 +272,7 @@ upstream = "sha256:ed48cda916dcbb08f03cddebd5f9e03324246ff5b7ba019049f513702f213
 [[file]]
 path = "crates/docx/Cargo.toml"
 upstream = "sha256:32cb9d6b8c9b38090f8ba32af23db0b1a2ed372a4c0d25795a0f4f3827664ddf"
+result = "sha256:f18fd2559b91724c79750d252c7926ff346c899a200bc0d961ed7e92dfc14705"
 
 [[file]]
 path = "crates/docx/README.md"
@@ -285,8 +307,14 @@ path = "crates/docx/src/fonts.rs"
 upstream = "sha256:af8af54fd31f506d9f933f04ac91b35fe2d81f3527216c0b75a3555004238116"
 
 [[file]]
+path = "crates/docx/src/ink.rs"
+upstream = "none"
+result = "sha256:23131f60a6963740294c4ecf24c31fd4f26d6799408e79095b827a9c30c02418"
+
+[[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:7e0bef2a0a1eb0a4b375cb66123847a75bfdc327dc5a7df3e4d99a264b2e75ed"
+result = "sha256:bc13ef4645846d08095b6f3bff8617f13914bc99ce3f9adea5427cbebde01810"
 
 [[file]]
 path = "crates/docx/src/package.rs"
@@ -387,6 +415,7 @@ upstream = "sha256:810eb4d5008f6a126ecdee8d1fa1ee8ef465cdb4f47e5df59302c8c3c3cb1
 [[file]]
 path = "crates/docx/src/read/story/drawing.rs"
 upstream = "sha256:83d704ec40447242123e9ac09d099a2696d76830c829826e91fc524fe1566b0a"
+result = "sha256:d6381bad96892b9cbde249bc51611f173859d93e71c64a77c5c57c05903b1737"
 
 [[file]]
 path = "crates/docx/src/read/story/fields.rs"
@@ -439,6 +468,7 @@ upstream = "sha256:aa6d5f62f61bb7846e95d3962b355c3b03720a5239d28d7fd784b6c822a48
 [[file]]
 path = "crates/docx/src/write.rs"
 upstream = "sha256:8103bd0632b433b4e28763da2dadea5a57416cc664f46944905c23b064a03812"
+result = "sha256:9314b8b38dfaab0e1283f5321edabc144388fc94fbfe359e75d1e5818efb2515"
 
 [[file]]
 path = "crates/docx/src/write/bibliography.rs"
@@ -483,6 +513,7 @@ upstream = "sha256:895f5e8bd4457abbfc82a3d33049924b644358f6be6bba942e62c95b39964
 [[file]]
 path = "crates/docx/src/write/settings_merge.rs"
 upstream = "sha256:f9e9458bd9cc36819e0bf8c4593c4c316036ac2af9382885e90ca2672e182836"
+result = "sha256:37e336fffe6b0f5698dd08eed42f12c4ce749527a30e798b020caf5f2cec3b30"
 
 [[file]]
 path = "crates/docx/src/write/story.rs"
@@ -495,6 +526,7 @@ upstream = "sha256:28217cb4b47ced7bb5eb8b9005aa88d6ba8141c20ba7dadfa713790b577ed
 [[file]]
 path = "crates/docx/src/write/story/drawing.rs"
 upstream = "sha256:2d02d0635a51d1ea4fd398dfcafc4ed8c7eb08a4509c78cc34b70554e8e02dcc"
+result = "sha256:dcdbbcb19901d82b659b1b0e22167f9454f7309bd7639d55f42273430b2f5af7"
 
 [[file]]
 path = "crates/docx/src/write/story/field.rs"
@@ -1031,7 +1063,7 @@ upstream = "sha256:642da7ec95a689a1a5f06ed9087afbc9eaa9677154385d5bf2bb4a9c94be9
 [[file]]
 path = "crates/image-codecs/Cargo.toml"
 upstream = "sha256:2543eead15dee1df41dfe825df9f5607491871fa665ce19f0e9572e3c26f832f"
-result = "sha256:c0d63f61e393cbb853361881cb52fa7b8052971faae44c87423337e669278acf"
+result = "sha256:8e447b37a55d85cd46cbe95345fc607a0a684ccb743fad3a0789f6926eabbe3e"
 
 [[file]]
 path = "crates/image-codecs/NOTICE"
@@ -1125,6 +1157,7 @@ upstream = "sha256:53b8fc1934e7764484050d43a1905c6ad42a14297e29a0cb2ee8ab5a69575
 [[file]]
 path = "crates/image-codecs/src/codecs/deep_exr.rs"
 upstream = "sha256:3e6c46416484e12a6bd62c2cfce670d74fbe0a4b9fd827af84894ef94eaf7632"
+result = "sha256:b1c0e6fb035a7ccedba4b2da25bceafa23ca1cb6fa8ac9efbedae4a3993b2c7c"
 
 [[file]]
 path = "crates/image-codecs/src/codecs/dicom.rs"
@@ -1185,6 +1218,7 @@ upstream = "sha256:ab0ecd87b3458b0806c3e6f5c676c3bfb978d150b8ce0b77eefd74af755ac
 [[file]]
 path = "crates/image-codecs/src/codecs/png.rs"
 upstream = "sha256:12d1b353f2765be5797f7691b200e407caaa6271bc817bf8636f4d27e98fbae0"
+result = "sha256:18060753aedfb83fe4b548a62008ff42726468b7c6592f9153c4270fea6f6be6"
 
 [[file]]
 path = "crates/image-codecs/src/codecs/pnm.rs"
@@ -1953,6 +1987,7 @@ upstream = "sha256:44b24b6c8bc88a7edd42bd52b641962aa4b0647c4eb45e3c8e2c9f8c8105b
 [[file]]
 path = "crates/metadata/Cargo.toml"
 upstream = "sha256:08763bc78e178f4a96ca05a4f7314cd33df2afa9531fd7e13b6d053b31b874c9"
+result = "sha256:3989444227d0befa418efec74ad97d95201a61c7cac3a0983a5e45e46e32aebe"
 
 [[file]]
 path = "crates/metadata/README.md"
@@ -2269,6 +2304,7 @@ upstream = "sha256:ec7e123a378b1f39cc8c7ab486d3169cf3cc0ed80dae1e88960f6838c57a5
 [[file]]
 path = "crates/odf/Cargo.toml"
 upstream = "sha256:be5cdf1004c28102d82f63f5989bbede40d4a6eee3f6bf5fa2a483c27618030f"
+result = "sha256:2df53751b60aa9c847ec68b9d113d171de236bd23d89b870e4865d82ae9dba5c"
 
 [[file]]
 path = "crates/odf/README.md"
@@ -2673,6 +2709,7 @@ upstream = "sha256:d05d01ec0ac36fa4be0babbf11c95d818157862e13d4f0c7f424c22879c01
 [[file]]
 path = "crates/offcrypto/Cargo.toml"
 upstream = "sha256:5abceab5de1f9fcf36709bf9a33ffa46baf981ea01035ff352eb0d1c610f2cc2"
+result = "sha256:b550684d6dcafb6e8365cdb1462a238e8e4d7da2b4acfd8403d27823ca65e048"
 
 [[file]]
 path = "crates/offcrypto/README.md"
@@ -2729,6 +2766,7 @@ upstream = "sha256:f6acdc5df31c0415fa7e1dec1d0aebefcde03a08934624f2e13d7c39e0278
 [[file]]
 path = "crates/proof/Cargo.toml"
 upstream = "sha256:6fd3a5c366ca9513bbd4d4c2446a0cfbd7439346aa6b12436df13d0b3b94364f"
+result = "sha256:6d6bb4fdc6a0d9c181e9b1fd92dad37db460e1472fd26e820a1d0a2515085f4e"
 
 [[file]]
 path = "crates/proof/README.md"
@@ -2757,6 +2795,7 @@ upstream = "sha256:085810f30fc290e160a09adf2eb7e3d548b6e3acce3424c5a50394d9e01cd
 [[file]]
 path = "crates/proof/src/affix.rs"
 upstream = "sha256:a5d8e6728673e48f5a63bf0d669683853a2cac988cec6ba9625affc40e3d38f2"
+result = "sha256:7d7bf98592b701b8c5bdc76189e4fd2bd5d13cbac72f3646bbe608c7537beb83"
 
 [[file]]
 path = "crates/proof/src/affix/compound.rs"
@@ -2793,6 +2832,7 @@ upstream = "sha256:9e39c9a69cffb3e8a96e9a873d58efa4023201a2e18ec0f0c10af098d2140
 [[file]]
 path = "crates/proof/src/dict.rs"
 upstream = "sha256:7b3fdf8c0459023df01d18496efcdaee141a243387e8cac193e2b172f07d2d47"
+result = "sha256:fd77f3fb9b90d56743a791bf73877497c4bf6bcfcfaa9237b066083ef9044156"
 
 [[file]]
 path = "crates/proof/src/en_variants.rs"
@@ -2801,6 +2841,7 @@ upstream = "sha256:41740058da18b94adabda0bf9750878fdb5322ae49165f89ce4167d9056e1
 [[file]]
 path = "crates/proof/src/english.rs"
 upstream = "sha256:8e5a820c9ea15636a7e80a83997a6fa87edaa51b881964d225ca18e576daaeaf"
+result = "sha256:19be26553a60f796361da51cb8b4dacdededa1ade347a67b6c7eb16cf31cfeae"
 
 [[file]]
 path = "crates/proof/src/es/grammar.rs"
@@ -2845,6 +2886,7 @@ upstream = "sha256:e3553cd27b2133e80289c722559e8ddd0741582a1b713fa44bddda4f06125
 [[file]]
 path = "crates/proof/src/hyphen.rs"
 upstream = "sha256:786121168b85aee158f7e3b524cc6a9e49f92e1ccb8475600ae14095765959fa"
+result = "sha256:cddb5a8b0ce60d41e7bf1c54f5df6ed498cd99668324c97598ed7f788677fff4"
 
 [[file]]
 path = "crates/proof/src/id/grammar.rs"
@@ -2885,6 +2927,7 @@ upstream = "sha256:d9ae1317af38dcc6bd139e6a22bc02d74c6da36b095fc3a6a9a3207093e69
 [[file]]
 path = "crates/proof/src/lib.rs"
 upstream = "sha256:3fb1db1dd5af3ecebbe2eec2b1d122ca825203f7cd76b101bab336db3ca0ed49"
+result = "sha256:652ab73e78a6855eaa94dc9b1db066b4169801dab692636487f40fe09f91f6b2"
 
 [[file]]
 path = "crates/proof/src/no_data.rs"
@@ -2901,6 +2944,7 @@ upstream = "sha256:e446cca00ac08fc932e4402f18f6f9f79e3404d9f2ca54c38bdd84f6c966e
 [[file]]
 path = "crates/proof/src/patterns.rs"
 upstream = "sha256:cb4dbc5869c7da89290efe1f02e52a19b7d49f164c7f26cfb2bf280bb7c6927f"
+result = "sha256:4b71d11dc9107f08cd2924e0587a2e5ed027e18fdb7fcc1cd05fd30e7613161f"
 
 [[file]]
 path = "crates/proof/src/pl/grammar.rs"
@@ -2961,10 +3005,12 @@ upstream = "sha256:7b38baa6a271cbe2138c94a0f08d36068d5efed313ecf35ab7ccfdc22a3b9
 [[file]]
 path = "crates/proof/src/scowl.rs"
 upstream = "sha256:b212e9f91201962300b7f453f897b5962ffdc0a12c9345015adec0f5300cd29f"
+result = "sha256:5e681470f53137329e6d04fba81110b8035483321d3e0f37397ea225958bc97c"
 
 [[file]]
 path = "crates/proof/src/slot.rs"
 upstream = "sha256:b26d643d425cfffb23fbb799bdf1bf3efa00edbbf389c8e54327b055523a745a"
+result = "sha256:6586081b118b5589ebbb165a0277b3e214fc8d4d6e014a9c63f45528bb2f6822"
 
 [[file]]
 path = "crates/proof/src/spelling.rs"
@@ -2973,6 +3019,7 @@ upstream = "sha256:d4eb46d4cc43a80b09ff4964473f49836d95a32019de450da0fd555795511
 [[file]]
 path = "crates/proof/src/tr/dict.rs"
 upstream = "sha256:3072d79679b0fd849ab4a5820f22bded0ad0edc347d9446ccb742f5f102e64c0"
+result = "sha256:6a15054e5f898dd0a4b4075e80e6c254458096e40b906f222a0491f7d3030063"
 
 [[file]]
 path = "crates/proof/src/tr/grammar.rs"
@@ -3213,6 +3260,7 @@ upstream = "sha256:c749a7461c8bf763dac1343274f9c2577d58f1165bdab9858cdbd4709ba31
 [[file]]
 path = "crates/wordmodel/Cargo.toml"
 upstream = "sha256:1713f7202d4aeee6b11f65758f4b84ef614886a24cf37c4d0f233453a4910e28"
+result = "sha256:178acc5ef10a275f55ff0de888a6054d132c23dd969220a9f3e29b936e32eb7c"
 
 [[file]]
 path = "crates/wordmodel/README.md"
@@ -3457,6 +3505,7 @@ upstream = "sha256:84a025d3a9fc333f407af9db084eb7fc37b5aa6ef0a8a750705a7f26b4418
 [[file]]
 path = "crates/xls/Cargo.toml"
 upstream = "sha256:3940db28f4fda38b24cb10af7093209eefbdd70f72dcbfa8dd33dd873001135b"
+result = "sha256:22d458c1de2b9862d0cc4346ba8da78cc75c72e9e9e95693d6a0a31ba6cc4fab"
 
 [[file]]
 path = "crates/xls/README.md"

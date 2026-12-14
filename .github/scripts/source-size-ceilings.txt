@@ -44,7 +44,6 @@
 2110 apps/client/src/ui/node.ts
 1634 crates/fub-abi/src/command.rs
 1928 crates/fub-abi/src/grid_bytes.rs
-1603 crates/fub-abi/tests/dependency_invariant.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
 1699 crates/fub-app/tests/lean_ipc.rs
@@ -74,8 +73,8 @@
 1780 crates/fub-format-markdown/tests/transfer_e2e.rs
 1916 crates/fub-format-rich/src/flow.rs
 1604 crates/fub-format-rich/src/graft.rs
-1967 crates/fub-format-rich/src/projection.rs
-1712 crates/fub-format-rich/src/unproject.rs
+1824 crates/fub-format-rich/src/projection.rs
+1674 crates/fub-format-rich/src/unproject.rs
 1685 crates/fub-format-rich/tests/odt.rs
 2324 crates/fub-format-xlsx/src/grid.rs
 1576 crates/fub-host/src/automation.rs

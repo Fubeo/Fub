@@ -173,6 +173,7 @@ vendor_guards() {
   run "craft-docpath = upstream" node tools/vendor-craft/vendor.mjs craft-docpath check
   run "craft-vectorcraft-format = upstream" node tools/vendor-craft/vendor.mjs craft-vectorcraft-format check
   run "craft-libs = upstream + patch" node tools/vendor-craft/vendor.mjs craft-libs check
+  run "craft-i18n = upstream" node tools/vendor-craft/vendor.mjs craft-i18n check
   run "patch dei motori a tre vie" node tools/vendor-craft/vendor.mjs self-test
   run "mappa del disegno = VectorCraft" bash -c 'node --test tools/disegno-mappa/estrai.test.mjs && node .github/scripts/check-disegno-mappa.mjs --self-test && node .github/scripts/check-disegno-mappa.mjs'
   run "il disegno non tocca il disco" bash -c 'node --test tools/disegno-disco/elenco.test.mjs && node tools/disegno-disco/elenco.mjs --check'

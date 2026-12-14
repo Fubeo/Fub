@@ -20,14 +20,19 @@
 //! SCOWL is under its own permissive licence and the affix files under Ispell's BSD licence;
 //! [`notice`] is the upstream text, for an About window.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use crate::ProofLang;
 use crate::affix::AffixDict;
 use crate::data::{EN_AU_AFF, EN_AU_SPELLING, EN_CA_AFF, EN_CA_SPELLING, EN_GB_AFF, EN_GB_SPELLING, EN_US_AFF, EN_US_SPELLING, SCOWL_NOTICE};
 
-/// Per English (American, British, Canadian, Australian): the loaded dictionary, or why it isn't there.
-static DICTS: [OnceLock<Result<AffixDict, String>>; 4] = [OnceLock::new(), OnceLock::new(), OnceLock::new(), OnceLock::new()];
+/// Per English (American, British, Canadian, Australian): the loaded dictionary, kept until
+/// [`release`] (Fub's vendored copy: `vendor/craft-libs/UPSTREAM.md`).
+static DICTS: [crate::slot::Held<AffixDict>; 4] = [const { crate::slot::Held::new() }; 4];
+
+/// Per English: why its dictionary failed to load. The embedded text doesn't change, so a failure
+/// is kept and the dictionary isn't parsed again.
+static ERRORS: [OnceLock<String>; 4] = [const { OnceLock::new() }; 4];
 
 /// The slot, `.aff` and `.dic` text of `lang`'s dictionary.
 fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
@@ -40,20 +45,34 @@ fn source(lang: ProofLang) -> (usize, &'static str, &'static str) {
 }
 
 /// `lang`'s SCOWL dictionary (an English), when it is embedded and loads.
-pub(crate) fn dict(lang: ProofLang) -> Option<&'static AffixDict> {
+pub(crate) fn dict(lang: ProofLang) -> Option<Arc<AffixDict>> {
     let (i, aff, dic) = source(lang);
-    if aff.is_empty() || dic.is_empty() {
+    if aff.is_empty() || dic.is_empty() || ERRORS.get(i)?.get().is_some() {
         return None;
     }
-    let loaded = DICTS.get(i)?.get_or_init(|| {
-        let d = AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
-            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) });
-        if let Err(e) = &d {
-            log::error!("embedded SCOWL dictionary for {lang:?}: {e}; English spelling falls back to the next source");
-        }
-        d
+    let loaded = DICTS.get(i)?.try_get(|| {
+        AffixDict::from_hunspell(aff, dic, &["SCOWL (wordlist.aspell.net), embedded from craft-i18n"])
+            .and_then(|d| if d.is_empty() { Err("no words".to_string()) } else { Ok(d) })
     });
-    loaded.as_ref().ok()
+    match loaded {
+        Ok(d) => Some(d),
+        Err(e) => {
+            log::error!("embedded SCOWL dictionary for {lang:?}: {e}; English spelling falls back to the next source");
+            let _ = ERRORS[i].set(e);
+            None
+        }
+    }
+}
+
+/// Estimated heap bytes of the SCOWL dictionaries parsed so far.
+pub(crate) fn loaded_bytes() -> usize {
+    DICTS.iter().map(crate::slot::Held::bytes).sum()
+}
+
+/// Drops the parsed SCOWL dictionaries, parsed again on next use; returns their estimated bytes.
+/// A check holding one finishes with it.
+pub(crate) fn release() -> usize {
+    DICTS.iter().map(crate::slot::Held::release).sum()
 }
 
 /// Does `lang` read a British `-ise` dictionary (en-GB, and en-NZ… through it; en-AU)?
@@ -64,7 +83,7 @@ pub(crate) fn is_british(lang: ProofLang) -> bool {
 /// Why `lang`'s embedded SCOWL dictionary failed to load, once something tried to load it.
 pub(crate) fn load_error(lang: ProofLang) -> Option<String> {
     let (i, ..) = source(lang);
-    let own = DICTS.get(i).and_then(|d| d.get()).and_then(|r| r.as_ref().err()).map(|e| format!("embedded SCOWL dictionary: {e}"));
+    let own = ERRORS.get(i).and_then(OnceLock::get).map(|e| format!("embedded SCOWL dictionary: {e}"));
     // Australian English also reads the en-GB list (`crate::english`): its failure is reported too.
     own.or_else(|| if lang == ProofLang::EnAu { load_error(ProofLang::EnGb).map(|e| format!("{e} (en-GB, also read for en-AU)")) } else { None })
 }
