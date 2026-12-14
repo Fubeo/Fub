@@ -25,7 +25,7 @@ sha256 = "sha256:09cdccbfd1e67a24184b4b1222974c73999153034e1d2bd5ca2273b90667bd1
 
 [[patch]]
 path = "patches/0005-dizionari-liberabili.patch"
-sha256 = "sha256:10ec13dd06f390354e2a87d4225e703c2ab9cd4bf3033ecddd20411b9a8227ba"
+sha256 = "sha256:1208f93b5a0a00cc49f0639959c9ec5795bf113290bc7120027ba20016562977"
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
@@ -3271,7 +3271,7 @@ upstream = "sha256:cfe069127f3dbe1423733dbcc3e9bb080fa40c0423f4cbc4b7cf0e6c9418e
 [[file]]
 path = "crates/proof/src/languages.rs"
 upstream = "sha256:0f4470175c8ff0c6bf73488356a19b272d272eb35a8499c02140989598ec299d"
-result = "sha256:62b4585b861cd76a686ad83fde2b495c40318ec397e5d53cd175de60de5fd2ea"
+result = "sha256:8f3e9cd9bd4f5383b737005fa534de8fd84338a8e54462defdc5aa1dbe2b9941"
 
 [[file]]
 path = "crates/proof/src/lib.rs"

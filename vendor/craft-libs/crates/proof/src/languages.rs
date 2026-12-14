@@ -1,8 +1,8 @@
 //! The table of languages proofed against Hunspell dictionaries, and the dictionary-folder and load-error API.
 
 use super::{
-    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl, pt,
-    ru, scowl, slot, tr,
+    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl,
+    pt, ru, scowl, slot, tr,
 };
 
 /// A language proofed against an installed Hunspell dictionary: all the functions below need to
