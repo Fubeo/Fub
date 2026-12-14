@@ -14,7 +14,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -123,6 +123,11 @@ export interface Completo {
   /// Le voci della ricerca Ctrl+/ (T9a), con il tasto, il posto e il perché.
   /// `null` se l'indice non arriva: chi cerca lo dice, con «Riprova».
   ricerca(selezione: () => readonly string[], azioni: AzioniVoci): Promise<VoceRicerca[] | null>;
+  /// Le righe di «Tutto per questa scelta» del Design (T15 del piano del
+  /// disegno): i comandi che vogliono una scelta, col loro stato su
+  /// `selezione`. `null` se l'indice o il motore non rispondono: il Design usa
+  /// allora le azioni del client.
+  tuttoPer(selezione: readonly string[], azioni: AzioniVoci): Promise<VoceTuttoPer[] | null>;
   /// La famiglia dello strumento del motore `strumento` (dall'indice) si prepara:
   /// risolve `true` se è pronta. Uno strumento senza famiglia nell'indice, o una
   /// famiglia che non arriva, risolve `false`: il gesto non parte (K6 T8).
@@ -1247,6 +1252,19 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         return null;
       }
       return vociRicerca(pronto, conVociClient(await statoComandi(ctx.motore, selezione())), (voce) => avvia(voce, azioni), montaggio.regola());
+    },
+    async tuttoPer(selezione, azioni) {
+      let pronto: Indice;
+      try {
+        pronto = await indice();
+      } catch {
+        return null;
+      }
+      // Due domande al motore: lo stato sulla scelta di adesso, e quello senza
+      // scelta, che dice quali comandi ne vogliono una.
+      const [stato, vuoto] = await Promise.all([statoComandi(ctx.motore, selezione), statoComandi(ctx.motore, [])]);
+      if (stato.per === null || vuoto.per === null) return null;
+      return vociTuttoPer(pronto, conVociClient(stato), vuoto, (voce) => avvia(voce, azioni), montaggio.regola());
     },
   };
   ctx.life.add(() => completo.chiudi());

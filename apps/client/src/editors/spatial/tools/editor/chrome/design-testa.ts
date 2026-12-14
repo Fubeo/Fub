@@ -27,6 +27,8 @@ import type { EditorContext } from "../context";
 import type { CompletoMotore } from "./fila-motore";
 import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
 import { openRotateDialog } from "../../../chrome/ruota";
+import type { RigaTuttoPer } from "./command-search";
+import { azioniVoci } from "./commands";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
 export interface DesignTestaHandle {
@@ -59,6 +61,21 @@ export function rotateRoute(workspace: string, motore: Pick<CompletoMotore, "con
 export function actionRoute(workspace: string, motore: Pick<CompletoMotore, "conMotore" | "eseguiComando"> | null): "engine" | "client" {
   if (workspace === "simple") return "client";
   return motore?.conMotore?.() === true && motore.eseguiComando !== undefined ? "engine" : "client";
+}
+
+/// Le righe del motore come righe del foglio «Tutto per»: la sezione è dove il
+/// comando abita nel menu («Altro» se non ha posto), «…» se apre una finestra.
+export function allForFromEngine(righe: readonly RigaTuttoPer[]): AllForEntry[] {
+  return righe.map((riga) => ({
+    id: riga.key,
+    group: riga.path === "" ? t("draw.design.allfor.other") : riga.path,
+    label: riga.label,
+    run: riga.run,
+    ...(riga.finestra ? { opensDialog: true } : {}),
+    ...(riga.hint === undefined ? {} : { shortcut: riga.hint }),
+    ...(riga.disabled ? { disabled: true } : {}),
+    ...(riga.description === undefined ? {} : { disabledReason: riga.description }),
+  }));
 }
 
 export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): DesignTestaHandle {
@@ -149,9 +166,50 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     else if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
   };
 
-  /// Le voci di «Tutto per questa scelta»: le azioni di Disponi del Design,
-  /// poi quelle della selezione a gruppi, come nel menu della barra.
+  // Nel Completo col motore le righe di «Tutto per» sono i comandi del motore
+  // che vogliono una scelta (`tuttoPer`): arrivano dopo, per la scelta e la
+  // revisione del disegno di quando si sono chieste, e rifanno il blocco.
+  // Finché non arrivano, o se il motore non risponde, valgono quelle del client.
+  let righeMotore: { readonly chiave: string; readonly righe: readonly RigaTuttoPer[] } | null = null;
+  let chiesta = "";
+  const chiaveMotore = (): string => {
+    const model = ctx.engine.model;
+    return `${model === null ? 0 : ctx.engine.revision(model.root)}|${ctx.selection.join(" ")}`;
+  };
+  const chiediRighe = (): void => {
+    const voci = ctx.workspace === "simple" ? null : (ctx.completoVoci?.() ?? null);
+    if (voci?.tuttoPer === undefined || ctx.completoMotore?.()?.conMotore?.() !== true || ctx.selection.length === 0) return;
+    const chiave = chiaveMotore();
+    if (chiave === chiesta || righeMotore?.chiave === chiave) return;
+    chiesta = chiave;
+    const riprova = (): void => {
+      chiesta = "";
+      chiediRighe();
+    };
+    void voci.tuttoPer([...ctx.selection], azioniVoci(ctx, riprova)).then(
+      (righe) => {
+        if (life.closed || chiaveMotore() !== chiave || righe === null) return;
+        righeMotore = { chiave, righe };
+        shown = "";
+        sync();
+      },
+      () => undefined,
+    );
+  };
+  const righeDelMotore = (): readonly RigaTuttoPer[] | null => {
+    if (ctx.workspace === "simple" || righeMotore === null || righeMotore.chiave !== chiaveMotore()) return null;
+    return ctx.completoMotore?.()?.conMotore?.() === true ? righeMotore.righe : null;
+  };
+
+  /// Le voci di «Tutto per questa scelta»: nel Completo col motore i suoi
+  /// comandi che vogliono una scelta, dove abitano nel menu; altrimenti le
+  /// azioni di Disponi del Design, poi quelle della selezione a gruppi, come
+  /// nel menu della barra.
   const allForEntries = (): AllForEntry[] => {
+    const motore = righeDelMotore();
+    if (motore !== null && motore.length > 0) {
+      return allForFromEngine(motore);
+    }
     const units = ctx.selectedUnits();
     const out: AllForEntry[] = [];
     const arrangeGroup = t("draw.design.allfor.arrange");
@@ -399,6 +457,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       shown = "";
       return;
     }
+    if (ctx.selectedUnits().length > 0) chiediRighe();
     const next = signature();
     if (next === shown) return;
     shown = next;

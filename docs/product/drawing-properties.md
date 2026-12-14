@@ -57,7 +57,11 @@ Sopra le sezioni il pannello ha una testa che cambia con la selezione
   Stili, Scelta, Nome, Blocca e nascondi, Isola), riempite a turno nella colonna
   più corta. Ogni riga ha il suo tasto; una spenta dice perché. Un clic o Invio
   esegue e chiude, Esc chiude e rende il fuoco al pulsante; se la scelta cambia
-  il foglio si chiude.
+  il foglio si chiude. Nel Completo col motore le righe sono i comandi del
+  motore che vogliono una scelta (quelli che senza scelta dice spenti per
+  «Scegli un oggetto», `vociTuttoPer` in `completo/comandi.ts`), ognuno nella
+  sezione del menu dove abita e col suo stato sulla scelta di adesso; arrivano
+  dopo una domanda al motore, e finché non arrivano valgono quelle del client.
 - **Senza selezione**, il foglio: le misure della pagina, quanti oggetti si
   possono scegliere e i colori usati, dal più usato. Un clic su un colore apre
   i campioni (gli altri colori del disegno e la tavolozza) e lo cambia

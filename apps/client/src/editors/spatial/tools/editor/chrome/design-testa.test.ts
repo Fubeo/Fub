@@ -10,7 +10,7 @@ import { SceneEngine } from "../../../scene/engine";
 import { doc } from "../../../scene/test-support";
 import { createDrawEditor, type DrawChange, type DrawEditor } from "../../editor";
 import { LAYER } from "../../test-support";
-import { actionRoute, rotateRoute } from "./design-testa";
+import { actionRoute, allForFromEngine, rotateRoute } from "./design-testa";
 
 const RECT = (id: string, fill: string, extra = ""): string => `<rect id="${id}" x="${id.length * 7}" y="10" width="20" height="20" fill="${fill}"${extra}/>`;
 const BODY =
@@ -229,5 +229,20 @@ describe("actionRoute", () => {
     expect(actionRoute("simple", { conMotore: () => true, eseguiComando })).toBe("client");
     expect(actionRoute("full", { conMotore: () => false, eseguiComando })).toBe("client");
     expect(actionRoute("full", null)).toBe("client");
+  });
+});
+
+describe("allForFromEngine", () => {
+  it("la sezione è dove abita il comando, «…» se apre una finestra, spenta col perché", () => {
+    const run = (): void => {};
+    const [ruota, unisci, senza] = allForFromEngine([
+      { key: "ruota", label: "Ruota", path: "Oggetto › Trasforma", hint: "R", disabled: false, finestra: true, run },
+      { key: "unisci", label: "Unisci", path: "Oggetto › Tracciato", disabled: true, description: "Servono due oggetti.", finestra: false, run },
+      { key: "x", label: "X", path: "", disabled: false, finestra: false, run },
+    ]);
+    expect(ruota).toMatchObject({ id: "ruota", group: "Oggetto › Trasforma", opensDialog: true, shortcut: "R" });
+    expect(ruota!.disabled).toBeUndefined();
+    expect(unisci).toMatchObject({ disabled: true, disabledReason: "Servono due oggetti." });
+    expect(senza!.group).toBe("Altro");
   });
 });
