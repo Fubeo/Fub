@@ -56,11 +56,31 @@ async function piuNellApp(page) {
   await page.waitForSelector(".draw-piu-foglio", { timeout: 5000 });
 }
 
+/// Il cassetto «Tutti gli strumenti» (`svzDrawer`): nel simulatore dal «+»
+/// dell'astuccio, nell'app dalla casella in fondo alla colonna (la scena
+/// `disegno-cassetto`): l'astuccio è sostituito dalla barra fluttuante.
+async function cassettoNelPrototipo(page) {
+  await apriNelPrototipo(page, { spazio: "full", modo: "modifica" });
+  await page.click(`${P} [data-svz="all"]`);
+  await page.waitForSelector(`${PC} .svz-cols [role=menuitem]`, { timeout: 5000 });
+}
+
 export const VISTE = {
   vuota: { stati: TUTTI, prototipo: { prepara: vuotaNelPrototipo }, app: { scena: SCENA, prepara: vuotaNellApp } },
   cerca: { stati: TUTTI, prototipo: { prepara: cercaNelPrototipo }, app: { scena: SCENA } },
   piu: { stati: TUTTI, prototipo: { prepara: piuNelPrototipo }, app: { scena: SCENA, prepara: piuNellApp } },
+  cassetto: { stati: TUTTI, prototipo: { prepara: cassettoNelPrototipo }, app: { scena: "disegno-cassetto" } },
 };
+
+const PC = ".svz-drawer";
+const AC = ".draw-cassetto";
+const CASSETTO = ["padding", "border-radius", "background-color", "box-shadow", "font-size"];
+const CASSETTO_TITOLO = ["color", "font-size", "font-weight", "white-space"];
+const CASSETTO_CONTO = ["color", "font-variant-numeric"];
+const CASSETTO_TESTA = ["display", "align-items", "gap", "padding"];
+const CASSETTO_FAMIGLIA = ["display", "height", "padding", "border-radius", "background-color", "color", "font-size", "white-space"];
+const CASSETTO_RIGA = ["display", "align-items", "gap", "height", "padding", "border-radius", "color", "font-size", "text-align"];
+const CASSETTO_TASTO = ["padding-left", "color", "font-size", "font-family"];
 
 const PIU = ".svx-more";
 const APIU = ".draw-piu-foglio";
@@ -98,13 +118,23 @@ export const PEZZI = [
   { id: "piu.nota", vista: "piu", prototipo: `${PIU} .svx-mnote`, app: `${APIU} .draw-piu-note`, proprieta: PIU_NOTA },
   { id: "piu.riga.passo", vista: "piu", prototipo: `${PIU} .svx-mrow`, app: `${APIU} .draw-piu-row:has(.draw-piu-step)`, proprieta: PIU_RIGA },
   { id: "piu.passo", vista: "piu", prototipo: `${PIU} .svx-step`, app: `${APIU} .draw-piu-step`, proprieta: PIU_PASSO },
+  { id: "cassetto.foglio", vista: "cassetto", prototipo: PC, app: AC, proprieta: CASSETTO },
+  { id: "cassetto.testa", vista: "cassetto", prototipo: `${PC} .svz-dh`, app: `${AC} .svz-dh`, proprieta: CASSETTO_TESTA },
+  { id: "cassetto.titolo", vista: "cassetto", prototipo: `${PC} .svz-dh b`, app: `${AC} .svz-dh b`, proprieta: CASSETTO_TITOLO },
+  { id: "cassetto.conto", vista: "cassetto", prototipo: `${PC} .svz-dh > span`, app: `${AC} .svz-dh > span`, proprieta: CASSETTO_CONTO },
+  { id: "cassetto.campo", vista: "cassetto", prototipo: `${PC} .svz-sr`, app: `${AC} .svz-sr`, proprieta: CAMPO },
+  { id: "cassetto.famiglia", vista: "cassetto", prototipo: `${PC} .svz-famnav button[aria-current="false"]`, app: `${AC} .svz-famnav button[aria-current="false"]`, proprieta: CASSETTO_FAMIGLIA },
+  { id: "cassetto.famiglia.scelta", vista: "cassetto", prototipo: `${PC} .svz-famnav button[aria-current="true"]`, app: `${AC} .svz-famnav button[aria-current="true"]`, proprieta: CASSETTO_FAMIGLIA },
+  { id: "cassetto.sezione", vista: "cassetto", prototipo: `${PC} .svz-fam .sec`, app: `${AC} .svz-fam .sec`, proprieta: SEZIONE },
+  { id: "cassetto.riga", vista: "cassetto", prototipo: `${PC} .svz-cols button[role=menuitem]:not(.svz-cur)`, app: `${AC} .svz-cols button[role=menuitem]:not(.svz-cur)`, proprieta: CASSETTO_RIGA },
+  { id: "cassetto.tasto", vista: "cassetto", prototipo: `${PC} .svz-cols button kbd`, app: `${AC} .svz-cols button kbd`, proprieta: CASSETTO_TASTO },
   { id: "piu.passo.valore", vista: "piu", prototipo: `${PIU} .svx-step .st-v`, app: `${APIU} .draw-piu-step output`, proprieta: PIU_VALORE },
 ];
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
-// Il cassetto «Tutti gli strumenti» non c'è: l'astuccio (T9) che lo apriva è
-// sostituito dalla barra fluttuante, che ha la sua Libreria (registro del piano);
-// il cassetto della colonna ha la sua PR. Il «+» si apre dalla banda.
+// Il cassetto si apre accanto alla colonna e non al centro della tavola: la sua
+// larghezza segue la finestra, non la tavola, e non si confronta. Il «+» si apre
+// dalla banda.
 export const DA_COPRIRE = [
   { id: "semplice.ricerca", prototipo: PF, app: AF, perche: "il banco apre il Completo; la ricerca del Semplice è lo stesso foglio col segnaposto corto e senza «Design», provata in command-search.test.ts" },
 ];
