@@ -42,6 +42,11 @@ fn pdf_export_i_caratteri_della_stampa_sono_quelli_dell_app() {
         // (`editors/documenti/fonts/twins.ts`): non sono caratteri della
         // vista delle note, e la stampa non li incorpora.
         if voce.file_type().unwrap().is_dir() {
+            let cartella = voce.file_name();
+            assert_eq!(
+                cartella, "documenti",
+                "una cartella nuova di caratteri: dire qui se la stampa la incorpora"
+            );
             continue;
         }
         let nome = voce.file_name().into_string().unwrap();
