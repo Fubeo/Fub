@@ -15,8 +15,8 @@ revisione anche lì.
 ## Riferimento
 
 - repository: `https://github.com/storytold/craft-i18n`
-- commit: `e56d26244bbac099bfd42e23fb12f78a4be418a7` (2026-11-14), quello che
-  `craft-i18n.rev` di WordCraft v0.19.1 fissa
+- commit: `02f5956811881daad9ea25c87501671b1e140a97` (2026-12-08), quello che
+  `craft-i18n.rev` di WordCraft v0.21.0 fissa
 - niente codice: soltanto file di dati, più `LICENSE-MIT`, `LICENSE-APACHE` e
   `ATTRIBUTION.md` (la tabella con autore, provenienza e licenza di ogni file)
 
