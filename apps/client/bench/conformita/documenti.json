@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit d4e344b35ecf47eb4504d62cd492428f40d79622.",
   "prototipo": "documenti",
   "ramo": "piano/cornice-office",
-  "commit": "2ea9b86447da78718b3c6b8cfd4c8ed6cdbe6e22",
+  "commit": "d4e344b35ecf47eb4504d62cd492428f40d79622",
   "file": "PLAN-ui/fub-simulatore.html",
   "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
   "traduzioni": {
@@ -358,24 +358,6 @@
           "border-bottom-right-radius": "7px",
           "border-bottom-left-radius": "7px",
           "color": "rgb(158, 167, 161)"
-        },
-        "fub": {}
-      }
-    },
-    "ufficio.sezione-contesto-icona": {
-      "chiaro-1280": {
-        "prototipo": ".pane[data-focus] .of-tab[data-ctx] > .ico",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "color": "rgb(152, 75, 0)"
-        },
-        "fub": {}
-      },
-      "scuro-1280": {
-        "prototipo": ".pane[data-focus] .of-tab[data-ctx] > .ico",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "color": "rgb(236, 156, 99)"
         },
         "fub": {}
       }
@@ -898,6 +880,24 @@
         "fub": {}
       }
     },
+    "ufficio.sezione-contesto-icona": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .of-tab[data-ctx] > .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(152, 75, 0)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .of-tab[data-ctx] > .ico",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(236, 156, 99)"
+        },
+        "fub": {}
+      }
+    },
     "ufficio.contesto-sezione": {
       "chiaro-1280": {
         "prototipo": ".pane[data-focus] .of-tab[data-ctx][aria-selected=\"true\"]",
@@ -1051,7 +1051,7 @@
         "prototipo": ".of-pop.of-list .of-opt[aria-selected=\"false\"]",
         "contesto": "interfaccia",
         "proprieta": {
-          "min-height": "36px",
+          "min-height": "32px",
           "padding-top": "3px",
           "padding-right": "9px",
           "padding-bottom": "3px",
@@ -1072,7 +1072,7 @@
         "prototipo": ".of-pop.of-list .of-opt[aria-selected=\"false\"]",
         "contesto": "interfaccia",
         "proprieta": {
-          "min-height": "36px",
+          "min-height": "32px",
           "padding-top": "3px",
           "padding-right": "9px",
           "padding-bottom": "3px",
