@@ -191,6 +191,9 @@ const view: PaneView = {
     // con lui, perché non sceglierebbe più niente.
     if (r.root.querySelector('.mode-btn[aria-expanded="true"]')) closeContextMenu();
     cancelTabReveal(r);
+    // Anche quando la shell si chiude senza togliere i riquadri.
+    unfollowWidthSteps(pane.root);
+    unfollowWidthSteps(pane.editorEl);
     frameOf(pane).formatBar.destroy();
     frameOf(pane).selectionBubble.destroy();
     frameOf(pane).standing.destroy();

@@ -48,7 +48,9 @@ describe("l'osservatore", () => {
     document.body.append(pane);
     followWidthSteps(pane);
     followWidthSteps(pane);
-    expect(observed).toEqual([pane]);
+    // Il riquadro, una volta sola, e il righello largo 1rem.
+    expect(observed.filter((each) => each === pane)).toHaveLength(1);
+    expect(observed).toHaveLength(2);
 
     const entry = (width: number) => [{ target: pane, contentRect: { width } }] as unknown as ResizeObserverEntry[];
     notify!(entry(500));
@@ -66,9 +68,18 @@ describe("l'osservatore", () => {
       // Nascosto misura zero: le soglie restano quelle di prima.
       notify!(entry(0));
       expect(pane.dataset.sopra).toBe("941px");
+      // Il carattere della radice cambia (un tema): il righello lo nota, e le
+      // soglie in rem si ricalcolano senza che il riquadro cambi larghezza.
+      notify!(entry(600));
+      expect(pane.dataset.sotto!.split(" ")).toContain("40rem");
+      document.documentElement.style.fontSize = "13px";
+      const ruler = observed.find((each) => each !== pane)!;
+      notify!([{ target: ruler, contentRect: { width: 13 } }] as unknown as ResizeObserverEntry[]);
+      expect(pane.dataset.sotto!.split(" ")).not.toContain("40rem");
+      document.documentElement.style.fontSize = "";
       // Tolto da nascosto non riceve notifiche: chi lo toglie lo lascia.
       unfollowWidthSteps(pane);
-      expect(observed).toEqual([]);
+      expect(observed).not.toContain(pane);
       pane.remove();
     });
   });

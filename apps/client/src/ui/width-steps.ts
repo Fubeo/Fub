@@ -44,7 +44,13 @@ export function widthSteps(width: number, remPx: number): { below: string; above
 }
 
 let observer: ResizeObserver | null = null;
-const followed = new WeakSet<Element>();
+/// Gli elementi seguiti, con l'ultima larghezza vera (zero finché non si sa).
+const followed = new Map<HTMLElement, number>();
+/// Un elemento largo 1rem, fuori vista e seguito dallo stesso osservatore:
+/// cambia larghezza quando cambia il carattere della radice (un tema, un
+/// frammento CSS), e allora le soglie in `rem` si ricalcolano anche se nessun
+/// riquadro ha cambiato larghezza.
+let ruler: HTMLElement | null = null;
 
 function rootRem(): number {
   return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -58,6 +64,40 @@ function write(element: HTMLElement, width: number, remPx: number): void {
   if (element.dataset.sopra !== above) element.dataset.sopra = above;
 }
 
+function forget(element: HTMLElement): void {
+  observer?.unobserve(element);
+  followed.delete(element);
+}
+
+function notified(entries: ResizeObserverEntry[]): void {
+  const remPx = rootRem();
+  let remChanged = false;
+  for (const entry of entries) {
+    const target = entry.target as HTMLElement;
+    if (target === ruler) {
+      remChanged = true;
+      continue;
+    }
+    if (!target.isConnected) {
+      forget(target);
+      continue;
+    }
+    const width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+    // Nascosto (una superficie messa da parte, un riquadro chiuso) misura
+    // zero: si tengono le soglie dell'ultima larghezza vera, che tornano
+    // giuste quando riappare.
+    if (width > 0) {
+      followed.set(target, width);
+      write(target, width, remPx);
+    }
+  }
+  if (!remChanged) return;
+  for (const [element, width] of followed) {
+    if (!element.isConnected) forget(element);
+    else if (width > 0) write(element, width, remPx);
+  }
+}
+
 /// Segue la larghezza di `element` finché resta nel documento. Chiamarla di
 /// nuovo sullo stesso elemento non fa niente. Un elemento tolto dal documento
 /// mentre si vedeva smette di essere seguito alla notifica che segue (la sua
@@ -65,28 +105,20 @@ function write(element: HTMLElement, width: number, remPx: number): void {
 /// chi lo toglie chiama `unfollowWidthSteps`.
 export function followWidthSteps(element: HTMLElement): void {
   if (followed.has(element) || typeof ResizeObserver === "undefined") return;
-  followed.add(element);
-  observer ??= new ResizeObserver((entries) => {
-    const remPx = rootRem();
-    for (const entry of entries) {
-      const target = entry.target as HTMLElement;
-      if (!target.isConnected) {
-        observer?.unobserve(target);
-        followed.delete(target);
-        continue;
-      }
-      const width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
-      // Nascosto (una superficie messa da parte, un riquadro chiuso) misura
-      // zero: si tengono le soglie dell'ultima larghezza vera, che tornano
-      // giuste quando riappare.
-      if (width > 0) write(target, width, remPx);
-    }
-  });
+  followed.set(element, 0);
+  observer ??= new ResizeObserver(notified);
+  if (!ruler) {
+    ruler = document.createElement("div");
+    ruler.setAttribute("aria-hidden", "true");
+    ruler.style.cssText =
+      "position:absolute;top:0;left:0;width:1rem;height:0;overflow:hidden;visibility:hidden;pointer-events:none";
+    document.body.append(ruler);
+    observer.observe(ruler);
+  }
   observer.observe(element);
 }
 
 /// Smette di seguire `element`.
 export function unfollowWidthSteps(element: HTMLElement): void {
-  if (!followed.delete(element)) return;
-  observer?.unobserve(element);
+  if (followed.has(element)) forget(element);
 }
