@@ -50,6 +50,10 @@ export const S_KIT = [
         // I vassoi si stringono e si mettono a riposo al primo giro del
         // ResizeObserver: si aspetta quello stretto.
         await page.waitForSelector('[data-kit-of="stretto"] .of-bar[data-tight]');
+        // Un riquadro alla volta: nella foto c'è l'elenco della dimensione
+        // aperto dal suo campo; i colori e lo zoom li misura la conformità.
+        await page.click('[data-kit-of="elenco"] .of-f[data-c="size"]');
+        await page.waitForSelector('[data-kit-of="elenco"] .of-pop.of-list');
       },
     },
     {
