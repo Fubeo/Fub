@@ -433,7 +433,7 @@ Dal prototipo: nessuno
 Casi limite: `samples` più lunga del tetto (si scarta la stringa, la forma resta); una penna sconosciuta in `brush` (si legge come biro); Word che apre e salva il file (può togliere l'estensione: l'inchiostro resta visibile come forma; scritto in `UPSTREAM.md` come comportamento noto); un InkML enorme (oltre `MAX_INK_BYTES` resta opaco).
 Fatto quando: i test nuovi della copia verdi; il test di giro dell'inchiostro verde; i test di `fub-format-rich` verdi; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/inchiostro-docx` (parte A: i due campi e l'estensione nel `.docx`, schema opaco 6; la parte B, l'importatore InkML e il ripiego PNG, in una PR dopo)
+Stato: [~] in corso — ramo `feat/inchiostro-docx`: una forma tiene ogni estensione delle sue proprietà che il motore non legge (`ShapeExtra::extensions`, generica) e Fub ci mette penna e campioni; schema opaco 6. La parte B non serve nella copia (vedi il Registro del 14/12): l'InkML lo converte Fub in T13, il PNG di ripiego chi inserisce in T16
 
 ## T11 · I moduli: stili ed equazioni
 

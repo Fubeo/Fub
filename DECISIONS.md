@@ -3217,3 +3217,25 @@ La più recente in cima: data · piano · decisione · perché.
   degli import del `.wasm` costruito: il codice mai chiamato non arriva al
   modulo. Correggere `zip` stesso vorrebbe una copia di un crate di crates.io,
   una scelta di catena di fornitura che spetta al manutentore.
+- **2026-12-14, T10: un'estensione generica invece dei campi di Fub.** Il piano
+  voleva in `Freeform` due campi fatti per Fub (`brush`, `samples`). Al loro
+  posto una forma tiene ogni `a:ext` di `wps:spPr/a:extLst` che il motore non
+  legge, com'era (`ShapeExtra::extensions`: URI e markup autonomo; al più 16 e
+  1 MiB per forma, dentro il budget delle estensioni del file), e il codec la
+  riscrive; Fub ci mette `fub:brush` e `fub:ink` e li legge dal proprio strato.
+  Perché: meno codice nostro dentro la copia e nessun concetto di Fub nel
+  modello, quindi aggiornare WordCraft costa meno; la modifica serve a
+  chiunque e si può proporre all'upstream (scelta del manutentore); tiene anche
+  i dati di altri programmi. Resta una riga di Fub nella copia: lo spazio dei
+  nomi `fub` fra quelli che il lettore sa nominare, perché il parser perde l'URI
+  degli spazi sconosciuti e un'estensione così non si riscriverebbe intera.
+  Chiesto dal manutentore il 14/12 («generalizzare il più possibile»).
+- **2026-12-14, T10: la parte B non entra nella copia.** L'aggancio InkML non
+  serve: il motore tiene già l'InkML di Word com'era
+  (`InlineObject::Graphic { kind: Ink, source: Embedded }`) e Fub lo legge già
+  con `fub_ink::inkml::from_inkml` (`fub-format-rich/src/projection.rs`); per
+  modificarlo lo strato di Fub (T13) lo trasforma in una forma libera con
+  l'estensione di Fub quando lo si tocca. Il PNG di ripiego di un SVG lo
+  calcola chi inserisce la figura (T16, l'host con resvg) prima di passarla al
+  motore, che lo scrive come ogni altro PNG. T13 e T16 si leggono con questa
+  riga al posto dei due agganci di `ReadOptions`.
