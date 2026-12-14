@@ -85,7 +85,8 @@ const NOME_IN_BARRA: Readonly<Record<string, Key>> = {
   type: "barra.svg.name.type",
 };
 
-function nomeVoce(motore: string, altrimenti: string): string {
+/// Il nome di uno strumento del motore: quello della barra, poi quello della colonna, poi `altrimenti`.
+export function nomeVoce(motore: string, altrimenti: string): string {
   const barra = NOME_IN_BARRA[motore];
   if (barra !== undefined) return tBarra(barra);
   const colonna = `draw.engine.name.${motore}`;

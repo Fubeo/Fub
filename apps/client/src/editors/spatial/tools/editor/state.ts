@@ -182,6 +182,10 @@ export interface StateContext {
   /// Cornice disegno: banda in fondo (T8), fila opzioni + riempimento (T11/T23), barretta (T13).
   drawBanda: DrawBandaHandle | null;
   toolOptionsRow: ToolOptionsRowHandle | null;
+  /// I gruppi della penna e della gomma (`chrome/pen-options.ts`) quando stanno nella
+  /// fila delle opzioni sul foglio e non nella riga in alto (T11); `null` nel foglio di
+  /// un PDF e in una scheda, dove restano nella riga.
+  penOptionGroups: { readonly pen: HTMLElement; readonly eraser: HTMLElement } | null;
   barretta: BarrettaHandle | null;
   /// La barra fluttuante del disegno (`chrome/barra-fluttuante.ts`), se montata: si ridipinge
   /// a ogni `syncControls` e toglie dalla testata il gruppo di destra.
@@ -374,6 +378,7 @@ export function installState(ctx: EditorContext): void {
   ctx.drawPaper = null;
   ctx.drawBanda = null;
   ctx.toolOptionsRow = null;
+  ctx.penOptionGroups = null;
   ctx.barretta = null;
   ctx.barraFluttuante = null;
   ctx.barra = "colonna";

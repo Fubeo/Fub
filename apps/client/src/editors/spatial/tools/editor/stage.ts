@@ -29,6 +29,7 @@ import { createBarretta } from "./barretta";
 import { createDrawBanda } from "./chrome/banda";
 import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
+import { readShapes, readWidths } from "../../preferences";
 import { createEmptySheetInvite, statoFoglioVuoto } from "./foglio-vuoto";
 import { createMoveFeedback } from "./sposta-copia";
 import type { EditorContext } from "./context";
@@ -317,6 +318,12 @@ export function installStage(ctx: EditorContext): void {
           else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
         },
         lifetime: life,
+      });
+      // Le unità e «I tuoi spessori» (`draw.widths`) e raggio, lati e punte
+      // (`draw.shapes`) si leggono all'apertura: fino ad allora la fila mostra i
+      // valori di serie, poi si rifà con quelli salvati.
+      void Promise.all([readWidths(), readShapes()]).then(() => {
+        if (!ctx.disposed) ctx.toolOptionsRow?.sync();
       });
       ctx.barretta = createBarretta(stage, ctx, life);
     }
