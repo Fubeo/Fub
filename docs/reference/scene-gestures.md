@@ -43,9 +43,13 @@ client li usa come risposte.
   si ripete nel `cmd` di ogni evento.
 - `style` è lo stile con cui lo strumento disegna, letto dall'editor
   (`null` per `select`): `stroke` e `fill` sono colori (`fill: null` o
-  `"none"`, e `stroke: "none"`, non dipingono; una linea, una freccia o un
-  arco del motore ha sempre un contorno, quindi con `stroke: "none"` il gesto
-  è rifiutato come `unsupported`), `width` lo spessore. Nei
+  `"none"`, e `stroke: "none"`, non dipingono; con `stroke: "none"` si
+  disegna soltanto una forma chiusa (rettangolo, ellisse, e del motore
+  `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`) che ha un
+  riempimento: ai tratti, cioè linea, freccia, arco, matita, penna e
+  pennello, il motore darebbe un contorno nero non chiesto, e una forma senza
+  contorno né riempimento non si vedrebbe, quindi il gesto è rifiutato come
+  `unsupported`), `width` lo spessore. Nei
   vettori `fill` è sempre `null`. `fill_opacity` e `stroke_opacity` (da 0 a
   1, assenti = 1) sono l'opacità del riempimento e del contorno: la «Tinta»
   di una forma è il riempimento a `0.14` (`motore/stile-forme.ts`). Il

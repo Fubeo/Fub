@@ -179,13 +179,15 @@ pub(crate) fn destinazione(cx: &Contesto<'_>) -> Result<Destinazione, DrawingRef
 /// motore. Lo spessore è nello spazio del livello, come lo scrive il client;
 /// `al_motore` porta da lì al documento del motore.
 ///
-/// `di_tratto` dice se lo strumento disegna un tratto (linea, freccia, arco):
-/// il motore gli dà sempre un contorno, nero se non ne ha, quindi un
-/// contorno tolto (`none`) si rifiuta invece di scrivere un nero non chiesto.
+/// `chiusa` dice se lo strumento disegna una forma chiusa (rettangolo,
+/// ellisse, poligono, stella). Senza contorno (`none`) si disegna soltanto una
+/// forma chiusa che ha un riempimento: a un tratto (linea, arco, penna, matita,
+/// pennello) il motore dà un contorno nero che nessuno ha chiesto, e una forma
+/// senza né contorno né riempimento non si vede e non si rilegge.
 pub(crate) fn pittura(
     stile: &DrawingStyle,
     al_motore: Affine,
-    di_tratto: bool,
+    chiusa: bool,
 ) -> Result<PaintDefaults, DrawingRefusal> {
     // `none` è un colore che il client manda (il contorno tolto nel
     // Completo): niente pittura, come `fill: None`.
@@ -198,21 +200,24 @@ pub(crate) fn pittura(
             .ok_or(DrawingRefusal::Unsupported)
     };
     let stroke = pieno(&stile.stroke)?;
-    if di_tratto && matches!(stroke, Paint::None) {
-        return Err(DrawingRefusal::Unsupported);
-    }
     let fill = match &stile.fill {
         Some(c) => pieno(c)?,
         None => Paint::None,
     };
+    if matches!(stroke, Paint::None) && (!chiusa || matches!(fill, Paint::None)) {
+        return Err(DrawingRefusal::Unsupported);
+    }
     let stroke_width = stile.width * scala(al_motore);
     let appearance = if stile.fill_opacity.is_some() || stile.stroke_opacity.is_some() {
         let mut app = Appearance::basic(fill.clone(), stroke.clone(), stroke_width);
+        // Come si scrive nel file: arrotondata a tre decimali, e piena se
+        // arrotondata arriva a 1 (lo stampo del motore scriverebbe «1»).
+        let scritta = |op: f64| (((op.max(0.0) * 1000.0).round() / 1000.0).min(1.0)) as f32;
         if let (Some(op), Some(fl)) = (stile.fill_opacity, app.fill_mut()) {
-            fl.opacity = op as f32;
+            fl.opacity = scritta(op);
         }
         if let (Some(op), Some(sl)) = (stile.stroke_opacity, app.stroke_mut()) {
-            sl.opacity = op as f32;
+            sl.opacity = scritta(op);
         }
         Some(app)
     } else {
@@ -489,8 +494,8 @@ impl Strumento for Forma {
     fn prepara(&self, sessione: &mut Session, cx: &Contesto<'_>) -> Result<(), DrawingRefusal> {
         let stile = cx.gesto.style.as_ref().ok_or(DrawingRefusal::Unsupported)?;
         let dest = destinazione(cx)?;
-        let di_tratto = matches!(self.tool, DrawingTool::Line | DrawingTool::Arrow);
-        sessione.paint = pittura(stile, dest.al_motore, di_tratto)?;
+        let chiusa = matches!(self.tool, DrawingTool::Rect | DrawingTool::Ellipse);
+        sessione.paint = pittura(stile, dest.al_motore, chiusa)?;
         // Niente guide magnetiche del motore: le forme di Fub si agganciano
         // solo alla griglia, che applica [`Strumento::evento`].
         sessione.prefs.snapping_tolerance = 0.0;
@@ -595,9 +600,11 @@ impl Strumento for Forma {
     }
 }
 
-/// Linee e archi del motore hanno sempre un contorno.
-pub(crate) fn di_tratto(tool: &fub_abi::DrawingTool) -> bool {
-    matches!(tool, fub_abi::DrawingTool::Engine { id } if matches!(id.as_str(), "lineSegment" | "arc"))
+/// Gli strumenti del motore che disegnano una forma chiusa (gli stessi di
+/// `formaConRiempimento` nel client): gli altri tracciano un tratto.
+pub(crate) fn forma_chiusa(tool: &fub_abi::DrawingTool) -> bool {
+    matches!(tool, fub_abi::DrawingTool::Engine { id }
+        if matches!(id.as_str(), "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star"))
 }
 
 /// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto

@@ -946,3 +946,75 @@ fn il_doppio_clic_della_selezione_su_un_testo_chiede_il_testo() {
         "{sul_vuoto:?}"
     );
 }
+
+fn tirato_col_motore(id: &str, stile: Value) -> DrawingOutcome {
+    let (mut d, _) = apri(DISEGNO);
+    let mut g = richiesta(
+        id,
+        "commit",
+        vec![
+            evento("down", 10.0, 10.0),
+            evento("drag", 40.0, 30.0),
+            evento("drag", 60.0, 40.0),
+            evento("up", 60.0, 40.0),
+        ],
+        vec![],
+    );
+    g.style = serde_json::from_value(stile).expect("lo stile si legge");
+    d.gesto(g).expect("il gesto")
+}
+
+#[test]
+fn senza_contorno_si_disegna_solo_una_forma_chiusa_che_ha_un_riempimento() {
+    // Ai tratti il motore dà un contorno nero che nessuno ha scelto: senza
+    // contorno si rifiutano, come una forma chiusa senza riempimento, che non
+    // si vedrebbe e non si rileggerebbe.
+    let niente = json!({ "stroke": "none", "width": 2, "fill": null });
+    for id in [
+        "lineSegment",
+        "arc",
+        "pencil",
+        "paintbrush",
+        "pen",
+        "curvature",
+        "rectangle",
+        "ellipse",
+    ] {
+        let esito = tirato_col_motore(id, niente.clone());
+        assert_eq!(
+            esito.refused,
+            Some(DrawingRefusal::Unsupported),
+            "{id}: {esito:?}"
+        );
+    }
+    let solo_riempimento = json!({ "stroke": "none", "width": 2, "fill": "#ffcc00" });
+    for id in ["pencil", "paintbrush", "lineSegment"] {
+        let esito = tirato_col_motore(id, solo_riempimento.clone());
+        assert_eq!(
+            esito.refused,
+            Some(DrawingRefusal::Unsupported),
+            "{id}: {esito:?}"
+        );
+    }
+    let esito = tirato_col_motore("rectangle", solo_riempimento);
+    assert_eq!(esito.refused, None, "{esito:?}");
+    let ops = ops_di(&esito);
+    let testo = ops.to_string();
+    assert!(testo.contains("#ffcc00"), "{testo}");
+    assert!(!testo.contains("#000000"), "{testo}");
+}
+
+#[test]
+fn un_opacita_quasi_piena_si_scrive_piena_anche_dalle_forme_del_motore() {
+    for id in ["rectangle", "roundedRectangle", "polygon"] {
+        let esito = tirato_col_motore(
+            id,
+            json!({ "stroke": "#000000", "width": 2, "fill": "#ffcc00", "fill_opacity": 0.9996, "stroke_opacity": 0.9997 }),
+        );
+        assert_eq!(esito.refused, None, "{id}: {esito:?}");
+        let testo = ops_di(&esito).to_string();
+        assert!(testo.contains("#ffcc00"), "{id}: {testo}");
+        assert!(!testo.contains("fill-opacity"), "{id}: {testo}");
+        assert!(!testo.contains("stroke-opacity"), "{id}: {testo}");
+    }
+}
