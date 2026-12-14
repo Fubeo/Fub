@@ -3,12 +3,12 @@
   "sha256": "3dba4d1e409c0f6df90cdfc321fea0714d6640633ad0bf1ec015eecc0a8aa40f",
   "open": {
     "readonly": null,
-    "projection": "49e025ec5de9112e5b7738558ecde007d21e6a59967efdb7a589fc820e6484e7",
+    "projection": "703b32c3580c96d33471857b878de225ab0789d19b2eb861171dd1a46cda902e",
     "blocks": 8,
     "comments": 1
   },
   "preservation": [
-    "differenze all'apertura: 20",
+    "differenze all'apertura: 18",
     "  comments: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}annotationRef>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}description>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}language>: 1 → 0",
@@ -20,10 +20,8 @@
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}clrScheme @{}name=\"LibreOffice\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}pitchFamily=\"0\": 2 → 0",
-    "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}typeface=\"DejaVu Sans\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}pitchFamily=\"0\": 2 → 0",
-    "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}typeface=\"DejaVu Sans\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}latin @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}latin @{}pitchFamily=\"0\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ln @{}w=\"6350\": 3 → 1",

@@ -8012,6 +8012,9 @@ body[data-context-menu] > .toast-stack {
   white-space: nowrap;
   pointer-events: none;
 }
+.draw-foglio-vuoto[hidden] {
+  display: none;
+}
 .draw-move-pill {
   position: absolute;
   z-index: 5;

@@ -2,14 +2,14 @@
 # Non si modifica a mano: la scrive `update`. Un tag è informativo, lo SHA no.
 repository = "https://github.com/storytold/craft-i18n"
 mirror = "https://github.com/Fubeo/craft-i18n"
-rev = "e56d26244bbac099bfd42e23fb12f78a4be418a7"
+rev = "02f5956811881daad9ea25c87501671b1e140a97"
 tag = ""
-date = "2026-11-14"
+date = "2026-12-08"
 version = "0.1.0"
 
 [[file]]
 path = "ATTRIBUTION.md"
-upstream = "sha256:81de447e3bdba6c4d73ad8fe1c7e36de4a58049113cdb0475975cbcd3365ddd8"
+upstream = "sha256:8996e21f8683c958c67f501cb571c9e0fc8ef4fcefbd8f19f7de066424eaf56b"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -97,7 +97,7 @@ upstream = "sha256:6ce56ed6ed2ca7c0688838e366e6595e0429f984f4fc6e96ec045cebb1e76
 
 [[file]]
 path = "language-data/manifest.toml"
-upstream = "sha256:2f4e88908dc85a030e789465b2631d70409e5e4474f7044ab87cf182f8c055b9"
+upstream = "sha256:ff56fbb2a0dada4322b2730295dd86653043f8e5d7512328a641b6057e65da71"
 
 [[file]]
 path = "language-data/pl/hyphenation.pat"

@@ -351,7 +351,17 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/unproject.rs::initials",
+            "crates/fub-format-rich/src/fidelity.rs::mail_merge_sources",
+            (
+                Family::AsciiCase,
+                "riconosce il valore `External` dell'attributo `TargetMode` di una relazione \
+                 OPC, come lo riconosce il lettore delle relazioni del codec \
+                 (`craft-opc`, `rels.rs`): un valore di enumerazione ASCII del pacchetto, \
+                 non un nome di nota né un path del vault.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/unproject/commenti.rs::initials",
             (
                 Family::PerCharacterCase,
                 "non confronta niente: costruisce le iniziali di un autore di commento, la \

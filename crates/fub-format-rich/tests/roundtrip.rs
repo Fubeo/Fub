@@ -72,6 +72,6 @@ fn rev(by: &str) -> Option<fub_format_rich::projection::Rev> {
     Some(fub_format_rich::projection::Rev {
         by: by.into(),
         at: "2026-10-18T10:00:00Z".into(),
-        mv: None,
+        ..Default::default()
     })
 }

@@ -29,7 +29,7 @@ compila dalla cartella che
 `CRAFT_I18N_DIR` nomina, e Fub la fissa in `.cargo/config.toml` sulla copia
 `vendor/craft-i18n/` (i file che Fub portava già con WordCraft 0.10, i
 dizionari inglesi SCOWL approvati il 2026-12-14 e l'elenco `manifest.toml`,
-alla revisione di `craft-i18n.rev` di WordCraft v0.19.1; il perché e le licenze in
+alla revisione di `craft-i18n.rev` di WordCraft v0.21.0; il perché e le licenze in
 [`vendor/craft-i18n/UPSTREAM.md`](../../vendor/craft-i18n/UPSTREAM.md)). Senza
 quella cartella l'inglese perderebbe le varianti per regione e cercherebbe i
 dizionari Hunspell della macchina, e la sillabazione di italiano, tedesco,
@@ -145,6 +145,7 @@ flowchart LR
 
     cl_doc_binary --> cl_cfb
     cl_doc_binary --> cl_codepage
+    cl_doc_binary --> cl_offcrypto
     cl_doc_binary --> cl_wordmodel
     cl_docx --> cl_drawingml
     cl_docx --> cl_math
@@ -153,6 +154,7 @@ flowchart LR
     cl_docx --> cl_wordmodel
     cl_docx --> cl_xml
     cl_docx -.-> cl_cfb
+    cl_docx -.-> cl_flow
     cl_drawingml --> cl_xml
     cl_flow --> cl_wordmodel
     cl_html --> cl_codepage
@@ -185,6 +187,8 @@ flowchart LR
     cl_codepage["craft-codepage"]
     cl_drawingml["craft-drawingml"]
     cl_flow["craft-flow"]
+    cl_html["craft-html"]
+    cl_markdown["craft-markdown"]
     cl_math["craft-math"]
     cl_metafile["craft-metafile"]
     cl_mime["craft-mime"]
@@ -206,9 +210,12 @@ flowchart LR
     cl_odf --> cl_wordmodel
     cl_odf --> cl_xml
     cl_odf --> cl_zip
+    cl_odf -.-> cl_html
+    cl_odf -.-> cl_markdown
     cl_ods --> cl_odf
     cl_ods --> cl_sheet
     cl_ods --> cl_xml
+    cl_ods -.-> cl_ods
     cl_offcrypto --> cl_cfb
     cl_offcrypto --> cl_xml
     cl_opc --> cl_xml
