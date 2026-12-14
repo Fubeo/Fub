@@ -64,6 +64,7 @@ quando il Completo la apre già in modifica. I pezzi di un passo non ancora
 fatto stanno dietro `attende("T<n>", …)`.
 
 - `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
+- `disegno-cornice-barretta` — la barretta del Semplice sopra la scelta (`.svx-bar` contro `.draw-barretta`), con la sua entrata
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 
