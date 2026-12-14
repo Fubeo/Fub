@@ -63,6 +63,7 @@ export const MOTORI = {
       "crates/calc",
       "crates/xlsx",
       "crates/chart",
+      "crates/pdf",
       "crates/engine",
       "LICENSE-MIT",
       "LICENSE-APACHE",
