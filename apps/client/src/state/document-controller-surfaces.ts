@@ -632,6 +632,7 @@ export function unparkSurface(r: Pane, tab: Extract<Tab, { k: "doc" }>, entry: P
   }
   // Il contenitore vuoto lasciato dalla scheda di prima se ne va; quello della
   // superficie torna visibile dov'era, senza spostarsi.
+  unfollowWidthSteps(r.editorEl);
   r.editorEl.remove();
   entry.host.classList.replace(PARKED_HOST, "pane-editor");
   entry.host.hidden = false;

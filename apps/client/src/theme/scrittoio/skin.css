@@ -21346,6 +21346,9 @@ input.canvas-toolbar-item {
   font-weight: 650;
   color: var(--muted);
 }
+/* L'aspetto `look-tema` sta sulla colonna stessa (`markLook`): la regola vale
+   sia lì sia su una scheda dentro. */
+:where(.pane-editor[data-sotto~="560px"]).look-tema .rich-content,
 :where(.pane-editor[data-sotto~="560px"]) .look-tema .rich-content {
   padding: var(--space-8) var(--space-7) var(--space-10);
 }

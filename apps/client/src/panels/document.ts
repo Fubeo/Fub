@@ -85,7 +85,7 @@ import {
 } from "./document-frames";
 import { cancelTabReveal, drawTab, focusedTab, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
 import { drawToolbar } from "./document-head";
-import { followWidthSteps } from "../ui/width-steps";
+import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 // Ciò che questo modulo esportava e che adesso è del controller: i percorsi
 // di import di chi lo usa non cambiano.
@@ -197,6 +197,10 @@ const view: PaneView = {
     frameOf(pane).bar.dispose();
   },
   removePane: (pane) => {
+    // Si smette di seguirli qui: tolti da nascosti non riceverebbero più
+    // notifiche di larghezza.
+    unfollowWidthSteps(pane.root);
+    unfollowWidthSteps(pane.editorEl);
     pane.root.remove();
     frames.delete(pane.id);
   },
