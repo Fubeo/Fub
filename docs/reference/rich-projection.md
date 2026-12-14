@@ -158,8 +158,9 @@ facoltativi (`langEa` del carattere, `z` di un oggetto mobile, `outlineFill`
 e `size` di forme e filigrane) e il riempimento trasparente o sfumato di una
 forma come oggetto con `type`, accanto al colore `[r, g, b]`, il 4 i tipi di
 WordCraft 0.19.1 (sulle librerie di craft-libs), che tengono ogni campo del 3
-e ne aggiungono soltanto di facoltativi. Il codec legge gli schemi che
-elenca, ciascuno con la sua regola: lo 0, l'1, il 2, il 3 e il 4, perché
+e ne aggiungono soltanto di facoltativi, il 5 quelli di WordCraft 0.21, che
+allo stesso modo tengono ogni campo del 4 e ne aggiungono di facoltativi. Il
+codec legge gli schemi che elenca, ciascuno con la sua regola: dallo 0 al 5, perché
 ciascuno ha la forma del successivo senza i suoi campi facoltativi. La
 versione 3 ha le chiavi della 4, senza inchiostri e disegni; la 2 quelle
 della 3 senza `locked` e `body_only`; la 1, quella
