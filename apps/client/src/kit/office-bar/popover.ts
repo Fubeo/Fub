@@ -11,6 +11,7 @@
 // nel simulatore) o dentro un ospite dato: la pagina del kit lo mostra dentro
 // il suo stato.
 import { animate, exitGhost, halt, motionLevel } from "../../moto";
+import { focusableElements } from "../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
@@ -133,15 +134,53 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
       },
       { capture: true },
     );
-  // Il fuoco che esce verso un altro punto della pagina (Tab oltre l'ultimo
-  // pulsante) chiude il riquadro, come un clic fuori; senza destinazione
-  // (la finestra perde il fuoco) resta aperto.
+  // Il fuoco che esce verso un altro punto della pagina chiude il riquadro,
+  // come un clic fuori. Senza destinazione la finestra ha perso il fuoco, e
+  // tornerà qui; oppure gli è stato tolto, e lo dice il prossimo che lo
+  // riceve (come `kit/popover.ts`).
+  const holds = (t: Node): boolean => el.contains(t) || anchored?.contains(t) === true || (t instanceof Element && t.closest(".context-menu") !== null);
+  let unbound = false;
   own.listen(el, "focusout", (e) => {
     const next = e.relatedTarget;
-    if (!(next instanceof Node) || el.contains(next) || anchored?.contains(next)) return;
-    if (next instanceof Element && next.closest(".context-menu")) return;
+    if (!(next instanceof Node)) {
+      unbound = true;
+      return;
+    }
+    if (holds(next)) return;
     if (now === me) officePopOff();
   });
+  own.listen(
+    doc,
+    "focusin",
+    (e) => {
+      if (!unbound) return;
+      unbound = false;
+      if (e.target instanceof Node && holds(e.target)) return;
+      if (now === me) officePopOff();
+    },
+    { capture: true },
+  );
+  // Il riquadro sta in fondo all'app: Tab oltre il suo ultimo controllo (o
+  // Maiusc+Tab prima del primo) porterebbe all'altro capo della pagina. Lo
+  // chiude e torna al suo comando, come Tab in un elenco del simulatore.
+  own.listen(el, "keydown", (e) => {
+    if (e.key !== "Tab" || e.defaultPrevented) return;
+    const inside = focusableElements(el);
+    const edge = e.shiftKey ? inside[0] : inside[inside.length - 1];
+    if (inside.length > 0 && doc.activeElement !== edge) return;
+    e.preventDefault();
+    officePopOff(true);
+  });
+  // Le sue coordinate sono quelle del comando all'apertura: la finestra che
+  // cambia misura lo staccherebbe da lui.
+  // Non quando si scrive in un suo campo: sul telefono la tastiera che sale
+  // ridimensiona la finestra.
+  if (view)
+    own.listen(view, "resize", () => {
+      const a = doc.activeElement;
+      if (a instanceof HTMLInputElement && el.contains(a)) return;
+      if (now === me) officePopOff();
+    });
   if (o.lifetime) {
     const release = adopt(o.lifetime, () => {
       if (now === me) officePopOff();

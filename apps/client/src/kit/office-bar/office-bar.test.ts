@@ -10,10 +10,13 @@ import {
   officeList,
   officePopNow,
 } from "./index";
-import { officePop } from "./popover";
+import { closeContextMenu } from "../../ui/menu";
+import { officePop, officePopOff } from "./popover";
 
 describe("kit/office-bar (Piano 7 T9)", () => {
   afterEach(() => {
+    closeContextMenu();
+    officePopOff();
     document.body.innerHTML = "";
   });
 
@@ -306,6 +309,59 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     bar.say("Modalità lettura");
     expect(officePopNow()).toBeNull();
     bar.destroy();
+    life.close();
+  });
+
+  it("Tab oltre l'ultimo controllo chiude il riquadro e torna al suo comando", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button"), document.createElement("button")))!;
+    const last = el.querySelectorAll("button")[1]!;
+    last.focus();
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    last.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("il fuoco uscito senza destinazione chiude il riquadro quando arriva altrove", () => {
+    const anchor = document.createElement("button");
+    const elsewhere = document.createElement("button");
+    document.body.append(anchor, elsewhere);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button")))!;
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    expect(officePopNow()).toBe(el);
+    elsewhere.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("la finestra che cambia misura chiude il riquadro", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    officePop(anchor, (e) => e.append("x"));
+    window.dispatchEvent(new Event("resize"));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("smontata la barra, il menu di «Altri comandi» si chiude con lei", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", icon: "bold", pri: 1, run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    more.focus();
+    more.click();
+    const menu = document.getElementById("context-menu")!;
+    expect(menu.isConnected).toBe(true);
+    bar.destroy();
+    expect(menu.isConnected).toBe(false);
     life.close();
   });
 });
