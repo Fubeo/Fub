@@ -28,7 +28,6 @@ const T47 = [
 ];
 
 /// La pelle dello zoom la porta il piano del PDF, come per il documento.
-const PDF = [{ id: "pop.zoom-figure", vista: "xl-zoom", prototipo: ".of-zoom .pdv-zr", app: ".of-zoom .pdv-zr", proprieta: ["gap", "padding", "border-radius", "background"] }];
 
 const T48 = [
   { id: "pop.filtro", vista: "xl-filtro", prototipo: ".of-pop.xl-filter", app: ".of-pop.xl-filter", proprieta: ["width", "gap", ...POP] },
@@ -38,7 +37,7 @@ const T48 = [
   { id: "pop.filtro-casella", vista: "xl-filtro", prototipo: ".xl-filter .xl-box", app: ".xl-filter .xl-box", proprieta: ["width", "height", "border-radius", "background", "box-shadow"] },
 ];
 
-export const PEZZI = [...attende("T37", T37), ...attende("T47", T47), ...attende("piano/cornice-pdf", PDF), ...attende("T48", T48)];
+export const PEZZI = [...attende("T37", T37), ...attende("T47", T47), ...attende("T48", T48)];
 
 /// I pulsanti del filtro nelle intestazioni sono dipinti sulla tela del
 /// simulatore: non hanno un elemento da leggere, e T48 li confronta sulle
