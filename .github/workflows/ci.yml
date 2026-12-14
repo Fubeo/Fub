@@ -230,6 +230,8 @@ jobs:
         run: node tools/vendor-craft/vendor.mjs vectorcraft check
       - name: le copie di craft-docpath e craft-vectorcraft-format sono l'upstream del loro lock
         run: node tools/vendor-craft/vendor.mjs craft-docpath check && node tools/vendor-craft/vendor.mjs craft-vectorcraft-format check
+      - name: la copia di craft-libs è l'upstream del lock più le patch di vendor/craft-libs/patches
+        run: node tools/vendor-craft/vendor.mjs craft-libs check
       - name: le patch dei motori si portano a tre vie (upstream finto, senza rete)
         run: node tools/vendor-craft/vendor.mjs self-test
       - name: i dati di vendor hanno lo sha256 di tools/vendor-craft/dati.mjs, e ogni cartella di vendor è dichiarata
@@ -492,6 +494,10 @@ jobs:
         env:
           CARGO_TARGET_DIR: target/vectorcraft
         run: cargo test --manifest-path vendor/vectorcraft/Cargo.toml --workspace --locked --no-fail-fast
+      - name: i test della copia di craft-libs, nel workspace suo e con il suo lock
+        env:
+          CARGO_TARGET_DIR: target/craft-libs
+        run: cargo test --manifest-path vendor/craft-libs/Cargo.toml --workspace --locked --no-fail-fast
 
   libreoffice:
     name: i docx innestati, riletti da LibreOffice
