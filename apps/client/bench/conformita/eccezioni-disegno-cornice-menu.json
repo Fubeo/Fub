@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "pezzo": "gruppo.numero",
+    "proprieta": "margin-left",
+    "motivo": "Il conto del gruppo va in fondo alla riga con margin-left: auto, come nel prototipo, e il foglio è largo uguale (gruppo.foglio è verde): il margine misurato è lo spazio che avanza dopo il titolo e il conto, che vengono dall'indice dei comandi. Il banco usa l'indice di prova di Fub, il prototipo la sua copia dell'indice K6 (svg-k6.js): testi e conti diversi danno uno spazio diverso.",
+    "riferimento": "svg-v27.js 443 (`<p class=\"sec\">…<span>${list.length}</span></p>`), svg-v27.css 96"
+  }
+]
