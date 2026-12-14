@@ -41,7 +41,8 @@ e non deve leggere.
   selezione, non il radiale, anche con gli strumenti del motore nel Completo.
 - **Gli archi esterni**, quando presenti, affiancano l'anello con i colori a
   sinistra e gli spessori a destra. Nel Completo l'arco dei colori offre anche
-  «Nessuno» e il **Colore del testo**, che segue il colore del testo del tema.
+  «Nessuno». Il prototipo offre anche il colore del testo (`currentColor`), che
+  il formato dei disegni di Fub non ammette fra i colori: qui non c'è.
 - **Una voce spenta o vuota** resta visibile ma attenuata, e non può essere
   scelta: per esempio Annulla e Ripeti quando non c'è niente da fare, oppure uno
   spicchio privo di icona e di colore.

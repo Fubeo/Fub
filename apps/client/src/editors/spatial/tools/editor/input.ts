@@ -193,7 +193,6 @@ export function installInput(ctx: EditorContext): void {
 
   /// Il nome di un colore: quello del campione, o il codice.
   const colorName = (code: string): string => {
-    if (code === "currentColor") return t("draw.cornice.radial.color_text");
     const swatch = swatchOf(code);
     if (swatch !== null) return t(swatch.label);
     return t(isLight(code) ? "draw.color.custom.light" : "draw.color.custom", { code });
@@ -259,15 +258,13 @@ export function installInput(ctx: EditorContext): void {
     };
     const colorItem = (slot: "c0" | "c1" | "c2"): RadialItem | null => {
       const code = wsSlots.colors[Number(slot[1])]!;
-      // «Colore del testo» solo dove c'è (`radialOuterArcs`).
-      if (code === "currentColor" && ctx.workspace !== "full") return null;
       return {
         label: t("draw.radial.color", { color: colorName(code) }),
         swatch: { color: code },
         slot,
         pinned: wsPins[slot] === true,
         active: code.toLowerCase() === now.toLowerCase(),
-        ...(code === "currentColor" ? {} : { detail: code.toUpperCase() }),
+        detail: code.toUpperCase(),
         flash: [colorName(code), ""],
         run: () => {
           const next = placeInRadialSlot(currentRadial(), ctx.workspace, "c", code);
@@ -319,20 +316,6 @@ export function installInput(ctx: EditorContext): void {
         run: () => {
           ctx.strokeNone = true;
           ctx.syncPenOptions();
-        },
-      });
-      // «Colore del testo» (`currentColor`): segue il colore del testo del tema.
-      const textName = t("draw.cornice.radial.color_text");
-      leftArc.push({
-        key: "text",
-        kind: "color",
-        color: "currentColor",
-        label: textName,
-        active: curColor === "currentcolor",
-        flash: [textName, ""],
-        run: () => {
-          setColor("currentColor");
-          announce(t("draw.announce.color", { color: textName }));
         },
       });
     }
