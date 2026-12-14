@@ -150,8 +150,10 @@ const indexListeners = new Set<() => void>();
 
 function ensureEngineTools(): void {
   if (loadedEngineTools !== null || loadingEngineTools !== null) return;
-  loadingEngineTools = import("../../completo/indice")
-    .then(({ indice }) => indice())
+  // Dal Completo si entra solo da `completo/index.ts` (il confine che
+  // `vite build` controlla, plugin `completo-confini`).
+  loadingEngineTools = import("../../completo/index")
+    .then(({ indiceDeiComandi }) => indiceDeiComandi())
     .then((idx) => {
       const entries: EngineToolKeyEntry[] = [];
       for (const voce of idx.voci) {
