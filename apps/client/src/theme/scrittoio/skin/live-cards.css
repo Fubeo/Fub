@@ -538,11 +538,9 @@
     width: min(var(--live-card-width), 100%);
   }
 }
-@container sheet (max-width: 560px) {
-  .live-card[data-card-width="set"] {
-    width: min(var(--live-card-width), 100%);
-    margin-left: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .live-card[data-card-width="set"] {
+  width: min(var(--live-card-width), 100%);
+  margin-left: 0;
 }
 :root[data-client-shell="mobile"] .live-card[data-card-width="set"] {
   width: min(var(--live-card-width), 100%);

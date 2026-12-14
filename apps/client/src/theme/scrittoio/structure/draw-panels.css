@@ -1028,13 +1028,11 @@ textarea.draw-properties-input {
    anche in una finestra larga) accanto non c'è posto per tutti e due, e la
    pagina larga meno di 26rem non si legge più: l'elenco va sotto, alto al
    più due quinti, e la pagina tiene tutta la larghezza. */
-@container sheet (max-width: 40rem) {
-  .pdf-body {
-    flex-direction: column;
-  }
-  .pdf-list {
-    flex: 0 1 40%;
-  }
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-body {
+  flex-direction: column;
+}
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-list {
+  flex: 0 1 40%;
 }
 @media (forced-colors: active) {
   .draw-width-bar,

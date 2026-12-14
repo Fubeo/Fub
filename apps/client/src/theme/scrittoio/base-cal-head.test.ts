@@ -2,22 +2,32 @@
 // accanto al mese e ai tre bottoni fino a «cons…» (350 px di testa, 71 px di
 // menu per «consegna»). Ora va a capo su una riga sua. La misura vera l'ha
 // guardata il banco (scena `mobile-base-calendario`, due luci: menu largo 84
-// px, nome intero); qui si tiene la regola, dentro la sola domanda del
-// telefono, perché al computer la scelta resta in fondo alla stessa riga.
+// px, nome intero); qui si tiene la regola, dentro le sole regole del
+// foglio stretto, perché al computer la scelta resta in fondo alla stessa riga.
 import { describe, expect, it } from "vitest";
 import editors from "./skin/base-views.css?raw";
 
-/// Il corpo della domanda `@container sheet (max-width: 560px)` che porta il
-/// calendario in colonna.
-function phoneBlock(text: string): string {
-  const start = text.search(/@container sheet \(max-width: 560px\)\s*\{\s*\.base-cal-grid\b/);
-  expect(start, "la domanda del telefono del calendario").toBeGreaterThan(-1);
-  let depth = 0;
-  for (let index = text.indexOf("{", start); index < text.length; index++) {
-    if (text[index] === "{") depth++;
-    else if (text[index] === "}" && --depth === 0) return text.slice(start, index + 1);
+/// Il prefisso delle regole del foglio stretto (`ui/width-steps.ts`).
+const PHONE = ':where(.pane-editor[data-sotto~="560px"]) ';
+
+/// Le regole del foglio stretto, col prefisso tolto: il calendario in colonna.
+function phoneRules(text: string): string {
+  let out = "";
+  for (const rule of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = rule[1]!.split(",").map((each) => each.trim());
+    if (!selectors.every((each) => each.startsWith(PHONE))) continue;
+    out += `${selectors.map((each) => each.slice(PHONE.length)).join(", ")} {${rule[2]}}\n`;
   }
-  return text.slice(start);
+  expect(out, "le regole del calendario nel foglio stretto").toMatch(/^\.base-cal-grid\b/m);
+  return out;
+}
+
+/// Le regole fuori dal foglio stretto.
+function wideRules(text: string): string {
+  return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((rule) => !rule[1]!.includes(PHONE.trim()))
+    .map((rule) => rule[0])
+    .join("\n");
 }
 
 /// Le dichiarazioni della regola il cui selettore è esattamente `selector`.
@@ -35,7 +45,7 @@ function declarations(css: string, selector: string): Record<string, string> {
 
 describe("la scelta della data del calendario, al telefono", () => {
   const css = editors.replace(/\/\*[\s\S]*?\*\//g, "");
-  const phone = phoneBlock(css);
+  const phone = phoneRules(css);
 
   it("la testa va a capo", () => {
     expect(declarations(phone, ".base-cal-head")["flex-wrap"]).toBe("wrap");
@@ -48,7 +58,7 @@ describe("la scelta della data del calendario, al telefono", () => {
   });
 
   it("al computer resta in fondo alla riga del mese", () => {
-    const outside = css.replace(phone, "");
+    const outside = wideRules(css);
     expect(declarations(outside, ".base-cal-head")["flex-wrap"]).toBeUndefined();
     expect(declarations(outside, ".base-cal-head > .base-view-key")["margin-left"]).toBe("auto");
   });

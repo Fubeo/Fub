@@ -26,6 +26,7 @@ import {
 } from "../../../state/document-bridge";
 import { mount, mountMirroredTheme, type MirroredTheme } from "../../../theme/loader";
 import { openLifetime } from "../../../ui/lifetime";
+import { followWidthSteps } from "../../../ui/width-steps";
 
 /// Gli strati della serie, per quando il tema della finestra principale non è
 /// ancora arrivato.
@@ -159,6 +160,7 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   const host = document.createElement("section");
   host.id = "document-window-panel";
   host.className = "document-window-editor pane-editor";
+  followWidthSteps(host);
   host.setAttribute("role", "tabpanel");
   host.setAttribute("aria-label", request.document);
   // La finestra staccata scrive il sorgente (`profiles/by-id.ts`): detto qui,

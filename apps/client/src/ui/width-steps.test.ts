@@ -1,0 +1,86 @@
+// @vitest-environment happy-dom
+
+// Le soglie di larghezza del riquadro e del foglio (`width-steps.ts`): quali
+// scrive l'osservatore, e che la pelle non ne usi una che lui non scrive.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { STEPS_ABOVE, STEPS_BELOW, followWidthSteps, widthSteps } from "./width-steps";
+
+const sheets = import.meta.glob("/src/**/*.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+describe("le soglie di una larghezza", () => {
+  it("«sotto» comprende la soglia stessa, come max-width", () => {
+    const { below } = widthSteps(560, 16);
+    expect(below.split(" ")).toContain("560px");
+    expect(below.split(" ")).not.toContain("540px");
+  });
+
+  it("«sopra» comprende la soglia stessa, come min-width", () => {
+    expect(widthSteps(941, 16).above).toBe("941px");
+    expect(widthSteps(940.5, 16).above).toBe("");
+    expect(widthSteps(1400, 16).above).toBe("941px 1181px");
+  });
+
+  it("le soglie in rem seguono il carattere della radice", () => {
+    expect(widthSteps(700, 20).below.split(" ")).toContain("40rem");
+    expect(widthSteps(700, 16).below.split(" ")).not.toContain("40rem");
+  });
+});
+
+describe("l'osservatore", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("scrive le soglie e non riscrive un valore uguale", () => {
+    let notify: ((entries: ResizeObserverEntry[]) => void) | null = null;
+    const observed: Element[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+        notify = callback;
+      }
+      observe(element: Element): void {
+        observed.push(element);
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    followWidthSteps(pane);
+    followWidthSteps(pane);
+    expect(observed).toEqual([pane]);
+
+    const entry = (width: number) => [{ target: pane, contentRect: { width } }] as unknown as ResizeObserverEntry[];
+    notify!(entry(500));
+    expect(pane.dataset.sotto).toBe(widthSteps(500, 16).below);
+    expect(pane.dataset.sopra).toBe("");
+
+    const writes: string[] = [];
+    new MutationObserver((records) => writes.push(...records.map((each) => each.attributeName ?? ""))).observe(pane, { attributes: true });
+    notify!(entry(505));
+    notify!(entry(1000));
+    return Promise.resolve().then(() => {
+      // 500 e 505 passano le stesse soglie: si scrive solo a 1000.
+      expect(writes.sort()).toEqual(["data-sopra", "data-sotto"]);
+      expect(pane.dataset.sopra).toBe("941px");
+      pane.remove();
+    });
+  });
+});
+
+describe("la pelle e le soglie", () => {
+  const css = Object.entries(sheets).map(([path, text]) => [path, text.replace(/\/\*[\s\S]*?\*\//g, "")] as const);
+
+  it("non torna una domanda sul riquadro o sul foglio", () => {
+    const left = css.filter(([, text]) => /@container\s+(pane|sheet)\s*\(/.test(text)).map(([path]) => path);
+    expect(left).toEqual([]);
+  });
+
+  it("ogni soglia letta dalla pelle la scrive l'osservatore", () => {
+    const used = new Set<string>();
+    for (const [, text] of css) {
+      for (const match of text.matchAll(/data-(sotto|sopra)~="([^"]+)"/g)) used.add(`${match[1]} ${match[2]}`);
+    }
+    const known = new Set([...STEPS_BELOW.map((step) => `sotto ${step}`), ...STEPS_ABOVE.map((step) => `sopra ${step}`)]);
+    expect([...used].filter((step) => !known.has(step))).toEqual([]);
+    expect(used.size).toBeGreaterThan(0);
+  });
+});

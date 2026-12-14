@@ -27,6 +27,7 @@ import { icon } from "../ui/icons";
 import { LINK_SOURCE_ATTRIBUTE } from "../ui/link-preview";
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { composingKey } from "../kit/ime";
+import { followWidthSteps } from "../ui/width-steps";
 
 /// Che cosa fa il clic che apre un link a una nota (`editor.link-click`).
 export type LinkClick = "apri" | "sbircia";
@@ -355,6 +356,7 @@ export function createNotePeek(deps: NotePeekDeps): NotePeek {
     setState(open, "loading");
     open.body.replaceChildren();
     open.body.classList.add("pane-editor");
+    followWidthSteps(open.body);
     let editor: CardEditor | null = null;
     try {
       editor = await deps.editors.open(doc, open.body, {

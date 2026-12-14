@@ -407,10 +407,8 @@
   font-weight: 650;
   color: var(--muted);
 }
-@container sheet (max-width: 560px) {
-  .look-tema .rich-content {
-    padding: var(--space-8) var(--space-7) var(--space-10);
-  }
+:where(.pane-editor[data-sotto~="560px"]) .look-tema .rich-content {
+  padding: var(--space-8) var(--space-7) var(--space-10);
 }
 .look-tema .rich-content > .rich-para:first-child {
   margin-top: 0;
