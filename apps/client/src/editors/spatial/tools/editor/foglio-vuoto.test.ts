@@ -49,6 +49,12 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
       ).toBe(false);
     });
 
+    it("guarda dentro un svg annidato, uno switch e un gruppo estraneo, che il modello tiene come foglie", () => {
+      expect(haInchiostro(svgModel(`<g id="l1" fub:layer="Livello 1"><svg x="0" y="0" width="50" height="50"><rect width="10" height="10"/></svg></g>`))).toBe(true);
+      expect(haInchiostro(svgModel(`<switch><rect width="10" height="10"/></switch>`))).toBe(true);
+      expect(haInchiostro(svgModel(`<svg x="0" y="0" width="50" height="50"><defs><rect id="d2" width="10" height="10"/></defs><g/><!-- <rect/> --></svg>`))).toBe(false);
+    });
+
     it("conta un rect nascosto (il foglio non è vuoto, è nascosto) e un'immagine", () => {
       expect(
         haInchiostro(
@@ -128,7 +134,7 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
 
       const line3 = invite.element.children[2]!;
       expect(line3.querySelector("kbd")).toBeNull();
-      expect(line3.textContent).toBe("Non lo trovi? Cerca, in fondo agli strumenti, e scrivi che cosa vuoi fare");
+      expect(line3.textContent).toBe("Non lo trovi? Apri «Tutti gli strumenti», in fondo agli strumenti, e cercalo per nome");
 
       invite.destroy();
     });
@@ -166,6 +172,31 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
         ],
       });
       expect(invite.element.children[1]!.textContent).toBe("Prendi uno strumento qui a sinistra");
+      invite.destroy();
+    });
+
+    it("dice il lato del suo riquadro e non rifà i nodi se il testo non cambia", () => {
+      const host = document.createElement("div");
+      const invite = createEmptySheetInvite(host);
+      const stato = {
+        model: svgModel(`<g id="l1" fub:layer="Livello 1"></g>`),
+        editable: true,
+        healthy: true,
+        workspace: "simple" as const,
+        engineActive: false,
+      };
+      invite.sync(stato);
+      const titolo = invite.element.children[0];
+      invite.sync(stato);
+      expect(invite.element.children[0]).toBe(titolo);
+      invite.sync({ ...stato, lato: "basso" });
+      expect(invite.element.children[1]!.textContent).toMatch(/^Prendi uno strumento qui sotto/);
+      expect(invite.element.children[0]).not.toBe(titolo);
+      invite.sync({ ...stato, editable: false });
+      expect(invite.element.hidden).toBe(true);
+      invite.sync(stato);
+      expect(invite.element.hidden).toBe(false);
+      expect(invite.element.children[1]!.textContent).toMatch(/^Prendi uno strumento qui a sinistra/);
       invite.destroy();
     });
 
@@ -285,7 +316,7 @@ describe("tools/editor/foglio-vuoto (Piano 8 T14)", () => {
           ],
         });
         expect(invite.element.children[1]!.textContent).toBe("Pick a tool on the left (or its key: M rectangle, P pen)");
-        expect(invite.element.children[2]!.textContent).toBe("Can't find it? Search at the end of the tools and type what you want to do");
+        expect(invite.element.children[2]!.textContent).toBe("Can't find it? Open “All tools” at the end of the tools and search for it by name");
         invite.destroy();
       } finally {
         if (orig) Object.defineProperty(navigator, "language", orig);

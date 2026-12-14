@@ -45,6 +45,27 @@ function hasInkIn(node: ElementPart): boolean {
     for (const child of elementChildren(node)) {
       if (hasInkIn(child)) return true;
     }
+    return false;
+  }
+  // Un `<svg>` annidato, uno `<switch>` o un gruppo estraneo restano foglie
+  // del modello (`scene/model.ts`): si guarda il loro testo, senza i rami
+  // che non si vedono, come fa `svzInk` sui figli.
+  return node.elements > 0 && foglieConInchiostro(node.raw);
+}
+
+const RAMI_INVISIBILI = /<(defs|title|desc|style|metadata|script)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1\s*>)/gi;
+const APERTURE = /<([A-Za-z_][\w.-]*:)?([A-Za-z_][\w.-]*)/g;
+
+function foglieConInchiostro(raw: string): boolean {
+  const visibile = raw.replace(/<!--[\s\S]*?-->/g, "").replace(RAMI_INVISIBILI, "");
+  let prima = true;
+  for (const m of visibile.matchAll(APERTURE)) {
+    // Il primo è l'elemento stesso (un contenitore).
+    if (prima) {
+      prima = false;
+      continue;
+    }
+    if (!NO_INK_TAGS.has(m[2]!.toLowerCase())) return true;
   }
   return false;
 }
@@ -105,6 +126,8 @@ export interface EmptySheetState {
   readonly tools?: readonly Pick<ToolSpec, "id" | "shortcut">[];
   /// Tasto della ricerca comandi; di serie `Mod-/`.
   readonly searchBinding?: string;
+  /// Il lato dell'astuccio di questo riquadro; se omesso vale `setLatoStrumenti`.
+  readonly lato?: LatoStrumenti;
 }
 
 /// Lo stato dell'invito letto dall'editor: un posto solo, per chi lo
@@ -119,6 +142,8 @@ export function statoFoglioVuoto(ctx: EditorContext, editable: boolean): EmptySh
     engineActive: ctx.completoMotore?.()?.conMotore?.() === true,
     // `ctx.compact` non è mai impostato: la scheda passa `options.compact`.
     compact: ctx.options.compact === true,
+    // Stretto, la colonna va sotto il foglio (`chrome/workspace.ts`).
+    lato: ctx.root.dataset.narrow !== undefined ? "basso" : undefined,
   };
 }
 
@@ -214,6 +239,9 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
 
   let lastState: EmptySheetState | null = null;
   let destroyed = false;
+  // L'invito si ridisegna a ogni stato (anche a ogni fotogramma del
+  // puntatore): i nodi si rifanno solo se il testo cambia.
+  let dipinto = "";
 
   const paint = (state: EmptySheetState): void => {
     if (destroyed) return;
@@ -224,8 +252,11 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
       state.healthy &&
       state.model !== null &&
       !haInchiostro(state.model);
-    el.hidden = !show;
-    if (!show) return;
+    if (!show) {
+      el.hidden = true;
+      dipinto = "";
+      return;
+    }
 
     if (state.workspace === "full" && state.engineActive && state.engineTools === undefined && loadedEngineTools === null) {
       ensureEngineTools();
@@ -235,7 +266,7 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
     title.textContent = t("draw.cornice.empty.title");
 
     const line2 = ownerDoc.createElement("span");
-    line2.append(ownerDoc.createTextNode(t("draw.cornice.empty.pick", { side: fraseLatoStrumenti(latoCorrente) })));
+    line2.append(ownerDoc.createTextNode(t("draw.cornice.empty.pick", { side: fraseLatoStrumenti(state.lato ?? latoCorrente) })));
     const examples = tastiEsempio(state.workspace, state.engineActive, {
       tools: state.tools,
       engineTools: state.engineTools,
@@ -253,7 +284,7 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
 
     const line3 = ownerDoc.createElement("span");
     if (state.workspace === "full" && state.engineActive) {
-      line3.textContent = t("draw.cornice.empty.search.full");
+      line3.textContent = t("draw.cornice.empty.search.full", { all: t("draw.chrome.column.all") });
     } else {
       line3.append(ownerDoc.createTextNode(t("draw.cornice.empty.search.lead")));
       const kbd = ownerDoc.createElement("kbd");
@@ -261,6 +292,10 @@ export function createEmptySheetInvite(host: HTMLElement | null = null, ownerDoc
       line3.append(kbd, ownerDoc.createTextNode(t("draw.cornice.empty.search.tail")));
     }
 
+    const chiave = [title, line2, line3].map((n) => n.innerHTML).join("\n");
+    el.hidden = false;
+    if (chiave === dipinto) return;
+    dipinto = chiave;
     el.replaceChildren(title, line2, line3);
   };
 

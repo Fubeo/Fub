@@ -13,7 +13,7 @@ export const INVITI_IT = {
   "draw.cornice.empty.tool.pen": "penna",
   "draw.cornice.empty.search.lead": "Non lo trovi? ",
   "draw.cornice.empty.search.tail": " e scrivi che cosa vuoi fare",
-  "draw.cornice.empty.search.full": "Non lo trovi? Cerca, in fondo agli strumenti, e scrivi che cosa vuoi fare",
+  "draw.cornice.empty.search.full": "Non lo trovi? Apri «{all}», in fondo agli strumenti, e cercalo per nome",
 } as const;
 
 export const INVITI_EN: Record<keyof typeof INVITI_IT, string> = {
@@ -29,5 +29,5 @@ export const INVITI_EN: Record<keyof typeof INVITI_IT, string> = {
   "draw.cornice.empty.tool.pen": "pen",
   "draw.cornice.empty.search.lead": "Can't find it? ",
   "draw.cornice.empty.search.tail": " and type what you want to do",
-  "draw.cornice.empty.search.full": "Can't find it? Search at the end of the tools and type what you want to do",
+  "draw.cornice.empty.search.full": "Can't find it? Open “{all}” at the end of the tools and search for it by name",
 };

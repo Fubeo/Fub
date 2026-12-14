@@ -95,18 +95,21 @@ Quando si apre un disegno senza oggetti disegnati in modalità **Modifica**, al
 centro del foglio compare un invito in tre righe che non intercetta i gesti:
 
 - **«Il foglio è vuoto»**;
-- dove prendere uno strumento (secondo il lato in cui si trova l'astuccio: a
-  sinistra, a destra o sotto) e le lettere degli strumenti di esempio nello
+- dove prendere uno strumento («qui a sinistra» con la colonna di lato, «qui
+  sotto» quando la finestra o il riquadro stretti la portano sotto il foglio)
+  e le lettere degli strumenti di esempio nello
   spazio corrente — dal registro nello spazio **Semplice** (`R` rettangolo,
   `P` inchiostro) e dall'indice del motore nel **Completo** con motore attivo
   (`M` rettangolo, `P` penna); uno strumento senza lettera non compare fra
   parentesi;
 - come cercare un comando: `Ctrl+/` (o `⌘/` su macOS) nel Semplice e senza
-  motore, oppure il pulsante **Cerca** in fondo agli strumenti nel Completo col
-  motore attivo.
+  motore, oppure **Tutti gli strumenti** in fondo alla colonna nel Completo col
+  motore attivo (lì `Ctrl+/` è del motore). Le lettere e la ricerca cambiano
+  appena l'indice del motore arriva o il motore si spegne.
 
 L'invito sparisce appena si disegna il primo elemento (anche se nascosto; la
-pagina, le tavole, `defs`, metadati e gruppi vuoti non contano) e torna se
+pagina, le tavole, `defs`, metadati e gruppi vuoti non contano; dentro un
+`<svg>` annidato, uno `<switch>` o un gruppo estraneo conta ciò che c'è) e torna se
 **Annulla** riporta il foglio vuoto. Non compare in modalità Visualizzazione,
 in sola lettura, con il disegno in errore o in una scheda dentro una nota;
 sotto i 470 px di larghezza della vista le righe vanno a capo.

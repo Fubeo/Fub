@@ -22,6 +22,7 @@ import type { Sezioni } from "../../../completo/sezioni";
 import { railLayout } from "./rail";
 import { comandoDiFub, statoClienteCompleto, voceClienteCompleto } from "./status";
 import { eseguiVoceClient } from "./commands";
+import { statoFoglioVuoto } from "../foglio-vuoto";
 import type { Completo } from "../../../completo";
 import type { EffettiSpazio, SchedaSpazio } from "../../../completo/spazi";
 
@@ -121,6 +122,8 @@ export function installWorkspace(ctx: EditorContext): void {
       if (narrow === (ctx.root.dataset.narrow !== undefined)) return;
       ctx.root.toggleAttribute("data-narrow", narrow);
       ctx.rail.setOrientation(narrow ? "horizontal" : "vertical");
+      // L'invito del foglio vuoto dice dov'è l'astuccio: ora sotto o a lato.
+      ridisegnaInvito(ctx);
     });
     narrowObserver.observe(ctx.root);
     ctx.life.add(() => narrowObserver.disconnect());
@@ -286,6 +289,9 @@ export function installWorkspace(ctx: EditorContext): void {
             ctx.syncRail(ctx.editable());
             ctx.syncInsert();
             ctx.sincronizzaFila();
+            // L'indice o il motore che arrivano (o si spengono) cambiano le
+            // lettere e la ricerca dell'invito del foglio vuoto.
+            ridisegnaInvito(ctx);
           };
           ctx.life.add(aperto.ascoltaColonna(risincronizza));
           ctx.life.add(ctx.ascoltaStrumentoMotore(risincronizza));
@@ -420,4 +426,9 @@ export function installWorkspace(ctx: EditorContext): void {
       options.onToolbar?.(ctx.column);
     });
   };
+}
+
+/// Ridisegna l'invito del foglio vuoto, se c'è (non nelle schede di una nota).
+function ridisegnaInvito(ctx: EditorContext): void {
+  if (!ctx.disposed) ctx.emptyInvite?.sync(statoFoglioVuoto(ctx, ctx.editable()));
 }

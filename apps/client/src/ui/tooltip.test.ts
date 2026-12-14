@@ -19,6 +19,7 @@ describe("il suggerimento della shell", () => {
     closeTooltip();
     resetTooltips();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("si apre sul fuoco dopo il ritardo, ma descrive il controllo subito", () => {
@@ -308,15 +309,19 @@ describe("il suggerimento della shell", () => {
     const dispose = attachTooltip(corner, "Rettangolo (R)", {
       lunga: "Tieni premuto, tasto destro o ↑: gli altri 4 strumenti del gruppo",
     });
+    // happy-dom non misura: il fumetto lungo è largo 250 px e alto 52, come
+    // nell'app (`max-width: 250px` su due righe).
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(250);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(52);
     corner.dispatchEvent(new MouseEvent("mouseenter"));
     vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
     const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
     const left = Number.parseInt(tip.style.left, 10);
     const top = Number.parseInt(tip.style.top, 10);
-    expect(left).toBeGreaterThanOrEqual(6);
-    expect(top).toBeGreaterThanOrEqual(6);
-    expect(left).toBeLessThanOrEqual(vw - 6);
-    expect(top).toBeLessThanOrEqual(vh - 6);
+    // Centrato sul bottone uscirebbe a destra: resta a 6 px dal bordo.
+    expect(left).toBe(vw - 250 - 6);
+    expect(top).toBe(vh - 24 - 52 - 6);
+    expect(left + 250).toBeLessThanOrEqual(vw - 6);
     dispose();
   });
   it("sul binario sta di fianco, a 8 px, centrato in altezza; altrove sotto o sopra secondo la metà", () => {
