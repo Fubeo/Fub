@@ -7,3 +7,80 @@
 .draw-foglio-esce {
   pointer-events: none;
 }
+
+/* La ricerca Ctrl+/ (Piano 8 T10): 440 px, i risultati scorrono dentro (al più 360 px). */
+.draw-ricerca {
+  width: 440px;
+  max-width: calc(100% - 16px);
+}
+.draw-ricerca .svz-sr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draw-ricerca .svz-sr input {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px 8px;
+}
+.draw-ricerca .svz-chips:empty {
+  display: none;
+}
+.draw-ricerca .svz-chips > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: auto;
+}
+.draw-ricerca .svz-chips > button b {
+  margin-left: 5px;
+}
+.draw-ricerca .svz-res {
+  max-height: 360px;
+  overflow: auto;
+}
+.draw-ricerca .svz-res > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.draw-ricerca .svz-res > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-where {
+  flex: none;
+  max-width: 46%;
+}
+.draw-ricerca .svz-why {
+  flex: none;
+}
+.draw-ricerca .sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+.draw-ricerca .sec > span {
+  margin-left: auto;
+}
+.draw-ricerca .menu-note {
+  white-space: normal;
+}
+.draw-ricerca .svz-allx {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: normal;
+}
+.draw-ricerca .svz-allx > .ico {
+  flex: none;
+  margin-top: 1px;
+}

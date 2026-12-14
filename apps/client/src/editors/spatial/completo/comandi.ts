@@ -64,6 +64,10 @@ export interface VoceRicerca {
   readonly disabled: boolean;
   /// Il perché, se è spenta.
   readonly description?: string;
+  /// Strumento, comando o proprietà del Design: le pastiglie della ricerca lo filtrano.
+  readonly tipo: "strumento" | "comando" | "design";
+  /// Lo strumento del motore che la voce sceglie: la ricerca ne mostra la figura.
+  readonly strumento?: string;
   readonly run: () => void;
 }
 
@@ -480,6 +484,8 @@ export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiV
       ...(hint === undefined ? {} : { hint }),
       disabled,
       ...(perche === undefined ? {} : { description: perche }),
+      tipo: "strumento" in voce.chiamata ? "strumento" : voce.posto.startsWith("ispettore/design") ? "design" : "comando",
+      ...("strumento" in voce.chiamata ? { strumento: voce.chiamata.strumento } : {}),
       run: () => esegui(voce),
     };
   });

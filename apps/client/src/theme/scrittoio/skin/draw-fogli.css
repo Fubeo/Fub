@@ -142,3 +142,137 @@
   transform: scale(0.98);
   transition: opacity 140ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
+
+/* La ricerca Ctrl+/ (Piano 8 T10, `svzSearch`): le regole del simulatore, tali e quali
+   (`overlays.css` 3–22 per le righe del foglio, `svg-v27.css` 89–97, 99–104, 107–109, 141–142). */
+.draw-ricerca {
+  padding: 5px;
+  font-size: 13px;
+}
+.draw-ricerca .svz-sr {
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-ricerca .svz-sr > .ico {
+  color: var(--muted);
+}
+.draw-ricerca .svz-sr input {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: 0;
+}
+.draw-ricerca .svz-sr kbd {
+  color: var(--muted);
+  font: 11px/1 var(--font-mono);
+}
+.draw-ricerca .svz-chips > button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  transition: background var(--state) var(--ease);
+}
+.draw-ricerca .svz-chips > button:hover {
+  background: var(--overlay-hover);
+}
+.draw-ricerca .svz-chips > button b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.draw-ricerca .svz-chips > button.svz-go {
+  color: var(--accent-soft);
+}
+.draw-ricerca .svz-res {
+  scrollbar-width: thin;
+}
+.draw-ricerca .svz-res > button {
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--state) var(--ease);
+}
+.draw-ricerca .svz-res > button:hover,
+.draw-ricerca .svz-res > button.svz-on {
+  background: var(--overlay-hover);
+}
+.draw-ricerca .svz-res > button[aria-disabled="true"] {
+  cursor: default;
+}
+.draw-ricerca .svz-res > button[aria-disabled="true"]:hover {
+  background: none;
+}
+.draw-ricerca .svz-res > button > .ico {
+  color: var(--muted);
+}
+.draw-ricerca .svz-res > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-ricerca .svz-res > button kbd {
+  padding-left: 14px;
+  color: var(--muted);
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-ricerca .svz-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.draw-ricerca .svz-why {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.draw-ricerca .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-ricerca .sec > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.8;
+}
+.draw-ricerca .menu-note {
+  margin: 0;
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.draw-ricerca .svz-allx {
+  margin-top: 4px;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.draw-ricerca .draw-ricerca-riprova {
+  margin: 0 9px 6px;
+}

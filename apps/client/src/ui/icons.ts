@@ -132,6 +132,7 @@ const SVG: Record<string, string> = {
   // --- le impostazioni: le schede e dove vale un valore -------------------
   component: '<path d="M5 8h3a2 2 0 1 1 4 0h3a1 1 0 0 1 1 1v3a2 2 0 1 1 0 4v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  help: '<path d="M19.25 8.6A8 8 0 1 1 15.4 4.75"/><path d="M9.75 9.6a2.35 2.35 0 1 1 3.55 2c-.8.5-1.3 1-1.3 2"/><path d="M12 16.75h.01"/>',
   keyboard: '<path d="M6.5 6.5h11a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15V9a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01M9 14h6"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
 

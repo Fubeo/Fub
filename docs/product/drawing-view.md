@@ -160,20 +160,29 @@ Completo aggiunge. Un campo in cima cerca fra le righe, anche fra quelle tenute 
 posto: `H` è la Mano, `Spazio` tenuto la Mano, `Maiusc+F10` il menu
 della selezione, `Ctrl+Y` i contorni.
 
-`Ctrl+/` cerca fra i comandi del disegno: gli strumenti, Annulla e Ripeti, le
-voci del menu «Disegno» coi loro sottomenu, i pulsanti della barra e, con una
-selezione, le azioni della sua barra. Ogni comando ha il tasto e il posto da
-cui viene. Un comando spento dice perché, e i comandi usati da poco stanno in
-cima. Con uno strumento che disegna c'è anche «Menu radiale», che apre il
-radiale in mezzo alla vista da tastiera. La palette dello Scrittoio resta
-`Ctrl+Maiusc+P`.
+`Ctrl+/` (e «Cerca» della barra, o «Cerca un comando…» del menu ≡) apre la
+ricerca: un foglio che galleggia in alto, al centro del disegno, col campo e i
+risultati sotto. Cerca fra gli strumenti, Annulla e Ripeti, le voci del menu
+«Disegno» coi loro sottomenu, i pulsanti della barra e, con una selezione, le
+azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
 
-Con il Disegno completo aperto, `Ctrl+/` e il menu ≡ «Disegno» cercano fra i
-comandi del motore, dal loro indice: ogni voce col suo posto e il tasto che la
-fa partire ([i tasti](drawing-keys.md)), in italiano e in inglese. Un comando che non vale per la selezione resta visibile,
-spento, col suo perché; Invio su di lui non fa niente e ripete il perché. Se
-l'indice non arriva, lo dicono, con «Riprova». Finché nessuna funzione del
-Completo è pronta, l'indice è vuoto e lo dicono anche loro.
+- **A ricerca vuota** mostra da dove cominciare: con una selezione «Per questa
+  scelta» (le sue azioni), senza «Per cominciare» (gli strumenti nel Semplice,
+  i comandi di base nel Completo); sotto, «Di recente» coi comandi usati da poco.
+- **Scrivendo**, i risultati si dividono in Strumenti, Comandi e, nel Completo,
+  Design (le voci dell'ispettore); le pastiglie in alto contano ogni tipo e
+  filtrano. Le lettere trovate sono evidenziate; un nome che contiene la ricerca
+  passa avanti alle lettere sparse.
+- Ogni riga ha la figura dello strumento, il posto da cui viene e il tasto. Un
+  comando che non vale per la selezione resta visibile, spento, col suo perché:
+  le frecce lo saltano. Invio fa partire la riga accesa, Esc chiude e il fuoco
+  torna al disegno.
+
+Con il Disegno completo aperto la ricerca e il menu ≡ «Disegno» cercano fra i
+comandi del motore, dal loro indice, in italiano e in inglese
+([i tasti](drawing-keys.md)). Se l'indice non arriva lo dicono, con «Riprova».
+Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo dicono
+anche loro.
 
 ## Girare il foglio
 
