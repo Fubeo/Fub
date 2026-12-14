@@ -17,7 +17,7 @@ sha256 = "sha256:ed3b02526c31175a5da5fb2b38117399f777389482594c4b49db37e68dac92b
 
 [[patch]]
 path = "patches/0003-settings-kept-unowned.patch"
-sha256 = "sha256:af83e0d736b669c052825ea9f7991d8c19088bf508a7005eab9b5b0e36b56ee5"
+sha256 = "sha256:b1d7822d4471b13607069a4a70ae482a93605bd4860e0fce9a838c8c7eb38910"
 
 [[patch]]
 path = "patches/0004-inchiostro-e-svg.patch"
@@ -350,7 +350,7 @@ result = "sha256:23131f60a6963740294c4ecf24c31fd4f26d6799408e79095b827a9c30c0241
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:e592c1291753760a7f11329732e067d8d8027640b15ba02dccefebf9f2bb601a"
-result = "sha256:cb27638d9a7c9566ce3a31053e42527c0fd69a2456d58c1f027cdfb30d4bae73"
+result = "sha256:5dee97a149efcce675dde417d59ad06ad1b861de705a405f6f45717dbb876e0e"
 
 [[file]]
 path = "crates/docx/src/package.rs"
@@ -557,7 +557,7 @@ upstream = "sha256:73f886109dd41869a483da6621aa3671330e7a0a01d8cc4436e837c114557
 [[file]]
 path = "crates/docx/src/write/settings_merge.rs"
 upstream = "sha256:44321fa5248bf5804cffc3582d978fc7979168a91be2239adb8efc041dd8142a"
-result = "sha256:b3a9d50db1c590096541a6a42792006768e950542c3af272fcdc9c0996080664"
+result = "sha256:a6f41bcf265cc1059121b4b5caf87f7731429eb85054b0060c763684ed65aea6"
 
 [[file]]
 path = "crates/docx/src/write/story.rs"
