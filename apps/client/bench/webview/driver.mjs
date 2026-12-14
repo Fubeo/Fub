@@ -4,6 +4,21 @@
 // (Windows); su macOS un driver per WKWebView non c'è.
 const ELEMENT = "element-6066-11e4-a23f-4a5d6b6e9a4b";
 
+/// Che cosa sta sopra il centro dell'elemento: tag, id, classi e un po' di
+/// testo, per il referto.
+const COVER_SCRIPT = `
+  const target = document.querySelector(arguments[0]);
+  if (!target) return "l'elemento non c'è più";
+  const box = target.getBoundingClientRect();
+  const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  if (!top) return "niente, il centro è fuori dalla finestra";
+  if (target.contains(top)) return "l'elemento stesso, ora";
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + [...el.classList].map((c) => "." + c).join("");
+  const path = [];
+  for (let el = top; el && path.length < 3; el = el.parentElement) path.push(name(el));
+  return path.join(" < ") + " «" + (top.textContent ?? "").replace(/\\s+/g, " ").trim().slice(0, 60) + "»";
+`;
+
 export class WebDriverError extends Error {
   constructor(status, value) {
     super(`WebDriver ${status}: ${value?.error ?? ""} ${value?.message ?? ""}`.trim());
@@ -103,9 +118,17 @@ export async function openSession(base, application, { timeoutMs = 120_000, sign
     async find(css) {
       return element(await call(base, "POST", `${session}/element`, { using: "css selector", value: css }), css);
     },
+    /// Un clic coperto dice chi lo copre: la WebKitGTK risponde solo
+    /// «element click intercepted», senza l'elemento che l'ha preso.
     async click(css) {
       const id = await this.find(css);
-      await call(base, "POST", `${session}/element/${id}/click`, {});
+      try {
+        await call(base, "POST", `${session}/element/${id}/click`, {});
+      } catch (error) {
+        if (!/intercepted/i.test(String(error?.message ?? error))) throw error;
+        const over = await call(base, "POST", `${session}/execute/sync`, { script: COVER_SCRIPT, args: [css] }).catch(() => null);
+        throw new Error(`${error?.message ?? error} (sopra ${css}: ${over ?? "?"})`);
+      }
     },
     /// Tasti veri dalla tastiera virtuale del driver; un modificatore nel
     /// testo resta premuto fino alla fine (`keyActions`).
