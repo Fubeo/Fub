@@ -278,11 +278,12 @@ pub(crate) fn check_graft(
 }
 
 /// Se un salvataggio con queste coppie cambia soltanto il corpo del documento
-/// principale e le sue relazioni: allora si può innestare.
+/// principale e le sue relazioni: allora si può innestare. La tabella dei
+/// caratteri non conta: l'innesto tiene quella del file, o nessuna, come prima.
 pub(crate) fn body_only(base: &Document, wanted: &Document, pairs: &[(usize, usize)]) -> bool {
     touched_regions(base, wanted, pairs)
         .into_iter()
-        .all(|region| region == "document→")
+        .all(|region| region == "document→" || region == "fonttable")
 }
 
 /// Quante prove a vuoto si ricordano.
