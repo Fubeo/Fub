@@ -3269,3 +3269,21 @@ La più recente in cima: data · piano · decisione · perché.
   Contagocce, la scheda dello spessore e la sua entrata; rettangolo arrotondato, poligono e stella
   non hanno un tasto nell'app e arrivano col cassetto (T10), lo strumento del motore chiede la
   famiglia pronta che la scena del banco non carica: tutti e due in `DA_COPRIRE`, coi test della fila.
+- 2026-12-15, T18: le caselle di serie del radiale sono strumenti di Fub (`rect`, `pen`,
+  `highlighter`) anche nel Completo: il prototipo mette la matita del motore, che le caselle
+  (`ToolId`) non portano. I colori di serie sono nero, vermiglio e blu della tavolozza di Fub
+  (`#000000`, `#d55e00`, `#0072b2`) invece di `#1c1f1e`, `#d2332b`, `#1f6fd0`: hanno un nome
+  («Colore: Blu») e reggono le due luci.
+- 2026-12-15, T18: `svrSync` all'apertura mette lo strumento e il colore di adesso nelle caselle
+  senza contare un uso (`syncRadialSlots`); solo la scelta dal menu lo conta, come `svrPlace`.
+  Il colore del testo (`currentColor`) sta nell'arco sinistro del Completo e, se ci finisce, in una
+  casella del Completo; nel Semplice la casella resta vuota. Il dettaglio di una voce (il passo di
+  Annulla, «in uso») passa davanti al tasto nella pillola, come `svg-v28.js:579`.
+- 2026-12-15, T18: «Nodi in `selectingTool()`» copre il menu del sistema al tocco lungo e il clic
+  destro; il tocco lungo che tiene un gesto del motore a metà resta al motore (nessun menu).
+- 2026-12-15, T12 (seconda lettura): le voci dirette di un gruppo stanno in cima al secondo piano,
+  non al posto della prima come in `svzMenu`, perché `Oggetto` del Completo comincia con un
+  sottomenu e sotto il suo titolo sembrerebbero sue; il motivo di una voce spenta è tagliato al
+  46% della riga, col testo intero nel `title`, perché i motivi del Completo sono frasi; il ≡
+  della testata apre il menu sotto (`placement: "bottom"`). Lo `<span class="svz-where">` vuoto
+  sulle voci del secondo piano resta: lo mette anche `svzRowHtml` (`where: ''`).
