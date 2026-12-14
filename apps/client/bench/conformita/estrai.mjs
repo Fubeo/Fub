@@ -196,11 +196,33 @@ try {
             const proprieta = espandi(pezzo.proprieta);
             if (pezzo.gesto) await gesto(page, radiceSchermo, pezzo.gesto.tipo, pezzo.gesto.prototipo);
             await fermo(page);
-            const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta }]);
+            const [letti] = await leggi(page, radiceSchermo, [{ selettore: pezzo.prototipo, proprieta, marca: pezzo.id }]);
             if (pezzo.gesto) await riposo(page);
             if (!letti) {
+              // Perché non lo vede: quanti elementi risponde il selettore, e
+              // com'è ciascuno (misura, `hidden`, display, chi lo nasconde).
+              const visti = await page.evaluate(({ sel, radice }) => {
+                // Nello stesso documento della lettura (`leggiNellaPagina`):
+                // l'`<iframe>` dello schermo, e senza lo pseudo-elemento.
+                const c = radice ? document.querySelector(radice) : null;
+                const base = !radice ? document : c instanceof HTMLIFrameElement ? c.contentDocument : c;
+                const tutti = base ? [...base.querySelectorAll(sel.replace(/::(?:before|after)$/, ""))] : [];
+                return tutti.slice(0, 4).map((e) => {
+                  const r = e.getBoundingClientRect();
+                  const nascosto = e.closest("[hidden]");
+                  return `${Math.round(r.width)}×${Math.round(r.height)} display=${getComputedStyle(e).display}${nascosto ? ` dentro [hidden] ${nascosto.tagName.toLowerCase()}.${nascosto.className}` : ""}`;
+                }).concat(tutti.length > 4 ? [`… ${tutti.length} in tutto`] : [], tutti[0]?.parentElement ? (() => {
+                  // Il genitore del primo: la sua misura e i fratelli in vista.
+                  const g = tutti[0].parentElement;
+                  const fratelli = [...g.children].filter((f) => f.getBoundingClientRect().width > 0).map((f) => f.dataset.c ?? f.className);
+                  const n = g.parentElement?.parentElement;
+                  const zii = n ? [...n.children].map((f) => `${f.className}:${Math.round(f.getBoundingClientRect().width)}`).join(" ") : "";
+                  return [`genitore ${g.className} ${Math.round(g.getBoundingClientRect().width)} px nella finestra ${innerWidth} px, in vista: ${fratelli.join(" ")}; due piani sopra (${n?.className}): ${zii}`];
+                })() : []);
+              }, { sel: pezzo.prototipo, radice: radiceSchermo }).catch(() => []);
               throw new Error(
-                `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo`,
+                `${pezzo.id} [${idStato}]: «${pezzo.prototipo}» non trova un elemento visibile nel prototipo` +
+                  (visti.length ? ` (trovati: ${visti.join("; ")})` : " (nessun elemento risponde)"),
               );
             }
             return letti;

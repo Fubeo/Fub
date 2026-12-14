@@ -24,6 +24,30 @@ ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 in `bench/moto-documenti/` e `bench/moto-xlsx/`) partono vuote e le riempiono
 gli stessi lavori.
 
+## Mappa del foglio (`mappa-xlsx`)
+
+La mappa del foglio di calcolo confronta l'app con lo stesso simulatore
+(`window.__fub.show("xlsx-conti")`, `window.__fub.XL`): un file per area in
+`bench/conformita/xlsx/` (vassoio, riquadri-pop, menu, formula, piede,
+griglia, modi, stretto, miniatura, riquadri), con le viste in `viste.mjs` e
+stati, simulatore e traduzione importati dalla mappa dei documenti
+(`xlsx/comuni.mjs`). Ogni pezzo attende il lavoro che lo porta (`T36`…`T48`; la
+pelle dello zoom `.pdv-z*` è mappata in `mappa-documenti`). La barra della formula si legge
+sugli hook della griglia attuale (`.grid-formula-bar`, `.grid-cell-name`,
+`.grid-formula-editor`), gli altri pezzi sulle classi `.xl-*` del tema del
+foglio. Il simulatore dipinge celle, intestazioni, selezione e maniglia su una
+tela: quei pezzi stanno in `DA_COPRIRE` col motivo e si confrontano sulle
+regole; lo specchio colorato della formula e la tela stessa sono voci escluse
+(«deciso in T15»), perché l'app colora i riferimenti con CodeMirror e ha una
+griglia di DOM. Il telefono manca al simulatore: i pezzi a 390 px sono voci da
+coprire, e la scena `foglio-telefono` li mostra. Le scene dell'app stanno in
+`bench/scene/foglio/` (una per area, montate da `scene/shell-foglio.mjs` dopo
+quelle della griglia) e usano la bandiera `foglio=vassoio`, che il lavoro del
+vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
+`foglio-funzioni`, `foglio-pennello`, `foglio-formula-completa`,
+`foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
+loro pezzi.
+
 ## Mappe della cornice (`mappa-cornice-<x>`)
 
 Le mappe della cornice nuova stanno in `bench/conformita/mappa-cornice-<x>.mjs`
@@ -49,6 +73,21 @@ Le tredici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`
+
+## Mappe del disegno nella cornice (`mappa-disegno-cornice-<parte>`)
+
+Le mappe della veste nuova del disegno (piano `piano/cornice-disegno`) stanno
+in `bench/conformita/mappa-disegno-cornice-<parte>.mjs`, una per passo del
+piano, e condividono simulatore, stati e gesti in
+`bench/conformita/disegno-cornice/comuni.mjs`. Il simulatore è
+`PLAN-ui/fub-simulatore.html` del ramo di piano; luce e larghezza si scelgono
+coi controlli della cornice, e lo stato da telefono resta fuori (il simulatore
+non ne ha uno). `apriNelPrototipo` apre la pianta (`svg-pianta`) nello spazio
+chiesto, Semplice o Completo, e la porta in modifica senza tornare alla vista
+quando il Completo la apre già in modifica. I pezzi di un passo non ancora
+fatto stanno dietro `attende("T<n>", …)`.
+
+- `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 

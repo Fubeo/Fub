@@ -114,7 +114,7 @@ ritaglio e le raccolte di forme.
 | Penna, Evidenziatore, Gomma, Rettangolo, Ellisse, Linea, Freccia | Semplice | lo strumento, col suo tasto (l'Evidenziatore con `Maiusc+P`) |
 | Testo | Semplice | lo strumento Testo (`T`), dopo le forme: un clic scrive «Testo» lì, lo sceglie e mette il fuoco nel campo «Testo» del pannello delle proprietà, dove si scrive; c'è anche senza il motore del disegno |
 | Colori personalizzati | Semplice | «Altro colore…» e l'anello del colore scelto |
-| Vista ruotata, gesti e menu radiale | Semplice | girare la vista (`4`, `6`, `5`, `Ctrl+Maiusc` con la rotella, due dita) e il pulsante dell'angolo; i tocchi di due e tre dita; il menu radiale (clic destro, tasto della penna, `Maiusc+F10`); «Penna e dita…» in «Pagina e griglia» |
+| Vista ruotata, gesti e menu radiale | Semplice | girare la vista (`4`, `6`, `5`, `Ctrl+Maiusc` con la rotella, due dita) e il pulsante dell'angolo; i tocchi di due e tre dita; il [menu radiale](drawing-radial.md) (clic destro, tasto della penna, `Maiusc+F10`); «Penna e dita…» in «Pagina e griglia» |
 | Immagini dal vault | Semplice | «Immagine dal vault…» (`Ctrl+I`) |
 | Pannello delle proprietà | Semplice | «Proprietà», il pannello accanto al foglio |
 | Finestra «Esporta» | Semplice | «Esporta…» apre la finestra con il disegno, la selezione o le tavole, i sei formati, la misura e l'anteprima ([Disegni, esportare](drawing-export.md)) |
