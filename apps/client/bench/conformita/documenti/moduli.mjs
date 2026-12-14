@@ -26,7 +26,9 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.dx-stf");
       },
     },
-    app: { scena: SCENA },
+    // Il simulatore dà il fuoco al nome all'apertura: anche nell'app il campo
+    // si misura col fuoco, che sulla pagina del kit va dato a mano.
+    app: { scena: SCENA, prepara: (page) => page.focus(`${kit("stile")} .dx-stf .of-in[data-v="name"]`) },
   },
   /// La formula: l'equazione presa e Invio (`dx31eq`).
   "moduli-equazione": {
@@ -39,10 +41,14 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.dx-eqf");
       },
     },
-    app: { scena: SCENA },
+    // Come per lo stile: il campo della formula ha il fuoco all'apertura.
+    app: { scena: SCENA, prepara: (page) => page.focus(`${kit("equazione")} .dx-eqf .dx-eqi`) },
   },
 };
 
+// I selettori `app` sono quelli del prototipo (`.dx-stf`, `data-v`, `data-x`,
+// `.of-btn.go`): T11 porta nell'app il DOM dei moduli del simulatore, e il
+// modulo di oggi (`.dx-stlf`, `.of-btn-pri`) se ne va con lui.
 export const PEZZI = attende("T11", [
   { id: "moduli.stili-voce", vista: "moduli-stili", prototipo: ".dx-stl .of-opt:not(.dx-stl-x)", app: `${kit("stili")} .dx-stl .of-opt:not(.dx-stl-x)`, proprieta: ["min-height", "padding", "border-radius"] },
   { id: "moduli.stili-altro", vista: "moduli-stili", prototipo: ".dx-stl .dx-stl-x .of-ot", app: `${kit("stili")} .dx-stl .dx-stl-x .of-ot`, proprieta: ["font", "color"] },
