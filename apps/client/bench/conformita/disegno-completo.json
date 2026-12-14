@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs disegno-completo` (dopo `git fetch`), che legge PLAN-ui/disegno-completo.html dal ramo piano/k6-disegno-completo al commit 3015febafbcb79bea9e5b9a15abe60bc80278c79.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs disegno-completo` (dopo `git fetch`), che legge PLAN-ui/disegno-completo.html dal ramo piano/k6-seguito al commit 1fb1727f41ba326e1d78e16d186465fe2b982bff.",
   "prototipo": "disegno-completo",
-  "ramo": "piano/k6-disegno-completo",
-  "commit": "3015febafbcb79bea9e5b9a15abe60bc80278c79",
+  "ramo": "piano/k6-seguito",
+  "commit": "1fb1727f41ba326e1d78e16d186465fe2b982bff",
   "file": "PLAN-ui/disegno-completo.html",
   "sha256": "522f4dfe77b09611e0ff4feb204a0e34f5e0f9e96ca60cb911fb0bb8ab03abc4",
   "traduzioni": {
