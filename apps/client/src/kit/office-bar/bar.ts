@@ -263,6 +263,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (width === 0) return;
     thumbEl.style.setProperty("width", `${width}px`);
     thumbEl.style.setProperty("transform", `translateX(${left}px)`);
+    // Il segno parte trasparente (la pelle, come il simulatore, lo tiene a 0
+    // finché non ha un posto): appena ce l'ha si mostra, come `glider()`.
+    thumbEl.style.setProperty("opacity", "1");
     if (anim && motionLevel() !== "reduced") {
       animate(thumbEl, {
         from: { opacity: 0.85 },

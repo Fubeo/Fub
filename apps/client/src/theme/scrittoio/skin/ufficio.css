@@ -169,6 +169,50 @@
   color: inherit;
 }
 
+.of-gl.i {
+  font-style: italic;
+  font-weight: 500;
+}
+
+.of-gl.u {
+  text-decoration: underline;
+  text-underline-offset: 2.5px;
+  text-decoration-thickness: 1.2px;
+  font-weight: 500;
+}
+
+.of-gl.s {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.2px;
+  font-weight: 500;
+}
+
+.of-gl.x {
+  font: 500 13px/1 var(--font-ui);
+  letter-spacing: -0.02em;
+  width: 18px;
+}
+
+.of-gl.x sup,
+.of-gl.x sub {
+  font-size: 9px;
+}
+
+/* nel menu «Altro» le lettere stanno al posto delle figure */
+.context-menu .of-mgl {
+  flex: none;
+  width: 16px;
+  min-width: 16px;
+  color: var(--muted);
+}
+
+.of-gl.n {
+  font: 500 12.5px/1 var(--font-ui);
+  width: auto;
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
 .of-f {
   width: var(--w);
   padding: 0 5px 0 9px;
@@ -309,6 +353,16 @@
   border-radius: 12px;
 }
 
+.of-pop .sec {
+  height: 24px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .of-opt {
   display: flex;
   align-items: center;
@@ -375,8 +429,11 @@
   padding: 4px;
 }
 
+/* `padding: 0`: nel simulatore i bottoni nascono senza imbottitura; qui un
+   bottone ne eredita una che allargherebbe la colonna oltre la sua frazione */
 .of-sw {
   position: relative;
+  padding: 0;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--c);
@@ -428,7 +485,19 @@
   z-index: 50;
 }
 
-.of-zb {
+.of-zoom .tog {
+  min-height: 30px;
+  padding: 0 7px 0 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.of-zoom .tog:hover {
+  background: var(--overlay-hover);
+}
+
+.gb.of-zb {
   min-width: 52px;
   padding: 0 6px;
   color: var(--text);

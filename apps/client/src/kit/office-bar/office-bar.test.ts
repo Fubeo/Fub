@@ -86,6 +86,30 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     life.close();
   });
 
+  it("il segno della sezione scelta si mostra appena ha un posto", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "a", name: "A", icon: "file-text", items: [] },
+        { id: "b", name: "B", icon: "file-text", items: [] },
+      ],
+    });
+    document.body.append(bar.el);
+    const thumb = bar.el.querySelector<HTMLElement>(".of-thumb")!;
+    expect(thumb.style.opacity).toBe("");
+    for (const tab of bar.el.querySelectorAll<HTMLElement>(".of-tab")) {
+      Object.defineProperty(tab, "offsetWidth", { configurable: true, get: () => 60 });
+      Object.defineProperty(tab, "offsetLeft", { configurable: true, get: () => 10 });
+    }
+    bar.setSection("b", false);
+    expect(thumb.style.opacity).toBe("1");
+    expect(thumb.style.width).toBe("60px");
+    life.close();
+  });
+
   it("createOfficeFindRow gestisce ricerca, conteggio aria-live, sostituzione e Escape", () => {
     const life = openLifetime();
     const onClose = vi.fn();
