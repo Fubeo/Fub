@@ -25,7 +25,7 @@ sha256 = "sha256:a1776ee8030ccd2c0e3536f28518ffb32074cde20f742751e50890e0e15d666
 
 [[patch]]
 path = "patches/0005-dizionari-liberabili.patch"
-sha256 = "sha256:5a8f82f1adf6eeeb0760d6e41adc1266a3fc6d9a9ecb8da58088751f46ae7a42"
+sha256 = "sha256:064d85788701ea44a05d27f3346cbed529876c4d5b2ecf5c95af150d316746f0"
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
@@ -3010,7 +3010,7 @@ result = "sha256:5e681470f53137329e6d04fba81110b8035483321d3e0f37397ea225958bc97
 [[file]]
 path = "crates/proof/src/slot.rs"
 upstream = "sha256:b26d643d425cfffb23fbb799bdf1bf3efa00edbbf389c8e54327b055523a745a"
-result = "sha256:7abbd9bd374d3b55863dedcce41c1c9c6f01d6f9cfbafb63882ce8530716864c"
+result = "sha256:6586081b118b5589ebbb165a0277b3e214fc8d4d6e014a9c63f45528bb2f6822"
 
 [[file]]
 path = "crates/proof/src/spelling.rs"

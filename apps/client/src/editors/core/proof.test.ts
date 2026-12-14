@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult, SettingEntry, SettingValue } from "../../host/contract";
-import { ProofCache, ProofClient, primaryLanguage, sharedProofCache, utf8ToUtf16, type ProofPorts } from "./proof";
+import { ProofCache, ProofClient, primaryLanguage, proofLanguage, sharedProofCache, utf8ToUtf16, type ProofPorts } from "./proof";
 
 function entry(key: string, value: SettingValue): SettingEntry {
   return {
@@ -76,6 +76,16 @@ describe("utf8ToUtf16", () => {
   });
 });
 
+describe("proofLanguage", () => {
+  it("tiene la regione e normalizza il separatore", () => {
+    expect(proofLanguage("en-AU")).toBe("en-AU");
+    expect(proofLanguage(" ES_419 ")).toBe("es-419");
+    expect(proofLanguage("it")).toBe("it");
+    expect(proofLanguage("non una lingua")).toBeNull();
+    expect(proofLanguage(undefined)).toBeNull();
+  });
+});
+
 describe("primaryLanguage", () => {
   it("riduce un tag al codice primario e rifiuta ciò che non lo è", () => {
     expect(primaryLanguage("it-IT")).toBe("it");
@@ -107,7 +117,9 @@ describe("ProofClient", () => {
     const { ports, checks } = host();
     const client = new ProofClient(ports);
     await client.check(["testo"], "en-GB");
-    expect(checks[0].language).toBe("en");
+    await client.check(["testo"], "es_MX");
+    // La regione arriva al motore: la grafia britannica, il dizionario `es_MX`.
+    expect(checks.map((check) => check.language)).toEqual(["en-GB", "es-MX"]);
     client.dispose();
   });
 
@@ -307,7 +319,7 @@ describe("la cache condivisa", () => {
     await second.check(["quattro"], "pt-BR");
     missing = null;
     await second.check(["cinque"], "en");
-    expect(told).toEqual(["it_IT it", "pt_BR pt"]);
+    expect(told).toEqual(["it_IT it", "pt_BR pt-BR"]);
     first.dispose();
     second.dispose();
   });
