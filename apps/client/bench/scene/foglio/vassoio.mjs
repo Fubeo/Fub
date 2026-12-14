@@ -15,7 +15,9 @@ export const SCENE = [
   {
     id: "foglio-vassoio-tabella",
     title: "Foglio: il vassoio con la cella in una tabella, la sezione Tabella accanto alle altre",
-    query: "workbook=1&foglio=vassoio",
+    // `grid=conti-tabella` fa di A1:C4 una tabella (`fake-ipc-griglia.ts`):
+    // senza, la cartella del banco non ne ha e la sezione non compare.
+    query: "workbook=1&foglio=vassoio&grid=conti-tabella",
     prepare: async (page) => {
       await openWorkbook(page);
       const at = await gridCellCenter(page, 2, 1);

@@ -11,13 +11,15 @@ export const SCENE = [
     query: "workbook=1&foglio=vassoio",
     prepare: async (page) => {
       await openWorkbook(page);
-      await writeInCell(page, 6, 1, "=SUM(B2:B4");
+      // La parentesi si chiude da sola: il campo mostra `=SUM(B2:B4)` col
+      // cursore prima della chiusa, la formula ancora da finire.
+      await writeInCell(page, 6, 1, "=SUM(B2:B4", "=SUM(B2:B4)");
     },
   },
   {
     // Come la vista `xl-errore` del simulatore: una formula che non si legge,
     // confermata con Invio. Il simulatore resta nella cella e dice perché
-    // sotto di lei (`.xl-err`); l'app di oggi fa quel che fa, e il modo in cui
+    // sotto di lei (`.xl-err`); l'app fa quel che fa, e il modo in cui
     // lo dice arriva con T39. La scena non aspetta un testo che l'app non ha
     // ancora: la quiete delle foto basta. Nell'app la parentesi si chiude da
     // sola (`=SUM(1,)`, che si legge): la formula monca è `=1+`.

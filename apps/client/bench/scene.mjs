@@ -38,7 +38,7 @@ import { S_BASE_GRIGLIA } from "./scene/shell-base-griglia.mjs";
 import { S_CORNICE } from "./scene/shell-cornice.mjs";
 import { S_CRONOLOGIA } from "./scene/shell-cronologia.mjs";
 import { S_DISEGNO } from "./scene/shell-disegno.mjs";
-import { S_FOGLIO } from "./scene/shell-foglio.mjs";
+import { S_FOGLIO, S_FOGLIO_TELEFONO } from "./scene/shell-foglio.mjs";
 import { S_GRAFO } from "./scene/shell-grafo.mjs";
 import { S_LANCIATORE } from "./scene/shell-lanciatore-avvio.mjs";
 import { S_SCRITTURA } from "./scene/shell-scrittura.mjs";
@@ -68,7 +68,7 @@ export const SCENE = touchLast(onPage("shell", [...S_CORNICE, ...S_CRONOLOGIA, .
   // cornice, in colonna. Il binario è la barra inferiore, i cassetti salgono
   // dal basso, la barra di formattazione sta sopra la tastiera. La finestra è
   // quella di un telefono in piedi; l'ultima scena lo sdraia.
-  onPage("mobile", S_TELEFONO),
+  onPage("mobile", [...S_TELEFONO, ...S_FOGLIO_TELEFONO]),
   // **La finestra documento** (`document.html`): un foglio solo, in
   // una finestra sua, che parla con la principale da un canale. Senza una
   // principale che le risponda non ha niente da mostrare, quindi la scena ne

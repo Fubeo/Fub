@@ -25,11 +25,13 @@ export function leggiNellaPagina({ radice, richieste }) {
     // Con `marca`, la seconda lettura dello stesso pezzo legge l'elemento della
     // prima anche se nel frattempo è sparito: le sentinelle dei token possono
     // cambiare le misure, e un vassoio che si rimisura nasconde i comandi.
-    const marcato = marca ? base.querySelector(`[data-estratto="${marca}"]`) : null;
+    // Le marche sono una lista: due pezzi sullo stesso elemento (riposo e
+    // `:hover`, l'elemento e il suo `::after`) tengono ognuno la sua.
+    const marcato = marca ? base.querySelector(`[data-estratto~="${marca}"]`) : null;
     const elementi = marcato ? [] : [...base.querySelectorAll(m[1])];
     const el = marcato ?? elementi.find((e) => e.getClientRects().length > 0);
     if (!el) return null;
-    if (marca) el.setAttribute("data-estratto", marca);
+    if (marca && !marcato) el.setAttribute("data-estratto", `${el.getAttribute("data-estratto") ?? ""} ${marca}`.trim());
     const stile = getComputedStyle(el, m[2] ?? null);
     if (m[2] && (stile.content === "none" || stile.content === "normal")) return null;
     const valori = {};

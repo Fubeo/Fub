@@ -9,7 +9,9 @@ import { SCENE as menu } from "./foglio/menu.mjs";
 import { SCENE as modi } from "./foglio/modi.mjs";
 import { SCENE as piede } from "./foglio/piede.mjs";
 import { SCENE as riquadriPop } from "./foglio/riquadri-pop.mjs";
-import { SCENE as stretto } from "./foglio/stretto.mjs";
+import { SCENE as stretto, TELEFONO } from "./foglio/stretto.mjs";
 import { SCENE as vassoio } from "./foglio/vassoio.mjs";
 
 export const S_FOGLIO = [...vassoio, ...riquadriPop, ...menu, ...formula, ...piede, ...griglia, ...modi, ...stretto];
+/// Le scene del foglio al telefono: nella pagina `mobile`, con quelle di `S_TELEFONO`.
+export const S_FOGLIO_TELEFONO = TELEFONO;

@@ -27,7 +27,9 @@ export const ANIMAZIONI = attende("T40", [
       prepara: (page) => apri(page),
       gesto: (page) => page.evaluate((s) => document.querySelector(s).click(), `${X} .xl-st[data-si="1"]`),
     },
-    app: { scena: "foglio-piede", gesto: (page) => page.click(`${A} .xl-st[data-si="1"]`) },
+    // Il piede dell'app segna le linguette con l'id del foglio
+    // (`data-sheet-id`, `editors/grid/piede.ts`), non col posto: la seconda.
+    app: { scena: "foglio-piede", gesto: (page) => page.click(`${A} .xl-st:nth-child(2 of .xl-st)`) },
     elementi: [{ id: "ombra", prototipo: `${X} .xl-sthumb`, app: `${A} .xl-sthumb`, proprieta: ["geometria", "opacity"] }],
   },
 ]);

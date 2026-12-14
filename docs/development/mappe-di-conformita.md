@@ -33,7 +33,7 @@ griglia, modi, stretto, miniatura, riquadri), con le viste in `viste.mjs` e
 stati, simulatore e traduzione importati dalla mappa dei documenti
 (`xlsx/comuni.mjs`). Ogni pezzo attende il lavoro che lo porta (`T36`…`T48`, o
 `piano/cornice-pdf` per la pelle dello zoom). La barra della formula si legge
-sugli hook della griglia di oggi (`.grid-formula-bar`, `.grid-cell-name`,
+sugli hook della griglia attuale (`.grid-formula-bar`, `.grid-cell-name`,
 `.grid-formula-editor`), gli altri pezzi sulle classi `.xl-*` del tema del
 foglio. Il simulatore dipinge celle, intestazioni, selezione e maniglia su una
 tela: quei pezzi stanno in `DA_COPRIRE` col motivo e si confrontano sulle
