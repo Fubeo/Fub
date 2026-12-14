@@ -188,7 +188,8 @@ const PEZZI_PDF = [
   { id: "ufficio.zoom-figure", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zr", app: `${kit("zoom")} .of-zoom .pdv-zr`, proprieta: ["gap", "padding", "border-radius", "background"] },
   { id: "ufficio.zoom-figura", vista: "ufficio-zoom", prototipo: '.of-zoom .pdv-zf[aria-pressed="false"]', app: `${kit("zoom")} .of-zoom .pdv-zf[aria-pressed="false"]`, proprieta: ["height", "border-radius", "color", "background"] },
   { id: "ufficio.zoom-cursore", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zk", app: `${kit("zoom")} .of-zoom .pdv-zk`, proprieta: ["height", "margin", "padding"] },
-  { id: "ufficio.zoom-tacca", vista: "ufficio-zoom", prototipo: '.of-zoom .pdv-zl[data-zto="100"]', app: `${kit("zoom")} .of-zoom .pdv-zl[data-zto="100"]`, proprieta: ["font", "color"] },
+  // Una tacca spenta: quale sia accesa dipende dallo zoom (nel simulatore quello che adatta la pagina alla larghezza, nella pagina del kit il 100 %).
+  { id: "ufficio.zoom-tacca", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zl:not([data-on])", app: `${kit("zoom")} .of-zoom .pdv-zl:not([data-on])`, proprieta: ["font", "color"] },
 ];
 
 /// La griglia della tabella la monta il vassoio vero del documento (T27,
