@@ -58,6 +58,8 @@ mod shapes;
 mod strokes;
 mod styles;
 mod writer;
+/// Fub: the host clock for tracked-change dates in the browser module.
+pub use writer::set_host_now;
 mod xml;
 
 pub use crate::crypt::{CryptError, decrypt, encrypt, is_encrypted};

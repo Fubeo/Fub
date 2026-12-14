@@ -16,6 +16,9 @@ members = [
     "crates/docx",
     "crates/docbin",
     "crates/formats",
+    "crates/fonts",
+    "crates/layout",
+    "crates/engine",
 ]
 
 [workspace.package]
@@ -49,6 +52,10 @@ wordcraft-doc = { path = "crates/doc", version = "0.21.0" }
 wordcraft-docx = { path = "crates/docx", version = "0.21.0" }
 wordcraft-docbin = { path = "crates/docbin", version = "0.21.0" }
 wordcraft-formats = { path = "crates/formats", version = "0.21.0" }
+wordcraft-fonts = { path = "crates/fonts", version = "0.21.0", default-features = false }
+wordcraft-layout = { path = "crates/layout", version = "0.21.0", default-features = false }
+wordcraft-engine = { path = "crates/engine", version = "0.21.0" }
+wordcraft-proof = { package = "craft-proof", path = "../craft-libs/crates/proof", version = "0.1.0" }
 
 # Le librerie di craft-libs, dalla copia accanto (vendor/craft-libs/UPSTREAM.md)
 # al posto della dipendenza Git dell'upstream.
@@ -73,6 +80,7 @@ craft-xls = { path = "../craft-libs/crates/xls", version = "0.1.0" }
 craft-xlsx = { path = "../craft-libs/crates/xlsx", version = "0.1.0" }
 craft-xml = { path = "../craft-libs/crates/xml", version = "0.1.0" }
 craft-zip = { path = "../craft-libs/crates/zip", version = "0.1.0" }
+craft-ssip = { path = "../craft-libs/crates/ssip", version = "0.1.0" }
 
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
@@ -86,3 +94,17 @@ cfb = "0.15"
 encoding_rs = "0.8"
 chardetng = "1"
 base64 = "0.22.1"
+# Per il motore, il disegno della pagina e i caratteri (T7 di `cornice-office`).
+kurbo = { version = "0.13", features = ["serde"] }
+skrifa = "0.47"
+harfrust = "0.15"
+wuff = "0.2.9"
+brotli-decompressor = "5"
+unicode-bidi = "0.3"
+unicode-script = "0.5"
+unicode-linebreak = "0.1"
+regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa-pikevm", "unicode"] }
+zeroize = "1.9.0"
+getrandom = "0.3"
+libc = "0.2"

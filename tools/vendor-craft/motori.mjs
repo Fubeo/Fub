@@ -28,6 +28,13 @@ export const MOTORI = {
       "crates/docx",
       "crates/docbin",
       "crates/formats",
+      // Il motore del client (T7 di `cornice-office`): `engine`, `layout` e
+      // `fonts`, con i caratteri inclusi che `fonts` incorpora (feature
+      // `bundled`, spenta nel client).
+      "crates/fonts",
+      "crates/layout",
+      "crates/engine",
+      "assets/fonts",
       "LICENSE-MIT",
       "LICENSE-APACHE",
       "NOTICE",
@@ -201,6 +208,7 @@ export const MOTORI = {
       "crates/proof",
       "crates/rtf",
       "crates/sheet",
+      "crates/ssip",
       "crates/tiff",
       "crates/wordmodel",
       "crates/xls",

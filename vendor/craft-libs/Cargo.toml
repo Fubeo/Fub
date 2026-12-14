@@ -27,6 +27,7 @@ members = [
   "crates/proof",
   "crates/rtf",
   "crates/sheet",
+  "crates/ssip",
   "crates/tiff",
   "crates/wordmodel",
   "crates/xls",

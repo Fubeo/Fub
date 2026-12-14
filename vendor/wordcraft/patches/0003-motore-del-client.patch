@@ -1,0 +1,3323 @@
+Fub: `engine`, `layout` e `fonts` per il motore dei documenti del client, che gira in
+wasm32-unknown-unknown senza nessun import (T7 di `cornice-office`).
+
+- Niente `render`, `pdf`, `krilla`, la libreria di icone e lo scaricamento dei pacchetti di
+  lingue: non sono nella copia (Fub disegna le pagine e scrive i PDF da sé). I comandi che li
+  usavano (stampa, esportazione in PDF e in PNG, immagini delle pagine, icone, pacchetti)
+  rispondono «non disponibile»; i loro test sono tolti o ristretti a quello che resta.
+  Le misure delle immagini (`image_size`, `metafile_size`) stanno in `media_size.rs`.
+- Le scorciatoie personalizzate di WordCraft (`keymap`) escono: in Fub le gestisce l'app.
+- L'orologio: `set_host_clock(now_ms, offset_east_secs)` dà al motore l'ora e il fuso (in
+  `layout/src/clock.rs`, per i campi DATE e TIME e per la data e l'ora inserite) invece di
+  chiederli a JavaScript; fuori da wasm32 resta l'orologio di sistema.
+- Il correttore è spento di default (`packs.rs`, `spelling: false`): lo accende Fub.
+- I caratteri inclusi di `fonts` (Source Sans 3, Source Serif 4, Inter, JetBrains Mono) stanno
+  dietro la feature `bundled`, accesa di default; il client compila senza e tiene solo il
+  carattere di riserva.
+
+diff --git a/crates/fonts/Cargo.toml b/crates/fonts/Cargo.toml
+index ad9f456..2dfb5bf 100644
+--- a/crates/fonts/Cargo.toml
++++ b/crates/fonts/Cargo.toml
+@@ -9,6 +9,11 @@ description = "WordCraft fonts: font database (bundled OFL + system), metrics, g
+ workspace = true
+ 
+ [features]
++default = ["bundled"]
++# Fub: the bundled UI and document fonts (Source Sans 3, Source Serif 4, Inter, JetBrains Mono).
++# Without it only Source Sans 3 Regular stays, as the last resort face; the web client goes
++# without and takes its fonts from the host.
++bundled = []
+ # Opt-in test harness support; enabling this alone never changes the application database.
+ test-support = []
+ 
+diff --git a/crates/fonts/src/fontdb/face.rs b/crates/fonts/src/fontdb/face.rs
+index 1011f25..6b2b2fd 100644
+--- a/crates/fonts/src/fontdb/face.rs
++++ b/crates/fonts/src/fontdb/face.rs
+@@ -13,6 +13,9 @@ pub fn bundled() -> &'static [&'static [u8]] {
+     BUNDLED
+ }
+ 
++/// Fub: only with the `bundled` feature (the web client builds without it and takes its fonts
++/// from the host).
++#[cfg(feature = "bundled")]
+ /// The bundled Inter Regular and SemiBold, each with its style name: the same bytes as in [`bundled`], so a caller
+ /// adds no second copy to the binary. The interface draws with them behind the suite's Inter, which is cut to Latin,
+ /// Greek and Cyrillic.
+@@ -20,9 +23,17 @@ pub fn bundled_inter() -> [(&'static str, &'static [u8]); 2] {
+     [("Regular", INTER_REGULAR), ("SemiBold", INTER_SEMIBOLD)]
+ }
+ 
++#[cfg(feature = "bundled")]
+ static INTER_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
++#[cfg(feature = "bundled")]
+ static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
+ 
++/// Fub: without the `bundled` feature only Source Sans 3 Regular stays compiled in, the face
++/// [`super::names::last_resort_face`] needs when a database has none.
++#[cfg(not(feature = "bundled"))]
++pub(super) static BUNDLED: &[&[u8]] = &[include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf")];
++
++#[cfg(feature = "bundled")]
+ pub(super) static BUNDLED: &[&[u8]] = &[
+     include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf"),
+     include_bytes!("../../../../assets/fonts/SourceSans3-Semibold.ttf"),
+diff --git a/crates/fonts/src/fontdb.rs b/crates/fonts/src/fontdb.rs
+index 490ae58..85ab8e3 100644
+--- a/crates/fonts/src/fontdb.rs
++++ b/crates/fonts/src/fontdb.rs
+@@ -25,7 +25,9 @@ mod lookup;
+ mod names;
+ 
+ use face::{BUNDLED, FontBytes};
+-pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled, bundled_inter};
++#[cfg(feature = "bundled")]
++pub use face::bundled_inter;
++pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled};
+ #[cfg(test)]
+ use fallback_data::{Coverage, RUN_FALLBACK_CACHE_CHARS, SYS_FALLBACK_MAX_FILE, file_coverage, ranges_hold};
+ #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/fonts/src/lib.rs b/crates/fonts/src/lib.rs
+index d79f91f..c1b785c 100644
+--- a/crates/fonts/src/lib.rs
++++ b/crates/fonts/src/lib.rs
+@@ -15,9 +15,11 @@ mod script;
+ mod ui_fallback;
+ pub mod word;
+ 
++#[cfg(feature = "bundled")]
++pub use fontdb::bundled_inter;
+ pub use fontdb::{
+     FALLBACK_FAMILY, FONT_FILE_EXTS, FaceRef, FontDb, FontFace, FontFormat, Installed, LocalName, MAX_FONT_FILE_BYTES, UnscaledMetrics, UserFont,
+-    UserFontError, base_style, bundled, bundled_inter, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
++    UserFontError, base_style, bundled, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
+ };
+ pub use harfrust::Feature;
+ use harfrust::{Buffer, Direction, ShapeOptions, ShapePlan, ShapePlanKey, ShaperFont, Tag};
+diff --git a/crates/layout/Cargo.toml b/crates/layout/Cargo.toml
+index 7cf71a1..abf7d2b 100644
+--- a/crates/layout/Cargo.toml
++++ b/crates/layout/Cargo.toml
+@@ -8,6 +8,11 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
+ [lints]
+ workspace = true
+ 
++[features]
++default = ["bundled"]
++# Fub: the fonts compiled in (see wordcraft-fonts); the web client builds without.
++bundled = ["wordcraft-fonts/bundled"]
++
+ [dependencies]
+ wordcraft-geom = { workspace = true, features = ["image"] }
+ wordcraft-doc = { workspace = true }
+@@ -26,7 +31,3 @@ log = { workspace = true }
+ [dev-dependencies]
+ wordcraft-doc = { workspace = true, features = ["test-support"] }
+ wordcraft-fonts = { workspace = true, features = ["test-support"] }
+-
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-# The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32-unknown-unknown).
+-js-sys = "0.3"
+diff --git b/crates/layout/src/clock.rs b/crates/layout/src/clock.rs
+new file mode 100644
+index 0000000..541b84b
+--- /dev/null
++++ b/crates/layout/src/clock.rs
+@@ -0,0 +1,42 @@
++//! Fub: the clock the host gives on the web. wasm32-unknown-unknown has neither `Instant` nor
++//! `SystemTime` (both panic), and Fub's module imports nothing from JavaScript, so the worker
++//! sets the time before it runs a command or a layout pass. Natively this is unused: the system
++//! clock answers.
++use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
++
++static NOW_MS: AtomicU64 = AtomicU64::new(0);
++static OFFSET_SECS: AtomicI64 = AtomicI64::new(0);
++
++/// The time now as milliseconds since the Unix epoch, and the local zone's offset from UTC in
++/// seconds (east positive). A non-finite or negative time counts as the epoch; the offset is
++/// clamped to ±26 h.
++pub fn set_host_clock(now_ms: f64, offset_east_secs: i64) {
++    let ms = if now_ms.is_finite() && now_ms > 0.0 { now_ms } else { 0.0 };
++    NOW_MS.store(ms.to_bits(), Ordering::Relaxed);
++    OFFSET_SECS.store(offset_east_secs.clamp(-26 * 3600, 26 * 3600), Ordering::Relaxed);
++}
++
++/// The last time [`set_host_clock`] gave, in milliseconds since the epoch (0 before the first).
++pub fn host_now_ms() -> f64 {
++    f64::from_bits(NOW_MS.load(Ordering::Relaxed))
++}
++
++/// The last zone offset [`set_host_clock`] gave, in seconds east of UTC (0 before the first).
++pub fn host_offset_secs() -> i64 {
++    OFFSET_SECS.load(Ordering::Relaxed)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_host_clock_keeps_what_it_is_given_and_refuses_nonsense() {
++        set_host_clock(1_700_000_000_000.0, 3600);
++        assert_eq!(host_now_ms(), 1_700_000_000_000.0);
++        assert_eq!(host_offset_secs(), 3600);
++        set_host_clock(f64::NAN, 1_000_000);
++        assert_eq!(host_now_ms(), 0.0);
++        assert_eq!(host_offset_secs(), 26 * 3600);
++    }
++}
+diff --git a/crates/layout/src/lib.rs b/crates/layout/src/lib.rs
+index 30e5e22..3e28646 100644
+--- a/crates/layout/src/lib.rs
++++ b/crates/layout/src/lib.rs
+@@ -21,6 +21,7 @@ fn test_fonts() {
+ }
+ 
+ pub mod balloons;
++pub mod clock;
+ mod contour;
+ pub mod display;
+ pub mod fields;
+diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
+index 09b3442..c0946e3 100644
+--- a/crates/layout/src/pass.rs
++++ b/crates/layout/src/pass.rs
+@@ -906,10 +906,9 @@ pub fn now_ms() -> f64 {
+         static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+         T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+     }
+-    // `Instant::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
++    // `Instant::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
+     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+     {
+-        let ms = js_sys::Date::now();
+-        if ms.is_finite() { ms } else { 0.0 }
++        crate::clock::host_now_ms()
+     }
+ }
+diff --git a/crates/engine/Cargo.toml b/crates/engine/Cargo.toml
+index 1d44c44..22679b2 100644
+--- a/crates/engine/Cargo.toml
++++ b/crates/engine/Cargo.toml
+@@ -9,6 +9,9 @@ description = "WordCraft engine: session, selection, undo, the command registry
+ workspace = true
+ 
+ [features]
++default = ["bundled"]
++# Fub: the fonts compiled in (see wordcraft-fonts); the web client builds without.
++bundled = ["wordcraft-fonts/bundled", "wordcraft-layout/bundled"]
+ # Front-end producer tests need to simulate a globally exhausted IME revision allocator. It only
+ # ever makes receipt classification fail closed. Never enable this for a production build; the
+ # UI's dev-dependencies enable it for its tests.
+@@ -16,17 +19,17 @@ test-support = []
+ 
+ [dependencies]
+ craft-mime.workspace = true
+-craft-keymap.workspace = true
+ craft-codepage.workspace = true
++craft-metafile.workspace = true
+ wordcraft-geom = { workspace = true, features = ["image"] }
+ wordcraft-doc = { workspace = true }
+ wordcraft-fonts = { workspace = true }
+ wordcraft-layout = { workspace = true }
+-wordcraft-render = { workspace = true }
++# Fub: the host clock reaches the ODT writer too (`set_host_clock`).
++craft-odf = { workspace = true }
+ wordcraft-proof = { workspace = true }
+ wordcraft-docx = { workspace = true }
+ wordcraft-docbin = { workspace = true }
+-wordcraft-pdf = { workspace = true }
+ wordcraft-formats = { workspace = true }
+ serde = { workspace = true }
+ serde_json = { workspace = true }
+@@ -38,15 +41,8 @@ regex-automata = { workspace = true }
+ image = { workspace = true }
+ zeroize = { workspace = true }
+ 
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-# The browser clock for `now_iso` (`SystemTime::now()` panics on wasm32-unknown-unknown).
+-js-sys = "0.3"
+-
+ [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ getrandom = { workspace = true }
+-# Language packs (CP4.3): downloaded, verified and unpacked by the suite's font store.
+-craft-font-store = { workspace = true }
+-craft-font-catalog = { workspace = true }
+ # The local time zone's offset for Insert ▸ Date & Time and date fields (#1707); the web asks the browser's Date.
+ chrono = { workspace = true, features = ["clock"] }
+ 
+diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
+index 38f05f6..619ae47 100644
+--- a/crates/engine/src/cmd/edit.rs
++++ b/crates/engine/src/cmd/edit.rs
+@@ -1022,53 +1022,3 @@ fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
+     }
+     sel_result(s)
+ }
+-
+-#[cfg(test)]
+-mod shortcut_tests {
+-    use super::*;
+-    use crate::Registry;
+-
+-    #[test]
+-    fn copy_format_web_alias_is_unique_and_keeps_existing_shortcuts() {
+-        for web in [false, true] {
+-            let mut commands = super::super::registry().all().to_vec();
+-            let copy = commands.iter_mut().find(|c| c.id == "edit.copyFormat").unwrap();
+-            copy.shortcut = copy_format_shortcut(web);
+-            let registry = Registry::new(commands);
+-            let mut seen = std::collections::BTreeSet::new();
+-            for command in registry.all() {
+-                for key in command.shortcut.split(" / ").filter_map(|k| craft_keymap::Chord::parse(k).ok()) {
+-                    assert!(seen.insert(key), "duplicate binding: {key:?}");
+-                }
+-            }
+-        }
+-    }
+-
+-    #[test]
+-    fn copy_format_web_alias_respects_user_removal_and_reassignment() {
+-        use craft_keymap::{Binding, Chord, CommandRef, Overrides, Policy};
+-
+-        let mut commands = super::super::registry().all().to_vec();
+-        commands.iter_mut().find(|c| c.id == "edit.copyFormat").unwrap().shortcut = copy_format_shortcut(true);
+-        let registry = Registry::new(commands);
+-
+-        let mut keymap = crate::keymap::registry_keymap(&registry, &Overrides::default());
+-        let copy_cmd = CommandRef::new("edit.copyFormat");
+-        let bold_cmd = CommandRef::new("format.bold");
+-        let chord = Chord::parse("Mod+Alt+Shift+C").unwrap();
+-        let binding = Binding::parse("Mod+Alt+Shift+C").unwrap();
+-
+-        assert!(keymap.bindings(&copy_cmd).iter().any(|b| b.trigger.chord == chord));
+-        assert!(keymap.remove(&copy_cmd, &binding));
+-        assert_eq!(keymap.holder(&chord), None);
+-
+-        keymap.assign(&bold_cmd, binding, Policy::Steal).unwrap();
+-        assert_eq!(keymap.holder(&chord).as_ref().map(|c| c.id.as_str()), Some("format.bold"));
+-        assert_eq!(keymap.holder(&Chord::parse("Mod+Shift+C").unwrap()).as_ref().map(|c| c.id.as_str()), Some("edit.copyFormat"));
+-
+-        let overrides = keymap.overrides().clone();
+-        let restored = crate::keymap::registry_keymap(&registry, &overrides);
+-        assert_eq!(restored.holder(&chord).as_ref().map(|c| c.id.as_str()), Some("format.bold"));
+-        assert_eq!(restored.holder(&Chord::parse("Mod+Shift+C").unwrap()).as_ref().map(|c| c.id.as_str()), Some("edit.copyFormat"));
+-    }
+-}
+diff --git a/crates/engine/src/cmd/fields.rs b/crates/engine/src/cmd/fields.rs
+index 41dbed4..87fee90 100644
+--- a/crates/engine/src/cmd/fields.rs
++++ b/crates/engine/src/cmd/fields.rs
+@@ -398,27 +398,6 @@ mod tests {
+         assert!(!page_text(&mut s).contains("{ AUTHOR }"));
+     }
+ 
+-    /// #980: F11 is full screen, as people expect of a desktop app; the field walk keeps Word's
+-    /// other keys, Alt+F1 and Alt+Shift+F1 (and Shift+F11).
+-    #[test]
+-    fn f11_is_full_screen_and_alt_f1_walks_fields() {
+-        let s = Session::new(wordcraft_doc::Document::new());
+-        let keymap = crate::keymap::registry_keymap(&s.registry, s.keymap());
+-        let chord = |c: &str| craft_keymap::Chord::parse(c).unwrap();
+-        let key = |k: &str| keymap.holder(&chord(k)).map(|c| c.id);
+-        assert_eq!(key("F11").as_deref(), Some("view.fullScreen"));
+-        assert_eq!(key("Alt+F1").as_deref(), Some("fields.next"));
+-        assert_eq!(key("Alt+Shift+F1").as_deref(), Some("fields.previous"));
+-        assert_eq!(key("Shift+F11").as_deref(), Some("fields.previous"));
+-        assert_eq!(key("Mod+F11").as_deref(), Some("fields.lock"));
+-        let shortcut = s.registry.get("view.fullScreen").map(|c| c.shortcut);
+-        if cfg!(target_os = "macos") {
+-            assert_eq!(shortcut, Some("Mod+Ctrl+F / F11"));
+-            assert_eq!(key("Mod+Ctrl+F").as_deref(), Some("view.fullScreen"));
+-        } else {
+-            assert_eq!(shortcut, Some("F11"));
+-        }
+-    }
+ 
+     /// Editing a code changes the instruction and the result; lock keeps a result through updates;
+     /// unlink turns the field into its text in one undo step; Alt+F1/Shift+F11 walk the fields.
+diff --git a/crates/engine/src/cmd/file.rs b/crates/engine/src/cmd/file.rs
+index c188b1a..a80b983 100644
+--- a/crates/engine/src/cmd/file.rs
++++ b/crates/engine/src/cmd/file.rs
+@@ -130,7 +130,7 @@ pub fn specs() -> Vec<CommandSpec> {
+         })
+         .params(r#"{"value"?: bool (omit to toggle)} — PDFs, prints and copies show comments (balloons beside each page; a list at the end of HTML, Markdown and text) and tracked changes"#)
+         .pure(),
+-        CommandSpec::new("file.printPdf", "Print to PDF", "File › Print", crate::print::print_pdf_to_file)
++        CommandSpec::new("file.printPdf", "Print to PDF", "File › Print", |_, _| Err(CmdError::Disabled(NO_PRINT.into())))
+             .params(
+                 r#"{"path": string, "pagesPerSheet"?: 1 | 2 | 4 | 6 | 9 | 16 | "booklet" | "bookletReverse", "range"?: "all" | "current" | "selection" (the pages the selection touches) | "custom", "pages"?: "1-3,5" (implies custom), "parity"?: "all" | "odd" | "even", "copies"?: 1-999, "collate"?: bool (default true), "paper"?: "none" | "Letter" | "Legal" | "A4" | … (a Layout › Size name: scale every page to this paper, centred; the document keeps its size), "compress"?: bool (default true: compress the PDF's content streams; false writes the same pages uncompressed, which is larger)"#,
+             )
+@@ -552,7 +552,8 @@ pub fn export_options(s: &Session, v: &Value) -> crate::io::ExportOptions {
+ 
+ /// `strict: true` is for a PDF or a page image only: any other output is a parameter error.
+ fn check_strict_output(strict: bool, path: &str) -> Result<(), CmdError> {
+-    if strict && !crate::strict::is_strict_output(path) {
++    let lower = path.to_ascii_lowercase();
++    if strict && !(lower.ends_with(".pdf") || lower.ends_with(".png")) {
+         return Err(CmdError::Params("`strict` applies to a .pdf or .png output only".into()));
+     }
+     Ok(())
+@@ -570,60 +571,16 @@ pub fn check_keeps_password(s: &Session, name: &str) -> Result<(), String> {
+     Ok(())
+ }
+ 
+-/// The strict report of a PDF export of the document (every page), or with `page` of the page
+-/// image `file.exportPng` writes. Pure: it reads the document and writes nothing.
+-fn strict_report(s: &mut Session, v: &Value) -> CmdResult {
+-    let opts = export_options(s, v);
+-    let report = match p::u64(v, "page") {
+-        Some(n) => {
+-            let page = crate::p::page_index(n);
+-            let l = s.export_layout_with(opts.markup);
+-            if l.pages.get(page).is_none() {
+-                return Err(CmdError::Params(format!("no page {}", page + 1)));
+-            }
+-            // The page image `file.exportPng` writes: the printed page, tracked changes marked as
+-            // Track Changes Options mark them.
+-            let display = crate::io_ext::page_image_options(&opts).display;
+-            crate::strict::strict_report(&s.doc, &l, &display, Some(page..=page), wordcraft_layout::StrictOutput::Png)
+-        }
+-        None => {
+-            let out = super::references::output_fields(&s.doc);
+-            crate::strict::pdf_report(out.as_ref().unwrap_or(&s.doc), &opts)
+-        }
+-    };
+-    Ok(report.to_json())
++/// Fub: the strict report and page images need WordCraft's renderer and PDF writer, which
++/// aren't in Fub's copy (Fub draws the pages and writes PDFs itself).
++const NO_PRINT: &str = "page images, PDFs and printing are Fub's own";
++
++fn strict_report(_s: &mut Session, _v: &Value) -> CmdResult {
++    Err(CmdError::Disabled(NO_PRINT.into()))
+ }
+ 
+-/// Exports a page of the current document as a PNG image at the requested scale.
+-fn export_png(s: &mut Session, v: &Value) -> CmdResult {
+-    // No path: the app asks where to save, as file.exportPdf does (#2313).
+-    let Some(path) = p::str(v, "path") else {
+-        s.push_ui_request(json!({"open": "exportPng"}));
+-        return Ok(json!({"exported": false}));
+-    };
+-    let page = crate::p::page_index(p::u64(v, "page").unwrap_or(1));
+-    let strict = p::bool(v, "strict").unwrap_or(false);
+-    let scale = p::f32(v, "scale").unwrap_or(2.0).clamp(0.1, 8.0);
+-    let export = export_options(s, v);
+-    let l = s.export_layout_with(export.markup);
+-    let pg = l.pages.get(page).ok_or_else(|| CmdError::Params(format!("no page {}", page + 1)))?;
+-    // A page image is the printed page: headers and footers at full strength. Dimming them is
+-    // the on-screen cue while editing the body, not part of the page. Tracked changes are marked
+-    // as Track Changes Options mark them on screen.
+-    let opts = crate::io_ext::page_image_options(&export);
+-    if !path.to_ascii_lowercase().ends_with(".png") {
+-        return Err(CmdError::Params("path must end in .png".into()));
+-    }
+-    if strict {
+-        let report = crate::strict::strict_report(&s.doc, &l, &opts.display, Some(page..=page), wordcraft_layout::StrictOutput::Png);
+-        if !report.passed() {
+-            return Err(CmdError::Failed(report.refusal()));
+-        }
+-    }
+-    let img = wordcraft_render::render_page(&s.doc, pg, scale, &opts);
+-    let png = img.to_png();
+-    crate::io::write_file(path, &png).map_err(CmdError::Failed)?;
+-    Ok(json!({"path": path, "width": img.width, "height": img.height, "bytes": png.len()}))
++fn export_png(_s: &mut Session, _v: &Value) -> CmdResult {
++    Err(CmdError::Disabled(NO_PRINT.into()))
+ }
+ 
+ /// Text and its bookmark association cross the dialog/command boundary together on rename.
+diff --git a/crates/engine/src/cmd/insert/objects.rs b/crates/engine/src/cmd/insert/objects.rs
+index 09b24f6..0e34b8a 100644
+--- a/crates/engine/src/cmd/insert/objects.rs
++++ b/crates/engine/src/cmd/insert/objects.rs
+@@ -139,7 +139,7 @@ fn place_picture(s: &mut Session, bytes: Vec<u8>, width: Option<f32>, alt: &str)
+     let (natural_w, natural_h, ext) = match wordcraft_geom::picture::probe(&bytes) {
+         Ok(pic) => (pic.width as f32 * 0.75, pic.height as f32 * 0.75, image_ext(&bytes)),
+         Err(wordcraft_geom::picture::Refusal::Unsupported(why)) => return Err(CmdError::Failed(why.into())),
+-        Err(_) => match wordcraft_render::metafile_size(&bytes) {
++        Err(_) => match crate::media_size::metafile_size(&bytes) {
+             Some(size) => size,
+             None => return Err(CmdError::Failed("not a supported image (PNG, JPEG, GIF, WebP, BMP, TIFF, WMF, EMF)".into())),
+         },
+@@ -179,36 +179,10 @@ fn place_picture(s: &mut Session, bytes: Vec<u8>, width: Option<f32>, alt: &str)
+     Ok(json!({"media": key, "width": w, "height": h}))
+ }
+ 
+-/// Insert › Icons: a library icon (original artwork drawn in code, `wordcraft_render::icon_lib`)
+-/// rendered to a PNG picture `size` points square (default 1 inch) in `color` (default black).
+-/// Without an `id` it lists the library (narrowed by `query` and `category`) and asks a front end
+-/// for its icon picker.
+-pub(super) fn icon(s: &mut Session, v: &Value) -> CmdResult {
+-    use wordcraft_render::icon_lib;
+-    let Some(id) = p::str(v, "id") else {
+-        let category = p::str(v, "category").and_then(icon_lib::Category::parse);
+-        let icons: Vec<Value> = icon_lib::search(p::str(v, "query").unwrap_or(""), category)
+-            .iter()
+-            .map(|i| json!({"id": i.id, "name": i.name, "category": i.category.name(), "keywords": i.keywords}))
+-            .collect();
+-        s.push_ui_request(json!({"open": "icons"}));
+-        return Ok(json!({"icons": icons}));
+-    };
+-    let icon = icon_lib::find(id).ok_or_else(|| CmdError::Params(format!("no icon {id:?} (insert.icon without an id lists them)")))?;
+-    let ink = match p::str(v, "color") {
+-        Some(c) => Rgb::parse(c).ok_or_else(|| CmdError::Params(format!("bad color {c:?}: use RRGGBB")))?,
+-        None => Rgb::BLACK,
+-    };
+-    let size = p::f32(v, "size").unwrap_or(72.0).clamp(4.0, 1584.0);
+-    // About 300 pixels per inch, so it prints sharply.
+-    let px = (size * 300.0 / 72.0).round().clamp(64.0, 1024.0) as u32;
+-    let png = icon_lib::render(icon, px, ink).to_png();
+-    if png.is_empty() {
+-        return Err(CmdError::Failed("couldn't draw the icon".into()));
+-    }
+-    let mut r = place_picture(s, png, Some(size), icon.name)?;
+-    r["icon"] = json!(icon.id);
+-    Ok(r)
++/// Insert › Icons. Fub: the icon library is drawn by WordCraft's renderer, which isn't in Fub's
++/// copy, so the command says it isn't available.
++pub(super) fn icon(_s: &mut Session, _v: &Value) -> CmdResult {
++    Err(CmdError::Disabled("the icon library isn't in Fub".into()))
+ }
+ 
+ pub(super) fn shape(s: &mut Session, v: &Value) -> CmdResult {
+diff --git a/crates/engine/src/cmd/insert/tests.rs b/crates/engine/src/cmd/insert/tests.rs
+index 5ca6a87..6ce2137 100644
+--- a/crates/engine/src/cmd/insert/tests.rs
++++ b/crates/engine/src/cmd/insert/tests.rs
+@@ -31,7 +31,7 @@ fn jpeg_strip_tiff() -> Vec<u8> {
+ #[test]
+ fn tiffs_with_jpeg_strips_are_refused() {
+     let tiff = jpeg_strip_tiff();
+-    assert_eq!(wordcraft_render::image_size(&tiff), Some((4, 4)), "its header reads");
++    assert_eq!(crate::media_size::image_size(&tiff), Some((4, 4)), "its header reads");
+     let mut s = Session::new(wordcraft_doc::Document::new());
+     let e = s.run("insert.picture", &json!({"data": base64_encode(&tiff)})).unwrap_err().to_string();
+     assert!(e.contains("TIFF"), "{e}");
+diff --git a/crates/engine/src/cmd/objects/picture.rs b/crates/engine/src/cmd/objects/picture.rs
+index b64c1c8..f93cf33 100644
+--- a/crates/engine/src/cmd/objects/picture.rs
++++ b/crates/engine/src/cmd/objects/picture.rs
+@@ -55,10 +55,10 @@ pub struct OriginalSize {
+ pub fn original_size(s: &Session, media: &str) -> Option<OriginalSize> {
+     let key = s.originals.get(media).map_or(media, String::as_str);
+     let bytes = s.doc.media.get(key).or_else(|| s.doc.media.get(media))?;
+-    if let Some((pw, ph)) = wordcraft_render::image_size(bytes) {
++    if let Some((pw, ph)) = crate::media_size::image_size(bytes) {
+         return Some(OriginalSize { w: pw as f32 * 0.75, h: ph as f32 * 0.75, pixels: Some((pw, ph)) });
+     }
+-    let (w, h, _) = wordcraft_render::metafile_size(bytes)?;
++    let (w, h, _) = crate::media_size::metafile_size(bytes)?;
+     Some(OriginalSize { w, h, pixels: None })
+ }
+ 
+diff --git a/crates/engine/src/cmd/objects/tests.rs b/crates/engine/src/cmd/objects/tests.rs
+index d7075e4..5c284d0 100644
+--- a/crates/engine/src/cmd/objects/tests.rs
++++ b/crates/engine/src/cmd/objects/tests.rs
+@@ -208,54 +208,6 @@ fn connect_is_offered_only_for_floating_lines_in_the_body() {
+     }
+ }
+ 
+-/// Moving one end of a slanted, flipped line leaves the other where the page shows it: the ends
+-/// `shape.connect` reads and writes are the drawn ones (checked on the rendered page).
+-#[test]
+-fn moving_an_end_of_a_flipped_slanted_line_keeps_the_other() {
+-    use wordcraft_doc::para::ShapeKind;
+-    // Flipped vertically, a line in the frame (300, 600) 100 × 100 runs from its bottom-left
+-    // (300, 700) to its top-right (400, 600), as in Word.
+-    let line = InlineObject::Shape {
+-        kind: ShapeKind::Line,
+-        w: 100.0,
+-        h: 100.0,
+-        fill: None,
+-        stroke: Some(wordcraft_doc::props::Rgb::BLACK),
+-        stroke_width: 3.0,
+-        float: wordcraft_doc::para::Float {
+-            wrap: Wrap::InFrontOfText,
+-            h_rel: wordcraft_doc::para::Anchor::Page,
+-            v_rel: wordcraft_doc::para::Anchor::Page,
+-            x: 300.0,
+-            y: 600.0,
+-            flip_v: true,
+-            ..Default::default()
+-        },
+-        story: None,
+-        freeform: None,
+-        effects: Default::default(),
+-        extra: Default::default(),
+-    };
+-    let mut s = Session::new(wordcraft_doc::Document::new());
+-    s.doc.insert_object(&Pos::body(0, 0), line, &Default::default()).unwrap();
+-    s.run("select.range", &json!({"anchor": Pos::body(0, 0), "focus": Pos::body(0, wordcraft_doc::para::OBJ.len_utf8())})).unwrap();
+-    let inked = |s: &Session, x: f32, y: f32| {
+-        let l = s.export_layout();
+-        let r = wordcraft_render::render_page(&s.doc, &l.pages[0], 1.0, &Default::default());
+-        let dark = |px: i64, py: i64| {
+-            let i = ((py * i64::from(r.width) + px) * 4) as usize;
+-            r.pixels.get(i..i + 3).is_some_and(|p| p.iter().all(|&c| c < 128))
+-        };
+-        (-3..=3).any(|dx| (-3..=3).any(|dy| dark(x as i64 + dx, y as i64 + dy)))
+-    };
+-    assert!(inked(&s, 302.0, 698.0) && inked(&s, 398.0, 602.0), "drawn from bottom-left to top-right");
+-    assert!(!inked(&s, 302.0, 602.0), "not from the top-left");
+-    // Its end goes to (450, 650): the start stays at (300, 700).
+-    s.run("shape.connect", &json!({"end": {"x": 450.0, "y": 650.0}})).unwrap();
+-    assert!(inked(&s, 303.0, 699.0), "the start stays where it was drawn");
+-    assert!(inked(&s, 447.0, 651.0), "the end is where it was dragged");
+-    assert!(!inked(&s, 398.0, 602.0), "the end left its old place");
+-}
+ 
+ /// Ctrl+drag: a copy lands where dropped and is selected; the original stays, the clipboard
+ /// is untouched, and it is one undo step.
+@@ -391,35 +343,6 @@ fn pictures_can_be_clicked_resized_and_dragged() {
+     click_resize_and_drag("insert.picture", json!({"data": data, "width": 100}));
+ }
+ 
+-/// #965: a picture or icon inserted by a command leaves the caret after it, so a script's next
+-/// Enter or typing keeps it (and the saved file has it); Picture Format commands still reach it.
+-#[test]
+-fn typing_after_an_inserted_picture_keeps_it() {
+-    let data = super::super::insert::base64_encode(&png(20, 10));
+-    for (id, params) in [("insert.picture", json!({"data": data, "width": 100})), ("insert.icon", json!({"id": "sun"}))] {
+-        let mut s = Session::new(wordcraft_doc::Document::new());
+-        s.run("text.insert", &json!({"text": "x"})).unwrap();
+-        s.run("text.newParagraph", &json!({})).unwrap();
+-        s.run(id, &params).unwrap();
+-        assert!(s.sel.is_collapsed(), "{id}: caret, not a selection");
+-        assert!(selected(&s).is_some(), "{id}: still the object Picture Format acts on");
+-        s.run("text.newParagraph", &json!({})).unwrap();
+-        s.run("text.insert", &json!({"text": "cap"})).unwrap();
+-        assert_eq!(s.run("arrange.selectionPane", &json!({})).unwrap().as_array().map(Vec::len), Some(1), "{id}");
+-        let paras: Vec<String> = s
+-            .doc
+-            .body
+-            .iter()
+-            .filter_map(|b| match &**b {
+-                wordcraft_doc::Block::Para(p) => Some(p.text.replace(wordcraft_doc::para::OBJ, "#")),
+-                _ => None,
+-            })
+-            .collect();
+-        assert_eq!(paras, ["X", "#", "cap"], "{id}");
+-        let docx = crate::io::save_bytes("p.docx", &s.doc).unwrap();
+-        assert!(docx.windows(11).any(|w| w == b"word/media/"), "{id}: the saved file keeps the picture");
+-    }
+-}
+ 
+ /// #965: two pictures inserted by commands in a row are both kept; the second doesn't
+ /// replace the first.
+@@ -1108,11 +1031,6 @@ fn group_refuses_more_than_the_child_cap() {
+     assert_eq!(s.doc, before);
+ }
+ 
+-/// Page 1 as exported (`file.exportPng` at scale 1), its pixels.
+-fn page_pixels(s: &Session) -> Vec<u8> {
+-    let l = s.export_layout();
+-    wordcraft_render::render_page(&s.doc, &l.pages[0], 1.0, &Default::default()).pixels
+-}
+ 
+ /// How many pixels of two renders clearly differ (not just in antialiasing).
+ fn pixels_differing(a: &[u8], b: &[u8]) -> usize {
+@@ -1138,32 +1056,6 @@ fn select_both(s: &mut Session) {
+     s.run("select.addObject", &json!({"index": 1})).unwrap();
+ }
+ 
+-/// #441: grouping keeps a turned member's orientation, through save and reopen too.
+-#[test]
+-fn group_keeps_a_rotated_members_orientation() {
+-    for deg in [90.0, 0.0] {
+-        let mut s = rectangle_and_arrow(deg);
+-        let before = page_pixels(&s);
+-        select_both(&mut s);
+-        s.run("arrange.group", &json!({})).unwrap();
+-        let (_, g) = selected(&s).unwrap();
+-        let InlineObject::Group { children, float, .. } = &g else { panic!("a group: {g:?}") };
+-        assert_eq!(children.len(), 2, "both members stay shapes");
+-        assert!(children.iter().all(|c| matches!(c.obj, InlineObject::Shape { .. })));
+-        let rots: Vec<f32> = children.iter().filter_map(|c| c.obj.frame().map(|(_, _, f)| f.rot)).collect();
+-        assert_eq!(rots, vec![0.0, deg], "the rectangle unturned, the arrow keeps its turn");
+-        assert_eq!(float.rot, 0.0, "the group itself is unturned");
+-        assert!(pixels_differing(&before, &page_pixels(&s)) < 20, "{deg}°: grouping changes nothing on the page");
+-        // Saved and reopened, it looks the same.
+-        let back = wordcraft_docx::read(&wordcraft_docx::write(&s.doc).unwrap()).unwrap();
+-        let reopened = Session::new(back);
+-        assert!(pixels_differing(&before, &page_pixels(&reopened)) < 20, "{deg}°: reopened");
+-        // Undo gives back the two objects.
+-        s.run("edit.undo", &json!({})).unwrap();
+-        assert_eq!(all_objects(&s).len(), 2);
+-        assert!(pixels_differing(&before, &page_pixels(&s)) < 20);
+-    }
+-}
+ 
+ /// #442: Size resizes a selected group, its members scaled with it, as Move or Resize does.
+ #[test]
+@@ -1195,33 +1087,6 @@ fn size_resizes_a_group() {
+     assert!(near(members[1], [400.0 * 150.0 / 230.0, 0.0, 400.0 * 80.0 / 230.0, 200.0]), "scaled with the group: {members:?}");
+ }
+ 
+-/// #443: ungrouping a turned group keeps its members where, and as turned as, it showed them.
+-#[test]
+-fn ungroup_keeps_a_rotated_groups_arrangement() {
+-    for turn in [true, false] {
+-        let mut s = rectangle_and_arrow(0.0);
+-        select_both(&mut s);
+-        s.run("arrange.group", &json!({})).unwrap();
+-        if turn {
+-            s.run("arrange.rotation", &json!({"degrees": 90})).unwrap();
+-        }
+-        let before = page_pixels(&s);
+-        s.run("arrange.ungroup", &json!({})).unwrap();
+-        let list = all_objects(&s);
+-        assert_eq!(list.len(), 2, "two separate objects");
+-        let want = if turn { 90.0 } else { 0.0 };
+-        assert!(list.iter().all(|(_, o)| o.frame().is_some_and(|(_, _, f)| f.rot == want)));
+-        assert!(pixels_differing(&before, &page_pixels(&s)) < 20, "turned {turn}: ungrouping changes nothing on the page");
+-        if turn {
+-            // The rectangle is above the arrow now, as the turned group showed it.
+-            let r: Vec<[f32; 4]> = list.iter().map(|(p, _)| rect_of(&mut s, p)).collect();
+-            assert!((r[0][0] - r[1][0]).abs() < 0.5 && r[0][1] < r[1][1], "{r:?}");
+-        }
+-        s.run("edit.undo", &json!({})).unwrap();
+-        assert!(matches!(all_objects(&s).as_slice(), [(_, InlineObject::Group { .. })]));
+-        assert_eq!(pixels_differing(&before, &page_pixels(&s)), 0);
+-    }
+-}
+ 
+ #[test]
+ fn picture_alt_and_crop_round_trip() {
+@@ -1249,7 +1114,7 @@ fn picture_size_counts_from_the_original() {
+     s.run("picture.size", &json!({"width": 300.0, "height": 100.0, "lockAspect": false})).unwrap();
+     s.run("picture.compress", &json!({"maxPixels": 32})).unwrap();
+     let Some((_, InlineObject::Image { media, .. })) = selected(&s) else { panic!("a picture") };
+-    assert_eq!(wordcraft_render::image_size(&s.doc.media[&media]), Some((32, 16)), "compressed");
++    assert_eq!(crate::media_size::image_size(&s.doc.media[&media]), Some((32, 16)), "compressed");
+     assert_eq!(original_size(&s, &media), Some(OriginalSize { w: 30.0, h: 15.0, pixels: Some((40, 20)) }));
+     s.run("picture.size", &json!({"original": true})).unwrap();
+     assert_eq!(size(&s), (30.0, 15.0));
+diff --git a/crates/engine/src/cmd/references/tests.rs b/crates/engine/src/cmd/references/tests.rs
+index 5890184..8ecaf6e 100644
+--- a/crates/engine/src/cmd/references/tests.rs
++++ b/crates/engine/src/cmd/references/tests.rs
+@@ -987,8 +987,6 @@ fn output_shows_fresh_seq_styleref_and_ref_results() {
+     assert_eq!(shown(&s.export_layout()), ["1", "Chapter One", "Target words", "999", "9"]);
+     assert_eq!(shown(&s.layout()), stored, "the editor shows the stored results");
+     assert_eq!(fields(&s).iter().map(|f| f.1.as_str()).collect::<Vec<_>>(), stored, "the document keeps them");
+-    let pdf = s.print_pdf(&json!({})).unwrap().0;
+-    assert!(pdf.len() > 1000);
+     // Once the fields are current, output copies nothing.
+     update_seq(&mut s).unwrap();
+     update_fields(&mut s).unwrap();
+diff --git a/crates/engine/src/cmd/tools/actions.rs b/crates/engine/src/cmd/tools/actions.rs
+index 96f32ca..af839d7 100644
+--- a/crates/engine/src/cmd/tools/actions.rs
++++ b/crates/engine/src/cmd/tools/actions.rs
+@@ -285,73 +285,10 @@ pub(super) fn select_similar(s: &mut Session, _: &Value) -> CmdResult {
+     Ok(json!({"runs": count}))
+ }
+ 
+-/// Tools › Customize Keyboard: read and change the custom keyboard shortcuts (the session's
+-/// [`craft_keymap::Overrides`] over the registry's keys). Without params it opens the dialog; with
+-/// any, it only does what they ask (no dialog).
+-pub(super) fn customize_keyboard(s: &mut Session, v: &Value) -> CmdResult {
+-    let reg = s.registry.clone();
+-    let mut keymap = crate::keymap::registry_keymap(&reg, s.keymap());
+-    let mut out = serde_json::Map::new();
+-    let asked = keyboard_changes(&mut keymap, &reg, v, &mut out);
+-    // Each part is a request of its own: what the parts before a failing one changed stays.
+-    *s.keymap_mut() = keymap.overrides().clone();
+-    let asked = asked?;
+-    out.insert("custom".into(), serde_json::to_value(s.keymap()).unwrap_or(Value::Null));
+-    if !asked {
+-        s.push_ui_request(json!({"open": "customizeKeyboard"}));
+-    }
+-    Ok(Value::Object(out))
+-}
+-
+-/// The parts of a `tools.customizeKeyboard` call, applied to `keymap` in order, with their results
+-/// in `out`. Returns whether any part was asked for.
+-fn keyboard_changes(
+-    keymap: &mut craft_keymap::Keymap,
+-    reg: &crate::Registry,
+-    v: &Value,
+-    out: &mut serde_json::Map<String, Value>,
+-) -> Result<bool, CmdError> {
+-    use craft_keymap::{AssignError, Binding, Chord, CommandRef, Policy, Scope};
+-    let not_a_key = |key: &str| CmdError::Params(format!("`{key}` isn't a key (e.g. Mod+Shift+K, Alt+F7, F2)"));
+-    let pair = |x: &Value| -> Result<(CommandRef, Binding), CmdError> {
+-        let key = p::req_str(x, "key")?;
+-        let binding = Binding::parse(key).map_err(|_| not_a_key(key))?;
+-        Ok((CommandRef::new(p::req_str(x, "command")?), binding))
+-    };
+-    let mut asked = false;
+-    if p::bool(v, "reset") == Some(true) {
+-        asked = true;
+-        keymap.reset_all();
+-    }
+-    if let Some(a) = v.get("assign") {
+-        asked = true;
+-        let (command, binding) = pair(a)?;
+-        let assigned = keymap.assign(&command, binding, Policy::Steal).map_err(|e| match e {
+-            AssignError::UnknownCommand => CmdError::Params(format!("unknown command `{}`", command.id)),
+-            e => CmdError::Params(e.to_string()),
+-        })?;
+-        out.insert("replaced".into(), json!(assigned.taken_from.first().map(|h| h.command.id.as_str())));
+-    }
+-    if let Some(r) = v.get("remove") {
+-        asked = true;
+-        let (command, binding) = pair(r)?;
+-        out.insert("removed".into(), json!(keymap.remove(&command, &binding)));
+-    }
+-    if let Some(id) = p::str(v, "command") {
+-        asked = true;
+-        if reg.get(id).is_none() {
+-            return Err(CmdError::Params(format!("unknown command `{id}`")));
+-        }
+-        let keys: Vec<String> = keymap.bindings(&CommandRef::new(id)).iter().map(|b| b.text(&Scope::app())).collect();
+-        out.insert("keys".into(), json!(keys));
+-    }
+-    if let Some(key) = p::str(v, "key") {
+-        asked = true;
+-        let chord = Chord::parse(key).map_err(|_| not_a_key(key))?;
+-        out.insert("assignedTo".into(), json!(keymap.holder(&chord).map(|c| c.id)));
+-        out.insert("key".into(), json!(chord.portable()));
+-    }
+-    Ok(asked)
++/// Tools › Customize Keyboard. Fub: the app owns its keyboard shortcuts, so Fub's copy has no
++/// keymap (craft-keymap and its tree aren't copied) and the command says it isn't available.
++pub(super) fn customize_keyboard(_s: &mut Session, _v: &Value) -> CmdResult {
++    Err(CmdError::Disabled("keyboard shortcuts are Fub's own".into()))
+ }
+ 
+ /// `tools.search`: the commands whose label, location or id hold every word of `query`, or,
+diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
+index 9410ad0..051f244 100644
+--- a/crates/engine/src/cmd.rs
++++ b/crates/engine/src/cmd.rs
+@@ -577,12 +577,10 @@ pub fn now_unix() -> u64 {
+     {
+         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+     }
+-    // `SystemTime::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
++    // `SystemTime::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
+     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+     {
+-        let ms = js_sys::Date::now();
+-        // Clamp a NaN or pre-epoch clock to 0 rather than fail.
+-        if ms.is_finite() && ms > 0.0 { (ms / 1000.0) as u64 } else { 0 }
++        (wordcraft_layout::clock::host_now_ms() / 1000.0) as u64
+     }
+ }
+ 
+@@ -677,16 +675,11 @@ fn system_offset_secs(unix: u64) -> i64 {
+     std::panic::catch_unwind(|| i64::from(utc.with_timezone(&chrono::Local).offset().fix().local_minus_utc())).unwrap_or(0)
+ }
+ 
+-/// On the web the browser's `Date` gives the offset directly (chrono isn't used there).
++/// On the web Fub's worker gives the zone's offset now; a date in the other half of the
++/// daylight-saving year takes it too (an hour off at most, only for that date).
+ #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+-fn system_offset_secs(unix: u64) -> i64 {
+-    let ms = (unix as f64) * 1000.0;
+-    if !ms.is_finite() {
+-        return 0;
+-    }
+-    // `getTimezoneOffset` is minutes *west* of UTC (UTC+13 gives -780); NaN for an invalid date.
+-    let west_min = js_sys::Date::new(&js_sys::wasm_bindgen::JsValue::from_f64(ms)).get_timezone_offset();
+-    if west_min.is_finite() && west_min.abs() <= 26.0 * 60.0 { -(west_min as i64) * 60 } else { 0 }
++fn system_offset_secs(_unix: u64) -> i64 {
++    wordcraft_layout::clock::host_offset_secs()
+ }
+ 
+ /// Other wasm targets (WASI) have neither chrono's clock nor a browser: UTC.
+diff --git a/crates/engine/src/file_access.rs b/crates/engine/src/file_access.rs
+index d1cd898..0358c60 100644
+--- a/crates/engine/src/file_access.rs
++++ b/crates/engine/src/file_access.rs
+@@ -656,7 +656,8 @@ mod tests {
+         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+         let mut files = vec![];
+         walk(&src, &mut files);
+-        assert!(files.iter().any(|f| f.ends_with("print.rs")) && files.iter().any(|f| f.ends_with("cmd/file.rs")), "{files:?}");
++        // Fub: no `print.rs` (printing is Fub's own).
++        assert!(files.iter().any(|f| f.ends_with("cmd/file.rs")), "{files:?}");
+         let mut offenders = vec![];
+         for path in files {
+             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+diff --git a/crates/engine/src/io.rs b/crates/engine/src/io.rs
+index 1e2826e..b7f6019 100644
+--- a/crates/engine/src/io.rs
++++ b/crates/engine/src/io.rs
+@@ -1056,11 +1056,9 @@ pub(crate) fn save_pdf_with_font_notices(
+     opts: &ExportOptions,
+     unchanged: Option<FileStamp>,
+ ) -> Result<(FileStamp, Vec<(&'static str, String)>), String> {
+-    let mut notices = Vec::new();
+-    let stamp = save_generated_path(path, unchanged, || {
+-        crate::io_ext::export_pdf(doc, opts, |layout| notices = crate::cmd::font::output_metric_font_notices(&layout.pages))
+-    })?;
+-    Ok((stamp, notices))
++    // Fub: no PDF writer in Fub's copy.
++    let _ = (path, doc, opts, unchanged);
++    Err("PDFs are Fub's own".into())
+ }
+ 
+ #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/engine/src/io_ext.rs b/crates/engine/src/io_ext.rs
+index c60b85c..482a7f1 100644
+--- a/crates/engine/src/io_ext.rs
++++ b/crates/engine/src/io_ext.rs
+@@ -87,65 +87,13 @@ pub fn save(ext: &str, doc: &Document, opts: &crate::io::ExportOptions) -> Optio
+     match ext {
+         "xml" if opts.word2003 => Some(wordcraft_docx::write_wordml2003(doc).map_err(|e| e.to_string())),
+         "xml" => Some(wordcraft_docx::write_flat(doc).map_err(|e| e.to_string())),
+-        "png" => Some(render_png(doc, 0, 2.0, opts)),
+-        "pdf" => Some(export_pdf(doc, opts, |_| {})),
+-        "htm" | "html" | "xhtml" | "rtf" => {
+-            let with_pictures = with_chart_pictures(doc);
+-            wordcraft_formats::export_with(ext, &with_pictures, &wordcraft_formats::ExportOptions { comments: opts.markup && opts.comments })
+-        }
++        // Fub: no page images and no PDF here (the renderer and the PDF writer aren't in Fub's
++        // copy); the web pages and RTF keep their charts' own markup, not a drawn picture.
++        "png" | "pdf" => Some(Err(format!("{ext}: not available in Fub's engine"))),
+         other => wordcraft_formats::export_with(other, doc, &wordcraft_formats::ExportOptions { comments: opts.markup && opts.comments }),
+     }
+ }
+ 
+-/// Export an appearance of charts to formats that write images but cannot write editable charts.
+-fn with_chart_pictures(doc: &Document) -> Document {
+-    use wordcraft_doc::graphic::GraphicKind;
+-    use wordcraft_doc::para::InlineObject;
+-
+-    let mut output = doc.clone();
+-    let mut media = Document::new();
+-    media.media = std::mem::take(&mut output.media);
+-    let visible_chart = |o: &InlineObject| {
+-        matches!(o, InlineObject::Graphic { graphic, w, h, float, .. }
+-            if graphic.kind == GraphicKind::Chart && !graphic.items.is_empty() && !float.hidden
+-                && w.is_finite() && h.is_finite() && *w > 0.0 && *h > 0.0)
+-    };
+-    output.objects_mut(&visible_chart, &mut |obj| {
+-        let InlineObject::Graphic { w, h, alt, float, graphic } = obj else { return };
+-        let area = wordcraft_geom::Rect::new(0.0, 0.0, *w, *h);
+-        let items = wordcraft_layout::display::graphic_draws(doc, graphic, area, 1.0);
+-        // Keep high-resolution appearances for common chart sizes and cap large rasters.
+-        let scale = 2.0_f32.min(1024.0 / w.max(*h));
+-        let png = wordcraft_render::render_items(doc, &items, area, scale, &Default::default()).to_png();
+-        if !png.is_empty() {
+-            *obj = InlineObject::Image {
+-                media: media.add_media(png, "png"),
+-                w: *w,
+-                h: *h,
+-                alt: alt.clone(),
+-                float: float.clone(),
+-                crop: [0.0; 4],
+-                fx: Default::default(),
+-                ole: None,
+-            };
+-        }
+-    });
+-    output.media = media.media;
+-    output
+-}
+-
+-/// Write the PDF and let the caller inspect its rendered layout.
+-pub(crate) fn export_pdf(
+-    doc: &Document,
+-    opts: &crate::io::ExportOptions,
+-    inspect: impl FnOnce(&wordcraft_layout::DocLayout),
+-) -> Result<Vec<u8>, String> {
+-    // Output shows the fields Word fills in as it prints.
+-    let out = crate::cmd::references::output_fields(doc);
+-    let doc = out.as_ref().unwrap_or(doc);
+-    crate::strict::export_pdf(&pdf_document(doc), opts, inspect)
+-}
+-
+ /// A UTC date and time (a `Z` or an offset) as Word writes `w:date`: the wall-clock time in the
+ /// zone `zone` gives for an instant (seconds east of UTC), with a `Z` Word writes but doesn't
+ /// mean. Word read the UTC dates WordCraft wrote as local time, shifted by the user's offset from
+@@ -155,58 +103,6 @@ pub(crate) fn word_date(date: &str, zone: impl Fn(u64) -> i64) -> Option<String>
+     Some(crate::cmd::iso_from_unix_secs(utc.checked_add_signed(zone(utc))?))
+ }
+ 
+-/// How a page image is drawn: the printed page, headers and footers at full strength, tracked
+-/// changes marked as Track Changes Options mark them. One place for `file.exportPng`,
+-/// `file.strictReport`'s page check and a downloaded page image.
+-pub(crate) fn page_image_options(opts: &crate::io::ExportOptions) -> wordcraft_render::RenderOptions {
+-    let mut ro = wordcraft_render::RenderOptions { display: crate::strict::png_display(), ..Default::default() };
+-    ro.display.revisions = opts.revisions.clone();
+-    ro
+-}
+-
+-/// Render page `page` as PNG at `scale` px/pt. With Print Markup's comments the page has its
+-/// markup area with the comments in balloons (page images always show tracked changes).
+-pub fn render_png(doc: &Document, page: usize, scale: f32, opts: &crate::io::ExportOptions) -> Result<Vec<u8>, String> {
+-    let out = crate::cmd::references::output_fields(doc);
+-    let doc = out.as_ref().unwrap_or(doc);
+-    let lo = wordcraft_layout::LayoutOptions {
+-        comment_balloons: opts.markup && opts.comments,
+-        hide_marked: opts.revisions.hidden_deletions(),
+-        numeral: opts.numeral,
+-        output_page_refs: true,
+-        bookmark_error: crate::locale::bookmark_error(),
+-        ..Default::default()
+-    };
+-    let l = wordcraft_layout::layout(doc, &mut wordcraft_layout::LayoutCache::new(), &lo);
+-    let p = l.pages.get(page).ok_or_else(|| format!("no page {}", page + 1))?;
+-    if opts.strict {
+-        let display = page_image_options(opts).display;
+-        let report = crate::strict::strict_report(doc, &l, &display, Some(page..=page), wordcraft_layout::StrictOutput::Png);
+-        if !report.passed() {
+-            return Err(report.refusal());
+-        }
+-    }
+-    let img = wordcraft_render::render_page(doc, p, scale, &page_image_options(opts));
+-    Ok(img.to_png())
+-}
+-
+-/// Supply an absent or unreadable PDF creation date without changing the document or advancing
+-/// its revision. This covers direct exports and web downloads, which do not pass through
+-/// `stamp_save`.
+-///
+-/// Unreadable, not only absent: the DOCX reader takes `core.created` as it finds it, so a file can
+-/// arrive carrying something like `not-a-date`. The PDF writer cannot put that in a document and
+-/// falls back to the clock, which is the one thing a pinned date is meant to stop -- so the
+-/// question asked here is the writer's own (`reads_as_date`), not whether the string is empty
+-/// (noted in review).
+-pub(crate) fn pdf_document(doc: &Document) -> std::borrow::Cow<'_, Document> {
+-    let mut output = std::borrow::Cow::Borrowed(doc);
+-    if !wordcraft_pdf::reads_as_date(&doc.core.created) {
+-        output.to_mut().core.created = crate::cmd::saved_iso();
+-    }
+-    output
+-}
+-
+ #[cfg(test)]
+ pub(crate) mod tests {
+     use super::*;
+@@ -247,41 +143,4 @@ pub(crate) mod tests {
+         assert!(word_date("9999-12-31T23:59:59Z", plus8).is_some());
+     }
+ 
+-    /// A page image is the printed page: headers and footers draw at full strength (#6267).
+-    #[test]
+-    fn a_page_image_draws_headers_at_full_strength() {
+-        let opts = crate::io::ExportOptions::default();
+-        let ro = page_image_options(&opts);
+-        assert!(!ro.display.dim_header, "a page image is the printed page");
+-        assert_eq!(ro.display.revisions, opts.revisions, "the Track Changes Options reach the image");
+-
+-        let mut d = Document::from_text("body");
+-        let png = wordcraft_geom::picture::encode_format(
+-            &image::DynamicImage::from(image::RgbaImage::from_pixel(4, 4, image::Rgba([200, 0, 0, 255]))),
+-            image::ImageFormat::Png,
+-        )
+-        .unwrap();
+-        let media = d.add_media(png, "png");
+-        let mut hp = wordcraft_doc::Paragraph::new();
+-        let obj = wordcraft_doc::para::InlineObject::Image {
+-            media,
+-            w: 40.0,
+-            h: 40.0,
+-            alt: String::new(),
+-            float: Default::default(),
+-            crop: [0.0; 4],
+-            fx: Default::default(),
+-            ole: None,
+-        };
+-        hp.insert_object(0, obj, &Default::default()).unwrap();
+-        let id = d.add_part(wordcraft_doc::PartKind::Header, vec![wordcraft_doc::para_block(hp)]);
+-        d.last_section.headers.default = Some(id);
+-
+-        let rendered = render_png(&d, 0, 1.0, &opts).unwrap();
+-        let l = wordcraft_layout::layout(&d, &mut wordcraft_layout::LayoutCache::new(), &wordcraft_layout::LayoutOptions::default());
+-        let full = wordcraft_render::render_page(&d, &l.pages[0], 1.0, &ro).to_png();
+-        let dimmed = wordcraft_render::render_page(&d, &l.pages[0], 1.0, &wordcraft_render::RenderOptions::default()).to_png();
+-        assert_eq!(rendered, full, "render_png draws headers at full strength");
+-        assert_ne!(rendered, dimmed, "render_png does not dim headers");
+-    }
+ }
+diff --git a/crates/engine/src/keymap.rs a/crates/engine/src/keymap.rs
+deleted file mode 100644
+index 38a2f91..0000000
+--- a/crates/engine/src/keymap.rs
++++ /dev/null
+@@ -1,214 +0,0 @@
+-//! Custom keyboard shortcuts (Tools › Customize Keyboard, `tools.customizeKeyboard`). The user's
+-//! changes are craft-keymap [`Overrides`]: a command's entry is the full list of keys that
+-//! replaces its registry `shortcut`s, so an assignment that takes a built-in key gives the losing
+-//! command an entry of its own.
+-//!
+-//! The registry writes keys as `Mod+Shift+K`, `Alt+F7` or `F2` (`Mod` is Ctrl, or ⌘ on macOS); the
+-//! keymap reads that spelling. The overrides are saved with the front end's preferences.
+-
+-use std::collections::BTreeMap;
+-
+-use craft_keymap::{Binding, Chord, CommandDef, CommandRef, Keymap, Overrides, Platform, Scope, Scopes};
+-use serde_json::Value;
+-
+-use crate::{CommandSpec, Registry};
+-
+-/// At most this many entries of an old saved map are read (a hand-edited settings file can't
+-/// balloon memory).
+-const MAX_ENTRIES: usize = 2000;
+-/// Longest key text an old saved map may hold.
+-const MAX_KEY_LEN: usize = 48;
+-/// Longest command id an old saved map may hold.
+-const MAX_ID_LEN: usize = 128;
+-
+-/// A command's built-in keys as the registry writes them.
+-fn pieces(spec: &CommandSpec) -> impl Iterator<Item = &'static str> {
+-    spec.shortcut.split(" / ").filter(|piece| !piece.is_empty())
+-}
+-
+-/// The keymap of every engine command with its registry keys, under `overrides`. Off macOS,
+-/// Alt+Q is the interface's command search key, so it never reaches an engine command.
+-pub(crate) fn registry_keymap(reg: &Registry, overrides: &Overrides) -> Keymap {
+-    let catalog: Vec<CommandDef> = reg
+-        .all()
+-        .iter()
+-        .map(|spec| {
+-            pieces(spec)
+-                .filter_map(|piece| Binding::parse(piece).ok())
+-                .fold(CommandDef::new(CommandRef::new(spec.id), spec.label, Scope::app()), CommandDef::with_default)
+-        })
+-        .collect();
+-    let platform = Platform::current();
+-    let reserved: Vec<Chord> = if platform == Platform::Mac { Vec::new() } else { Chord::parse("Alt+Q").ok().into_iter().collect() };
+-    Keymap::new(catalog, Scopes::new(), platform).with_reserved(reserved).with_overrides(overrides.clone())
+-}
+-
+-/// A key of an old saved map: its canonical text and the chord it is on `platform`.
+-fn legacy_chord(text: &str, platform: Platform) -> Option<(String, Chord)> {
+-    if text.len() > MAX_KEY_LEN {
+-        return None;
+-    }
+-    let chord = Chord::parse(text.trim()).ok()?;
+-    Some((chord.portable(), chord.effective(platform)))
+-}
+-
+-/// A command's built-in keys: the registry's text and the chord on `platform`.
+-fn default_chords(spec: &CommandSpec, platform: Platform) -> Vec<(String, Chord)> {
+-    pieces(spec).filter_map(|piece| Some((piece.to_string(), Chord::parse(piece).ok()?.effective(platform)))).collect()
+-}
+-
+-/// The command that has `chord` among its built-in keys (the first in the registry).
+-fn default_holder(reg: &Registry, chord: Chord, platform: Platform) -> Option<&CommandSpec> {
+-    reg.all().iter().find(|spec| default_chords(spec, platform).iter().any(|(_, c)| *c == chord))
+-}
+-
+-/// The key list being built for `spec`, starting from its built-in keys.
+-fn entry<'a>(lists: &'a mut BTreeMap<&'static str, Vec<(String, Chord)>>, spec: &CommandSpec, platform: Platform) -> &'a mut Vec<(String, Chord)> {
+-    lists.entry(spec.id).or_insert_with(|| default_chords(spec, platform))
+-}
+-
+-/// The overrides an old saved `{"assigned": {key: command}, "removed": [key]}` map stands for: an
+-/// assigned key joins its command's keys and leaves the command that had it built in; a removed
+-/// built-in key leaves its command. Only commands whose keys differ from their built-in ones get
+-/// an entry. Entries that aren't a key or a known command are dropped, and any JSON value reads.
+-pub fn overrides_from_legacy(reg: &Registry, saved: &Value) -> Overrides {
+-    let platform = Platform::current();
+-    let mut lists: BTreeMap<&'static str, Vec<(String, Chord)>> = BTreeMap::new();
+-    // Removals first: a key both removed and assigned (taken from a built-in command) ends with
+-    // the command it was assigned to.
+-    if let Some(removed) = saved.get("removed").and_then(Value::as_array) {
+-        for (_, chord) in removed.iter().take(MAX_ENTRIES).filter_map(Value::as_str).filter_map(|t| legacy_chord(t, platform)) {
+-            if let Some(spec) = default_holder(reg, chord, platform) {
+-                entry(&mut lists, spec, platform).retain(|(_, c)| *c != chord);
+-            }
+-        }
+-    }
+-    if let Some(assigned) = saved.get("assigned").and_then(Value::as_object) {
+-        for (key, id) in assigned.iter().take(MAX_ENTRIES) {
+-            let Some((text, chord)) = legacy_chord(key, platform) else { continue };
+-            let Some(spec) = id.as_str().filter(|id| !id.is_empty() && id.len() <= MAX_ID_LEN).and_then(|id| reg.get(id)) else { continue };
+-            if let Some(holder) = default_holder(reg, chord, platform).filter(|h| h.id != spec.id) {
+-                entry(&mut lists, holder, platform).retain(|(_, c)| *c != chord);
+-            }
+-            let list = entry(&mut lists, spec, platform);
+-            if !list.iter().any(|(_, c)| *c == chord) {
+-                list.push((text, chord));
+-            }
+-        }
+-    }
+-    let mut overrides = Overrides::new();
+-    for (id, list) in lists {
+-        let Some(spec) = reg.get(id) else { continue };
+-        let defaults = default_chords(spec, platform);
+-        let unchanged = list.len() == defaults.len() && list.iter().zip(&defaults).all(|((_, a), (_, b))| a == b);
+-        if !unchanged {
+-            let _ = overrides.insert(CommandRef::new(id).key(), list.into_iter().map(|(text, _)| text).collect());
+-        }
+-    }
+-    overrides
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use serde_json::json;
+-
+-    use super::*;
+-
+-    /// The keys a command has, through the command.
+-    fn keys(s: &mut crate::Session, id: &str) -> Vec<String> {
+-        let r = s.run("tools.customizeKeyboard", &json!({"command": id})).unwrap();
+-        r["keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect()
+-    }
+-
+-    /// The command a key runs, through the command.
+-    fn holder(s: &mut crate::Session, key: &str) -> Option<String> {
+-        let r = s.run("tools.customizeKeyboard", &json!({"key": key})).unwrap();
+-        r["assignedTo"].as_str().map(str::to_string)
+-    }
+-
+-    /// #368: an assignment takes a built-in key from its command, a removed built-in key runs
+-    /// nothing, and Reset All brings the built-ins back; agents do it without the dialog.
+-    #[test]
+-    fn user_keys_override_and_remove_built_ins() {
+-        let mut s = crate::Session::new(wordcraft_doc::Document::new());
+-        let bold = keys(&mut s, "format.bold");
+-        let italic = keys(&mut s, "format.italic");
+-        let underline = keys(&mut s, "format.underline");
+-        assert!(!bold.is_empty() && !italic.is_empty() && !underline.is_empty());
+-
+-        // Mod+B to Italic: Bold loses it.
+-        let r = s.run("tools.customizeKeyboard", &json!({"assign": {"command": "format.italic", "key": "Mod+B"}, "key": "Mod+B"})).unwrap();
+-        assert_eq!((r["replaced"].as_str(), r["assignedTo"].as_str()), (Some("format.bold"), Some("format.italic")));
+-        assert!(s.ui_requests.is_empty(), "programmatic calls never open dialogs");
+-        assert!(keys(&mut s, "format.bold").is_empty());
+-        let now = keys(&mut s, "format.italic");
+-        assert_eq!(now.len(), italic.len() + 1);
+-        assert!(now.starts_with(&italic), "{now:?}");
+-        assert!(!s.keymap().is_empty());
+-        assert_eq!(r["custom"], serde_json::to_value(s.keymap()).unwrap());
+-
+-        // Removing it from Italic leaves Mod+B doing nothing; Bold doesn't get it back.
+-        let r = s.run("tools.customizeKeyboard", &json!({"remove": {"command": "format.italic", "key": "Mod+B"}})).unwrap();
+-        assert_eq!(r["removed"], json!(true));
+-        assert_eq!(holder(&mut s, "Mod+B"), None);
+-        assert!(keys(&mut s, "format.bold").is_empty());
+-
+-        // Removing a built-in key disables it; a new key works.
+-        let first = underline[0].clone();
+-        s.run("tools.customizeKeyboard", &json!({"remove": {"command": "format.underline", "key": first}})).unwrap();
+-        assert_eq!(holder(&mut s, &first), None);
+-        s.run("tools.customizeKeyboard", &json!({"assign": {"command": "format.underline", "key": "Mod+Alt+Shift+U"}})).unwrap();
+-        assert_eq!(holder(&mut s, "Mod+Shift+Alt+U").as_deref(), Some("format.underline"));
+-
+-        // Mistakes are errors.
+-        assert!(s.run("tools.customizeKeyboard", &json!({"assign": {"command": "no.such.command", "key": "Mod+Q"}})).is_err());
+-        assert!(s.run("tools.customizeKeyboard", &json!({"assign": {"command": "format.bold", "key": "Hyper+Q"}})).is_err());
+-        if !cfg!(target_os = "macos") {
+-            assert!(
+-                s.run("tools.customizeKeyboard", &json!({"assign": {"command": "format.bold", "key": "Alt+Q"}})).is_err(),
+-                "Alt+Q is the command search"
+-            );
+-        }
+-
+-        s.run("tools.customizeKeyboard", &json!({"reset": true})).unwrap();
+-        assert!(s.keymap().is_empty());
+-        assert_eq!(keys(&mut s, "format.bold"), bold);
+-        assert_eq!(keys(&mut s, "format.italic"), italic);
+-        assert_eq!(keys(&mut s, "format.underline"), underline);
+-        assert!(s.ui_requests.is_empty());
+-
+-        s.run("tools.customizeKeyboard", &json!({})).unwrap();
+-        assert_eq!(s.ui_requests.last(), Some(&json!({"open": "customizeKeyboard"})));
+-    }
+-
+-    /// The old saved map reads as the overrides it stands for; its junk is dropped.
+-    #[test]
+-    fn legacy_saved_maps_import_as_overrides() {
+-        let reg = crate::cmd::registry();
+-        let chord = |text: &str| Chord::parse(text).unwrap();
+-        let saved = json!({
+-            "assigned": {"Mod+B": "format.italic", "Hyper+X": "format.bold", "Mod+Q": 7, "Mod+J": "no.such", "Mod+I": "format.italic"},
+-            "removed": ["Mod+U", 3, "F99"]
+-        });
+-        let o = overrides_from_legacy(&reg, &saved);
+-        let mut ids: Vec<&str> = o.iter().map(|(k, _)| k).collect();
+-        ids.sort_unstable();
+-        assert_eq!(ids, ["format.bold", "format.italic", "format.underline"], "{o:?}");
+-
+-        let keymap = registry_keymap(&reg, &o);
+-        let id = |c: &str| keymap.holder(&chord(c)).map(|c| c.id);
+-        assert_eq!(id("Mod+B").as_deref(), Some("format.italic"), "the assignment wins");
+-        assert_eq!(id("Mod+I").as_deref(), Some("format.italic"), "Italic keeps its own key");
+-        assert_eq!(id("Mod+U"), None, "the removed built-in key runs nothing");
+-        let platform = keymap.platform();
+-        let bold = keymap.bindings(&CommandRef::new("format.bold"));
+-        assert!(!bold.iter().any(|b| b.trigger.chord.effective(platform) == chord("Mod+B").effective(platform)), "{bold:?}");
+-        assert!(keymap.problems().is_empty(), "{:?}", keymap.problems());
+-
+-        // An assignment of a command's own built-in key changes nothing.
+-        assert!(overrides_from_legacy(&reg, &json!({"assigned": {"Mod+I": "format.italic"}})).is_empty());
+-        for v in [json!(null), json!(5), json!("x"), json!({"assigned": [1], "removed": {"a": 1}})] {
+-            assert!(overrides_from_legacy(&reg, &v).is_empty(), "{v}");
+-        }
+-    }
+-}
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 288aa66..1840976 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -14,21 +14,19 @@ pub mod file_access;
+ pub(crate) mod ime;
+ pub mod io;
+ mod io_ext;
+-pub mod keymap;
+ pub(crate) mod locale;
+ pub mod malloc_tuning;
++pub(crate) mod media_size;
+ pub mod math_gallery;
+ pub mod normal_template;
+ pub mod packs;
+ pub(crate) mod prefs;
+-pub mod print;
+ pub mod recovery;
+ pub mod ribbon;
+ pub mod sample;
+ mod session;
+ pub(crate) mod snapshot;
+ pub mod speech;
+-pub mod strict;
+ pub(crate) mod view;
+ 
+ use std::collections::HashMap;
+@@ -74,8 +72,16 @@ pub const MAX_EQUATION_DELETE_UNITS: usize = 64;
+ pub use wordcraft_doc as doc;
+ pub use wordcraft_geom::Region;
+ pub use wordcraft_layout as layout;
++
++/// Fub: the time and the time zone for the browser module, which has no clock of its own: the
++/// layout's date fields, inserted dates and the dates of tracked changes in ODT. `now_ms` since
++/// the Unix epoch, `offset_east_secs` east of UTC.
++pub fn set_host_clock(now_ms: f64, offset_east_secs: i64) {
++    wordcraft_layout::clock::set_host_clock(now_ms, offset_east_secs);
++    let secs = if now_ms.is_finite() && now_ms > 0.0 { (now_ms / 1000.0) as i64 } else { 0 };
++    craft_odf::text::set_host_now(secs);
++}
+ pub use wordcraft_proof as proof;
+-pub use wordcraft_render as render;
+ 
+ #[derive(Debug, thiserror::Error, Clone, PartialEq)]
+ pub enum CmdError {
+diff --git b/crates/engine/src/media_size.rs b/crates/engine/src/media_size.rs
+new file mode 100644
+index 0000000..955e90e
+--- /dev/null
++++ b/crates/engine/src/media_size.rs
+@@ -0,0 +1,25 @@
++//! Fub: the natural size of a picture, as `wordcraft_render::{image_size, metafile_size}` give it
++//! upstream. The renderer isn't in Fub's copy, so these two read headers here, unchanged.
++
++/// The pixel size of a raster picture (PNG, JPEG, GIF, WebP, BMP, TIFF), or None.
++pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
++    wordcraft_geom::picture::dimensions(bytes)
++}
++
++/// The natural size in points of a Windows Metafile or Enhanced Metafile picture, and the file
++/// extension it is stored under (`"wmf"` or `"emf"`), or None for anything else (#802). Very large
++/// frames are scaled down to 22 inches on the longer side, keeping the shape.
++pub fn metafile_size(bytes: &[u8]) -> Option<(f32, f32, &'static str)> {
++    if !craft_metafile::is_metafile(bytes) {
++        return None;
++    }
++    // The frame comes from the header where the file has one, so no bitmap is decoded for it.
++    let (w, h) = craft_metafile::size(bytes).ok()?;
++    if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
++        return None;
++    }
++    let k = (1584.0 / w.max(h)).min(1.0);
++    // An EMF starts with its header record, type 1.
++    let ext = if bytes.get(..4) == Some(&[1, 0, 0, 0]) { "emf" } else { "wmf" };
++    Some((w * k, h * k, ext))
++}
+diff --git a/crates/engine/src/packs/store.rs a/crates/engine/src/packs/store.rs
+deleted file mode 100644
+index fbc89d1..0000000
+--- a/crates/engine/src/packs/store.rs
++++ /dev/null
+@@ -1,104 +0,0 @@
+-//! The font store as the packs [`Backend`](super::Backend): its folder, its consent setting, the
+-//! pinned pack index and verified installs (craft-libs `craft-font-store`, kind `language-pack`).
+-
+-use std::path::PathBuf;
+-use std::sync::{Mutex, PoisonError};
+-
+-use craft_font_catalog::FontEnv;
+-use craft_font_store::{FontStore, Network, PackEntry, PackIndex, PackIndexPin};
+-
+-use super::{Cancel, Pack};
+-
+-/// The pack index this build trusts: craft-i18n's second Language pack release,
+-/// language-packs-2 (75 packs, built from craft-i18n `20467b63`), pinned by the sha256 of its `index.json`.
+-/// `CRAFT_LANGUAGE_PACK_INDEX` (read by the font store itself) points WordCraft at a local or test
+-/// index instead, for trying packs before they are released.
+-pub const PACK_INDEX: PackIndexPin = PackIndexPin {
+-    url: "https://github.com/storytold/craft-i18n/releases/download/language-packs-2/index.json",
+-    sha256: "b35c7aef0591177f18233b551da16035dcd615549ff874e169ffd19f16fea74b",
+-};
+-
+-pub(super) struct FontStoreBackend {
+-    store: FontStore,
+-    /// The index last read or fetched; installs take their entry (url, size, sha256) from it.
+-    index: Mutex<Option<PackIndex>>,
+-}
+-
+-impl FontStoreBackend {
+-    pub(super) fn new(user: bool) -> Option<Self> {
+-        let env = FontEnv::from_process();
+-        let store = if user { FontStore::for_user(&env)? } else { FontStore::for_agent(&env)? };
+-        Some(Self { store, index: Mutex::new(None) })
+-    }
+-
+-    /// A store in `dir`.
+-    pub(super) fn in_dir(dir: PathBuf, user: bool) -> Self {
+-        let caller = if user { craft_font_store::Caller::User } else { craft_font_store::Caller::Agent };
+-        Self { store: FontStore::new(dir, caller), index: Mutex::new(None) }
+-    }
+-
+-    fn keep(&self, index: PackIndex) -> Vec<Pack> {
+-        let packs = index.packs.iter().map(pack).collect();
+-        *self.index.lock().unwrap_or_else(PoisonError::into_inner) = Some(index);
+-        packs
+-    }
+-}
+-
+-fn pack(e: &PackEntry) -> Pack {
+-    Pack {
+-        locale: e.locale.clone(),
+-        name: e.name.clone(),
+-        version: e.version.clone(),
+-        url: e.url.clone(),
+-        // TODO(CP4): the index's optional `source` once craft-font-store's PackEntry carries it.
+-        source: None,
+-        size: e.size,
+-        licence: e.licence.clone(),
+-        class: e.class.clone(),
+-        spelling: e.spelling,
+-        hyphenation: e.hyphenation,
+-    }
+-}
+-
+-impl super::Backend for FontStoreBackend {
+-    fn index(&self) -> Result<Vec<Pack>, String> {
+-        Ok(self.store.cached_language_pack_index(&PACK_INDEX).map(|i| self.keep(i)).unwrap_or_default())
+-    }
+-
+-    fn fetch_index(&self, cancel: &Cancel) -> Result<Vec<Pack>, String> {
+-        let index = self.store.fetch_language_pack_index(&PACK_INDEX, &cancel.0).map_err(|e| e.to_string())?;
+-        Ok(self.keep(index))
+-    }
+-
+-    fn network_on(&self) -> bool {
+-        self.store.network() == Network::On
+-    }
+-
+-    fn enable_network(&self) -> Result<(), String> {
+-        self.store.enable_network().map_err(|e| e.to_string())
+-    }
+-
+-    fn install(&self, pack: &Pack, cancel: &Cancel, progress: &mut dyn FnMut(u64, u64)) -> Result<(), String> {
+-        let index = {
+-            let held = self.index.lock().unwrap_or_else(PoisonError::into_inner).clone();
+-            match held {
+-                Some(i) => i,
+-                None => self.store.cached_language_pack_index(&PACK_INDEX).ok_or("the list of Language packs hasn't been fetched")?,
+-            }
+-        };
+-        let entry = index.pack(&pack.locale).ok_or_else(|| format!("there is no language pack for {}", pack.locale))?.clone();
+-        self.store.install_language_pack(&index, &entry, &cancel.0, &mut |p| progress(p.done, p.total)).map(|_| ()).map_err(|e| e.to_string())
+-    }
+-
+-    fn remove(&self, locale: &str) -> Result<(), String> {
+-        self.store.remove_language_pack(locale).map_err(|e| e.to_string())
+-    }
+-
+-    fn index_override(&self) -> Option<String> {
+-        craft_font_store::language_pack_index_overridden()
+-    }
+-
+-    fn packs_dir(&self) -> Option<PathBuf> {
+-        Some(self.store.language_packs_dir())
+-    }
+-}
+diff --git a/crates/engine/src/packs.rs b/crates/engine/src/packs.rs
+index b28eb2c..55e0ac5 100644
+--- a/crates/engine/src/packs.rs
++++ b/crates/engine/src/packs.rs
+@@ -21,8 +21,8 @@ use serde::Serialize;
+ 
+ use crate::{CmdError, Session};
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-mod store;
++// Fub: no font store (craft-font-store and craft-font-catalog aren't in Fub's copy), so no
++// pack downloads on any target: a backend comes only from `set_backend` (tests).
+ 
+ /// Longest locale tag taken, in bytes (BCP 47 tags in practice stay under 20).
+ pub const MAX_LOCALE_LEN: usize = 35;
+@@ -68,28 +68,17 @@ pub struct Installed {
+     pub path: PathBuf,
+ }
+ 
+-/// Stops a download. On the desktop it is the font store's own flag, which a download watches
+-/// even while the server sends nothing.
++/// Stops a download.
+ #[derive(Clone, Debug, Default)]
+-pub struct Cancel(#[cfg(not(target_arch = "wasm32"))] pub(crate) craft_font_store::Cancel, #[cfg(target_arch = "wasm32")] Arc<AtomicBool>);
++pub struct Cancel(Arc<AtomicBool>);
+ 
+ impl Cancel {
+     pub fn new() -> Self {
+         Self::default()
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn cancel(&self) {
+-        self.0.cancel();
+-    }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn is_cancelled(&self) -> bool {
+-        self.0.is_cancelled()
+-    }
+-    #[cfg(target_arch = "wasm32")]
+     pub fn cancel(&self) {
+         self.0.store(true, Ordering::Relaxed);
+     }
+-    #[cfg(target_arch = "wasm32")]
+     pub fn is_cancelled(&self) -> bool {
+         self.0.load(Ordering::Relaxed)
+     }
+@@ -150,28 +139,6 @@ pub fn set_backend(backend: Option<Arc<dyn Backend>>) {
+     wordcraft_proof::packs::set_packs_dir(dir);
+ }
+ 
+-/// Use the suite's font store for packs (`<font store>/language-packs`), as the person in the app
+-/// (`user`: an Install click may turn downloading on) or as an agent (the CLI, headless MCP: it
+-/// never can). The pack index is the pinned one, or `CRAFT_LANGUAGE_PACK_INDEX` (a URL or a path,
+-/// for testing packs before they are published), which the font store reads itself. Returns
+-/// whether there is a store folder.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub fn use_font_store(user: bool) -> bool {
+-    match store::FontStoreBackend::new(user) {
+-        Some(b) => {
+-            set_backend(Some(Arc::new(b)));
+-            true
+-        }
+-        None => false,
+-    }
+-}
+-
+-/// [`use_font_store`] with the store in `dir` instead of the person's (`ui_shot`, tests).
+-#[cfg(not(target_arch = "wasm32"))]
+-pub fn use_font_store_in(dir: PathBuf, user: bool) {
+-    set_backend(Some(Arc::new(store::FontStoreBackend::in_dir(dir, user))));
+-}
+-
+ /// The backend in use.
+ pub fn backend() -> Option<Arc<dyn Backend>> {
+     BACKEND.read().unwrap_or_else(PoisonError::into_inner).clone()
+diff --git a/crates/engine/src/print.rs a/crates/engine/src/print.rs
+deleted file mode 100644
+index d4cd79a..0000000
+--- a/crates/engine/src/print.rs
++++ /dev/null
+@@ -1,428 +0,0 @@
+-//! Print settings (#641): which pages go out, how many copies, as a PDF.
+-//!
+-//! WordCraft prints through a PDF (the host opens it in the system's print flow), so the settings
+-//! that can be delivered are the ones that shape the PDF: the page range, odd/even pages, copies
+-//! and collation. Physical sheet imposition is shared with the preview; printer choice and duplex
+-//! are handled by the host.
+-//!
+-//! Page ranges and copies come from users and control channels, so they are bounded: a range
+-//! text is at most [`MAX_SPEC_CHARS`] long, copies are clamped to [`MAX_COPIES`], and the
+-//! resulting page list never exceeds [`MAX_PRINT_PAGES`].
+-
+-use serde_json::{Value, json};
+-use wordcraft_layout::DocLayout;
+-pub use wordcraft_pdf::imposition::{Imposition, Sheet};
+-
+-use crate::{CmdError, Session, p};
+-
+-/// Longest page-range text accepted.
+-pub const MAX_SPEC_CHARS: usize = 500;
+-/// Most copies one print job asks for.
+-pub const MAX_COPIES: u32 = 999;
+-/// Most pages (counting copies) one print job holds.
+-pub const MAX_PRINT_PAGES: usize = 5000;
+-
+-/// Parses a custom page range like `1-3, 5, 8-` into 0-based page indexes, in the order typed
+-/// (Word prints them in document order; so does this: sorted, without repeats). Pages are
+-/// 1-based in the text; `8-` means "to the last page" and `-3` "from the first". An empty text,
+-/// page 0, a page past `total`, a reversed range or anything else is an error.
+-pub fn parse_page_range(spec: &str, total: usize) -> Result<Vec<usize>, String> {
+-    if spec.chars().count() > MAX_SPEC_CHARS {
+-        return Err("the page range is too long".into());
+-    }
+-    if total == 0 {
+-        return Err("the document has no pages".into());
+-    }
+-    let mut keep = vec![false; total];
+-    let mut any = false;
+-    for item in spec.split([',', ';']) {
+-        let item: String = item.chars().filter(|c| !c.is_whitespace()).collect();
+-        if item.is_empty() {
+-            continue;
+-        }
+-        let page = |t: &str| -> Result<usize, String> {
+-            let not_a_page = || format!("`{item}` isn't a page or a range like 2-4");
+-            if !t.bytes().all(|b| b.is_ascii_digit()) {
+-                return Err(not_a_page());
+-            }
+-            let n: usize = t.parse().map_err(|_| not_a_page())?;
+-            if n == 0 || n > total {
+-                return Err(format!("page {n} doesn't exist; the document has {total} page{}", if total == 1 { "" } else { "s" }));
+-            }
+-            Ok(n)
+-        };
+-        let (from, to) = match item.split_once('-') {
+-            None => {
+-                let n = page(&item)?;
+-                (n, n)
+-            }
+-            Some(("", "")) => return Err("`-` isn't a page or a range like 2-4".into()),
+-            Some((a, b)) => {
+-                let from = if a.is_empty() { 1 } else { page(a)? };
+-                let to = if b.is_empty() { total } else { page(b)? };
+-                if from > to {
+-                    return Err(format!("`{item}` runs backwards"));
+-                }
+-                (from, to)
+-            }
+-        };
+-        for flag in keep.iter_mut().take(to).skip(from - 1) {
+-            *flag = true;
+-        }
+-        any = true;
+-    }
+-    if !any {
+-        return Err("type the pages to print, like 1-3, 5".into());
+-    }
+-    Ok(keep.iter().enumerate().filter(|(_, k)| **k).map(|(i, _)| i).collect())
+-}
+-
+-/// What a print job holds: the pages (0-based, copies included, in print order).
+-#[derive(Clone, Debug, PartialEq, Eq)]
+-pub struct PrintPlan {
+-    /// Page indexes in print order, repeated for copies.
+-    pub pages: Vec<usize>,
+-    /// Distinct pages chosen (before copies).
+-    pub chosen: usize,
+-    pub copies: u32,
+-}
+-
+-/// Works out the print plan for `v` against a layout of `total` pages whose caret and selection
+-/// sit on pages `current` (first, last). Params:
+-/// `range` (`all` | `current` | `selection` | `custom`; `custom` is implied by `pages`),
+-/// `pages` (text like `1-3,5`), `parity` (`all` | `odd` | `even`), `copies` (1–999),
+-/// `collate` (default true: 1,2,3 1,2,3; false: 1,1,2,2,3,3).
+-pub fn plan(v: &Value, total: usize, current: (usize, usize)) -> Result<PrintPlan, CmdError> {
+-    let bad = |m: String| CmdError::Params(m);
+-    let pages_text = p::str(v, "pages").filter(|t| !t.trim().is_empty());
+-    let range = p::str(v, "range").unwrap_or(if pages_text.is_some() { "custom" } else { "all" });
+-    let last = total.saturating_sub(1);
+-    let mut pages: Vec<usize> = match range {
+-        "all" => (0..total).collect(),
+-        "current" => vec![current.0.min(last)],
+-        "selection" => (current.0.min(last)..=current.1.min(last).max(current.0.min(last))).collect(),
+-        "custom" => parse_page_range(pages_text.unwrap_or(""), total).map_err(bad)?,
+-        other => return Err(bad(format!("unknown range `{other}`; use all, current, selection or custom"))),
+-    };
+-    match p::str(v, "parity").unwrap_or("all") {
+-        "all" => {}
+-        // Page numbers are 1-based: the odd ones are indexes 0, 2, 4…
+-        "odd" => pages.retain(|i| i % 2 == 0),
+-        "even" => pages.retain(|i| i % 2 == 1),
+-        other => return Err(bad(format!("unknown parity `{other}`; use all, odd or even"))),
+-    }
+-    if pages.is_empty() {
+-        return Err(bad("no pages to print with these settings".into()));
+-    }
+-    let copies = p::u64(v, "copies").unwrap_or(1).clamp(1, u64::from(MAX_COPIES)) as u32;
+-    let chosen = pages.len();
+-    let total_out = chosen.checked_mul(copies as usize).filter(|n| *n <= MAX_PRINT_PAGES);
+-    let Some(total_out) = total_out else {
+-        return Err(bad(format!("{chosen} pages × {copies} copies is more than the {MAX_PRINT_PAGES} pages one print job can hold")));
+-    };
+-    let mut out = Vec::with_capacity(total_out);
+-    if p::bool(v, "collate").unwrap_or(true) {
+-        for _ in 0..copies {
+-            out.extend_from_slice(&pages);
+-        }
+-    } else {
+-        for &pg in &pages {
+-            out.extend(std::iter::repeat_n(pg, copies as usize));
+-        }
+-    }
+-    Ok(PrintPlan { pages: out, chosen, copies })
+-}
+-
+-/// The `paper` param of a print job: the standard paper (see [`wordcraft_geom::PAPER_SIZES`]) to
+-/// scale every page to (Scale to paper size, #2108), or `None` to print the document's own page
+-/// sizes (absent, null, `""`, `none` or `document`). Any other value is an error.
+-pub fn paper(v: &Value) -> Result<Option<(&'static str, f32, f32)>, CmdError> {
+-    match v.get("paper") {
+-        None | Some(Value::Null) => Ok(None),
+-        Some(Value::String(name)) if name.trim().is_empty() || ["none", "document"].contains(&name.trim().to_ascii_lowercase().as_str()) => Ok(None),
+-        Some(Value::String(name)) => wordcraft_geom::paper_by_name(name).map(Some).ok_or_else(|| {
+-            let names: Vec<&str> = wordcraft_geom::PAPER_SIZES.iter().map(|(n, _, _)| *n).collect();
+-            CmdError::Params(format!("unknown paper `{}`; use none or one of {}", name.chars().take(40).collect::<String>(), names.join(", ")))
+-        }),
+-        Some(_) => Err(CmdError::Params("paper must be a paper size name or none".into())),
+-    }
+-}
+-
+-/// Validate the physical sheet layout without touching document page setup.
+-pub fn imposition(v: &Value) -> Result<wordcraft_pdf::imposition::Imposition, CmdError> {
+-    match v.get("pagesPerSheet") {
+-        None => Ok(Imposition::Single),
+-        Some(Value::Number(n)) => match n.as_u64() {
+-            Some(1) => Ok(Imposition::Single),
+-            Some(n @ (2 | 4 | 6 | 9 | 16)) => Ok(Imposition::NUp(n as u8)),
+-            _ => Err(CmdError::Params("pagesPerSheet must be 1, 2, 4, 6, 9, 16, booklet or bookletReverse".into())),
+-        },
+-        Some(Value::String(s)) if s == "booklet" || s == "bookletReverse" => Ok(Imposition::Booklet { reverse: s == "bookletReverse" }),
+-        _ => Err(CmdError::Params("pagesPerSheet must be 1, 2, 4, 6, 9, 16, booklet or bookletReverse".into())),
+-    }
+-}
+-
+-/// Resolve physical paper orientation for imposed jobs; ordinary export keeps its existing policy.
+-fn imposed_paper(v: &Value, lay: &DocLayout, pages: &[usize]) -> Result<Option<(f32, f32)>, CmdError> {
+-    let paper = paper(v)?.map(|(_, w, h)| (w, h));
+-    if imposition(v)? == Imposition::Single {
+-        return Ok(paper);
+-    }
+-    let own = pages.first().and_then(|p| lay.pages.get(*p)).map(|p| (p.w - p.markup, p.h));
+-    let Some((w, h)) = paper.or(own) else { return Ok(paper) };
+-    match v.get("orientation").and_then(Value::as_str).unwrap_or("auto") {
+-        "auto" => Ok(paper),
+-        "portrait" => Ok(Some((w.min(h), w.max(h)))),
+-        "landscape" => Ok(Some((w.max(h), w.min(h)))),
+-        _ => Err(CmdError::Params("orientation must be auto, portrait or landscape".into())),
+-    }
+-}
+-
+-/// Plan physical sheet sides for one copy, using the same selection and geometry as printing.
+-pub fn sheets(v: &Value, lay: &DocLayout, current: (usize, usize)) -> Result<Vec<wordcraft_pdf::imposition::Sheet>, CmdError> {
+-    if !v.is_object() {
+-        return Err(CmdError::Params("print settings must be an object".into()));
+-    }
+-    let mut single = v.clone();
+-    single["copies"] = json!(1);
+-    let pages = plan(&single, lay.pages.len(), current)?.pages;
+-    imposition(v)?.sheets(lay, &pages, imposed_paper(v, lay, &pages)?).map_err(|e| CmdError::Failed(e.to_string()))
+-}
+-
+-impl Session {
+-    /// The pages the caret (or selection) is on, in the output layout: (first, last).
+-    pub fn current_pages(&self, lay: &DocLayout) -> (usize, usize) {
+-        let (a, b) = self.sel.ordered();
+-        let first = lay.caret_on(&a, self.page_hint).map_or(0, |c| c.page);
+-        let last = lay.caret_on(&b, self.page_hint).map_or(first, |c| c.page);
+-        (first, last.max(first))
+-    }
+-
+-    /// The document as the PDF of a print job `v` describes (see [`plan`]), with the number of
+-    /// distinct pages chosen and copies, as File › Print › Save these pages as PDF keeps it:
+-    /// links work. Does not touch the document.
+-    pub fn print_pdf(&self, v: &Value) -> Result<(Vec<u8>, PrintPlan), CmdError> {
+-        self.print_pdf_with(v, true)
+-    }
+-
+-    /// The PDF sent to a printer for job `v`: [`Self::print_pdf`] without link annotations,
+-    /// which print nothing, and which a printer driver can't fit to the paper ("flatten page
+-    /// annotations before using shrink-to-fit", #4734).
+-    pub fn print_job_pdf(&self, v: &Value) -> Result<(Vec<u8>, PrintPlan), CmdError> {
+-        self.print_pdf_with(v, false)
+-    }
+-
+-    /// Render a shared sheet plan for a saved PDF or an annotation-free printer job.
+-    fn print_pdf_with(&self, v: &Value, links: bool) -> Result<(Vec<u8>, PrintPlan), CmdError> {
+-        if !v.is_object() {
+-            return Err(CmdError::Params("print settings must be an object".into()));
+-        }
+-        // Print Markup (File › Print) decides whether tracked changes and comments print.
+-        let markup = crate::cmd::file::export_options(self, v);
+-        let out = crate::cmd::references::output_fields(&self.doc);
+-        let doc = out.as_ref().unwrap_or(&self.doc);
+-        let lay = self.output_layout_of(doc, markup.markup, !markup.markup);
+-        let plan = plan(v, lay.pages.len(), self.current_pages(&lay))?;
+-        let mut single = v.clone();
+-        single["copies"] = json!(1);
+-        let single_plan = self::plan(&single, lay.pages.len(), self.current_pages(&lay))?;
+-        let paper = imposed_paper(v, &lay, &single_plan.pages)?;
+-        let opts = wordcraft_pdf::PdfOptions {
+-            pages: Some(single_plan.pages),
+-            imposition: imposition(v)?,
+-            sheet_copies: plan.copies,
+-            sheet_collate: p::bool(v, "collate").unwrap_or(true),
+-            // Repeated pages would repeat the structure tree's entries too.
+-            tagged: plan.copies <= 1,
+-            include_markup: markup.markup,
+-            comments: markup.comments,
+-            paper,
+-            links,
+-            numeral: markup.numeral,
+-            revisions: markup.revisions.clone(),
+-            compress: p::bool(v, "compress").unwrap_or(true),
+-            ..Default::default()
+-        };
+-        let bytes = wordcraft_pdf::export_layout(&crate::io_ext::pdf_document(doc), &lay, &opts).map_err(|e| CmdError::Failed(e.to_string()))?;
+-        Ok((bytes, plan))
+-    }
+-}
+-
+-/// `file.printPdf`: write the print job's PDF to `path` (no dialogs).
+-pub(crate) fn print_pdf_to_file(s: &mut Session, v: &Value) -> Result<Value, CmdError> {
+-    let path = p::req_str(v, "path")?;
+-    let path = if path.to_ascii_lowercase().ends_with(".pdf") { path.to_string() } else { format!("{path}.pdf") };
+-    let (bytes, plan) = s.print_pdf(v)?;
+-    // Through `io`, so an agent confined to an automation write root (#769) can't print elsewhere.
+-    #[cfg(not(target_arch = "wasm32"))]
+-    crate::io::write_file(&path, &bytes).map_err(CmdError::Failed)?;
+-    Ok(json!({"path": path, "pages": plan.pages.len(), "chosen": plan.chosen, "copies": plan.copies, "bytes": bytes.len()}))
+-}
+-
+-#[cfg(test)]
+-mod tests {
+-    use super::*;
+-
+-    #[test]
+-    fn ranges_parse_and_hostile_ones_are_errors() {
+-        assert_eq!(parse_page_range("1-3, 5", 6), Ok(vec![0, 1, 2, 4]));
+-        assert_eq!(parse_page_range("5,1-2,2", 6), Ok(vec![0, 1, 4]), "document order, no repeats");
+-        assert_eq!(parse_page_range("4-", 6), Ok(vec![3, 4, 5]));
+-        assert_eq!(parse_page_range("-2", 6), Ok(vec![0, 1]));
+-        for bad in ["", " , ", "0", "7", "3-1", "a", "1-2-3", "99999999999999999999999", "-", "1..3", "+3", "1-+3", "+2-+4", &"1,".repeat(400)] {
+-            assert!(parse_page_range(bad, 6).is_err(), "`{bad}` is refused");
+-        }
+-        assert!(parse_page_range("1", 0).is_err());
+-    }
+-
+-    #[test]
+-    fn plans_apply_range_parity_copies_and_caps() {
+-        let p = |v: Value| plan(&v, 6, (2, 3)).map(|p| p.pages);
+-        assert_eq!(p(json!({})), Ok(vec![0, 1, 2, 3, 4, 5]));
+-        assert_eq!(p(json!({"range": "current"})), Ok(vec![2]));
+-        assert_eq!(p(json!({"range": "selection"})), Ok(vec![2, 3]));
+-        assert_eq!(p(json!({"pages": "2-4", "copies": 2})), Ok(vec![1, 2, 3, 1, 2, 3]));
+-        assert_eq!(p(json!({"pages": "2-3", "copies": 2, "collate": false})), Ok(vec![1, 1, 2, 2]));
+-        assert_eq!(p(json!({"parity": "even"})), Ok(vec![1, 3, 5]));
+-        assert!(p(json!({"range": "custom"})).is_err(), "custom needs pages");
+-        assert!(p(json!({"range": "everything"})).is_err());
+-        assert!(p(json!({"range": "current", "parity": "even"})).is_err(), "page 3 is odd: nothing left");
+-        // Hostile copies are clamped; a job that would be too big is refused, not allocated.
+-        assert_eq!(p(json!({"range": "current", "copies": 1e12})).map(|v| v.len()), Ok(MAX_COPIES as usize));
+-        assert!(plan(&json!({"copies": 999}), 600, (0, 0)).is_err());
+-        assert_eq!(p(json!({"copies": -5, "range": "current"})), Ok(vec![2]));
+-    }
+-
+-    #[test]
+-    fn print_pdf_writes_only_the_chosen_pages() {
+-        let mut s = Session::new(crate::sample::sample_document());
+-        let pages = s.export_layout().pages.len();
+-        let (all, _) = s.print_pdf(&json!({})).unwrap();
+-        let (one, plan) = s.print_pdf(&json!({"range": "current", "copies": 2})).unwrap();
+-        assert!(all.starts_with(b"%PDF") && one.starts_with(b"%PDF"));
+-        assert_eq!(plan.pages.len(), 2);
+-        if pages > 2 {
+-            assert!(one.len() < all.len());
+-        }
+-        assert!(s.print_pdf(&json!({"pages": "9999"})).is_err());
+-        let r = s.run("file.printPdf", &json!({})).is_err();
+-        assert!(r, "printPdf needs a path");
+-    }
+-
+-    /// #4734: the PDF sent to a printer has no link annotations, which a printer driver can't fit
+-    /// to the paper ("flatten page annotations before using shrink-to-fit"). An exported PDF and
+-    /// one saved with Save these pages as PDF (`file.printPdf`) keep them.
+-    #[test]
+-    fn only_the_print_job_leaves_out_link_annotations() {
+-        let mut s = Session::new(wordcraft_doc::Document::new());
+-        s.run("insert.link", &json!({"url": "https://example.com", "text": "a link"})).unwrap();
+-        let lay = s.export_layout();
+-        let exported = wordcraft_pdf::export_layout(&s.doc, &lay, &wordcraft_pdf::PdfOptions::default()).unwrap();
+-        let links = |bytes: &[u8]| {
+-            let raw = String::from_utf8_lossy(bytes);
+-            raw.contains("/Annots") && raw.contains("/Link")
+-        };
+-        assert!(links(&exported), "an exported PDF keeps the link");
+-        for params in [json!({}), json!({"paper": "A4"}), json!({"markup": true})] {
+-            let (job, _) = s.print_job_pdf(&params).unwrap();
+-            assert!(!links(&job) && !String::from_utf8_lossy(&job).contains("/Annots"), "{params}");
+-            let (saved, _) = s.print_pdf(&params).unwrap();
+-            assert!(links(&saved), "{params}");
+-        }
+-        #[cfg(not(target_arch = "wasm32"))]
+-        {
+-            let path = std::env::temp_dir().join(format!("wc-print-links-{}.pdf", std::process::id()));
+-            s.run("file.printPdf", &json!({"path": path.to_string_lossy()})).unwrap();
+-            let saved = std::fs::read(&path).unwrap();
+-            let _ = std::fs::remove_file(&path);
+-            assert!(links(&saved), "Save these pages as PDF keeps the link");
+-        }
+-    }
+-
+-    /// Scale to paper size (#2108): the PDF goes on the chosen paper; the document keeps its size.
+-    #[test]
+-    fn print_pdf_scales_to_the_chosen_paper() {
+-        // Page dictionaries are written uncompressed: `/MediaBox[0 0 w h]`.
+-        let media = |bytes: &[u8]| {
+-            let raw = String::from_utf8_lossy(bytes).into_owned();
+-            raw.split("/MediaBox[")
+-                .skip(1)
+-                .filter_map(|r| r.split(']').next())
+-                .map(|r| r.split_whitespace().filter_map(|n| n.parse::<f32>().ok()).collect::<Vec<_>>())
+-                .map(|n| (n[2].round(), n[3].round()))
+-                .collect::<Vec<_>>()
+-        };
+-        let s = Session::new(crate::sample::sample_document());
+-        let (w, h) = (s.doc.last_section.page_w, s.doc.last_section.page_h);
+-        let rev = s.rev();
+-        let (own, _) = s.print_pdf(&json!({"range": "current"})).unwrap();
+-        assert_eq!(media(&own), vec![(w.round(), h.round())]);
+-        for (name, want) in [("A4", (595.0, 842.0)), ("letter", (612.0, 792.0)), ("Legal", (612.0, 1008.0))] {
+-            let (bytes, _) = s.print_pdf(&json!({"range": "current", "paper": name})).unwrap();
+-            assert_eq!(media(&bytes), vec![want], "{name}");
+-        }
+-        for none in [json!(null), json!(""), json!("none"), json!("Document")] {
+-            let (bytes, _) = s.print_pdf(&json!({"range": "current", "paper": none})).unwrap();
+-            assert_eq!(media(&bytes), media(&own));
+-        }
+-        for bad in [json!("Quarto"), json!(5), json!({"w": 1}), json!("x".repeat(10_000))] {
+-            assert!(s.print_pdf(&json!({"paper": bad})).is_err(), "{bad}");
+-        }
+-        assert_eq!((s.doc.last_section.page_w, s.doc.last_section.page_h, s.rev()), (w, h, rev), "the document is unchanged");
+-    }
+-
+-    /// `file.printPdf` writes only inside the automation write root when there is one (#769).
+-    #[cfg(not(target_arch = "wasm32"))]
+-    #[test]
+-    fn print_pdf_to_file_is_held_to_the_write_root() {
+-        use crate::file_access::{AutomationRoots, confine};
+-        let base = std::env::temp_dir().join(format!("wc-print-roots-{}", std::process::id()));
+-        let _ = std::fs::remove_dir_all(&base);
+-        for d in ["out", "outside"] {
+-            std::fs::create_dir_all(base.join(d)).unwrap();
+-        }
+-        let roots = AutomationRoots::new(None, Some(&base.join("out"))).unwrap();
+-        let mut s = Session::new(crate::sample::sample_document());
+-        let inside = base.join("out/job").to_string_lossy().into_owned();
+-        let outside = base.join("outside/job").to_string_lossy().into_owned();
+-        confine(roots.as_ref(), || {
+-            let e = s.run("file.printPdf", &json!({"path": outside})).unwrap_err().to_string();
+-            assert!(e.contains("outside the write root"), "{e}");
+-            s.run("file.printPdf", &json!({"path": inside})).unwrap();
+-        });
+-        assert!(!base.join("outside/job.pdf").exists(), "nothing printed outside the root");
+-        assert!(std::fs::read(base.join("out/job.pdf")).unwrap().starts_with(b"%PDF"));
+-        // Without roots nothing is checked: the behaviour is unchanged.
+-        s.run("file.printPdf", &json!({"path": outside})).unwrap();
+-        assert!(base.join("outside/job.pdf").is_file());
+-        let _ = std::fs::remove_dir_all(&base);
+-    }
+-}
+-
+-#[cfg(test)]
+-mod imposition_tests {
+-    use super::*;
+-    /// Sheet printing leaves document bytes, dirty state, selection and undo history untouched.
+-    #[test]
+-    fn print_imposition_is_pure_and_rejects_hostile_modes() {
+-        let s = Session::new(wordcraft_doc::Document::from_text("one\u{c}two\u{c}three\u{c}four\u{c}five"));
+-        let before = (s.rev(), s.dirty, s.sel.clone(), serde_json::to_value(&s.doc).unwrap());
+-        for (mode, sides) in
+-            [(json!(2), 3), (json!(4), 2), (json!(6), 1), (json!(9), 1), (json!(16), 1), (json!("booklet"), 4), (json!("bookletReverse"), 4)]
+-        {
+-            let params = json!({"pagesPerSheet":mode, "copies":2});
+-            let lay = s.export_layout();
+-            assert_eq!(sheets(&params, &lay, s.current_pages(&lay)).unwrap().len(), sides);
+-            let (bytes, plan) = s.print_pdf(&params).unwrap();
+-            assert_eq!(plan.copies, 2);
+-            assert_eq!(String::from_utf8_lossy(&bytes).matches("/MediaBox[").count(), sides * 2);
+-        }
+-        for bad in [json!(0), json!(3), json!(-1), json!(1.5), json!(true), json!(null), json!({}), json!("2"), json!("x".repeat(10000))] {
+-            assert!(s.print_pdf(&json!({"pagesPerSheet":bad})).is_err());
+-        }
+-        for params in [json!(null), json!([]), json!(false)] {
+-            assert!(s.print_pdf(&params).is_err());
+-        }
+-        assert_eq!((s.rev(), s.dirty, s.sel.clone(), serde_json::to_value(&s.doc).unwrap()), before);
+-    }
+-}
+diff --git a/crates/engine/src/session/documents.rs b/crates/engine/src/session/documents.rs
+index 0c45f67..b6a83f0 100644
+--- a/crates/engine/src/session/documents.rs
++++ b/crates/engine/src/session/documents.rs
+@@ -285,7 +285,6 @@ impl Session {
+             read_aloud: _,
+             prefs: _,
+             system_region: _,
+-            keymap: _,
+             // Stamped with the document id and revision, so one cache serves every document.
+             findings: _,
+             ribbon: _,
+diff --git a/crates/engine/src/session/lifecycle.rs b/crates/engine/src/session/lifecycle.rs
+index 18a5e75..d728263 100644
+--- a/crates/engine/src/session/lifecycle.rs
++++ b/crates/engine/src/session/lifecycle.rs
+@@ -172,7 +172,6 @@ impl Session {
+             member: None,
+             prefs: Prefs::default(),
+             system_region: Default::default(),
+-            keymap: craft_keymap::Overrides::default(),
+             findings: None,
+             ribbon: crate::RibbonLayout::default(),
+             editing_lang: None,
+diff --git a/crates/engine/src/session/snapshot.rs b/crates/engine/src/session/snapshot.rs
+index 41a3cc9..9651981 100644
+--- a/crates/engine/src/session/snapshot.rs
++++ b/crates/engine/src/session/snapshot.rs
+@@ -166,7 +166,6 @@ impl Session {
+             windows: _,
+             prefs: _,
+             system_region: _,
+-            keymap: _,
+             // Derived from `document_id` and `rev`: rebuilt on the next read, not an edit.
+             findings: _,
+             ribbon: _,
+diff --git a/crates/engine/src/session.rs b/crates/engine/src/session.rs
+index 9158e2c..975f137 100644
+--- a/crates/engine/src/session.rs
++++ b/crates/engine/src/session.rs
+@@ -238,9 +238,6 @@ pub struct Session {
+     /// browser's locale on the web); headless sessions keep `en-US`. A region the user chose
+     /// ([`Prefs::region`]) wins: read it with [`Session::region`].
+     pub system_region: wordcraft_geom::Region,
+-    /// Custom keyboard shortcuts (`tools.customizeKeyboard`) over the registry's keys; the front
+-    /// end saves them too. Read with [`Session::keymap`].
+-    keymap: craft_keymap::Overrides,
+     /// The Accessibility checker's findings and the `(document_id, rev)` they were made for, so
+     /// the pane reading them every frame runs the checker only after a change.
+     findings: Option<((u64, u64), Vec<Value>)>,
+@@ -300,16 +297,6 @@ impl Session {
+     /// File name of the persisted custom dictionary inside the settings folder.
+     pub const USER_DICT_FILE: &str = "custom-dictionary.txt";
+ 
+-    /// The user's keyboard shortcut changes.
+-    pub fn keymap(&self) -> &craft_keymap::Overrides {
+-        &self.keymap
+-    }
+-
+-    /// The user's keyboard shortcut changes, to replace or edit (the saved preferences).
+-    pub fn keymap_mut(&mut self) -> &mut craft_keymap::Overrides {
+-        &mut self.keymap
+-    }
+-
+     /// The Accessibility checker's findings for the open document as it is now
+     /// ([`crate::cmd::accessibility::check`]). The checker runs again only when the document
+     /// changed: an edit bumps [`Session::rev`], a replacement changes [`Session::document_id`].
+diff --git a/crates/engine/src/strict.rs a/crates/engine/src/strict.rs
+deleted file mode 100644
+index 75bc95f..0000000
+--- a/crates/engine/src/strict.rs
++++ /dev/null
+@@ -1,249 +0,0 @@
+-//! Strict export (#6005): the report of what a PDF or PNG would leave out silently (characters no
+-//! face can draw, pictures that are missing or can't be decoded), and the refusal built from it.
+-//!
+-//! The check runs on the layout and display options the export itself uses, so what it reports is
+-//! what the output lacks.
+-
+-use std::ops::RangeInclusive;
+-
+-use serde_json::{Value, json};
+-use wordcraft_doc::{Document, MAX_MISSING_PICTURES, MissingPicture};
+-use wordcraft_layout::display::DisplayOptions;
+-use wordcraft_layout::{DocLayout, LayoutCache, StrictOutput};
+-
+-use crate::io::ExportOptions;
+-
+-/// The report's JSON schema version; fields may be added without raising it.
+-pub const SCHEMA: u32 = 1;
+-
+-/// What a strict export found missing.
+-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+-pub struct StrictReport {
+-    /// (code point, times drawn), sorted by code point.
+-    pub glyphs: Vec<(char, u64)>,
+-    pub pictures: Vec<MissingPicture>,
+-    /// More distinct characters were missing than are listed.
+-    pub glyphs_truncated: bool,
+-    /// More pictures were missing than are listed.
+-    pub pictures_truncated: bool,
+-    /// Distinct characters found missing, those past the list's cap included.
+-    pub total_glyphs: usize,
+-    /// Pictures found missing, those past the list's cap included.
+-    pub total_pictures: u64,
+-}
+-
+-impl StrictReport {
+-    /// Nothing is missing: the strict export passes.
+-    pub fn passed(&self) -> bool {
+-        self.glyphs.is_empty() && self.pictures.is_empty() && !self.truncated()
+-    }
+-
+-    /// Either list was cut at its cap.
+-    pub fn truncated(&self) -> bool {
+-        self.glyphs_truncated || self.pictures_truncated
+-    }
+-
+-    /// The schema-1 JSON of the report.
+-    pub fn to_json(&self) -> Value {
+-        json!({
+-            "schema": SCHEMA,
+-            "strict": if self.passed() { "passed" } else { "failed" },
+-            "missing_glyphs": self.glyphs.iter().map(|(c, n)| json!({"cp": code_point(*c), "count": n})).collect::<Vec<_>>(),
+-            "missing_pictures": self.pictures.iter().map(|p| json!({"part": p.part, "source_part": p.story, "reason": p.reason.code()})).collect::<Vec<_>>(),
+-            "truncated": self.truncated(),
+-            "total_missing_glyphs": self.total_glyphs,
+-            "total_missing_pictures": self.total_pictures,
+-            "glyphs_truncated": self.glyphs_truncated,
+-            "pictures_truncated": self.pictures_truncated,
+-        })
+-    }
+-
+-    /// The human lines (without the `strict: ` prefix): one for the characters, one for the
+-    /// pictures; none when nothing is missing.
+-    fn parts(&self) -> Vec<String> {
+-        let glyphs: Vec<(String, u64)> = self.glyphs.iter().map(|(c, n)| (code_point(*c), *n)).collect();
+-        let pictures: Vec<(String, String, String)> =
+-            self.pictures.iter().map(|p| (p.part.clone(), story_label(&p.story).to_string(), p.reason.label().to_string())).collect();
+-        human_parts(&glyphs, &pictures, (self.glyphs_truncated, self.pictures_truncated), (self.total_glyphs as u64, self.total_pictures))
+-    }
+-
+-    /// The human lines, each `strict: …`.
+-    pub fn lines(&self) -> Vec<String> {
+-        self.parts().into_iter().map(|p| format!("strict: {p}")).collect()
+-    }
+-
+-    /// The refusal's message: `strict: …`, the lines joined.
+-    pub fn refusal(&self) -> String {
+-        format!("strict: {}", self.parts().join("; "))
+-    }
+-}
+-
+-/// The human text of a report: (code point text, count) and (part, story label, reason words).
+-fn human_parts(glyphs: &[(String, u64)], pictures: &[(String, String, String)], cut: (bool, bool), totals: (u64, u64)) -> Vec<String> {
+-    let (glyphs_cut, pictures_cut) = cut;
+-    let mut out = Vec::new();
+-    if !glyphs.is_empty() {
+-        let list: Vec<String> = glyphs.iter().map(|(cp, n)| format!("{cp} (×{n})")).collect();
+-        let more = if glyphs_cut { ", …" } else { "" };
+-        let listed = glyphs.len() as u64;
+-        let n = if glyphs_cut { totals.0.max(listed) } else { listed };
+-        let first = if n > listed { format!(" (first {listed} listed)") } else { String::new() };
+-        out.push(format!("{n} character{} cannot be drawn{first}: {}{more}", if n == 1 { "" } else { "s" }, list.join(", ")));
+-    }
+-    if !pictures.is_empty() {
+-        let list: Vec<String> = pictures
+-            .iter()
+-            .map(|(part, at, reason)| if at.is_empty() { format!("{part}: {reason}") } else { format!("{part} ({at}): {reason}") })
+-            .collect();
+-        let more = if pictures_cut { "; …" } else { "" };
+-        let listed = pictures.len() as u64;
+-        let n = if pictures_cut { totals.1.max(listed) } else { listed };
+-        let first = if n > listed { format!(" (first {listed} listed)") } else { String::new() };
+-        out.push(format!("{n} picture(s) left out{first}: {}{more}", list.join("; ")));
+-    }
+-    out
+-}
+-
+-/// The `strict: …` human lines of a report in its JSON form (what `file.strictReport` returns).
+-/// Anything the JSON lacks is left out.
+-pub fn lines_from_json(report: &Value) -> Vec<String> {
+-    let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+-    let glyphs: Vec<(String, u64)> = report
+-        .get("missing_glyphs")
+-        .and_then(Value::as_array)
+-        .map(|a| a.iter().map(|g| (text(g, "cp"), g.get("count").and_then(Value::as_u64).unwrap_or(0))).collect())
+-        .unwrap_or_default();
+-    let pictures: Vec<(String, String, String)> = report
+-        .get("missing_pictures")
+-        .and_then(Value::as_array)
+-        .map(|a| a.iter().map(|p| (text(p, "part"), story_label(&text(p, "source_part")).to_string(), reason_label(&text(p, "reason")))).collect())
+-        .unwrap_or_default();
+-    let flag = |k: &str| report.get(k).and_then(Value::as_bool).unwrap_or(false);
+-    // A report without the per-list flags (the top-level one alone) marks both lists.
+-    let (glyphs_cut, pictures_cut) = match (report.get("glyphs_truncated"), report.get("pictures_truncated")) {
+-        (None, None) => (flag("truncated"), flag("truncated")),
+-        _ => (flag("glyphs_truncated"), flag("pictures_truncated")),
+-    };
+-    let total = |k: &str, listed: usize| report.get(k).and_then(Value::as_u64).unwrap_or(listed as u64);
+-    let totals = (total("total_missing_glyphs", glyphs.len()), total("total_missing_pictures", pictures.len()));
+-    human_parts(&glyphs, &pictures, (glyphs_cut, pictures_cut), totals).into_iter().map(|p| format!("strict: {p}")).collect()
+-}
+-
+-/// The words for a JSON reason code; a code this version does not know is shown as it is.
+-fn reason_label(code: &str) -> String {
+-    wordcraft_doc::MissingPictureReason::from_code(code).map_or_else(|| code.to_string(), |r| r.label().to_string())
+-}
+-
+-/// `U+2D30`: upper-case hex, at least four digits.
+-fn code_point(c: char) -> String {
+-    format!("U+{:04X}", c as u32)
+-}
+-
+-/// The part a picture is in, as the report names it: `header2.xml` for `word/header2.xml`.
+-fn story_label(story: &str) -> &str {
+-    story.strip_prefix("word/").unwrap_or(story)
+-}
+-
+-/// The report of `doc` as drawn by `lay` with `display` into `output`, on `pages` (0-based; `None`
+-/// is every page). The watermark is checked with the page, and the pictures dropped when the
+-/// document was opened are added to those that can't be decoded now, capped like each.
+-pub fn strict_report(
+-    doc: &Document,
+-    lay: &DocLayout,
+-    display: &DisplayOptions,
+-    pages: Option<RangeInclusive<usize>>,
+-    output: StrictOutput,
+-) -> StrictReport {
+-    let mut missing = lay.missing_glyphs(doc, display, pages.clone());
+-    let any_page = lay.pages.iter().enumerate().any(|(n, _)| pages.as_ref().is_none_or(|r| r.contains(&n)));
+-    if any_page && let Some(wm) = &doc.settings.watermark {
+-        let max = match output {
+-            StrictOutput::Pdf => wordcraft_pdf::WATERMARK_MAX_CHARS,
+-            StrictOutput::Png => usize::MAX,
+-        };
+-        missing.merge(wordcraft_layout::missing_watermark_glyphs(wm, max));
+-    }
+-    let (undecodable, mut pictures_truncated, undecodable_total) = wordcraft_layout::undecodable_pictures(doc, lay, pages, display, output);
+-    pictures_truncated |= doc.missing_pictures.truncated;
+-    // The two lists overlap where the same picture is in both; those are counted once.
+-    let mut overlap: u64 = 0;
+-    let mut pictures: Vec<MissingPicture> = Vec::new();
+-    for p in doc.missing_pictures.list.iter().cloned().chain(undecodable) {
+-        if pictures.contains(&p) {
+-            overlap = overlap.saturating_add(1);
+-            continue;
+-        }
+-        if pictures.len() >= MAX_MISSING_PICTURES {
+-            pictures_truncated = true;
+-            break;
+-        }
+-        pictures.push(p);
+-    }
+-    let total_pictures = doc.missing_pictures.total.saturating_add(undecodable_total).saturating_sub(overlap).max(pictures.len() as u64);
+-    StrictReport {
+-        glyphs: missing.chars,
+-        pictures,
+-        glyphs_truncated: missing.truncated,
+-        pictures_truncated,
+-        total_glyphs: missing.total,
+-        total_pictures,
+-    }
+-}
+-
+-/// The PDF export's options for `opts`: the one place they are built, shared by the export and
+-/// its strict check.
+-pub(crate) fn pdf_options(opts: &ExportOptions) -> wordcraft_pdf::PdfOptions {
+-    wordcraft_pdf::PdfOptions {
+-        include_markup: opts.markup,
+-        comments: opts.markup && opts.comments,
+-        numeral: opts.numeral,
+-        revisions: opts.revisions.clone(),
+-        bookmark_error: crate::locale::bookmark_error(),
+-        ..Default::default()
+-    }
+-}
+-
+-/// What a page image shows: the display options `file.exportPng` renders with.
+-pub(crate) fn png_display() -> DisplayOptions {
+-    // A page image is the printed page: headers and footers at full strength.
+-    let mut opts = wordcraft_render::RenderOptions::default();
+-    opts.display.dim_header = false;
+-    opts.display
+-}
+-
+-/// The PDF output layout for a strict check or export.
+-pub(crate) fn pdf_layout(doc: &Document, pdf: &wordcraft_pdf::PdfOptions) -> DocLayout {
+-    wordcraft_layout::layout(doc, &mut LayoutCache::new(), &pdf.layout_options())
+-}
+-
+-/// The strict report of a PDF export of `doc`: every page, laid out as the export lays it out.
+-pub(crate) fn pdf_report(doc: &Document, opts: &ExportOptions) -> StrictReport {
+-    let pdf = pdf_options(opts);
+-    let lay = pdf_layout(doc, &pdf);
+-    strict_report(doc, &lay, &pdf.display_options(), None, StrictOutput::Pdf)
+-}
+-
+-/// The PDF of `doc`; with `opts.strict`, only if nothing is missing, laid out once for the check
+-/// and the export.
+-pub(crate) fn export_pdf(doc: &Document, opts: &ExportOptions, inspect: impl FnOnce(&DocLayout)) -> Result<Vec<u8>, String> {
+-    let pdf = pdf_options(opts);
+-    let (bytes, lay) = if opts.strict {
+-        let lay = pdf_layout(doc, &pdf);
+-        let report = strict_report(doc, &lay, &pdf.display_options(), None, StrictOutput::Pdf);
+-        if !report.passed() {
+-            return Err(report.refusal());
+-        }
+-        let bytes = wordcraft_pdf::export_layout(doc, &lay, &pdf).map_err(|e| e.to_string())?;
+-        (bytes, lay)
+-    } else {
+-        wordcraft_pdf::export_and_layout(doc, &pdf).map_err(|e| e.to_string())?
+-    };
+-    inspect(&lay);
+-    Ok(bytes)
+-}
+-
+-/// Is `path` a PDF or PNG output (the only outputs a strict export applies to)?
+-pub(crate) fn is_strict_output(path: &str) -> bool {
+-    let lower = path.to_ascii_lowercase();
+-    lower.ends_with(".pdf") || lower.ends_with(".png")
+-}
+diff --git a/crates/engine/src/tests/fonts.rs b/crates/engine/src/tests/fonts.rs
+index 1c261c8..55cb069 100644
+--- a/crates/engine/src/tests/fonts.rs
++++ b/crates/engine/src/tests/fonts.rs
+@@ -61,44 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
+     s.layout().caret_on(&Pos::body(0, text.len()), 0).unwrap().x
+ }
+ 
+-#[test]
+-fn an_added_font_is_listed_and_lays_out_text_already_set_in_it() {
+-    // A monospaced face, so it measures unlike whatever proportional font the system falls back
+-    // to (Source Serif 4 itself where no system fonts are installed, as on the FreeBSD runner).
+-    // The name has no Serif/Sans/Mono in it, which would pick a fallback of that kind.
+-    const FAMILY: &str = "Cmdfont Face 4";
+-    // Narrow letters: set monospaced they take far more room than in any proportional font.
+-    const TEXT: &str = "illicit little lilies fill tiny jill";
+-    let mut s = Session::new(wordcraft_doc::Document::new());
+-    let mono = text_end_x(&mut s, "JetBrains Mono", TEXT);
+-    // Not installed yet: the text falls back to another font.
+-    let missing = text_end_x(&mut s, FAMILY, TEXT);
+-    assert!((missing - mono).abs() > 1.0, "the fallback measures differently: {missing} vs {mono}");
+-
+-    let data = base64_encode(&renamed("JetBrainsMono-Regular.ttf", "JetBrains Mono", FAMILY));
+-    let r = s.run("font.add", &json!({"data": data, "name": "CmdfontFace4-Regular.ttf"})).unwrap();
+-    assert_eq!(r["families"], json!([FAMILY]));
+-    assert_eq!(r["faces"][0]["style"], "Regular");
+-    // The text already set in it re-lays out with it, without touching the document.
+-    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
+-    assert!((x - mono).abs() < 0.01, "measured with the added font: {x} vs {mono} (missing {missing})");
+-
+-    let list = s.run("font.list", &json!({"all": true})).unwrap();
+-    assert!(list["fonts"].as_array().unwrap().iter().any(|f| f["families"] == json!([FAMILY])));
+-    assert!(list["families"].as_array().unwrap().iter().any(|f| f == FAMILY));
+-    // It exports to PDF like any other font.
+-    assert!(crate::io::save_bytes("out.pdf", &s.doc).unwrap().starts_with(b"%PDF"));
+-
+-    // Adding it again changes nothing.
+-    let again = s.run("font.add", &json!({"data": data, "name": "again.ttf"}));
+-    assert!(again.unwrap_err().to_string().contains("already available"));
+-
+-    let removed = s.run("font.remove", &json!({"family": FAMILY})).unwrap();
+-    assert_eq!(removed["removed"].as_array().unwrap().len(), 1);
+-    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
+-    assert!((x - missing).abs() < 0.01, "falls back again once removed");
+-    assert!(s.run("font.remove", &json!({"family": FAMILY})).is_err());
+-}
+ 
+ #[test]
+ fn adding_a_font_never_changes_text_that_does_not_use_it() {
+diff --git a/crates/engine/src/tests/wordart.rs b/crates/engine/src/tests/wordart.rs
+index d2359eb..e687261 100644
+--- a/crates/engine/src/tests/wordart.rs
++++ b/crates/engine/src/tests/wordart.rs
+@@ -198,41 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
+     assert_eq!((a, b), ((400.0, 400.0), (400.0, 650.0)));
+ }
+ 
+-#[test]
+-fn wordart_is_inserted_styled_and_bent() {
+-    let mut s = Session::new(Document::new());
+-    let r = run(&mut s, "insert.wordArt", json!({"text": "Hello", "style": "gradient", "transform": "textArchUp"}));
+-    let id = r["story"].as_u64().unwrap() as u32;
+-    assert_eq!(s.doc.plain_text(StoryRef::Part(id)), "Hello");
+-    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
+-    assert!(matches!(props.text_effects.as_deref().and_then(|f| f.fill.as_ref()), Some(wordcraft_doc::wordart::TextFill::Gradient { .. })));
+-    // Its text is drawn from outlines, bent.
+-    let layout = s.layout();
+-    let draws = wordcraft_layout::display::page_display(&s.doc, &layout.pages[0], &Default::default());
+-    assert!(draws.iter().any(|d| matches!(d, wordcraft_layout::display::Draw::Art { .. })));
+-    // The PDF draws the gradient and keeps the text.
+-    let pdf = wordcraft_pdf::export(&s.doc, &Default::default()).unwrap();
+-    assert!(pdf.starts_with(b"%PDF"));
+-    // Effects and transforms on the selected text box's text; hostile values are refused or capped.
+-    run(&mut s, "format.textEffects", json!({"outline": {"color": "C00000", "width": 1e9}, "glow": 5}));
+-    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
+-    let fx = props.text_effects.unwrap();
+-    assert_eq!(fx.outline.map(|o| o.width), Some(wordcraft_doc::wordart::MAX_OUTLINE));
+-    assert!(fx.glow.is_some() && fx.fill.is_some());
+-    run(&mut s, "wordArt.transform", json!({"preset": "textWave1", "adj": 1e300}));
+-    assert!(s.run("wordArt.transform", &json!({"preset": "textBogus"})).is_err());
+-    assert!(s.run("format.textEffects", &json!({"style": "word"})).is_err());
+-    assert!(s.run("format.textEffects", &json!({"glow": "much"})).is_err());
+-    let warp = s.doc.para_at(&Pos::body(0, 0)).and_then(|p| p.object_at(0)).and_then(|o| match o {
+-        InlineObject::Shape { extra, .. } => extra.warp.clone(),
+-        _ => None,
+-    });
+-    assert_eq!(
+-        warp.map(|w| (w.adj_value("adj"), w.preset)).map(|(a, p)| (p, a)),
+-        Some(("textWave1".into(), Some(wordcraft_doc::wordart::MAX_ADJ_VALUE)))
+-    );
+-    run(&mut s, "wordArt.transform", json!({"preset": "none"}));
+-}
+ 
+ #[test]
+ fn wordart_reflection_and_outline_none_options() {
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 6b8dc6c..da68756 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -4925,24 +4925,6 @@ fn header_and_footer_commands_change_the_section_of_the_header_the_caret_is_in()
+     assert_eq!(s.doc.last_section.header, 40.0);
+ }
+ 
+-/// #1433: the smallest page there can be (0.1" wide, no margins, set straight through Page
+-/// Setup's section) still lays out and exports text, a table and two columns.
+-#[test]
+-fn a_tiny_page_lays_out_and_exports() {
+-    let mut s = s();
+-    run(&mut s, "text.insert", json!({"text": "A paragraph of text that cannot fit on so small a page."}));
+-    run(&mut s, "insert.table", json!({"rows": 2, "cols": 3}));
+-    run(&mut s, "text.insert", json!({"text": "cell"}));
+-    run(&mut s, "layout.columns", json!({"count": 2}));
+-    let mut sect = s.doc.last_section.clone();
+-    (sect.page_w, sect.page_h) = (7.2, 40.0);
+-    (sect.margin_top, sect.margin_bottom, sect.margin_left, sect.margin_right, sect.gutter) = (0.0, 0.0, 0.0, 0.0, 0.0);
+-    run(&mut s, "layout.pageSetup", json!({"section": serde_json::to_value(&sect).unwrap()}));
+-    assert_eq!((s.doc.last_section.page_w, s.doc.last_section.page_h), (7.2, 40.0));
+-    assert!(!s.layout().pages.is_empty());
+-    let pdf = crate::io::save_bytes("tiny.pdf", &s.doc).unwrap();
+-    assert!(pdf.starts_with(b"%PDF"));
+-}
+ 
+ #[test]
+ fn track_changes_and_accept() {
+@@ -6759,49 +6741,6 @@ fn toc_page_numbers_are_pageref_fields() {
+     assert_eq!(text(&s), expected);
+ }
+ 
+-/// Output (PDF, print) shows a table of contents' page numbers where the headings now are, as
+-/// Word fills its `PAGEREF`s in when it prints or exports; the editor shows them as stored until
+-/// the table is updated, and the document keeps them.
+-#[test]
+-fn output_shows_toc_page_numbers_where_the_headings_are() {
+-    let mut s = s();
+-    run(&mut s, "references.toc", json!({}));
+-    run(&mut s, "caret.docEnd", json!({}));
+-    for name in ["Alpha", "Bravo"] {
+-        run(&mut s, "text.pageBreak", json!({}));
+-        run(&mut s, "text.insert", json!({"text": name}));
+-        run(&mut s, "para.heading1", json!({}));
+-        run(&mut s, "text.newParagraph", json!({}));
+-    }
+-    run(&mut s, "references.updateToc", json!({}));
+-    // Another page before Alpha moves the headings to pages 3 and 4.
+-    let alpha = s
+-        .doc
+-        .body
+-        .iter()
+-        .position(|b| b.as_para().is_some_and(|p| p.props.style.as_deref() == Some("Heading1") && p.text.contains("Alpha")))
+-        .unwrap();
+-    s.sel = crate::Selection::caret(Pos::body(alpha, 0));
+-    run(&mut s, "text.pageBreak", json!({}));
+-    let toc_numbers = |l: &wordcraft_layout::DocLayout| -> Vec<String> {
+-        l.pages[0]
+-            .items
+-            .iter()
+-            .flat_map(|it| match it {
+-                wordcraft_layout::Placed::Lines { para, .. } => para.shown.iter().map(|s| s.1.clone()).collect(),
+-                _ => vec![],
+-            })
+-            .collect()
+-    };
+-    assert_eq!(s.export_layout().pages.len(), 4);
+-    assert_eq!(toc_numbers(&s.layout()), ["2", "3"]);
+-    assert_eq!(toc_numbers(&s.export_layout()), ["3", "4"]);
+-    assert!(text(&s).contains("Alpha\t2"), "the document keeps the stored numbers");
+-    // A page image is laid out as the print job is: it shows the same numbers.
+-    let png = crate::io_ext::render_png(&s.doc, 0, 1.0, &Default::default()).unwrap();
+-    let printed = wordcraft_render::render_page(&s.doc, &s.export_layout().pages[0], 1.0, &Default::default()).to_png();
+-    assert!(png == printed, "the page image and the printed page differ");
+-}
+ 
+ /// Headings numbered through a list carry their numbers, and the level's separator, into the
+ /// TOC entries.
+@@ -7189,8 +7128,8 @@ fn hostile_file_params_never_panic() {
+     assert_eq!(s.doc.plain_text(StoryRef::Body), "Good text");
+     confined(&mut s, "insert.textFromFile", &json!({"path": at(&input, "good.txt")})).unwrap();
+     confined(&mut s, "insert.picture", &json!({"path": at(&input, "good.png")})).unwrap();
+-    let saved: [(&str, &str, &[u8]); 3] =
+-        [("file.saveAs", "control.docx", b"PK\x03\x04"), ("file.exportPdf", "control.pdf", b"%PDF-"), ("file.exportPng", "control.png", b"\x89PNG")];
++    // Fub: no PDF or page-image writer in Fub's copy.
++    let saved: [(&str, &str, &[u8]); 1] = [("file.saveAs", "control.docx", b"PK\x03\x04")];
+     for (id, name, signature) in saved {
+         confined(&mut s, id, &json!({"path": at(&output, name)})).unwrap();
+         assert_eq!(std::fs::read(output.join(name)).unwrap().get(..signature.len()), Some(signature), "{name}");
+@@ -10393,21 +10332,6 @@ fn export_layout_follows_the_numeral_setting() {
+     assert_ne!(glyph_ids(&s), western, "Hindi digits reach the printed layout");
+ }
+ 
+-/// File › Export PDF, Save As PDF and page images take the Numeral setting too.
+-#[test]
+-fn pdf_and_png_copies_follow_the_numeral_setting() {
+-    let mut s = s();
+-    s.doc = wordcraft_doc::Document::from_text("Year 2024");
+-    // A fixed creation date, so the PDF bytes depend only on the layout.
+-    s.doc.core.created = "2024-01-01T00:00:00Z".into();
+-    let copy = |s: &Session, name: &str| crate::io::save_bytes_opts(name, &s.doc, &cmd::file::export_options(s, &json!({}))).unwrap();
+-    let (pdf, png) = (copy(&s, "x.pdf"), copy(&s, "x.png"));
+-    assert_eq!(copy(&s, "x.pdf"), pdf);
+-    run(&mut s, "view.numeral", json!({"value": "hindi"}));
+-    assert_eq!(cmd::file::export_options(&s, &json!({})).numeral, wordcraft_layout::NumeralMode::Hindi);
+-    assert_ne!(copy(&s, "x.pdf"), pdf, "Hindi digits reach the PDF");
+-    assert_ne!(copy(&s, "x.png"), png, "Hindi digits reach the page image");
+-}
+ 
+ /// Issue #67: View › Zoom steps. Zoom In/Out leave a fit mode and step 10% from the current zoom
+ /// (the UI keeps `view.zoom` equal to the shown zoom while a fit mode is on), and never get stuck
+@@ -10525,76 +10449,6 @@ fn inserted_chart_is_saved_and_reopened_with_its_data() {
+     assert!(first_chart(&s3.doc).is_none());
+ }
+ 
+-#[test]
+-fn html_and_rtf_exports_keep_a_docx_charts_appearance_in_place() {
+-    use wordcraft_doc::para::InlineObject;
+-
+-    let mut chart = s();
+-    run(
+-        &mut chart,
+-        "insert.chart",
+-        json!({
+-            "type": "column", "title": "Quarterly units", "width": 216, "height": 144, "legend": "none",
+-            "data": {"categories": ["A", "B", "C"], "series": [{"name": "Units", "values": [2, 7, 4]}]}
+-        }),
+-    );
+-    let mut source = wordcraft_doc::Document::from_text("Before chart\n\nAfter chart\nPicture control");
+-    let mut object = chart.doc.para_at(&Pos::body(0, 0)).unwrap().objects[0].clone();
+-    let InlineObject::Graphic { alt, .. } = &mut object else { panic!("expected a chart") };
+-    *alt = "Quarterly units chart".into();
+-    source.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(1)).unwrap().insert_object(0, object, &Default::default()).unwrap();
+-
+-    let media = source.add_media(tiny_png(), "png");
+-    let picture = InlineObject::Image {
+-        media,
+-        w: 48.0,
+-        h: 24.0,
+-        alt: "Picture control".into(),
+-        float: Default::default(),
+-        crop: [0.0; 4],
+-        fx: Default::default(),
+-        ole: None,
+-    };
+-    let last = source.para_mut(StoryRef::Body, &wordcraft_doc::Path::top(3)).unwrap();
+-    last.insert_object(last.len(), picture, &Default::default()).unwrap();
+-
+-    let bytes = wordcraft_docx::write(&source).unwrap();
+-    let opened = crate::io::open_bytes("chart.docx", &bytes).unwrap();
+-    for name in ["chart.html", "chart.xhtml", "chart.rtf"] {
+-        let copy = crate::io::save_bytes(name, &opened).unwrap();
+-        if !name.ends_with(".rtf") {
+-            assert!(String::from_utf8_lossy(&copy).contains(r#"alt="Quarterly units chart""#));
+-        }
+-        let back = crate::io::open_bytes(name, &copy).unwrap();
+-        let paragraphs: Vec<_> = back.body.iter().filter_map(|b| b.as_para()).collect();
+-        let before = paragraphs.iter().position(|p| p.plain_text() == "Before chart").unwrap();
+-        let after = paragraphs.iter().position(|p| p.plain_text() == "After chart").unwrap();
+-        let pictures: Vec<_> = paragraphs
+-            .iter()
+-            .enumerate()
+-            .flat_map(|(i, p)| {
+-                p.objects.iter().filter_map(move |o| {
+-                    let InlineObject::Image { media, w, h, .. } = o else { return None };
+-                    Some((i, media, *w, *h))
+-                })
+-            })
+-            .collect();
+-        let [(chart_para, chart_media, chart_w, chart_h), (picture_para, picture_media, picture_w, picture_h)] = pictures.as_slice() else {
+-            panic!("{name}: expected a chart appearance and the ordinary picture: {pictures:?}");
+-        };
+-        assert!(before < *chart_para && chart_para < &after && &after < picture_para, "{name}: {pictures:?}");
+-        assert_eq!((*chart_w, *chart_h, *picture_w, *picture_h), (216.0, 144.0, 48.0, 24.0), "{name}");
+-        let chart_pixels = image::load_from_memory(&back.media[*chart_media]).unwrap().to_rgba8();
+-        assert!(chart_pixels.pixels().any(|p| p[3] > 0 && p[0].abs_diff(p[2]) > 25), "{name}: colored chart bars are painted");
+-        let original = image::load_from_memory(&tiny_png()).unwrap().to_rgba8();
+-        assert_eq!(image::load_from_memory(&back.media[*picture_media]).unwrap().to_rgba8(), original, "{name}");
+-    }
+-
+-    let saved = crate::io::save_bytes("chart.docx", &opened).unwrap();
+-    let back = wordcraft_docx::read(&saved).unwrap();
+-    assert!(matches!(&back.body[1].as_para().unwrap().objects[0], InlineObject::Graphic { graphic, .. } if graphic.chart.is_some()));
+-}
+-
+ #[test]
+ fn redrawing_a_chart_keeps_the_chart_as_read() {
+     // A chart read from a file keeps its original (`source`) through drawing it again (when it
+@@ -10919,45 +10773,6 @@ fn password_protected_documents_round_trip() {
+     let _ = std::fs::remove_dir_all(&dir);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-#[test]
+-fn pdf_save_with_metric_notices_respects_password_policy() {
+-    let dir = scratch_dir("pdf-notices-password");
+-    let source = dir.join("source.docx");
+-    let pdf = dir.join(".PDF");
+-    let path = pdf.to_string_lossy();
+-    let mut a = s();
+-    run(&mut a, "document.setText", json!({"text": "Protected source"}));
+-    let saved = run(&mut a, "file.save", json!({"path": source.to_string_lossy(), "password": "fixture-original"}));
+-    assert_eq!(saved["encrypted"], true);
+-    run(&mut a, "text.insert", json!({"text": "Unsaved text"}));
+-    assert!(a.dirty);
+-    let stamp = a.disk_stamp;
+-    std::fs::write(&pdf, b"existing destination").unwrap();
+-
+-    let result = a.run("file.save", &json!({"path": path, "password": "fixture-rejected", "metricFontNotices": true}));
+-    assert!(matches!(result, Err(crate::CmdError::Params(message)) if message.contains("can be saved with a password")));
+-    assert_eq!(std::fs::read(&pdf).unwrap(), b"existing destination");
+-    assert_eq!(a.password.as_ref().map(crate::io::Password::as_str), Some("fixture-original"));
+-    assert_eq!(a.path.as_deref(), Some(source.as_path()));
+-    assert_eq!(a.disk_stamp, stamp);
+-    assert!(a.dirty);
+-
+-    let exported = run(&mut a, "file.save", json!({"path": path, "copy": true, "metricFontNotices": true}));
+-    assert_eq!(exported["saved"], true);
+-    assert_eq!(exported["copy"], true);
+-    assert_eq!(exported["encrypted"], false);
+-    assert!(exported["metricFontNotices"].is_array());
+-    let bytes = std::fs::read(&pdf).unwrap();
+-    assert!(bytes.starts_with(b"%PDF-"));
+-    assert!(!bytes.windows(b"/Encrypt".len()).any(|part| part == b"/Encrypt"));
+-    assert_eq!(a.password.as_ref().map(crate::io::Password::as_str), Some("fixture-original"));
+-    assert_eq!(a.path.as_deref(), Some(source.as_path()));
+-    assert_eq!(a.disk_stamp, stamp);
+-    assert!(a.dirty);
+-    let _ = std::fs::remove_dir_all(dir);
+-}
+-
+ /// #7593: a save to a format that can't be encrypted is refused while Encrypt with Password is
+ /// set, as a `password` given to that save is, instead of writing the document in the clear.
+ #[cfg(not(target_arch = "wasm32"))]
+@@ -10982,37 +10797,6 @@ fn a_save_that_cannot_keep_the_password_writes_nothing() {
+     let _ = std::fs::remove_dir_all(dir);
+ }
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-#[test]
+-fn a_conditional_pdf_save_with_metric_notices_updates_the_written_stamp() {
+-    let dir = scratch_dir("pdf-notices-unchanged");
+-    let path = dir.join("document.pdf");
+-    std::fs::write(&path, b"existing destination").unwrap();
+-    let initial_stamp = crate::io::file_stamp(&path);
+-    assert!(initial_stamp.is_some());
+-    let mut a = s();
+-    run(&mut a, "document.setText", json!({"text": "New PDF contents"}));
+-    a.path = Some(path.clone());
+-    a.disk_stamp = initial_stamp;
+-    let params = json!({"ifUnchanged": true, "metricFontNotices": true});
+-    let saved = a.run("file.save", &params).unwrap();
+-    assert_eq!(saved["saved"], true);
+-    assert!(saved["metricFontNotices"].is_array());
+-    assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-"));
+-    let saved_stamp = crate::io::file_stamp(&path);
+-    assert_ne!(saved_stamp, initial_stamp);
+-    assert_eq!(a.disk_stamp, saved_stamp);
+-    assert!(!a.dirty);
+-
+-    std::fs::write(&path, b"another program's contents").unwrap();
+-    run(&mut a, "text.insert", json!({"text": "Another edit"}));
+-    let error = a.run("file.save", &params).unwrap_err().to_string();
+-    assert!(error.contains("another program"), "{error}");
+-    assert_eq!(std::fs::read(&path).unwrap(), b"another program's contents");
+-    assert_eq!(a.disk_stamp, saved_stamp);
+-    assert!(a.dirty);
+-    let _ = std::fs::remove_dir_all(dir);
+-}
+ 
+ #[test]
+ fn changing_a_shape_drops_the_geometry_kept_from_a_file() {
+@@ -11427,200 +11211,10 @@ fn document_grid_sets_lines_and_characters_in_one_undo_step() {
+     assert_eq!(crate::cmd::page::sect(&s).doc_grid, None);
+ }
+ 
+-#[test]
+-fn insert_icon_places_a_picture_of_the_requested_size_that_saves_and_recolours() {
+-    use wordcraft_doc::para::InlineObject;
+-    let mut s = s();
+-    // Without an id: the library is listed and a front end is asked for its picker.
+-    let r = run(&mut s, "insert.icon", json!({"query": "envelope"}));
+-    assert_eq!(r["icons"][0]["id"], "mail");
+-    assert_eq!(s.ui_requests.last(), Some(&json!({"open": "icons"})));
+-    let all = run(&mut s, "insert.icon", json!({}));
+-    assert!(all["icons"].as_array().unwrap().len() >= 40);
+-    assert!(s.run("insert.icon", &json!({"id": "no-such-icon"})).is_err());
+-    assert!(s.run("insert.icon", &json!({"id": "heart", "color": "red"})).is_err());
+-
+-    let r = run(&mut s, "insert.icon", json!({"id": "heart", "color": "C00000", "size": 48}));
+-    assert_eq!((r["width"].as_f64(), r["height"].as_f64(), r["icon"].as_str()), (Some(48.0), Some(48.0), Some("heart")));
+-    let Some((_, InlineObject::Image { media, w, h, alt, .. })) = crate::cmd::objects::selected(&s) else { panic!("no picture") };
+-    assert_eq!((w, h, alt.as_str()), (48.0, 48.0, "Heart"));
+-    let png = wordcraft_geom::picture::decode_memory(&s.doc.media[&media]).unwrap().to_rgba8();
+-    assert_eq!(png.dimensions(), (200, 200), "about 300 pixels per inch");
+-    let inked: Vec<_> = png.pixels().filter(|p| p.0[3] == 255).collect();
+-    assert!(!inked.is_empty() && inked.iter().all(|p| p.0[..3] == [0xC0, 0, 0]));
+-    assert!(png.get_pixel(0, 0).0[3] == 0, "transparent background");
+-    // It is an ordinary picture: it saves to .docx.
+-    let back = wordcraft_docx::read(&wordcraft_docx::write(&s.doc).unwrap()).unwrap();
+-    assert_eq!(back.media.len(), 1);
+-
+-    // Icon Color repaints it, keeping the transparency.
+-    run(&mut s, "picture.iconColor", json!({"color": "1F4E79"}));
+-    let Some((_, InlineObject::Image { media: m2, .. })) = crate::cmd::objects::selected(&s) else { panic!("no picture") };
+-    let png2 = wordcraft_geom::picture::decode_memory(&s.doc.media[&m2]).unwrap().to_rgba8();
+-    assert!(png2.pixels().zip(png.pixels()).all(|(a, b)| a.0[3] == b.0[3] && (a.0[3] == 0 || a.0[..3] == [0x1F, 0x4E, 0x79])));
+-    assert!(s.run("picture.iconColor", &json!({})).is_err());
+-}
+-
+-/// #5232: a PDF with markup (file.exportPdf, file.printPdf) marks tracked changes in the Track
+-/// Changes Options colours, not always by author.
+-#[test]
+-fn markup_pdf_takes_the_track_changes_option_colours() {
+-    let mut s = Session::new(wordcraft_doc::Document::from_text("Governed by Kansas law."));
+-    // A fixed creation date: without one each PDF is stamped with the current time, and the
+-    // exports compared below differ when a clock second ticks over between them.
+-    s.doc.core.created = "2026-01-01T00:00:00Z".into();
+-    s.run("review.trackChanges", &json!({"value": true})).unwrap();
+-    s.run("select.text", &json!({"text": "Kansas"})).unwrap();
+-    s.run("text.insert", &json!({"text": "Missouri"})).unwrap();
+-    let markup = json!({"markup": true});
+-    let uncompressed_markup = json!({"markup": true, "compress": false});
+-    let pdf = |s: &Session| crate::io::save_bytes_opts("x.pdf", &s.doc, &cmd::file::export_options(s, &markup)).unwrap();
+-    let print = |s: &Session| s.print_pdf(&markup).unwrap().0;
+-    let (by_author, printed_by_author) = (pdf(&s), print(&s));
+-    // Exports are deterministic, so differences are solely due to the colours.
+-    assert_eq!(pdf(&s), by_author, "pdf export must be deterministic");
+-    assert_eq!(print(&s), printed_by_author, "print_pdf must be deterministic");
+-
+-    let has = |t: &[&str], op: &str| {
+-        let want: Vec<_> = op.split_ascii_whitespace().collect();
+-        t.windows(want.len()).any(|w| w == want.as_slice())
+-    };
+-    let by_author_print_uncompressed = s.print_pdf(&uncompressed_markup).unwrap().0;
+-    let by_author_print_raw = String::from_utf8_lossy(&by_author_print_uncompressed);
+-    let by_author_print_tokens: Vec<_> = by_author_print_raw.split_ascii_whitespace().collect();
+-    assert!(!has(&by_author_print_tokens, "0 0 1 rg") && !has(&by_author_print_tokens, "1 0 0 rg"), "by-author print has no pure blue or red");
+-
+-    s.run("review.trackingOptions", &json!({"insertColor": "0000FF", "deleteColor": "FF0000"})).unwrap();
+-    let opts = cmd::file::export_options(&s, &markup);
+-    assert_eq!(opts.revisions.insert_color, Some(wordcraft_doc::props::Rgb(0, 0, 255)));
+-    assert_eq!(opts.revisions.delete_color, Some(wordcraft_doc::props::Rgb(255, 0, 0)));
+-
+-    let coloured_pdf = pdf(&s);
+-    let coloured_print = print(&s);
+-    assert_ne!(coloured_pdf, by_author, "file.exportPdf ignores the tracking colours");
+-    assert_ne!(coloured_print, printed_by_author, "file.printPdf ignores the tracking colours");
+-
+-    let coloured_print_uncompressed = s.print_pdf(&uncompressed_markup).unwrap().0;
+-    let print_raw = String::from_utf8_lossy(&coloured_print_uncompressed);
+-    let print_tokens: Vec<_> = print_raw.split_ascii_whitespace().collect();
+-    assert!(has(&print_tokens, "0 0 1 rg"), "coloured print_pdf has blue operator for insertion");
+-    assert!(has(&print_tokens, "1 0 0 rg"), "coloured print_pdf has red operator for deletion");
+-}
+-
+-/// #5232 review: File › Print without Print Markup leaves out tracked deletions in layout,
+-/// so the page count matches the PDF export and deletions take no blank space.
+-#[test]
+-fn print_jobs_without_markup_lay_out_the_final_text() {
+-    let text: Vec<String> = (0..200).map(|i| format!("Line {i} of the original agreement")).collect();
+-    let mut s = Session::new(wordcraft_doc::Document::from_text(&text.join("\n")));
+-    s.run("review.trackChanges", &json!({"value": true})).unwrap();
+-    s.run("select.all", &json!({})).unwrap();
+-    s.run("text.insert", &json!({"text": "Replaced"})).unwrap();
+-    // With markup: 200 deleted lines take space in print.
+-    let (marked_pdf, marked_plan) = s.print_pdf(&json!({"markup": true})).unwrap();
+-    assert!(marked_plan.chosen > 1);
+-    assert!(marked_pdf.starts_with(b"%PDF-"));
+-    // Without markup: final text only, 1 page.
+-    let (plain_pdf, plain_plan) = s.print_pdf(&json!({"markup": false})).unwrap();
+-    assert_eq!(plain_plan.chosen, 1);
+-    assert!(plain_pdf.starts_with(b"%PDF-"));
+-}
+-
+-/// #5232 review: page images (render_png and file.exportPng) respect Track Changes Options
+-/// colours and hidden deletions.
+-#[test]
+-fn markup_png_takes_the_track_changes_option_colours() {
+-    let mut s = Session::new(wordcraft_doc::Document::from_text("Governed by Kansas law."));
+-    s.run("review.trackChanges", &json!({"value": true})).unwrap();
+-    s.run("select.text", &json!({"text": "Kansas"})).unwrap();
+-    s.run("text.insert", &json!({"text": "Missouri"})).unwrap();
+-
+-    let markup_opts = json!({"markup": true});
+-    let by_author_opts = cmd::file::export_options(&s, &markup_opts);
+-    let by_author_png = crate::io_ext::render_png(&s.doc, 0, 1.0, &by_author_opts).unwrap();
+-
+-    // Change tracking options to blue insertions / red deletions.
+-    s.run("review.trackingOptions", &json!({"insertColor": "0000FF", "deleteColor": "FF0000"})).unwrap();
+-    let coloured_opts = cmd::file::export_options(&s, &markup_opts);
+-    let coloured_png = crate::io_ext::render_png(&s.doc, 0, 1.0, &coloured_opts).unwrap();
+-    assert_ne!(by_author_png, coloured_png, "PNG export must reflect tracking colours");
+-
+-    // Also verify via file.exportPng command.
+-    struct TempDir(std::path::PathBuf);
+-    impl Drop for TempDir {
+-        fn drop(&mut self) {
+-            let _ = std::fs::remove_dir_all(&self.0);
+-        }
+-    }
+-    let dir = TempDir(std::env::temp_dir().join(format!("wordcraft-tracking-png-{}", std::process::id())));
+-    std::fs::create_dir_all(&dir.0).unwrap();
+-    let p1 = dir.0.join("by_author.png");
+-    let p2 = dir.0.join("coloured.png");
+-    s.run("review.trackingOptions", &json!({"insertColor": "byAuthor", "deleteColor": "byAuthor"})).unwrap();
+-    s.run("file.exportPng", &json!({"path": p1.to_string_lossy(), "markup": true, "scale": 1.0})).unwrap();
+-    s.run("review.trackingOptions", &json!({"insertColor": "0000FF", "deleteColor": "FF0000"})).unwrap();
+-    s.run("file.exportPng", &json!({"path": p2.to_string_lossy(), "markup": true, "scale": 1.0})).unwrap();
+-    assert_ne!(std::fs::read(&p1).unwrap(), std::fs::read(&p2).unwrap());
+-    assert_eq!(std::fs::read(&p1).unwrap(), by_author_png);
+-    assert_eq!(std::fs::read(&p2).unwrap(), coloured_png);
+-
+-    // Verify hidden deletions take no space in PNG export.
+-    s.run("review.trackingOptions", &json!({"deleteMark": "hidden"})).unwrap();
+-    let hidden_opts = cmd::file::export_options(&s, &markup_opts);
+-    let hidden_png = crate::io_ext::render_png(&s.doc, 0, 1.0, &hidden_opts).unwrap();
+-    assert_ne!(hidden_png, coloured_png, "hidden deletions must affect PNG pixels/layout");
+-}
+-
+-/// Print Markup (#589): `file.printMarkup` or a command's `markup` puts the comments into PDFs
+-/// (balloons beside the scaled page) and at the end of HTML, Markdown and text copies.
+-#[test]
+-fn print_markup_exports_comments() {
+-    let mut s = Session::new(wordcraft_doc::Document::from_text("The quarterly figures look strong."));
+-    s.author = "Ada Reviewer".into();
+-    s.run("select.text", &json!({"text": "figures"})).unwrap();
+-    let id = s.run("review.newComment", &json!({"text": "Check the totals"})).unwrap()["id"].as_u64().unwrap();
+-    s.run("review.reply", &json!({"id": id, "text": "Totals checked"})).unwrap();
+-    let opts = |s: &Session, v| cmd::file::export_options(s, &v);
+-    assert!(!opts(&s, json!({})).markup, "off by default");
+-    let pdf = |s: &Session, v| crate::io::save_bytes_opts("x.pdf", &s.doc, &opts(s, v)).unwrap();
+-    let html = |s: &Session, v| String::from_utf8(crate::io::save_bytes_opts("x.html", &s.doc, &opts(s, v)).unwrap()).unwrap();
+-    let txt = |s: &Session, v| String::from_utf8(crate::io::save_bytes_opts("x.txt", &s.doc, &opts(s, v)).unwrap()).unwrap();
+-    assert!(!html(&s, json!({})).contains("Check the totals"));
+-    assert!(!txt(&s, json!({})).contains("Check the totals"));
+-    let plain = pdf(&s, json!({}));
+-    // The setting turns it on for every copy; a command's `markup` overrides it.
+-    assert_eq!(s.run("file.printMarkup", &json!({})).unwrap()["value"], true);
+-    let h = html(&s, json!({}));
+-    assert!(
+-        h.contains("<section class=\"comments\">") && h.contains("Ada Reviewer") && h.contains("<q>figures</q>") && h.contains("Totals checked"),
+-        "{h}"
+-    );
+-    assert!(h.find("Check the totals") < h.find("</body>"));
+-    let t = txt(&s, json!({}));
+-    assert!(t.contains("[1] Ada Reviewer on “figures”: Check the totals") && t.contains("Totals checked"), "{t}");
+-    let md = String::from_utf8(crate::io::save_bytes_opts("x.md", &s.doc, &opts(&s, json!({}))).unwrap()).unwrap();
+-    assert!(md.contains("## Comments") && md.contains("1. **Ada Reviewer**"), "{md}");
+-    assert_ne!(pdf(&s, json!({})), plain);
+-    assert!(!html(&s, json!({"markup": false})).contains("Check the totals"));
+-    // Comments hidden in Track Changes Options stay out.
+-    s.prefs.markup.comments = false;
+-    assert!(!html(&s, json!({})).contains("Check the totals"));
+-    s.prefs.markup.comments = true;
+-    assert_eq!(s.run("file.printMarkup", &json!({"value": false})).unwrap()["value"], false);
+-    assert!(html(&s, json!({"markup": true})).contains("Check the totals"));
+-    // file.exportPdf and file.exportPng take it too.
+-    let dir = std::env::temp_dir().join(format!("wordcraft-print-markup-{}", std::process::id()));
+-    std::fs::create_dir_all(&dir).unwrap();
+-    let path = dir.join("m.pdf");
+-    let r = s.run("file.exportPdf", &json!({"path": path.to_string_lossy(), "markup": true})).unwrap();
+-    assert_eq!(r["markup"], true);
+-    assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-"));
+-    let png = dir.join("m.png");
+-    let wide = s.run("file.exportPng", &json!({"path": png.to_string_lossy(), "markup": true, "scale": 1.0})).unwrap()["width"].as_u64().unwrap();
+-    let narrow = s.run("file.exportPng", &json!({"path": png.to_string_lossy(), "scale": 1.0})).unwrap()["width"].as_u64().unwrap();
+-    assert!(wide > narrow + 200, "{wide} vs {narrow}");
+-    let _ = std::fs::remove_dir_all(&dir);
+-}
++
++
++
++
+ 
+ /// Kerning for fonts (`w:kern`) at the selection, for the Font dialog: the size it starts at, 0
+ /// when off, null when the selected text differs.
+@@ -11983,60 +11577,6 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
+     }
+ }
+ 
+-/// #569: a playlist (.m3u / .m3u8) — or any file with an extension WordCraft doesn't know —
+-/// opens as plain text with its encoding detected, like Word's text import; a binary file is a
+-/// clean error, never garbage or a panic.
+-#[test]
+-fn unknown_text_extensions_open_as_text() {
+-    let lines = |doc: &wordcraft_doc::Document| doc.plain_text(StoryRef::Body);
+-    let m3u8 = "#EXTM3U\r\n#EXTINF:215,Björk — Jóga\r\nmusic/Jóga.mp3\r\n#EXTINF:-1,Радио\r\nhttp://example.org/live\r\n";
+-    let doc = crate::io::open_bytes("Mix.M3U8", m3u8.as_bytes()).unwrap();
+-    assert!(
+-        lines(&doc).starts_with("#EXTM3U\n#EXTINF:215,Björk — Jóga\nmusic/Jóga.mp3\n#EXTINF:-1,Радио\nhttp://example.org/live"),
+-        "{:?}",
+-        lines(&doc)
+-    );
+-    assert!(!lines(&doc).contains('\r'));
+-    // With a BOM, which must not show up as a character.
+-    let bom = [&[0xEF, 0xBB, 0xBF][..], m3u8.as_bytes()].concat();
+-    assert!(lines(&crate::io::open_bytes("a.m3u8", &bom).unwrap()).starts_with("#EXTM3U\n"));
+-    // A plain .m3u in Windows-1252 (é = E9, — = 97).
+-    let cp1252 = b"#EXTM3U\r\n#EXTINF:100,Caf\xE9 \x97 Live\r\nC:\\Music\\caf\xE9.mp3\r\n";
+-    assert_eq!(lines(&crate::io::open_bytes("old.m3u", cp1252).unwrap()), "#EXTM3U\n#EXTINF:100,Café — Live\nC:\\Music\\café.mp3\n");
+-    // Other text files, a file without an extension, a dot in a folder name only.
+-    for name in ["server.log", "settings.ini", "subs.srt", "README", "/home/a.b/README", "C:\\v1.2\\notes"] {
+-        assert_eq!(lines(&crate::io::open_bytes(name, b"one\ntwo").unwrap()), "one\ntwo", "{name}");
+-    }
+-    // Binary files: an error naming the file, no panic.
+-    for (name, bytes) in
+-        [("song.mp3", &b"ID3\x04\0\0\0\0\x01\x02\x03"[..]), ("pic.dat", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"), ("blob", &[0u8, 1, 2, 3, 0, 255])]
+-    {
+-        let err = crate::io::open_bytes(name, bytes).unwrap_err();
+-        assert!(err.contains(name) && err.contains("not a document"), "{name}: {err}");
+-    }
+-    assert!(crate::io::open_bytes("x.pdf", b"%PDF-1.7\n1 0 obj\n").is_err());
+-    // A Word document or RTF file with the wrong extension opens by what it holds.
+-    let docx = crate::io::save_bytes("x.docx", &crate::sample::letter()).unwrap();
+-    assert_eq!(lines(&crate::io::open_bytes("letter.bak", &docx).unwrap()), lines(&crate::io::open_bytes("x.docx", &docx).unwrap()));
+-    let rtf = crate::io::open_bytes("note.tmp", br"{\rtf1\ansi Hello {\b bold}\par}").unwrap();
+-    assert!(lines(&rtf).starts_with("Hello bold"), "{:?}", lines(&rtf));
+-    // Through file.open, both from disk and with the bytes (the web's picker and drops).
+-    let dir = std::env::temp_dir().join(format!("wordcraft-569-{}", std::process::id()));
+-    std::fs::create_dir_all(&dir).unwrap();
+-    let path = dir.join("road trip.m3u");
+-    std::fs::write(&path, cp1252).unwrap();
+-    let mut s = s();
+-    let r = run(&mut s, "file.open", json!({"path": path.to_string_lossy()}));
+-    assert_eq!(r["paragraphs"], 4);
+-    assert!(text(&s).contains("Café — Live"));
+-    let data = crate::cmd::insert::base64_encode(m3u8.as_bytes());
+-    run(&mut s, "file.open", json!({"path": "Mix.m3u8", "data": data}));
+-    assert!(text(&s).contains("Радио"));
+-    let bad = crate::cmd::insert::base64_encode(b"\0\x01\x02binary\0");
+-    assert!(s.run("file.open", &json!({"path": "x.bin", "data": bad})).is_err());
+-    assert!(text(&s).contains("Радио"), "a failed open leaves the document alone");
+-    let _ = std::fs::remove_dir_all(&dir);
+-}
+ 
+ /// #1384: File Explorer's New › Microsoft Word Document makes an empty, zero-byte .docx. It opens
+ /// as a new blank document on the Normal template, and Save writes it back to that file instead
+@@ -15566,27 +15106,6 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
+     assert!(!left.contains(r#"<w:jc w:val="right"/>"#) && !left.contains("<w:b/>"), "{left}");
+ }
+ 
+-#[test]
+-fn exported_page_images_draw_headers_at_full_strength() {
+-    // file.exportPng (and `wordcraft-cli render`) drew headers and footers dimmed, as the screen
+-    // does while the body is edited; Word's exported pages and WordCraft's PDF don't.
+-    let mut s = s();
+-    run(&mut s, "text.insert", json!({"text": "Body"}));
+-    let mut hp = wordcraft_doc::Paragraph::with_text("HEADER", wordcraft_doc::props::CharProps { size: Some(28.0), ..Default::default() });
+-    hp.props.align = Some(wordcraft_doc::props::Align::Left);
+-    let id = s.doc.add_part(wordcraft_doc::PartKind::Header, vec![wordcraft_doc::para_block(hp)]);
+-    s.doc.last_section.headers.default = Some(id);
+-    let dir = std::env::temp_dir().join(format!("wordcraft-png-header-{}", std::process::id()));
+-    std::fs::create_dir_all(&dir).unwrap();
+-    let path = dir.join("p.png");
+-    s.run("file.exportPng", &json!({"path": path.to_string_lossy(), "scale": 1.0})).unwrap();
+-    let img = image::open(&path).unwrap().to_luma8();
+-    // The darkest pixel in the top tenth of the page (the header) is black, not grey.
+-    let top = img.height() / 10;
+-    let darkest = (0..top).flat_map(|y| (0..img.width()).map(move |x| (x, y))).map(|(x, y)| img.get_pixel(x, y)[0]).min().unwrap();
+-    assert!(darkest < 60, "header drawn dimmed: darkest pixel {darkest}");
+-    let _ = std::fs::remove_dir_all(&dir);
+-}
+ 
+ /// Shape Format › Shape Fill with transparency and gradients (#1500): each form sets the fill of
+ /// every selected shape in one undo step; a colour alone keeps the transparency; hostile values
+@@ -16193,29 +15712,6 @@ fn headless_ui_requests_stay_bounded() {
+     assert!(size < 4 << 20, "queued {size} bytes");
+ }
+ 
+-/// `file.exportPng` writes only to `.png` paths, so automation can't replace other files with
+-/// page images (#3696).
+-#[cfg(not(target_arch = "wasm32"))]
+-#[test]
+-fn export_png_refuses_a_path_that_is_not_png() {
+-    let dir = scratch_dir("export-png-extension");
+-    let mut s = s();
+-    run(&mut s, "text.insert", json!({"text": "Hello"}));
+-    for name in ["notes.txt", "config", "report.docx", "page.png.txt"] {
+-        let target = dir.join(name);
+-        std::fs::write(&target, b"precious user notes").unwrap();
+-        let r = s.run("file.exportPng", &json!({"path": target.to_string_lossy()}));
+-        assert!(matches!(r, Err(crate::CmdError::Params(_))), "{name}: {r:?}");
+-        assert_eq!(std::fs::read(&target).unwrap(), b"precious user notes", "{name} was changed");
+-    }
+-    // A .png path still works, whatever its case.
+-    for name in ["page.png", "PAGE.PNG"] {
+-        let target = dir.join(name);
+-        s.run("file.exportPng", &json!({"path": target.to_string_lossy()})).unwrap();
+-        assert!(std::fs::read(&target).unwrap().starts_with(b"\x89PNG"), "{name} is not a PNG");
+-    }
+-    let _ = std::fs::remove_dir_all(&dir);
+-}
+ 
+ /// The body's IME replacement epoch advances when the whole body is swapped (setText, Undo/Redo)
+ /// and stays put for ordinary edits; an equation editing session cannot ride across a replacement.
+@@ -16605,23 +16101,6 @@ fn caret_set_rejects_a_page_number_that_does_not_fit() {
+     assert!(matches!(r, Err(crate::CmdError::Params(_))), "page 2^32: {r:?}");
+ }
+ 
+-/// #3676: `file.exportPng` rejects a page number that cannot be an index instead of
+-/// exporting page 1 (the 32-bit truncation) and writing it to the requested path.
+-#[cfg(not(target_arch = "wasm32"))]
+-#[test]
+-fn export_png_rejects_a_page_number_that_does_not_fit() {
+-    let dir = scratch_dir("export-png-hostile-page");
+-    let mut s = s();
+-    run(&mut s, "text.insert", json!({"text": "Hello"}));
+-    let target = dir.join("page.png");
+-    let r = s.run("file.exportPng", &json!({"path": target.to_string_lossy(), "page": 1u64 << 32}));
+-    assert!(matches!(r, Err(crate::CmdError::Params(_))), "page 2^32: {r:?}");
+-    assert!(!target.exists(), "no file is written for an invalid page");
+-    let r = s.run("file.exportPng", &json!({"path": target.to_string_lossy(), "page": u64::MAX}));
+-    assert!(matches!(r, Err(crate::CmdError::Params(_))), "page u64::MAX: {r:?}");
+-    assert!(!target.exists(), "no file is written for an invalid page");
+-    let _ = std::fs::remove_dir_all(&dir);
+-}
+ 
+ #[test]
+ fn screen_text_smoothing_is_a_persistent_preference_not_document_formatting() {
+diff --git a/crates/engine/tests/strict_export.rs a/crates/engine/tests/strict_export.rs
+deleted file mode 100644
+index 748ba2b..0000000
+--- a/crates/engine/tests/strict_export.rs
++++ /dev/null
+@@ -1,324 +0,0 @@
+-//! Strict export (#6005): `strict: true` on the PDF and PNG exports refuses an output that would
+-//! silently lack something, before any byte is written; `file.strictReport` says what.
+-use serde_json::{Value, json};
+-use wordcraft_doc::Document;
+-use wordcraft_engine::{CmdError, Session};
+-use wordcraft_fonts::FontDb;
+-
+-/// Code points in unassigned plane 4 that no face of the host covers (as the layout tests find them).
+-fn uncovered_many(n: usize) -> Vec<char> {
+-    let db = FontDb::global();
+-    let primary = wordcraft_fonts::word::resolve(&Document::default().settings.minor_font, false, false).face;
+-    let out: Vec<char> = (0x40000u32..0x4FFF0)
+-        .filter_map(char::from_u32)
+-        .filter(|c| {
+-            !primary.covers(*c) && db.fallback_styled(*c, primary.id(), false, false).is_none() && db.fallback_for(*c, primary.id()).is_none()
+-        })
+-        .take(n)
+-        .collect();
+-    assert_eq!(out.len(), n, "the host has faces covering all of plane 4");
+-    out
+-}
+-
+-fn uncovered() -> char {
+-    uncovered_many(1)[0]
+-}
+-
+-fn dir(name: &str) -> std::path::PathBuf {
+-    let d = std::env::temp_dir().join(format!("wc-strict-export-{name}-{}", std::process::id()));
+-    std::fs::create_dir_all(&d).unwrap();
+-    d
+-}
+-
+-fn refused(r: Result<Value, CmdError>) -> String {
+-    match r {
+-        Err(CmdError::Failed(m)) => {
+-            assert!(m.starts_with("strict: "), "{m}");
+-            m
+-        }
+-        other => panic!("expected a strict refusal, got {other:?}"),
+-    }
+-}
+-
+-#[test]
+-fn strict_refuses_an_uncovered_character_and_writes_nothing() {
+-    let c = uncovered();
+-    let d = dir("refuse");
+-    let mut s = Session::new(Document::from_text(&format!("a{c}b")));
+-    let pdf = d.join("out.pdf");
+-    let png = d.join("out.png");
+-    let msg = refused(s.run("file.exportPdf", &json!({"path": pdf, "strict": true})));
+-    assert!(msg.contains(&format!("U+{:04X} (×1)", c as u32)), "{msg}");
+-    refused(s.run("file.save", &json!({"path": pdf, "strict": true})));
+-    refused(s.run("file.saveAs", &json!({"path": pdf, "strict": true})));
+-    refused(s.run("file.exportPng", &json!({"path": png, "strict": true})));
+-    refused(s.run("file.save", &json!({"path": png, "strict": true})));
+-    assert!(!pdf.exists() && !png.exists());
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn a_refusal_leaves_an_existing_output_untouched() {
+-    let c = uncovered();
+-    let d = dir("keep");
+-    let pdf = d.join("out.pdf");
+-    std::fs::write(&pdf, b"previous").unwrap();
+-    let mut s = Session::new(Document::from_text(&format!("a{c}")));
+-    refused(s.run("file.exportPdf", &json!({"path": pdf, "strict": true})));
+-    assert_eq!(std::fs::read(&pdf).unwrap(), b"previous");
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn a_refused_save_leaves_the_stamps_path_and_dirty_flag_alone() {
+-    let c = uncovered();
+-    let d = dir("stamp");
+-    let mut s = Session::new(Document::from_text(&format!("a{c}")));
+-    s.dirty = true;
+-    let before =
+-        (s.doc.core.modified.clone(), s.doc.core.created.clone(), s.doc.core.revision, s.doc.core.last_modified_by.clone(), s.doc.settings.zoom);
+-    refused(s.run("file.save", &json!({"path": d.join("out.pdf"), "strict": true})));
+-    let after =
+-        (s.doc.core.modified.clone(), s.doc.core.created.clone(), s.doc.core.revision, s.doc.core.last_modified_by.clone(), s.doc.settings.zoom);
+-    assert_eq!(before, after);
+-    assert!(s.dirty);
+-    assert_eq!(s.path, None);
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn strict_passes_and_writes_when_nothing_is_missing() {
+-    let d = dir("pass");
+-    let mut s = Session::new(Document::from_text("Hello, world."));
+-    for (cmd, file, magic) in [
+-        ("file.exportPdf", "a.pdf", &b"%PDF-"[..]),
+-        ("file.save", "b.pdf", &b"%PDF-"[..]),
+-        ("file.exportPng", "a.png", &b"\x89PNG"[..]),
+-        ("file.save", "b.png", &b"\x89PNG"[..]),
+-    ] {
+-        let path = d.join(file);
+-        s.run(cmd, &json!({"path": path, "strict": true})).unwrap();
+-        assert!(std::fs::read(&path).unwrap().starts_with(magic), "{file}");
+-    }
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn strict_passes_a_document_the_same_pdf_as_without_it() {
+-    let d = dir("pdfsame");
+-    let mut s = Session::new(Document::from_text("Plain text"));
+-    s.run("file.exportPdf", &json!({"path": d.join("a.pdf")})).unwrap();
+-    s.run("file.exportPdf", &json!({"path": d.join("b.pdf"), "strict": true})).unwrap();
+-    let (a, b) = (std::fs::read(d.join("a.pdf")).unwrap(), std::fs::read(d.join("b.pdf")).unwrap());
+-    assert_eq!(a.len(), b.len());
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn strict_is_for_pdf_and_png_outputs_only() {
+-    let d = dir("other");
+-    let mut s = Session::new(Document::from_text("Hello"));
+-    for file in ["a.docx", "a.txt", "a.odt", "a.html"] {
+-        let path = d.join(file);
+-        let r = s.run("file.save", &json!({"path": path, "strict": true}));
+-        assert!(matches!(r, Err(CmdError::Params(_))), "{file}: {r:?}");
+-        assert!(!path.exists(), "{file}");
+-    }
+-    let r = s.run("file.exportPng", &json!({"path": d.join("a.jpg"), "strict": true}));
+-    assert!(matches!(r, Err(CmdError::Params(_))), "{r:?}");
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn strict_report_has_the_schema_1_shape() {
+-    let c = uncovered();
+-    let mut s = Session::new(Document::from_text(&format!("a{c}b{c}")));
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(
+-        r,
+-        json!({
+-            "schema": 1,
+-            "strict": "failed",
+-            "missing_glyphs": [{"cp": format!("U+{:04X}", c as u32), "count": 2}],
+-            "missing_pictures": [],
+-            "truncated": false,
+-            "total_missing_glyphs": 1,
+-            "total_missing_pictures": 0,
+-            "glyphs_truncated": false,
+-            "pictures_truncated": false,
+-        })
+-    );
+-    let png = s.run("file.strictReport", &json!({"page": 1})).unwrap();
+-    assert_eq!(png, r);
+-    assert!(matches!(s.run("file.strictReport", &json!({"page": 99})), Err(CmdError::Params(_))));
+-
+-    let mut ok = Session::new(Document::from_text("fine"));
+-    let r = ok.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(
+-        r,
+-        json!({"schema": 1, "strict": "passed", "missing_glyphs": [], "missing_pictures": [], "truncated": false, "total_missing_glyphs": 0, "total_missing_pictures": 0, "glyphs_truncated": false, "pictures_truncated": false})
+-    );
+-}
+-
+-#[test]
+-fn strict_report_changes_nothing() {
+-    let c = uncovered();
+-    let mut s = Session::new(Document::from_text(&format!("a{c}")));
+-    let before = serde_json::to_string(&s.doc).unwrap();
+-    s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(serde_json::to_string(&s.doc).unwrap(), before);
+-    assert!(!s.dirty);
+-}
+-
+-fn garbage_background(d: &mut Document) {
+-    d.media.insert("bg.bin".into(), std::sync::Arc::new(b"this is not a picture".to_vec()));
+-    d.settings.page_picture = Some(wordcraft_doc::PagePicture { media: "bg.bin".into(), fill_type: "stretch".into(), title: String::new() });
+-}
+-
+-#[test]
+-fn an_undecodable_page_background_picture_is_refused_for_pdf_and_png() {
+-    let d = dir("background");
+-    let mut doc = Document::from_text("Hello");
+-    garbage_background(&mut doc);
+-    let mut s = Session::new(doc);
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(r["strict"], "failed");
+-    assert_eq!(r["missing_pictures"][0], json!({"part": "bg.bin", "source_part": "background", "reason": "unsupported_format"}));
+-    let msg = refused(s.run("file.exportPdf", &json!({"path": d.join("a.pdf"), "strict": true})));
+-    assert!(msg.contains("bg.bin (background)"), "{msg}");
+-    refused(s.run("file.exportPng", &json!({"path": d.join("a.png"), "strict": true})));
+-    refused(s.run("file.save", &json!({"path": d.join("b.png"), "strict": true})));
+-    assert!(!d.join("a.pdf").exists() && !d.join("a.png").exists() && !d.join("b.png").exists());
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn a_decodable_page_background_picture_passes() {
+-    let png = wordcraft_geom::picture::encode_format(
+-        &image::DynamicImage::from(image::RgbaImage::from_pixel(4, 4, image::Rgba([200, 200, 255, 255])).clone()),
+-        image::ImageFormat::Png,
+-    )
+-    .unwrap();
+-    let mut doc = Document::from_text("Hello");
+-    doc.media.insert("bg.png".into(), std::sync::Arc::new(png));
+-    doc.settings.page_picture = Some(wordcraft_doc::PagePicture { media: "bg.png".into(), fill_type: "stretch".into(), title: String::new() });
+-    let mut s = Session::new(doc);
+-    assert_eq!(s.run("file.strictReport", &json!({})).unwrap()["strict"], "passed");
+-}
+-
+-#[test]
+-fn a_picture_wider_than_the_pdf_draws_is_refused_for_pdf_only() {
+-    // 40000 x 10: past the PDF's decode limit (30000), within what the page raster draws.
+-    let png = wordcraft_geom::picture::encode_format(
+-        &image::DynamicImage::from(image::RgbaImage::from_pixel(40_000, 10, image::Rgba([9, 9, 9, 255])).clone()),
+-        image::ImageFormat::Png,
+-    )
+-    .unwrap();
+-    let mut doc = Document::from_text("Hello");
+-    doc.media.insert("wide.png".into(), std::sync::Arc::new(png));
+-    doc.settings.page_picture = Some(wordcraft_doc::PagePicture { media: "wide.png".into(), fill_type: "stretch".into(), title: String::new() });
+-    let mut s = Session::new(doc);
+-    assert_eq!(s.run("file.strictReport", &json!({})).unwrap()["strict"], "failed", "PDF");
+-    assert_eq!(s.run("file.strictReport", &json!({"page": 1})).unwrap()["strict"], "passed", "PNG");
+-}
+-
+-fn watermark(text: &str) -> Document {
+-    let mut doc = Document::from_text("Hello");
+-    doc.settings.watermark = Some(wordcraft_doc::Watermark { text: text.into(), ..Default::default() });
+-    doc
+-}
+-
+-#[test]
+-fn watermark_text_no_font_can_draw_is_refused_and_latin_passes() {
+-    let cs = uncovered_many(2);
+-    let d = dir("watermark");
+-    let mut s = Session::new(watermark(&cs.iter().collect::<String>()));
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(r["strict"], "failed");
+-    let cps: Vec<String> = cs.iter().map(|c| format!("U+{:04X}", *c as u32)).collect();
+-    let got: Vec<String> = r["missing_glyphs"].as_array().unwrap().iter().map(|g| g["cp"].as_str().unwrap().to_string()).collect();
+-    assert_eq!(got, cps);
+-    refused(s.run("file.exportPdf", &json!({"path": d.join("w.pdf"), "strict": true})));
+-    refused(s.run("file.exportPng", &json!({"path": d.join("w.png"), "strict": true})));
+-    assert!(!d.join("w.pdf").exists() && !d.join("w.png").exists());
+-
+-    let mut ok = Session::new(watermark("CONFIDENTIAL"));
+-    assert_eq!(ok.run("file.strictReport", &json!({})).unwrap()["strict"], "passed");
+-    ok.run("file.exportPdf", &json!({"path": d.join("ok.pdf"), "strict": true})).unwrap();
+-    ok.run("file.exportPng", &json!({"path": d.join("ok.png"), "strict": true})).unwrap();
+-    std::fs::remove_dir_all(d).unwrap();
+-}
+-
+-#[test]
+-fn wordart_text_effects_keep_their_glyphs_in_the_check() {
+-    let c = uncovered();
+-    let props = wordcraft_doc::CharProps { shadow: Some(true), outline: Some(true), ..Default::default() };
+-    let mut doc = Document::from_text("");
+-    doc.body = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text(&format!("a{c}b"), props))].into_iter().collect();
+-    let mut s = Session::new(doc);
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(r["missing_glyphs"][0]["cp"], format!("U+{:04X}", c as u32), "{r}");
+-}
+-
+-#[test]
+-fn each_list_says_for_itself_that_it_was_cut() {
+-    let many = uncovered_many(300);
+-    let mut doc = Document::from_text(&many.iter().collect::<String>());
+-    garbage_background(&mut doc);
+-    let mut s = Session::new(doc);
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(r["missing_glyphs"].as_array().unwrap().len(), 256);
+-    assert_eq!((r["truncated"].clone(), r["glyphs_truncated"].clone(), r["pictures_truncated"].clone()), (json!(true), json!(true), json!(false)));
+-    let lines = wordcraft_engine::strict::lines_from_json(&r);
+-    assert!(lines[0].ends_with(", …"), "{}", lines[0]);
+-    assert!(lines[0].starts_with("strict: 300 characters cannot be drawn (first 256 listed): "), "{}", lines[0]);
+-    assert!(!lines[1].contains('…'), "{}", lines[1]);
+-    assert_eq!((r["total_missing_glyphs"].clone(), r["total_missing_pictures"].clone()), (json!(300), json!(1)));
+-}
+-
+-#[test]
+-fn a_truncated_report_carries_totals_past_the_cap() {
+-    let many = uncovered_many(300);
+-    let mut doc = Document::from_text(&many.iter().collect::<String>());
+-    for n in 0..300 {
+-        doc.missing_pictures.push(wordcraft_doc::MissingPicture {
+-            part: format!("word/media/gone{n}.png"),
+-            story: "word/document.xml".into(),
+-            reason: wordcraft_doc::MissingPictureReason::MissingPart,
+-        });
+-        // The same record again is one picture.
+-        doc.missing_pictures.push(wordcraft_doc::MissingPicture {
+-            part: format!("word/media/gone{n}.png"),
+-            story: "word/document.xml".into(),
+-            reason: wordcraft_doc::MissingPictureReason::MissingPart,
+-        });
+-    }
+-    let mut s = Session::new(doc);
+-    let r = s.run("file.strictReport", &json!({})).unwrap();
+-    assert_eq!(r["missing_glyphs"].as_array().unwrap().len(), 256);
+-    assert_eq!(r["missing_pictures"].as_array().unwrap().len(), 256);
+-    assert_eq!(r["truncated"], true);
+-    assert_eq!(r["total_missing_glyphs"], 300);
+-    assert_eq!(r["total_missing_pictures"], 300);
+-    assert_eq!(r["missing_pictures"][0]["reason"], "missing_part");
+-    assert_eq!(r["missing_pictures"][0]["source_part"], "word/document.xml");
+-}
+-
+-#[test]
+-fn strict_off_gives_the_same_png_as_before_even_with_a_missing_character() {
+-    let c = uncovered();
+-    let d = dir("pngsame");
+-    let mut s = Session::new(Document::from_text(&format!("Hello {c}")));
+-    let png: Vec<Vec<u8>> = [json!({}), json!({"strict": false})]
+-        .into_iter()
+-        .enumerate()
+-        .map(|(i, mut p)| {
+-            p["path"] = json!(d.join(format!("{i}.png")));
+-            s.run("file.exportPng", &p).unwrap();
+-            std::fs::read(d.join(format!("{i}.png"))).unwrap()
+-        })
+-        .collect();
+-    assert!(png[0].starts_with(b"\x89PNG"));
+-    assert_eq!(png[0], png[1]);
+-    std::fs::remove_dir_all(d).unwrap();
+-}

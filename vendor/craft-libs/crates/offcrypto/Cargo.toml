@@ -19,9 +19,9 @@ aes = "0.9"
 sha1 = "0.11"
 sha2 = "0.11"
 hmac = "0.13"
-getrandom = "0.3"
 zeroize = "1"
 
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-# The browser's `crypto.getRandomValues` for the salts and keys of encrypted saves.
-getrandom = { version = "0.3", features = ["wasm_js"] }
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+# Fub: the salts and keys of encrypted saves. In the browser module there is no source of
+# random numbers without imports: saving with a password says so (`random`).
+getrandom = "0.3"

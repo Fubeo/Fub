@@ -15,6 +15,10 @@ sha256 = "sha256:3361621c774b16d31e621a0b2d88697e7ae10f30c8cc67ab71050242e7f1f0d
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
 sha256 = "sha256:cec9d29cf06ab34b37ff3fde12a731c870fefb7c0b18561be9392ec97621af2b"
 
+[[patch]]
+path = "patches/0003-motore-del-client.patch"
+sha256 = "sha256:0a892f7d8801e12e18dceb676d82987ab89225374ffa1f8c316b5631f955659e"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -27,6 +31,86 @@ upstream = "sha256:fc257de83c44ae49e4aad1cf777b886794be3ac9c8d00c010ef55935d5bbe
 path = "NOTICE"
 upstream = "sha256:b61ba32c5932f0ddd744ba0d93efb6e4b7045e257a9ebc2c8bc741f89a2c4958"
 result = "sha256:00dbd51ee6b9ed0c1a63ed61bd747b4294c7c6f6ee52bf84c88325551d6fc2d5"
+
+[[file]]
+path = "assets/fonts/Inter-Bold.ttf"
+upstream = "sha256:288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f"
+
+[[file]]
+path = "assets/fonts/Inter-BoldItalic.ttf"
+upstream = "sha256:948405a16cdc62701da5f4005ed068ca5f4d27061d98f7974ccfc37831d9581d"
+
+[[file]]
+path = "assets/fonts/Inter-Italic.ttf"
+upstream = "sha256:bbc051dd204b5019a1aa0bc0ae2aa8a05ab13e7a3f979fa357631dc7feb6833a"
+
+[[file]]
+path = "assets/fonts/Inter-Medium.ttf"
+upstream = "sha256:97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872"
+
+[[file]]
+path = "assets/fonts/Inter-Regular.ttf"
+upstream = "sha256:40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+
+[[file]]
+path = "assets/fonts/Inter-SemiBold.ttf"
+upstream = "sha256:78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+
+[[file]]
+path = "assets/fonts/JetBrainsMono-Regular.ttf"
+upstream = "sha256:e6fd0d7e91550b3ed2b735d4312474362c4716edc4fc0577a0f61ed782d5aed1"
+
+[[file]]
+path = "assets/fonts/OFL-Inter.txt"
+upstream = "sha256:262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+
+[[file]]
+path = "assets/fonts/OFL-JetBrainsMono.txt"
+upstream = "sha256:a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697"
+
+[[file]]
+path = "assets/fonts/OFL-SourceSans3.txt"
+upstream = "sha256:56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328"
+
+[[file]]
+path = "assets/fonts/OFL-SourceSerif4.txt"
+upstream = "sha256:c21d7293d87b6d7ab1d0229a2f55b77f33a7613a6a4e66f6693d68d7d8d09464"
+
+[[file]]
+path = "assets/fonts/SourceSans3-Bold.ttf"
+upstream = "sha256:9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a"
+
+[[file]]
+path = "assets/fonts/SourceSans3-It.ttf"
+upstream = "sha256:192afd78f0f54a3c69eaf02d43f4d9a821e9d6110e41d3d25d61a7385cd580e4"
+
+[[file]]
+path = "assets/fonts/SourceSans3-Regular.ttf"
+upstream = "sha256:4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f"
+
+[[file]]
+path = "assets/fonts/SourceSans3-Semibold.ttf"
+upstream = "sha256:a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d"
+
+[[file]]
+path = "assets/fonts/SourceSerif4-Bold.ttf"
+upstream = "sha256:7cf4f4e1ad74f45058d5bc61716b82560442fbdcd9d3654d2dea96bf6c683d86"
+
+[[file]]
+path = "assets/fonts/SourceSerif4-BoldIt.ttf"
+upstream = "sha256:7b215b37f8873f5579f3f8d2ded3ca7c588e2f435cd996605ebfc5befe2cd5eb"
+
+[[file]]
+path = "assets/fonts/SourceSerif4-It.ttf"
+upstream = "sha256:9d2950a8f1da66e21502c35d646a1d2148e79f9ea43fd2158cf02f5232e7f430"
+
+[[file]]
+path = "assets/fonts/SourceSerif4-Regular.ttf"
+upstream = "sha256:e5a4ee6a3d87bb9024796be390c6771e2a0eb1883dae25effaf57ca01668e24b"
+
+[[file]]
+path = "assets/fonts/SourceSerif4-Semibold.ttf"
+upstream = "sha256:36db62940cb5728b12b1802476dc7fcf4c6c519a7bdd476ba23a4e555fc4655f"
 
 [[file]]
 path = "crates/doc/Cargo.toml"
@@ -556,6 +640,963 @@ path = "crates/docx/tests/matrix_save_size.rs"
 upstream = "sha256:b5a3d48790afba9532af0b92f9d23c334cf15704b7647811b51b2196f50b883f"
 
 [[file]]
+path = "crates/engine/Cargo.toml"
+upstream = "sha256:94ca2e5bb089fdc78c25417bb7097c1bbc4590866e967001027701edd608dfbb"
+result = "sha256:f6be2af0f5c4c04ad1fe76a0383885ab476aed1efe0adf7eb5f3b7dfa51fb1e2"
+
+[[file]]
+path = "crates/engine/examples/export_bench.rs"
+upstream = "sha256:105f638f794f5919c4084a06f557f3aab9a6c1b064e494d2d7987f3ce7310975"
+
+[[file]]
+path = "crates/engine/examples/typing_bench.rs"
+upstream = "sha256:b3929b6c2aa9cd9942d110074cb287a7b872b77e88f3faab179be719545bfa87"
+
+[[file]]
+path = "crates/engine/src/catalog.rs"
+upstream = "sha256:8fae5e941f9fea5d417cc0038a67750f14b3a3bf38cd05a1aaba02a8974449ee"
+
+[[file]]
+path = "crates/engine/src/cmd.rs"
+upstream = "sha256:c5dd00ade75c2a5679d8ae9a4629bb487ebf1dad3f63f93b374f4f32d5bc7dd4"
+result = "sha256:0ea707b1dbe0820d488a2209151f5547fd9c8a5aef6e91f72eec13f4bf577ec7"
+
+[[file]]
+path = "crates/engine/src/cmd/accessibility.rs"
+upstream = "sha256:18b47bb968e78096a8170deabfc1fdb3242c8ebfab861bce2f8d891ec3a725df"
+
+[[file]]
+path = "crates/engine/src/cmd/canvas.rs"
+upstream = "sha256:0778ba63dc8495d0f05d9c98bb09347c11de6e06a48e9f68bb341dbc25381b71"
+
+[[file]]
+path = "crates/engine/src/cmd/caret.rs"
+upstream = "sha256:8d262bd9917972625086aaf94579de1ec74329690686d1bdc0204ec2e126be71"
+
+[[file]]
+path = "crates/engine/src/cmd/chart.rs"
+upstream = "sha256:4767fa6fb95268fb136a7e4f4869dca5fe92734e0473b7ca06e9141ada39a2b7"
+
+[[file]]
+path = "crates/engine/src/cmd/citations.rs"
+upstream = "sha256:c5370e503099b39ac3ee268d6c01e26a69dde859f5b262b6350f1fae6bed4e2f"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/cross_refs.rs"
+upstream = "sha256:2136d4847a29b0286f28dbb1e21b35be0661184ea7801d278adb726f143f2615"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/generated.rs"
+upstream = "sha256:a61b84980d75bf2a7e3656efce791183c93fd8c79c94ef0f949f1f9a21775daf"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/render.rs"
+upstream = "sha256:48a6317f26508983cb7795f48d165c5f1d2216a486f8c059297bf38927de4e88"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/sources.rs"
+upstream = "sha256:5ea0ef957b2fc6a82792f06866ca4f3983fe4110b5325d1649e5a4aafad4be43"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/styles.rs"
+upstream = "sha256:46d06634034a8bae417d68e55eb212785ad963b54b3224a738ab37c50493b889"
+
+[[file]]
+path = "crates/engine/src/cmd/citations/tests.rs"
+upstream = "sha256:c27829ddc6062d7bf5ca71e7866abe2901627e4ff3a9b552fdca6da177f169dc"
+
+[[file]]
+path = "crates/engine/src/cmd/column.rs"
+upstream = "sha256:7014cfb1b4a2426f79cc2c2ef545502d825557200a7d9368ac5086d89dc13b8d"
+
+[[file]]
+path = "crates/engine/src/cmd/connectors.rs"
+upstream = "sha256:54cfe451e96b2a85787cdba6960c4ae89bd8121e582aa6f31ae4683ab333bb20"
+
+[[file]]
+path = "crates/engine/src/cmd/controls.rs"
+upstream = "sha256:700c37a7afc789f095eec29aea0f85fa424114e83edd2f3a9cc220a7e61949be"
+
+[[file]]
+path = "crates/engine/src/cmd/defaults.rs"
+upstream = "sha256:e4e1dc3a8168d42b1472d0afebaccd7182c815711221c5c48c442ec4e60fb9ce"
+
+[[file]]
+path = "crates/engine/src/cmd/design.rs"
+upstream = "sha256:e98fe7068e3ee847291b789e9e19368c99ec63e57e8f343c3bc67ffe2ebcbc86"
+
+[[file]]
+path = "crates/engine/src/cmd/draw.rs"
+upstream = "sha256:0b193143c3768abe817b5200db685351f19f2a4347cf42c94872b8663dec60c3"
+
+[[file]]
+path = "crates/engine/src/cmd/draw/page_objects.rs"
+upstream = "sha256:cf0921249a352d398a5b58a69bf88e0aaa187a1047a28d6abab845ccfdbc5c1e"
+
+[[file]]
+path = "crates/engine/src/cmd/draw/tests.rs"
+upstream = "sha256:d8e926b07ff0a62e60bc697b3e70c92742d0e1af89b20a95969eb6cb98a5263c"
+
+[[file]]
+path = "crates/engine/src/cmd/draw/tests/page_lookup.rs"
+upstream = "sha256:9c80222b33350d8d306d57135c98380e870a72e79a3437e99d1928dca4e1a05b"
+
+[[file]]
+path = "crates/engine/src/cmd/edit.rs"
+upstream = "sha256:bd4efe8d6a9f4acfa72d0f3882549d231cce24c31e6d7bd6bc7a9c7b07113e88"
+result = "sha256:499a52ea1392e7350ddaf0a48b14ea9808392e0bcc72921b08421d52de47d9eb"
+
+[[file]]
+path = "crates/engine/src/cmd/equation.rs"
+upstream = "sha256:b5a5af7fc48ad03fb9f26439630d9c72710b14bc96a878fd42eb22d51b588384"
+
+[[file]]
+path = "crates/engine/src/cmd/equation/tests.rs"
+upstream = "sha256:b1ab7b541291b66a37cd67ad8b31621c1ed5f283ae903b65c5cdaeea7272e123"
+
+[[file]]
+path = "crates/engine/src/cmd/fields.rs"
+upstream = "sha256:706848149c1d0ed468697bbb3a1071d6771ec47321086b39945b64dd8b618c6d"
+result = "sha256:320cdebb39b87d518b282e0b1b9deeb78ac6e6aede04351db73d5054988a6b6d"
+
+[[file]]
+path = "crates/engine/src/cmd/file.rs"
+upstream = "sha256:8e69cb851e4fb58d6c671777fb4f5144aa9d832de256c0058bfdfce7a3d61c45"
+result = "sha256:43d55f6cdda21dd460c0e4d2e1d9775474e2b0d935d9e53064a66cba2fdd948c"
+
+[[file]]
+path = "crates/engine/src/cmd/find_pattern.rs"
+upstream = "sha256:202fdc80d9e5053a733aed09f58a8d6f0e4b34a185c86f0c84eb5740e3c7c807"
+
+[[file]]
+path = "crates/engine/src/cmd/fmt_revisions.rs"
+upstream = "sha256:a4bcbf3603e1dfdcc44c1bd69495ec886fcda77724b867ef93edcbfd75c1bc77"
+
+[[file]]
+path = "crates/engine/src/cmd/font.rs"
+upstream = "sha256:2b661a08caaaa5be76b64957ecd8abe4cbf706cdb3dcc2396d8b88e4f6456cb6"
+
+[[file]]
+path = "crates/engine/src/cmd/format.rs"
+upstream = "sha256:03d616d387080e1d7199b134b89ad252be9cdfe36b633aa008b623beab06a249"
+
+[[file]]
+path = "crates/engine/src/cmd/index.rs"
+upstream = "sha256:0f50f2219b5bee8beb35d475ce9105dd82a6d0cd2ac19fb7ca8a195893449e56"
+
+[[file]]
+path = "crates/engine/src/cmd/ink_shape.rs"
+upstream = "sha256:135bcc363402c7a793302d7f4228c3163c251c490c07aa704a9a3a967e920857"
+
+[[file]]
+path = "crates/engine/src/cmd/ink_shape/tests.rs"
+upstream = "sha256:9a50bf645b99c3c548a5daeeb6f161989f8ebd270dc082b538dffa656c534ca0"
+
+[[file]]
+path = "crates/engine/src/cmd/insert.rs"
+upstream = "sha256:126ae0d7e43a9c7aad5c8bc3d09771ce0d8a7b4182fcca9d187479592b2822bb"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/header_footer.rs"
+upstream = "sha256:075d37ab2dd034a817417d4ca2653fc85696bd506c08d69c27291f761527b35a"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/items.rs"
+upstream = "sha256:f76656c10ab7bbdcb9b16c44ecf3fa6f38648c2c485a6cb57f62705892a73f61"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/links.rs"
+upstream = "sha256:744a630e39f16a9761c4a16a9eea0823271c977f90255e0bd3471ff4f96b8cd5"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/objects.rs"
+upstream = "sha256:e3b04485a73dd87d0bcf87cdd9199fea233d503c5e4b12d91cbaf694d8f0b229"
+result = "sha256:d63a389c80cfaef64b1a105d4422901bcc84360c4475f02b4d75bba2c0f7b887"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/tests.rs"
+upstream = "sha256:219b3abf7b15b722efdaa15ae77dee443bc83cc27954394760ff5eb59bdaeb3f"
+result = "sha256:bf6b391959a19498776cc3cdab3551b881ad0614e1ae178f5df251262140973b"
+
+[[file]]
+path = "crates/engine/src/cmd/inspector.rs"
+upstream = "sha256:5fb7277112cfcaa2a68ea4c4a21e83ab334e8860e6d8bfa8e0835080f034eb21"
+
+[[file]]
+path = "crates/engine/src/cmd/lists.rs"
+upstream = "sha256:0879d27cbcc34ee1f4cbe38e2ebaaa44420fb82394efc070e6692b7e07964f43"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings.rs"
+upstream = "sha256:84e0aa4e741afc7581a231eb55e4581760627d26d455851c3accea78d43827c4"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings/filter.rs"
+upstream = "sha256:4bc7d208dd316d00e6dbd17e3d1fd5344e7990c1217e67a2b1e341437079af38"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings/labels.rs"
+upstream = "sha256:59dc894a118d291ca9db522b2e37c9f242f20104d46c165165408fd5a913a114"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings/merge.rs"
+upstream = "sha256:c77555be99c050a3a2261669c86042b79d265234649241bc31b60731a84714c0"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings/recipients.rs"
+upstream = "sha256:9c18e5ac87ad5e8847216622bfbe7bf220a72669a5c0a5d177b0f4152d3ffbba"
+
+[[file]]
+path = "crates/engine/src/cmd/mailings/tests.rs"
+upstream = "sha256:69c156a6ea2bda130e8143a5ae45a9f17c8d01aedc4f16a72bbd073be56060bd"
+
+[[file]]
+path = "crates/engine/src/cmd/md_source.rs"
+upstream = "sha256:fbf11e9732eb7613f8b1ef54cffee46f5a44f111700810aab91f375dacc89072"
+
+[[file]]
+path = "crates/engine/src/cmd/moves.rs"
+upstream = "sha256:df012ec5fcfc9141ff267e406b397dfdc694023b8255b84cf621abc0f4a10e09"
+
+[[file]]
+path = "crates/engine/src/cmd/objects.rs"
+upstream = "sha256:a4f070aba3e1a4408d04c486c9ba0a359265ead2f6ca620574c271d1fa3dfaea"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/arrange.rs"
+upstream = "sha256:6b1b7ef165b6b1d72daba766d8b90d9e89977e3eab44d43b2057f40c2cdc0fa5"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/group.rs"
+upstream = "sha256:954851df8f152081385df88bacac09ed02b6eb8d52e889e2d3e013d8a3b5f3fa"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/picture.rs"
+upstream = "sha256:40dae5640901d17a895b0f06406fe02fd8615755aba3de1004712e9b906640b6"
+result = "sha256:054b5ca2b896cb7b4617c03faf4d55969827353fb1141ed55454acd3cf8cac24"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/select.rs"
+upstream = "sha256:f5b000ad55d45439adcb615cbfe4633b2150b0d4adcc5ec39c6d4d09d6c2dfbf"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/shape.rs"
+upstream = "sha256:1bfd72e19dc8e36f4c97fe69fb645c504969a8aad20c74fe317f950686bad726"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/specs.rs"
+upstream = "sha256:047b534145dccd36bd1409b22fe1c8ae6dbd500c360d45491d1b2a4c44ee3814"
+
+[[file]]
+path = "crates/engine/src/cmd/objects/tests.rs"
+upstream = "sha256:79f3e4db5060315fc7d8845195abd8e52796e7c841ecb5e01463040d94f8d500"
+result = "sha256:b269b4505e834c026a0fef476a7c3c927914e83b9524eb37511fac1dc328cae3"
+
+[[file]]
+path = "crates/engine/src/cmd/options.rs"
+upstream = "sha256:442cfb82568fa2ed4cfa73e9fc5a0f22bb40dbb8b17de7d62fde14fa429c6ff9"
+
+[[file]]
+path = "crates/engine/src/cmd/outline.rs"
+upstream = "sha256:725a88dac10ad859c52f659060420ce298cc8770e93190da8e4e8ac6b4c6bb4e"
+
+[[file]]
+path = "crates/engine/src/cmd/packs.rs"
+upstream = "sha256:32d4bab714a3e43d20e936af72df31db9d54d2fc8062f3511d3a7a5195c563f8"
+
+[[file]]
+path = "crates/engine/src/cmd/page.rs"
+upstream = "sha256:af5bde922246e82179a70884e33e8916d56023c04251b2858cc43c3a1030d018"
+
+[[file]]
+path = "crates/engine/src/cmd/page/fit_page.rs"
+upstream = "sha256:f2bcbf56d8bf0e9c3d36893b6c4cec530c1c912325ec7576eb713bca3d8588a9"
+
+[[file]]
+path = "crates/engine/src/cmd/page/tests.rs"
+upstream = "sha256:524925f4e8457331d2966c996fccf7220c0a04531b857745de48184f00927ef5"
+
+[[file]]
+path = "crates/engine/src/cmd/para.rs"
+upstream = "sha256:cf8d8af18ce25f47c1a17c6db853f1b594aea77710164a0c2d6931968a4f4369"
+
+[[file]]
+path = "crates/engine/src/cmd/para/format.rs"
+upstream = "sha256:1ad18575dda65822c5ba11c2ec0afdc671b2eaa2f1dccd1dd0e09a8be42f78ca"
+
+[[file]]
+path = "crates/engine/src/cmd/para/lists.rs"
+upstream = "sha256:a5cf5254bf623211bec4593859d1ddbcf29f256cb4d537f70f14a275c5da293f"
+
+[[file]]
+path = "crates/engine/src/cmd/para/outline.rs"
+upstream = "sha256:4f3aa5fc40188f4e59ef303f111974a1e17d773c60045d16c332cf4b112bf4b6"
+
+[[file]]
+path = "crates/engine/src/cmd/para/styles.rs"
+upstream = "sha256:6ea44c7e59353ccd268cee1f88d8f082edc231a7de93de38afcdd15aeb4e2c22"
+
+[[file]]
+path = "crates/engine/src/cmd/para/tabs_borders.rs"
+upstream = "sha256:2ac67ceebd8a84eeea6940fb8b8d383d4375b281556d25d0b9eb66825d529509"
+
+[[file]]
+path = "crates/engine/src/cmd/para/tools.rs"
+upstream = "sha256:c0e8dc1760789ff2b3f8cc57d8271360c7619655ca5fdbfab1fd9461b96d39f6"
+
+[[file]]
+path = "crates/engine/src/cmd/paste.rs"
+upstream = "sha256:b380bf0555765dea21f63012dc072586ef4371b23be1c30131a1e7205296e355"
+
+[[file]]
+path = "crates/engine/src/cmd/paste_cells.rs"
+upstream = "sha256:054f43c1091b521832d5cf3a2561c0e1ba88289dcd1701fc462408093ad1fe4c"
+
+[[file]]
+path = "crates/engine/src/cmd/phonetic.rs"
+upstream = "sha256:db439172085c4c716ff17a460172f45621c451b5d52ef942b84bf8c06b87e1df"
+
+[[file]]
+path = "crates/engine/src/cmd/protect.rs"
+upstream = "sha256:f75ab13ae206b0483e68846c2e5882b5b998d1cf411225f8d81d4f40a5549e52"
+
+[[file]]
+path = "crates/engine/src/cmd/protect/tests.rs"
+upstream = "sha256:311d70f4c21c4234889b2fb80986237025f8319ce053cfc75534e304d1aec9dd"
+
+[[file]]
+path = "crates/engine/src/cmd/references.rs"
+upstream = "sha256:992abad7cbcc8b28ef6c8ef3be7978ddfe26cd72fe778dd7fe87207d8a92a274"
+
+[[file]]
+path = "crates/engine/src/cmd/references/fields.rs"
+upstream = "sha256:345bf4dde2e75b9782f67dbc9c75927b0c6ec1ebfb7e3332e61a2515f87c92c2"
+
+[[file]]
+path = "crates/engine/src/cmd/references/notes.rs"
+upstream = "sha256:36345e13f3ab56e17d1e6af63be00d78e585c20d1c99dbe433d53a310c21fe6a"
+
+[[file]]
+path = "crates/engine/src/cmd/references/numbers.rs"
+upstream = "sha256:3c73e67640feeb24ce1392dd70abce9bb4620d042d33aa9b6ff2712304372559"
+
+[[file]]
+path = "crates/engine/src/cmd/references/properties.rs"
+upstream = "sha256:1e8cded5f33393b3894ffe748af0f91fed5648327b87425175634d23e8f3333d"
+
+[[file]]
+path = "crates/engine/src/cmd/references/tests.rs"
+upstream = "sha256:f05a89f996d5c63bc1397558ed8e10cb1930146d88e09963b798f31a43ae58ef"
+result = "sha256:7095f85a909ec10520c79c9d3cd69c2c5159035a0b966c6925112ba484671aac"
+
+[[file]]
+path = "crates/engine/src/cmd/references/toc.rs"
+upstream = "sha256:a15ddd723cce8dbec95d2ba9f342e220bed6259b7f3373ca922083fab4e6d07f"
+
+[[file]]
+path = "crates/engine/src/cmd/review.rs"
+upstream = "sha256:d5f97a4776531654d9b2e9a046d407abf60fc66987b388cbd4b82d280c5bba49"
+
+[[file]]
+path = "crates/engine/src/cmd/review/changes.rs"
+upstream = "sha256:105228ad1c7128804eed1ab6e169725f9c4f3e28b19bd3378a920b178cabf877"
+
+[[file]]
+path = "crates/engine/src/cmd/review/comments.rs"
+upstream = "sha256:e4627ac9173a1b554be99ecbebac6c7ca4ba38ced24d15a796b9d16c4c4b4e44"
+
+[[file]]
+path = "crates/engine/src/cmd/review/proofing.rs"
+upstream = "sha256:56ab9bbeaa8e4e218bbfbbd91d02639e199fc06f3e0227a412681b5af4e19ad3"
+
+[[file]]
+path = "crates/engine/src/cmd/review/tests.rs"
+upstream = "sha256:d9000679a59f02e5a9f04a41adfa1254508e5ea94fe2a05e18202b7f7857b0da"
+
+[[file]]
+path = "crates/engine/src/cmd/shape_fill.rs"
+upstream = "sha256:a8d4a5c3e5d49d5c3d99a72239be87ed4f762aa5be27b2548647979300811061"
+
+[[file]]
+path = "crates/engine/src/cmd/smart_art.rs"
+upstream = "sha256:0a2ac1f97750547b854d56c212dce485bcd9782d3c0982dd67a8d3cd99db9f71"
+
+[[file]]
+path = "crates/engine/src/cmd/speech.rs"
+upstream = "sha256:4d97add050547ed0147d96ff2698c1df7ab1f2d9b2e1760cf3a0d4a7bf5b3d5d"
+
+[[file]]
+path = "crates/engine/src/cmd/table.rs"
+upstream = "sha256:1008657fd05a0d41060760308b4f274e0ef1f10dc38039027f548f0e30ec2dd0"
+
+[[file]]
+path = "crates/engine/src/cmd/table/cells.rs"
+upstream = "sha256:451472cacb5860fd4cd53fc76e5bb32b90bf7acb04bbf30a305e690948d2d34d"
+
+[[file]]
+path = "crates/engine/src/cmd/table/clear.rs"
+upstream = "sha256:81dc2b62cc532fe7171235a3dddfddef51b43e4ef7f6397690331a558010a285"
+
+[[file]]
+path = "crates/engine/src/cmd/table/convert.rs"
+upstream = "sha256:13f940de2fa7ae2d6d6ba76c1f9bef2ef99c4ea430ceadcf726ba721288ae3f6"
+
+[[file]]
+path = "crates/engine/src/cmd/table/layout.rs"
+upstream = "sha256:85846b665c15ce865d53ff76ed0405a84ab5fa7748a78fab18440ee766530fab"
+
+[[file]]
+path = "crates/engine/src/cmd/table/select.rs"
+upstream = "sha256:b16d534c91e35bc9f6e8ec6e35524b5cf6a0493c9c4170dff890cbc74723e66a"
+
+[[file]]
+path = "crates/engine/src/cmd/table/structure.rs"
+upstream = "sha256:5911a8708053fe32aaa851c1b42fe8795e2441fff09e707d2e740cfbd83609a7"
+
+[[file]]
+path = "crates/engine/src/cmd/table_draw.rs"
+upstream = "sha256:ee0cea4ee77ad1408911a9106910308e59d3be47bd7fec44b66904dcb6994df3"
+
+[[file]]
+path = "crates/engine/src/cmd/table_formula.rs"
+upstream = "sha256:9c4308460e678df3b94a63d16ccf3b888e9e5b932b8c9eb1a5ab1186aa999d63"
+
+[[file]]
+path = "crates/engine/src/cmd/table_mouse.rs"
+upstream = "sha256:b869a1e37a8de3fe9b082592629e30c10014ae7dc76985c33bb222ac81c111fd"
+
+[[file]]
+path = "crates/engine/src/cmd/table_mouse/tests.rs"
+upstream = "sha256:b3986ecaab6f346d7ff92f5ab292e954ed85678a31dfece2d7a93eed2228ff4e"
+
+[[file]]
+path = "crates/engine/src/cmd/table_resize.rs"
+upstream = "sha256:361972cb3a5e0fe6c7fdd5816240957088bdeb17692ccbc812501e2e616869c1"
+
+[[file]]
+path = "crates/engine/src/cmd/table_resize/tests.rs"
+upstream = "sha256:a7eb98c61a004511a113fc299aa1cdddce6dff3150473cfc59334eda0a5aed83"
+
+[[file]]
+path = "crates/engine/src/cmd/table_style.rs"
+upstream = "sha256:a3153c8e6c093b3f472a841802e5e4deef32a014690dafefe44f18ae463c5c59"
+
+[[file]]
+path = "crates/engine/src/cmd/templates.rs"
+upstream = "sha256:919f850fa2351a55b3fc30cc5ae05a6ca97385c6cc69b93a07564cdb7573075b"
+
+[[file]]
+path = "crates/engine/src/cmd/text.rs"
+upstream = "sha256:752c654fcf8901d7ab1e6c68eda8a1580d60aedcc4cf51339340e919d8524403"
+
+[[file]]
+path = "crates/engine/src/cmd/text/autoformat.rs"
+upstream = "sha256:491ce48877e613579ea756d75d9c8fa09a02a739977902a3f8f9c07fefe9d721"
+
+[[file]]
+path = "crates/engine/src/cmd/text/delete.rs"
+upstream = "sha256:d8c25f96bfe2978295237a56a2ea2d5b13e38774a353c7224da261f7e1679a82"
+
+[[file]]
+path = "crates/engine/src/cmd/text/enter_tab.rs"
+upstream = "sha256:be1baedfadd115469523d9a1e24e2bc52149f58dcd16f74e153d71b71d05c104"
+
+[[file]]
+path = "crates/engine/src/cmd/text/unicode.rs"
+upstream = "sha256:db4b2111c1f8bd761252ec539c9c0d37da8040f7cca0367f6db7781fa0da6d74"
+
+[[file]]
+path = "crates/engine/src/cmd/tools.rs"
+upstream = "sha256:a02e35135ba932f23977ffdf9600ee72f4547f029b9b62fbde7514104ca59e69"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/actions.rs"
+upstream = "sha256:04c9f86c8ca6467192a8a1f8843599158cfb5199154d4850e53eb10b77b5b08c"
+result = "sha256:c34522e96918857f1aecd84b932af975b4da87a5c1c50a2efdd69f6c7d04edc1"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/autocorrect.rs"
+upstream = "sha256:988d68dec61526c0a61c1244b91c0ad705768a63631e2b9f25dcbed40b6498a0"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/compare.rs"
+upstream = "sha256:71750dfbf04ad814b00711673d927fe2d5d989d1b2742726b147699660d4e8c5"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/inspect.rs"
+upstream = "sha256:4a289d7176f1522cf32db14be31e055d8562b3b4b3a919b95cc2296163a592a1"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/specs.rs"
+upstream = "sha256:7da31c0b4b703e367be4896a869659b3126f277efba922b591caa43d0f705c22"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/tests.rs"
+upstream = "sha256:e6800f9759a9fa355db4b6a999b58756d939caa2b4d164852fe57d7cc578b8d4"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/tests/compare_stage0.rs"
+upstream = "sha256:94764db7cb5ab08c8b49430cfe2d54584c96920b7062fd292ac91f4e4bc1834a"
+
+[[file]]
+path = "crates/engine/src/cmd/tools/typing.rs"
+upstream = "sha256:a4cfae57bee89aa9d7bc8350ca918698a68b0f18a11c91e90ddcf2c723bff821"
+
+[[file]]
+path = "crates/engine/src/cmd/user_templates.rs"
+upstream = "sha256:7673b3b22a8e4def875e6b8f8036e148c0bf7acc0e5f21fcf3ebbcc4da862bd5"
+
+[[file]]
+path = "crates/engine/src/cmd/view.rs"
+upstream = "sha256:924964c814e8afd29ef0921b212f9ca1deceec86a951a9041606eb3e025e94ad"
+
+[[file]]
+path = "crates/engine/src/cmd/wordart.rs"
+upstream = "sha256:2a279f167739c925af551ad7a0f1d4c316581ac0391a8641e346bd534d67e444"
+
+[[file]]
+path = "crates/engine/src/custom_dict.rs"
+upstream = "sha256:8ef6aa97e5125a1bd43f036c68cc7e5310c7b14e63986f108f06eda4f214fa50"
+
+[[file]]
+path = "crates/engine/src/doc_state.rs"
+upstream = "sha256:8b9582b435f490694c0eef9ee9a2242d02db430933902fb088ff637f09c886fc"
+
+[[file]]
+path = "crates/engine/src/file_access.rs"
+upstream = "sha256:0becaad39d172570d2641977f32b5b302d80586dbb537dc0433bb9a8aa1fff81"
+result = "sha256:523450afc932d349ac661537272dbf481895e87e9c3ffa16baa87fb592b5f706"
+
+[[file]]
+path = "crates/engine/src/ime.rs"
+upstream = "sha256:7a76ed84f0f48d629b0bc3a3670c1bd8e6db7b69b3c1ee7d2ecec861e5d517dc"
+
+[[file]]
+path = "crates/engine/src/io.rs"
+upstream = "sha256:9d7e59754dd9694315bb8b67cb19d6ac3683874045f7e6ef7d4d34b026b97669"
+result = "sha256:dbe9e81619f995d41b5d41ce3d45a59855740ddd4defeed6b403de9bf7961b21"
+
+[[file]]
+path = "crates/engine/src/io/safe_save.rs"
+upstream = "sha256:07b690bbb13a1678f3e5529f44d2367d636239f70bcb6b7a96b1049af7abed53"
+
+[[file]]
+path = "crates/engine/src/io_ext.rs"
+upstream = "sha256:f3d3e1e51691681e6ce1f3977850dc7d1730ed4734bbb192b3fea47b0143af7c"
+result = "sha256:cf9118941dbb86dcd5e2550bbbffafbf7e8f49445dc6a3b739bfba626ed36035"
+
+[[file]]
+path = "crates/engine/src/keymap.rs"
+upstream = "sha256:7005aaa35d3906941a174631da5fa31359dda50b050112ed705c4614eb5e0da5"
+result = "none"
+
+[[file]]
+path = "crates/engine/src/lib.rs"
+upstream = "sha256:4dc7998818b1300ec45d6a4699d275db3dea576fd126a291ed93fadde5be1fe5"
+result = "sha256:aec7c3185bfb4edcd9ac0b2e47e4189bf34eb334ffc1eec4971e6ae9bbb61e46"
+
+[[file]]
+path = "crates/engine/src/locale.rs"
+upstream = "sha256:522dc5da94e3de6d5c84edbabacc8ea0d6c7217a48417b690302f5213cf2de95"
+
+[[file]]
+path = "crates/engine/src/malloc_tuning.rs"
+upstream = "sha256:adee00c9f66652a433ee09eb263bb42687d2aa93df2a351a627ead55a7b40264"
+
+[[file]]
+path = "crates/engine/src/math_gallery.rs"
+upstream = "sha256:c7b75056714581b19dd0867f31db679813ec25a237fc9af8dff8581b90dcab4c"
+
+[[file]]
+path = "crates/engine/src/media_size.rs"
+upstream = "none"
+result = "sha256:5caabceb42828bf578fe69c3d61647c34f81306f61d111f5e0f308d150d28f0b"
+
+[[file]]
+path = "crates/engine/src/normal_template.rs"
+upstream = "sha256:c7e7b6675c96c9878ea05ba9d0d37366430a8c405eb484766074b58a4f1bac66"
+
+[[file]]
+path = "crates/engine/src/packs.rs"
+upstream = "sha256:57621f8f8e6c7f9dc383c87385b203ec2ee6e71a16ff36ed8c78bdaacec71b9c"
+result = "sha256:fc48a16c8c1244a90a3155e5cb78ecb6a9f34f3a3226fc6fa5ccd44f4b8897ca"
+
+[[file]]
+path = "crates/engine/src/packs/store.rs"
+upstream = "sha256:4f30cacc6a745d0aee605ffcab943203c0dcd03a2003eb980763a65226ef6b89"
+result = "none"
+
+[[file]]
+path = "crates/engine/src/prefs.rs"
+upstream = "sha256:f82926bc38a4902b05336f59fa6e7409b3d4da32930d50c7f48bae12b96deec9"
+
+[[file]]
+path = "crates/engine/src/print.rs"
+upstream = "sha256:385c5e8b8a0dcfe84128d72ba9f8936eac8c0fb215dda46defc7cb2e1a19e03f"
+result = "none"
+
+[[file]]
+path = "crates/engine/src/recovery.rs"
+upstream = "sha256:b0160660393a8f0abde741b74eddf6e5ed514eedf829f5b5c75891d8df34bd7d"
+
+[[file]]
+path = "crates/engine/src/recovery/desktop.rs"
+upstream = "sha256:740ac93b6ad425c62a1eb193abff21937344ebcfd576be09c79d901617389db9"
+
+[[file]]
+path = "crates/engine/src/recovery/desktop/tests.rs"
+upstream = "sha256:47dc8beb62dc610733a25f44704644562124f508d14ccf5bb7ff00cde79831cc"
+
+[[file]]
+path = "crates/engine/src/ribbon.rs"
+upstream = "sha256:a4008a13ad60f410e4175c40cf97b3cfb952facfe80d3dde3e9ec4e2e4fb753f"
+
+[[file]]
+path = "crates/engine/src/sample.rs"
+upstream = "sha256:8f4a2edef6e19708da0207604adebcdb5ebece3b945997a1a35b1193ba87be03"
+
+[[file]]
+path = "crates/engine/src/session.rs"
+upstream = "sha256:dced9eb4ca23df850df330169b40a943f1ec610be1238442c49ba6a467bb5c1f"
+result = "sha256:52c337dd8a5554f059a061ad8cb7d38959cf9ae4757fc282280861bdcc78d5cc"
+
+[[file]]
+path = "crates/engine/src/session/documents.rs"
+upstream = "sha256:e0e5ca00e337eb7ad623f7667c9c1238484a53188b47c8e84d780563a2f48f79"
+result = "sha256:cf5b5d20e3b5446507f0262c712a40215fc827d9a3184e6a4fa49e99053d4639"
+
+[[file]]
+path = "crates/engine/src/session/history.rs"
+upstream = "sha256:627e89700278a9c10ced608ba60555f287fd3df9b2b6c7f09c4f408749055060"
+
+[[file]]
+path = "crates/engine/src/session/ime.rs"
+upstream = "sha256:33695ec270cde2e6c5f9e6a974172044d61a0b1581b4d3363ea649fc7d49332c"
+
+[[file]]
+path = "crates/engine/src/session/layout.rs"
+upstream = "sha256:894b88b50e6c71b3df22f3720906e56d9462eef3070b1594a03543fcd9d0c7b4"
+
+[[file]]
+path = "crates/engine/src/session/lifecycle.rs"
+upstream = "sha256:2698324fc6268aba9afec4648d9c90f4c6ffde82b58ec0596797da4b0d17ef6c"
+result = "sha256:3e2c0e2b74f75fdd8c9ef7dcb1ba278b417326511239f723382121413a036405"
+
+[[file]]
+path = "crates/engine/src/session/query.rs"
+upstream = "sha256:2bc39bc71b81a66e15067fbe748e9d1c569ca9a4af2fd4cdb3f7c812083fdbcf"
+
+[[file]]
+path = "crates/engine/src/session/run.rs"
+upstream = "sha256:8f1fce3fe4a7c70ffbf800fc6ca83a4b6bf48482cc309d544f598e96fca08532"
+
+[[file]]
+path = "crates/engine/src/session/snapshot.rs"
+upstream = "sha256:f61c46bb25d593015afae6f08a9ca911758f57bce118ffb4615060acacd581d8"
+result = "sha256:e64779266b40be439de5359ff1d45348002fdb6d7032726eaf3ea14404a8ad96"
+
+[[file]]
+path = "crates/engine/src/session/views.rs"
+upstream = "sha256:1b8e801d6298630a9c9ea94952701b9463eb621f6a32cbfe5210db9c6ae335c8"
+
+[[file]]
+path = "crates/engine/src/snapshot.rs"
+upstream = "sha256:356b8ff086e8461c9c64349d126ae13def7341577188777d9a99884f0d9146a8"
+
+[[file]]
+path = "crates/engine/src/speech.rs"
+upstream = "sha256:7030979b4b727e88bbe5e5aa1709f031024b003f7a23efdb500cd6b1737875e0"
+
+[[file]]
+path = "crates/engine/src/speech/ssip.rs"
+upstream = "sha256:ce7a6e114b3ba6a7d6d60f697562e4640ff486bbaa3ffbc24b3c7fab1d95fe36"
+
+[[file]]
+path = "crates/engine/src/speech/tests.rs"
+upstream = "sha256:62e9aa72035965200708c1b7cc896fb208516783be3f2cc41c516e5da0e4c31b"
+
+[[file]]
+path = "crates/engine/src/strict.rs"
+upstream = "sha256:43cd015d31ede413cecf0f7702a5ce27af81c5bb6c6b2b978b63799ca9ad4d97"
+result = "none"
+
+[[file]]
+path = "crates/engine/src/tests.rs"
+upstream = "sha256:20eef245d6a2c61b0835109b14d8b57b62eaa27d87d25425f9503130c8aec0aa"
+result = "sha256:ddab55f392dc447af5f06a049826dd63c991ea674c1170e01c565d5ce788b1b3"
+
+[[file]]
+path = "crates/engine/src/tests/bidi.rs"
+upstream = "sha256:d4a7b939bac6b349f1ebba002d00ca9dfbd5ef2c5322e67c52cc3a9d90d6eb3f"
+
+[[file]]
+path = "crates/engine/src/tests/czech_test_dict.rs"
+upstream = "sha256:b19ea34ed988d5c2fb530cc5938537ef945b50685b453f20e7acbc51fdb27bf8"
+
+[[file]]
+path = "crates/engine/src/tests/documents.rs"
+upstream = "sha256:07414121f5412147ad86effd60ab2c94bc4524e6d918f0746c83ccbd70674672"
+
+[[file]]
+path = "crates/engine/src/tests/find_apostrophes.rs"
+upstream = "sha256:513c18e979554512601794e12a1c1d550dbeb65b2adf4e065ebe35bd38437b80"
+
+[[file]]
+path = "crates/engine/src/tests/fit_one_page.rs"
+upstream = "sha256:91fa5cecde1388ab8e9179ede5f02627465966aee0764275a61cf6fc11a90a11"
+
+[[file]]
+path = "crates/engine/src/tests/font_sizes.rs"
+upstream = "sha256:b63c8bdb1efcaaea9413b6711a4807c675043fe88133f3ec09017c063509ba82"
+
+[[file]]
+path = "crates/engine/src/tests/fonts.rs"
+upstream = "sha256:fd5ac08b86fbad8ca423bcdc2d9e35b6921826f6ce133b9c2becf6d712f47e34"
+result = "sha256:59fbbc38f6253659767661978725b9d11f294bdfa404eb1001276de9cb85d25c"
+
+[[file]]
+path = "crates/engine/src/tests/format_painter.rs"
+upstream = "sha256:1add6faa18479b1816e343baeef9e46b56948d089d4a05e9b3e1670365216bfe"
+
+[[file]]
+path = "crates/engine/src/tests/home_borders_cells.rs"
+upstream = "sha256:b169d34539d41143d85fe69f5f51a160a1b158d958020e6b196a666a9e261a35"
+
+[[file]]
+path = "crates/engine/src/tests/ime_noop.rs"
+upstream = "sha256:68bd94c6542d80e83b507e669f5800bfd9ede5a27f592de3e5eb4cdb7ac7cb6e"
+
+[[file]]
+path = "crates/engine/src/tests/linked_styles.rs"
+upstream = "sha256:bd9e87862ad492826f38a41b274f60eb832c5760186a3b0bd9f1cc0affe427ea"
+
+[[file]]
+path = "crates/engine/src/tests/normal_template.rs"
+upstream = "sha256:53b4c347aaf9140d178002b80b193d2a30de4f49375e8b74cd52645ebef96a50"
+
+[[file]]
+path = "crates/engine/src/tests/page_number_formats_in_lists.rs"
+upstream = "sha256:fde516954ead742384a085813dd3aff7d3959aed0c3e22357a7eeccbce6df1b6"
+
+[[file]]
+path = "crates/engine/src/tests/para_tools.rs"
+upstream = "sha256:3a57a4347f30605938e3a7b7aea4813f9ce0af86dc57be249e6fc55c26f91ec2"
+
+[[file]]
+path = "crates/engine/src/tests/paragraph_sort.rs"
+upstream = "sha256:aa73f600e2395757e567a5ffeb0c7305a06589f054f3c4a6b63661950f0e1129"
+
+[[file]]
+path = "crates/engine/src/tests/paste_table_in_cell.rs"
+upstream = "sha256:edf932847bff01c342678b0366204c503ffc65d5c19c72601138cf98be3d6bdf"
+
+[[file]]
+path = "crates/engine/src/tests/revision_checks.rs"
+upstream = "sha256:cf5e9be5205432b5616bd1e38a6e0021faaac011ebdec0e2f720ef8e0e697207"
+
+[[file]]
+path = "crates/engine/src/tests/table_sort.rs"
+upstream = "sha256:5a29c3322372c6eb12c7a25eb9fb150cef70f8713f9d347579bfbd78fe6960d9"
+
+[[file]]
+path = "crates/engine/src/tests/typing.rs"
+upstream = "sha256:9ccaa188a76e76826d4c0e1cd5d9a642fe5c27917b305d6358b868d1faba3edc"
+
+[[file]]
+path = "crates/engine/src/tests/wordart.rs"
+upstream = "sha256:b2ed4860b67ebbd42f5fdfb5648d7b8cca5f01ec64bfc821eb2fa1bb9760421c"
+result = "sha256:39346543642af98b5000e718e30602c39245968effd4c552b070ee9b7bdd4256"
+
+[[file]]
+path = "crates/engine/src/tests_typing.rs"
+upstream = "sha256:413ef5867a7d2bae16619832aa28d2b8ba5dc0f377d73dd47e44e0bbac9aaadf"
+
+[[file]]
+path = "crates/engine/src/view.rs"
+upstream = "sha256:f8f2ffda1423525921b3a16d46857934e86bc520a7fc141699eb269737e0940c"
+
+[[file]]
+path = "crates/engine/tests/empty_paragraph_merge.rs"
+upstream = "sha256:740adb296a2b55f1f2a53e587694772f4234af60db4e4b9e886d66641699f5db"
+
+[[file]]
+path = "crates/engine/tests/it/comment_ids.rs"
+upstream = "sha256:9a3a72587825aaebbea0e55e69ec17f410fcd9dcc9967f494214e249a49a5d84"
+
+[[file]]
+path = "crates/engine/tests/it/content_controls.rs"
+upstream = "sha256:0a7ba89160befbd4c15eac7eed789d83f75d7f8adb12bdbb0b86e301ac6ac707"
+
+[[file]]
+path = "crates/engine/tests/it/date_fields.rs"
+upstream = "sha256:b8445d247e84c2898eadf985a1c1728025e563439c090df27a00e5a14959f4c2"
+
+[[file]]
+path = "crates/engine/tests/it/macro_packages.rs"
+upstream = "sha256:7e64e7286f459eae67bd13938835bb94379c54052f8aaa503e1c4e76b1ec724c"
+
+[[file]]
+path = "crates/engine/tests/it/main.rs"
+upstream = "sha256:05427f32a123664c3cb5930e59e72be829d895e2e5ff4304943d88cdb2af15a7"
+
+[[file]]
+path = "crates/engine/tests/it/odt_charts.rs"
+upstream = "sha256:c778d259e9722db778dcec7760981967187b8a7512412afd53dafab27a4eb700"
+
+[[file]]
+path = "crates/engine/tests/it/odt_fields.rs"
+upstream = "sha256:7b13037a57ab6f2da68bf54d65057a9347912ae7969594bcf36fc8caaf9095e6"
+
+[[file]]
+path = "crates/engine/tests/it/odt_forms.rs"
+upstream = "sha256:b38ed09bff0a8d51ec87bca86a7f85e55437d4dee1b1e602bf1c27e83f03273a"
+
+[[file]]
+path = "crates/engine/tests/it/odt_objects.rs"
+upstream = "sha256:2310eddb247b4f5f1ce76ab78bfe55d717315405a62f96b67d728ec67069ca79"
+
+[[file]]
+path = "crates/engine/tests/it/odt_password.rs"
+upstream = "sha256:9da3aca953289ad032f0c5981201c84988af5490b5b4a39644e5216a71c02d45"
+
+[[file]]
+path = "crates/engine/tests/it/odt_sections.rs"
+upstream = "sha256:921139b3ff02f774617f3eae0a5597b6f9aba96da73ec20743715b9a4d5a7b27"
+
+[[file]]
+path = "crates/engine/tests/it/odt_toc.rs"
+upstream = "sha256:b8bf314cf448129ecaaaab9ab3b60edaafb285989ea6f33f08f1e37fdee7770b"
+
+[[file]]
+path = "crates/engine/tests/it/recovery_format.rs"
+upstream = "sha256:b2af7b33518c30e4d493f1e0304a428d8792d3be53f77f5890659e7c06c30784"
+
+[[file]]
+path = "crates/engine/tests/it/ref_paragraph_numbers.rs"
+upstream = "sha256:67d756d854025169f90ae1d5d6e3b46d65fa228169c9a66cff5b224839206192"
+
+[[file]]
+path = "crates/engine/tests/it/rtf_sections.rs"
+upstream = "sha256:5a6b4d93406adc7ecc07d5b21961ae772aaca5eeb05d635f3966dc95fb329386"
+
+[[file]]
+path = "crates/engine/tests/it/safe_save.rs"
+upstream = "sha256:1185c14ae4a22c88fec17db5cd026b8beb17273792b5b20aa51871918e1fce5f"
+
+[[file]]
+path = "crates/engine/tests/it/three_column_headers.rs"
+upstream = "sha256:73ba20af7af1f180621203254e80d748e0ec4afd89154861577cbb2b04846f49"
+
+[[file]]
+path = "crates/engine/tests/page_number_preservation.rs"
+upstream = "sha256:accc4acd9abb1c49e4cf7c9b02533d12e7ea6df95f5fe0a21cb85ff1a6f26c72"
+
+[[file]]
+path = "crates/engine/tests/strict_export.rs"
+upstream = "sha256:1a4f7ec7f22214f978a434287d22c66b82b0275e76f1db0bad265d9f74306604"
+result = "none"
+
+[[file]]
+path = "crates/engine/tests/strict_pictures.rs"
+upstream = "sha256:d8d489df003bcbb60a17f8b6c69cfe9ae8db80d027fa94e9dc11d42857ace89a"
+
+[[file]]
+path = "crates/fonts/Cargo.toml"
+upstream = "sha256:6fde56b85d77808696ec9c53444551b695f65645d4587d2031e3d7a6f95c28d2"
+result = "sha256:796f25f8c6c2b82a9eed8678e15fe5a2e661f5f8814492db4b57b9f6391e1382"
+
+[[file]]
+path = "crates/fonts/build.rs"
+upstream = "sha256:9f4923acd1a99521dff5ed59d505b47b797b921cf8ac43d50b489027984874ce"
+
+[[file]]
+path = "crates/fonts/src/color.rs"
+upstream = "sha256:c1b90fb8ab5a57989fd28340c77a51a6b3b54567579d1636a56444703debf59e"
+
+[[file]]
+path = "crates/fonts/src/download.rs"
+upstream = "sha256:14fa167c00cfab4a3a5408273e404f808c5317ceed7cb7cc1abbd2a7b3e6640e"
+
+[[file]]
+path = "crates/fonts/src/font_downloads.json"
+upstream = "sha256:fc1aa50166671b3e86fed8578b2e4e5df729ae276870ac1b9cf14d862e64def7"
+
+[[file]]
+path = "crates/fonts/src/fontdb.rs"
+upstream = "sha256:abd364b7d99f789d4f582813dbe3d3b8465457e76bdf9b35ab88c3ee7298def9"
+result = "sha256:ba74fda67b45efbf942086a57b112fb51bc0a614c6184e62c944c58eff12cffc"
+
+[[file]]
+path = "crates/fonts/src/fontdb/catalog.rs"
+upstream = "sha256:8e3e3977ab81d25dc59e0837beb1338dfbfc39b5c0424ce3d7416b3bd019836c"
+
+[[file]]
+path = "crates/fonts/src/fontdb/face.rs"
+upstream = "sha256:0995d992273db0a77b681952e385af2f8c44c0e81f9ad957bdf9dd2cc6d1fbbd"
+result = "sha256:647efa02ce0c2a826134dc7a49a6e49a3e08cefbe67aca7baff67f6bfa27a73b"
+
+[[file]]
+path = "crates/fonts/src/fontdb/fallback.rs"
+upstream = "sha256:c484566564b5ce7d5eaeba13b5043ecccd77283aace7d8f647ac05b76b65d3db"
+
+[[file]]
+path = "crates/fonts/src/fontdb/fallback_data.rs"
+upstream = "sha256:78d188fd05739dc132968fe8ad8a820db853167b4a43e97a5436062555fefe2a"
+
+[[file]]
+path = "crates/fonts/src/fontdb/lookup.rs"
+upstream = "sha256:693ef7f488dd348cb6f45510fb342d25b405118d44cf6b306c046e176344987e"
+
+[[file]]
+path = "crates/fonts/src/fontdb/names.rs"
+upstream = "sha256:a8e9093d39e22c81f619ba21b64db744d7e75e27075b59c967450db2ed133c3e"
+
+[[file]]
+path = "crates/fonts/src/fontdb/tests.rs"
+upstream = "sha256:8c1189a7177d4d6dc4571bda2c4b08bfdd0b741da826644a0a207d3a3f1812b2"
+
+[[file]]
+path = "crates/fonts/src/fontdb/tests/sysfonts.rs"
+upstream = "sha256:d6fc52e2ff98f04d46f67c23e4e653afe51afbd0011b307cf4b5d68cc10f5071"
+
+[[file]]
+path = "crates/fonts/src/fontdb/user.rs"
+upstream = "sha256:8f81f1d98c51949e7d2b5113072fb6e98b899efd096c836821e794b910d87aef"
+
+[[file]]
+path = "crates/fonts/src/fontdb/user/tests.rs"
+upstream = "sha256:a183b3a7698a935aba3e259bfe276e476b328dbb6b160f1ad0e66ceea0fff050"
+
+[[file]]
+path = "crates/fonts/src/lib.rs"
+upstream = "sha256:776d6d3c508b3cbd5db6d2288b1868ca4f3d8a6265523dd29a77bbcd6870b5b1"
+result = "sha256:62134dc7fdda540d63c10428e6f7d7497cd4c8ee99ebb830c7ddf40962d6a100"
+
+[[file]]
+path = "crates/fonts/src/math.rs"
+upstream = "sha256:d866e6217f84e0ff35c72f99877dba069062270329a7ae1dacb80330e1df9085"
+
+[[file]]
+path = "crates/fonts/src/script.rs"
+upstream = "sha256:bdbc19d7c6037b5656a8433096ec2e746f53be072e0a9a83a6e5fa9a23a119d8"
+
+[[file]]
+path = "crates/fonts/src/ui_fallback.rs"
+upstream = "sha256:6614930ecd7cce74f289138db54244bb5a375d5b8cd22ae21e980cfaf35681c2"
+
+[[file]]
+path = "crates/fonts/src/word.rs"
+upstream = "sha256:ffb4491b20f05906c5b800470d58d156f461dab6c88476e8d2bd0d2271a9180b"
+
+[[file]]
+path = "crates/fonts/tests/fixed_test_fonts.rs"
+upstream = "sha256:f245164a7a63fa2a6b95a5ba881b167987925e4838909766cbc393143d57a307"
+
+[[file]]
+path = "crates/fonts/tests/system_fonts.rs"
+upstream = "sha256:e09b1163a9dc68dcc5a266ec853671154e9355e6f99f3a4769e765d8096793d2"
+
+[[file]]
 path = "crates/formats/Cargo.toml"
 upstream = "sha256:cd85b5787c71acefc3009ee4f514b6525eeada5c847f68d67b9185b8aad3abb6"
 
@@ -642,6 +1683,366 @@ upstream = "sha256:c23606c62d759cc2758ab7ae85f44dbd672fb2b76042b8eac206c2e26ea91
 [[file]]
 path = "crates/geom/src/region.rs"
 upstream = "sha256:67c2e8e854848473ebb305edd4d9b36383f16df20def10274470c034cf362966"
+
+[[file]]
+path = "crates/layout/Cargo.toml"
+upstream = "sha256:52e4576b65e6a97c0ae21af72e8e1e07f53f9a7955d65e82ead1215f00e85ea9"
+result = "sha256:827985b46b46f9c5bfe38fb145e639e92d3354a5d98b2faff14958961f8e4852"
+
+[[file]]
+path = "crates/layout/src/balloons.rs"
+upstream = "sha256:31375ed64f31a5d7e2bc103f738766e68b3285a83ce78f821366efb8908a6ebb"
+
+[[file]]
+path = "crates/layout/src/balloons/anchor_tests.rs"
+upstream = "sha256:47831caf7dfd2f6ebbf277edf0441a9408374f56f9be62e3d50c460dbedf5cd8"
+
+[[file]]
+path = "crates/layout/src/boxes.rs"
+upstream = "sha256:f57c4fbadf97899ab737796670221b9d6299dddfc4baa075d77c1e001a28060c"
+
+[[file]]
+path = "crates/layout/src/cache.rs"
+upstream = "sha256:5225d19c8fae9c65bb3aacd9b1fdb58be6dcb9f2b82d13a8e84ffc1e22ad9512"
+
+[[file]]
+path = "crates/layout/src/clock.rs"
+upstream = "none"
+result = "sha256:4b9bb251a04851b41e6c92944de1a08c960be916b6b7ef2d5c32537322d1636d"
+
+[[file]]
+path = "crates/layout/src/contour.rs"
+upstream = "sha256:83d2ad70cc5f9c0a50001dd98d42fb4b466362ae017c601ecc838dcb972f3b3c"
+
+[[file]]
+path = "crates/layout/src/ctx.rs"
+upstream = "sha256:f0822726c0c058bfb0390314e197bcf3ce3a8d338c7b8ea0b39c54dc17497572"
+
+[[file]]
+path = "crates/layout/src/display.rs"
+upstream = "sha256:4ecec5f327a46898c4f43c779ca74e7cffd2d6d54a198289eccc9c9fe72a2d42"
+
+[[file]]
+path = "crates/layout/src/display/glyphs.rs"
+upstream = "sha256:96cde395071109982c3abd2f4b780dca55eaa0e03521af94a00f7fdf4e453700"
+
+[[file]]
+path = "crates/layout/src/display/lines.rs"
+upstream = "sha256:693c275e8e8ae7db31c5ae26b56c364f7fc68135c3b2fa1618ebc67948520499"
+
+[[file]]
+path = "crates/layout/src/display/objects.rs"
+upstream = "sha256:7bcf6c432e85c64f5fd6437549eaf727ed3504dc73c066a9fe093b2319c439e6"
+
+[[file]]
+path = "crates/layout/src/display/objects/fill_alpha_tests.rs"
+upstream = "sha256:562fc41ad637ebc7563a55076cb03ff65a056a0575ba72ed8baebc255c57313a"
+
+[[file]]
+path = "crates/layout/src/display/options.rs"
+upstream = "sha256:0dcb2ff6e7214d95d5f05c04e7674f5d11db6534adb227cb920b10a0da09d51f"
+
+[[file]]
+path = "crates/layout/src/display/page.rs"
+upstream = "sha256:6ea7e1d97e92da306ebd840dba3f5f1633e8b028f53e3ba00cc346d4ef9eff03"
+
+[[file]]
+path = "crates/layout/src/display/paint.rs"
+upstream = "sha256:d4256d0566e1f37a81d1ee8fc068eedb84c260699a8488d68bb4f20b1e18a64e"
+
+[[file]]
+path = "crates/layout/src/fields.rs"
+upstream = "sha256:7e8b2316f07ffcceb310864c9cf39d7afbd8370074e3ce5c7564792f65664c01"
+
+[[file]]
+path = "crates/layout/src/floats.rs"
+upstream = "sha256:ad69dd10a19a0f73992d11f43817a689b30a09d0473d97c6018e3cc1a9593bef"
+
+[[file]]
+path = "crates/layout/src/flow.rs"
+upstream = "sha256:5be9d2f2601b81e3f40faa7c172bfcfa793d604fb1ce3b4c96fc1cedcccec4af"
+
+[[file]]
+path = "crates/layout/src/headers.rs"
+upstream = "sha256:adaf311b32137185854b793c3f96de9f5787c9fa09a6163e345e63621d82dbcb"
+
+[[file]]
+path = "crates/layout/src/hit.rs"
+upstream = "sha256:3fe30cd2a6a535efab3e435f0895ba693ce28763596cb21c291153fd86d15214"
+
+[[file]]
+path = "crates/layout/src/kinsoku.rs"
+upstream = "sha256:196bd15409d550f2beb94a5dba9730efd0563750b9cd663b23ef54d81a464830"
+
+[[file]]
+path = "crates/layout/src/lib.rs"
+upstream = "sha256:198b6feb4663dc4649bdb501399ba70ee795839169260432329dadf1e3113671"
+result = "sha256:8be1d96d487f8c7c710a149eb38b4530fdccddf7c1b68d59acc3db0672ae087a"
+
+[[file]]
+path = "crates/layout/src/math.rs"
+upstream = "sha256:90dad02636638e881ee9b2ad1454bfe1eb75e1e50272d18ba726a266f8ec5c5e"
+
+[[file]]
+path = "crates/layout/src/math/bx.rs"
+upstream = "sha256:816f4ee9ad2e47c9d76d4dcd8d0ec5b68468d2a20cca403b567ed39b60ffea87"
+
+[[file]]
+path = "crates/layout/src/math/glyphs.rs"
+upstream = "sha256:4b7a60925fe0b5a2bb0f0b26a1dddb4d914ea1f395f796eeb0d9582da2b4d804"
+
+[[file]]
+path = "crates/layout/src/math/nodes.rs"
+upstream = "sha256:fc09541897b646d36917970bb25f105c7ae5da231fc0014d1323c8065adaa5b7"
+
+[[file]]
+path = "crates/layout/src/math/rows.rs"
+upstream = "sha256:45623e73c7050bcc412dd6be0abb1a66c7af9ea800a5282a3a61e3b809115257"
+
+[[file]]
+path = "crates/layout/src/math/state.rs"
+upstream = "sha256:0f86388068cdaa91a3e457d9ff97466b61c54b7d11faf22f41d9daa32388912a"
+
+[[file]]
+path = "crates/layout/src/math/structs.rs"
+upstream = "sha256:48ec4df4234003f001ca71e659a4d0c368bb05704893d7a5f1b33b91ceba8526"
+
+[[file]]
+path = "crates/layout/src/math/tests.rs"
+upstream = "sha256:01b79b9ea5666294046d3cf629a6e68e0d4ba496918da08f1ccd258da5e8be56"
+
+[[file]]
+path = "crates/layout/src/metafile.rs"
+upstream = "sha256:107b3f0b15a079e53cc5ae8bffee3095745b0bc97836cf06b826e8f0c2011657"
+
+[[file]]
+path = "crates/layout/src/missing.rs"
+upstream = "sha256:fa75fced51161d554323fcf2ae2171c1aa5814392255db6ed2bb75165e2a93f6"
+
+[[file]]
+path = "crates/layout/src/notes.rs"
+upstream = "sha256:c4f839d26cdf46fd8b8704a8c6c7ec3a10a5dbac570ba3cbd4745f38c4e2597d"
+
+[[file]]
+path = "crates/layout/src/outline.rs"
+upstream = "sha256:5eb983df1673d60eb1e400bf90f77a87ee11adc094e609bcf10bfa8ebaf8e9dd"
+
+[[file]]
+path = "crates/layout/src/page.rs"
+upstream = "sha256:f9d82caa1f89a0f8ebb0095998c1973167e4f321db6b48ba482788eb2bd0a1b8"
+
+[[file]]
+path = "crates/layout/src/para.rs"
+upstream = "sha256:a4ae8881520cf715e8f64f09c09299e996ca742c46cf138b1e964850977eef14"
+
+[[file]]
+path = "crates/layout/src/para/bidi.rs"
+upstream = "sha256:b3da7213f348c52230c40bad942f521028a9d775d3aab8b02e08ab0456a99d3c"
+
+[[file]]
+path = "crates/layout/src/para/builder.rs"
+upstream = "sha256:d4d7b3ef60f83b3bd9a6c33bac357ed9f983fb995aa6e8ab4a8e0e563fc168bb"
+
+[[file]]
+path = "crates/layout/src/para/chars.rs"
+upstream = "sha256:4792709db1a472b54b6eb676c8995740437450d491f5de79c25fbca1d229d353"
+
+[[file]]
+path = "crates/layout/src/para/grid.rs"
+upstream = "sha256:d2d5ca773f86e19f35d300ffa21027a21bc3047020d377c6bb2770ca782d9fab"
+
+[[file]]
+path = "crates/layout/src/para/justify.rs"
+upstream = "sha256:877f4b366b2e7e9eac6e213be2164a9639032a518a7cac3c56a46af66a2f771a"
+
+[[file]]
+path = "crates/layout/src/para/lines.rs"
+upstream = "sha256:2570614a71dd2548b072b034dd05afc12e1215acd6f27746ad7fcc9a06b9a4f1"
+
+[[file]]
+path = "crates/layout/src/para/model.rs"
+upstream = "sha256:d65794f794c2ce90eb8c6b4861a8b810a7585b5354415f080daae30b6c3dab64"
+
+[[file]]
+path = "crates/layout/src/para/paragraph.rs"
+upstream = "sha256:53430de343112769cc45ef1793f0578e3a45ef9fcb32ebe377c3211ca0ed108d"
+
+[[file]]
+path = "crates/layout/src/para/proof.rs"
+upstream = "sha256:5608314aa1876681385b9b18dbd8787619bf6a557441c6e0e06780f3d81c89b4"
+
+[[file]]
+path = "crates/layout/src/para/tabs.rs"
+upstream = "sha256:2f24a68e9cde385dc904d70326d5362908aab9da253b1787f64f4b736f21cb10"
+
+[[file]]
+path = "crates/layout/src/pass.rs"
+upstream = "sha256:877f833dfb72207232fa530e22224572d2d021313fad8aeff3c4dc6d1d3c3d42"
+result = "sha256:d1a42d699d29b8a07a267013150fd2c0224fdd4a7a0a130f7acecbd8df8e212a"
+
+[[file]]
+path = "crates/layout/src/placed.rs"
+upstream = "sha256:fa286c7dd36f303472ddee3a9f9f5a204db869994c1d279fdd12f9f2ec17af07"
+
+[[file]]
+path = "crates/layout/src/strict.rs"
+upstream = "sha256:b21b4d4597f06a785337a16132d2cffb7564ada3aa33d01b9d7ce5e9db0b6ba7"
+
+[[file]]
+path = "crates/layout/src/styleref.rs"
+upstream = "sha256:1d2bb60dc527dd592617a7012c878e411f12a7fa30d0b0db9a6b0e93e7cffd2b"
+
+[[file]]
+path = "crates/layout/src/substituted.rs"
+upstream = "sha256:c6cb1c016b1afaf6c8f4b3e88e1f711f3bee459fa2d3b8be39bf8598df5ce1b0"
+
+[[file]]
+path = "crates/layout/src/table.rs"
+upstream = "sha256:731b9cdbf122174c68030844e1add55d7f5741a8cb792d1a3c3e00d0b0b9dd50"
+
+[[file]]
+path = "crates/layout/src/table_flow.rs"
+upstream = "sha256:74a27bc6936dddabb943746ebdc26e6b7b83efb76d42b7c9d7cb8773396a60ea"
+
+[[file]]
+path = "crates/layout/src/tests.rs"
+upstream = "sha256:1d4338897e79f6c45feac78498243553ca97a9b1e855ea479e352f65f1c7b22f"
+
+[[file]]
+path = "crates/layout/src/tests/autospace.rs"
+upstream = "sha256:96c609eb677dadb872604acc316de1c81891590913813a5bf535564de969791b"
+
+[[file]]
+path = "crates/layout/src/tests/balanced_tail.rs"
+upstream = "sha256:7e79c29fca3197519f1d51aec824a0dc05ffadd0d0e0bd77ca550b03cdf1ae75"
+
+[[file]]
+path = "crates/layout/src/tests/bidi.rs"
+upstream = "sha256:d5ed9d41994520c6329cb5837fdff47e24975cb45c3908a5e922107138db8c72"
+
+[[file]]
+path = "crates/layout/src/tests/budget.rs"
+upstream = "sha256:5e1a89c13fee9b5cfe241cd1e45c8fec937320cb6be0e1eac3ea1dd111e9b9d2"
+
+[[file]]
+path = "crates/layout/src/tests/cell_floats.rs"
+upstream = "sha256:222fd34bf6ea4b6318555625f03eaa802b84ba6af2c5d89b60166aacf25c8566"
+
+[[file]]
+path = "crates/layout/src/tests/combining_marks.rs"
+upstream = "sha256:6d2dcee85b024bef3415a6b5bcbeb5935cf8eeb5b815347ad50439170d499fed"
+
+[[file]]
+path = "crates/layout/src/tests/complex.rs"
+upstream = "sha256:1059e6b1466842eb917e4daf69d24e616a55a1d1655b5aa42699c6b5d41ac145"
+
+[[file]]
+path = "crates/layout/src/tests/float_top.rs"
+upstream = "sha256:a83c528e46d32327788e1238de9b81de3bc7794ac48c6f2e0f4477ff8995572b"
+
+[[file]]
+path = "crates/layout/src/tests/grid.rs"
+upstream = "sha256:c2dbad7930e43bf850591c8a6a53676ddc0f0eaab8d414b77b4d2dcab69890f4"
+
+[[file]]
+path = "crates/layout/src/tests/header_legacy_float.rs"
+upstream = "sha256:72e43eaa16a64c1dbe26963b503289273bbe7008627f438b0c674269035b4424"
+
+[[file]]
+path = "crates/layout/src/tests/joined.rs"
+upstream = "sha256:3852adafa21d29fba66f17c6bdbd94361efbe77679c53a3f2f191a157b3cc2e1"
+
+[[file]]
+path = "crates/layout/src/tests/keep_next_section.rs"
+upstream = "sha256:1fbfa72c6effc32c45cb4ba6d87f5ccce5ed38b26e4e7b79e2c08e3362754f9d"
+
+[[file]]
+path = "crates/layout/src/tests/ligature.rs"
+upstream = "sha256:da2bfdeb82b4a014cc8905c5087b87dd4028dbe2e38b0e253e9ac0be6bdd1223"
+
+[[file]]
+path = "crates/layout/src/tests/line_end_kern.rs"
+upstream = "sha256:df0b5ae4f7a5ac2c22d062b8d7e1e6b68c3d5a293aa40c438c0647a214e782ab"
+
+[[file]]
+path = "crates/layout/src/tests/linear.rs"
+upstream = "sha256:e6d6c061fec616469be6a5fc208d1e34172997747a049cfffa174bca1cc0d67c"
+
+[[file]]
+path = "crates/layout/src/tests/missing_glyphs.rs"
+upstream = "sha256:ea46fa8ed784f622ca5380e6bb88dd5950b5895be27fa61c425aec934eda9e0f"
+
+[[file]]
+path = "crates/layout/src/tests/nbsp.rs"
+upstream = "sha256:bc699df7d521a3e77dda09b7302c0682bea34056e60d49c4f927a02f0afe5cef"
+
+[[file]]
+path = "crates/layout/src/tests/nested_cant_split.rs"
+upstream = "sha256:48ce9daef2ec25270a1765d8c58ce123aca5f89662257c6db8f00904bf0ded24"
+
+[[file]]
+path = "crates/layout/src/tests/nested_table.rs"
+upstream = "sha256:4e3c34aa66898f2d2257d7c85da62c775b024413ddd53aa798211cfce5e1ec42"
+
+[[file]]
+path = "crates/layout/src/tests/numeral.rs"
+upstream = "sha256:f81bdc6369f094d876b2a532717d13f535fecbb749a5b2cb45eaf69f71d1f1f7"
+
+[[file]]
+path = "crates/layout/src/tests/pages.rs"
+upstream = "sha256:d53ca6601fdeb905f8758079475078768eb1a6520faf10b23a5d1c98c10a8c3c"
+
+[[file]]
+path = "crates/layout/src/tests/shape_alpha.rs"
+upstream = "sha256:c0f43431e06532c51ba3ac972c986a85a8deb027bc9c8fd211a0d2ab66ae035d"
+
+[[file]]
+path = "crates/layout/src/tests/styleref.rs"
+upstream = "sha256:294e09fd9fc82c1ce76f1a669f7dd8bf754d625ded954cebd380ef11895f44c6"
+
+[[file]]
+path = "crates/layout/src/tests/table_contact.rs"
+upstream = "sha256:d274cf49179a926b2f03230935d17471f833ffab12b38ffe0704accf8913c76c"
+
+[[file]]
+path = "crates/layout/src/tests/table_first_line.rs"
+upstream = "sha256:730232ba853cc68324a8db3c4853516607212e7bf69e0d4b9b4409fed5c5f356"
+
+[[file]]
+path = "crates/layout/src/tests/textbox.rs"
+upstream = "sha256:510cfe851754b8fccf3b0f4d7af09ee94a5ac99799c721a3e40b9e6887b59c76"
+
+[[file]]
+path = "crates/layout/src/tests/times_twin_fallback.rs"
+upstream = "sha256:7cdb7d0f21030fcf191d3058ea14cabdd36b83761a56b49e62ec648d03db5ac1"
+
+[[file]]
+path = "crates/layout/src/tests/vertical.rs"
+upstream = "sha256:3f7645657acff64976a54d0479b8ee33ed1f12f63dae5e4ece3bb9d4a8f96c14"
+
+[[file]]
+path = "crates/layout/src/textbox.rs"
+upstream = "sha256:09965cf3d6a4daa680c704b7139e74aa7a4f86a2729b1ad6bf1805e7eafec8f1"
+
+[[file]]
+path = "crates/layout/src/vertical.rs"
+upstream = "sha256:e4a0261748e4b6959d21d0233a234aed4ce8a72a3213a7bb3bd7911cfa8beded"
+
+[[file]]
+path = "crates/layout/src/wordart.rs"
+upstream = "sha256:3f922674872cdd2f8e34a281c921a32e7ce5be52f1d22f2b7d290130ea8c58c4"
+
+[[file]]
+path = "crates/layout/src/work.rs"
+upstream = "sha256:d68eb9d61aa23b3cb0d0b6c998884a1683eb18f05296b24f05a17f4b67d0056d"
+
+[[file]]
+path = "crates/layout/tests/it/main.rs"
+upstream = "sha256:1672bee0b82fa32dfca1b2e884162c02ca768319f44b08408f6bd336df211e1b"
+
+[[file]]
+path = "crates/layout/tests/it/wmf_symbol.rs"
+upstream = "sha256:0f1381f1bc925a648ed3111ebceac67c9f100f642ddf837a3b0cb6fefe370bd6"
 
 [[file]]
 path = "rustfmt.toml"

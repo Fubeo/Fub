@@ -70,10 +70,11 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 
 | `0006-versioni-di-fub.patch` | le dipendenze che Fub ha già, alle versioni di Fub: `base64` 0.22, `miniz_oxide` 0.8, `sha1` 0.11 anche in `craft-xls`, `brotli-decompressor` 5, e `flate2` 1.1.9 con il backend Rust invece di zlib-rs in `craft-image-codecs`. Senza, `fub-app` porterebbe sei librerie in due versioni in più (`librerie_doppie`); le API usate sono le stesse. Il backend Rust non rifiuta un flusso zlib tagliato dentro la somma Adler-32 finale: i dati profondi EXR la controllano da sé |
 | `0008-testkit-senza-geom-e-font.patch` | `craft-testkit` senza le feature `geom` e `font-coverage` (dalla 0.21), che porterebbero `craft-geom`, `kurbo` e `skrifa`: nessun crate della copia le usa |
+| `0009-niente-js-sys-ne-getrandom-nel-client.patch` | `odf` e `offcrypto` senza `getrandom` e `js-sys` in wasm32-unknown-unknown, dove gira il motore dei documenti del client: lì un salvataggio con password risponde che non si può, e l'ora delle revisioni ODF la dà Fub (`set_host_now`) invece di JavaScript. `zip` tiene `getrandom` 0.4 in wasm32 (la richiesta è fissa, non una feature): il suo codice non si chiama e non entra nel modulo finito |
 | `0007-inglese-solo-incorporato.patch` | con SCOWL incorporato l'inglese legge soltanto quello: non cerca più un dizionario nella cartella dei dizionari, in `WORDCRAFT_DICTIONARIES` o nella cartella di WordCraft. Il correttore di Fub non legge niente fuori dal processo (`ProofIndex::bundled_only`) |
 
 Le patch `0003`, `0004` e `0005` vanno proposte all'upstream, come prima a
-WordCraft; la `0006`, la `0007` e la `0008` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
+WordCraft; la `0006`, la `0007`, la `0008` e la `0009` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
 nel `Cargo.toml` di questa cartella, che è di Fub.
 
 `cargo deny check licenses advisories` sul workspace della copia, con il

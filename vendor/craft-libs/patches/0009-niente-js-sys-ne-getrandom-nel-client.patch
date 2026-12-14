@@ -1,0 +1,165 @@
+Fub: `odf` e `offcrypto` senza `getrandom` e `js-sys` in wasm32-unknown-unknown, dove
+gira il motore dei documenti del client (T7 di `cornice-office`): lì non si cifra (un
+salvataggio con password risponde che non si può) e l'ora delle revisioni ODF la dà Fub
+con `set_host_now`, invece di chiederla a JavaScript.
+
+diff --git a/crates/odf/Cargo.toml b/crates/odf/Cargo.toml
+index f53b69320..7cb4026b5 100644
+--- a/crates/odf/Cargo.toml
++++ b/crates/odf/Cargo.toml
+@@ -23,12 +23,11 @@ aes = "0.9"
+ sha1 = "0.11"
+ sha2 = "0.11"
+ hmac = "0.13"
+-getrandom = "0.3"
+ zeroize = "1"
+ 
+ [features]
+ # ODT documents: read into and written from the craft-flow model and a craft-wordmodel Document.
+-text = ["dep:craft-flow", "dep:craft-wordmodel", "dep:craft-math", "dep:craft-metafile", "dep:image", "dep:chrono", "dep:log", "dep:js-sys"]
++text = ["dep:craft-flow", "dep:craft-wordmodel", "dep:craft-math", "dep:craft-metafile", "dep:image", "dep:chrono", "dep:log"]
+ 
+ [dependencies.craft-flow]
+ workspace = true
+@@ -67,8 +66,6 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+ craft-html = { workspace = true, features = ["flow"] }
+ craft-markdown = { workspace = true }
+ 
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-# The browser clock for tracked-change dates (`text` feature; `SystemTime::now()` panics there).
+-js-sys = { version = "0.3", optional = true }
+-# The browser's `crypto.getRandomValues` for the salts and vectors of encrypted saves.
+-getrandom = { version = "0.3", features = ["wasm_js"] }
++[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
++# Fub: the salts and vectors of encrypted saves; the browser module has none (`crypt::random`).
++getrandom = "0.3"
+diff --git a/crates/odf/src/crypt.rs b/crates/odf/src/crypt.rs
+index ca4bd3dc4..001a293b9 100644
+--- a/crates/odf/src/crypt.rs
++++ b/crates/odf/src/crypt.rs
+@@ -275,9 +275,18 @@ fn unescape(s: &str) -> String {
+ }
+ 
+ fn random(n: usize) -> Result<Vec<u8>, CryptError> {
+-    let mut v = vec![0u8; n];
+-    getrandom::fill(&mut v).map_err(|e| CryptError::Unsupported(format!("no random numbers for encryption ({e})")))?;
+-    Ok(v)
++    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
++    {
++        let mut v = vec![0u8; n];
++        getrandom::fill(&mut v).map_err(|e| CryptError::Unsupported(format!("no random numbers for encryption ({e})")))?;
++        Ok(v)
++    }
++    // Fub: the browser module has no imports, so no random numbers.
++    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++    {
++        let _ = n;
++        Err(CryptError::Unsupported("no random numbers for encryption (browser module)".into()))
++    }
+ }
+ 
+ /// A package encrypted with `password`: every file but the `mimetype` and the manifest, the
+diff --git a/crates/odf/src/text.rs b/crates/odf/src/text.rs
+index f9d039508..ccfe3b92a 100644
+--- a/crates/odf/src/text.rs
++++ b/crates/odf/src/text.rs
+@@ -58,6 +58,8 @@ mod shapes;
+ mod strokes;
+ mod styles;
+ mod writer;
++/// Fub: the host clock for tracked-change dates in the browser module.
++pub use writer::set_host_now;
+ mod xml;
+ 
+ pub use crate::crypt::{CryptError, decrypt, encrypt, is_encrypted};
+diff --git a/crates/odf/src/text/writer.rs b/crates/odf/src/text/writer.rs
+index c8f2281b9..b00ed01a1 100644
+--- a/crates/odf/src/text/writer.rs
++++ b/crates/odf/src/text/writer.rs
+@@ -9,6 +9,8 @@ mod notes;
+ mod props;
+ mod tables;
+ mod tracked;
++// Fub: the host clock for the browser module.
++pub use tracked::set_host_now;
+ 
+ use drawing::Place;
+ pub(super) use drawing::WATERMARK_NAME;
+diff --git a/crates/odf/src/text/writer/tracked.rs b/crates/odf/src/text/writer/tracked.rs
+index 0bc1a7d19..74885f152 100644
+--- a/crates/odf/src/text/writer/tracked.rs
++++ b/crates/odf/src/text/writer/tracked.rs
+@@ -117,18 +117,25 @@ fn civil_is_exact_beyond_chronos_range() {
+     let _ = (civil(i64::MAX), civil(i64::MIN));
+ }
+ 
+-/// Seconds since the Unix epoch: the system clock, or the browser's on the web.
++/// Fub: the host's clock for the browser module, seconds since the Unix epoch (0: not given).
++static HOST_NOW: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
++
++/// Fub: the browser module has no clock of its own; the host gives the time before each save.
++pub fn set_host_now(unix_secs: i64) {
++    HOST_NOW.store(unix_secs.max(0), std::sync::atomic::Ordering::Relaxed);
++}
++
++/// Seconds since the Unix epoch: the system clock, or the host's in the browser module.
+ pub(in crate::text) fn now_unix() -> i64 {
+     #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+     {
+         use std::time::{SystemTime, UNIX_EPOCH};
+         SystemTime::now().duration_since(UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok()).unwrap_or(0)
+     }
+-    // `SystemTime::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
++    // `SystemTime::now()` panics on wasm32-unknown-unknown: the host's clock (Fub).
+     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+     {
+-        let ms = js_sys::Date::now();
+-        if ms.is_finite() && ms > 0.0 { (ms / 1000.0) as i64 } else { 0 }
++        HOST_NOW.load(std::sync::atomic::Ordering::Relaxed)
+     }
+ }
+ 
+diff --git a/crates/offcrypto/Cargo.toml b/crates/offcrypto/Cargo.toml
+index 5f51d39a7..23982b1de 100644
+--- a/crates/offcrypto/Cargo.toml
++++ b/crates/offcrypto/Cargo.toml
+@@ -19,9 +19,9 @@ aes = "0.9"
+ sha1 = "0.11"
+ sha2 = "0.11"
+ hmac = "0.13"
+-getrandom = "0.3"
+ zeroize = "1"
+ 
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-# The browser's `crypto.getRandomValues` for the salts and keys of encrypted saves.
+-getrandom = { version = "0.3", features = ["wasm_js"] }
++[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
++# Fub: the salts and keys of encrypted saves. In the browser module there is no source of
++# random numbers without imports: saving with a password says so (`random`).
++getrandom = "0.3"
+diff --git a/crates/offcrypto/src/package.rs b/crates/offcrypto/src/package.rs
+index 4470e5b51..c3fdfbc86 100644
+--- a/crates/offcrypto/src/package.rs
++++ b/crates/offcrypto/src/package.rs
+@@ -520,9 +520,18 @@ fn padded(data: &[u8]) -> Zeroizing<Vec<u8>> {
+ }
+ 
+ pub(crate) fn random(n: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
+-    let mut v = Zeroizing::new(vec![0u8; n]);
+-    getrandom::fill(&mut v).map_err(|e| bad(format!("no secure random numbers available ({e})")))?;
+-    Ok(v)
++    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
++    {
++        let mut v = Zeroizing::new(vec![0u8; n]);
++        getrandom::fill(&mut v).map_err(|e| bad(format!("no secure random numbers available ({e})")))?;
++        Ok(v)
++    }
++    // Fub: the browser module has no imports, so no secure random numbers.
++    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++    {
++        let _ = n;
++        Err(bad("no secure random numbers available (browser module)"))
++    }
+ }
+ 
+ /// Compare without stopping at the first difference.
