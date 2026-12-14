@@ -71,7 +71,10 @@ ellisse (`O`), linea (`L`) e freccia (`Maiusc+L`); la
 **Mano** (`H`) e lo **Zoom** (`Z`) muovono la vista in tutti e due gli spazi
 ([Disegni, vista](drawing-view.md#muovere-e-ingrandire-la-vista)). Il colore
 si sceglie col selettore, gli otto colori consigliati in cima, tondi e col
-nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre.
+nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre. Le forme
+chiuse nascono con un riempimento leggero del loro colore («Tinta») e si possono
+passare a Vuoto o Pieno dalla
+[fila delle opzioni dello strumento](drawing-options.md).
 
 Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
 muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.
@@ -124,8 +127,9 @@ Oltre agli strumenti per disegnare, il Completo ha:
   numeri com'è fatta la selezione: [Disegni, proprietà](drawing-properties.md);
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
   miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
-- la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
-  della penna ([Disegni, vista, gesti e menu radiale](drawing-view.md));
+- la **vista ruotata**, i **gesti** delle dita, la curva della penna
+  ([Disegni, vista e gesti](drawing-view.md)) e il **menu radiale**
+  ([Disegni, menu radiale](drawing-radial.md));
 - la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
   in un colpo, e i segni ([Disegni, cronologia](drawing-history.md));
 - la verifica dell'**«Accessibilità»**, accanto al foglio: i problemi, ognuno

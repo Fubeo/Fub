@@ -26666,7 +26666,8 @@ button.draw-banda-b:hover {
 
 /* Il menu radiale v30c del disegno (Piano 8 T17, T18, T21, `svg-v28.css` 93–141). */
 
-.draw-radial {
+.draw-radial,
+.draw-radial-at {
   --tile: var(--bg-elev);
 }
 

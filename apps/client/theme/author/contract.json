@@ -2280,6 +2280,7 @@
     "draw-colore-corpo",
     "draw-colore-fill-row",
     "draw-radial",
+    "draw-radial-at",
     "draw-radial-rs",
     "draw-radial-donut",
     "draw-radial-band",
@@ -6045,6 +6046,7 @@
     "draw-colore-corpo": "cornice",
     "draw-colore-fill-row": "cornice",
     "draw-radial": "cornice",
+    "draw-radial-at": "cornice",
     "draw-radial-rs": "cornice",
     "draw-radial-donut": "cornice",
     "draw-radial-band": "cornice",
@@ -13288,6 +13290,7 @@
       "part": "draw-radiale",
       "hooks": [
         "draw-radial",
+        "draw-radial-at",
         "draw-radial-rs",
         "draw-radial-donut",
         "draw-radial-band",
@@ -18688,7 +18691,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3763,
+    "hooks": 3764,
     "state_names": 7,
     "assigned_states": 1513,
     "components": 454,

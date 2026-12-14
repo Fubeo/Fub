@@ -316,8 +316,8 @@ impl ProofIndex {
             (spelling, (!spelling).then_some(name))
         };
         let (spelling, missing_dictionary) = match lang {
-            // Le tre grafie dell'inglese usano lo stesso elenco di parole.
-            ProofLang::En | ProofLang::EnGb | ProofLang::EnCa => (true, None),
+            // Le grafie dell'inglese usano lo stesso elenco di parole.
+            ProofLang::En | ProofLang::EnGb | ProofLang::EnAu | ProofLang::EnCa => (true, None),
             ProofLang::It => hunspell(wordcraft_proof::it::has_dictionary, "it_IT"),
             ProofLang::Pt => hunspell(wordcraft_proof::pt::has_dictionary, "pt_BR"),
             ProofLang::Pl => hunspell(wordcraft_proof::pl::has_dictionary, "pl_PL"),
@@ -326,12 +326,31 @@ impl ProofIndex {
             ProofLang::Ru => hunspell(wordcraft_proof::ru::has_dictionary, "ru_RU"),
             ProofLang::Tr => hunspell(wordcraft_proof::tr::has_dictionary, "tr_TR"),
             ProofLang::Id => hunspell(wordcraft_proof::id::has_dictionary, "id_ID"),
-            ProofLang::Bg | ProofLang::De | ProofLang::Other => (false, None),
+            // Lo spagnolo ha un dizionario per variante, e ripiega sugli altri.
+            ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsUy => {
+                let spelling = self.dictionaries == Dictionaries::Machine
+                    && wordcraft_proof::es::has_dictionary(lang);
+                let name = match lang {
+                    ProofLang::EsMx => "es_MX",
+                    ProofLang::Es419 => "es_419",
+                    ProofLang::EsUy => "es_UY",
+                    _ => "es_ES",
+                };
+                (spelling, (!spelling).then_some(name))
+            }
+            // I pacchetti di lingua di WordCraft non sono in Fub.
+            ProofLang::Bg | ProofLang::De | ProofLang::Pack(_) | ProofLang::Other => (false, None),
+        };
+        // `is_proofed` di una lingua dei pacchetti (e del tedesco e del bulgaro)
+        // cerca il suo dizionario sul disco: per Fub non ha strumenti.
+        let grammar = match lang {
+            ProofLang::Bg | ProofLang::De | ProofLang::Pack(_) | ProofLang::Other => false,
+            _ => lang.is_proofed(),
         };
         LanguageSupport {
             code,
             spelling,
-            grammar: lang.is_proofed(),
+            grammar,
             missing_dictionary,
         }
     }
@@ -507,7 +526,14 @@ fn language_of(tag: &str) -> Result<ProofLang, PluginError> {
     let normalized = wordcraft_proof::lang::normalize_tag(tag).ok_or_else(|| {
         PluginError::BadArgs(Text::message(E_LANGUAGE, vec![Arg::text(TAG, tag)]))
     })?;
-    Ok(ProofLang::from_tag(Some(&normalized)))
+    Ok(match ProofLang::from_tag(Some(&normalized)) {
+        // WordCraft 0.19 dà al portoghese europeo un pacchetto suo (`pt-pt`),
+        // che Fub non porta: resta il portoghese, con le sue regole e il
+        // dizionario `pt_BR` della macchina, come prima della 0.19.
+        // I pacchetti hanno il nome in minuscolo (`PackLocale::as_str`).
+        ProofLang::Pack(pack) if pack.as_str() == "pt-pt" => ProofLang::Pt,
+        lang => lang,
+    })
 }
 
 fn to_value<T: Serialize>(value: &T) -> Result<IndexResult, PluginError> {
@@ -983,11 +1009,24 @@ mod tests {
         let result = check(&index, "en-US", &[segment]);
         assert!(result.language.spelling);
         let issues = &result.segments[0];
-        assert_eq!(spans(segment, issues), ["sentense"]);
+        // Dalla 0.19 di WordCraft «café» non è nelle liste inglesi (né in
+        // Moby né in SCOWL, che ha «cafe»): è segnato anche lui.
+        assert_eq!(spans(segment, issues), ["café", "sentense"]);
         // Gli offset sono byte UTF-8: «é», prima della parola, ne vale due.
-        assert_eq!(issues[0].start, "The café: this ".len());
-        assert_eq!(issues[0].kind, ProofIssueKind::Spelling);
-        assert!(issues[0].suggestions.iter().any(|s| s == "sentence"));
+        assert_eq!(issues[1].start, "The café: this ".len());
+        assert_eq!(issues[1].kind, ProofIssueKind::Spelling);
+        assert!(issues[1].suggestions.iter().any(|s| s == "sentence"));
+    }
+
+    #[test]
+    fn european_portuguese_is_portuguese() {
+        let index = ProofIndex::bundled_only();
+        for tag in ["pt-PT", "pt_PT", "pt-BR", "pt"] {
+            let result = check(&index, tag, &["Uma frase."]);
+            assert_eq!(result.language.code, "pt", "{tag}");
+            assert!(result.language.grammar, "{tag}");
+            assert_eq!(result.language.missing_dictionary, Some("pt_BR"), "{tag}");
+        }
     }
 
     #[test]

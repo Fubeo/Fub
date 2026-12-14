@@ -150,22 +150,68 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     return wrap;
   };
 
+  const motoreForma = (): boolean =>
+    typeof ctx.motoreTool === "string" && formaConRiempimento({ engine: { id: ctx.motoreTool } });
+
+  const currentSignature = (onlyMotoreFill: boolean): string => {
+    if (onlyMotoreFill) {
+      return `motore|${ctx.motoreTool}|${ctx.workspace}|${ctx.shapeFill}`;
+    }
+    const st = ctx.style();
+    const u = currentWidths().unit[ctx.workspace];
+    return `${ctx.tool}|${ctx.workspace}|${st.color}|${st.width}|${ctx.shapeFill}|${u}|${ctx.grid.steady?.amount ?? 0}`;
+  };
+
+  const makeFillSegm = (life: Lifetime): SegmHandle =>
+    createSegm({
+      label: t("draw.cornice.fill"),
+      choices: [
+        { value: "vuoto", label: t("draw.cornice.fill.vuoto") },
+        { value: "tinta", label: t("draw.cornice.fill.tinta") },
+        { value: "pieno", label: t("draw.cornice.fill.pieno") },
+      ],
+      value: ctx.shapeFill,
+      lifetime: life,
+      onChange: (val) => {
+        ctx.shapeFill = val as Riempimento;
+        renderedSignature = currentSignature(motoreForma());
+      },
+    });
+
   const sync = () => {
-    // Con uno strumento del motore scelto (la Selezione del Completo) la fila è
-    // la sua, nella testata: quella dello strumento di Fub di prima (la penna)
-    // non resta sul foglio.
-    const show = !ctx.motoreTool && optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact);
+    // Con uno strumento del motore scelto la fila è nella testata (`fila-motore.ts`),
+    // tranne il solo `.segm` del riempimento (col separatore) per le cinque forme (T23).
+    const onlyMotoreFill = motoreForma() && ctx.editable() && !ctx.compact;
+    const show = onlyMotoreFill || (!ctx.motoreTool && optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact));
     el.hidden = !show;
     if (!show) {
       closePopups();
+      rowLife?.close();
+      rowLife = null;
+      fillSegm = null;
       renderedSignature = "";
+      return;
+    }
+
+    if (onlyMotoreFill) {
+      closePopups();
+      const sig = currentSignature(true);
+      if (sig === renderedSignature) return;
+      renderedSignature = sig;
+      rowLife?.close();
+      rowLife = openLifetime();
+      fillSegm = makeFillSegm(rowLife);
+      const frag = doc.createDocumentFragment();
+      frag.append(makeSep(), fillSegm.element);
+      el.replaceChildren(frag);
+      el.removeAttribute("data-fold");
       return;
     }
 
     const style = ctx.style();
     const widths = currentWidths();
     const unit = widths.unit[ctx.workspace];
-    const sig = `${ctx.tool}|${ctx.workspace}|${style.color}|${style.width}|${ctx.shapeFill}|${unit}|${ctx.grid.steady?.amount ?? 0}`;
+    const sig = currentSignature(false);
     if (sig === renderedSignature) {
       widthCard?.syncZoom(ctx.camera.scale);
       return;
@@ -276,22 +322,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     // T23: Riempimento Vuoto / Tinta / Pieno per le cinque forme
     if (formaConRiempimento(ctx.tool)) {
       frag.append(makeSep());
-      fillSegm = createSegm({
-        label: t("draw.cornice.fill"),
-        choices: [
-          { value: "vuoto", label: t("draw.cornice.fill.vuoto") },
-          { value: "tinta", label: t("draw.cornice.fill.tinta") },
-          { value: "pieno", label: t("draw.cornice.fill.pieno") },
-        ],
-        value: ctx.shapeFill,
-        lifetime: rowLife,
-        onChange: (val) => {
-          ctx.shapeFill = val as Riempimento;
-          const st = ctx.style();
-          const u = currentWidths().unit[ctx.workspace];
-          renderedSignature = `${ctx.tool}|${ctx.workspace}|${st.color}|${st.width}|${ctx.shapeFill}|${u}|${ctx.grid.steady?.amount ?? 0}`;
-        },
-      });
+      fillSegm = makeFillSegm(rowLife);
       frag.append(fillSegm.element);
     }
 
@@ -335,10 +366,9 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   };
 
   ctx.syncShapeFill = () => {
-    fillSegm?.set(ctx.shapeFill, false);
-    const st = ctx.style();
-    const u = currentWidths().unit[ctx.workspace];
-    renderedSignature = `${ctx.tool}|${ctx.workspace}|${st.color}|${st.width}|${ctx.shapeFill}|${u}|${ctx.grid.steady?.amount ?? 0}`;
+    if (fillSegm === null) return;
+    fillSegm.set(ctx.shapeFill, false);
+    renderedSignature = currentSignature(motoreForma());
   };
 
   lifetime.add(() => {

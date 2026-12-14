@@ -19,7 +19,7 @@ import { BASE } from "./confronto.mjs";
 /// pilota lo schermo.
 export const PROTOTIPO = {
   nome: "disegno-completo",
-  ramo: "piano/k6-disegno-completo",
+  ramo: "piano/k6-seguito",
   file: "PLAN-ui/disegno-completo.html",
   /// Lo schermo di Fub nel prototipo: un `<iframe>` con il suo documento.
   radice: "#proto-schermo",

@@ -56,9 +56,10 @@ beforeEach(() => {
 
 afterEach(() => {
   closeRadial();
-  for (const each of document.querySelectorAll(".draw-radial")) each.remove();
+  for (const each of document.querySelectorAll(".draw-radial, .draw-radial-ghost")) each.remove();
   trigger.remove();
   setReducedMotionPreference(false);
+  setMotionDriver(null);
   vi.useRealTimers();
 });
 
@@ -255,24 +256,159 @@ describe("openRadial", () => {
     expect(ring().getAttribute("aria-label")).toBe("Secondo");
   });
 
-  it("col moto, lo strato entra e se ne va animato", () => {
+  it("col moto, entra con le molle v30c: strato e anello soft, pillola snap, 8 spicchi sfalsati di 12 ms", () => {
     setReducedMotionPreference(false);
     const driver = createManualDriver();
     setMotionDriver(driver);
-    const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 400));
+    const allEight: RadialItem[] = ITEMS.map((each, i) => each ?? item(`Voce ${i}`));
+    const radial = openRadial(500, 400, allEight, { label: "Menu radiale" });
+    const at = radial.element.querySelector<HTMLElement>(".draw-radial-at")!;
+    const body = radial.element.querySelector<HTMLElement>(".draw-radial-body")!;
+    const pill = radial.element.querySelector<HTMLElement>(".draw-radial-caption")!;
+
+    const atPlay = driver.plays.find((play) => play.el === at);
+    const bodyPlay = driver.plays.find((play) => play.el === body);
+    const pillPlay = driver.plays.find((play) => play.el === pill);
+    expect(atPlay?.keyframes[0]).toEqual({ opacity: 0 });
+    expect(atPlay?.timing.delay).toBe(0);
+    expect(bodyPlay?.keyframes[0]).toEqual({ transform: "scale(0.8, 0.8)" });
+    expect(bodyPlay?.timing.delay).toBe(0);
+    expect(pillPlay?.keyframes[0]).toEqual({ transform: "translate(0px, -4px)" });
+    expect(pillPlay?.timing.delay).toBe(0);
+    // La pillola usa la molla `snap`, più rapida della `soft` dell'anello.
+    expect(pillPlay!.timing.duration).toBeLessThan(bodyPlay!.timing.duration);
+
+    const itemPlays = driver.plays.filter((play) => play.el.classList.contains("draw-radial-item"));
+    expect(itemPlays).toHaveLength(8);
+    expect(itemPlays.map((play) => play.timing.delay)).toEqual([0, 12, 24, 36, 48, 60, 72, 84]);
+    for (const play of itemPlays) {
+      expect(play.keyframes[0]).toEqual({ transform: "scale(0.6, 0.6)", opacity: 0 });
+      expect(play.keyframes[play.keyframes.length - 1]).toEqual({ transform: "scale(1, 1)", opacity: 1 });
+    }
+  });
+
+  it("chiuso senza scelta lascia un fantasma inert che scala a 0.96 in 120 ms e poi si toglie", () => {
+    vi.useFakeTimers();
+    setReducedMotionPreference(false);
+    const calls: { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
+    const hadAnimate = Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "animate");
+    const origAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      calls.push({
+        el: this,
+        keyframes: (keyframes ?? []) as Keyframe[],
+        options: (options ?? {}) as KeyframeAnimationOptions,
+      });
+      return { cancel: vi.fn(), finished: new Promise(() => {}) } as unknown as Animation;
+    };
     try {
       const radial = openRadial(500, 400, ITEMS, { label: "Menu radiale" });
-      // Lo strato appare e il disco cresce.
-      expect(driver.plays.map((play) => play.el)).toEqual([radial.element, ring()]);
       radial.close();
-      // Chiuso, se ne va subito; ne resta un'immagine che sbiadisce.
       expect(radial.element.isConnected).toBe(false);
-      const ghost = driver.plays.map((play) => play.el).find((el) => el !== radial.element && el.classList.contains("draw-radial"));
-      expect(ghost?.isConnected).toBe(true);
+      const ghost = document.querySelector<HTMLElement>(".draw-radial-ghost");
+      expect(ghost).not.toBeNull();
+      expect(ghost!.hasAttribute("inert")).toBe(true);
+      expect((ghost as HTMLElement & { inert?: boolean }).inert).toBe(true);
+      expect(ghost!.getAttribute("aria-hidden")).toBe("true");
+      expect(ghost!.getAttribute("role")).toBeNull();
+      expect(ghost!.querySelector("[id], [role]")).toBeNull();
+
+      const ghostAnim = calls.find((c) => c.el === ghost);
+      expect(ghostAnim?.keyframes).toEqual([
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(0.96)" },
+      ]);
+      expect(ghostAnim?.options).toEqual({
+        duration: 120,
+        easing: "cubic-bezier(0.32,0,0.67,0)",
+        fill: "both",
+      });
+
+      vi.advanceTimersByTime(160);
+      expect(document.querySelector(".draw-radial-ghost")).toBeNull();
     } finally {
-      box.mockRestore();
-      setMotionDriver(null);
+      if (hadAnimate) HTMLElement.prototype.animate = origAnimate;
+      else delete (HTMLElement.prototype as { animate?: unknown }).animate;
     }
+  });
+
+  it("una seconda apertura mentre il fantasma esce o col primo aperto non lascia fantasmi nel DOM", () => {
+    vi.useFakeTimers();
+    setReducedMotionPreference(false);
+    const first = openRadial(500, 400, ITEMS, { label: "Primo" });
+    first.close();
+    expect(document.querySelectorAll(".draw-radial-ghost")).toHaveLength(1);
+
+    // Seconda apertura mentre il fantasma del primo è ancora in uscita: il fantasma sparisce subito.
+    openRadial(300, 300, ITEMS, { label: "Secondo" });
+    expect(document.querySelectorAll(".draw-radial-ghost")).toHaveLength(0);
+    expect(document.querySelectorAll(".draw-radial")).toHaveLength(1);
+    expect(ring().getAttribute("aria-label")).toBe("Secondo");
+
+    // Terza apertura col secondo ancora aperto: il secondo si chiude senza creare un fantasma.
+    openRadial(400, 300, ITEMS, { label: "Terzo" });
+    expect(document.querySelectorAll(".draw-radial-ghost")).toHaveLength(0);
+    expect(document.querySelectorAll(".draw-radial")).toHaveLength(1);
+    expect(ring().getAttribute("aria-label")).toBe("Terzo");
+  });
+
+  it("una voce senza icona né campione è spenta e non si può scegliere", () => {
+    const withEmpty: (RadialItem | null)[] = [
+      item("Annulla"),
+      { label: "Vuota", run: () => runs.push("Vuota") },
+      item("Penna"),
+      null,
+      null,
+      null,
+      null,
+      null,
+    ];
+    openRadial(500, 400, withEmpty, { label: "Menu radiale", keyboard: true });
+    const empty = byLabel("Vuota");
+    expect(empty.getAttribute("aria-disabled")).toBe("true");
+    empty.click();
+    expect(runs).toEqual([]);
+    expect(layer()).not.toBeNull();
+    // La cifra del tastierino (9 = ne) non la esegue; le frecce la saltano.
+    key(ring(), "9");
+    expect(runs).toEqual([]);
+    expect(layer()).not.toBeNull();
+    key(ring(), "Home");
+    expect(document.activeElement).toBe(byLabel("Annulla"));
+    key(document.activeElement!, "ArrowRight");
+    expect(document.activeElement).toBe(byLabel("Penna"));
+  });
+
+  it("il blur della finestra chiude il radiale e lascia il fantasma di chiusura", () => {
+    vi.useFakeTimers();
+    setReducedMotionPreference(false);
+    const onClose = vi.fn();
+    openRadial(500, 400, ITEMS, { label: "Menu radiale", onClose });
+    expect(layer()).not.toBeNull();
+    window.dispatchEvent(new Event("blur"));
+    expect(layer()).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(document.querySelectorAll(".draw-radial-ghost")).toHaveLength(1);
+    vi.advanceTimersByTime(160);
+    expect(document.querySelectorAll(".draw-radial-ghost")).toHaveLength(0);
+  });
+
+  it("col moto ridotto niente molle né scala in entrata e niente fantasma in uscita", () => {
+    setReducedMotionPreference(true);
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const allEight: RadialItem[] = ITEMS.map((each, i) => each ?? item(`Voce ${i}`));
+    const radial = openRadial(500, 400, allEight, { label: "Menu radiale" });
+    expect(radial.element.isConnected).toBe(true);
+    expect(driver.plays).toEqual([]);
+    radial.close();
+    expect(radial.element.isConnected).toBe(false);
+    expect(document.querySelector(".draw-radial-ghost")).toBeNull();
+    expect(driver.plays).toEqual([]);
   });
 
   it("rende gli archi esterni (colori e spessori), Tab gira sugli archi, [ ] e tasto destro fissano", () => {

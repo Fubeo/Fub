@@ -38,6 +38,7 @@
 
 use std::collections::HashMap;
 use std::hash::Hasher;
+use std::mem::size_of;
 
 use crate::patterns::{FxHasher, FxMap};
 
@@ -313,6 +314,43 @@ struct SfxGroup {
     /// The rules of `rules` whose flag some continuation class holds: the only ones that can be
     /// the outer suffix of two in a row.
     outer_rules: Vec<u32>,
+}
+
+impl Rule {
+    fn heap_bytes(&self) -> usize {
+        let cond: usize = self.cond.iter().map(|c| if let Cond::Set { chars, .. } = c { chars.len() * 4 } else { 0 }).sum();
+        self.strip.len() + self.add.len() + self.cond.len() * size_of::<Cond>() + cond + self.cond_text.len()
+    }
+}
+
+/// The main tables and strings; the compounding and homonym side tables, small next to them, are
+/// left out. Added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
+impl crate::slot::HeapBytes for AffixDict {
+    fn heap_bytes(&self) -> usize {
+        use crate::slot::map_bytes;
+        let rules = |r: &Vec<Rule>| r.capacity() * size_of::<Rule>() + r.iter().map(Rule::heap_bytes).sum::<usize>();
+        let ids = |v: &Vec<u32>| v.capacity() * 4;
+        let groups = |k: &Box<str>, g: &Vec<SfxGroup>| {
+            k.len()
+                + g.capacity() * size_of::<SfxGroup>()
+                + g.iter().map(|g| g.strip.len() + ids(&g.rules) + ids(&g.cont_rules) + ids(&g.outer_rules)).sum::<usize>()
+        };
+        self.words.capacity()
+            + self.offs.capacity() * 4
+            + self.flags.capacity() * 4
+            + self.set_offs.capacity() * 4
+            + self.set_data.capacity() * 2
+            + self.table.capacity() * 4
+            + rules(&self.prefixes)
+            + rules(&self.suffixes)
+            + map_bytes(&self.sfx_index, groups)
+            + map_bytes(&self.pfx_index, |k, v| k.len() + ids(v))
+            + map_bytes(&self.mixed, |k, v| k.len() + ids(v))
+            + self.sfx_by_flag.capacity() * size_of::<Vec<u32>>()
+            + self.sfx_by_flag.iter().map(ids).sum::<usize>()
+            + self.rep.iter().map(|(a, b)| a.capacity() + b.capacity()).sum::<usize>()
+            + self.comments.iter().map(String::capacity).sum::<usize>()
+    }
 }
 
 /// A stem list with affix rules (see the module docs).

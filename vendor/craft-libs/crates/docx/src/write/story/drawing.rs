@@ -39,7 +39,10 @@ impl Writer<'_> {
         // Brightness, contrast and transparency (#1711, #1766) as `a:blip` effects (ECMA-376
         // §20.1.8.13 CT_Blip: an unbounded choice of effects, in any order).
         let fx = fx.clamped();
-        if fx.is_identity() {
+        // An SVG picture: the PNG for readers without SVG, the SVG beside it (Office 2016). Added
+        // in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
+        let svg = crate::ink::svg_key_of(self.doc, media).and_then(|key| self.media_files.get(&key).cloned().map(|file| (key, file)));
+        if fx.is_identity() && svg.is_none() {
             w.empty("a:blip", &[("r:embed", &rid)]);
         } else {
             w.open("a:blip", &[("r:embed", &rid)]);
@@ -48,6 +51,15 @@ impl Writer<'_> {
             }
             if fx.bright != 0 || fx.contrast != 0 {
                 w.empty("a:lum", &[("bright", &n(i64::from(fx.bright))), ("contrast", &n(i64::from(fx.contrast)))]);
+            }
+            if let Some((key, svg_file)) = svg {
+                let svg_rid = rels.add(rt::IMAGE, &format!("media/{svg_file}"), false);
+                self.used_media.insert(key);
+                w.open("a:extLst", &[]);
+                w.open("a:ext", &[("uri", crate::ink::SVG_EXT)]);
+                w.empty("asvg:svgBlip", &[("xmlns:asvg", crate::ink::SVG_NS), ("r:embed", &svg_rid)]);
+                w.close("a:ext");
+                w.close("a:extLst");
             }
             w.close("a:blip");
         }
