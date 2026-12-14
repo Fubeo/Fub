@@ -422,7 +422,10 @@ fn le_opacita_dello_stile_arrivano_nel_file() {
         "fill_opacity": 1, "stroke_opacity": 0.5
     }));
     assert_eq!(contorno["attrs"]["stroke-opacity"], "0.5", "{contorno}");
-    assert!(contorno["attrs"].get("fill-opacity").is_none(), "{contorno}");
+    assert!(
+        contorno["attrs"].get("fill-opacity").is_none(),
+        "{contorno}"
+    );
     // Opacità zero: si scrive, non sparisce.
     let zero = tirato_con_stile(
         json!({ "stroke": "#000000", "width": 4, "fill": "#ffcc00", "fill_opacity": 0 }),
@@ -439,9 +442,18 @@ fn le_opacita_dello_stile_arrivano_nel_file() {
     let senza_contorno = tirato_con_stile(
         json!({ "stroke": "none", "width": 4, "fill": "#ffcc00", "stroke_opacity": 0.5 }),
     );
-    assert_eq!(senza_contorno["attrs"]["fill"], "#ffcc00", "{senza_contorno}");
-    assert!(senza_contorno["attrs"].get("stroke").is_none(), "{senza_contorno}");
-    assert!(senza_contorno["attrs"].get("stroke-opacity").is_none(), "{senza_contorno}");
+    assert_eq!(
+        senza_contorno["attrs"]["fill"], "#ffcc00",
+        "{senza_contorno}"
+    );
+    assert!(
+        senza_contorno["attrs"].get("stroke").is_none(),
+        "{senza_contorno}"
+    );
+    assert!(
+        senza_contorno["attrs"].get("stroke-opacity").is_none(),
+        "{senza_contorno}"
+    );
     // Senza i due campi il file è com'era prima del contratto nuovo.
     let prima = tirato_con_stile(json!({ "stroke": "#000000", "width": 4, "fill": "#ffcc00" }));
     assert!(prima["attrs"].get("fill-opacity").is_none(), "{prima}");

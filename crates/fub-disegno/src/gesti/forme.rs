@@ -453,6 +453,18 @@ impl Forma {
         };
         attrs.insert("stroke".into(), json!(stroke));
         attrs.insert("stroke-width".into(), json!(t2(spessore)));
+        // L'opacità di uno strato che dipinge, soltanto sotto 1: come la
+        // scrive `differenza_scrittura::scrivi_aspetto` (la «Tinta» di una
+        // forma nuova è un riempimento a 0,14).
+        let opacita = |o: f32| (o < 1.0).then(|| json!(numero(f64::from(o.max(0.0)), 3)));
+        if attrs.get("fill").is_some_and(|f| f != "none") {
+            if let Some(o) = nodo.appearance.fill().and_then(|f| opacita(f.opacity)) {
+                attrs.insert("fill-opacity".into(), o);
+            }
+        }
+        if let Some(o) = opacita(tratto.opacity) {
+            attrs.insert("stroke-opacity".into(), o);
+        }
         Some((tag.to_string(), attrs))
     }
 }
