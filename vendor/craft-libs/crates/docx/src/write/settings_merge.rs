@@ -533,7 +533,8 @@ pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
                 }
                 continue;
             }
-            let found = w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
+            let found =
+                w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
             match found {
                 Some(i) => used[i] = true,
                 None => return false,

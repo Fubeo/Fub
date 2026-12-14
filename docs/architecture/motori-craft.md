@@ -141,6 +141,7 @@ flowchart LR
 
     cl_doc_binary --> cl_cfb
     cl_doc_binary --> cl_codepage
+    cl_doc_binary --> cl_offcrypto
     cl_doc_binary --> cl_wordmodel
     cl_docx --> cl_drawingml
     cl_docx --> cl_math
@@ -149,6 +150,7 @@ flowchart LR
     cl_docx --> cl_wordmodel
     cl_docx --> cl_xml
     cl_docx -.-> cl_cfb
+    cl_docx -.-> cl_flow
     cl_drawingml --> cl_xml
     cl_flow --> cl_wordmodel
     cl_html --> cl_codepage
@@ -181,6 +183,8 @@ flowchart LR
     cl_codepage["craft-codepage"]
     cl_drawingml["craft-drawingml"]
     cl_flow["craft-flow"]
+    cl_html["craft-html"]
+    cl_markdown["craft-markdown"]
     cl_math["craft-math"]
     cl_metafile["craft-metafile"]
     cl_mime["craft-mime"]
@@ -202,9 +206,12 @@ flowchart LR
     cl_odf --> cl_wordmodel
     cl_odf --> cl_xml
     cl_odf --> cl_zip
+    cl_odf -.-> cl_html
+    cl_odf -.-> cl_markdown
     cl_ods --> cl_odf
     cl_ods --> cl_sheet
     cl_ods --> cl_xml
+    cl_ods -.-> cl_ods
     cl_offcrypto --> cl_cfb
     cl_offcrypto --> cl_xml
     cl_opc --> cl_xml

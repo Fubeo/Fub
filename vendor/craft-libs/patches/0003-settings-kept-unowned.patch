@@ -39,7 +39,7 @@ diff --git a/crates/docx/src/write/settings_merge.rs b/crates/docx/src/write/set
 index 323e9b7cfa..1849948772 100644
 --- a/crates/docx/src/write/settings_merge.rs
 +++ b/crates/docx/src/write/settings_merge.rs
-@@ -482,6 +482,73 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
+@@ -482,6 +482,74 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
      Some(s.into_bytes())
  }
  
@@ -94,7 +94,8 @@ index 323e9b7cfa..1849948772 100644
 +                }
 +                continue;
 +            }
-+            let found = w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
++            let found =
++                w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
 +            match found {
 +                Some(i) => used[i] = true,
 +                None => return false,
@@ -113,7 +114,7 @@ index 323e9b7cfa..1849948772 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -529,6 +596,7 @@ mod tests {
+@@ -529,6 +597,7 @@ mod tests {
          assert!(out.contains("<w:useFELayout/>") && out.contains("compatibilityMode"), "{out}");
          assert!(has_unowned(orig.as_bytes()));
          assert!(!has_unowned(GEN.as_bytes()));
@@ -121,7 +122,7 @@ index 323e9b7cfa..1849948772 100644
      }
  
      #[test]
-@@ -663,4 +731,48 @@ mod tests {
+@@ -663,4 +732,48 @@ mod tests {
          assert!(self_closing.contains(r#"<w:rsidRoot w:val="00112233"/>"#), "{self_closing}");
          assert_eq!(self_closing, merged_with("<w:compat></w:compat>"));
      }
