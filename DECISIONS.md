@@ -112,6 +112,18 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-14 · cornice-office · **T10 in due PR, e lo schema opaco 6.** La
+  prima porta `brush` e `samples` nella forma libera (craft-wordmodel e il
+  modello di WordCraft) e l'estensione `https://fubeo.github.io/ns/ink/1` nel
+  codec DOCX; la seconda l'importatore InkML (`ReadOptions.ink`), la
+  riscrittura come markup originale di un inchiostro InkML non toccato e il
+  ripiego PNG da SVG. Perché: la prima tocca un formato su disco e lo schema
+  dei dati opachi, la seconda il percorso di lettura; separate si rileggono e
+  si provano da sole. Oggi Fub scrive l'inchiostro come InkML (patch 0004 di
+  craft-libs): la seconda PR lo tiene leggibile, come vuole l'ADR 0255 al
+  punto 6. I campi nuovi cambiano la superficie serde dei dati opachi, quindi
+  lo schema sale da 5 a 6 come chiede `tests/opaque_schema.rs`, con la bozza
+  dello schema 6 e il 5 letto come il 6 senza i due campi.
 - 2026-12-05 · Word e foglio nella cornice (`piano/cornice-office`) · Potenziati `T8` e `T20` con firme TypeScript/Rust esplicite e contratti di errore/dedup; esplicitato il punto di aggancio `OfficeBarController` in `T9` per `piano/cornice-barra-fluttuante` (`T15`–`T16`) · Perché: allineamento al livello di riferimento dall'audit del 2026-12-05.
 
 - 2026-12-01 · Word e foglio nella cornice (`piano/cornice-office`) · L'utente approva tutte le 8 scelte consigliate (D1–D8) e le licenze delle librerie `craft-libs`:

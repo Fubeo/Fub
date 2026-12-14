@@ -354,7 +354,7 @@ Dal prototipo: nessuno
 Casi limite: una dipendenza che chiede `wasm-bindgen` solo per una feature di default di un crate di crates.io; il tempo (`std::time::SystemTime::now` in wasm32 va in panico: va trovato e passato come argomento); un `HashMap` con seme casuale (`RandomState` non usa import in wasm32-unknown-unknown, ma va verificato); i test nativi del motore con la feature `native` che devono restare verdi.
 Fatto quando: `cargo build --manifest-path vendor/wordcraft/Cargo.toml -p wordcraft-engine -p wordcraft-layout -p wordcraft-fonts --no-default-features --target wasm32-unknown-unknown --release` riesce; `cargo tree` con lo stesso target non mostra `js-sys`, `wasm-bindgen` né `getrandom`; `cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked` verde; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde. Nessuna scrittura nuova su disco: i giri di T4 restano verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/motore-client` (patch 0003 di wordcraft e 0009 di craft-libs; prove sul cluster)
+Stato: [~] pronto, in coda dopo `feat/wordcraft-0-21` — ramo `feat/motore-client` (patch 0003 di wordcraft e 0009 di craft-libs; prove verdi sul PC Debian)
 
 ## T8 · I caratteri gemelli
 
@@ -412,7 +412,7 @@ Dal prototipo: `PLAN-ui/src/office.js` (tutto), `office.css`; la riga «Trova» 
 Casi limite: barra più larga della finestra (si stringe, poi scorre, mai a capo); un'etichetta lunghissima in inglese; una sezione senza voci accese; doppio Invio veloce; il riquadro aperto quando la barra si smonta (si chiude, nessun ascoltatore resta); fuoco dopo la chiusura; tema scuro; un nome d'icona già registrato da un altro modulo (`registerIcon` lancia e `icon-names.test.ts` fallisce: si cambia nome, mai si toglie l'altro); la riga «Trova» con un testo da cercare vuoto (conteggio vuoto, avanti e indietro spenti); `aria-live` che non deve ripetere lo stesso conteggio a ogni tasto.
 Fatto quando: i test del kit verdi (spec → DOM, voce spenta col suo motivo, sezione contestuale che compare e sparisce, barra a riposo con `say` e ritorno con `say("")`, tastiera, un'esecuzione per Invio/Spazio, riga «Trova» con e senza sostituzione, smontaggio senza ascoltatori); `npm run bench:conformita -- --prototipo=documenti --only=ufficio` verde in chiaro e in scuro (salvo i pezzi in attesa del piano PDF); scena `kit-documenti` guardata nelle due luci e stretta. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda — ramo `feat/vassoio-kit`, dopo la #690
+Stato: [~] in PR — #691, dopo la #690
 
 ## T10 · L'inchiostro sul disco
 
@@ -433,7 +433,7 @@ Dal prototipo: nessuno
 Casi limite: `samples` più lunga del tetto (si scarta la stringa, la forma resta); una penna sconosciuta in `brush` (si legge come biro); Word che apre e salva il file (può togliere l'estensione: l'inchiostro resta visibile come forma; scritto in `UPSTREAM.md` come comportamento noto); un InkML enorme (oltre `MAX_INK_BYTES` resta opaco).
 Fatto quando: i test nuovi della copia verdi; il test di giro dell'inchiostro verde; i test di `fub-format-rich` verdi; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso — ramo `feat/inchiostro-docx` (parte A: i due campi e l'estensione nel `.docx`, schema opaco 6; la parte B, l'importatore InkML e il ripiego PNG, in una PR dopo)
 
 ## T11 · I moduli: stili ed equazioni
 
