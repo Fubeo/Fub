@@ -224,7 +224,7 @@ mod tests {
             ..base.clone()
         }
         .sanitized();
-        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths));
+        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths.clone()));
         // At the cap exactly: kept.
         let edge = Freeform { samples: Some("s".repeat(MAX_SAMPLES_BYTES)), ..base }.sanitized();
         assert_eq!(edge.samples.map(|s| s.len()), Some(MAX_SAMPLES_BYTES));

@@ -21,7 +21,7 @@ sha256 = "sha256:0a892f7d8801e12e18dceb676d82987ab89225374ffa1f8c316b5631f955659
 
 [[patch]]
 path = "patches/0004-penna-e-campioni-di-fub.patch"
-sha256 = "sha256:40285ddd1089ecb73d414097a846ad4b6b03d08c9df66bd64b54e22ff4baef45"
+sha256 = "sha256:df1ba79f2b9ae893c93a9053c47ace0043c28b03ecbcdc7d73b802c5ea97cbdf"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -207,7 +207,7 @@ upstream = "sha256:870438caca5e57e593b073555860f8a288af51e1b721939b86bf08092afd9
 [[file]]
 path = "crates/doc/src/freeform.rs"
 upstream = "sha256:ecce8c8a2914de6232bd561c09329300143f58375c8371dfe5cb9a0ee0ac6682"
-result = "sha256:0ade21163680b2a38372642ecf5595a7e06831af07ea59c4ac0761dda924824f"
+result = "sha256:0ad1b3ecc1ee3994c3a20c09ba7dd73549437e2b6e4d3cea75988186f3b2e3a5"
 
 [[file]]
 path = "crates/doc/src/graphic.rs"

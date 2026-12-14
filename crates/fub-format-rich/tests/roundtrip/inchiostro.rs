@@ -460,18 +460,20 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
     // Un file con un inchiostro InkML (scritto come lo scrive Word)…
     let file = bytes(&sample());
     let mut with_ink = projection(&file);
-    para_mut(&mut with_ink, 1).c.push(new_atom(
-        AtomKind::Ink,
-        Some(ink_shape()),
-        None,
-        None,
-    ));
+    para_mut(&mut with_ink, 1)
+        .c
+        .push(new_atom(AtomKind::Ink, Some(ink_shape()), None, None));
     let inked = saved(&file, &with_ink);
     // …e una forma libera con i dati di Fub.
     let stroke = Freeform {
         brush: Some("fountain".into()),
         samples: Some("p0.25,0.25,0.25;t0,16,16".into()),
-        ..Freeform::ink(InkTool::Pen, 60.0, 20.0, vec![[1.0, 1.0], [30.0, 19.0], [59.0, 4.0]])
+        ..Freeform::ink(
+            InkTool::Pen,
+            60.0,
+            20.0,
+            vec![[1.0, 1.0], [30.0, 19.0], [59.0, 4.0]],
+        )
     };
     let mut document = read(&inked);
     let shape = InlineObject::Shape {
@@ -503,7 +505,12 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
         .into_keys()
         .filter(|name| name.ends_with(".xml") && name.contains("/ink/"))
         .collect();
-    assert_eq!(ink_parts.len(), 1, "un inchiostro InkML: {:?}", parts(&start).keys());
+    assert_eq!(
+        ink_parts.len(),
+        1,
+        "un inchiostro InkML: {:?}",
+        parts(&start).keys()
+    );
     let expected = vec![(
         Some("fountain".to_string()),
         Some("p0.25,0.25,0.25;t0,16,16".to_string()),
@@ -539,14 +546,23 @@ fn la_penna_e_i_campioni_di_una_forma_libera_restano_sul_disco() {
     // La forma spostata, come la sposterà il motore: i dati di Fub restano.
     let mut moved = read(&after);
     moved.objects_mut(&|_| true, &mut |o| {
-        if let InlineObject::Shape { freeform: Some(_), float, .. } = o {
+        if let InlineObject::Shape {
+            freeform: Some(_),
+            float,
+            ..
+        } = o
+        {
             float.x += 15.0;
         }
     });
     let moved = bytes(&moved);
     let moved_parts = parts(&moved);
     for name in &ink_parts {
-        assert_eq!(moved_parts.get(name), after_parts.get(name), "{name} cambiata");
+        assert_eq!(
+            moved_parts.get(name),
+            after_parts.get(name),
+            "{name} cambiata"
+        );
     }
     assert_eq!(
         freeforms(&moved),

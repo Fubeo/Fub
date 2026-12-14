@@ -45,7 +45,7 @@ sha256 = "sha256:2523971c8e1dcd499768fead6a707083dd62b4fdef147d082dbc6c4122a05af
 
 [[patch]]
 path = "patches/0010-penna-e-campioni-di-fub.patch"
-sha256 = "sha256:6daf0ef87eff0374aa74999ee0410ccb1b8adee78f7e38917d84d1c7797e1f50"
+sha256 = "sha256:8b5af30f0b7a39bb10457eaf0b696f778202ea57fb74515df8dbeba66bf81861"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -3902,7 +3902,7 @@ upstream = "sha256:ea23d612fa06159e6e50c6435338dce5f421ba7acd218b0e67cb850e3a7c3
 [[file]]
 path = "crates/wordmodel/src/freeform.rs"
 upstream = "sha256:ecce8c8a2914de6232bd561c09329300143f58375c8371dfe5cb9a0ee0ac6682"
-result = "sha256:0ade21163680b2a38372642ecf5595a7e06831af07ea59c4ac0761dda924824f"
+result = "sha256:0ad1b3ecc1ee3994c3a20c09ba7dd73549437e2b6e4d3cea75988186f3b2e3a5"
 
 [[file]]
 path = "crates/wordmodel/src/geom.rs"

@@ -277,7 +277,7 @@ index 6b46d3b0f..8e1eb20b6 100644
 +            ..base.clone()
 +        }
 +        .sanitized();
-+        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths));
++        assert_eq!((long.brush, long.samples, long.paths), (None, None, base.paths.clone()));
 +        // At the cap exactly: kept.
 +        let edge = Freeform { samples: Some("s".repeat(MAX_SAMPLES_BYTES)), ..base }.sanitized();
 +        assert_eq!(edge.samples.map(|s| s.len()), Some(MAX_SAMPLES_BYTES));
