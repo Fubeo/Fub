@@ -780,7 +780,7 @@ Dal prototipo: `svg-v28.js` 447 (`svrBurst`), 610–648 (`svrBloom`, `svrJelly`,
 Casi limite: una seconda apertura del radiale mentre la bolla della prima scoppia ancora (la bolla vecchia finisce da sola, il menu nuovo è sopra); la voce scelta col tasto o col numero (stessa animazione, partendo dalla voce); una voce spenta (non chiude e non anima: la pillola dentro il menu dice perché, T18); il colore «nessuno»; la scelta durante lo zoom o il cambio di carta (T19); la vista chiusa a metà animazione.
 Fatto quando: scegliere una voce mostra la bolla che scoppia e la pillola col nome nei tempi del prototipo nelle due luci; una voce che resta aperta batte; col moto ridotto non si muove niente e il comando funziona lo stesso; dopo l'animazione nessuna copia resta nel DOM; il banco `disegno-cornice-radiale-animazioni` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Fade glifo 90 ms (`SVR_FAST`), molla `snap` pillola, bagliore battito `stay`, `chosenSelector` su archi esterni, cleanup alla chiusura vista, casi limite test, `drawing-radial.md`, mappa.
+Stato: [~] in prova (ramo `feat/disegno-radiale-scelta`, 2026-12-15): sfondo dello spicchio in 90 ms, immagine che svanisce e si allarga con due curve, pillola a molla «snap», bagliore del battito, chiusura a metà della vista, voce scelta degli archi nascosta nell'immagine, `drawing-radial.md`, animazione nella mappa; mancano il confronto sul PC Debian e la PR.
 
 ## T22 · La veste dei pannelli
 
