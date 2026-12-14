@@ -211,7 +211,9 @@ try {
                   // Il genitore del primo: la sua misura e i fratelli in vista.
                   const g = tutti[0].parentElement;
                   const fratelli = [...g.children].filter((f) => f.getBoundingClientRect().width > 0).map((f) => f.dataset.c ?? f.className);
-                  return [`genitore ${g.className} ${Math.round(g.getBoundingClientRect().width)} px nella finestra ${innerWidth} px, in vista: ${fratelli.join(" ")}`];
+                  const n = g.parentElement?.parentElement;
+                  const zii = n ? [...n.children].map((f) => `${f.className}:${Math.round(f.getBoundingClientRect().width)}`).join(" ") : "";
+                  return [`genitore ${g.className} ${Math.round(g.getBoundingClientRect().width)} px nella finestra ${innerWidth} px, in vista: ${fratelli.join(" ")}; due piani sopra (${n?.className}): ${zii}`];
                 })() : []);
               }, pezzo.prototipo).catch(() => []);
               throw new Error(
