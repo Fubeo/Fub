@@ -91,7 +91,8 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
     rows().find((row) => row.textContent!.includes("A sinistra"))!.click();
     expect(run).toHaveBeenCalledTimes(1);
     expect(handle.closed).toBe(true);
-    expect(closed).toHaveBeenCalledTimes(1);
+    // Chiuso da una voce, non da un gesto fuori: il ≡ si riapre subito.
+    expect(closed).toHaveBeenCalledExactlyOnceWith(false);
     expect(document.querySelector(".draw-menu-gruppo")).toBeNull();
     expect(at.getAttribute("aria-expanded")).toBe("false");
   });
@@ -163,8 +164,16 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
     const { at } = open([oggetto()], { onClose: closed });
     key(document.activeElement!, "Escape");
     expect(document.querySelector(".draw-menu-foglio")).toBeNull();
-    expect(closed).toHaveBeenCalledTimes(1);
+    expect(closed).toHaveBeenCalledExactlyOnceWith(false);
     expect(document.activeElement).toBe(at);
+  });
+
+  it("un gesto fuori chiude e lo dice a chi l'ha aperto", () => {
+    const closed = vi.fn();
+    open([oggetto()], { onClose: closed });
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(document.querySelector(".draw-menu-foglio")).toBeNull();
+    expect(closed).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it("un gruppo che prepara le voci quando serve mostra «›» e le voci arrivano all'apertura", async () => {

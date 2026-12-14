@@ -48,7 +48,8 @@ export interface DrawMenuOptions {
   /// Quanto può essere alto il secondo piano (px): la tavola meno 24 px.
   readonly maxHeight?: () => number;
   readonly lifetime: Lifetime;
-  readonly onClose?: () => void;
+  /// Il menu si è chiuso; `fuori` se l'ha chiuso un gesto o il fuoco andato altrove.
+  readonly onClose?: (fuori: boolean) => void;
 }
 
 export interface DrawMenuHandle {
@@ -142,14 +143,14 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
 
   // Esc o un gesto fuori. Il fuoco torna al ≡ se non è andato altrove: WebKitGTK non mette il
   // fuoco su un pulsante cliccato, e il foglio lo renderebbe al corpo della pagina.
-  const finish = (): void => {
+  const finish = (fuori = false): void => {
     if (closed) return;
     closed = true;
     opts.anchor.setAttribute("aria-expanded", "false");
     life.close();
     const now = doc.activeElement;
     if ((now === null || now === doc.body) && opts.anchor.isConnected) opts.anchor.focus({ preventScroll: true });
-    opts.onClose?.();
+    opts.onClose?.(fuori);
   };
   life.add(() => {
     const open = sheet;
@@ -158,7 +159,7 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
     if (!closed) {
       closed = true;
       opts.anchor.setAttribute("aria-expanded", "false");
-      opts.onClose?.();
+      opts.onClose?.(false);
     }
   });
 
@@ -175,8 +176,8 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
       label: t("draw.cornice.menu.label"),
       className,
       lifetime: life,
-      onClose: () => {
-        if (!switching && sheet === opened) finish();
+      onClose: (reason) => {
+        if (!switching && sheet === opened) finish(reason === "outside");
       },
     });
     sheet = opened;
@@ -369,7 +370,7 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
     open?.close();
     opts.anchor.setAttribute("aria-expanded", "false");
     life.close();
-    opts.onClose?.();
+    opts.onClose?.(false);
   };
 
   showRoot(-1);

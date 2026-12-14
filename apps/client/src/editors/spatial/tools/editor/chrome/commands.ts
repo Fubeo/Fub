@@ -138,8 +138,10 @@ function mostraMenu(ctx: EditorContext, ancora: HTMLButtonElement, voci: readonl
     note,
     maxHeight: () => ctx.surfaceSize().h - 24,
     lifetime: ctx.life,
-    onClose: () => {
-      stato.chiusoAlle = performance.now();
+    // Solo un gesto fuori (anche sul ≡) apre la finestra in cui il clic sul ≡ non
+    // riapre: dopo una voce scelta il ≡ si riapre subito.
+    onClose: (fuori) => {
+      if (fuori) stato.chiusoAlle = performance.now();
     },
   });
   menuAperti.set(ctx, stato);

@@ -4,7 +4,7 @@
 // lascia alla testata un solo punto di Tab, e solo il disegno da scrivania la chiede.
 import { describe, expect, it } from "vitest";
 import { closeContextMenu } from "../../../ui/menu";
-import { SOURCE, banco, key, mount } from "./editor-test-support";
+import { SOURCE, banco, key, mount, voceMenuDisegno, chiudiMenuDisegno } from "./editor-test-support";
 
 const header = (): HTMLElement => banco.host.querySelector<HTMLElement>('.draw-header[role="toolbar"]')!;
 const shown = (selector: string): boolean => {
@@ -150,10 +150,8 @@ describe("la barra fluttuante del disegno", () => {
       scelte.push(barra);
       return Promise.resolve(riesce);
     } });
-    const voce = (): HTMLButtonElement => {
-      const open = document.querySelectorAll<HTMLElement>(".context-menu");
-      return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.querySelector(".menu-label")?.textContent === "Barra fluttuante")!;
-    };
+    // Il menu ≡ a due piani (Piano 8 T12).
+    const voce = (): HTMLButtonElement => voceMenuDisegno("Barra fluttuante");
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
     banco.host.querySelector<HTMLButtonElement>('[data-fb-u="menu"]')!.click();
     expect(voce().getAttribute("aria-checked")).toBe("true");
@@ -167,10 +165,10 @@ describe("la barra fluttuante del disegno", () => {
     await settle();
     expect(shown(".pdk")).toBe(false);
     expect(shown(".draw-rail")).toBe(true);
-    closeContextMenu();
+    chiudiMenuDisegno();
     banco.host.querySelector<HTMLButtonElement>('.draw-top button[aria-label="Disegno"]')!.click();
     expect(voce().getAttribute("aria-checked")).toBe("false");
-    closeContextMenu();
+    chiudiMenuDisegno();
   });
 });
 

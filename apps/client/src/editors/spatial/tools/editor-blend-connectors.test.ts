@@ -9,7 +9,7 @@ import { doc } from "../scene/test-support";
 import { filterElem, writeEffects, type Shadow } from "./effects";
 import { LAYER } from "./test-support";
 import { DEFS, written } from "./tip-support";
-import { MOUSE, SOURCE, banco, dialog, drag, key, mount, pointer, railNames, railTool, spoken, surface, typeIn } from "./editor-test-support";
+import { MOUSE, SOURCE, banco, dialog, drag, key, mount, pointer, railNames, railTool, spoken, surface, typeIn, voceMenuDisegno, chiudiMenuDisegno } from "./editor-test-support";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
 vi.mock("./png", async (real) => ({
@@ -412,11 +412,8 @@ describe("i connettori del file", () => {
 });
 
 describe("lo spazio di lavoro e la colonna personalizzata", () => {
-  /// La voce `label` del menu aperto per ultimo.
-  const menuEntry = (label: string): HTMLButtonElement => {
-    const open = document.querySelectorAll<HTMLElement>(".context-menu");
-    return [...open[open.length - 1]!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.querySelector(".menu-label")?.textContent === label)!;
-  };
+  /// La voce `label` del piano aperto del menu ≡ (Piano 8 T12).
+  const menuEntry = voceMenuDisegno;
   const openMenu = (): void => banco.host.querySelector<HTMLButtonElement>('.draw-top button[aria-label="Disegno"]')!.click();
   const fullButton = (): HTMLButtonElement => banco.host.querySelector<HTMLButtonElement>(".draw-rail-full")!;
   const rail = (): HTMLElement => banco.host.querySelector<HTMLElement>(".draw-rail .kit-rail")!;
@@ -425,7 +422,10 @@ describe("lo spazio di lavoro e la colonna personalizzata", () => {
   const rows = (): string[] => [...custom().querySelectorAll(".draw-toolbar-row")].map((row) => (row as HTMLElement).dataset.tool!);
   const row = (tool: string): HTMLElement => custom().querySelector<HTMLElement>(`.draw-toolbar-row[data-tool="${tool}"]`)!;
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-  afterEach(() => closeContextMenu());
+  afterEach(() => {
+    chiudiMenuDisegno();
+    closeContextMenu();
+  });
 
   it("il Semplice offre gli strumenti per disegnare a mano, con caselle grandi, e «Completo» è a un clic", () => {
     const onWorkspace = vi.fn();
