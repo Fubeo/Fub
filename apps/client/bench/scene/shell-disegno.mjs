@@ -75,7 +75,6 @@ export const S_DISEGNO = [
     query: "connectors=6",
     prepare: openDrawing,
   },
-  },
   // Il chip del motore del disegno (K5 T23, `?drawing=`, vedi `fake-ipc.ts`):
   // acceso con due parti che restano come sono, spento con «Accendi…», fermo
   // con «Riprova»; il chip premuto, col suo riquadro aperto (scene «2a», «3»
