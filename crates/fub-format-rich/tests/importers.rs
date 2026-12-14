@@ -25,7 +25,9 @@ fn odt(document: &Document) -> Vec<u8> {
 }
 
 fn rtf(document: &Document) -> Vec<u8> {
-    wordcraft_formats::rtf::export(document).into_bytes()
+    wordcraft_formats::rtf::export(document)
+        .expect("RTF scritto")
+        .into_bytes()
 }
 
 fn projection(codec: Codec, bytes: &[u8]) -> (Projection, Option<ReadOnly>) {

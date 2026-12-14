@@ -291,7 +291,7 @@ fn le_celle_di_una_tabella_nuova_si_rileggono_con_la_spaziatura_della_griglia() 
     // La copia RTF: l'esportatore non scrive spaziature, e quelle di serie
     // dell'RTF sono già spazio dopo 0 e interlinea singola, quindi la
     // proiezione non le porta; riletta, ogni cella ha quella della griglia.
-    let rtf = wordcraft_formats::rtf::export(&after);
+    let rtf = wordcraft_formats::rtf::export(&after).expect("RTF scritto");
     let opened = open(Codec::Rtf, rtf.as_bytes()).unwrap();
     let imported = Projection::from_json(&opened.projection).unwrap();
     let Some(Block::Table(table)) = imported.blocks.get(1) else {
