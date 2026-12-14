@@ -42,6 +42,17 @@ export const S_KIT = [
       },
     },
     {
+      id: "kit-documenti",
+      title: "Il kit: il vassoio d'ufficio dei documenti nei suoi stati",
+      query: "documenti",
+      viewport: KIT_WINDOW,
+      prepare: async (page) => {
+        // I vassoi si stringono e si mettono a riposo al primo giro del
+        // ResizeObserver: si aspetta quello stretto.
+        await page.waitForSelector('[data-kit-of="stretto"] .of-bar[data-tight]');
+      },
+    },
+    {
       id: "kit-popover",
       title: "Il kit: il popover che porta un menu, col fuoco sulla prima voce",
       prepare: async (page) => {

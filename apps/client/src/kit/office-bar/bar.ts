@@ -6,6 +6,7 @@ import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { showContextMenu, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
+import { ensureOfficeIcons } from "./icons";
 import { officeText } from "./strings";
 
 export const OF_TIGHT = 520;
@@ -74,6 +75,7 @@ export interface OfficeBarController<S = Record<string, unknown>> {
 export function createOfficeBar<S = Record<string, unknown>>(
   spec: OfficeBarSpec<S>,
 ): OfficeBarController<S> {
+  ensureOfficeIcons();
   const life = openLifetime();
   spec.lifetime?.add(() => life.close());
 

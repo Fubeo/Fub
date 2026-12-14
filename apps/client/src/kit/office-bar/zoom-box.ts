@@ -3,6 +3,7 @@
 // `style.setProperty(...)` per le variabili `--p` e `--d` (zero `style=""`).
 import { iconEl } from "../../ui/icons";
 import type { Lifetime } from "../../ui/lifetime";
+import { officePop } from "./popover";
 import { officeText } from "./strings";
 
 export interface OfficeZoomFitChoice {
@@ -21,6 +22,9 @@ export interface OfficeZoomBoxOptions {
   readonly onMode: (mode: string) => void;
   readonly buildExtra?: (host: HTMLElement) => void;
   readonly syncExtra?: (host: HTMLElement) => void;
+  /// Dove costruirlo: il riquadro del vassoio (`officeZoom`); di serie un
+  /// elemento nuovo.
+  readonly host?: HTMLElement;
   readonly lifetime: Lifetime;
 }
 
@@ -40,8 +44,8 @@ export function createOfficeZoomBox(opts: OfficeZoomBoxOptions): OfficeZoomBoxHa
   const toNorm = (z: number): number => Math.log(z / opts.min) / logRatio;
   const fromNorm = (t: number): number => opts.min * Math.exp(t * logRatio);
 
-  const el = doc.createElement("div");
-  el.className = "pdv-zp of-zoom";
+  const el = opts.host ?? doc.createElement("div");
+  el.classList.add("pdv-zp", "of-zoom");
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", officeText("zoom"));
 
@@ -146,4 +150,22 @@ export function createOfficeZoomBox(opts: OfficeZoomBoxOptions): OfficeZoomBoxHa
 
   sync();
   return { element: el, sync };
+}
+
+/// Lo zoom come riquadro del vassoio, centrato sul suo pulsante: `ofZoomBox`
+/// di `PLAN-ui/src/office.js` (righe 69-88). Lo stesso pulsante lo richiude
+/// (`null`).
+export function officeZoom(
+  anchor: HTMLElement,
+  opts: Omit<OfficeZoomBoxOptions, "host">,
+  host?: HTMLElement,
+): OfficeZoomBoxHandle | null {
+  let handle: OfficeZoomBoxHandle | null = null;
+  const el = officePop(anchor, (pop) => (handle = createOfficeZoomBox({ ...opts, host: pop })), {
+    label: officeText("zoom"),
+    center: true,
+    focus: '[aria-pressed="true"], input',
+    host,
+  });
+  return el ? handle : null;
 }

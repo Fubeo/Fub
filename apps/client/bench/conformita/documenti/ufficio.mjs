@@ -55,7 +55,7 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-list");
       },
     },
-    app: { scena: SCENA },
+    app: { scena: SCENA, prepara: (page) => apriRiquadro(page, "elenco", `.of-f[data-c="style"]`, ".of-pop.of-list") },
   },
   /// La tavolozza aperta dalla freccia del colore del testo.
   "ufficio-colori": {
@@ -67,7 +67,7 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-colors");
       },
     },
-    app: { scena: SCENA },
+    app: { scena: SCENA, prepara: (page) => apriRiquadro(page, "colori", `.of-arr[data-c="ink"]`, ".of-pop.of-colors") },
   },
   /// La griglia della tabella (sezione Inserisci).
   "ufficio-tabella": {
@@ -92,7 +92,7 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-zoom");
       },
     },
-    app: { scena: SCENA },
+    app: { scena: SCENA, prepara: (page) => apriRiquadro(page, "zoom", `.of-zb`, ".of-pop.of-zoom") },
   },
   /// La riga «Trova» con «Sostituisci» aperto (Ctrl+H) e un testo cercato.
   "ufficio-trova": {
@@ -110,6 +110,13 @@ export const VISTE = {
   },
 };
 
+/// Nell'app un riquadro si apre col clic vero sul suo comando, dentro il
+/// contenitore del suo stato.
+async function apriRiquadro(page, stato, comando, riquadro) {
+  await page.click(`${kit(stato)} ${comando}`);
+  await page.waitForSelector(`${kit(stato)} ${riquadro}`);
+}
+
 const V = ".of-bar";
 const PEZZI_T9 = [
   // ── il vassoio ────────────────────────────────────────────────────────────
@@ -119,9 +126,9 @@ const PEZZI_T9 = [
   { id: "ufficio.sezioni", vista: "ufficio-vassoio", prototipo: `${P} .of-tabs`, app: `${kit("normale")} .of-tabs`, proprieta: ["gap", ...ALLINEAMENTO] },
   { id: "ufficio.ombra", vista: "ufficio-vassoio", prototipo: `${P} .of-thumb`, app: `${kit("normale")} .of-thumb`, proprieta: ["height", "border-radius", "background", "box-shadow", "opacity"] },
   { id: "ufficio.sezione-scelta", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"]`, app: `${kit("normale")} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "gap", "border-radius", "font", "color", ...ALLINEAMENTO] },
-  { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > .ico`, proprieta: [...DIMENSIONI, "color"] },
+  { id: "ufficio.sezione-scelta-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[aria-selected="true"] > .ico`, app: `${kit("normale")} .of-tab[aria-selected="true"] > svg`, proprieta: [...DIMENSIONI, "color"] },
   { id: "ufficio.sezione", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-sec="insert"]`, app: `${kit("normale")} .of-tab[data-sec="insert"]`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
-  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > .ico`, proprieta: ["color"] },
+  { id: "ufficio.sezione-contesto-icona", vista: "ufficio-vassoio", prototipo: `${P} .of-tab[data-ctx] > .ico`, app: `${kit("normale")} .of-tab[data-ctx] > svg`, proprieta: ["color"] },
   { id: "ufficio.separatore", vista: "ufficio-vassoio", prototipo: `${P} .gsep.of-ts`, app: `${kit("normale")} .gsep.of-ts`, proprieta: [...DIMENSIONI, "margin", "background"] },
   { id: "ufficio.zona", vista: "ufficio-vassoio", prototipo: `${P} .of-zone`, app: `${kit("normale")} .of-zone`, proprieta: ["height"] },
   { id: "ufficio.gruppo", vista: "ufficio-vassoio", prototipo: `${P} .of-sec`, app: `${kit("normale")} .of-sec`, proprieta: ["height", "gap", ...ALLINEAMENTO] },
@@ -140,7 +147,7 @@ const PEZZI_T9 = [
   { id: "ufficio.quieto-riga", vista: "ufficio-quieto", prototipo: `${P} .of-bar[data-quiet] > .of-say`, app: `${kit("quieto")} .of-bar[data-quiet] > .of-say`, proprieta: ["gap", "padding", "font", "color", ...ALLINEAMENTO] },
   { id: "ufficio.contesto-sezione", vista: "ufficio-contesto", prototipo: `${P} .of-tab[data-ctx][aria-selected="true"]`, app: `${kit("contesto")} .of-tab[data-ctx][aria-selected="true"]`, proprieta: ["padding", "font", "color"] },
   { id: "ufficio.comando-testo", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"]`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"]`, proprieta: ["height", "padding", "gap", "font", "color"] },
-  { id: "ufficio.comando-testo-icona", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"] > .ico`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"] > .ico`, proprieta: ["color"] },
+  { id: "ufficio.comando-testo-icona", vista: "ufficio-contesto", prototipo: `${P} .of-b.of-t[data-c="ow-inline"] > .ico`, app: `${kit("contesto")} .of-b.of-t[data-c="ow-inline"] > svg`, proprieta: ["color"] },
   // ── i riquadri ─────────────────────────────────────────────────────────────
   { id: "ufficio.elenco", vista: "ufficio-elenco", prototipo: ".of-pop.of-list", app: `${kit("elenco")} .of-pop.of-list`, proprieta: ["min-width", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
   { id: "ufficio.elenco-voce", vista: "ufficio-elenco", prototipo: '.of-pop.of-list .of-opt[aria-selected="false"]', app: `${kit("elenco")} .of-pop.of-list .of-opt[aria-selected="false"]`, proprieta: ["min-height", "padding", "gap", "border-radius", "background", "color"] },
@@ -150,10 +157,6 @@ const PEZZI_T9 = [
   { id: "ufficio.colori-griglia", vista: "ufficio-colori", prototipo: ".of-colors .of-swg", app: `${kit("colori")} .of-colors .of-swg`, proprieta: ["gap", "padding", "grid-template-columns"] },
   { id: "ufficio.colori-campione", vista: "ufficio-colori", prototipo: ".of-colors .of-swg > .of-sw", app: `${kit("colori")} .of-colors .of-swg > .of-sw`, proprieta: [...DIMENSIONI, "border-radius", "box-shadow"] },
   { id: "ufficio.colori-nessuno", vista: "ufficio-colori", prototipo: ".of-colors .of-cnone", app: `${kit("colori")} .of-colors .of-cnone`, proprieta: ["min-height", "padding", "gap", "border-radius", "margin"] },
-  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: `${kit("tabella")} .of-pop.of-tg`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
-  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: `${kit("tabella")} .of-tg .of-tgg`, proprieta: ["gap", "grid-template-columns"] },
-  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: `${kit("tabella")} .of-tg .of-tgg > i`, proprieta: ["height", "border-radius", "box-shadow", "background"] },
-  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
   { id: "ufficio.zoom", vista: "ufficio-zoom", prototipo: ".of-pop.of-zoom", app: `${kit("zoom")} .of-pop.of-zoom`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
   { id: "ufficio.zoom-adatta", vista: "ufficio-zoom", prototipo: ".of-zoom .tog", app: `${kit("zoom")} .of-zoom .tog`, proprieta: ["min-height", "padding", "border-radius", "font", "color"] },
   { id: "ufficio.trova", vista: "ufficio-trova", prototipo: `${P} .of-find`, app: `${kit("trova")} .of-find`, proprieta: ["padding", "border-radius", "background", "box-shadow", "color"] },
@@ -164,6 +167,15 @@ const PEZZI_T9 = [
   { id: "ufficio.trova-pulsante", vista: "ufficio-trova", prototipo: `${P} .of-find .of-fr2 .of-btn[data-f="all"]`, app: `${kit("trova")} .of-find .of-fr2 .of-btn[data-f="all"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
 ];
 
+/// La griglia della tabella è di `dxTablePick` (`docx-cmd.js` 165-176), cioè
+/// della barra del documento: la porta T27, non il vassoio comune.
+const PEZZI_T27 = [
+  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: `${kit("tabella")} .of-pop.of-tg`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
+  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: `${kit("tabella")} .of-tg .of-tgg`, proprieta: ["gap", "grid-template-columns"] },
+  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: `${kit("tabella")} .of-tg .of-tgg > i`, proprieta: ["height", "border-radius", "box-shadow", "background"] },
+  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
+];
+
 /// Lo zoom: la pelle `.pdv-z*` la porta il piano del PDF.
 const PEZZI_PDF = [
   { id: "ufficio.zoom-figure", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zr", app: `${kit("zoom")} .of-zoom .pdv-zr`, proprieta: ["gap", "padding", "border-radius", "background"] },
@@ -172,12 +184,12 @@ const PEZZI_PDF = [
   { id: "ufficio.zoom-tacca", vista: "ufficio-zoom", prototipo: '.of-zoom .pdv-zl[data-zto="100"]', app: `${kit("zoom")} .of-zoom .pdv-zl[data-zto="100"]`, proprieta: ["font", "color"] },
 ];
 
-export const PEZZI = [...attende("T9", PEZZI_T9), ...attende("piano/cornice-pdf", PEZZI_PDF)];
+export const PEZZI = [...PEZZI_T9, ...attende("T27", PEZZI_T27), ...attende("piano/cornice-pdf", PEZZI_PDF)];
 
 /// I moti del vassoio: il cambio di sezione (l'ombra scivola, i comandi
 /// entrano di lato) e un riquadro che nasce dal suo comando (`ofPop`: la molla
 /// `snap` su opacità, traslazione e scala). La forma: `editor/animazioni.mjs`.
-export const ANIMAZIONI = attende("T9", [
+export const ANIMAZIONI = [
   {
     id: "ufficio.cambio-sezione",
     stati: LARGHI,
@@ -209,5 +221,4 @@ export const ANIMAZIONI = attende("T9", [
     },
     elementi: [{ id: "riquadro", prototipo: ".of-pop.of-colors", app: ".of-pop.of-colors", proprieta: ["geometria", "opacity"] }],
   },
-]);
-
+];

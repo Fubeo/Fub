@@ -1,0 +1,91 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { OF_INK, officeColors, officeList, officePop, officePopNow, officePopOff } from "./index";
+
+function anchor(): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.textContent = "apri";
+  document.body.append(b);
+  return b;
+}
+
+const key = (el: Element, k: string): void => {
+  el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+};
+
+describe("kit/office-bar: riquadri del vassoio", () => {
+  afterEach(() => {
+    officePopOff();
+    document.body.innerHTML = "";
+  });
+
+  it("uno alla volta: lo stesso comando lo richiude, un altro lo sostituisce", () => {
+    const a = anchor();
+    const b = anchor();
+    const done = vi.fn();
+    const p = officePop(a, (el) => el.append("uno"), { done });
+    expect(p?.classList.contains("of-pop")).toBe(true);
+    expect(a.getAttribute("aria-expanded")).toBe("true");
+    expect(officePop(a, () => {})).toBeNull();
+    expect(officePopNow()).toBeNull();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(a.getAttribute("aria-expanded")).toBe("false");
+    const q = officePop(b, (el) => el.append("due"));
+    expect(officePopNow()).toBe(q);
+  });
+
+  it("Esc chiude, riporta il fuoco al comando e chiama back; il clic fuori chiude", () => {
+    const a = anchor();
+    const back = vi.fn();
+    const p = officePop(a, (el) => el.append(document.createElement("input")), { back })!;
+    expect(document.activeElement?.tagName).toBe("INPUT");
+    key(p.querySelector("input")!, "Escape");
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(a);
+    expect(back).toHaveBeenCalled();
+    officePop(a, () => {});
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("officeList: voci, scelta segnata, frecce che girano, Invio esegue", () => {
+    const a = anchor();
+    const run = vi.fn();
+    const p = officeList(a, [{ h: "Titoli" }, { t: "Normale", check: true }, "-", { t: "Titolo 1", d: "16 pt", hint: "Ctrl 1", run }])!;
+    expect(p.getAttribute("role")).toBe("listbox");
+    expect(p.querySelector(".sec")?.textContent).toBe("Titoli");
+    expect(p.querySelector("hr")).not.toBeNull();
+    const opts = [...p.querySelectorAll<HTMLElement>(".of-opt")];
+    expect(opts.map((o) => o.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    expect(document.activeElement).toBe(opts[0]);
+    key(opts[0], "ArrowDown");
+    expect(document.activeElement).toBe(opts[1]);
+    key(opts[1], "ArrowDown");
+    expect(document.activeElement).toBe(opts[0]);
+    expect(opts[1].querySelector("small")?.textContent).toBe("16 pt");
+    expect(opts[1].querySelector("kbd")?.textContent).toBe("Ctrl 1");
+    opts[1].click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(a);
+  });
+
+  it("officeColors: senza colore in testa, campioni con nome, frecce per riga", () => {
+    const a = anchor();
+    const pick = vi.fn();
+    const p = officeColors(a, { label: "Colore del testo", colors: OF_INK, none: "Automatico", cur: OF_INK[2][1], pick })!;
+    const sw = [...p.querySelectorAll<HTMLElement>(".of-sw[data-col]")];
+    expect(p.querySelector(".of-cnone")?.getAttribute("aria-pressed")).toBe("false");
+    expect(sw).toHaveLength(OF_INK.length);
+    expect(sw[0].getAttribute("aria-label")).toBe(OF_INK[0][0]);
+    expect(document.activeElement).toBe(sw[2]);
+    key(sw[2], "ArrowLeft");
+    expect(document.activeElement).toBe(sw[1]);
+    if (OF_INK.length > 9) {
+      key(sw[1], "ArrowDown");
+      expect(document.activeElement).toBe(sw[9]);
+    }
+    p.querySelector<HTMLElement>(".of-cnone")!.click();
+    expect(pick).toHaveBeenCalledWith("");
+  });
+});
