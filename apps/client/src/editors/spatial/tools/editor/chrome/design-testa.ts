@@ -17,7 +17,6 @@ import { createColorPicker, type ColorChoice } from "../../../../../kit/color/pi
 import { displayBinding } from "../../../../../ui/commands";
 import { iconEl } from "../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import type { MenuItem } from "../../../../../ui/menu";
 import { plural, t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
 import { gesture } from "../../edit";
@@ -25,6 +24,8 @@ import { PALETTE } from "../../palette";
 import { SAME } from "../../selecting";
 import { coloriUsatiNelDisegno, COLORI_USATI_DESIGN_MAX, ricoloraColoreOps, type ColoriUsatiEntry } from "../colori-usati";
 import type { EditorContext } from "../context";
+import { openAllForSheet, type AllForEntry } from "../../../chrome/tutto-per";
+import { openRotateDialog } from "../../../chrome/ruota";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
 export interface DesignTestaHandle {
@@ -33,17 +34,6 @@ export interface DesignTestaHandle {
   sync(): void;
   /// La lingua è cambiata: la prossima `sync` rifà tutto.
   relabel(): void;
-}
-
-/// Quante voci si possono usare in `items`, sottomenu compresi.
-export function countUsable(items: readonly MenuItem[]): number {
-  let count = 0;
-  for (const item of items) {
-    if (item.disabled === true) continue;
-    if (Array.isArray(item.items)) count += countUsable(item.items);
-    else if (item.run !== undefined) count += 1;
-  }
-  return count;
 }
 
 /// «2 riemp. · 3 contorni», come la scheda del colore.
@@ -112,10 +102,59 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     return control;
   };
 
-  const rotate = (): void => {
-    // «Ruota…» porta al campo della rotazione, dove si scrive l'angolo; dove
+  const rotate = (from: HTMLElement): void => {
+    // Nel Semplice «Ruota…» apre la finestrella dell'angolo (`svzRotateDlg`).
+    // Nel Completo porta per ora al campo della rotazione del pannello; dove
     // il pannello non lo mostra, gira di 90° come la barretta.
+    if (ctx.workspace === "simple") {
+      openRotateDialog({ host: ctx.stage, returnFocus: from, onRotate: (deg) => ctx.rotateSelection(deg), lifetime: built });
+      return;
+    }
     if (!ctx.panel.focusField("rotation")) ctx.rotateSelection(90);
+  };
+
+  /// Le voci di «Tutto per questa scelta»: le azioni di Disponi del Design,
+  /// poi quelle della selezione a gruppi, come nel menu della barra.
+  const allForEntries = (): AllForEntry[] => {
+    const units = ctx.selectedUnits();
+    const out: AllForEntry[] = [];
+    const arrangeGroup = t("draw.design.allfor.arrange");
+    if (ctx.has("arrange")) {
+      const push = (id: string, label: string, shortcut: string | undefined, run: () => void, opensDialog = false): void => {
+        out.push({ id, group: arrangeGroup, label, run, ...(shortcut === undefined ? {} : { shortcut }), ...(opensDialog ? { opensDialog } : {}) });
+      };
+      push("duplicate", t("draw.design.duplicate"), displayBinding("Mod-d"), () => ctx.duplicateSelection());
+      if (units.length === 1 && units[0]!.role === "group") push("ungroup", t("draw.design.ungroup"), displayBinding("Mod-Shift-g"), () => ctx.ungroupSelection());
+      else if (units.length > 1) push("group", t("draw.design.group"), displayBinding("Mod-g"), () => ctx.groupSelection());
+      if (units.length > 1) push("align", t("draw.design.align_center"), undefined, () => ctx.runAction("align-center"));
+      push("front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front"));
+    }
+    out.push({ id: "rotate", group: arrangeGroup, label: t("draw.design.rotate").replace(/…$/, ""), opensDialog: ctx.workspace === "simple", shortcut: "[ ]", run: () => rotate(allAnchor ?? ctx.stage) });
+    if (ctx.has("selection")) {
+      for (const group of ctx.selectionGroups()) {
+        group.items.forEach((item, at) => {
+          if (item.note === true || item.run === undefined) return;
+          const run = item.run;
+          out.push({
+            id: `${group.title}:${at}`,
+            group: group.title,
+            label: item.label,
+            run: () => void run(),
+            ...(item.hint === undefined ? {} : { shortcut: item.hint }),
+            ...(item.disabled === true ? { disabled: true } : {}),
+            ...(item.description === undefined ? {} : { disabledReason: item.description }),
+          });
+        });
+      }
+    }
+    return out;
+  };
+  let allAnchor: HTMLElement | null = null;
+  const openAllFor = (anchor: HTMLElement): void => {
+    allAnchor = anchor;
+    const units = ctx.selectedUnits();
+    const subjectLabel = units.length === 1 ? ctx.labelOf(units[0]!) : t("draw.design.allfor.objects", { count: units.length });
+    openAllForSheet({ anchor, subjectLabel, entries: allForEntries(), lifetime: built });
   };
 
   const quick = (): HTMLElement[] => {
@@ -140,7 +179,8 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       if (units.length > 1) grid.append(quickButton("align", "draw-align-center", t("draw.design.align_center"), null, () => ctx.runAction("align-center")));
       grid.append(quickButton("front", "draw-order-front", t("draw.design.front"), displayBinding("Mod-Shift-]"), () => ctx.runAction("order-front")));
     }
-    grid.append(quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", rotate));
+    const rotateButton = quickButton("rotate", "draw-rotate", t("draw.design.rotate"), "[ ]", () => rotate(rotateButton));
+    grid.append(rotateButton);
     if (selection) {
       grid.append(quickButton("lock", "draw-lock", t("draw.design.lock"), displayBinding("Mod-Shift-l"), () => ctx.flagSelection("locked")));
       grid.append(quickButton("hide", "draw-eye-off", t("draw.design.hide"), displayBinding("Mod-Shift-h"), () => ctx.flagSelection("hidden")));
@@ -155,8 +195,9 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       invert.textContent = t("draw.design.invert");
       similar.append(same, invert);
       block.append(similar);
-      const count = countUsable(ctx.selectionItems());
-      const all = button("all", "draw-design-testa-more", () => ctx.openMenu(all, ctx.selectionItems()));
+      // Le righe del foglio, come `svzQuick`: quelle che la scelta può usare.
+      const count = allForEntries().length;
+      const all = button("all", "draw-design-testa-more", () => openAllFor(all));
       all.setAttribute("aria-haspopup", "menu");
       all.setAttribute("aria-label", t("draw.design.all.label", { count }));
       const glyph = iconEl("draw-more");
@@ -291,7 +332,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   const signature = (): string => {
     const units = ctx.selectedUnits();
     if (units.length > 0) {
-      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? countUsable(ctx.selectionItems()) : 0].join("|");
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0].join("|");
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;

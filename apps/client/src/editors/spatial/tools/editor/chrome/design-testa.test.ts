@@ -10,7 +10,6 @@ import { SceneEngine } from "../../../scene/engine";
 import { doc } from "../../../scene/test-support";
 import { createDrawEditor, type DrawChange, type DrawEditor } from "../../editor";
 import { LAYER } from "../../test-support";
-import { countUsable } from "./design-testa";
 
 const RECT = (id: string, fill: string, extra = ""): string => `<rect id="${id}" x="${id.length * 7}" y="10" width="20" height="20" fill="${fill}"${extra}/>`;
 const BODY =
@@ -36,8 +35,8 @@ afterEach(() => {
   host.remove();
 });
 
-function mount(): void {
-  editor = createDrawEditor(host, SceneEngine.open(doc(`${LAYER}${BODY}</g>`)), owner, { onChange: (change) => changes.push(change) });
+function mount(workspace?: "simple" | "full"): void {
+  editor = createDrawEditor(host, SceneEngine.open(doc(`${LAYER}${BODY}</g>`)), owner, { onChange: (change) => changes.push(change), ...(workspace === undefined ? {} : { workspace }) });
   host.querySelector<HTMLButtonElement>('[role="toolbar"] button[aria-label="Proprietà"]')!.click();
 }
 
@@ -136,7 +135,7 @@ describe("le azioni rapide sulla scelta", () => {
     expect(editor.selection).toContain("og");
   });
 
-  it("«Tutto per questa scelta» apre il menu della selezione e conta le sue voci", () => {
+  it("«Tutto per questa scelta» apre il foglio a tre colonne col numero delle sue righe, e una riga esegue", () => {
     mount();
     editor.select(["oa"]);
     const all = control("all")!;
@@ -144,7 +143,33 @@ describe("le azioni rapide sulla scelta", () => {
     expect(count).toBeGreaterThan(3);
     expect(all.getAttribute("aria-label")).toBe(`Tutto per questa scelta: ${count} comandi`);
     all.click();
-    expect(document.querySelector(".context-menu")).not.toBeNull();
+    const sheet = document.querySelector<HTMLElement>(".draw-tutto-per")!;
+    expect(sheet).not.toBeNull();
+    expect(sheet.querySelectorAll(".draw-tutto-per-col")).toHaveLength(3);
+    expect(sheet.querySelector(".draw-tutto-per-h span")!.textContent).toBe(String(count));
+    expect(sheet.querySelectorAll('[role="menuitem"]')).toHaveLength(count);
+    const titles = [...sheet.querySelectorAll(".draw-tutto-per-sec")].map((s) => s.firstChild!.textContent);
+    expect(titles).toContain("Disponi");
+    expect(titles).toContain("Appunti");
+    const duplicate = [...sheet.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent!.startsWith("Duplica"))!;
+    duplicate.click();
+    expect(document.querySelector(".draw-tutto-per")).toBeNull();
+    expect(changes).toHaveLength(1);
+    expect(editor.engine.text.match(/<rect /g)!.length).toBe(6);
+  });
+
+  it("«Ruota…» nel Semplice apre la finestrella dell'angolo e gira la scelta in un passo", () => {
+    mount("simple");
+    editor.select(["oa"]);
+    control("rotate")!.click();
+    const dialog = host.querySelector<HTMLElement>(".draw-ruota")!;
+    expect(dialog).not.toBeNull();
+    const input = dialog.querySelector<HTMLInputElement>("input")!;
+    input.value = "45";
+    dialog.querySelector<HTMLButtonElement>('[data-ruota="ok"]')!.click();
+    expect(host.querySelector(".draw-ruota")).toBeNull();
+    expect(changes).toHaveLength(1);
+    expect(editor.engine.text).toMatch(/id="oa"[^>]*transform="[^"]*"/);
   });
 
   it("Blocca blocca la scelta, in un passo", () => {
@@ -153,19 +178,5 @@ describe("le azioni rapide sulla scelta", () => {
     control("lock")!.click();
     expect(editor.engine.text).toMatch(/id="oa"[^>]*fub:locked="true"/);
     expect(changes).toHaveLength(1);
-  });
-});
-
-describe("countUsable", () => {
-  it("conta le voci che si usano, dentro i sottomenu, non quelle spente", () => {
-    const run = (): void => undefined;
-    expect(
-      countUsable([
-        { label: "a", run },
-        { label: "b", run, disabled: true },
-        { label: "c", items: [{ label: "d", run }, { label: "e", run }] },
-        { label: "f", items: async () => [] },
-      ]),
-    ).toBe(3);
   });
 });

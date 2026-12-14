@@ -38,12 +38,25 @@ Sopra le sezioni il pannello ha una testa che cambia con la selezione
 
 - **Con una selezione**, le azioni rapide: Duplica; Raggruppa (da due oggetti
   in su) o Separa (un gruppo da solo); Allinea al centro (da due in su); In
-  primo piano; Ruota…, che porta il fuoco al campo della rotazione (o gira di
-  90° dove il campo non c'è); Blocca e Nascondi. Sotto, «Scegli quelli uguali»
+  primo piano; Ruota…; Blocca e Nascondi. Sotto, «Scegli quelli uguali»
   (stesso tipo, stesso riempimento e stesso contorno, saltando bloccati e
-  quelli che non si scelgono) e «Inverti la scelta»; poi «Tutto per questa scelta», che apre il
-  menu della selezione e dice quante voci ha. Accanto a ogni azione c'è il suo
+  quelli che non si scelgono) e «Inverti la scelta»; poi «Tutto per questa
+  scelta», col numero dei suoi comandi. Accanto a ogni azione c'è il suo
   tasto, quello vero della mappa dei tasti.
+- **Ruota…** nel Semplice apre una finestrella in mezzo alla tavola
+  (`apps/client/src/editors/spatial/chrome/ruota.ts`): l'angolo in un campo a
+  passi di 15°, di serie 90°, che si scrive anche a mano con la virgola; Ruota
+  (o Invio) gira la scelta attorno al suo centro in un passo di Annulla, 0° non
+  fa niente, un testo che non è un numero lascia l'angolo di prima; Annulla, Esc
+  o un clic fuori chiudono. Nel Completo porta per ora al campo della rotazione
+  (o gira di 90° dove il campo non c'è).
+- **Tutto per questa scelta** apre accanto al pulsante un foglio a tre colonne
+  (`apps/client/src/editors/spatial/chrome/tutto-per.ts`), titolato col nome
+  dell'oggetto scelto o «N oggetti»: una sezione per posto (Disponi, Appunti,
+  Stili, Scelta, Nome, Blocca e nascondi, Isola), riempite a turno nella colonna
+  più corta. Ogni riga ha il suo tasto; una spenta dice perché. Un clic o Invio
+  esegue e chiude, Esc chiude e rende il fuoco al pulsante; se la scelta cambia
+  il foglio si chiude.
 - **Senza selezione**, il foglio: le misure della pagina, quanti oggetti si
   possono scegliere e i colori usati, dal più usato. Un clic su un colore apre
   i campioni (gli altri colori del disegno e la tavolozza) e lo cambia
