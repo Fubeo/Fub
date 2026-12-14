@@ -310,7 +310,7 @@ Dal prototipo: `svg-v28.js` 143 `svkPaintAttrs` (che cosa vuol dire Tinta e opac
 Casi limite: opacità 0 (oggetto invisibile ma presente, accettato); opacità con riempimento `None` (ignorata, nessun errore); un client vecchio che non manda i campi; un file scritto con i campi riletto da un Fub vecchio (i campi sono solo nel messaggio, non nel file: niente da migrare).
 Fatto quando: le prove nuove di `fub-abi` e `fub-disegno` falliscono senza il cambio e passano con esso; `cargo nextest run -p fub-abi -p fub-disegno -p fub-features` verde; `npx vitest run src/host/mirror.test.ts` verde; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: Emissione `fill-opacity`/`stroke-opacity` nei gesti forma di `fub-disegno`, test in `gesti_forme.rs` e `docs/reference/drawing-ipc.md`.
+Stato: [x] fatto in `main` (2026-12-14): l'opacità di riempimento e contorno entra col contratto del disegno (PR «opacità nel contratto»); vedi il Registro di `DECISIONS.md`.
 
 ## T4 · Rettangolo arrotondato, poligono, stella e contagocce nel Semplice
 
@@ -481,7 +481,7 @@ Dal prototipo: `svg-tools.js` 44–57, 220–260; `svg-v27.js` 100–330 (`svzDo
 Casi limite: lo spazio cambiato mentre la tendina è aperta (si chiude); un fissato che lo spazio non offre (non si vede, resta salvato); più di 6 fissati in una preferenza scritta a mano (si tengono i primi 6); l'astuccio a sinistra in un riquadro basso (le caselle scorrono in verticale); il disegno in una scheda di una nota (`cardChrome`: niente astuccio, resta la fila di oggi); la sola lettura (niente astuccio); il motore che arriva dopo l'apertura (le caselle del Completo si accendono senza rifare l'astuccio); la lingua che cambia; il tema scuro.
 Fatto quando: nel disegno l'astuccio del PDF compare al posto della colonna, con Annulla e Ripeti in testa, le caselle del prototipo nei due spazi, i fissati, «+» e Cerca in coda; ogni casella prende il suo strumento, la tendina si apre coi quattro gesti, «Tieni aperta» e «Fissa» si ricordano dopo una riapertura; il lato cambiato nel PDF vale anche nel disegno; la colonna salvata del Completo è ancora quella; il banco `disegno-cornice-astuccio` è verde nei sei stati; le prove del PDF restano verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: Montaggio `kit/pen-case/` in `ch/rail.ts` (con Annulla/Ripeti tolti da `toolbar.ts`, `astuccio-caselle.ts`, `readPinned`, `casaDi`), tendina `draw-tendina`, test astuccio, docs, mappa.
+Stato: [x] superato (2026-12-14): l'astuccio è sostituito dalla barra fluttuante (`barra-fluttuante.ts`, di serie «fluttuante»), che il simulatore monta allo stesso posto (`fbAttachSvg` sul `.pdk`); vedi il Registro di `DECISIONS.md`.
 
 ## T10 · Il «+», il cassetto e la ricerca
 
@@ -582,7 +582,7 @@ Dal prototipo: `svg-modi.js` 557–603 (`svxBarHide`, `svxSelKind`, `svxBarPaint
 Casi limite: una scelta che riempie la vista (la barretta in fondo alla vista, sopra la scelta); una scelta fuori dalla vista (la barretta sul bordo più vicino); una scelta mista di forme e testi (né Punti né Scrivi); un oggetto bloccato (solo Sblocca e Altro vivi); il trascinamento in corso (la barretta si nasconde e torna al rilascio); lo zoom e lo scorrimento (segue la scelta, al più una volta per fotogramma); il dito (i pulsanti di 34 px restano tali).
 Fatto quando: nel Semplice, scelto un rettangolo, la barretta compare sopra di lui con Punti, Duplica, Ruota di 90°, Blocca, Elimina e Altro, e ognuno funziona; con i punti compaiono Rendi curvo, Togli il punto e Fine; «Altro» contiene ogni azione della barra di oggi che la barretta non mostra; nel Completo la barra di oggi è uguale; il banco `disegno-cornice-barretta` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: `BarCommand` in `ed/bars.ts`, azioni tolte in «Altro», animazione entrata, passaggio `obstacles` + fallback in fondo, test DOM/editor, `drawing-selection.md`, mappa.
+Stato: [~] in PR (ramo `feat/disegno-barretta`, 2026-12-14): entrata di 140 ms, ostacoli (`.pdk`, colonna) col ripiego sotto, i pulsanti nella ricerca dei comandi, test dell'editor, `drawing-properties.md`, mappa `disegno-cornice-barretta`. Le azioni restano nella barretta e in «Altro» com'erano.
 
 ## T14 · Il foglio vuoto e i fumetti lunghi
 
@@ -607,7 +607,7 @@ Dal prototipo: `svg-v27.js` 833–844 (`SVZ_NOINK`, `svzInk`, `svzEmptyPaint`); 
 Casi limite: un disegno con solo un gruppo vuoto (vuoto); un disegno con un'immagine (non vuoto); il primo tratto (l'invito sparisce al cambio del modello, senza aspettare il salvataggio); Annulla che torna al foglio vuoto (l'invito torna); la sola lettura e la modalità `read` (niente invito); il motore in errore (niente invito); un riquadro di 390 px; la lingua che cambia; un fumetto lungo vicino al bordo della finestra (resta dentro, come il fumetto di oggi).
 Fatto quando: un disegno nuovo in Modifica mostra le tre righe del prototipo con le lettere vere dello spazio; il primo tratto le toglie e Ctrl Z le rimette; in Visualizzazione non ci sono; un pulsante con la riga lunga mostra il fumetto a due righe largo al più 250 px, e ogni altro fumetto dell'app è uguale a prima; il banco `disegno-cornice-inviti` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Lettere Completo dall'indice motore (ora `"penna"` hardcoded), `sync` su cambio lingua/spazio/sola lettura, chiamata a `setLatoStrumenti`, casi limite test, `drawing-new.md`, mappa.
+Stato: [~] in PR (2026-12-14, «il foglio vuoto invita a disegnare»): manca solo l'unione.
 
 ## T15 · Nel Design: azioni rapide, «Tutto per questa scelta», Ruota e i colori usati
 
@@ -736,7 +736,7 @@ Dal prototipo: `svg.css` 7 (`--svv-paper`, `--svv-ink`, `--svv-edge`), 9–11 (l
 Casi limite: la carta «orario» che passa a notte con la vista aperta (si aggiorna da sola); due viste dello stesso disegno in due riquadri (stessa carta, due ascoltatori smontati ognuno col suo); un disegno senza pagina (`data-unbounded`: la superficie prende la carta, come oggi prende il bianco); un'immagine dentro il disegno con la carta scura (si ritinge anche lei, come nel prototipo; scritto in `drawing-view.md`); il tema scuro con la carta chiara scelta (la carta resta bianca); il PDF che non c'è ancora in `main` (solo carta chiara, nessun errore).
 Fatto quando: la carta del disegno ha lo sfondo, il bordo, l'ombra e gli angoli del prototipo nelle due luci; con la carta scura dei PDF il disegno si vede ritinto e un'esportazione SVG è uguale byte per byte a quella con la carta chiara; cambiare la carta in un PDF cambia subito il disegno aperto; il banco `disegno-cornice-carta` è verde nei sei stati, senza `attende` (o solo quello della carta scura, se il PDF non è ancora in `main`).
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Mappa `disegno-cornice-carta`, nota immagini in `drawing-view.md`, test su tavole/due viste/`data-unbounded`/export SVG reale.
+Stato: [~] in coda (ramo `test/disegno-carta-casi`, 2026-12-14): test su tavole, due viste, disegno senza pagina ed esportazione; nota delle immagini in `drawing-view.md`; la mappa `disegno-cornice-carta` è già in `main`.
 
 ## T20 · La chiusura
 

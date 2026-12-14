@@ -112,6 +112,8 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-14 · Disegno SVG nella cornice (`piano/cornice-disegno`) · `T9` (l'astuccio) non si fa: la barra fluttuante (`apps/client/src/editors/spatial/tools/editor/barra-fluttuante.ts`), di serie, ha preso il suo posto, e il simulatore attuale monta la stessa barra sul `.pdk` (`fbAttachSvg`). `T3` è fatto in `main`. In `T13` la barretta tiene tutte le sue azioni anche in «Altro» invece di toglierle: il menu della scelta resta completo per chi lo apre da tastiera · Perché: il codice e il prototipo vincono sul piano, e un'interfaccia doppia (astuccio e barra) avrebbe due posti per gli stessi strumenti.
+
 - 2026-12-05 · Disegno SVG nella cornice (`piano/cornice-disegno`) · Rimossi tutti i 12 rami condizionali `DOMANDE 1..6` da `PLAN.md` (`T6`, `T7`, `T8`, `T22`, regole comuni) sostituendoli con le scelte approvate D1–D6, ed esplicitato in `T6` il raccordo con `piano/cornice-barra-fluttuante` `T14` · Perché: nessun task deve lasciare bivi condizionali dopo l'approvazione delle scelte.
 
 - 2026-12-01 · Disegno SVG nella cornice (`piano/cornice-disegno`) · L'utente approva tutte le 6 scelte consigliate (D1–D6) e il raccordo con la barra fluttuante:
