@@ -326,6 +326,10 @@ impl ProofIndex {
             ProofLang::Ru => hunspell(wordcraft_proof::ru::has_dictionary, "ru_RU"),
             ProofLang::Tr => hunspell(wordcraft_proof::tr::has_dictionary, "tr_TR"),
             ProofLang::Id => hunspell(wordcraft_proof::id::has_dictionary, "id_ID"),
+            // Gujarati e hindi (nuovi in WordCraft 0.21): come le altre, col
+            // dizionario Hunspell installato sulla macchina.
+            ProofLang::Gu => hunspell(wordcraft_proof::gu::has_dictionary, "gu_IN"),
+            ProofLang::Hi => hunspell(wordcraft_proof::hi::has_dictionary, "hi_IN"),
             // Lo spagnolo ha un dizionario per variante, e ripiega sugli altri.
             ProofLang::Es | ProofLang::EsMx | ProofLang::Es419 | ProofLang::EsUy => {
                 let spelling = self.dictionaries == Dictionaries::Machine

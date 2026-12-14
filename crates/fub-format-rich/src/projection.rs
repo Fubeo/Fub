@@ -448,6 +448,11 @@ pub struct Rev {
     /// il testo parte, l'inserimento dove arriva.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mv: Option<String>,
+    /// Lo stesso istante in UTC, quando il file lo dà (`w16du:dateUtc`, dove
+    /// `at` è l'ora locale). Si porta perché il salvataggio riscriva
+    /// l'attributo e ritrovi la revisione del file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub utc: Option<String>,
 }
 
 /// L'aspetto di un carattere che non è un'enfasi, **risolto**. In un tratto
@@ -1543,6 +1548,7 @@ fn rev(document: &Document, index: Option<u32>) -> Option<Rev> {
         by: revision.author.clone(),
         at: revision.date.clone(),
         mv: revision.move_name.clone(),
+        utc: revision.date_utc.clone(),
     })
 }
 

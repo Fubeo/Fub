@@ -525,6 +525,12 @@ pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
             // The block's own switches and its mode are the model's; the rest must stay, in order.
             let want = compat_unowned(&want);
             if want.is_empty() {
+                // Nothing of the original's to keep, but an option the model doesn't own
+                // appearing in the written block is a change all the same.
+                let grew = w_kids.iter().any(|w| w.name == k.name && text(out, w).is_some_and(|t| !compat_unowned(&t).is_empty()));
+                if grew {
+                    return false;
+                }
                 continue;
             }
             let found = w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
@@ -736,9 +742,10 @@ mod tests {
         // A changed compat option is a loss; a changed mode isn't.
         let compat = String::from_utf8(merged.clone()).unwrap().replace("<w:useFELayout/>", "");
         assert!(!kept_unowned(orig.as_bytes(), compat.as_bytes()));
-        // A child referring to a relationship goes with the merge: that is a loss too.
+        // Since WordCraft 0.21 the mail merge is the model's (`OWNED`, regenerated with its
+        // sources): its block comes from the generated part, and isn't checked here.
         let mail = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:mailMerge><w:dataSource r:id="rId1"/></w:mailMerge></w:settings>"#;
-        assert!(!kept_unowned(mail.as_bytes(), &merge(mail.as_bytes(), GEN.as_bytes()).unwrap()));
+        assert!(kept_unowned(mail.as_bytes(), &merge(mail.as_bytes(), GEN.as_bytes()).unwrap()));
         assert!(!kept_unowned(orig.as_bytes(), &[0xff]));
         assert!(kept_unowned(GEN.as_bytes(), b""));
     }

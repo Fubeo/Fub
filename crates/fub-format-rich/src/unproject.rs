@@ -1106,6 +1106,7 @@ fn revision(document: &mut Document, kind: RevisionKind, rev: &Rev) -> u32 {
         author: rev.by.clone(),
         date: rev.at.clone(),
         move_name: rev.mv.clone(),
+        date_utc: rev.utc.clone(),
     };
     let found = document.revisions.iter().position(|r| *r == wanted);
     if found.is_none() && wanted.author.is_empty() {

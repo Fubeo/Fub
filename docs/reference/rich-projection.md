@@ -12,8 +12,10 @@
 ## Campi
 
 Un tratto, un oggetto e un paragrafo (per il suo segno di fine) portano
-`ins` e `del` quando sono una revisione tracciata: `{"by", "at", "mv"}`,
-autore, data e nome dello spostamento, ciascuno assente se vuoto. Due
+`ins` e `del` quando sono una revisione tracciata: `{"by", "at", "mv", "utc"}`,
+autore, data (ora locale, come `w:date`), nome dello spostamento e lo stesso
+istante in UTC quando il file lo dà (`w16du:dateUtc`), ciascuno assente se
+vuoto. Due
 revisioni con gli stessi campi sono la stessa; togliere `ins` o `del` la
 accetta o la rifiuta.
 
