@@ -90,7 +90,7 @@ export const ANIMAZIONI = [
       attende: `${A} .draw-barretta:not([hidden])`,
     },
     elementi: [
-      { id: "barra", prototipo: `${P} .svx-bar`, app: `${A} .draw-barretta`, proprieta: ["opacity", "transform"] },
+      { id: "barra", prototipo: `${P} .svx-bar`, app: `${A} .draw-barretta`, proprieta: ["opacity", "geometria"] },
     ],
   },
 ];
