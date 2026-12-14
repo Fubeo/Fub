@@ -182,6 +182,7 @@
     "shell-tooltip-lunga",
     "shell-tooltip-tasti",
     "titlebar-shortcut",
+    "pane-editor",
     "kit-popover",
     "kit-hover-card",
     "kit-dialog-scrim",
@@ -532,7 +533,6 @@
     "panes",
     "pane",
     "focus",
-    "pane-editor",
     "pane-split",
     "row",
     "col",
@@ -3940,6 +3940,7 @@
     "shell-tooltip-lunga": "cornice",
     "shell-tooltip-tasti": "cornice",
     "titlebar-shortcut": "cornice",
+    "pane-editor": "cornice",
     "kit-popover": "cornice",
     "kit-hover-card": "cornice",
     "kit-dialog-scrim": "cornice",
@@ -4290,7 +4291,6 @@
     "panes": "cornice",
     "pane": "cornice",
     "focus": "cornice",
-    "pane-editor": "cornice",
     "pane-split": "cornice",
     "row": "cornice",
     "col": "cornice",
@@ -7871,6 +7871,16 @@
       ]
     },
     {
+      "name": "sheet-width",
+      "part": "kit",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "kit-popover",
       "part": "kit",
       "hooks": [
@@ -9792,6 +9802,16 @@
       ]
     },
     {
+      "name": "sheet-width",
+      "part": "document-blocks",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "document-column",
       "part": "document-blocks",
       "hooks": [
@@ -10763,6 +10783,16 @@
       ]
     },
     {
+      "name": "sheet-width",
+      "part": "grid",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "text-editor",
       "part": "grid",
       "hooks": [
@@ -11523,6 +11553,16 @@
       ]
     },
     {
+      "name": "sheet-width",
+      "part": "base-bar",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "text-editor",
       "part": "base-bar",
       "hooks": [
@@ -11653,6 +11693,16 @@
         "hover",
         "focused",
         "selected"
+      ]
+    },
+    {
+      "name": "sheet-width",
+      "part": "base-views",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
       ]
     },
     {
@@ -11819,6 +11869,16 @@
       "states": [
         "rest",
         "focused"
+      ]
+    },
+    {
+      "name": "sheet-width",
+      "part": "rich",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
       ]
     },
     {
@@ -12153,6 +12213,16 @@
       ]
     },
     {
+      "name": "sheet-width",
+      "part": "live-cards",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "live-card",
       "part": "live-cards",
       "hooks": [
@@ -12390,6 +12460,16 @@
         "rest",
         "hover",
         "focused"
+      ]
+    },
+    {
+      "name": "sheet-width",
+      "part": "draw",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
       ]
     },
     {
@@ -14475,6 +14555,16 @@
         "rest",
         "hover",
         "selected"
+      ]
+    },
+    {
+      "name": "sheet-width",
+      "part": "diagrams",
+      "hooks": [
+        "pane-editor"
+      ],
+      "states": [
+        "rest"
       ]
     },
     {
@@ -16848,6 +16938,16 @@
       ]
     },
     {
+      "name": "pane-width",
+      "part": "fogli-stretti",
+      "hooks": [
+        "pane"
+      ],
+      "states": [
+        "rest"
+      ]
+    },
+    {
       "name": "document-column",
       "part": "fogli-stretti",
       "hooks": [
@@ -18568,8 +18668,8 @@
     "optional_roles": 102,
     "hooks": 3756,
     "state_names": 7,
-    "assigned_states": 1503,
-    "components": 444,
+    "assigned_states": 1513,
+    "components": 454,
     "preference_tokens": 227
   }
 }

@@ -5,6 +5,8 @@ export const RICH: PartAnatomy = {
   part: "rich",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     // La barra multifunzione del documento. La sua forma e la sua pelle sono
     // quelle del kit (`kit-ribbon`, in `kit.ts`), come per la barra del
     // foglio: qui restano le parti solo sue, l'accesso rapido, i segni del
