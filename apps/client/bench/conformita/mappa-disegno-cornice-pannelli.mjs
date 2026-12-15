@@ -44,7 +44,7 @@ export const VISTE = {
         if (tavola) await page.mouse.click(tavola.x + 8, tavola.y + 8);
         await dueSpostamenti(page);
         await page.evaluate((a) => {
-          for (const cls of ["draw-objects", "draw-history"]) {
+          for (const cls of ["draw-objects", "draw-history", "draw-properties"]) {
             const panel = document.querySelector(`${a} .${cls}`);
             if (panel?.hidden && panel.id) document.querySelector(`[aria-controls="${panel.id}"]`)?.click();
           }
@@ -70,6 +70,12 @@ export const PEZZI = [
   { id: "storia.dopo.nome", vista: "pannelli", prototipo: `${B} .svh.svh-fut > .row-name`, app: `${A} .draw-history-row[data-ahead] > .row-name`, proprieta: ["color", "opacity", "font-size"] },
   { id: "storia.dopo.pallino", vista: "pannelli", prototipo: `${B} .svh.svh-fut .svh-dot`, app: `${A} .draw-history-row[data-ahead] .draw-history-glyph`, proprieta: PALLINO },
 ];
+
+PEZZI.push(
+  { id: "design.nome", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-f > label`, app: `${A} .draw-properties-label`, proprieta: ["color", "font-size", "padding-left"] },
+  { id: "design.campo", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-in, ${B} .box[data-box="svg-design"] .st-v`, app: `${A} .draw-properties-input:not([readonly])`, proprieta: ["min-height", "padding-left", "padding-right", "border-radius", "background-color", "box-shadow", "color", "font-size", "line-height"] },
+  { id: "design.titolo", vista: "pannelli", prototipo: `${B} .svd-head b`, app: `${A} .draw-properties-title`, proprieta: ["font-size", "font-weight"] },
+);
 
 export const DA_COPRIRE = [];
 export const ANIMAZIONI = [];
