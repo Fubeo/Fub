@@ -205,8 +205,11 @@ CACHE=$HOME/fub-cluster/app-vera; G=$CACHE/$nuovo
 mkdir -p "$G" && install -m 755 "$OPT/fub-$corto" "$G/fub" || exit 0
 X=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
 cd "$FUB_CLONE/apps/client" || exit 0
-scenari() { timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
-[ -f "$G/giro/giro.json" ] || timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1
+# Il lucchetto «misura» ferma la corsia leggera di cl.sh mentre si misurano
+# i tempi: un Vitest accanto li sporcherebbe.
+M=(flock -x /tmp/fub-strumenti-misura.lock)
+scenari() { "${M[@]}" timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
+[ -f "$G/giro/giro.json" ] || "${M[@]}" timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1
 [ -f "$G/scenari/referto.json" ] || scenari "$G/scenari"
 prima=$(grep -v "^$nuovo$" "$CACHE/main.txt" 2>/dev/null | tail -n 5)
 echo "$nuovo" >> "$CACHE/main.txt"

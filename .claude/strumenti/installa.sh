@@ -20,7 +20,8 @@ elif [ "$src" = "$(cd "$dest" && pwd)" ]; then
   echo "questa è già la copia installata: installa.sh <ref> per prenderli da un commit"; exit 0
 fi
 n=0
-for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt; do
+for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt "$src"/*.py; do
+  [ -e "$f" ] || continue   # un ref vecchio senza file di quel tipo
   b=$(basename "$f")
   case $b in hook-*) continue ;; esac
   cp "$f" "$dest/.$b.nuovo" && mv -f "$dest/.$b.nuovo" "$dest/$b"; n=$((n + 1))
@@ -39,6 +40,7 @@ FUB_REPO=$repo
 # FUB_ISSUE_AREE=<numero dell'issue con le aree>
 # FUB_CLUSTER=<nome ssh del cluster>
 # FUB_CLUSTER_CLONE=<clone sul cluster, es. ~/fub-cluster/Fub-release>
+# FUB_CLUSTER_CLONE_LEGGERO=<secondo clone per la corsia leggera di cl.sh, es. ~/fub-cluster/Fub-leggero>
 # FUB_CLUSTER_ENV='export CARGO_TARGET_DIR=...'
 # FUB_DEB_DIR='~/Fub-build'
 # FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>
