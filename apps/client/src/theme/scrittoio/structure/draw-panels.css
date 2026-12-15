@@ -627,10 +627,21 @@
   grid-column: 1 / -1;
   justify-self: start;
 }
-.draw-properties-number,
 .draw-properties-paint {
   display: flex;
   align-items: center;
+  min-width: 0;
+}
+/* Il campo numerico è il passo della finestra (`.setting-step`) largo quanto
+   la colonna, col numero che prende lo spazio fra meno e più. */
+.setting-step.draw-properties-step {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.setting-step > .draw-properties-input.setting-step-input {
+  flex: 1;
+  width: auto;
   min-width: 0;
 }
 .draw-properties-input {

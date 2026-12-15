@@ -934,9 +934,27 @@ button.draw-isolation-crumb:hover {
   color: var(--muted);
   font-size: 12px;
 }
-.draw-properties-number,
 .draw-properties-paint {
   gap: var(--space-2);
+}
+/* Il passo del prototipo (`.set-step.svd-step`, `.st-v`): il numero senza
+   fondo né filo suo, dentro il filo del passo; spento al 45 % come
+   `.svd-step[data-off]`. */
+.setting-step > .draw-properties-input.setting-step-input {
+  padding: 2px var(--space-1);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  font: 13px/20px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.setting-step > .draw-properties-input.setting-step-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+.setting-step.draw-properties-step[data-off] {
+  opacity: 0.45;
 }
 .draw-properties-input {
   padding: 5px 10px;

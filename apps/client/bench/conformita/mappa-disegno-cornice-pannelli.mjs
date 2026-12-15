@@ -77,15 +77,11 @@ export const PEZZI = [
 PEZZI.push(
   { id: "design.nome", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-f > label`, app: `.draw-properties-label`, proprieta: ["color", "font-size", "padding-left"] },
   { id: "design.titolo", vista: "pannelli", prototipo: `${B} .svd-head b`, app: `.draw-properties-title`, proprieta: ["font-size", "font-weight"] },
+  { id: "design.campo", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .set-step.svd-step`, app: `.setting-step.draw-properties-step`, proprieta: ["display", "align-items", "gap", "height", "padding-top", "padding-left", "border-radius", "background-color", "box-shadow", "opacity"] },
+  { id: "design.campo.numero", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-v`, app: `.draw-properties-step > .setting-step-input`, proprieta: ["color", "font-size", "font-weight", "text-align", "background-color", "box-shadow"] },
+  { id: "design.campo.pulsante", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-b`, app: `.draw-properties-step > .setting-step-btn`, proprieta: ["width", "height", "border-radius", "color", "background-color"] },
 );
 
-export const DA_COPRIRE = [
-  {
-    id: "design.campo",
-    prototipo: ".insp-stack .box[data-box=\"svg-design\"] .set-step.svd-step",
-    app: ".draw-properties-number",
-    perche: "nel prototipo i campi numerici del Design sono passi `.setting-step` (`.svd-step`, `.st-v`); nell'app sono ancora campi semplici: la seconda parte di T22 porta i passi, e il pezzo si confronta lì",
-  },
-];
+export const DA_COPRIRE = [];
 export const ANIMAZIONI = [];
 export const DA_COPRIRE_ANIMAZIONI = [];

@@ -412,6 +412,21 @@ describe("i numeri", () => {
     expect(calls[calls.length - 1]).toBe("x=21");
   });
 
+  it("i pulsanti meno e più del passo fanno come le frecce, fuori dal giro del Tab, e si spengono al limite", () => {
+    mount();
+    const buttons = (id: string): HTMLButtonElement[] => [...field(id).querySelectorAll<HTMLButtonElement>(".setting-step > .setting-step-btn")];
+    const [less, more] = buttons("x");
+    expect(input("x").closest(".setting-step")).not.toBeNull();
+    expect([less!.tabIndex, more!.tabIndex]).toEqual([-1, -1]);
+    expect(more!.getAttribute("aria-label")).toMatch(/^Aumenta: /);
+    more!.click();
+    expect(calls).toEqual(["x=13.5"]);
+    less!.click();
+    expect(calls).toEqual(["x=13.5", "x=12.5"]);
+    // L'opacità è già al massimo: il più è spento, il meno no.
+    expect(buttons("opacity").map((one) => one.disabled)).toEqual([false, true]);
+  });
+
   it("misti non hanno da dove partire con le frecce, e lo dicono", () => {
     state.width = null;
     mount();

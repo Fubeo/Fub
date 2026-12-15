@@ -183,7 +183,9 @@ quello di sempre.
 - **I numeri si calcolano**: `120+15`, `200/3`, `25mm` in un documento in
   pixel, `50%` della misura di adesso. Le frecce su e giù cambiano un numero
   di 1, 10 con `Maiusc`, e partono subito: i colpi di fila si annullano
-  insieme.
+  insieme. Un numero è un passo come nelle Impostazioni: «−» e «+» ai lati
+  fanno come le frecce, fuori dal giro del Tab, e si spengono al limite del
+  campo o quando il campo si legge soltanto.
 - **Le lunghezze sono nell'unità del documento**, col nome del campo che la
   dice, «Larghezza (mm)», come in [Disegni, unità e
   guide](drawing-rulers.md). Lo spessore del contorno e la dimensione del

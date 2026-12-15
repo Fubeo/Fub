@@ -32,6 +32,7 @@
 // - **Il pannello tiene i suoi tasti**, come quello degli attributi: le
 //   scorciatoie del foglio non partono da qui.
 
+import { numberStep, syncNumberStep } from "./number-step";
 import { resolvedLanguage } from "../../../i18n/strings";
 import { identifier } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
@@ -970,10 +971,7 @@ export function createProperties(life: Lifetime, options: PropertiesOptions): Pr
         unit = document.createElement("span");
         unit.className = "draw-properties-unit";
         unit.setAttribute("aria-hidden", "true");
-        const box = document.createElement("div");
-        box.className = "draw-properties-number";
-        box.append(input, unit);
-        root.append(name, box, note, error);
+        root.append(name, numberStep(input, unit), note, error);
         control = input;
         break;
       }
@@ -1102,6 +1100,7 @@ export function createProperties(life: Lifetime, options: PropertiesOptions): Pr
     // `aria-expanded`.
     if (line.chip !== null) life.listen(line.chip, "click", () => (choosing?.line === line ? choosing.popover.close() : openPicker(line)));
     if (spec.kind === "press") life.listen(line.control, "click", () => press(line));
+    for (const one of spec.kind === "number" ? line.root.querySelectorAll<HTMLButtonElement>(".setting-step-btn") : []) life.listen(one, "click", () => step(line, Number(one.dataset.step)));
     // Un secondo clic sul pulsante lo chiude, come dice `aria-expanded`.
     if (spec.kind === "menu") life.listen(line.control, "click", () => (line.control.getAttribute("aria-expanded") === "true" ? closeContextMenu() : openMenu(line)));
     if (spec.kind === "choice" || spec.kind === "switch") life.listen(line.control, "change", () => choose(line));
@@ -1238,6 +1237,7 @@ export function createProperties(life: Lifetime, options: PropertiesOptions): Pr
     if (state.max === undefined) input.removeAttribute("aria-valuemax");
     else input.setAttribute("aria-valuemax", String(state.max));
     input.readOnly = !view.editable || state.disabled === true;
+    syncNumberStep(input, state.label, state);
   };
 
   const paintPaint = (line: Line, state: PaintState, fresh: boolean): void => {

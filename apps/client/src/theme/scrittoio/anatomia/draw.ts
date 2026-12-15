@@ -39,7 +39,7 @@ export const DRAW: PartAnatomy = {
         "draw-suggestion-icon", "draw-suggestion-off", "draw-link-layer", "draw-link-mark", "draw-dock",
         "draw-properties", "draw-properties-header", "draw-properties-lead", "draw-properties-title", "draw-properties-subject",
         "draw-properties-section", "draw-properties-toggle", "draw-properties-body", "draw-properties-field",
-        "draw-properties-label", "draw-properties-number", "draw-properties-paint", "draw-properties-input",
+        "draw-properties-label", "draw-properties-step", "setting-step", "setting-step-input", "draw-properties-paint", "draw-properties-input",
         "draw-properties-unit", "draw-properties-switch", "draw-properties-note",
         "draw-properties-error", "draw-properties-actions", "draw-properties-bar", "draw-properties-export",
         "draw-properties-menu", "draw-properties-contrast",
