@@ -715,8 +715,10 @@ const options: Options = {
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),
   // Il disegno da scrivania parte con la colonna: le scene e la conformità al prototipo K6 la usano.
-  // `?barra=fluttuante` dà la barra del simulatore, come nell'app di serie.
-  ...(params.get("barra") === "fluttuante" ? {} : { viewStates: { "draw.barra": "colonna" } }),
+  // Il disegno ha la barra fluttuante, come nell'app di serie; `?barra=colonna`
+  // dà la colonna degli strumenti (la barra spenta dal menu ≡), che le scene
+  // scritte per la colonna chiedono da sé.
+  ...(params.get("barra") === "colonna" ? { viewStates: { "draw.barra": "colonna" } } : {}),
 };
 
 const host = createFakeHost(options);
