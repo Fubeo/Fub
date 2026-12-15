@@ -530,7 +530,7 @@ export interface DrawEditor {
 export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner: Lifetime, options: DrawEditorOptions = {}): DrawEditor {
   // I pezzi si montano nell'ordine del codice di prima: ognuno trova nel
   // contesto ciò che i precedenti hanno dato.
-  const ctx = { host, initial, owner, options } as EditorContext;
+  const ctx = { host, initial, owner, options, compact: options.compact === true } as EditorContext;
   installState(ctx);
   installStatus(ctx);
   installBare(ctx);
