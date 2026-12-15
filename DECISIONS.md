@@ -3246,8 +3246,9 @@ La più recente in cima: data · piano · decisione · perché.
   risponde `params`. Fuori dall'elenco salvare, stampare, leggere ad alta voce
   e tutto ciò che tocca il disco o la rete: lo fa l'host.
 - **2026-12-15, T13: niente seme dei numeri casuali.** Il piano voleva un
-  `seed` fra le opzioni d'apertura: il motore 0.21 non ne ha una API (gli id
-  nuovi vengono da contatori del documento), quindi le opzioni sono l'ora, il
+  `seed` fra le opzioni d'apertura: il motore 0.21 non ne ha una API, e usa
+  numeri casuali solo per i salvataggi cifrati (`odf`, `offcrypto`), che nel
+  client non ci sono (patch `0010` di craft-libs). Le opzioni sono l'ora, il
   fuso, la lingua, l'autore e le iniziali.
 - **2026-12-15, T13: pagine sporche per confronto.** Il motore non dice quali
   pagine cambia un comando: il ponte tiene le liste delle ultime 4 pagine date
