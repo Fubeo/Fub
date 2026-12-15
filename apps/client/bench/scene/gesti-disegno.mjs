@@ -419,6 +419,7 @@ export async function openSezioneDesign(page, selettore) {
     if (!scelto) throw new Error("Ctrl+A non sceglie il disegno");
   }
   await page.waitForSelector(selettore);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
   await scorriInCima(page, selettore);
 }
@@ -531,6 +532,7 @@ export async function openSezioneConUno(page, selettore, sceglie = scegliPrimo) 
     return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
   });
   await page.waitForSelector(selettore);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
   await scorriInCima(page, selettore);
 }
@@ -693,6 +695,7 @@ export async function openUgualeTratto(page) {
   await openMenuUguale(page);
   await rigaDelGruppo(page, /Colore tratto/).click();
   await page.waitForTimeout(600);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -906,12 +909,26 @@ export async function openDesignoScelto(page) {
     while (Date.now() < fine) {
       if (await scelto()) {
         await rigaSceltaInVista(page);
+        await designFermo(page);
         return;
       }
       await page.waitForTimeout(100);
     }
   }
   throw new Error("Ctrl+A non sceglie il disegno");
+}
+
+/// Il blocco in testa al Design ha finito di chiedere al motore le righe di
+/// «Tutto per questa scelta» (`aria-busy` sul pulsante): il conto della foto è
+/// quello che resta, non quello di prima della risposta.
+export async function designFermo(page) {
+  // Col Completo del motore le righe arrivano quando il motore c'è: la colonna
+  // ha allora le sue caselle (`motore:`). Una scena senza motore non le avrà
+  // mai, e dopo l'attesa la foto mostra il conto del client.
+  await page
+    .waitForSelector('.draw-rail .kit-rail-slot[data-slot^="motore:"]', { timeout: 10000 })
+    .catch(() => undefined);
+  await page.waitForFunction(() => document.querySelector('.draw-design-testa [aria-busy="true"]') === null, null, { timeout: 15000 });
 }
 
 /// Apre il disegno e la scheda Design dell'ispettore, senza nulla scelto (K6 T10).
