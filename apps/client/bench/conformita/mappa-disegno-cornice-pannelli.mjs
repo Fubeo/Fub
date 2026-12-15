@@ -76,10 +76,16 @@ export const PEZZI = [
 
 PEZZI.push(
   { id: "design.nome", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-f > label`, app: `.draw-properties-label`, proprieta: ["color", "font-size", "padding-left"] },
-  { id: "design.campo", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-in, ${B} .box[data-box="svg-design"] .st-v`, app: `.draw-properties-input:not([readonly])`, proprieta: ["min-height", "padding-left", "padding-right", "border-radius", "background-color", "box-shadow", "color", "font-size", "line-height"] },
   { id: "design.titolo", vista: "pannelli", prototipo: `${B} .svd-head b`, app: `.draw-properties-title`, proprieta: ["font-size", "font-weight"] },
 );
 
-export const DA_COPRIRE = [];
+export const DA_COPRIRE = [
+  {
+    id: "design.campo",
+    prototipo: ".insp-stack .box[data-box=\"svg-design\"] .set-step.svd-step",
+    app: ".draw-properties-number",
+    perche: "nel prototipo i campi numerici del Design sono passi `.setting-step` (`.svd-step`, `.st-v`); nell'app sono ancora campi semplici: la seconda parte di T22 porta i passi, e il pezzo si confronta lì",
+  },
+];
 export const ANIMAZIONI = [];
 export const DA_COPRIRE_ANIMAZIONI = [];

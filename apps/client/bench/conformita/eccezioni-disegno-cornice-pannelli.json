@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "pezzo": "livelli.oggetto",
+    "proprieta": "padding-left",
+    "stati": ["chiaro-1280", "scuro-1280"],
+    "motivo": "Il prototipo rientra un oggetto col margine della riga (`--row-pad` + `--d` × `--row-step`, 8 + 12 px); l'app lo rientra con la colonna della freccia (`.draw-object-twisty`, `--draw-depth` × 1,25em), che tiene in colonna i nomi dello stesso livello anche dove la freccia manca. Il margine della riga resta 8 px.",
+    "riferimento": "structure/draw-panels.css (.draw-object-twisty)"
+  }
+]
