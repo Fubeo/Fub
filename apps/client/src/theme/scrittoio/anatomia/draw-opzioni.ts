@@ -25,6 +25,8 @@ export const DRAW_OPZIONI: PartAnatomy = {
         "draw-opzioni-step",
         "draw-opzioni-step-b",
         "draw-opzioni-step-v",
+        "context-menu",
+        "draw-foglio",
         "draw-spessore-foglio",
         "draw-spessore",
         "draw-spessore-carta",

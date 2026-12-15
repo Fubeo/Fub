@@ -2,8 +2,22 @@
 // Piano 8 T11 + T23): nome dello strumento, 4 colori + «Altri colori», pulsante spessore con
 // scheda versione A, `.segm` «Riempimento» Vuoto/Tinta/Pieno per le cinque forme (T23),
 // levigatura per penna/evidenziatore e passi Raggio/Lati/Punte.
+//
+// - **Che cosa c'è.** Con uno strumento di Fub i comandi del prototipo; con la Penna
+//   anche la penna di oggi (galleria, Mano, uscita, opacità), con la Gomma come
+//   cancella: funzioni dell'app che il prototipo non ha, prese da `pen-options.ts`
+//   (`ctx.penOptionGroups`). Con uno strumento del motore il suo nome, la sua fila
+//   (`fila-motore.ts` la consegna con `mettiMotore`) e, per le cinque forme, il
+//   riempimento.
+// - **Dove sta** (`svzOptsPlace`): sopra la barra del foglio (`.pdk.svk`) quando sta in
+//   basso, a 16 + la sua altezza + 8 px dal fondo; con la barra di lato a 14 px dal
+//   fondo; senza barra (la colonna degli strumenti) in alto, `data-at="top"`. Troppo
+//   larga per la tavola meno 24 px, prende `data-fold`: via i nomi, restano i comandi.
+// - **La tastiera.** È una barra (`role="toolbar"`): un punto di Tab, le frecce la
+//   percorrono (`kit/toolbar-keys.ts`).
 
 import { createSegm, type SegmHandle } from "../../../../../kit/segm";
+import { rovingToolbar } from "../../../../../kit/toolbar-keys";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { MAX_PEN_SIZE, MIN_PEN_SIZE } from "../../../../../ink/pens";
 import { currentShapes, currentWidths, saveShapes, saveWidths, SHAPE_LIMITS } from "../../../preferences";
@@ -15,6 +29,7 @@ import type { ToolId } from "../../registry";
 import { formatWidthNumber, pxToUnit } from "../spessore";
 import type { EditorContext } from "../context";
 import type { Riempimento } from "../types";
+import { nomeVoce } from "./barra-fluttuante";
 import { openWidthCard, type WidthCardHandle } from "./scheda-spessore";
 
 export type SmoothingLevel = "poca" | "media" | "molta";
@@ -55,6 +70,11 @@ export function optsVisibleForTool(tool: ToolId, editable: boolean, compact: boo
 export interface ToolOptionsRowHandle {
   readonly element: HTMLElement;
   sync(): void;
+  /// I pezzi della fila dello strumento del motore scelto (`fila-motore.ts`), o `null`
+  /// quando non ne ha: la fila li mostra dopo il nome dello strumento.
+  mettiMotore(pezzi: readonly HTMLElement[] | null): void;
+  /// Rimette la fila al suo posto (la barra del foglio è cambiata, o la tavola).
+  place(): void;
   closePopups(): void;
   destroy(): void;
 }
@@ -71,7 +91,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   const doc = host.ownerDocument;
   const el = doc.createElement("div");
   el.className = "draw-opzioni";
-  el.setAttribute("role", "group");
+  el.setAttribute("role", "toolbar");
   el.setAttribute("aria-label", t("draw.cornice.opts.label"));
   el.hidden = true;
   host.append(el);
@@ -80,6 +100,16 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   let widthCard: WidthCardHandle | null = null;
   let fillSegm: SegmHandle | null = null;
   let renderedSignature = "";
+  let pezziMotore: readonly HTMLElement[] | null = null;
+  /// Cambia a ogni consegna della fila del motore: la firma la vede.
+  let giroMotore = 0;
+  let chiusa = false;
+
+  const roving = rovingToolbar(
+    el,
+    { controls: () => [...el.querySelectorAll<HTMLElement>("button, input, select")] },
+    lifetime,
+  );
 
   const closePopups = () => {
     widthCard?.close();
@@ -141,6 +171,9 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       const saved = saveShapes({ [kind]: next });
       inviaOpzioneFormaSemplice(ctx.opzioneMotore, ctx.tool, saved);
       paintVal();
+      // Il passo cambia la firma: la si tiene, così il prossimo `sync` non rifà la
+      // fila e il fuoco resta sul pulsante.
+      renderedSignature = currentSignature(false);
     };
 
     life.listen(minus, "click", () => bump(-1));
@@ -153,13 +186,14 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
   const motoreForma = (): boolean =>
     typeof ctx.motoreTool === "string" && formaConRiempimento({ engine: { id: ctx.motoreTool } });
 
-  const currentSignature = (onlyMotoreFill: boolean): string => {
-    if (onlyMotoreFill) {
-      return `motore|${ctx.motoreTool}|${ctx.workspace}|${ctx.shapeFill}`;
+  const currentSignature = (motore: boolean): string => {
+    if (motore) {
+      return `motore|${ctx.motoreTool}|${ctx.workspace}|${ctx.shapeFill}|${giroMotore}`;
     }
     const st = ctx.style();
     const u = currentWidths().unit[ctx.workspace];
-    return `${ctx.tool}|${ctx.workspace}|${st.color}|${st.width}|${ctx.shapeFill}|${u}|${ctx.grid.steady?.amount ?? 0}`;
+    const sh = currentShapes();
+    return `${ctx.tool}|${ctx.workspace}|${st.color}|${st.width}|${ctx.shapeFill}|${u}|${ctx.grid.steady?.amount ?? 0}|${sh.radius}|${sh.sides}|${sh.points}`;
   };
 
   const makeFillSegm = (life: Lifetime): SegmHandle =>
@@ -178,11 +212,35 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       },
     });
 
+  /// Il nome di uno strumento del motore: quello della barra o della colonna, poi quello dell'indice.
+  const nomeMotore = (id: string): string => nomeVoce(id, ctx.completo?.()?.strumentoMotore(id)?.nome ?? id);
+
+  const nomeEl = (testo: string): HTMLElement => {
+    const nameEl = doc.createElement("span");
+    nameEl.className = "draw-opzioni-nome";
+    nameEl.textContent = testo;
+    return nameEl;
+  };
+
+  const mostra = (frag: DocumentFragment): void => {
+    el.replaceChildren(frag);
+    roving.refresh();
+    place();
+  };
+
   const sync = () => {
-    // Con uno strumento del motore scelto la fila è nella testata (`fila-motore.ts`),
-    // tranne il solo `.segm` del riempimento (col separatore) per le cinque forme (T23).
-    const onlyMotoreFill = motoreForma() && ctx.editable() && !ctx.compact;
-    const show = onlyMotoreFill || (!ctx.motoreTool && optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact));
+    if (chiusa) return;
+    const editable = ctx.editable() && !ctx.compact;
+    // Con uno strumento del motore: il suo nome, la sua fila e, per le cinque forme, il
+    // riempimento (T23). Senza niente da mostrare (lo strumento non ha opzioni, la
+    // famiglia non è pronta) la fila non c'è: niente controlli finti.
+    const motore = editable && ctx.motoreTool !== null && ctx.motoreTool !== undefined;
+    const conRiempimento = motore && motoreForma();
+    const gruppi = ctx.penOptionGroups;
+    const gomma = editable && !motore && ctx.tool === "eraser" && gruppi !== null;
+    const show = motore
+      ? conRiempimento || (pezziMotore !== null && pezziMotore.length > 0)
+      : gomma || (!ctx.motoreTool && optsVisibleForTool(ctx.tool, ctx.editable(), !!ctx.compact));
     el.hidden = !show;
     if (!show) {
       closePopups();
@@ -190,21 +248,48 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       rowLife = null;
       fillSegm = null;
       renderedSignature = "";
+      // Nascosta resta vuota: i gruppi della Penna e della Gomma non restano qui
+      // fuori posto, e la prossima volta la fila si rifà da capo.
+      el.replaceChildren();
       return;
     }
 
-    if (onlyMotoreFill) {
+    if (motore) {
       closePopups();
       const sig = currentSignature(true);
-      if (sig === renderedSignature) return;
+      if (sig === renderedSignature) {
+        place();
+        return;
+      }
       renderedSignature = sig;
       rowLife?.close();
       rowLife = openLifetime();
-      fillSegm = makeFillSegm(rowLife);
+      fillSegm = null;
       const frag = doc.createDocumentFragment();
-      frag.append(makeSep(), fillSegm.element);
-      el.replaceChildren(frag);
-      el.removeAttribute("data-fold");
+      frag.append(nomeEl(nomeMotore(ctx.motoreTool!)));
+      for (const pezzo of pezziMotore ?? []) frag.append(makeSep(), pezzo);
+      if (conRiempimento) {
+        fillSegm = makeFillSegm(rowLife);
+        frag.append(makeSep(), fillSegm.element);
+      }
+      mostra(frag);
+      return;
+    }
+
+    if (gomma) {
+      closePopups();
+      const sig = `gomma|${ctx.workspace}`;
+      if (sig === renderedSignature) {
+        place();
+        return;
+      }
+      renderedSignature = sig;
+      rowLife?.close();
+      rowLife = openLifetime();
+      fillSegm = null;
+      const frag = doc.createDocumentFragment();
+      frag.append(nomeEl(t(ctx.toolLabel(ctx.tool))), makeSep(), gruppi.eraser);
+      mostra(frag);
       return;
     }
 
@@ -214,6 +299,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     const sig = currentSignature(false);
     if (sig === renderedSignature) {
       widthCard?.syncZoom(ctx.camera.scale);
+      place();
       return;
     }
     renderedSignature = sig;
@@ -224,10 +310,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     const frag = doc.createDocumentFragment();
 
     // Nome strumento
-    const nameEl = doc.createElement("span");
-    nameEl.className = "draw-opzioni-nome";
-    nameEl.textContent = t(ctx.toolLabel(ctx.tool));
-    frag.append(nameEl);
+    frag.append(nomeEl(t(ctx.toolLabel(ctx.tool))));
 
     if (ctx.tool === "eyedropper") {
       frag.append(makeSep());
@@ -235,7 +318,7 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       hint.className = "draw-opzioni-lbl";
       hint.textContent = t("draw.cornice.opts.eyedropper_hint");
       frag.append(hint);
-      el.replaceChildren(frag);
+      mostra(frag);
       return;
     }
 
@@ -360,10 +443,71 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
       frag.append(makeSep(), makeShapeStepper("points", t("draw.cornice.opts.points"), rowLife));
     }
 
-    el.replaceChildren(frag);
+    // La penna di oggi (galleria, Mano, uscita, opacità) con la Penna e l'Evidenziatore
+    // nel Completo: `pen-options.ts` ne decide i pulsanti, la fila la porta.
+    if (gruppi !== null && (ctx.tool === "pen" || ctx.tool === "highlighter") && ctx.workspace !== "simple") {
+      frag.append(makeSep(), gruppi.pen);
+    }
+
+    mostra(frag);
+  };
+
+  /// La barra del foglio (`chrome/barra-fluttuante.ts`), se c'è.
+  const barra = (): HTMLElement | null => host.querySelector<HTMLElement>(":scope > .pdk.svk");
+
+  function place(): void {
+    if (el.hidden) return;
+    const dock = barra();
+    if (dock === null) {
+      el.dataset.at = "top";
+      el.style.removeProperty("bottom");
+    } else {
+      delete el.dataset.at;
+      const sotto = !dock.hidden && (dock.dataset.side ?? "basso") === "basso";
+      el.style.setProperty("bottom", `${sotto ? 16 + dock.offsetHeight + 8 : 14}px`);
+    }
+    el.removeAttribute("data-fold");
     const stageWidth = host.clientWidth;
     el.toggleAttribute("data-fold", stageWidth > 0 && el.scrollWidth > stageWidth - 24);
+  }
+
+  // Si rimette al suo posto, al più una volta per fotogramma, quando cambiano la
+  // tavola, la fila o la barra del foglio (la sua misura, il lato, se si vede).
+  let fotogramma = 0;
+  const presto = (): void => {
+    if (fotogramma !== 0 || chiusa) return;
+    const view = doc.defaultView;
+    if (view === null) return;
+    fotogramma = view.requestAnimationFrame(() => {
+      fotogramma = 0;
+      if (!chiusa) place();
+    });
   };
+  let osservata: HTMLElement | null = null;
+  // Senza osservatori (un DOM di prova) la fila si rimette solo con `sync`; `chiudi` li stacca.
+  let misure: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== "undefined") misure = new ResizeObserver(presto);
+  let attributi: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined") attributi = new MutationObserver(presto);
+  const segui = (): void => {
+    const dock = barra();
+    if (dock === osservata) return;
+    if (osservata !== null) misure?.unobserve(osservata);
+    osservata = dock;
+    attributi?.disconnect();
+    attributi?.observe(host, { childList: true });
+    if (dock !== null) {
+      misure?.observe(dock);
+      attributi?.observe(dock, { attributes: true, attributeFilter: ["hidden", "data-side"] });
+    }
+    presto();
+  };
+  let figli: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined") figli = new MutationObserver(segui);
+  figli?.observe(host, { childList: true });
+  misure?.observe(host);
+  misure?.observe(el);
+  segui();
 
   ctx.syncShapeFill = () => {
     if (fillSegm === null) return;
@@ -371,20 +515,30 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     renderedSignature = currentSignature(motoreForma());
   };
 
-  lifetime.add(() => {
+  const chiudi = (): void => {
+    if (chiusa) return;
+    chiusa = true;
     closePopups();
     rowLife?.close();
+    misure?.disconnect();
+    attributi?.disconnect();
+    figli?.disconnect();
+    if (fotogramma !== 0) doc.defaultView?.cancelAnimationFrame(fotogramma);
     el.remove();
-  });
+  };
+  lifetime.add(chiudi);
 
   return {
     element: el,
     sync,
-    closePopups,
-    destroy() {
-      closePopups();
-      rowLife?.close();
-      el.remove();
+    mettiMotore(pezzi) {
+      if (chiusa) return;
+      pezziMotore = pezzi;
+      giroMotore += 1;
+      sync();
     },
+    place,
+    closePopups,
+    destroy: chiudi,
   };
 }

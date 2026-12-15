@@ -7,6 +7,7 @@ import { decodeInk } from "../ink/codec";
 import { doc } from "../scene/test-support";
 import { LAYER } from "./test-support";
 import { closeRadial } from "./radial";
+import { PALETTE } from "./palette";
 import { saveRadial } from "../preferences";
 import { createDefaultRadialState } from "./editor/radiale-voci";
 import { setReducedMotionPreference } from "../../../theme/reduced-motion";
@@ -359,7 +360,10 @@ describe("il menu radiale", () => {
     voice("Colore: Blu").click();
     expect(spoken()).toBe("Colore: Blu.");
     banco.editor.setTool("pen");
-    expect(well().getAttribute("aria-label")).toBe("Colore: Blu");
+    // Sul foglio il pozzo non è più nella riga in alto: il colore scelto è quello
+    // premuto nella fila delle opzioni della Penna (T11).
+    const blu = PALETTE.find((swatch) => swatch.id === "blue")!.color;
+    expect(banco.host.querySelector('.draw-opzioni-col[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(blu);
     // Uno strumento che non c'è entra all'apertura nella casella usata meno di
     // recente, e una casella sola cambia: la penna, mai scelta dal menu.
     banco.editor.setTool("eraser");

@@ -234,6 +234,9 @@ export function openWidthCard(opts: WidthCardOptions): WidthCardHandle {
     label: t("draw.cornice.opts.width"),
     className: "draw-spessore-foglio",
     lifetime: life,
+    // Entra come `svzWPop` (svg-v27.js 645): da 6 px più in basso e trasparente, in
+    // 150 ms lungo la curva di `tween` del prototipo (core.js 38).
+    motion: { from: { opacity: 0, y: 6 }, duration: 150, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" },
   });
 
   return {
