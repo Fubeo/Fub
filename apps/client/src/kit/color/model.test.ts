@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, formatColor, hslToRgb, hsvToRgb, parseColor, parseHex, rgbToHsl, rgbToHsv, toHexText } from "./model";
+import { contrastRatio, formatColor, hslToRgb, hsvToRgb, oklchOutsideScreen, parseColor, parseHex, rgbToHsl, rgbToHsv, toHexText } from "./model";
 
 describe("i conti del colore", () => {
   it("l'esadecimale si legge corto e lungo, con l'alfa, e si scrive minuscolo", () => {
@@ -41,5 +41,16 @@ describe("i conti del colore", () => {
   it("il contrasto è quello di WCAG", () => {
     expect(contrastRatio(parseHex("#000")!, parseHex("#fff")!)).toBeCloseTo(21, 5);
     expect(contrastRatio(parseHex("#f0e442")!, parseHex("#fff")!)).toBeLessThan(3);
+  });
+});
+
+describe("OKLCH fuori dallo schermo", () => {
+  it("vero solo per un OKLCH che sRGB non sa mostrare", () => {
+    expect(oklchOutsideScreen("oklch(70% 0.4 30)")).toBe(true);
+    expect(oklchOutsideScreen("oklch(0.7 100% 140)")).toBe(true);
+    expect(oklchOutsideScreen("oklch(50% 0.05 200)")).toBe(false);
+    expect(oklchOutsideScreen("#ff0000")).toBe(false);
+    expect(oklchOutsideScreen("rgb(255 0 0)")).toBe(false);
+    expect(oklchOutsideScreen("oklch(non si legge)")).toBe(false);
   });
 });

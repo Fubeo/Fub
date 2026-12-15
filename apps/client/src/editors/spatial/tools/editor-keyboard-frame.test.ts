@@ -269,6 +269,7 @@ describe("da tastiera", () => {
       "Disegnare da tastiera",
       "Oggetti",
       "Evidenziatore",
+      "Griglia",
       "Proprietà",
       "Vista",
       "Modifica",

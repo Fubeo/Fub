@@ -379,7 +379,7 @@ describe("il catalogo dei comandi", () => {
     for (const [what, other] of Object.entries(barretta)) if (other !== null && simple.has(what)) expect(full, `${what} → ${other}`).toContain(other);
     expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what) && !(what in barretta))).toEqual([]);
     const more = [...full].filter((what) => !simple.has(what));
-    for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "campo grid", "comando draw.unlink"]) {
+    for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "comando draw.unlink"]) {
       expect(more, what).toContain(what);
     }
   });
