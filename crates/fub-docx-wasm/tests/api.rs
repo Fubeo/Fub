@@ -150,7 +150,9 @@ fn two_documents_keep_their_own_history() {
     assert_ne!(a, b);
     cmd(&mut docs, a, json!({"id": "text.insert", "params": {"text": "solo in A "}})).unwrap();
     assert!(!body_text(&docs.serialize(b).unwrap()).contains("solo in A"));
-    assert_eq!(cmd(&mut docs, b, json!({"id": "edit.undo"})).unwrap_err().code, "disabled", "B non ha niente da annullare");
+    let undone = cmd(&mut docs, b, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(undone["revision"], "0", "B non ha niente da annullare");
+    assert!(body_text(&docs.serialize(a).unwrap()).contains("solo in A"), "l'annulla di B non tocca A");
 }
 
 #[test]

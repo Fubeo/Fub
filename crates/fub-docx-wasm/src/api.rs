@@ -239,8 +239,14 @@ impl Docs {
         }
         let params = if req.params.is_null() { json!({}) } else { req.params };
         let before = doc.session.layout();
+        let depth = doc.session.undo_depth();
         let result = doc.session.run(&req.id, &params)?;
-        if doc.session.registry.get(&req.id).is_some_and(|spec| spec.mutates) {
+        // Annulla e Ripeti sono comandi «puri» per il motore (non aprono un
+        // passo di annullamento) ma cambiano il documento: si riconoscono
+        // dalla profondità dell'annullamento, che spostano. Annulla senza
+        // niente da annullare non la sposta, e la revisione resta.
+        let mutates = doc.session.registry.get(&req.id).is_some_and(|spec| spec.mutates);
+        if mutates || doc.session.undo_depth() != depth {
             doc.revision += 1;
         }
         let after = doc.session.layout();
