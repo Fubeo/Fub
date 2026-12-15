@@ -196,7 +196,10 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   (`[n/N] vista «…» [stato]: k pezzi in X s`). Ogni passo (apertura, luce e
   larghezza, `prepara`, attesa delle animazioni, ogni pezzo) ha due minuti:
   uno che non finisce ferma l'estrazione con un errore che dice vista, stato
-  e passo, invece di lasciarla appesa.
+  e passo, invece di lasciarla appesa. Un prototipo che carica file con
+  `fetch` (`PROTOTIPO.servi`, il PDF) si apre da `http://fub.test/`, servito
+  dalla cartella estratta (`servi.mjs`), invece che da `file:`; lo stesso
+  vale per le animazioni.
 - **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
   legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
@@ -413,5 +416,5 @@ l'app non lo mostri.
 
 ### Le mappe dei prototipi
 
-Le mappe una per una (documenti, foglio, cornice, grafo, cronologia) e le prove della
+Le mappe una per una (documenti, foglio, PDF, cornice, grafo, cronologia) e le prove della
 tela del grafo: [`mappe-di-conformita.md`](mappe-di-conformita.md).

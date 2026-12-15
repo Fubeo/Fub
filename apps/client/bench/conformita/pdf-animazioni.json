@@ -1,0 +1,2821 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai pdf` (dopo `git fetch`), che legge PLAN-ui/pdf.html dal ramo piano/cornice-pdf al commit 13365e6fd5e11de78c877c49d9b97ce86d63573f.",
+ "prototipo": "pdf",
+ "ramo": "piano/cornice-pdf",
+ "commit": "13365e6fd5e11de78c877c49d9b97ce86d63573f",
+ "file": "PLAN-ui/pdf.html",
+ "sha256": "11174df2bceedc0ad2073b8187ee476a2f919a70a8ce4ac0d43816ed37735f8a",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "zoom.apre": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "riquadro": {
+       "prototipo": ".pane[data-focus] .pdv-zp",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riquadro": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "riquadro": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1079.919921875,
+          279.3993835449219,
+          188.1600341796875,
+          121.91998291015625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1079.637451171875,
+          279.57672119140625,
+          188.72509765625,
+          122.2862548828125
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1077.392333984375,
+          280.9856262207031,
+          193.21533203125,
+          125.19564819335938
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.943359375,
+          281.267333984375,
+          194.11328125,
+          125.77740478515625
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.600830078125,
+          281.4822998046875,
+          194.79833984375,
+          126.22128295898438
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.023681640625,
+          281.844482421875,
+          195.95263671875,
+          126.96926879882812
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9820556640625,
+          281.87060546875,
+          196.0357666015625,
+          127.02325439453125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.962646484375,
+          281.8828125,
+          196.07470703125,
+          127.04840087890625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.97021484375,
+          281.8780212402344,
+          196.0595703125,
+          127.03851318359375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9774169921875,
+          281.87353515625,
+          196.045166015625,
+          127.029296875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9837646484375,
+          281.86956787109375,
+          196.0325927734375,
+          127.02108764648438
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9974365234375,
+          281.8609924316406,
+          196.0052490234375,
+          127.00338745117188
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riquadro": null
+     },
+     "dopo": {
+      "riquadro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "riquadro": {
+       "prototipo": ".pane[data-focus] .pdv-zp",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riquadro": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riquadro": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riquadro": null
+     },
+     "dopo": {
+      "riquadro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "riquadro": {
+       "prototipo": ".pane[data-focus] .pdv-zp",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riquadro": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "riquadro": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1079.919921875,
+          279.3993835449219,
+          188.1600341796875,
+          121.91998291015625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1079.637451171875,
+          279.57672119140625,
+          188.72509765625,
+          122.2862548828125
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1077.392333984375,
+          280.9856262207031,
+          193.21533203125,
+          125.19564819335938
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.943359375,
+          281.267333984375,
+          194.11328125,
+          125.77740478515625
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.600830078125,
+          281.4822998046875,
+          194.79833984375,
+          126.22128295898438
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076.023681640625,
+          281.844482421875,
+          195.95263671875,
+          126.96926879882812
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9820556640625,
+          281.87060546875,
+          196.0357666015625,
+          127.02325439453125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.962646484375,
+          281.8828125,
+          196.07470703125,
+          127.04840087890625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.97021484375,
+          281.8780212402344,
+          196.0595703125,
+          127.03851318359375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9774169921875,
+          281.87353515625,
+          196.045166015625,
+          127.029296875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9837646484375,
+          281.86956787109375,
+          196.0325927734375,
+          127.02108764648438
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1075.9974365234375,
+          281.8609924316406,
+          196.0052490234375,
+          127.00338745117188
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riquadro": null
+     },
+     "dopo": {
+      "riquadro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "riquadro": {
+       "prototipo": ".pane[data-focus] .pdv-zp",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riquadro": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riquadro": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riquadro": {
+         "rect": [
+          1076,
+          281.859375,
+          196,
+          127
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "riquadro": null
+     },
+     "dopo": {
+      "riquadro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "astuccio.entra": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .pdk",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "barra": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          593.3599853515625,
+          976.7393798828125,
+          497.280029296875,
+          42.239990234375
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          592.942138671875,
+          976.13916015625,
+          498.11572265625,
+          42.31097412109375
+         ],
+         "valori": {
+          "opacity": "0.0403375"
+         }
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          586.9736938476562,
+          967.5667724609375,
+          510.05267333984375,
+          43.324951171875
+         ],
+         "valori": {
+          "opacity": "0.61644"
+         }
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "barra": {
+         "rect": [
+          586.1130981445312,
+          966.3307495117188,
+          511.77386474609375,
+          43.47113037109375
+         ],
+         "valori": {
+          "opacity": "0.699506"
+         }
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          585.391845703125,
+          965.2947387695312,
+          513.21630859375,
+          43.59368896484375
+         ],
+         "valori": {
+          "opacity": "0.769129"
+         }
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.36669921875,
+          962.3861083984375,
+          517.2666015625,
+          43.93768310546875
+         ],
+         "valori": {
+          "opacity": "0.964602"
+         }
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.2325439453125,
+          962.1934204101562,
+          517.534912109375,
+          43.96051025390625
+         ],
+         "valori": {
+          "opacity": "0.977551"
+         }
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.1370239257812,
+          962.05615234375,
+          517.7260131835938,
+          43.97674560546875
+         ],
+         "valori": {
+          "opacity": "0.986776"
+         }
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9713134765625,
+          961.8181762695312,
+          518.057373046875,
+          44.0048828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9696044921875,
+          961.815673828125,
+          518.060791015625,
+          44.00518798828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9705810546875,
+          961.817138671875,
+          518.058837890625,
+          44.0050048828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9881591796875,
+          961.8423461914062,
+          518.023681640625,
+          44.00201416015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "barra": {
+         "rect": [
+          583,
+          961.859375,
+          518,
+          44
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .pdk",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": []
+     },
+     "fine": 0,
+     "finestre": {
+      "barra": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          583,
+          961.859375,
+          518,
+          44
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .pdk",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "barra": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          593.3599853515625,
+          976.7393798828125,
+          497.280029296875,
+          42.239990234375
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          592.942138671875,
+          976.13916015625,
+          498.11572265625,
+          42.31097412109375
+         ],
+         "valori": {
+          "opacity": "0.0403375"
+         }
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          586.9736938476562,
+          967.5667724609375,
+          510.05267333984375,
+          43.324951171875
+         ],
+         "valori": {
+          "opacity": "0.61644"
+         }
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "barra": {
+         "rect": [
+          586.1130981445312,
+          966.3307495117188,
+          511.77386474609375,
+          43.47113037109375
+         ],
+         "valori": {
+          "opacity": "0.699506"
+         }
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          585.391845703125,
+          965.2947387695312,
+          513.21630859375,
+          43.59368896484375
+         ],
+         "valori": {
+          "opacity": "0.769129"
+         }
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.36669921875,
+          962.3861083984375,
+          517.2666015625,
+          43.93768310546875
+         ],
+         "valori": {
+          "opacity": "0.964602"
+         }
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.2325439453125,
+          962.1934204101562,
+          517.534912109375,
+          43.96051025390625
+         ],
+         "valori": {
+          "opacity": "0.977551"
+         }
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          583.1370239257812,
+          962.05615234375,
+          517.7260131835938,
+          43.97674560546875
+         ],
+         "valori": {
+          "opacity": "0.986776"
+         }
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9713134765625,
+          961.8181762695312,
+          518.057373046875,
+          44.0048828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9696044921875,
+          961.815673828125,
+          518.060791015625,
+          44.00518798828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9705810546875,
+          961.817138671875,
+          518.058837890625,
+          44.0050048828125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "barra": {
+         "rect": [
+          582.9881591796875,
+          961.8423461914062,
+          518.023681640625,
+          44.00201416015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "barra": {
+         "rect": [
+          583,
+          961.859375,
+          518,
+          44
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "barra": {
+       "prototipo": ".pane[data-focus] .pdk",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "barra": []
+     },
+     "fine": 0,
+     "finestre": {
+      "barra": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "barra": {
+         "rect": [
+          583,
+          961.859375,
+          518,
+          44
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "barra": null
+     },
+     "dopo": {
+      "barra": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "astuccio.finestrella": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "finestrella": {
+       "prototipo": ".pane[data-focus] .pdk-pop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "finestrella": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "finestrella": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          682.52001953125,
+          799.139404296875,
+          216.9599609375,
+          157.44000244140625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          682.1941528320312,
+          798.4703369140625,
+          217.61175537109375,
+          157.9129638671875
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          679.60546875,
+          793.155517578125,
+          222.7890625,
+          161.66998291015625
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          679.0878295898438,
+          792.0927734375,
+          223.8243408203125,
+          162.42120361328125
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678.69287109375,
+          791.2819213867188,
+          224.6142578125,
+          162.99444580078125
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678.02734375,
+          789.91552734375,
+          225.9453125,
+          163.9603271484375
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9793701171875,
+          789.8169555664062,
+          226.041259765625,
+          164.02996826171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9569091796875,
+          789.77099609375,
+          226.086181640625,
+          164.0625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9656982421875,
+          789.7890014648438,
+          226.068603515625,
+          164.04974365234375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9739990234375,
+          789.805908203125,
+          226.05206298828125,
+          164.03778076171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9812622070312,
+          789.8209228515625,
+          226.03753662109375,
+          164.0272216796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9970092773438,
+          789.853271484375,
+          226.0059814453125,
+          164.0042724609375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "finestrella": null
+     },
+     "dopo": {
+      "finestrella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "finestrella": {
+       "prototipo": ".pane[data-focus] .pdk-pop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "finestrella": []
+     },
+     "fine": 0,
+     "finestre": {
+      "finestrella": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "finestrella": null
+     },
+     "dopo": {
+      "finestrella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "finestrella": {
+       "prototipo": ".pane[data-focus] .pdk-pop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "finestrella": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "finestrella": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          682.52001953125,
+          799.139404296875,
+          216.9599609375,
+          157.44000244140625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          682.1941528320312,
+          798.4703369140625,
+          217.61175537109375,
+          157.9129638671875
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          679.60546875,
+          793.155517578125,
+          222.7890625,
+          161.66998291015625
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          679.0878295898438,
+          792.0927734375,
+          223.8243408203125,
+          162.42120361328125
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678.69287109375,
+          791.2819213867188,
+          224.6142578125,
+          162.99444580078125
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678.02734375,
+          789.91552734375,
+          225.9453125,
+          163.9603271484375
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9793701171875,
+          789.8169555664062,
+          226.041259765625,
+          164.02996826171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9569091796875,
+          789.77099609375,
+          226.086181640625,
+          164.0625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9656982421875,
+          789.7890014648438,
+          226.068603515625,
+          164.04974365234375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9739990234375,
+          789.805908203125,
+          226.05206298828125,
+          164.03778076171875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9812622070312,
+          789.8209228515625,
+          226.03753662109375,
+          164.0272216796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          677.9970092773438,
+          789.853271484375,
+          226.0059814453125,
+          164.0042724609375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "finestrella": null
+     },
+     "dopo": {
+      "finestrella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "finestrella": {
+       "prototipo": ".pane[data-focus] .pdk-pop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "finestrella": []
+     },
+     "fine": 0,
+     "finestre": {
+      "finestrella": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "finestrella": {
+         "rect": [
+          678,
+          789.859375,
+          226,
+          164
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "finestrella": null
+     },
+     "dopo": {
+      "finestrella": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "foglietti.apre": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pdk-note",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "foglio": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          975.4722900390625,
+          495.63653564453125,
+          208.4283447265625,
+          185.64166259765625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          975.6939086914062,
+          496.1818542480469,
+          210.24383544921875,
+          187.09317016601562
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "foglio": {
+         "rect": [
+          977.486328125,
+          501.1991882324219,
+          224.030517578125,
+          197.92214965820312
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          977.8512573242188,
+          502.348388671875,
+          226.64923095703125,
+          199.935791015625
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.131103515625,
+          503.2579345703125,
+          228.6160888671875,
+          201.437744140625
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.6054077148438,
+          504.85455322265625,
+          231.86810302734375,
+          203.900634765625
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5909423828125,
+          504.9172668457031,
+          232.197265625,
+          204.18612670898438
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5538940429688,
+          504.91229248046875,
+          232.41131591796875,
+          204.38787841796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5684814453125,
+          504.91424560546875,
+          232.3272705078125,
+          204.30865478515625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.58203125,
+          504.91607666015625,
+          232.248779296875,
+          204.23455810546875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5941162109375,
+          504.9176940917969,
+          232.178955078125,
+          204.16885375976562
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.6200561523438,
+          504.92120361328125,
+          232.02862548828125,
+          204.02691650390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": null
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pdk-note",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": []
+     },
+     "fine": 0,
+     "finestre": {
+      "foglio": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": null
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pdk-note",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "foglio": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          975.4722900390625,
+          495.63653564453125,
+          208.4283447265625,
+          185.64166259765625
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          975.6939086914062,
+          496.1818542480469,
+          210.24383544921875,
+          187.09317016601562
+         ],
+         "valori": {
+          "opacity": "0.0720936"
+         }
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "foglio": {
+         "rect": [
+          977.486328125,
+          501.1991882324219,
+          224.030517578125,
+          197.92214965820312
+         ],
+         "valori": {
+          "opacity": "0.644813"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          977.8512573242188,
+          502.348388671875,
+          226.64923095703125,
+          199.935791015625
+         ],
+         "valori": {
+          "opacity": "0.759331"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.131103515625,
+          503.2579345703125,
+          228.6160888671875,
+          201.437744140625
+         ],
+         "valori": {
+          "opacity": "0.846711"
+         }
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.6054077148438,
+          504.85455322265625,
+          231.86810302734375,
+          203.900634765625
+         ],
+         "valori": {
+          "opacity": "0.993455"
+         }
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5909423828125,
+          504.9172668457031,
+          232.197265625,
+          204.18612670898438
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5538940429688,
+          504.91229248046875,
+          232.41131591796875,
+          204.38787841796875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5684814453125,
+          504.91424560546875,
+          232.3272705078125,
+          204.30865478515625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.58203125,
+          504.91607666015625,
+          232.248779296875,
+          204.23455810546875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.5941162109375,
+          504.9176940917969,
+          232.178955078125,
+          204.16885375976562
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.6200561523438,
+          504.92120361328125,
+          232.02862548828125,
+          204.02691650390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": null
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "foglio": {
+       "prototipo": ".pane[data-focus] .pdk-note",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "foglio": []
+     },
+     "fine": 0,
+     "finestre": {
+      "foglio": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "foglio": {
+         "rect": [
+          978.625,
+          504.921875,
+          232,
+          204
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "foglio": null
+     },
+     "dopo": {
+      "foglio": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}
