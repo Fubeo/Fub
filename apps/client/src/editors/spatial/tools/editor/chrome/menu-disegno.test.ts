@@ -74,7 +74,9 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
   it("il primo piano ha i gruppi con «N ›», le voci dirette col tasto e la nota col tasto della ricerca", () => {
     const { at } = open([oggetto(), { label: "Vuoto", items: [] }, { label: "Esporta…", hint: "Ctrl+E", run: vi.fn() }]);
     expect(surface().classList.contains("draw-menu-foglio")).toBe(true);
-    expect(surface().getAttribute("role")).toBe("menu");
+    // Il foglio è un dialogo col nome del menu; il menu è l'elenco dentro.
+    expect(surface().getAttribute("role")).toBe("dialog");
+    expect(surface().querySelector(".draw-menu-elenco")!.getAttribute("role")).toBe("menu");
     expect(names()).toEqual(["Oggetto", "Esporta…"]);
     expect(rows()[0]!.querySelector(".svz-sub")!.textContent).toBe("4 ›");
     expect(rows()[0]!.getAttribute("aria-haspopup")).toBe("menu");
@@ -173,6 +175,20 @@ describe("il menu ≡ del disegno a due piani (Piano 8 T12)", () => {
     expect(document.querySelector(".draw-menu-foglio")).toBeNull();
     expect(closed).toHaveBeenCalledExactlyOnceWith(false);
     expect(document.activeElement).toBe(at);
+  });
+
+  it("il fuoco tolto dal foglio chiude il menu e non torna sul ≡", async () => {
+    const closed = vi.fn();
+    const { at } = open([oggetto()], { onClose: closed });
+    // Come il banco dell'accessibilità prima del giro del Tab: il fuoco tolto, poi al corpo.
+    (document.activeElement as HTMLElement).blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute("tabindex");
+    await settle();
+    expect(document.querySelector(".draw-menu-foglio")).toBeNull();
+    expect(closed).toHaveBeenCalledExactlyOnceWith(true);
+    expect(document.activeElement).not.toBe(at);
   });
 
   it("un gesto fuori chiude e lo dice a chi l'ha aperto", () => {

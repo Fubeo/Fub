@@ -159,8 +159,10 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
     closed = true;
     opts.anchor.setAttribute("aria-expanded", "false");
     life.close();
+    // Chiuso da una voce, il fuoco rimasto sul corpo torna all'ancora; chiuso da un
+    // gesto o dal fuoco andato altrove resta dove l'ha messo chi l'ha spostato.
     const now = doc.activeElement;
-    if ((now === null || now === doc.body) && opts.anchor.isConnected) opts.anchor.focus({ preventScroll: true });
+    if (!fuori && (now === null || now === doc.body) && opts.anchor.isConnected) opts.anchor.focus({ preventScroll: true });
     opts.onClose?.(fuori);
   };
   life.add(() => {
@@ -184,7 +186,7 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
       ...(opts.side === undefined ? {} : { side: opts.side }),
       ...(opts.placement === undefined ? {} : { placement: opts.placement }),
       content,
-      role: "menu",
+      role: "dialog",
       label: t("draw.cornice.menu.label"),
       className,
       lifetime: life,
@@ -258,6 +260,11 @@ export function openDrawMenu(opts: DrawMenuOptions): DrawMenuHandle {
   const list = (className: string): HTMLElement => {
     const wrap = doc.createElement("div");
     wrap.className = className;
+    // Il menu è l'elenco; il foglio che lo porta è un dialogo col suo nome, come
+    // il menu col campo di `ui/menu.ts`: un `role=menu` sul `body`, fuori dai
+    // punti di riferimento della pagina, non è una regione per chi legge (axe `region`).
+    wrap.setAttribute("role", "menu");
+    wrap.setAttribute("aria-label", t("draw.cornice.menu.label"));
     return wrap;
   };
 

@@ -4,5 +4,11 @@
     "proprieta": "margin-left",
     "motivo": "Il conto del gruppo va in fondo alla riga con margin-left: auto, come nel prototipo, e il foglio è largo uguale (gruppo.foglio è verde): il margine misurato è lo spazio che avanza dopo il titolo e il conto, che vengono dall'indice dei comandi. Il banco usa l'indice di prova di Fub, il prototipo la sua copia dell'indice K6 (svg-k6.js): testi e conti diversi danno uno spazio diverso.",
     "riferimento": "svg-v27.js 443 (`<p class=\"sec\">…<span>${list.length}</span></p>`), svg-v27.css 96"
+  },
+  {
+    "pezzo": "gruppo.numero",
+    "proprieta": "opacity",
+    "motivo": "Il prototipo (`.svz-float .sec > span`) schiarisce il conto con opacity: 0.8: sul foglio chiaro il grigio scende a 3,96:1, sotto il 4,5:1 del banco dell'accessibilità. Il conto resta `--muted` pieno, come la nota della testa del Design (`skin/draw-design.css`).",
+    "riferimento": "svg-v27.css 98, skin/draw-menu.css (.draw-menu-elenco .sec > span)"
   }
 ]
