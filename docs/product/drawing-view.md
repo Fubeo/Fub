@@ -82,6 +82,16 @@ chiude e riporta il fuoco alla voce dello zoom. Negli altri spazi di lavoro e ne
 Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200% e Adatta. Gli stessi
 comandi stanno in Ctrl+/ e nella ricerca dei comandi.
 
+Con la barra fluttuante lo zoom sta anche nella barra in alto: Rimpicciolisci
+(Ctrl −), la percentuale, Ingrandisci (Ctrl +) e Adatta (Maiusc 1); ai limiti
+della vista il pulsante che andrebbe oltre si spegne, e nella barra stretta
+restano solo la percentuale e Adatta. La percentuale apre un riquadro, come nel
+prototipo: «Adatta» (Maiusc 1), «Inquadra la scelta» (Maiusc 2, spenta senza
+niente di scelto) e le misure 25, 50, 100, 200 e 400%. «Adatta» resta segnato
+finché la vista non cambia d'altro; se no è segnata la misura di adesso, quando
+è una delle cinque. Un clic su una riga la fa e chiude il riquadro; Esc lo chiude
+e rende il fuoco alla percentuale; aperto da tastiera, il fuoco ci entra.
+
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
 «Aggancia alla griglia», le stesse impostazioni del Semplice), «Aggancia ai
 pixel», «Guide sensibili», «Aggancia al punto», «Aggancia ai glifi», «Mostra

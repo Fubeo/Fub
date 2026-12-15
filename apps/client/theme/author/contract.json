@@ -2277,6 +2277,9 @@
     "setting-step-btn",
     "setting-step-v",
     "draw-piu-act",
+    "draw-engine-guide",
+    "draw-engine-gx",
+    "draw-engine-snapdot",
     "draw-arrange",
     "draw-arrange-input",
     "draw-arrange-suffix",
@@ -6058,6 +6061,9 @@
     "setting-step-btn": "cornice",
     "setting-step-v": "cornice",
     "draw-piu-act": "cornice",
+    "draw-engine-guide": "cornice",
+    "draw-engine-gx": "cornice",
+    "draw-engine-snapdot": "cornice",
     "draw-arrange": "cornice",
     "draw-arrange-input": "cornice",
     "draw-arrange-suffix": "cornice",
@@ -13275,7 +13281,10 @@
         "draw-piu-step",
         "setting-step-btn",
         "setting-step-v",
-        "draw-piu-act"
+        "draw-piu-act",
+        "draw-engine-guide",
+        "draw-engine-gx",
+        "draw-engine-snapdot"
       ],
       "states": [
         "rest",
@@ -16669,6 +16678,7 @@
         "svb-util",
         "svb-util-custom",
         "svv-cam",
+        "svv-split",
         "svz-fs-f",
         "svz-fs-s"
       ],
@@ -18749,7 +18759,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3779,
+    "hooks": 3782,
     "state_names": 7,
     "assigned_states": 1513,
     "components": 454,

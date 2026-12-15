@@ -302,7 +302,9 @@ export function installSelectionGestures(ctx: EditorContext): void {
       if (distance <= DRAG_PX[g.pointer]) return;
       g.mode = g.grip === null ? "move" : g.grip.grip === "rotate" ? "rotate" : "resize";
       g.release = null;
-      if (g.grip !== null) showGrip(g.grip.grip === "rotate" ? "rotating" : frameCursor(g.grip.frame, g.grip.grip));
+      // Mentre si sposta la scelta il cursore è quello che sposta, come nel
+      // prototipo (`svg-modi.css`), anche fuori dalla forma presa.
+      showGrip(g.grip === null ? "move" : g.grip.grip === "rotate" ? "rotating" : frameCursor(g.grip.frame, g.grip.grip));
     }
     if (g.mode === "resize" || g.mode === "rotate") {
       g.matrix = g.mode === "resize" ? resizeNow(g) : rotateNow(g);
@@ -358,6 +360,7 @@ export function installSelectionGestures(ctx: EditorContext): void {
       const [dx, dy] = moveDelta(g);
       painter.setDraft(null);
       ctx.current = null;
+      showGrip(null);
       ctx.moveFeedback?.hide();
       const nonZero = Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6;
       if (ctx.workspace === "simple" && folio === undefined && ctx.alt && nonZero && ctx.engine.model !== null) {
