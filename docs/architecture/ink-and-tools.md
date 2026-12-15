@@ -323,8 +323,9 @@ FubDraw è il primo consumatore e non il proprietario.
   cambia anche quello aperto (`DrawEditor.setBarra`): la barra si smonta per
   intero (pulsanti, preferiti a lato, attributi `data-fb*`) e colonna e testata
   tornano come prima. Conta solo se la scrittura riesce. Il banco dei fake parte
-  con la colonna (le scene e la conformità al prototipo K6 la usano);
-  `?barra=fluttuante` dà la barra (scena `draw-barra`).
+  con la barra, come l'app (scena `draw-open`); `?barra=colonna` dà la colonna,
+  e la chiedono le scene scritte per lei e il banco dei disegni grandi
+  (`large.mjs`), che misura la colonna.
 
 Restano del prodotto il livello di destinazione, gli id, gli annunci per lo screen reader, il passo di annulla e il formato della scena.
 

@@ -31,7 +31,7 @@ export const VISTE = {
   camera: {
     stati: TUTTI,
     prototipo: { prepara: apriPrototipo },
-    app: { scena: "draw-barra" },
+    app: { scena: "draw-open" },
   },
   riquadro: {
     stati: TUTTI,
@@ -43,7 +43,7 @@ export const VISTE = {
       },
     },
     app: {
-      scena: "draw-barra",
+      scena: "draw-open",
       prepara: async (page) => {
         await zoomNellApp(page);
         await page.waitForTimeout(400);
@@ -86,7 +86,7 @@ export const ANIMAZIONI = [
     id: "riquadro.entrata",
     stati: ["chiaro-1280", "scuro-1280"],
     prototipo: { prepara: apriPrototipo, gesto: zoomNelPrototipo, attende: ZP },
-    app: { scena: "draw-barra", gesto: zoomNellApp, attende: ZA },
+    app: { scena: "draw-open", gesto: zoomNellApp, attende: ZA },
     elementi: [{ id: "riquadro", prototipo: ZP, app: ZA, proprieta: ["opacity", "geometria"] }],
   },
 ];
