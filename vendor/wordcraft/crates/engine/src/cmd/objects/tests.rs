@@ -208,7 +208,6 @@ fn connect_is_offered_only_for_floating_lines_in_the_body() {
     }
 }
 
-
 /// Ctrl+drag: a copy lands where dropped and is selected; the original stays, the clipboard
 /// is untouched, and it is one undo step.
 #[test]
@@ -342,7 +341,6 @@ fn pictures_can_be_clicked_resized_and_dragged() {
     let data = super::super::insert::base64_encode(&png(20, 10));
     click_resize_and_drag("insert.picture", json!({"data": data, "width": 100}));
 }
-
 
 /// #965: two pictures inserted by commands in a row are both kept; the second doesn't
 /// replace the first.
@@ -1031,7 +1029,6 @@ fn group_refuses_more_than_the_child_cap() {
     assert_eq!(s.doc, before);
 }
 
-
 /// How many pixels of two renders clearly differ (not just in antialiasing).
 fn pixels_differing(a: &[u8], b: &[u8]) -> usize {
     assert_eq!(a.len(), b.len());
@@ -1055,7 +1052,6 @@ fn select_both(s: &mut Session) {
     s.run("select.objects", &json!({"index": 0})).unwrap();
     s.run("select.addObject", &json!({"index": 1})).unwrap();
 }
-
 
 /// #442: Size resizes a selected group, its members scaled with it, as Move or Resize does.
 #[test]
@@ -1086,7 +1082,6 @@ fn size_resizes_a_group() {
     let members: Vec<[f32; 4]> = a.group_rects(0.0, 0.0, 400.0, 200.0).into_iter().map(|(r, _)| r).collect();
     assert!(near(members[1], [400.0 * 150.0 / 230.0, 0.0, 400.0 * 80.0 / 230.0, 200.0]), "scaled with the group: {members:?}");
 }
-
 
 #[test]
 fn picture_alt_and_crop_round_trip() {

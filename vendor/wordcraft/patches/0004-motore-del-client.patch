@@ -168,10 +168,10 @@ index 38f05f6..619ae47 100644
 -    }
 -}
 diff --git a/crates/engine/src/cmd/fields.rs b/crates/engine/src/cmd/fields.rs
-index 41dbed4..87fee90 100644
+index 41dbed4..e5c4201 100644
 --- a/crates/engine/src/cmd/fields.rs
 +++ b/crates/engine/src/cmd/fields.rs
-@@ -398,27 +398,6 @@ mod tests {
+@@ -398,28 +398,6 @@ mod tests {
          assert!(!page_text(&mut s).contains("{ AUTHOR }"));
      }
  
@@ -196,9 +196,10 @@ index 41dbed4..87fee90 100644
 -            assert_eq!(shortcut, Some("F11"));
 -        }
 -    }
- 
+-
      /// Editing a code changes the instruction and the result; lock keeps a result through updates;
      /// unlink turns the field into its text in one undo step; Alt+F1/Shift+F11 walk the fields.
+     #[test]
 diff --git a/crates/engine/src/cmd/file.rs b/crates/engine/src/cmd/file.rs
 index c188b1a..a80b983 100644
 --- a/crates/engine/src/cmd/file.rs
@@ -376,10 +377,10 @@ index b64c1c8..f93cf33 100644
  }
  
 diff --git a/crates/engine/src/cmd/objects/tests.rs b/crates/engine/src/cmd/objects/tests.rs
-index d7075e4..5c284d0 100644
+index d7075e4..2044264 100644
 --- a/crates/engine/src/cmd/objects/tests.rs
 +++ b/crates/engine/src/cmd/objects/tests.rs
-@@ -208,54 +208,6 @@ fn connect_is_offered_only_for_floating_lines_in_the_body() {
+@@ -208,55 +208,6 @@ fn connect_is_offered_only_for_floating_lines_in_the_body() {
      }
  }
  
@@ -431,10 +432,11 @@ index d7075e4..5c284d0 100644
 -    assert!(inked(&s, 447.0, 651.0), "the end is where it was dragged");
 -    assert!(!inked(&s, 398.0, 602.0), "the end left its old place");
 -}
- 
+-
  /// Ctrl+drag: a copy lands where dropped and is selected; the original stays, the clipboard
  /// is untouched, and it is one undo step.
-@@ -391,35 +343,6 @@ fn pictures_can_be_clicked_resized_and_dragged() {
+ #[test]
+@@ -391,36 +342,6 @@ fn pictures_can_be_clicked_resized_and_dragged() {
      click_resize_and_drag("insert.picture", json!({"data": data, "width": 100}));
  }
  
@@ -467,10 +469,11 @@ index d7075e4..5c284d0 100644
 -        assert!(docx.windows(11).any(|w| w == b"word/media/"), "{id}: the saved file keeps the picture");
 -    }
 -}
- 
+-
  /// #965: two pictures inserted by commands in a row are both kept; the second doesn't
  /// replace the first.
-@@ -1108,11 +1031,6 @@ fn group_refuses_more_than_the_child_cap() {
+ #[test]
+@@ -1108,12 +1029,6 @@ fn group_refuses_more_than_the_child_cap() {
      assert_eq!(s.doc, before);
  }
  
@@ -479,10 +482,11 @@ index d7075e4..5c284d0 100644
 -    let l = s.export_layout();
 -    wordcraft_render::render_page(&s.doc, &l.pages[0], 1.0, &Default::default()).pixels
 -}
- 
+-
  /// How many pixels of two renders clearly differ (not just in antialiasing).
  fn pixels_differing(a: &[u8], b: &[u8]) -> usize {
-@@ -1138,32 +1056,6 @@ fn select_both(s: &mut Session) {
+     assert_eq!(a.len(), b.len());
+@@ -1138,33 +1053,6 @@ fn select_both(s: &mut Session) {
      s.run("select.addObject", &json!({"index": 1})).unwrap();
  }
  
@@ -512,10 +516,11 @@ index d7075e4..5c284d0 100644
 -        assert!(pixels_differing(&before, &page_pixels(&s)) < 20);
 -    }
 -}
- 
+-
  /// #442: Size resizes a selected group, its members scaled with it, as Move or Resize does.
  #[test]
-@@ -1195,33 +1087,6 @@ fn size_resizes_a_group() {
+ fn size_resizes_a_group() {
+@@ -1195,34 +1083,6 @@ fn size_resizes_a_group() {
      assert!(near(members[1], [400.0 * 150.0 / 230.0, 0.0, 400.0 * 80.0 / 230.0, 200.0]), "scaled with the group: {members:?}");
  }
  
@@ -546,10 +551,11 @@ index d7075e4..5c284d0 100644
 -        assert_eq!(pixels_differing(&before, &page_pixels(&s)), 0);
 -    }
 -}
- 
+-
  #[test]
  fn picture_alt_and_crop_round_trip() {
-@@ -1249,7 +1114,7 @@ fn picture_size_counts_from_the_original() {
+     let mut s = Session::new(wordcraft_doc::Document::new());
+@@ -1249,7 +1109,7 @@ fn picture_size_counts_from_the_original() {
      s.run("picture.size", &json!({"width": 300.0, "height": 100.0, "lockAspect": false})).unwrap();
      s.run("picture.compress", &json!({"maxPixels": 32})).unwrap();
      let Some((_, InlineObject::Image { media, .. })) = selected(&s) else { panic!("a picture") };
@@ -687,7 +693,7 @@ index 1e2826e..b7f6019 100644
  
  #[cfg(not(target_arch = "wasm32"))]
 diff --git a/crates/engine/src/io_ext.rs b/crates/engine/src/io_ext.rs
-index c60b85c..482a7f1 100644
+index c60b85c..db60d22 100644
 --- a/crates/engine/src/io_ext.rs
 +++ b/crates/engine/src/io_ext.rs
 @@ -87,65 +87,13 @@ pub fn save(ext: &str, doc: &Document, opts: &crate::io::ExportOptions) -> Optio
@@ -818,10 +824,11 @@ index c60b85c..482a7f1 100644
  #[cfg(test)]
  pub(crate) mod tests {
      use super::*;
-@@ -247,41 +143,4 @@ pub(crate) mod tests {
+@@ -246,42 +142,4 @@ pub(crate) mod tests {
+         }
          assert!(word_date("9999-12-31T23:59:59Z", plus8).is_some());
      }
- 
+-
 -    /// A page image is the printed page: headers and footers draw at full strength (#6267).
 -    #[test]
 -    fn a_page_image_draws_headers_at_full_strength() {
@@ -1081,7 +1088,7 @@ index 38a2f91..0000000
 -    }
 -}
 diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
-index 288aa66..1840976 100644
+index 288aa66..3074f24 100644
 --- a/crates/engine/src/lib.rs
 +++ b/crates/engine/src/lib.rs
 @@ -14,21 +14,19 @@ pub mod file_access;
@@ -1091,8 +1098,8 @@ index 288aa66..1840976 100644
 -pub mod keymap;
  pub(crate) mod locale;
  pub mod malloc_tuning;
-+pub(crate) mod media_size;
  pub mod math_gallery;
++pub(crate) mod media_size;
  pub mod normal_template;
  pub mod packs;
  pub(crate) mod prefs;
@@ -2098,10 +2105,10 @@ index 75bc95f..0000000
 -    lower.ends_with(".pdf") || lower.ends_with(".png")
 -}
 diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
-index 6b8dc6c..da68756 100644
+index 6b8dc6c..7223aae 100644
 --- a/crates/engine/src/tests.rs
 +++ b/crates/engine/src/tests.rs
-@@ -4925,24 +4925,6 @@ fn header_and_footer_commands_change_the_section_of_the_header_the_caret_is_in()
+@@ -4925,25 +4925,6 @@ fn header_and_footer_commands_change_the_section_of_the_header_the_caret_is_in()
      assert_eq!(s.doc.last_section.header, 40.0);
  }
  
@@ -2123,10 +2130,11 @@ index 6b8dc6c..da68756 100644
 -    let pdf = crate::io::save_bytes("tiny.pdf", &s.doc).unwrap();
 -    assert!(pdf.starts_with(b"%PDF"));
 -}
- 
+-
  #[test]
  fn track_changes_and_accept() {
-@@ -6759,49 +6741,6 @@ fn toc_page_numbers_are_pageref_fields() {
+     let mut s = s();
+@@ -6759,50 +6740,6 @@ fn toc_page_numbers_are_pageref_fields() {
      assert_eq!(text(&s), expected);
  }
  
@@ -2173,10 +2181,11 @@ index 6b8dc6c..da68756 100644
 -    let printed = wordcraft_render::render_page(&s.doc, &s.export_layout().pages[0], 1.0, &Default::default()).to_png();
 -    assert!(png == printed, "the page image and the printed page differ");
 -}
- 
+-
  /// Headings numbered through a list carry their numbers, and the level's separator, into the
  /// TOC entries.
-@@ -7189,8 +7128,8 @@ fn hostile_file_params_never_panic() {
+ #[test]
+@@ -7189,8 +7126,8 @@ fn hostile_file_params_never_panic() {
      assert_eq!(s.doc.plain_text(StoryRef::Body), "Good text");
      confined(&mut s, "insert.textFromFile", &json!({"path": at(&input, "good.txt")})).unwrap();
      confined(&mut s, "insert.picture", &json!({"path": at(&input, "good.png")})).unwrap();
@@ -2187,7 +2196,7 @@ index 6b8dc6c..da68756 100644
      for (id, name, signature) in saved {
          confined(&mut s, id, &json!({"path": at(&output, name)})).unwrap();
          assert_eq!(std::fs::read(output.join(name)).unwrap().get(..signature.len()), Some(signature), "{name}");
-@@ -10393,21 +10332,6 @@ fn export_layout_follows_the_numeral_setting() {
+@@ -10393,22 +10330,6 @@ fn export_layout_follows_the_numeral_setting() {
      assert_ne!(glyph_ids(&s), western, "Hindi digits reach the printed layout");
  }
  
@@ -2206,10 +2215,11 @@ index 6b8dc6c..da68756 100644
 -    assert_ne!(copy(&s, "x.pdf"), pdf, "Hindi digits reach the PDF");
 -    assert_ne!(copy(&s, "x.png"), png, "Hindi digits reach the page image");
 -}
- 
+-
  /// Issue #67: View › Zoom steps. Zoom In/Out leave a fit mode and step 10% from the current zoom
  /// (the UI keeps `view.zoom` equal to the shown zoom while a fit mode is on), and never get stuck
-@@ -10525,76 +10449,6 @@ fn inserted_chart_is_saved_and_reopened_with_its_data() {
+ /// short of the 10%–500% limits.
+@@ -10525,76 +10446,6 @@ fn inserted_chart_is_saved_and_reopened_with_its_data() {
      assert!(first_chart(&s3.doc).is_none());
  }
  
@@ -2286,7 +2296,7 @@ index 6b8dc6c..da68756 100644
  #[test]
  fn redrawing_a_chart_keeps_the_chart_as_read() {
      // A chart read from a file keeps its original (`source`) through drawing it again (when it
-@@ -10919,45 +10773,6 @@ fn password_protected_documents_round_trip() {
+@@ -10919,45 +10770,6 @@ fn password_protected_documents_round_trip() {
      let _ = std::fs::remove_dir_all(&dir);
  }
  
@@ -2332,7 +2342,7 @@ index 6b8dc6c..da68756 100644
  /// #7593: a save to a format that can't be encrypted is refused while Encrypt with Password is
  /// set, as a `password` given to that save is, instead of writing the document in the clear.
  #[cfg(not(target_arch = "wasm32"))]
-@@ -10982,37 +10797,6 @@ fn a_save_that_cannot_keep_the_password_writes_nothing() {
+@@ -10982,38 +10794,6 @@ fn a_save_that_cannot_keep_the_password_writes_nothing() {
      let _ = std::fs::remove_dir_all(dir);
  }
  
@@ -2367,10 +2377,11 @@ index 6b8dc6c..da68756 100644
 -    assert!(a.dirty);
 -    let _ = std::fs::remove_dir_all(dir);
 -}
- 
+-
  #[test]
  fn changing_a_shape_drops_the_geometry_kept_from_a_file() {
-@@ -11427,200 +11211,10 @@ fn document_grid_sets_lines_and_characters_in_one_undo_step() {
+     // An ODT custom shape keeps its geometry as read, to save back; made another shape, it isn't
+@@ -11427,201 +11207,6 @@ fn document_grid_sets_lines_and_characters_in_one_undo_step() {
      assert_eq!(crate::cmd::page::sect(&s).doc_grid, None);
  }
  
@@ -2568,14 +2579,11 @@ index 6b8dc6c..da68756 100644
 -    assert!(wide > narrow + 200, "{wide} vs {narrow}");
 -    let _ = std::fs::remove_dir_all(&dir);
 -}
-+
-+
-+
-+
- 
+-
  /// Kerning for fonts (`w:kern`) at the selection, for the Font dialog: the size it starts at, 0
  /// when off, null when the selected text differs.
-@@ -11983,60 +11577,6 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
+ #[test]
+@@ -11983,61 +11568,6 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
      }
  }
  
@@ -2633,10 +2641,11 @@ index 6b8dc6c..da68756 100644
 -    assert!(text(&s).contains("Радио"), "a failed open leaves the document alone");
 -    let _ = std::fs::remove_dir_all(&dir);
 -}
- 
+-
  /// #1384: File Explorer's New › Microsoft Word Document makes an empty, zero-byte .docx. It opens
  /// as a new blank document on the Normal template, and Save writes it back to that file instead
-@@ -15566,27 +15106,6 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
+ /// of asking for a name.
+@@ -15566,28 +15096,6 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
      assert!(!left.contains(r#"<w:jc w:val="right"/>"#) && !left.contains("<w:b/>"), "{left}");
  }
  
@@ -2661,10 +2670,11 @@ index 6b8dc6c..da68756 100644
 -    assert!(darkest < 60, "header drawn dimmed: darkest pixel {darkest}");
 -    let _ = std::fs::remove_dir_all(&dir);
 -}
- 
+-
  /// Shape Format › Shape Fill with transparency and gradients (#1500): each form sets the fill of
  /// every selected shape in one undo step; a colour alone keeps the transparency; hostile values
-@@ -16193,29 +15712,6 @@ fn headless_ui_requests_stay_bounded() {
+ /// are clamped; the old `{"color"}` form still works.
+@@ -16193,30 +15701,6 @@ fn headless_ui_requests_stay_bounded() {
      assert!(size < 4 << 20, "queued {size} bytes");
  }
  
@@ -2691,10 +2701,11 @@ index 6b8dc6c..da68756 100644
 -    }
 -    let _ = std::fs::remove_dir_all(&dir);
 -}
- 
+-
  /// The body's IME replacement epoch advances when the whole body is swapped (setText, Undo/Redo)
  /// and stays put for ordinary edits; an equation editing session cannot ride across a replacement.
-@@ -16605,23 +16101,6 @@ fn caret_set_rejects_a_page_number_that_does_not_fit() {
+ #[test]
+@@ -16605,24 +16089,6 @@ fn caret_set_rejects_a_page_number_that_does_not_fit() {
      assert!(matches!(r, Err(crate::CmdError::Params(_))), "page 2^32: {r:?}");
  }
  
@@ -2715,14 +2726,15 @@ index 6b8dc6c..da68756 100644
 -    assert!(!target.exists(), "no file is written for an invalid page");
 -    let _ = std::fs::remove_dir_all(&dir);
 -}
- 
+-
  #[test]
  fn screen_text_smoothing_is_a_persistent_preference_not_document_formatting() {
+     use crate::cmd::view::TextSmoothing;
 diff --git a/crates/engine/src/tests/fonts.rs b/crates/engine/src/tests/fonts.rs
-index 1c261c8..3e4bc36 100644
+index 1c261c8..9d63be2 100644
 --- a/crates/engine/src/tests/fonts.rs
 +++ b/crates/engine/src/tests/fonts.rs
-@@ -61,44 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
+@@ -61,45 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
      s.layout().caret_on(&Pos::body(0, text.len()), 0).unwrap().x
  }
  
@@ -2764,10 +2776,11 @@ index 1c261c8..3e4bc36 100644
 -    assert!((x - missing).abs() < 0.01, "falls back again once removed");
 -    assert!(s.run("font.remove", &json!({"family": FAMILY})).is_err());
 -}
- 
+-
  #[test]
  fn adding_a_font_never_changes_text_that_does_not_use_it() {
-@@ -402,15 +364,13 @@ fn missing_fonts_from_command_search_say_so_in_the_status_line() {
+     const FAMILY: &str = "Metric Serif 4";
+@@ -402,15 +363,13 @@ fn missing_fonts_from_command_search_say_so_in_the_status_line() {
      assert!(s.status.ends_with(" and 35 more") && s.status.len() < 300, "{}", s.status);
  }
  
@@ -2789,10 +2802,10 @@ index 1c261c8..3e4bc36 100644
          let r = wordcraft_fonts::word::resolve("Inter", bold, italic);
          assert!(!r.substituted && !r.synth_bold && !r.synth_italic, "bold {bold} italic {italic}");
 diff --git a/crates/engine/src/tests/wordart.rs b/crates/engine/src/tests/wordart.rs
-index d2359eb..e687261 100644
+index d2359eb..b4ce528 100644
 --- a/crates/engine/src/tests/wordart.rs
 +++ b/crates/engine/src/tests/wordart.rs
-@@ -198,41 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
+@@ -198,42 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
      assert_eq!((a, b), ((400.0, 400.0), (400.0, 650.0)));
  }
  
@@ -2831,9 +2844,10 @@ index d2359eb..e687261 100644
 -    );
 -    run(&mut s, "wordArt.transform", json!({"preset": "none"}));
 -}
- 
+-
  #[test]
  fn wordart_reflection_and_outline_none_options() {
+     let mut s = Session::new(Document::new());
 diff --git a/crates/engine/tests/strict_export.rs b/crates/engine/tests/strict_export.rs
 deleted file mode 100644
 index 748ba2b..0000000
@@ -3181,16 +3195,17 @@ index ad9f456..2dfb5bf 100644
  test-support = []
  
 diff --git a/crates/fonts/src/fontdb.rs b/crates/fonts/src/fontdb.rs
-index 490ae58..85ab8e3 100644
+index 490ae58..48b2acc 100644
 --- a/crates/fonts/src/fontdb.rs
 +++ b/crates/fonts/src/fontdb.rs
-@@ -25,7 +25,9 @@ mod lookup;
+@@ -24,8 +24,10 @@ mod fallback_data;
+ mod lookup;
  mod names;
  
- use face::{BUNDLED, FontBytes};
--pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled, bundled_inter};
 +#[cfg(feature = "bundled")]
 +pub use face::bundled_inter;
+ use face::{BUNDLED, FontBytes};
+-pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled, bundled_inter};
 +pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled};
  #[cfg(test)]
  use fallback_data::{Coverage, RUN_FALLBACK_CACHE_CHARS, SYS_FALLBACK_MAX_FILE, file_coverage, ranges_hold};
