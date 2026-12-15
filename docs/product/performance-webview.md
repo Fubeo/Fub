@@ -161,7 +161,10 @@ che non erano di chi le apre. Tre regole le tolgono dal fotogramma del gesto:
   che puntatore, tastiera e rotella stiano fermi da 600 ms e poi un
   fotogramma; uno alla volta, un errore non ferma gli altri, e la vita della
   shell la chiude. `warmups.pending()` dice se c'è ancora un compito in coda o
-  in corso: il banco del moto lo aspetta vuoto prima di ogni coreografia. I
+  in corso: il banco del moto lo aspetta vuoto prima di ogni coreografia.
+  `warmups.hurry()` toglie da lì in poi il ritardo della partenza e il
+  silenzio fra i passi (resta il fotogramma): lo chiede il banco, che ricarica
+  la pagina a ogni scena e scalda prima dei gesti (`prepareScene`). I
   compiti sono due:
   - i **caratteri** (`theme/font-warmup.ts`): le facce con
     `font-display: swap` ancora da caricare si caricano una per passo. Prima il

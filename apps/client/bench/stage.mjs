@@ -387,6 +387,15 @@ export async function prepareScene(page, scene, light, base, url) {
     { timeout: scene.readyTimeout ?? 30_000 },
   );
   await page.evaluate(() => document.fonts.ready);
+  // Il lavoro a riposo (`ui/warmup.ts`) si fa adesso, prima dei gesti, e senza
+  // le sue attese (`hurry`). Per chi usa Fub la coda parte due secondi dopo la
+  // consegna e fa un passo dopo ogni pausa di 600 ms senza ingressi: il banco,
+  // che ricarica la pagina a ogni scena, li aspettava ogni volta a vuoto
+  // (1,5 s a scena, il 21% del banco dell'accessibilità sul PC Debian a
+  // dicembre 2026). Scaldata prima dei gesti, la pagina è quella di chi ha
+  // aperto Fub da qualche secondo: i caratteri dei menu ci sono già quando la
+  // scena li apre.
+  await warmedUp(page);
   await scene.prepare(page);
   // I gesti di Playwright lasciano il puntatore sopra l'ultimo controllo.
   // Un tooltip con ritardo può così comparire fra i due scatti a seconda
@@ -405,21 +414,11 @@ export async function prepareScene(page, scene, light, base, url) {
   // Ciò che sta per cambiare da sé si aspetta dopo l'ultimo gesto: è il gesto
   // ad armare la pausa della riga dei suggerimenti.
   await waitUntilSettled(page);
-  // Il lavoro a riposo (`ui/warmup.ts`, come in `motion.mjs`): la coda parte due
-  // secondi dopo la consegna e fa un passo dopo ogni pausa senza ingressi, cioè
-  // proprio fra i due scatti di una scena lenta. Il grafo d'esercizio montato
-  // fuori vista fa ridipingere la pagina, e qualche bordo cambia di un'unità:
-  // la scena «non sta ferma» per la storia del riscaldamento, non per sé.
-  // Una pagina senza la shell non fa partire la coda e non aspetta.
-  await page
-    .evaluate(async (limit) => {
-      const { warmups } = await import("/src/ui/warmup.ts");
-      const start = performance.now();
-      while (warmups.pending() && performance.now() - start < limit) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    }, 15_000)
-    .catch(() => undefined);
+  // Di nuovo dopo i gesti, per un compito che un gesto avesse registrato: se
+  // girasse fra i due scatti, il grafo d'esercizio montato fuori vista farebbe
+  // ridipingere la pagina, e qualche bordo cambierebbe di un'unità (la scena
+  // «non sta ferma» per la storia del riscaldamento, non per sé).
+  await warmedUp(page);
   // Un disegno che la scena ha cambiato si salva dopo una pausa: su un runner
   // lento il salvataggio cade fra i due scatti («Da salvare: 1», poi «Tutto
   // salvato», e il pallino della scheda se ne va). Si aspetta che finisca.
@@ -441,6 +440,22 @@ export async function prepareScene(page, scene, light, base, url) {
   await page.evaluate(
     () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
+}
+
+/// Fa correre la coda dei riscaldamenti (`warmups.hurry()`) e aspetta che si
+/// svuoti, al più `limit` ms. Una pagina senza la shell non fa partire la coda
+/// e non aspetta.
+async function warmedUp(page, limit = 15_000) {
+  await page
+    .evaluate(async (limit) => {
+      const { warmups } = await import("/src/ui/warmup.ts");
+      warmups.hurry();
+      const start = performance.now();
+      while (warmups.pending() && performance.now() - start < limit) {
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+    }, limit)
+    .catch(() => undefined);
 }
 
 /// Aspetta che nella pagina non ci sia più niente in attesa (`PENDING`, la

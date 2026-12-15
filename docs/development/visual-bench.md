@@ -167,7 +167,11 @@ ragione ogni pagina del banco del moto parte senza lavoro a riposo in
 sospeso: dopo la scena aspetta che la coda dei riscaldamenti
 (`ui/warmup.ts`, `warmups.pending()`) sia vuota, perché un carattere caricato
 mentre si scatta lascia sotto il blocco in mano livelli diversi di un'unità
-da quelli della stessa pagina a caricamento finito. E il suo server di Vite
+da quelli della stessa pagina a caricamento finito. Per tutti i banchi che
+passano da `prepareScene` la coda si fa subito e prima dei gesti
+(`warmups.hurry()`): senza, ogni scena aspettava a vuoto i due secondi della
+partenza e le pause di 600 ms fra i passi, il 21% del banco
+dell'accessibilità. E il suo server di Vite
 non guarda il disco né manda aggiornamenti (`openStage({ watch: false })`,
 come la prova del PDF): un file salvato durante la corsa non ricarica la
 pagina sotto la misura. Per tutti e due vale anche `hmr: false`, quindi

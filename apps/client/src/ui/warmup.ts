@@ -23,6 +23,10 @@
 // - **Si può chiedere se ha finito** (`pending`): chi deve guardare la pagina
 //   senza lavoro a riposo in sospeso (il banco del moto, che confronta due
 //   scatti al pixel) aspetta che non ci sia più niente in coda né in corso.
+// - **Si può far correre** (`hurry`): chi ha bisogno della pagina già scaldata
+//   e non ha nessuno davanti da non disturbare (il banco, che ricarica la
+//   pagina a ogni scena) fa il lavoro rimasto subito, senza il ritardo della
+//   partenza né il silenzio fra i passi.
 import type { Lifetime, Teardown } from "./lifetime";
 
 /// Un compito di riscaldamento. `next()` si risolve quando si può fare il
@@ -59,6 +63,10 @@ export interface Warmups {
   /// che aspetta il suo turno (anche prima che scada `startMs`). Senza una
   /// vita aperta data a `start` non gira niente, e non c'è niente in sospeso.
   pending(): boolean;
+  /// Da qui in poi la coda non aspetta più: né il ritardo della partenza né
+  /// il silenzio prima di un passo (resta il fotogramma). Vale anche per una
+  /// coda fatta partire dopo, o ripartita con un'altra vita.
+  hurry(): void;
 }
 
 export function createWarmups(): Warmups {
@@ -70,6 +78,9 @@ export function createWarmups(): Warmups {
   let kick: (() => void) | null = null;
   /// Il lavoro della partenza in carica: `null` senza una vita aperta.
   let busy: (() => boolean) | null = null;
+  /// Toglie le attese della partenza in carica (`hurry`).
+  let wake: (() => void) | null = null;
+  let hurried = false;
 
   return {
     register(task) {
@@ -101,12 +112,17 @@ export function createWarmups(): Warmups {
         lifetime.listen(window, type, () => (lastInput = now()), { capture: true, passive: true });
       }
       const timers = new Set<ReturnType<typeof setTimeout>>();
-      const later = (run: () => void, ms: number): void => {
+      const later = (run: () => void, ms: number): ReturnType<typeof setTimeout> => {
         const timer = setTimeout(() => {
           timers.delete(timer);
           run();
         }, ms);
         timers.add(timer);
+        return timer;
+      };
+      const cancel = (timer: ReturnType<typeof setTimeout>): void => {
+        clearTimeout(timer);
+        timers.delete(timer);
       };
       lifetime.add(() => {
         for (const timer of timers) clearTimeout(timer);
@@ -117,12 +133,15 @@ export function createWarmups(): Warmups {
 
       /// Si risolve dopo `quietMs` senza ingressi e un fotogramma; non si
       /// risolve più a vita chiusa (la coda resta ferma lì, senza timer).
+      /// Il silenzio che un passo sta aspettando: `hurry` lo interrompe.
+      let silence: { timer: ReturnType<typeof setTimeout>; check: () => void } | null = null;
       const quiet = (): Promise<void> =>
         new Promise((resolve) => {
           const check = (): void => {
+            silence = null;
             if (lifetime.closed) return;
-            const wait = lastInput + quietMs - now();
-            if (wait > 0) later(check, wait);
+            const wait = hurried ? 0 : lastInput + quietMs - now();
+            if (wait > 0) silence = { timer: later(check, wait), check };
             else frame(() => later(() => (lifetime.closed ? undefined : resolve()), 0));
           };
           check();
@@ -151,23 +170,42 @@ export function createWarmups(): Warmups {
           running = false;
         }
       };
+      const begin = (): void => {
+        started = true;
+        void run();
+      };
+      const startTimer = later(begin, hurried ? 0 : startMs);
       const ownKick = (): void => void run();
       const ownBusy = (): boolean => running || queue.length > 0;
+      const ownWake = (): void => {
+        if (lifetime.closed) return;
+        if (!started) {
+          cancel(startTimer);
+          begin();
+        }
+        if (silence !== null) {
+          const { timer, check } = silence;
+          cancel(timer);
+          check();
+        }
+      };
       kick = ownKick;
       busy = ownBusy;
+      wake = ownWake;
       // A vita chiusa la coda si può far ripartire con un'altra vita (una
       // shell rimontata): i compiti non ancora partiti aspettano lì.
       lifetime.add(() => {
         if (kick === ownKick) kick = null;
         if (busy === ownBusy) busy = null;
+        if (wake === ownWake) wake = null;
       });
-      later(() => {
-        started = true;
-        void run();
-      }, startMs);
     },
     pending() {
       return busy?.() ?? false;
+    },
+    hurry() {
+      hurried = true;
+      wake?.();
     },
   };
 }
