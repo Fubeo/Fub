@@ -9,7 +9,7 @@ import { LAYER } from "./test-support";
 import { closeRadial } from "./radial";
 import { PALETTE } from "./palette";
 import { setReducedMotionPreference } from "../../../theme/reduced-motion";
-import { Init, SOURCE, banco, dialog, drag, enter, key, mount, pointer, property, propertyInput, size, spoken, submit, surface } from "./editor-test-support";
+import { Init, SOURCE, banco, dialog, drag, enter, key, mount, pointer, property, propertyInput, size, spoken, submit, surface, well } from "./editor-test-support";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
 vi.mock("./png", async (real) => ({
