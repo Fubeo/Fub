@@ -623,8 +623,40 @@ function toastStack(): HTMLElement {
   const stack = document.createElement("div");
   stack.id = "toasts";
   stack.className = "toast-stack toasts";
+  // Chi legge o percorre la pila la tiene ferma tutta: col fuoco su un toast
+  // gli altri non escono da sotto di lui (il Tab salterebbe un posto, e il
+  // «+N altri» sparirebbe mentre ci si arriva). Gli eventi salgono dai toast,
+  // che ricevono il puntatore anche se la pila no.
+  const inside = (node: EventTarget | null) => node instanceof Node && stack.contains(node);
+  stack.addEventListener("pointerover", () => holdStack(stack, "pointer", true));
+  stack.addEventListener("pointerout", (e) => {
+    if (!inside(e.relatedTarget)) holdStack(stack, "pointer", false);
+  });
+  stack.addEventListener("focusin", () => holdStack(stack, "focus", true));
+  stack.addEventListener("focusout", (e) => {
+    if (!inside(e.relatedTarget)) holdStack(stack, "focus", false);
+  });
   document.body.appendChild(stack);
   return stack;
+}
+
+/// Ferma o fa ripartire il tempo di ogni toast della pila: ferma finché il
+/// puntatore o il fuoco ci sono dentro, poi ogni toast riparte da capo.
+function holdStack(stack: HTMLElement, by: "pointer" | "focus", on: boolean): void {
+  const key = by === "pointer" ? "heldPointer" : "heldFocus";
+  const was = isHeld(stack);
+  if (on) stack.dataset[key] = "";
+  else delete stack.dataset[key];
+  const now = isHeld(stack);
+  if (was === now) return;
+  for (const toast of stack.querySelectorAll<HTMLElement>(".toast")) {
+    if (now) disarm(toast);
+    else toastArmers.get(toast)?.();
+  }
+}
+
+function isHeld(stack: HTMLElement | null): boolean {
+  return stack !== null && (stack.dataset["heldPointer"] !== undefined || stack.dataset["heldFocus"] !== undefined);
 }
 
 /// «+N altri»: i toast usciti dalla pila per fare posto, con un clic sullo
@@ -645,26 +677,25 @@ function drawMore(stack: HTMLElement): void {
 }
 
 /// Un'informazione se ne va dopo cinque secondi, ma non mentre la si sta
-/// leggendo (puntatore o fuoco sopra); un guasto resta finché non lo si chiude:
-/// sparire da solo è il modo in cui un errore non viene letto. Ogni toast ha il
-/// suo tempo.
+/// leggendo (puntatore o fuoco nella pila, vedi `holdStack`); un guasto resta
+/// finché non lo si chiude: sparire da solo è il modo in cui un errore non
+/// viene letto. Ogni toast ha il suo tempo.
 function armToast(toast: HTMLElement, notice: Notice): void {
   disarm(toast);
-  if (notice.tone === "guasto" || toast.dataset.persist === "1") return;
+  if (notice.tone === "guasto" || toast.dataset.persist === "1") {
+    toastArmers.delete(toast);
+    return;
+  }
   const arm = () => {
     disarm(toast);
     toastTimers.set(toast, window.setTimeout(() => dismissToast(toast), TOAST_DURATION_MS));
   };
-  if (!toast.dataset["armed"]) {
-    toast.dataset["armed"] = "1";
-    toast.addEventListener("mouseenter", () => disarm(toast));
-    toast.addEventListener("focusin", () => disarm(toast));
-    toast.addEventListener("mouseleave", arm);
-    toast.addEventListener("focusout", arm);
-  }
-  arm();
+  toastArmers.set(toast, arm);
+  if (!isHeld(toast.parentElement)) arm();
 }
 
+/// Come far ripartire il tempo di un toast che se ne va da sé.
+const toastArmers = new WeakMap<HTMLElement, () => void>();
 const toastTimers = new WeakMap<HTMLElement, number>();
 /// Quanti toast sono usciti dalla pila per il limite, dall'ultima volta che era
 /// vuota o che si è aperto lo storico.

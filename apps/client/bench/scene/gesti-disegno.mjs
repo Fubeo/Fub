@@ -84,14 +84,23 @@ export async function rigaSceltaInVista(page) {
     if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
-  // Sempre, anche con la riga già in vista: la riga si posa col blocco più
-  // vicino, senza animazione, e ogni scorrimento su un pixel intero. Lo
-  // scorrimento lasciato dall'app cambiava di una frazione di pixel da una
-  // corsa all'altra, e la foto con lui.
+  // Sempre, anche con la riga già in vista: si parte dall'elenco in cima, poi
+  // la riga si posa col blocco più vicino, senza animazione, e ogni
+  // scorrimento su un pixel intero. Lo scorrimento lasciato dall'app cambiava
+  // di una frazione di pixel da una corsa all'altra; e col blocco più vicino
+  // da dove l'app l'aveva lasciata, la riga finiva in cima o in fondo a
+  // seconda di quando l'app l'aveva portata in vista (`disegno-tavolozza`,
+  // rossa su `main` il 15/12): partendo dalla cima la posa è sempre la stessa.
   await page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
     const row = tree?.querySelector('[aria-selected="true"]');
     if (!row) return;
+    // Solo l'elenco: il pannello attorno resta dove la scena l'ha portato.
+    for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+      el.scrollTop = 0;
+      break;
+    }
     row.scrollIntoView({ block: "nearest", behavior: "instant" });
     for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
       if (el.scrollTop !== Math.round(el.scrollTop)) el.scrollTop = Math.round(el.scrollTop);
@@ -719,7 +728,20 @@ export async function openSaturaFinestra(page) {
 export async function sceltaEllisse(page) {
   const forma = await page.locator(".draw-editor .draw-surface ellipse[data-scene-id]").first().boundingBox();
   if (!forma) throw new Error("l'ellisse del disegno non c'è");
-  await page.mouse.click(forma.x + forma.width / 2, forma.y + forma.height / 2);
+  // Il centro, o il primo punto dentro l'ellisse che niente copre: a 800 px
+  // una barra che galleggia può stare sopra il centro, e il clic andava a lei.
+  const punto = await page.evaluate(({ x, y, width, height }) => {
+    const ellisse = document.querySelector(".draw-editor .draw-surface ellipse[data-scene-id]");
+    const prove = [[0, 0], [0, -0.25], [0, 0.25], [-0.25, 0], [0.25, 0]];
+    for (const [dx, dy] of prove) {
+      const px = x + width / 2 + dx * width;
+      const py = y + height / 2 + dy * height;
+      const sotto = document.elementFromPoint(px, py);
+      if (sotto !== null && (sotto === ellisse || sotto.closest(".draw-surface") !== null)) return [px, py];
+    }
+    return [x + width / 2, y + height / 2];
+  }, forma);
+  await page.mouse.click(punto[0], punto[1]);
   await mouseFuori(page);
 }
 

@@ -490,14 +490,23 @@ export async function touchFormula(page, gesture) {
       const tex = await value();
       await page.waitForSelector(".cm-fub-mx-error:not([hidden])");
       if ((await value()) !== tex) throw new Error(`il TeX è cambiato da solo: ${tex} → ${await value()}`);
-      const sentence = await page.locator(".cm-fub-mx-error-text").textContent();
-      const fix = await page.locator(".cm-fub-mx-error-fix").allTextContents();
       const expected = {
         "source-unknown": ["Non conosco \\alfa. Forse volevi \\alpha?", ["Usa \\alpha"]],
         "source-brace": ["Manca una } di chiusura.", ["Chiudi"]],
         "source-guesses": [/^Non conosco \\s\. Forse volevi .+ o .+\?$/, []],
       }[gesture];
-      const sentenceOk = typeof expected[0] === "string" ? sentence === expected[0] : expected[0].test(sentence ?? "");
+      const matches = (text) => (typeof expected[0] === "string" ? text === expected[0] : expected[0].test(text ?? ""));
+      // L'errore si mostra già mentre si scrive (a metà, «\al»), e si rifà
+      // poco dopo l'ultima lettera: si aspetta quello del TeX intero, al più
+      // tre secondi, invece di leggere il primo (rossa su `main` il 14/12).
+      const until = Date.now() + 3000;
+      let sentence = await page.locator(".cm-fub-mx-error-text").textContent();
+      while (!matches(sentence) && Date.now() < until) {
+        await page.waitForTimeout(50);
+        sentence = await page.locator(".cm-fub-mx-error-text").textContent();
+      }
+      const fix = await page.locator(".cm-fub-mx-error-fix").allTextContents();
+      const sentenceOk = matches(sentence);
       if (!sentenceOk || fix.join("|") !== expected[1].join("|")) throw new Error(`la frase dell'errore non è quella attesa: ${sentence} · ${fix.join("|")}`);
     } else {
       await typeFrames(page, "+a/b->c (");
