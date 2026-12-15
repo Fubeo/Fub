@@ -120,7 +120,8 @@ Per un lettore di schermo le sezioni dicono se sono aperte, ogni problema
 dice la sua gravità a parole, e ogni pulsante dice che cosa farà: «Usa il
 colore #81780a, con contrasto 4,54 a 1». Le correzioni si dicono quando sono
 fatte, coi numeri scritti come nella lingua dell'app. L'ordine di lettura è un
-albero, coi suoi livelli; se ne disegnano le righe che si vedono, come nella
+albero, coi suoi livelli, con le righe della barra destra (26 pixel col
+mouse, 44 col dito); se ne disegnano le righe che si vedono, come nella
 [cronologia](drawing-history.md), e mille oggetti scorrono come dieci.
 
 In sola lettura i problemi si vedono e una nota dice che non si correggono da
