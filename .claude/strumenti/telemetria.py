@@ -89,7 +89,8 @@ def quantile(xs, q):
 
 
 def minuti(s):
-    return "—" if s is None else f"{s / 60:.0f} min" if s >= 60 else f"{s:.0f} s"
+    return ("—" if s is None else f"{s / 3600:.1f} h" if s >= 7200 else f"{s / 60:.0f} min" if s >= 60
+            else f"{s:.0f} s")
 
 
 def ore(s):
@@ -114,6 +115,32 @@ def registra(tipo, coppie):
 
 # --- raccogli -------------------------------------------------------------------
 
+# Un job che dura almeno tanto tiene anche i suoi passi (quelli da 20 s in su):
+# per sapere cosa accorciare dentro i job lenti.
+PASSI_DA = 600
+
+
+def secondi(a, f):
+    a, f = iso(a), iso(f)
+    return round(f - a) if a and f else None
+
+
+def job_di(corsa, tentativo):
+    """I job di un tentativo di una corsa: id, nome, esito, durata; i passi
+    per i job lunghi."""
+    job = gh(["api", "--paginate", f"repos/{{owner}}/{{repo}}/actions/runs/{corsa}/attempts/{tentativo}/jobs?per_page=100",
+              "--jq", ".jobs[] | {i: .id, n: .name, e: .conclusion, a: .started_at, f: .completed_at,"
+              " p: [.steps[]? | {n: .name, a: .started_at, f: .completed_at}]}"])
+    out = []
+    for j in job:
+        x = {"i": j["i"], "n": j["n"], "e": j["e"], "s": secondi(j["a"], j["f"])}
+        if (x["s"] or 0) >= PASSI_DA:
+            passi = [{"n": p["n"], "s": secondi(p["a"], p["f"])} for p in j.get("p") or []]
+            x["p"] = [p for p in passi if (p["s"] or 0) >= 20]
+        out.append(x)
+    return out
+
+
 def raccogli_ci(cur, limite_job=150):
     """Le corse finite di ogni flusso di GitHub Actions, coi tempi dei job."""
     visti = set(carica("ci-visti.json", []))
@@ -135,12 +162,7 @@ def raccogli_ci(cur, limite_job=150):
         if c["conclusion"] not in ("cancelled", "skipped") and limite_job > 0:
             limite_job -= 1
             try:
-                job = gh(["api", "--paginate",
-                          f'repos/{{owner}}/{{repo}}/actions/runs/{c["id"]}/attempts/{c["run_attempt"]}/jobs?per_page=100',
-                          "--jq", ".jobs[] | {i: .id, n: .name, e: .conclusion, a: .started_at, f: .completed_at}"])
-                rec["job"] = [{"i": j["i"], "n": j["n"], "e": j["e"],
-                               "s": round(iso(j["f"]) - iso(j["a"])) if iso(j["f"]) and iso(j["a"]) else None}
-                              for j in job]
+                rec["job"] = job_di(c["id"], c["run_attempt"])
             except Exception:
                 pass
         aggiungi("ci", rec)
@@ -157,7 +179,8 @@ def raccogli_pr(cur):
     # ogni commit e GitHub lo rifiuta oltre poche PR.
     prs = gh(["api", "graphql", "-F", f"q=repo:{{owner}}/{{repo}} is:pr is:closed author:@me closed:>={dal}",
               "-f", "query=query($q:String!){search(query:$q,type:ISSUE,first:100){nodes{... on PullRequest{"
-              "number headRefName title createdAt closedAt mergedAt commits(last:100){nodes{commit{messageHeadline}}}}}}}",
+              "number headRefName title createdAt closedAt mergedAt mergeCommit{oid} files(first:100){nodes{path}}"
+              " commits(last:100){nodes{commit{messageHeadline}}}}}}}",
               "--jq", ".data.search.nodes[]"])
     nuovi = 0
     for p in prs:
@@ -168,7 +191,11 @@ def raccogli_pr(cur):
         aggiungi("pr", {"t": round(chiusa or ORA), "n": p["number"], "ramo": p["headRefName"],
                         "titolo": p["title"][:120], "unita": bool(p.get("mergedAt")), "aperta": round(aperta or 0),
                         "ore": round((chiusa - aperta) / 3600, 2) if chiusa and aperta else None,
-                        "commit": len(titoli), "commit_robot": sum(t.startswith(FOTO_ROBOT) for t in titoli)})
+                        "commit": len(titoli), "commit_robot": sum(t.startswith(FOTO_ROBOT) for t in titoli),
+                        # Per i difetti sfuggiti: la corsa di main del commit
+                        # d'unione e i file, che una correzione dopo ritocca.
+                        "merge": ((p.get("mergeCommit") or {}).get("oid") or "")[:9] or None,
+                        "file": [n["path"] for n in (p.get("files") or {}).get("nodes", [])]})
         visti.add(p["number"])
         nuovi += 1
     salva("pr-visti.json", sorted(visti)[-5000:])
@@ -328,10 +355,102 @@ def raccogli_qualita(cur, limite=12):
     return f"qualità: {nuovi} corse di main lette"
 
 
+# Le righe di un registro di job che nominano una prova rossa, per tipo: il
+# nome è il primo gruppo, il secondo (se c'è) lo precisa.
+PROVE_ROSSE = (
+    ("cargo", re.compile(r"^\s*FAIL \[\s*[\d.]+s\] \(\s*\d+/\d+\) (\S+) (\S+)")),  # nextest
+    ("cargo", re.compile(r"^test (\S+) \.\.\. FAILED")),  # cargo test (i motori in vendor)
+    ("vitest", re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)(?: > (.+?))?\s*$")),
+    ("playwright", re.compile(r"✘\s+\d+ \[[^\]]+\] › (.+?)(?: \([\d.]+m?s\))?\s*$")),
+    ("movimento", re.compile(r"^\s*✗ ([\w.-]+) — ")),
+    ("foto", re.compile(r"✗ ([\w.-]+\.png): \d+ pixel diversi")),
+    ("a11y", re.compile(r"✗ ([\w.-]+) \((?:light|dark)\): \d+ violazion")),
+    ("conformità", re.compile(r"^ROSSO (\S+) \[")),
+    ("tsc", re.compile(r"^(\S+\.[cm]?tsx?)\(\d+,\d+\): error TS")),
+    ("rustfmt", re.compile(r"^Diff in (?:/home/runner/work/Fub/Fub/)?(\S+?):\d+:")),
+    ("documentazione", re.compile(r"^- (docs/\S+\.md): \d+ righe, limite \d+")),
+)
+ERRORE = re.compile(r"##\[error\](?!Process completed)(.+)|(panicked at .+|AssertionError.*|Error: .+|timed out.*|"
+                    r"Timeout.*|No space left.*|ECONNRESET.*|error(?:\[E\d+\])?: (?!test run failed).+)")
+
+
+def prove_rosse(testo, al_piu=12):
+    """Le prove rosse di un registro di job: «tipo nome», senza doppioni. Senza
+    nessuna riga riconosciuta, la prima riga d'errore coi numeri tolti, perché
+    lo stesso guasto si riconosca di corsa in corsa; senza nemmeno quella, il
+    passo del job che è caduto."""
+    righe = [re.sub(r"\x1b\[[0-9;]*m", "", re.sub(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", "", r)) for r in testo.splitlines()]
+    out = []
+    for i, r in enumerate(righe):
+        for tipo, rx in PROVE_ROSSE:
+            m = rx.search(r)
+            if m:
+                out.append(f"{tipo} {m[1]}" + (f" {m[2]}" if m.lastindex and m.lastindex > 1 and m[2] else ""))
+                break
+        g = re.match(r"(\w+): \d+ cose fuori posto:", r)
+        if g:  # i banchi dei disegni grandi e della griglia: una riga per caso
+            for s in righe[i + 1:i + 9]:
+                if not s.startswith("  "):
+                    break
+                parti = [x.strip() for x in s.split(":")]
+                k = parti[0].split()[0] if parti[0] else "?"
+                if k.isdigit() and len(parti) > 1 and parti[1]:
+                    k += " " + parti[1].split()[0]
+                out.append(f"banco {g[1]} {k}")
+    out = list(dict.fromkeys(out))
+    if out:
+        return out[:al_piu]
+    passo = None
+    for r in righe:
+        m = ERRORE.search(r)
+        if m:
+            return ["errore " + re.sub(r"\d+", "N", (m[1] or m[2]).strip())[:100]]
+        if r.startswith("##[group]Run "):
+            passo = r[len("##[group]Run "):].strip()[:80]
+        elif r.startswith("##[error]Process completed") and passo:
+            return ["passo " + passo]
+    return []
+
+
+def raccogli_rossi(cur, limite=40):
+    """Il registro dei rossi: per ogni job caduto nella CI, le prove rosse lette
+    dal suo registro. Il rapporto ne conta quelli a caso (lo stesso job passato
+    sullo stesso commit) e quelli che tornano su più rami."""
+    visti = {x["j"] for x in leggi("rossi")}
+    nuovi = 0
+    for c in sorted(leggi("ci", ORA - 3 * 86400), key=lambda c: -c["t"]):
+        if c["flusso"] != "CI":
+            continue
+        job = c.get("job") or []
+        if c["esito"] == "failure" and limite > 0 and not any(j.get("i") for j in job):
+            # Una corsa raccolta prima che si tenesse l'id dei job.
+            limite -= 1
+            try:
+                job = job_di(c["id"], c["tentativo"])
+            except Exception:
+                continue
+        for j in job:
+            if j.get("e") != "failure" or not j.get("i") or j["i"] in visti:
+                continue
+            if limite <= 0:
+                return f"rossi: {nuovi} job letti, altri alla prossima raccolta"
+            limite -= 1
+            r = subprocess.run(["gh", "api", f'repos/{{owner}}/{{repo}}/actions/jobs/{j["i"]}/logs'], cwd=REPO,
+                               capture_output=True, text=True, errors="replace", timeout=180)
+            if r.returncode != 0 and c["t"] > ORA - 6 * 3600:
+                continue  # registro non ancora pronto: alla prossima raccolta
+            aggiungi("rossi", {"t": c["t"], "run": c["id"], "tentativo": c["tentativo"], "ramo": c["ramo"],
+                               "evento": c["evento"], "sha": c["sha"], "job": j["n"], "j": j["i"], "s": j.get("s"),
+                               "prove": prove_rosse(r.stdout) if r.returncode == 0 else ["(registro non disponibile)"]})
+            visti.add(j["i"])
+            nuovi += 1
+    return f"rossi: {nuovi} job letti"
+
+
 def raccogli():
     cur = carica("cursore.json", {})
     esiti = []
-    for f in (raccogli_ci, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita):
+    for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -343,9 +462,10 @@ def raccogli():
 
 # --- eventi e casella -------------------------------------------------------------
 
-def righe_datate(percorso, da):
+def righe_datate(percorso, da, ore=False):
     """Le righe «MM-DD HH:MM testo» di un file degli strumenti, dall'istante
-    `da`; l'anno è quello che non mette la riga nel futuro."""
+    `da`; l'anno è quello che non mette la riga nel futuro. Con `ore`, coppie
+    (istante, testo)."""
     out = []
     try:
         f = open(percorso, errors="replace")
@@ -365,7 +485,7 @@ def righe_datate(percorso, da):
             except ValueError:
                 continue
             if d.timestamp() >= da:
-                out.append(testo)
+                out.append((d.timestamp(), testo) if ore else testo)
     return out
 
 
@@ -454,7 +574,51 @@ def consigli(q, giorni):
         xs = [x[k] for x in m if isinstance(x.get(k), (int, float))]
         if len(xs) >= 4 and xs[-1] > mediana(xs[:-1]) * 1.25:
             c.append(f"Prestazioni di main: {k} all'ultima misura {xs[-1]:.0f} ms contro una mediana di {mediana(xs[:-1]):.0f} ms.")
+    rossi = rossi_letti(q)
+    caso = Counter((p, x["job"]) for x in rossi if x["caso"] and not x["nota"] for p in x["prove"] or [x["job"]])
+    for (p, job), n in [kv for kv in caso.most_common() if kv[1] >= 2][:4]:
+        c.append(f"Rosso a caso {n} volte, non in instabili.txt: {p} ({job}): va tolta la causa, "
+                 "o scritto lì con la sua issue perché il custode lo rilanci da solo.")
+    persi = sum(x.get("s") or 0 for x in rossi if x["caso"])
+    if persi > giorni * 90 * 60:
+        c.append(f"Rossi a caso: {minuti(persi)} di job da rifare nel periodo, oltre al giro di attesa che ognuno aggiunge a una PR.")
+    for p, n in larghi(rossi)[:3]:
+        c.append(f"Rosso su {n} rami diversi: {p}: non viene dalle PR, va guardato su main.")
+    lp = [(j, p, x) for j, p, x, _ in passi_lenti(q) if x > 10 * 60]
+    if lp:
+        c.append("CI: passi che in mediana passano i 10 minuti, da dividere in job paralleli o restringere a ciò che cambia: "
+                 + "; ".join(f"{j} › {p[:50]} {minuti(x)}" for j, p, x in lp[:4]) + ".")
+    tp = tempi_pr(q)
+    if len(tp) >= 3:
+        tot = sum(x["aperta"] for x in tp) or 1
+        ag, rs = sum(x["agente"] for x in tp) / tot, sum(x["resto"] for x in tp) / tot
+        if ag > 0.25:
+            c.append(f"PR: il {ag:.0%} del tempo da aperte passa ad aspettare l'agente dopo un avviso: "
+                     "gli avvisi vanno letti prima, o tolti quelli che non chiedono niente.")
+        if rs > 0.4:
+            c.append(f"PR: il {rs:.0%} del tempo da aperte non gira la CI e non aspetta l'agente "
+                     "(il posto, il custode, una scelta del manutentore): guarda le PR ferme.")
+    sf = sfuggiti(q["da"], ORA, rossi)
+    mr = [x for x in sf if x["main"]]
+    if mr:
+        c.append("main rosso non a caso subito dopo l'unione di " + ", ".join(f"#{x['n']} ({x['main'][0]})" for x in mr[:3])
+                 + ": il difetto è passato dalla PR, va visto perché la sua CI non l'ha preso.")
+    k = [x for x in sf if x["corr"]]
+    if len(sf) >= 5 and len(k) / len(sf) > 0.3:
+        es = ", ".join(f"#{x['n']}→#{x['corr'][0]}" for x in k[:3])
+        c.append(f"Difetti sfuggiti: {len(k)} PR unite su {len(sf)} ritoccate da una correzione entro 7 giorni sugli "
+                 f"stessi file (es. {es}): più verifica prima dell'unione in quelle aree.")
     return c
+
+
+def larghi(rossi):
+    """(prova, rami) delle prove rosse su almeno tre rami diversi."""
+    rami = defaultdict(set)
+    for x in rossi:
+        for p in x["prove"]:
+            if not p.startswith("("):
+                rami[p].add(x["ramo"])
+    return sorted(((p, len(v)) for p, v in rami.items() if len(v) >= 3), key=lambda pv: -pv[1])
 
 
 def corse_per_pr(q):
@@ -482,6 +646,105 @@ def job_lenti(q):
                 if j.get("e") == "success" and j.get("s") is not None:
                     d[j["n"]].append(j["s"])
     return sorted(((n, mediana(v)) for n, v in d.items() if len(v) >= 2), key=lambda x: -x[1])
+
+
+def passi_lenti(q):
+    """(job, passo, mediana, giri) dei passi dentro i job lunghi, dai job verdi."""
+    d = defaultdict(list)
+    for x in q["ci"]:
+        if x["flusso"] == "CI":
+            for j in x.get("job") or []:
+                if j.get("e") == "success":
+                    for p in j.get("p") or []:
+                        if p.get("s") is not None:
+                            d[(j["n"], p["n"])].append(p["s"])
+    return sorted(((j, p, mediana(v), len(v)) for (j, p), v in d.items() if len(v) >= 2), key=lambda x: -x[2])
+
+
+def instabili_noti():
+    """(issue, regex) di instabili.txt: i test che cadono a caso già noti."""
+    out = []
+    try:
+        with open(os.path.join(os.environ.get("FUB_DIR") or os.path.dirname(os.path.abspath(__file__)), "instabili.txt")) as f:
+            for riga in f:
+                issue, _, rx = riga.rstrip("\n").partition("\t")
+                if issue and not issue.startswith("#") and rx:
+                    try:
+                        out.append((issue, re.compile(rx)))
+                    except re.error:
+                        pass
+    except OSError:
+        pass
+    return out
+
+
+def rossi_letti(q):
+    """I job rossi del periodo, ognuno con `caso`: lo stesso job è passato sullo
+    stesso commit (un rilancio o un'altra corsa), quindi il rosso non veniva dal
+    codice; e con `nota`, l'issue di instabili.txt che lo copre."""
+    verdi = {(x["sha"], j["n"]) for x in leggi("ci", q["da"] - 86400) for j in x.get("job") or [] if j.get("e") == "success"}
+    noti = instabili_noti()
+    out = []
+    for r in leggi("rossi", q["da"]):
+        testo = "\n".join(r["prove"])
+        nota = next((i for i, rx in noti if testo and rx.search(testo)), None)
+        out.append({**r, "caso": (r["sha"], r["job"]) in verdi, "nota": nota})
+    return out
+
+
+def tempi_pr(q):
+    """Dove va il tempo di ogni PR unita: in coda prima di aprirla (dall'evento
+    «in coda»), poi minuto per minuto da aperta a unita: la CI che gira, ad
+    aspettare l'agente (da un avviso DA VEDERE alla risposta: «letta», un invio
+    che fa partire la CI, l'unione) o il resto (il posto, il custode, una
+    scelta del manutentore)."""
+    ev = righe_datate(os.path.join(STATO, "eventi.log"), q["da"] - 3 * 86400, ore=True)
+    ci = [x for x in leggi("ci", q["da"] - 3 * 86400) if x["flusso"] == "CI" and x.get("durata") is not None]
+    out = []
+    for p in q["pr"]:
+        if not p.get("unita"):
+            continue
+        a, f, n = p["aperta"], p["t"], p["n"]
+        corse = [(x["t"] - x["durata"], x["t"]) for x in ci if x["ramo"] == p["ramo"] and x["t"] >= a and x["t"] - x["durata"] <= f]
+        if not corse:
+            continue  # corse non raccolte: i conti sarebbero falsi
+        risposte = sorted([t for t, e in ev if re.match(rf"(letta|unita) #{n}\b", e)] + [s for s, _ in corse] + [f])
+        attese = [(t, next((r for r in risposte if r > t), f)) for t, e in ev if e.startswith(f"DA VEDERE #{n} ") and a <= t <= f]
+        messi = [t for t, e in ev if e == f"in coda {p['ramo']}" and t <= a + 60]
+        conta = Counter()
+        for m in range(int(a) + 30, int(f), 60):
+            conta["ci" if any(x <= m < y for x, y in corse) else "agente" if any(x <= m < y for x, y in attese) else "resto"] += 60
+        out.append({"n": n, "coda": max(0, a - max(messi)) if messi else None, "aperta": f - a,
+                    "ci": conta["ci"], "agente": conta["agente"], "resto": conta["resto"]})
+    return out
+
+
+# I file che tante PR toccano senza che una correzione dica qualcosa
+# sull'altra: generati, foto, documentazione, tetti.
+GENERICI = re.compile(r"\.(png|jpe?g|svg|webp)$|(^|/)(Cargo\.lock|package-lock\.json)$|^docs/|^\.github/scripts/source-size-ceilings"
+                      r"|^apps/client/theme/author/|^apps/client/src/theme/scrittoio/[^/]+\.css$|^apps/client/bench/conformita/.*\.json$")
+
+
+def sfuggiti(da, a, rossi=None):
+    """Le PR unite in [da, a) di cui si sanno i file, coi difetti sfuggiti:
+    main rosso non a caso alla corsa del loro commit d'unione, e una PR di
+    correzione (fix, revert) unita entro 7 giorni che ritocca gli stessi file
+    non generici. Un indizio, non una prova: la correzione può riguardare
+    altro nello stesso file."""
+    prs = [p for p in leggi("pr", da - 86400) if p.get("unita") and p.get("file") is not None]
+    unite = [p for p in prs if da <= p["t"] < a]
+    rossi = rossi if rossi is not None else rossi_letti({"da": da - 86400})
+    main_rossi = defaultdict(list)
+    for r in rossi:
+        if r["ramo"] == "main" and r["evento"] == "push" and not r["caso"]:
+            main_rossi[r["sha"]] += r["prove"] or [r["job"]]
+    out = []
+    for p in unite:
+        propri = {x for x in p["file"] if not GENERICI.search(x)}
+        corr = [c["n"] for c in prs if c["n"] != p["n"] and p["t"] < c["t"] <= p["t"] + 7 * 86400
+                and re.match(r"(fix|revert)", c["titolo"], re.I) and propri & set(c["file"])]
+        out.append({"n": p["n"], "main": main_rossi.get(p.get("merge") or "-", []), "corr": corr})
+    return out
 
 
 TIPI_AVVISO = (("main rosso", "main rosso"), ("ROSSA", "prova sul cluster rossa"), ("rossa", "PR rossa"),
@@ -553,11 +816,32 @@ def rapporto(giorni):
         lenti = job_lenti(q)[:6]
         if lenti:
             r.append("- Job più lenti (mediana delle corse verdi): " + "; ".join(f"{n} {minuti(s)}" for n, s in lenti) + ".")
+        pl = passi_lenti(q)[:6]
+        if pl:
+            r.append(f"- Passi più lenti dentro i job da {PASSI_DA // 60} minuti in su (mediana dei job verdi): "
+                     + "; ".join(f"{j} › {p[:50]} {minuti(x)}" for j, p, x, _ in pl) + ".")
     altri = Counter(x["flusso"] for x in q["ci"] if x["flusso"] != "CI")
     if altri:
         r.append("- Altri flussi: " + ", ".join(f"{k} {n}" for k, n in altri.most_common(6)) + ".")
     if not q["ci"]:
         r.append("- Nessuna corsa raccolta.")
+
+    r += ["", "## Rossi", ""]
+    rossi = rossi_letti(q)
+    if rossi:
+        caso = [x for x in rossi if x["caso"]]
+        r.append(f"- {len(rossi)} job rossi letti ({sum(x['ramo'] == 'main' for x in rossi)} su main): {len(caso)} a caso "
+                 f"(lo stesso job verde sullo stesso commit: {minuti(sum(x.get('s') or 0 for x in caso))} di job da rifare, "
+                 f"{sum(1 for x in caso if x['nota'])} già in instabili.txt), {len(rossi) - len(caso)} da un difetto "
+                 "o non ancora rilanciati.")
+        cc = Counter(p for x in caso for p in x["prove"] or [x["job"]])
+        if cc:
+            r.append("- A caso più spesso: " + "; ".join(f"{p} ×{n}" for p, n in cc.most_common(6)) + ".")
+        lg = larghi(rossi)
+        if lg:
+            r.append("- Rossi su più rami: " + "; ".join(f"{p} ({n} rami)" for p, n in lg[:6]) + ".")
+    else:
+        r.append("- Nessun job rosso letto nel periodo.")
 
     r += ["", "## PR chiuse", ""]
     unite = [p for p in q["pr"] if p.get("unita")]
@@ -569,6 +853,15 @@ def rapporto(giorni):
                  f"{sum(p['commit_robot'] for p in q['pr'])}.")
     else:
         r.append("- Nessuna PR chiusa.")
+    tp = tempi_pr(q)
+    if tp:
+        tot = sum(x["aperta"] for x in tp) or 1
+        cd = [x["coda"] for x in tp if x["coda"] is not None]
+        r.append(f"- Dove va il tempo di una PR unita ({len(tp)} con le corse raccolte): in coda prima di aprirla "
+                 f"{minuti(mediana(cd)) + ' in mediana' if cd else '— (si misura dai rami messi in coda da adesso)'}; "
+                 f"aperta {minuti(mediana([x['aperta'] for x in tp]))} in mediana, di cui la CI che gira "
+                 f"{sum(x['ci'] for x in tp) / tot:.0%}, ad aspettare l'agente dopo un avviso {sum(x['agente'] for x in tp) / tot:.0%}, "
+                 f"il resto (posto, custode, manutentore) {sum(x['resto'] for x in tp) / tot:.0%}.")
 
     r += ["", "## Controlli automatici: quanto rendono", ""]
     for nome, n, s in resa(q):
@@ -607,6 +900,22 @@ def rapporto(giorni):
                  f"{mediana([a['pulite'] for a in qa]):.0f} su {qa[-1]['scene']}; "
                  f"giri con rossi {sum(1 for a in qa if a['rossi'])}.")
 
+    sf = sfuggiti(q["da"], ORA, rossi)
+    if sf:
+        mr = [x for x in sf if x["main"]]
+        k = [x for x in sf if x["corr"]]
+        riga = (f"- Difetti sfuggiti, {len(sf)} PR unite coi file noti: {len(mr)} con main rosso non a caso subito dopo"
+                + (" (" + "; ".join(f"#{x['n']}: {x['main'][0]}" for x in mr[:3]) + ")" if mr else "")
+                + f", {len(k)} ritoccate da una correzione entro 7 giorni sugli stessi file"
+                + (" (" + ", ".join(f"#{x['n']}→#{x['corr'][0]}" for x in k[:5]) + ")" if k else ""))
+        prima = sfuggiti(q["da"] - giorni * 86400, q["da"])
+        if prima:
+            riga += (f"; nel periodo prima {sum(1 for x in prima if x['main'])} e "
+                     f"{sum(1 for x in prima if x['corr'])} su {len(prima)}")
+        r.append(riga + ". Per le PR più recenti le correzioni possono ancora arrivare.")
+    else:
+        r.append("- Difetti sfuggiti: ancora nessuna PR unita coi file raccolti.")
+
     r += ["", "## Agente", ""]
     for g, v in q["agente"].items():
         r.append(f"- {g}: {v['chiamate']} chiamate; contesto riletto {v['cache_lettura'] / 1e6:.0f} M token "
@@ -632,8 +941,10 @@ def breve():
     righe = ["telemetria 24 h: cluster " + ("; ".join(parti) or "fermo")]
     if ci:
         ann = sum(x["esito"] == "cancelled" for x in ci) / len(ci)
+        caso = [x for x in rossi_letti(q) if x["caso"]]
         righe.append(f"  CI {len(ci)} corse, annullate {ann:.0%}, verde in mediana "
-                     f"{minuti(mediana([x['durata'] for x in ci if x['esito'] == 'success']))}; risvegli {len(q['sveglie'])}")
+                     f"{minuti(mediana([x['durata'] for x in ci if x['esito'] == 'success']))}; job rossi a caso {len(caso)}; "
+                     f"risvegli {len(q['sveglie'])}")
     c = consigli(q, 1)
     if c:
         righe.append(f"  da guardare: {c[0]}" + (f" (+{len(c) - 1} nel rapporto: telemetria.sh rapporto)" if len(c) > 1 else ""))

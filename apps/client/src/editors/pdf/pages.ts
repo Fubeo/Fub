@@ -388,9 +388,14 @@ export function layoutView(state: PdfViewState, anchor?: PdfAnchor | null): void
     state.els.scroll.scrollTop = Math.max(0, pos.scrollTop);
   }
 
+  // Prima le pagine al loro posto, poi gli eventi: chi ascolta «layout»
+  // trova le pagine della disposizione nuova. Il testo selezionabile si
+  // ricostruisce su quelle (come `pdvIdle` dopo `pdvLay` nel prototipo);
+  // prima, se la prima disposizione arrivava dal ResizeObserver, la prima
+  // pagina restava senza testo fino al primo scorrimento.
+  syncPages(state);
   state.emit("layout", next);
   state.emit("zoom", z);
-  syncPages(state);
 }
 
 export function goToPage(state: PdfViewState, page1Based: number, yPt = 0): void {
