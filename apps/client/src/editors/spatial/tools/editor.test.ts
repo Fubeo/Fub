@@ -5,7 +5,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_GRID } from "./grid";
 import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
-import { closeContextMenu } from "../../../ui/menu";
 import { doc } from "../scene/test-support";
 import { MERGE_MS } from "./history";
 import { LAYER } from "./test-support";
@@ -135,17 +134,15 @@ describe("la barra e il foglio", () => {
     const menuButton = header.querySelector<HTMLButtonElement>('button[aria-label="Disegno"]')!;
     expect(menuButton.getAttribute("aria-haspopup")).toBe("menu");
     menuButton.click();
-    const labels = (): string[] =>
-      [...document.querySelectorAll<HTMLElement>(".context-menu .menu-label")].map((label) => label.textContent!);
+    // Il menu a due piani (Piano 8 T12): le voci del primo piano.
+    const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.draw-menu-foglio button[role^="menuitem"]')];
+    const labels = (): string[] => rows().map((row) => row.querySelector("span")!.textContent!);
     expect(labels()).toContain("Titolo del disegno…");
     expect(labels()).toContain("Tasti del disegno");
     expect(labels()).not.toContain("Esporta…");
-    const title = [...document.querySelectorAll<HTMLElement>(".context-menu [role=menuitem]")].find(
-      (entry) => entry.querySelector(".menu-label")!.textContent === "Titolo del disegno…",
-    )!;
-    title.click();
+    rows().find((row) => row.querySelector("span")!.textContent === "Titolo del disegno…")!.click();
     expect(document.activeElement).toBe(banco.host.querySelector(".draw-title-input"));
-    closeContextMenu();
+    expect(document.querySelector(".draw-menu-foglio")).toBeNull();
   });
 
   it("hanno «Esporta», in alto e nel menu, se chi monta sa esportare", () => {
@@ -157,9 +154,9 @@ describe("la barra e il foglio", () => {
     exportButton.click();
     expect(onExport).toHaveBeenCalledTimes(1);
     fresh.querySelector<HTMLButtonElement>('button[aria-label="Disegno"]')!.click();
-    const labels = [...document.querySelectorAll<HTMLElement>(".context-menu .menu-label")].map((label) => label.textContent!);
+    const labels = [...document.querySelectorAll<HTMLElement>('.draw-menu-foglio button[role^="menuitem"]')].map((row) => row.querySelector("span")!.textContent!);
     expect(labels).toContain("Esporta…");
-    closeContextMenu();
+    document.querySelector<HTMLElement>(".draw-menu-foglio")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
 
   it("dicono lo zoom con la percentuale che si vede", () => {

@@ -30,6 +30,8 @@ export interface CompletoMotore {
   strumentoDelTasto?(evento: KeyChord): string | null;
   /// Il motore c'è e il suo indice è arrivato: i tasti e gli strumenti sono quelli di VectorCraft.
   conMotore?(): boolean;
+  /// Avvisa quando `conMotore` può essere cambiato (il motore arriva o si spegne). Il ritorno smette.
+  ascoltaColonna?(ascolto: () => void): () => void;
   /// Fa partire il comando del motore `id` coi suoi valori, senza la sua finestra (le frecce: `object.nudge`).
   eseguiComando?(id: string, valori?: Readonly<Record<string, unknown>>): void;
   /// Fa partire il comando del motore con la sua finestra («Ruota…» del Design).

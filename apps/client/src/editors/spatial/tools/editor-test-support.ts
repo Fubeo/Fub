@@ -158,3 +158,18 @@ afterEach(() => {
   for (const modal of document.querySelectorAll(".modale")) modal.remove();
   vi.restoreAllMocks();
 });
+
+/// Il menu ≡ del disegno a due piani (Piano 8 T12): il piano aperto adesso.
+export const menuDisegno = (): HTMLElement | null => document.querySelector<HTMLElement>(".draw-menu-foglio, .draw-menu-gruppo");
+
+/// La voce `label` del piano del menu ≡ aperto adesso.
+export function voceMenuDisegno(label: string): HTMLButtonElement {
+  return [...menuDisegno()!.querySelectorAll<HTMLButtonElement>('button[role^="menuitem"]')].find((row) => row.querySelector("span")?.textContent === label)!;
+}
+
+/// Chiude il menu ≡ del disegno, se è aperto, con Esc (una volta per piano).
+export function chiudiMenuDisegno(): void {
+  for (let giro = 0; giro < 3 && menuDisegno() !== null; giro += 1) {
+    menuDisegno()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  }
+}
