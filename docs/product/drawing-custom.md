@@ -73,6 +73,21 @@ una di una versione più nuova si mostra spenta, con il perché, e non si
 riscrive. Un salvataggio non cancella mai ciò che non legge
 (`apps/client/src/editors/spatial/tools/saved-workspaces.ts`).
 
+## La barra fluttuante
+
+Sulla scrivania gli strumenti stanno di serie nella **barra fluttuante**: in
+testata le schede (nel Completo «Disegna», «Forme e taglio», «Trasforma»,
+«Testo e vista»; nel Semplice «Disegna» e «Testo e aiuti»), la ricerca
+(`Ctrl+/`) e il menu ≡; sotto, il ripiano coi riquadri della scheda (per
+esempio «Selezione», «Disegno», «Forme base»), a caselle o a righe; di lato la
+barra dei preferiti, che la sua maniglia mette a sinistra, a destra o in
+basso, e che ricorda il posto per ciascuno spazio. Con ≡ › «Barra
+fluttuante» spento torna la colonna degli strumenti: la scelta vale per i
+disegni che si aprono dopo e anche per quello aperto. La colonna resta sempre
+nel foglio di annotazioni di un PDF, nella scheda di una nota e nel disegno
+dentro un documento, che stanno in un riquadro piccolo; quello che segue sulla
+colonna vale lì e con la barra spenta.
+
 ## Personalizza la barra
 
 Dal menu ≡, **Personalizza la barra…** apre l'elenco degli strumenti offerti,
