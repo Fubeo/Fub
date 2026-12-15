@@ -15,7 +15,7 @@ wasm32-unknown-unknown senza nessun import (T7 di `cornice-office`).
   dietro la feature `bundled`, accesa di default; il client compila senza e tiene solo il
   carattere di riserva.
 
-- Il documento nuovo è in Aptos dopo la patch `0003`: il test dei caratteri di un documento
+- Il documento nuovo è in Aptos (i titoli in Aptos Display) dopo la patch `0003`: il test dei caratteri di un documento
   nuovo lo chiede, e di Inter controlla soltanto che grassetto e corsivo abbiano facce vere.
 
 diff --git a/crates/engine/Cargo.toml b/crates/engine/Cargo.toml
@@ -2719,7 +2719,7 @@ index 6b8dc6c..da68756 100644
  #[test]
  fn screen_text_smoothing_is_a_persistent_preference_not_document_formatting() {
 diff --git a/crates/engine/src/tests/fonts.rs b/crates/engine/src/tests/fonts.rs
-index 1c261c8..f502b3b 100644
+index 1c261c8..3e4bc36 100644
 --- a/crates/engine/src/tests/fonts.rs
 +++ b/crates/engine/src/tests/fonts.rs
 @@ -61,44 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
@@ -2772,15 +2772,16 @@ index 1c261c8..f502b3b 100644
  }
  
 -/// A new document names the bundled Inter, so it reports no missing font, and bold and italic text use real faces.
-+/// A new document names Aptos, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
++/// A new document names Aptos, and its headings Aptos Display, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
  #[test]
 -fn a_new_document_is_set_in_the_bundled_inter() {
 -    let mut s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
+-    for style in [None, Some("Heading1")] {
+-        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Inter");
 +fn a_new_document_is_set_in_aptos_and_inter_has_real_faces() {
 +    let s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
-     for style in [None, Some("Heading1")] {
--        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Inter");
-+        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Aptos");
++    for (style, font) in [(None, "Aptos"), (Some("Heading1"), "Aptos Display")] {
++        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, font);
      }
 -    let layout = s.layout();
 -    assert!(crate::cmd::font::missing_fonts(&s.doc, &layout).is_empty());

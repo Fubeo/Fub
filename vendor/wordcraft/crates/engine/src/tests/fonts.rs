@@ -364,12 +364,12 @@ fn missing_fonts_from_command_search_say_so_in_the_status_line() {
     assert!(s.status.ends_with(" and 35 more") && s.status.len() < 300, "{}", s.status);
 }
 
-/// A new document names Aptos, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
+/// A new document names Aptos, and its headings Aptos Display, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
 #[test]
 fn a_new_document_is_set_in_aptos_and_inter_has_real_faces() {
     let s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
-    for style in [None, Some("Heading1")] {
-        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Aptos");
+    for (style, font) in [(None, "Aptos"), (Some("Heading1"), "Aptos Display")] {
+        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, font);
     }
     for (bold, italic) in [(true, false), (false, true), (true, true)] {
         let r = wordcraft_fonts::word::resolve("Inter", bold, italic);

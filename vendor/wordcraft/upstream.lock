@@ -21,7 +21,7 @@ sha256 = "sha256:f1f197ab30d60aecf3da9fda1d630a063b2999d3d91e9fce4738fe0bf76bef7
 
 [[patch]]
 path = "patches/0004-motore-del-client.patch"
-sha256 = "sha256:9f3bdcb85f85f48a9d3a263f4a6e487f83b72e939375b563eea7a6d915df080a"
+sha256 = "sha256:e3f1b8f388808198ab8124839e4d057b6c4a9a7db2e2aa16dcb6f3d1ee82a27d"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -1357,7 +1357,7 @@ upstream = "sha256:b63c8bdb1efcaaea9413b6711a4807c675043fe88133f3ec09017c063509b
 [[file]]
 path = "crates/engine/src/tests/fonts.rs"
 upstream = "sha256:fd5ac08b86fbad8ca423bcdc2d9e35b6921826f6ce133b9c2becf6d712f47e34"
-result = "sha256:e028d643a0e0916487d6681e7fd17ea76d987af0d0077d296eb54c7991d15990"
+result = "sha256:2c52196374148fa659a85e8e2516853922882a07b110289d4bdcdc5c0a6eb2f6"
 
 [[file]]
 path = "crates/engine/src/tests/format_painter.rs"
