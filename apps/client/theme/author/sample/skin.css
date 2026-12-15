@@ -24226,7 +24226,7 @@ button.draw-isolation-crumb:hover {
 .draw-properties-input:hover {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.draw-properties-input:focus {
+.draw-properties-input:focus, .draw-properties-input[readonly]:focus-visible { /* anche il codice in sola lettura */
   background: var(--sheet);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
