@@ -57,6 +57,40 @@ export const VISTE = {
       },
     },
   },
+  // I numeri del Design nel Semplice: nel Completo col motore il Design ha le
+  // sezioni del motore, e i numeri di Fub (posto, misure) vi si nascondono.
+  design: {
+    stati: ["chiaro-1280", "scuro-1280"],
+    prototipo: {
+      prepara: async (page) => {
+        await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
+        await page.keyboard.press("v");
+        await page.keyboard.press("Control+a");
+        await page.evaluate(() => window.__fub?.drawer?.("inspector", true));
+        await page.waitForSelector(`${B} .box[data-box="svg-design"] .svd-step`, { timeout: 5000 });
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "draw-open",
+      prepara: async (page) => {
+        await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+        await page.click('.draw-banda [data-banda="space"]');
+        await page.click("#context-menu [role='menuitemradio']:has-text('Semplice')");
+        await page.waitForSelector("#context-menu", { state: "hidden" });
+        await page.keyboard.press("v");
+        const forma = await page.locator(`${A} .draw-surface :is(rect, ellipse)[data-scene-id]`).first().boundingBox();
+        if (!forma) throw new Error("nel disegno del banco non c'è una forma da scegliere");
+        await page.mouse.click(forma.x + forma.width / 2, forma.y + forma.height / 2);
+        await page.evaluate(() => {
+          const panel = document.querySelector(".draw-properties");
+          if (panel?.hidden && panel.id) document.querySelector(`[aria-controls="${panel.id}"]`)?.click();
+        });
+        await page.waitForSelector(".draw-properties-step:visible", { timeout: 5000 });
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
 };
 
 const RIGA = ["display", "align-items", "gap", "height", "padding-left", "padding-right", "border-radius", "color", "font-size", "font-weight", "background-color"];
@@ -77,9 +111,9 @@ export const PEZZI = [
 PEZZI.push(
   { id: "design.nome", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-f > label`, app: `.draw-properties-label`, proprieta: ["color", "font-size", "padding-left"] },
   { id: "design.titolo", vista: "pannelli", prototipo: `${B} .svd-head b`, app: `.draw-properties-title`, proprieta: ["font-size", "font-weight"] },
-  { id: "design.campo", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .set-step.svd-step`, app: `.setting-step.draw-properties-step`, proprieta: ["display", "align-items", "gap", "height", "padding-top", "padding-left", "border-radius", "background-color", "box-shadow", "opacity"] },
-  { id: "design.campo.numero", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-v`, app: `.draw-properties-step > .setting-step-input`, proprieta: ["color", "font-size", "font-weight", "text-align", "background-color", "box-shadow"] },
-  { id: "design.campo.pulsante", vista: "pannelli", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-b`, app: `.draw-properties-step > .setting-step-btn`, proprieta: ["width", "height", "border-radius", "color", "background-color"] },
+  { id: "design.campo", vista: "design", prototipo: `${B} .box[data-box="svg-design"] .set-step.svd-step`, app: `.setting-step.draw-properties-step`, proprieta: ["display", "align-items", "gap", "height", "padding-top", "padding-left", "border-radius", "background-color", "box-shadow", "opacity"] },
+  { id: "design.campo.numero", vista: "design", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-v`, app: `.draw-properties-step > .setting-step-input`, proprieta: ["color", "font-size", "font-weight", "text-align", "background-color", "box-shadow"] },
+  { id: "design.campo.pulsante", vista: "design", prototipo: `${B} .box[data-box="svg-design"] .svd-step .st-b`, app: `.draw-properties-step > .setting-step-btn`, proprieta: ["width", "height", "border-radius", "color", "background-color"] },
 );
 
 export const DA_COPRIRE = [];
