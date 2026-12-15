@@ -1043,11 +1043,23 @@ async function inspectKeyboard(page) {
         break;
       }
       if (!actual.indicator) {
+        // Chi è la fermata senza anello, e dentro che cosa: col solo numero
+        // un rosso della CI non si ritrova senza rifare il giro.
+        const who = await page.evaluate((probe) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          const el = document.querySelector(`[data-a11y-probe="${probe}"]`);
+          return `${describe(el)} dentro ${describe(el?.parentElement ?? null)}`;
+        }, expected.probe);
         failures.push({
           source: "browser",
           rule: "focus-visible",
           where: `[${expected.probe}]`,
-          reason: "il fuoco da tastiera non ha un indicatore visibile",
+          reason: `il fuoco da tastiera non ha un indicatore visibile (${who})`,
         });
       }
       const candidate = expected;

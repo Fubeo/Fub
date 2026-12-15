@@ -33,7 +33,7 @@
 2292 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
 2276 apps/client/src/state/document-session.ts
 1749 apps/client/src/tabella/frame/frame.ts
-1554 apps/client/src/theme/scrittoio/skin/draw.css
+1526 apps/client/src/theme/scrittoio/skin/draw.css
 1854 apps/client/src/theme/scrittoio/skin/export.css
 1708 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
