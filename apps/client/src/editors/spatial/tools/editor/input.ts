@@ -300,7 +300,11 @@ export function installInput(ctx: EditorContext): void {
         detail: t("draw.cornice.radial.more_colors_detail"),
         noFlash: true,
         run: () => {
-          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(ctx.colorWell.element.querySelector<HTMLButtonElement>("button") ?? ctx.host);
+          // Sul foglio il pozzo non è nel documento (il colore sta nella fila delle
+          // opzioni): il foglio si appoggia al «+» della fila, se c'è, o al disegno.
+          const pozzo = ctx.colorWell.element.querySelector<HTMLButtonElement>("button");
+          const piu = ctx.host.querySelector<HTMLElement>(".draw-opzioni-more");
+          if (ctx.openDrawColorSheet) ctx.openDrawColorSheet(pozzo?.isConnected ? pozzo : piu?.isConnected ? piu : ctx.host);
           else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
         },
       },
@@ -382,6 +386,7 @@ export function installInput(ctx: EditorContext): void {
     const { leftArc, rightArc } = radialOuterArcs();
     ctx.radial = openRadial(x, y, radialItems(), {
       label: t("draw.radial"),
+      lifetime: ctx.life,
       ...(radialNote ? { note: radialNote } : {}),
       center: { icon: toolIcon(ctx.tool), color: style().color },
       held,

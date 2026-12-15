@@ -34,6 +34,8 @@ export interface CompletoMotore {
   ascoltaColonna?(ascolto: () => void): () => void;
   /// Fa partire il comando del motore `id` coi suoi valori, senza la sua finestra (le frecce: `object.nudge`).
   eseguiComando?(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// Fa partire il comando del motore con la sua finestra («Ruota…» del Design).
+  apriComando?(id: string): void;
   fila(
     strumento: string,
     opzioni: unknown,
@@ -83,7 +85,14 @@ export function installFilaMotore(ctx: EditorContext): void {
   /// Col motore del Completo la riga è quella di VectorCraft: la fila dello strumento e
   /// basta, senza il colore, gli spessori, la modifica, i livelli e la vista di Fub.
   const soloMotore = (): boolean => ctx.completoMotore?.()?.conMotore?.() === true;
-  const righe = (voci: readonly OptionItem[]): OptionItem[] => (soloMotore() ? [...voci] : conLaFila(ctx.toolbarGroups, voci));
+  // Sul foglio di un disegno la fila dello strumento va nella fila delle opzioni
+  // (`fila-opzioni.ts`, T11), sopra la barra: la riga in alto non la mostra. La
+  // fila delle opzioni c'è o non c'è dal montaggio (`stage.ts`, prima di qui).
+  const sulFoglio = ctx.toolOptionsRow ?? null;
+  const righe = (voci: readonly OptionItem[]): OptionItem[] => {
+    const inRiga = sulFoglio === null ? voci : [];
+    return soloMotore() ? [...inRiga] : conLaFila(ctx.toolbarGroups, inRiga);
+  };
   /// La riga senza fila messa per ultima: col motore (`true`) o di sempre (`false`);
   /// `null` dopo una fila, che va tolta. All'inizio la testata ha messo quella di sempre.
   let vuotaCol: boolean | null = false;
@@ -102,6 +111,7 @@ export function installFilaMotore(ctx: EditorContext): void {
     const vecchia = montata;
     montata = null;
     vecchia.spegniStati();
+    sulFoglio?.mettiMotore(null);
     vecchia.vita.close();
     // Chiudendo l'editor la riga non si tocca più: lo fa la sua vita.
     vuotaCol = null;
@@ -144,12 +154,15 @@ export function installFilaMotore(ctx: EditorContext): void {
     // Una voce per pezzo, ognuna con la sua priorità; senza pezzi, la fila
     // intera in una voce.
     const pezzi = fila.voci ?? [{ element: fila.element, priorita: PRIORITA_FILA }];
-    const voci: OptionItem[] = pezzi.map((pezzo, i) => {
-      const holder = document.createElement("div");
-      holder.className = "draw-options-item";
-      holder.append(pezzo.element);
-      return { id: i === 0 ? `motore-${id}` : `motore-${id}-${i}`, element: holder, priority: pezzo.priorita };
-    });
+    const voci: OptionItem[] =
+      sulFoglio !== null
+        ? []
+        : pezzi.map((pezzo, i) => {
+            const holder = document.createElement("div");
+            holder.className = "draw-options-item";
+            holder.append(pezzo.element);
+            return { id: i === 0 ? `motore-${id}` : `motore-${id}-${i}`, element: holder, priority: pezzo.priorita };
+          });
     // Lo stato dello strumento: la fila montata lo segue, e nessun altro.
     const spegniStati = ctx.ascoltaStati((altro) => {
       if (montata !== null && montata.id === altro) sincronizza();
@@ -158,6 +171,7 @@ export function installFilaMotore(ctx: EditorContext): void {
     vuotaCol = null;
     modoFila = soloMotore();
     ctx.optionsBar.setItems(righe(voci));
+    sulFoglio?.mettiMotore(pezzi.map((pezzo) => pezzo.element));
   };
   ctx.sincronizzaFila = () => {
     if (ctx.disposed) return;

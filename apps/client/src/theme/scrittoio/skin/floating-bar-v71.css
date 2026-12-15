@@ -278,12 +278,6 @@
 .exv[data-fb="on"] > .exv-body {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-/* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
-   delle opzioni dello strumento scende in basso, sopra l'astuccio (16 + 38 + 8 px). */
-.draw-editor[data-fb="on"] .draw-opzioni {
-  top: auto;
-  bottom: 62px;
-}
 .draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body,
 .exv[data-fb-lib="open"][data-fb-lib-narrow="false"] > .exv-body {
   margin-right: 328px;
