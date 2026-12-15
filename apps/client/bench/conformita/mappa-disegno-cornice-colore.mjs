@@ -61,7 +61,7 @@ async function schedaNellApp(page, spazio, piacere = false) {
 const vista = (spazio, piacere) => ({
   stati: TUTTI,
   prototipo: { prepara: (page) => schedaNelPrototipo(page, spazio, piacere) },
-  app: { scena: "draw-barra", prepara: (page) => schedaNellApp(page, spazio, piacere) },
+  app: { scena: "draw-open", prepara: (page) => schedaNellApp(page, spazio, piacere) },
 });
 
 export const VISTE = {
@@ -129,7 +129,7 @@ export const ANIMAZIONI = [
       attende: `${P} .svz-fs .svz-fs-f`,
     },
     app: {
-      scena: "draw-barra",
+      scena: "draw-open",
       prepara: (page) => schedaNellApp(page, "completo"),
       gesto: (page) => page.click(`${K} .kit-color-swap`),
       attende: `${A} .svz-fs-f`,
