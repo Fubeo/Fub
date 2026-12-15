@@ -67,7 +67,7 @@ function glideFrom(host: HTMLElement): () => void {
 /// passare i due quadrati uno al posto dell'altro, l'alternanza fa venire
 /// avanti quello che si colora. Si guarda al fotogramma dopo, quando la barra
 /// è ridisegnata.
-export function pulsaRiempimentoContorno(root: HTMLElement, how: "swap" | "fill" | "stroke"): void {
+export function pulsaRiempimentoContorno(root: HTMLElement, how: "swap" | "fill" | "stroke", vita: Lifetime): void {
   const view = root.ownerDocument.defaultView;
   const run = (): void => {
     for (const fill of root.querySelectorAll<HTMLElement>(".svz-fs-f")) {
@@ -81,8 +81,10 @@ export function pulsaRiempimentoContorno(root: HTMLElement, how: "swap" | "fill"
       }
     }
   };
-  if (view) view.requestAnimationFrame(run);
-  else run();
+  if (!view) return run();
+  // Il fotogramma dopo: la barra ha già i colori nuovi. Chi chiude la scheda prima lo toglie.
+  const fotogramma = view.requestAnimationFrame(run);
+  vita.add(() => view.cancelAnimationFrame(fotogramma));
 }
 
 function formatUses(fills: number, strokes: number): string {
@@ -124,13 +126,16 @@ export function salvaCampione(
   const motore = completo ? (ctx.completoMotore?.() ?? null) : null;
   if (motore?.conMotore?.() && motore.eseguiComando) {
     const prima = documentSwatches(model).length;
-    const smetti = ctx.status.subscribe(() => {
+    // Si ascolta finché il campione arriva, o finché la scheda si chiude.
+    const lifeAttesa = openLifetime();
+    vita.add(() => lifeAttesa.close());
+    const arrivato = (): void => {
       const ora = ctx.engine.model;
       if (!ora || documentSwatches(ora).length <= prima) return;
-      smetti();
+      lifeAttesa.close();
       rifai();
-    });
-    vita.add(smetti);
+    };
+    lifeAttesa.add(ctx.status.subscribe(arrivato));
     motore.eseguiComando("swatch.new", { name: nome, color: colore });
     return;
   }
@@ -271,7 +276,7 @@ export function apriColoreDelDisegno(
             tastoAlterna: conRiempimento() ? t("draw.cornice.color.key_toggle") : undefined,
             tastoScambia: t("draw.cornice.color.key_swap"),
             onTarget: (next) => {
-              if (next !== target) pulsaRiempimentoContorno(ctx.host, next);
+              if (next !== target) pulsaRiempimentoContorno(ctx.host, next, life);
               target = next;
               rebuild();
             },
@@ -295,7 +300,7 @@ export function apriColoreDelDisegno(
               ctx.strokeOpacity = oldFillOp;
               ctx.syncShapeFill?.();
               ctx.syncPenOptions();
-              pulsaRiempimentoContorno(ctx.host, "swap");
+              pulsaRiempimentoContorno(ctx.host, "swap", life);
               rebuild();
             },
           }
