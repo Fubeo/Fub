@@ -19,6 +19,7 @@ describe("il suggerimento della shell", () => {
     closeTooltip();
     resetTooltips();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("si apre sul fuoco dopo il ritardo, ma descrive il controllo subito", () => {
@@ -245,22 +246,82 @@ describe("il suggerimento della shell", () => {
 
   it("mostra la riga lunga quando richiesta e torna uguale a prima senza (Piano 8 T14)", () => {
     const button = document.createElement("button");
-    document.body.append(button);
+    const plain = document.createElement("button");
+    document.body.append(button, plain);
     const dispose = attachTooltip(button, "Rettangolo (R)", {
       lunga: "Tieni premuto, tasto destro o ↑: gli altri 4",
     });
+    const disposePlain = attachTooltip(plain, "Selezione (V)");
 
     button.dispatchEvent(new MouseEvent("mouseenter"));
     vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
     const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tip.classList.contains("shell-tooltip--lungo")).toBe(true);
     const sub = tip.querySelector<HTMLElement>(".shell-tooltip-lunga");
+    expect(sub?.tagName).toBe("SPAN");
     expect(sub?.textContent).toBe("Tieni premuto, tasto destro o ↑: gli altri 4");
 
-    setTooltip(button, "Rettangolo (R)");
+    // Passando a un fumetto senza riga lunga il DOM torna identico a prima (solo nodo testo).
+    button.dispatchEvent(new MouseEvent("mouseleave"));
+    plain.dispatchEvent(new MouseEvent("mouseenter", { clientX: 10, clientY: 10 }));
+    vi.advanceTimersByTime(0);
+    expect(tip.className).toBe("shell-tooltip");
+    expect(tip.childNodes).toHaveLength(1);
+    expect(tip.childNodes[0]!.nodeType).toBe(Node.TEXT_NODE);
+    expect(tip.textContent).toBe("Selezione (V)");
+
+    // `setTooltip` aggiunge e poi toglie la riga lunga.
+    setTooltip(plain, "Rettangolo (R)", { lunga: "   " });
     expect(tip.classList.contains("shell-tooltip--lungo")).toBe(false);
     expect(tip.querySelector(".shell-tooltip-lunga")).toBeNull();
+
+    setTooltip(plain, "Rettangolo (R)", { lunga: "Tieni premuto per gli altri" });
+    expect(tip.classList.contains("shell-tooltip--lungo")).toBe(true);
+    expect(tip.querySelector(".shell-tooltip-lunga")?.textContent).toBe("Tieni premuto per gli altri");
+
+    setTooltip(plain, "Rettangolo (R)");
+    expect(tip.className).toBe("shell-tooltip");
+    expect(tip.querySelector(".shell-tooltip-lunga")).toBeNull();
+    expect(tip.childNodes).toHaveLength(1);
     expect(tip.textContent).toBe("Rettangolo (R)");
+
+    dispose();
+    disposePlain();
+  });
+
+  it("un fumetto lungo vicino al bordo della finestra resta dentro i margini (Piano 8 T14)", () => {
+    const corner = document.createElement("button");
+    document.body.append(corner);
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    vi.spyOn(corner, "getBoundingClientRect").mockReturnValue({
+      left: vw - 24,
+      top: vh - 24,
+      right: vw - 2,
+      bottom: vh - 2,
+      width: 22,
+      height: 22,
+      x: vw - 24,
+      y: vh - 24,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    const dispose = attachTooltip(corner, "Rettangolo (R)", {
+      lunga: "Tieni premuto, tasto destro o ↑: gli altri 4 strumenti del gruppo",
+    });
+    // happy-dom non misura: il fumetto lungo è largo 250 px e alto 52, come
+    // nell'app (`max-width: 250px` su due righe).
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(250);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(52);
+    corner.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    const tip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
+    const left = Number.parseInt(tip.style.left, 10);
+    const top = Number.parseInt(tip.style.top, 10);
+    // Centrato sul bottone uscirebbe a destra: resta a 6 px dal bordo.
+    expect(left).toBe(vw - 250 - 6);
+    expect(top).toBe(vh - 24 - 52 - 6);
+    expect(left + 250).toBeLessThanOrEqual(vw - 6);
     dispose();
   });
   it("sul binario sta di fianco, a 8 px, centrato in altezza; altrove sotto o sopra secondo la metà", () => {

@@ -754,7 +754,7 @@ export function trackedOf(marks: readonly PmMark[]): Tracked {
 
 export function sameRev(a: Rev | undefined | null, b: Rev | undefined | null): boolean {
   if (!a || !b) return !a && !b;
-  return (a.by ?? "") === (b.by ?? "") && (a.at ?? "") === (b.at ?? "") && a.mv === b.mv;
+  return (a.by ?? "") === (b.by ?? "") && (a.at ?? "") === (b.at ?? "") && a.mv === b.mv && a.utc === b.utc;
 }
 
 /// L'aspetto che le marche di un tratto dicono.

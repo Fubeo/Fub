@@ -2,9 +2,8 @@ Fub: l'inglese legge soltanto i dizionari SCOWL incorporati. Il correttore di
 Fub promette di non leggere niente fuori dal processo: con SCOWL incorporato
 l'inglese non cerca più un dizionario nella cartella dei dizionari, in
 `WORDCRAFT_DICTIONARIES` o nella cartella di WordCraft.
-
 diff --git a/crates/proof/src/english.rs b/crates/proof/src/english.rs
-index 80ff1da..76b7fbe 100644
+index 1a0707cab8..cbb7147ee3 100644
 --- a/crates/proof/src/english.rs
 +++ b/crates/proof/src/english.rs
 @@ -245,7 +245,10 @@ fn key(lang: ProofLang) -> &'static str {

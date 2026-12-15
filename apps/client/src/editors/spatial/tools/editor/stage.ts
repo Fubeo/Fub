@@ -29,7 +29,7 @@ import { createBarretta } from "./barretta";
 import { createDrawBanda } from "./chrome/banda";
 import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
-import { createEmptySheetInvite } from "./foglio-vuoto";
+import { createEmptySheetInvite, statoFoglioVuoto } from "./foglio-vuoto";
 import { createMoveFeedback } from "./sposta-copia";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
@@ -290,10 +290,22 @@ export function installStage(ctx: EditorContext): void {
       source: options.paperSource ?? null,
       lifetime: life,
     });
-    if (!ctx.compact) {
+    if (ctx.options.compact !== true) {
+      // L'invito sta nella tavola, come nel prototipo (`v.stage.append`):
+      // il piano lo voleva nella `tail` del guscio, che sta fuori dalla tavola
+      // e lo centrerebbe sull'editor intero. La scena lo ridisegna
+      // (`controls.ts`); qui spazio, motore e lingua, che non fanno una scena.
       const invite = createEmptySheetInvite(stage);
       ctx.emptyInvite = invite;
+      const ridisegna = (): void => {
+        if (!ctx.disposed) invite.sync(statoFoglioVuoto(ctx, ctx.editable()));
+      };
+      ctx.relabels.push(ridisegna);
+      life.add(ctx.status.subscribe(ridisegna));
+      if (options.spaceMenu) life.add(options.spaceMenu.subscribe(ridisegna));
       life.add(() => invite.destroy());
+    }
+    if (!ctx.compact) {
       ctx.openDrawColorSheet = (anchor) => {
         apriColoreDelDisegno(ctx, anchor);
       };
