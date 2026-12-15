@@ -19,10 +19,10 @@
 
 import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { showContextMenu } from "../../../../../ui/menu";
+import { creaZoomVassoio } from "./zoom-vassoio";
 import { readBinding } from "../../../../../ui/commands";
 import { apriMenuDisegno } from "./commands";
-import { ZOOM_STEP } from "../constants";
+import { DRAW_SCALE_LIMITS, ZOOM_STEP } from "../constants";
 import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import { toolKeyText, type Feature, type ToolId } from "../../registry";
@@ -336,7 +336,7 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   const doc = ctx.root.ownerDocument;
   const cam = doc.createElement("span");
   cam.className = "svv-cam";
-  const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: () => void): HTMLButtonElement => {
+  const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: (event: MouseEvent) => void): HTMLButtonElement => {
     // `tasto` è la scorciatoia (`Mod-1`): si legge di nuovo a ogni cambio di lingua.
     const b = doc.createElement("button");
     b.type = "button";
@@ -354,22 +354,17 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
       const i = ctx.relabels.indexOf(nomina);
       if (i >= 0) ctx.relabels.splice(i, 1);
     });
-    life.listen(b, "click", () => run());
+    life.listen(b, "click", (event: MouseEvent) => run(event));
     return b;
   };
   // I tasti, nella forma che si legge, sono quelli dell'editor (`vault-images.ts`): Ctrl −, Ctrl +, Ctrl 1.
   const fuori = bottone("out", "barra.svg.cam.out", "min", "Mod--", () => ctx.zoomBy(1 / ZOOM_STEP));
-  const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", () => {
-    const r = misura.getBoundingClientRect();
-    showContextMenu({ x: r.left, y: r.bottom }, [
-      { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: readBinding("Mod-1"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
-      { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
-      { label: tBarra("barra.svg.cam.fit"), hint: readBinding("Shift-1"), run: () => ctx.fit() },
-    ]);
-  });
+  // La percentuale apre il riquadro dello zoom (`svvZoomPop`): da tastiera il fuoco ci entra.
+  const riquadro = creaZoomVassoio(ctx, ctx.root, life);
+  const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", (event) => riquadro.apri(misura, event.detail === 0));
   misura.classList.add("pdv-zoom");
-  misura.setAttribute("aria-haspopup", "menu");
+  misura.setAttribute("aria-haspopup", "dialog");
+  misura.setAttribute("aria-expanded", "false");
   const dentro = bottone("in", "barra.svg.cam.in", "plus", "Mod-+", () => ctx.zoomBy(ZOOM_STEP));
   const sep = doc.createElement("i");
   sep.className = "gsep";
@@ -377,8 +372,11 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   adatta.setAttribute("aria-keyshortcuts", "Shift+1");
   cam.append(fuori, misura, dentro, sep, adatta);
   // La percentuale è quella della fila delle opzioni (`view.ts`, `showZoom`): si segue lei.
+  // Ai limiti della vista (`DRAW_SCALE_LIMITS`) il pulsante che andrebbe oltre si spegne.
   const percento = (): void => {
     misura.textContent = ctx.zoomText();
+    fuori.disabled = ctx.camera.scale <= DRAW_SCALE_LIMITS.min + 1e-9;
+    dentro.disabled = ctx.camera.scale >= DRAW_SCALE_LIMITS.max - 1e-9;
   };
   percento();
   const segui = new MutationObserver(percento);

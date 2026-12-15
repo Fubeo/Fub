@@ -245,6 +245,46 @@ describe("lo zoom nella barra in alto", () => {
     });
   });
 
+  it("la percentuale apre il riquadro del prototipo: Adatta, Inquadra la scelta, le misure fisse", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    const misura = header().querySelector<HTMLButtonElement>('.svv-cam [data-svv="zoom"]')!;
+    expect(misura.getAttribute("aria-haspopup")).toBe("dialog");
+    misura.click();
+    const pop = banco.host.querySelector<HTMLElement>(".pdv-zp.draw-zoom-pop");
+    expect(pop).not.toBeNull();
+    expect(pop!.getAttribute("role")).toBe("dialog");
+    expect(misura.getAttribute("aria-expanded")).toBe("true");
+    const righe = [...pop!.querySelectorAll<HTMLElement>(".svz-r > span")].map((s) => s.textContent);
+    expect(righe).toEqual(["Adatta", "Inquadra la scelta"]);
+    // Senza scelta «Inquadra la scelta» è spenta, col perché.
+    const inquadra = pop!.querySelector<HTMLButtonElement>('[data-zm="sel"]')!;
+    expect(inquadra.disabled).toBe(true);
+    expect(inquadra.getAttribute("aria-description")).toBeTruthy();
+    const misure = [...pop!.querySelectorAll<HTMLElement>(".svz-p")].map((b) => b.textContent);
+    expect(misure).toEqual(["25%", "50%", "100%", "200%", "400%"]);
+    // Una misura cambia lo zoom e chiude il riquadro.
+    pop!.querySelector<HTMLButtonElement>('[data-zto="200"]')!.click();
+    expect(banco.host.querySelector(".draw-zoom-pop")).toBeNull();
+    expect(misura.getAttribute("aria-expanded")).toBe("false");
+    return Promise.resolve().then(() => expect(misura.textContent?.replace(/\s/g, "")).toBe("200%"));
+  });
+
+  it("il riquadro dello zoom: di nuovo la percentuale lo chiude, Esc lo chiude e rende il fuoco", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    const misura = header().querySelector<HTMLButtonElement>('.svv-cam [data-svv="zoom"]')!;
+    misura.click();
+    misura.click();
+    expect(banco.host.querySelector(".draw-zoom-pop")).toBeNull();
+    // Da tastiera (un clic senza puntatore) il fuoco entra nel riquadro.
+    misura.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    const pop = banco.host.querySelector<HTMLElement>(".draw-zoom-pop")!;
+    expect(pop.contains(document.activeElement)).toBe(true);
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(esc);
+    expect(banco.host.querySelector(".draw-zoom-pop")).toBeNull();
+    expect(document.activeElement).toBe(misura);
+  });
+
   it("spenta la barra, lo zoom se ne va con lei", () => {
     mount(SOURCE, { barra: "colonna" });
     expect(header().querySelector(".svv-cam")).toBeNull();
