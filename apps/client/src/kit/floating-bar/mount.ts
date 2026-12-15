@@ -815,6 +815,16 @@ export function mountFloatingBar(
       relayout(false);
       return;
     }
+    // `sync` del simulatore (`fub-barre.js:3649-3691`): con la fascia fissata, tornando attiva
+    // (Ctrl E in un disegno) riapre la scheda di prima; una scheda sparita la chiude.
+    const tabs = allTabs();
+    if (st.pinned && (!st.openTab || !tabs.some((tb) => tb.id === st.openTab))) {
+      st.openTab = (tabs.find((tb) => tb.id === st.lastTab) ?? tabs[0])?.id ?? null;
+    } else if (st.openTab && !tabs.some((tb) => tb.id === st.openTab)) {
+      st.openTab = null;
+      ribEl.hidden = true;
+    }
+    if (st.pinned && st.openTab) ribEl.hidden = false;
     renderTabsHead();
     renderUtil();
     renderBoxes();

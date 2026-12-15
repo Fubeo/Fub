@@ -10,15 +10,14 @@ import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import type { Lifetime } from "../ui/lifetime";
 import {
-  cancelHoverOpen,
   drag,
   entry,
   fileListEl,
   filesTitleEl,
   refreshFromKernel,
-  scheduleHoverOpen,
   selection,
 } from "./explorer";
+import { cancelHoverOpen, scheduleHoverOpen } from "./explorer-hover";
 import { ensureSaved, moveFolderInto, notifyMoved, undoGesture } from "./explorer-entries";
 import { folderRowOf } from "./explorer-rows";
 
@@ -218,7 +217,12 @@ export function wireOutsideDrops(lifetime: Lifetime): void {
     clearDropMarks();
     const row = folder ? folderRowOf(folder) : null;
     (row ?? filesTitleEl).classList.add("drop-into");
-    if (row && !state.expanded.has(folder)) scheduleHoverOpen(folder);
+    // La sosta vale finché il trascinamento da fuori resta sull'albero:
+    // `leave` e `drop` la spengono. Non è un trascinamento interno, quindi la
+    // condizione di `hoverOpen` (`drag` in corso) qui la scarterebbe sempre.
+    if (row && !state.expanded.has(folder)) {
+      scheduleHoverOpen(folder, () => drag === null, () => void refreshFromKernel(true));
+    }
   };
   const drop = async (e: DragEvent) => {
     if (drag || !carriesFiles(e.dataTransfer)) return;

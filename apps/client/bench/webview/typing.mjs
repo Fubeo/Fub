@@ -25,7 +25,7 @@ export const S1_ROUND_GAP_MS = 1_500;
 
 /// La mediana di numeri già validi; `null` se non ce n'è nessuno. Con un
 /// numero pari di valori, la media dei due di mezzo.
-function median(xs) {
+export function median(xs) {
   const s = xs.filter((x) => typeof x === "number" && Number.isFinite(x)).sort((a, b) => a - b);
   if (s.length === 0) return null;
   const mid = s.length >> 1;

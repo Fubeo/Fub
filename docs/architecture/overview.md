@@ -111,21 +111,21 @@ flowchart TD
 ```
 
 I crate di WordCraft vendorizzati in `vendor/wordcraft/` sono codice di terzi:
-li usano soltanto il correttore della feature `proof` e `fub-format-rich` (più
-i test di `fub-host`, che scrivono `.odt` con l'esportatore), e nessuno di loro
-dipende da Fub. Hanno un workspace loro, fuori da quello di Fub, e Fub li
-prende come dipendenze a percorso. Il secondo blocco è lo stesso grafo,
-confrontato con lo stesso test.
+li usa soltanto `fub-format-rich` (più i test di `fub-host`, che scrivono
+`.odt` con l'esportatore), e nessuno di loro dipende da Fub. Il correttore della
+feature `proof` di `fub-features` è `craft-proof`, una delle librerie di
+`vendor/craft-libs/` su cui WordCraft poggia dalla 0.19 ([grafo](motori-craft.md)).
+Workspace loro, presi a percorso; il blocco è lo stesso grafo, stesso test.
 
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
-    %% Il seguito del grafo qui sopra: i crate di WordCraft e chi li usa.
+    %% Il seguito del grafo qui sopra: i crate di WordCraft, il correttore e chi li usa.
 
     features["fub-features"]
     host["fub-host"]
     rich["fub-format-rich"]
-    proof["wordcraft-proof"]
+    proof["craft-proof"]
     wdoc["wordcraft-doc"]
     wdocbin["wordcraft-docbin"]
     wdocx["wordcraft-docx"]
@@ -141,10 +141,10 @@ flowchart LR
     rich -.-> wgeom
     wdoc --> wgeom
     wdocx --> wdoc
-    wdocx --> wgeom
+    wdocx -.-> wgeom
     wdocbin --> wdoc
-    wdocbin --> wgeom
     wformats --> wdoc
+    wformats --> wdocx
     wformats --> wgeom
 ```
 

@@ -1,0 +1,274 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs disegno-cornice-sovrapposizione` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-disegno al commit 74c959ae8baf6c36efa2813b9f9b325f44438e4c.",
+  "prototipo": "disegno-cornice-sovrapposizione",
+  "ramo": "piano/cornice-disegno",
+  "commit": "74c959ae8baf6c36efa2813b9f9b325f44438e4c",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "selezione.tavola": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "default"
+        },
+        "fub": {}
+      }
+    },
+    "rettangolo.tavola": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "crosshair"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "crosshair"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "crosshair"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "crosshair"
+        },
+        "fub": {}
+      }
+    },
+    "testo.tavola": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "text"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "text"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "text"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "text"
+        },
+        "fub": {}
+      }
+    },
+    "mano.tavola": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "grab"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "grab"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "grab"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svv-stage",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "cursor": "grab"
+        },
+        "fub": {}
+      }
+    },
+    "griglia.riga": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svx-grid:not(.svx-grid-big)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(29, 29, 27, 0.07)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svx-grid:not(.svx-grid-big)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(255, 255, 255, 0.07)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svx-grid:not(.svx-grid-big)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(29, 29, 27, 0.07)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svx-grid:not(.svx-grid-big)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(255, 255, 255, 0.07)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      }
+    },
+    "griglia.grossa": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svx-grid-big",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(29, 29, 27, 0.14)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svx-grid-big",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(255, 255, 255, 0.15)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svx-grid-big",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(29, 29, 27, 0.14)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svx-grid-big",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "stroke": "rgba(255, 255, 255, 0.15)",
+          "stroke-width": "1px",
+          "shape-rendering": "crispedges",
+          "fill": "none"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

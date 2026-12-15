@@ -3,7 +3,7 @@
   "sha256": "c6d46f25a8dda1f39411b763fd20c684c294dbae0fe38feef4a2271a987fbb8c",
   "open": {
     "readonly": null,
-    "projection": "e0cc56d30a2c7e0e19463f7db19056b30aa3b2b0fbd2d7ca249de5ad3ba38518",
+    "projection": "6d3cfa13c504a9e4ff72d27fd48e185da0e91bbf395c1dccc60bf97d7619cc2c",
     "blocks": 5,
     "comments": 0
   },
@@ -17,14 +17,16 @@
   },
   "export": {
     "html": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 1 nota a piè di pagina"
     ],
     "txt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 1 titolo, 1 tabella, 12 caratteri in grassetto"
+      "la copia Testo semplice non porta: 1 titolo, 1 tabella, 12 caratteri in grassetto, 1 nota a piè di pagina"
     ],
     "latex": [
-      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 1 nota a piè di pagina"
     ],
     "rtf": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"

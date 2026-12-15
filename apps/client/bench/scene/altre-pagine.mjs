@@ -18,7 +18,7 @@ import {
   touchFormula,
   touchGridHandles,
 } from "./gesti-scrittura.mjs";
-import { DOCUMENT_WINDOW, KIT_WINDOW, PHONE } from "./misure.mjs";
+import { DOCUMENT_WINDOW, KIT_DOCUMENTS_WINDOW, KIT_WINDOW, PHONE } from "./misure.mjs";
 
 export const S_KIT = [
     {
@@ -39,6 +39,21 @@ export const S_KIT = [
           if (!heading) throw new Error("manca la sezione «La lingua dei menu»");
           heading.closest("section").scrollIntoView({ block: "start" });
         });
+      },
+    },
+    {
+      id: "kit-documenti",
+      title: "Il kit: il vassoio d'ufficio dei documenti nei suoi stati",
+      query: "documenti",
+      viewport: KIT_DOCUMENTS_WINDOW,
+      prepare: async (page) => {
+        // I vassoi si stringono e si mettono a riposo al primo giro del
+        // ResizeObserver: si aspetta quello stretto.
+        await page.waitForSelector('[data-kit-of="stretto"] .of-bar[data-tight]');
+        // I riquadri restano chiusi: un elenco aperto uscirebbe dal giro del
+        // Tab del banco dell'accessibilità (il Tab lo chiude e torna al suo
+        // campo, come nel simulatore), e la mappa di conformità li apre da
+        // sé col clic vero (`ufficio-elenco`, `ufficio-colori`).
       },
     },
     {
@@ -126,6 +141,15 @@ export const S_TELEFONO = [
         await page.waitForSelector(card);
         // Il PDF ha la sua pagina sulla carta prima della foto.
         if (focus === "pdf") await page.waitForSelector(`${card} .canvas-card-pdf[data-card-state="content"]`);
+        // La lavagna a riposo ha disegnato le sue quattro schede: la scheda è
+        // pronta prima della lavagna, e la foto la prendeva a volte vuota (#614).
+        if (focus === "canvas") {
+          await page.waitForFunction((selector) => {
+            const root = document.querySelector(selector);
+            return root?.querySelector('.canvas-card-board[data-card-board="board"]') != null
+              && root.querySelectorAll(".canvas-card-board-rest .canvas-node").length === 4;
+          }, card);
+        }
         if (focus !== "unsupported") {
           await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }), card);
           return;

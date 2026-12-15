@@ -113,6 +113,58 @@ describe("DocumentSurfaceRegistry", () => {
     ).toThrow("selects unregistered profile markdown");
   });
 
+  it("shows a file by its name ending before its format, and gives it back when the owner leaves", () => {
+    const registry = new DocumentSurfaceRegistry();
+    registry.register({
+      owner: "core.text",
+      family: "text",
+      defaultProfile: "plain-text",
+      profiles: ["markdown"],
+      factory: factory("text", [], []),
+      formats: { markdown: "markdown" },
+      sources: { text: "plain-text" },
+    });
+    const leave = registry.register({
+      owner: "plugin.draw",
+      family: "excalidraw",
+      defaultProfile: "exv",
+      factory: factory("excalidraw", [], []),
+      suffixes: { ".excalidraw.md": "exv" },
+    });
+    const at = (documentId: string) => {
+      const resolved = registry.resolve({ formatId: "markdown", sourceKind: "text", documentId });
+      return resolved && `${resolved.family}/${resolved.profile}`;
+    };
+
+    expect(at("Disegni/Mappa.Excalidraw.md")).toBe("excalidraw/exv");
+    expect(at("Disegni/Mappa.excalidraw.md#^abc")).toBe("excalidraw/exv");
+    expect(at("Note/Mappa.md")).toBe("text/markdown");
+    // Il contenuto dichiara la fine del nome (l'intestazione di Excalidraw).
+    expect(
+      registry.resolve({ formatId: "markdown", sourceKind: "text", documentId: "Note/Mappa.md", contentSuffix: ".excalidraw.md" })?.family,
+    ).toBe("excalidraw");
+    expect(
+      registry.resolve({
+        formatId: "markdown",
+        sourceKind: "text",
+        documentId: "Disegni/Mappa.excalidraw.md",
+        override: { family: "text", profile: "markdown" },
+      })?.family,
+    ).toBe("text");
+    expect(() =>
+      registry.register({
+        owner: "plugin.other",
+        family: "other",
+        defaultProfile: "x",
+        factory: factory("other", [], []),
+        suffixes: { ".EXCALIDRAW.md": "x" },
+      }),
+    ).toThrow(SurfaceRegistrationConflict);
+
+    leave();
+    expect(at("Disegni/Mappa.excalidraw.md")).toBe("text/markdown");
+  });
+
   it("ignores an override profile the family did not register and uses the registered binding", () => {
     const registry = new DocumentSurfaceRegistry();
     registry.register({

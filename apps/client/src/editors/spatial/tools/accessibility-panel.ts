@@ -38,7 +38,7 @@ import type { Lifetime } from "../../../ui/lifetime";
 import { plural, t, type DrawKey } from "../strings";
 import type { Problem, ReadingRow } from "./audit";
 import { cleanName, NAME_MAX } from "./naming";
-import { ROW_PX } from "./objects";
+import { panelRowPx } from "./panel-rows";
 import { composingKey } from "../../../kit/ime";
 
 /// I problemi che si mostrano alla volta.
@@ -106,6 +106,7 @@ function titleOf(problem: Problem): DrawKey {
 
 export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): AccessPanel {
   ensureDrawIcons();
+  const ROW_PX = panelRowPx();
   const element = document.createElement("section");
   element.className = "draw-access";
   element.id = identifier("draw-access");
@@ -426,7 +427,7 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
 
   const paintRow = (item: HTMLElement, row: ReadingRow, index: number): void => {
     const key = row.node.key;
-    item.className = "draw-access-row";
+    item.className = "draw-access-row tree-row";
     item.setAttribute("role", "treeitem");
     item.id = rowId(key);
     item.dataset.index = String(index);
@@ -437,6 +438,7 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
     item.toggleAttribute("data-active", key === active);
     item.style.top = `${index * ROW_PX}px`;
     item.style.height = `${ROW_PX}px`;
+    item.style.lineHeight = `${ROW_PX}px`;
     item.style.paddingInlineStart = `calc(var(--space-3) + ${row.depth} * 1em)`;
     const text = nameOf(key);
     if (item.textContent !== text) item.textContent = text;

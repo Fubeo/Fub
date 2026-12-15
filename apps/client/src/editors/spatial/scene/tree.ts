@@ -8,7 +8,7 @@
 // rimette i nodi di prima, gli stessi oggetti, byte per byte.
 
 import type { Details } from "./classify";
-import { elementsIn, type ContainerNode, type DocumentModel, type ElementFacts, type ElementPart, type Part } from "./model";
+import { elementsIn, materialize, type ContainerNode, type DocumentModel, type ElementFacts, type ElementPart, type Part } from "./model";
 import type { Status } from "./read";
 
 /// Il tag di un contenitore con ciò che se ne ricava.
@@ -69,6 +69,13 @@ export class Tree {
   private lost = new Set<string>();
   private resourceCount = 0;
   private log: Entry[] = [];
+  /// Il testo dei contenitori già ricomposti (vedi [`materialize`]): ogni
+  /// modifica lo toglie al contenitore che tocca e a tutti quelli che lo
+  /// contengono.
+  private readonly texts = new WeakMap<ContainerNode, string>();
+  /// L'ultima modifica di ogni contenitore cambiato, per [`Tree.revision`].
+  private readonly revisions = new WeakMap<ContainerNode, number>();
+  private clock = 0;
 
   constructor(
     readonly model: DocumentModel,
@@ -187,6 +194,7 @@ export class Tree {
       this.elements += elementsIn(part);
     }
     replaceRange(owner.parts, index, count, inserted);
+    this.changed(owner);
     this.log.push({ kind: "splice", owner, index, removed, inserted: [...inserted] });
     return removed;
   }
@@ -204,8 +212,30 @@ export class Tree {
     node.facts = state.facts;
     node.details = state.details;
     node.declarations = state.declarations;
+    this.changed(node);
     if (state.facts.id !== null) this.indexId(state.facts.id, node, true);
     this.log.push({ kind: "head", node, before, after: state });
+  }
+
+  /// Il testo del documento, ricomposto solo dove è cambiato.
+  text(): string {
+    return materialize(this.model, this.texts);
+  }
+
+  private changed(node: ContainerNode): void {
+    const now = ++this.clock;
+    for (let at: ContainerNode | null = node; at !== null; at = at.parent) {
+      this.texts.delete(at);
+      this.revisions.set(at, now);
+    }
+  }
+
+  /// Quando è cambiato l'ultima volta `node`, o qualcosa dentro di lui: un
+  /// numero che cresce a ogni modifica, 0 se da quando l'albero c'è non è
+  /// mai cambiato. Chi ricava qualcosa da un contenitore e da ciò che
+  /// contiene lo riprende finché il numero è lo stesso.
+  revision(node: ContainerNode): number {
+    return this.revisions.get(node) ?? 0;
   }
 
   setStatus(status: Status): void {

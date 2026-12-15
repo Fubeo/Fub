@@ -7,7 +7,11 @@
 // - GridCraft da `fub-format-xlsx` (cartelle di Excel);
 // - VectorCraft da `fub-disegno` (disegni);
 // - tutti e tre dalle prove di `tools/motori-prova`, programmi di misura fuori
-//   dal workspace che collegano un motore a Fub da solo (K0).
+//   dal workspace che collegano un motore a Fub da solo (K0);
+// - i crate di craft-libs (`vendor/craft-libs/`) da nessuno con il loro nome:
+//   li usano i manifest dei motori in `vendor/`, che il guard non legge, e il
+//   correttore `craft-proof` entra in `fub-features` con il nome
+//   `wordcraft-proof` che il `Cargo.toml` radice gli dà, come prima della 0.19.
 //
 // Il guard guarda due cose. I sorgenti, dove un `use wordcraft_…` passerebbe
 // da una dipendenza già dichiarata per altro. E i `Cargo.toml` di `crates/`,
@@ -29,6 +33,14 @@ function dependency(engine) {
     `^\\s*(?:\\[[^\\]]*\\.)?${engine}-[a-z0-9-]+\\s*(?:=|\\.|\\])|\\bpackage\\s*=\\s*"${engine}-`,
   );
 }
+/// I crate della copia di craft-libs, come li scrive un sorgente Rust
+/// (`craft_doc_binary`): i nomi vengono dalla cartella, così un crate copiato
+/// dopo è già sorvegliato. I moduli di Fub che cominciano per `craft_`
+/// (`craft_files`, `craft_render`) non sono crate della copia.
+const craftLibs = fs.existsSync("vendor/craft-libs/crates")
+  ? fs.readdirSync("vendor/craft-libs/crates").map((dir) => `craft_${dir.replaceAll("-", "_")}`)
+  : [];
+
 const engines = [
   {
     name: "WordCraft",
@@ -67,6 +79,14 @@ const engines = [
     manifests: [/^crates\/fub-disegno\/Cargo\.toml$/, /^tools\/motori-prova\//],
     hint: "Passa da fub-disegno (vedi l'ADR 0239).",
   },
+  {
+    name: "craft-libs",
+    crate: craftLibs.length ? new RegExp(`\\b(?:${craftLibs.join("|")})\\s*(?:::|;|\\s+as\\b)`) : /(?!)/,
+    allowed: [],
+    dependency: dependency("craft"),
+    manifests: [],
+    hint: "I crate di craft-libs servono ai motori in vendor/: Fub passa dagli adattatori del motore.",
+  },
 ];
 
 const bad = new Map(engines.map((engine) => [engine, []]));
@@ -98,4 +118,4 @@ for (const [engine, places] of bad) {
   console.error(`${engine.name} nominato fuori dagli adattatori: ${places.join(", ")}\n${engine.hint}`);
 }
 if (failed) process.exit(1);
-console.log("confine dei motori: soltanto gli adattatori nominano WordCraft, GridCraft e VectorCraft");
+console.log("confine dei motori: soltanto gli adattatori nominano WordCraft, GridCraft e VectorCraft, nessuno i crate di craft-libs");

@@ -23,6 +23,7 @@ import { usePenCaseIcons } from "../kit/pen-case/icons";
 import { useGrafoIcons } from "../grafo/icons";
 import { useBaseIcons } from "../editors/base/icons";
 import { useRibbonIcons } from "../editors/grid/ribbon/icons";
+import { ensureGridSideIcons } from "../editors/grid/riquadri/pannelli";
 import { registerFormatIcons } from "../panels/format-bar";
 import { createMiniBar } from "../panels/mini-bar";
 import { commentIcons } from "../editors/text/profiles/markdown/comments/thread";
@@ -40,6 +41,7 @@ import { ensureFloatingBarIcons } from "../kit/floating-bar/icons";
 import { mountMarginIcons } from "./margin/icons";
 import { registerHistoryIcons } from "./history-icons";
 import { useSettingsIcons } from "../panels/settings-icons";
+import { ensureOfficeIcons } from "../kit/office-bar/icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
 /// Un modulo nuovo che registra icone va aggiunto alla prova e all'elenco.
@@ -59,6 +61,7 @@ const REGISTRARS = [
   "../grafo/icons.ts",
   "../editors/base/icons.ts",
   "../editors/grid/ribbon/icons.ts",
+  "../editors/grid/riquadri/pannelli.ts",
   "../editors/text/profiles/markdown/comments/thread.ts",
   "../editors/text/profiles/markdown/transclusion.ts",
   "../editors/text/profiles/markdown/blocks/move-to.ts",
@@ -74,6 +77,7 @@ const REGISTRARS = [
   "./history-icons.ts",
   "../panels/settings-icons.ts",
   "../kit/floating-bar/icons.ts",
+  "../kit/office-bar/icons.ts",
 ];
 
 const sources = import.meta.glob("../**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<
@@ -113,6 +117,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     life.add(useGrafoIcons());
     life.add(useBaseIcons());
     life.add(useRibbonIcons());
+    ensureGridSideIcons();
     life.add(registerFormatIcons());
     life.add(registerHistoryIcons());
     life.add(useSettingsIcons());
@@ -128,6 +133,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureDeskIcons();
     ensureMarginIcons();
     ensureFloatingBarIcons();
+    ensureOfficeIcons();
     mountMarginIcons(life);
     createColorPicker({
       value: "#000000",

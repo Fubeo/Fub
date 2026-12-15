@@ -44,7 +44,8 @@ import type { CardEditorPort, CardMode, CardRenderer, CardSnapshots, CardView } 
 import type { CardCitations } from "../canvas/card-head";
 import type { NoteCardPort } from "./cards/kinds/note";
 import type { PartsPickerPort } from "../canvas/parts-picker";
-import { backlinkSources, documentOutline, existingDocuments, linkedFrom, resolvedReference } from "../../host/query";
+import { backlinkSources, documentOutline, existingDocuments, linkedFrom, resolvedReference, backlinkRefs } from "../../host/query";
+import { pageName } from "../../rules/mirrored";
 import type { WebCardPort } from "./cards/kinds/web";
 import type { PdfCardPort } from "./cards/kinds/pdf";
 import type { ImageCardPort } from "./cards/kinds/image";
@@ -55,6 +56,9 @@ import {
   CANVAS_FAMILY,
   CANVAS_FORMAT,
   CANVAS_OWNER,
+  EXV_FAMILY,
+  EXV_PROFILE,
+  EXV_SUFFIX,
   CANVAS_PROFILE,
   CANVAS_SOURCE_PROFILE,
   FUBANN_FORMAT,
@@ -648,7 +652,7 @@ async function clipboardMarkdown(data: DataTransfer): Promise<string | null> {
 /// alla scheda vera appena montata; una vista distrutta prima non monta
 /// niente. Un `import()` fallito lascia la scheda com'è e si riprova alla
 /// scheda dopo.
-function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
+export function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
   let loaded: CardRenderer | null = null;
   let loading: Promise<CardRenderer> | null = null;
   return {
@@ -658,6 +662,10 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
       let view: CardView | null = null;
       let current: CardMode = mode;
       let destroyed = false;
+      // Chi entra prima che la scheda vera ci sia riceve `false`: la scheda
+      // vera non l'ha rifiutato e non lo saprebbe, quindi non suonerebbe
+      // `enterable`. L'entrata si ricorda qui e si ritenta appena c'è.
+      let wanted = false;
       loading ??= load().then(
         (renderer) => (loaded = renderer),
         (error: unknown) => {
@@ -670,6 +678,12 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
           if (destroyed || context.lifetime.closed) return;
           try {
             view = renderer.mount(node, host, current, context);
+            if (wanted) {
+              wanted = false;
+              // Pronta adesso: chi voleva entrare ci riprova. Se le celle
+              // si leggono ancora, la rifiuta lei e suonerà da sé.
+              if (view.enter?.() === true) context.enterable?.();
+            }
           } catch (error) {
             console.warn(`canvas: la scheda ${node.id} non si mostra (sheet)`, error);
           }
@@ -683,8 +697,15 @@ function lazySheetRenderer(load: () => Promise<CardRenderer>): CardRenderer {
         },
         resize: () => view?.resize?.(),
         themeChanged: () => view?.themeChanged?.(),
-        enter: () => view?.enter?.() ?? false,
-        leave: () => view?.leave?.(),
+        enter: () => {
+          if (view) return view.enter?.() ?? false;
+          wanted = true;
+          return false;
+        },
+        leave: () => {
+          wanted = false;
+          view?.leave?.();
+        },
         key: (event) => view?.key?.(event) ?? false,
         // Scrivere nelle celle (T42): prima che la scheda vera ci sia non si
         // scrive, e la tela la lascia attiva da leggere.
@@ -845,7 +866,7 @@ export function createDocumentSurfaceRegistry(
         const [{ appMapTiles, mountBaseSurface, vaultPropertyTypes }, { baseSourceMode }, { withTextSource }] = await Promise.all([
           import("../base/surface"),
           import("../base/data"),
-          import("./text-source-mode"),
+          import("../text/source-mode"),
         ]);
         return {
           mount(profile, context) {
@@ -947,6 +968,14 @@ function mountViewer(options: SurfaceBootstrapOptions, profile: string, context:
     photoData: options.media.photoData ?? {
       show: (root, doc, life) =>
         showPhotoData(root, doc, { onOpenDocument: options.onOpenDocument, onSearchTag: options.onSearchTag }, life),
+    },
+    notes: options.media.notes ?? {
+      citing: async (doc) => {
+        const refs = await backlinkRefs(doc, CITERS_PAGE);
+        return refs.map((ref) => ({ source: ref.source, title: pageName(ref.source), context: ref.context }));
+      },
+      open: (doc) => void options.onOpenDocument(doc),
+      watch: CANVAS_CITATIONS.watch,
     },
   };
   return mountMediaSurface(profile, context, deps);
@@ -1124,6 +1153,45 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       formats: { [SVG_FORMAT]: VECTOR_PROFILE },
       sourceViews: { [VECTOR_PROFILE]: { family: "text", profile: SVG_PROFILE } },
       factory: { load: () => drawingFactory(options) },
+    }),
+  }, {
+    // I disegni di Excalidraw (`.excalidraw.md`): la nota resta Markdown per
+    // il vault, la fine del nome la mostra come disegno.
+    id: "spatial.exv",
+    registration: (options) => ({
+      owner: CANVAS_OWNER,
+      family: EXV_FAMILY,
+      defaultProfile: EXV_PROFILE,
+      suffixes: { [EXV_SUFFIX]: EXV_PROFILE },
+      factory: {
+        load: async () => {
+          const [{ mountExvSurface }, { lzStringCodec }] = await Promise.all([
+            import("../spatial/exv-surface"),
+            import("../spatial/lz-string"),
+          ]);
+          return {
+            mount: (_profile, context) => mountExvSurface(context, null, {
+              // La Modifica: si sceglie, si sposta, si disegna, si cancella.
+              edit: true,
+              // Il blocco `compressed-json` del plugin: si legge e si riscrive compresso.
+              codec: lzStringCodec,
+              onChange: (change) => options.onChange(context.paneId, change),
+              requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
+              // Il collegamento `[[nota]]` di un elemento: si risolve dal
+              // disegno, e una nota che manca si crea, come da un wikilink.
+              openWikilink: (page, beside) => beside && options.onOpenWikilinkBeside
+                ? options.onOpenWikilinkBeside(page, null, null, context.documentId)
+                : options.onOpenWikilink(page, null, null, context.documentId),
+              ...(options.resolveCardLink
+                ? {
+                  wikilinkExists: async (page: string) =>
+                    (await options.resolveCardLink!({ kind: "wiki", page, heading: null, block: null }, context.documentId)) !== null,
+                }
+                : {}),
+            }),
+          };
+        },
+      },
     }),
   }, {
     id: "spatial.pdf",

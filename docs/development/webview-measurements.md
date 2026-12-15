@@ -45,7 +45,7 @@ Fub si guardano `key`, `code` e `ctrlKey` del `keydown` che arriva davvero.
 | Scenario | Gesto | Valore |
 |---|---|---|
 | S1 | 200 caratteri in fondo a una nota di 5.000 righe, cinque giri | p95 tasto → fotogramma, mediana dei giri |
-| S2 | venti passaggi fra note di un vault di 10.000 | p95 gesto → nota visibile |
+| S2 | venti passaggi fra note di un vault di 10.000, in tre giri su note sempre diverse | p95 gesto → nota visibile, mediana dei giri |
 | S3 | spostamento e zoom di una lavagna di 300 schede, 20 note vive, partiti quando la lavagna è ferma | p95 e massimo fra fotogrammi; l'apertura in ms, solo referto |
 | S4 | trascinamento del grafo di 10.000 nodi | p95 e massimo fra fotogrammi |
 | S5 | tratto di penna di 3 s su un disegno di 2.000 tracciati | massimo fra fotogrammi |
@@ -53,8 +53,8 @@ Fub si guardano `key`, `code` e `ctrlKey` del `keydown` che arriva davvero.
 | S7 | Blocchi su una nota di 2.000 righe: un blocco trascinato su e giù per 3 s, poi dieci trasformazioni da paragrafo a titolo e ritorno | p95 e massimo fra fotogrammi |
 | S8 | la penna sulla lavagna: dieci tratti da 300 ms sopra una scheda con una tabella di 100 × 100 celle, su una lavagna con un foglio `.xlsx` di 100 × 100 celle e 2.000 tratti già scritti; poi la scheda della tabella spostata coi suoi tratti per 2 s | massimo fra fotogrammi a penna (obiettivo 2 periodi, 33 ms a 60 Hz) e allo spostamento; path asciutti; sha256 del `.xlsx` prima e dopo |
 | S9 | la lavagna di S3 con venti fogli `.xlsx` vivi, la vista sul loro blocco a zoom 0,5: spostamento e zoom come S3; poi una nota di quella lavagna in scrittura, 200 caratteri come S1 (`S9.keyToPaint`) | numero dei fogli vivi; p95 e massimo fra fotogrammi; p95 tasto → fotogramma |
-| S10 | il foglio grande, `S10/Registro.xlsx` di 3.000 × 20 celle: 150 passi di `scrollTop` da 60 px in giù e 150 in su, uno per fotogramma come la rotella, dopo un giro a vuoto; poi un clic su una cella e venti frecce, giù e su a turno, che cambiano la scelta e fanno rileggere la barra dei comandi; poi la barra laterale aperta e chiusa dal comando, sei volte, che cambia la larghezza del foglio e della barra. Il job `webview` della CI non lo fa girare | p95 e massimo fra fotogrammi allo scorrimento (`S10.scroll.frameGap.*`); per frecce e barra (`S10.frecce.mainBlocked`, `S10.barra.mainBlocked`) la mediana del thread principale bloccato come F3; il thread occupato (`S10.scroll.busy.p95`) e la CPU nel referto |
-| S11 | il PDF `S11/Dispense.pdf` di quaranta pagine larghe come un A4 e alte due, scritto dalle prove (`multipagePdf` in `fixtures.mjs`) con testo e tracciati, adattato alla larghezza: la pagina che si vede percorsa giù e su in 60 passi di `scrollTop` per verso, il passo dato dall'altezza che scorre, dopo un giro a vuoto; poi dodici pagine sfogliate con «Pagina successiva» e dodici indietro, ognuna una resa nuova del motore. Prima delle pagine, otto gesti vuoti. Il job `webview` della CI non lo fa girare; senza soglie in `budgets.json` finché due giri a macchina calma non le reggono con margine ([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525) | p95 e massimo fra fotogrammi allo scorrimento (`S11.scroll.frameGap.*`), il thread occupato (`S11.scroll.busy.p95`); per pagina la mediana e il massimo del thread bloccato col registratore fine (`S11.pagina.mainBlocked`, `S11.pagina.mainBlockedMax`): in WebKitGTK l'anello a timer di F3 gira ogni 8 ms anche a pagina ferma, e un gesto più breve vi risulta 8–9 ms, così S11 tiene accanto un anello di `MessageChannel` (`FINE_RECORDER_SCRIPT` in `frames.mjs`) che conta i buchi oltre 1 ms; la mediana col timer (`S11.pagina.mainBlockedTimer`), il fondo dei gesti vuoti (`S11.vuoto.mainBlocked`), la CPU e la pagina dopo il ritorno nel referto |
+| S10 | il foglio grande, `S10/Registro.xlsx` di 3.000 × 20 celle: 150 passi di `scrollTop` da 60 px in giù e 150 in su, uno per fotogramma come la rotella, dopo un giro a vuoto; poi un clic su una cella e venti frecce, giù e su a turno, che cambiano la scelta e fanno rileggere la barra dei comandi; poi la barra laterale aperta e chiusa dal comando, sei volte, che cambia la larghezza del foglio e della barra. Il job `webview` della CI non lo fa girare | p95 e massimo fra fotogrammi allo scorrimento (`S10.scroll.frameGap.*`); per frecce e barra (`S10.frecce.mainBlocked`, `S10.barra.mainBlocked`) la mediana del thread principale bloccato come F3, col registratore fine; il thread occupato (`S10.scroll.busy.p95`) e la CPU nel referto |
+| S11 | il PDF `S11/Dispense.pdf` di quaranta pagine larghe come un A4 e alte due, scritto dalle prove (`multipagePdf` in `fixtures.mjs`) con testo e tracciati, adattato alla larghezza: la pagina che si vede percorsa giù e su in 60 passi di `scrollTop` per verso, il passo dato dall'altezza che scorre, dopo un giro a vuoto; poi dodici pagine sfogliate con «Pagina successiva» e dodici indietro, ognuna una resa nuova del motore. Prima delle pagine, otto gesti vuoti. Il PDF si apre dall'albero dei file, non dal selettore per nome: col vault di diecimila note l'indice può non conoscerlo ancora. Il job `webview` della CI non lo fa girare. Soglie in `budgets.json`, da tre giri sul PC Debian (13 dicembre 2026: fotogrammi 17/18 ms p95/massimo, pagina bloccata 3–4 ms di mediana e 16–18 ms al massimo): p95 fra fotogrammi 1,1 periodi, massimo 2; pagina bloccata 1 periodo di mediana, 2 al massimo ([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525) | p95 e massimo fra fotogrammi allo scorrimento (`S11.scroll.frameGap.*`), il thread occupato (`S11.scroll.busy.p95`); per pagina la mediana e il massimo del thread bloccato col registratore fine (`S11.pagina.mainBlocked`, `S11.pagina.mainBlockedMax`): in WebKitGTK l'anello a timer di F3 gira ogni 8 ms anche a pagina ferma, e un gesto più breve vi risulta 8–9 ms, così S11 tiene accanto un anello di `MessageChannel` (`FINE_RECORDER_SCRIPT` in `frames.mjs`) che conta i buchi oltre 1 ms; la mediana col timer (`S11.pagina.mainBlockedTimer`), il fondo dei gesti vuoti (`S11.vuoto.mainBlocked`), la CPU e la pagina dopo il ritorno nel referto |
 | R1 | la memoria: l'app vuota, aprendo un file per modalità (nota, lavagna, disegno, documento Word, foglio Excel, PDF, immagine), dopo «chiudi tutto» e un minuto dopo | PSS in MiB, in tutto e per processo (app, WebView), soltanto Linux |
 | T1 | le tessere: un fotogramma di 2880 × 1800 RGBA letto a tessere di 256 × 256 dalla IPC (`resource_read_chunk`) e da `fub-asset:` con `Range`, poi disegnato su una tela, una tessera e un fotogramma intero per fotogramma | p95 per tessera, mediana per fotogramma, ms |
 | I1 | il vault durante l'indicizzazione dell'avvio (10.000 note): una nota aperta con `read_document` e una tessera letta dalla IPC, una dopo l'altra, finché `vault_status` non dice che l'indice è pronto | p95 per nota e per tessera, ms |
@@ -62,12 +62,11 @@ Fub si guardano `key`, `code` e `ctrlKey` del `keydown` che arriva davvero.
 | C1 | i profili dei componenti: «Solo note» e poi «Tutto» applicati con `components_apply`, l'app riavviata sulla nota lunga, poi un'altra nota aperta | avvio a freddo in ms, chunk scaricati all'avvio, chunk dei componenti spegnibili arrivati (zero in tutti e due i profili) |
 | F1 | rAF a vuoto: 5 s di `requestAnimationFrame` sulla shell ferma, a indice pronto | mediana fra fotogrammi confrontata col periodo dello schermo; tetto del motore; percorso di disegno |
 | F2 | quiete: 20 s senza gesti | richieste di fotogramma della pagina; CPU dei processi della WebView, in % di un core |
-| F3 | thread principale per gesto: la barra laterale dal comando (Ctrl+Alt+B, sei volte), il cambio scheda fra la nota lunga e una corta (Ctrl+PagGiù, otto volte), una cartella di trenta note aperta e chiusa nell'albero (otto volte) | per gesto, la mediana delle ripetizioni del tempo di thread principale bloccato; fotogrammi persi e CPU nel referto |
-| F4 | il cambio scheda fra una nota e un foglio `.xlsx` (`F4/Bilancio.xlsx`, 1.000 righe × 12 colonne) nello stesso riquadro: un giro a vuoto, poi sei andate e ritorni col clic sulla scheda | per lato (`F4.foglio`, `F4.nota`), la mediana dal primo `pointerdown` sulla scheda al fotogramma dopo la prima cella con `Riga 1` (o la riga della nota), in ms, senza soglie, e del thread principale bloccato (l'anello di F3): buco più lungo (`mainBlocked`) e somma dei buchi (`mainTotal`) |
+| F3 | thread principale per gesto: la barra laterale dal comando (Ctrl+Alt+B, sei volte), il cambio scheda fra la nota lunga e una corta (Ctrl+PagGiù, otto volte), una cartella di trenta note aperta e chiusa nell'albero (otto volte) | per gesto, la mediana delle ripetizioni del tempo di thread principale bloccato, col registratore fine (vedi sotto); fotogrammi persi nel referto |
+| F4 | il cambio scheda fra una nota e un foglio `.xlsx` (`F4/Bilancio.xlsx`, 1.000 righe × 12 colonne) nello stesso riquadro: un giro a vuoto, poi sei andate e ritorni col clic sulla scheda | per lato (`F4.foglio`, `F4.nota`), la mediana dal primo `pointerdown` sulla scheda al fotogramma dopo la prima cella con `Riga 1` (o la riga della nota), in ms, senza soglie, e del thread principale bloccato (l'anello a timer, senza il registratore fine): buco più lungo (`mainBlocked`) e somma dei buchi (`mainTotal`) |
 
-S1 scrive i 200 caratteri in cinque giri (`S1_ROUNDS` in `typing.mjs`), ognuno
-su una riga nuova, e dà la mediana dei p95 dei giri, come L1
-([misura](../misure/2026-11-17-banco-webview-s1-l1-runner.md), #293).
+S1 scrive in cinque giri (`S1_ROUNDS` in `typing.mjs`), ognuno su una riga nuova; S2 passa in tre (`S2_ROUNDS` in `switching.mjs`), mai sulla stessa nota, perché un fotogramma lungo del runner portava il p95 di venti passaggi da 400 a 800 ms (#601).
+Entrambi danno la mediana dei p95 dei giri, come L1 ([misura](../misure/2026-11-17-banco-webview-s1-l1-runner.md), #293).
 
 S9 misura anche il tasto fino al fotogramma in una scheda di nota della stessa
 lavagna (`S9.keyToPaint`, obiettivo 2 periodi dello schermo): la scheda va a zoom 0,5 al centro
@@ -252,10 +251,10 @@ la finestra. Le regole:
 
 | valore | soglia |
 |---|---|
-| fotogrammi, p95 (`S3`, `S9`, `S10`) | 1 P |
-| fotogrammi, massimo (`S3`, `S5`, `S7`, `S8`, `S9`, `S10`) | 2 P |
+| fotogrammi, p95 (`S3`, `S9`, `S10`; `S11` 1,1 P) | 1 P |
+| fotogrammi, massimo (`S3`, `S5`, `S7`, `S8`, `S9`, `S10`, `S11`) | 2 P |
 | tasto a schermo, p95 (`S1`, `S9`) | 2 P |
-| thread principale bloccato per gesto (`F3`, `S10`) | 1 P |
+| thread principale bloccato per gesto (`F3`, `S10`, mediana di `S11`; massimo di `S11` 2 P) | 1 P |
 | rAF a vuoto, mediana (`F1`) | 1,1 P |
 
 A 180 Hz il tasto a schermo deve stare in 11,1 ms, a 60 Hz in 33,3. Le
@@ -304,13 +303,13 @@ processi della WebView hanno caricato (`render.libraries`). Ogni scenario ha
 nel referto il carico della macchina prima e dopo (`load`): con un carico
 alto la misura è rumorosa.
 
-**F3 e il thread principale.** WebKit non ha i long task. F3 tiene acceso
-un anello di `setTimeout(0)`: un buco fra due giri oltre 5 ms (il timer
-annidato si ferma a 4 ms) è tempo in cui il thread principale non ha potuto
-eseguire niente. Per ogni ripetizione del gesto vale il buco più lungo, e
-la soglia guarda la mediana delle ripetizioni; il referto tiene ogni
-ripetizione, il massimo e la somma dei buchi oltre 50 ms. Se il motore ha i
-long task, il referto li tiene accanto.
+**F3 e il thread principale.** WebKit non ha i long task. F3 tiene acceso un anello di
+`setTimeout(0)`: un buco oltre 5 ms è tempo in cui il thread principale non ha potuto
+eseguire niente; per ripetizione vale il buco più lungo, la soglia guarda la mediana.
+In WebKitGTK l'anello gira ogni 8 ms anche a pagina ferma e un gesto più
+breve vi risulta 8–9 ms ([misura](../misure/2026-11-29-linux-pdf-pagina-consegna.md), #525): F3, S10 e S11 contano
+`*.mainBlocked` con un anello di `MessageChannel` (`FINE_RECORDER_SCRIPT` in `frames.mjs`, buchi oltre 1 ms; occupa un core,
+e quei gesti non danno la CPU); il timer resta in `*.mainBlockedTimer`.
 
 ## Linux, con un comando solo
 
@@ -328,7 +327,8 @@ un display usa `xvfb-run`. Prima gli serve WebKitWebDriver, cioè il pacchetto
 dice e si ferma. Gli argomenti
 in più vanno a `run.mjs`, per esempio `--only=R1,T1`. Su una sessione Wayland
 `misura.sh` non usa Xvfb: senza `--wayland` (o, sotto Xvfb, `--x11` con la
-variabile tolta) il banco si ferma, come dice la sezione che segue.
+variabile tolta) il banco si ferma, come dice la sezione che segue. Le foto
+dell'app vera, tappa per tappa: [Il giro dell'app vera](giro-app-vera.md).
 
 ## Linux e Windows, passo per passo
 

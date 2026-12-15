@@ -61,8 +61,11 @@ describe("il costrutto delle icone", () => {
     // una figura sua e non più l'alias dello spazio; poi «Filtra le note»
     // della testa del pannello Note; infine le tre del menu Modalità del
     // simulatore (gufo della Lettura, pagina, matita); poi la tabella della
-    // Base nello stesso menu.
-    expect(names).toHaveLength(98);
+    // Base nello stesso menu; infine «Riproduci» e la freccia che ripiega
+    // l'anteprima dal vivo delle impostazioni; il punto di domanda della ricerca
+    // del disegno (la pastiglia «Aiuto»); infine la freccia «‹» che torna al primo
+    // piano del menu ≡ del disegno.
+    expect(names).toHaveLength(102);
     expect(new Set(names).size).toBe(names.length);
 
     for (const name of names) {

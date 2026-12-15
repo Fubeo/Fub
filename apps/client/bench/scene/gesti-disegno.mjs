@@ -45,10 +45,10 @@ export async function scegliPrimo(page) {
 
 /// La scheda Livelli con la riga scelta dentro la sua finestra. La scheda
 /// segue la scelta dopo il fotogramma (`panelsAfterFrame` in `controls.ts`)
-/// e solo quando è in vista; e quando il motore diventa pronto dopo la
-/// scelta, l'elenco rifatto torna in cima senza riportare in vista la riga
-/// attiva (difetto dell'app, segnato a parte). La foto aspetta la riga in
-/// vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
+/// e solo quando è in vista; quando il Completo arriva dopo la scelta, il
+/// pannello dei livelli cambia posto fra quelli della barra e tiene il suo
+/// scorrimento (`keepingScroll` in `ui/views.ts`, #587). La foto aspetta la
+/// riga in vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
 /// `objects.ts` (`scrollIntoView` col blocco più vicino).
 ///
 /// «In vista» vuol dire dentro ogni antenato che taglia (`.draw-objects-scroll`,
@@ -106,14 +106,14 @@ async function scegliPrimoSubito(page) {
   // pronto prima o dopo il tasto. Allora si sceglie l'ellisse, il primo
   // oggetto: col clic della Selezione del motore se la colonna ce l'ha, se no
   // (l'indice di prova non ha strumenti) dalla scheda Livelli. La barra di
-  // stato dice «1 di N scelti» quando la scelta c'è; una scena senza la barra
-  // resta com'era: un tasto e 300 ms.
+  // in fondo al foglio scrive il nome dell'oggetto scelto («Livello ›
+  // Ellisse»); una scena senza la banda resta com'era: un tasto e 300 ms.
   await page.focus(".draw-editor .draw-surface");
   await page.keyboard.press("Home");
   await page.waitForTimeout(300);
-  if (!(await page.$('[data-surface-item="objects"]'))) return;
+  if (!(await page.$(".draw-banda:not([hidden]) .draw-banda-what"))) return;
   const scelta = () => page
-    .waitForFunction(() => /\bscelt|selected/.test(document.querySelector('[data-surface-item="objects"]')?.textContent ?? ""), null, { timeout: 1500 })
+    .waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 1500 })
     .then(() => true, () => false);
   if (await scelta()) return;
   const conStrumentiDelMotore = await page.evaluate(() => [...document.querySelectorAll(".draw-rail button")]
@@ -160,7 +160,7 @@ export async function sceltaDaiLivelli(page) {
   const cassettoChiuso = await page.evaluate(() => window.innerWidth < 960 && document.querySelector('#toggle-inspector[aria-pressed="true"]') === null);
   await schedaLivelli(page);
   await page.click(`.draw-objects-tree .draw-object[data-key="${id}"] .draw-object-label`);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("la riga dell'ellisse nei Livelli non la sceglie");
   });
   if (primaScheda !== null && primaScheda !== "draw.layers") await page.click(`.inspector-tab[data-view-id="${primaScheda}"]`);
@@ -187,35 +187,46 @@ export async function openMenuOggetto(page) {
   // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
   // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
   await scegliPrimo(page);
-  // Il menu si costruisce quando si apre. Prima che il motore sia pronto «Cerca un
-  // comando…» porta ancora «Ctrl /», che col motore è un altro comando
-  // (`toolbar.ts`): la voce più larga cambia e il menu con lei (conformità,
-  // «menu.voce.aperta»). Il menu aperto troppo presto si chiude e si riapre.
-  for (let prova = 0; ; prova += 1) {
-    await page.click(".draw-header button[aria-label=\"Disegno\"]");
-    await page.waitForSelector("#context-menu [role='menuitem']:has-text('Oggetto')");
-    const conTasto = await page.locator("#context-menu [role='menuitem']:has-text('Cerca un comando') .kit-row-keys").count();
-    if (conTasto === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: «Cerca un comando…» porta ancora il tasto");
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("#context-menu", { state: "hidden", timeout: 2000 }).catch(() => undefined);
-    await page.waitForTimeout(500);
-  }
-  await page.hover("#context-menu [role='menuitem']:has-text('Oggetto')");
-  // Il terzo livello (K6 T9c): Oggetto › Tracciato, aperto come nel prototipo.
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.hover(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Sposta tracciato')");
+  await apriGruppoDelMenu(page, "Oggetto");
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
+}
+
+/// Il secondo piano di un gruppo del menu ≡ del Completo (Piano 8 T12), come nel simulatore.
+/// Il menu si costruisce quando si apre: prima che il motore sia pronto la nota in fondo
+/// porta il tasto della ricerca, che col motore è un altro comando (`commands.ts`), e il
+/// menu aperto troppo presto si chiude e si riapre.
+export async function apriGruppoDelMenu(page, gruppo) {
+  for (let prova = 0; ; prova += 1) {
+    await page.click('.draw-header button[aria-label="Disegno"]');
+    await page.waitForSelector(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".draw-menu-foglio", { state: "hidden", timeout: 2000 }).catch(() => undefined);
+    await page.waitForTimeout(500);
+  }
+  await page.click(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
+  await page.waitForSelector(".draw-menu-gruppo .sec");
+}
+
+/// La riga `nome` del secondo piano del menu ≡: il nome per esteso, senza il posto né il perché.
+function rigaDelGruppo(page, nome) {
+  return page.locator(".draw-menu-gruppo [role^='menuitem']").filter({ has: page.locator("span", { hasText: nome }) }).first();
 }
 
 /// La ricerca dei comandi dal menu ≡: col motore Ctrl+/ è «Aggiungi nuovo riempimento»,
 /// come in VectorCraft, e la ricerca si apre solo dal menu.
 export async function apriRicercaComandi(page) {
   await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.locator("#context-menu [role='menuitem']", { hasText: "Cerca un comando" }).first().click();
-  await page.waitForSelector(".draw-commands-dialog .draw-commands-row");
+  // Il menu ≡ a due piani (Piano 8 T12): la voce sta nel primo piano.
+  await page.locator(".draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
+  // La ricerca della cornice (Piano 8 T10): il campo c'è e l'indice non ha
+  // fallito. A ricerca vuota le sezioni possono non avere voci (nessun recente, una
+  // scelta senza comandi propri): che l'indice sia arrivato lo dice chi cerca, con
+  // le sue voci.
+  await page.waitForSelector(".draw-ricerca .svz-sr input");
+  await page.waitForFunction(() => !document.querySelector(".draw-ricerca .draw-ricerca-riprova"));
 }
 
 /// La tavolozza del menu ≡ con la ricerca «sposta» (K6 T9a): le voci che
@@ -225,8 +236,8 @@ export async function openTavolozza(page) {
   // Un oggetto scelto, come nello stato «un punto scelto» del prototipo.
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta");
-  await page.waitForFunction(() => document.querySelectorAll(".draw-commands-dialog .draw-commands-row").length >= 5);
+  await page.fill(".draw-ricerca .svz-sr input", "sposta");
+  await page.waitForFunction(() => document.querySelectorAll(".draw-ricerca .svz-res button[role=option]").length >= 5);
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
 }
@@ -269,8 +280,8 @@ export async function importBrokenKeySet(page) {
 
 export async function openWorkspaceMenu(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.click("#status-workspace");
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']");
 }
 
@@ -325,14 +336,14 @@ export async function scegliSelezioneDiretta(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Il menu dello zoom della banda (K6 T11): la sua voce, aperta come la apre chi
+/// Il menu dello zoom della banda in fondo al foglio (K6 T11): il suo bottone, aperta come la apre chi
 /// preme; il fuoco va alla prima voce.
 export async function openZoomMenu(page) {
   await openDrawing(page);
   // Il menu c'è solo col Completo presente: si aspettano le sue caselle del motore.
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="zoom"]');
-  await page.click('[data-surface-item="zoom"]');
+  await page.waitForSelector('.draw-banda [data-banda="zoom"]');
+  await page.click('.draw-banda [data-banda="zoom"]');
   await page.waitForSelector(".draw-zoom-popover .draw-zoom-item");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -408,6 +419,7 @@ export async function openSezioneDesign(page, selettore) {
     if (!scelto) throw new Error("Ctrl+A non sceglie il disegno");
   }
   await page.waitForSelector(selettore);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
   await scorriInCima(page, selettore);
 }
@@ -520,6 +532,7 @@ export async function openSezioneConUno(page, selettore, sceglie = scegliPrimo) 
     return soggetto !== null && soggetto.textContent.trim() !== "" && !soggetto.textContent.includes("Il disegno");
   });
   await page.waitForSelector(selettore);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
   await scorriInCima(page, selettore);
 }
@@ -551,10 +564,10 @@ export async function sceltaElaborazione(page, voce) {
       await p.mouse.click(x, y);
       if (maiusc) await p.keyboard.up("Shift");
       // Col motore la scelta torna dopo il gesto: il clic con Maiusc parte da quella del primo.
-      if (!maiusc) await p.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {});
+      if (!maiusc) await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {});
     }
     await mouseFuori(p);
-    await p.waitForFunction(() => /\b2 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+    await p.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "2", null, { timeout: 4000 }).catch(() => {
       throw new Error("il clic con Maiusc non sceglie le due forme");
     });
   };
@@ -648,14 +661,9 @@ export async function openRuotaFinestra(page) {
   // Il disegno aperto e un oggetto scelto, come il menu ≡ di Oggetto (openMenuOggetto).
   await openDrawing(page);
   await scegliPrimo(page);
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Oggetto')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Oggetto')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Trasforma')");
-  await page.hover(".context-submenu [role='menuitem']:has-text('Trasforma')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Ruota')");
-  // Il clic sulla voce del sottomenu è quello dell'elemento: il menu si chiude a ogni movimento del puntatore.
-  await page.evaluate(() => [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Ruota")).click());
+  // Nel menu a due piani (Piano 8 T12) Oggetto › Trasforma › Ruota è una riga del secondo piano.
+  await apriGruppoDelMenu(page, "Oggetto");
+  await rigaDelGruppo(page, /^Ruota/).click();
   await page.waitForSelector(".kit-dialog.draw-effect-dialog .kit-number-input");
   await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
   await page.evaluate(() => document.fonts.ready);
@@ -672,30 +680,22 @@ export async function openMenuUguale(page) {
   // Lo strumento di selezione col tasto «v», come nella scena «draw-selection»: la penna resterebbe attiva.
   await selezioneDelMotore(page);
   await scegliPrimo(page);
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Selezione')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Selezione')");
-  // La voce che si chiama «Uguale», non una che la nomina: il perché di «Riseleziona» spenta la cita,
-  // sta prima, e `:has-text` sceglieva lei.
-  const uguale = page.locator(".context-submenu [role='menuitem']").filter({ hasText: /^Uguale/ });
-  await uguale.waitFor();
-  await uguale.hover();
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Colore tratto')");
-  const scelta = await page.evaluate(() => {
-    const voce = [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto"));
-    return voce !== undefined && !voce.textContent.includes("Scegli un oggetto.");
-  });
+  // Nel menu a due piani (Piano 8 T12) le voci di Uguale sono righe del secondo piano di Selezione.
+  await apriGruppoDelMenu(page, "Selezione");
+  const colore = rigaDelGruppo(page, /Colore tratto/);
+  await colore.waitFor();
+  const scelta = (await colore.getAttribute("aria-disabled")) !== "true";
   if (!scelta) throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
   await page.evaluate(() => document.fonts.ready);
 }
 
 /// «Uguale › Colore tratto» sul foglio: l'ellisse e le due linee con lo stesso tratto scelte insieme
-/// (K6 T15, giro 1). Il clic sulla voce è quello dell'elemento: il menu si chiude a ogni movimento del
-/// puntatore, come in Oggetto › Trasforma.
+/// (K6 T15, giro 1), dalla riga del secondo piano del menu ≡ (Piano 8 T12).
 export async function openUgualeTratto(page) {
   await openMenuUguale(page);
-  await page.evaluate(() => [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto")).click());
+  await rigaDelGruppo(page, /Colore tratto/).click();
   await page.waitForTimeout(600);
+  await designFermo(page);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -705,8 +705,8 @@ export async function openSaturaFinestra(page) {
   await openDrawing(page);
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "satura");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Satura…" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "satura");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Satura…" }).first().click();
   await page.waitForSelector(".kit-dialog.draw-effect-dialog .kit-number-input");
   await page.fill(".kit-dialog.draw-effect-dialog .kit-number-input", "40");
   await page.keyboard.press("Tab");
@@ -755,7 +755,7 @@ export async function mouseFuori(page) {
   await page.waitForTimeout(150);
 }
 
-/// Il clic del mouse sull'ellisse la sceglie: la barra di stato dice «1 di 11 scelti». Se il clic non
+/// Il clic del mouse sull'ellisse la sceglie: la banda in fondo al foglio ne dice il nome. Se il clic non
 /// sceglie, la scena si ferma: così il banco prova che il clic funziona (K6 T15, giro 2).
 export async function clicSullEllisse(page) {
   await openDrawing(page);
@@ -763,11 +763,11 @@ export async function clicSullEllisse(page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la barra dice «1 di 11
+/// Lo stesso clic nello spazio Semplice: la scelta passa dallo stesso motore, e la banda ne dice il nome
 /// scelti» come nel Completo (K6 T15, giro 2).
 export async function clicSullEllisseSemplice(page) {
   await openDrawing(page);
-  await page.click("#status-workspace");
+  await page.click('.draw-banda [data-banda="space"]');
   await page.waitForSelector("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.click("#context-menu [role='menuitemradio']:has-text('Semplice')");
   await page.waitForTimeout(1500);
@@ -780,7 +780,7 @@ export async function clicSullEllisseSemplice(page) {
 export async function sceltaConIlClic(page) {
   await selezioneDelMotore(page);
   await sceltaEllisse(page);
-  await page.waitForFunction(() => /\b1 di \d+ scelt/.test(document.body.innerText), null, { timeout: 4000 }).catch(() => {
+  await page.waitForFunction(() => document.querySelector(".draw-banda .draw-banda-what")?.dataset.chosen === "1", null, { timeout: 4000 }).catch(() => {
     throw new Error("il clic sull'ellisse non la sceglie");
   });
 }
@@ -818,8 +818,8 @@ export async function openSpostaTracciato(page) {
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta tracciato");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Sposta tracciato" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "sposta tracciato");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Sposta tracciato" }).first().click();
   await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
   await page.waitForTimeout(400);
   await page.evaluate(() => document.fonts.ready);
@@ -830,11 +830,10 @@ export async function openSpostaTracciato(page) {
 export async function openVisualizza(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Visualizza')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Visualizza')");
-  // Le voci con la spunta hanno il ruolo `menuitemcheckbox`: l'attesa li prende tutti.
-  await page.waitForSelector(".context-submenu [role^='menuitem']:has-text('Mostra griglia')");
+  // Il secondo piano di Visualizza nel menu a due piani (Piano 8 T12); le voci con la
+  // spunta hanno il ruolo `menuitemcheckbox`: l'attesa li prende tutti.
+  await apriGruppoDelMenu(page, "Visualizza");
+  await rigaDelGruppo(page, /Mostra griglia/).waitFor();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -842,7 +841,7 @@ export async function openVisualizza(page) {
 /// la sceglie chi usa il mouse.
 export async function openRighelli(page) {
   await openVisualizza(page);
-  await page.click(".context-submenu [role^='menuitem']:has-text('Mostra righelli')");
+  await rigaDelGruppo(page, /Mostra righelli/).click();
   await page.waitForSelector(".draw-ruler-x:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -852,8 +851,8 @@ export async function openRighelli(page) {
 export async function openNavigatore(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.waitForSelector('[data-surface-item="navigator"]');
-  await page.click('[data-surface-item="navigator"]');
+  await page.waitForSelector('.draw-banda [data-banda="nav"]:not([hidden])');
+  await page.click('.draw-banda [data-banda="nav"]');
   await page.waitForSelector(".draw-navigator:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }
@@ -863,15 +862,15 @@ export async function openNavigatore(page) {
 export async function openDrawerScene(page, cerca = "") {
   await openDrawing(page);
   await page.click('.draw-rail .kit-rail-slot[data-slot="all"]');
-  await page.waitForSelector(".draw-drawer-popover .draw-drawer-tool");
-  if (cerca !== "") await page.fill(".draw-drawer-field input", cerca);
+  await page.waitForSelector(".draw-cassetto .svz-cols [role=menuitem]");
+  if (cerca !== "") await page.fill(".draw-cassetto .svz-sr input", cerca);
 }
 
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.
 export async function focusWorkspaceButton(page) {
   await openDrawing(page);
-  await page.waitForSelector("#status-workspace:not([hidden])");
-  await page.evaluate(() => document.querySelector("#status-workspace")?.focus({ focusVisible: true }));
+  await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
+  await page.evaluate(() => document.querySelector('.draw-banda [data-banda="space"]')?.focus({ focusVisible: true }));
 }
 
 /// Apre il disegno e la scheda Risorse dell'ispettore (K6 T10): il pannello
@@ -910,12 +909,26 @@ export async function openDesignoScelto(page) {
     while (Date.now() < fine) {
       if (await scelto()) {
         await rigaSceltaInVista(page);
+        await designFermo(page);
         return;
       }
       await page.waitForTimeout(100);
     }
   }
   throw new Error("Ctrl+A non sceglie il disegno");
+}
+
+/// Il blocco in testa al Design ha finito di chiedere al motore le righe di
+/// «Tutto per questa scelta» (`aria-busy` sul pulsante): il conto della foto è
+/// quello che resta, non quello di prima della risposta.
+export async function designFermo(page) {
+  // Col Completo del motore le righe arrivano quando il motore c'è: la colonna
+  // ha allora le sue caselle (`motore:`). Una scena senza motore non le avrà
+  // mai, e dopo l'attesa la foto mostra il conto del client.
+  await page
+    .waitForSelector('.draw-rail .kit-rail-slot[data-slot^="motore:"]', { timeout: 10000 })
+    .catch(() => undefined);
+  await page.waitForFunction(() => document.querySelector('.draw-design-testa [aria-busy="true"]') === null, null, { timeout: 15000 });
 }
 
 /// Apre il disegno e la scheda Design dell'ispettore, senza nulla scelto (K6 T10).

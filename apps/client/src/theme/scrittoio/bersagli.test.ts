@@ -65,7 +65,7 @@ describe("le tacche dei titoli a margine", () => {
   });
 
   it("aperto, l'indice ha righe di almeno 24 px", () => {
-    const open = declarations(sheets, ".sheet-thread:is(:hover, :has(:focus-visible)) .sheet-thread-item");
+    const open = declarations(sheets, ".sheet-thread:is(:hover, [data-keyboard]) .sheet-thread-item");
     expect(px(open.height)).toBeGreaterThanOrEqual(24);
   });
 });

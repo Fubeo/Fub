@@ -407,10 +407,11 @@
   font-weight: 650;
   color: var(--muted);
 }
-@container sheet (max-width: 560px) {
-  .look-tema .rich-content {
-    padding: var(--space-8) var(--space-7) var(--space-10);
-  }
+/* L'aspetto `look-tema` sta sulla colonna stessa (`markLook`): la regola vale
+   sia lì sia su una scheda dentro. */
+:where(.pane-editor[data-sotto~="560px"]).look-tema .rich-content,
+:where(.pane-editor[data-sotto~="560px"]) .look-tema .rich-content {
+  padding: var(--space-8) var(--space-7) var(--space-10);
 }
 .look-tema .rich-content > .rich-para:first-child {
   margin-top: 0;

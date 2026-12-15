@@ -189,7 +189,18 @@ describe("niente moto infinito, salvo il lavoro in corso", () => {
     // `.dx-caret`): sta al posto del cursore di sistema, che lampeggia, e
     // sparisce quando l'editor perde il fuoco. Nessun altro selettore entra da
     // questa porta.
-    const exceptions = new Set([".cm-editor .cm-content .tb-grid .tb-cut", ".dx-caret"]);
+    //
+    // E le due scene dell'anteprima delle impostazioni che mostrano proprio
+    // quei due moti (`skin/settings-anteprima-scene.css`): il cursore che
+    // lampeggia («Cursore che lampeggia») e il segno sulle celle copiate (il
+    // tratteggio che pulsa). Girano solo mentre la voce li accende, dentro un
+    // riquadro di prova, e col moto ridotto stanno fermi.
+    const exceptions = new Set([
+      ".cm-editor .cm-content .tb-grid .tb-cut",
+      ".dx-caret",
+      '.sc-pe[data-blink="on"] .pe-caret',
+      '.sc-gx[data-mark="pulse"] .gx-copy, .sc-gx[data-mark="dash-pulse"] .gx-copy',
+    ]);
     const looping = [...SKIN.matchAll(/([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}/g)].map((m) => m[1]!.trim());
     expect(looping.length, "il presidio legge davvero le regole").toBeGreaterThan(0);
     expect(

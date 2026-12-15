@@ -6,48 +6,38 @@
 
 ## La testata del foglio
 
-Sul computer ogni riquadro ha una sola riga in alto (`.pane-head`): a sinistra il chip del formato (grigio se sconosciuto o quando il fuoco è su un altro riquadro), la cartella genitore (che si apre nell'esplora) e il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco sul nome (la prima lettera apre il campo e ne è l'inizio), il punto di modifica, l'eventuale chip di stato («Sola lettura») e il numerino dei file aperti; al centro lo spazio di presa; a destra Dividi, «…» e Chiudi (con lo stato di salvataggio solo in caso di errore o conflitto). Sotto i 430 px esce la cartella; sotto i 350 px esce Dividi (resta nel menu). Sul telefono e nella finestra documento resta la testata `.pane-toolbar` col percorso a briciole e la spunta di salvataggio. Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette. Al cambio di file nel riquadro a fuoco il foglio nuovo levita sopra il precedente (`stage-motion.ts`, `LEV`); col moto ridotto resta una sfumatura breve.
+Sul computer ogni riquadro ha una sola riga in alto (`.pane-head`): a sinistra il chip del formato (grigio se sconosciuto o quando il fuoco è su un altro riquadro), la cartella genitore (che si apre nell'esplora) e il nome, che si rinomina col doppio clic, F2 o scrivendo col fuoco sul nome (la prima lettera apre il campo e ne è l'inizio), il punto di modifica, l'eventuale chip di stato («Sola lettura») e il numerino dei file aperti; al centro lo spazio di presa; a destra Dividi, «…» e Chiudi (con lo stato di salvataggio solo in caso di errore o conflitto). Sotto i 430 px esce la cartella; sotto i 350 px esce Dividi (resta nel menu). La finestra documento separata (`document.html`) ha la stessa testata con chip, cartella e nome; non si trascina, il nome non apre il cambio di file, e a destra mostra sempre lo stato del collegamento con la finestra principale, perché non ha la riga di stato in fondo. Sul telefono resta la testata `.pane-toolbar` col percorso a briciole e la spunta di salvataggio. Sotto il titolo di una nota c'è la [riga dei dati](editor-note-facts.md): modifica, collegamenti, etichette. Al cambio di file nel riquadro a fuoco il foglio nuovo levita sopra il precedente (`stage-motion.ts`, `LEV`); col moto ridotto resta una sfumatura breve.
 
 ## Modalità
 
 Ogni superficie dichiara le modalità che supporta. Il documento Markdown offre
-**Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e
-**Lettura**: sono descritte in [Scrittura](editor-writing.md), coi livelli di
-presenza degli elementi sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
-come testo in **Diviso** (predefinita, con l'anteprima accanto
-o sotto), **Sorgente** e **Anteprima**, o come [disegno](drawing.md) con la feature `draw`
-dell'host. L'anteprima si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta lascia
-l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script
-`.js` (anche `.mjs`, `.cjs`) si apre in **Script**, la pagina da leggere: il
-icona 📜, il titolo, il percorso del file, le righe e il codice coi colori della
-sintassi (oltre 200 KB senza colori, per non fermare l'interfaccia); un rimando
-porta alla riga anche lì, e ciò che si scrive in un altro riquadro arriva alla
-pagina dopo una breve pausa. **Sorgente** lo scrive, senza numeri di riga, come
-il testo di una Base, e come lì ci si arriva dal selettore, non con `Ctrl E`. Fub
-non esegue gli script: la pagina del simulatore ha anche il pulsante
-«Esegui» e «Lo usano», che arriveranno con un motore di script con i suoi
-permessi. I documenti
-`.xlsx` usano invece la famiglia Grid, con **Modifica** e **Visualizzazione**
-(la stessa griglia in sola lettura: si sceglie e si copia, non si cambia; vedi
-la [griglia](grid-editor.md)). Il commutatore è il bottone con la
-figura della modalità nella testata del foglio, [sul telefono un tondo](../architecture/shell-behaviours.md);
-con una sola modalità non c'è, né i comandi di modalità, che trovano la
-modalità per ruolo (Scrittura, sulla tela, riporta alle carte). Il riquadro ricorda
-la modalità scelta per ogni famiglia di superfici: una nota in Sorgente non fa
-aprire la tela seguente come JSON, e la tela non cambia la modalità in cui si
-riapre la nota. Le scorciatoie seguono il riquadro attivo. In un campo in cui
-si scrive, un accordo senza Ctrl e senza ⌘ resta del campo: Alt+← muove il
-cursore lì e torna indietro fuori. Una scorciatoia scrive `Mod` per ⌘ sul Mac e
-Ctrl altrove, e `Ctrl` per Control anche sul Mac: il giro delle schede in
-ordine d'uso è `Ctrl-Tab`, perché ⌘-Tab è del sistema. Fuori dal Mac `Ctrl-k` e
-`Mod-k` sono lo stesso tasto, e le impostazioni li segnalano come conflitto. Le
-impostazioni dicono anche quando un accordo lo prende il sistema (⌘-Tab sul
-Mac, Alt-F4 altrove): si salva lo stesso, ma lì non arriva. Sul Mac PgDn e PgUp
-si leggono `Fn↓` e `Fn↑`, come si premono. La modalità delle note in una
-finestra nuova viene da `editor.default-mode`; un riquadro diviso eredita
-quelle del riquadro da cui nasce. I divisori fra riquadri si trascinano, si
-spostano con le frecce e tornano a parti uguali con un doppio clic; le
-proporzioni restano nel layout finché la fila non cambia. **Affianca la
+**Scrittura** (con i [blocchi](editor-blocks.md) dentro), **Sorgente** e **Lettura**:
+sono descritte in [Scrittura](editor-writing.md), coi livelli di presenza degli elementi
+sul foglio. La superficie plain text offre soltanto **sorgente**. Un file `.svg` si apre
+come testo in **Diviso** (predefinita, con l'anteprima accanto o sotto), **Sorgente** e
+**Anteprima**, o come [disegno](drawing.md) con la feature `draw` dell'host. L'anteprima
+si ridisegna dopo una pausa di scrittura, come immagine inerte; una versione rotta
+lascia l'ultima buona, attenuata, sotto il motivo con riga e colonna. Uno script `.js`
+ha **Script** e **Sorgente** ([gli script](script-files.md)). I documenti `.xlsx` usano
+la famiglia Grid, con **Modifica** e **Visualizzazione** (la stessa griglia in sola
+lettura; vedi la [griglia](grid-editor.md)). Il commutatore è il bottone con la figura
+della modalità nella testata del foglio, [sul telefono un
+tondo](../architecture/shell-behaviours.md); con una sola modalità non c'è, né i comandi
+di modalità, che trovano la modalità per ruolo (Scrittura, sulla tela, riporta alle
+carte). Il riquadro ricorda la modalità scelta per ogni famiglia di superfici: una nota
+in Sorgente non fa aprire la tela seguente come JSON, e la tela non cambia la modalità
+in cui si riapre la nota. Le scorciatoie seguono il riquadro attivo. In un campo in cui
+si scrive, un accordo senza Ctrl e senza ⌘ resta del campo: Alt+← muove il cursore lì e
+torna indietro fuori. Una scorciatoia scrive `Mod` per ⌘ sul Mac e Ctrl altrove, e
+`Ctrl` per Control anche sul Mac: il giro delle schede in ordine d'uso è `Ctrl-Tab`,
+perché ⌘-Tab è del sistema. Fuori dal Mac `Ctrl-k` e `Mod-k` sono lo stesso tasto, e le
+impostazioni li segnalano come conflitto. Le impostazioni dicono anche quando un accordo
+lo prende il sistema (⌘-Tab sul Mac, Alt-F4 altrove): si salva lo stesso, ma lì non
+arriva. Sul Mac PgDn e PgUp si leggono `Fn↓` e `Fn↑`, come si premono. La modalità delle
+note in una finestra nuova viene da `editor.default-mode`; un riquadro diviso eredita
+quelle del riquadro da cui nasce. I divisori fra riquadri si trascinano, si spostano con
+le frecce e tornano a parti uguali con un doppio clic; le proporzioni restano nel layout
+finché la fila non cambia. **Affianca la
 Lettura** apre la Lettura in un riquadro collegato che scorre con la sorgente.
 
 Il tema di serie è quieto: neutri con un filo della tinta dell'accento, una
@@ -439,7 +429,7 @@ calcolo](grid-editor.md).
 
 ## La riga di stato del riquadro
 
-Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco: a sinistra il percorso cliccabile (`nav.crumbs`), lo stato di salvataggio (`.status-save`) e le parole o la somma delle celle selezionate; al centro i suggerimenti dei tasti (`.status-hints`); a destra le voci della superficie, «Si scrive» e «Esci dalla concentrazione»; il commutatore delle modalità sta nella testata del foglio (`.mode-btn`). A riga stretta (`@container stato`) spariscono prima i suggerimenti e poi le parole; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`. Con `Ctrl+Tab` (tocco breve sotto 170 ms) si torna subito al file precedente; tenendo giù `Ctrl` o cliccando `.ph-doc` si apre la tavola dei file aperti (`tab-switcher.ts`, ordine `open-order.ts`) con mappa dei riquadri `.ph-map` e anteprima estensibile per specie (`registerSwitcherPreview`, annullata con `AbortSignal`).
+Sul computer la banda in fondo alla finestra è sostituita da `footer.pane-status` (`pane-status.ts`) sotto la carta, che segue il riquadro a fuoco. Come nel simulatore **di solito non si vede**: c'è solo con i suggerimenti dei tasti accesi (`.status-hints`, spenti di serie, `editor.hints`), in concentrazione (con «Esci dalla concentrazione»), mentre si scelgono delle celle (la loro somma, a destra) o finché un salvataggio è fallito (solo `.status-save`, perché un errore di scrittura non passi inosservato: è la sola aggiunta al simulatore). Con i suggerimenti spenti una frase del momento senza tasti (quella del grafo mentre si trascina, `data-moment`) compare da sola, sospesa sopra la carta (`data-fit="float"`, come `statusFit()` del simulatore). Il puntino accanto al nome nella testata dice anche com'è andato il salvataggio: ambra per un conflitto, rosso per un fallimento (`data-conflict`, `data-fail`). Le viste `status_bar` del nucleo e dei plugin (`#views-status`) non accendono la riga: il loro testo si legge nella nota del menu ⋯. Percorso, parole e voci della superficie non stanno più qui: il nome e la cartella sono nella testata del foglio, e com'è il documento lo dice la nota grigia in cima al menu ⋯ del riquadro (`panels/pane-stats.ts`, la `note` del simulatore): le voci della superficie («1.234 parole», la pagina di un PDF, il conto del grafo), il contenuto delle viste `status_bar` (senza il titolo del pannello, senza «non è testo», e senza le parole del nucleo quando la superficie conta da sé) e il salvataggio; i bottoni e i link di quelle viste diventano voci del menu, che premono quelli veri. Se ⋯ si preme su un riquadro che prende il fuoco solo in quel momento, le viste, che parlano ancora dell'altro documento, si tacciono; sul telefono, dove `#status-band` dice già tutto, la nota non c'è; le voci che si potevano premere (lo zoom di una lavagna, il conteggio che apre i dettagli) sono gesti dello stesso menu. Il commutatore delle modalità sta nella testata del foglio (`.mode-btn`). Lo stato normale del documento, «Si scrive», non ha un chip nella testata: come nel simulatore è la prima voce del menu ⋯, che ne apre la spiegazione; gli altri stati (sola lettura, un'altra versione) restano nel chip, dove si vedono. A riga stretta (`@container stato`) spariscono prima i suggerimenti; con `chrome.status.visible` spento la riga sparisce. Sul telefono resta `#status-band`. Con `Ctrl+Tab` (tocco breve sotto 170 ms) si torna subito al file precedente; tenendo giù `Ctrl` o cliccando `.ph-doc` si apre la tavola dei file aperti (`tab-switcher.ts`, ordine `open-order.ts`) con mappa dei riquadri `.ph-map` e anteprima estensibile per specie (`registerSwitcherPreview`, annullata con `AbortSignal`).
 
 ## Dove si trova
 

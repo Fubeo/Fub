@@ -15,6 +15,17 @@
 
 Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 
+- **Il foglio stretto si legge da un attributo.** Il riquadro (`.pane`) e
+  la colonna dell'editor (`.pane-editor`) non sono contenitori di query: in
+  WebKitGTK ogni cambio di larghezza di un contenitore ricalcola lo stile di
+  tutto ciò che contiene, e aprire la barra laterale sopra un foglio grande
+  costava 20–30 ms. Un solo `ResizeObserver` (`ui/width-steps.ts`) scrive le
+  soglie passate in `data-sotto` (larghezza minore o uguale) e `data-sopra`
+  (maggiore o uguale), e le cambia solo quando se ne passa una. La pelle le
+  legge come `:where(.pane-editor[data-sotto~="560px"]) .x`, che tiene la
+  specificità della regola. `ui/width-steps.test.ts` controlla che ogni
+  soglia dei fogli di stile sia nell'elenco e che non torni una domanda
+  `@container pane` o `@container sheet`.
 - **Le finestre si aprono dall'inizio.** Le superfici modali (il dialogo del
   kit, i dialoghi della shell, la palette, le preferenze) tengono il fuoco con
   `trapFocus` di `ui/a11y.ts`: il fuoco iniziale va dove deve andare senza far
@@ -309,9 +320,19 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
 - **Un nome per il lanciatore.** Il comando che apre lo spazio comandi si chiama
   «Cerca o esegui un comando»; il suo modo dei comandi si chiama «Esegui un
   comando», nel comando, nel menu Modifica e nel segnaposto.
-- **Cartelle che si aprono sostando.** Trascinando una nota, una cartella
+- **Il lanciatore se ne va di colpo quando apre.** Chiudendosi per aprire una
+  nota, un titolo o una nota nuova, il lanciatore sparisce senza dissolvenza
+  (`leave` in `shells/scrittoio/launcher/launcher.ts`): l'immagine d'uscita
+  copiava scheda e velo e ne misurava il layout prima dell'apertura (6–8 ms
+  nell'app Debian), e i suoi 140 ms (`DURATION.swap`; il simulatore ne usa
+  120) andavano in pari col documento nuovo.
+  Il simulatore sfuma anche qui; il manutentore ha chiesto di togliere le
+  animazioni del cambio. Esc, il velo e i comandi tengono la dissolvenza
+  (`launcher-focus.test.ts`).
+- **Cartelle che si aprono sostando.** Trascinando una nota, o file portati
+  da fuori (`wireOutsideDrops` di `panels/explorer-drag.ts`), una cartella
   chiusa si apre dopo 700 ms sopra di lei (`scheduleHoverOpen` in
-  `panels/explorer.ts`); il timer è uno solo, e passare oltre, lasciare o
+  `panels/explorer-hover.ts`); il timer è uno solo, e passare oltre, lasciare o
   finire il trascinamento lo azzera.
 - **Rinomina nell'albero.** Un nome rifiutato (non valido, già in uso, errore
   del kernel) riapre il campo con ciò che è stato scritto e la frase accanto,
@@ -352,4 +373,4 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   cambio; valori invalidi tornano al predefinito senza riscrivere il file.
 - **Fogli affiancati.** `canSplit` (`state/layout-limits.ts`) limita `split` a `paneMax()` con avviso `finestra.panes.max_reached` (disposizioni salvate più grandi restano intere, D7); `swapPanes`/`movePane` (`state/layout-moves.ts`) scambiano o spostano un riquadro; `createPaneBar` (`panels/pane-bar.ts`) disegna la barra sul bordo destro (`data-pane-bar-host`).
 - **Linguetta della shell.** `Tab` ammette `{ k: "shell", shell }` (`state/shell-tabs.ts`, id `^[a-z][a-z0-9.-]{0,63}$`, singola per finestra): esclusa da `persistableLayout`, workspace e segnalibri; id ignoti chiudono la scheda con avviso.
-- **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Altre viste») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.
+- **Binario.** `#rail` (largo `--rail-w`, bersagli `--rail-target`, piede `--chrome-btn`) muove `.sel-glide.rail-glide` (`createGlider`) sulla vista attiva e raccoglie in `.rail-overflow` («Viste del binario») le icone che eccedono l'altezza senza toccare `chrome.rail.hidden`.

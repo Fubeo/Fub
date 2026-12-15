@@ -178,11 +178,24 @@ pub(crate) fn destinazione(cx: &Contesto<'_>) -> Result<Destinazione, DrawingRef
 /// I colori e lo spessore che lo stile del gesto dà agli oggetti nuovi del
 /// motore. Lo spessore è nello spazio del livello, come lo scrive il client;
 /// `al_motore` porta da lì al documento del motore.
+///
+/// `disegna` dice che cosa traccia lo strumento. Senza contorno (`none`) un
+/// tratto (linea, arco, penna, matita, pennello) si rifiuta, perché il motore
+/// gli darebbe un contorno nero che nessuno ha chiesto, e così una forma chiusa
+/// senza riempimento, che non si vedrebbe e non si rileggerebbe. Gli strumenti
+/// che non disegnano (scelta, rotazione, gomma…) passano: lo stile li
+/// accompagna soltanto.
 pub(crate) fn pittura(
     stile: &DrawingStyle,
     al_motore: Affine,
+    disegna: Disegna,
 ) -> Result<PaintDefaults, DrawingRefusal> {
+    // `none` è un colore che il client manda (il contorno tolto nel
+    // Completo): niente pittura, come `fill: None`.
     let pieno = |c: &str| {
+        if c.trim() == "none" {
+            return Ok(Paint::None);
+        }
         Color::from_hex(c)
             .map(Paint::solid)
             .ok_or(DrawingRefusal::Unsupported)
@@ -192,14 +205,31 @@ pub(crate) fn pittura(
         Some(c) => pieno(c)?,
         None => Paint::None,
     };
+    let invisibile = match disegna {
+        Disegna::Tratto => true,
+        Disegna::Chiusa => matches!(fill, Paint::None),
+        Disegna::Altro => false,
+    };
+    if matches!(stroke, Paint::None) && invisibile {
+        return Err(DrawingRefusal::Unsupported);
+    }
     let stroke_width = stile.width * scala(al_motore);
-    let appearance = if stile.fill_opacity.is_some() || stile.stroke_opacity.is_some() {
+    // L'opacità di uno strato senza colore non si scrive: resterebbe nella
+    // ricetta delle forme vive e la erediterebbe il colore dato dopo.
+    let fill_opacity = stile.fill_opacity.filter(|_| !matches!(fill, Paint::None));
+    let stroke_opacity = stile
+        .stroke_opacity
+        .filter(|_| !matches!(stroke, Paint::None));
+    let appearance = if fill_opacity.is_some() || stroke_opacity.is_some() {
         let mut app = Appearance::basic(fill.clone(), stroke.clone(), stroke_width);
-        if let (Some(op), Some(fl)) = (stile.fill_opacity, app.fill_mut()) {
-            fl.opacity = op as f32;
+        // Come si scrive nel file: arrotondata a tre decimali, e piena se
+        // arrotondata arriva a 1 (lo stampo del motore scriverebbe «1»).
+        let scritta = |op: f64| (((op.max(0.0) * 1000.0).round() / 1000.0).min(1.0)) as f32;
+        if let (Some(op), Some(fl)) = (fill_opacity, app.fill_mut()) {
+            fl.opacity = scritta(op);
         }
-        if let (Some(op), Some(sl)) = (stile.stroke_opacity, app.stroke_mut()) {
-            sl.opacity = op as f32;
+        if let (Some(op), Some(sl)) = (stroke_opacity, app.stroke_mut()) {
+            sl.opacity = scritta(op);
         }
         Some(app)
     } else {
@@ -448,6 +478,18 @@ impl Forma {
         };
         attrs.insert("stroke".into(), json!(stroke));
         attrs.insert("stroke-width".into(), json!(t2(spessore)));
+        // L'opacità di uno strato che dipinge, soltanto sotto 1: come la
+        // scrive `differenza_scrittura::scrivi_aspetto` (la «Tinta» di una
+        // forma nuova è un riempimento a 0,14).
+        let opacita = opacita_scritta;
+        if attrs.get("fill").is_some_and(|f| f != "none") {
+            if let Some(o) = nodo.appearance.fill().and_then(|f| opacita(f.opacity)) {
+                attrs.insert("fill-opacity".into(), o);
+            }
+        }
+        if let Some(o) = opacita(tratto.opacity) {
+            attrs.insert("stroke-opacity".into(), o);
+        }
         Some((tag.to_string(), attrs))
     }
 }
@@ -464,7 +506,12 @@ impl Strumento for Forma {
     fn prepara(&self, sessione: &mut Session, cx: &Contesto<'_>) -> Result<(), DrawingRefusal> {
         let stile = cx.gesto.style.as_ref().ok_or(DrawingRefusal::Unsupported)?;
         let dest = destinazione(cx)?;
-        sessione.paint = pittura(stile, dest.al_motore)?;
+        let disegna = match self.tool {
+            DrawingTool::Rect | DrawingTool::Ellipse => Disegna::Chiusa,
+            DrawingTool::Line | DrawingTool::Arrow => Disegna::Tratto,
+            _ => Disegna::Altro,
+        };
+        sessione.paint = pittura(stile, dest.al_motore, disegna)?;
         // Niente guide magnetiche del motore: le forme di Fub si agganciano
         // solo alla griglia, che applica [`Strumento::evento`].
         sessione.prefs.snapping_tolerance = 0.0;
@@ -519,7 +566,19 @@ impl Strumento for Forma {
                 nuovo = Some(n.clone());
             }
         });
-        let (tag, mut attrs) = self.scrivi(&nuovo?, dest.al_motore.inverse())?;
+        // Come al rilascio: la forma che lo strumento non scrive da sé (un
+        // rettangolo senza contorno) la scrive la differenza.
+        let nuovo = nuovo?;
+        let locale = dest.al_motore.inverse();
+        let (tag, mut attrs) = self.scrivi(&nuovo, locale).or_else(|| {
+            crate::differenza::elem(
+                &nuovo,
+                locale,
+                &crate::campioni::Riferimenti::default(),
+                false,
+            )
+            .ok()
+        })?;
         if misura(&tag, &attrs).is_none_or(|m| m < minimo(cx, &dest)) {
             return None;
         }
@@ -555,6 +614,44 @@ impl Strumento for Forma {
             esito.refused = Some(DrawingRefusal::Empty);
         }
     }
+}
+
+/// Che cosa traccia uno strumento, per lo stile senza contorno (`pittura`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Disegna {
+    /// Una forma chiusa, che può avere solo il riempimento.
+    Chiusa,
+    /// Un tratto, a cui il motore dà sempre un contorno.
+    Tratto,
+    /// Uno strumento che non disegna una forma nuova.
+    Altro,
+}
+
+/// Che cosa traccia uno strumento del motore. Le forme chiuse sono quelle di
+/// `formaConRiempimento` nel client, più la forma parametrica e il pennello a
+/// macchia, che senza contorno si dipinge col riempimento (`path.blob`). I
+/// tratti sono quelli che il motore dipinge di nero senza contorno
+/// (`create.rs`, `draw2/freehand.rs`, `draw2/anchors.rs`); fra questi lo
+/// Shaper, che riconosce la forma solo a gesto finito e per una linea inventa
+/// un contorno nero (`shape.line`).
+pub(crate) fn cosa_disegna(tool: &fub_abi::DrawingTool) -> Disegna {
+    let fub_abi::DrawingTool::Engine { id } = tool else {
+        return Disegna::Altro;
+    };
+    match id.as_str() {
+        "rectangle" | "roundedRectangle" | "ellipse" | "polygon" | "star" | "parametricShape"
+        | "blobBrush" => Disegna::Chiusa,
+        "pen" | "curvature" | "smartPen" | "lineSegment" | "arc" | "spiral" | "rectangularGrid"
+        | "polarGrid" | "paintbrush" | "pencil" | "shaper" => Disegna::Tratto,
+        _ => Disegna::Altro,
+    }
+}
+
+/// L'opacità di uno strato come si scrive nel file: tre decimali, e soltanto
+/// se arrotondata resta sotto 1 (0,9996 è pieno, non «1»).
+pub(crate) fn opacita_scritta(o: f32) -> Option<Value> {
+    let v = (f64::from(o.max(0.0)) * 1000.0).round() / 1000.0;
+    (v < 1.0).then(|| json!(numero(v, 3)))
 }
 
 #[cfg(test)]

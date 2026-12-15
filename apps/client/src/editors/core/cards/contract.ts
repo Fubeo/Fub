@@ -159,6 +159,10 @@ export interface CardContext {
   /// l'inchiostro di cella della scheda subito, nello stesso fotogramma delle
   /// celle (T38): la scheda lo chiama dopo averle disegnate.
   cellsShown?(): void;
+  /// La specie ha detto `false` a `enter()` perché il contenuto non era
+  /// ancora pronto (un foglio che si legge, o che si riapre dopo una pausa),
+  /// e adesso lo è: chi voleva entrare ci riprova. Una volta per ogni rifiuto.
+  enterable?(): void;
   /// Le parti dell'estratto (`fub:parts`, `docs/reference/canvas-parts.md`),
   /// già lette e provate col file e il `subpath` (`cardParts` di `parts.ts`);
   /// `null` o assente: la scheda mostra ciò che dice il `subpath`.

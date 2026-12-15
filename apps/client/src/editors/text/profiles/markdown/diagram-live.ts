@@ -204,7 +204,7 @@ export class DiagramLive {
   /// sa dove sta il recinto (il widget).
   read(lift: number): DiagramLayout {
     // Accanto il foglio mostra lo spazio sotto il sorgente; uno sopra l'altro
-    // lo toglie (`skin/diagrams.css`, `@container sheet`).
+    // lo toglie (`skin/diagrams.css`, `data-sopra` del foglio).
     const beside = getComputedStyle(this.spacer).display !== "none";
     const figure = this.shown?.element;
     return {

@@ -904,7 +904,7 @@ kbd,
 .kit-field-icon + .kit-field-input {
   padding-left: calc(var(--space-4) + 16px + var(--space-3));
 }
-.kit-field-box:has(> .kit-field-clear:not([hidden])) > .kit-field-input {
+.kit-field-box > .kit-field-input:has(~ .kit-field-clear:not([hidden])) {
   padding-right: calc(var(--space-4) - var(--space-2) + 20px + var(--space-3));
 }
 
@@ -1608,25 +1608,23 @@ kbd,
 /* In un foglio stretto si stringono di un passo i margini della testata, i
    segmenti, il loro nome e il vassoio, che restano allineati: a 700 px le
    sezioni ci stanno tutte, anche quella della selezione. */
-@container sheet (max-width: 900px) {
-  .kit-ribbon-head {
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-  }
-  .kit-ribbon-tabs.kit-tabs {
-    gap: 0;
-  }
-  .kit-ribbon-tabs .kit-tab {
-    padding: 0 var(--space-3);
-    font-size: var(--text-sm);
-  }
-  .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
-    margin-inline-start: var(--space-2);
-  }
-  .kit-ribbon-toolbar,
-  .kit-ribbon-notice {
-    margin-inline: var(--space-3);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-head {
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs.kit-tabs {
+  gap: 0;
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab {
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-tabs .kit-tab:not(.kit-ribbon-contextual) + .kit-ribbon-contextual {
+  margin-inline-start: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-toolbar,
+:where(.pane-editor[data-sotto~="900px"]) .kit-ribbon-notice {
+  margin-inline: var(--space-3);
 }
 /* In colori forzati i fondi spariscono: la scelta la dice il contorno del
    kit (`.kit-tab[aria-selected]`), il pozzetto, il vassoio e i foglietti un
@@ -1664,10 +1662,8 @@ kbd,
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
-@container sheet (max-width: 900px) {
-  .kit-bar {
-    margin: 0 var(--space-3) var(--space-2);
-  }
+:where(.pane-editor[data-sotto~="900px"]) .kit-bar {
+  margin: 0 var(--space-3) var(--space-2);
 }
 /* Un foglietto è un cartoncino sul vassoio, come nella barra a schede. */
 .kit-bar .kit-bar-group {
@@ -2595,7 +2591,7 @@ kbd,
   box-shadow: inset 0 0 0 1px var(--border);
 }
 .kit-color-seg > button {
-  padding: 4px 10px;
+  padding: 4px 11px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -2673,6 +2669,32 @@ kbd,
   color: var(--amber, var(--warning));
   font-size: 12px;
 }
+/* La barra della sfumatura (`.svc-grad`, svg-v28.css 32–34): la scacchiera
+   come l'anteprima dell'opacità, scritta con quattro gradienti come lei. */
+.kit-color-grad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kit-color-gbar {
+  position: relative;
+  height: 22px;
+  border-radius: 8px;
+  background-color: var(--check-a, var(--bg-panel));
+  background-image:
+    linear-gradient(45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-b, var(--bg)) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-b, var(--bg)) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-gbar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
 .kit-color-note {
   margin: 0;
   color: var(--muted);
@@ -2738,6 +2760,36 @@ kbd,
   gap: 4px 14px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+/* La pastiglia che scorre fra Riempimento e Contorno e nelle file a scelta
+   (`svg-v28.css` 144–147, come `.segm > .thumb`): lo sfondo della scelta lo
+   porta lei mentre scorre, sotto i pulsanti. */
+.kit-color-tabs,
+.kit-color-seg {
+  position: relative;
+}
+.kit-color-tabs > button,
+.kit-color-seg > button {
+  position: relative;
+  z-index: 1;
+  transition-property: color;
+}
+.kit-color-glide {
+  position: absolute;
+  z-index: 0;
+  border-radius: 8px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+  transform-origin: 0 50%;
+}
+.kit-color-gliding > [aria-pressed="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.kit-color-warn[data-kind="gamut"] {
+  color: var(--muted);
 }
 
 /* ── skin/link-card.css ─────────────────────────────────────────────────── */
@@ -3065,8 +3117,10 @@ kbd,
 
 /* ── La barra del titolo ─────────────────────────────────────────────────── */
 
+/* Senza fondo, come `#topbar` del simulatore (frame.css, riga 20): sotto c'è
+   il fondo della finestra. */
 .titlebar {
-  background: var(--bg);
+  background: transparent;
   color: var(--muted);
   font-family: var(--font-ui);
   font-size: var(--text-base);
@@ -3112,7 +3166,7 @@ kbd,
 }
 
 .brand-mark:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 /* Il glifo del marchio è il disegno: la forma minima (`marcuzzo-24.svg`) a
@@ -3125,11 +3179,6 @@ kbd,
 .brand-logo {
   width: 22px;
   height: 22px;
-  transition: transform var(--duration-state) var(--ease);
-}
-
-.brand-mark:hover .brand-logo {
-  transform: scale(1.04);
 }
 
 /* ── Il logo ────────────────────────────────────────────────────────────────
@@ -3163,7 +3212,8 @@ kbd,
 /* Coi colori forzati il logo diventa una sagoma nei colori del sistema: è
    una garanzia, e sta nella struttura (`structure.css`). */
 
-/* Il chip del vault: il nome in inchiostro, un quadratino d'ambra davanti. */
+/* Il chip del vault: il nome in inchiostro, la cartella davanti e la
+   freccina del menu dopo, in grigio (le disegna `frame/vault-chip.ts`). */
 .vault-chip {
   display: inline-flex;
   align-items: center;
@@ -3179,7 +3229,7 @@ kbd,
   font-weight: var(--weight-bold);
   white-space: nowrap;
   cursor: pointer;
-  transition: transform var(--duration-state) var(--ease);
+  transition: background var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .vault-chip:hover,
@@ -3191,27 +3241,18 @@ kbd,
   transform: scale(0.97);
 }
 
+/* La cartella, o l'icona scelta per il vault che ne prende il posto. */
 .vault-chip-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-xs);
-  background: var(--amber);
-}
-
-.vault-chip[data-empty] .vault-chip-icon {
-  background: var(--border-strong);
-}
-/* Il vault ha un'icona scelta: prende il posto del quadratino. */
-.vault-chip-icon:not(:empty) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: auto;
-  height: auto;
-  background: none;
   font-size: var(--text-base);
   line-height: 1;
+}
+
+.vault-chip[data-empty] .vault-chip-icon {
+  color: var(--muted);
 }
 
 .vault-chip-name {
@@ -3225,11 +3266,8 @@ kbd,
 
 .vault-chip-caret {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: translateY(-2px) rotate(45deg);
+  display: inline-flex;
+  color: var(--muted);
 }
 
 .frame-nav {
@@ -3338,26 +3376,30 @@ kbd,
   font-size: var(--text-xs);
 }
 
-/* I controlli della finestra: larghi quanto la struttura dice, alti quanto la
-   barra, senza raggio perché toccano l'angolo. */
+/* I controlli della finestra: bottoni della cornice come gli altri (24 px,
+   raggio 6), come nel simulatore. Il massimizza premuto non resta acceso:
+   è lo stato normale di una finestra piena. */
 .win-ctrl {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .win-ctrl:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 
 .win-ctrl:active {
-  background: var(--bg-active);
+  background: var(--overlay-active);
+  transform: scale(0.97);
 }
 
 .win-ctrl--close:hover,
@@ -3507,7 +3549,7 @@ kbd,
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  transition: transform var(--duration-state) var(--ease);
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .rail-foot .rail-btn {
@@ -3581,7 +3623,7 @@ kbd,
 }
 
 .rail[data-drawer="closed"] .rail-btn[aria-pressed="true"]:hover {
-  background: var(--bg-hover);
+  background: var(--overlay-hover);
   color: var(--text);
 }
 
@@ -3602,12 +3644,6 @@ kbd,
   margin: 3px 0;
   background: var(--border-strong);
   opacity: 0.7;
-}
-
-.rail-btn-manage {
-  font-family: var(--font-ui);
-  font-size: var(--text-lg);
-  line-height: 1;
 }
 
 /* Dove cadrà l'icona trascinata (UX-047): lo stesso tratto dell'albero —
@@ -3958,6 +3994,12 @@ kbd,
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* La voce e il punto sono blocchi in riga: così l'osservatore della riga ne
+   riceve la larghezza dopo l'impaginazione, senza che nessuno la legga. */
+.status-hints-item,
+.status-hints-dot {
+  display: inline-block;
 }
 /* Il tasto: la pastiglia dei tasti del prototipo (`.win kbd`), più piccola
    nella riga. */
@@ -4405,9 +4447,10 @@ kbd,
   font: var(--weight-medium) var(--text-base) / 1 var(--font-ui);
   cursor: pointer;
 }
+/* Al passaggio cambia solo il colore, come i segmenti del simulatore
+   (`tokens.css` 147). */
 .space-chip:hover,
 .space-chip:active {
-  background: var(--overlay-hover);
   color: var(--text);
 }
 /* La casa e gli spazi senza un'emoji scelta portano la figura a linea;
@@ -4438,7 +4481,7 @@ kbd,
 .space-chip[aria-pressed="true"]:active {
   background: transparent;
 }
-.space-well:not(:has(> .thumb)) > .space-chip[aria-pressed="true"] {
+.space-well > .space-chip[aria-pressed="true"]:not(.thumb ~ *) {
   background: var(--chip);
   box-shadow: var(--shadow-raise);
 }
@@ -4794,7 +4837,7 @@ kbd,
   overflow-wrap: anywhere;
   transition: color var(--duration-state) var(--ease);
 }
-.declared-view[data-view-id="tasks"] .ui-checkbox:has(input[type="checkbox"]:checked) .ui-field-label {
+.declared-view[data-view-id="tasks"] .ui-checkbox > input[type="checkbox"]:checked ~ .ui-field-label {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: var(--border-strong);
@@ -5533,8 +5576,8 @@ kbd,
 /* Dove in cima non c'è nessuna cartella (uno spazio di sole note, un vault
    piatto) non c'è un gallone a cui fare posto: le note partono dalla
    verticale delle appuntate e del titolo. */
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.leaf::before,
-.plain-list:not(:has(> li > .tree-row > .chevron)) > li > .tree-row.troncata::before {
+.plain-list:not([data-folders]) > li > .tree-row.leaf::before,
+.plain-list:not([data-folders]) > li > .tree-row.troncata::before {
   display: none;
 }
 
@@ -6059,7 +6102,8 @@ kbd,
   background: linear-gradient(to right, transparent, var(--bg-hover) 75%);
   pointer-events: none;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:focus-visible + .search-action::before,
+.search-results li:not(.search-tools) > .search-result + .search-action:is(:focus-visible, :has(~ :focus-visible))::before {
   background: linear-gradient(to right, transparent, var(--accent-wash) 75%);
 }
 .search-results li:not(.search-tools) > .search-action::after {
@@ -6082,28 +6126,28 @@ kbd,
   line-height: 20px;
   text-overflow: ellipsis;
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action {
+.search-results li:not(.search-tools) > .search-action:is(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   box-shadow: var(--space-2) 0 0 var(--accent-wash);
 }
-.search-results li:not(.search-tools):has(:focus-visible) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-action + .search-action:is(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--accent-wash);
 }
 /* Velatura e ombre sono del colore della riga: la seguono anche quando è
    premuta, o resterebbe una toppa più chiara attorno alle linguette. */
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-result + .search-action::before {
+.search-results li:not(.search-tools) > .search-result:active + .search-action::before {
   background: linear-gradient(to right, transparent, var(--bg-active) 75%);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action {
   box-shadow: var(--space-2) 0 0 var(--bg-active);
 }
-.search-results li:not(.search-tools):has(> .search-result:active) > .search-action + .search-action {
+.search-results li:not(.search-tools) > .search-result:active ~ .search-action + .search-action {
   box-shadow: calc(var(--space-2) * -1) 0 0 var(--bg-active);
 }
 .search-results li:not(.search-tools) > .search-action:hover,
 .search-results li:not(.search-tools) > .search-action:active {
   background: var(--bg-active);
 }
-.search-results li:not(.search-tools):not(:hover):not(:has(:focus-visible)) > .search-action {
+.search-results li:not(.search-tools):not(:hover) > .search-action:not(:focus-visible, :has(~ :focus-visible), :where(.search-result:focus-visible ~ *, .search-action:focus-visible ~ *)) {
   display: none;
 }
 /* In colori forzati i fondi sono del sistema e le linguette non si staccano
@@ -6408,8 +6452,8 @@ kbd,
 }
 .tab-entry:hover,
 .tab-entry:hover + .tab-entry,
-.tab-entry:has(> .tab[aria-selected="true"]),
-.tab-entry:has(> .tab[aria-selected="true"]) + .tab-entry {
+.tab-entry.tab-entry-active,
+.tab-entry.tab-entry-active + .tab-entry {
   background-image: none;
 }
 /* La sagoma dell'attiva ha il colore del foglio e nessun rilievo suo: l'ombra
@@ -6531,7 +6575,7 @@ kbd,
 .tab-name-head {
   flex: 0 1 auto;
 }
-.tab-name:has(> .tab-name-tail) > .tab-name-head {
+.tab-name > .tab-name-head:has(+ .tab-name-tail) {
   min-width: 1.5em;
 }
 /* La coda non cede finché la testa ha da cedere; una coda lunga si ferma
@@ -6972,7 +7016,7 @@ kbd,
   }
 }
 /* Il riquadro vuoto è scrivania: la sua testata non ha margini da foglio. */
-.pane:has(> .pane-tabs[hidden]) > .pane-toolbar {
+.pane > .pane-tabs[hidden] ~ .pane-toolbar {
   padding: 0 var(--space-2);
 }
 
@@ -7297,7 +7341,7 @@ kbd,
   box-shadow: -1px 0 0 var(--border), -24px 0 48px -24px rgb(0 0 0 / 30%);
   overflow: hidden;
 }
-.pane:has(> .pane-tabs[hidden]) > .note-peek {
+.pane > .pane-tabs[hidden] ~ .note-peek {
   top: 0;
 }
 :root[data-client-shell="mobile"] .note-peek {
@@ -7881,6 +7925,16 @@ kbd,
   display: none;
 }
 
+/* Il puntino del nome: ambra per un conflitto che aspetta, rosso per un
+   salvataggio non riuscito, come `attivita.css` del simulatore. */
+.pane-head[data-conflict] .ph-dirty {
+  background: var(--warning);
+}
+
+.pane-head[data-fail] .ph-dirty {
+  background: var(--danger);
+}
+
 .ph-count {
   height: 18px;
   min-width: 20px;
@@ -8143,53 +8197,49 @@ kbd,
     padding-bottom: var(--space-10);
   }
 }
-@container sheet (max-width: 560px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 60px));
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
-    padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content,
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-top: var(--space-8);
-    padding-bottom: var(--space-10);
-  }
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 60px));
+  padding-right: 20px;
+  padding-left: 40px;
 }
-@container sheet (max-width: 480px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 36px));
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-    padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  /* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
-     blocco del cursore: il margine resta quello del gradino prima (40 px),
-     sempre, così il testo non si sposta quando compaiono. */
-  .pane-editor[data-markdown-mode="live_preview"] .cm-editor.cm-fub-blocks-touch .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-editor.cm-fub-blocks-touch .cm-content {
-    padding-left: 40px;
-  }
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
+  padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: 20px;
+  padding-left: 40px;
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-10);
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 36px));
+  padding-right: 18px;
+  padding-left: 18px;
+}
+.pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+  padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: 18px;
+  padding-left: 18px;
+}
+/* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
+   blocco del cursore: il margine resta quello del gradino prima (40 px),
+   sempre, così il testo non si sposta quando compaiono. */
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content {
+  padding-left: 40px;
 }
 
 /* ── Il corpo ────────────────────────────────────────────────────────────── */
@@ -10056,29 +10106,25 @@ button.cm-fub-page-icon:focus-visible {
     margin: calc(-1 * var(--space-8)) -20px 0 -40px;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-fub-page-cover {
-    margin: calc(-1 * var(--space-8)) -20px 0 -40px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-fub-page-cover {
+  margin: calc(-1 * var(--space-8)) -20px 0 -40px;
 }
-@container sheet (max-width: 480px) {
-  .cm-fub-page-cover {
-    height: 110px;
-    margin-right: -18px;
-    margin-left: -18px;
-  }
-  .cm-fub-page-title {
-    font-size: 31px;
-    line-height: 37px;
-  }
-  .cm-fub-page-prop {
-    grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
-  }
-  /* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
-     bordo. */
-  .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
-    margin-left: -40px;
-  }
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-cover {
+  height: 110px;
+  margin-right: -18px;
+  margin-left: -18px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-title {
+  font-size: 31px;
+  line-height: 37px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-prop {
+  grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
+}
+/* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
+   bordo. */
+:where(.pane-editor[data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
+  margin-left: -40px;
 }
 /* Il segno della scelta in vigore nel menu «…» della pagina. */
 .cm-fub-block-menu .cm-fub-page-check {
@@ -10798,12 +10844,10 @@ button.cm-fub-page-icon:focus-visible {
 .markdown-rendered .fub-column > :last-child {
   margin-bottom: 0;
 }
-@container sheet (max-width: 700px) {
-  .markdown-rendered .fub-columns,
-  .markdown-rendered .fub-columns[data-columns="3"],
-  .markdown-rendered .fub-columns[data-columns="4"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns,
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="3"],
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="4"] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .cm-editor .cm-content .cm-fub-column-label {
   color: var(--doc-gutter-fg);
@@ -11311,7 +11355,7 @@ button.cm-fub-page-icon:focus-visible {
 }
 /* Una pagina web incorporata (T37) non ha una larghezza da tirare: il
    segnaposto è uno solo, e la pagina si vede nel visore. */
-.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected:has([data-web-embed-site]) .cm-fub-image-handle {
+.cm-editor .cm-content .cm-fub-image.cm-fub-image-selected.cm-fub-image-web .cm-fub-image-handle {
   display: none;
 }
 /* La selezione del testo non si stende sotto l'immagine scelta: il contorno
@@ -12191,12 +12235,19 @@ button.cm-fub-page-icon:focus-visible {
 .cm-editor .cm-content .tb-frame {
   display: flow-root;
   padding: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
+  /* `bottom` ripete lo stacco sotto, e non sposta niente: con `top` fissato
+     una cornice in posizione relativa lo ignora. Lo eredita il riquadro dei
+     «+» (`.tb-adders`), che così copre le celle e sa se sotto c'è la mezza
+     riga d'aria senza che una regola guardi la cornice dalle barre. */
+  top: 0;
+  bottom: calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col cursore sulla riga vuota dopo la tabella la riga si vede: prende la
    mezza riga d'aria e sale fin sotto la barra «Aggiungi una riga», così il
    testo che segue non si sposta. */
 .cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) {
   padding-bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
+  bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
 }
 .cm-editor .cm-content .tb-grid {
   margin-top: -15px;
@@ -12540,14 +12591,12 @@ button.cm-fub-page-icon:focus-visible {
    prendono soltanto le barre. */
 .cm-editor .cm-content .tb-adders {
   position: absolute;
-  inset: 0 0 calc(19px + var(--text-reading) * var(--leading-relaxed) / 2);
+  inset: 0 0 auto;
+  bottom: inherit;
   display: block;
   min-height: 0;
   padding: 0;
   pointer-events: none;
-}
-.cm-editor .cm-content .tb-frame:has(+ .cm-markdown-gap-lead) .tb-adders {
-  bottom: calc(19px - var(--text-reading) * var(--leading-relaxed) / 2);
 }
 /* Col puntatore sulla tabella la barra «Aggiungi una riga» compare sopra
    quella riga: il segnaposto le lascia il posto. */
@@ -13659,7 +13708,7 @@ button.cm-fub-page-icon:focus-visible {
   line-height: var(--leading-normal);
 }
 /* Il Sorgente di uno script `.js` (`editors/text/profiles/script.ts`) e di
-   una Base (`editors/core/text-source-mode.ts`): il testo del file come il
+   una Base (`editors/text/source-mode.ts`): il testo del file come il
    `.src` del simulatore (13/1,75, 28 × 40 px, 80 sotto), senza numeri, pieghe
    né banda della riga attiva. */
 .pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content {
@@ -14061,7 +14110,9 @@ button.cm-fub-page-icon:focus-visible {
 
 /* Il vassoio comune degli editor d'ufficio (`piano/cornice-office`, T5). */
 
-.of-bar {
+/* `.gbar.of-bar`: più forte di `.gbar`, che sta in un modulo che viene dopo
+   nell'ordine della pelle e dà 2 px fra i pulsanti. */
+.gbar.of-bar {
   gap: 0;
   overflow: hidden;
 }
@@ -14178,48 +14229,48 @@ button.cm-fub-page-icon:focus-visible {
   height: 28px;
 }
 
-.of-b {
+.of-bar .of-b {
   padding: 0 6px;
 }
 
-.of-b.of-t {
+.of-bar .of-b.of-t {
   padding: 0 9px 0 7px;
   color: var(--text);
   font-size: 13px;
 }
 
-.of-b.of-t > svg {
+.of-bar .of-b.of-t > svg {
   color: var(--muted);
 }
 
-.of-b .of-car {
+.of-bar .of-b .of-car {
   margin: 0 -3px;
   opacity: 0.7;
 }
 
-.of-b[aria-pressed="true"] {
+.of-bar .of-b[aria-pressed="true"] {
   background: var(--accent-wash);
   color: var(--accent);
 }
 
-.of-b[aria-pressed="true"].of-t > svg {
+.of-bar .of-b[aria-pressed="true"].of-t > svg {
   color: var(--accent);
 }
 
-.of-b[data-off] {
+.of-bar .of-b[data-off] {
   opacity: 0.36;
 }
 
-.of-b[data-off]:hover {
+.of-bar .of-b[data-off]:hover {
   background: none;
   color: var(--muted);
 }
 
-.of-b[data-off]:active {
+.of-bar .of-b[data-off]:active {
   transform: none;
 }
 
-.of-more[aria-expanded="true"] {
+.of-bar .of-more[aria-expanded="true"] {
   background: var(--overlay-active);
 }
 
@@ -14230,7 +14281,43 @@ button.cm-fub-page-icon:focus-visible {
   color: inherit;
 }
 
-.of-f {
+.of-gl-i {
+  font-style: italic;
+  font-weight: 500;
+}
+
+.of-gl-u {
+  text-decoration: underline;
+  text-underline-offset: 2.5px;
+  text-decoration-thickness: 1.2px;
+  font-weight: 500;
+}
+
+.of-gl-s {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.2px;
+  font-weight: 500;
+}
+
+.of-gl-x {
+  font: 500 13px/1 var(--font-ui);
+  letter-spacing: -0.02em;
+  width: 18px;
+}
+
+.of-gl-x sup,
+.of-gl-x sub {
+  font-size: 9px;
+}
+
+.of-gl-n {
+  font: 500 12.5px/1 var(--font-ui);
+  width: auto;
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.of-bar .of-f {
   width: var(--w);
   padding: 0 5px 0 9px;
   justify-content: space-between;
@@ -14240,11 +14327,11 @@ button.cm-fub-page-icon:focus-visible {
   font-size: 13px;
 }
 
-.of-f:hover {
+.of-bar .of-f:hover {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-.of-f[aria-expanded="true"] {
+.of-bar .of-f[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1.5px var(--accent);
   background: var(--sheet);
 }
@@ -14258,32 +14345,32 @@ button.cm-fub-page-icon:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.of-f > svg {
+.of-bar .of-f > svg {
   color: var(--muted);
   flex: none;
 }
 
-.of-split {
+.of-bar .of-split {
   display: inline-flex;
   align-items: center;
   flex: none;
   border-radius: 7px;
 }
 
-.of-split > .of-b {
+.of-bar .of-split > .of-b {
   position: relative;
   padding: 0 5px 0 6px;
   border-radius: 7px 3px 3px 7px;
   min-width: 27px;
 }
 
-.of-split > .of-b > svg,
-.of-split > .of-b > .of-gl {
+.of-bar .of-split > .of-b > svg,
+.of-bar .of-split > .of-b > .of-gl {
   transform: translateY(-2px);
 }
 
-.of-split.of-plain > .of-b > svg,
-.of-split.of-plain > .of-b > .of-gl {
+.of-bar .of-split.of-plain > .of-b > svg,
+.of-bar .of-split.of-plain > .of-b > .of-gl {
   transform: none;
 }
 
@@ -14297,18 +14384,18 @@ button.cm-fub-page-icon:focus-visible {
   box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 14%);
 }
 
-.of-b[data-nocol] > .of-cbar {
+.of-bar .of-b[data-nocol] > .of-cbar {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-.of-split > .of-arr {
+.of-bar .of-split > .of-arr {
   min-width: 15px;
   width: 15px;
   padding: 0;
   border-radius: 3px 7px 7px 3px;
 }
 
-.of-split > .of-arr > svg {
+.of-bar .of-split > .of-arr > svg {
   opacity: 0.7;
 }
 
@@ -14368,6 +14455,16 @@ button.cm-fub-page-icon:focus-visible {
   scrollbar-width: none;
   padding: 5px;
   border-radius: 12px;
+}
+
+.of-lh {
+  height: 24px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .of-opt {
@@ -14436,8 +14533,11 @@ button.cm-fub-page-icon:focus-visible {
   padding: 4px;
 }
 
+/* `padding: 0`: nel simulatore i bottoni nascono senza imbottitura; qui un
+   bottone ne eredita una che allargherebbe la colonna oltre la sua frazione */
 .of-sw {
   position: relative;
+  padding: 0;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--c);
@@ -14489,7 +14589,19 @@ button.cm-fub-page-icon:focus-visible {
   z-index: 50;
 }
 
-.of-zb {
+.of-zoom .tog {
+  min-height: 30px;
+  padding: 0 7px 0 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  transition: background var(--duration-state, 90ms) var(--ease);
+}
+
+.of-zoom .tog:hover {
+  background: var(--overlay-hover);
+}
+
+.of-bar .of-zb {
   min-width: 52px;
   padding: 0 6px;
   color: var(--text);
@@ -16181,6 +16293,195 @@ textarea.of-in {
   background: linear-gradient(to right, transparent 82%, #fff), linear-gradient(transparent 78%, #fff);
 }
 
+/* I riquadri del foglio nella barra destra (`editors/grid/riquadri/`), come
+   `xlsx-side` del simulatore. Le righe sono quelle dell'albero; le schede dei
+   commenti riprendono le `dx-*` dei documenti, che qui valgono dentro
+   `.xl-side`. I colori dei riferimenti sono quelli del campo della cella
+   (`--doc-author-N`), non i `--g2…` del simulatore: la formula nel riquadro
+   ha gli stessi colori dei contorni sulla griglia. */
+.xl-side .xl-r0 { color: var(--doc-author-1); }
+.xl-side .xl-r1 { color: var(--doc-author-2); }
+.xl-side .xl-r2 { color: var(--doc-author-3); }
+.xl-side .xl-r3 { color: var(--doc-author-4); }
+.xl-side .xl-r4 { color: var(--doc-author-5); }
+.xl-side .xl-r5 { color: var(--doc-author-6); }
+
+.xl-side .tree-row.xl-go > .row-icon {
+  color: var(--muted);
+}
+
+.xl-side .tree-row.quiet {
+  cursor: default;
+}
+
+.xl-side .tree-row.quiet:hover,
+.xl-side .tree-row.quiet:active {
+  background: none;
+}
+
+.xl-side .vuoto {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.xl-side .vuoto b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.xl-side .vuoto kbd {
+  padding: 3px 5px 2px;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 0 var(--border-strong);
+  color: var(--muted);
+  font: 500 10.5px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+.xl-side .sub {
+  position: relative;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 0 2px 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.xl-side .sub span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.xl-side .note-card {
+  position: relative;
+  z-index: 1;
+  margin: 2px 1px 8px;
+  padding: 9px 12px 10px;
+  border-radius: 10px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  font-size: 13px;
+  white-space: normal;
+}
+
+.xl-side .note-card.click {
+  cursor: pointer;
+  outline-offset: 1px;
+  transition: box-shadow var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease), opacity 160ms var(--ease);
+}
+
+.xl-side .note-card.click:hover {
+  box-shadow: var(--shadow-raise, var(--shadow-1)), 0 6px 16px -10px rgb(0 0 0 / 30%);
+}
+
+.xl-side .note-card.click:active {
+  transform: scale(0.99);
+}
+
+.xl-side .note-card q {
+  display: -webkit-box;
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--amber, var(--warn));
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Il simulatore toglie le virgolette di `q` con `quotes: none`, che il
+   cancello delle pelli non ammette: qui le svuota il contenuto. */
+.xl-side .note-card q::before,
+.xl-side .note-card q::after {
+  content: "";
+}
+
+.xl-side .note-card b {
+  font-weight: 600;
+}
+
+.xl-side .note-card time {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.xl-side .note-card p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.xl-side .dx-card[aria-current="true"] {
+  box-shadow: var(--shadow-raise, var(--shadow-1)), inset 2px 0 0 var(--amber, var(--warn));
+}
+
+.xl-side .dx-card[data-done] {
+  opacity: 0.62;
+}
+
+.xl-side .dx-card-head {
+  display: flex;
+  align-items: baseline;
+}
+
+.xl-side .dx-cas {
+  display: inline-flex;
+  gap: 1px;
+  margin: -3px -5px -3px auto;
+  align-self: center;
+  opacity: 0;
+  transition: opacity var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-side .dx-card:hover .dx-cas,
+.xl-side .dx-card:focus-within .dx-cas {
+  opacity: 1;
+}
+
+.xl-side .dx-ca {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: background var(--duration-state, 90ms) var(--ease), color var(--duration-state, 90ms) var(--ease);
+}
+
+.xl-side .dx-ca:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.xl-side .dx-ca[data-dx-drop]:hover {
+  color: var(--del, var(--danger));
+}
+
+.xl-side .dx-re {
+  margin-top: 7px;
+  padding: 6px 0 0 9px;
+  box-shadow: inset 2px 0 0 var(--border);
+}
+
+.xl-side .dx-re p {
+  margin: 1px 0 0;
+  color: var(--muted);
+}
+
 /* ── skin/grid.css ──────────────────────────────────────────────────────── */
 
 /* La pelle del foglio di calcolo: la griglia, la barra, le finestre e gli oggetti del foglio. */
@@ -16510,29 +16811,44 @@ textarea.of-in {
 .grid-formula-ref-6 {
   border: 2px solid var(--doc-author-6);
 }
-.grid-cell-editor .cm-formula-ref-1,
-.grid-formula-editor .cm-formula-ref-1 {
+/* Nella cella i riferimenti hanno i colori della carta; nella barra della
+   formula, che è cornice, quelli del tema (`--tema-author-N`, in
+   `structure/foundation.css`). */
+.grid-cell-editor .cm-formula-ref-1 {
   color: var(--doc-author-1);
 }
-.grid-cell-editor .cm-formula-ref-2,
-.grid-formula-editor .cm-formula-ref-2 {
+.grid-formula-editor .cm-formula-ref-1 {
+  color: var(--tema-author-1);
+}
+.grid-cell-editor .cm-formula-ref-2 {
   color: var(--doc-author-2);
 }
-.grid-cell-editor .cm-formula-ref-3,
-.grid-formula-editor .cm-formula-ref-3 {
+.grid-formula-editor .cm-formula-ref-2 {
+  color: var(--tema-author-2);
+}
+.grid-cell-editor .cm-formula-ref-3 {
   color: var(--doc-author-3);
 }
-.grid-cell-editor .cm-formula-ref-4,
-.grid-formula-editor .cm-formula-ref-4 {
+.grid-formula-editor .cm-formula-ref-3 {
+  color: var(--tema-author-3);
+}
+.grid-cell-editor .cm-formula-ref-4 {
   color: var(--doc-author-4);
 }
-.grid-cell-editor .cm-formula-ref-5,
-.grid-formula-editor .cm-formula-ref-5 {
+.grid-formula-editor .cm-formula-ref-4 {
+  color: var(--tema-author-4);
+}
+.grid-cell-editor .cm-formula-ref-5 {
   color: var(--doc-author-5);
 }
-.grid-cell-editor .cm-formula-ref-6,
-.grid-formula-editor .cm-formula-ref-6 {
+.grid-formula-editor .cm-formula-ref-5 {
+  color: var(--tema-author-5);
+}
+.grid-cell-editor .cm-formula-ref-6 {
   color: var(--doc-author-6);
+}
+.grid-formula-editor .cm-formula-ref-6 {
+  color: var(--tema-author-6);
 }
 /* La guida di una misura tirata, e la misura accanto. La guida sta sulla
    carta del file come i segni: ha il loro colore (`--grid-mark`), che resta
@@ -16792,13 +17108,11 @@ textarea.of-in {
 }
 /* Sotto i 560 px «Comandi» resta col suo disegno e la freccina: il nome
    sta nel suggerimento e nel nome accessibile. */
-@container sheet (max-width: 560px) {
-  .grid-ribbon-quick .grid-ribbon-button {
-    padding: 0 var(--space-2);
-  }
-  .grid-ribbon-quick .grid-ribbon-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-button {
+  padding: 0 var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-label {
+  display: none;
 }
 
 
@@ -19363,11 +19677,9 @@ input.canvas-toolbar-item {
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .base-surface[data-embedded="true"],
-  .markdown-rendered .base-surface[data-embedded="true"] {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .base-surface[data-embedded="true"],
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .base-surface[data-embedded="true"] {
+  margin-right: 0;
 }
 /* Un `![[Nome.base#Vista]]` è la Base, non una nota riportata: niente filo
    a sinistra né rientro, come un'immagine incorporata. L'embed (la pelle del
@@ -19606,13 +19918,11 @@ input.canvas-toolbar-item {
 }
 /* Stretta, le viste non scelte restano icone; ancora più stretta, anche la
    scelta. Il titolo della linguetta dice il nome a chi passa col puntatore. */
-@container sheet (max-width: 700px) {
-  .base-tab {
-    padding: 0 var(--space-4);
-  }
-  .base-tab:not([aria-pressed="true"]) .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="700px"]) .base-tab {
+  padding: 0 var(--space-4);
+}
+:where(.pane-editor[data-sotto~="700px"]) .base-tab:not([aria-pressed="true"]) .base-tab-label {
+  display: none;
 }
 /* Tante viste che non stanno nella barra (`compact`, misurato dalla barra):
    lo stesso gesto della barra stretta, a qualunque larghezza. */
@@ -19629,10 +19939,8 @@ input.canvas-toolbar-item {
 .base-tabs.compact .base-tab:not([aria-pressed="true"]) .base-tab-label {
   display: none;
 }
-@container sheet (max-width: 420px) {
-  .base-tab .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .base-tab .base-tab-label {
+  display: none;
 }
 /* La barra su due file (`stacked`, misurato dalla barra quando nemmeno la
    vista scelta sta accanto agli strumenti, come al telefono): le linguette e
@@ -20418,43 +20726,41 @@ input.canvas-toolbar-item {
 }
 /* Al telefono il mese è una colonna di giorni: niente riga dei nomi né giorni
    degli altri mesi, e accanto al numero il nome del giorno. */
-@container sheet (max-width: 560px) {
-  .base-cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-  .base-cal-week:first-child,
-  .base-cal-day[data-out="true"] {
-    display: none;
-  }
-  .base-cal-day {
-    min-height: 0;
-    padding: 6px 10px;
-    border-right: 0;
-  }
-  .base-cal-weekday {
-    display: inline;
-    margin-left: var(--space-2);
-    color: var(--muted);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .base-cal-undated {
-    display: none;
-  }
-  /* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
-     menu si stringeva fino a «cons…». Va a capo su una riga sua, con
-     l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
-  .base-cal-head {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-  .base-cal-head > .base-view-key {
-    flex: 1 0 100%;
-    margin-left: 0;
-    padding-left: var(--space-6);
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-week:first-child,
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day[data-out="true"] {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day {
+  min-height: 0;
+  padding: 6px 10px;
+  border-right: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-weekday {
+  display: inline;
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-undated {
+  display: none;
+}
+/* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
+   menu si stringeva fino a «cons…». Va a capo su una riga sua, con
+   l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head > .base-view-key {
+  flex: 1 0 100%;
+  margin-left: 0;
+  padding-left: var(--space-6);
 }
 /* La linea del tempo (T34): le righe del prototipo (`.tl`, `.tl-a`, `.tl-s`,
    `.tl-r`, `.tl-t`, `.tl-b`). La testa è quella del calendario, con la scala
@@ -20697,27 +21003,25 @@ input.canvas-toolbar-item {
 }
 /* Al telefono il nome sta sopra la sua barra, e la riga della scala non ha
    la colonna dei nomi. */
-@container sheet (max-width: 560px) {
-  .base-tl {
-    min-width: 0;
-    padding: 6px 10px 14px;
-  }
-  .base-tl-axis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .base-tl-axis-label,
-  .base-tl-undated {
-    display: none;
-  }
-  .base-tl-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    height: auto;
-    padding-top: var(--space-2);
-  }
-  .base-tl-track {
-    height: 34px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-tl {
+  min-width: 0;
+  padding: 6px 10px 14px;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis-label,
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-undated {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  height: auto;
+  padding-top: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-track {
+  height: 34px;
 }
 .base-map-atlas {
   margin-block: var(--space-4);
@@ -21161,10 +21465,11 @@ input.canvas-toolbar-item {
   font-weight: 650;
   color: var(--muted);
 }
-@container sheet (max-width: 560px) {
-  .look-tema .rich-content {
-    padding: var(--space-8) var(--space-7) var(--space-10);
-  }
+/* L'aspetto `look-tema` sta sulla colonna stessa (`markLook`): la regola vale
+   sia lì sia su una scheda dentro. */
+:where(.pane-editor[data-sotto~="560px"]).look-tema .rich-content,
+:where(.pane-editor[data-sotto~="560px"]) .look-tema .rich-content {
+  padding: var(--space-8) var(--space-7) var(--space-10);
 }
 .look-tema .rich-content > .rich-para:first-child {
   margin-top: 0;
@@ -22043,11 +22348,9 @@ input.canvas-toolbar-item {
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
-  .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]),
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .embed.transclusion:has(> .transclusion-body .base-surface[data-embedded="true"]) {
+  margin-right: 0;
 }
 /* Mentre si scrive il vassoio diventa un foglio, col bordo d'accento. */
 .embed.transclusion-editing {
@@ -22426,7 +22729,10 @@ input.canvas-toolbar-item {
 .live-card[data-card-kind="sheet"][data-card-fit="true"]:not([data-card-full="true"]) .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) {
   height: calc(var(--live-card-fit) + 14px);
 }
-.live-card .live-card-body:has(> .canvas-card-sheet[data-card-state="content"]):not(:has(.canvas-card-sheet-chart)) > .canvas-card-sheet {
+/* Il foglio acceso ha due figli: la resa (`content`, nascosta) e la griglia
+   che scrive (`editing`, `card.ts`), nata solo da una resa senza grafico:
+   il margine va a entrambi. */
+.live-card .live-card-body > .canvas-card-sheet:is([data-card-state="content"], [data-card-state="editing"]):not(:has(.canvas-card-sheet-chart)) {
   width: calc(100% + 30px);
   height: calc(100% + 22px);
   margin: -22px 0 0 -30px;
@@ -22483,7 +22789,7 @@ input.canvas-toolbar-item {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.live-card[data-card-kind="sheet"]:has(.canvas-card-lost) .live-card-body {
+.live-card[data-card-kind="sheet"] .live-card-body:has(.canvas-card-lost) {
   height: auto;
   min-height: 0;
   cursor: default;
@@ -22671,11 +22977,9 @@ input.canvas-toolbar-item {
     width: min(var(--live-card-width), 100%);
   }
 }
-@container sheet (max-width: 560px) {
-  .live-card[data-card-width="set"] {
-    width: min(var(--live-card-width), 100%);
-    margin-left: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .live-card[data-card-width="set"] {
+  width: min(var(--live-card-width), 100%);
+  margin-left: 0;
 }
 :root[data-client-shell="mobile"] .live-card[data-card-width="set"] {
   width: min(var(--live-card-width), 100%);
@@ -23784,16 +24088,38 @@ button.draw-isolation-crumb:hover {
 .draw-objects-tree:focus-visible {
   outline: none;
 }
-.draw-object {
-  padding: 0 var(--space-3);
+/* Le righe della barra destra del prototipo (`.insp-stack .tree-row`, `.svl`,
+   `.svo`): gli oggetti in grigio, i livelli nel colore del testo, quello di
+   lavoro a peso 500, l'oggetto scelto sul fondo della scelta, il nascosto
+   sbiadito. */
+.draw-objects-tree > .draw-object {
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-objects-tree > .draw-object:not([aria-selected]) {
   color: var(--text);
-  font-size: var(--text-sm);
+}
+.draw-object[data-current] {
+  font-weight: var(--weight-medium);
 }
 .draw-object:hover {
   background: var(--overlay-hover);
 }
-.draw-object[aria-selected="true"] {
-  background: var(--bg-active);
+.draw-objects-tree > .draw-object[aria-selected="true"] {
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--text);
+}
+/* Il prototipo sbiadisce al 45 % anche il nome: qui soltanto la miniatura, e
+   il nome passa al grigio, perché sbiadito non si leggerebbe più (contrasto
+   2,7 contro i 4,5 che il banco dell'accessibilità chiede); l'occhio spento
+   dice già che è nascosto. */
+.draw-object[data-hidden] > .draw-object-thumb {
+  opacity: 0.45;
+}
+.draw-objects-tree > .draw-object[data-hidden] > .draw-object-label {
+  color: var(--muted);
 }
 .draw-object[aria-selected="false"] > .draw-object-mark {
   visibility: hidden;
@@ -23829,13 +24155,14 @@ button.draw-isolation-crumb:hover {
   color: var(--muted);
 }
 .draw-object-sign {
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
 }
 .draw-object-sign[data-on] {
   color: var(--text);
 }
 .draw-object[data-toggles] .draw-object-sign:hover {
-  background: var(--overlay-hover);
+  background: var(--overlay-active);
+  color: var(--text);
 }
 /* La miniatura su carta bianca, come il foglio, con il filo dei pannelli, e
    col nero che sulla carta ha ogni lettore di SVG, non il testo del tema; una
@@ -23872,222 +24199,6 @@ button.draw-isolation-crumb:hover {
   font-size: var(--text-sm);
 }
 
-/* La cronologia, come l'albero degli oggetti. La riga di adesso ha il fondo
-   attivo, il grassetto, il triangolo e la parola «adesso»; i passi da
-   ripetere sono in grigio e in corsivo; un segno ha la bandierina. La riga
-   attiva, dove sono le frecce, ha l'anello del fuoco quando l'elenco ce
-   l'ha. */
-.draw-history-header,
-.draw-history-note,
-.draw-history-empty {
-  padding: 0 var(--space-4);
-}
-.draw-history-header {
-  gap: var(--space-1) var(--space-3);
-}
-.draw-history-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-.draw-history-count,
-.draw-history-note,
-.draw-history-empty {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-history-action {
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-history-list:focus-visible {
-  outline: none;
-}
-.draw-history-row {
-  padding: 0 var(--space-3);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-history-row:hover {
-  background: var(--overlay-hover);
-}
-.draw-history-row[aria-current="step"] {
-  background: var(--bg-active);
-  font-weight: var(--weight-bold);
-}
-.draw-history-row[data-ahead] {
-  color: var(--muted);
-  font-style: italic;
-}
-.draw-history-list:focus-visible > .draw-history-row[data-active] {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-history-glyph {
-  color: var(--muted);
-}
-.draw-history-row[aria-current="step"] > .draw-history-glyph {
-  color: var(--text);
-}
-.draw-history-now {
-  margin-inline-start: var(--space-2);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-}
-.draw-history-remove {
-  margin-inline-start: var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-.draw-history-remove:hover {
-  background: var(--overlay-hover);
-  color: var(--text);
-}
-.draw-history-rename {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-
-/* La verifica dell'accessibilità: la gravità è un segno e una parola, mai
-   il solo colore; il triangolo dell'avviso ha il colore degli avvisi, il
-   cerchio della nota quello dell'informazione. Il nome dell'oggetto è
-   sottolineato come un collegamento, e porta all'oggetto; il pulsante che
-   corregge un colore ne mostra il campione. L'avviso di uno spostamento ha il
-   fondo e il filo degli avvisi. */
-.draw-access-header,
-.draw-access-summary,
-.draw-access-note,
-.draw-access-empty,
-.draw-access-moves {
-  padding: 0 var(--space-4);
-}
-.draw-access-header {
-  gap: var(--space-1) var(--space-3);
-  padding-block: var(--space-1);
-  background: var(--bg-elev);
-}
-.draw-access-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-.draw-access-count,
-.draw-access-note,
-.draw-access-empty {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-access-summary {
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.draw-access-summary:hover {
-  background: var(--overlay-hover);
-}
-.draw-access-summary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-access-problem {
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-glyph {
-  color: var(--warning);
-}
-.draw-access-problem[data-severity="info"] > .draw-access-glyph {
-  color: var(--info);
-}
-.draw-access-what {
-  font-weight: var(--weight-medium);
-}
-.draw-access-severity {
-  font-weight: var(--weight-bold);
-}
-.draw-access-detail {
-  color: var(--muted);
-}
-.draw-access-actions {
-  gap: var(--space-1) var(--space-2);
-  padding-block-start: var(--space-1);
-}
-.draw-access-action {
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-object {
-  border-color: transparent;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.draw-access-swatch {
-  border: 1px solid var(--text);
-  border-radius: var(--radius-xs);
-}
-.draw-access-detail > .draw-access-swatch {
-  margin-inline-end: var(--space-1);
-}
-.draw-access-describe {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-.draw-access-more {
-  margin: 0 var(--space-4);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-tree:focus-visible {
-  outline: none;
-}
-.draw-access-row {
-  padding-inline-end: var(--space-3);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-row:hover {
-  background: var(--overlay-hover);
-}
-.draw-access-row[aria-selected="true"] {
-  background: var(--bg-active);
-}
-.draw-access-tree:focus-visible > .draw-access-row[data-active] {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-access-warning {
-  margin: 0 var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  background: var(--warning-wash);
-  border-left: 3px solid var(--warning);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-moves {
-  gap: var(--space-2);
-}
-.draw-access-moves > .draw-button {
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-
 /* Le proprietà: le sezioni divise da un filo, l'intestazione in grassetto
    come il titolo di un pannello, la freccia che gira quando la sezione si
    apre. I campi hanno il nome sopra, piccolo, e il valore nel carattere del
@@ -24102,11 +24213,16 @@ button.draw-isolation-crumb:hover {
 .draw-properties-lead {
   padding: var(--space-2) var(--space-4) 0;
 }
+/* Chi è scelto come la testata del Design del prototipo (`.svd-head`): il
+   nome a 13,5 px e peso 600, il tipo piccolo in grigio. */
 .draw-properties-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-size: 13.5px;
+  font-weight: 600;
 }
-.draw-properties-subject,
+.draw-properties-subject {
+  color: var(--muted);
+  font-size: 12px;
+}
 .draw-properties-unit,
 .draw-properties-note {
   color: var(--muted);
@@ -24126,29 +24242,57 @@ button.draw-isolation-crumb:hover {
   color: var(--muted);
   transition: transform var(--duration-fast) var(--ease);
 }
+/* I campi come quelli del Design del prototipo (`.svd-grid`, `.svd-f`,
+   `.svd-in`): la griglia fitta, il nome sopra in grigio e piccolo, il campo
+   su un fondo appena più scuro con un filo dentro, che al fuoco diventa
+   d'accento. */
 .draw-properties-body {
-  gap: var(--space-3) var(--space-2);
-  padding: var(--space-1) var(--space-4) var(--space-4);
+  gap: 8px;
+  padding: 2px 8px 8px;
 }
 .draw-properties-field {
-  gap: var(--space-1);
+  gap: 4px;
 }
 .draw-properties-label {
+  padding-inline-start: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Le sezioni del Completo (`[data-section] .draw-properties-label` del
+   prototipo) tengono il nome nel colore del testo, senza rientro: il grigio
+   piccolo è soltanto dei campi del Design del Semplice. */
+.draw-properties-sezioni .draw-properties-label {
+  padding-inline-start: 0;
   color: var(--text);
   font-size: var(--text-sm);
 }
-.draw-properties-number,
 .draw-properties-paint {
   gap: var(--space-2);
 }
 .draw-properties-input {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: 13px/20px var(--font-ui);
+}
+.draw-properties-input:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-properties-input:focus, .draw-properties-input[readonly]:focus-visible { /* anche il codice in sola lettura */
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.draw-properties-input::placeholder {
+  color: var(--muted);
 }
 .draw-properties-input[readonly] {
-  border-style: dashed;
-  background: transparent;
+  padding-inline: 2px;
+  background: none;
+  box-shadow: none;
   color: var(--muted);
 }
 /* Il campo a menu ha la faccia di un campo: il filo, il fondo e il testo
@@ -24284,11 +24428,9 @@ button.draw-isolation-crumb:hover {
   margin: var(--space-1) 0 var(--space-3);
   color: var(--muted);
 }
-@container sheet (max-width: 40rem) {
-  .pdf-list {
-    border-left: 0;
-    border-top: 1px solid var(--border);
-  }
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-list {
+  border-left: 0;
+  border-top: 1px solid var(--border);
 }
 
 /* La sessione live. La riga dell'indicatore ha il fondo della barra
@@ -24946,6 +25088,257 @@ button.draw-isolation-crumb:hover {
   gap: var(--space-1);
 }
 
+/* ── skin/draw-cronologia-accesso.css ───────────────────────────────────── */
+
+/* I pannelli della cronologia e dell'accessibilità del disegno, staccati da
+   `draw.css` perché quel pezzo stava sopra il suo tetto di righe. Vengono
+   subito dopo `draw` nell'ordine: la cascata resta quella di prima. */
+
+/* La cronologia, come l'albero degli oggetti. La riga di adesso ha il fondo
+   attivo, il grassetto, il triangolo e la parola «adesso»; i passi da
+   ripetere sono in grigio e in corsivo; un segno ha la bandierina. La riga
+   attiva, dove sono le frecce, ha l'anello del fuoco quando l'elenco ce
+   l'ha. */
+.draw-history-header,
+.draw-history-note,
+.draw-history-empty {
+  padding: 0 var(--space-4);
+}
+.draw-history-header {
+  gap: var(--space-1) var(--space-3);
+}
+.draw-history-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.draw-history-count,
+.draw-history-note,
+.draw-history-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-history-action {
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-history-list:focus-visible {
+  outline: none;
+}
+/* Le righe della finestra (`.tree-row`) coi passi del prototipo (`.svh`):
+   il rientro di 8 px, il passo di adesso a peso 500 senza fondo, quelli dopo
+   più chiari. */
+.draw-history-list > .draw-history-row {
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-history-row:hover {
+  background: var(--overlay-hover);
+}
+.draw-history-row[aria-current="step"] {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.draw-history-row[data-ahead] > .draw-history-label,
+.draw-history-row[data-ahead] > .draw-history-now {
+  opacity: 0.55;
+}
+.draw-history-row::before {
+  background: var(--border);
+}
+.draw-history-list:focus-visible > .draw-history-row[data-active] {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-history-glyph {
+  color: var(--muted);
+}
+/* Il pallino (`.svh-dot`): vuoto sul passo, pieno con l'alone su quello di
+   adesso, più chiaro sui passi dopo. */
+.draw-history-row:not([data-kind="mark"]) > .draw-history-glyph {
+  border-radius: 50%;
+  background: var(--slip);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.draw-history-row[aria-current="step"]:not([data-kind="mark"]) > .draw-history-glyph {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.draw-history-row[data-ahead]:not([data-kind="mark"]) > .draw-history-glyph {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+.draw-history-row[data-kind="mark"] > .draw-history-glyph {
+  background: var(--slip);
+}
+.draw-history-row[aria-current="step"] > .draw-history-glyph {
+  color: var(--accent);
+}
+/* «adesso» come l'ora del prototipo (`time.row-count`). */
+.draw-history-now {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.draw-history-remove {
+  margin-inline-start: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.draw-history-remove:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-history-rename {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+/* La verifica dell'accessibilità: la gravità è un segno e una parola, mai
+   il solo colore; il triangolo dell'avviso ha il colore degli avvisi, il
+   cerchio della nota quello dell'informazione. Il nome dell'oggetto è
+   sottolineato come un collegamento, e porta all'oggetto; il pulsante che
+   corregge un colore ne mostra il campione. L'avviso di uno spostamento ha il
+   fondo e il filo degli avvisi. */
+.draw-access-header,
+.draw-access-summary,
+.draw-access-note,
+.draw-access-empty,
+.draw-access-moves {
+  padding: 0 var(--space-4);
+}
+.draw-access-header {
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+  background: var(--bg-elev);
+}
+.draw-access-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.draw-access-count,
+.draw-access-note,
+.draw-access-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-access-summary {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.draw-access-summary:hover {
+  background: var(--overlay-hover);
+}
+.draw-access-summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-access-problem {
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-glyph {
+  color: var(--warning);
+}
+.draw-access-problem[data-severity="info"] > .draw-access-glyph {
+  color: var(--info);
+}
+.draw-access-what {
+  font-weight: var(--weight-medium);
+}
+.draw-access-severity {
+  font-weight: var(--weight-bold);
+}
+.draw-access-detail {
+  color: var(--muted);
+}
+.draw-access-actions {
+  gap: var(--space-1) var(--space-2);
+  padding-block-start: var(--space-1);
+}
+.draw-access-action {
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-object {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.draw-access-swatch {
+  border: 1px solid var(--text);
+  border-radius: var(--radius-xs);
+}
+.draw-access-detail > .draw-access-swatch {
+  margin-inline-end: var(--space-1);
+}
+.draw-access-describe {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.draw-access-more {
+  margin: 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-tree:focus-visible {
+  outline: none;
+}
+/* Le righe dell'ordine di lettura come quelle della barra destra del
+   prototipo (`.insp-stack .tree-row`): grigie, 13 px, la scelta sul fondo
+   della scelta. */
+.draw-access-tree > .draw-access-row {
+  padding-inline-end: 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-access-row:hover {
+  background: var(--overlay-hover);
+}
+.draw-access-tree > .draw-access-row[aria-selected="true"] {
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--text);
+}
+.draw-access-tree:focus-visible > .draw-access-row[data-active] {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-access-warning {
+  margin: 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  background: var(--warning-wash);
+  border-left: 3px solid var(--warning);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-moves {
+  gap: var(--space-2);
+}
+.draw-access-moves > .draw-button {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
 /* ── skin/draw-vassoio.css ──────────────────────────────────────────────── */
 
 /* Il vassoio, lo zoom e gli avvisi del disegno nella cornice (Piano 8 T6). */
@@ -25081,6 +25474,372 @@ button.draw-isolation-crumb:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── skin/exv.css ───────────────────────────────────────────────────────── */
+
+/* La vista dei disegni di Excalidraw: la tela, l'avviso e il file com'è.
+ * Portata da `fub-simulatore.html`, `obs-exv.css` 6–9 e `svg.css` (`.svv-msg`,
+ * `.svs`), senza riscriverla. La disposizione sta in `structure/exv.css`.
+ * Differenze imposte dall'app:
+ * - `.svv-stage`, `.svv-body`, `.svs` -> `.exv-stage`, `.exv-body`, `.exv-src`:
+ *   la vista costruisce questi nodi, e le classi `.svv-*` sono già dei disegni SVG;
+ * - `data-mode="sorgente"` -> `data-mode="source"`: l'id della modalità nell'app;
+ * - `--ob-hand`, `--ob-sans`, `--ob-mono` -> le classi `exv-f-*` con la famiglia
+ *   scritta: la pelle non dichiara token. Kalam non è fra i caratteri dell'app,
+ *   quindi la mano parte da «Segoe Print»;
+ * - `.svv-msg > .ico` -> `.svv-msg > svg`: le icone dell'app sono elementi svg;
+ * - `--state` -> `--duration-state`;
+ * - i tondi dei collegamenti (`obs-exv.css` 17–23): `pointer-events` sta nella
+ *   disposizione, come lo strato `.exv-ov` che li porta.
+ * Livelli, Design e Cronologia nell'ispettore (`.exv-side`) vengono da
+ * `svg.css` 126–195, `tree.css` 57 e 70 e `pdf.css` 182–186, con queste
+ * differenze:
+ * - `svg.ico` -> `span.ico > svg`: la classe sta sul portatore, l'svg resta quello del modulo delle icone;
+ * - `.insp-stack` -> `.exv-side`: il riquadro che la vista monta nell'ispettore;
+ * - `.set-step`, `.st-b`, `.st-v` -> `.setting-step`, `.setting-step-btn`,
+ *   `.setting-step-input`: il passo numerico dell'app; il campo si allarga
+ *   (`flex: 1`) perché nell'app è largo 56px;
+ * - `.vuoto`, `.sub`, `.pdk-c` stanno sotto `.exv-side`: nell'app hanno altre
+ *   figure altrove (le tessere della scrivania, la tavolozza dell'astuccio);
+ * - `[data-bad]` sul passo: il bordo rosso del campo che non si legge, che nel
+ *   simulatore viene da `.set-step[data-bad]` delle impostazioni.
+ * La barra fluttuante fuori da Modifica viene da `svg-barra.css` 26–30 e
+ * 2500–2512: `.svv:not([data-mode="modifica"])` -> `.exv:not([data-fb="on"])`,
+ * perché la barra accende `data-fb` solo in Modifica e fuori dalla scheda
+ * (`floating-bar-exv.ts`), come fa `.draw-editor` in `floating-bar.css`.
+ */
+.exv:not([data-fb="on"]) .svb-cats,
+.exv:not([data-fb="on"]) .svb-util,
+.exv:not([data-fb="on"]) .svb-favbtn,
+.exv:not([data-fb="on"]) .svb-sep,
+.exv:not([data-fb="on"]) .svb-rib,
+.exv:not([data-fb="on"]) .svb-lib-btn,
+.exv:not([data-fb="on"]) .fb7-edit-banner,
+.exv:not([data-fb="on"]) .fb7-library {
+  display: none !important;
+}
+/* In Modifica (`svg-barra.css` 46–50, 71–73, 86–115, con
+ * `.svv[data-mode="modifica"]:not(.exv-card) .svv-bar` -> `.exv[data-fb="on"] .exv-bar`):
+ * il nome della scelta, il riempitivo e il loro separatore lasciano il posto
+ * alle schede; il pulsante del codice accanto va dopo gli attrezzi. Il resto
+ * della disposizione è quello di `floating-bar.css`, comune ai disegni. */
+.exv[data-fb="on"] .exv-bar > .svv-what,
+.exv[data-fb="on"] .exv-bar > .grow,
+.exv[data-fb="on"] .exv-bar > .gsep.svv-split {
+  display: none;
+}
+.exv[data-fb="on"] .exv-bar > button.svv-split {
+  order: 4;
+}
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-slim="true"] .svv-cam .gsep,
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="in"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam [data-exv-b="out"],
+.exv[data-fb="on"] .exv-bar[data-svb-compact="true"] .svv-cam .gsep {
+  display: none;
+}
+@container pdvw (max-width: 780px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="in"],
+  .exv[data-fb="on"] .svv-cam [data-exv-b="out"],
+  .exv[data-fb="on"] .svv-cam .gsep {
+    display: none;
+  }
+}
+@container pdvw (max-width: 540px) {
+  .exv[data-fb="on"] .svv-cam [data-exv-b="fit"],
+  .exv[data-fb="on"] .exv-bar .svb-sep-a,
+  .exv[data-fb="on"] .exv-bar button.svv-split {
+    display: none;
+  }
+}
+.exv-body {
+  margin-top: 6px;
+}
+.exv-stage {
+  background: var(--exv-paper);
+  cursor: grab;
+}
+.exv-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-wash);
+}
+.exv-src {
+  margin: 0 12px 12px;
+  border-radius: 10px;
+  background: var(--sheet-2);
+  transition: box-shadow var(--duration-state, 90ms) var(--ease);
+}
+.exv-src:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.exv[data-split]:not([data-mode="source"]) .exv-src {
+  margin-left: 0;
+}
+@container pdvw (max-width: 620px) {
+  .exv[data-split]:not([data-mode="source"]) .exv-src {
+    margin-left: 12px;
+  }
+}
+.exv-pre {
+  min-height: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--text);
+  font: 12.5px/20px var(--font-mono);
+  white-space: pre;
+  tab-size: 4;
+  outline: none;
+}
+.exv .svv-msg {
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 4px 4px 11px;
+  border-radius: 11px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.exv .svv-msg > svg {
+  flex: none;
+  color: var(--muted);
+}
+.exv .svv-msg > span {
+  min-width: 0;
+  padding: 4px 0;
+}
+.exv-f-hand {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv-f-sans {
+  font-family: var(--font-ui);
+}
+.exv-f-mono {
+  font-family: var(--font-mono);
+}
+.exv .exv-type {
+  caret-color: var(--accent);
+}
+.exv .exv-type::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.exv .exv-type[data-f="hand"] {
+  font-family: "Segoe Print", "Comic Sans MS", cursive;
+}
+.exv .exv-type[data-f="sans"] {
+  font-family: var(--font-ui);
+}
+.exv .exv-type[data-f="mono"] {
+  font-family: var(--font-mono);
+}
+.exv .exv-lk {
+  cursor: pointer;
+  outline: none;
+}
+.exv .exv-lk circle {
+  fill: var(--sheet);
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+  transition: fill var(--duration-state, 90ms) var(--ease);
+}
+.exv .exv-lk path {
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.exv .exv-lk:hover circle {
+  fill: var(--accent-wash);
+}
+.exv .exv-lk:focus-visible circle {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+.exv .exv-lk.ob-miss path {
+  stroke: var(--muted);
+}
+.exv .exv-lk.ob-miss circle {
+  stroke-dasharray: 3 2;
+}
+/* La Modifica: la scelta, il passaggio, il riquadro di più oggetti, i punti
+   delle linee, le maniglie per stirare la scelta, l'aggancio di una freccia e la banda (`svg.css` 30-44 e
+   `obs-exv.css` 11-16 del simulatore). La gomma spegne ciò che toglierà. */
+.exv .exv-ov :is(polygon, rect) {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: round;
+}
+.exv .exv-ov .svv-sel {
+  stroke-width: 1.5px;
+}
+.exv .exv-ov .svv-hov {
+  stroke-width: 1px;
+  opacity: 0.7;
+}
+.exv .exv-ov .svv-box {
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+}
+.exv .exv-ov .svv-band {
+  fill: var(--sel);
+  stroke-width: 1px;
+}
+.exv .exv-ov .svv-h {
+  fill: var(--sheet);
+  stroke-width: 1.5px;
+}
+.exv .exv-ov .svv-h:hover {
+  fill: var(--accent);
+}
+.exv .exv-ov .svv-h:is([data-h="nw"], [data-h="se"]) {
+  cursor: nwse-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="ne"], [data-h="sw"]) {
+  cursor: nesw-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="n"], [data-h="s"]) {
+  cursor: ns-resize;
+}
+.exv .exv-ov .svv-h:is([data-h="e"], [data-h="w"]) {
+  cursor: ew-resize;
+}
+.exv .exv-ov .exv-pt {
+  fill: var(--sheet);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  cursor: move;
+}
+.exv .exv-ov .exv-pt:hover {
+  fill: var(--accent);
+}
+.exv .exv-ov .exv-bind {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3px;
+  opacity: 0.35;
+}
+.exv .exv-gone {
+  opacity: 0.3;
+}
+
+/* ——— Livelli, Design e Cronologia nell'ispettore ——— */
+/* La figura sta in un portatore `.ico`, alto quanto lei. */
+.exv-side .ico { display: inline-flex; flex: none; }
+.exv-side .tree-row { height: 26px; font-size: 13px; color: var(--muted); }
+.exv-side .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
+.exv-side .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }
+.exv-side .sub { position: relative; z-index: 1; height: 26px; display: flex; align-items: flex-end; gap: 5px; padding: 0 2px 5px 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* Livelli: occhio e lucchetto compaiono al passaggio, e restano quando sono accesi */
+.exv-side .tree-row.svl[role="button"] { cursor: pointer; }
+.exv-side .tree-row.svo[data-sel] { background: var(--sel); color: var(--text); }
+.svo[data-sel] > .ico { color: var(--accent); }
+.svl[data-hid] > .ico, .svl[data-hid] > .row-name { opacity: 0.45; }
+.svl-acts { display: inline-flex; align-items: center; gap: 1px; margin-left: auto; margin-right: -4px; }
+.svl-b { width: 22px; height: 22px; flex: none; border-radius: 6px; display: none; place-items: center; color: var(--muted); transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease); }
+.svl-b[data-on], .svl:is(:hover, :focus-visible, :focus-within) .svl-b { display: grid; }
+button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
+.svl-b[data-on] { color: var(--text); }
+.svl-say { padding: 3px 8px 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+
+/* Design: chi è scelto, i colori, le misure con campi a passi */
+.svd-head { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; font-size: 13.5px; }
+.svd-head > .ico { flex: none; color: var(--accent); }
+.svd-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.svd-head small { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.svd-sw { display: flex; flex-wrap: wrap; padding: 0 4px 2px; }
+.exv-side .pdk-c { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; transition: box-shadow var(--duration-state) var(--ease), transform var(--duration-state) var(--ease); }
+.exv-side .pdk-c::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--border-strong); }
+.exv-side .pdk-c:hover { box-shadow: inset 0 0 0 2px var(--overlay-active); }
+.exv-side .pdk-c:active { transform: scale(0.94); }
+.exv-side .pdk-c[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.svd-c[data-none]::before { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--danger) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 1px)), var(--sheet); }
+.svd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 2px 8px 8px; }
+.svd-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.svd-f > label { padding-left: 2px; color: var(--muted); font-size: 12px; }
+.setting-step.svd-step { width: 100%; }
+.svd-step .setting-step-input { flex: 1; min-width: 0; }
+.svd-step .setting-step-input::placeholder { color: var(--muted); font-weight: 400; }
+.svd-step[data-off] { opacity: 0.45; pointer-events: none; }
+.svd-step[data-bad] { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.svd-note { display: flex; align-items: center; gap: 8px; margin: 2px 4px 6px; padding: 6px 6px 6px 10px; border-radius: 9px; background: var(--overlay-hover); color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.svd-note > .ico { flex: none; }
+.svd-note > span { flex: 1; min-width: 0; padding: 2px 0; }
+.svd-note kbd { white-space: nowrap; padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); font: 500 11px/1 var(--font-mono); }
+.svd-note.svd-bad { background: var(--del-wash); color: var(--text); }
+.svd-note.svd-bad > .ico { color: var(--danger); }
+
+/* Cronologia: un filo di punti dal più recente; quello pieno è dove sei, i passi disfatti restano chiari sopra */
+.exv-side .tree-row.svh { padding-left: 8px; }
+.svh::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.svh:not(.svh + .svh)::before { top: 50%; }
+.svh:last-child::before { bottom: 50%; }
+.svh-dot { position: relative; width: 9px; height: 9px; flex: none; margin: 0 3px; border-radius: 50%; background: var(--slip); box-shadow: inset 0 0 0 1.5px var(--border-strong); transition: background var(--duration-state) var(--ease), box-shadow var(--duration-state) var(--ease); }
+.svh[aria-current="step"] .svh-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.exv-side .tree-row.svh[aria-current="step"] { color: var(--text); font-weight: 500; }
+.svh-fut > .row-name, .svh-fut > .row-count { opacity: 0.55; }
+.svh-fut .svh-dot { box-shadow: inset 0 0 0 1.5px var(--border); }
+.exv-side .tree-row.svh[role="button"] { cursor: pointer; }
+.svh > time.row-count { flex: none; margin-left: auto; }
+
+/* Il riquadro dello zoom (`svg.css` 71–79 del simulatore), con la riga «Tratto»
+   di `obs-exv.css` 52–53 e i due bottoni di `.ob-seg` (`obs.css` 208–211):
+   `.ob-seg` -> `.exv-seg`, perché qui è un pezzo della vista e l'anatomia vuole
+   hook unici; `.exv .exv-zst` -> `.exv-zst`, che sta solo nel riquadro. */
+.pdv-zp.svz {
+  width: 228px;
+}
+.pdv-zf.svz-r {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0 8px 0 9px;
+  color: var(--text);
+  font-size: 13px;
+}
+/* Nel simulatore `svg.css` viene dopo `pdf.css` e la riga premuta («Adatta») resta del
+   colore del testo; qui `pdf` viene dopo `exv` nell'ordine della pelle, quindi la riga
+   premuta prenderebbe il colore d'accento di `.pdv-zf[aria-pressed]`: lo si rimette. */
+.pdv-zf.svz-r[aria-pressed="true"] {
+  color: var(--text);
+}
+.svz-r > .ico {
+  color: var(--muted);
+}
+.svz-r > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.svz-r > kbd {
+  flex: none;
+  color: var(--muted);
+  font: 500 11px/1 var(--font-mono);
+}
+.svz-r[aria-pressed="true"] > .ico {
+  color: var(--accent);
+}
+.svz-r:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.pdv-zf.svz-p {
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.exv-zst { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 2px; color: var(--muted); font-size: 12.5px; }
+.exv-zsay { max-width: 220px; margin: 2px 6px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.exv-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg-hover); align-self: flex-start; }
+.exv-seg > button { height: 24px; padding: 0 9px; border-radius: 6px; color: var(--muted); font: 500 12.5px/1 var(--font-ui); transition: background 0.12s, color 0.12s; }
+.exv-seg > button:hover { color: var(--text); }
+.exv-seg > button[aria-checked="true"] { background: var(--chip); color: var(--text); box-shadow: var(--shadow-raise); }
+
 /* ── skin/draw-banda.css ────────────────────────────────────────────────── */
 
 /* La banda in fondo alla tavola e il menu dello zoom (Piano 8 T8, `svg-v27.css` 153–163). */
@@ -25167,6 +25926,19 @@ button.draw-banda-b:hover {
 }
 .draw-banda-b.draw-banda-on b {
   color: var(--accent-soft);
+}
+/* Il nome della scelta, o del disegno (`.svb-band-what`, `svg-barra.css`
+   787-797). */
+.draw-banda-what {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 6px;
 }
 .draw-banda-grow {
   flex: 1;
@@ -25288,9 +26060,13 @@ button.draw-banda-b:hover {
 .draw-opzioni {
   gap: 6px;
   padding: 4px 8px 4px 12px;
-  border-radius: var(--radius-lg, 14px);
+  /* 14 px di `.svz-opts` (svg-v27.css 40): il `--radius-lg` del tema è 12. */
+  border-radius: 14px;
   background: var(--sheet);
   box-shadow: var(--shadow-pop, var(--shadow-3));
+  /* Il testo dei pulsanti che la fila ospita (il punto, T12) a 12 px come nel
+     prototipo: fuori dalla barra a schede non eredita più il suo `--text-sm`. */
+  font-size: var(--text-sm);
 }
 .draw-opzioni[data-fold] {
   padding: 4px;
@@ -25402,6 +26178,11 @@ button.draw-banda-b:hover {
 /* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
 .draw-spessore-foglio {
   padding: 8px;
+}
+/* 13 px come `.svz-wpop` del simulatore: `.context-menu:not(.menu-editor)` viene dopo e,
+   a pari peso, darebbe gli angoli dei menu (12 px). */
+.context-menu.draw-foglio.draw-spessore-foglio {
+  border-radius: 13px;
 }
 .draw-spessore {
   gap: 6px;
@@ -25530,127 +26311,132 @@ button.draw-banda-b:hover {
 
 /* I fogli che galleggiano del disegno: tendina, cassetto e ricerca (Piano 8). */
 
-/* ── K6 · Il cassetto «Tutti gli strumenti» (T8) ────────────────────────── */
-.kit-popover.draw-drawer-popover {
-  padding: 0;
+/* Il cassetto «Tutti gli strumenti» della colonna (Piano 8 T10, `svzDrawer`): le
+   regole del simulatore (`svg-v27.css` 99–104, 111–125; le righe da `overlays.css`
+   3–22). In più del simulatore: lo strumento in uso ha l'accento di `.svz-fly
+   .svz-cur` (il simulatore segna la riga con `svz-cur` ma la colora solo nella
+   tendina), e l'errore del pezzo che non arriva è un foglio come gli altri. */
+/* `.draw-foglio.` davanti: `.context-menu` (padding 0) viene dopo nella pelle. */
+.draw-foglio.draw-cassetto,
+.draw-foglio.draw-cassetto-errore-foglio {
+  padding: 5px;
+  font-size: 13px;
 }
-.draw-drawer-head {
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-6) var(--space-3);
+/* Il `max-width` di 380 dei menu stringerebbe il cassetto (largo fino a 900) e
+   la testata e le colonne ne uscirebbero: il simulatore lo toglie ai suoi
+   fogli (`.context-menu.svz-float`, svg-v27.css 89). */
+.context-menu.draw-foglio.draw-cassetto {
+  max-width: none;
 }
-.draw-drawer-title {
-  margin: 0;
+.draw-cassetto .svz-dh {
+  padding: 2px 4px 8px 8px;
+}
+.draw-cassetto .svz-dh b {
   color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
+  font-size: 14px;
+  font-weight: 600;
 }
-.draw-drawer-note {
-  margin: 0;
+.draw-cassetto .svz-dh > span {
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
-.draw-drawer-field {
-  padding: 0 var(--space-6) var(--space-4);
+.draw-cassetto .svz-sr {
+  margin: 0 0 0 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: 13px;
 }
-.draw-drawer-groups {
-  gap: var(--space-5);
-  padding: 0 var(--space-4) var(--space-6);
+.draw-cassetto .svz-sr > .ico {
+  color: var(--muted);
+}
+.draw-cassetto .svz-sr input {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: 0;
+}
+.draw-cassetto .svz-dh .settings-btn {
+  font-size: 12.5px;
+}
+.draw-cassetto .svz-dh .settings-btn > .ico {
+  width: 15px;
+  height: 15px;
+}
+.draw-cassetto .svz-famnav button {
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
+}
+.draw-cassetto .svz-famnav button:hover {
+  background: var(--overlay-hover);
+}
+.draw-cassetto .svz-famnav button[aria-current="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-cassetto .svz-famnav button span {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.draw-cassetto .svz-cols {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
 }
-.draw-drawer-group {
-  gap: var(--space-2);
+.draw-cassetto .svz-cols button {
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  outline: 0;
+  transition: background var(--duration-state) var(--ease);
 }
-.draw-drawer-heading {
-  margin: 0;
-  padding: 0 var(--space-2);
+.draw-cassetto .svz-cols button:hover,
+.draw-cassetto .svz-cols button:focus-visible {
+  background: var(--overlay-hover);
+}
+.draw-cassetto .svz-cols button > .ico {
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+}
+.draw-cassetto .svz-cols button.svz-cur,
+.draw-cassetto .svz-cols button.svz-cur > .ico {
+  color: var(--accent-soft);
+}
+.draw-cassetto .svz-cols button kbd {
+  color: var(--muted);
+  font: 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-cassetto .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.draw-cassetto .sec > span {
+  font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+  opacity: 0.8;
 }
-.draw-drawer-grid {
-  gap: var(--space-1);
-}
-.draw-drawer-tool {
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-tool:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-tool[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-.draw-drawer-tool:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-drawer-icon {
-  color: var(--muted);
-}
-.draw-drawer-tool[aria-pressed="true"] .draw-drawer-icon {
-  color: inherit;
-}
-.draw-drawer-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.draw-drawer-keys {
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--text-xs);
-}
-.draw-drawer-empty {
+.draw-cassetto .menu-note,
+.draw-cassetto-errore .menu-note {
   margin: 0;
-  padding: var(--space-6);
+  padding: 6px 9px 8px;
   color: var(--muted);
-  text-align: center;
-}
-
-/* Il pulsante «Modifica la colonna…» in fondo al cassetto: un testo del
-   kit, col colore dell'accento e il fuoco del kit. */
-.draw-drawer-edit {
-  align-self: flex-start;
-  margin: 0 var(--space-6) var(--space-6);
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.draw-drawer-edit:hover {
-  background: var(--overlay-hover);
-}
-.draw-drawer-edit:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-
-/* La scatola del cassetto: una colonna che tiene ferma la testa e il campo
-   (scorrono solo i gruppi), e il nome dello strumento che va a capo. */
-.draw-drawer {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(560px, calc(100vh - 32px));
-}
-.draw-drawer-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* I fogli che galleggiano del disegno (Piano 8 T9 + T10, `svg-v27.css` 88–142). */
@@ -25673,82 +26459,415 @@ button.draw-banda-b:hover {
   transition: opacity 140ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-/* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
-
-/* Il menu del disegno a due piani (Piano 8 T12, `svg-v27.css` 95–97, 105–106, 151). */
-
-.draw-menu-foglio,
-.draw-menu-gruppo {
-  padding: 6px;
-  border-radius: var(--radius-menu, 12px);
-  background: var(--sheet);
-  box-shadow: var(--shadow-pop, var(--shadow-3));
-  color: var(--text);
-  font-family: var(--font-ui);
+/* La ricerca Ctrl+/ (Piano 8 T10, `svzSearch`): le regole del simulatore, tali e quali
+   (`overlays.css` 3–22 per le righe del foglio, `svg-v27.css` 89–97, 99–104, 107–109, 141–142). */
+/* Il `max-width` di 380 dei menu taglierebbe i 440 di `.svz-search`: il simulatore lo
+   toglie ai suoi fogli (`.context-menu.svz-float`, svg-v27.css 89); qui resta il bordo. */
+.context-menu.draw-foglio.draw-ricerca {
+  max-width: calc(100% - 16px);
+}
+.draw-foglio.draw-ricerca {
+  padding: 5px;
   font-size: 13px;
 }
-.draw-menu-foglio button,
-.draw-menu-gruppo button {
-  height: 30px;
+.draw-ricerca .svz-sr {
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: 13px;
+}
+.draw-ricerca .svz-sr > .ico {
+  color: var(--muted);
+}
+.draw-ricerca .svz-sr input {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: 0;
+}
+.draw-ricerca .svz-sr kbd {
+  color: var(--muted);
+  font: 11px/1 var(--font-mono);
+}
+.draw-ricerca .svz-chips > button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  transition: background var(--duration-state) var(--ease);
+}
+.draw-ricerca .svz-chips > button:hover {
+  background: var(--overlay-hover);
+}
+.draw-ricerca .svz-chips > button b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.draw-ricerca .svz-chips > button.svz-go {
+  color: var(--accent-soft);
+}
+.draw-ricerca .svz-res {
+  scrollbar-width: thin;
+}
+.draw-ricerca .svz-res > button {
+  height: 32px;
   padding: 0 9px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background: none;
   color: var(--text);
   font: inherit;
-  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--duration-state) var(--ease);
 }
-.draw-menu-foglio button:hover,
-.draw-menu-gruppo button:hover {
+.draw-ricerca .svz-res > button:hover,
+.draw-ricerca .svz-res > button.svz-on {
   background: var(--overlay-hover);
 }
-.draw-menu-foglio button:focus-visible,
-.draw-menu-gruppo button:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.draw-menu-foglio button[aria-disabled="true"],
-.draw-menu-gruppo button[aria-disabled="true"] {
-  opacity: 0.5;
+.draw-ricerca .svz-res > button[aria-disabled="true"] {
   cursor: default;
 }
-.draw-menu-foglio button[data-danger="true"],
-.draw-menu-gruppo button[data-danger="true"] {
-  color: var(--danger);
+.draw-ricerca .svz-res > button[aria-disabled="true"]:hover {
+  background: none;
 }
-.draw-menu-foglio kbd,
-.draw-menu-gruppo kbd {
+.draw-ricerca .svz-res > button > .ico {
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
 }
-.draw-menu-foglio .svz-sub {
-  color: var(--muted);
-  font-style: normal;
-  font-size: 12px;
+.draw-ricerca .svz-res > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.draw-menu-gruppo .sec {
-  padding: 0 9px;
+.draw-ricerca .svz-res > button kbd {
+  padding-left: 14px;
   color: var(--muted);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 26px;
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-ricerca .svz-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.draw-ricerca .svz-why {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.draw-ricerca .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.draw-menu-gruppo .sec > span {
+.draw-ricerca .sec > span {
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
   opacity: 0.8;
 }
-.draw-menu-foglio .menu-note {
-  margin: 4px 0 0;
-  padding: 6px 9px 2px;
+.draw-ricerca .menu-note {
+  margin: 0;
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.draw-ricerca .svz-allx {
+  margin-top: 4px;
+  padding: 8px 8px 4px;
   border-top: 1px solid var(--border);
   color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.draw-ricerca .draw-ricerca-riprova {
+  margin: 0 9px 6px;
+}
+
+/* «Tutto per questa scelta» (Piano 8 T15, `svg-v27.css` 89–143 e le voci di
+   `.context-menu button` in `overlays.css`): tre colonne di sezioni. */
+.context-menu.draw-tutto-per {
+  width: min(744px, calc(100% - 24px));
+  max-width: none;
+  max-height: min(560px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.draw-tutto-per-in {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.draw-tutto-per-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 6px 8px;
+}
+.draw-tutto-per-h b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.draw-tutto-per-h > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per-cols {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 12px;
+  scrollbar-width: thin;
+}
+.draw-tutto-per-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.draw-tutto-per-fam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+/* Il titolo di sezione (`.sec` di `tree.css`, alto 26 come nei menu). */
+.draw-tutto-per-sec {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 0;
+  padding: 0 2px 7px 9px;
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.draw-tutto-per-sec span {
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per button[role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 27px;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--duration-state) var(--ease);
+}
+.draw-tutto-per button[role="menuitem"]:hover,
+.draw-tutto-per button[role="menuitem"]:focus-visible {
+  background: var(--overlay-hover);
+}
+.draw-tutto-per button[role="menuitem"]:active {
+  background: var(--overlay-active);
+}
+.draw-tutto-per button[role="menuitem"][aria-disabled="true"]:hover {
+  background: none;
+}
+.draw-tutto-per button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-tutto-per button kbd {
+  padding-left: 6px;
+  color: var(--muted);
+  font: 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per-x {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.draw-tutto-per-x > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+}
+
+/* «Ruota…» (Piano 8 T15, `svg-v27.css` 144–151, `svzPlace` al centro). */
+.draw-ruota {
+  position: absolute;
+  z-index: 8;
+  box-sizing: border-box;
+  width: 288px;
+  padding: 10px;
+  font-size: 13px;
+}
+.draw-ruota-t {
+  display: grid;
+  gap: 2px;
+  padding: 2px 4px 8px;
+}
+.draw-ruota-t b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.draw-ruota-t span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.draw-ruota-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  color: var(--text);
+}
+.draw-ruota .setting-step {
+  width: 112px;
+}
+.draw-ruota-b {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.draw-ruota-b .settings-btn {
+  width: auto;
+  height: 30px;
+  padding: 0 14px;
+}
+
+/* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
+
+/* Il menu ≡ del disegno a due piani (Piano 8 T12). Le regole del simulatore, tali e quali:
+   il foglio dei menu (`overlays.css` 3–22, `.context-menu`) e i suoi pezzi dei fogli che
+   galleggiano (`svg-v27.css` 89–97, 105–106, 151). Il foglio è il popover del kit
+   (`.context-menu.draw-foglio`): il passo di 5 px sta nell'elenco dentro (`.draw-menu-elenco`). */
+
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  border-radius: 12px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+}
+.draw-menu-elenco {
+  padding: 5px;
+  scrollbar-width: none;
+}
+.draw-menu-elenco > button {
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--duration-state) var(--ease);
+}
+.draw-menu-elenco > button:hover,
+.draw-menu-elenco > button:focus-visible {
+  background: var(--overlay-hover);
+}
+.draw-menu-elenco > button:active {
+  background: var(--overlay-active);
+}
+.draw-menu-elenco > button > .ico {
+  color: var(--muted);
+}
+.draw-menu-elenco > button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-menu-elenco > button kbd {
+  padding-left: 14px;
+  color: var(--muted);
+  font: 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-menu-elenco > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.draw-menu-elenco > button[aria-disabled="true"]:hover {
+  background: none;
+}
+.draw-menu-elenco > button.danger,
+.draw-menu-elenco > button.danger > .ico {
+  color: var(--danger);
+}
+.draw-menu-elenco > button .svz-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
   font-size: 11.5px;
+}
+.draw-menu-elenco > button .svz-why {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: italic;
+}
+.draw-menu-elenco .svz-sub {
+  color: var(--muted);
+}
+.draw-menu-elenco .sec {
+  margin: 0;
+  color: var(--muted);
+  font: 600 11px/26px var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Il prototipo schiarisce il conto con `opacity: 0.8`: sul foglio chiaro il grigio
+   scendeva a 3,96:1, sotto il 4,5:1 del banco dell'accessibilità. Resta `--muted` pieno. */
+.draw-menu-elenco .sec > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.draw-menu-elenco .menu-note {
+  margin: 0;
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -25756,8 +26875,20 @@ button.draw-banda-b:hover {
 
 /* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
 
-.draw-piu-foglio {
+/* `.context-menu:not(.menu-editor)` e `.setting-step` vengono dopo nella pelle e
+ * vincerebbero (12 px d'angolo e niente margine, il passo delle impostazioni): la coppia
+ * di classi tiene le misure di `.pdk-pop.svx-more` e di `.set-step` del simulatore. */
+.context-menu.draw-foglio.draw-piu-foglio {
   padding: 10px;
+  border-radius: 13px;
+}
+.draw-piu-foglio .draw-piu-step {
+  display: inline-grid;
+  gap: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .draw-piu {
   gap: 4px;
@@ -25792,26 +26923,19 @@ button.draw-banda-b:hover {
   font-family: var(--font-mono);
   font-size: 11px;
 }
-.draw-piu-step {
-  border-radius: 8px;
-  background: var(--bg-hover);
-  padding: 2px;
+/* Il campo a passi è lo `.setting-step` delle impostazioni (`.set-step` del
+ * simulatore); qui solo le misure di `.svx-step`: 112 px, i capi spenti al 35%. */
+.draw-piu-step .setting-step-btn {
+  color: var(--muted);
 }
-.draw-piu-step-b {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+.draw-piu-step .setting-step-btn:hover:not([aria-disabled="true"]) {
   color: var(--text);
-  cursor: pointer;
 }
-.draw-piu-step-b:hover {
-  background: var(--overlay-hover);
-}
-.draw-piu-step-b:disabled {
+.draw-piu-step .setting-step-btn[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }
-.draw-piu-step-v {
+.draw-piu-step .setting-step-v {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 13px;
@@ -25837,6 +26961,22 @@ button.draw-banda-b:hover {
   color: var(--muted);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+/* Le guide sensibili del motore (ruolo `guide`) come nel prototipo
+   (`.svx-guide`, `.svx-gx`, `.svx-snapdot`): la riga, le crocette ai capi e il
+   punto a cui il gesto si aggancia, nel colore delle guide della ricetta. */
+.draw-engine-guide {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
+}
+.draw-engine-gx {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
+  stroke-linecap: round;
+}
+.draw-engine-snapdot {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
 }
 
 /* ── skin/draw-barretta.css ─────────────────────────────────────────────── */
@@ -26029,10 +27169,71 @@ button.draw-banda-b:hover {
 }
 
 /* La scheda del colore della cornice (Piano 8 T16, `svg-v28.css` 4, 81–85). */
-.draw-colore-foglio {
+/* La scheda e i suoi pezzi come `.svc` del prototipo (`svg-v28.css` 4, 36–44,
+   54–69). Le regole stanno sotto `.draw-colore-foglio` e non nel selettore del
+   kit, che le impostazioni del motore, Ricolora e le proprietà usano com'è;
+   la scheda porta anche `.context-menu.draw-foglio`, che a pari peso vengono
+   dopo e darebbero il margine e gli angoli dei menu. `overscroll-behavior` del
+   prototipo resta fuori: il cancello del tema non lo ammette. */
+.context-menu.draw-foglio.draw-colore-foglio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 312px;
+  min-width: 0;
+  max-width: calc(100% - 16px);
   padding: 12px;
   border-radius: 14px;
   background: var(--bg-elev);
+  scrollbar-width: thin;
+}
+.draw-colore-foglio .kit-color-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.draw-colore-foglio .kit-color-swatches {
+  gap: 3px;
+}
+.draw-colore-foglio .kit-color-swatch {
+  width: 28px;
+  height: 28px;
+  border: 0;
+}
+.draw-colore-foglio .kit-color-chip {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.draw-colore-foglio .kit-color-area {
+  height: 120px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+}
+.draw-colore-foglio .kit-color-hue {
+  height: 14px;
+  border-radius: 7px;
+}
+.draw-colore-foglio .kit-color-format,
+.draw-colore-foglio .kit-color-input,
+.draw-colore-foglio .kit-color-dropper {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--sheet-2);
+}
+.draw-colore-foglio .kit-color-dropper {
+  width: 32px;
+}
+.draw-colore-foglio .kit-color-format {
+  padding: 0 6px;
+  color: var(--muted);
+  font: 12px var(--font-ui);
+}
+.draw-colore-foglio .kit-color-input {
+  padding: 0 8px;
 }
 .draw-colore-corpo {
   gap: 10px;
@@ -26041,11 +27242,32 @@ button.draw-banda-b:hover {
   gap: 8px;
 }
 
+/* Il contagocce della scheda (`svg-v28.css` 82–83): il velo sulla tavola e la
+   lente col colore che c'è sotto. */
+.draw-colore-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  cursor: crosshair;
+}
+.draw-colore-lente {
+  position: absolute;
+  z-index: 41;
+  width: 34px;
+  height: 34px;
+  margin: -44px 0 0 10px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), 0 3px 10px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
 /* ── skin/draw-radiale.css ──────────────────────────────────────────────── */
 
 /* Il menu radiale v30c del disegno (Piano 8 T17, T18, T21, `svg-v28.css` 93–141). */
 
-.draw-radial {
+.draw-radial,
+.draw-radial-at {
   --tile: var(--bg-elev);
 }
 
@@ -26205,6 +27427,16 @@ button.draw-banda-b:hover {
 .draw-radial-keep[data-burst="custom"] .draw-radial-bub {
   fill: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
 }
+/* Lo sfondo dello spicchio scelto, nella copia che resta (`.svr-keep .svr-hw`). */
+.draw-radial-keep .draw-radial-hw-keep {
+  opacity: 1;
+  fill: var(--pick, var(--accent-wash));
+  transition: none;
+}
+.draw-radial-pulse {
+  background: var(--accent);
+  filter: blur(3px);
+}
 .draw-radial-bloom {
   fill: var(--burst-fill, var(--accent));
   filter: blur(3px);
@@ -26252,7 +27484,7 @@ button.draw-banda-b:hover {
   background: var(--bg-hover);
   color: var(--text);
   font: 500 12.5px/1 var(--font-ui);
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 .draw-design-testa-b:hover {
   background: var(--overlay-active);
@@ -26344,6 +27576,48 @@ button.draw-banda-b:hover {
 .draw-design-testa-shb kbd {
   color: var(--text);
   font: 10.5px/1 var(--font-mono);
+}
+/* Il passo del prototipo (`.set-step.svd-step`, `.st-v`): il numero senza
+   fondo né filo suo, dentro il filo del passo; spento al 45 % come
+   `.svd-step[data-off]`. */
+.setting-step > .draw-properties-input.setting-step-input {
+  padding: 2px var(--space-1);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  font: 13px/20px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.setting-step > .draw-properties-input.setting-step-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+.setting-step.draw-properties-step[data-off] {
+  opacity: 0.45;
+}
+/* Il campo a passi del Design è quello del prototipo (`.set-step`, `.st-b`,
+   `.st-v`): il fondo del foglio secondo, gli angoli da 8, meno e più smorzati
+   finché il puntatore non ci passa, il numero a peso 500. */
+.setting-step.draw-properties-step {
+  border-radius: 8px;
+  background: var(--sheet-2);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.setting-step.draw-properties-step:focus-within {
+  background: var(--sheet);
+}
+.draw-properties-step > .setting-step-btn {
+  border-radius: 6px;
+  color: var(--muted);
+}
+.draw-properties-step > .setting-step-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.setting-step > .draw-properties-input.setting-step-input {
+  font-weight: 500;
 }
 
 /* ── skin/media.css ─────────────────────────────────────────────────────── */
@@ -26555,10 +27829,8 @@ button.draw-banda-b:hover {
 }
 /* Nel foglio stretto la riga delle informazioni se ne va: il nome e il tipo
    stanno già in testata. */
-@container sheet (max-width: 420px) {
-  .zoom-info {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .zoom-info {
+  display: none;
 }
 
 /* Le immagini della nota e i diagrammi si aprono nella lightbox. */
@@ -27554,6 +28826,98 @@ button.draw-banda-b:hover {
 .web-embed-load:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* «Proprietà del file» e «Nelle note» di un'immagine, un audio o un video
+   nella barra destra (`editors/media/panels.ts`), come `img-info` e
+   `img-dove` del simulatore. Le righe sono quelle dell'albero; la riga fra
+   File e Scatto è il `--border` del tema, non la `--imv-rule-soft` del
+   simulatore, che ha lo stesso tono. */
+.imv-side .tree-row.quiet {
+  cursor: default;
+}
+
+.imv-side .tree-row.quiet:hover,
+.imv-side .tree-row.quiet:active {
+  background: none;
+}
+
+.imv-side .tree-row.two {
+  height: 44px;
+  align-items: flex-start;
+  padding-top: 5px;
+}
+
+.imv-side .tree-row.two > .row-icon {
+  margin-top: 2px;
+}
+
+.imv-side .row-two {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.imv-side .row-two b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.imv-side .row-two small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.imv-side .vuoto {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.imv-side .vuoto b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.imv-side .vuoto code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.imv-side .sub {
+  position: relative;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 0 2px 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.imv-side .sub[data-k^="img-info-h-"]:not([data-k$="-file"]) {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.imv-side .imv-side-note {
+  margin: 6px 10px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* La pagina di uno script `.js` (`editors/text/profiles/script.ts`): la
@@ -28643,7 +30007,7 @@ button.draw-banda-b:hover {
   pointer-events: none;
 }
 
-.pdk-b:has(.pdk-tr) .ico {
+.pdk-b .pdk-tr ~ .ico {
   translate: 0 -1.5px;
 }
 
@@ -29700,8 +31064,8 @@ h6.ui-heading {
    dice la struttura) e strette, quindi la cella cede il suo rientro e il
    bottone sta nella cella invece di allargarla. Una testata più lunga della
    colonna si tronca con i puntini invece di sovrapporsi alla vicina. */
-.ui-table:has(td > .ui-button) th,
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons th,
+.ui-table.ui-table-buttons td {
   padding: var(--space-2) var(--space-1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -29712,7 +31076,7 @@ h6.ui-heading {
 }
 /* Nella griglia dei giorni il numero della settimana sta a metà della riga,
    all'altezza dei bottoni accanto, invece che in cima alla cella. */
-.ui-table:has(td > .ui-button) td {
+.ui-table.ui-table-buttons td {
   vertical-align: middle;
 }
 .ui-table td > .ui-button {
@@ -29971,7 +31335,7 @@ h6.ui-heading {
   stroke-width: 1.3px;
   height: 14px;
 }
-.ui-date-row:has(> input:disabled) > .ui-date-button {
+.ui-date-row > input[type]:disabled ~ .ui-date-button {
   display: none;
 }
 /* Casella e radio: il segno davanti al suo nome, su una riga che è un
@@ -30174,7 +31538,7 @@ h6.ui-heading {
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-icon {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-icon:has(+ .ui-text-input) {
   position: absolute;
   top: 50%;
   left: var(--space-4);
@@ -30207,7 +31571,7 @@ h6.ui-heading {
   border-color: var(--focus-ring);
   background: var(--sheet);
 }
-.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"]:has(> .ui-text-input) > .ui-button {
+.declared-view[data-view-id="outline"] .ui-stack[data-dir="row"] > .ui-text-input ~ .ui-button {
   min-height: 32px;
   padding: 0 var(--space-4);
 }
@@ -30298,11 +31662,11 @@ h6.ui-heading {
   align-items: start;
   column-gap: var(--space-3);
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-icon {
+.ui-list-item > .ui-list-item-icon:first-child {
   grid-row: span 2;
 }
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-title,
-.ui-list-item:has(> .ui-list-item-icon) > .ui-list-item-subtitle {
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-title,
+.ui-list-item > .ui-list-item-icon ~ .ui-list-item-subtitle {
   grid-column: 2;
 }
 
@@ -32366,6 +33730,11 @@ h6.ui-heading {
 .context-menu:not(.menu-editor) {
   border-radius: calc(var(--radius-menu) + 2px);
 }
+/* Largo almeno quanto `.context-menu` del simulatore (`overlays.css:3`,
+   212 px); i 220 sopra sono il `.pop` dell'editor. */
+.context-menu:not(.menu-editor):not(.menu-at-point) {
+  min-width: 212px;
+}
 .context-menu:not(.menu-editor) .menu-items {
   padding: 5px;
 }
@@ -32383,7 +33752,7 @@ h6.ui-heading {
   padding: 6px 9px 0;
   align-items: flex-start;
 }
-.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row:has(.menu-text) > .menu-icon {
+.context-menu:not(.menu-editor, .menu-tiles) .menu-items .kit-row > .menu-icon:has(~ .menu-text) {
   margin-top: 2px;
 }
 /* Il titolo di un gruppo è una riga da 26 col testo in basso, rientrato
@@ -32562,6 +33931,17 @@ h6.ui-heading {
   height: 1px;
   margin: 5px var(--space-4);
   background: var(--border);
+}
+
+/* La riga di nota in cima al menu ⋯ (com'è il documento: parole, salvato),
+   come `.context-menu .menu-note` del simulatore (`overlays.css` 23): testo
+   grigio piccolo, che va a capo. */
+.context-menu .menu-note {
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
 }
 
 /* **La voce distruttiva** scrive in rosso a riposo. Accesa non prende la
@@ -33201,7 +34581,7 @@ h6.ui-heading {
    prototipo) i gesti del blocco restano la figura sola, col nome nel
    suggerimento e in `aria-label`; lo stile e «Inserisci» tengono il nome. */
 @media (max-width: 940px) {
-  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style):has(svg:not(.format-bar-caret)) > .format-bar-text {
+  .format-bar-follow .format-bar-labelled:not(.format-bar-insert, .format-bar-style) > [data-icon]:not(.format-bar-caret) ~ .format-bar-text {
     display: none;
   }
 }
@@ -33294,7 +34674,7 @@ h6.ui-heading {
    i fissi che non entrano scendono in «…» prima di lui. I fili fra i gruppi
    sono quelli di `mobile.css`, e «+» è un pulsante della fila come gli
    altri, senza rialzo. */
-:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled:has(svg:not(.format-bar-caret)) > .format-bar-text,
+:root[data-client-shell="mobile"] .format-bar-follow .format-bar-labelled > [data-icon]:not(.format-bar-caret) ~ .format-bar-text,
 :root[data-client-shell="mobile"] .format-bar-follow.kit-bar > .kit-bar-group + .kit-bar-group::before {
   display: none;
 }
@@ -34066,45 +35446,41 @@ h6.ui-heading {
   background: var(--accent-veil);
   color: var(--accent-soft);
 }
-@container sheet (min-width: 941px) {
-  .cm-editor .cm-content .cm-fub-diagram-live {
-    position: relative;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-end: calc(50% + 7px);
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    position: absolute;
-    top: calc(-1 * var(--diagram-lift, 0px));
-    inset-inline: calc(50% + 7px) 0;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
-    display: block;
-    height: var(--diagram-rest, 0px);
-    margin-top: -10px;
-  }
-  /* La didascalia sta sotto il disegno, nella sua metà. */
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-start: calc(50% + 7px);
-  }
-  /* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
-  .cm-fub-diagram-live > .mermaid-diagram img {
-    min-width: 0;
-  }
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live {
+  position: relative;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-end: calc(50% + 7px);
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  position: absolute;
+  top: calc(-1 * var(--diagram-lift, 0px));
+  inset-inline: calc(50% + 7px) 0;
+}
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-rest {
+  display: block;
+  height: var(--diagram-rest, 0px);
+  margin-top: -10px;
+}
+/* La didascalia sta sotto il disegno, nella sua metà. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-start: calc(50% + 7px);
+}
+/* Accanto al sorgente il disegno sta nella sua metà, senza minimo. */
+:where(.pane-editor[data-sopra~="941px"]) .cm-fub-diagram-live > .mermaid-diagram img {
+  min-width: 0;
 }
 /* Il blocco si allarga come le schede, quando il foglio ha spazio. */
-@container sheet (min-width: 1181px) {
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
-    inset-inline-end: -64px;
-  }
-  .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
-  .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
-    margin-inline-start: -64px;
-  }
-  .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
-    margin-inline-end: -64px;
-  }
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram {
+  inset-inline-end: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-line.cm-fub-diagram-src,
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .cm-fub-diagram-notice {
+  margin-inline-start: -64px;
+}
+:where(.pane-editor[data-sopra~="1181px"]) .cm-editor .cm-content .cm-fub-diagram-live > .mermaid-diagram-caption {
+  margin-inline-end: -64px;
 }
 
 /* ── A tutta finestra ────────────────────────────────────────────────────── */
@@ -34731,7 +36107,7 @@ h6.ui-heading {
 }
 /* Il titolo sopra un campo di ricerca (la scelta in un elenco) non ha la
    scatola a dargli il margine. */
-.modale .palette-box:has(> .palette-input) > .palette-heading {
+.modale .palette-box > .palette-heading:has(~ .palette-input) {
   padding: var(--space-6) var(--space-6) var(--space-2);
 }
 
@@ -35043,7 +36419,7 @@ h6.ui-heading {
   /* Un sommario di più righe (gli avvisi di una copia) va a capo dove dice. */
   white-space: pre-line;
 }
-.modale .palette-box:has(.palette-actions > .danger) > .palette-summary {
+.modale .palette-box > .palette-summary:has(~ .palette-actions > .danger) {
   color: var(--danger);
   font-weight: var(--weight-medium);
 }
@@ -36679,6 +38055,48 @@ footer.pane-status .cap-r {
   flex: none;
 }
 
+/* Come nel simulatore (v13, `frame.css` 178) percorso, salvataggio e
+   conteggio non stanno sotto il foglio: il nome e la cartella sono nella
+   testata, le parole e il salvataggio nella riga di nota del menu ⋯. Resta
+   una sola eccezione, nostra: un salvataggio fallito o in conflitto si fa
+   vedere qui finché non si risolve, perché non deve passare inosservato.
+   Le viste `status_bar` (`.status-words`) si leggono nella nota del menu ⋯. */
+footer.pane-status > .cap-l {
+  display: none;
+}
+
+footer.pane-status[data-save-alert] > .cap-l {
+  display: inline-flex;
+}
+
+footer.pane-status > .cap-l > :not(.status-save),
+footer.pane-status:not([data-save-alert]) > .cap-l > .status-save {
+  display: none;
+}
+
+/* I bottoni della riga, `.status-item--button` del simulatore (`frame.css`
+   80–82): alti 24, il velo al passaggio, un piccolo affondo alla pressione. */
+footer.pane-status .status-item--button {
+  height: 24px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
+}
+
+footer.pane-status .status-item--button:hover,
+footer.pane-status .status-item--button[aria-expanded="true"] {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+footer.pane-status .status-item--button:active {
+  transform: scale(0.97);
+}
+
 footer.pane-status .crumbs {
   display: inline-flex;
   align-items: center;
@@ -36726,7 +38144,7 @@ footer.pane-status .status-save {
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  min-width: 0;
+  min-width: 70px;
   flex: none;
 }
 
@@ -36824,7 +38242,11 @@ footer.pane-status .status-focus-exit:hover {
   font-weight: 600;
 }
 
-[data-focus-mode] footer.pane-status > :not(.cap-r) {
+/* In concentrazione resta solo «Esci»; un salvataggio fallito però si vede
+   anche qui (differenza voluta dal simulatore: un errore di scrittura non
+   passa inosservato). */
+[data-focus-mode] footer.pane-status:not([data-save-alert]) > :not(.cap-r),
+[data-focus-mode] footer.pane-status[data-save-alert] > :not(.cap-r, .cap-l) {
   visibility: hidden;
 }
 
@@ -39129,7 +40551,7 @@ footer.pane-status .status-focus-exit:hover {
 
 /* Il binario sale al bordo alto e lascerebbe il marchio nell'angolo: nell'area inerte non risponde,
    quindi non si mostra (il prototipo in esportazione ritira la barra in alto, `frame.css:228`). */
-:root:has(.export-space) .rail .brand-mark { visibility: hidden; }
+:root[data-export-space] .rail .brand-mark { visibility: hidden; }
 
 /* ── skin/export-pagina.css ─────────────────────────────────────────────── */
 
@@ -42023,9 +43445,15 @@ footer.pane-status .status-focus-exit:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--border));
 }
 
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) .setting-label,
-.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) label {
-  color: var(--muted);
+/* Il colore lo decide la riga, che sa se il suo interruttore è spento (un
+   `:has()` sul soggetto), e lo passano i nomi: un `:has()` della riga davanti
+   ai nomi ripasserebbe lo stile di tutta la pagina a ogni elemento aggiunto. */
+.settings-section--togs .settings-card > .setting-row:has(input[role="switch"]:not(:checked)) {
+  --togs-label: var(--muted);
+}
+.settings-section--togs .settings-card > .setting-row .setting-label,
+.settings-section--togs .settings-card > .setting-row label {
+  color: var(--togs-label, var(--text));
 }
 
 .settings-section--togs .settings-card > .setting-row .setting-text {
@@ -42958,116 +44386,381 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 
-/* --- Anteprima dal vivo e scene (T9/T12) ---------------------------------- */
-
-.pv-panel {
-  margin-bottom: var(--space-4);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--bg-chrome);
-}
-
-.pv-stage {
-  transition: opacity 200ms var(--ease);
-}
-
-.pw-win {
-  display: grid;
-  grid-template-columns: 20px 64px minmax(0, 1fr);
-  gap: var(--space-2);
-  height: 112px;
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-}
-
-.pw-rail,
-.pw-side,
-.pw-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 4px;
-  background: var(--bg-chrome);
-}
-
-.pw-sheet {
-  background: var(--bg-elev);
-}
-
-.pw-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-strong);
-}
-
-.pw-dot--on {
-  background: var(--accent);
-}
-
-.pw-row,
-.pw-line {
-  display: block;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-}
-
-.pw-row--on {
-  background: var(--accent-soft);
-}
-
-.pw-line--h {
-  width: 55%;
-  height: 8px;
-  background: var(--muted);
-}
-
-.pw-head,
-.pw-tray {
-  height: 10px;
-  border-radius: 3px;
-  background: var(--border);
-}
-
-.pw-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 5px;
-  padding: 4px 0;
-}
-
-.pv-scene {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg);
-}
-
-.pv-stage [data-pv-hl="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .prefs-font,
   .prefs-space-step,
-  .prefs-swatch,
-  .pv-stage {
+  .prefs-swatch {
     transition: none;
   }
 
   .prefs-swatch:active {
     transform: none;
   }
+}
+
+/* ── skin/settings-anteprima-scene.css ──────────────────────────────────── */
+
+/* L'anteprima dal vivo delle impostazioni: il pannello, la finestrina e le
+ * scene. Regole spostate dal simulatore (`settings.css` «il pannello» e
+ * «accanto, in fascia, stretto»; «la finestrina: Fub in miniatura»; «le
+ * scene»), una per riga come là. Le differenze, ognuna col suo perché:
+ * - le classi corte (`on`, `lk`, `mk`, `sp`, `sl`, `cv`, `we`, `folded`,
+ *   `idle`, `live`, `.sc`) prendono il prefisso della loro parte: l'anatomia
+ *   vuole hook unici in tutta la pelle;
+ * - i fratelli hanno un nome (`.pw-cfg`, `.fx-den`) al posto di `span + i`
+ *   e `b + b`: lo chiede il presidio dei fratelli;
+ * - `container-type` di `.pw` e `.pv-stage` sta in `structure/sheets.css`:
+ *   la pelle sanificata non lo ammette;
+ * - il pannello non è in un `.set-body` a griglia con aree: le sezioni sono
+ *   figlie dirette di `.settings-body`, quindi la colonna accanto è una
+ *   griglia a due colonne con l'anteprima su tutte le righe, e lo spazio fra
+ *   le sezioni è un margine sotto (con `row-gap` le righe vuote sotto
+ *   l'anteprima aggiungerebbero spazio);
+ * - i colori della finestrina partono dai token dell'app, non dagli
+ *   esadecimali del simulatore: li riscrive comunque `pwColors`;
+ * - niente filo, trama e raggio di «Notte»: nell'app quel tema non ha opzioni;
+ * - `direction: rtl` non è nel vocabolario della pelle: il testo da destra a
+ *   sinistra si mostra allineato a destra;
+ * - `saturate()` non è fra le funzioni ammesse: la scena senza anteprima si
+ *   spegne solo con l'opacità;
+ * - niente `:has()` fuori dal soggetto (`.settings.has-pv .set-body`,
+ *   `.pv-cap:has(.pv-io) p`): il corpo con l'anteprima ha `.pv-host`, la
+ *   descrizione accanto a un esempio `.pv-desc-ex`, messe dal pannello. Un
+ *   `:has()` così fa ricalcolare lo stile di tutta la pagina a ogni nodo che
+ *   entra o esce, e nel disegno grande il tratto a penna diventava una linea. */
+
+/* ═══ il pannello ═══ */
+.set-pv { min-width: 0; white-space: normal; }
+.pv-top { display: flex; align-items: center; gap: 8px; height: 30px; color: var(--muted); font-size: 11.5px; }
+.pv-tag { font: 600 10.5px/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; }
+.pv-try { padding: 3px 6px 2px; border-radius: 4px; background: var(--accent-wash); color: var(--accent-soft); font: 600 10.5px/1 var(--font-ui); }
+.pv-grow { flex: 1; }
+.pv-scale { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv-play { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-size: 11.5px; }
+.pv-play:hover { background: var(--overlay-hover); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.pv-play > svg { width: 12px; height: 12px; color: var(--accent); }
+.pv-fold { width: 24px; height: 24px; margin-right: -4px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.pv-fold:hover { background: var(--overlay-hover); color: var(--text); }
+.pv-fold > svg { width: 14px; height: 14px; transition: transform 180ms var(--ease); }
+.set-pv.pv-folded .pv-fold > svg { transform: rotate(180deg); }
+.set-pv.pv-folded .pv-stage, .set-pv.pv-folded .pv-cap, .set-pv.pv-folded .pv-scale, .set-pv.pv-folded .pv-play { display: none; }
+.pv-stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; background: var(--bg); box-shadow: 0 0 0 1px var(--border); transition: opacity 200ms var(--ease); }
+.pv-stage.pv-quiet { opacity: 0.45; }
+.pv-sc { position: absolute; inset: 0; overflow: hidden; font-size: calc(100cqw / 32); line-height: 1.4; cursor: default; user-select: none; }
+.pv-cap { display: grid; align-content: start; justify-items: start; gap: 5px; min-width: 0; padding: 12px 2px 0; }
+.pv-cap > b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.pv-val { max-width: 100%; padding: 3px 9px 2px; overflow: hidden; border-radius: 10px; background: var(--accent-wash); color: var(--accent-soft); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pv-cap p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.pv-cap p code { font: 11.5px var(--font-mono); }
+.pv-io { justify-self: stretch; display: flex; align-items: stretch; gap: 8px; margin-top: 3px; }
+.pv-io > span { flex: 1; min-width: 0; display: grid; align-content: start; gap: 4px; padding: 7px 9px 8px; border-radius: 8px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--border); }
+.pv-io small { color: var(--muted); font: 600 10px/1 var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.pv-io code { font: 12px/1.4 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-io > i { align-self: center; color: var(--muted); font-style: normal; }
+.pv-note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.pv-note.pv-note-live { color: var(--accent-soft); font-weight: 500; }
+.pv-idle { color: var(--muted); }
+.pv-hl { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* —— accanto, in fascia, stretto —— */
+.pv-host > :not(.set-pv) { max-width: 760px; }
+@container settings (min-width: 1160px) {
+  .pv-host { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 33cqw - 62px, 420px); column-gap: 40px; row-gap: 0; align-content: start; max-width: none; }
+  .pv-host > :not(.set-pv) { grid-column: 1; margin-bottom: 28px; }
+  .set-pv { grid-column: 2; grid-row: 1 / span 200; position: sticky; top: 0; align-self: start; padding: 4px 14px 16px; border-radius: 14px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); }
+  .set-pv.pv-folded { padding-bottom: 4px; }
+}
+@container settings (max-width: 1159.9px) {
+  .set-pv { position: sticky; top: -22px; z-index: 3; display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage top" "stage cap"; column-gap: 18px; margin: 0 -44px 0 -28px; padding: 12px 44px 12px 28px; background: var(--sheet); border-block: 1px solid var(--border); }
+  .pv-top { grid-area: top; height: 24px; margin-top: -3px; }
+  .pv-stage { grid-area: stage; }
+  .pv-cap { grid-area: cap; height: 154px; padding: 4px 0 0; overflow: hidden; }
+  .set-pv.pv-folded { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top"; padding-block: 6px 3px; }
+  .set-pv[data-scene="foglio"]:not(.pv-folded) { grid-template-columns: 330px minmax(0, 1fr); }
+  .set-pv[data-scene="foglio"] .pv-stage { aspect-ratio: auto; height: 175px; }
+  .pv-cap p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .pv-cap p.pv-desc-ex { display: none; }
+}
+@container settings (max-width: 640px) {
+  .set-pv { top: -14px; grid-template-columns: 168px minmax(0, 1fr); column-gap: 12px; margin: 0 -18px; padding: 10px 18px; }
+  .pv-cap { height: 84px; }
+  .pv-cap p:not(.pv-idle), .pv-io, .pv-scale { display: none; }
+}
+/* Sotto i 900px di finestra il foglio delle impostazioni ha il suo margine
+ * (`settings.css`): la fascia lo segue per toccare i bordi. */
+@media (max-width: 900px) {
+  .set-pv { margin-inline: calc(-1 * var(--space-8)); padding-inline: var(--space-8); top: calc(-1 * var(--space-7)); }
+}
+
+/* ═══ la finestrina: Fub in miniatura (48 × 30 em) ═══ */
+.pw { --p-bg: var(--bg); --p-bar: var(--bg-hover); --p-sheet: var(--sheet); --p-tray: var(--sheet-2); --p-line: var(--border); --p-mute: var(--border-strong); --p-ink: var(--text); --p-acc: var(--accent); --p-sel: var(--sel); --p-wash: var(--accent-wash); --p-r: 0.9em; --dg: 0.8em;
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; }
+.pw[data-dens="compact"] { --dg: 0.5em; }
+.pw[data-dens="relaxed"] { --dg: 1.15em; }
+.pw-in { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--p-bg); color: var(--p-ink); font-size: calc(100cqw / 48); line-height: 1; }
+.pw-sys { display: none; flex: none; align-items: center; gap: 0.6em; height: 2.6em; padding: 0 0.9em; background: var(--p-bar); border-bottom: 0.08em solid var(--p-line); }
+.pw[data-frame="system"] .pw-sys { display: flex; }
+.pw[data-frame="system"] .pw-wc { display: none; }
+.pw-sys b { width: 9em; height: 0.7em; border-radius: 0.35em; background: var(--p-mute); }
+.pw-sys span { flex: 1; }
+.pw-sys i, .pw-wc i { flex: none; width: 0.85em; height: 0.85em; border-radius: 50%; background: var(--p-mute); }
+.pw-body { flex: 1; min-height: 0; display: flex; font-size: calc(1em * var(--z, 1)); transform-origin: 90% 4%; transition: transform 420ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+.pw[data-cam="foglio"] .pw-body { transform: scale(1.9); }
+.pw-rail { flex: none; width: calc(3.9em - var(--k, 2) * 0.3em); display: flex; flex-direction: column; align-items: center; gap: calc(1.1em - var(--k, 2) * 0.17em); padding: 1em 0 0.8em; color: var(--p-mute); }
+.pw-rail i { flex: none; width: 2.1em; height: 2.1em; display: grid; place-items: center; border-radius: 0.55em; }
+.pw-rail svg { width: 1.45em; height: 1.45em; }
+.pw-rail [data-r="files"] { background: var(--p-sel); color: var(--p-acc); }
+.pw-rail > span { flex: 1; order: 10; }
+.pw-rail > .pw-cfg { order: 11; }
+.pw-side { flex: none; width: 10.4em; display: flex; flex-direction: column; gap: var(--dg); padding: 0.9em 0.9em 0 0.8em; }
+.pw-tools { display: flex; gap: 0.4em; margin-bottom: 0.3em; }
+.pw-tools i { width: 1.3em; height: 1.3em; border-radius: 0.35em; background: var(--p-mute); opacity: 0.55; }
+.pw-tools span { flex: 1; }
+.pw-side u { display: block; flex: none; width: 76%; height: 0.72em; border-radius: 0.36em; background: var(--p-mute); opacity: 0.6; }
+.pw-side u:nth-of-type(2) { width: 58%; margin-left: 1em; } .pw-side u:nth-of-type(4) { width: 66%; } .pw-side u:nth-of-type(5) { width: 50%; margin-left: 1em; } .pw-side u:nth-of-type(6) { width: 70%; }
+.pw-side u.pw-on { margin-left: 1em; width: 62%; background: var(--p-acc); opacity: 1; box-shadow: 0 0 0 0.42em var(--p-sel); border-radius: 0.15em; }
+.pw[data-bars="marked"] .pw-rail, .pw[data-bars="marked"] .pw-side { background: var(--p-bar); box-shadow: inset -0.08em 0 0 var(--p-line); }
+.pw[data-bars="marked"] .pw-insp { background: var(--p-bar); box-shadow: inset 0.08em 0 0 var(--p-line); padding-left: 0.8em; }
+.pw[data-rail="off"] .pw-rail, .pw[data-side="off"] .pw-side, .pw[data-insp="off"] .pw-insp, .pw[data-tools="off"] .pw-tools, .pw[data-tray="off"] .pw-tray, .pw[data-status="off"] .pw-status { display: none; }
+.pw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 0.6em 0.6em 0.24em; }
+.pw-tabs { flex: none; display: flex; align-items: flex-end; gap: 0.35em; height: calc(3em - var(--k, 2) * 0.2em); padding: 0 0.3em 0 0.5em; }
+.pw-tabs b { position: relative; flex: none; width: 6.2em; height: 72%; border-radius: 0.6em 0.6em 0 0; }
+.pw-tabs b::after { content: ""; position: absolute; left: 0.8em; right: 1.5em; top: 50%; height: 0.55em; margin-top: -0.28em; border-radius: 0.3em; background: var(--p-mute); opacity: 0.75; }
+.pw-tabs b.pw-on { background: var(--p-sheet); box-shadow: 0 0 0 0.08em var(--p-line); clip-path: inset(-0.2em -0.2em 0 -0.2em); }
+.pw-tabs b.pw-on::after { background: var(--p-ink); opacity: 0.7; }
+.pw-tabs .pw-st { display: none; }
+.pw[data-start="daily"] .pw-st, .pw[data-start="new"] .pw-st, .pw[data-start="note"] .pw-st { display: block; background: var(--p-wash); }
+.pw[data-start="daily"] .pw-st::after, .pw[data-start="note"] .pw-st::after { background: var(--p-acc); opacity: 1; }
+.pw[data-start="new"] .pw-st::after { right: 3em; background: var(--p-acc); opacity: 0.45; }
+.pw[data-start="daily"] .pw-st::before { content: ""; position: absolute; right: 0.5em; top: 50%; width: 0.6em; height: 0.6em; margin-top: -0.3em; border-radius: 0.15em; background: var(--p-acc); }
+.pw-tabs > span:not(.pw-wc) { flex: 1; }
+.pw-wc { flex: none; display: flex; align-self: center; gap: 0.5em; }
+.pw-sheet { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--p-r); background: var(--p-sheet); box-shadow: 0 0 0 0.08em var(--p-line), 0 0.15em 0.6em rgb(0 0 0 / 9%); transition: border-radius 200ms var(--ease); }
+.pw-tray { flex: none; display: flex; align-items: center; gap: 0.45em; height: 2.3em; padding: 0 1.1em; background: var(--p-tray); border-bottom: 0.08em solid var(--p-line); }
+.pw-tray i { width: 1.15em; height: 1.15em; border-radius: 0.3em; background: var(--p-mute); opacity: 0.6; }
+.pw-tray s { width: 0.08em; height: 1.1em; background: var(--p-line); }
+.pw-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--dg); padding: 1.9em 3.4em 0; }
+.pw-page h6 { flex: none; width: 46%; height: 1.3em; margin: 0 0 0.3em; border-radius: 0.3em; background: var(--p-ink); opacity: 0.85; }
+.pw-page p { flex: none; height: 0.62em; margin: 0; border-radius: 0.31em; background: var(--p-mute); opacity: 0.6; }
+.pw-page p:nth-of-type(3) { width: 92%; } .pw-page p:nth-of-type(4) { width: 97%; } .pw-page p:nth-of-type(5) { width: 54%; }
+.pw-page p.pw-lk { width: 34%; background: var(--p-acc); opacity: 1; }
+.pw-status { flex: none; display: flex; align-items: center; gap: 0.6em; height: 1.7em; padding: 0 1.1em; border-top: 0.08em solid var(--p-line); }
+.pw-status i { width: 3.4em; height: 0.5em; border-radius: 0.25em; background: var(--p-mute); opacity: 0.6; }
+.pw-status span { flex: 1; }
+.pw-insp { flex: none; width: 8.6em; display: flex; flex-direction: column; gap: 0.6em; padding: 0.9em 0.8em 0.9em 0.1em; }
+.pw-insp u { display: block; flex: 1; border-radius: 0.7em; background: var(--p-sheet); box-shadow: 0 0 0 0.08em var(--p-line); }
+.pw-insp u:nth-child(n+3) { flex: 0.6; }
+.pw .pv-hl { outline: 0.22em solid var(--p-acc); outline-offset: -0.22em; border-radius: 0.5em; }
+.pw-side .pv-hl.pw-on, .pw-page .pv-hl, .pw-tabs b.pv-hl, .pw-tools.pv-hl { outline-offset: 0.25em; border-radius: 0.2em; }
+.pw-side u.pw-on.pv-hl { box-shadow: none; }
+
+/* ═══ le scene (32 × 20 em) ═══ */
+/* win: la finestrina riempie il riquadro */
+.sc-win .pw { position: absolute; inset: 0; aspect-ratio: auto; }
+
+/* foglio: un foglio vero, rimpicciolito finché la misura ci sta */
+.sc-foglio { display: flex; flex-direction: column; padding: 8px 12px 0; background: var(--bg); }
+.pf-ui { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 28px; font: 12px/1 var(--fu, var(--font-ui)); color: var(--muted); }
+.pf-ui span { padding: 7px 11px 6px; border-radius: 7px 7px 0 0; white-space: nowrap; }
+.pf-ui span.pf-on { background: var(--sheet); color: var(--text); font-weight: 500; }
+.pf-ui i { flex: 1; }
+.pf-ui b { align-self: center; padding: 5px 9px; border-radius: 6px; background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.pf-clip { flex: 1; min-height: 0; overflow: hidden; border-radius: 0 8px 0 0; background: var(--sheet); }
+.pf-paper { width: calc(var(--ms, 66) * 1ch + 56px); padding: 18px 28px 0; transform-origin: 0 0; color: var(--text); font-family: var(--ff, var(--font-reading)); }
+.pf-ruler { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--muted); font: 11px/1 var(--fu, var(--font-ui)); }
+.pf-ruler i { flex: 1; height: 7px; border: solid var(--border-strong); border-width: 0 1px; background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px no-repeat; }
+.pf-paper h4 { margin: 0 0 0.35em; font-size: 1.5em; font-weight: 600; line-height: 1.2; }
+.pf-paper p { margin: 0 0 0.75em; }
+.pf-paper a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 0.15em; }
+.pf-paper pre { margin: 0 0 0.75em; padding: 0.6em 0.8em; border-radius: 6px; background: var(--sheet-2); font: 0.82em/1.5 var(--fm, var(--font-mono)); white-space: pre-wrap; }
+.sc-foglio .pv-hl { outline-offset: 3px; }
+
+/* scrittura: il foglio mentre si scrive */
+.sc-pe { --py: 0em; display: flex; flex-direction: column; background: var(--sheet); color: var(--text); }
+.sc-pe[data-props="visible"]:not([data-mode="src"]) { --py: 5em; }
+.sc-pe[data-props="source"]:not([data-mode="src"]) { --py: 6.6em; }
+.pe-bar { flex: none; display: flex; align-items: center; gap: 0.45em; height: 2.5em; padding: 0 1em; border-bottom: 1px solid var(--border); }
+.pe-bar i { flex: none; width: 1.3em; height: 1.3em; border-radius: 0.3em; background: var(--muted); opacity: 0.4; }
+.pe-bar .pe-x { display: none; }
+.pe-bar s { width: 1px; height: 1.2em; background: var(--border); }
+.pe-bar span { flex: 1; }
+.sc-pe[data-bar="completa"] .pe-bar .pe-x { display: block; }
+.sc-pe[data-bar="nascosta"] .pe-bar { display: none; }
+.pe-paper { position: relative; flex: 1; min-height: 0; overflow: hidden; padding: 1.15em 2.1em 0 2.9em; font: 1.12em/1.65 var(--font-reading); }
+.pe-props { display: none; grid-template-columns: auto 1fr; gap: 0.1em 1.2em; margin-bottom: 0.7em; padding-bottom: 0.6em; border-bottom: 1px solid var(--border); font: 0.8em/1.5 var(--font-ui); }
+.pe-props span { color: var(--muted); }
+.pe-props b { font-weight: 500; }
+.sc-pe[data-props="visible"]:not([data-mode="src"]) .pe-props { display: grid; }
+.pe-yaml { display: none; margin: 0 0 0.6em; color: var(--muted); font: 0.78em/1.5 var(--font-mono); }
+.sc-pe[data-props="source"]:not([data-mode="src"]) .pe-yaml { display: block; }
+.sc-pe[data-mode="src"] .pe-doc, .sc-pe:not([data-mode="src"]) .pe-src { display: none; }
+.pe-doc { transition: transform 260ms var(--ease); }
+.sc-pe[data-tw="on"] .pe-doc { transform: translateY(2.4em); }
+.sc-pe[data-rtl="on"] .pe-doc { text-align: right; }
+.pe-ln { position: relative; white-space: nowrap; }
+.sc-pe[data-wrap="on"] .pe-long { white-space: normal; }
+.pe-t { margin-bottom: 0.25em; font-size: 1.45em; font-weight: 600; line-height: 1.3; }
+.pe-ln b { font-weight: 650; }
+.pe-doc a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 0.15em; }
+.pe-doc i { font-style: normal; }
+.pe-mk, .pe-ghost { display: none; color: var(--muted); font: 400 0.84em var(--font-mono); }
+.sc-pe[data-mode="live"][data-rev="elemento"] .pe-mk-e, .sc-pe[data-mode="live"][data-rev="riga"] .pe-cur .pe-mk, .sc-pe[data-mode="live"] .pe-mk-o { display: inline; }
+.sc-pe[data-mode="live"][data-guide="on"] .pe-ghost { display: inline; opacity: 0.55; }
+.sc-pe[data-guide="off"] .pe-open { font-weight: inherit; }
+.pe-h { position: absolute; left: -1.35em; top: 0.38em; width: 0.62em; height: 0.92em; opacity: 0; background: radial-gradient(circle, var(--muted) 0.1em, transparent 0.12em) 0 0 / 0.31em 0.31em; transition: opacity 160ms var(--ease); }
+.pe-t .pe-h { top: 0.25em; }
+.sc-pe[data-blocks="on"][data-mode="live"] .pe-cur .pe-h { opacity: 1; }
+.sc-pe[data-blocks="on"][data-mode="live"] .pe-cur::before { content: ""; position: absolute; inset: 0.05em -0.5em 0.05em -0.45em; z-index: -1; border-radius: 0.3em; background: var(--block, var(--overlay-hover)); }
+.pe-caret { position: absolute; top: 0.2em; width: 0.13em; height: 1.25em; margin-left: -0.06em; border-radius: 0.1em; background: var(--accent); }
+.sc-pe[data-blink="on"] .pe-caret { animation: pv-blink 1.1s steps(1) infinite; }
+.sc-pe[data-smooth="on"] .pe-caret { transition: left 150ms var(--ease); }
+.sc-pe[data-vim="on"] .pe-caret { width: 0.55em; margin-left: 0; opacity: 0.4; animation: none; }
+.sc-pe[data-mode="read"] .pe-caret, .sc-pe[data-mode="src"] .pe-caret { display: none; }
+@keyframes pv-blink { 50% { opacity: 0; } }
+.sc-pe mark { background: none; color: inherit; }
+.sc-pe[data-sel="on"] mark { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.sc-pe[data-spell="on"] .pe-sp { text-decoration: underline wavy var(--danger); text-decoration-thickness: 0.07em; text-underline-offset: 0.2em; }
+.pe-src { font: 0.78em/1.6 var(--font-mono); }
+.pe-sl { display: flex; white-space: pre; }
+.pe-sl i { flex: none; font-style: normal; }
+.pe-sl .pe-sl-n { display: none; width: 1.6em; margin-right: 0.9em; color: var(--muted); opacity: 0.75; text-align: right; }
+.pe-sl .pe-sl-fd { display: none; width: 1.1em; }
+.pe-sl .pe-sl-y::before { content: ""; display: block; width: 0.36em; height: 0.36em; margin: 0.45em 0 0 0.1em; border: solid var(--muted); border-width: 0 0.1em 0.1em 0; transform: rotate(45deg); }
+.pe-sl .pe-sl-in { position: relative; width: 4ch; }
+.sc-pe[data-in="2"] .pe-sl .pe-sl-in { width: 2ch; }
+.sc-pe[data-in="tab"] .pe-sl .pe-sl-in::after { content: "→"; position: absolute; left: 0.3ch; color: var(--border-strong); }
+.pe-sl .pe-sl-ig { display: none; position: absolute; left: 0.5ch; top: 0; bottom: 0; width: 1px; background: var(--border-strong); }
+.sc-pe[data-ln="on"] .pe-sl .pe-sl-n, .sc-pe[data-fd="on"] .pe-sl .pe-sl-fd, .sc-pe[data-ig="on"] .pe-sl .pe-sl-ig { display: block; }
+.pe-vim { display: none; position: absolute; left: 2.9em; bottom: 0.5em; padding: 0.15em 0.55em; border-radius: 0.3em; background: var(--ink-bg); color: var(--ink-fg); font: 0.7em/1.5 var(--font-mono); }
+.sc-pe[data-vim="on"] .pe-vim { display: block; }
+.pe-mini, .pe-menu, .pe-sl-m, .pe-peek, .pe-card { border-radius: 0.65em; background: var(--bg-elev); box-shadow: var(--shadow-pop); font: 0.76em/1.4 var(--font-ui); }
+.pe-mini { display: flex; align-items: center; gap: 0.55em; padding: 0.4em 0.7em; }
+.pe-mini b, .pe-mini i, .pe-mini u { width: 1.1em; font: 600 1em/1 var(--font-reading); text-align: center; }
+.pe-mini s { width: 1px; height: 1.1em; background: var(--border); }
+.pe-mini span { width: 1.15em; height: 1.15em; border-radius: 0.3em; background: var(--muted); opacity: 0.45; }
+.pe-mini-s { position: absolute; left: 44%; top: calc(4.7em + var(--py)); }
+.sc-pe[data-minisel="off"] .pe-mini-s { display: none; }
+.pe-menu { position: absolute; left: 50%; top: calc(8.6em + var(--py) * 0.5); display: grid; gap: 0.1em; min-width: 9.5em; padding: 0.4em; }
+.pe-menu .pe-mini { margin-bottom: 0.3em; padding: 0.3em 0.5em; border-radius: 0.4em; background: var(--sheet-2); box-shadow: none; font-size: 1em; }
+.sc-pe[data-minictx="off"] .pe-menu .pe-mini { display: none; }
+.pe-menu > span { padding: 0.2em 0.7em; border-radius: 0.35em; }
+.pe-menu > span:first-of-type { background: var(--overlay-hover); }
+.pe-slash { position: absolute; inset: calc(7.6em + var(--py) * 0.74) 0 0 0; padding-left: 2.9em; background: var(--sheet); }
+.pe-sl-l i { display: inline-block; width: 0.1em; height: 1.1em; margin-left: 0.05em; vertical-align: -0.18em; background: var(--accent); }
+.pe-sl-m { display: grid; gap: 0.05em; width: 13em; padding: 0.4em; }
+.sc-pe[data-slash="off"] .pe-sl-m { display: none; }
+.pe-sl-m small { padding: 0.25em 0.7em 0.1em; color: var(--muted); font-size: 0.86em; }
+.pe-sl-m span { padding: 0.15em 0.7em; border-radius: 0.35em; }
+.pe-sl-m .pe-on { background: var(--sel); }
+.pe-peek, .pe-card { position: absolute; left: 36%; top: calc(8.4em + var(--py)); display: grid; gap: 0.5em; width: 14.5em; padding: 0.8em 0.9em 1em; }
+.pe-peek small { color: var(--muted); font-size: 0.86em; }
+.pe-peek b, .pe-card b { font: 600 1.25em/1.2 var(--font-reading); }
+.pe-peek p, .pe-card p { height: 0.5em; margin: 0; border-radius: 0.25em; background: var(--muted); opacity: 0.35; }
+.pe-peek p:last-child, .pe-card p:last-child { width: 62%; }
+.sc-pe[data-click="apri"] .pe-peek { inset: 0.5em 0.5em -1em 0.5em; width: auto; align-content: start; padding: 1.4em 1.8em; }
+.pe-card kbd, .pe-hint kbd { padding: 0.15em 0.45em 0.1em; border-radius: 0.3em; box-shadow: inset 0 0 0 1px var(--border-strong); font: 500 0.92em/1.2 var(--font-mono); }
+.pe-card kbd { justify-self: start; }
+.sc-pe[data-ctrl="off"] .pe-card { display: none; }
+.pe-hint { flex: none; display: none; align-items: center; gap: 0.4em; height: 2em; padding: 0 1em; overflow: hidden; border-top: 1px solid var(--border); color: var(--muted); font: 0.8em/1 var(--font-ui); white-space: nowrap; }
+.pe-hint kbd { margin-left: 0.5em; }
+.sc-pe[data-hints="on"] .pe-hint { display: flex; }
+.sc-pe .pv-hl { outline-width: 0.14em; outline-offset: 0.18em; border-radius: 0.3em; }
+.pe-caret.pv-hl { outline-offset: 0.3em; }
+
+/* formula */
+.sc-fx { background: var(--sheet); color: var(--text); }
+.fx-paper { padding: 1.5em 2.2em 0; font: 1.1em/1.5 var(--font-reading); }
+.fx-paper p { margin: 0 0 0.3em; }
+.fx-math { display: flex; align-items: center; justify-content: center; gap: 0.35em; padding: 0.35em 0 0.5em; font-size: 1.5em; }
+.fx-frac { display: inline-grid; justify-items: center; }
+.fx-frac b { padding: 0 0.35em; font-weight: 400; line-height: 1.25; }
+.fx-frac .fx-den { border-top: 0.06em solid currentColor; }
+.fx-frac sup { font-size: 0.6em; }
+.fx-math > u { width: 0.07em; height: 1.3em; background: var(--accent); }
+.sc-fx[data-src="on"] .fx-math > u { display: none; }
+.fx-src { display: none; position: relative; padding: 0.55em 0.8em 0.6em; border-radius: 0.5em; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); font: 0.76em/1.4 var(--font-mono); }
+.sc-fx[data-src="on"] .fx-src { display: block; }
+.fx-src code { font: inherit; }
+.fx-src code u { display: inline-block; width: 0.1em; height: 1.1em; vertical-align: -0.2em; background: var(--accent); }
+.fx-pop { position: absolute; right: 8%; top: 2em; display: grid; padding: 0.3em; border-radius: 0.5em; background: var(--bg-elev); box-shadow: var(--shadow-pop); }
+.fx-pop span { padding: 0.12em 0.6em; border-radius: 0.3em; }
+.fx-pop .fx-on { background: var(--sel); }
+.fx-pal { display: flex; gap: 0.3em; margin-top: 0.6em; }
+.fx-pal i { width: 1.8em; height: 1.8em; display: grid; place-items: center; border-radius: 0.3em; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--border); font: 1em var(--font-reading); }
+.sc-fx[data-help="spente"] .fx-pop, .sc-fx:not([data-help="piene"]) .fx-pal { display: none; }
+
+/* griglia */
+.sc-gx { display: grid; align-content: center; padding: 0 1.5em; background: var(--sheet); color: var(--text); }
+.gx-grid { --rh: 2.6em; --c0: 2.2em; --cw: calc((100% - var(--c0)) / 4); position: relative; display: grid; grid-template-columns: var(--c0) repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--rh); box-shadow: 0 0 0 1px var(--border); font: 0.95em/1 var(--font-ui); }
+.gx-grid b, .gx-grid span { display: flex; align-items: center; overflow: hidden; box-shadow: inset -1px -1px 0 var(--border); white-space: nowrap; }
+.gx-grid b { justify-content: center; background: var(--sheet-2); color: var(--muted); font-size: 0.86em; font-weight: 500; }
+.gx-grid span { padding: 0 0.6em; }
+.gx-copy, .gx-sel { position: absolute; pointer-events: none; }
+.gx-copy { left: var(--c0); top: calc(var(--rh) * 3); width: calc(var(--cw) * 2); height: calc(var(--rh) * 2); outline: 0.13em dashed var(--accent); outline-offset: -0.13em; }
+.sc-gx[data-mark="pulse"] .gx-copy { outline-style: solid; }
+.sc-gx[data-mark="pulse"] .gx-copy, .sc-gx[data-mark="dash-pulse"] .gx-copy { animation: pv-pulse 1.4s ease-in-out infinite; }
+@keyframes pv-pulse { 50% { opacity: 0.3; } }
+.gx-sel { left: calc(var(--c0) + var(--cw) * var(--x, 1)); top: calc(var(--rh) * (var(--y, 1) + 1)); width: var(--cw); height: var(--rh); background: var(--sel); box-shadow: inset 0 0 0 0.14em var(--accent); transition: left var(--ms, 160ms) var(--ease), top var(--ms, 160ms) var(--ease); }
+
+/* vault */
+.sc-pt { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); background: var(--bg); color: var(--text); }
+.pt-tree { align-self: start; display: grid; padding: 0.8em 0.4em 0 0.8em; font: 1em/1 var(--font-ui); }
+.pt-r { display: flex; align-items: center; gap: 0.45em; height: 1.52em; padding: 0 0.5em; border-radius: 0.4em; white-space: nowrap; }
+.pt-r.pt-d1 { padding-left: 1.5em; }
+.pt-r.pt-d2 { padding-left: 2.5em; }
+.pt-r span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pt-r em { margin-left: auto; padding-left: 0.6em; color: var(--muted); font-size: 0.76em; font-style: normal; }
+.pt-r i { flex: none; }
+.pt-r .pt-cv { width: 0; height: 0; margin: 0 0.16em; border: solid transparent; border-width: 0.25em 0 0.25em 0.38em; border-left-color: var(--muted); }
+.pt-r .pt-cv.pt-o { transform: rotate(90deg); }
+.pt-r .pt-nt, .pt-r .pt-th { width: 0.7em; height: 0.9em; border-radius: 0.14em; box-shadow: inset 0 0 0 0.09em var(--muted); }
+.sc-pt[data-thumb="on"] .pt-r .pt-th { width: 1.15em; height: 0.9em; margin-left: -0.22em; box-shadow: none; background: linear-gradient(140deg, var(--amber) 0 45%, var(--accent) 45%); }
+.pt-r .pt-tr { width: 0.74em; height: 0.84em; border-top: 0.16em solid var(--muted); border-radius: 0 0 0.2em 0.2em; box-shadow: inset 0 0 0 0.09em var(--muted); }
+.pt-idx, .pt-xmp, .pt-dot { display: none; }
+.sc-pt[data-idx="on"] .pt-idx, .sc-pt[data-xmp="on"] .pt-xmp, .sc-pt[data-dot="on"] .pt-dot { display: flex; }
+.pt-open span { font-weight: 600; }
+.sc-pt[data-reveal="on"] .pt-open { background: var(--sel); }
+.pt-exc span { color: var(--muted); text-decoration: line-through; }
+.pt-dot span, .pt-xmp span { color: var(--muted); }
+.pt-new span { color: var(--accent-soft); }
+.pt-link { align-self: center; display: grid; gap: 0.5em; margin: 0 0.9em 0 0.3em; padding: 0.8em 0.9em 0.9em; border-radius: 0.7em; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); }
+.pt-link small { color: var(--muted); font-size: 0.78em; line-height: 1.3; }
+.pt-link code { color: var(--accent-soft); font: 0.84em/1.35 var(--font-mono); overflow-wrap: anywhere; }
+.sc-pt .pv-hl { outline-width: 0.13em; outline-offset: -0.05em; border-radius: 0.4em; }
+.sc-pt .pt-link.pv-hl { outline-offset: 0.15em; border-radius: 0.7em; }
+
+/* data e ora */
+.sc-pd { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 1.2em; padding: 0 1.3em; background: var(--bg); color: var(--text); font-family: var(--font-ui); }
+.pd-cal { display: grid; gap: 0.5em; padding: 0.9em 0.9em 0.8em; border-radius: 0.8em; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); }
+.pd-cal > b { padding-left: 0.4em; font-size: 0.95em; font-weight: 600; }
+.pd-w, .pd-g { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.pd-w i { color: var(--muted); font-size: 0.72em; font-style: normal; font-weight: 600; }
+.pd-g i { width: 1.9em; height: 1.9em; display: grid; place-items: center; border-radius: 50%; font-size: 0.84em; font-style: normal; font-variant-numeric: tabular-nums; }
+.pd-g i.pd-we { color: var(--muted); }
+.pd-g i.pd-on { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.pd-side { display: grid; gap: 1.1em; }
+.pd-clock { display: grid; gap: 0.2em; }
+.pd-clock b { font-size: 2.3em; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.pd-clock small { color: var(--muted); font-size: 0.82em; }
+.pd-prop { display: flex; align-items: baseline; gap: 0.8em; padding: 0.55em 0.8em; border-radius: 0.6em; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); font-size: 0.86em; }
+.pd-prop span { color: var(--muted); }
+.pd-prop b { font: 500 1em var(--font-mono); white-space: nowrap; }
+.sc-pd .pv-hl { outline-width: 0.14em; outline-offset: 0.3em; border-radius: 0.6em; }
+
+/* firma */
+.sc-fm { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 1em; padding: 1.5em 1.2em 0; background: var(--bg); color: var(--text); }
+.fm-paper { align-self: stretch; padding: 1.2em 1.3em; border-radius: 0.8em 0.8em 0 0; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); font: 1.08em/1.55 var(--font-reading); }
+.fm-paper p { margin: 0 0 0.6em; }
+.fm-paper mark { padding: 0.1em 0; background: color-mix(in srgb, var(--amber) 32%, transparent); color: inherit; }
+.fm-note { display: grid; gap: 0.15em; margin-top: 1em; padding: 0.8em 0.9em 0.9em; border-radius: 0.8em; background: var(--bg-elev); box-shadow: var(--shadow-pop); font: 0.9em/1.4 var(--font-ui); }
+.fm-note b { font-weight: 600; }
+.fm-note small { color: var(--muted); font-size: 0.82em; }
+.fm-note p { margin: 0.4em 0 0; }
+.sc-fm[data-anon="on"] .fm-note b { color: var(--muted); font-style: italic; font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-stage, .pv-fold > svg, .pw-body, .pw-sheet, .pe-doc, .pe-h, .gx-sel { transition: none; }
+  .sc-pe[data-blink="on"] .pe-caret, .sc-gx .gx-copy { animation: none; }
 }
 
 /* ── skin/settings-temi.css ─────────────────────────────────────────────── */
@@ -44787,28 +46480,22 @@ footer.pane-status .status-focus-exit:hover {
   font-size: 12px;
 }
 
-@container pane (max-width: 940px) {
-  .version-preview-page {
-    padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
-    padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
-  }
+:where(.pane[data-sotto~="940px"]) .version-preview-page {
+  padding-right: max(48px, calc((100% - var(--content-width) - 112px) / 2 + 48px));
+  padding-left: max(64px, calc((100% - var(--content-width) - 112px) / 2 + 64px));
 }
 
-@container pane (max-width: 620px) {
-  .version-preview-page {
-    padding-right: 24px;
-    padding-left: 40px;
-  }
+:where(.pane[data-sotto~="620px"]) .version-preview-page {
+  padding-right: 24px;
+  padding-left: 40px;
 }
 
-@container pane (max-width: 560px) {
-  .preview-banner small,
-  .preview-banner .preview-banner-btn:not(.is-icon) span {
-    display: none;
-  }
-  .preview-banner .preview-banner-btn:not(.is-icon) {
-    padding: 0 7px;
-  }
+:where(.pane[data-sotto~="560px"]) .preview-banner small,
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) span {
+  display: none;
+}
+:where(.pane[data-sotto~="560px"]) .preview-banner .preview-banner-btn:not(.is-icon) {
+  padding: 0 7px;
 }
 
 :root[data-motion="reduced"] .preview-banner-btn,
@@ -44835,8 +46522,9 @@ footer.pane-status .status-focus-exit:hover {
  *   `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
  * - `backdrop-filter` tolto (la pelle non lo ammette);
  * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
- * - `.svv-cam` (lo zoom, `svg.css` 19–21) lo costruisce la barra del disegno; la
- *   `.svv-split` no: un disegno dell'app non ha la sorgente accanto;
+ * - `.svv-cam` (lo zoom, `svg.css` 19–21) e il pulsante `.svv-split` («Sorgente
+ *   accanto») li costruisce la barra del disegno; il separatore `.gsep.svv-split`
+ *   no, perché il simulatore lo nasconde con la barra fluttuante;
  * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
  *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
  */
@@ -44858,18 +46546,26 @@ footer.pane-status .status-focus-exit:hover {
 .draw-editor:not([data-fb="on"]) .svb-util,
 .draw-editor:not([data-fb="on"]) .svb-favbtn,
 .draw-editor:not([data-fb="on"]) .svb-sep,
-.draw-editor:not([data-fb="on"]) .svb-rib {
+.draw-editor:not([data-fb="on"]) .svb-rib,
+.exv:not([data-fb="on"]) .svb-cats,
+.exv:not([data-fb="on"]) .svb-util,
+.exv:not([data-fb="on"]) .svb-favbtn,
+.exv:not([data-fb="on"]) .svb-sep,
+.exv:not([data-fb="on"]) .svb-rib {
   display: none !important;
 }
-.draw-editor[data-fb="on"] .draw-header {
+.draw-editor[data-fb="on"] .draw-header,
+.exv[data-fb="on"] .exv-bar {
   gap: 2px;
   padding: 3px 4px;
 }
-.draw-editor[data-fb="on"] .draw-header .gb {
+.draw-editor[data-fb="on"] .draw-header .gb,
+.exv[data-fb="on"] .exv-bar .gb {
   min-width: 26px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-cats {
+.draw-editor[data-fb="on"] .draw-header > .svb-cats,
+.exv[data-fb="on"] .exv-bar > .svb-cats {
   position: relative;
   order: 1;
   flex: 1 1 0;
@@ -44879,34 +46575,52 @@ footer.pane-status .status-focus-exit:hover {
   gap: 1px;
   overflow: hidden;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-util {
+.draw-editor[data-fb="on"] .draw-header > .svb-util,
+.exv[data-fb="on"] .exv-bar > .svb-util {
   order: 2;
   display: inline-flex;
   align-items: center;
   gap: 1px;
   flex: none;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-a {
+/* Il simulatore scrive i pulsanti di `utilHtml` dentro `.svb-util`; l'app li tiene in un
+   involucro (per non toccare il campione dello stile): l'involucro non fa scatola, così i
+   pulsanti restano elementi della fila come nel simulatore. */
+.svb-util-custom {
+  display: contents;
+}
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-a,
+.exv[data-fb="on"] .exv-bar > .svb-sep-a {
   order: 3;
 }
-.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom {
+.draw-editor[data-fb="on"] .draw-header .gb.pdv-zoom,
+.exv[data-fb="on"] .exv-bar .gb.pdv-zoom {
   min-width: 44px;
   padding: 0 5px;
 }
-.draw-editor[data-fb="on"] .draw-header > .svv-cam {
+.draw-editor[data-fb="on"] .draw-header > .svv-cam,
+.exv[data-fb="on"] .exv-bar > .svv-cam {
   order: 5;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-sep-b {
+.draw-editor[data-fb="on"] .draw-header > button.svv-split {
+  order: 4;
+}
+.draw-editor[data-fb="on"] .draw-header > .svb-sep-b,
+.exv[data-fb="on"] .exv-bar > .svb-sep-b {
   order: 6;
 }
-.draw-editor[data-fb="on"] .draw-header > .svb-favbtn {
+.draw-editor[data-fb="on"] .draw-header > .svb-favbtn,
+.exv[data-fb="on"] .exv-bar > .svb-favbtn {
   order: 7;
 }
-.draw-editor[data-fb="on"] .draw-header .gsep {
+.draw-editor[data-fb="on"] .draw-header .gsep,
+.exv[data-fb="on"] .exv-bar .gsep {
   margin: 0 3px;
 }
 @container pdvw (max-width: 540px) {
-  .draw-editor[data-fb="on"] .draw-header .svb-sep-a {
+  .draw-editor[data-fb="on"] .draw-header .svb-sep-a,
+  .draw-editor[data-fb="on"] .draw-header button.svv-split,
+  .exv[data-fb="on"] .exv-bar .svb-sep-a {
     display: none;
   }
 }
@@ -44973,16 +46687,19 @@ footer.pane-status .status-focus-exit:hover {
   width: 15px;
   height: 15px;
 }
-.draw-header[data-svb-slim="true"] .svb-head {
+.draw-header[data-svb-slim="true"] .svb-head,
+.exv-bar[data-svb-slim="true"] .svb-head {
   padding: 0 6px;
   gap: 4px;
   font-size: 12px;
 }
-.draw-header[data-svb-compact="true"] .svb-head {
+.draw-header[data-svb-compact="true"] .svb-head,
+.exv-bar[data-svb-compact="true"] .svb-head {
   width: 28px;
   padding: 0;
 }
-.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl {
+.draw-header[data-svb-compact="true"] .svb-head > .svb-lbl,
+.exv-bar[data-svb-compact="true"] .svb-head > .svb-lbl {
   display: none;
 }
 .svb-fs {
@@ -47003,16 +48720,21 @@ footer.pane-status .status-focus-exit:hover {
 
 .draw-editor:not([data-fb="on"]) .svb-lib-btn,
 .draw-editor:not([data-fb="on"]) .fb7-edit-banner,
-.draw-editor:not([data-fb="on"]) .fb7-library {
+.draw-editor:not([data-fb="on"]) .fb7-library,
+.exv:not([data-fb="on"]) .svb-lib-btn,
+.exv:not([data-fb="on"]) .fb7-edit-banner,
+.exv:not([data-fb="on"]) .fb7-library {
   display: none !important;
 }
-.draw-header[data-v61="on"] .svb-head {
+.draw-header[data-v61="on"] .svb-head,
+.exv-bar[data-v61="on"] .svb-head {
   height: 28px;
   padding: 0 9px;
   border-radius: 8px;
   gap: 6px;
 }
-.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
+.draw-header[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after,
+.exv-bar[data-v61="on"] .svb-head[data-has-active="true"]:not([aria-expanded="true"])::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -47024,21 +48746,25 @@ footer.pane-status .status-focus-exit:hover {
   background: var(--accent);
   opacity: 0.8;
 }
-.draw-header[data-v61="on"] .svb-head.spring-hold {
+.draw-header[data-v61="on"] .svb-head.spring-hold,
+.exv-bar[data-v61="on"] .svb-head.spring-hold {
   color: var(--accent) !important;
   background: var(--sel) !important;
   box-shadow: inset 0 0 0 1.5px var(--accent) !important;
 }
-.draw-header[data-v61="on"] .svb-add-tab {
+.draw-header[data-v61="on"] .svb-add-tab,
+.exv-bar[data-v61="on"] .svb-add-tab {
   width: 26px;
   height: 26px;
   border-radius: 8px;
   opacity: 0.82;
 }
-.draw-header[data-v61="on"] .svb-add-tab:hover {
+.draw-header[data-v61="on"] .svb-add-tab:hover,
+.exv-bar[data-v61="on"] .svb-add-tab:hover {
   opacity: 1;
 }
-.draw-header[data-fb="on"] > .svb-lib-btn {
+.draw-header[data-fb="on"] > .svb-lib-btn,
+.exv-bar[data-fb="on"] > .svb-lib-btn {
   order: 12;
   flex: none;
   height: 28px;
@@ -47056,25 +48782,32 @@ footer.pane-status .status-focus-exit:hover {
   white-space: nowrap;
   transition: background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease), transform 90ms var(--ease);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:hover {
+.draw-header[data-fb="on"] > .svb-lib-btn:hover,
+.exv-bar[data-fb="on"] > .svb-lib-btn:hover {
   background: var(--overlay-hover);
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn:active {
+.draw-header[data-fb="on"] > .svb-lib-btn:active,
+.exv-bar[data-fb="on"] > .svb-lib-btn:active {
   transform: scale(0.96);
 }
-.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
+.draw-header[data-fb="on"] > .svb-lib-btn[aria-pressed="true"],
+.exv-bar[data-fb="on"] > .svb-lib-btn[aria-pressed="true"] {
   background: var(--sel);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--fb7-guide);
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn {
   width: 28px;
   padding: 0;
 }
 .draw-header[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
-.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
+.draw-header[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-slim="true"] > .svb-lib-btn > span,
+.exv-bar[data-fb="on"][data-svb-compact="true"] > .svb-lib-btn > span {
   display: none;
 }
 :not([data-fb-customizing="true"]) > .draw-header .svb-add-tab,
@@ -47082,13 +48815,16 @@ footer.pane-status .status-focus-exit:hover {
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .v64-fld-menu,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-tile-pin,
 :not([data-fb-customizing="true"]) > .svb-rib.svb-v64 .svb-row-pin,
-:not([data-fb-customizing="true"]) .fav-add {
+:not([data-fb-customizing="true"]) .fav-add,
+:not([data-fb-customizing="true"]) > .exv-bar .svb-add-tab {
   display: none !important;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]) {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]),
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]) {
   cursor: grab;
 }
-[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active {
+[data-fb-customizing="true"] > .draw-header .svb-head:not([data-ctx="true"]):active,
+[data-fb-customizing="true"] > .exv-bar .svb-head:not([data-ctx="true"]):active {
   cursor: grabbing;
 }
 [data-fb-customizing="true"] > .svb-rib.svb-v64 .fbx-h {
@@ -47232,16 +48968,12 @@ footer.pane-status .status-focus-exit:hover {
 }
 /* App: la barra sostituisce la colonna degli strumenti, che resta nascosta: la griglia del corpo
    perde la sua prima colonna, sennò il foglio finisce nella colonna «auto» e diventa largo zero. */
-.draw-editor[data-fb="on"] > .draw-body {
+.draw-editor[data-fb="on"] > .draw-body,
+.exv[data-fb="on"] > .exv-body {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-/* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
-   delle opzioni dello strumento scende in basso, sopra l'astuccio (16 + 38 + 8 px). */
-.draw-editor[data-fb="on"] .draw-opzioni {
-  top: auto;
-  bottom: 62px;
-}
-.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body {
+.draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body,
+.exv[data-fb-lib="open"][data-fb-lib-narrow="false"] > .exv-body {
   margin-right: 328px;
 }
 .svz-opts {
@@ -47453,7 +49185,7 @@ footer.pane-status .status-focus-exit:hover {
 .svb-v64 .fbx-ts {
   display: none;
 }
-.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-sq="true"] .fbx-t:has(.fbx-ts) .fbx-tl, .svb-v64 .fbx[data-folded="true"] .fbx-t:has(.fbx-ts) .fbx-tl {
+.svb-v64:is([data-density="1"], [data-density="2"]) .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-sq="true"] .fbx-t .fbx-tl:has(+ .fbx-ts), .svb-v64 .fbx[data-folded="true"] .fbx-t .fbx-tl:has(+ .fbx-ts) {
   display: none;
 }
 .svb-v64:is([data-density="1"], [data-density="2"]) .fbx-ts, .svb-v64 .fbx[data-sq="true"] .fbx-ts, .svb-v64 .fbx[data-folded="true"] .fbx-ts {
@@ -48401,7 +50133,8 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--text);
   font: 13px/1.4 var(--font-ui);
 }
-.draw-editor > .fb7-library {
+.draw-editor > .fb7-library,
+.exv > .fb7-library {
   bottom: 36px;
 }
 .fb7-library[hidden] {
@@ -49114,9 +50847,11 @@ footer.pane-status .status-focus-exit:hover {
    foglio, non quella della finestra. Due fogli affiancati in una finestra
    larga sono stretti anche se la finestra non lo è.
 
-   I contenitori sono due: il riquadro (`.pane`, `container: pane`, nella
-   struttura), che tiene la barra di formato e la sbirciata, e la colonna
-   dell'editor (`.pane-editor`, `container: sheet`), larga quanto lui.
+   Le larghezze sono due: quella del riquadro (`.pane`), che tiene la barra
+   di formato e la sbirciata, e quella della colonna dell'editor
+   (`.pane-editor`), larga quanto lui. Le soglie passate le scrive
+   `ui/width-steps.ts` in `data-sotto`; le regole le leggono dentro
+   `:where()`, che non aggiunge specificità.
 
    Al telefono (`data-client-shell="mobile"`) il foglio è lo schermo e non un
    foglio della cornice: tiene i margini suoi di `document.css`. */
@@ -49127,26 +50862,24 @@ footer.pane-status .status-focus-exit:hover {
    18: queste regole vengono dopo e le vincono. La Lettura segue la Scrittura,
    così la pagina non salta di lato passando dall'una all'altra; la copertina
    segue i margini dai due lati. */
-@container sheet (max-width: 620px) {
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 84px));
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
-    padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
-  }
-  :root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 24px;
-    padding-left: 60px;
-  }
-  :root:not([data-client-shell="mobile"]) .cm-fub-page-cover {
-    margin-right: -24px;
-    margin-left: -60px;
-  }
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="620px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="620px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 84px));
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: max(24px, calc((100% - var(--content-width) - 84px) / 2 + 24px));
+  padding-left: max(60px, calc((100% - var(--content-width) - 84px) / 2 + 60px));
+}
+:root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="620px"]) > .pane-preview.markdown-preview {
+  padding-right: 24px;
+  padding-left: 60px;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane-editor[data-sotto~="620px"]) .cm-fub-page-cover {
+  margin-right: -24px;
+  margin-left: -60px;
 }
 
 /* La barra tiene l'essenziale: da 540 px «Inserisci» resta il suo «+», col
@@ -49154,22 +50887,18 @@ footer.pane-status .status-focus-exit:hover {
    elenchi (da 340) li toglie la barra stessa (`panels/format-bar.ts`,
    `NARROW_GROUPS`): un gruppo tolto col CSS resterebbe raggiungibile con le
    frecce. */
-@container pane (max-width: 540px) {
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert > .format-bar-text {
-    display: none;
-  }
-  :root:not([data-client-shell="mobile"]) .format-bar-follow .format-bar-insert {
-    padding: 0 6px;
-  }
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert > .format-bar-text {
+  display: none;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane[data-sotto~="540px"]) .format-bar-follow .format-bar-insert {
+  padding: 0 6px;
 }
 
 /* La sbirciata prende quasi tutto il foglio: della nota sotto resta a vista
    una striscia di 40 px. Al telefono resta larga quanto lo schermo
    (`sheets.css`, regola più forte). */
-@container pane (max-width: 620px) {
-  .note-peek {
-    width: calc(100% - 40px);
-  }
+:where(.pane[data-sotto~="620px"]) .note-peek {
+  width: calc(100% - 40px);
 }
 
 /* ── skin/sollevamento.css ──────────────────────────────────────────────── */
@@ -49575,9 +51304,16 @@ footer.pane-status .status-focus-exit:hover {
    che si chiudono quando la tieni); il bordo in basso si trascina per l'altezza. */
 .insp-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
-  padding: 6px 8px 4px;
+  /* Differenza dal simulatore (44 px, 11 px sopra): là la colonna comincia
+     sotto la barra del titolo, che la copre per 30 px, e 19 px di margine
+     della colonna più 11 della testata portano le schede 3 px sotto l'inizio
+     della testata del foglio. Qui la colonna comincia dove finisce la barra
+     del titolo, alla stessa altezza della testata del foglio: gli stessi 3 px
+     tengono le schede allineate come là, e la testata finisce dove finiva. */
+  height: 36px;
+  padding: 3px 8px 0;
   flex: none;
 }
 
@@ -49587,7 +51323,9 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden auto;
-  padding: 4px 8px 8px;
+  padding: 0 8px;
+  scrollbar-width: none;
+  border-radius: 10px;
 }
 
 .insp-head .mtabs {
@@ -49620,17 +51358,26 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .mgroup[data-g="vault"] {
-  flex: 0 1 auto;
-  overflow: hidden;
+  flex: none;
 }
 
-.mgroup .mtab[aria-selected="true"]:not(.editing) {
+/* Se lo spazio non basta si stringe il nome della scheda scelta del file: le figure restano tutte in vista. */
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing) {
   flex: 0 1 auto;
   min-width: 68px;
 }
 
-.mgroup .mtab[aria-selected="true"] > span {
+.mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
   min-width: 0;
+}
+
+/* Le schede del Vault mostrano solo la figura: scelte non cambiano larghezza, e quindi nemmeno posto. */
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) {
+  padding: 0 7px;
+}
+
+.mgroup[data-g="vault"] .mtab[aria-selected="true"]:not(.editing) > span {
+  display: none;
 }
 
 .mnone {
@@ -49674,15 +51421,16 @@ footer.pane-status .status-focus-exit:hover {
   display: none;
 }
 
+/* Il passaggio cambia solo il colore, come nel simulatore (`margin.css` 25):
+   il fondo lo disegna la luce scorrevole `.thumb`, non la linguetta. */
 .mtabs .mtab:hover {
   color: var(--text);
+  background: none;
 }
 
 .mtabs .mtab[aria-selected="true"] {
   color: var(--text);
   padding: 0 9px 0 7px;
-  background: var(--sheet);
-  box-shadow: var(--shadow-1);
 }
 
 .mtabs .mtab[aria-selected="true"] > span {
@@ -49724,6 +51472,7 @@ footer.pane-status .status-focus-exit:hover {
   display: grid;
   place-items: center;
   color: var(--accent);
+  transition: background var(--duration-state) var(--ease);
 }
 
 .mtab-ico:hover,
@@ -49742,6 +51491,10 @@ footer.pane-status .status-focus-exit:hover {
   background: none;
   color: var(--text);
   font: 500 13px/20px var(--font-ui);
+}
+
+.mtab-in::selection {
+  background: var(--accent-wash);
 }
 
 .mtabs .mtab.over,
@@ -49780,6 +51533,7 @@ footer.pane-status .status-focus-exit:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 100%;
   padding: 0 0 8px;
 }
 
@@ -49814,6 +51568,12 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 8px;
   cursor: grab;
   transition: background var(--duration-state) var(--ease);
+}
+
+/* Lo spazio tra il titolo e «…»: «…» sta sul bordo destro (simulatore,
+   `tokens.css` 142). */
+.box-h > .grow {
+  flex: 1;
 }
 
 .box-h:hover,
@@ -49913,6 +51673,8 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .box-more {
+  width: 22px;
+  height: 22px;
   opacity: 0;
   transition: opacity var(--duration-state) var(--ease);
 }
@@ -49967,6 +51729,7 @@ footer.pane-status .status-focus-exit:hover {
   outline: 0;
 }
 
+/* Il simulatore non ha l'anello (`outline: 0`): qui resta per chi ridimensiona da tastiera. */
 .box-size:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -50067,9 +51830,9 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .stack-empty {
-  padding: 12px 10px;
+  padding: 6px 10px 10px 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -50077,7 +51840,7 @@ footer.pane-status .status-focus-exit:hover {
   display: block;
   color: var(--text);
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .context-menu.icon-pick {
@@ -50153,7 +51916,7 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item {
   position: static;
   display: flex;
   flex: 1 1 auto;
@@ -50171,14 +51934,14 @@ footer.pane-status .status-focus-exit:hover {
   outline: none;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-list-item.clickable::after {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-list-item.clickable::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-title {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -50186,7 +51949,7 @@ footer.pane-status .status-focus-exit:hover {
   text-overflow: ellipsis;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) .ui-list-item-subtitle {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ * .ui-list-item-subtitle {
   flex: none;
   margin: 0;
   color: var(--muted);
@@ -50194,7 +51957,7 @@ footer.pane-status .status-focus-exit:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > :is(.ui-checkbox, .ui-button) {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button) {
   position: relative;
   z-index: 1;
   flex: none;
@@ -50202,15 +51965,14 @@ footer.pane-status .status-focus-exit:hover {
   transition: opacity var(--duration-state) var(--ease);
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child) > .ui-button {
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-icon:first-child ~ .ui-button {
   min-height: 22px;
   padding: 0 6px;
   font-size: 12px;
 }
 
-.box-b .ui-list > .ui-stack[data-dir="row"]:has(> .ui-icon:first-child):is(:hover, :focus-within) > :is(.ui-checkbox, .ui-button),
-.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked),
-.box-b .ui-list:has(input:checked) > .ui-stack[data-dir="row"] > .ui-checkbox {
+.box-b .ui-list > .ui-stack[data-dir="row"]:is(:hover, :focus-within) > .ui-icon:first-child ~ :is(.ui-checkbox, .ui-button),
+.box-b .ui-list > .ui-stack[data-dir="row"] > .ui-checkbox:has(input:checked) {
   opacity: 1;
 }
 
@@ -50681,33 +52443,6 @@ footer.pane-status .status-focus-exit:hover {
 /* Il moto delle superfici che entrano ed escono è di `src/moto`, chiamato da
    `ui/motion.ts`: qui non ci sono fotogrammi chiave. Restano le origini da cui
    una superficie cresce o scende. */
-
-.pane[data-lev]::before {
-  visibility: hidden;
-}
-.pane[data-lev] > .pane-body {
-  overflow: visible;
-}
-.lev-in,
-.lev-out,
-.lev-ghost {
-  overflow: hidden;
-  border-radius: var(--radius-sheet);
-  background: var(--sheet);
-  box-shadow: var(--shadow-sheet);
-  transform-origin: 50% 0;
-}
-.lev-in {
-  position: relative;
-  z-index: 2;
-}
-.lev-out,
-.lev-ghost {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
 
 .palette-box {
   transform-origin: top center;

@@ -143,7 +143,11 @@ async function aScene(page, scene, light, base, axeSource) {
     await prepareScene(page, scene, light, base, sceneUrl);
   } catch (e) {
     row.outcome = OUTCOMES.unstable;
-    row.reason = e.message.split("\n")[0];
+    // Di un'attesa scaduta conta anche che cosa aspettava: la prima riga
+    // («Timeout 30000ms exceeded») non lo dice, il registro di Playwright sì.
+    const lines = e.message.split("\n");
+    const waited = lines.find((line) => /^\s*- waiting for /.test(line));
+    row.reason = waited ? `${lines[0]} — ${waited.trim().slice(2)}` : lines[0];
     console.error(`✗ ${scene.id} (${light}): ${row.reason}`);
     return row;
   }
@@ -656,9 +660,14 @@ async function inspectKeyboard(page) {
         // `:has(> input:focus-visible)`, attorno a tutto il campo.
         // Lo stesso per un campo dentro la sua etichetta (`.gfilter` del
         // grafo, la lente e il campo): l'anello è dell'etichetta, `:focus-within`.
+        // E per il numero del campo a passi (`.setting-step`, meno e più ai
+        // lati): l'anello è del passo intero, `:focus-within`.
         const wrapper = el.parentElement;
         const box =
-          wrapper && (wrapper.classList.contains("kit-number-box") || (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
+          wrapper &&
+          (wrapper.classList.contains("kit-number-box") ||
+            (wrapper.classList.contains("setting-step") && el.tagName === "INPUT") ||
+            (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
             ? wrapper
             : null;
         const boxIndicator =
@@ -1006,20 +1015,51 @@ async function inspectKeyboard(page) {
         expected = next;
       }
       if (!actual || actual.probe !== expected.probe) {
+        // Chi erano la fermata di prima, quella attesa e il fuoco di adesso:
+        // un fuoco finito sul nulla di solito è un controllo rifatto dalla
+        // vista, e senza i nomi la ripetizione su un runner lento non si
+        // capisce.
+        const who = await page.evaluate(([before, wanted]) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          return {
+            before: before === null ? "nessuna" : describe(document.querySelector(`[data-a11y-probe="${before}"]`)),
+            wanted: describe(document.querySelector(`[data-a11y-probe="${wanted}"]`)),
+            now: document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : "body",
+          };
+        }, [previousProbe, expected.probe]);
         failures.push({
           source: "browser",
           rule: "tab-order",
           where: actual?.probe ? `[${actual.probe}]` : "document",
-          reason: `Tab atteso su [${expected.probe}], arrivato su ${actual?.probe ?? "nessun elemento"}`,
+          reason:
+            `Tab atteso su [${expected.probe}], arrivato su ${actual?.probe ?? "nessun elemento"}` +
+            ` (prima [${previousProbe}] ${who.before}; atteso ${who.wanted}; fuoco su ${who.now})`,
         });
         break;
       }
       if (!actual.indicator) {
+        // Chi è la fermata senza anello, e dentro che cosa: col solo numero
+        // un rosso della CI non si ritrova senza rifare il giro.
+        const who = await page.evaluate((probe) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          const el = document.querySelector(`[data-a11y-probe="${probe}"]`);
+          return `${describe(el)} dentro ${describe(el?.parentElement ?? null)}`;
+        }, expected.probe);
         failures.push({
           source: "browser",
           rule: "focus-visible",
           where: `[${expected.probe}]`,
-          reason: "il fuoco da tastiera non ha un indicatore visibile",
+          reason: `il fuoco da tastiera non ha un indicatore visibile (${who})`,
         });
       }
       const candidate = expected;

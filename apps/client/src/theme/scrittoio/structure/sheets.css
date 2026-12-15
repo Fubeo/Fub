@@ -32,13 +32,16 @@
   pointer-events: none;
 }
 
-/* Senza cassetto accanto, il margine torna anche da quel lato. */
-#layout:not(:has(> #sidebar:not([hidden]))) > #panes,
+/* Senza cassetto accanto, il margine torna anche da quel lato. Niente
+   `:has()` fuori dal soggetto: con `[hidden]` nell'argomento ogni `hidden`
+   cambiato nella pagina la farebbe ripassare tutta (`check-has.mjs`);
+   `:where()` tiene la specificità della regola di prima. */
+#layout > #panes:not(#sidebar:not([hidden]) ~ :where(#panes)),
 #layout.layout-compact > #panes {
   padding-left: calc(var(--sheet-gap) + var(--reach-l));
 }
 
-#layout:has(> #right-pane:not([hidden])):not(.layout-compact):not(.layout-inspector-overlay) > #panes {
+#layout:not(.layout-compact):not(.layout-inspector-overlay) > #panes:has(~ #right-pane:not([hidden])) {
   --reach-r: var(--sheet-reach);
   padding-right: var(--reach-r);
 }
@@ -127,8 +130,8 @@
   pointer-events: none;
 }
 
-#panes:has(> .onboarding:not([hidden])) > .pane,
-#panes:has(> .onboarding:not([hidden])) > .pane-split {
+#panes > .pane:has(~ .onboarding:not([hidden])),
+#panes > .pane-split:has(~ .onboarding:not([hidden])) {
   display: none;
 }
 
@@ -177,9 +180,11 @@
 /* Il foglio sta sopra i vicini, perché la sua ombra cada su di loro e non
    sotto: l'ispettore viene dopo nel DOM e la coprirebbe. Divisori, cassetti
    e menu restano sopra. */
-/* Il riquadro misura sé stesso (`container: pane`, come il foglio della
-   cornice nuova): nel foglio stretto la pelle stringe la barra di formato e
-   allarga la sbirciata (`skin/fogli-stretti.css`). La sua larghezza la dà la
+/* Il riquadro misura sé stesso: `ui/width-steps.ts` scrive in `data-sotto`
+   le soglie di larghezza passate, e nel foglio stretto la pelle stringe la
+   barra di formato e allarga la sbirciata (`skin/fogli-stretti.css`). Non è
+   un contenitore di query: in WebKitGTK ogni suo cambio di larghezza
+   ricalcolerebbe lo stile di tutto il foglio. La sua larghezza la dà la
    divisione dei riquadri, mai il contenuto. */
 .pane {
   display: flex;
@@ -189,8 +194,10 @@
   position: relative;
   z-index: var(--z-sheet);
   isolation: isolate;
-  container-type: inline-size;
-  container-name: pane;
+  /* Il contenimento che dava `container-type: inline-size` (dimensione in
+     linea e stile, senza layout), senza essere un contenitore di query: la
+     larghezza non dipende dal contenuto, come prima. */
+  contain: inline-size style;
 }
 
 /* La carta comincia `--tab-lap` sopra il fondo della striscia: lì la linguetta
@@ -323,7 +330,7 @@
   max-width: calc(var(--tab-max) * 0.7);
 }
 
-.tab-entry:has(> .tab-pinned) > .tab-close {
+.tab-entry > .tab-pinned ~ .tab-close {
   display: none;
 }
 
@@ -392,7 +399,7 @@
 }
 
 /* Con una scheda sola l'elenco non c'è, e il «+» si ferma sul bordo. */
-.pane-tabs:has(> [data-tab-menu][hidden]) > .tab-new {
+.pane-tabs > .tab-new:has(~ [data-tab-menu][hidden]) {
   right: 0;
 }
 
@@ -436,7 +443,7 @@
 
 /* Lo stato del documento sta subito dopo il percorso: il titolo, che di
    solito spinge il resto a destra (`sheets/sheets.css`), gli cede lo spazio. */
-.pane-toolbar:has(> .pane-standing:not([hidden]):not([data-standing="writes"])) > .muted {
+.pane-toolbar > .muted:has(~ .pane-standing:not([hidden]):not([data-standing="writes"])) {
   margin-right: 0;
 }
 
@@ -501,7 +508,7 @@
 }
 
 /* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
-   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+   presa del tocco e i tagli per la larghezza del riquadro (`frame.css` 200–204). */
 .pane-head {
   touch-action: none;
 }
@@ -516,19 +523,15 @@
   display: none;
 }
 
-@container pane (max-width: 430px) {
-  .ph-dir {
-    display: none;
-  }
-  .ph-dir:not(:empty) + .ph-name::before {
-    content: none;
-  }
+:where(.pane[data-sotto~="430px"]) .ph-dir {
+  display: none;
+}
+:where(.pane[data-sotto~="430px"]) .ph-dir:not(:empty) + .ph-name::before {
+  content: none;
 }
 
-@container pane (max-width: 350px) {
-  .pane-head [data-act="split"] {
-    display: none;
-  }
+:where(.pane[data-sotto~="350px"]) .pane-head [data-act="split"] {
+  display: none;
 }
 
 /* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
@@ -545,14 +548,12 @@
   mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
 }
 
-@container pane (max-width: 540px) {
-  .pane-head[data-pills] .ph-dir,
-  .pane-head[data-pills] .ph-name {
-    display: none;
-  }
-  .pane-head[data-pills] .ph-doc {
-    padding-right: 5px;
-  }
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-dir,
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-name {
+  display: none;
+}
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-doc {
+  padding-right: 5px;
 }
 
 .pane-status-slot {
@@ -645,8 +646,8 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  container-type: inline-size;
-  container-name: sheet;
+  /* Come sul riquadro: il contenimento di prima, senza la domanda. */
+  contain: inline-size style;
 }
 
 .pane-editor[data-markdown-mode] {
@@ -740,7 +741,7 @@
 
 /* Uno script `.js` (`editors/text/profiles/script.ts`): la pagina Script o
    il Sorgente, una vista sola. Una superficie col Sorgente accanto (la Base:
-   `withTextSource` in `editors/core/text-source-mode.ts`): lo stesso. */
+   `withTextSource` in `editors/text/source-mode.ts`): lo stesso. */
 .pane-editor[data-script-mode],
 .pane-editor[data-text-source] {
   display: flex;
@@ -825,9 +826,12 @@
   container: settings / inline-size;
 }
 
-/* La finestrina della galleria dei temi: le sue misure sono in em, 1/48 della
-   sua larghezza (`cqw` nella pelle). Per lo stesso motivo sta qui. */
-.thw {
+/* La finestrina della galleria dei temi e quella dell'anteprima dal vivo, e il
+   riquadro delle scene: le loro misure sono in em, una frazione della loro
+   larghezza (`cqw` nella pelle). Per lo stesso motivo stanno qui. */
+.thw,
+.pw,
+.pv-stage {
   container-type: inline-size;
 }
 

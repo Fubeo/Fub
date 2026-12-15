@@ -190,7 +190,7 @@
   line-height: var(--leading-normal);
 }
 /* Il Sorgente di uno script `.js` (`editors/text/profiles/script.ts`) e di
-   una Base (`editors/core/text-source-mode.ts`): il testo del file come il
+   una Base (`editors/text/source-mode.ts`): il testo del file come il
    `.src` del simulatore (13/1,75, 28 × 40 px, 80 sotto), senza numeri, pieghe
    né banda della riga attiva. */
 .pane-editor:is([data-script-mode], [data-text-source]) > .cm-editor .cm-content {

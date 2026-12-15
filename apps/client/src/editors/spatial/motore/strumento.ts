@@ -29,6 +29,12 @@ export const CURSORE_DI_SERIE = "default";
 
 /// I nomi che il motore dà al cursore, e il `cursor` CSS che ne viene. Chi
 /// aggiunge un nome lo aggiunge qui; uno sconosciuto è `CURSORE_DI_SERIE`.
+/// La freccia che gira del prototipo (`.svx-rz` di `svg-modi.css`): il cursore
+/// sulle zone che ruotano. Si scrive sull'elemento (`style.cursor`), non nel
+/// tema, che non accetta `url()`; il ripiego è la mano.
+export const CURSORE_RUOTA =
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='white' stroke-width='4'/%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") 12 12, grab`;
+
 const CURSORI: Readonly<Record<string, string>> = {
   arrow: "default",
   move: "move",
@@ -36,10 +42,20 @@ const CURSORI: Readonly<Record<string, string>> = {
   pen: "crosshair",
   pen_close: "pointer",
   text: "text",
+  rotate: CURSORE_RUOTA,
+  resize_h: "ew-resize",
+  resize_v: "ns-resize",
+  resize_ne_sw: "nesw-resize",
+  resize_nw_se: "nwse-resize",
+  hand: "grab",
+  not_allowed: "not-allowed",
+  selection_copy: "copy",
 };
 
-/// Il `cursor` CSS per il cursore del motore `nome`.
+/// Il `cursor` CSS per il cursore del motore `nome`. `rotate_toward_N` (la
+/// rotazione verso un angolo della cornice, VectorCraft) è la stessa freccia.
 export function cursoreCss(nome: string): string {
+  if (nome.startsWith("rotate_toward")) return CURSORE_RUOTA;
   return Object.prototype.hasOwnProperty.call(CURSORI, nome) ? CURSORI[nome]! : CURSORE_DI_SERIE;
 }
 

@@ -166,6 +166,16 @@
   display: none;
 }
 
+/* Il puntino del nome: ambra per un conflitto che aspetta, rosso per un
+   salvataggio non riuscito, come `attivita.css` del simulatore. */
+.pane-head[data-conflict] .ph-dirty {
+  background: var(--warning);
+}
+
+.pane-head[data-fail] .ph-dirty {
+  background: var(--danger);
+}
+
 .ph-count {
   height: 18px;
   min-width: 20px;

@@ -30,11 +30,13 @@ import { DRAW_COLORE } from "./anatomia/draw-colore";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAW_FOGLI } from "./anatomia/draw-fogli";
 import { DRAW_GRIGLIA } from "./anatomia/draw-griglia";
+import { DRAW_CRONOLOGIA_ACCESSO } from "./anatomia/draw-cronologia-accesso";
 import { DRAW_INVITI } from "./anatomia/draw-inviti";
 import { DRAW_MENU } from "./anatomia/draw-menu";
 import { DRAW_OPZIONI } from "./anatomia/draw-opzioni";
 import { DRAW_RADIALE } from "./anatomia/draw-radiale";
 import { DRAW_VASSOIO } from "./anatomia/draw-vassoio";
+import { EXV } from "./anatomia/exv";
 import { DRAWERS } from "./anatomia/drawers";
 import { EDITORS } from "./anatomia/editors";
 import { UFFICIO } from "./anatomia/ufficio";
@@ -79,6 +81,7 @@ import { SETTINGS } from "./anatomia/settings";
 import { SETTINGS_CAMPI } from "./anatomia/settings-campi";
 import { SETTINGS_PAGINE } from "./anatomia/settings-pagine";
 import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
+import { SETTINGS_ANTEPRIMA_SCENE } from "./anatomia/settings-anteprima-scene";
 import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
@@ -120,7 +123,6 @@ const DECLARED: readonly PartAnatomy[] = [
   TABELLA,
   MATH,
   EDITORS,
-  UFFICIO,
   DOCX,
   XLSX,
   GRID,
@@ -132,7 +134,9 @@ const DECLARED: readonly PartAnatomy[] = [
   TRANSCLUSION,
   LIVE_CARDS,
   DRAW,
+  DRAW_CRONOLOGIA_ACCESSO,
   DRAW_VASSOIO,
+  EXV,
   DRAW_BANDA,
   DRAW_ASTUCCIO,
   DRAW_OPZIONI,
@@ -167,6 +171,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_CAMPI,
   SETTINGS_PAGINE,
   SETTINGS_ANTEPRIMA,
+  SETTINGS_ANTEPRIMA_SCENE,
   SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,
@@ -185,6 +190,7 @@ const DECLARED: readonly PartAnatomy[] = [
   FLOATING_BAR_V71,
   FLOATING_BAR_DECK,
   FLOATING_BAR_LIBRARY,
+  UFFICIO,
 ];
 
 /** I pezzi, nell'ordine in cui la pelle si monta. */

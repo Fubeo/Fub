@@ -132,6 +132,7 @@ const SVG: Record<string, string> = {
   // --- le impostazioni: le schede e dove vale un valore -------------------
   component: '<path d="M5 8h3a2 2 0 1 1 4 0h3a1 1 0 0 1 1 1v3a2 2 0 1 1 0 4v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  help: '<path d="M19.25 8.6A8 8 0 1 1 15.4 4.75"/><path d="M9.75 9.6a2.35 2.35 0 1 1 3.55 2c-.8.5-1.3 1-1.3 2"/><path d="M12 16.75h.01"/>',
   keyboard: '<path d="M6.5 6.5h11a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15V9a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01M9 14h6"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
 
@@ -156,6 +157,11 @@ const SVG: Record<string, string> = {
   page: '<path d="M8 4.5h8a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 17V7A2.5 2.5 0 0 1 8 4.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/>',
   pencil: '<path d="M5 19l0.85-3.85L16.4 4.6a2.05 2.05 0 0 1 2.9 2.9L8.85 18.15z"/>',
   "chevron-up": '<path d="M7 14l5-5 5 5"/>',
+  // «Riproduci» e «Ripiega l'anteprima» nel pannello dell'anteprima delle
+  // impostazioni (simulatore, `icons.js` 36 e 59).
+  play: '<path d="M8.25 6.2v11.6a.9.9 0 0 0 1.37.77l9.3-5.8a.9.9 0 0 0 0-1.54l-9.3-5.8a.9.9 0 0 0-1.37.77z"/>',
+  "caret-up": '<path d="M7.25 14.25L12 9.5l4.75 4.75"/>',
+  "caret-left": '<path d="M14.25 7.25L9.5 12l4.75 4.75"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
   // monta prima della cornice; la cornice lo usa uguale.
   more: '<path d="M5.75 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM12 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM18.25 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7z"/>',

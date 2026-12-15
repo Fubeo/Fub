@@ -45,8 +45,10 @@ use crate::RichError;
 ///   di un oggetto mobile (`z` del `float`), il riempimento del contorno di
 ///   una forma (`outlineFill`), la misura di una filigrana (`size`), e il
 ///   riempimento di una forma o di un'area di disegno che, se trasparente o
-///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`.
-pub const OPAQUE_SCHEMA: u32 = 3;
+///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`;
+/// - 4: i tipi di WordCraft 0.19.1, sulle librerie di craft-libs: ogni campo
+///   del 3 resta, e quelli nuovi sono tutti facoltativi.
+pub const OPAQUE_SCHEMA: u32 = 5;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -60,6 +62,14 @@ pub(crate) fn readable(schema: u32) -> bool {
         // Il 2 ha la forma del 3 senza i suoi campi facoltativi, e il
         // riempimento `[r, g, b]` resta la forma di un colore pieno.
         2 => true,
+        // Il 3 è la forma di WordCraft 0.10; il 4 quella della 0.19.1, sulle
+        // librerie di craft-libs, che dei tipi del 3 tiene ogni campo e ne
+        // aggiunge di facoltativi: la bozza del 3 si rilegge uguale.
+        3 => true,
+        // Il 4 è la forma di WordCraft 0.19.1; il 5 quella della 0.21, che ne
+        // tiene ogni campo e ne aggiunge di facoltativi (la bozza del 4 si
+        // rilegge uguale, `tests/opaque_schema.rs`).
+        4 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

@@ -7,6 +7,9 @@ import { decodeInk } from "../ink/codec";
 import { doc } from "../scene/test-support";
 import { LAYER } from "./test-support";
 import { closeRadial } from "./radial";
+import { PALETTE } from "./palette";
+import { saveRadial } from "../preferences";
+import { createDefaultRadialState } from "./editor/radiale-voci";
 import { setReducedMotionPreference } from "../../../theme/reduced-motion";
 import { Init, SOURCE, banco, dialog, drag, enter, key, mount, pointer, property, propertyInput, size, spoken, submit, surface, well } from "./editor-test-support";
 
@@ -287,7 +290,11 @@ describe("il menu radiale", () => {
     document.dispatchEvent(pointer(type, init));
   };
 
-  beforeEach(() => setReducedMotionPreference(true));
+  beforeEach(() => {
+    setReducedMotionPreference(true);
+    // Le caselle del radiale sono una preferenza del modulo: ogni prova parte da quelle di serie.
+    saveRadial(createDefaultRadialState());
+  });
   afterEach(() => {
     closeRadial();
     for (const open of document.querySelectorAll(".draw-radial")) open.remove();
@@ -296,53 +303,105 @@ describe("il menu radiale", () => {
     setReducedMotionPreference(false);
   });
 
-  it("il clic destro con la penna lo apre: annulla in alto, gli strumenti di prima a destra, i colori a sinistra", () => {
+  /// «Altri colori…», la voce dell'arco di sinistra.
+  const altriColori = (): HTMLButtonElement =>
+    document.querySelector<HTMLButtonElement>('.draw-radial .draw-radial-arc-item[aria-label="Altri colori…"]')!;
+  const foglioColori = (): Element | null => document.querySelector(".draw-colore-foglio");
+
+  it("«Altri colori…» apre il foglio dei colori dell'editor intero", () => {
+    mount(SOURCE);
+    size(200, 100);
+    surface().focus();
+    rightClick(100, 50);
+    altriColori().click();
+    expect(foglioColori()).not.toBeNull();
+  });
+
+  it("in una scheda di nota «Altri colori…» non apre il foglio dei colori: usa il pozzetto", () => {
+    mount(SOURCE, { compact: true });
+    size(200, 100);
+    surface().focus();
+    rightClick(100, 50);
+    expect(altriColori()).not.toBeNull();
+    let premuto = 0;
+    well().addEventListener("click", () => void (premuto += 1));
+    altriColori().click();
+    expect(foglioColori()).toBeNull();
+    expect(premuto).toBe(1);
+  });
+
+  it("il clic destro con la penna lo apre: annulla in alto, le caselle degli strumenti a destra, dei colori a sinistra", () => {
     mount(SOURCE);
     size(200, 100);
     surface().focus();
     expect(rightClick(100, 50).defaultPrevented).toBe(true);
     expect(radial()!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe("Menu radiale");
-    // Chi non ha ancora cambiato strumento o colore trova i più comuni.
+    // Le caselle di serie: rettangolo, penna, evidenziatore; nero, vermiglio, blu.
     expect(voices()).toEqual([
       "n Annulla -",
-      "ne Selezione",
-      "e Gomma",
+      "ne Inchiostro",
+      "e Rettangolo",
       "se Evidenziatore",
       "s Ripeti -",
-      "sw Colore: Verde",
-      "w Colore: Blu",
+      "sw Colore: Blu",
+      "w Colore: Nero",
       "nw Colore: Vermiglio",
     ]);
     expect(formatIssues(checkAccessibility(radial()!))).toBe("");
-    voice("Gomma").click();
+    voice("Rettangolo").click();
     expect(radial()).toBeNull();
-    expect(banco.editor.tool).toBe("eraser");
-    expect(spoken()).toBe("Strumento: Gomma.");
+    expect(banco.editor.tool).toBe("rect");
+    expect(spoken()).toBe("Strumento: Rettangolo.");
     expect(document.activeElement).toBe(surface());
 
+    // Le caselle stanno ferme: lo strumento scelto non si sposta.
     rightClick(100, 50);
-    expect(voices().slice(1, 4)).toEqual(["ne Selezione", "e Inchiostro", "se Evidenziatore"]);
+    expect(voices().slice(1, 4)).toEqual(["ne Inchiostro", "e Rettangolo", "se Evidenziatore"]);
     voice("Colore: Blu").click();
     expect(spoken()).toBe("Colore: Blu.");
     banco.editor.setTool("pen");
-    expect(well().getAttribute("aria-label")).toBe("Colore: Blu");
+    // Sul foglio il pozzo non è più nella riga in alto: il colore scelto è quello
+    // premuto nella fila delle opzioni della Penna (T11).
+    const blu = PALETTE.find((swatch) => swatch.id === "blue")!.color;
+    expect(banco.host.querySelector('.draw-opzioni-col[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(blu);
+    // Uno strumento che non c'è entra all'apertura nella casella usata meno di
+    // recente, e una casella sola cambia: la penna, mai scelta dal menu.
+    banco.editor.setTool("eraser");
     rightClick(100, 50);
-    // Il colore e lo strumento di prima, in orizzontale: un gesto solo per
-    // tornarci.
-    expect(voices().slice(1, 4)).toEqual(["ne Selezione", "e Gomma", "se Evidenziatore"]);
-    expect(voices().slice(5)).toEqual(["sw Colore: Verde", "w Colore: Nero", "nw Colore: Vermiglio"]);
+    expect(voices().slice(1, 4)).toEqual(["ne Gomma", "e Rettangolo", "se Evidenziatore"]);
+    expect(voices().slice(5)).toEqual(["sw Colore: Blu", "w Colore: Nero", "nw Colore: Vermiglio"]);
   });
 
-  it("i colori a sinistra sono i recenti che chi monta l'editor ricorda, senza quello di adesso", () => {
+  it("il colore di adesso entra nelle caselle all'apertura; con le tre caselle fissate resta fuori e la didascalia lo dice", () => {
     /// Le voci a sinistra, quelle dei colori.
     const colors = (): string[] => voices().filter((each) => /^(sw|w|nw) /.test(each));
-    mount(SOURCE, { colors: ["#3a7bd5", "#000000", "#cc79a7", "#56b4e9"] });
+    const caption = (): string => radial()!.querySelector(".draw-radial-caption")!.textContent ?? "";
+    mount(SOURCE);
     size(200, 100);
     surface().focus();
+    banco.editor.setColor("#cc79a7");
     rightClick(100, 50);
-    expect(colors()).toEqual(["sw Colore: Azzurro", "w Colore: Personalizzato #3a7bd5", "nw Colore: Porpora"]);
-    voice("Colore: Personalizzato #3a7bd5").click();
-    expect(spoken()).toBe("Colore: Personalizzato #3a7bd5.");
+    // Nessun colore è stato scelto dal menu: entra nella prima casella.
+    expect(colors()).toEqual(["sw Colore: Blu", "w Colore: Porpora", "nw Colore: Vermiglio"]);
+    expect(caption()).toBe("");
+    closeRadial();
+    // Fissate tutte e tre, il colore nuovo non entra e la didascalia avvisa.
+    const pinned = createDefaultRadialState();
+    saveRadial({ ...pinned, pins: { simple: { c0: true, c1: true, c2: true }, full: { c0: true, c1: true, c2: true } } });
+    banco.editor.setColor("#56b4e9");
+    rightClick(100, 50);
+    expect(colors()).toEqual(["sw Colore: Blu", "w Colore: Nero", "nw Colore: Vermiglio"]);
+    expect(caption()).toBe("Caselle dei colori tutte fissate: il colore di adesso non entra");
+  });
+
+  it("con Nodi del motore, come con Scegli, il tocco lungo apre il menu della selezione e non il radiale", () => {
+    mount(SOURCE);
+    size(200, 100);
+    banco.editor.setEngineTool("directSelection");
+    // Il menu che il sistema apre al tocco lungo, senza un gesto a metà.
+    expect(rightClick(100, 50, { pointerType: "touch" }).defaultPrevented).toBe(true);
+    expect(radial()).toBeNull();
+    expect(entries().length).toBeGreaterThan(0);
   });
 
   it("tenuto premuto segue il puntatore: lasciato verso una voce la sceglie, e non disegna", () => {
@@ -358,7 +417,8 @@ describe("il menu radiale", () => {
     expect(radial()).not.toBeNull();
     onPage("pointermove", { ...FINGER, button: -1, buttons: 1, pressure: 0.5, clientX: 410, clientY: 200, timeStamp: (banco.clock += 8) });
     expect(voice("Annulla").hasAttribute("data-hot")).toBe(true);
-    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toMatch(/^Annulla · /);
+    // Il dettaglio dice il passo che si disfa.
+    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toBe("Annulla · «Tratto»");
     onPage("pointerup", { ...FINGER, button: 0, buttons: 0, pressure: 0, clientX: 410, clientY: 200, timeStamp: (banco.clock += 8) });
     expect(radial()).toBeNull();
     expect(banco.editor.engine.text).toBe(SOURCE);
@@ -380,7 +440,8 @@ describe("il menu radiale", () => {
     expect(radial()).not.toBeNull();
     onPage("pointermove", { ...PEN, button: -1, buttons: 2, pressure: 0.3, clientX: 480, clientY: 310, timeStamp: (banco.clock += 8) });
     onPage("pointerup", { ...PEN, button: 2, buttons: 0, pressure: 0, clientX: 480, clientY: 310, timeStamp: (banco.clock += 8) });
-    expect(banco.editor.tool).toBe("eraser");
+    // A destra la casella `e`: il rettangolo di serie.
+    expect(banco.editor.tool).toBe("rect");
     expect(radial()).toBeNull();
     expect(rightClick(480, 310, { pointerType: "pen" }).defaultPrevented).toBe(true);
     expect(radial()).toBeNull();
@@ -444,11 +505,12 @@ describe("il menu radiale", () => {
     last.click();
     expect(document.querySelector(".context-menu:not([data-shell-motion='exit'])")).toBeNull();
     expect(radial()).not.toBeNull();
-    // Niente da annullare: il fuoco va alla prima voce che vale.
-    expect(document.activeElement).toBe(voice("Selezione"));
-    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toBe("Selezione · V");
+    // Niente da annullare: il fuoco va alla prima voce che vale, la penna di
+    // adesso, che dice «in uso» come nel prototipo.
+    expect(document.activeElement).toBe(voice("Inchiostro"));
+    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toBe("Inchiostro · in uso");
     key("ArrowRight", {}, document.activeElement as HTMLElement);
-    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toBe("Gomma · E");
+    expect(radial()!.querySelector(".draw-radial-caption")!.textContent).toBe("Rettangolo · R");
     key("Escape", {}, document.activeElement as HTMLElement);
     expect(document.activeElement).toBe(surface());
     banco.editor.select([A]);

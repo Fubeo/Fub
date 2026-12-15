@@ -1,0 +1,20 @@
+Fub: l'inglese legge soltanto i dizionari SCOWL incorporati. Il correttore di
+Fub promette di non leggere niente fuori dal processo: con SCOWL incorporato
+l'inglese non cerca più un dizionario nella cartella dei dizionari, in
+`WORDCRAFT_DICTIONARIES` o nella cartella di WordCraft.
+diff --git a/crates/proof/src/english.rs b/crates/proof/src/english.rs
+index 1a0707cab8..cbb7147ee3 100644
+--- a/crates/proof/src/english.rs
++++ b/crates/proof/src/english.rs
+@@ -245,7 +245,10 @@ fn key(lang: ProofLang) -> &'static str {
+ /// would rather use), for [`note_error`].
+ fn load(lang: ProofLang) -> (Loaded, Option<(PathBuf, String)>) {
+     let candidates = if crate::scowl::dict(lang).is_some() {
+-        crate::hunspell::user_candidates(own_names(lang))
++        // Fub: with SCOWL embedded, English reads only it, never a file of the machine (the
++        // dictionaries folder, `WORDCRAFT_DICTIONARIES`, WordCraft's own folder): Fub's
++        // corrector promises not to read outside the process (`vendor/craft-libs/UPSTREAM.md`).
++        Vec::new()
+     } else {
+         exact_candidates(lang, crate::hunspell::candidates_exact)
+     };

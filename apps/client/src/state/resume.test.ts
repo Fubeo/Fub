@@ -64,6 +64,19 @@ describe("state/resume (T9)", () => {
     vi.useRealTimers();
   });
 
+  it("con un filtro legge il punto solo dei documenti che lasciano il riquadro", () => {
+    const stays = fakePane("main", "Note/Resta.md", { offset: 10, top: 0 });
+    const goes = fakePane("side", "Note/Va.md", { offset: 20, top: 4 });
+    const read = vi.spyOn(stays.runtime.surface!.scrollLink!, "point");
+    panes.set("main", stays.runtime);
+    panes.set("side", goes.runtime);
+
+    captureOpenSpots((paneId) => paneId === "side");
+    expect(read).not.toHaveBeenCalled();
+    expect(_spotForTest("Note/Resta.md")).toBeUndefined();
+    expect(_spotForTest("Note/Va.md")).toEqual({ offset: 20, top: 4 });
+  });
+
   it("captures open spots, flushes to viewState, and reloads defensively", async () => {
     const setSpy = vi.spyOn(api, "setViewState").mockResolvedValue(undefined);
     const p = fakePane("main", "Note/A.md", { offset: 420, top: 12 });

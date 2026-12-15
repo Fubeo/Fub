@@ -1,6 +1,7 @@
 // Il margine a riquadri sul computer (`piano/cornice-margine`, T7).
 // Costruisce la pila di riquadri (`.box`) divisi in schede del file (a
 // sinistra) e schede del Vault (a destra), leggendo e salvando `margin.layout`.
+import { keepingScroll } from "../keep-scroll";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { api } from "../../host/ipc";
@@ -94,6 +95,10 @@ function boxEdges(box: HTMLElement): void {
   box.toggleAttribute("data-down", body.scrollTop + body.clientHeight < body.scrollHeight - 1);
 }
 
+/// Scrive l'altezza del riquadro. Il valore della maniglia per chi legge lo
+/// schermo, quando l'altezza la decide il contenuto, si legge dopo, con
+/// `sizeValue`: una lettura fra le scritture di ogni riquadro forzerebbe un
+/// layout per riquadro a ogni cambio di nota.
 function setBoxHeight(box: HTMLElement, h: BoxHeight): void {
   box.dataset.h = typeof h === "number" ? "px" : h;
   if (typeof h === "number") {
@@ -101,11 +106,16 @@ function setBoxHeight(box: HTMLElement, h: BoxHeight): void {
   } else {
     box.style.removeProperty("--h");
   }
+}
+
+/// Il valore della maniglia dell'altezza: letto, quindi da chiamare dopo
+/// tutte le scritture del giro.
+function sizeValue(box: HTMLElement, h: BoxHeight): void {
   const size = box.querySelector<HTMLElement>(":scope > i.box-size");
-  if (size) {
-    const val = typeof h === "number" ? Math.max(BOX_MIN, Math.round(h)) : Math.max(BOX_MIN, Math.round(box.offsetHeight || BOX_MIN));
-    size.setAttribute("aria-valuenow", String(val));
-  }
+  if (!size) return;
+  const val = typeof h === "number" ? Math.max(BOX_MIN, Math.round(h)) : Math.max(BOX_MIN, Math.round(box.offsetHeight || BOX_MIN));
+  const text = String(val);
+  if (size.getAttribute("aria-valuenow") !== text) size.setAttribute("aria-valuenow", text);
 }
 
 function decorateBox(panel: HTMLElement, life: Lifetime): void {
@@ -182,13 +192,33 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
 
   if (body) {
     life.listen(body, "scroll", () => boxEdges(panel), { passive: true });
+    // Il `ResizeObserver` avvisa subito una prima volta, dopo il layout: le
+    // ombre ai bordi si leggono lì, senza forzare un layout per riquadro
+    // mentre la barra si costruisce.
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(() => boxEdges(panel));
       ro.observe(body);
       life.add(() => ro.disconnect());
-    }
-    boxEdges(panel);
+    } else boxEdges(panel);
+    if (viewId === "outline") countHeadings(panel, body, life);
   }
+}
+
+/// Il numero accanto a «Struttura» conta i titoli della nota, come nel
+/// simulatore (`margin.js` 97): ogni titolo è un `treeitem` dell'albero della
+/// vista (`build_outline_view`), a qualunque livello.
+function countHeadings(panel: HTMLElement, body: HTMLElement, life: Lifetime): void {
+  const badge = panel.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
+  if (!badge) return;
+  const sync = (): void => {
+    const n = body.querySelectorAll(".ui-tree [role=treeitem]").length;
+    badge.textContent = n > 0 ? String(n) : "";
+  };
+  sync();
+  if (typeof MutationObserver === "undefined") return;
+  const mo = new MutationObserver(sync);
+  mo.observe(body, { childList: true, subtree: true });
+  life.add(() => mo.disconnect());
 }
 
 export function buildMargin(ctx: MarginContext): MarginHandle {
@@ -225,8 +255,10 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   addBtn.type = "button";
   addBtn.className = "titlebar-btn titlebar-btn--m";
   addBtn.dataset.act = "box-add";
-  addBtn.setAttribute("aria-label", t("margine.aggiungiRiquadro"));
-  setTooltip(addBtn, t("margine.aggiungiRiquadro"));
+  addBtn.setAttribute("aria-label", t("margine.riquadriScheda"));
+  addBtn.setAttribute("aria-haspopup", "menu");
+  addBtn.setAttribute("aria-expanded", "false");
+  setTooltip(addBtn, t("margine.riquadriTip"));
   const addSvg = iconEl("box-add");
   if (addSvg) addBtn.append(addSvg);
   head.append(addBtn);
@@ -321,6 +353,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     titleOf: (viewId) =>
       panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.textContent?.trim() ||
       viewId,
+    iconOf: (viewId) => panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.dataset.icon,
     getLayout: () => layout,
     setLayout: (next) => {
       layout = next;
@@ -355,6 +388,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     // `append` di un nodo già nella pila lo stacca e lo rimette, e il
     // riquadro perde il fuoco e lo scorrimento del suo corpo a ogni giro.
     let prev: HTMLElement | null = null;
+    const shown: [HTMLElement, BoxHeight][] = [];
     for (const b of boxes) {
       const panel = panelByView.get(b.view);
       if (!panel) continue;
@@ -369,12 +403,21 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
         panel.parentNode === stack &&
         (prev === null || (prev.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
       if (!inPlace) {
-        if (prev) prev.after(panel);
-        else stack.prepend(panel);
+        const at = prev;
+        keepingScroll(panel, () => {
+          if (at) at.after(panel);
+          else stack.prepend(panel);
+        });
       }
       prev = panel;
-      boxEdges(panel);
+      shown.push([panel, b.h]);
       onShown(panel);
+    }
+    // Le letture dopo tutte le scritture: un layout solo per giro, non uno
+    // per riquadro.
+    for (const [panel, h] of shown) {
+      sizeValue(panel, h);
+      boxEdges(panel);
     }
 
     for (const [id, panel] of panelByView.entries()) {

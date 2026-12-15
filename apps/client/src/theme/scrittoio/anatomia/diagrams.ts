@@ -5,6 +5,8 @@ export const DIAGRAMS: PartAnatomy = {
   part: "diagrams",
   layer: "contenuto",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     // Il disegno: un'immagine inerte, sulla pagina o sulla tavola della sua carta.
     { name: "diagram", states: [S("rest"), S("hover")], hooks: ["mermaid-diagram", "mermaid-diagram-view", "is-stale"] },
     // La didascalia: il titolo del frontmatter, che si scrive lì.

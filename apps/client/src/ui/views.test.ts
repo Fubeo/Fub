@@ -664,6 +664,32 @@ describe("le schede del documento nell'ispettore", () => {
     listViews.mockResolvedValue([]);
   });
 
+  it("un pannello che cambia posto tiene lo scorrimento di ciò che ha dentro (#587)", async () => {
+    listViews.mockResolvedValue([]);
+    const views = await loadViews();
+    await views.mountDeclaredViews();
+    const design = docPanel("draw.design");
+    const layers = docPanel("draw.layers");
+    // Come il browser: ciò che scorre, staccato, torna in cima.
+    if (!customElements.get("x-scorre")) {
+      customElements.define("x-scorre", class extends HTMLElement {
+        top = 0;
+        get scrollTop(): number { return this.top; }
+        set scrollTop(value: number) { this.top = value; }
+        disconnectedCallback(): void { this.top = 0; }
+      });
+    }
+    const list = document.createElement("x-scorre");
+    layers.querySelector(".declared-view")!.append(list);
+    views.showSurfacePanels([layers, design]);
+    list.scrollTop = 480;
+    // L'altro ordine: il pannello dei livelli si sposta dopo quello del documento.
+    views.showSurfacePanels([design, layers]);
+    expect(layers.compareDocumentPosition(design) & Node.DOCUMENT_POSITION_PRECEDING).not.toBe(0);
+    expect(list.scrollTop).toBe(480);
+    views.showSurfacePanels([]);
+  });
+
   it("le view che il documento lascia fuori non hanno scheda finché è a fuoco, e tornano dopo", async () => {
     listViews.mockResolvedValue([
       { ...spec("outline", "right_sidebar"), follows: ["document"] },
@@ -684,6 +710,26 @@ describe("le schede del documento nell'ispettore", () => {
     expect(ids()).toEqual(["backlinks", "draw.design"]);
     views.showSurfacePanels([]);
     expect(ids()).toEqual(["outline", "backlinks"]);
+    listViews.mockReset();
+    listViews.mockResolvedValue([]);
+  });
+  it("gli stessi pannelli di nuovo (un'altra nota) non rifanno l'ispettore, se non lo si chiede", async () => {
+    listViews.mockResolvedValue([{ ...spec("outline", "right_sidebar"), follows: ["document"] }]);
+    const views = await loadViews();
+    await views.mountDeclaredViews();
+    const right = document.getElementById("views-right")!;
+    const tabs = () => [...right.querySelectorAll<HTMLButtonElement>(".inspector-tab")];
+    const comments = docPanel("doc.comments");
+    views.showSurfacePanels([comments]);
+    const before = tabs();
+    views.showSurfacePanels([comments]);
+    expect(tabs()).toEqual(before);
+    expect(tabs().every((tab, i) => tab === before[i]), "le stesse schede, non ricostruite").toBe(true);
+    // Un titolo cambiato (la lingua) le rifà apposta.
+    views.showSurfacePanels([comments], [], { rebuild: true });
+    expect(tabs().map((tab) => tab.dataset.viewId)).toEqual(["outline", "doc.comments"]);
+    expect(tabs()[1] === before[1], "rifatte su richiesta").toBe(false);
+    views.showSurfacePanels([]);
     listViews.mockReset();
     listViews.mockResolvedValue([]);
   });

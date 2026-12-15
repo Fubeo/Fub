@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 3,
+  "opaque_schema": 5,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -59,6 +59,14 @@
       "section : SectionProps",
       "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\")] parts : BTreeMap < u32 , Part >"
     ],
+    "wordcraft-doc/block.rs::Block": [
+      "# [serde (tag = \"kind\" , rename_all = \"camelCase\")] enum Block",
+      "Para (Paragraph)",
+      "Table (Table)"
+    ],
+    "wordcraft-doc/block.rs::type Blocks": [
+      "pub type Blocks = Vec < Arc < Block > > ;"
+    ],
     "wordcraft-doc/byte_store.rs::impl Deserialize for Bytes": [
       "impl < 'de > de :: Deserialize < 'de > for Bytes { fn deserialize < D : Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { d . deserialize_any (BytesVisitor) . map (Bytes) } }"
     ],
@@ -68,10 +76,28 @@
     "wordcraft-doc/byte_store.rs::type Store": [
       "type Store = BTreeMap < String , Arc < Vec < u8 > > > ;"
     ],
+    "wordcraft-doc/chart.rs::ChartAxis": [
+      "# [serde (rename_all = \"camelCase\")] struct ChartAxis",
+      "# [serde (default)] title : Option < String >",
+      "# [serde (default)] min : Option < f64 >",
+      "# [serde (default)] max : Option < f64 >",
+      "# [serde (default)] fmt : Option < String >",
+      "# [serde (default)] gridlines : bool",
+      "# [serde (default = \"the_true\")] labels : bool",
+      "# [serde (default = \"the_true\")] line : bool"
+    ],
     "wordcraft-doc/chart.rs::ChartSeries": [
       "# [serde (rename_all = \"camelCase\")] struct ChartSeries",
       "name : String",
-      "# [serde (default)] values : Vec < Option < f64 > >"
+      "# [serde (default)] values : Vec < Option < f64 > >",
+      "# [serde (default)] fill : Option < Rgb >",
+      "# [serde (default)] no_fill : bool",
+      "# [serde (default)] line_w : Option < f32 >",
+      "# [serde (default)] no_line : bool",
+      "# [serde (default)] markers : Option < bool >",
+      "# [serde (default)] smooth : bool",
+      "# [serde (default)] labels : Option < bool >",
+      "# [serde (default)] fmt : Option < String >"
     ],
     "wordcraft-doc/chart.rs::ChartSpec": [
       "# [serde (rename_all = \"camelCase\")] struct ChartSpec",
@@ -80,7 +106,9 @@
       "# [serde (default)] series : Vec < ChartSeries >",
       "# [serde (default)] title : Option < String >",
       "# [serde (default)] legend : Option < LegendPos >",
-      "# [serde (default)] data_labels : bool"
+      "# [serde (default)] data_labels : bool",
+      "# [serde (default)] cat_axis : ChartAxis",
+      "# [serde (default = \"value_axis\")] val_axis : ChartAxis"
     ],
     "wordcraft-doc/chart.rs::ChartType": [
       "# [serde (rename_all = \"camelCase\")] enum ChartType",
@@ -101,10 +129,79 @@
       "Top",
       "# [default] Bottom"
     ],
+    "wordcraft-doc/chart.rs::StoredSeries": [
+      "# [serde (rename_all = \"camelCase\")] struct StoredSeries",
+      "# [serde (default)] no_line : Option < bool >",
+      "# [serde (flatten)] series : ChartSeries"
+    ],
+    "wordcraft-doc/chart.rs::StoredSpec": [
+      "# [serde (rename_all = \"camelCase\")] struct StoredSpec",
+      "# [serde (rename = \"type\")] kind : ChartType",
+      "# [serde (default)] categories : Vec < String >",
+      "# [serde (default)] series : Vec < StoredSeries >",
+      "# [serde (default)] title : Option < String >",
+      "# [serde (default)] legend : Option < LegendPos >",
+      "# [serde (default)] data_labels : bool",
+      "# [serde (default)] cat_axis : ChartAxis",
+      "# [serde (default = \"value_axis\")] val_axis : ChartAxis"
+    ],
+    "wordcraft-doc/chart.rs::fn the_true": [
+      "fn the_true () -> bool { true }"
+    ],
+    "wordcraft-doc/chart.rs::fn value_axis": [
+      "pub fn value_axis () -> ChartAxis { ChartAxis { gridlines : true , line : false , .. ChartAxis :: default () } }"
+    ],
+    "wordcraft-doc/chart.rs::impl Default for ChartAxis": [
+      "impl Default for ChartAxis { fn default () -> Self { ChartAxis { title : None , min : None , max : None , fmt : None , gridlines : false , labels : true , line : true } } }"
+    ],
+    "wordcraft-doc/chart.rs::impl Default for ChartSpec": [
+      "impl Default for ChartSpec { fn default () -> Self { ChartSpec { kind : ChartType :: default () , categories : Vec :: new () , series : Vec :: new () , title : None , legend : None , data_labels : false , cat_axis : ChartAxis :: default () , val_axis : value_axis () , } } }"
+    ],
+    "wordcraft-doc/chart.rs::impl Deserialize for ChartSpec": [
+      "impl < 'de > Deserialize < 'de > for ChartSpec { fn deserialize < D : serde :: Deserializer < 'de > > (deserializer : D) -> Result < Self , D :: Error > { let s = StoredSpec :: deserialize (deserializer) ? ; let scatter = s . kind == ChartType :: Scatter ; Ok (ChartSpec { kind : s . kind , categories : s . categories , series : s . series . into_iter () . map (| x | ChartSeries { no_line : x . no_line . unwrap_or (scatter) , .. x . series }) . collect () , title : s . title , legend : s . legend , data_labels : s . data_labels , cat_axis : s . cat_axis , val_axis : s . val_axis , }) } }"
+    ],
+    "wordcraft-doc/connector.rs::ArrowKind": [
+      "# [serde (rename_all = \"camelCase\")] enum ArrowKind",
+      "# [default] Triangle",
+      "Stealth",
+      "Diamond",
+      "Oval",
+      "Arrow"
+    ],
+    "wordcraft-doc/connector.rs::ArrowSize": [
+      "# [serde (rename_all = \"camelCase\")] enum ArrowSize",
+      "Small",
+      "# [default] Medium",
+      "Large"
+    ],
+    "wordcraft-doc/connector.rs::ArrowStyle": [
+      "# [serde (default , rename_all = \"camelCase\")] struct ArrowStyle",
+      "kind : ArrowKind",
+      "width : ArrowSize",
+      "length : ArrowSize"
+    ],
+    "wordcraft-doc/connector.rs::ArrowStyle::is_default": [
+      "pub fn is_default (& self) -> bool { * self == Self :: default () }"
+    ],
     "wordcraft-doc/connector.rs::ConnEnd": [
       "# [serde (rename_all = \"camelCase\")] struct ConnEnd",
       "id : u32",
       "site : u32"
+    ],
+    "wordcraft-doc/connector.rs::HorizontalRule": [
+      "# [serde (default , rename_all = \"camelCase\")] struct HorizontalRule",
+      "pct : f32",
+      "align : crate :: props :: Align",
+      "standard : bool"
+    ],
+    "wordcraft-doc/connector.rs::LineCap": [
+      "# [serde (rename_all = \"camelCase\")] enum LineCap",
+      "# [default] Flat",
+      "Square",
+      "Round"
+    ],
+    "wordcraft-doc/connector.rs::LineCap::is_flat": [
+      "pub fn is_flat (& self) -> bool { * self == Self :: Flat }"
     ],
     "wordcraft-doc/connector.rs::ShapeExtra": [
       "# [serde (default , rename_all = \"camelCase\")] struct ShapeExtra",
@@ -114,9 +211,14 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] end : Option < ConnEnd >",
       "# [serde (skip_serializing_if = \"is_false\")] arrow_start : bool",
       "# [serde (skip_serializing_if = \"is_false\")] arrow_end : bool",
+      "# [serde (skip_serializing_if = \"ArrowStyle::is_default\")] start_style : ArrowStyle",
+      "# [serde (skip_serializing_if = \"ArrowStyle::is_default\")] end_style : ArrowStyle",
       "# [serde (skip_serializing_if = \"Option::is_none\")] corner : Option < u32 >",
       "# [serde (skip_serializing_if = \"crate::line_dash::LineDash::is_solid\")] dash : crate :: line_dash :: LineDash",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] outline_fill : Option < crate :: fill :: Fill >"
+      "# [serde (skip_serializing_if = \"LineCap::is_flat\")] cap : LineCap",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] outline_fill : Option < crate :: fill :: Fill >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] odf_geometry : Option < std :: sync :: Arc < String > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] hr : Option < HorizontalRule >"
     ],
     "wordcraft-doc/connector.rs::ShapeExtra::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ShapeExtra :: default () }"
@@ -142,7 +244,10 @@
       "# [serde (skip_serializing_if = \"String::is_empty\")] rpr_xml : String",
       "# [serde (skip_serializing_if = \"Option::is_none\")] run_props : Option < crate :: props :: CharProps >",
       "# [serde (skip_serializing_if = \"Vec::is_empty\")] extra : Vec < String >",
-      "# [serde (skip_serializing_if = \"String::is_empty\")] end_pr_xml : String"
+      "# [serde (skip_serializing_if = \"String::is_empty\")] end_pr_xml : String",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] form_size : Option < [f32 ; 2] >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] form_raise : Option < f32 >",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] form_xml : String"
     ],
     "wordcraft-doc/control.rs::ControlKind": [
       "# [serde (tag = \"type\" , rename_all = \"camelCase\")] enum ControlKind",
@@ -177,10 +282,15 @@
       "display : String",
       "value : String"
     ],
+    "wordcraft-doc/document.rs::impl Default for Document": [
+      "impl Default for Document { fn default () -> Self { Document :: new () } }"
+    ],
     "wordcraft-doc/edit.rs::Fragment": [
       "struct Fragment",
       "blocks : Vec < Block >",
-      "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\")] parts : BTreeMap < u32 , Part >"
+      "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\")] parts : BTreeMap < u32 , Part >",
+      "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\" , with = \"crate::byte_store\")] media : BTreeMap < String , Arc < Vec < u8 > > >",
+      "# [serde (skip)] box_alloc : DeferredBoxAlloc"
     ],
     "wordcraft-doc/effects.rs::Glow": [
       "# [serde (rename_all = \"camelCase\" , default)] struct Glow",
@@ -211,6 +321,9 @@
     ],
     "wordcraft-doc/effects.rs::impl Default for Shadow": [
       "impl Default for Shadow { fn default () -> Self { Shadow { color : Rgb :: BLACK , transparency : 60.0 , blur : 4.0 , distance : 3.0 , angle : 45.0 , rot_with_shape : false } } }"
+    ],
+    "wordcraft-doc/error.rs::type Result": [
+      "pub type Result < T > = std :: result :: Result < T , DocError > ;"
     ],
     "wordcraft-doc/fill.rs::AnyForm": [
       "# [serde (untagged)] enum AnyForm",
@@ -306,7 +419,7 @@
       "# [serde (tag = \"type\" , rename_all = \"camelCase\")] enum GraphicItem",
       "Shape { rect : [f32 ; 4] , kind : ShapeKind , fill : Option < Rgb > , stroke : Option < Rgb > , # [serde (default)] stroke_width : f32 , }",
       "Path { segs : Vec < PathSeg > , fill : Option < Rgb > , stroke : Option < Rgb > , # [serde (default)] stroke_width : f32 , }",
-      "Text { rect : [f32 ; 4] , text : String , size : f32 , color : Rgb , # [serde (default)] bold : bool , # [serde (default)] align : TextAlign , # [serde (default)] font : Option < String > , }",
+      "Text { rect : [f32 ; 4] , text : String , size : f32 , color : Rgb , # [serde (default)] bold : bool , # [serde (default)] align : TextAlign , # [serde (default)] font : Option < String > , # [serde (default)] angle : f32 , }",
       "Image { rect : [f32 ; 4] , media : String }"
     ],
     "wordcraft-doc/graphic.rs::GraphicKind": [
@@ -328,60 +441,16 @@
       "# [default] Center",
       "Right"
     ],
-    "wordcraft-doc/lib.rs::Block": [
-      "# [serde (tag = \"kind\" , rename_all = \"camelCase\")] enum Block",
-      "Para (Paragraph)",
-      "Table (Table)"
-    ],
-    "wordcraft-doc/lib.rs::BuildingBlock": [
-      "# [serde (default , rename_all = \"camelCase\")] struct BuildingBlock",
-      "name : String",
-      "gallery : String",
-      "category : String",
-      "# [serde (skip_serializing_if = \"String::is_empty\")] description : String",
-      "# [serde (skip_serializing_if = \"String::is_empty\")] guid : String",
-      "# [serde (skip_serializing_if = \"String::is_empty\")] style : String",
-      "# [serde (skip_serializing_if = \"Vec::is_empty\")] types : Vec < String >",
-      "# [serde (skip_serializing_if = \"Vec::is_empty\")] behaviors : Vec < String >",
-      "blocks : Blocks"
-    ],
-    "wordcraft-doc/lib.rs::Comment": [
-      "# [serde (default , rename_all = \"camelCase\")] struct Comment",
-      "author : String",
-      "initials : String",
-      "date : String",
-      "parent : Option < u32 >",
-      "resolved : bool",
-      "part : u32",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] durable_id : Option < String >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] date_utc : Option < String >"
-    ],
-    "wordcraft-doc/lib.rs::CoreProps": [
-      "# [serde (default , rename_all = \"camelCase\")] struct CoreProps",
-      "title : String",
-      "subject : String",
-      "creator : String",
-      "keywords : String",
-      "description : String",
-      "category : String",
-      "last_modified_by : String",
-      "created : String",
-      "modified : String",
-      "revision : u32"
-    ],
-    "wordcraft-doc/lib.rs::CustomProp": [
-      "# [serde (default , rename_all = \"camelCase\")] struct CustomProp",
-      "name : String",
-      "kind : String",
-      "value : String"
+    "wordcraft-doc/kept.rs::type Moved": [
+      "pub type Moved = (Identities , Identities) ;"
     ],
     "wordcraft-doc/lib.rs::Document": [
       "# [serde (default , rename_all = \"camelCase\")] struct Document",
       "body : Blocks",
       "last_section : SectionProps",
       "parts : BTreeMap < u32 , Part >",
-      "styles : StyleSheet",
-      "numbering : Numbering",
+      "styles : Arc < StyleSheet >",
+      "numbering : Arc < Numbering >",
       "comments : BTreeMap < u32 , Comment >",
       "revisions : Vec < Revision >",
       "settings : Settings",
@@ -392,172 +461,11 @@
       "# [serde (skip_serializing_if = \"NoteSeparators::is_empty\")] endnote_separators : NoteSeparators",
       "# [serde (skip_serializing_if = \"BTreeMap::is_empty\" , with = \"byte_store\")] media : BTreeMap < String , Arc < Vec < u8 > > >",
       "# [serde (skip_serializing_if = \"BTreeMap::is_empty\" , with = \"byte_store\")] passthrough : BTreeMap < String , Arc < Vec < u8 > > >",
-      "# [serde (skip_serializing_if = \"Vec::is_empty\")] glossary : Vec < BuildingBlock >"
-    ],
-    "wordcraft-doc/lib.rs::NoteSeparators": [
-      "# [serde (default , rename_all = \"camelCase\")] struct NoteSeparators",
-      "separator : Option < Blocks >",
-      "continuation_separator : Option < Blocks >",
-      "continuation_notice : Option < Blocks >"
-    ],
-    "wordcraft-doc/lib.rs::NoteSeparators::is_empty": [
-      "pub fn is_empty (& self) -> bool { self . separator . is_none () && self . continuation_separator . is_none () && self . continuation_notice . is_none () }"
-    ],
-    "wordcraft-doc/lib.rs::PagePicture": [
-      "# [serde (default)] struct PagePicture",
-      "media : String",
-      "fill_type : String",
-      "title : String"
-    ],
-    "wordcraft-doc/lib.rs::Part": [
-      "struct Part",
-      "kind : PartKind",
-      "blocks : Blocks",
-      "# [serde (default , skip_serializing_if = \"TextBody::is_default\")] body : TextBody"
-    ],
-    "wordcraft-doc/lib.rs::PartKind": [
-      "# [serde (rename_all = \"camelCase\")] enum PartKind",
-      "# [default] Header",
-      "Footer",
-      "Footnote",
-      "Endnote",
-      "Comment",
-      "TextBox"
-    ],
-    "wordcraft-doc/lib.rs::Path": [
-      "struct Path",
-      "Vec < u32 >"
-    ],
-    "wordcraft-doc/lib.rs::Pos": [
-      "struct Pos",
-      "story : StoryRef",
-      "path : Path",
-      "off : usize"
-    ],
-    "wordcraft-doc/lib.rs::Revision": [
-      "# [serde (default)] struct Revision",
-      "kind : RevisionKind",
-      "author : String",
-      "date : String",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] move_name : Option < String >"
-    ],
-    "wordcraft-doc/lib.rs::RevisionKind": [
-      "# [serde (rename_all = \"camelCase\")] enum RevisionKind",
-      "# [default] Insert",
-      "Delete",
-      "Format"
-    ],
-    "wordcraft-doc/lib.rs::Settings": [
-      "# [serde (default , rename_all = \"camelCase\")] struct Settings",
-      "track_changes : bool",
-      "track_moves : bool",
-      "default_tab : f32",
-      "even_odd_headers : bool",
-      "mirror_margins : bool",
-      "auto_hyphenation : bool",
-      "hyphenation_zone : f32",
-      "hyphenate_caps : bool",
-      "consecutive_hyphen_limit : u32",
-      "page_color : Option < Rgb >",
-      "page_picture : Option < PagePicture >",
-      "watermark : Option < Watermark >",
-      "major_font : String",
-      "minor_font : String",
-      "theme_colors : Vec < Rgb >",
-      "theme_name : String",
-      "footnote_format : section :: NumFormat",
-      "endnote_format : section :: NumFormat",
-      "# [serde (skip_serializing_if = \"section::NoteProps::is_empty\")] footnote_pr : section :: NoteProps",
-      "# [serde (skip_serializing_if = \"section::NoteProps::is_empty\")] endnote_pr : section :: NoteProps",
-      "protection : Option < String >",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] protect_formatting : bool",
-      "# [serde (skip_serializing_if = \"Vec::is_empty\")] protect_hash : Vec < (String , String) >",
-      "compat_mode : u32",
-      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] roman_fonts : Vec < String >",
-      "# [serde (default , skip_serializing_if = \"std::ops::Not::not\")] sum_paragraph_spacing : bool",
-      "allow_space_of_same_style_in_table : bool",
-      "grid_h : f32",
-      "grid_v : f32",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] math : Option < math :: MathProps >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] bib_style : Option < String >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] attached_template : Option < String >",
-      "link_styles : bool",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] zoom : Option < Zoom >",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] remove_personal_info : bool",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] remove_date_time : bool"
-    ],
-    "wordcraft-doc/lib.rs::Source": [
-      "# [serde (default , rename_all = \"camelCase\")] struct Source",
-      "tag : String",
-      "kind : String",
-      "author : String",
-      "title : String",
-      "year : String",
-      "publisher : String",
-      "city : String",
-      "journal : String",
-      "volume : String",
-      "pages : String",
-      "url : String",
-      "editor : String",
-      "edition : String",
-      "issue : String",
-      "month : String",
-      "day : String",
-      "accessed : String",
-      "doi : String"
-    ],
-    "wordcraft-doc/lib.rs::StoryRef": [
-      "# [serde (rename_all = \"camelCase\")] enum StoryRef",
-      "# [default] Body",
-      "Part (u32)"
-    ],
-    "wordcraft-doc/lib.rs::TextBody": [
-      "# [serde (default , rename_all = \"camelCase\")] struct TextBody",
-      "vert : props :: TextVert",
-      "anchor : props :: VAlign",
-      "next : Option < u32 >",
-      "inset : Option < [u32 ; 4] >",
-      "auto_fit : bool",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] auto_color : Option < props :: Rgb >"
-    ],
-    "wordcraft-doc/lib.rs::TextBody::is_default": [
-      "pub fn is_default (& self) -> bool { * self == TextBody :: default () }"
-    ],
-    "wordcraft-doc/lib.rs::Watermark": [
-      "# [serde (default)] struct Watermark",
-      "text : String",
-      "font : String",
-      "color : Rgb",
-      "diagonal : bool",
-      "semitransparent : bool",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] size : Option < [f32 ; 2] >"
-    ],
-    "wordcraft-doc/lib.rs::Zoom": [
-      "# [serde (rename_all = \"camelCase\")] struct Zoom",
-      "percent : u32",
-      "fit : Option < ZoomFit >"
-    ],
-    "wordcraft-doc/lib.rs::ZoomFit": [
-      "# [serde (rename_all = \"camelCase\")] enum ZoomFit",
-      "OnePage",
-      "PageWidth",
-      "TextWidth"
-    ],
-    "wordcraft-doc/lib.rs::impl Default for Document": [
-      "impl Default for Document { fn default () -> Self { Document :: new () } }"
-    ],
-    "wordcraft-doc/lib.rs::impl Default for Settings": [
-      "impl Default for Settings { fn default () -> Self { Settings { track_changes : false , track_moves : true , default_tab : 36.0 , even_odd_headers : false , mirror_margins : false , auto_hyphenation : false , hyphenation_zone : DEFAULT_HYPHENATION_ZONE , hyphenate_caps : true , consecutive_hyphen_limit : 0 , page_color : None , page_picture : None , watermark : None , major_font : styles :: HEADING_FONT . into () , minor_font : styles :: BODY_FONT . into () , theme_colors : THEME_COLORS . to_vec () , theme_name : \"Craft\" . into () , footnote_format : section :: NumFormat :: Decimal , endnote_format : section :: NumFormat :: LowerRoman , footnote_pr : section :: NoteProps :: default () , endnote_pr : section :: NoteProps :: default () , protection : None , protect_formatting : false , protect_hash : Vec :: new () , compat_mode : COMPAT_MODE_CURRENT , roman_fonts : Vec :: new () , sum_paragraph_spacing : false , allow_space_of_same_style_in_table : false , grid_h : DEFAULT_GRID , grid_v : DEFAULT_GRID , math : None , bib_style : None , attached_template : None , link_styles : false , zoom : None , remove_personal_info : false , remove_date_time : false , } } }"
-    ],
-    "wordcraft-doc/lib.rs::impl Default for Watermark": [
-      "impl Default for Watermark { fn default () -> Self { Watermark { text : \"DRAFT\" . into () , font : styles :: BODY_FONT . into () , color : Rgb (0xC0 , 0xC0 , 0xC0) , diagonal : true , semitransparent : true , size : None , } } }"
-    ],
-    "wordcraft-doc/lib.rs::type Blocks": [
-      "pub type Blocks = Vec < Arc < Block > > ;"
-    ],
-    "wordcraft-doc/lib.rs::type Result": [
-      "pub type Result < T > = std :: result :: Result < T , DocError > ;"
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] glossary : Vec < BuildingBlock >",
+      "# [serde (skip)] media_index : MediaIndex",
+      "# [serde (skip)] kept : kept :: Kept",
+      "# [serde (skip)] missing_pictures : MissingPictures",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] fit_state : Option < shrink :: FitState >"
     ],
     "wordcraft-doc/line_dash.rs::LineDash": [
       "# [serde (rename_all = \"camelCase\")] enum LineDash",
@@ -702,6 +610,20 @@
       "# [serde (default)] path : Vec < (usize , usize) >",
       "# [serde (default)] off : usize"
     ],
+    "wordcraft-doc/missing.rs::MissingPicture": [
+      "struct MissingPicture",
+      "part : String",
+      "story : String",
+      "reason : MissingPictureReason"
+    ],
+    "wordcraft-doc/missing.rs::MissingPictureReason": [
+      "enum MissingPictureReason",
+      "MissingPart",
+      "ExternalTarget",
+      "LinkOnly",
+      "Undecodable",
+      "UnsupportedFormat"
+    ],
     "wordcraft-doc/numbering.rs::AbstractNum": [
       "# [serde (default)] struct AbstractNum",
       "id : u32",
@@ -709,7 +631,8 @@
       "levels : Vec < Level >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] nsid : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] tmpl : Option < String >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] multi_level_type : Option < String >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] multi_level_type : Option < String >",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] restart_after_section_break : bool"
     ],
     "wordcraft-doc/numbering.rs::Level": [
       "# [serde (default , rename_all = \"camelCase\")] struct Level",
@@ -761,16 +684,29 @@
     "wordcraft-doc/numbering.rs::impl Default for Level": [
       "impl Default for Level { fn default () -> Self { Level { start : 1 , format : NumFormat :: Decimal , text : \"%1.\" . into () , align : Align :: Left , indent : 36.0 , hanging : 18.0 , suffix : LevelSuffix :: Tab , chr : CharProps :: default () , restart : true , restart_after : None , tab : None , legal : false , style : None , } } }"
     ],
-    "wordcraft-doc/para.rs::AltText": [
+    "wordcraft-doc/para.rs::Paragraph": [
+      "struct Paragraph",
+      "text : String",
+      "runs : Vec < Run >",
+      "# [serde (default , skip_serializing_if = \"ParaProps::is_empty\")] props : ParaProps",
+      "# [serde (default , skip_serializing_if = \"CharProps::is_empty\")] mark : CharProps",
+      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] objects : Vec < InlineObject >",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] section : Option < Box < SectionProps > >",
+      "# [serde (skip , default = \"next_rev\")] rev : u64"
+    ],
+    "wordcraft-doc/para.rs::impl Default for Paragraph": [
+      "impl Default for Paragraph { fn default () -> Self { Paragraph :: new () } }"
+    ],
+    "wordcraft-doc/para/float.rs::AltText": [
       "# [serde (default , rename_all = \"camelCase\")] struct AltText",
       "# [serde (skip_serializing_if = \"String::is_empty\")] text : String",
       "# [serde (skip_serializing_if = \"String::is_empty\")] title : String",
       "# [serde (skip_serializing_if = \"is_false\")] decorative : bool"
     ],
-    "wordcraft-doc/para.rs::AltText::is_empty": [
+    "wordcraft-doc/para/float.rs::AltText::is_empty": [
       "pub fn is_empty (& self) -> bool { self . text . is_empty () && self . title . is_empty () && ! self . decorative }"
     ],
-    "wordcraft-doc/para.rs::Anchor": [
+    "wordcraft-doc/para/float.rs::Anchor": [
       "# [serde (rename_all = \"camelCase\")] enum Anchor",
       "# [default] Column",
       "Margin",
@@ -785,13 +721,7 @@
       "Character",
       "Line"
     ],
-    "wordcraft-doc/para.rs::CanvasStyle": [
-      "# [serde (default , rename_all = \"camelCase\")] struct CanvasStyle",
-      "fill : Option < crate :: fill :: Fill >",
-      "stroke : Option < crate :: props :: Rgb >",
-      "stroke_width : f32"
-    ],
-    "wordcraft-doc/para.rs::Float": [
+    "wordcraft-doc/para/float.rs::Float": [
       "# [serde (default , rename_all = \"camelCase\")] struct Float",
       "wrap : Wrap",
       "# [serde (skip_serializing_if = \"WrapText::is_both\")] wrap_text : WrapText",
@@ -812,9 +742,13 @@
       "# [serde (skip_serializing_if = \"AltText::is_empty\")] alt : AltText",
       "# [serde (skip_serializing_if = \"is_false\")] hidden : bool",
       "# [serde (skip_serializing_if = \"is_false\")] outside_cell : bool",
-      "# [serde (skip_serializing_if = \"is_zero_u32\")] z : u32"
+      "# [serde (skip_serializing_if = \"is_zero_u32\")] z : u32",
+      "# [serde (skip_serializing_if = \"is_zero_u32\")] page : u32",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] rel_w : Option < RelSize >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] rel_h : Option < RelSize >",
+      "# [serde (skip_serializing_if = \"is_false\")] bare_turn : bool"
     ],
-    "wordcraft-doc/para.rs::FloatAlign": [
+    "wordcraft-doc/para/float.rs::FloatAlign": [
       "# [serde (rename_all = \"camelCase\")] enum FloatAlign",
       "Start",
       "Center",
@@ -822,15 +756,114 @@
       "Inside",
       "Outside"
     ],
-    "wordcraft-doc/para.rs::GroupChild": [
+    "wordcraft-doc/para/float.rs::RelSize": [
+      "# [serde (rename_all = \"camelCase\")] struct RelSize",
+      "from : SizeFrom",
+      "pct : u32"
+    ],
+    "wordcraft-doc/para/float.rs::SizeFrom": [
+      "# [serde (rename_all = \"camelCase\")] enum SizeFrom",
+      "Margin",
+      "Page",
+      "LeftMargin",
+      "RightMargin",
+      "TopMargin",
+      "BottomMargin",
+      "InsideMargin",
+      "OutsideMargin"
+    ],
+    "wordcraft-doc/para/float.rs::Wrap": [
+      "# [serde (rename_all = \"camelCase\")] enum Wrap",
+      "# [default] Inline",
+      "Square",
+      "Tight",
+      "Through",
+      "TopAndBottom",
+      "BehindText",
+      "InFrontOfText"
+    ],
+    "wordcraft-doc/para/float.rs::WrapText": [
+      "# [serde (rename_all = \"camelCase\")] enum WrapText",
+      "# [default] BothSides",
+      "Left",
+      "Right",
+      "Largest"
+    ],
+    "wordcraft-doc/para/float.rs::WrapText::is_both": [
+      "pub fn is_both (& self) -> bool { * self == WrapText :: BothSides }"
+    ],
+    "wordcraft-doc/para/float.rs::fn is_false": [
+      "fn is_false (v : & bool) -> bool { ! * v }"
+    ],
+    "wordcraft-doc/para/float.rs::fn is_zero": [
+      "fn is_zero (v : & f32) -> bool { * v == 0.0 }"
+    ],
+    "wordcraft-doc/para/float.rs::fn is_zero_u32": [
+      "fn is_zero_u32 (v : & u32) -> bool { * v == 0 }"
+    ],
+    "wordcraft-doc/para/inline_kinds.rs::NoteKind": [
+      "# [serde (rename_all = \"camelCase\")] enum NoteKind",
+      "# [default] Footnote",
+      "Endnote"
+    ],
+    "wordcraft-doc/para/inline_kinds.rs::PTabAlign": [
+      "# [serde (rename_all = \"camelCase\")] enum PTabAlign",
+      "# [default] Left",
+      "Center",
+      "Right"
+    ],
+    "wordcraft-doc/para/inline_kinds.rs::PTabBase": [
+      "# [serde (rename_all = \"camelCase\")] enum PTabBase",
+      "# [default] Margin",
+      "Indent"
+    ],
+    "wordcraft-doc/para/inline_kinds.rs::RubyAlign": [
+      "# [serde (rename_all = \"camelCase\")] enum RubyAlign",
+      "# [default] Center",
+      "DistributeLetter",
+      "DistributeSpace",
+      "Left",
+      "Right",
+      "RightVertical"
+    ],
+    "wordcraft-doc/para/inline_kinds.rs::ShapeKind": [
+      "# [serde (rename_all = \"camelCase\")] enum ShapeKind",
+      "# [default] Rectangle",
+      "RoundedRectangle",
+      "Ellipse",
+      "FlowchartOr",
+      "Triangle",
+      "RightTriangle",
+      "Diamond",
+      "Line",
+      "Arrow",
+      "ArrowLeft",
+      "ArrowUp",
+      "ArrowDown",
+      "Star",
+      "Heart",
+      "Frame",
+      "TextBox",
+      "Freeform",
+      "StraightConnector",
+      "ElbowConnector",
+      "CurvedConnector"
+    ],
+    "wordcraft-doc/para/inline_object.rs::CanvasStyle": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CanvasStyle",
+      "fill : Option < crate :: fill :: Fill >",
+      "stroke : Option < crate :: props :: Rgb >",
+      "stroke_width : f32"
+    ],
+    "wordcraft-doc/para/inline_object.rs::GroupChild": [
       "# [serde (rename_all = \"camelCase\")] struct GroupChild",
       "x : f32",
       "y : f32",
       "obj : InlineObject"
     ],
-    "wordcraft-doc/para.rs::InlineObject": [
+    "wordcraft-doc/para/inline_object.rs::InlineObject": [
       "# [serde (tag = \"type\" , rename_all = \"camelCase\")] enum InlineObject",
-      "Image { media : String , w : f32 , h : f32 , # [serde (default)] alt : String , # [serde (default)] float : Float , # [serde (default)] crop : [f32 ; 4] , # [serde (default , skip_serializing_if = \"Option::is_none\")] ole : Option < std :: sync :: Arc < crate :: graphic :: Embedded > > , }",
+      "Image { media : String , w : f32 , h : f32 , # [serde (default)] alt : String , # [serde (default)] float : Float , # [serde (default)] crop : [f32 ; 4] , # [serde (default , skip_serializing_if = \"crate::picfx::PicFx::is_identity\")] fx : crate :: picfx :: PicFx , # [serde (default , skip_serializing_if = \"Option::is_none\")] ole : Option < std :: sync :: Arc < crate :: graphic :: Embedded > > , }",
       "Graphic { w : f32 , h : f32 , # [serde (default)] alt : String , # [serde (default)] float : Float , graphic : std :: sync :: Arc < crate :: graphic :: Graphic > , }",
       "Shape { kind : ShapeKind , w : f32 , h : f32 , fill : Option < crate :: fill :: Fill > , stroke : Option < crate :: props :: Rgb > , # [serde (default)] stroke_width : f32 , # [serde (default)] float : Float , # [serde (default)] story : Option < u32 > , # [serde (default , skip_serializing_if = \"Option::is_none\")] freeform : Option < std :: sync :: Arc < crate :: freeform :: Freeform > > , # [serde (default , skip_serializing_if = \"crate::effects::ShapeEffects::is_empty\")] effects : crate :: effects :: ShapeEffects , # [serde (default , skip_serializing_if = \"crate::connector::ShapeExtra::is_empty\")] extra : crate :: connector :: ShapeExtra , }",
       "Group { w : f32 , h : f32 , # [serde (default)] float : Float , ch_w : f32 , ch_h : f32 , children : Vec < GroupChild > , # [serde (default , skip_serializing_if = \"Option::is_none\")] canvas : Option < CanvasStyle > , }",
@@ -851,154 +884,75 @@
       "PositionalTab { # [serde (default)] align : PTabAlign , # [serde (default)] relative_to : PTabBase , # [serde (default)] leader : crate :: props :: TabLeader , }",
       "Opaque { format : String , xml : String , # [serde (default)] text : String , }"
     ],
-    "wordcraft-doc/para.rs::NoteKind": [
-      "# [serde (rename_all = \"camelCase\")] enum NoteKind",
-      "# [default] Footnote",
-      "Endnote"
-    ],
-    "wordcraft-doc/para.rs::PTabAlign": [
-      "# [serde (rename_all = \"camelCase\")] enum PTabAlign",
-      "# [default] Left",
-      "Center",
-      "Right"
-    ],
-    "wordcraft-doc/para.rs::PTabBase": [
-      "# [serde (rename_all = \"camelCase\")] enum PTabBase",
-      "# [default] Margin",
-      "Indent"
-    ],
-    "wordcraft-doc/para.rs::Paragraph": [
-      "struct Paragraph",
-      "text : String",
-      "runs : Vec < Run >",
-      "# [serde (default , skip_serializing_if = \"ParaProps::is_empty\")] props : ParaProps",
-      "# [serde (default , skip_serializing_if = \"CharProps::is_empty\")] mark : CharProps",
-      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] objects : Vec < InlineObject >",
-      "# [serde (default , skip_serializing_if = \"Option::is_none\")] section : Option < Box < SectionProps > >",
-      "# [serde (skip , default = \"next_rev\")] rev : u64"
-    ],
-    "wordcraft-doc/para.rs::RubyAlign": [
-      "# [serde (rename_all = \"camelCase\")] enum RubyAlign",
-      "# [default] Center",
-      "DistributeLetter",
-      "DistributeSpace",
-      "Left",
-      "Right",
-      "RightVertical"
-    ],
-    "wordcraft-doc/para.rs::Run": [
+    "wordcraft-doc/para/run.rs::Run": [
       "struct Run",
       "len : usize",
       "# [serde (default , skip_serializing_if = \"CharProps::is_empty\")] props : CharProps"
     ],
-    "wordcraft-doc/para.rs::ShapeKind": [
-      "# [serde (rename_all = \"camelCase\")] enum ShapeKind",
-      "# [default] Rectangle",
-      "RoundedRectangle",
-      "Ellipse",
-      "FlowchartOr",
-      "Triangle",
-      "RightTriangle",
-      "Diamond",
-      "Line",
-      "Arrow",
-      "Star",
-      "Heart",
-      "TextBox",
-      "Freeform",
-      "StraightConnector",
-      "ElbowConnector",
-      "CurvedConnector"
-    ],
-    "wordcraft-doc/para.rs::Wrap": [
-      "# [serde (rename_all = \"camelCase\")] enum Wrap",
-      "# [default] Inline",
-      "Square",
-      "Tight",
-      "Through",
-      "TopAndBottom",
-      "BehindText",
-      "InFrontOfText"
-    ],
-    "wordcraft-doc/para.rs::WrapText": [
-      "# [serde (rename_all = \"camelCase\")] enum WrapText",
-      "# [default] BothSides",
-      "Left",
-      "Right",
-      "Largest"
-    ],
-    "wordcraft-doc/para.rs::WrapText::is_both": [
-      "pub fn is_both (& self) -> bool { * self == WrapText :: BothSides }"
-    ],
-    "wordcraft-doc/para.rs::fn is_false": [
-      "fn is_false (v : & bool) -> bool { ! * v }"
-    ],
-    "wordcraft-doc/para.rs::fn is_zero": [
-      "fn is_zero (v : & f32) -> bool { * v == 0.0 }"
-    ],
-    "wordcraft-doc/para.rs::fn is_zero_u32": [
-      "fn is_zero_u32 (v : & u32) -> bool { * v == 0 }"
-    ],
-    "wordcraft-doc/para.rs::fn next_rev": [
+    "wordcraft-doc/para/run.rs::fn next_rev": [
       "pub fn next_rev () -> u64 { REV . fetch_add (1 , Ordering :: Relaxed) }"
     ],
-    "wordcraft-doc/para.rs::impl Default for Paragraph": [
-      "impl Default for Paragraph { fn default () -> Self { Paragraph :: new () } }"
+    "wordcraft-doc/parts.rs::NoteSeparators": [
+      "# [serde (default , rename_all = \"camelCase\")] struct NoteSeparators",
+      "separator : Option < Blocks >",
+      "continuation_separator : Option < Blocks >",
+      "continuation_notice : Option < Blocks >"
     ],
-    "wordcraft-doc/props.rs::Align": [
-      "# [serde (rename_all = \"camelCase\")] enum Align",
-      "# [default] Left",
-      "Center",
-      "Right",
-      "Justify",
-      "Distribute"
+    "wordcraft-doc/parts.rs::NoteSeparators::is_empty": [
+      "pub fn is_empty (& self) -> bool { self . separator . is_none () && self . continuation_separator . is_none () && self . continuation_notice . is_none () }"
     ],
-    "wordcraft-doc/props.rs::Border": [
-      "# [serde (default)] struct Border",
-      "style : BorderStyle",
-      "width : f32",
-      "color : Option < Rgb >",
-      "space : f32"
+    "wordcraft-doc/parts.rs::Part": [
+      "struct Part",
+      "kind : PartKind",
+      "blocks : Blocks",
+      "# [serde (default , skip_serializing_if = \"TextBody::is_default\")] body : TextBody"
     ],
-    "wordcraft-doc/props.rs::BorderStyle": [
-      "# [serde (rename_all = \"camelCase\")] enum BorderStyle",
-      "# [default] None",
-      "Single",
-      "Double",
-      "Dotted",
-      "Dashed",
-      "Thick",
-      "Triple",
-      "DotDash",
-      "Wave"
+    "wordcraft-doc/parts.rs::PartKind": [
+      "# [serde (rename_all = \"camelCase\")] enum PartKind",
+      "# [default] Header",
+      "Footer",
+      "Footnote",
+      "Endnote",
+      "Comment",
+      "TextBox"
     ],
-    "wordcraft-doc/props.rs::Borders": [
-      "# [serde (default)] struct Borders",
-      "top : Option < Border >",
-      "left : Option < Border >",
-      "bottom : Option < Border >",
-      "right : Option < Border >",
-      "between : Option < Border >",
-      "inside_v : Option < Border >"
+    "wordcraft-doc/parts.rs::TextBody": [
+      "# [serde (default , rename_all = \"camelCase\")] struct TextBody",
+      "vert : props :: TextVert",
+      "anchor : props :: VAlign",
+      "next : Option < u32 >",
+      "inset : Option < [u32 ; 4] >",
+      "auto_fit : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] auto_color : Option < props :: Rgb >"
     ],
-    "wordcraft-doc/props.rs::CellProps": [
-      "# [serde (default , rename_all = \"camelCase\")] struct CellProps",
-      "width : Option < f32 >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] width_pct : Option < f32 >",
-      "span : u32",
-      "vmerge : VMerge",
-      "shading : Option < Rgb >",
-      "borders : Option < Borders >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] valign : Option < VAlign >",
-      "margins : Option < [f32 ; 4] >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] partial_margins : Option < [Option < f32 > ; 4] >",
-      "text_direction : TextDirection",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] text_direction_set : bool",
-      "no_wrap : bool",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_mark : bool",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CellProps > > >"
+    "wordcraft-doc/parts.rs::TextBody::is_default": [
+      "pub fn is_default (& self) -> bool { * self == TextBody :: default () }"
     ],
-    "wordcraft-doc/props.rs::CharProps": [
+    "wordcraft-doc/picfx.rs::PicFx": [
+      "# [serde (default)] struct PicFx",
+      "bright : i32",
+      "contrast : i32",
+      "transparency : i32"
+    ],
+    "wordcraft-doc/picfx.rs::PicFx::is_identity": [
+      "pub fn is_identity (& self) -> bool { * self == PicFx :: default () }"
+    ],
+    "wordcraft-doc/position.rs::Path": [
+      "struct Path",
+      "Vec < u32 >"
+    ],
+    "wordcraft-doc/position.rs::Pos": [
+      "struct Pos",
+      "story : StoryRef",
+      "path : Path",
+      "off : usize"
+    ],
+    "wordcraft-doc/position.rs::StoryRef": [
+      "# [serde (rename_all = \"camelCase\")] enum StoryRef",
+      "# [default] Body",
+      "Part (u32)"
+    ],
+    "wordcraft-doc/props/char_props.rs::CharProps": [
       "# [serde (default , rename_all = \"camelCase\")] struct CharProps",
       "# [serde (skip_serializing_if = \"Option::is_none\")] style : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] font : Option < String >",
@@ -1018,10 +972,13 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] caps : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] small_caps : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] hidden : Option < bool >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] web_hidden : Option < bool >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] snap_to_grid : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] spacing : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] scale : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] position : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] kern : Option < f32 >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] emphasis : Option < EmphasisMark >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] ligatures : Option < Ligatures >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] outline : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] shadow : Option < bool >",
@@ -1034,6 +991,7 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] cs : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] font_cs : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] font_ea : Option < String >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] font_ea_theme : Option < ThemeFont >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] size_cs : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] bold_cs : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] italic_cs : Option < bool >",
@@ -1045,10 +1003,10 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] del : Option < u32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CharProps > > >"
     ],
-    "wordcraft-doc/props.rs::CharProps::is_empty": [
+    "wordcraft-doc/props/char_props.rs::CharProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == CharProps :: default () }"
     ],
-    "wordcraft-doc/props.rs::CombineBrackets": [
+    "wordcraft-doc/props/char_props.rs::CombineBrackets": [
       "# [serde (rename_all = \"camelCase\")] enum CombineBrackets",
       "None",
       "Round",
@@ -1056,7 +1014,7 @@
       "Angle",
       "Curly"
     ],
-    "wordcraft-doc/props.rs::EastAsianLayout": [
+    "wordcraft-doc/props/char_props.rs::EastAsianLayout": [
       "# [serde (default , rename_all = \"camelCase\")] struct EastAsianLayout",
       "# [serde (skip_serializing_if = \"Option::is_none\")] id : Option < i32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] combine : Option < bool >",
@@ -1064,13 +1022,15 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] vert : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] vert_compress : Option < bool >"
     ],
-    "wordcraft-doc/props.rs::HeightRule": [
-      "# [serde (rename_all = \"camelCase\")] enum HeightRule",
-      "# [default] Auto",
-      "AtLeast",
-      "Exact"
+    "wordcraft-doc/props/char_props.rs::EmphasisMark": [
+      "# [serde (rename_all = \"camelCase\")] enum EmphasisMark",
+      "# [default] None",
+      "Dot",
+      "Comma",
+      "Circle",
+      "UnderDot"
     ],
-    "wordcraft-doc/props.rs::Highlight": [
+    "wordcraft-doc/props/char_props.rs::Highlight": [
       "# [serde (rename_all = \"camelCase\")] enum Highlight",
       "# [default] None",
       "Yellow",
@@ -1090,30 +1050,128 @@
       "Black",
       "White"
     ],
-    "wordcraft-doc/props.rs::Ligatures": [
+    "wordcraft-doc/props/char_props.rs::Ligatures": [
       "# [serde (default , rename_all = \"camelCase\")] struct Ligatures",
       "standard : bool",
       "contextual : bool",
       "historical : bool",
       "discretional : bool"
     ],
-    "wordcraft-doc/props.rs::LineSpacing": [
+    "wordcraft-doc/props/char_props.rs::NumChange": [
+      "# [serde (default , rename_all = \"camelCase\")] struct NumChange",
+      "rev : u32",
+      "original : String"
+    ],
+    "wordcraft-doc/props/char_props.rs::PropChange": [
+      "# [serde (rename_all = \"camelCase\")] struct PropChange< T >",
+      "rev : u32",
+      "old : T"
+    ],
+    "wordcraft-doc/props/char_props.rs::ThemeFont": [
+      "# [serde (rename_all = \"camelCase\")] enum ThemeFont",
+      "MajorEastAsia",
+      "MajorBidi",
+      "MajorAscii",
+      "MajorHAnsi",
+      "MinorEastAsia",
+      "MinorBidi",
+      "MinorAscii",
+      "MinorHAnsi"
+    ],
+    "wordcraft-doc/props/char_props.rs::Underline": [
+      "# [serde (rename_all = \"camelCase\")] enum Underline",
+      "# [default] None",
+      "Single",
+      "Words",
+      "Double",
+      "Thick",
+      "Dotted",
+      "Dash",
+      "DotDash",
+      "DotDotDash",
+      "Wave",
+      "DoubleWave"
+    ],
+    "wordcraft-doc/props/char_props.rs::VertAlign": [
+      "# [serde (rename_all = \"camelCase\")] enum VertAlign",
+      "# [default] Baseline",
+      "Superscript",
+      "Subscript"
+    ],
+    "wordcraft-doc/props/color.rs::Rgb": [
+      "struct Rgb",
+      "u8",
+      "u8",
+      "u8"
+    ],
+    "wordcraft-doc/props/color.rs::TextColor": [
+      "enum TextColor",
+      "# [default] Auto",
+      "Rgb (Rgb)"
+    ],
+    "wordcraft-doc/props/color.rs::impl Deserialize for Rgb": [
+      "impl < 'de > Deserialize < 'de > for Rgb { fn deserialize < D : serde :: Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { use serde :: de :: { Error , SeqAccess , Unexpected , Visitor } ; struct V ; impl < 'de > Visitor < 'de > for V { type Value = Rgb ; fn expecting (& self , f : & mut std :: fmt :: Formatter) -> std :: fmt :: Result { f . write_str (\"`[r, g, b]`, `RRGGBB` or `#RRGGBB`\") } fn visit_str < E : Error > (self , s : & str) -> Result < Rgb , E > { Rgb :: parse (s) . ok_or_else (| | E :: invalid_value (Unexpected :: Str (s) , & self)) } fn visit_seq < A : SeqAccess < 'de > > (self , mut a : A) -> Result < Rgb , A :: Error > { let mut c = [0u8 ; 3] ; for (i , x) in c . iter_mut () . enumerate () { * x = a . next_element () ? . ok_or_else (| | A :: Error :: invalid_length (i , & self)) ? ; } if a . next_element :: < serde :: de :: IgnoredAny > () ? . is_some () { return Err (A :: Error :: invalid_length (4 , & self)) ; } Ok (Rgb (c [0] , c [1] , c [2])) } } d . deserialize_any (V) } }"
+    ],
+    "wordcraft-doc/props/color.rs::impl Deserialize for TextColor": [
+      "impl < 'de > Deserialize < 'de > for TextColor { fn deserialize < D : serde :: Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { use serde :: de :: { Error , Unexpected } ; # [derive (Deserialize)] enum Written { Auto , Rgb (Rgb) , } match serde_json :: Value :: deserialize (d) ? { serde_json :: Value :: String (s) => { TextColor :: parse (& s) . ok_or_else (| | D :: Error :: invalid_value (Unexpected :: Str (& s) , & \"`auto`, `RRGGBB` or `#RRGGBB`\")) } v => Ok (match serde_json :: from_value (v) . map_err (D :: Error :: custom) ? { Written :: Auto => TextColor :: Auto , Written :: Rgb (c) => TextColor :: Rgb (c) , }) , } } }"
+    ],
+    "wordcraft-doc/props/para_props.rs::Align": [
+      "# [serde (rename_all = \"camelCase\")] enum Align",
+      "# [default] Left",
+      "Center",
+      "Right",
+      "Justify",
+      "Distribute"
+    ],
+    "wordcraft-doc/props/para_props.rs::Border": [
+      "# [serde (default)] struct Border",
+      "style : BorderStyle",
+      "width : f32",
+      "color : Option < Rgb >",
+      "space : f32"
+    ],
+    "wordcraft-doc/props/para_props.rs::BorderStyle": [
+      "# [serde (rename_all = \"camelCase\")] enum BorderStyle",
+      "# [default] None",
+      "Single",
+      "Double",
+      "Dotted",
+      "Dashed",
+      "Thick",
+      "Triple",
+      "DotDash",
+      "Wave",
+      "ThinThickSmallGap",
+      "ThickThinSmallGap",
+      "ThinThickThinSmallGap",
+      "ThinThickMediumGap",
+      "ThickThinMediumGap",
+      "ThinThickThinMediumGap",
+      "ThinThickLargeGap",
+      "ThickThinLargeGap",
+      "ThinThickThinLargeGap"
+    ],
+    "wordcraft-doc/props/para_props.rs::Borders": [
+      "# [serde (default)] struct Borders",
+      "top : Option < Border >",
+      "left : Option < Border >",
+      "bottom : Option < Border >",
+      "right : Option < Border >",
+      "between : Option < Border >",
+      "inside_v : Option < Border >"
+    ],
+    "wordcraft-doc/props/para_props.rs::LineSpacing": [
       "# [serde (rename_all = \"camelCase\" , tag = \"rule\" , content = \"value\")] enum LineSpacing",
       "Multiple (f32)",
       "AtLeast (f32)",
       "Exactly (f32)"
     ],
-    "wordcraft-doc/props.rs::NumChange": [
-      "# [serde (default , rename_all = \"camelCase\")] struct NumChange",
-      "rev : u32",
-      "original : String"
-    ],
-    "wordcraft-doc/props.rs::NumRef": [
+    "wordcraft-doc/props/para_props.rs::NumRef": [
       "struct NumRef",
       "num : u32",
       "level : u8"
     ],
-    "wordcraft-doc/props.rs::ParaProps": [
+    "wordcraft-doc/props/para_props.rs::ParaProps": [
       "# [serde (default , rename_all = \"camelCase\")] struct ParaProps",
       "# [serde (skip_serializing_if = \"Option::is_none\")] style : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] align : Option < Align >",
@@ -1130,6 +1188,7 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] line_spacing : Option < LineSpacing >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] contextual_spacing : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] mirror_indents : Option < bool >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] adjust_right_indent : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] keep_next : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] keep_lines : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] page_break_before : Option < bool >",
@@ -1142,6 +1201,7 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] suppress_hyphens : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] suppress_line_numbers : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] bidi : Option < bool >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] text_direction : Option < ParagraphTextDirection >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] drop_cap : Option < u8 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] drop_cap_margin : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] drop_cap_distance : Option < f32 >",
@@ -1155,23 +1215,129 @@
       "# [serde (rename = \"autoSpaceDN\" , skip_serializing_if = \"Option::is_none\")] auto_space_dn : Option < bool >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] num_change : Option < Box < NumChange > >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < ParaProps > > >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] snap_to_grid : Option < bool >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] snap_to_grid : Option < bool >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] text_alignment : Option < TextAlignment >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] list_item : Option < u8 >"
     ],
-    "wordcraft-doc/props.rs::ParaProps::is_empty": [
+    "wordcraft-doc/props/para_props.rs::ParaProps::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ParaProps :: default () }"
     ],
-    "wordcraft-doc/props.rs::PropChange": [
-      "# [serde (rename_all = \"camelCase\")] struct PropChange< T >",
+    "wordcraft-doc/props/para_props.rs::ParagraphTextDirection": [
+      "# [serde (rename_all = \"camelCase\")] enum ParagraphTextDirection",
+      "LrTb",
+      "LrTbV",
+      "Tb",
+      "TbRl",
+      "TbRlV",
+      "TbLr",
+      "TbLrV",
+      "BtLr",
+      "TbV",
+      "Rl",
+      "RlV",
+      "Lr",
+      "LrV"
+    ],
+    "wordcraft-doc/props/para_props.rs::TabAlign": [
+      "# [serde (rename_all = \"camelCase\")] enum TabAlign",
+      "# [default] Left",
+      "Center",
+      "Right",
+      "Decimal",
+      "Bar",
+      "Clear"
+    ],
+    "wordcraft-doc/props/para_props.rs::TabLeader": [
+      "# [serde (rename_all = \"camelCase\")] enum TabLeader",
+      "# [default] None",
+      "Dot",
+      "Hyphen",
+      "Underscore",
+      "MiddleDot"
+    ],
+    "wordcraft-doc/props/para_props.rs::TabStop": [
+      "struct TabStop",
+      "pos : f32",
+      "# [serde (default)] align : TabAlign",
+      "# [serde (default)] leader : TabLeader"
+    ],
+    "wordcraft-doc/props/para_props.rs::TextAlignment": [
+      "# [serde (rename_all = \"camelCase\")] enum TextAlignment",
+      "Auto",
+      "Top",
+      "Center",
+      "Baseline",
+      "Bottom"
+    ],
+    "wordcraft-doc/props/para_props.rs::TextFrame": [
+      "# [serde (default , rename_all = \"camelCase\")] struct TextFrame",
+      "w : Option < f32 >",
+      "h : Option < f32 >",
+      "h_exact : bool",
+      "x : f32",
+      "y : f32",
+      "x_align : Option < String >",
+      "y_align : Option < String >",
+      "h_anchor : String",
+      "v_anchor : String",
+      "wrap : String",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] anchor_lock : Option < bool >",
+      "h_space : f32",
+      "v_space : f32"
+    ],
+    "wordcraft-doc/props/para_props.rs::impl Default for LineSpacing": [
+      "impl Default for LineSpacing { fn default () -> Self { LineSpacing :: Multiple (1.0) } }"
+    ],
+    "wordcraft-doc/props/table_props.rs::CellMergeChange": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CellMergeChange",
       "rev : u32",
-      "old : T"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] v_merge : Option < MergeMark >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] v_merge_orig : Option < MergeMark >"
     ],
-    "wordcraft-doc/props.rs::Rgb": [
-      "struct Rgb",
-      "u8",
-      "u8",
-      "u8"
+    "wordcraft-doc/props/table_props.rs::CellPicture": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CellPicture",
+      "media : String",
+      "size : [f32 ; 2]",
+      "repeat : PictureRepeat",
+      "align : [f32 ; 2]"
     ],
-    "wordcraft-doc/props.rs::RowProps": [
+    "wordcraft-doc/props/table_props.rs::CellProps": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CellProps",
+      "width : Option < f32 >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] width_pct : Option < f32 >",
+      "span : u32",
+      "vmerge : VMerge",
+      "shading : Option < Rgb >",
+      "borders : Option < Borders >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] valign : Option < VAlign >",
+      "margins : Option < [f32 ; 4] >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] partial_margins : Option < [Option < f32 > ; 4] >",
+      "text_direction : TextDirection",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] text_direction_set : bool",
+      "no_wrap : bool",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_mark : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < CellProps > > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] merge_change : Option < CellMergeChange >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] picture : Option < Box < CellPicture > >"
+    ],
+    "wordcraft-doc/props/table_props.rs::HeightRule": [
+      "# [serde (rename_all = \"camelCase\")] enum HeightRule",
+      "# [default] Auto",
+      "AtLeast",
+      "Exact"
+    ],
+    "wordcraft-doc/props/table_props.rs::MergeMark": [
+      "# [serde (rename_all = \"camelCase\")] enum MergeMark",
+      "Continue",
+      "Restart"
+    ],
+    "wordcraft-doc/props/table_props.rs::PictureRepeat": [
+      "# [serde (rename_all = \"camelCase\")] enum PictureRepeat",
+      "# [default] None",
+      "Tile",
+      "Stretch"
+    ],
+    "wordcraft-doc/props/table_props.rs::RowProps": [
       "# [serde (default , rename_all = \"camelCase\")] struct RowProps",
       "height : Option < f32 >",
       "height_rule : HeightRule",
@@ -1184,30 +1350,7 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] w_after : Option < f32 >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < RowProps > > >"
     ],
-    "wordcraft-doc/props.rs::TabAlign": [
-      "# [serde (rename_all = \"camelCase\")] enum TabAlign",
-      "# [default] Left",
-      "Center",
-      "Right",
-      "Decimal",
-      "Bar",
-      "Clear"
-    ],
-    "wordcraft-doc/props.rs::TabLeader": [
-      "# [serde (rename_all = \"camelCase\")] enum TabLeader",
-      "# [default] None",
-      "Dot",
-      "Hyphen",
-      "Underscore",
-      "MiddleDot"
-    ],
-    "wordcraft-doc/props.rs::TabStop": [
-      "struct TabStop",
-      "pos : f32",
-      "# [serde (default)] align : TabAlign",
-      "# [serde (default)] leader : TabLeader"
-    ],
-    "wordcraft-doc/props.rs::TableFloat": [
+    "wordcraft-doc/props/table_props.rs::TableFloat": [
       "# [serde (default , rename_all = \"camelCase\")] struct TableFloat",
       "h_rel : crate :: para :: Anchor",
       "v_rel : crate :: para :: Anchor",
@@ -1218,7 +1361,7 @@
       "dist : [f32 ; 4]",
       "overlap : bool"
     ],
-    "wordcraft-doc/props.rs::TableLook": [
+    "wordcraft-doc/props/table_props.rs::TableLook": [
       "# [serde (default , rename_all = \"camelCase\")] struct TableLook",
       "header_row : bool",
       "total_row : bool",
@@ -1227,7 +1370,7 @@
       "last_column : bool",
       "banded_columns : bool"
     ],
-    "wordcraft-doc/props.rs::TableProps": [
+    "wordcraft-doc/props/table_props.rs::TableProps": [
       "# [serde (default , rename_all = \"camelCase\")] struct TableProps",
       "style : Option < String >",
       "width : Option < f32 >",
@@ -1243,87 +1386,40 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] description : Option < String >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] float : Option < TableFloat >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < PropChange < TableProps > > >",
-      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] bidi_visual : bool"
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] bidi_visual : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] space_before : Option < f32 >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] space_after : Option < f32 >"
     ],
-    "wordcraft-doc/props.rs::TextColor": [
-      "enum TextColor",
-      "# [default] Auto",
-      "Rgb (Rgb)"
-    ],
-    "wordcraft-doc/props.rs::TextDirection": [
+    "wordcraft-doc/props/table_props.rs::TextDirection": [
       "# [serde (rename_all = \"camelCase\")] enum TextDirection",
       "# [default] Horizontal",
       "Down",
       "Up"
     ],
-    "wordcraft-doc/props.rs::TextFrame": [
-      "# [serde (default , rename_all = \"camelCase\")] struct TextFrame",
-      "w : Option < f32 >",
-      "h : Option < f32 >",
-      "h_exact : bool",
-      "x : f32",
-      "y : f32",
-      "x_align : Option < String >",
-      "y_align : Option < String >",
-      "h_anchor : String",
-      "v_anchor : String",
-      "wrap : String",
-      "h_space : f32",
-      "v_space : f32"
-    ],
-    "wordcraft-doc/props.rs::TextVert": [
+    "wordcraft-doc/props/table_props.rs::TextVert": [
       "# [serde (rename_all = \"camelCase\")] enum TextVert",
       "# [default] Horz",
       "Vert",
       "Vert270",
       "Stacked"
     ],
-    "wordcraft-doc/props.rs::Underline": [
-      "# [serde (rename_all = \"camelCase\")] enum Underline",
-      "# [default] None",
-      "Single",
-      "Words",
-      "Double",
-      "Thick",
-      "Dotted",
-      "Dash",
-      "DotDash",
-      "DotDotDash",
-      "Wave",
-      "DoubleWave"
-    ],
-    "wordcraft-doc/props.rs::VAlign": [
+    "wordcraft-doc/props/table_props.rs::VAlign": [
       "# [serde (rename_all = \"camelCase\")] enum VAlign",
       "# [default] Top",
       "Center",
       "Bottom"
     ],
-    "wordcraft-doc/props.rs::VMerge": [
+    "wordcraft-doc/props/table_props.rs::VMerge": [
       "# [serde (rename_all = \"camelCase\")] enum VMerge",
       "# [default] None",
       "Restart",
       "Continue"
     ],
-    "wordcraft-doc/props.rs::VertAlign": [
-      "# [serde (rename_all = \"camelCase\")] enum VertAlign",
-      "# [default] Baseline",
-      "Superscript",
-      "Subscript"
-    ],
-    "wordcraft-doc/props.rs::fn is_zero": [
+    "wordcraft-doc/props/table_props.rs::fn is_zero": [
       "fn is_zero (v : & u32) -> bool { * v == 0 }"
     ],
-    "wordcraft-doc/props.rs::impl Default for LineSpacing": [
-      "impl Default for LineSpacing { fn default () -> Self { LineSpacing :: Multiple (1.0) } }"
-    ],
-    "wordcraft-doc/props.rs::impl Default for TableLook": [
+    "wordcraft-doc/props/table_props.rs::impl Default for TableLook": [
       "impl Default for TableLook { fn default () -> Self { TableLook { header_row : true , total_row : false , banded_rows : true , first_column : true , last_column : false , banded_columns : false } } }"
-    ],
-    "wordcraft-doc/props.rs::impl Deserialize for Rgb": [
-      "impl < 'de > Deserialize < 'de > for Rgb { fn deserialize < D : serde :: Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { use serde :: de :: { Error , SeqAccess , Unexpected , Visitor } ; struct V ; impl < 'de > Visitor < 'de > for V { type Value = Rgb ; fn expecting (& self , f : & mut std :: fmt :: Formatter) -> std :: fmt :: Result { f . write_str (\"`[r, g, b]`, `RRGGBB` or `#RRGGBB`\") } fn visit_str < E : Error > (self , s : & str) -> Result < Rgb , E > { Rgb :: parse (s) . ok_or_else (| | E :: invalid_value (Unexpected :: Str (s) , & self)) } fn visit_seq < A : SeqAccess < 'de > > (self , mut a : A) -> Result < Rgb , A :: Error > { let mut c = [0u8 ; 3] ; for (i , x) in c . iter_mut () . enumerate () { * x = a . next_element () ? . ok_or_else (| | A :: Error :: invalid_length (i , & self)) ? ; } if a . next_element :: < serde :: de :: IgnoredAny > () ? . is_some () { return Err (A :: Error :: invalid_length (4 , & self)) ; } Ok (Rgb (c [0] , c [1] , c [2])) } } d . deserialize_any (V) } }"
-    ],
-    "wordcraft-doc/props.rs::impl Deserialize for TextColor": [
-      "impl < 'de > Deserialize < 'de > for TextColor { fn deserialize < D : serde :: Deserializer < 'de > > (d : D) -> Result < Self , D :: Error > { use serde :: de :: { Error , Unexpected } ; # [derive (Deserialize)] enum Written { Auto , Rgb (Rgb) , } match serde_json :: Value :: deserialize (d) ? { serde_json :: Value :: String (s) => { TextColor :: parse (& s) . ok_or_else (| | D :: Error :: invalid_value (Unexpected :: Str (& s) , & \"`auto`, `RRGGBB` or `#RRGGBB`\")) } v => Ok (match serde_json :: from_value (v) . map_err (D :: Error :: custom) ? { Written :: Auto => TextColor :: Auto , Written :: Rgb (c) => TextColor :: Rgb (c) , }) , } } }"
     ],
     "wordcraft-doc/resolve.rs::ResolvedChar": [
       "# [serde (rename_all = \"camelCase\")] struct ResolvedChar",
@@ -1347,6 +1443,7 @@
       "scale : f32",
       "position : f32",
       "# [serde (default)] kern : f32",
+      "# [serde (default)] emphasis : crate :: props :: EmphasisMark",
       "# [serde (default)] ligatures : Option < crate :: props :: Ligatures >",
       "outline : bool",
       "shadow : bool",
@@ -1363,6 +1460,7 @@
       "cs : bool",
       "font_cs : String",
       "# [serde (skip_serializing_if = \"Option::is_none\")] font_ea : Option < String >",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] font_ea_theme : Option < ThemeFont >",
       "size_cs : f32",
       "bold_cs : bool",
       "italic_cs : bool"
@@ -1381,6 +1479,7 @@
       "line_spacing : LineSpacing",
       "contextual_spacing : bool",
       "mirror_indents : bool",
+      "# [serde (default = \"default_adjust_right_indent\")] adjust_right_indent : bool",
       "keep_next : bool",
       "keep_lines : bool",
       "page_break_before : bool",
@@ -1390,6 +1489,7 @@
       "tabs : Vec < TabStop >",
       "shading : Option < Rgb >",
       "borders : Option < Borders >",
+      "# [serde (default)] padding : [f32 ; 4]",
       "bidi : bool",
       "drop_cap : u8",
       "# [serde (default)] drop_cap_margin : bool",
@@ -1406,6 +1506,54 @@
       "auto_space_dn : bool",
       "snap_to_grid : bool",
       "# [serde (default)] indent_chars : [f32 ; 3]"
+    ],
+    "wordcraft-doc/resolve.rs::fn default_adjust_right_indent": [
+      "fn default_adjust_right_indent () -> bool { true }"
+    ],
+    "wordcraft-doc/review.rs::BuildingBlock": [
+      "# [serde (default , rename_all = \"camelCase\")] struct BuildingBlock",
+      "name : String",
+      "gallery : String",
+      "category : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] description : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] guid : String",
+      "# [serde (skip_serializing_if = \"String::is_empty\")] style : String",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] types : Vec < String >",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] behaviors : Vec < String >",
+      "blocks : Blocks"
+    ],
+    "wordcraft-doc/review.rs::Comment": [
+      "# [serde (default , rename_all = \"camelCase\")] struct Comment",
+      "author : String",
+      "initials : String",
+      "date : String",
+      "parent : Option < u32 >",
+      "resolved : bool",
+      "part : u32",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] durable_id : Option < String >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] date_utc : Option < String >"
+    ],
+    "wordcraft-doc/review.rs::Revision": [
+      "# [serde (default)] struct Revision",
+      "kind : RevisionKind",
+      "author : String",
+      "date : String",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] move_name : Option < String >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] date_utc : Option < String >"
+    ],
+    "wordcraft-doc/review.rs::RevisionKind": [
+      "# [serde (rename_all = \"camelCase\")] enum RevisionKind",
+      "# [default] Insert",
+      "Delete",
+      "Format"
+    ],
+    "wordcraft-doc/section.rs::ChapterSep": [
+      "# [serde (rename_all = \"camelCase\")] enum ChapterSep",
+      "Hyphen",
+      "Period",
+      "Colon",
+      "EmDash",
+      "EnDash"
     ],
     "wordcraft-doc/section.rs::Columns": [
       "# [serde (default , rename_all = \"camelCase\")] struct Columns",
@@ -1560,6 +1708,8 @@
       "margin_right : f32",
       "header : f32",
       "footer : f32",
+      "# [serde (skip_serializing_if = \"is_zero\")] header_gap : f32",
+      "# [serde (skip_serializing_if = \"is_zero\")] footer_gap : f32",
       "gutter : f32",
       "columns : Columns",
       "headers : HeaderSet",
@@ -1567,6 +1717,8 @@
       "title_page : bool",
       "page_num_start : Option < u32 >",
       "page_num_format : NumFormat",
+      "chapter_style : Option < u8 >",
+      "chapter_sep : Option < ChapterSep >",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] page_num_set : bool",
       "line_numbers : Option < LineNumbering >",
       "valign : PageVAlign",
@@ -1578,7 +1730,12 @@
       "# [serde (skip_serializing_if = \"Option::is_none\")] fmt_change : Option < Box < crate :: props :: PropChange < SectionProps > > >",
       "doc_grid : Option < DocGrid >",
       "# [serde (skip_serializing_if = \"NoteProps::is_empty\")] footnote_pr : NoteProps",
-      "# [serde (skip_serializing_if = \"NoteProps::is_empty\")] endnote_pr : NoteProps"
+      "# [serde (skip_serializing_if = \"NoteProps::is_empty\")] endnote_pr : NoteProps",
+      "paper_src_first : Option < u16 >",
+      "paper_src_other : Option < u16 >",
+      "no_endnote : Option < bool >",
+      "footnote_columns : Option < u32 >",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] balance_columns : Option < bool >"
     ],
     "wordcraft-doc/section.rs::SectionStart": [
       "# [serde (rename_all = \"camelCase\")] enum SectionStart",
@@ -1591,6 +1748,9 @@
     "wordcraft-doc/section.rs::fn is_horizontal": [
       "fn is_horizontal (d : & crate :: props :: TextDirection) -> bool { ! d . is_turned () }"
     ],
+    "wordcraft-doc/section.rs::fn is_zero": [
+      "fn is_zero (v : & f32) -> bool { * v == 0.0 }"
+    ],
     "wordcraft-doc/section.rs::impl Default for Columns": [
       "impl Default for Columns { fn default () -> Self { Columns { count : 1 , space : 36.0 , separator : false , widths : Vec :: new () } } }"
     ],
@@ -1601,7 +1761,148 @@
       "impl Default for LineNumbering { fn default () -> Self { LineNumbering { count_by : 1 , start : 1 , distance : 0.0 , restart : LineNumberRestart :: Page } } }"
     ],
     "wordcraft-doc/section.rs::impl Default for SectionProps": [
-      "impl Default for SectionProps { fn default () -> Self { SectionProps { start : SectionStart :: NextPage , page_w : 612.0 , page_h : 792.0 , landscape : false , margin_top : 72.0 , margin_bottom : 72.0 , margin_left : 72.0 , margin_right : 72.0 , header : 36.0 , footer : 36.0 , gutter : 0.0 , columns : Columns :: default () , headers : HeaderSet :: default () , footers : HeaderSet :: default () , title_page : false , page_num_start : None , page_num_format : NumFormat :: Decimal , page_num_set : false , line_numbers : None , valign : PageVAlign :: Top , form_prot : None , page_borders : None , rtl : false , text_direction : crate :: props :: TextDirection :: Horizontal , text_direction_set : false , fmt_change : None , doc_grid : None , footnote_pr : NoteProps :: default () , endnote_pr : NoteProps :: default () , } } }"
+      "impl Default for SectionProps { fn default () -> Self { SectionProps { start : SectionStart :: NextPage , page_w : 612.0 , page_h : 792.0 , landscape : false , margin_top : 72.0 , margin_bottom : 72.0 , margin_left : 72.0 , margin_right : 72.0 , header : 36.0 , footer : 36.0 , header_gap : 0.0 , footer_gap : 0.0 , gutter : 0.0 , columns : Columns :: default () , headers : HeaderSet :: default () , footers : HeaderSet :: default () , title_page : false , page_num_start : None , page_num_format : NumFormat :: Decimal , chapter_style : None , chapter_sep : None , page_num_set : false , line_numbers : None , valign : PageVAlign :: Top , form_prot : None , page_borders : None , rtl : false , text_direction : crate :: props :: TextDirection :: Horizontal , text_direction_set : false , fmt_change : None , doc_grid : None , footnote_pr : NoteProps :: default () , endnote_pr : NoteProps :: default () , paper_src_first : None , paper_src_other : None , no_endnote : None , footnote_columns : None , balance_columns : None , } } }"
+    ],
+    "wordcraft-doc/settings.rs::CoreProps": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CoreProps",
+      "title : String",
+      "subject : String",
+      "creator : String",
+      "keywords : String",
+      "description : String",
+      "category : String",
+      "last_modified_by : String",
+      "created : String",
+      "modified : String",
+      "revision : u32"
+    ],
+    "wordcraft-doc/settings.rs::CustomProp": [
+      "# [serde (default , rename_all = \"camelCase\")] struct CustomProp",
+      "name : String",
+      "kind : String",
+      "value : String",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] link_target : Option < String >",
+      "# [serde (default , skip_serializing_if = \"std::ops::Not::not\")] odf_user_field : bool"
+    ],
+    "wordcraft-doc/settings.rs::OdfLayout": [
+      "# [serde (default , rename_all = \"camelCase\")] struct OdfLayout",
+      "tabs_from_indent : bool"
+    ],
+    "wordcraft-doc/settings.rs::PagePicture": [
+      "# [serde (default)] struct PagePicture",
+      "media : String",
+      "fill_type : String",
+      "title : String"
+    ],
+    "wordcraft-doc/settings.rs::Settings": [
+      "# [serde (default , rename_all = \"camelCase\")] struct Settings",
+      "track_changes : bool",
+      "track_moves : bool",
+      "default_tab : f32",
+      "even_odd_headers : bool",
+      "mirror_margins : bool",
+      "gutter_at_top : bool",
+      "auto_hyphenation : bool",
+      "hyphenation_zone : f32",
+      "hyphenate_caps : bool",
+      "consecutive_hyphen_limit : u32",
+      "page_color : Option < Rgb >",
+      "page_picture : Option < PagePicture >",
+      "watermark : Option < Watermark >",
+      "major_font : String",
+      "minor_font : String",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] theme_ea_script : Option < String >",
+      "theme_colors : Vec < Rgb >",
+      "theme_name : String",
+      "footnote_format : section :: NumFormat",
+      "endnote_format : section :: NumFormat",
+      "# [serde (skip_serializing_if = \"section::NoteProps::is_empty\")] footnote_pr : section :: NoteProps",
+      "# [serde (skip_serializing_if = \"section::NoteProps::is_empty\")] endnote_pr : section :: NoteProps",
+      "protection : Option < String >",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] protect_formatting : bool",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] protect_hash : Vec < (String , String) >",
+      "compat_mode : u32",
+      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] roman_fonts : Vec < String >",
+      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] modern_fonts : Vec < String >",
+      "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] font_alt_names : Vec < (String , String) >",
+      "# [serde (default , skip_serializing_if = \"std::ops::Not::not\")] sum_paragraph_spacing : bool",
+      "# [serde (default , skip_serializing_if = \"std::ops::Not::not\")] do_not_expand_shift_return : bool",
+      "allow_space_of_same_style_in_table : bool",
+      "# [serde (default , skip_serializing_if = \"std::ops::Not::not\")] do_not_suppress_indentation : bool",
+      "grid_h : f32",
+      "grid_v : f32",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] math : Option < math :: MathProps >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] bib_style : Option < String >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] attached_template : Option < String >",
+      "link_styles : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] zoom : Option < Zoom >",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] remove_personal_info : bool",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] remove_date_time : bool",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_spelling_errors : bool",
+      "# [serde (skip_serializing_if = \"std::ops::Not::not\")] hide_grammar_errors : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] odf : Option < OdfLayout >"
+    ],
+    "wordcraft-doc/settings.rs::Source": [
+      "# [serde (default , rename_all = \"camelCase\")] struct Source",
+      "tag : String",
+      "kind : String",
+      "author : String",
+      "corporate : String",
+      "title : String",
+      "year : String",
+      "publisher : String",
+      "city : String",
+      "journal : String",
+      "volume : String",
+      "pages : String",
+      "url : String",
+      "editor : String",
+      "edition : String",
+      "issue : String",
+      "month : String",
+      "day : String",
+      "accessed : String",
+      "doi : String"
+    ],
+    "wordcraft-doc/settings.rs::Watermark": [
+      "# [serde (default)] struct Watermark",
+      "text : String",
+      "font : String",
+      "color : Rgb",
+      "diagonal : bool",
+      "semitransparent : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] size : Option < [f32 ; 2] >"
+    ],
+    "wordcraft-doc/settings.rs::Zoom": [
+      "# [serde (rename_all = \"camelCase\")] struct Zoom",
+      "percent : u32",
+      "fit : Option < ZoomFit >"
+    ],
+    "wordcraft-doc/settings.rs::ZoomFit": [
+      "# [serde (rename_all = \"camelCase\")] enum ZoomFit",
+      "OnePage",
+      "PageWidth",
+      "TextWidth"
+    ],
+    "wordcraft-doc/settings.rs::impl Default for Settings": [
+      "impl Default for Settings { fn default () -> Self { Settings { track_changes : false , track_moves : true , default_tab : 36.0 , even_odd_headers : false , mirror_margins : false , gutter_at_top : false , auto_hyphenation : false , hyphenation_zone : DEFAULT_HYPHENATION_ZONE , hyphenate_caps : true , consecutive_hyphen_limit : 0 , page_color : None , page_picture : None , watermark : None , major_font : styles :: HEADING_FONT . into () , minor_font : styles :: BODY_FONT . into () , theme_ea_script : None , theme_colors : THEME_COLORS . to_vec () , theme_name : \"Craft\" . into () , footnote_format : section :: NumFormat :: Decimal , endnote_format : section :: NumFormat :: LowerRoman , footnote_pr : section :: NoteProps :: default () , endnote_pr : section :: NoteProps :: default () , protection : None , protect_formatting : false , protect_hash : Vec :: new () , compat_mode : COMPAT_MODE_CURRENT , roman_fonts : Vec :: new () , modern_fonts : Vec :: new () , font_alt_names : Vec :: new () , sum_paragraph_spacing : false , do_not_expand_shift_return : false , allow_space_of_same_style_in_table : false , do_not_suppress_indentation : false , grid_h : DEFAULT_GRID , grid_v : DEFAULT_GRID , math : None , bib_style : None , attached_template : None , link_styles : false , zoom : None , remove_personal_info : false , remove_date_time : false , hide_spelling_errors : false , hide_grammar_errors : false , odf : None , } } }"
+    ],
+    "wordcraft-doc/settings.rs::impl Default for Watermark": [
+      "impl Default for Watermark { fn default () -> Self { Watermark { text : \"DRAFT\" . into () , font : styles :: BODY_FONT . into () , color : Rgb (0xC0 , 0xC0 , 0xC0) , diagonal : true , semitransparent : true , size : None , } } }"
+    ],
+    "wordcraft-doc/shrink.rs::FitState": [
+      "# [serde (default , rename_all = \"camelCase\")] struct FitState",
+      "cum_delta : f32",
+      "cum_space : f32",
+      "reduced_font_sizes : Vec < f32 >",
+      "reduced_line_spacings : Vec < LineSpacing >",
+      "# [serde (default)] reduced_paragraph_spacings : Vec < f32 >",
+      "# [serde (default)] original_font_sizes : Vec < f32 >",
+      "# [serde (default)] original_line_spacings : Vec < LineSpacing >",
+      "# [serde (default)] original_paragraph_spacings : Vec < f32 >",
+      "# [serde (default)] original_font_locations : std :: collections :: BTreeMap < String , f32 >",
+      "# [serde (default)] original_line_spacing_locations : std :: collections :: BTreeMap < String , LineSpacing >",
+      "# [serde (default)] original_paragraph_spacing_locations : std :: collections :: BTreeMap < String , f32 >"
     ],
     "wordcraft-doc/smart_art.rs::SmartArtColors": [
       "# [serde (rename_all = \"camelCase\")] enum SmartArtColors",
@@ -1616,7 +1917,8 @@
     "wordcraft-doc/smart_art.rs::SmartArtItem": [
       "# [serde (rename_all = \"camelCase\")] struct SmartArtItem",
       "text : String",
-      "# [serde (default)] level : u8"
+      "# [serde (default)] level : u8",
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] color : Option < Rgb >"
     ],
     "wordcraft-doc/smart_art.rs::SmartArtLayout": [
       "# [serde (rename_all = \"camelCase\")] enum SmartArtLayout",
@@ -1658,6 +1960,8 @@
       "hidden : bool",
       "builtin : bool",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] locked : bool",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] para_change : Option < Box < PropChange < ParaProps > > >",
+      "# [serde (skip_serializing_if = \"Option::is_none\")] chr_change : Option < Box < PropChange < CharProps > > >",
       "# [serde (skip_serializing_if = \"std::ops::Not::not\")] default : bool",
       "table : Option < TableStyleParts >"
     ],
@@ -1797,7 +2101,14 @@
       "y : f32"
     ],
     "wordcraft-geom/lib.rs::Rect": [
-      "struct Rect",
+      "# [serde (from = \"RectRaw\")] struct Rect",
+      "x : f32",
+      "y : f32",
+      "w : f32",
+      "h : f32"
+    ],
+    "wordcraft-geom/lib.rs::RectRaw": [
+      "struct RectRaw",
       "x : f32",
       "y : f32",
       "w : f32",

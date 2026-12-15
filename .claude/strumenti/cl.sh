@@ -1,0 +1,58 @@
+#!/bin/bash
+# cl.sh [--leggero] <nome> <script> [righe]: fa girare lo script sul cluster
+# con `bash -l`, in una di due corsie, ognuna un lavoro alla volta (flock):
+# - pesante (di serie): build dell'app, cargo, Playwright larghi, la prova
+#   nell'app vera, il confronto col simulatore, il .deb. Lavora in
+#   FUB_CLUSTER_CLONE; lo stesso lucchetto lo prende aggiorna-pc.sh.
+# - leggera (--leggero): tsc, pochi file di Vitest, una mappa di conformità.
+#   Lavora in FUB_CLUSTER_CLONE_LEGGERO, coi suoi node_modules (copia a link
+#   fisici di quelli condivisi, rifatta quando cambiano), la sua TMPDIR e la
+#   porta del banco 1451. Mai cargo (il target è della corsia pesante): lo
+#   script che lo chiama, o che nomina il clone pesante, è rifiutato. Aspetta
+#   le misure dei tempi (scenari e giro dell'app vera, lucchetto «misura»),
+#   così un Vitest non le sporca.
+# Lo script trova la sua cartella in $FUB_CLONE (e la corsia in
+# $FUB_CORSIA). Log completo in $FUB_LOG/cl-<nome>.log; stampa le ultime
+# [righe] (12), l'esito, il tempo in fila e quello di lavoro; ogni lavoro
+# lascia una riga di telemetria (telemetria.sh).
+. "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
+corsia=pesante; [ "${1:-}" = --leggero ] && { corsia=leggera; shift; }
+[ -n "${1:-}" ] && [ -f "${2:-}" ] || { echo "uso: cl.sh [--leggero] <nome> <script> [righe]"; exit 2; }
+if [ $corsia = leggera ] && [ -z "${FUB_CLUSTER_CLONE_LEGGERO:-}" ]; then
+  echo "nessuna corsia leggera in $FUB_CONF (FUB_CLUSTER_CLONE_LEGGERO): il lavoro va nella pesante"; corsia=pesante
+fi
+if [ $corsia = leggera ]; then
+  if grep -qE '(^|[;&|( ])cargo |Fub-release' "$2"; then
+    echo "corsia leggera: lo script chiama cargo o il clone pesante; usa \$FUB_CLONE, o la corsia pesante"; exit 2
+  fi
+  lucchetto="/tmp/fub-strumenti-leggero.lock flock -s /tmp/fub-strumenti-misura.lock"; clone=$FUB_CLUSTER_CLONE_LEGGERO
+else
+  lucchetto=/tmp/fub-strumenti-cluster.lock; clone=$FUB_CLUSTER_CLONE
+fi
+log=$FUB_LOG/cl-$1.log; t0=$(date +%s)
+{
+  # Il segno del lucchetto preso: separa l'attesa in fila dal lavoro.
+  echo 'echo "@@fub-preso $(date +%s)"'
+  printf 'export FUB_CLONE=%s FUB_CORSIA=%s\n' "$clone" "$corsia"
+  if [ $corsia = leggera ]; then
+    printf 'NM_CONDIVISI=%s\n' "${FUB_CLUSTER_NODE_MODULES:-~/fub-cluster/Fub/apps/client/node_modules}"
+    command cat <<'LEGGERA'
+export TMPDIR=/tmp/fub-leggero FUB_BENCH_PORT=1451; mkdir -p "$TMPDIR"
+[ -d "$FUB_CLONE/.git" ] || { echo "manca il clone leggero $FUB_CLONE (README degli strumenti, «La corsia leggera»)"; exit 2; }
+nm=$FUB_CLONE/apps/client/node_modules
+if [ -L "$nm" ] || ! cmp -s "$NM_CONDIVISI/.package-lock.json" "$nm/.package-lock.json"; then
+  rm -rf "$nm.nuovo" && cp -al "$NM_CONDIVISI" "$nm.nuovo" && rm -rf "$nm.nuovo/.vite" "$nm.nuovo/.cache" &&
+    rm -rf "$nm" && mv "$nm.nuovo" "$nm" && echo "corsia leggera: node_modules rifatti dai condivisi"
+fi
+LEGGERA
+  fi
+  command cat "$2"
+} | ssh "$FUB_CLUSTER" "flock $lucchetto bash -l -s" > "$log" 2>&1; rc=$?
+t1=$(date +%s)
+preso=$(grep -m1 -a '^@@fub-preso [0-9]*$' "$log" | cut -d' ' -f2)
+attesa=$(( ${preso:-$t0} - t0 )); [ "$attesa" -lt 0 ] && attesa=0
+lavoro=$(( t1 - t0 - attesa ))
+grep -av 'libEGL\|MESA\|^@@fub-preso' "$log" | tail -n "${3:-12}"
+echo "rc=$rc $(( t1 - t0 ))s (in fila ${attesa}s, lavoro ${lavoro}s, corsia $corsia) log=$log"
+"$FUB_DIR/telemetria.sh" registra cluster nome="$1" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" > /dev/null 2>&1
+exit $rc

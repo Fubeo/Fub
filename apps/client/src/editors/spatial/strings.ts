@@ -32,6 +32,7 @@ import { COLORE_EN, COLORE_IT } from "./strings/cornice/colore";
 import { RADIALE_EN, RADIALE_IT } from "./strings/cornice/radiale";
 import { CARTA_EN, CARTA_IT } from "./strings/cornice/carta";
 import { DESIGN_EN, DESIGN_IT } from "./strings/cornice/design";
+import { CASSETTO_EN, CASSETTO_IT } from "./strings/cornice/cassetto";
 
 /// Il catalogo italiano, che è anche la forma degli altri. Le voci stanno
 /// per area in `strings/`, ciascuna con il suo inglese accanto; qui si
@@ -63,6 +64,7 @@ const IT = {
   ...RADIALE_IT,
   ...CARTA_IT,
   ...DESIGN_IT,
+  ...CASSETTO_IT,
 } as const;
 
 /// Una chiave del catalogo del disegno.
@@ -96,6 +98,7 @@ const EN: Record<DrawKey, string> = {
   ...RADIALE_EN,
   ...CARTA_EN,
   ...DESIGN_EN,
+  ...CASSETTO_EN,
 };
 
 /// Il catalogo del disegno: `t` e `plural` come quelli della shell, sulle

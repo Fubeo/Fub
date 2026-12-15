@@ -59,7 +59,8 @@
 | il lanciatore (Ctrl O) e il modo dei workspace (`\|`) | `apps/client/src/shells/scrittoio/launcher/` (`workspaces-mode.ts` per i workspace) |
 | la testata del riquadro (`.pane-head`), le schede e il menu del riquadro | `apps/client/src/panels/document-head.ts`, `document-tabs.ts`, `pane-menu.ts` |
 | le pillole della cornice in alto | `apps/client/src/shells/scrittoio/frame/pills.ts` |
-| la riga di stato del riquadro (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
+| la riga sotto il foglio (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
+| la nota e le azioni di stato nel menu ⋯ del riquadro | `apps/client/src/panels/pane-stats.ts` |
 | la campanella degli avvisi e dei lavori | `apps/client/src/ui/notify.ts` e `apps/client/src/ui/activity.ts` |
 | il commutatore rapido dei file aperti (`Ctrl+Tab`) e l'anteprima per specie | `apps/client/src/shells/scrittoio/tab-switcher/` (`preview.ts` per `registerSwitcherPreview`, `pane-map.ts` per `.ph-map`) |
 | le linguette della shell (`k: "shell"`) | `apps/client/src/state/shell-tabs.ts` e `apps/client/src/state/layout.ts` |
@@ -73,6 +74,7 @@
 | `plugins.disabled` (spegnere per vault) | `crates/fub-host/src/settings/specs.rs` |
 | `SettingSpec` e i livelli delle impostazioni | `crates/fub-abi/src/settings.rs` |
 | i titoli dentro i gruppi lunghi delle Impostazioni (`SettingSpec.subgroup`) | per Aspetto, Editor e File la tabella `crates/fub-host/src/settings/subgroups.rs`; li disegna `apps/client/src/panels/settings-subgroups.ts` |
+| l'anteprima dal vivo delle Impostazioni (la finestrina e le sette scene) | il pannello `apps/client/src/shells/scrittoio/preferences/anteprima/pannello.ts` (puntatore, fuoco, valori in prova, orologio), la finestrina `anteprima/finestrina.ts`, le scene `preferences/scene/index.ts`; quale scena ed evidenza per ogni voce lo dice la mappa `apps/client/src/panels/settings-layout-pagine.ts` (`scene`, `hl`, `ex`, `play`); la pelle `theme/scrittoio/skin/settings-anteprima-scene.css` |
 | `perf.probe` (la sonda N0) | `crates/fub-host/src/settings/specs.rs`, montata da `apps/client/src/perf/` |
 | `developer.mode` (la modalità sviluppatore) | `crates/fub-host/src/settings/specs.rs`; la applicano `Host::check_theme_folder` e `Host::install_theme_from_folder`, i bottoni stanno in `apps/client/src/panels/theme-folder.ts` («Installa da cartella…», «Collega una cartella…») e in `apps/client/src/panels/settings.ts` («Tutti i componenti») |
 | Il tema collegato (`developer.theme-folder`) | `crates/fub-host/src/theme/linked.rs` (lettura con le porte), `crates/fub-host/src/theme_watch.rs` (l'osservatore), `Host::link_theme_folder`; il rimontaggio in `apps/client/src/theme/theme.ts`, il blocco «Cartella collegata» in `apps/client/src/panels/theme-folder.ts` |

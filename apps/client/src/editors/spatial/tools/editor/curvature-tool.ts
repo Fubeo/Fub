@@ -235,8 +235,12 @@ export function installCurvatureTool(ctx: EditorContext): void {
   });
 
 
-  /// Vero se lo strumento di adesso ha il menu della selezione.
-  const selectingTool = (): boolean => has("selection") && (ctx.tool === "select");
+  /// Gli strumenti del motore che scelgono: Scegli e Nodi (con la scelta del gruppo).
+  const SCEGLIE_DEL_MOTORE: ReadonlySet<string> = new Set(["selection", "directSelection", "groupSelection"]);
+  /// Vero se lo strumento di adesso ha il menu della selezione: Scegli di Fub, o
+  /// Scegli e Nodi del motore nel Completo (la pressione lunga col dito resta lì).
+  const selectingTool = (): boolean =>
+    has("selection") && (ctx.motoreTool ? SCEGLIE_DEL_MOTORE.has(ctx.motoreTool) : ctx.tool === "select");
 
   /// Vero se il clic destro apre il menu radiale: con i gesti,
   /// a chi può modificare, con gli strumenti che non hanno il menu della

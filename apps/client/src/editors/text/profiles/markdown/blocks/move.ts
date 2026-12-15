@@ -5,7 +5,7 @@
 // Markdown si legga ancora come prima. I numeri delle voci li sistema la
 // rinumerazione (D4), che ascolta lo spostamento.
 import { EditorSelection, type EditorState, type SelectionRange, type StateCommand, type TransactionSpec } from "@codemirror/state";
-import { blockGesture } from "../block-gesture";
+import { BORN, blockGesture } from "../block-gesture";
 import { withLineBreaks } from "../../../line-breaks";
 import { type Block, type BlockKind } from "./model";
 import { pinnedHeadCount } from "./header-guard";
@@ -34,8 +34,11 @@ const LISTISH: ReadonlySet<BlockKind> = new Set(["bullet", "ordered", "task"]);
 /// Le righe vuote fra due blocchi che diventano vicini. Due voci tengono il
 /// passo stretto dell'elenco; un blocco che non è una voce, accanto a un
 /// altro, vuole una riga vuota, o il Markdown lo attaccherebbe al vicino.
+/// Dopo un titolo no: il titolo è una riga sola e niente gli si attacca, e
+/// un elenco scritto subito sotto il suo titolo resta lì, senza una riga
+/// vuota nuova in mezzo.
 function gapBetween(left: Block, right: Block, base: string): string {
-  if (base.includes("\n\n")) return base;
+  if (base.includes("\n\n") || left.kind === "heading") return base;
   return LISTISH.has(left.kind) && LISTISH.has(right.kind) ? base : "\n\n";
 }
 
@@ -117,6 +120,32 @@ export interface MoveSpec extends TransactionSpec {
   moved: { from: number; to: number };
 }
 
+/// Le righe vuote che un rilascio metterebbe, senza comporre il testo: per
+/// la tratta `[a, b]` (posti fra i fratelli `sibs`) che va davanti al posto
+/// `p`, quelle fra il vicino sopra e la tratta (`left`) e fra la tratta e il
+/// vicino sotto (`right`); `hole` sono quelle che chiudono il buco lasciato.
+/// Le stesse regole di `moveSiblings`: il trascinamento le usa per aprire
+/// un posto alto quanto il rilascio.
+export function dropGaps(
+  state: EditorState,
+  blocks: readonly Block[],
+  sibs: readonly number[],
+  a: number,
+  b: number,
+): { readonly hole: string | null; between(k: number): string | null; at(p: number): { left: string | null; right: string | null } } {
+  const doc = state.doc;
+  const between = (k: number) => (k + 1 < sibs.length ? doc.sliceString(blocks[sibs[k]!]!.to, blocks[sibs[k + 1]!]!.from) : null);
+  const hole = a > 0 && b + 1 < sibs.length ? gapsForMove(blocks, sibs, a, b, b + 1, between)(a - 1, b + 1) : null;
+  return {
+    hole,
+    between,
+    at(p) {
+      const gapOf = gapsForMove(blocks, sibs, a, b, p, between);
+      return { left: p > 0 ? gapOf(p - 1, a) : null, right: p < sibs.length ? gapOf(b, p) : null };
+    },
+  };
+}
+
 /// La transazione che porta i fratelli `[first, last]` (indici di blocco)
 /// davanti al fratello `before`, o in fondo con `before === -1`. `null` se
 /// non si muove niente.
@@ -159,12 +188,15 @@ export function moveSiblings(
   let movedFrom = -1;
   // Ogni pezzo del testo nuovo con il suo posto di prima: i blocchi e, dopo
   // ciascuno, le righe vuote che venivano dopo di lui.
-  const pieces: { at: number; length: number; old: number }[] = [];
+  // Le righe vuote nuove oltre quelle che seguivano `prev` sono nate ora:
+  // contate dalla fine di `prev` cadrebbero sulle righe del blocco dopo.
+  const pieces: { at: number; length: number; old: number; known?: number }[] = [];
   order.forEach((k, i) => {
     if (i > 0) {
       const prev = order[i - 1]!;
       const gap = gapOf(prev, k);
-      pieces.push({ at: text.length, length: gap.length, old: blocks[sibs[prev]!]!.to });
+      const known = (gapAfter(prev) ?? "\n").length;
+      pieces.push({ at: text.length, length: gap.length, old: blocks[sibs[prev]!]!.to, known });
       text += gap;
     }
     if (k === a) movedFrom = text.length;
@@ -193,7 +225,8 @@ export function moveSiblings(
     // Sul confine fra due pezzi vince quello che comincia lì.
     const piece = pieces.find((each) => at >= each.at && at < each.at + each.length) ??
       pieces.find((each) => at === each.at + each.length);
-    return piece ? piece.old + (at - piece.at) : null;
+    if (!piece) return null;
+    return piece.known !== undefined && at - piece.at >= piece.known ? BORN : piece.old + (at - piece.at);
   };
   const moved = { from: from + movedFrom, to: from + movedFrom + (movedEnd - movedStart) };
   // Di serie è uno scambio, come da tastiera; il rilascio lo ridice.
@@ -274,6 +307,36 @@ function removalOf(state: EditorState, blocks: readonly Block[], run: BlockRun):
   return { from: start, to: Math.max(blocks[sibs[b + 1]!]!.from, blocks[run.last]!.to) };
 }
 
+/// Da dove viene ogni riga della finestra che `relocate` riscrive: le righe
+/// della tratta dalle sue righe di prima, una per una (il rientro cambia, il
+/// numero di righe no); il testo scavalcato da sé stesso. Contare le righe
+/// della finestra nell'ordine nuovo darebbe a ciascuna la riga sbagliata.
+function relocatedOrigin(
+  state: EditorState,
+  first: number,
+  gone: { from: number; to: number },
+  at: number,
+  done: { changes: { from: number }; placed: number },
+  text: string,
+): (pos: number) => number | null {
+  const doc = state.doc;
+  const firstLine = doc.lineAt(first).number;
+  const movedFrom = done.placed + 1;
+  const movedTo = movedFrom + text.length;
+  // Il testo scavalcato: prima della tratta se scende, dopo se sale.
+  const skipped = at <= gone.from ? { from: movedTo, old: at, length: gone.from - at } : { from: done.changes.from, old: gone.to, length: at - gone.to };
+  return (pos) => {
+    if (pos >= movedFrom && pos <= movedTo) {
+      let k = 0;
+      for (let i = text.indexOf("\n"); i !== -1 && movedFrom + i < pos; i = text.indexOf("\n", i + 1)) k += 1;
+      const n = firstLine + k;
+      return n <= doc.lines ? doc.line(n).from : null;
+    }
+    if (pos >= skipped.from && pos <= skipped.from + skipped.length) return skipped.old + (pos - skipped.from);
+    return null;
+  };
+}
+
 /// Una modifica sola che toglie `gone` e mette `insert` (righe divise da
 /// "\n") in `at`, fuori da `gone`; con dove comincia, nel documento nuovo, il
 /// testo messo.
@@ -320,7 +383,8 @@ export function outdentRun(state: EditorState, blocks: readonly Block[], run: Bl
 }
 
 function relocated(state: EditorState, blocks: readonly Block[], run: BlockRun, at: number, text: string): MoveSpec | null {
-  const done = relocate(state, removalOf(state, blocks, run), at, "\n" + text);
+  const gone = removalOf(state, blocks, run);
+  const done = relocate(state, gone, at, "\n" + text);
   if (!done) return null;
   // Un a capo è una posizione, qualunque sia il separatore della nota.
   const movedFrom = done.placed + 1;
@@ -337,9 +401,7 @@ function relocated(state: EditorState, blocks: readonly Block[], run: BlockRun, 
     scrollIntoView: true,
     annotations: blockGesture.of({ kind: "drop", lead: moved }),
     follow,
-    // Le righe riscritte non hanno un posto vecchio da dire: il moto le
-    // ritrova riportando le posizioni attraverso la modifica.
-    origin: () => null,
+    origin: relocatedOrigin(state, blocks[run.first]!.from, gone, at, done, text),
     moved,
   };
 }

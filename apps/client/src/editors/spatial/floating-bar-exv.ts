@@ -241,7 +241,7 @@ export function mountExvFloatingBar(opts: MountExvFloatingBarOptions): FloatingB
     {
       id: "draw",
       name: t("barra.exv.tab.draw"),
-      icon: "nib",
+      icon: "shapes",
       boxes: [makeBox("shapes", "tiles"), makeBox("lines", "tiles"), makeBox("draw", "rows")],
     },
     {

@@ -126,6 +126,7 @@ export function installView(ctx: EditorContext): void {
 
   const showZoom = (force = false): void => {
     const text = zoomText();
+    ctx.drawBanda?.syncZoom();
     if (!force && zoomLevel.textContent === text) return;
     zoomLevel.textContent = text;
     const label = t("draw.zoom_reset", { zoom: text });
@@ -286,6 +287,8 @@ export function installView(ctx: EditorContext): void {
   };
 
   const setCamera = (next: View): void => {
+    // Ogni camera nuova lascia l'inquadratura «adatta»; `fit` la rimette dopo.
+    ctx.adattato = false;
     ctx.camera = next;
     painter.setView(next);
     overlay.setView(next);
@@ -490,7 +493,14 @@ export function installView(ctx: EditorContext): void {
   }
   ctx.turnView = turnView;
 
+  /// Inquadra tutto e resta «adattato» (il riquadro dello zoom segna «Adatta») finché
+  /// la camera non cambia d'altro.
   function fit(): void {
+    fitCamera();
+    ctx.adattato = true;
+  }
+
+  function fitCamera(): void {
     // L'inquadratura d'apertura, prima che chi disegna muova la vista: un
     // margine fisso, e al più il 100%, così un disegno piccolo non si gonfia.
     const opening = !ctx.placed;

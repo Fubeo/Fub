@@ -3,7 +3,7 @@
   "sha256": "b5600140e3fe20ac469b6d22fb52b6101439ac29e6d1ab4d96ffc01dc393fa12",
   "open": {
     "readonly": null,
-    "projection": "aa9182233b2ad56bae6d37379ba334a986709d2822d9b1b520911e3be67b57f4",
+    "projection": "85317c32090103d73d4569aaa4efe113ff3000a8f568671cbce945790ac5e334",
     "blocks": 4,
     "comments": 0
   },
@@ -28,7 +28,7 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 11 caratteri in grassetto, 1 segnalibro su 2"
+      "la copia HTML non porta: 1 segnalibro su 2"
     ],
     "txt": [
       "la copia Testo semplice non porta: 1 titolo, 11 caratteri in grassetto, 2 segnalibri"
@@ -40,7 +40,7 @@
       "la copia RTF non porta: 11 caratteri in grassetto, 1 segnalibro su 2"
     ],
     "odt": [
-      "la copia OpenDocument non porta: 11 caratteri in grassetto, 1 segnalibro su 2"
+      "la copia OpenDocument non porta: 1 segnalibro su 2"
     ],
     "wordxml": []
   },

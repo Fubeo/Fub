@@ -84,7 +84,8 @@ export function creaMenuZoom(ctx: EditorContext, bottone: () => HTMLElement | nu
   const segnaAperto = (on: boolean): void => {
     const voce = bottone();
     if (voce === null) return;
-    voce.setAttribute("aria-haspopup", "dialog");
+    // `aria-haspopup` lo scrive la banda (`banda.ts`, `sync`): dipende da
+    // quale menu apre il bottone, il ricco (dialog) o quello corto (menu).
     voce.setAttribute("aria-expanded", on ? "true" : "false");
   };
 

@@ -46,6 +46,7 @@ import { synchronize, focusedVisiblyIn, showsFromBytes } from "./document-contro
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
 import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
 import { heldReadOnly } from "./document-controller-save";
+import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
 /// Gli allegati depositati entrano nel documento come rimandi: come si
 /// scrivono lo decide la superficie, nella sintassi del suo formato.
@@ -604,6 +605,7 @@ export function parkSurface(r: Pane): boolean {
   host.hidden = true;
   const next = document.createElement("div");
   next.className = "pane-editor";
+  followWidthSteps(next);
   r.viewEl.before(next);
   r.editorEl = next;
   r.surface = null;
@@ -630,6 +632,7 @@ export function unparkSurface(r: Pane, tab: Extract<Tab, { k: "doc" }>, entry: P
   }
   // Il contenitore vuoto lasciato dalla scheda di prima se ne va; quello della
   // superficie torna visibile dov'era, senza spostarsi.
+  unfollowWidthSteps(r.editorEl);
   r.editorEl.remove();
   entry.host.classList.replace(PARKED_HOST, "pane-editor");
   entry.host.hidden = false;
@@ -792,6 +795,9 @@ export function destroyParked(entry: ParkedSurface): void {
   } catch (error) {
     console.error(error);
   }
+  // Nascosta, la superficie da parte non riceve più notifiche di larghezza:
+  // l'osservatore la lascia qui, non quando sparisce.
+  unfollowWidthSteps(entry.host);
   entry.host.remove();
 }
 

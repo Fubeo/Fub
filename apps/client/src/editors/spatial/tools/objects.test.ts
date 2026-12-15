@@ -578,6 +578,25 @@ describe("il filtro", () => {
     expect(formatIssues(checkAccessibility(host))).toBe("");
   });
 
+  it("la stessa voce ridata con un nome nuovo si cerca col nome nuovo", () => {
+    // Chi fa l'albero ridà la stessa voce quando l'oggetto non cambia, ma
+    // ciò che la descrive può cambiare (il colore che si vede).
+    let name = "Rettangolo";
+    const shape = object("r", true, { label: () => name });
+    const shapes = [layer("l1", [shape])];
+    mount(shapes);
+    tree.setFiltering(true);
+    find("blu");
+    expect(keys()).toEqual([]);
+    // La stessa lista è solo un'altra selezione: i nomi restano quelli.
+    name = "Rettangolo blu";
+    tree.update(shapes, [], 1);
+    expect(keys()).toEqual([]);
+    // Una lista nuova è una scena nuova.
+    tree.update([...shapes], [], 1);
+    expect(keys()).toEqual(["l1°", "r"]);
+  });
+
   it("lascia le righe con tutte le parole, maiuscole e accenti a parte, e ciò che le contiene", () => {
     mount(FILTERED);
     tree.setFiltering(true);
@@ -1006,6 +1025,31 @@ describe("le miniature", () => {
 
   const thumb = (key: string): HTMLElement => host.querySelector<HTMLElement>(`.draw-object[data-key="${key}"] .draw-object-thumb`)!;
   const look = (key: string): string | null => thumb(key).querySelector("svg")?.getAttribute("data-look") ?? null;
+
+  it("la stessa voce ridata dopo un cambio chiede di nuovo la sua miniatura", () => {
+    // Chi fa l'albero ridà la stessa voce quando l'oggetto non cambia, ma ciò
+    // che si vede può cambiare intorno a lui (lo stile di un gruppo).
+    let shown = "1";
+    const entry = object("a", true, {
+      thumbnail: () => ({
+        key: shown,
+        draw: () => {
+          drawn.push(`a ${shown}`);
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("data-look", shown);
+          return svg;
+        },
+      }),
+    });
+    mount([entry]);
+    frame();
+    expect(look("a")).toBe("1");
+    shown = "2";
+    tree.update([entry], [], 1);
+    frame();
+    expect(drawn).toEqual(["a 1", "a 2"]);
+    expect(look("a")).toBe("2");
+  });
 
   it("si disegnano dopo, e restano finché non cambia ciò che mostrano", () => {
     mount([pictured("a", "1"), pictured("b", null), object("c")]);

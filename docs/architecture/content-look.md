@@ -44,7 +44,7 @@ Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
 valori del file. `.github/scripts/check-inline-theme.mjs` lo controlla in
 `editors/`, con l'elenco delle righe che lo fanno ancora. Il tema di
 CodeMirror (`editors/text/theme.ts`) dà la luce e le classi `fub-syn-*`;
-un profilo può sostituirle con la facet `syntaxHighlighter` (oggi l'SVG, con
+un profilo può sostituirle con la facet `syntaxHighlighter` (l'SVG lo fa, con
 `fub-syn-xml-*` e i colori del sorgente del disegno nel simulatore);
 quelli dei profili Markdown solo misure; colori e caratteri stanno nella pelle
 sotto `.cm-*` (i profili in testa a `skin/document.css` e `skin/tabella.css`),

@@ -5,7 +5,7 @@
 > il trascinamento nel vuoto, il catalogo dei comandi e i loro tasti, i fili, le
 > maniglie, la lavagna vuota, la colonna
 > degli strumenti, la riga delle opzioni, la barra della selezione e la
-> banda di stato.
+> stato nel menu ⋯ del riquadro.
 > **Fonti autorevoli:** `apps/client/src/editors/canvas/engine.ts` e le sue
 > parti (`_keydown` in `engine-keys.ts`, `_wheel` in `engine-camera.ts`, le schede attive) e le prove in
 > `apps/client/src/editors/canvas/engine.test.ts`, `engine-drag-wheel.test.ts`, `engine-radial-keyboard.test.ts`,
@@ -506,10 +506,12 @@ quelli che non cambiano il file (Apri). I fili scelti da soli non la mostrano.
   le frecce, `Inizio` e `Fine`; `Esc` torna alla lavagna, e il fuoco ci torna
   anche quando la barra sparisce (dopo Togli).
 
-## La banda di stato
+## Lo stato nel menu ⋯
 
-La banda di stato dello Scrittoio dice della lavagna cinque cose. La shell la
-disegna da `EditorSurface.status`; le voci vengono da `engine.statusItems()`
+La nota grigia in cima al menu ⋯ del riquadro (al telefono la banda in fondo)
+dice della lavagna cinque cose; le voci che si premono diventano azioni dello
+stesso menu (`panels/pane-stats.ts`). La shell le disegna da
+`EditorSurface.status`; le voci vengono da `engine.statusItems()`
 (`chrome/status.ts`).
 
 - **Zoom**: la percentuale di adesso, per esempio `140%`. Un clic apre il menu

@@ -40,36 +40,13 @@ Il disegno offre tre modalità, nell'ordine del menu:
 - **Modifica** (la matita): la barra degli strumenti e il foglio. Proietta sul
   ruolo `live_preview`, quindi il comando Live la raggiunge; `Mod-E` passa
   dall'una all'altra.
+- **Sorgente** (il codice): il testo del file nello stesso riquadro; proietta
+  su `source` ([Disegni, sorgente](drawing-source.md)).
 
-- **Sorgente** (il codice): il testo del file nell'editor SVG, dentro lo stesso
-  riquadro (`editors/spatial/vector-source.ts`). Proietta su `source`, quindi
-  il comando Sorgente la raggiunge. L'id è `svg-source`, non `source`: la
-  famiglia `canvas` è anche quella della lavagna, che ha la sua `source`.
-
-In Sorgente ogni battuta va alla sessione dall'editor del testo; il disegno,
-nascosto, riceve il testo solo quando si legge, dopo la pausa con cui si
-controlla (150 ms), e all'uscita: così l'ultima versione buona è davvero
-l'ultima e l'esportazione vede ciò che si è scritto. Un rimando (ricerca,
-rinomina) che arriva mentre l'editor del testo carica aspetta lui, non il
-disegno nascosto; un caricamento fallito si riprova al prossimo ingresso. Sotto il testo una riga
-dice se l'SVG non si legge («Riga N: motivo») con «Vai alla riga», e la
-riga sbagliata si accende nel testo e nel margine dei numeri. Se si torna al
-disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
-con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
-Sorgente; editor e cronologia restano. Sul telefono il riquadro compatto non ha
-la Sorgente: c'è «Apri come sorgente».
-
-La cronologia è una sola, quella del disegno, come nel simulatore: in Sorgente
-Ctrl Z e Ctrl Shift Z (o Ctrl Y) percorrono i passi del disegno, gli stessi di
-Modifica. Ciò che si scrive è un passo, «Scritto nel sorgente» (le battute di
-fila sono un passo solo), e si annulla anche dal foglio o dal pannello
-Cronologia. Con un testo che non si legge Ctrl Z riporta l'ultima versione
-buona, e Ctrl Shift Z rimette il testo di prima; in sola lettura i due tasti
-non fanno niente.
-
-Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: non
-passa al prossimo che si apre, segue la rinomina, non va su disco (alla
-riapertura dell'app ogni disegno torna in Visualizzazione). Chi crea un disegno
+Come nel simulatore, la modalità è **di quel disegno** in quel riquadro: passare
+un disegno in Modifica non porta in Modifica il prossimo che si apre. La scelta
+segue la rinomina, si perde chiudendo il riquadro e non si scrive su disco: alla
+riapertura dell'app ogni disegno torna in Visualizzazione. Chi crea un disegno
 («Nuovo disegno», anche dalla palette) lo trova in Modifica.
 
 In Visualizzazione il file non entra mai nel DOM della shell: è un `<img>` da un blob,
@@ -83,18 +60,25 @@ si apre, e costruito soltanto allora.
 
 ## Disegnare
 
-Gli strumenti stanno nella colonna a sinistra, a gruppi; i più rari nelle
+Sulla scrivania gli strumenti stanno di serie nella **barra fluttuante**, a
+schede e riquadri ([Disegni, spazio di lavoro e barra](drawing-custom.md#la-barra-fluttuante));
+con ≡ › «Barra fluttuante» spento, e sempre in un PDF, in una nota o in un
+documento, stanno nella colonna, descritta qui.
+
+La colonna ha gli strumenti a gruppi; i più rari nelle
 tendine, che si aprono tenendo premuta la casella, col tasto destro o con la
 freccia a destra. Nel Disegno completo la colonna ha sei gruppi (selezione,
 disegno, forme, modifica, colore, vista) e in fondo **Tutti gli strumenti**
-apre il cassetto: la ricerca, i gruppi con il tasto di ogni strumento, e
-«Modifica la colonna…». Col motore presente la colonna del Completo ha solo gli strumenti del motore con la riga della mappa «fatto», nessuno di Fub, e nemmeno il pulsante delle immagini del vault (come in VectorCraft l'immagine si mette dal menu; finché il motore non arriva restano quelli di Fub), e la riga delle opzioni in alto ha solo le opzioni dello strumento scelto, senza il colore, gli spessori, la modifica, i livelli e la vista di Fub (uno strumento senza opzioni la lascia vuota; il menu ≡, Annulla, Ripeti ed «Esporta» restano): le selezioni, la vista e i ventuno dei tracciati ([penne](drawing-pen.md#la-penna-di-bézier-disegno-completo)). Le caselle che non stanno nello spazio della colonna passano nel cassetto. Ogni strumento ha un tasto: selezione (`V`), inchiostro (`P`),
+apre il [cassetto](drawing-view.md#il-cassetto-degli-strumenti). Col motore presente la colonna del Completo ha solo gli strumenti del motore con la riga della mappa «fatto», nessuno di Fub, e nemmeno il pulsante delle immagini del vault (come in VectorCraft l'immagine si mette dal menu; finché il motore non arriva restano quelli di Fub), e la riga delle opzioni in alto ha solo le opzioni dello strumento scelto, senza il colore, gli spessori, la modifica, i livelli e la vista di Fub (uno strumento senza opzioni la lascia vuota; il menu ≡, Annulla, Ripeti ed «Esporta» restano): le selezioni, la vista e i ventuno dei tracciati ([penne](drawing-pen.md#la-penna-di-bézier-disegno-completo)). Le caselle che non stanno nello spazio della colonna passano nel cassetto. Ogni strumento ha un tasto: selezione (`V`), inchiostro (`P`),
 evidenziatore (`Maiusc+P`), gomma per oggetto (`E`), rettangolo (`R`),
 ellisse (`O`), linea (`L`) e freccia (`Maiusc+L`); la
 **Mano** (`H`) e lo **Zoom** (`Z`) muovono la vista in tutti e due gli spazi
 ([Disegni, vista](drawing-view.md#muovere-e-ingrandire-la-vista)). Il colore
 si sceglie col selettore, gli otto colori consigliati in cima, tondi e col
-nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre.
+nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre. Le forme
+chiuse nascono con un riempimento leggero del loro colore («Tinta») e si possono
+passare a Vuoto o Pieno dalla
+[fila delle opzioni dello strumento](drawing-options.md).
 
 Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
 muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.
@@ -110,7 +94,9 @@ dal vault per riferimento ([Disegni, immagini](drawing-images.md)).
 L'editor ha due spazi di lavoro: **Completo**, quello di partenza, offre
 tutto; **Semplice** offre gli strumenti per disegnare a mano o col dito, con
 caselle grandi, e il pulsante «Completo» in fondo alla colonna. Si sceglie dal
-menu ≡ «Disegno», con «Spazio di lavoro», o nelle Impostazioni, nel gruppo
+primo bottone della banda in fondo al foglio, «Spazio»
+([la banda del disegno](drawing-view.md#la-banda-del-disegno)), dal menu ≡
+«Disegno», con «Spazio di lavoro», o nelle Impostazioni, nel gruppo
 «Disegni»: è un'impostazione del vault, `draw.workspace`. «Personalizza la
 barra…», nello stesso menu, sceglie quali strumenti stanno nella colonna e in
 che ordine ([Disegni, spazio di lavoro e barra](drawing-custom.md)). Lo spazio
@@ -145,8 +131,9 @@ Oltre agli strumenti per disegnare, il Completo ha:
   numeri com'è fatta la selezione: [Disegni, proprietà](drawing-properties.md);
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
   miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
-- la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
-  della penna ([Disegni, vista, gesti e menu radiale](drawing-view.md));
+- la **vista ruotata**, i **gesti** delle dita, la curva della penna
+  ([Disegni, vista e gesti](drawing-view.md)) e il **menu radiale**
+  ([Disegni, menu radiale](drawing-radial.md));
 - la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
   in un colpo, e i segni ([Disegni, cronologia](drawing-history.md));
 - la verifica dell'**«Accessibilità»**, accanto al foglio: i problemi, ognuno
@@ -168,6 +155,28 @@ ancora gli oggetti a cui sono agganciati, [sfumature](drawing-gradients.md),
 [etichette](drawing-labels.md). Non si creano e non si cambiano più; un
 oggetto che li porta si sceglie, si sposta, si trasforma e si elimina come
 gli altri.
+
+## Il menu ≡
+
+Il menu ≡ (nella barra fluttuante, o nella testata con la colonna) ha due
+piani, come nel simulatore. Il primo elenca i gruppi, ognuno col numero dei
+suoi comandi («Oggetto 34 ›»), e le voci dirette come «Esporta…»; in fondo una
+nota dice come trovare un comando al volo (nel Semplice con `Ctrl /`). Un
+gruppo senza comandi non compare; uno che prepara le voci quando si apre
+mostra solo «›».
+
+Scegliere un gruppo (clic, Invio o `→`) sostituisce il foglio col secondo
+piano: «‹ Menu» per tornare (anche `←` o Backspace, col fuoco sul gruppo di
+prima), il nome del gruppo col suo numero, poi le voci. Le voci dirette stanno
+in cima; ogni sottomenu diventa una sezione col suo nome, e i livelli più
+profondi si leggono per esteso («Allinea › A sinistra»). Una voce spenta dice
+il perché a destra; una spunta che resta aperta cambia subito, e torna com'era
+se il comando non riesce. Il secondo piano è largo 300 px e al più alto quanto
+il 70 % della finestra e la tavola meno 24 px; scorre dentro.
+
+Esc o un clic fuori chiudono e rendono il fuoco al ≡; un secondo clic sul ≡
+aperto lo chiude. Nel Completo le voci vengono dal motore, con quelle di Fub
+che non hanno un doppione; spegnere il motore chiude il menu aperto.
 
 ## Finestre dei comandi
 
@@ -283,8 +292,8 @@ fino a numeri interi. Riscrive `viewBox`, `width` e `height` della radice e la
 carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
-Nel Semplice il pulsante non c'è, la griglia non si vede e non aggancia; le
-scelte restano, e tornano con lo spazio Completo.
+Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
+`#` e l'aggancio con `%`.
 
 ## Testo
 
@@ -379,37 +388,9 @@ spostano e si esportano come gli altri oggetti: [maschere](drawing-masks.md),
 
 ## Da tastiera
 
-Ogni strumento funziona senza puntatore. Sul foglio le frecce muovono un
-cursore, 10 pixel per volta, 50 con `Maiusc` e 1 con `Ctrl` o `⌘`; `Spazio`
-preme e, di nuovo, rilascia, e `Invio` rilascia anche lui. In mezzo il cursore
-traccia: un rettangolo, un tratto a penna, la gomma su ciò che attraversa, un
-trascinamento con la selezione. `Esc` annulla il gesto. Il cursore dice dove
-si trova e che cosa c'è sotto, per esempio «x 120, y 80: Rettangolo, Blu». La colonna è una barra con le frecce: il triangolino di una casella con più strumenti si apre con la freccia di lato, Esc riporta il fuoco alla casella, e nel cassetto le frecce passano fra gli strumenti.
-
-Con una selezione le frecce la spostano di 1, 10 con `Maiusc`, e con `Ctrl` o
-`⌘` la ridimensionano dall'angolo in alto a sinistra; con l'aggancio alla
-griglia vanno di riga in riga, come dice «Griglia e pagina». `[` e `]` la
-ruotano di 15°, `{` e `}` di 90°. `Tab` e `Maiusc+Tab` passano all'oggetto
-dopo e a quello prima, e lo dicono col nome e la posizione; oltre l'ultimo il
-fuoco esce dal foglio, che non lo trattiene mai. `Home` e `Fine` scelgono il
-primo e l'ultimo oggetto. `Invio` porta al pannello delle proprietà;
-senza il pannello apre posizione e misure della selezione, o senza selezione
-titolo, descrizione e pagina. `?` elenca i tasti, e `Ctrl+/` cerca fra i
-comandi ([come](drawing-view.md#cercare-un-comando)). Ridimensionare scrive un
-`transform`: anche lo spessore del contorno segue la scala, e il riquadro che
-si chiede è quello che l'oggetto occupa.
-
-«Oggetti», nella barra, apre accanto al foglio l'albero degli oggetti: i
-livelli e i loro oggetti, con la stessa selezione del foglio. Le frecce
-scelgono la riga a cui arrivano, `Ctrl` o `⌘` le fanno soltanto arrivare,
-`Spazio` aggiunge o toglie, `Invio` apre le proprietà, `Canc` elimina ed `Esc`
-torna al foglio. Un oggetto bloccato, o di un livello bloccato o nascosto,
-c'è, in corsivo, ma non si sceglie, e un segno dice che cosa è bloccato e
-nascosto. Oltre 500 righe l'albero disegna soltanto quelle che si vedono.
-
-La scelta non si legge mai dal solo colore: lo strumento, il colore e lo
-spessore scelti hanno un filo sotto, le righe scelte la spunta. La vista non
-si anima: ogni inquadratura è subito quella nuova, e non c'è moto da ridurre. Per i tasti dei comandi del motore nel Completo: [Disegni, tasti del motore](drawing-keys.md); per le sue preferenze: [Disegni, preferenze del motore](drawing-engine-preferences.md).
+Ogni strumento funziona senza puntatore: il cursore sul foglio, la selezione,
+l'albero degli oggetti e i tasti sono in
+[Disegni, accessibilità](drawing-accessibility.md#da-tastiera).
 
 ## Documenti che non si modificano subito
 
@@ -437,20 +418,8 @@ In tutti e tre i casi «Apri come sorgente» mostra il testo, per correggerlo.
 
 ## Apri come sorgente
 
-«Apri come sorgente», nella palette e nel menu del riquadro, mostra lo stesso
-documento come testo SVG, con l'anteprima accanto. È la stessa sessione: le
-modifiche non salvate restano e il disco non si rilegge. «Chiudi la vista
-sorgente» torna al disegno.
-
-La scelta è della linguetta. Resta col layout dopo un riavvio, e non passa alle
-altre linguette: un altro disegno nello stesso riquadro si apre come disegno.
-
-«Apri come sorgente accanto», negli stessi due posti, apre il testo in un
-riquadro nuovo a destra e lascia il disegno dov'è: ogni gesto si legge subito
-nel testo, e il testo scritto a mano si vede subito nel disegno. Il testo si
-apre senza anteprima, perché l'anteprima è il disegno accanto, e prende il
-fuoco. Se un altro riquadro mostra già il testo dello stesso disegno, il
-comando porta lì invece di aprirne un altro.
+«Apri come sorgente» e «Apri come sorgente accanto» mostrano lo stesso
+documento come testo SVG: vedi [Disegni, sorgente](drawing-source.md).
 
 ## Più riquadri sullo stesso disegno
 

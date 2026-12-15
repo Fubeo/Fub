@@ -1874,16 +1874,6 @@ export const COLONNA_IT = {
   "draw.engine.name.typeOnPath": "Testo su tracciato",
   "draw.engine.name.verticalType": "Testo verticale",
   "draw.engine.type.box": "Testo che stai scrivendo: Esc per uscire",
-  "draw.chrome.drawer.title": "Tutti gli strumenti",
-  "draw.chrome.drawer.note": "Scegline uno per usarlo adesso.",
-  "draw.chrome.drawer.search": "Cerca uno strumento",
-  "draw.chrome.drawer.empty": "Nessuno strumento ha quel nome.",
-  "draw.chrome.drawer.edit": "Modifica la colonna…",
-  "draw.chrome.drawer.failed": "Il cassetto non si è aperto. Riprova.",
-  "draw.chrome.drawer.group.pick": "Selezione",
-  "draw.chrome.drawer.group.ink": "Disegna",
-  "draw.chrome.drawer.group.shape": "Forme",
-  "draw.chrome.drawer.group.text": "Testo",
 } as const;
 
 /// L'inglese della colonna e del cassetto.
@@ -2005,14 +1995,4 @@ export const COLONNA_EN: Record<keyof typeof COLONNA_IT, string> = {
   "draw.engine.name.typeOnPath": "Type on a Path",
   "draw.engine.name.verticalType": "Vertical Type",
   "draw.engine.type.box": "Text you are typing: Esc to leave",
-  "draw.chrome.drawer.title": "All tools",
-  "draw.chrome.drawer.note": "Choose one to use it now.",
-  "draw.chrome.drawer.search": "Search for a tool",
-  "draw.chrome.drawer.empty": "No tool has that name.",
-  "draw.chrome.drawer.edit": "Edit the column…",
-  "draw.chrome.drawer.failed": "The drawer did not open. Try again.",
-  "draw.chrome.drawer.group.pick": "Selection",
-  "draw.chrome.drawer.group.ink": "Draw",
-  "draw.chrome.drawer.group.shape": "Shapes",
-  "draw.chrome.drawer.group.text": "Text",
 };

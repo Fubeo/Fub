@@ -7,10 +7,16 @@ import {
   createOfficeFindRow,
   createOfficeZoomBox,
   ofNight,
+  officeList,
+  officePopNow,
 } from "./index";
+import { closeContextMenu } from "../../ui/menu";
+import { officePop, officePopOff } from "./popover";
 
 describe("kit/office-bar (Piano 7 T9)", () => {
   afterEach(() => {
+    closeContextMenu();
+    officePopOff();
     document.body.innerHTML = "";
   });
 
@@ -58,6 +64,12 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     const lockedBtn = bar.btn("locked")!;
     expect(lockedBtn.getAttribute("aria-disabled")).toBe("true");
     expect(lockedBtn.dataset.tip).toContain("Sola lettura");
+    // Da tastiera uno spento non si attiva: Invio non arriva al clic.
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    lockedBtn.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    // Ogni linguetta ha un nome, anche quelle senza l'etichetta in vista.
+    for (const t of bar.el.querySelectorAll<HTMLElement>(".of-tab")) expect(t.getAttribute("aria-label")).toBeTruthy();
 
     // Voce attiva aggiorna aria-pressed
     bar.btn("bold")!.click();
@@ -83,6 +95,149 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(bar.el.hasAttribute("data-quiet")).toBe(false);
 
     bar.destroy();
+    life.close();
+  });
+
+  it("smontare la barra chiude un riquadro aperto da un suo comando", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    expect(officePopNow()).toBe(pop);
+    bar.destroy();
+    expect(officePopNow()).toBeNull();
+    expect(pop.isConnected).toBe(false);
+    life.close();
+  });
+
+  it("cambiare sezione o andare a riposo chiude il riquadro aperto da un comando che sparisce", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] },
+        { id: "insert", name: "Inserisci", icon: "plus", items: [{ id: "table", name: "Tabella", glyph: "T", run: vi.fn() }] },
+      ],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    bar.setSection("insert", false);
+    expect(officePopNow()).toBeNull();
+    expect(pop.isConnected).toBe(false);
+    officeList(bar.btn("table")!, [{ t: "2 × 2" }]);
+    expect(officePopNow()).not.toBeNull();
+    bar.say("Lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
+
+  it("anche il riquadro aperto da «Altri comandi» si chiude cambiando sezione o andando a riposo", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] },
+        { id: "insert", name: "Inserisci", icon: "plus", items: [{ id: "table", name: "Tabella", glyph: "T", run: vi.fn() }] },
+      ],
+    });
+    document.body.append(bar.el);
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    officeList(more, [{ t: "Normale" }]);
+    bar.setSection("insert", false);
+    expect(officePopNow()).toBeNull();
+    officeList(more, [{ t: "2 × 2" }]);
+    bar.say("Lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
+
+  it("un componente già chiuso non apre un riquadro e non chiude quello aperto", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra documento",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "style", name: "Stile", glyph: "S", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    const pop = officeList(bar.btn("style")!, [{ t: "Normale" }])!;
+    const gone = openLifetime();
+    gone.close();
+    expect(officePop(bar.btn("style")!, () => {}, { lifetime: gone })).toBeNull();
+    expect(officePopNow()).toBe(pop);
+    bar.destroy();
+    life.close();
+  });
+
+  it("il menu «Altri comandi» porta figura o lettera, scorciatoia e motivo come il simulatore", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: [
+            { id: "i", name: "Corsivo", key: "Ctrl I", glyph: "C", gcls: "i", pri: 1, run: vi.fn() },
+            { id: "pic", name: "Immagine", icon: "image", pri: 1, off: () => "Sola lettura", run: vi.fn() },
+          ],
+        },
+      ],
+    });
+    document.body.append(bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    more.click();
+    const menu = document.querySelector<HTMLElement>(".context-menu")!;
+    expect(menu.getAttribute("aria-label")).toBe("Altri comandi");
+    const letter = menu.querySelector<HTMLElement>(".menu-sample")!;
+    expect(letter.textContent).toBe("C");
+    expect(letter.style.getPropertyValue("font-style")).toBe("italic");
+    expect(menu.textContent).toContain("Ctrl I");
+    expect(menu.textContent).toContain("Sola lettura");
+    life.close();
+  });
+
+  it("il segno della sezione scelta si mostra appena ha un posto", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        { id: "a", name: "A", icon: "file-text", items: [] },
+        { id: "b", name: "B", icon: "file-text", items: [] },
+      ],
+    });
+    document.body.append(bar.el);
+    const thumb = bar.el.querySelector<HTMLElement>(".of-thumb")!;
+    expect(thumb.style.opacity).not.toBe("1");
+    for (const tab of bar.el.querySelectorAll<HTMLElement>(".of-tab")) {
+      Object.defineProperty(tab, "offsetWidth", { configurable: true, get: () => 60 });
+      Object.defineProperty(tab, "offsetLeft", { configurable: true, get: () => 10 });
+      Object.defineProperty(tab, "offsetTop", { configurable: true, get: () => 0 });
+      Object.defineProperty(tab, "offsetHeight", { configurable: true, get: () => 28 });
+      Object.defineProperty(tab, "offsetParent", { configurable: true, get: () => tab.parentElement });
+    }
+    bar.setSection("b", false);
+    expect(thumb.style.opacity).toBe("1");
+    expect(thumb.style.width).toBe("60px");
+    expect(thumb.style.transform).toContain("translate(10px, 0px)");
     life.close();
   });
 
@@ -136,6 +291,106 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(z).toBeCloseTo(1.5, 4);
     expect(OF_INK.length).toBe(16);
     expect(ofNight("#1d1d1b")).toMatch(/^rgb\(/);
+    life.close();
+  });
+  it("a riposo si chiude anche il riquadro aperto da un comando a sinistra", async () => {
+    const { officePop, officePopNow } = await import("./popover");
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      left: [{ id: "z", name: "Zoom", icon: "zoom-in", open: (btn) => officePop(btn, (el) => el.append("zoom")) }],
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", glyph: "G", run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    bar.el.querySelector<HTMLButtonElement>('.of-left [data-c="z"]')!.click();
+    expect(officePopNow()).not.toBeNull();
+    bar.say("Modalità lettura");
+    expect(officePopNow()).toBeNull();
+    bar.destroy();
+    life.close();
+  });
+
+  it("Tab oltre l'ultimo controllo chiude il riquadro e torna al suo comando", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button"), document.createElement("button")))!;
+    const last = el.querySelectorAll("button")[1]!;
+    last.focus();
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    last.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(officePopNow()).toBeNull();
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("il fuoco uscito senza destinazione chiude il riquadro quando arriva altrove", () => {
+    const anchor = document.createElement("button");
+    const elsewhere = document.createElement("button");
+    document.body.append(anchor, elsewhere);
+    const el = officePop(anchor, (e) => e.append(document.createElement("button")))!;
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    expect(officePopNow()).toBe(el);
+    elsewhere.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("la finestra che cambia misura chiude il riquadro", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    officePop(anchor, (e) => e.append("x"));
+    window.dispatchEvent(new Event("resize"));
+    expect(officePopNow()).toBeNull();
+  });
+
+  it("smontata la barra, il menu di «Altri comandi» si chiude con lei", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", icon: "bold", pri: 1, run: vi.fn() }] }],
+    });
+    document.body.append(bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    more.focus();
+    more.click();
+    const menu = document.getElementById("context-menu")!;
+    expect(menu.isConnected).toBe(true);
+    bar.destroy();
+    expect(menu.isConnected).toBe(false);
+    life.close();
+  });
+
+  it("col fuoco rimasto nel documento, il menu di «Altri comandi» si richiude col secondo clic e se ne va con la barra", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [{ id: "home", name: "Testo", icon: "file-text", items: [{ id: "b", name: "Grassetto", icon: "bold", pri: 1, run: vi.fn() }] }],
+    });
+    const testo = document.createElement("textarea");
+    document.body.append(testo, bar.el);
+    for (const n of bar.el.querySelectorAll<HTMLElement>("[data-pri]")) n.hidden = true;
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    more.hidden = false;
+    // Il clic col mouse non porta il fuoco nella barra: resta nel documento.
+    testo.focus();
+    more.click();
+    expect(document.getElementById("context-menu")).not.toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    more.click();
+    expect(document.getElementById("context-menu")).toBeNull();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    testo.focus();
+    more.click();
+    const menu = document.getElementById("context-menu")!;
+    bar.destroy();
+    expect(menu.isConnected).toBe(false);
     life.close();
   });
 });

@@ -10,7 +10,7 @@
 // Una coreografia è un gesto che fa partire un movimento, e il gesto che lo
 // disfa. Sta scritta come le scene di `scene.mjs`: da che scena si parte, che
 // cosa si preme, come si riconosce l'arrivo. L'elenco è **chiuso**: ogni file
-// di `src/shells/scrittoio`, di `src/panels`, di `src/kit`, di `src/editors/rich`, della griglia e dei Blocchi
+// di `src/shells/scrittoio`, di `src/panels`, di `src/kit`, di `src/editors/rich`, di `src/editors/documenti`, della griglia e dei Blocchi
 // che fa partire una corsa di `moto` è la sorgente di una coreografia, oppure sta in `UNCOVERED` con la sua
 // ragione. Lo verifica `motion.test.ts`, perché un movimento nuovo che il banco
 // non guarda è un verde che non dice niente.
@@ -74,6 +74,12 @@ const PAINT = /^(color|background-color|background|border(-(top|right|bottom|lef
 /// pulsante sotto il puntatore, non il moto della coreografia. Ognuna ha il
 /// bersaglio (la fine del percorso dell'elemento), le proprietà e il motivo.
 export const PROTOTYPE_PAINT = Object.freeze([
+  Object.freeze({
+    target: /^#(?:open-help|open-settings|toggle-light|win-min|win-max|win-close)$|button\.rail-btn[^ ]*(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "i bottoni del binario e i controlli della finestra prendono fondo e inchiostro in 120 ms al passaggio, come `.rail-btn` e `.titlebar-btn` del prototipo (simulatore, frame.css righe 12 e 53)",
+  }),
   Object.freeze({
     target: /button\.cm-fub-block-grip(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
@@ -343,5 +349,12 @@ export function atRest(state, arrived = true) {
   return state.active === 0 && state.live.length === 0 && !state.pending && arrived;
 }
 
-// I gesti e le coreografie stanno in `motion-choreographies.mjs`.
-export { CHOREOGRAPHIES, UNCOVERED } from "./motion-choreographies.mjs";
+// I gesti e le coreografie stanno in `motion-choreographies.mjs`; quelle del
+// documento e del foglio, un file per area, in `motion-rules-documenti.mjs` e
+// `motion-rules-xlsx.mjs`.
+import * as cornice from "./motion-choreographies.mjs";
+import * as documenti from "./motion-rules-documenti.mjs";
+import * as xlsx from "./motion-rules-xlsx.mjs";
+
+export const CHOREOGRAPHIES = [cornice, documenti, xlsx].flatMap((m) => m.CHOREOGRAPHIES);
+export const UNCOVERED = [cornice, documenti, xlsx].flatMap((m) => m.UNCOVERED);

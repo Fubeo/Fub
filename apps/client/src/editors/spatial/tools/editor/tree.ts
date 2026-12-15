@@ -87,6 +87,8 @@ export interface TreeContext {
     keys: string;
   } | null;
   syncTree: (now?: boolean) => void;
+  /// Le voci dell'albero pronte, senza toccare la pagina (`syncTree` le mostra).
+  prepareTree: () => void;
   canRename: (key: string) => boolean;
   renameRow: (key: string, name: string) => string | null;
   placing: (keys: readonly string[], drop: TreeDrop) => Placing | DrawKey | null;
@@ -104,6 +106,43 @@ export interface TreeContext {
   writeDecorative: (key: string) => boolean;
   describeImage: (key: string, text: string) => void;
   decorateImage: (key: string) => void;
+}
+
+/// Una voce dell'albero di un oggetto senza figli, con ciò che l'ha fatta.
+interface KeptEntry {
+  readonly node: OutlineNode;
+  readonly unit: Unit | undefined;
+  readonly under: Refusal | null;
+  readonly moves: boolean;
+  readonly mode: string;
+  readonly entry: TreeEntry;
+}
+
+/// Vero se i nodi `a` e `b` danno la stessa voce: la stessa chiave, lo
+/// stesso percorso, gli stessi nomi e lo stesso aggancio. L'elemento del
+/// disegno è lo stesso per chi chiede.
+function sameNode(a: OutlineNode, b: OutlineNode): boolean {
+  return (
+    a.key === b.key &&
+    samePath(a.item.path, b.item.path) &&
+    a.name === b.name &&
+    a.kind === b.kind &&
+    a.target === b.target &&
+    a.children.length === b.children.length &&
+    a.connection?.from === b.connection?.from &&
+    a.connection?.to === b.connection?.to &&
+    (a.connection === null) === (b.connection === null) &&
+    a.joined?.from === b.joined?.from &&
+    a.joined?.to === b.joined?.to &&
+    a.joined?.label === b.joined?.label &&
+    (a.joined === null) === (b.joined === null)
+  );
+}
+
+function samePath(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /// Monta l'albero degli oggetti.
@@ -182,12 +221,22 @@ export function installTree(ctx: EditorContext): void {
   /// quando si disegnano: cambiare livello non rifà le voci, che in un
   /// disegno grande sono decine di migliaia.
   let currentKey: string | null = null;
+  /// Le voci degli oggetti senza figli dell'ultima volta: dopo un tratto in
+  /// un disegno grande quasi tutte le righe restano uguali, e rifarne decine
+  /// di migliaia costava più di 20 ms. Si cercano per elemento del disegno,
+  /// che resta lo stesso anche quando un passo prima di lui sposta il suo
+  /// testo; uno che non si sceglie, per voce della scena. Una voce si
+  /// riprende solo se tutto ciò che la fa è uguale: l'oggetto che si
+  /// sceglie, il percorso, il blocco di chi la contiene, ciò che il livello
+  /// offre, il nome e le parole del nodo.
+  const kept = new WeakMap<object, KeptEntry>();
   const entriesOf = (
     nodes: readonly OutlineNode[],
     index: SceneIndex,
     under: Refusal | null,
     refusals: Map<string, Refusal>,
     moves: boolean,
+    mode: string,
   ): TreeEntry[] =>
     nodes.map((node) => {
       const unit = index.get(node.key) ?? undefined;
@@ -196,6 +245,14 @@ export function installTree(ctx: EditorContext): void {
       const locked = node.item.locked === true;
       const refusal = layer ? null : locked ? "locked" : under;
       if (refusal !== null) refusals.set(node.key, refusal);
+      const leaf = !layer && !holds && node.children.length === 0;
+      // Lo stesso elemento con lo stesso percorso dà la stessa voce della
+      // scena, salvo il posto nel testo, che la riga non usa.
+      const anchor: object = unit?.node.kind === "leaf" ? unit.node : node.item;
+      if (leaf) {
+        const was = kept.get(anchor);
+        if (was !== undefined && was.unit === unit && was.under === under && was.moves === moves && was.mode === mode && sameNode(was.node, node)) return was.entry;
+      }
       const inner = under ?? (!locked ? null : layer ? "layer_locked" : "container_locked");
       const title = layer ? node.name : cleanName(node.item.title ?? "");
       const name = title === null || title === "" ? null : title;
@@ -214,10 +271,11 @@ export function installTree(ctx: EditorContext): void {
         ...(layer ? { shown: () => name ?? t("draw.kind.layer") } : {}),
         ...(has("layers") ? { thumbnail: () => thumbnailOf(node.item) } : {}),
         kind: treeKind(node.item.role),
-        children: layer || (holds && has("selection")) ? entriesOf(node.children, index, inner, refusals, moves) : [],
+        children: layer || (holds && has("selection")) ? entriesOf(node.children, index, inner, refusals, moves, mode) : [],
         label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
       };
       if (layer) Object.defineProperty(entry, "current", { get: () => node.key === currentKey, enumerable: true });
+      if (leaf) kept.set(anchor, { node, unit, under, moves, mode, entry });
       return entry;
     });
 
@@ -289,7 +347,20 @@ export function installTree(ctx: EditorContext): void {
   /// adesso; con `now` anche se l'osservatore non l'ha ancora visto
   /// tornare.
   function syncTree(now = false): void {
-    if (tree.element.hidden || (!now && !treeInView)) return;
+    if (!prepareTree(now)) return;
+    treeStale = false;
+    // Il filtro e i nomi vengono coi livelli.
+    tree.setFiltering(has("layers"));
+    tree.update(ctx.treeShown!.entries, ctx.selection, ctx.treeShown!.count);
+  }
+  /// Le voci rifatte che l'albero non mostra ancora.
+  let treeStale = false;
+  /// La prima metà di `syncTree`: ricava le voci dell'albero senza toccare la
+  /// pagina. Vero se l'albero va poi rifatto. Dopo un tratto in un disegno
+  /// grande le due metà vanno in due compiti, perché insieme passavano i 50 ms
+  /// sul runner della CI.
+  function prepareTree(now = false): boolean {
+    if (tree.element.hidden || (!now && !treeInView)) return false;
     const index = currentIndex();
     const keys = ctx.selection.join("\n");
     const layer = has("layers") ? ctx.currentLayer() : null;
@@ -306,19 +377,19 @@ export function installTree(ctx: EditorContext): void {
       const symbol = isolated?.details?.role === "symbol" ? isolated.facts.id : null;
       const nodes = symbol === null ? outlineNow().nodes : (outlineNow().symbols.get(symbol) ?? []);
       const refusals = new Map<string, Refusal>();
-      const entries = entriesOf(nodes, index, null, refusals, editable() && has("layers") && symbol === null);
+      const entries = entriesOf(nodes, index, null, refusals, editable() && has("layers") && symbol === null, mode);
       ctx.treeShown = { index, layer: current, mode, entries, refusals, count: countObjects(nodes), keys: "" };
     } else if (moved) {
       ctx.treeShown.layer = current;
-    } else if (ctx.treeShown.keys === keys) {
-      return;
+    } else if (ctx.treeShown.keys === keys && !treeStale) {
+      return false;
     }
     ctx.treeShown.keys = keys;
-    // Il filtro e i nomi vengono coi livelli.
-    tree.setFiltering(has("layers"));
-    tree.update(ctx.treeShown.entries, ctx.selection, ctx.treeShown.count);
+    treeStale = true;
+    return true;
   }
   ctx.syncTree = syncTree;
+  ctx.prepareTree = (): void => void prepareTree();
 
   /// Vero se la voce `key` si rinomina adesso; se no, lo dice e dice perché.
   /// Un oggetto che il disegno non sa riscrivere lo dice prima che si scriva

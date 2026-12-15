@@ -140,6 +140,7 @@ export const IT_BARRA = {
   "barra.svg.cam.zoom": "Zoom",
   "barra.svg.cam.in": "Ingrandisci",
   "barra.svg.cam.fit": "Adatta",
+  "barra.svg.split": "Sorgente accanto",
   "barra.svg.mod.s_select": "Selezione",
   "barra.svg.mod.s_select.short": "Selezione",
   "barra.svg.mod.s_shapes": "Forme",

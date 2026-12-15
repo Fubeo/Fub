@@ -144,9 +144,20 @@ export const QUERIES: ReadonlySet<string> = new Set([
   // L'area di dati della cella attiva: sposta la selezione della facciata e
   // basta, che il comando dopo rimette; «Crea tabella» la propone.
   "selection.currentRegion",
+  // I riquadri della barra destra: la cella o l'intervallo scelto, i
+  // commenti e i conti della cartella. Non muovono niente.
+  "fub.cellSide",
+  "fub.comments",
+  "fub.bookFacts",
 ]);
 /// I comandi di `QUERIES` che leggono soltanto senza parametri.
-export const READ_WITHOUT_PARAMS: ReadonlySet<string> = new Set(["pageLayout.pageSetup", "selection.currentRegion"]);
+export const READ_WITHOUT_PARAMS: ReadonlySet<string> = new Set([
+  "pageLayout.pageSetup",
+  "selection.currentRegion",
+  "fub.cellSide",
+  "fub.comments",
+  "fub.bookFacts",
+]);
 export const UNDO = "edit.undo";
 export const REDO = "edit.redo";
 /// Quante volte un annulla o un ripeti torna alla sessione riaperta da un

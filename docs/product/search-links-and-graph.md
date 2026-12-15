@@ -309,7 +309,7 @@ La simulazione usa un motore fisico deterministico a passo fisso (1/60 s) con se
 
 La semina dispone ogni componente attorno ai suoi snodi; sopra i 400 nodi la repulsione passa all'albero di Barnes–Hut e, se il passo costa troppo, il motore riduce da solo le forze costose (livelli di risparmio) senza cambiare motore.
 
-La plancia **Modifica** (apribile dal selettore di modo nella riga di stato del riquadro o dalla palette con `Grafo: Esplora o Modifica`) sta accanto al disegno senza coprirlo: mostra i preset vivi, quattro comandi principali (**Distanza**, **Legami**, **Agitazione** con l'indicatore di fase solido/liquido/gas, **Etichette**), le sezioni avanzate a manopole con tacca del valore del preset, gli interruttori, i sette strumenti di campo (**Mano**, **Calamita**, **Soffio**, **Mestolo**, **Fiamma**, **Ghiaccio**, **Onda**), i controlli del tempo col polso del grafo e la prova di carico. Le azioni **Libera** e **Reimposta** offrono «Annulla», ritirato appena lo stato cambia. Nella riga di stato del riquadro a fuoco compaiono il conto («N note · M collegamenti») e il selettore **Esplora** / **Modifica**.
+La plancia **Modifica** (apribile dal selettore di modo nella testata del riquadro o dalla palette con `Grafo: Esplora o Modifica`) sta accanto al disegno senza coprirlo: mostra i preset vivi, quattro comandi principali (**Distanza**, **Legami**, **Agitazione** con l'indicatore di fase solido/liquido/gas, **Etichette**), le sezioni avanzate a manopole con tacca del valore del preset, gli interruttori, i sette strumenti di campo (**Mano**, **Calamita**, **Soffio**, **Mestolo**, **Fiamma**, **Ghiaccio**, **Onda**), i controlli del tempo col polso del grafo e la prova di carico. Le azioni **Libera** e **Reimposta** offrono «Annulla», ritirato appena lo stato cambia. Il conto («N note · M collegamenti») è nella nota grigia in cima al menu ⋯ del riquadro; il selettore **Esplora** / **Modifica** sta nella testata. Mentre si trascina, con i suggerimenti spenti, la frase del momento compare subito, sospesa sopra il foglio.
 
 Un nodo si afferra dopo tre pixel di spostamento; sotto la soglia il clic apre la nota (Ctrl/Cmd apre accanto, in Modifica seleziona e il trascinamento ferma il nodo sul posto). Al rilascio in Esplora il nodo prosegue con la velocità del lancio; la rotella ingrandisce al punto e F rimette tutto nel foglio. La **Gelatina** è solo resa visiva e col moto ridotto sparisce insieme a lanci, scie e animazioni continue.
 
@@ -341,7 +341,7 @@ del frontmatter il tasto resta fermo, e fuori da una riga di chiave sposta le
 righe come altrove, salvo la testata. I tre gesti sono anche comandi della palette
 e voci del menu dei blocchi nella barra di formattazione. Il pannello Proprietà
 dell'ispettore resta il modo strutturato di scrivere valori tipizzati.
-La banda di stato dice quante proprietà ha la nota attiva (vista
+Il menu ⋯ del riquadro dice quante proprietà ha la nota attiva (vista
 `properties.status`); tace su una nota senza proprietà e su un documento che
 non è Markdown.
 

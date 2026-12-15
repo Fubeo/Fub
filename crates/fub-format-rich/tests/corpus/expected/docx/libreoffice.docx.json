@@ -3,12 +3,12 @@
   "sha256": "3dba4d1e409c0f6df90cdfc321fea0714d6640633ad0bf1ec015eecc0a8aa40f",
   "open": {
     "readonly": null,
-    "projection": "ba3603973006ab7e19a64a11681e57547ddf8e57edd4fdbe7f08b075cda1b6fe",
+    "projection": "703b32c3580c96d33471857b878de225ab0789d19b2eb861171dd1a46cda902e",
     "blocks": 8,
     "comments": 1
   },
   "preservation": [
-    "differenze all'apertura: 20",
+    "differenze all'apertura: 18",
     "  comments: <{http://schemas.openxmlformats.org/wordprocessingml/2006/main}annotationRef>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}description>: 1 → 0",
     "  core-properties: <{http://purl.org/dc/elements/1.1/}language>: 1 → 0",
@@ -20,10 +20,8 @@
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}clrScheme @{}name=\"LibreOffice\": 1 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}pitchFamily=\"0\": 2 → 0",
-    "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}cs @{}typeface=\"DejaVu Sans\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}pitchFamily=\"0\": 2 → 0",
-    "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ea @{}typeface=\"DejaVu Sans\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}latin @{}charset=\"1\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}latin @{}pitchFamily=\"0\": 2 → 0",
     "  theme: {http://schemas.openxmlformats.org/drawingml/2006/main}ln @{}w=\"6350\": 3 → 1",
@@ -52,7 +50,7 @@
   },
   "export": {
     "html": [
-      "la copia HTML non porta: 2 titoli, 33 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "la copia HTML non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
     ],
     "txt": [
       "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 52 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina, 1 commento"
@@ -61,10 +59,10 @@
       "la copia LaTeX non porta: 2 titoli, 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
     ],
     "rtf": [
-      "la copia RTF non porta: 33 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "la copia RTF non porta: 43 caratteri in grassetto su 52"
     ],
     "odt": [
-      "la copia OpenDocument non porta: 43 caratteri in grassetto su 52, 1 nota a piè di pagina, 1 commento"
+      "la copia OpenDocument non porta: 1 commento"
     ],
     "wordxml": []
   },

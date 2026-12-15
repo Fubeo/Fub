@@ -70,6 +70,8 @@ interface Thread {
   drawn: string | null;
   /// C'è già una domanda in partenza per questo giro di segnali.
   asked: boolean;
+  /// Il fotogramma della misura chiesta e non ancora fatta (0 = nessuno).
+  fitting: number;
 }
 
 export function mountHeadingThread(lifetime: Lifetime): void {
@@ -108,6 +110,20 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       if (wide) thread.nav.dataset.room = "wide";
       else delete thread.nav.dataset.room;
     }
+  };
+
+  /// La stessa misura, al prossimo fotogramma. Chi la chiede ha appena
+  /// cambiato il DOM (la modalità, il documento): leggerla subito forzava un
+  /// layout in più dentro lo stesso compito (~10 ms passando a Lettura su una
+  /// nota lunga); al fotogramma il layout si fa comunque per disegnare.
+  const fitSoon = (thread: Thread): void => {
+    // Senza titoli il filo sparisce subito: per saperlo non serve misurare.
+    if (thread.doc === null || thread.headings.length === 0) thread.nav.hidden = true;
+    if (thread.fitting !== 0) return;
+    thread.fitting = requestAnimationFrame(() => {
+      thread.fitting = 0;
+      if (!lifetime.closed && !thread.own.closed) fit(thread);
+    });
   };
 
   // --- il disegno -------------------------------------------------------------
@@ -226,11 +242,23 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       headings: [],
       drawn: null,
       asked: false,
+      fitting: 0,
     };
+    own.add(() => cancelAnimationFrame(thread.fitting));
     own.listen(nav, "click", (event) => {
       const button = event.target instanceof Element ? event.target.closest<HTMLElement>(".sheet-thread-item") : null;
       if (button) jump(thread, Number(button.dataset.index));
     });
+    // Il fuoco della tastiera tiene aperto l'indice come il puntatore; quello
+    // lasciato da un clic no. Lo stato sta sull'indice (`data-keyboard`):
+    // un `:has(:focus-visible)` davanti ai titoli ripasserebbe lo stile di
+    // tutta la pagina a ogni elemento aggiunto. Durante `focusout` il fuoco
+    // ha già lasciato il titolo, e il `focusin` del prossimo lo rimette.
+    const keyboard = (): void => {
+      nav.toggleAttribute("data-keyboard", nav.querySelector(":focus-visible") !== null);
+    };
+    own.listen(nav, "focusin", keyboard);
+    own.listen(nav, "focusout", keyboard);
     own.listen(nav, "keydown", (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const all = items(thread);
@@ -298,7 +326,7 @@ export function mountHeadingThread(lifetime: Lifetime): void {
       paint(thread);
       ask(thread);
     }
-    fit(thread);
+    fitSoon(thread);
   };
 
   const watch = watchParts(

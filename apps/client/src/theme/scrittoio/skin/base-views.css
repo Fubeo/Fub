@@ -563,43 +563,41 @@
 }
 /* Al telefono il mese è una colonna di giorni: niente riga dei nomi né giorni
    degli altri mesi, e accanto al numero il nome del giorno. */
-@container sheet (max-width: 560px) {
-  .base-cal-grid {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-  .base-cal-week:first-child,
-  .base-cal-day[data-out="true"] {
-    display: none;
-  }
-  .base-cal-day {
-    min-height: 0;
-    padding: 6px 10px;
-    border-right: 0;
-  }
-  .base-cal-weekday {
-    display: inline;
-    margin-left: var(--space-2);
-    color: var(--muted);
-    font-weight: var(--weight-bold);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .base-cal-undated {
-    display: none;
-  }
-  /* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
-     menu si stringeva fino a «cons…». Va a capo su una riga sua, con
-     l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
-  .base-cal-head {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-  .base-cal-head > .base-view-key {
-    flex: 1 0 100%;
-    margin-left: 0;
-    padding-left: var(--space-6);
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-week:first-child,
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day[data-out="true"] {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-day {
+  min-height: 0;
+  padding: 6px 10px;
+  border-right: 0;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-weekday {
+  display: inline;
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-undated {
+  display: none;
+}
+/* Accanto al mese e ai tre bottoni la scelta della data non ci sta: il
+   menu si stringeva fino a «cons…». Va a capo su una riga sua, con
+   l'etichetta allineata alle frecce e il menu largo quanto il suo nome. */
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-cal-head > .base-view-key {
+  flex: 1 0 100%;
+  margin-left: 0;
+  padding-left: var(--space-6);
 }
 /* La linea del tempo (T34): le righe del prototipo (`.tl`, `.tl-a`, `.tl-s`,
    `.tl-r`, `.tl-t`, `.tl-b`). La testa è quella del calendario, con la scala
@@ -842,27 +840,25 @@
 }
 /* Al telefono il nome sta sopra la sua barra, e la riga della scala non ha
    la colonna dei nomi. */
-@container sheet (max-width: 560px) {
-  .base-tl {
-    min-width: 0;
-    padding: 6px 10px 14px;
-  }
-  .base-tl-axis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .base-tl-axis-label,
-  .base-tl-undated {
-    display: none;
-  }
-  .base-tl-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    height: auto;
-    padding-top: var(--space-2);
-  }
-  .base-tl-track {
-    height: 34px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .base-tl {
+  min-width: 0;
+  padding: 6px 10px 14px;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-axis-label,
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-undated {
+  display: none;
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  height: auto;
+  padding-top: var(--space-2);
+}
+:where(.pane-editor[data-sotto~="560px"]) .base-tl-track {
+  height: 34px;
 }
 .base-map-atlas {
   margin-block: var(--space-4);

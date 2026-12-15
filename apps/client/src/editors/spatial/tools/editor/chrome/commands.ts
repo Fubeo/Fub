@@ -12,6 +12,7 @@ import { t } from "../../../strings";
 import { toolsOf, toolSpec, type ToolId } from "../../registry";
 import type { EditorContext } from "../context";
 import type { AzioniVociCompleto } from "./command-search";
+import { openDrawMenu, type DrawMenuHandle } from "./menu-disegno";
 import { isComandoBanda, VOCI_ESPORTA, VOCI_IMMAGINI } from "./status";
 
 /// Quando un comando vale: sempre, con uno strumento, con una selezione.
@@ -95,18 +96,98 @@ function shown(ctx: EditorContext, control: HTMLElement): boolean {
 /// passano più di qui: partono da `eseguiVoce` (`completo/esegui.ts`).
 /// Il menu ≡ del disegno, lo stesso dalla colonna e dalla barra fluttuante: con il Disegno
 /// completo aperto le sue voci vengono dall'indice (K6 T9a), e Visualizza e Selezione di Fub
-/// cedono ai sottomenu dell'indice; senza il Completo, il menu di Fub.
+/// cedono ai sottomenu dell'indice; senza il Completo, il menu di Fub. Si apre nel foglio a due
+/// piani (T12); un secondo clic sul ≡ lo chiude, come `svzFloat` del simulatore.
 export function apriMenuDisegno(ctx: EditorContext, ancora: HTMLButtonElement): void {
+  // Un clic sul ≡ mentre il motore prepara le voci annulla l'apertura in corso.
+  if (inArrivo.has(ctx)) {
+    inArrivo.delete(ctx);
+    return;
+  }
+  const prima = menuAperti.get(ctx);
+  if (prima !== undefined) {
+    if (!prima.handle.closed) {
+      prima.handle.close();
+      return;
+    }
+    // Il gesto sul ≡ chiude il foglio prima del clic: quel clic non lo riapre. Solo
+    // quel gesto: chiuso con un clic altrove, il ≡ premuto subito dopo lo riapre.
+    const premuto = premutoAlle.get(ancora) ?? Number.NEGATIVE_INFINITY;
+    const stessoGesto = Math.abs(premuto - prima.chiusoAlle) < STESSO_GESTO_MS;
+    if (prima.ancora === ancora && stessoGesto && performance.now() - prima.chiusoAlle < RIAPRI_DOPO_MS) return;
+  }
   const completo = ctx.completoVoci?.() ?? null;
   if (completo === null) {
-    ctx.openMenu(ancora, ctx.drawMenuItems());
+    mostraMenu(ctx, ancora, ctx.drawMenuItems());
     return;
   }
   const cedono = new Set([t("draw.view"), t("draw.selection.menu")]);
-  void completo.menu(() => [...ctx.selection], azioniVoci(ctx, () => apriMenuDisegno(ctx, ancora))).then((voci) => {
-    if (ctx.disposed) return;
-    ctx.openMenu(ancora, [...voci, ...ctx.drawMenuItems().filter((voce) => !cedono.has(voce.label))]);
+  const richiesta = {};
+  inArrivo.set(ctx, richiesta);
+  const fine = (): boolean => {
+    if (inArrivo.get(ctx) !== richiesta) return false;
+    inArrivo.delete(ctx);
+    return true;
+  };
+  void completo.menu(() => [...ctx.selection], azioniVoci(ctx, () => apriMenuDisegno(ctx, ancora))).then(
+    (voci) => {
+      // Solo l'ultima richiesta, nello stesso spazio, col ≡ ancora al suo posto.
+      if (!fine() || ctx.disposed || ctx.completoVoci?.() !== completo || !ancora.isConnected) return;
+      mostraMenu(ctx, ancora, [...voci, ...ctx.drawMenuItems().filter((voce) => !cedono.has(voce.label))]);
+    },
+    () => {
+      fine();
+    },
+  );
+}
+
+/// La richiesta di voci al motore in corso, per editor: l'ultima vince.
+const inArrivo = new WeakMap<EditorContext, object>();
+
+/// Fra la chiusura per un gesto sul ≡ e il suo clic passa meno di così.
+const RIAPRI_DOPO_MS = 300;
+/// La chiusura e la pressione sul ≡ vengono dallo stesso gesto se distano meno di così.
+const STESSO_GESTO_MS = 50;
+/// Quando è stato premuto per l'ultima volta ogni ≡.
+const premutoAlle = new WeakMap<HTMLElement, number>();
+const menuAperti = new WeakMap<EditorContext, { handle: DrawMenuHandle; ancora: HTMLButtonElement; chiusoAlle: number }>();
+
+function mostraMenu(ctx: EditorContext, ancora: HTMLButtonElement, voci: readonly MenuItem[]): void {
+  const motore = ctx.completoMotore?.() ?? null;
+  const conMotore = motore?.conMotore?.() === true;
+  // Col motore Ctrl+/ è un comando di VectorCraft, e la ricerca non ha tasto (`drawMenuItems`).
+  const note = conMotore
+    ? { text: t("draw.cornice.menu.note.full_bare"), key: null }
+    : { text: t("draw.cornice.menu.note.simple"), key: displayBinding("Mod-/") };
+  const stato = { handle: null as unknown as DrawMenuHandle, ancora, chiusoAlle: Number.NEGATIVE_INFINITY };
+  if (!premutoAlle.has(ancora)) {
+    premutoAlle.set(ancora, Number.NEGATIVE_INFINITY);
+    ctx.life.listen(ancora, "pointerdown", () => premutoAlle.set(ancora, performance.now()), { capture: true });
+  }
+  stato.handle = openDrawMenu({
+    anchor: ancora,
+    // Il ≡ della testata sta in alto: il menu scende sotto, come quello del
+    // simulatore sopra l'astuccio in basso. Quello della barra fluttuante sale.
+    ...(ancora.closest(".draw-header") === null ? {} : { placement: "bottom" as const }),
+    items: voci,
+    note,
+    maxHeight: () => ctx.surfaceSize().h - 24,
+    lifetime: ctx.life,
+    // Solo un gesto fuori (anche sul ≡) apre la finestra in cui il clic sul ≡ non
+    // riapre: dopo una voce scelta il ≡ si riapre subito.
+    onClose: (fuori) => {
+      if (fuori) stato.chiusoAlle = performance.now();
+    },
   });
+  menuAperti.set(ctx, stato);
+  // Il motore che si spegne col foglio aperto: le voci dell'indice non valgono più.
+  if (conMotore && motore?.ascoltaColonna !== undefined) {
+    const smetti = motore.ascoltaColonna(() => {
+      if (motore.conMotore?.() !== true) stato.handle.close();
+    });
+    if (stato.handle.closed) smetti();
+    else stato.handle.onClosed(smetti);
+  }
 }
 
 export function azioniVoci(ctx: EditorContext, riprova: () => void): AzioniVociCompleto {
@@ -187,6 +268,19 @@ export function installCommands(ctx: EditorContext): void {
           run: command.run,
         });
       }
+    }
+    // La barretta del Semplice sopra la scelta: i pulsanti che si vedono.
+    for (const command of ctx.barretta?.commands() ?? []) {
+      found.push({
+        id: command.id,
+        label: command.label,
+        path: t("draw.cornice.barretta.label"),
+        icon: command.icon,
+        ...(command.hint === null ? {} : { hint: displayBinding(command.hint) }),
+        context: "selection",
+        disabled: command.disabled,
+        run: command.run,
+      });
     }
     // I pulsanti della barra e della colonna che si vedono adesso, anche
     // quelli finiti nel «…» della riga delle opzioni o con l'interfaccia

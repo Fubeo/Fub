@@ -37,7 +37,19 @@ fn pdf_export_i_caratteri_della_stampa_sono_quelli_dell_app() {
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/client/public/fonts");
     let mut visti = 0;
     for voce in std::fs::read_dir(cartella).unwrap() {
-        let nome = voce.unwrap().file_name().into_string().unwrap();
+        let voce = voce.unwrap();
+        // `documenti/` tiene i caratteri gemelli del motore dei documenti
+        // (`editors/documenti/fonts/twins.ts`): non sono caratteri della
+        // vista delle note, e la stampa non li incorpora.
+        if voce.file_type().unwrap().is_dir() {
+            let cartella = voce.file_name();
+            assert_eq!(
+                cartella, "documenti",
+                "una cartella nuova di caratteri: dire qui se la stampa la incorpora"
+            );
+            continue;
+        }
+        let nome = voce.file_name().into_string().unwrap();
         let byte = file_dell_app(&nome).unwrap_or_else(|| panic!("{nome} manca nel binario"));
         let sfnt = per_il_pdf::decode(byte).unwrap();
         assert!(per_il_pdf::embeddable(&sfnt, 0), "{nome}");

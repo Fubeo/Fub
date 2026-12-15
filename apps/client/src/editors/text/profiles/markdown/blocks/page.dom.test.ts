@@ -413,3 +413,48 @@ describe("dove va il link della sottopagina", () => {
     expect(at("---\ntags: a\n---\nTesto", 5)).toBe("---\ntags: a\n---\nTesto\n\n[[Tappe]]");
   });
 });
+
+describe("la copertina fra un disegno della testata e l'altro", () => {
+  function counted() {
+    const mounted: { html: string; img: HTMLImageElement; dispose: ReturnType<typeof vi.fn> }[] = [];
+    const mountImage = (target: HTMLElement, html: string) => {
+      const img = document.createElement("img");
+      target.append(img);
+      const dispose = vi.fn(() => img.remove());
+      mounted.push({ html, img, dispose });
+      return dispose;
+    };
+    return { mounted, mountImage };
+  }
+  const coverImg = (view: EditorView) => view.dom.querySelector<HTMLImageElement>(".cm-fub-page-cover img");
+  const write = (view: EditorView, key: string, value: string) => {
+    view.dispatch({ changes: setProperty(view.state, key, value)! });
+  };
+
+  it("un'altra proprietà rifà la testata ma non l'immagine: niente lampo sul fondo", async () => {
+    const { mounted, mountImage } = counted();
+    const view = mount("---\nicon: 🌱\ncover: mare.png\n---\nTesto", { mountImage });
+    expect(mounted).toHaveLength(1);
+    const first = coverImg(view);
+    write(view, "icon", "🌊");
+    await settle();
+    expect(view.dom.querySelector(".cm-fub-page-icon")?.textContent).toContain("🌊");
+    expect(mounted, "l'immagine non si rimonta").toHaveLength(1);
+    expect(coverImg(view)).toBe(first);
+    expect(mounted[0]!.dispose).not.toHaveBeenCalled();
+  });
+
+  it("una sorgente nuova monta l'immagine nuova e smonta la vecchia; chiusa la nota, si smonta anche quella", async () => {
+    const { mounted, mountImage } = counted();
+    const view = mount("---\ncover: mare.png\n---\nTesto", { mountImage });
+    write(view, "cover", "monti.png");
+    await settle();
+    expect(mounted).toHaveLength(2);
+    expect(mounted[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(coverImg(view)).toBe(mounted[1]!.img);
+    view.destroy();
+    views.splice(views.indexOf(view), 1);
+    await settle();
+    expect(mounted[1]!.dispose).toHaveBeenCalledTimes(1);
+  });
+});

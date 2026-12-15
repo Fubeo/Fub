@@ -57,13 +57,42 @@ describe("foglio Spazio di lavoro, griglia e guide (Piano 8 T10)", () => {
     switches[0]!.click();
     expect(onToggleGrid).toHaveBeenCalledWith(true);
 
-    const stepBtns = Array.from(sheet.element.querySelectorAll<HTMLButtonElement>(".draw-piu-step-b"));
+    const stepBtns = Array.from(sheet.element.querySelectorAll<HTMLButtonElement>(".draw-piu-step .setting-step-btn"));
     stepBtns[1]!.click();
     expect(onStep).toHaveBeenCalledWith(25);
+    expect(sheet.element.querySelector(".draw-piu-step output")?.textContent).toBe("25");
 
     const acts = Array.from(sheet.element.querySelectorAll<HTMLButtonElement>(".draw-piu-act"));
     expect(acts).toHaveLength(2);
     acts[0]!.click();
     expect(onUnlockAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("ai capi del passo il pulsante resta col fuoco, dice che è spento e non cambia niente; senza oggetti bloccati o nascosti le azioni non ci sono", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    const onStep = vi.fn();
+    const sheet = openPiuSheet({
+      anchor,
+      state: () => ({ workspace: "full", gridShown: true, snap: false, guides: false, outline: false, step: 100, lockedCount: 0, hiddenCount: 0 }),
+      onWorkspace: vi.fn(),
+      onToggleGrid: vi.fn(),
+      onToggleSnap: vi.fn(),
+      onToggleGuides: vi.fn(),
+      onToggleOutline: vi.fn(),
+      onStep,
+      onUnlockAll: vi.fn(),
+      onShowAll: vi.fn(),
+    });
+    const [minus, plus] = Array.from(sheet.element.querySelectorAll<HTMLButtonElement>(".draw-piu-step .setting-step-btn"));
+    expect(plus!.disabled).toBe(false);
+    expect(plus!.getAttribute("aria-disabled")).toBe("true");
+    expect(minus!.getAttribute("aria-disabled")).toBe("false");
+    plus!.click();
+    expect(onStep).not.toHaveBeenCalled();
+    minus!.click();
+    expect(onStep).toHaveBeenCalledWith(50);
+    expect(sheet.element.querySelectorAll(".draw-piu-act")).toHaveLength(0);
+    sheet.close();
   });
 });

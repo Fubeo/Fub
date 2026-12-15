@@ -310,6 +310,24 @@ export const TOOLBAR_SETTING_ROW: readonly SettingEntry[] = TOOLBAR_FORM === nul
   source: "machine",
 }];
 
+/// `?suggerimenti=1`: la riga dei suggerimenti accesa (`editor.hints` di
+/// `crates/fub-host/src/settings/editor_specs.rs`), per le scene e il giro che
+/// guardano i suoi tasti. Senza, l'impostazione non c'è e la riga è spenta,
+/// come di serie e come nel simulatore.
+export const HINTS_SETTING_ROW: readonly SettingEntry[] = params.get("suggerimenti") !== "1" ? [] : [{
+  spec: {
+    key: "editor.hints",
+    label: "Riga dei suggerimenti",
+    description: "Sotto il foglio, i tasti utili per ciò che si sta facendo.",
+    group: "Editor",
+    scope: "machine",
+    kind: { kind: "toggle", default: false },
+    program_writable: false,
+  },
+  value: true,
+  source: "machine",
+}];
+
 /// Le settings: una per **ogni** specie di `SettingKind`, perché il pannello
 /// disegna un controllo diverso per ciascuna e una scena che ne mostrasse solo
 /// due fotograferebbe metà del form.
@@ -1007,9 +1025,11 @@ export const CRAFT_SETTINGS: readonly SettingEntry[] = params.get("craft") === "
 /// `chrome.sidebar.visible` e `chrome.inspector.visible`). Le scene della barra
 /// dei fogli li chiudono per dare al foglio tutta la larghezza: senza la
 /// dichiarazione la scrittura fallirebbe, e la foto terrebbe l'avviso «Non ho
-/// potuto ricordare come hai lasciato i pannelli». Solo con `workbook=1`, così
-/// le scene delle Impostazioni non cambiano.
-export const WORKBOOK_CHROME: readonly SettingEntry[] = WORKBOOK_DOC === null ? [] : [
+/// potuto ricordare come hai lasciato i pannelli». Lo stesso per le scene del
+/// grafo, che chiudono il pannello a destra: l'avviso compariva a metà del giro
+/// del Tab del banco a11y e se ne andava sotto il fuoco (`grafo-esplora`). Solo
+/// con `workbook=1` o `grafo=`, così le scene delle Impostazioni non cambiano.
+export const WORKBOOK_CHROME: readonly SettingEntry[] = WORKBOOK_DOC === null && !params.has("grafo") ? [] : [
   ["chrome.sidebar.visible", "Mostra il pannello a sinistra"],
   ["chrome.inspector.visible", "Mostra il pannello a destra"],
 ].map(([key, label]): SettingEntry => ({

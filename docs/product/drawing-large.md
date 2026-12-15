@@ -64,12 +64,26 @@ La lavagna di 5 000 elementi ha meno di 5 000 forme: la sua vista ridisegna
 a ogni passo, e non si assesta.
 
 Ciò che segue un gesto o risponde a un comando cresce poco con la misura
-del disegno; ciò che scrive cresce con lei. Ogni passo che scrive ricava di
-nuovo dal testo la scena, l'indice degli oggetti e il loro albero, circa
-6 ms ogni mille elementi, e il primo dopo molti ridisegni della vista paga
-anche il garbage collector del browser: per questo il rilascio a 49 900
-elementi arriva a 432 ms, e di solito ne costa meno di 300. Il modo di
-abbassarlo è ricavare dal testo solo la parte che il passo ha cambiato.
+del disegno; ciò che scrive cresce con lei. Le voci della scena e le
+coordinate del testo si ricavano solo dove il passo ha cambiato il testo:
+gli elementi che stanno tutti prima della modifica tengono le voci di prima,
+gli stessi oggetti, e un tratto in fondo a un livello non rilegge i
+megabyte che lo precedono. I primi figli di un livello uguali a prima si
+riprendono in blocco, e le coordinate tengono anche la coda del testo che
+il passo lascia uguale, spostata della differenza di lunghezza: un tratto
+in un livello basso non rilegge i livelli sopra di lui. L'operazione di testo che il passo manda si
+prova solo sulle righe che cambiano, e il testo si ricompone riprendendo
+quello dei gruppi e dei livelli che il passo non tocca. Le righe
+dell'albero degli oggetti si riprendono per gli oggetti senza figli che
+hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
+Dopo un tratto l'albero degli oggetti e i pannelli accanto
+si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
+L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
+che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
+elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
+non contengono blocchi estranei; negli altri riprende la misura di ogni
+oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
+anche il garbage collector del browser.
 
 ## Il banco
 
@@ -93,7 +107,10 @@ Le soglie, in CI a ogni push:
 - uno che **scrive** entro 250, 500 e 1 000 ms, per i tre disegni;
 - l'**assestamento** della vista, e un passo che ridisegna subito, entro
   100, 150 e 300 ms;
-- l'**apertura** entro 4, 6 e 10 secondi;
+- l'**apertura** entro 4, 6 e 10 secondi; per i due disegni grandi la soglia
+  segue la macchina: 3 e 6 volte l'apertura del disegno di 5 000 elementi
+  della stessa corsa, quando è più larga, con un tetto di 9 e 16 secondi
+  (`openLimit` in `bench/large-rules.mjs`);
 - nessun compito lungo, oltre 50 ms, fuori dai passi che rispondono,
   scrivono o ridisegnano e dagli assestamenti.
 

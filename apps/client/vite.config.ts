@@ -493,19 +493,24 @@ export default defineConfig({
           // finestra di «Rendi modificabile», le finestre «Penna e dita»,
           // «Personalizza la barra…» e «Guide», il menu radiale, la nota di
           // un'annotazione, i suggerimenti sotto il foglio e il campo dove si
-          // scrive un testo;
+          // scrive un testo; le righe comuni dei pannelli, i segni degli
+          // oggetti e il campo a passi (senza regola Rollup li metteva in
+          // un chunk con `hand-controls`, in ciclo con questo);
           // con loro le finestre a moduli e l'elenco dei tasti, che soltanto
           // i disegni aprono.
           // Sono DOM attorno al foglio, che l'editor e la superficie montano e
           // che leggono i comandi; non dipendono dall'editor, e cambiano con
           // la loro interfaccia.
-          if (/\/src\/editors\/spatial\/tools\/(properties|swatches-panel|gradient-panel|hatch-panel|effects-panel|connector-panel|objects|boards-panel|history-panel|accessibility-panel|inspector|export-dialog|library-panel|symbols-panel|symbol-update-dialog|editable-dialog|fields|touch-dialog|toolbar-dialog|guide-dialog|radial|note|suggestions|text-field)\.ts$/.test(id) || /\/src\/ui\/form-dialog\.ts$/.test(id)) {
+          if (/\/src\/editors\/spatial\/tools\/(properties|swatches-panel|gradient-panel|hatch-panel|effects-panel|connector-panel|objects|boards-panel|history-panel|accessibility-panel|inspector|export-dialog|library-panel|symbols-panel|symbol-update-dialog|editable-dialog|fields|touch-dialog|toolbar-dialog|guide-dialog|radial|note|suggestions|text-field|panel-rows|object-signs|number-step)\.ts$/.test(id) || /\/src\/ui\/form-dialog\.ts$/.test(id)) {
             return "drawing-panels";
           }
           // Le cromature dell'editor e i suoi installatori più grossi: si
           // chiamano soltanto al montaggio, nessuno lavora mentre il modulo si
           // valuta, e da soli tengono `surface` sotto la soglia.
-          if (/\/src\/editors\/spatial\/tools\/editor\/(chrome\/[a-z-]+|curvature-tool|image-commands|selection-commands|tree)\.ts$/.test(id)) {
+          // Con loro «Tutto per questa scelta», che apre un foglio della cornice
+          // (`chrome/fogli.ts`): da solo finiva nel chunk della barra fluttuante,
+          // in ciclo con questo.
+          if (/\/src\/editors\/spatial\/(tools\/editor\/(chrome\/[a-z-]+|curvature-tool|image-commands|selection-commands|tree)|chrome\/tutto-per)\.ts$/.test(id)) {
             return "drawing-editor-parts";
           }
           // I controlli del kit che le superfici condividono: il selettore e il
@@ -560,7 +565,7 @@ export default defineConfig({
           // righe, con la grammatica che legge (note a piè di pagina, link,
           // ripiegabili, indice, testate dei callout, commenti CriticMarkup),
           // i valori di cella nel testo (T53: la Lettura li rende come testo),
-          // la sintassi del vault,
+          // la sintassi del vault, le proprietà in testa alla nota,
           // il sanificatore dell'HTML e le stringhe del profilo. La usano la
           // Live, la stampa, la copia in HTML e le anteprime; cambia con la
           // resa, non con i gesti dell'editor, e da sola non pesa sul chunk
@@ -571,7 +576,7 @@ export default defineConfig({
           // o farebbe un ciclo fra questo chunk e il ponte: il plugin
           // `bundle-size-budgets` ferma la build in tutti e due i casi
           // (`UNDER_THE_RENDER`).
-          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
+          if (/\/src\/editors\/text\/profiles\/markdown\/(render|render-inline|frontmatter-range|strings|grammar|link-syntax|details|toc|callout-head|cell-value|comments\/syntax|comments\/strings)\.ts$|\/src\/rules\/syntax(\.generated)?\.ts$|\/src\/ui\/sanitize\.ts$/.test(id)) {
             return "markdown-render";
           }
           // Le discussioni dei commenti nella Live (il margine, il riquadro, il
@@ -595,7 +600,7 @@ export default defineConfig({
           // (`kit/json-equal`, che usa anche l'editor ricco). Lo montano la
           // shell, i pannelli e la resa delle note; cambia col protocollo delle
           // viste, non con l'editor. Chiuso verso il basso come la resa.
-          // I menu (`ui/menu.ts` con la sua entrata, le note, le voci tenute,
+          // I menu (`ui/menu.ts` con la sua entrata, la ricerca, le note, le voci tenute,
           // il segno della pagina, la scelta della figura che `menu.ts`
           // riesporta, e le righe, i riquadri e le etichette del
           // kit che dispone): li aprono la shell, i pannelli e le viste. Senza
@@ -603,8 +608,8 @@ export default defineConfig({
           // primo modulo, e il nome cambiava quando ci finiva altro (le modalità
           // dell'editor di testo, la voce che si apre): la guardia delle viste
           // e della resa, che lo ammette per nome, non lo riconosceva più.
-          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|page-mark|icon-picker)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
-          if (/\/src\/ui\/(node|node-tick|format-kind|drag-types|custom|tab-keys|date-field|disclosure)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
+          if (/\/src\/ui\/(menu|menu-enter|menu-note|menu-keep|menu-search|page-mark|icon-picker)\.ts$|\/src\/kit\/(row|tile|group-label)\.ts$/.test(id)) return "menu";
+          if (/\/src\/ui\/(node|node-tick|node-controls|format-kind|drag-types|custom|tab-keys|date-field|disclosure)\.ts$|\/src\/state\/(page-icons|dates|locale)\.ts$|\/src\/kit\/json-equal\.ts$|\/src\/editors\/text\/profiles\/markdown\/(dates|day-calendar)\.ts$/.test(id)) return "ui-views";
           // L'ospite dei diagrammi Mermaid (`ui/mermaid.ts`): carica la
           // libreria con un `import()`, disegna, apre il menu e l'anteprima.
           // Lo montano la shell e la Live; cambia coi diagrammi, non con

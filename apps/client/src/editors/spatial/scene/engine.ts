@@ -19,7 +19,7 @@
 // Il motore sta in tre strati: lo stato e i suoi aiuti (`engine/base.ts`), le
 // operazioni (`engine/ops.ts`) e qui l'interfaccia pubblica, che le smista.
 
-import type { TextOperation } from "../../core/text-operation";
+import { commonEnds, type TextOperation } from "../../core/text-operation";
 import type { Item } from "./classify";
 import { sceneOperation } from "./diff";
 import { DEFS_ID } from "./ids";
@@ -27,7 +27,6 @@ import {
   buildFragment,
   deriveItems,
   layout,
-  materialize,
   parseFragments,
   rememberHead,
   scopeKey,
@@ -154,6 +153,12 @@ export class SceneEngine extends SceneOps {
     return this.tree === null ? null : this.tree.holder(id);
   }
 
+  /// Quando è cambiato l'ultima volta il contenitore `node` del modello, o
+  /// ciò che contiene (vedi [`Tree.revision`]).
+  revision(node: ContainerNode): number {
+    return this.tree === null ? 0 : this.tree.revision(node);
+  }
+
   /// Le voci della scena corrente, le stesse che il lettore ricava dal testo.
   scene(): readonly Item[] {
     if (this.items === null) {
@@ -161,7 +166,8 @@ export class SceneEngine extends SceneOps {
         this.items = readScene(this.raw).items;
       } else {
         layout(this.tree.model);
-        this.items = deriveItems(this.tree.model, this.source());
+        this.items = deriveItems(this.tree.model, this.source(), this.memo, this.unchanged);
+        this.unchanged = Infinity;
       }
     }
     return this.items;
@@ -170,7 +176,11 @@ export class SceneEngine extends SceneOps {
   /// Le coordinate del testo corrente, coi terminatori del file: sono quelle
   /// degli span delle voci di [`scene`]. Si ricavano una volta per testo.
   source(): SourceText {
-    if (this.coordinates.text !== this.raw) this.coordinates = new SourceText(this.raw);
+    if (this.coordinates.text !== this.raw) {
+      this.coordinates = new SourceText(this.raw, this.coordinates, this.sourceUnchanged, this.sourceTail);
+      this.sourceUnchanged = Infinity;
+      this.sourceTail = Infinity;
+    }
     return this.coordinates;
   }
 
@@ -325,7 +335,10 @@ export class SceneEngine extends SceneOps {
     } finally {
       this.quiet = false;
       if (done.length > 0) {
-        this.raw = materialize(this.tree!.model);
+        this.unchanged = 0;
+        this.sourceUnchanged = 0;
+        this.sourceTail = 0;
+        this.raw = this.tree!.text();
         this.lf = normalizeEol(this.raw);
       }
     }
@@ -349,8 +362,11 @@ export class SceneEngine extends SceneOps {
     const before = this.state;
     let operation: TextOperation = { beforeLength: this.lf.length, afterLength: this.lf.length, edits: [] };
     if (entries.length > 0) {
-      const raw = this.quiet && target !== null ? null : materialize(tree.model);
-      const measured = raw !== null && target === null ? this.measure(raw) : null;
+      const raw = this.quiet && target !== null ? null : tree.text();
+      // Il prefisso comune col testo di adesso: serve al conto dei byte e
+      // dice quali voci della scena restano.
+      const ends = raw === null ? null : commonEnds(this.raw, raw);
+      const measured = raw !== null && target === null ? this.measure(raw, ends!) : null;
       if (measured !== null && (measured.bytes > MAX_EDIT_BYTES || tree.elements > MAX_ELEMENTS)) {
         const mark = tree.mark();
         tree.undo(entries);
@@ -363,6 +379,9 @@ export class SceneEngine extends SceneOps {
       }
       if (measured !== null) this.measured = measured;
       if (raw !== null && !this.quiet) {
+        this.unchanged = Math.min(this.unchanged, ends![0]);
+        this.sourceUnchanged = Math.min(this.sourceUnchanged, ends![0]);
+        this.sourceTail = Math.min(this.sourceTail, ends![1]);
         const lf = normalizeEol(raw);
         operation = sceneOperation(this.lf, lf);
         this.raw = raw;
@@ -377,8 +396,12 @@ export class SceneEngine extends SceneOps {
   }
 
   /// `raw`, un testo appena scritto, coi suoi byte UTF-8.
-  private measure(raw: string): Measured {
-    return { text: raw, bytes: this.measured === null ? utf8Length(raw) : utf8LengthFrom(this.measured, raw) };
+  /// `ends` sono il prefisso e il suffisso comuni fra il testo di adesso e
+  /// `raw`: valgono per il testo contato l'ultima volta se è lo stesso.
+  private measure(raw: string, ends: readonly [number, number]): Measured {
+    const known = this.measured;
+    if (known === null) return { text: raw, bytes: utf8Length(raw) };
+    return { text: raw, bytes: utf8LengthFrom(known, raw, known.text === this.raw ? ends : undefined) };
   }
 
   // -------------------------------------------------------------------------

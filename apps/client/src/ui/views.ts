@@ -36,6 +36,7 @@
 // montata **lì**, con l'esemplare che è l'id del riquadro. È il punto in cui i
 // due registri del §1.2 si incontrano, che `ui/panel-host.ts` diceva sarebbe
 // arrivato con questa voce e non prima.
+import { keepingScroll } from "./keep-scroll";
 import { api } from "../host/ipc";
 import { Race } from "./race";
 import type { ActionRef, FieldValue, UiNode, ViewSpec, ViewSurface } from "../host/contract";
@@ -1051,7 +1052,20 @@ let coveredViews: ReadonlySet<string> = new Set();
 
 /// Mette nell'ispettore i pannelli del documento al posto di quelli di prima,
 /// senza le view dichiarate che `covers` nomina.
-export function showSurfacePanels(panels: readonly HTMLElement[], covers: readonly string[] = []): void {
+export function showSurfacePanels(
+  panels: readonly HTMLElement[],
+  covers: readonly string[] = [],
+  options: { readonly rebuild?: boolean } = {},
+): void {
+  // Gli stessi pannelli (un'altra nota con le stesse schede): l'ispettore
+  // costruito resta buono, e la barra destra segue il documento da sé
+  // (`active-doc`). Rifarlo costava un giro intero della barra a ogni cambio.
+  const same =
+    panels.length === surfacePanels.length &&
+    panels.every((el, i) => el === surfacePanels[i]) &&
+    covers.length === coveredViews.size &&
+    covers.every((id) => coveredViews.has(id));
+  if (same && options.rebuild !== true && panels.every((el) => el.parentNode === viewsRightEl)) return;
   for (const el of surfacePanels) if (!panels.includes(el)) el.remove();
   surfacePanels = panels;
   coveredViews = new Set(covers);
@@ -1065,8 +1079,11 @@ export function showSurfacePanels(panels: readonly HTMLElement[], covers: readon
       el.parentNode === viewsRightEl &&
       (prev === null || (prev.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     if (!inPlace) {
-      if (prev) prev.after(el);
-      else viewsRightEl.append(el);
+      const at = prev;
+      keepingScroll(el, () => {
+        if (at) at.after(el);
+        else viewsRightEl.append(el);
+      });
     }
     prev = el;
   }

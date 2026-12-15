@@ -19,6 +19,9 @@ export interface Voce {
   id: string;
   stati?: readonly string[];
   contesto?: string;
+  /// Il lavoro che porta la voce nell'app (Tn, una PR, un ramo): finché c'è,
+  /// la verifica non la confronta.
+  attende?: string;
   prototipo: { prepara?: unknown; gesto: unknown; attende?: string };
   app: { scena: string; prepara?: unknown; gesto: unknown; attende?: string };
   elementi: readonly Elemento[];
@@ -94,6 +97,10 @@ export function confrontaRidotto(args: { elemento: Elemento; proto: readonly Cor
 export function proprietaARiposo(elemento: Elemento): string[];
 export function pezziAnimazioni(voci: readonly Voce[]): Array<{ id: string }>;
 export function validaVoci(voci: readonly Voce[], stati: Record<string, unknown>): string[];
+export function vociDaMisurare<V extends Voce>(
+  voci: readonly V[],
+  opzioni?: { ancheAttese?: boolean; solo?: string },
+): { daMisurare: V[]; attese: V[]; perLavoro: Record<string, number> };
 export function statoMoto(stato: string, moto: string): string;
 export function copertureAnimazioni(
   daCoprire: readonly DaCoprireAnimazione[],

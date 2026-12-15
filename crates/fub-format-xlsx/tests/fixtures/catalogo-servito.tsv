@@ -309,4 +309,6 @@ fub.copyHtml	legge	{range?} → {range, text, html?}
 fub.part	legge	{part?: "Budget!A1:E7"} → {found: true, kind: active|sheet|range|name|table, sheet, range} | {found: false, parts: [{kind, name}]}
 fub.sheetTabs	legge	{} → {sheets: [{id, color}]}
 fub.filterState	legge	{column?: "B"} → {range, active, rows, column?}
-fub.comments	legge	{} → {comments: [{sheet, cell, author, text, replies, resolved}]}
+fub.comments	legge	{} → {comments: [{sheet, cell, author, text, replies: [{author, text, when}], resolved, when}]}
+fub.cellSide	legge	{} sulla selezione → {kind: single, sheetName, cell, display, value, format, formula, stale, comment, precedents, precedentsTotal, dependents, dependentsTotal, dependentsPartial} | {kind: range, label, filled, stats, partial}
+fub.bookFacts	legge	{} → {sheets, activeSheet, usedArea, filled, formulas, comments, tables}

@@ -271,7 +271,7 @@ pub(super) fn editor_settings() -> Vec<SettingSpec> {
             .for_machine(),
     );
     settings.push(
-        SettingSpec::toggle(EDITOR_HINTS, Text::key(C_EDITOR_HINTS), true)
+        SettingSpec::toggle(EDITOR_HINTS, Text::key(C_EDITOR_HINTS), false)
             .describing(Text::key(C_EDITOR_HINTS_DESC))
             .grouped(Text::key(C_GROUP_EDITOR))
             .for_machine(),

@@ -177,8 +177,8 @@ programma = "examples/genera_corpus.rs"
 licenza = "MIT OR Apache-2.0"
 matrice = "Ostili"
 esercita = "document.xml con un elemento non chiuso"
-atteso = "sola lettura: codec"
-perché = "il codec ripara l'elemento non chiuso, l'inventario rifiuta l'XML"
+atteso = "errore: codec"
+perché = "dalla 0.19 il codec legge il documento principale in modo rigoroso: un elemento non chiuso è un errore, non un invito a fermarsi e mostrare una parte del testo come se fosse tutto"
 
 [[file]]
 path = "docx/ostile-profondo.docx"

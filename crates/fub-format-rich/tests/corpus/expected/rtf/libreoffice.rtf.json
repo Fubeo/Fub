@@ -3,9 +3,9 @@
   "sha256": "7bc09789e87b66373a8c6b3e54a2cc447505efa283c97a8115fb29ada0383c68",
   "open": {
     "readonly": "import",
-    "projection": "45a5e8de48160dd685f83f9512a150d276ed136dfa6ef36981eaa081966e8272",
+    "projection": "1a763762ab3519ae5d0086b7c34b8494a68fa93f9f08797845412ba34908b39b",
     "blocks": 8,
-    "comments": 0
+    "comments": 1
   },
   "model": {
     "outline": [
@@ -21,15 +21,15 @@
   "export": {
     "html": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia HTML non porta: 2 titoli"
+      "la copia HTML non porta: 2 titoli, 1 nota a piè di pagina, 1 commento"
     ],
     "txt": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo"
+      "la copia Testo semplice non porta: 2 titoli, 2 voci d'elenco, 1 tabella, 1 link, 9 caratteri in grassetto, 7 caratteri in corsivo, 1 nota a piè di pagina, 1 commento"
     ],
     "latex": [
       "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
-      "la copia LaTeX non porta: 1 parola su 33, 2 titoli"
+      "la copia LaTeX non porta: 1 parola su 33, 2 titoli, 1 nota a piè di pagina, 1 commento"
     ],
     "rtf": {
       "error": "invalid arguments: nothing to export as RTF: no selected document is a word-processing document in another format"

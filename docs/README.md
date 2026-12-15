@@ -74,7 +74,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
 - [Frontend e IPC](architecture/frontend-and-ipc.md),
   [i comportamenti della shell](architecture/shell-behaviours.md), [il fuoco e la tastiera nella shell](architecture/shell-focus.md), [i valori delle impostazioni](architecture/setting-values.md) e
   [la cornice del telefono](architecture/phone-frame.md)
-- [Superfici dell'editor](architecture/editor-surfaces.md) e [l'aspetto del contenuto](architecture/content-look.md), [quelle da parte](architecture/parked-surfaces.md),
+- [Superfici dell'editor](architecture/editor-surfaces.md), [il disegno di Excalidraw](architecture/excalidraw-surface.md) e [l'aspetto del contenuto](architecture/content-look.md), [quelle da parte](architecture/parked-surfaces.md),
   [quella su un tratto](architecture/range-surface.md), la
   [superficie ricca e il correttore](architecture/rich-surface-and-proofing.md), la
   [superficie dei fogli](architecture/grid-surface.md) e gli [editor dei componenti](architecture/component-editors.md)
@@ -86,7 +86,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
 
 ## Sviluppare
 
-- [Workflow](development/workflow.md), [test e qualità](development/testing-and-quality.md) e [il banco visivo](development/visual-bench.md)
+- [Workflow](development/workflow.md), [test e qualità](development/testing-and-quality.md), [il banco visivo](development/visual-bench.md) e [le mappe di conformità dei prototipi](development/mappe-di-conformita.md)
 - Prove manuali: [l'inchiostro](development/ink-input-smoke-test.md), [il moto](development/motion-smoke-test.md) e [la lavagna](development/canvas-smoke-test.md)
 - [Le misure nella WebView](development/webview-measurements.md), [la memoria (R1)](development/webview-memory.md) e [le misure prese](misure/README.md)
 - [Creare un plugin](development/plugin-authoring.md)

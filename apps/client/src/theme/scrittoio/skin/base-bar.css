@@ -60,11 +60,9 @@
     margin-right: 0;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-content .base-surface[data-embedded="true"],
-  .markdown-rendered .base-surface[data-embedded="true"] {
-    margin-right: 0;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-content .base-surface[data-embedded="true"],
+:where(.pane-editor[data-sotto~="560px"]) .markdown-rendered .base-surface[data-embedded="true"] {
+  margin-right: 0;
 }
 /* Un `![[Nome.base#Vista]]` è la Base, non una nota riportata: niente filo
    a sinistra né rientro, come un'immagine incorporata. L'embed (la pelle del
@@ -303,13 +301,11 @@
 }
 /* Stretta, le viste non scelte restano icone; ancora più stretta, anche la
    scelta. Il titolo della linguetta dice il nome a chi passa col puntatore. */
-@container sheet (max-width: 700px) {
-  .base-tab {
-    padding: 0 var(--space-4);
-  }
-  .base-tab:not([aria-pressed="true"]) .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="700px"]) .base-tab {
+  padding: 0 var(--space-4);
+}
+:where(.pane-editor[data-sotto~="700px"]) .base-tab:not([aria-pressed="true"]) .base-tab-label {
+  display: none;
 }
 /* Tante viste che non stanno nella barra (`compact`, misurato dalla barra):
    lo stesso gesto della barra stretta, a qualunque larghezza. */
@@ -326,10 +322,8 @@
 .base-tabs.compact .base-tab:not([aria-pressed="true"]) .base-tab-label {
   display: none;
 }
-@container sheet (max-width: 420px) {
-  .base-tab .base-tab-label {
-    display: none;
-  }
+:where(.pane-editor[data-sotto~="420px"]) .base-tab .base-tab-label {
+  display: none;
 }
 /* La barra su due file (`stacked`, misurato dalla barra quando nemmeno la
    vista scelta sta accanto agli strumenti, come al telefono): le linguette e

@@ -1,0 +1,375 @@
+#!/bin/bash
+# custode.sh [--prova]: il custode delle PR, da lanciare in background (uno
+# per macchina). Ogni 3 minuti, con una chiamata a GitHub per tutte le PR,
+# sbriga da solo quello che ha una regola certa:
+# - unisce una PR tutta verde il cui commit è stato letto (approva.sh), anche
+#   se dopo la lettura sono arrivate solo unioni pulite di main;
+# - rilancia una volta i job rossi che cadono solo per un test instabile
+#   noto, scritto con la sua issue in instabili.txt;
+# - lascia lavorare il robot delle baseline quando l'unico rosso è il banco
+#   visivo, e prepara con foto.sh le foto che ha committato;
+# - allinea con main un ramo in conflitto (riesce da solo se il conflitto è
+#   nei soli derivati del tema) e i rami che aspettavano un'unione
+#   (dipende.sh), così la loro CI riparte;
+# - apre le PR in coda (coda.sh) quando c'è posto e non c'è pausa;
+# - porta l'esito delle prove presto sul cluster (invia.sh, prova.sh);
+# - chiude una PR che non cambierebbe più niente in main, col suo ramo;
+# - dopo un'unione che cambia gli strumenti li reinstalla da main;
+# - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
+# - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
+#   i worktree già uniti quando cala quello del repo;
+# - una volta l'ora raccoglie la telemetria del flusso di lavoro, staccata e a
+#   bassa priorità, e dopo le 7 ne scrive il rapporto del giorno
+#   (telemetria.sh giornaliero): non sveglia nessuno.
+# Quello che chiede un giudizio va nella casella degli avvisi
+# ($FUB_STATO/casella, casella.sh la legge): un rosso vero (con le righe
+# d'errore già lette), una prova sul cluster rossa, un conflitto vero, una PR
+# verde ancora da leggere, foto del robot da guardare. L'agente la apre alla
+# fine di ogni passo (il gancio di fine turno gliela ricorda), così un avviso
+# non lo strappa a metà lavoro. Si ferma, e così sveglia l'agente che l'ha
+# lanciato, solo per l'urgente: main rosso per un test non noto, un disco
+# pieno, le dipendenze npm di main cambiate, la cartella principale che non
+# segue main, 8 ore passate. Ogni fatto va in $FUB_STATO/eventi.log; lo
+# stesso avviso non torna due volte per lo stesso commit. --prova: un giro
+# solo, dice cosa farebbe e non fa niente.
+. "$(dirname "$(readlink -f "$0")")/comune.sh"
+prova=0; [ "${1:-}" = --prova ] && prova=1
+cd "$FUB_REPO" || exit 1
+S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/coda" "$S/rilanciate"; touch "$S/avvisati"
+pidf=$S/custode.pid
+if [ $prova = 0 ]; then
+  if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
+  echo $$ > "$pidf"; trap 'rm -f "$pidf"' EXIT
+fi
+io=$(gh_utente)
+fatti=(); avvisi=()
+ora() { date '+%m-%d %H:%M'; }
+fatto() { fatti+=("$*"); if [ $prova = 1 ]; then echo "farebbe: $*"; else echo "$(ora) $*" >> "$S/eventi.log"; fi; }
+avviso() { # <chiave> <testo>: una volta sola per chiave
+  local k=$1; shift
+  grep -qxF "$k" "$S/avvisati" && return 0
+  if [ $prova = 1 ]; then echo "avviserebbe: $*"; return 0; fi
+  echo "$k" >> "$S/avvisati"; echo "$(ora) DA VEDERE ${*%%$'\n'*}" >> "$S/eventi.log"
+  if urgente "$k"; then avvisi+=("$*"); return 0; fi
+  # Il resto aspetta l'agente nella casella: un avviso, poi una riga «--».
+  { echo "$(ora) $*"; echo "--"; } >> "$S/casella"
+}
+# Sveglia l'agente solo ciò che non può aspettare la fine del suo passo.
+urgente() { case $1 in main-*|disco-*|lock-*|segui-main-*) return 0 ;; *) return 1 ;; esac; }
+# Un instabile noto che cade spesso nasconde un difetto vero: dalla terza
+# caduta in 24 ore (PR e main insieme) l'avviso chiede la causa, non un altro
+# rilancio. <issues>: «#633 #588».
+ricorre() {
+  local i n ora_s; ora_s=$(date +%s)
+  for i in $(tr ' #' '\n\n' <<<"$1" | sort -u); do
+    [ "$i" = infra ] && continue
+    [ $prova = 1 ] || echo "$ora_s $i" >> "$S/instabili.log"
+    n=$(awk -v t=$((ora_s - 86400)) -v i="$i" '$1 >= t && $2 == i' "$S/instabili.log" 2>/dev/null | wc -l)
+    [ "$n" -ge 3 ] && avviso "ricorrente-$i-$(date +%F)" "l'instabile #$i è caduto $n volte in 24 ore: va cercata la causa, non solo rilanciato (gh issue view $i)"
+  done
+  return 0
+}
+segna() { [ $prova = 1 ] || echo "$1" >> "$S/avvisati"; }   # visto, senza svegliare
+liberi_mb() { df -Pm "$1" | awk 'NR == 2 {print $4}'; }
+
+# Il commit in testa è stato letto, o ne differisce solo per unioni pulite di
+# main: ogni commit dopo il segno ha due genitori, il secondo già in main, e
+# l'albero che git ricava da solo da quei due genitori.
+approvata() { # <pr> <ramo> <sha>
+  local f=$S/approvate/$1 a c p
+  [ -f "$f" ] || return 1
+  read -r a _ < "$f"
+  [ "$a" = "$3" ] && return 0
+  git fetch -q origin main "+refs/heads/$2:refs/remotes/origin/$2" 2>/dev/null || return 1
+  git merge-base --is-ancestor "$a" "$3" 2>/dev/null || return 1
+  for c in $(git rev-list --first-parent "$a..$3"); do
+    read -r -a p <<<"$(git rev-list --parents -n 1 "$c")"
+    [ ${#p[@]} -eq 3 ] || return 1
+    git merge-base --is-ancestor "${p[2]}" origin/main || return 1
+    [ "$(git merge-tree --write-tree "${p[1]}" "${p[2]}" 2>/dev/null | head -n 1)" = "$(git rev-parse "$c^{tree}")" ] || return 1
+  done
+}
+
+# Le PR (fra quelle in dipende/<pr>) ancora aperte.
+attese_di() { [ -f "$S/dipende/$1" ] && grep -xF -f <(printf '%s\n' $aperte) "$S/dipende/$1" | tr '\n' ' '; }
+
+# La CI di una PR prova la PR sopra il main di quel momento: se dopo la sua
+# corsa in main sono entrate foto del banco e la PR stessa ne cambia, quelle
+# foto insieme non le ha provate nessuno (le foto di Excalidraw fatte prima
+# della riga in fondo hanno reso rossa main, 2026-12-11). Esito 0 = da
+# riallineare prima di unire.
+foto_stantie() { # $1 ramo, $2 testa della PR
+  local base inizio
+  base=$(git merge-base origin/main "$2" 2>/dev/null) || return 1
+  git diff --quiet "$base" "$2" -- apps/client/bench/baseline 2>/dev/null && return 1
+  inizio=$(gh run list --workflow ci.yml --branch "$1" --commit "$2" --event pull_request --limit 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
+  [ -n "$inizio" ] || return 1
+  [ -n "$(git log origin/main --first-parent --since="$inizio" --format=%h -- apps/client/bench/baseline 2>/dev/null | head -n 1)" ]
+}
+
+giro() {
+  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio
+  dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
+  aperte=$(jq -r '.[].number' <<<"$dati")
+  mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
+  while read -r p <&3; do
+    # Separatore non bianco: due campi vuoti di fila non si fondono.
+    IFS=$'\x1f' read -r n r sha bozza m ok att ko fine etich < <(jq -r '[.n, .r, .sha, .bozza, .m, .ok, .att, (.ko | length), .fine, (.et | join(","))] | map(tostring) | join("\u001f")' <<<"$p")
+    [ "$bozza" = true ] && continue
+    breve=${r#*/}; attese=$(attese_di "$n")
+    if [ "$m" = CONFLICTING ]; then
+      [ -n "$attese" ] && continue
+      grep -qxF "conflitto-$n-$sha" "$S/avvisati" && continue
+      if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (conflitto)"; continue; fi
+      out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+      if grep -q ': allineato' <<<"$out"; then fatto "#$n in conflitto, allineata: ${out#*: }"
+      else avviso "conflitto-$n-$sha" "#$n ($breve) in conflitto con main: $out"; fi
+      continue
+    fi
+    [ "$att" -gt 0 ] && continue
+    [ $((ok + ko)) -eq 0 ] && continue
+    if [ "$ko" -eq 0 ]; then
+      if approvata "$n" "$r" "$sha"; then
+        { read -r _ foto; read -r riga; } < "$S/approvate/$n"
+        git fetch -q origin main 2>/dev/null
+        if foto_stantie "$r" "$sha"; then
+          if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (foto entrate in main dopo la corsa)"; continue; fi
+          out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+          if grep -q ': allineato' <<<"$out"; then fatto "#$n verde ma provata prima di foto nuove entrate in main: riallineata, ${out#*: }"
+          else avviso "stantia-$n-$sha" "#$n ($breve) verde ma provata prima di foto nuove entrate in main, e non si riallinea: $out"; fi
+          continue
+        fi
+        if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
+        tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
+        out=$(FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
+        if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n"
+          # Gli strumenti cambiati in main si reinstallano subito (installa.sh
+          # sostituisce i file senza toccare quelli in uso: questo giro finisce
+          # col custode vecchio, il prossimo avvio prende il nuovo).
+          if [ -n "$tocca" ] && git fetch -q origin main && "$FUB_DIR/installa.sh" origin/main > /dev/null 2>&1; then
+            fatto "strumenti reinstallati da main dopo #$n: il custode nuovo parte alla prossima accensione"
+          fi
+        else avviso "unione-$n-$sha" "#$n ($breve) verde e letta, ma non unita: $(tail -n 2 <<<"$out" | tr '\n' ' ')"; fi
+        continue
+      fi
+      git fetch -q origin main "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null
+      if [ -f "$S/approvate/$n" ]; then read -r c _ < "$S/approvate/$n"; else c=origin/main; fi
+      # Le foto del robot arrivate dopo la lettura (o tutte, senza lettura),
+      # non quelle di altre PR entrate con main.
+      if git log --format=%s "$sha" "^$c" ^origin/main 2>/dev/null | grep -q "$FOTO_ROBOT"; then
+        grep -qxF "foto-$n-$sha" "$S/avvisati" && continue
+        [ $prova = 1 ] && { echo "avviserebbe: #$n foto del robot da guardare"; continue; }
+        out=$("$FUB_DIR/foto.sh" "$n" 2>&1 | tail -n 14)
+        avviso "foto-$n-$sha" "#$n ($breve) verde, il robot ha committato foto: guardale, poi approva.sh $n --foto"$'\n'"$out"
+      else
+        avviso "verde-$n-$sha" "#$n ($breve) tutta verde, da leggere: leggi.sh $n, poi approva.sh $n"
+      fi
+      continue
+    fi
+    [ -n "$attese" ] && continue
+    solo_banco=1; tutti_inst=1; issues=""; corse=""; rossi=""
+    while IFS=$'\t' read -r nome url <&4; do
+      job=${url##*/job/}; job=${job%%[!0-9]*}; corsa=$(sed -n 's#.*/runs/\([0-9]*\)/job.*#\1#p' <<<"$url")
+      case $nome in "banco visivo"*) [[ ,$etich, == *,baseline-a-mano,* ]] || continue ;; esac
+      solo_banco=0
+      [ -n "$job" ] && e=$(errori_job "$job" 10) || e="(non è un job di Actions: $url)"
+      if i=$(instabile "$e"); then issues="$issues #$i"; corse="$corse $corsa"
+      else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
+    done 4< <(jq -r '.ko[] | [.n, .u] | @tsv' <<<"$p")
+    if [ $solo_banco = 1 ]; then
+      # Il robot delle baseline parte alla fine della CI: se dopo 40 minuti
+      # la testa è la stessa, non è partito o non ha potuto.
+      t=$(date -d "$fine" +%s 2>/dev/null || echo 0)
+      [ $(( $(date +%s) - t )) -gt 2400 ] &&
+        avviso "banco-$n-$sha" "#$n ($breve) rossa solo sul banco visivo e il robot non ha committato foto: foto.sh $n ultima"
+      continue
+    fi
+    if [ $tutti_inst = 1 ]; then
+      for c in $(tr ' ' '\n' <<<"$corse" | sort -u); do
+        t=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+        if [ "${t:-9}" -ge 2 ] || [ -f "$S/rilanciate/$c" ]; then
+          avviso "instabile-$n-$sha-$c" "#$n ($breve) cade ancora per un test instabile noto ($issues) dopo un rilancio: va capito (rossi.sh $n)"
+        elif [ $prova = 1 ]; then echo "farebbe: rilancio della corsa $c di #$n (instabile noto$issues)"
+        elif gh run rerun "$c" --failed > /dev/null 2>&1; then touch "$S/rilanciate/$c"; fatto "rilanciati i rossi di #$n ($breve): instabile noto$issues"; ricorre "$issues"
+        else avviso "rilancio-$n-$c" "#$n ($breve): rilancio della corsa $c rifiutato"; fi
+      done
+    else
+      avviso "rosso-$n-$sha" "#$n ($breve) rossa:"$'\n'"${rossi%$'\n'}"
+    fi
+  done 3< <(jq -c '
+    def stato: if .__typename == "StatusContext" then (.state | ascii_downcase)
+               elif .status != "COMPLETED" then "pending"
+               else (.conclusion // "" | ascii_downcase) end;
+    .[] |
+    ([.statusCheckRollup[]? | {g: ((.workflowName // "") + "/" + (.name // .context)), n: (.name // .context),
+       t: (.startedAt // ""), f: (.completedAt // ""), s: stato, u: (.detailsUrl // .targetUrl // "")}]
+       | group_by(.g) | map(max_by(.t))) as $c |
+    {n: .number, r: .headRefName, sha: .headRefOid, bozza: .isDraft, m: .mergeable, et: [.labels[]?.name],
+     ok: ($c | map(select(.s | IN("success", "neutral", "skipped"))) | length),
+     att: ($c | map(select(.s | IN("pending", "expected", "queued", "in_progress", ""))) | length),
+     ko: [$c[] | select(.s | IN("failure", "timed_out", "cancelled", "action_required", "startup_failure", "error")) | {n, u}],
+     fine: ($c | map(.f) | max // "")}' <<<"$dati")
+
+  # Le PR che aspettavano un'unione: quando le attese sono tutte chiuse.
+  for f in "$S"/dipende/*; do
+    [ -f "$f" ] || continue; n=${f##*/}
+    [ -n "$(attese_di "$n")" ] && continue
+    r=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .headRefName' <<<"$dati")
+    [ -n "$r" ] || { [ $prova = 1 ] || rm -f "$f"; continue; }
+    c=""; for d in $(cat "$f"); do [ "$(gh pr view "$d" --json state -q .state)" = MERGED ] || c="$c #$d"; done
+    if [ -n "$c" ]; then avviso "dipende-$n" "#$n aspettava$c, chiusa senza unione: dipende.sh $n --via"; continue; fi
+    if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (attese unite)"; continue; fi
+    out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
+    if grep -qE ': (allineato|già allineato)' <<<"$out"; then fatto "#$n: unite le PR che aspettava, ${out#*: }"; rm -f "$f"
+    else avviso "dipende-$n-$(date +%F)" "#$n: unite le PR che aspettava, ma $out"; fi
+  done
+
+  # La coda, in ordine d'arrivo, finché c'è posto.
+  for f in $(ls -tr "$S"/coda/*.conf 2>/dev/null); do
+    [ "$mie" -lt "$FUB_MAX_PR" ] || break
+    unset RAMO TITOLO PAUSA LETTO RIGA; . "$f"
+    in_pausa > /dev/null && [ "${PAUSA:-0}" != 1 ] && continue
+    if [ $prova = 1 ]; then echo "farebbe: apre la PR di $RAMO"; mie=$((mie + 1)); continue; fi
+    out=$(gh pr create --head "$RAMO" --base main -t "$TITOLO" -F "${f%.conf}.md" 2>&1 | tail -n 1)
+    n=${out##*/}
+    if [[ $n =~ ^[0-9]+$ ]]; then
+      [ -n "${LETTO:-}" ] && printf '%s 0\n%s\n' "$LETTO" "${RIGA:-}" > "$S/approvate/$n"
+      rm -f "$f" "${f%.conf}.md"; mie=$((mie + 1)); fatto "aperta #$n dalla coda: $TITOLO"
+    else avviso "coda-$RAMO-$(date +%F)" "PR in coda per $RAMO non aperta: $out"; fi
+  done
+
+  # Le prove presto sul cluster (invia.sh → prova.sh --relativi): un rosso
+  # sveglia, un verde si annota; l'esito di un commit già superato si butta.
+  for f in "$S"/prove/*; do
+    [ -f "$f" ] || continue
+    read -r c e ramo < "$f"
+    h=$(git ls-remote origin "refs/heads/$ramo" 2>/dev/null | cut -f1)
+    if [ "$h" != "$c" ]; then :
+    elif [ "$e" = verde ]; then fatto "prova sul cluster verde: $ramo (${c:0:9})"
+    else avviso "prova-$ramo-$c" "prova sul cluster ROSSA su $ramo (${c:0:9}), prima della CI:"$'\n'"$(tail -n +2 "$f")"; fi
+    [ $prova = 1 ] || rm -f "$f"
+  done
+
+  # Gli allarmi del PC delle prove (la guardia della reattività di
+  # aggiorna-pc.sh): un peggioramento di main nell'app vera. Letti e svuotati
+  # ogni 20 minuti; un cluster spento non è un errore.
+  if [ -n "${FUB_CLUSTER:-}" ] && [ $(( $(date +%s) - $(stat -c %Y "$S/allarmi-visti" 2>/dev/null || echo 0) )) -ge 1200 ]; then
+    leggi='f=$HOME/.local/opt/fub/allarmi; [ -s "$f" ] && cat "$f"'
+    [ $prova = 1 ] || { touch "$S/allarmi-visti"; leggi="$leggi && : > \"\$f\""; }
+    while IFS= read -r riga; do
+      [ -n "$riga" ] && avviso "allarme-$(md5sum <<<"$riga" | cut -c1-12)" "PC delle prove: $riga"
+    done < <(timeout 30 ssh -o ConnectTimeout=5 -o BatchMode=yes "$FUB_CLUSTER" "$leggi" 2>/dev/null)
+  fi
+
+  # Una PR mia che non cambierebbe più niente in main (tutto il suo contenuto
+  # è entrato con un'altra) si chiude col suo ramo; il worktree, se pulito, va
+  # via. Si guarda solo quando main si è mosso.
+  git fetch -q origin main 2>/dev/null
+  c=$(git rev-parse origin/main 2>/dev/null)
+  if [ -n "$c" ] && [ "$c" != "$(cat "$S/main-visto" 2>/dev/null)" ]; then
+    while IFS=$'\t' read -r n r <&5; do
+      git fetch -q origin "+refs/heads/$r:refs/remotes/origin/$r" 2>/dev/null || continue
+      t=$(git merge-tree --write-tree origin/main "origin/$r" 2>/dev/null) || continue
+      [ "${t%%$'\n'*}" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
+      if [ $prova = 1 ]; then echo "farebbe: chiude #$n ($r), già tutta in main"; continue; fi
+      gh pr close "$n" --delete-branch -c "Tutto quello che questa PR porta è già in \`main\`: unirla non cambierebbe niente. Chiusa dal custode degli strumenti." > /dev/null 2>&1 || continue
+      rm -f "$S/approvate/$n" "$S/dipende/$n"; g=""
+      w=$(worktree_di "$r")
+      if [ -n "$w" ] && [ -z "$(git -C "$w" status --porcelain)" ]; then
+        rm -f "$w/apps/client/node_modules"
+        git worktree remove "$w" 2>/dev/null && git branch -D -q "$r" 2>/dev/null && g=", worktree tolto"
+      fi
+      fatto "chiusa #$n ($r): già tutta in main$g"
+    done 5< <(jq -r --arg io "$io" '.[] | select(.author.login == $io and (.isDraft | not) and .mergeable != "CONFLICTING") | "\(.number)\t\(.headRefName)"' <<<"$dati")
+    [ $prova = 1 ] || echo "$c" > "$S/main-visto"
+  fi
+
+  # La cartella principale segue main, se la macchina lo chiede
+  # (FUB_SEGUI_MAIN=1): da lì leggono la 1432, CLAUDE.md, le skill e le
+  # impostazioni del progetto. Solo avanti veloce, solo da main senza modifiche
+  # tracciate; dipendenze npm cambiate → avviso (npm ci e la 1432 da riavviare).
+  if [ "${FUB_SEGUI_MAIN:-0}" = 1 ] && [ "$(git branch --show-current)" = main ] &&
+     [ -z "$(git status --porcelain --untracked-files=no)" ] &&
+     [ "$(git rev-parse HEAD)" != "$c" ] && git merge-base --is-ancestor HEAD origin/main; then
+    vecchio=$(git rev-parse HEAD)
+    if [ $prova = 1 ]; then echo "farebbe: cartella principale avanti fino a main"
+    elif git merge --ff-only -q origin/main > /dev/null 2>&1; then
+      fatto "cartella principale avanti: ${vecchio:0:9} → $(git rev-parse --short HEAD)"
+      git diff --quiet "$vecchio" HEAD -- apps/client/package-lock.json package-lock.json ||
+        avviso "lock-${c:0:9}" "main ha cambiato le dipendenze npm: npm ci in apps/client della cartella principale, poi riavvia la 1432"
+    else avviso "segui-main-${c:0:9}" "la cartella principale non va avanti da sola fino a main (un file non tracciato sulla strada?)"; fi
+  fi
+
+  # main: un rosso dopo un'unione si vede subito.
+  read -r c t e < <(gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,status,conclusion \
+    -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)
+  if [ "$t" = completed ] && [ "$e" = failure ] && ! grep -qxF "main-$c" "$S/avvisati"; then
+    rossi=""; issues=""; tutti_inst=1
+    while IFS=$'\t' read -r job nome <&4; do
+      e=$(errori_job "$job" 8)
+      if i=$(instabile "$e"); then issues="$issues #$i"; else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
+    done 4< <(gh api "repos/{owner}/{repo}/actions/runs/$c/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"')
+    if [ $tutti_inst = 1 ]; then
+      segna "main-$c"; ricorre "$issues"
+      a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
+      if [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
+        fatto "main rosso solo per test instabili noti ($issues): rilanciata la corsa $c"
+      else fatto "main rosso solo per test instabili noti ($issues), corsa $c"; fi
+    else avviso "main-$c" "main rosso (corsa $c):"$'\n'"${rossi%$'\n'}"; fi
+  fi
+
+  # Disco: la cartella dei log si svuota da sola di foto e log vecchi.
+  if [ "$(liberi_mb "$FUB_LOG")" -lt "${FUB_LOG_MIN_MB:-3000}" ]; then
+    if [ $prova = 1 ]; then echo "farebbe: pulizia di $FUB_LOG"
+    else
+      find "$FUB_LOG" -mindepth 1 -maxdepth 1 -type d -name 'foto-*' -mmin +360 -exec rm -rf {} +
+      find "$FUB_LOG" -mindepth 1 -maxdepth 1 -type f \( -name '*.log' -o -name '*.zip' \) -mtime +2 -delete
+      fatto "tolte foto e log vecchi da $FUB_LOG ($(liberi_mb "$FUB_LOG") MB liberi)"
+    fi
+    [ "$(liberi_mb "$FUB_LOG")" -lt "${FUB_LOG_MIN_MB:-3000}" ] &&
+      avviso "disco-log-$(date +%F)" "disco dei log quasi pieno: $(liberi_mb "$FUB_LOG") MB liberi in $FUB_LOG"
+  fi
+  # Disco del repo: via i worktree già uniti (pulisci.sh --via), al più una
+  # volta l'ora; se non basta, sveglia.
+  if [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ]; then
+    if [ $prova = 1 ]; then echo "farebbe: pulisci.sh --via"
+    elif [ -z "$(find "$S/pulito" -mmin -60 2>/dev/null)" ]; then
+      touch "$S/pulito"
+      out=$("$FUB_DIR/pulisci.sh" --via 2>&1 | grep -E '^(tolto|disco)' | tr '\n' ' ')
+      [ -n "$out" ] && fatto "disco del repo basso, pulizia: $out"
+    fi
+    [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ] && avviso "disco-repo-$(date +%F)" "disco del repo sotto 20 GB anche dopo pulisci.sh --via: $(liberi_mb "$FUB_REPO") MB liberi"
+  fi
+  [ "$(liberi_mb /tmp)" -lt 800 ] && avviso "disco-tmp-$(date +%F-%H)" "/tmp quasi pieno: $(liberi_mb /tmp) MB liberi (cache di Vitest?)"
+  # La telemetria, una volta l'ora: staccata, così un GitHub lento non ferma
+  # il giro. FUB_TELEMETRIA=0 la spegne.
+  if [ $prova = 0 ] && [ "${FUB_TELEMETRIA:-1}" != 0 ] && [ -z "$(find "$S/telemetria/raccolta" -mmin -60 2>/dev/null)" ]; then
+    mkdir -p "$S/telemetria"; touch "$S/telemetria/raccolta"
+    setsid nohup nice -n 10 "$FUB_DIR/telemetria.sh" giornaliero > "$FUB_LOG/telemetria.out" 2>&1 < /dev/null &
+  fi
+  return 0
+}
+
+rapporto() {
+  [ ${#fatti[@]} -gt 0 ] && { echo "fatto da solo:"; printf '  %s\n' "${fatti[@]}"; }
+  [ ${#avvisi[@]} -gt 0 ] && { echo "urgente:"; printf '%s\n' "${avvisi[@]}"; }
+  [ -s "$S/casella" ] && echo "nella casella: $(grep -cx -- '--' "$S/casella") avvisi (casella.sh)"
+  echo "---"; "$FUB_DIR/pr.sh"
+}
+if [ $prova = 1 ]; then giro; exit 0; fi
+fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
+# Solo un avviso urgente sveglia, e non subito: per FUB_CUSTODE_RACCOLTA
+# secondi (10 minuti di serie) il custode fa ancora i suoi giri e raccoglie gli
+# altri, così l'agente si sveglia una volta per più fatti. Ogni risveglio
+# rilegge tutto il contesto dell'agente: è il costo che si risparmia. Gli
+# avvisi che possono aspettare stanno nella casella e non svegliano.
+primo=0
+while [ "$(date +%s)" -lt "$fine" ]; do
+  giro
+  if [ ${#avvisi[@]} -gt 0 ]; then
+    [ $primo = 0 ] && primo=$(date +%s)
+    [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ] && { rapporto; exit 0; }
+  fi
+  sleep "${FUB_CUSTODE_PASSO:-180}"
+done
+echo "custode: 8 ore senza bisogno di te"; rapporto

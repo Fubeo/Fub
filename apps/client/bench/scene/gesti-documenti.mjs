@@ -465,8 +465,9 @@ export async function chooseBaseSummary(page, column, label) {
 /// Apre la cartella di Excel della scena `grid-workbook` e aspetta che la
 /// griglia v2 abbia disegnato le sue celle.
 export async function openWorkbook(page, path = "Dati/Conti.xlsx") {
-  await openFolder(page, "Dati");
-  await page.click(`#file-list .tree-row[data-path="${path}"]`);
+  // Nella finestra stretta e al telefono l'albero è un cassetto: `openFromTree`
+  // lo apre e lo richiude.
+  await openFromTree(page, path, ".grid-surface");
   await page.waitForFunction(() => {
     const grid = document.querySelector(".grid-surface");
     return grid?.getAttribute("data-grid-protocol") === "v2"
@@ -511,7 +512,7 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
     await page.click("#toggle-inspector");
     await page.waitForSelector('#toggle-inspector[aria-pressed="false"]');
   }
-  const tree = '#rail .rail-btn[aria-label="L\'albero del vault"]';
+  const tree = '#views-ribbon .rail-btn[data-panel="files"]';
   if (width === "full" && await page.isVisible(`${tree}[aria-pressed="true"]`)) {
     const before = await page.evaluate(() => document.querySelector(".pane.focus .pane-editor").getBoundingClientRect().width);
     await page.click(tree);
@@ -657,8 +658,9 @@ export async function gridCellCenter(page, row, column) {
 }
 
 /// Sceglie una cella con un clic e ci scrive: la prima battuta la apre, e la
-/// scena aspetta che il campo della cella abbia tutto il testo.
-export async function writeInCell(page, row, column, text) {
+/// scena aspetta che il campo della cella abbia tutto il testo: `shown`, se il
+/// campo ne aggiunge da sé (la parentesi che si chiude da sola).
+export async function writeInCell(page, row, column, text, shown = text) {
   const { x, y } = await gridCellCenter(page, row, column);
   await page.mouse.click(x, y);
   await page.waitForFunction(
@@ -674,7 +676,7 @@ export async function writeInCell(page, row, column, text) {
       const host = document.querySelector(".pane.focus .grid-cell-editor");
       return host !== null && !host.hidden && host.querySelector(".cm-content")?.textContent === t;
     },
-    text,
+    shown,
   );
 }
 

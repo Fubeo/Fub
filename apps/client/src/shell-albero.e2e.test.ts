@@ -172,6 +172,28 @@ describe("navigazione accessibile dell'esploratore", () => {
     expect(document.activeElement?.closest(".cm-content")).not.toBeNull();
   });
 
+  it("cambiare nota pubblica il contesto una volta sola, col fuoco già nell'editor", async () => {
+    // Il giro di disegno pubblica la nota nuova appena cambia, e l'apertura
+    // chiede lo stesso contesto subito dopo: una pubblicazione sola (15 ms di
+    // IPC nell'app vera), e il fuoco all'editor non la aspetta.
+    const host = await start(VAULT);
+    const controller = await import("./state/document-controller");
+    await controller.openDocument("note/Spesa.md");
+    await settle();
+    const before = host.atGate("setActiveContext").length;
+    (document.querySelector<HTMLElement>("#file-list .tree-row") ?? document.body).focus();
+    const unlock = host.throttle("setActiveContext");
+    const opening = controller.openDocument("note/Riunione.md");
+    for (let i = 0; i < 40 && host.atGate("setActiveContext").length === before; i++) await settle();
+    await settle();
+    expect(document.activeElement?.closest(".cm-content"), "il fuoco non aspetta il kernel").not.toBeNull();
+    unlock();
+    await opening;
+    await settle();
+    const docs = host.atGate("setActiveContext").slice(before).map((call) => (call.args[0] as { doc: string | null }).doc);
+    expect(docs).toEqual(["note/Riunione.md"]);
+  });
+
   it("rivela la nota attiva dentro una cartella chiusa, senza togliere il fuoco all'editor", async () => {
     await start(VAULT);
     const noteItem = () =>
@@ -671,6 +693,21 @@ describe("rinomina e cestino dal registro dei comandi", () => {
     folder.dispatchEvent(dragEvent("dragover"));
     await waitFor("la cartella si apre da sola", () => !!noteItem("note/Spesa.md"), 3000);
     source.dispatchEvent(new Event("dragend", { bubbles: true }));
+    expect(document.querySelectorAll(".drop-into")).toHaveLength(0);
+  });
+
+  it("anche i file portati da fuori aprono la cartella chiusa su cui si sosta", async () => {
+    await start(VAULT);
+    // Un trascinamento dal gestore dei file: nessuna voce dell'albero presa.
+    const fromOutside = (type: string): Event => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "dataTransfer", { value: { types: ["Files"], files: [], dropEffect: "" } });
+      return e;
+    };
+    const folder = noteItem("note")!.querySelector<HTMLElement>(".tree-row")!;
+    folder.dispatchEvent(fromOutside("dragover"));
+    await waitFor("la cartella si apre da sola", () => !!noteItem("note/Spesa.md"), 3000);
+    folder.dispatchEvent(new Event("dragleave", { bubbles: true }));
     expect(document.querySelectorAll(".drop-into")).toHaveLength(0);
   });
 

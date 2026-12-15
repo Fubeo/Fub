@@ -57,7 +57,7 @@
 // nodi `UiNode`), la facoltà di fermare o rimandare una patch (non torna
 // niente e non si aspetta nessuno), e quella di romperla (ciò che il gancio
 // lancia muore lì). Senza gancio `children` non fa un passo in più.
-import type { ActionRef, FieldValue, UiKind, UiNode, UiOption, UiValue } from "../host/contract";
+import type { ActionRef, FieldValue, UiKind, UiNode, UiValue } from "../host/contract";
 import { customRenderer, NO_RENDER_CONTEXT, type CustomRenderContext } from "./custom";
 import { setSanitizedHtml } from "./sanitize";
 import { activatable, focusLost, identifier, notActivatable } from "./a11y";
@@ -67,6 +67,7 @@ import { errorText } from "../host/errors";
 import { notify } from "./notify";
 import { setTooltip } from "./tooltip";
 import { markItemTicks } from "./node-tick";
+import { applyRadioValue, attribute, installRadioReconciliation, options, radioReconciliation, writeValue } from "./node-controls";
 import { tabIndexForKey } from "./tab-keys";
 import { iconEl, iconsRevision } from "./icons";
 import { offerNote } from "./drag-types";
@@ -359,6 +360,9 @@ export function patchTree(container: HTMLElement, key: string, node: UiNode): bo
   // la 0118 proprio dove nessuno guarda.
   const updated = withinForm(enclosedInForm(target), () => reconcile(target, node, mount.port));
   if (target === mount.root) mount.root = updated;
+  // Un patch dentro una tabella (una riga, una cella) può portare o togliere
+  // il suo bottone.
+  markButtonTable(updated.parentElement?.closest("table.ui-table") ?? null);
   return true;
 }
 
@@ -487,6 +491,14 @@ function findByKey(root: HTMLElement, key: string): HTMLElement | null {
   // un bersaglio: scegliere il primo trasformerebbe un albero malformato in
   // una mutazione deterministica ma sbagliata. Chi chiama farà il full render.
   return matches.length === 1 ? matches[0] : null;
+}
+
+/// Una tabella con un bottone in una cella (la griglia dei giorni) lo dice con
+/// `ui-table-buttons`, che la pelle veste: un `:has()` della tabella davanti
+/// alle sue celle ripasserebbe lo stile di tutta la pagina a ogni elemento
+/// aggiunto. Si rifà quando la tabella o una sua riga cambiano.
+function markButtonTable(table: Element | null): void {
+  table?.classList.toggle("ui-table-buttons", table.querySelector("td > .ui-button") !== null);
 }
 
 /// Aggiorna `el` perché mostri `next`, o lo sostituisce se non è possibile.
@@ -673,12 +685,14 @@ function update(
       }
       const body = childrenContainer(el);
       children(body, next.rows, onAction);
+      markButtonTable(el);
       return sameColumns;
     }
     case "row":
       if (prev.node !== "row") return false;
       rowCells(el as HTMLTableRowElement, next.cells, onAction);
       connect(el, next.action, onAction);
+      markButtonTable(el.closest("table.ui-table"));
       return true;
     case "custom": {
       if (prev.node !== "custom" || prev.ns !== next.ns) return false;
@@ -1216,6 +1230,7 @@ function draw(node: UiNode, onAction: Port): HTMLElement {
       body.className = "ui-children";
       for (const row of node.rows) body.appendChild(renderUiNode(row, onAction));
       el.appendChild(body);
+      markButtonTable(el);
       return el;
     }
     case "row": {
@@ -1639,77 +1654,6 @@ function applyField(el: HTMLElement, node: Field, onAction: Port): boolean {
   label(el, node.label);
   bindLabel(el, node.field);
   return true;
-}
-
-/// Un attributo che c'è o non c'è: `null` lo toglie.
-///
-/// La differenza si vede solo al riuso — un campo che perde il segnaposto e se
-/// lo tiene scritto sotto suggerisce quello di un altro nodo — ed è la ragione
-/// per cui non basta assegnare la proprietà quando c'è.
-function attribute(el: HTMLElement, name: string, value: string | null): void {
-  if (value === null) el.removeAttribute(name);
-  else el.setAttribute(name, value);
-}
-
-/// Il valore del provider, senza sovrascrivere chi sta scrivendo.
-///
-/// Chi ha le dita sul campo ha ragione: il valore nuovo lo vedrà al prossimo
-/// giro, quando avrà smesso — e intanto l'azione manda ciò che c'è davvero.
-function writeValue(control: HTMLInputElement | HTMLTextAreaElement, v: string): void {
-  if (document.activeElement !== control && control.value !== v) control.value = v;
-}
-
-/// Le opzioni di un `select`, riconciliate invece che rifatte.
-///
-/// Un'opzione in più o in meno non ricostruisce il campo: prima lo faceva —
-/// `update` tornava `false` appena l'elenco cambiava — e un `select` che
-/// perdeva il fuoco a ogni cambio di opzioni è la stessa cosa che il §2.8
-/// esiste per non fare.
-function options(select: HTMLSelectElement, options: UiOption[], value: string[]): void {
-  while (select.options.length > options.length) select.remove(select.options.length - 1);
-  options.forEach((option, i) => {
-    const opt = select.options[i] ?? select.appendChild(document.createElement("option"));
-    opt.value = option.value;
-    opt.textContent = option.label;
-  });
-  if (document.activeElement === select) return;
-  for (const opt of Array.from(select.options)) opt.selected = value.includes(opt.value);
-}
-
-interface RadioReconciliation {
-  /// Ultimo valore arrivato dal provider. È quello da applicare quando il
-  /// controllo non è più in mano all'utente.
-  providerValue: string | null;
-  /// Una scelta locale non ancora confermata dal provider. Un rerender può
-  /// quindi portare ancora il valore precedente senza cancellare la scelta.
-  pendingValue: string | null;
-  listenersInstalled: boolean;
-}
-
-const radioReconciliation = new WeakMap<HTMLElement, RadioReconciliation>();
-
-function applyRadioValue(el: HTMLElement, value: string | null): void {
-  for (const input of el.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
-    input.checked = value !== null && input.value === value;
-  }
-}
-
-function installRadioReconciliation(el: HTMLElement, state: RadioReconciliation): void {
-  if (state.listenersInstalled) return;
-  state.listenersInstalled = true;
-  // `change` is the point at which the browser has applied the user's choice.
-  // Keep that choice until the provider acknowledges it or the group blurs.
-  el.addEventListener("change", () => {
-    state.pendingValue = el.querySelector<HTMLInputElement>("input[type=radio]:checked")?.value ?? null;
-  });
-  // `focusout` bubbles and carries the next focus target. Moving between two
-  // radios in the same group must not reconcile in the middle of the move.
-  el.addEventListener("focusout", (event) => {
-    const related = (event as FocusEvent).relatedTarget;
-    if (related instanceof Node && el.contains(related)) return;
-    state.pendingValue = null;
-    applyRadioValue(el, state.providerValue);
-  });
 }
 
 /// I bottoni di un gruppo di radio, riconciliati.
