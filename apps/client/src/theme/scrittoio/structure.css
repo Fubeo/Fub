@@ -7518,9 +7518,12 @@ body[data-context-menu] > .toast-stack {
 }
 
 /* Struttura della fila delle opzioni e della scheda spessore (Piano 8 T11 + T23). */
+/* Dove sta (`svzOptsPlace`, svg-v27.js 607): in basso, sopra la barra del foglio; il
+   margine dal fondo lo scrive `fila-opzioni.ts` (16 + altezza della barra + 8 px, o 14 px
+   con la barra di lato). Senza barra (la colonna degli strumenti) in alto. */
 .draw-opzioni {
   position: absolute;
-  top: 10px;
+  bottom: 14px;
   left: 50%;
   z-index: 5;
   transform: translateX(-50%);
@@ -7530,6 +7533,22 @@ body[data-context-menu] > .toast-stack {
   max-width: calc(100% - 20px);
 }
 .draw-opzioni[hidden] {
+  display: none;
+}
+.draw-opzioni[data-at="top"] {
+  top: 10px;
+  bottom: auto;
+}
+/* La penna e la gomma di oggi, portate nella fila (`ctx.penOptionGroups`): lo spessore
+   preciso della penna lo dà già il pulsante dello spessore, e nella fila non si ripete. */
+.draw-opzioni > .draw-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.draw-opzioni > .draw-group[hidden],
+.draw-opzioni .draw-pen-size {
   display: none;
 }
 .draw-opzioni-sep {

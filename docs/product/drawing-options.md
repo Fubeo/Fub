@@ -7,11 +7,21 @@
 
 ## La fila delle opzioni dello strumento
 
-In modalità Modifica, nella parte alta del foglio compare una fila compatta con
-le opzioni dello strumento in mano. Si mostra soltanto per gli strumenti che
-disegnano o campionano (penna, evidenziatore, forme chiuse, linee, frecce e
-contagocce); sparisce con la Selezione, la Mano, lo Zoom, in sola lettura e
-nelle schede compatte dentro una nota.
+In modalità Modifica, in basso al centro del foglio compare una fila compatta
+con le opzioni dello strumento in mano. Si mostra soltanto per gli strumenti che
+disegnano, cancellano o campionano (penna, evidenziatore, gomma, forme chiuse,
+linee, frecce e contagocce); sparisce con la Selezione, la Mano, lo Zoom, in
+sola lettura e nelle schede compatte dentro una nota.
+
+**Dove sta.** Con la barra fluttuante (la scelta di serie) la fila sta subito
+sopra la barra in basso; se la barra è su un lato, scende vicino al bordo. Con
+la colonna degli strumenti, che non ha la barra sul foglio, la fila sta in alto.
+Quando il foglio è stretto la fila si piega: perde il nome dello strumento e le
+etichette e tiene solo i controlli.
+
+**Tastiera.** La fila è una barra degli strumenti: `Tab` ci entra una volta, le
+frecce `←` `→`, `Home` e `Fine` passano da un controllo all'altro e `Tab` ne
+esce.
 
 Nello spazio **Semplice** la fila raccoglie, da sinistra a destra:
 
@@ -29,7 +39,17 @@ Nello spazio **Semplice** la fila raccoglie, da sinistra a destra:
   - con **Rettangolo arrotondato**, **Poligono** e **Stella**, i pulsanti per
     regolare **Raggio**, **Lati** e **Punte** prima di disegnare;
   - con il **Contagocce**, il promemoria che un clic su una forma ne prende
-    colore e spessore.
+    colore e spessore;
+  - con la **Gomma**, la scelta fra cancellare i tratti interi o solo la parte
+    toccata.
+
+Nello spazio **Completo** la fila mostra il nome dello strumento e poi:
+
+- con gli strumenti del motore (Penna, Matita, linee, archi, forme e gli altri),
+  le loro opzioni, le stesse che prima stavano nella barra in alto;
+- con la **Penna** di Fub, anche la scelta della penna (a sfera, stilografica,
+  pennarello e le altre), insieme alla levigatura;
+- con le cinque forme chiuse, la scelta del **Riempimento** (vedi sotto).
 
 ## Il riempimento: Vuoto, Tinta, Pieno
 
@@ -71,9 +91,9 @@ sia nello spazio **Completo**:
 - nel **Semplice** sta nella fila delle opzioni sul foglio insieme a colori,
   spessore e parametri della forma, e il riempimento usa sempre il colore della
   forma;
-- nel **Completo**, quando è in mano una delle cinque forme chiuse, sul foglio
-  compare il solo selettore del riempimento mentre il resto delle opzioni resta
-  nella barra del Completo. Se nella scheda del colore del Completo si sceglie
+- nel **Completo**, quando è in mano una delle cinque forme chiuse, la fila sul
+  foglio mostra le opzioni del motore per quella forma e, accanto, il selettore
+  del riempimento. Se nella scheda del colore del Completo si sceglie
   un colore separato per il riempimento, **Tinta** e **Pieno** usano quel
   colore (e scegliendo «Nessuno» per il riempimento la forma nasce vuota);
   altrimenti il riempimento segue il colore del contorno.

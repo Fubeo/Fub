@@ -1,0 +1,715 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai disegno-cornice-opzioni` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-disegno al commit 74c959ae8baf6c36efa2813b9f9b325f44438e4c.",
+ "prototipo": "disegno-cornice-opzioni",
+ "ramo": "piano/cornice-disegno",
+ "commit": "74c959ae8baf6c36efa2813b9f9b325f44438e4c",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "scheda.entrata": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "scheda": {
+       "prototipo": ".svz-wpop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "scheda": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 150,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "scheda": [
+       0,
+       37.5,
+       75,
+       112.5,
+       150
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      20.833,
+      37.5,
+      54.167,
+      58.333,
+      75,
+      91.667,
+      95.833,
+      112.5,
+      129.167,
+      133.333,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          732.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          732.18359375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.112634"
+         }
+        }
+       }
+      },
+      {
+       "t": 20.833,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          731.8804931640625,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.163154"
+         }
+        }
+       }
+      },
+      {
+       "t": 37.5,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          730.4083251953125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 54.167,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          729.1199951171875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.62323"
+         }
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          728.8610229492188,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.666392"
+         }
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          728.044921875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.5037841796875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.892605"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.4014892578125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.909646"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.0966186523438,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 129.167,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.9268798828125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.9017944335938,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "scheda": null
+     },
+     "dopo": {
+      "scheda": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "scheda": {
+       "prototipo": ".svz-wpop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "scheda": []
+     },
+     "fine": 0,
+     "finestre": {
+      "scheda": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "scheda": null
+     },
+     "dopo": {
+      "scheda": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "scheda": {
+       "prototipo": ".svz-wpop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "scheda": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 150,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 150,
+     "finestre": {
+      "scheda": [
+       0,
+       37.5,
+       75,
+       112.5,
+       150
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      20.833,
+      37.5,
+      54.167,
+      58.333,
+      75,
+      91.667,
+      95.833,
+      112.5,
+      129.167,
+      133.333,
+      150
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          732.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          732.18359375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.112634"
+         }
+        }
+       }
+      },
+      {
+       "t": 20.833,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          731.8804931640625,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.163154"
+         }
+        }
+       }
+      },
+      {
+       "t": 37.5,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          730.4083251953125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 54.167,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          729.1199951171875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.62323"
+         }
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          728.8610229492188,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.666392"
+         }
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          728.044921875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.5037841796875,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.892605"
+         }
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.4014892578125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.909646"
+         }
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          727.0966186523438,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 129.167,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.9268798828125,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.988744"
+         }
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.9017944335938,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "scheda": null
+     },
+     "dopo": {
+      "scheda": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "scheda": {
+       "prototipo": ".svz-wpop",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "scheda": []
+     },
+     "fine": 0,
+     "finestre": {
+      "scheda": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "scheda": {
+         "rect": [
+          714,
+          726.859375,
+          272,
+          221
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "scheda": null
+     },
+     "dopo": {
+      "scheda": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}
