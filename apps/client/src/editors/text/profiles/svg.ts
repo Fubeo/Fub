@@ -11,7 +11,7 @@
 // con i nomi di qui (Sorgente, Diviso, Anteprima): così valgono le stesse
 // scorciatoie, `Mod-e` e la modalità predefinita dell'editor.
 import { Compartment, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, GutterMarker, ViewPlugin, gutterLineClass, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { Decoration, EditorView, GutterMarker, ViewPlugin, gutterLineClass, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { HighlightStyle, LanguageDescription, syntaxTree, type LanguageSupport } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { languages } from "@codemirror/language-data";
@@ -239,6 +239,28 @@ export function problemText(problem: SvgProblem): string {
 export interface SvgSurfaceOptions {
   onChange(change: EditorChange): void;
   onSelectionChange(): void;
+  /// Annulla e ripeti, quando li fa chi monta (la cronologia del disegno):
+  /// la cronologia del testo allora non riceve i tasti.
+  history?(step: "undo" | "redo"): boolean;
+}
+
+/// Ctrl Z, Ctrl Y e Ctrl Shift Z, e gli annulla del sistema, a `run`.
+function othersHistory(run: (step: "undo" | "redo") => boolean): Extension {
+  return Prec.highest([
+    keymap.of([
+      { key: "Mod-z", run: () => run("undo"), preventDefault: true },
+      { key: "Mod-y", run: () => run("redo"), preventDefault: true },
+      { key: "Mod-Shift-z", run: () => run("redo"), preventDefault: true },
+    ]),
+    EditorView.domEventHandlers({
+      beforeinput: (event) => {
+        const step = event.inputType === "historyUndo" ? "undo" : event.inputType === "historyRedo" ? "redo" : null;
+        if (step === null || !run(step)) return false;
+        event.preventDefault();
+        return true;
+      },
+    }),
+  ]);
 }
 
 /// La superficie SVG, con ciò che solo la Sorgente del disegno le chiede.
@@ -263,7 +285,7 @@ export function mountSvgSurface(context: SurfaceMountContext, options: SvgSurfac
     },
     onSelectionChange: () => options.onSelectionChange(),
     theme: currentTheme(),
-    extensions: () => [svgLanguage(), errorLineMarks],
+    extensions: () => [svgLanguage(), errorLineMarks, ...(options.history === undefined ? [] : [othersHistory(options.history)])],
   });
 
   const preview = document.createElement("div");
