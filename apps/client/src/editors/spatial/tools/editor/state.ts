@@ -103,6 +103,8 @@ export interface StateContext {
   degrees: Intl.NumberFormat | null;
   turnText: (angle: number) => string;
   placed: boolean;
+  /// La camera è quella di «Adatta» (`fit`): ogni altro cambio di camera lo spegne.
+  adattato: boolean;
   current: Gesture | null;
   shift: boolean;
   disposed: boolean;
@@ -330,6 +332,7 @@ export function installState(ctx: EditorContext): void {
     (ctx.degrees ??= new Intl.NumberFormat(resolvedLanguage(), { style: "unit", unit: "degree", maximumFractionDigits: 0 })).format(Math.round(angle) || 0);
   ctx.turnText = turnText;
   ctx.placed = false;
+  ctx.adattato = false;
   ctx.current = null;
   ctx.shift = false;
   ctx.disposed = false;

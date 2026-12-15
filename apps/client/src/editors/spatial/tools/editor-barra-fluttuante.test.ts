@@ -285,6 +285,23 @@ describe("lo zoom nella barra in alto", () => {
     expect(document.activeElement).toBe(misura);
   });
 
+  it("«Adatta» resta premuto finché la camera non cambia d'altro", () => {
+    mount(SOURCE, { barra: "fluttuante" });
+    const cam = header().querySelector<HTMLElement>(".svv-cam")!;
+    const misura = cam.querySelector<HTMLButtonElement>('[data-svv="zoom"]')!;
+    const premuti = (): string[] => {
+      misura.click();
+      const pop = banco.host.querySelector<HTMLElement>(".draw-zoom-pop")!;
+      const su = [...pop.querySelectorAll<HTMLElement>('[aria-pressed="true"]')].map((b) => b.dataset.zm ?? b.dataset.zto ?? "");
+      misura.click();
+      return su;
+    };
+    cam.querySelector<HTMLButtonElement>('[data-svv="fit"]')!.click();
+    expect(premuti()).toEqual(["fit"]);
+    cam.querySelector<HTMLButtonElement>('[data-svv="in"]')!.click();
+    expect(premuti()).not.toContain("fit");
+  });
+
   it("spenta la barra, lo zoom se ne va con lei", () => {
     mount(SOURCE, { barra: "colonna" });
     expect(header().querySelector(".svv-cam")).toBeNull();

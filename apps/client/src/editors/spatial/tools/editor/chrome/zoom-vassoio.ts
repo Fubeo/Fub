@@ -18,7 +18,7 @@ import type { EditorContext } from "../context";
 /// Le misure fisse del prototipo (`SVV_PRESETS`, `svg-view.js` 19), in percento.
 export const MISURE_ZOOM = [25, 50, 100, 200, 400] as const;
 
-export type ContestoZoom = Pick<EditorContext, "camera" | "selection" | "zoomBy" | "fit" | "fitSelection" | "disposed">;
+export type ContestoZoom = Pick<EditorContext, "camera" | "adattato" | "selection" | "zoomBy" | "fit" | "fitSelection" | "disposed">;
 
 export interface ZoomVassoio {
   /// Lo apre sotto `bottone`, o lo chiude se è aperto. `daTastiera`: il fuoco va
@@ -48,6 +48,8 @@ export function creaZoomVassoio(ctx: ContestoZoom, radice: HTMLElement, vita: Li
     b.className = "pdv-zf svz-r";
     b.dataset.zm = chiave;
     b.innerHTML = floatingBarIcon(figura);
+    // La figura è `.ico` come nel prototipo: prende il colore attenuato della riga.
+    b.firstElementChild?.classList.add("ico");
     const scritta = radice.ownerDocument.createElement("span");
     scritta.textContent = nome;
     const kbd = radice.ownerDocument.createElement("kbd");
@@ -69,9 +71,9 @@ export function creaZoomVassoio(ctx: ContestoZoom, radice: HTMLElement, vita: Li
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-label", t("draw.cornice.vassoio.zoom"));
 
-    // L'editor non tiene un modo «adatta» che resta acceso: «Adatta» non si segna premuto.
+    // «Adatta» è premuto finché la camera è quella di «Adatta»; allora nessuna misura lo è.
     const adatta = riga("fit", "fit", t("draw.cornice.vassoio.fit"), "Shift-1");
-    adatta.setAttribute("aria-pressed", "false");
+    adatta.setAttribute("aria-pressed", String(ctx.adattato));
     const inquadra = riga("sel", "target", t("draw.cornice.vassoio.frame"), "Shift-2");
     if (ctx.selection.length === 0) {
       inquadra.disabled = true;
@@ -89,7 +91,7 @@ export function creaZoomVassoio(ctx: ContestoZoom, radice: HTMLElement, vita: Li
       b.type = "button";
       b.className = "pdv-zf svz-p";
       b.dataset.zto = String(pct);
-      b.setAttribute("aria-pressed", String(adesso === pct));
+      b.setAttribute("aria-pressed", String(!ctx.adattato && adesso === pct));
       b.textContent = `${pct}%`;
       misure.append(b);
     }
