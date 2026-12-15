@@ -112,6 +112,31 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-15 · Il PDF nella cornice nuova (`piano/cornice-pdf`) · T1, il codice
+  del prototipo vince sul piano in quattro punti della mappa di conformità
+  (`bench/conformita/mappa-pdf.mjs`, ramo `test/conformita-pdf`):
+  - **radice `#app` e comandi della cornice** invece di `#win` e dei pulsanti
+    `[data-set]`: in `pdf.html` quei pulsanti sono nascosti e pilotano solo
+    l'editor vecchio (`#win`), che il PDF aperto nasconde; il PDF nasce dentro
+    `#app` e luce e larghezza sono `#luce` e `#finestra` della cornice
+    (`cornice/comuni.mjs`);
+  - **niente stati del telefono** (`*-390`): la cornice del prototipo ha
+    Stretta 760, Media 1100 e Piena, nessuna larghezza da telefono; gli stati
+    sono quelli dei documenti (1280 e 700, chiaro e scuro) finché il prototipo
+    non ha il telefono;
+  - **niente `pdf-cornice=1`** nell'indirizzo della scena: la bandiera non
+    esiste più nell'app (il lettore nuovo è l'unico), la scena è
+    `?pdf-scena=lungo`;
+  - **il foglietto si sceglie col bottone** `[data-pdk="note"]` e non col
+    tasto N dai due lati: l'astuccio dell'app non ha ancora i tasti degli
+    strumenti (T19), e lo stato a cui si arriva è lo stesso.
+  In più `fake-ipc.ts` cambia tre righe che c'erano e ne aggiunge una (un
+  `import`): la scena `lungo` accende la feature `draw` come `annotato`,
+  perché le viste dell'astuccio, del lazo e dei foglietti annotano. Il banco
+  ha trovato un difetto del lettore (il testo della prima pagina mancava se
+  la prima disposizione arrivava dal ridimensionamento): corretto a parte, nel
+  ramo `fix/pdf-testo-prima-pagina`, perché T1 non tocca `apps/client/src/`.
+
 - 2026-12-05 · Il PDF nella cornice nuova (`piano/cornice-pdf`) · Potenziamento dei 8 task più sintetici (`T4`, `T6`, `T9`, `T10`, `T14`, `T24`, `T25`, `T44`) con contratti TypeScript/Rust espliciti, percorso `surface.test.ts` chiarito in `T5` e numeri di riga riallineati a `origin/main` (`0a19baa09`) · Perché: l'audit del 2026-12-05 ha uniformato la profondità dei task al livello di riferimento e corretto gli scostamenti di riga dopo i merge recenti su `main`.
 
 - 2026-12-01 · Il PDF nella cornice nuova (`piano/cornice-pdf`) · L'utente approva
