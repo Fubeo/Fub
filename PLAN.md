@@ -803,7 +803,7 @@ Dal prototipo: `svg.css` 122–145 (`.svl`, `.svo`), 146–183 (`.svd-*`), 184�
 Casi limite: un nome di livello lunghissimo (si tronca coi puntini, il fumetto lo dice intero); un livello rinominato sul posto (il campo di oggi prende la veste del prototipo `.svl > .row-edit`); la storia con centinaia di passi (lo scorrimento di oggi resta); la riga col menu aperto (`data-menu-open`: le azioni restano visibili); il tema ad alto contrasto; lo schermo stretto (i pannelli vanno dove li mette il margine).
 Fatto quando: i quattro pannelli hanno le righe, i pallini, le azioni e i vuoti del prototipo con gli stessi stili calcolati nelle due luci e nelle tre larghezze; ogni comando dei pannelli fa ciò che faceva prima (le prove di oggi dei pannelli passano senza cambi, salvo i nomi delle classi); `sp/tools/properties.ts` resta a 1960 righe o meno; il banco `disegno-cornice-pannelli` e le sue animazioni sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare in `main` (inventario del 2026-12-14); manca: Intera veste T22 dei 4 pannelli SVG (Livelli `.tree-row`, Storia pallini/ora, Accessibilità Titolo/Descrizione, Design `.setting-step`, pannelli vuoti, `draw-barra.css`, docs, mappa).
+Stato: [~] avviato: righe di Livelli, Storia e ordine di lettura in `feat/disegno-pannelli-veste`; mancano Design, Titolo e Descrizione, pannelli vuoti.
 
 ## T23 · Il riempimento Vuoto, Tinta, Pieno
 

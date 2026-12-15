@@ -3324,3 +3324,13 @@ La più recente in cima: data · piano · decisione · perché.
   segno nuovo, `stem`, nel colore della scelta al 0,8 come `.svx-hl`. Le guide del
   motore (ruolo `guide`) si disegnano come quelle del prototipo in `motore/tracciati.ts`
   (classi `draw-engine-guide`, `-gx`, `-snapdot` nella pelle).
+- 2026-12-15, T22 (prima parte: Livelli, Storia, ordine di lettura): le righe sono alte
+  26 px col puntatore fine, come `.insp-stack .tree-row` del prototipo, e restano 44 px
+  col dito o dove il puntatore non si sa (il bersaglio dell'Essenziale): `panelRowPx()` in
+  `tools/panel-rows.ts`. La riga di adesso della Storia mostra «adesso» o il numero del
+  passo, non l'ora: l'app non tiene l'ora dei passi. L'ordine e i segni della Storia
+  dell'app (in cima «Disegno aperto», i segni con la bandierina) restano. Le regole stanno
+  in `skin/draw.css` accanto a quelle di oggi dei pannelli, non in `skin/draw-barra.css`:
+  i selettori sono gli stessi e due file si sarebbero contesi l'ordine. Il Design, i campi
+  Titolo e Descrizione (nell'app stanno nel Design, non nell'Accessibilità) e i pannelli
+  vuoti vanno nella seconda parte.
