@@ -9,6 +9,7 @@ import type { FakeCraft } from "../src/host/fake";
 import type { CraftImageType, CraftPreview, CraftPreviewSize, CraftPreviewSubject } from "../src/host/craft";
 import type { ExternalEditor } from "../src/host/ipc";
 import { LIGHTHOUSE_STORED } from "./raw-fixture";
+import { longPdf } from "./pdf-fixture";
 
 export const CRAFT_SCENE_DOC = "Disegni/logo-studio.vectorcraft";
 
@@ -65,17 +66,29 @@ export function craftSceneRender(
 // `contratto-affitto.pdf.fubann`, e la feature `draw` accesa: il visore le
 // disegna sopra la pagina, «Annota» le apre. Il file è vero, e un po' ostile
 // (uno script, un'immagine remota): nel visore non deve partire niente.
-export type PdfSceneCase = "nota" | "nota-senza" | "domanda" | "due-righe" | "annotato";
+//
+// `?pdf-scena=lungo` (piano `piano/cornice-pdf` T1) è il PDF lungo di 240
+// pagine di `pdf-fixture.ts`, lo stesso documento del prototipo, per il banco
+// di conformità del lettore.
+export type PdfSceneCase = "nota" | "nota-senza" | "domanda" | "due-righe" | "annotato" | "lungo";
 
-const PDF_CASES: readonly PdfSceneCase[] = ["nota", "nota-senza", "domanda", "due-righe", "annotato"];
+const PDF_CASES: readonly PdfSceneCase[] = ["nota", "nota-senza", "domanda", "due-righe", "annotato", "lungo"];
 
 export function pdfSceneCase(value: string | null): PdfSceneCase | null {
   return PDF_CASES.find((name) => name === value) ?? null;
 }
 
+/// I casi che si annotano: la feature `draw` accesa e «Annota» fra i comandi.
+/// Il contratto annotato, e il PDF lungo, dove il banco di conformità prova
+/// l'astuccio, le penne, il lazo e i foglietti.
+export function pdfSceneDraws(kind: PdfSceneCase | null): boolean {
+  return kind === "annotato" || kind === "lungo";
+}
+
 export const PDF_SCENE_DOC = "Casa/contratto-affitto.pdf";
 export const PDF_SCENE_NOTE = "Casa/Affitto di via Roma.md";
 export const DOCX_SCENE_DOC = "Documenti/relazione.docx";
+export const PDF_LONG_DOC = "Libri/prova-lunga.pdf";
 
 /// WordCraft, l'app a cui la scena `docx-due-righe` presta il Word dal menu
 /// dell'albero.
@@ -136,6 +149,7 @@ function contractAnnotations(): string {
 
 /// I testi della scena: la nota col PDF, il Word, o le annotazioni del PDF.
 export function pdfSceneFiles(kind: PdfSceneCase): Record<string, string> {
+  if (kind === "lungo") return {};
   if (kind === "due-righe") return { [DOCX_SCENE_DOC]: relazione() };
   if (kind === "annotato") return { [`${PDF_SCENE_DOC}.fubann`]: contractAnnotations() };
   return kind === "domanda" ? {} : { [PDF_SCENE_NOTE]: NOTE };
@@ -174,8 +188,10 @@ function contractPdf(): Uint8Array {
   return new TextEncoder().encode(pdf);
 }
 
-/// I byte della scena: il PDF (anche nella scena del Word, che non lo apre).
-export function pdfSceneResources(): Record<string, { bytes: Uint8Array; mime: string }> {
+/// I byte della scena: il PDF (anche nella scena del Word, che non lo apre);
+/// nella scena `lungo` il PDF lungo.
+export function pdfSceneResources(kind: PdfSceneCase): Record<string, { bytes: Uint8Array; mime: string }> {
+  if (kind === "lungo") return { [PDF_LONG_DOC]: { bytes: longPdf(), mime: "application/pdf" } };
   return { [PDF_SCENE_DOC]: { bytes: contractPdf(), mime: "application/pdf" } };
 }
 
