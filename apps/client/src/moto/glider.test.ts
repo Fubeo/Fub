@@ -60,6 +60,10 @@ describe("createGlider", () => {
     glider.to(b);
     expect(spyTrack).toHaveBeenCalledTimes(1);
     expect(spyB).toHaveBeenCalledTimes(1);
+    // Prima del primo fotogramma la pastiglia ha ancora la larghezza di prima:
+    // la misura nuova è sullo stile, la scala la riporta indietro.
+    expect(glide.style.width).toBe("80px");
+    expect(glide.style.transform).toBe("translate(4px, 2px) scale(0.75, 1)");
 
     // Avanza a fotogrammi: la pastiglia si muove, nessuna lettura del layout in più.
     driver.advance(32);
