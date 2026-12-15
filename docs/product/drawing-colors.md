@@ -7,8 +7,11 @@
 Un disegno ha i suoi colori: i **campioni**, colori con un nome che gli
 oggetti usano per riferimento, così che cambiarne uno cambia tutti quelli che
 lo usano, e quelli scelti di recente. Il campo di un colore, nel [pannello
-delle proprietà](drawing-properties.md), li offre tutti. Il contagocce se ne
-è andato col livello Standard (decisione 0231). I campioni sono in
+delle proprietà](drawing-properties.md), li offre tutti. Senza scelta, il
+Design elenca i **colori usati** dal più usato, e un clic su uno lo cambia in
+tutto il disegno ([pannello delle proprietà, in cima](drawing-properties.md#in-cima-al-pannello)).
+Il **contagocce** (`I`) prende lo stile di una forma per ciò che si disegna dopo
+([fila delle opzioni](drawing-options.md)). I campioni sono in
 `apps/client/src/editors/spatial/tools/swatches.ts`.
 
 ## I campioni

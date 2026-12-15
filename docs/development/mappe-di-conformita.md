@@ -94,6 +94,14 @@ fatto stanno dietro `attende("T<n>", …)`.
 - `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
 - `disegno-cornice-barretta` — la barretta del Semplice sopra la scelta (`.svx-bar` contro `.draw-barretta`), con la sua entrata
 - `disegno-cornice-sposta` — la pastiglia e il suggerimento mentre si sposta nel Semplice (`.svz-pill`, `.svz-hint` contro `.draw-move-pill`, `.draw-move-hint`), senza e con Alt
+- `disegno-cornice-barra` — la testa del Design: con una scelta le azioni rapide (`.svz-qa` contro `.draw-design-testa-qa`), senza il foglio coi colori usati (`.svz-sheet` contro `.draw-design-testa-sheet`)
+- `disegno-cornice-inviti` — l'invito sul foglio vuoto (`.svz-empty` contro `.draw-foglio-vuoto`), nei due spazi
+- `disegno-cornice-menu` — il menu ≡ a due piani (`.svz-menu`, `.svz-subm` contro `.draw-menu-foglio`, `.draw-menu-gruppo`), nel Completo
+- `disegno-cornice-opzioni` — la fila delle opzioni e la scheda dello spessore (`.pdk.svz-opts`, `.svz-wpop` contro `.draw-opzioni`, `.draw-spessore-foglio`), con la sua entrata
+- `disegno-cornice-radiale` — il menu radiale (`.svr` contro `.draw-radial`) dalla tastiera, nei due spazi
+
+Le mappe leggono il prototipo dal ramo `piano/cornice-disegno`: il ramo resta
+finché c'è una mappa `disegno-cornice-*`.
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 
