@@ -45,7 +45,7 @@ export const DRAW_FOGLI: PartAnatomy = {
         "draw-ruota-t",
         "draw-ruota-row",
         "draw-ruota-b",
-        "setting-step",
+        "draw-ruota-step",
       ],
     },
   ],

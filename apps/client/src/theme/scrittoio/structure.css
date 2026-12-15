@@ -8580,7 +8580,9 @@ body[data-context-menu] > .toast-stack {
 .draw-design-testa-shb p {
   margin: 0;
 }
-.draw-design-ricolora {
+/* La coppia di classi vince su `.context-menu` della pelle, che toglierebbe i
+ * 10 px di `.svz-cpop`. */
+.context-menu.draw-design-ricolora {
   width: 262px;
   padding: 10px;
 }
