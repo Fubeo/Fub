@@ -3239,3 +3239,22 @@ La più recente in cima: data · piano · decisione · perché.
   calcola chi inserisce la figura (T16, l'host con resvg) prima di passarla al
   motore, che lo scrive come ogni altro PNG. T13 e T16 si leggono con questa
   riga al posto dei due agganci di `ReadOptions`.
+- **2026-12-15, T13: i comandi del ponte sono un elenco chiuso, i parametri
+  restano del motore.** `fub-docx-wasm/src/commands.rs` elenca gli id che il
+  worker può mandare (circa 290, in ordine, un test verifica che il motore li
+  abbia tutti); i parametri passano com'è, perché il motore li controlla già e
+  risponde `params`. Fuori dall'elenco salvare, stampare, leggere ad alta voce
+  e tutto ciò che tocca il disco o la rete: lo fa l'host.
+- **2026-12-15, T13: niente seme dei numeri casuali.** Il piano voleva un
+  `seed` fra le opzioni d'apertura: il motore 0.21 non ne ha una API (gli id
+  nuovi vengono da contatori del documento), quindi le opzioni sono l'ora, il
+  fuso, la lingua, l'autore e le iniziali.
+- **2026-12-15, T13: pagine sporche per confronto.** Il motore non dice quali
+  pagine cambia un comando: il ponte tiene le liste delle ultime 4 pagine date
+  e, se l'impaginazione è cambiata (`Arc::ptr_eq`), le rifà e manda quelle
+  diverse. Le altre la finestra le chiede quando le mostra.
+- **2026-12-15, T13: la lista di disegno mantiene le trasformazioni.** La sonda
+  appiattiva i gruppi ruotati, ritagliati e girati; il ponte li manda come
+  gruppi con la matrice di Canvas2D (`t`) o il ritaglio (`x`). Forme,
+  tracciati, segni di formattazione e WordArt si contano in `skip` finché il
+  disegno a tasselli (T14) non li sa dipingere.
