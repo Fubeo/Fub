@@ -30,6 +30,22 @@ export interface VociCompleto {
   menu(selezione: () => readonly string[], azioni: AzioniVociCompleto): Promise<readonly MenuItem[]>;
   /// Le voci per la ricerca; `null` se l'indice non arriva.
   ricerca(selezione: () => readonly string[], azioni: AzioniVociCompleto): Promise<readonly FoundCommand[] | null>;
+  /// Le righe di «Tutto per questa scelta» del Design: i comandi che vogliono
+  /// una scelta, col loro stato su `selezione`; `null` se il motore non risponde.
+  tuttoPer?(selezione: readonly string[], azioni: AzioniVociCompleto): Promise<readonly RigaTuttoPer[] | null>;
+}
+
+/// Una riga di «Tutto per questa scelta» del Completo, come la dà il motore.
+export interface RigaTuttoPer {
+  readonly key: string;
+  readonly label: string;
+  /// Dove abita il comando: la sezione del foglio.
+  readonly path: string;
+  readonly hint?: string;
+  readonly disabled: boolean;
+  readonly description?: string;
+  readonly finestra: boolean;
+  readonly run: () => void;
 }
 
 /// Ciò che l'editor dà al Completo per una voce (K6 T9a).

@@ -45,6 +45,26 @@ Il **Completo** col motore le riporta come in VectorCraft
   tutti i tracciati-guida del disegno. Un tracciato-guida non si prende
   ancora sul foglio, e non si esporta.
 
+## I segni sopra il disegno
+
+Mentre si lavora, sopra il disegno compaiono segni che non sono nel file
+(`painter/overlay.ts`, `motore/tracciati.ts`, `motore/punti-diretti.ts`), come
+nel prototipo:
+
+- le **guide sensibili** del motore, mentre si sposta o si disegna, sono una
+  riga di un pixel nel colore delle guide del tema, 8 px più lunga dei due
+  oggetti che allinea, con una crocetta su ogni capo; il punto a cui il gesto
+  si aggancia è un cerchio vuoto;
+- con la Selezione diretta, un punto d'angolo è un quadratino e un punto
+  morbido (le due maniglie in fila) un cerchio; le righe verso le maniglie
+  sono sottili, nel colore della selezione e un po' trasparenti, e le
+  maniglie sono cerchi di 4 px;
+- la linea che il tratto della penna seguirà è tratteggiata e un po'
+  trasparente;
+- mentre si sposta la scelta il cursore è quello che sposta, anche fuori dalla
+  forma presa; sulle zone che ruotano (gli strumenti del motore che lo dicono)
+  è la freccia che gira.
+
 ## L'unità del documento
 
 L'unità si sceglie fra pixel, millimetri, centimetri, pollici e punti, nel
