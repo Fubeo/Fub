@@ -1,0 +1,758 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs disegno-cornice-sposta` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-disegno al commit 74c959ae8baf6c36efa2813b9f9b325f44438e4c.",
+  "prototipo": "disegno-cornice-sposta",
+  "ramo": "piano/cornice-disegno",
+  "commit": "74c959ae8baf6c36efa2813b9f9b325f44438e4c",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "sposta.pastiglia": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(226, 54, 111)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(255, 111, 156)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(226, 54, 111)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(255, 111, 156)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "sposta.suggerimento": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "sposta.tasto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(220, 230, 221)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(15, 26, 19)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(220, 230, 221)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(15, 26, 19)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      }
+    },
+    "sposta.tenue": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "sposta-alt.pastiglia": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(226, 54, 111)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(255, 111, 156)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(226, 54, 111)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "5",
+          "translate": "14px -150%",
+          "padding-top": "3px",
+          "padding-right": "7px",
+          "padding-bottom": "3px",
+          "padding-left": "7px",
+          "border-top-left-radius": "99px",
+          "border-top-right-radius": "99px",
+          "border-bottom-right-radius": "99px",
+          "border-bottom-left-radius": "99px",
+          "background-color": "rgb(255, 111, 156)",
+          "color": "rgb(255, 255, 255)",
+          "font-size": "11.5px",
+          "font-weight": "600",
+          "line-height": "11.5px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-variant-numeric": "tabular-nums",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "sposta-alt.suggerimento": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "z-index": "6",
+          "top": "12px",
+          "translate": "-50%",
+          "display": "flex",
+          "align-items": "center",
+          "row-gap": "8px",
+          "column-gap": "8px",
+          "padding-top": "7px",
+          "padding-right": "11px",
+          "padding-bottom": "7px",
+          "padding-left": "11px",
+          "border-top-left-radius": "10px",
+          "border-top-right-radius": "10px",
+          "border-bottom-right-radius": "10px",
+          "border-bottom-left-radius": "10px",
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12.5px",
+          "font-weight": "500",
+          "line-height": "15px",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "white-space": "nowrap",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "sposta-alt.tasto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(220, 230, 221)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(15, 26, 19)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(220, 230, 221)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint kbd",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "2px",
+          "padding-right": "6px",
+          "padding-bottom": "2px",
+          "padding-left": "6px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(15, 26, 19)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "11px",
+          "font-family": "\"IBM Plex Mono\", ui-monospace, Menlo, Consolas, monospace"
+        },
+        "fub": {}
+      }
+    },
+    "sposta-alt.tenue": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      },
+      "chiaro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-700": {
+        "prototipo": ".pane[data-focus] .svz-hint span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

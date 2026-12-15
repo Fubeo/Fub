@@ -18,13 +18,19 @@ export interface RadialSlotsState {
 }
 
 export const DEFAULT_RADIAL_SLOTS: Readonly<Record<Workspace, RadialWorkspaceSlots>> = {
+  // Il prototipo mette nero, rosso e blu (`#1c1f1e`, `#d2332b`, `#1f6fd0`): qui gli
+  // stessi tre della tavolozza di Fub, che hanno un nome e restano leggibili in
+  // tutte e due le luci.
   simple: {
     tools: ["rect", "pen", "highlighter"],
-    colors: ["#1c1f1e", "#d2332b", "#1f6fd0"],
+    colors: ["#000000", "#d55e00", "#0072b2"],
   },
+  // Il prototipo mette rettangolo, penna e matita del motore; le caselle del radiale
+  // portano gli strumenti di Fub (`ToolId`), e Fub non ha la matita: l'evidenziatore
+  // al suo posto, come nel Semplice.
   full: {
-    tools: ["rectangle", "pen", "pencil"],
-    colors: ["#1c1f1e", "#d2332b", "#1f6fd0"],
+    tools: ["rect", "pen", "highlighter"],
+    colors: ["#000000", "#d55e00", "#0072b2"],
   },
 };
 
@@ -193,4 +199,45 @@ export function toggleRadialPin(
     ...state,
     pins: { ...state.pins, [workspace]: nextWsPins },
   };
+}
+
+export interface SyncResult {
+  readonly state: RadialSlotsState;
+  /// Vero se una casella è cambiata: le preferenze vanno salvate.
+  readonly changed: boolean;
+  /// Lo strumento, o il colore, di adesso non ha trovato posto: le tre caselle
+  /// del suo tipo sono fissate.
+  readonly toolLeftOut: boolean;
+  readonly colorLeftOut: boolean;
+}
+
+/// All'apertura lo strumento e il colore di adesso entrano nelle caselle, se non
+/// ci sono già (`svrSync`, `svg-v28.js:459`): come `placeInRadialSlot`, ma senza
+/// contare un uso, perché aprire il menu non è usare. `null` non entra (uno
+/// strumento che lo spazio non ha, o il colore «Nessuno»).
+export function syncRadialSlots(
+  state: RadialSlotsState,
+  workspace: Workspace,
+  tool: string | null,
+  color: string | null,
+): SyncResult {
+  let next = state;
+  let changed = false;
+  const put = (kind: RadialSlotKind, val: string | null): boolean => {
+    if (val === null) return false;
+    const placed = placeInRadialSlot(next, workspace, kind, val);
+    if (placed.allPinned) return true;
+    if (!placed.placed) return false;
+    const before = kind === "t" ? next.slots[workspace].tools : next.slots[workspace].colors;
+    const after = kind === "t" ? placed.state.slots[workspace].tools : placed.state.slots[workspace].colors;
+    if (before.some((x, i) => x !== after[i])) {
+      changed = true;
+      // Il posto cambia, il conto degli usi no.
+      next = { ...placed.state, used: next.used, tick: next.tick };
+    }
+    return false;
+  };
+  const toolLeftOut = put("t", tool);
+  const colorLeftOut = put("c", color);
+  return { state: next, changed, toolLeftOut, colorLeftOut };
 }

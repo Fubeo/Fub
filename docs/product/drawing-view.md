@@ -187,11 +187,12 @@ azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
   le frecce lo saltano. Invio fa partire la riga accesa, Esc chiude e il fuoco
   torna al disegno.
 
-Con il Disegno completo aperto la ricerca e il menu ≡ «Disegno» cercano fra i
-comandi del motore, dal loro indice, in italiano e in inglese
-([i tasti](drawing-keys.md)). Se l'indice non arriva lo dicono, con «Riprova».
-Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo dicono
-anche loro.
+Con il Disegno completo aperto la ricerca cerca fra i comandi del motore, dal
+loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Il menu ≡
+«Disegno» mostra gli stessi comandi a due piani, per gruppi, senza ricerca: una
+voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indice
+non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del
+Completo è pronta, l'indice è vuoto e lo dicono anche loro.
 
 ## Girare il foglio
 

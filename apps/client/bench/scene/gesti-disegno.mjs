@@ -187,35 +187,40 @@ export async function openMenuOggetto(page) {
   // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
   // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
   await scegliPrimo(page);
-  // Il menu si costruisce quando si apre. Prima che il motore sia pronto «Cerca un
-  // comando…» porta ancora «Ctrl /», che col motore è un altro comando
-  // (`toolbar.ts`): la voce più larga cambia e il menu con lei (conformità,
-  // «menu.voce.aperta»). Il menu aperto troppo presto si chiude e si riapre.
-  for (let prova = 0; ; prova += 1) {
-    await page.click(".draw-header button[aria-label=\"Disegno\"]");
-    await page.waitForSelector("#context-menu [role='menuitem']:has-text('Oggetto')");
-    const conTasto = await page.locator("#context-menu [role='menuitem']:has-text('Cerca un comando') .kit-row-keys").count();
-    if (conTasto === 0) break;
-    if (prova === 10) throw new Error("il motore del Completo non è pronto: «Cerca un comando…» porta ancora il tasto");
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("#context-menu", { state: "hidden", timeout: 2000 }).catch(() => undefined);
-    await page.waitForTimeout(500);
-  }
-  await page.hover("#context-menu [role='menuitem']:has-text('Oggetto')");
-  // Il terzo livello (K6 T9c): Oggetto › Tracciato, aperto come nel prototipo.
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.hover(".context-submenu [role='menuitem']:has-text('Tracciato')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Sposta tracciato')");
+  await apriGruppoDelMenu(page, "Oggetto");
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
+}
+
+/// Il secondo piano di un gruppo del menu ≡ del Completo (Piano 8 T12), come nel simulatore.
+/// Il menu si costruisce quando si apre: prima che il motore sia pronto la nota in fondo
+/// porta il tasto della ricerca, che col motore è un altro comando (`commands.ts`), e il
+/// menu aperto troppo presto si chiude e si riapre.
+export async function apriGruppoDelMenu(page, gruppo) {
+  for (let prova = 0; ; prova += 1) {
+    await page.click('.draw-header button[aria-label="Disegno"]');
+    await page.waitForSelector(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
+    if ((await page.locator(".draw-menu-foglio .menu-note kbd").count()) === 0) break;
+    if (prova === 10) throw new Error("il motore del Completo non è pronto: la nota del menu porta ancora il tasto della ricerca");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".draw-menu-foglio", { state: "hidden", timeout: 2000 }).catch(() => undefined);
+    await page.waitForTimeout(500);
+  }
+  await page.click(`.draw-menu-foglio [data-gruppo]:has-text('${gruppo}')`);
+  await page.waitForSelector(".draw-menu-gruppo .sec");
+}
+
+/// La riga `nome` del secondo piano del menu ≡: il nome per esteso, senza il posto né il perché.
+function rigaDelGruppo(page, nome) {
+  return page.locator(".draw-menu-gruppo [role^='menuitem']").filter({ has: page.locator("span", { hasText: nome }) }).first();
 }
 
 /// La ricerca dei comandi dal menu ≡: col motore Ctrl+/ è «Aggiungi nuovo riempimento»,
 /// come in VectorCraft, e la ricerca si apre solo dal menu.
 export async function apriRicercaComandi(page) {
   await page.click('.draw-header button[aria-label="Disegno"]');
-  // Il menu ≡ di oggi o quello a due piani (Piano 8 T12): la voce sta nel primo piano.
-  await page.locator("#context-menu [role='menuitem'], .draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
+  // Il menu ≡ a due piani (Piano 8 T12): la voce sta nel primo piano.
+  await page.locator(".draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
   // La ricerca della cornice (Piano 8 T10): il campo c'è e l'indice non ha
   // fallito. A ricerca vuota le sezioni possono non avere voci (nessun recente, una
   // scelta senza comandi propri): che l'indice sia arrivato lo dice chi cerca, con
@@ -654,14 +659,9 @@ export async function openRuotaFinestra(page) {
   // Il disegno aperto e un oggetto scelto, come il menu ≡ di Oggetto (openMenuOggetto).
   await openDrawing(page);
   await scegliPrimo(page);
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Oggetto')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Oggetto')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Trasforma')");
-  await page.hover(".context-submenu [role='menuitem']:has-text('Trasforma')");
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Ruota')");
-  // Il clic sulla voce del sottomenu è quello dell'elemento: il menu si chiude a ogni movimento del puntatore.
-  await page.evaluate(() => [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Ruota")).click());
+  // Nel menu a due piani (Piano 8 T12) Oggetto › Trasforma › Ruota è una riga del secondo piano.
+  await apriGruppoDelMenu(page, "Oggetto");
+  await rigaDelGruppo(page, /^Ruota/).click();
   await page.waitForSelector(".kit-dialog.draw-effect-dialog .kit-number-input");
   await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
   await page.evaluate(() => document.fonts.ready);
@@ -678,29 +678,20 @@ export async function openMenuUguale(page) {
   // Lo strumento di selezione col tasto «v», come nella scena «draw-selection»: la penna resterebbe attiva.
   await selezioneDelMotore(page);
   await scegliPrimo(page);
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Selezione')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Selezione')");
-  // La voce che si chiama «Uguale», non una che la nomina: il perché di «Riseleziona» spenta la cita,
-  // sta prima, e `:has-text` sceglieva lei.
-  const uguale = page.locator(".context-submenu [role='menuitem']").filter({ hasText: /^Uguale/ });
-  await uguale.waitFor();
-  await uguale.hover();
-  await page.waitForSelector(".context-submenu [role='menuitem']:has-text('Colore tratto')");
-  const scelta = await page.evaluate(() => {
-    const voce = [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto"));
-    return voce !== undefined && !voce.textContent.includes("Scegli un oggetto.");
-  });
+  // Nel menu a due piani (Piano 8 T12) le voci di Uguale sono righe del secondo piano di Selezione.
+  await apriGruppoDelMenu(page, "Selezione");
+  const colore = rigaDelGruppo(page, /Colore tratto/);
+  await colore.waitFor();
+  const scelta = (await colore.getAttribute("aria-disabled")) !== "true";
   if (!scelta) throw new Error("l'ellisse non è scelta: le voci di Uguale restano spente");
   await page.evaluate(() => document.fonts.ready);
 }
 
 /// «Uguale › Colore tratto» sul foglio: l'ellisse e le due linee con lo stesso tratto scelte insieme
-/// (K6 T15, giro 1). Il clic sulla voce è quello dell'elemento: il menu si chiude a ogni movimento del
-/// puntatore, come in Oggetto › Trasforma.
+/// (K6 T15, giro 1), dalla riga del secondo piano del menu ≡ (Piano 8 T12).
 export async function openUgualeTratto(page) {
   await openMenuUguale(page);
-  await page.evaluate(() => [...document.querySelectorAll(".context-submenu [role='menuitem']")].find((el) => el.textContent.includes("Colore tratto")).click());
+  await rigaDelGruppo(page, /Colore tratto/).click();
   await page.waitForTimeout(600);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -836,11 +827,10 @@ export async function openSpostaTracciato(page) {
 export async function openVisualizza(page) {
   await openDrawing(page);
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
-  await page.click('.draw-header button[aria-label="Disegno"]');
-  await page.waitForSelector("#context-menu [role='menuitem']:has-text('Visualizza')");
-  await page.hover("#context-menu [role='menuitem']:has-text('Visualizza')");
-  // Le voci con la spunta hanno il ruolo `menuitemcheckbox`: l'attesa li prende tutti.
-  await page.waitForSelector(".context-submenu [role^='menuitem']:has-text('Mostra griglia')");
+  // Il secondo piano di Visualizza nel menu a due piani (Piano 8 T12); le voci con la
+  // spunta hanno il ruolo `menuitemcheckbox`: l'attesa li prende tutti.
+  await apriGruppoDelMenu(page, "Visualizza");
+  await rigaDelGruppo(page, /Mostra griglia/).waitFor();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -848,7 +838,7 @@ export async function openVisualizza(page) {
 /// la sceglie chi usa il mouse.
 export async function openRighelli(page) {
   await openVisualizza(page);
-  await page.click(".context-submenu [role^='menuitem']:has-text('Mostra righelli')");
+  await rigaDelGruppo(page, /Mostra righelli/).click();
   await page.waitForSelector(".draw-ruler-x:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
 }

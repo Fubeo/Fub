@@ -134,6 +134,9 @@ export interface RadialOptions {
   readonly onRelease?: (at: number) => void;
   /// Il menu si è chiuso, con una voce o senza.
   readonly onClose?: () => void;
+  /// Un avviso nella didascalia finché non si indica una voce: per esempio che le
+  /// caselle sono tutte fissate e lo strumento di adesso non ha trovato posto.
+  readonly note?: string;
 }
 
 export interface Radial {
@@ -529,11 +532,14 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
     const item = namedInner === null ? null : items[namedInner];
     if (item === null || item === undefined) {
-      caption.textContent = "";
+      if (options.note) renderCaption(options.note);
+      else caption.textContent = "";
     } else if (disabledInner[namedInner!] && item.why) {
       renderCaption(item.label, undefined, item.why);
     } else {
-      renderCaption(item.label, item.hint ?? item.detail);
+      // Il dettaglio prima della scorciatoia: «Tratto» dopo Annulla, «in uso» sullo
+      // strumento di adesso, come la didascalia del prototipo (`svg-v28.js:579`).
+      renderCaption(item.label, item.detail ?? item.hint);
     }
 
     if (hotInner === null) {

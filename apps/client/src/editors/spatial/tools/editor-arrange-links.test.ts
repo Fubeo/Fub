@@ -85,7 +85,8 @@ describe("disporre, nel Completo", () => {
     mount(ROW, { workspace: "simple" });
     banco.editor.select([A]);
     expect(bar().hidden).toBe(true);
-    expect(key("d", { ctrlKey: true }).defaultPrevented).toBe(false);
+    // Ctrl+D nel Semplice duplica anche senza la barra, come `svzRepeat` del
+    // prototipo (Piano 8 T5): lo prova `editor-sposta-copia.test.ts`.
     expect(key("F10", { altKey: true }).defaultPrevented).toBe(false);
 
     banco.editor.setSpace("full");
