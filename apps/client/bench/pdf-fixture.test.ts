@@ -19,7 +19,7 @@ describe("il PDF lungo del banco", () => {
   });
 
   it("pdf.js lo legge: 240 pagine, le tre misure, 20 capitoli, il testo della pagina 7", async () => {
-    const loading = getDocument({ data: longPdf(), isEvalSupported: false, stopAtErrors: true });
+    const loading = getDocument({ data: longPdf(), stopAtErrors: true });
     const pdf = await loading.promise;
     try {
       expect(pdf.numPages).toBe(LONG_PDF_PAGES);
