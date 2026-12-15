@@ -7,6 +7,7 @@
 // l'indice del Completo, che arriva dopo), `rank` le ordina con la ricerca di
 // `command-search.ts`. Le voci spente si vedono col perché e le frecce le saltano.
 
+import type { PopoverCloseReason } from "../../../../../kit/popover";
 import { iconEl } from "../../../../../ui/icons";
 import { identifier } from "../../../../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
@@ -45,8 +46,8 @@ export interface RicercaOptions<V extends VoceRicercata> {
   readonly trova: (query: string) => readonly V[];
   /// Una voce scelta: il foglio è già chiuso.
   readonly esegui: (voce: V) => void;
-  /// Il foglio chiuso, per qualunque motivo.
-  readonly chiusa?: () => void;
+  /// Il foglio chiuso, col perché (`outside`: un gesto o il fuoco altrove).
+  readonly chiusa?: (motivo: PopoverCloseReason) => void;
   readonly lifetime?: Lifetime;
 }
 
@@ -156,9 +157,9 @@ export function apriRicerca<V extends VoceRicercata>(opts: RicercaOptions<V>): R
     role: "dialog",
     label: t("draw.cornice.ricerca.label"),
     lifetime: life,
-    onClose: () => {
+    onClose: (motivo) => {
       life.close();
-      opts.chiusa?.();
+      opts.chiusa?.(motivo);
     },
   });
   const element = sheet.element;

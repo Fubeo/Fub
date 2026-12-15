@@ -2,7 +2,14 @@
 // costruito sopra `kit/popover.ts`: classi `context-menu draw-foglio`, lato dell'astuccio,
 // navigazione con frecce/Home/Fine, Esc che chiude e rende il fuoco all'ancora.
 
-import { openPopover, type PopoverAnchor, type PopoverHandle, type PopoverPlacement } from "../../../../../kit/popover";
+import {
+  openPopover,
+  type PopoverAnchor,
+  type PopoverCloseReason,
+  type PopoverHandle,
+  type PopoverMotion,
+  type PopoverPlacement,
+} from "../../../../../kit/popover";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import type { LatoStrumenti } from "../foglio-vuoto";
 
@@ -15,7 +22,10 @@ export interface FloatingSheetOptions {
   readonly role?: string;
   readonly label?: string;
   readonly lifetime?: Lifetime;
-  readonly onClose?: () => void;
+  /// Il foglio si è chiuso, col perché (`outside`: un gesto o il fuoco altrove).
+  readonly onClose?: (reason: PopoverCloseReason) => void;
+  /// Un'entrata a tempo al posto di quella di serie del popover.
+  readonly motion?: PopoverMotion;
 }
 
 export interface FloatingSheetHandle {
@@ -47,8 +57,9 @@ export function openFloatingSheet(opts: FloatingSheetOptions): FloatingSheetHand
     label: opts.label,
     className: classes,
     lifetime: life,
-    onClose: () => {
-      opts.onClose?.();
+    ...(opts.motion ? { motion: opts.motion } : {}),
+    onClose: (reason) => {
+      opts.onClose?.(reason);
     },
   });
 

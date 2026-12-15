@@ -21,7 +21,7 @@ use wordcraft_doc::{
 };
 
 use crate::stories::each_paragraph_mut;
-use wordcraft_docx::{settings_kept_unowned, SETTINGS_ORIG};
+use wordcraft_docx::{settings_kept_unowned, MAIL_MERGE_RELS, SETTINGS_ORIG};
 
 /// Lo stesso documento, salvo il numero che ha ogni parte.
 pub(crate) fn same(a: &Document, b: &Document) -> bool {
@@ -41,6 +41,52 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
 /// tabella senza margini viene dal lettore.
 pub(crate) fn reads_back_grafted(wanted: &Document, reread: &Document) -> bool {
     reads_back_with(wanted, reread, true)
+}
+
+/// Le fonti esterne della stampa unione in una mappa di relazioni conservata:
+/// tipo e destinazione di ciascuna, in ordine, senza il numero che il codec
+/// riassegna, e una volta sola: due relazioni con lo stesso tipo e la stessa
+/// destinazione (Word le scrive per `w:dataSource` e `w:odso/w:src`) il codec
+/// le accorpa in una (`PartRels::add`). `None` se la mappa non si legge.
+fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
+    let mut reader = quick_xml::Reader::from_reader(rels);
+    let mut found = Vec::new();
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf).ok()? {
+            quick_xml::events::Event::Empty(e) | quick_xml::events::Event::Start(e)
+                if e.local_name().as_ref() == b"Relationship" =>
+            {
+                let (mut kind, mut target, mut external) = (None, None, false);
+                for attribute in e.attributes() {
+                    let attribute = attribute.ok()?;
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .ok()?
+                        .into_owned();
+                    match attribute.key.as_ref() {
+                        b"Type" => kind = Some(value),
+                        b"Target" => target = Some(value),
+                        b"TargetMode" => external = value.eq_ignore_ascii_case("External"),
+                        _ => {}
+                    }
+                }
+                let kind = kind?;
+                if external
+                    && (kind.ends_with("/mailMergeSource")
+                        || kind.ends_with("/mailMergeHeaderSource"))
+                {
+                    found.push((kind, target?));
+                }
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    found.sort();
+    found.dedup();
+    Some(found)
 }
 
 /// Il confronto, con `zeros_from_the_reader` che dice se i margini zero
@@ -68,11 +114,30 @@ fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: 
         (Some(original), None) if settings_kept_unowned(original, b"") => {}
         _ => return false,
     }
+    // Le fonti della stampa unione: il codec le riscrive con relazioni nuove,
+    // numerate da capo, e lascia le altre relazioni delle impostazioni a chi le
+    // possiede (il modello). Devono restare le stesse fonti, non gli stessi
+    // numeri.
+    match (
+        wanted.passthrough.get(MAIL_MERGE_RELS),
+        reread.passthrough.get(MAIL_MERGE_RELS),
+    ) {
+        (None, None) => {}
+        (Some(original), Some(written)) => {
+            match (mail_merge_sources(original), mail_merge_sources(written)) {
+                (Some(original), Some(written)) if original == written => {}
+                _ => return false,
+            }
+        }
+        _ => return false,
+    }
     let mut kept = wanted.clone();
     kept.media.retain(|key, _| reread.media.contains_key(key));
     kept.passthrough.remove(SETTINGS_ORIG);
+    kept.passthrough.remove(MAIL_MERGE_RELS);
     let mut reread = reread.clone();
     reread.passthrough.remove(SETTINGS_ORIG);
+    reread.passthrough.remove(MAIL_MERGE_RELS);
     // I separatori delle note: senza quelli del documento il codec scrive i
     // propri, che riletti sembrano del documento. Soltanto quelli.
     if let Some((foot, end)) = written_separators() {
@@ -968,5 +1033,50 @@ mod tests {
         let mut gone = a.clone();
         gone.passthrough.remove(SETTINGS_ORIG);
         assert!(!reads_back(&a, &gone));
+    }
+
+    /// Rilievo della seconda lettura: il codec rinumera le relazioni della
+    /// stampa unione salvando, e un documento con una fonte in `rId5` si
+    /// apriva in sola lettura. Contano tipo e destinazione delle fonti.
+    #[test]
+    fn mail_merge_sources_count_not_their_numbers() {
+        const SOURCE: &str =
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/mailMergeSource";
+        let rels = |id: &str, target: &str, extra: &str| {
+            Arc::new(format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="{id}" Type="{SOURCE}" Target="{target}" TargetMode="External"/>{extra}</Relationships>"#
+            ).into_bytes())
+        };
+        let template = r#"<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="Normal.dotm" TargetMode="External"/>"#;
+        let mut a = Document::from_text("corpo");
+        a.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId5", "file:///indirizzi.xlsx", template),
+        );
+        let mut b = a.clone();
+        b.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///indirizzi.xlsx", ""),
+        );
+        assert!(reads_back(&a, &b));
+        let mut moved = a.clone();
+        moved.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///altro.xlsx", ""),
+        );
+        assert!(!reads_back(&a, &moved));
+        let mut gone = a.clone();
+        gone.passthrough.remove(MAIL_MERGE_RELS);
+        assert!(!reads_back(&a, &gone));
+        // Due relazioni verso la stessa fonte, che il codec scrive come una.
+        let twice = format!(
+            r#"<Relationship Id="rId2" Type="{SOURCE}" Target="file:///indirizzi.xlsx" TargetMode="External"/>"#
+        );
+        let mut doubled = a.clone();
+        doubled.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///indirizzi.xlsx", &twice),
+        );
+        assert!(reads_back(&doubled, &b));
     }
 }

@@ -53,13 +53,17 @@ misure seguono, e mentre si gira l'angolo.
 In fondo al foglio, dentro il riquadro come nel simulatore, una banda
 (`chrome/banda.ts`, `role="toolbar"` «Vista e agganci») tiene in fila, da
 sinistra: **Spazio** (lo spazio di lavoro e il suo menu), lo **zoom**, l'angolo
-della vista girata (un clic, o 5, la raddrizza), le misure (dove sta il
-puntatore, o la misura della scelta: un'unica voce, aggiornata al più una volta
+della vista (sempre nel Completo; nel Semplice solo con la vista girata, per
+esempio da un gesto con due dita; un clic, o 5, la raddrizza), le misure («x 12
+y 4» col puntatore sulla tavola, se no la misura della scelta, se no quella del
+foglio: nell'unità del disegno, come i campi X e Y, aggiornate al più una volta
 per fotogramma), che cosa è scelto («3 oggetti scelti», «Dentro Gruppo · Esc
 per uscire»), poi a destra **Aggancia**, **Navigatore** e **Viste** (griglia,
 aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
 altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
-sotto i 640 px tiene solo le voci che ci stanno.
+sotto i 640 px tiene solo le voci che ci stanno. Lo spazio di lavoro del disegno
+sta qui e nella barra: la riga in fondo alla finestra non lo ripete. La lingua
+che cambia rinomina le voci senza riaprire il disegno.
 
 «Passo della griglia e altro…» apre il foglio **Spazio di lavoro, griglia e
 guide**: lo spazio (Semplice o Completo) con la sua nota, gli interruttori della
@@ -79,8 +83,19 @@ tutto alla finestra, e sotto un campo dove si scrive la percentuale. Un
 valore fuori dai limiti della vista (dal 10% al 3200%) lo dice e lo zoom non
 cambia. Il menu si apre con Invio o Spazio, le frecce vanno fra le voci, Esc lo
 chiude e riporta il fuoco alla voce dello zoom. Negli altri spazi di lavoro e nel
-Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200% e Adatta. Gli stessi
+Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200%, Adatta e
+«Mostra la selezione» (Maiusc+2, spenta senza scelta). Gli stessi
 comandi stanno in Ctrl+/ e nella ricerca dei comandi.
+
+Con la barra fluttuante lo zoom sta anche nella barra in alto: Rimpicciolisci
+(Ctrl −), la percentuale, Ingrandisci (Ctrl +) e Adatta (Maiusc 1); ai limiti
+della vista il pulsante che andrebbe oltre si spegne, e nella barra stretta
+restano solo la percentuale e Adatta. La percentuale apre un riquadro, come nel
+prototipo: «Adatta» (Maiusc 1), «Inquadra la scelta» (Maiusc 2, spenta senza
+niente di scelto) e le misure 25, 50, 100, 200 e 400%. «Adatta» resta segnato
+finché la vista non cambia d'altro; se no è segnata la misura di adesso, quando
+è una delle cinque. Un clic su una riga la fa e chiude il riquadro; Esc lo chiude
+e rende il fuoco alla percentuale; aperto da tastiera, il fuoco ci entra.
 
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
 «Aggancia alla griglia», le stesse impostazioni del Semplice), «Aggancia ai
@@ -120,7 +135,9 @@ la usa solo con i testi.
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
 scura o scura di notte (20–7), come scelto nella finestrella dello zoom di un
 PDF. Sulla carta scura il disegno si vede ritinto al contrario, con le tinte
-che restano le loro; il file salvato e l'esportazione non cambiano.
+che restano le loro; il file salvato e l'esportazione non cambiano. Si ritinge
+anche un'immagine messa nel disegno, come nel prototipo; le tavole sono fogli
+della stessa carta, e un disegno senza pagina la prende su tutta la superficie.
 
 La griglia di trasparenza mette la carta a scacchi, dove il foglio non ha un
 fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
@@ -159,6 +176,19 @@ girano ai capi; `Inizio` e `Fine` vanno al primo e all'ultimo. Le annotazioni
 di un PDF hanno la stessa testa, con le pagine in un foglietto. `Ctrl+.` la
 nasconde insieme al resto.
 
+## Il cassetto degli strumenti
+
+**Tutti gli strumenti**, in fondo alla colonna del Disegno completo, apre il
+cassetto: un foglio largo accanto alla colonna. In testa il conto, il filtro
+(trova anche il nome inglese dello strumento, senza maiuscole né accenti),
+«Griglia e guide», «Passa al Semplice» e «Modifica la colonna…»; sotto, le
+famiglie, che portano alla loro sezione; poi gli strumenti in colonne
+(quattro, tre o due secondo la larghezza), ogni famiglia con il suo conto e
+ogni strumento con il suo tasto, quello in uso segnato. Col motore il
+cassetto elenca gli strumenti del motore, nelle famiglie della colonna;
+senza, quelli di Fub. Freccia giù dal filtro entra nell'elenco, Esc chiude e
+torna alla casella.
+
 ## Cercare un comando
 
 `?` elenca i tasti dello spazio di adesso, e «Mostra tutto» quelli che il
@@ -185,11 +215,12 @@ azioni della sua barra. La palette dello Scrittoio resta `Ctrl+Maiusc+P`.
   le frecce lo saltano. Invio fa partire la riga accesa, Esc chiude e il fuoco
   torna al disegno.
 
-Con il Disegno completo aperto la ricerca e il menu ≡ «Disegno» cercano fra i
-comandi del motore, dal loro indice, in italiano e in inglese
-([i tasti](drawing-keys.md)). Se l'indice non arriva lo dicono, con «Riprova».
-Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo dicono
-anche loro.
+Con il Disegno completo aperto la ricerca cerca fra i comandi del motore, dal
+loro indice, in italiano e in inglese ([i tasti](drawing-keys.md)). Il menu ≡
+«Disegno» mostra gli stessi comandi a due piani, per gruppi, senza ricerca: una
+voce spenta dice il perché a destra del nome, e le frecce la saltano. Se l'indice
+non arriva, lo dicono tutti e due, con «Riprova». Finché nessuna funzione del
+Completo è pronta, l'indice è vuoto e lo dicono anche loro.
 
 ## Girare il foglio
 

@@ -12,6 +12,7 @@ export const COLORE_IT = {
   "draw.cornice.color.type.solid": "Pieno",
   "draw.cornice.color.type.linear": "Lineare",
   "draw.cornice.color.type.radial": "Radiale",
+  "draw.cornice.color.type.note": "Si disegna col colore pieno; la sfumatura (punti, angolo) si fa con lo strumento Sfumatura (G).",
   "draw.cornice.color.palette": "Tavolozza",
   "draw.cornice.color.text_color": "Colore del testo",
   "draw.cornice.color.in_drawing": "In questo disegno",
@@ -30,6 +31,13 @@ export const COLORE_IT = {
   "draw.cornice.color.fills_many": "{count} riempimenti",
   "draw.cornice.color.strokes_one": "1 contorno",
   "draw.cornice.color.strokes_many": "{count} contorni",
+  "draw.cornice.color.key_toggle": "X alterna",
+  "draw.cornice.color.key_swap": "Maiusc X",
+  "draw.cornice.color.key_dropper": "I",
+  "draw.cornice.color.no_fill": "Questo strumento non riempie",
+  "draw.cornice.color.pick_hint": "Tocca una forma del disegno · Esc annulla",
+  "draw.cornice.color.pick_nothing": "Niente sotto il contagocce: tocca una forma colorata.",
+  "draw.cornice.color.gamut_warn": "Lo schermo non mostra questo colore: l'ho portato al più vicino che mostra.",
 } as const;
 
 export const COLORE_EN: Record<keyof typeof COLORE_IT, string> = {
@@ -44,6 +52,7 @@ export const COLORE_EN: Record<keyof typeof COLORE_IT, string> = {
   "draw.cornice.color.type.solid": "Solid",
   "draw.cornice.color.type.linear": "Linear",
   "draw.cornice.color.type.radial": "Radial",
+  "draw.cornice.color.type.note": "You draw with the solid color; the gradient (stops, angle) is made with the Gradient Tool (G).",
   "draw.cornice.color.palette": "Palette",
   "draw.cornice.color.text_color": "Text color",
   "draw.cornice.color.in_drawing": "In this drawing",
@@ -62,4 +71,11 @@ export const COLORE_EN: Record<keyof typeof COLORE_IT, string> = {
   "draw.cornice.color.fills_many": "{count} fills",
   "draw.cornice.color.strokes_one": "1 stroke",
   "draw.cornice.color.strokes_many": "{count} strokes",
+  "draw.cornice.color.key_toggle": "X toggles",
+  "draw.cornice.color.key_swap": "Shift X",
+  "draw.cornice.color.key_dropper": "I",
+  "draw.cornice.color.no_fill": "This tool does not fill",
+  "draw.cornice.color.pick_hint": "Tap a shape in the drawing · Esc cancels",
+  "draw.cornice.color.pick_nothing": "Nothing under the eyedropper: tap a colored shape.",
+  "draw.cornice.color.gamut_warn": "The screen can't show this color: it was moved to the nearest one it shows.",
 };

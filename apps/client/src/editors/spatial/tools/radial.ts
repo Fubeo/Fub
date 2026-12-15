@@ -134,6 +134,12 @@ export interface RadialOptions {
   readonly onRelease?: (at: number) => void;
   /// Il menu si è chiuso, con una voce o senza.
   readonly onClose?: () => void;
+  /// La vita della vista che apre il radiale: chiusa a metà, toglie la bolla, l'immagine
+  /// ferma e la pillola ancora in volo.
+  readonly lifetime?: Lifetime;
+  /// Un avviso nella didascalia finché non si indica una voce: per esempio che le
+  /// caselle sono tutte fissate e lo strumento di adesso non ha trovato posto.
+  readonly note?: string;
 }
 
 export interface Radial {
@@ -414,6 +420,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       btn.type = "button";
       btn.className = "draw-radial-arc-item";
       btn.dataset.arc = side;
+      btn.dataset.outer = String(outerPlaced.length);
       if (o.active) btn.dataset.on = "";
       btn.setAttribute("role", "menuitemradio");
       btn.setAttribute("aria-checked", String(Boolean(o.active)));
@@ -529,11 +536,14 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
     const item = namedInner === null ? null : items[namedInner];
     if (item === null || item === undefined) {
-      caption.textContent = "";
+      if (options.note) renderCaption(options.note);
+      else caption.textContent = "";
     } else if (disabledInner[namedInner!] && item.why) {
       renderCaption(item.label, undefined, item.why);
     } else {
-      renderCaption(item.label, item.hint ?? item.detail);
+      // Il dettaglio prima della scorciatoia: «Tratto» dopo Annulla, «in uso» sullo
+      // strumento di adesso, come la didascalia del prototipo (`svg-v28.js:579`).
+      renderCaption(item.label, item.detail ?? item.hint);
     }
 
     if (hotInner === null) {
@@ -628,8 +638,10 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     closedWithChoice = true;
     const btn = buttons[index];
     const glyph = btn?.querySelector("svg") ?? null;
-    trackGhost(animateRadialCloseGhost(at, document.body, `[data-direction="${DIRECTIONS[index]}"]`));
+    trackGhost(animateRadialCloseGhost(at, document.body, `[data-direction="${DIRECTIONS[index]}"]`, options.lifetime));
     animateRadialPicked({
+      tile: tileHighlights[index] ?? null,
+      ...(options.lifetime ? { lifetime: options.lifetime } : {}),
       host: document.body,
       cx,
       cy,
@@ -641,7 +653,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       glyph,
     });
     if (item.flash) {
-      showRadialFlash(document.body, item.flash[0], item.flash[1], cx, cy);
+      showRadialFlash(document.body, item.flash[0], item.flash[1], cx, cy, options.lifetime);
     }
     close();
     item.run();
@@ -652,12 +664,13 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     if (done || !placed) return;
     if (placed.item.stay) {
       placed.item.run();
-      animateRadialPulse(placed.button);
+      animateRadialPulse(placed.button, true);
       return;
     }
     closedWithChoice = true;
-    trackGhost(animateRadialCloseGhost(at, document.body, null));
+    trackGhost(animateRadialCloseGhost(at, document.body, `[data-outer="${index}"]`, options.lifetime));
     animateRadialPicked({
+      ...(options.lifetime ? { lifetime: options.lifetime } : {}),
       host: document.body,
       cx,
       cy,
@@ -668,7 +681,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       isColorItem: placed.item.kind === "color",
     });
     if (!placed.item.noFlash && placed.item.flash) {
-      showRadialFlash(document.body, placed.item.flash[0], placed.item.flash[1], cx, cy);
+      showRadialFlash(document.body, placed.item.flash[0], placed.item.flash[1], cx, cy, options.lifetime);
     }
     close();
     placed.item.run();

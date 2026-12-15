@@ -13,23 +13,36 @@ e non deve leggere.
 ## Com'è fatto
 
 - **Gli otto spicchi** stanno attorno al centro: in alto **Annulla**, in basso
-  **Ripeti**, a destra gli ultimi tre strumenti usati prima di quello in mano
-  (il più recente in orizzontale, il secondo sopra, il terzo sotto) e a sinistra
-  gli ultimi tre colori. Finché se ne sono usati meno di tre, completano
-  l'anello gli strumenti che si alternano di più alla penna, a partire da gomma,
-  selezione ed evidenziatore, e i colori della tavolozza nel loro ordine. Gli
-  strumenti usati si ricordano finché il disegno è aperto; i colori sono i
-  recenti, che la macchina ricorda per tutti i disegni
-  ([Disegni, colori](drawing-colors.md#i-colori-recenti)).
-- **Il centro** mostra lo strumento in mano, cerchiato del colore corrente. Lo
-  strumento e il colore in mano non compaiono fra gli spicchi, perché ci sono
-  già. Mentre si indica uno spicchio attivo, il centro ne mostra l'anteprima e
-  una piccola tacca sul bordo ruota verso quella direzione.
+  **Ripeti**, a destra tre **caselle degli strumenti** e a sinistra tre
+  **caselle dei colori**. Le caselle stanno ferme, così la mano impara dove
+  trovare una voce: di serie rettangolo (a destra), penna (sopra) ed
+  evidenziatore (sotto); nero (a sinistra), vermiglio (sopra) e blu (sotto).
+  Il prototipo mette nero, rosso e blu fuori dalla tavolozza: qui sono gli
+  stessi tre della tavolozza di Fub, che hanno un nome e si leggono nelle due
+  luci.
+- **All'apertura** lo strumento e il colore in mano entrano nelle caselle, se
+  non ci sono già: prendono il posto della voce scelta dal menu meno di recente,
+  fra quelle non fissate. Aprire il menu non conta come un uso. Uno strumento
+  che lo spazio di lavoro non ha lascia la sua casella vuota.
+- **Fissare una casella**: il tasto destro su una casella la fissa (o la
+  libera), e una casella fissata non cambia più. Se le tre caselle di un tipo
+  sono fissate, lo strumento o il colore in mano resta fuori e la pillola lo
+  dice finché non si indica una voce. Le caselle e le puntine si ricordano per
+  ogni spazio di lavoro, anche dopo aver riaperto Fub.
+- **Il centro** mostra lo strumento in mano, cerchiato del colore corrente.
+  Mentre si indica uno spicchio attivo, il centro ne mostra l'anteprima e una
+  piccola tacca sul bordo ruota verso quella direzione.
 - **La pillola sopra l'anello** dice il nome della voce indicata e, accanto, il
-  suo tasto (per esempio «Gomma · E») oppure il motivo per cui una voce è
-  spenta.
+  suo dettaglio: il passo che Annulla o Ripeti disfa o rifà (per esempio
+  «Annulla · «Tratto»»), «in uso» sullo strumento in mano, il codice di un
+  colore; altrimenti il tasto dello strumento (per esempio «Gomma · E»), oppure
+  il motivo per cui una voce è spenta.
+- **Con Scegli e con Nodi** il tocco lungo e il clic destro aprono il menu della
+  selezione, non il radiale, anche con gli strumenti del motore nel Completo.
 - **Gli archi esterni**, quando presenti, affiancano l'anello con i colori a
-  sinistra e gli spessori a destra.
+  sinistra e gli spessori a destra. Nel Completo l'arco dei colori offre anche
+  «Nessuno». Il prototipo offre anche il colore del testo (`currentColor`), che
+  il formato dei disegni di Fub non ammette fra i colori: qui non c'è.
 - **Una voce spenta o vuota** resta visibile ma attenuata, e non può essere
   scelta: per esempio Annulla e Ripeti quando non c'è niente da fare, oppure uno
   spicchio privo di icona e di colore.
@@ -84,5 +97,16 @@ restringe appena e svanisce senza intercettare i clic sul foglio; aprendo di
 nuovo il menu subito, quello precedente sparisce all'istante senza lasciare
 copie sullo schermo.
 
+Scegliendo una voce, lo spicchio diventa una bolla col colore della voce (o
+dell'accento, se non è un colore): corre fuori di qualche pixel nel suo verso, si
+allunga mentre corre e si schiaccia tornando, e dopo 200 ms scoppia. Lo sfondo
+dello spicchio sparisce in 90 ms, il resto del menu svanisce in 80 ms
+allargandosi appena, e al posto del menu una pillola dice che cosa è successo
+(per esempio «Penna» o «Rosso · contorno»), poi se ne va dopo 600 ms. Una voce
+che lascia il menu aperto, come lo spessore sull'arco di destra, invece batte:
+si gonfia e un piccolo bagliore si allarga dietro di lei. Se il disegno si
+chiude mentre la bolla o la pillola sono ancora in volo, spariscono con lui.
+
 Con il movimento ridotto del sistema o delle impostazioni non ci sono molle,
-scala né immagini in uscita: il menu compare e sparisce subito.
+scala né immagini in uscita: il menu compare e sparisce subito, la scelta non ha
+bolla né battito, e la pillola compare ferma e se ne va.

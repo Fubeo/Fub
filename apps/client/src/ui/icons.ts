@@ -161,6 +161,7 @@ const SVG: Record<string, string> = {
   // impostazioni (simulatore, `icons.js` 36 e 59).
   play: '<path d="M8.25 6.2v11.6a.9.9 0 0 0 1.37.77l9.3-5.8a.9.9 0 0 0 0-1.54l-9.3-5.8a.9.9 0 0 0-1.37.77z"/>',
   "caret-up": '<path d="M7.25 14.25L12 9.5l4.75 4.75"/>',
+  "caret-left": '<path d="M14.25 7.25L9.5 12l4.75 4.75"/>',
   // «…» della testata del foglio: lo disegna la vista del documento, che si
   // monta prima della cornice; la cornice lo usa uguale.
   more: '<path d="M5.75 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM12 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7zM18.25 11.15a0.85 0.85 0 1 0 0 1.7a0.85 0.85 0 0 0 0-1.7z"/>',

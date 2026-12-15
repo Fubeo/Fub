@@ -95,6 +95,9 @@ export const SHAPES_KEY = "draw.shapes";
 export const PINNED_KEY = "draw.pinned";
 export const WIDTHS_KEY = "draw.widths";
 export const RADIAL_KEY = "draw.radial";
+/// La scheda del colore della cornice (Piano 8 T16): «Colore a piacere» aperto
+/// o chiuso e il modo del codice, come `fub.sim.svc` del prototipo.
+export const COLOR_SHEET_KEY = "draw.colorSheet";
 
 export interface PinnedToolsPrefs {
   readonly simple: readonly string[];
@@ -814,4 +817,50 @@ export function saveRadial(next: RadialSlotsState): RadialSlotsState {
   radialSaves += 1;
   radialSaving = radialSaving.then(() => api.setViewState(RADIAL_KEY, clean)).catch(() => undefined);
   return clean;
+}
+
+export type ColorSheetFormat = "hex" | "rgb" | "hsl" | "oklch";
+export interface ColorSheetMemory {
+  readonly open: boolean;
+  readonly format: ColorSheetFormat;
+}
+const DEFAULT_COLOR_SHEET: ColorSheetMemory = { open: false, format: "hex" };
+const COLOR_SHEET_FORMATS: readonly ColorSheetFormat[] = ["hex", "rgb", "hsl", "oklch"];
+let lastColorSheet: ColorSheetMemory = DEFAULT_COLOR_SHEET;
+let colorSheetSaving: Promise<void> = Promise.resolve();
+let colorSheetSaves = 0;
+
+/// Legge e pulisce la memoria della scheda del colore (`draw.colorSheet`): un
+/// valore sconosciuto torna a quello di partenza.
+export function colorSheetOf(value: unknown): ColorSheetMemory {
+  if (typeof value !== "object" || value === null) return DEFAULT_COLOR_SHEET;
+  const raw = value as Record<string, unknown>;
+  return {
+    open: typeof raw.open === "boolean" ? raw.open : DEFAULT_COLOR_SHEET.open,
+    format: COLOR_SHEET_FORMATS.includes(raw.format as ColorSheetFormat) ? (raw.format as ColorSheetFormat) : DEFAULT_COLOR_SHEET.format,
+  };
+}
+
+export function currentColorSheet(): ColorSheetMemory {
+  return lastColorSheet;
+}
+
+export async function readColorSheet(): Promise<ColorSheetMemory> {
+  await colorSheetSaving;
+  const ticket = colorSheetSaves;
+  try {
+    const read = colorSheetOf(await api.viewState<unknown>(COLOR_SHEET_KEY));
+    if (ticket === colorSheetSaves) lastColorSheet = read;
+  } catch {
+    // Senza stato di vista vale l'ultima scelta o quella di partenza.
+  }
+  return lastColorSheet;
+}
+
+export function saveColorSheet(next: Partial<ColorSheetMemory>): ColorSheetMemory {
+  const merged = colorSheetOf({ ...lastColorSheet, ...next });
+  lastColorSheet = merged;
+  colorSheetSaves += 1;
+  colorSheetSaving = colorSheetSaving.then(() => api.setViewState(COLOR_SHEET_KEY, merged)).catch(() => undefined);
+  return merged;
 }

@@ -28,7 +28,9 @@ A machine without them does the same steps by hand.
 2. `stato.sh` (the SessionStart hook already prints its short form): pause,
    guard, PRs, queue, worktrees, cluster, disk. Guard off → start `custode.sh`
    with `run_in_background`, and `sveglia.sh` beside it (it wakes you for the inbox).
-3. With 5 or more ready branches waiting for a slot, no new area: drain first.
+3. With 3 branches in flight (open non-draft PRs plus the queue,
+   `FUB_MAX_AREE`), no new area: drain first (`nuovo.sh` refuses). Never a
+   chain of branches stacked on unmerged ones.
 
 ## One area
 
@@ -41,27 +43,34 @@ A machine without them does the same steps by hand.
    checkout), and mark the area with `area.sh <issue line> <branch>` (the merge
    ticks it; the Stop hook blocks while an open area has no branch): a failing test first, the fix in the owning layer, the canonical
    `docs/` page in the same branch.
-5. **Prove:** `invia.sh` starts `prova.sh <branch> --relativi` on the cluster
-   after each push that touches the client, and the guard brings the outcome.
-   By hand: `prova.sh <branch> [files]`, `cl.sh` (benches, probes,
-   Playwright), `deb.sh` (Debian package). Locally only 1–2 quick test files.
+5. **Prove narrowly on the cluster, widely in CI.** `invia.sh` starts
+   `prova.sh <branch> --relativi` on the cluster's light lane after each push
+   that touches the client, and the guard brings the outcome. By hand:
+   `prova.sh <branch> [files]` and `cl.sh --leggero` for one conformity map
+   or a few tests; `cl.sh` (heavy lane) only for app builds, wide Playwright
+   and the `.deb`. The simulator comparison and the a11y or timing benches
+   run only on the map or scenes the area touches; the full suites are CI's.
+   Locally only 1–2 quick test files.
+   **Push once per area**, when the branch is ready, not after each fix: a
+   new push cancels the CI running on the old one (at most about three CI
+   runs per PR). Bring `main` in only on a conflict or right before merging.
 6. **Self-review** the diff against the closing gate; `statici.sh` runs CI's
    light checks.
 7. **Send:** `invia.sh <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
    commits, pushes and opens the PR, or queues it at the limit. The body,
    outside the repo, holds the choices made alone with their reasons and any
    test expectation changed only to pass.
-8. **Read and approve:** `leggi.sh <pr>`, then `approva.sh <pr> [issue line]`:
-   the guard merges when the full CI is green and ticks the line. Next area at
-   once. `approva.sh` waits for Gemini's second reading (`rilettura.sh`, started
-   by `invia.sh` with the PR body): check each finding in the code, fix the real
-   ones, write the discarded ones and why in the PR body. For a branch that
-   touches the client or the app it also waits for the real Debian app test
-   (`app-vera.sh`): look at every changed photo (before | after | difference)
-   and every worse number; an unintended change is a defect. And for the
-   simulator comparison (`simulatore.sh`): every `+` line is a new difference
-   from the approved prototype, to fix or to justify in the PR body.
-9. The area closes only after the try in the Debian app, written in the PR.
+8. **Read and approve at once:** `leggi.sh` on the final diff, then
+   `approva.sh <pr | branch> [issue line]` when sending, not after CI: the
+   guard merges when the full CI is green and ticks the line. Next area at
+   once. The plan's `Stato:` line changes in the same PR that closes the task.
+9. **The PR that closes a UI area:** `approva.sh --app-vera` waits for the
+   real Debian app test (`app-vera.sh`), once per area: look at every changed
+   photo (before | after | difference) and every worse number; an unintended
+   change is a defect. The area closes only after that try, written in the PR.
+   The per-PR second reading and full simulator comparison are off by default
+   (`approva.sh` says why); the narrow comparison of the area by numbers
+   (`cmp-area.mjs --diff`) stays part of every UI area.
 
 ## CI: never wait
 
@@ -94,6 +103,11 @@ stops, so an idle session does not leave notices waiting all night.
 - Areas in the tracking issue (findings and measurements written there); a
   plan's tasks in `PLAN.md` `Stato:` lines and `DECISIONS.md`; queue,
   approvals and the guard's facts in the tools' state (`stato.sh`).
+- Telemetry (`telemetria.sh`, passive, collected hourly by the guard): read
+  the day's report in `$FUB_LOG/telemetria-<date>.md` when it appears in the
+  events, and act on its «Dove intervenire» lines in a tools PR.
+- Reports to the maintainer stay short: what changed for them, what needs
+  their choice, the open PRs.
 - At the end: every area ticked or tracked, merged worktrees removed
   (`pulisci.sh --via`), the report in Italian per `CLAUDE.md` with the open
   PRs and what each waits for.

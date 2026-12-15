@@ -134,6 +134,9 @@ export interface ToolbarContext {
 }
 
 /// Monta la barra e i pannelli.
+/// I gruppi che sul foglio di un disegno stanno nella fila delle opzioni, non nella riga.
+const NELLA_FILA: ReadonlySet<string> = new Set(["draw.colors", "draw.widths", "draw.pen.choose", "draw.eraser.mode"]);
+
 export function installToolbar(ctx: EditorContext): void {
   const {
     life, folio, has, relabels, widthsNow, zoomText, turnText, options
@@ -208,6 +211,13 @@ export function installToolbar(ctx: EditorContext): void {
     showSurfaceHint();
   });
 
+  // Sul foglio di un disegno (non sul foglio di un PDF, non in una scheda) il colore,
+  // gli spessori, la penna e la gomma stanno nella fila delle opzioni dello strumento
+  // (`chrome/fila-opzioni.ts`, T11): la riga in alto non li ha. Il colore e gli
+  // spessori di sempre si fanno lo stesso (li sincronizzano `controls.ts` e la
+  // tastiera), ma restano fuori dal documento; la penna e la gomma le prende la fila.
+  // `ctx.compact` non è mai impostato: la scheda di una nota passa `options.compact`.
+  const nellaFila = folio === undefined && ctx.options.compact !== true;
   /// Un gruppo della riga delle opzioni, con la sua priorità: un involucro
   /// lo porta, così la riga mostra e nasconde l'involucro e il gruppo resta
   /// del livello. `into` lo mette altrove, fuori dalla testa: lì non è un
@@ -218,7 +228,7 @@ export function installToolbar(ctx: EditorContext): void {
     element.setAttribute("role", radio ? "radiogroup" : "group");
     relabels.push(() => element.setAttribute("aria-label", t(label)));
     if (into !== undefined) into.append(element);
-    else wrap(label, element, priority);
+    else if (!(nellaFila && NELLA_FILA.has(label))) wrap(label, element, priority);
     return element;
   };
   const wrap = (id: string, element: HTMLElement, priority: number): void => {
@@ -354,7 +364,10 @@ export function installToolbar(ctx: EditorContext): void {
   relabels.push(showWidthLabels);
 
   // La penna della Penna e il modo della Gomma (P3, P8).
-  installPenOptions(ctx, group("draw.pen.choose", false, 3), group("draw.eraser.mode", true, 3));
+  const penGroup = group("draw.pen.choose", false, 3);
+  const eraserGroup = group("draw.eraser.mode", true, 3);
+  installPenOptions(ctx, penGroup, eraserGroup);
+  if (nellaFila) ctx.penOptionGroups = { pen: penGroup, eraser: eraserGroup };
 
   // La barra in alto (B4): a sinistra il menu del disegno, Annulla e
   // Ripeti; a destra «Esporta». Sono fuori dalla riga delle opzioni, in un

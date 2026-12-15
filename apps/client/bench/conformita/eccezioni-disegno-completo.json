@@ -1,11 +1,5 @@
 [
   {
-    "pezzo": "menu.voce.aperta",
-    "proprieta": "width",
-    "motivo": "Col motore pronto «Cerca un comando…» non porta «Ctrl /»: in VectorCraft quel tasto è «Aggiungi nuovo riempimento», e la ricerca si apre solo dal menu. Nel prototipo la voce col tasto è la più larga; senza, la più larga è «Immagine dal vault…» con «Ctrl I», e il menu (con la voce aperta) è più stretto di 1,16 px. Stili e altezza restano uguali.",
-    "riferimento": "editors/spatial/tools/editor/toolbar.ts, la voce «draw.commands.open»: col motore niente tasto"
-  },
-  {
     "pezzo": "risorse.campioni.intestazione",
     "proprieta": "width",
     "motivo": "La cornice desktop ha portato --inspector-w da 264 px a 284 px (+20 px): le sezioni dell'ispettore sono larghe 244 px invece di 224 px.",

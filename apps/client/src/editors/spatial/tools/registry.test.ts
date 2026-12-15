@@ -113,7 +113,7 @@ describe("il registro degli strumenti", () => {
     );
     expect([...featuresFor("simple")]).toEqual([
       "pen", "highlighter", "eraser", "rect", "roundedRect", "ellipse", "polygon", "star", "line", "arrow", "text", "eyedropper",
-      "colors", "gestures", "images", "properties", "export",
+      "colors", "grid", "gestures", "images", "properties", "export",
     ]);
   });
 

@@ -1,11 +1,13 @@
 // Il vassoio comune d'ufficio `.of-bar` (documento Word/ODT e foglio XLSX/ODS, Piano 7 T9).
 // Porting tipato di `ofBar` (`PLAN-ui/src/office.js:90-220`) con contratto
 // `OfficeBarController` stabile per l'aggancio da `piano/cornice-barra-fluttuante` (T15-T16).
-import { animate, motionLevel } from "../../moto";
+import { animate, createGlider, motionLevel, SPRINGS } from "../../moto";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import { showContextMenu, type MenuItem } from "../../ui/menu";
+import { closeContextMenu, closeContextMenuFrom, showContextMenu, type ContextMenuOptions, type MenuItem } from "../../ui/menu";
 import { notify } from "../../ui/notify";
+import { ensureOfficeIcons } from "./icons";
+import { officePopOff, officePopOffWithin } from "./popover";
 import { officeText } from "./strings";
 
 export const OF_TIGHT = 520;
@@ -71,20 +73,68 @@ export interface OfficeBarController<S = Record<string, unknown>> {
   destroy(): void;
 }
 
+
+/// La freccina dei campi e dei menu, a 12 pixel come `ic('caret-down', 12)`
+/// del simulatore.
+function caretIcon(cls?: string): SVGElement | null {
+  const el = iconEl("caret-down");
+  if (!el) return null;
+  el.setAttribute("width", "12");
+  el.setAttribute("height", "12");
+  if (cls) el.classList.add(cls);
+  return el;
+}
+
 export function createOfficeBar<S = Record<string, unknown>>(
   spec: OfficeBarSpec<S>,
 ): OfficeBarController<S> {
+  ensureOfficeIcons();
   const life = openLifetime();
   spec.lifetime?.add(() => life.close());
 
   const doc = document;
   const el = doc.createElement("div");
+  // Il menu aperto da un comando della barra, e chi l'ha aperto. Un clic col
+  // mouse non porta il fuoco nella barra (il `mousedown` più sotto lo lascia
+  // al documento), quindi il menu non sa dire da sé di essere suo
+  // (`closeContextMenuFrom` guarda dove tornerà il fuoco): lo ricorda lei.
+  let menuOpener: HTMLElement | null = null;
+  const openMenu = (opener: HTMLElement, items: readonly MenuItem[], options: ContextMenuOptions = {}): void => {
+    // Il secondo clic sullo stesso comando chiude il suo menu.
+    if (menuOpener === opener) {
+      closeContextMenu();
+      return;
+    }
+    closeContextMenu();
+    menuOpener = opener;
+    const popup = opener.hasAttribute("aria-haspopup");
+    opener.setAttribute("aria-expanded", "true");
+    showContextMenu(opener, items, {
+      ...options,
+      onClose: () => {
+        options.onClose?.();
+        if (popup) opener.setAttribute("aria-expanded", "false");
+        else opener.removeAttribute("aria-expanded");
+        if (menuOpener === opener) menuOpener = null;
+      },
+    });
+  };
+  const closeMenuWithin = (container: HTMLElement): void => {
+    if (menuOpener !== null && container.contains(menuOpener)) closeContextMenu();
+    else closeContextMenuFrom(container);
+  };
+  // Smontata la barra, un riquadro aperto da un suo comando se ne va con lei.
+  life.add(() => officePopOffWithin(el));
+  // E anche un menu aperto da lei («Altri comandi», un comando a menu).
+  life.add(() => closeMenuWithin(el));
   el.className = "gbar of-bar";
   el.setAttribute("role", "toolbar");
   el.setAttribute("aria-label", spec.label);
 
   const byId = new Map<string, OfficeControlSpec<S>>();
   let curSec: OfficeSectionSpec<S> = spec.sections[0]!;
+  // Vero mentre `sync` lascia una sezione contestuale che sparisce.
+  let leaving = false;
   let secEl: HTMLElement | null = null;
   let tight = false;
   let lastW = 0;
@@ -106,7 +156,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       }
       if (item.glyph) {
         const gl = doc.createElement("span");
-        gl.className = item.gcls ? `of-gl ${item.gcls}` : "of-gl";
+        gl.className = item.gcls ? `of-gl of-gl-${item.gcls}` : "of-gl";
         gl.textContent = item.glyph;
         return gl;
       }
@@ -140,7 +190,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
       arr.setAttribute("aria-haspopup", "dialog");
       arr.setAttribute("aria-expanded", "false");
       arr.setAttribute("aria-label", `${item.name}: ${officeText("chooseColor")}`);
-      arr.textContent = "▾";
+      const arrCaret = caretIcon();
+      if (arrCaret) arr.append(arrCaret);
+      else arr.textContent = "▾";
 
       wrap.append(main, arr);
       return wrap;
@@ -163,6 +215,21 @@ export function createOfficeBar<S = Record<string, unknown>>(
       return btn;
     }
 
+    if (item.val) {
+      // Un campo, come `ctl()` del simulatore: dice che cosa c'è ora, largo
+      // `--w`, e un clic apre l'elenco.
+      btn.className = "gb of-f";
+      btn.style.setProperty("--w", `${item.w ?? 96}px`);
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      const val = doc.createElement("span");
+      val.className = "of-fv";
+      btn.append(val);
+      const caret = caretIcon();
+      if (caret) btn.append(caret);
+      return btn;
+    }
+
     btn.className = item.text ? "gb of-b of-t" : "gb of-b";
     if (item.on) btn.setAttribute("aria-pressed", "false");
     if (item.menu || item.open) {
@@ -176,17 +243,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
       span.textContent = item.text;
       btn.append(span);
     }
-    if (item.val) {
-      const val = doc.createElement("span");
-      val.className = "of-fv";
-      btn.append(val);
-    }
     if (item.menu && !item.plain) {
-      const caret = doc.createElement("span");
-      caret.className = "of-car";
-      caret.setAttribute("aria-hidden", "true");
-      caret.textContent = "▾";
-      btn.append(caret);
+      const caret = caretIcon("of-car");
+      if (caret) btn.append(caret);
     }
     return btn;
   };
@@ -215,6 +274,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
     tb.dataset.sec = s.id;
     if (s.ctx) tb.dataset.ctx = "";
     tb.dataset.tip = s.key ? `${s.name}|${s.key}` : s.name;
+    // L'etichetta si vede solo sulla sezione scelta: il nome resta per chi
+    // legge con lo screen reader anche sulle altre.
+    tb.setAttribute("aria-label", s.name);
     tb.tabIndex = -1;
     const ic = iconEl(s.icon);
     if (ic) tb.append(ic);
@@ -239,7 +301,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
   moreBtn.setAttribute("aria-expanded", "false");
   moreBtn.setAttribute("aria-label", officeText("more"));
   moreBtn.dataset.tip = officeText("moreTip");
-  moreBtn.textContent = "…";
+  const moreIcon = iconEl("more");
+  if (moreIcon) moreBtn.append(moreIcon);
+  else moreBtn.textContent = "…";
 
   const sayEl = doc.createElement("span");
   sayEl.className = "of-say";
@@ -253,22 +317,17 @@ export function createOfficeBar<S = Record<string, unknown>>(
   const tabOf = (id: string): HTMLButtonElement | null =>
     tabsEl.querySelector<HTMLButtonElement>(`.of-tab[data-sec="${CSS.escape(id)}"]`);
 
+  // Il segno scivola da una sezione all'altra con la molla `snap`, come
+  // `glider()` del simulatore (`place`): posizione e larghezza insieme. La
+  // pelle lo tiene trasparente finché non ha un posto. Senza osservare il
+  // binario: cambiando sezione le etichette cambiano la sua larghezza, e
+  // l'osservatore farebbe saltare il segno a metà corsa; la barra lo rimette
+  // al suo posto da sé quando cambia misura (`fit`).
+  const thumb = createGlider(tabsEl, thumbEl, { spring: SPRINGS.snap, lifetime: life, observe: false });
   const place = (anim = false): void => {
     const b = tabOf(curSec.id);
     if (!b) return;
-    const width = Math.max(0, b.offsetWidth);
-    const left = b.offsetLeft;
-    if (width === 0) return;
-    thumbEl.style.setProperty("width", `${width}px`);
-    thumbEl.style.setProperty("transform", `translateX(${left}px)`);
-    if (anim && motionLevel() !== "reduced") {
-      animate(thumbEl, {
-        from: { opacity: 0.85 },
-        spring: "snap",
-        whenReduced: "none",
-        lifetime: life,
-      });
-    }
+    thumb.to(b, { instant: !anim });
   };
 
   const isVisibleNode = (n: Element): boolean =>
@@ -329,6 +388,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
     let moved = false;
 
     for (const b of el.querySelectorAll<HTMLElement>("[data-c]")) {
+      // Il gruppo che sta uscendo (`.is-out`) è già inerte: non si aggiorna.
+      if (b.closest(".is-out")) continue;
       const c = byId.get(b.dataset.c ?? "");
       if (!c) continue;
       if (c.when) {
@@ -372,10 +433,26 @@ export function createOfficeBar<S = Record<string, unknown>>(
       if (!tb) continue;
       const show = !s.when || s.when(st);
       if (tb.hidden === show) {
-        tb.hidden = !show;
-        if (!show && curSec === s && spec.sections[0]) {
-          setSection(spec.sections[0].id, true);
+        // La sezione scelta che sparisce lascia il posto alla prima prima di
+        // nascondere la sua linguetta: il segno parte da lei e scivola, invece
+        // di saltare perché la sua àncora è già nascosta. Il `sync` dentro
+        // `setSection` non tocca le linguette (le nasconderebbe e metterebbe
+        // il segno al suo posto prima della corsa).
+        if (!show && curSec === s && spec.sections[0] && !leaving) {
+          leaving = true;
+          try {
+            setSection(spec.sections[0].id, true);
+          } finally {
+            leaving = false;
+          }
+          tb.hidden = true;
+          // `setSection` ha misurato i comandi con la linguetta ancora al suo
+          // posto: ora che lo spazio è libero, si rimisurano.
+          fit();
+          continue;
         }
+        if (leaving) continue;
+        tb.hidden = !show;
         place(false);
       }
     }
@@ -390,6 +467,9 @@ export function createOfficeBar<S = Record<string, unknown>>(
     const nextIndex = spec.sections.indexOf(next);
     const dir = prevIndex >= 0 ? Math.sign(nextIndex - prevIndex) || 1 : 1;
     const old = secEl;
+    // Il segno parte da dove sta davvero la sezione di prima: la sua misura
+    // può essere cambiata da quando l'ha raggiunto (i caratteri caricati).
+    if (anim) place(false);
     curSec = next;
 
     for (const b of tabsEl.querySelectorAll<HTMLButtonElement>(".of-tab")) {
@@ -409,19 +489,65 @@ export function createOfficeBar<S = Record<string, unknown>>(
     secEl = fresh;
     el.dataset.sec = next.id;
 
-    if (old) old.remove();
+    const moving = anim && motionLevel() !== "reduced";
+    if (old) {
+      // Un riquadro aperto da un comando del gruppo vecchio resterebbe senza
+      // àncora: si chiude con lui.
+      officePopOffWithin(old);
+      // Anche quello aperto da «Altri comandi», che sta accanto al gruppo, e
+      // il menu che uno dei due ha aperto.
+      officePopOffWithin(moreBtn);
+      closeMenuWithin(old);
+      closeMenuWithin(moreBtn);
+      // Come il simulatore: il gruppo vecchio esce sfumando verso il lato da
+      // cui si viene, inerte, e se ne va a corsa finita.
+      old.classList.add("is-out");
+      old.inert = true;
+      if (moving) {
+        // La posa finale sta già sull'elemento: la corsa non tiene la sua
+        // (mai `fill: forwards`), e tra la fine e la rimozione non torna a 1.
+        old.style.setProperty("opacity", "0");
+        old.style.setProperty("transform", `translateX(${-10 * dir}px)`);
+        animate(old, {
+          from: { x: 0, opacity: 1 },
+          to: { x: -10 * dir, opacity: 0 },
+          duration: 110,
+          easing: "cubic-bezier(0.4, 0, 1, 1)",
+          lifetime: life,
+        }).finished.then(() => old.remove(), () => old.remove());
+      } else {
+        old.remove();
+      }
+    }
 
     sync();
     fit();
     place(anim);
 
-    if (anim && motionLevel() !== "reduced") {
-      animate(fresh, {
-        from: { x: 14 * dir, opacity: 0 },
-        spring: "snap",
-        whenReduced: "fade",
-        lifetime: life,
-      });
+    if (moving) {
+      const label = tabOf(next.id)?.querySelector("span");
+      if (label) animate(label, { from: { opacity: 0 }, duration: 140, lifetime: life });
+      // I comandi entrano di lato uno dopo l'altro, a scatti più lunghi tra un
+      // gruppo e l'altro (un separatore), fino a 120 ms; l'opacità arriva a 1
+      // al 70% della molla (`v * 1.4` del simulatore).
+      let groups = 0;
+      let n = 0;
+      for (const c of fresh.children as HTMLCollectionOf<HTMLElement>) {
+        // Come `setSection` del simulatore: anche un separatore nascosto conta
+        // per lo scatto fra i gruppi.
+        if (c.classList.contains("gsep")) {
+          groups++;
+          continue;
+        }
+        if (c.hidden || c.hasAttribute("data-gone")) continue;
+        animate(c, {
+          from: { x: 14 * dir, opacity: 0 },
+          spring: "snap",
+          fadeRate: 1.4,
+          delay: Math.min(groups * 22 + n++ * 5, 120),
+          lifetime: life,
+        });
+      }
     }
     spec.onSection?.(next.id);
   };
@@ -438,7 +564,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
       return;
     }
     if (c.menu) {
-      showContextMenu(b, c.menu(st));
+      openMenu(b, c.menu(st));
       return;
     }
     if (c.open) {
@@ -449,6 +575,23 @@ export function createOfficeBar<S = Record<string, unknown>>(
     sync();
   };
 
+  // Un comando spento non si attiva da tastiera: Invio e Spazio dicono solo
+  // perché, come il clic, senza il clic che il bottone genererebbe.
+  life.listen(
+    el,
+    "keydown",
+    (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const b = (e.target as Element | null)?.closest<HTMLElement>('[aria-disabled="true"]');
+      if (!b || !el.contains(b)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const c = b.dataset.c ? byId.get(b.dataset.c) : undefined;
+      const why = c?.off ? c.off(st) : "";
+      if (c && why) notify(`${c.name}: ${why}.`, "info");
+    },
+    { capture: true },
+  );
   life.listen(el, "click", (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
@@ -462,7 +605,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
             checked: s === curSec,
             run: () => setSection(s.id, true),
           }));
-        showContextMenu(tb, items);
+        openMenu(tb, items);
       } else {
         setSection(tb.dataset.sec, true);
       }
@@ -477,14 +620,29 @@ export function createOfficeBar<S = Record<string, unknown>>(
         })
         .filter((c): c is OfficeControlSpec<S> => c !== undefined);
 
-      showContextMenu(
+      // Come il menu «Altri comandi» del simulatore (`office.js` 165): la
+      // figura del comando, o la sua lettera dove non ne ha; la scorciatoia;
+      // sotto il nome perché non si può, o il valore di adesso.
+      // Il menu e un riquadro aperto da una sua voce non stanno insieme.
+      officePopOff();
+      openMenu(
         moreBtn,
-        hiddenControls.map((c) => ({
-          label: c.name,
-          checked: c.on ? Boolean(c.on(st)) : undefined,
-          disabled: Boolean(c.off && c.off(st)),
-          run: () => trigger(c, moreBtn, undefined, true),
-        })),
+        hiddenControls.map((c) => {
+          const why = c.off ? c.off(st) : "";
+          const note = why || (c.val ? c.val(st) : "");
+          return {
+            label: c.name,
+            ...(c.icon ? { icon: c.icon } : c.glyph ? { sample: { text: c.glyph, css: glyphLook(c.gcls) } } : {}),
+            ...(c.key ? { hint: c.key } : {}),
+            ...(note ? { description: note } : {}),
+            // La spunta del simulatore (`check`): il menu la disegna, con
+            // `menuitemcheckbox`, solo per le voci che dicono di averla.
+            ...(c.on ? { choice: "checkbox" as const, checked: Boolean(c.on(st)) } : {}),
+            disabled: Boolean(why),
+            run: () => trigger(c, moreBtn, undefined, true),
+          };
+        }),
+        { label: officeText("moreTitle") },
       );
       return;
     }
@@ -529,6 +687,10 @@ export function createOfficeBar<S = Record<string, unknown>>(
       el.toggleAttribute("data-slim", w < OF_SLIM);
       fit();
       place(false);
+      // Le misure nuove nascondono comandi e spostano gli altri: un riquadro
+      // o un menu aperto resterebbe staccato dal suo comando.
+      officePopOffWithin(el);
+      closeMenuWithin(el);
     });
     ro.observe(el);
     life.add(() => ro.disconnect());
@@ -539,6 +701,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
     if (quiet) sayEl.innerHTML = textOrHtml;
     else sayEl.replaceChildren();
     if (el.hasAttribute("data-quiet") === quiet) return;
+    // A riposo i comandi spariscono: i loro riquadri si chiudono con loro.
+    if (quiet) {
+      officePopOffWithin(zoneEl);
+      officePopOffWithin(moreBtn);
+      officePopOffWithin(leftEl);
+      closeMenuWithin(el);
+    }
     el.toggleAttribute("data-quiet", quiet);
     if (!quiet) {
       fit();
@@ -547,6 +716,11 @@ export function createOfficeBar<S = Record<string, unknown>>(
   };
 
   if (spec.sections[0]) setSection(spec.sections[0].id, false);
+  // Le etichette cambiano misura quando arrivano i caratteri: il segno si
+  // rimette sulla sezione scelta, senza corsa.
+  void doc.fonts?.ready.then(() => {
+    if (!life.closed) place(false);
+  });
 
   return {
     el,
@@ -558,7 +732,8 @@ export function createOfficeBar<S = Record<string, unknown>>(
     get section() {
       return curSec.id;
     },
-    btn: (id) => el.querySelector<HTMLElement>(`[data-c="${CSS.escape(id)}"]:not([data-arrow])`),
+    btn: (id) =>
+      [...el.querySelectorAll<HTMLElement>(`[data-c="${CSS.escape(id)}"]:not([data-arrow])`)].find((b) => !b.closest(".is-out")) ?? null,
     get st() {
       return st;
     },
@@ -567,4 +742,23 @@ export function createOfficeBar<S = Record<string, unknown>>(
       el.remove();
     },
   };
+}
+
+/// La lettera di un comando senza figura nel menu «Altri comandi»: il menu
+/// disegna le anteprime con proprietà CSS proprie, perciò l'aspetto delle
+/// classi `.of-gl-<gcls>` della pelle si ripete qui (corsivo, sottolineato,
+/// barrato, apici e pedici), come fa il simulatore con le stesse classi.
+function glyphLook(gcls: string | undefined): Record<string, string> {
+  switch (gcls) {
+    case "i":
+      return { "font-style": "italic" };
+    case "u":
+      return { "text-decoration": "underline" };
+    case "s":
+      return { "text-decoration": "line-through" };
+    case "x":
+      return { "font-size": "11px" };
+    default:
+      return { "font-weight": "600" };
+  }
 }

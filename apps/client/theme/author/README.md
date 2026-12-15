@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3766 hook**, **7 stati** (1513 assegnazioni su 454 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3791 hook**, **7 stati** (1525 assegnazioni su 456 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (3123 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (3148 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (178 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (465 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,19 +63,20 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 752 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 814 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
-activity al-bottom al-center al-left al-mid al-right al-top alarm archive arrow-left arrow-right
-arrow-up-right backlinks backup base-board base-cards base-chevron-down base-eye-off base-filter
-base-grip base-group base-list base-map base-plus base-sigma base-sliders base-sort base-sort-asc
-base-sort-desc base-table base-timeline bell blocks board bolt book box box-add briefcase bulb
-calendar canvas-connect canvas-find-next canvas-find-previous canvas-finger canvas-lasso
-canvas-ruler canvas-text caret-down caret-left caret-right caret-up check chevron chevron-up clock
-close cloud code collapse-all collection command comment comment-check comment-send compare
-component compose copy copy-equation copy-html copy-image copy-latex copy-markdown copy-text cover
-cursor cut dashboard day-new desk diagram-down diagram-enlarge diagram-export diagram-mark
-diagram-right diamond dock-bottom dock-left dock-right draw-access draw-access-info
+activity al-bottom al-center al-just al-left al-mid al-right al-top alarm archive arrow-left
+arrow-right arrow-up-right backlinks backup base-board base-cards base-chevron-down base-eye-off
+base-filter base-grip base-group base-list base-map base-plus base-sigma base-sliders base-sort
+base-sort-asc base-sort-desc base-table base-timeline bell blocks board bolt book box box-add
+briefcase bucket bulb calendar canvas-connect canvas-find-next canvas-find-previous canvas-finger
+canvas-lasso canvas-ruler canvas-text caret-down caret-left caret-right caret-up cell-borders
+cell-size check chevron chevron-up clear-format clock close cloud code collapse-all collection
+command comment comment-add comment-check comment-send compare component compose copy copy-equation
+copy-html copy-image copy-latex copy-markdown copy-text cover currency cursor cut dashboard
+data-bars day-new dec-less dec-more dedupe desk diagram-down diagram-enlarge diagram-export
+diagram-mark diagram-right diamond dock-bottom dock-left dock-right draw-access draw-access-info
 draw-access-warning draw-add-fill draw-add-stroke draw-align draw-align-bottom draw-align-center
 draw-align-left draw-align-middle draw-align-right draw-align-top draw-all-tools draw-anchor-end
 draw-anchor-middle draw-anchor-start draw-arc draw-area-type draw-arrow draw-artboard draw-back
@@ -83,7 +84,7 @@ draw-blend draw-bloat draw-brush draw-caret draw-color-more draw-commands draw-c
 draw-crystallize draw-design draw-dimension draw-direct-select draw-distribute-x draw-distribute-y
 draw-duplicate draw-effects draw-ellipse draw-eraser draw-export draw-eye-off draw-eyedropper
 draw-fit draw-flare draw-flip-h draw-flip-v draw-free-transform draw-gradient draw-graph
-draw-grid-polar draw-grid-rect draw-group draw-hand draw-here draw-hidden draw-hide-ui
+draw-grid-polar draw-grid-rect draw-group draw-hand draw-help draw-here draw-hidden draw-hide-ui
 draw-highlighter draw-history draw-image draw-into-layer draw-keys draw-landscape draw-lasso
 draw-layers draw-line draw-link draw-live-paint draw-live-paint-bucket draw-live-paint-selection
 draw-lock draw-magic-wand draw-mark draw-measure draw-measure-inspect draw-menu draw-mesh draw-more
@@ -95,23 +96,24 @@ draw-pf-trim draw-pf-unite draw-point-corner draw-point-cut draw-point-delete dr
 draw-point-smooth draw-polygon draw-portrait draw-pucker draw-puppet-warp draw-ratio draw-rect
 draw-redo draw-reshape draw-resources draw-rotate draw-rounded-rect draw-scale draw-scallop
 draw-scissors draw-section draw-select draw-selection draw-shape-builder draw-shear draw-simple
-draw-slice draw-snap draw-spiral draw-star draw-suggestion draw-swap draw-symbol-spray draw-symbols
-draw-text draw-text-bold draw-text-italic draw-text-strike draw-text-underline draw-tip-bar-end
-draw-tip-bar-start draw-tip-circle-end draw-tip-circle-start draw-tip-diamond-end
-draw-tip-diamond-start draw-tip-none draw-tip-other-end draw-tip-other-start draw-tip-square-end
-draw-tip-square-start draw-tip-triangle-end draw-tip-triangle-start draw-tip-vee-end
-draw-tip-vee-start draw-tips-swap draw-to-shape draw-twirl draw-type draw-type-on-path draw-undo
-draw-ungroup draw-unlink draw-unmark draw-vertical-type draw-warp draw-width-tool draw-workspace
-draw-wrinkle draw-zoom draw-zoom-in draw-zoom-out drop ellipse eraser expand-all export
-export-adjust export-back export-break export-goto export-open export-pick export-print eye eyeoff
-f-xlsx filter fit flag fmt-alarm fmt-base fmt-bold fmt-bullets fmt-callout fmt-chevron-down
-fmt-clear fmt-code fmt-codeblock fmt-color fmt-columns fmt-comment fmt-cover fmt-date fmt-details
-fmt-diagram fmt-embed fmt-expand fmt-footnote fmt-h1 fmt-h2 fmt-h3 fmt-h4 fmt-h5 fmt-h6 fmt-hide
-fmt-highlight fmt-icon fmt-image fmt-indent fmt-italic fmt-link fmt-math fmt-mathblock fmt-more
-fmt-numbers fmt-open fmt-outdent fmt-palette fmt-person fmt-plus fmt-property fmt-quick fmt-quote
-fmt-redo fmt-rule fmt-sort fmt-star fmt-strike fmt-subscript fmt-superscript fmt-table fmt-tasks
-fmt-text fmt-toc fmt-underline fmt-undo fmt-webpage fmt-wikilink focus folder footnote
-format-drawing format-odt format-photo format-sheet format-word fx gr-accounting gr-align-bottom
+draw-slice draw-snap draw-spiral draw-star draw-step-minus draw-step-plus draw-suggestion draw-swap
+draw-symbol-spray draw-symbols draw-text draw-text-bold draw-text-italic draw-text-strike
+draw-text-underline draw-tip-bar-end draw-tip-bar-start draw-tip-circle-end draw-tip-circle-start
+draw-tip-diamond-end draw-tip-diamond-start draw-tip-none draw-tip-other-end draw-tip-other-start
+draw-tip-square-end draw-tip-square-start draw-tip-triangle-end draw-tip-triangle-start
+draw-tip-vee-end draw-tip-vee-start draw-tips-swap draw-to-shape draw-twirl draw-type
+draw-type-on-path draw-undo draw-ungroup draw-unlink draw-unmark draw-vertical-type draw-warp
+draw-width-tool draw-workspace draw-wrinkle draw-zoom draw-zoom-in draw-zoom-out drop ellipse
+equation eraser expand-all export export-adjust export-back export-break export-goto export-open
+export-pick export-print eye eyeoff f-xlsx filter filter-off fit fit-auto fit-page fit-width flag
+fmt-alarm fmt-base fmt-bold fmt-bullets fmt-callout fmt-chevron-down fmt-clear fmt-code
+fmt-codeblock fmt-color fmt-columns fmt-comment fmt-cover fmt-date fmt-details fmt-diagram fmt-embed
+fmt-expand fmt-footnote fmt-h1 fmt-h2 fmt-h3 fmt-h4 fmt-h5 fmt-h6 fmt-hide fmt-highlight fmt-icon
+fmt-image fmt-indent fmt-italic fmt-link fmt-math fmt-mathblock fmt-more fmt-numbers fmt-open
+fmt-outdent fmt-palette fmt-person fmt-plus fmt-property fmt-quick fmt-quote fmt-redo fmt-rule
+fmt-sort fmt-star fmt-strike fmt-subscript fmt-superscript fmt-table fmt-tasks fmt-text fmt-toc
+fmt-underline fmt-undo fmt-webpage fmt-wikilink fn-add focus folder footnote format-drawing
+format-odt format-photo format-sheet format-word freeze-panes fx gr-accounting gr-align-bottom
 gr-align-center gr-align-left gr-align-middle gr-align-right gr-align-top gr-arrow-down
 gr-arrow-left gr-arrow-right gr-arrow-up gr-border-all gr-border-bottom gr-border-double
 gr-border-inside gr-border-left gr-border-none gr-border-outside gr-border-right gr-border-thick
@@ -135,34 +137,38 @@ gr-text-columns gr-theme gr-ungroup gr-unlock gr-unmerge gr-validation gr-view-n
 gr-wrap gr-zoom gr-zoom-100 gr-zoom-selection grafo-drop grafo-fit grafo-folder grafo-hand
 grafo-heat grafo-magnet grafo-min grafo-note grafo-pause grafo-play grafo-restore grafo-route
 grafo-shake grafo-snow grafo-step grafo-stir grafo-wave graph grid gridlines grip-dots grip-eyes
-grip-eyes-held hand hash heading heart help highlighter history home image import
+grip-eyes-held hand hash heading heads heart help highlighter history home image import
 impostazioni-avanzate impostazioni-colore impostazioni-componenti impostazioni-copie
 impostazioni-editor impostazioni-file impostazioni-finestra impostazioni-generali impostazioni-info
 impostazioni-modificate impostazioni-ripristina impostazioni-scorciatoie impostazioni-scrivi
-impostazioni-spazio impostazioni-temi impostazioni-testo impostazioni-vault inbox info keyboard
-kit-eyedropper lasso layers library line line-number link lock magnet margin margine-bookmark
-margine-branch margine-caret-down margine-caret-up margine-cloud margine-comment margine-compare
-margine-drop margine-gauge margine-highlighter margine-layers margine-nodes margine-note margine-pdf
-margine-pencil margine-rimetti margine-task margine-type margine-user max media-dark-pages
-media-fit-width media-page-next media-page-previous media-show-annotations media-thumbnails
-media-two-pages menu min minus monitor moon more move music nib notes open-out outline owl page
-page-width palette panel-left paste pdf-caret-up pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro
-pen-brush pen-calli pen-marker pencil people pin play plus prop-checkbox prop-date prop-list
-prop-number prop-people prop-select prop-sliders prop-status prop-tags prop-text prop-url properties
-publish query rc-align-center rc-align-justify rc-align-left rc-align-right rc-break-column
-rc-break-page rc-bullets rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before
-rc-column-delete rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count
-rc-drawing rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more
-rc-ink-eraser rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select
-rc-ink-stroke rc-ink-thick rc-ink-thin rc-link rc-look-adapted rc-margins rc-merge rc-mode-page
-rc-mode-reading rc-mode-writing rc-note rc-numbers rc-orientation rc-page rc-painter rc-paper-size
-rc-quote rc-redo rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous
-rc-rev-reject rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up
-rc-spacing rc-split rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front
-rc-wrap-inline rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay restore
-ring search settings shapes sliders sort sparkle split square star star-fav stats sticky stop sun
-sync table tag target task tasks template text thumbs transclusion-open trash type typeface undo
-unlock vault version-restore view warning wave zoom-in
+impostazioni-spazio impostazioni-temi impostazioni-testo impostazioni-vault inbox indent-less
+indent-more info keyboard kit-eyedropper lasso layers library line line-number link list-b list-n
+lock magnet margin margine-bookmark margine-branch margine-caret-down margine-caret-up margine-cloud
+margine-comment margine-compare margine-drop margine-gauge margine-highlighter margine-layers
+margine-nodes margine-note margine-pdf margine-pencil margine-rimetti margine-task margine-type
+margine-user margins max media-dark-pages media-fit-width media-page-next media-page-previous
+media-show-annotations media-thumbnails media-two-pages menu min minus monitor moon more move music
+nib notes o-data o-home o-insert o-layout o-review omega open-out orient outline owl page page-break
+page-foot page-head page-num page-width painter palette panel-left paper paste pdf-caret-up
+pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people
+percent pin play plus prop-checkbox prop-date prop-list prop-number prop-people prop-select
+prop-sliders prop-status prop-tags prop-text prop-url properties publish query rc-align-center
+rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page rc-bullets
+rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
+rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count rc-drawing
+rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more rc-ink-eraser
+rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select rc-ink-stroke
+rc-ink-thick rc-ink-thin rc-link rc-look-adapted rc-margins rc-merge rc-mode-page rc-mode-reading
+rc-mode-writing rc-note rc-numbers rc-orientation rc-page rc-painter rc-paper-size rc-quote rc-redo
+rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous rc-rev-reject
+rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up rc-spacing rc-split
+rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front rc-wrap-inline
+rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay restore ring row-add
+row-head row-total rows-band search settings shape-auto shapes show-fx sigma sliders sort sort-az
+sort-za spacing sparkle split square star star-fav stats sticky stop sun sync table table-style tag
+target task tasks template text thumbs toc track transclusion-open trash type typeface undo unlock
+vault version-restore view warning wave wrap wrap-behind wrap-front wrap-inline wrap-square
+wrap-topbot x-sub x-sup zoom-in
 ```
 
 ## Limiti e pubblicazione

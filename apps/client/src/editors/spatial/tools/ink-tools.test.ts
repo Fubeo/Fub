@@ -414,7 +414,8 @@ describe("la galleria delle penne e le mie penne", () => {
   it("in «Semplice» le opzioni della penna non ci sono", () => {
     mount(PAGE, { workspace: "simple" });
     editor.setTool("pen");
-    expect(host.querySelector<HTMLElement>(".draw-pen-choice")!.closest<HTMLElement>(".draw-group")!.hidden).toBe(true);
+    // Le opzioni della penna stanno nella fila sul foglio (T11), che nel Semplice non le porta.
+    expect(host.querySelector<HTMLElement>(".draw-pen-choice")).toBeNull();
   });
 });
 

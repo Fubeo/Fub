@@ -30,6 +30,22 @@ export interface VociCompleto {
   menu(selezione: () => readonly string[], azioni: AzioniVociCompleto): Promise<readonly MenuItem[]>;
   /// Le voci per la ricerca; `null` se l'indice non arriva.
   ricerca(selezione: () => readonly string[], azioni: AzioniVociCompleto): Promise<readonly FoundCommand[] | null>;
+  /// Le righe di «Tutto per questa scelta» del Design: i comandi che vogliono
+  /// una scelta, col loro stato su `selezione`; `null` se il motore non risponde.
+  tuttoPer?(selezione: readonly string[], azioni: AzioniVociCompleto): Promise<readonly RigaTuttoPer[] | null>;
+}
+
+/// Una riga di «Tutto per questa scelta» del Completo, come la dà il motore.
+export interface RigaTuttoPer {
+  readonly key: string;
+  readonly label: string;
+  /// Dove abita il comando: la sezione del foglio.
+  readonly path: string;
+  readonly hint?: string;
+  readonly disabled: boolean;
+  readonly description?: string;
+  readonly finestra: boolean;
+  readonly run: () => void;
 }
 
 /// Ciò che l'editor dà al Completo per una voce (K6 T9a).
@@ -161,10 +177,13 @@ export function installCommandSearch(ctx: EditorContext): void {
         recent.length = Math.min(recent.length, RECENT_LIMIT);
         voce.run();
       },
-      chiusa: () => {
+      chiusa: (motivo) => {
         aperta = false;
         ctx.asking = false;
         if (open === ricerca) open = null;
+        // Il fuoco torna al disegno solo se la chiusura è nostra (Esc, una voce):
+        // se è andato altrove (un clic, Tab fuori) non lo si riprende.
+        if (motivo === "outside") return;
         if (!ctx.disposed && ctx.surface.isConnected && document.activeElement === document.body) ctx.surface.focus({ preventScroll: true });
       },
       lifetime: ctx.life,

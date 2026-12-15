@@ -64,19 +64,6 @@ export const VISTE = {
     },
     app: { scena: "disegno-risorse-molti" },
   },
-  /// Il menu ≡ con Oggetto aperto (K6 T9a). L'app lo mostra con l'indice di
-  /// prova (`?indice=prova`), che ha le stesse voci del prototipo.
-  menu: {
-    stati: TUTTI,
-    prototipo: {
-      prepara: async (page) => {
-        await page.selectOption("#proto-stato", "menu");
-        await page.waitForSelector('#proto-box[data-pronto^="menu-"]');
-      },
-    },
-    app: { scena: "disegno-menu" },
-  },
-
   /// La tendina della casella delle forme aperta (K6 T13, giro 2): lo stesso componente
   /// della tendina della Penna, con le voci dei suoi strumenti di forma.
   forme: {
@@ -220,32 +207,8 @@ export const PEZZI = [
     app: ".draw-resources-swatches .kit-color-swatches",
     proprieta: [...DIMENSIONI, "display", "flex-wrap", "gap"],
   },
-  // ── il menu ≡ del Completo (K6 T9a) ───────────────────────────────────────
-  // Le misure del menu e dei sottomenu dipendono da quante voci e quanto lunghe
-  // sono: l'app ha le voci di prova, il prototipo tutte le sue. Qui si
-  // confrontano gli stili; la larghezza dei sottomenu è diversa di proposito
-  // (il perché delle voci spente sta a destra, in «menu.sottomenu»).
-  {
-    id: "menu.contenitore",
-    vista: "menu",
-    prototipo: "#context-menu",
-    app: ".context-menu",
-    proprieta: [...BASE],
-  },
-  {
-    id: "menu.voce.aperta",
-    vista: "menu",
-    prototipo: '.context-menu .kit-row[aria-expanded="true"]',
-    app: '.context-menu .kit-row[aria-expanded="true"]',
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
-  {
-    id: "menu.sottomenu",
-    vista: "menu",
-    prototipo: ".context-submenu",
-    app: ".context-submenu",
-    proprieta: [...BASE],
-  },
+  // Il menu ≡ è a due piani (piano `cornice-disegno`, T12): lo confronta
+  // `mappa-disegno-cornice-menu.mjs` col simulatore del piano.
   // La ricerca Ctrl+/ è il foglio della cornice (piano `cornice-disegno`, T10):
   // la confronta `mappa-disegno-cornice-fogli.mjs` col simulatore del piano.
   // ── la tendina della Penna (K6 T12) ───────────────────────────────────────

@@ -836,15 +836,24 @@ describe("lo spazio di lavoro e la griglia", () => {
   });
 
   it("i colori recenti vengono dallo stato di vista, si ricordano scelti, e una superficie nuova parte da lì", async () => {
-    /// I recenti nel selettore del colore della barra, che i colori della
-    /// tavolozza lasciano ai «Consigliati».
+    /// I recenti nel foglio dei colori, che i colori della tavolozza lasciano ai
+    /// «Consigliati». Sul foglio il colore sta nella fila delle opzioni della Penna
+    /// (T11): il foglio si apre dal suo «+».
+    const apri = (at: HTMLElement): HTMLElement => {
+      at.querySelector<HTMLButtonElement>('.draw-tool[data-tool="pen"]')!.click();
+      at.querySelector<HTMLButtonElement>(".draw-opzioni .draw-opzioni-more")!.click();
+      return document.querySelector<HTMLElement>(".draw-colore-foglio")!;
+    };
+    const chiudi = (): void => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    };
     const recent = (at: HTMLElement): string[] => {
-      at.querySelector<HTMLButtonElement>(".draw-toolbar .kit-color-well-button")!.click();
+      const foglio = apri(at);
       try {
-        const group = [...document.querySelectorAll<HTMLElement>(".kit-color-popover .kit-color-group")].find((each) => each.querySelector(".kit-color-group-title")!.textContent === "Recenti");
+        const group = [...foglio.querySelectorAll<HTMLElement>(".kit-color-group")].find((each) => each.querySelector(".kit-color-group-title")?.textContent === "Recenti");
         return group === undefined ? [] : [...group.querySelectorAll<HTMLElement>(".kit-color-swatch")].map((swatch) => swatch.dataset.color!);
       } finally {
-        at.querySelector<HTMLButtonElement>(".draw-toolbar .kit-color-well-button")!.click();
+        chiudi();
       }
     };
     const host = createFakeHost({ settings: [drawSetting("draw.workspace")] });
@@ -853,9 +862,8 @@ describe("lo spazio di lavoro e la griglia", () => {
     mountFresh(parent);
     await settle();
     expect(recent(parent)).toEqual(["#123456"]);
-    parent.querySelector<HTMLButtonElement>(".draw-toolbar .kit-color-well-button")!.click();
-    document.querySelector<HTMLButtonElement>('.kit-color-popover .kit-color-swatch[aria-label="Vermiglio"]')!.click();
-    parent.querySelector<HTMLButtonElement>(".draw-toolbar .kit-color-well-button")!.click();
+    apri(parent).querySelector<HTMLButtonElement>('.kit-color-swatch[aria-label="Vermiglio"]')!.click();
+    chiudi();
     await settle();
     expect(await host.module.api.viewState("draw.colors")).toEqual({ colors: ["#d55e00", "#000000", "#123456"] });
 
@@ -863,7 +871,9 @@ describe("lo spazio di lavoro e la griglia", () => {
     document.body.append(other);
     try {
       mountFresh(other);
-      expect(recent(other), "subito").toEqual(["#123456"]);
+      // Il foglio dei colori del disegno mostra tutti i recenti, anche quelli della
+      // tavolozza (`colore-scheda.ts`), non solo quelli fuori come il selettore del kit.
+      expect(recent(other), "subito").toEqual(["#d55e00", "#000000", "#123456"]);
     } finally {
       other.remove();
     }
