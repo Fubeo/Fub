@@ -3,7 +3,7 @@
 repository = "https://github.com/storytold/wordcraft"
 mirror = "https://github.com/Fubeo/wordcraft"
 rev = "261c6192c03d90fe6de6ca2ccd4beae37f865159"
-tag = "v0.21.0"
+tag = ""
 date = "2026-12-09"
 version = "0.21.0"
 
@@ -20,8 +20,8 @@ path = "patches/0003-caratteri-di-serie-aptos.patch"
 sha256 = "sha256:f1f197ab30d60aecf3da9fda1d630a063b2999d3d91e9fce4738fe0bf76bef75"
 
 [[patch]]
-path = "patches/0003-motore-del-client.patch"
-sha256 = "sha256:0a892f7d8801e12e18dceb676d82987ab89225374ffa1f8c316b5631f955659e"
+path = "patches/0004-motore-del-client.patch"
+sha256 = "sha256:9f3bdcb85f85f48a9d3a263f4a6e487f83b72e939375b563eea7a6d915df080a"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -1357,7 +1357,7 @@ upstream = "sha256:b63c8bdb1efcaaea9413b6711a4807c675043fe88133f3ec09017c063509b
 [[file]]
 path = "crates/engine/src/tests/fonts.rs"
 upstream = "sha256:fd5ac08b86fbad8ca423bcdc2d9e35b6921826f6ce133b9c2becf6d712f47e34"
-result = "sha256:59fbbc38f6253659767661978725b9d11f294bdfa404eb1001276de9cb85d25c"
+result = "sha256:e028d643a0e0916487d6681e7fd17ea76d987af0d0077d296eb54c7991d15990"
 
 [[file]]
 path = "crates/engine/src/tests/format_painter.rs"

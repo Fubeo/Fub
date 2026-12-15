@@ -364,15 +364,13 @@ fn missing_fonts_from_command_search_say_so_in_the_status_line() {
     assert!(s.status.ends_with(" and 35 more") && s.status.len() < 300, "{}", s.status);
 }
 
-/// A new document names the bundled Inter, so it reports no missing font, and bold and italic text use real faces.
+/// A new document names Aptos, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
 #[test]
-fn a_new_document_is_set_in_the_bundled_inter() {
-    let mut s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
+fn a_new_document_is_set_in_aptos_and_inter_has_real_faces() {
+    let s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
     for style in [None, Some("Heading1")] {
-        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Inter");
+        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Aptos");
     }
-    let layout = s.layout();
-    assert!(crate::cmd::font::missing_fonts(&s.doc, &layout).is_empty());
     for (bold, italic) in [(true, false), (false, true), (true, true)] {
         let r = wordcraft_fonts::word::resolve("Inter", bold, italic);
         assert!(!r.substituted && !r.synth_bold && !r.synth_italic, "bold {bold} italic {italic}");

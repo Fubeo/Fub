@@ -73,7 +73,7 @@ Le patch di `patches/`, una per ragione:
   `ink_markup`, `svg_of`), passando dal ponte fra i due modelli; `src/lib.rs`
   esporta anche `settings_kept_unowned` e `SETTINGS_ORIG` (patch `0003` di
   craft-libs), e `src/model_bridge.rs` converte un oggetto da solo;
-- `0003-motore-del-client`: `engine`, `layout` e `fonts` compilano per
+- `0004-motore-del-client`: `engine`, `layout` e `fonts` compilano per
   `wasm32-unknown-unknown` senza nessun import, per il motore dei documenti
   del client. Escono il disegno delle pagine, i PDF, la stampa, le icone, lo
   scaricamento dei pacchetti di lingue e le scorciatoie di WordCraft (Fub fa
