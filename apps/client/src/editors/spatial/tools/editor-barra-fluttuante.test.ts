@@ -285,6 +285,19 @@ describe("lo zoom nella barra in alto", () => {
     expect(document.activeElement).toBe(misura);
   });
 
+  it("«Sorgente accanto» c'è solo se chi monta lo offre, e lo chiede alla shell", () => {
+    let chiesto = 0;
+    mount(SOURCE, { barra: "fluttuante", onSourceBeside: () => { chiesto++; } });
+    const split = header().querySelector<HTMLButtonElement>(':scope > button.svv-split[data-svv="split"]')!;
+    expect(split.getAttribute("aria-label")).toBe("Sorgente accanto");
+    expect(split.nextElementSibling?.classList.contains("svv-cam")).toBe(true);
+    split.click();
+    expect(chiesto).toBe(1);
+    banco.host.replaceChildren();
+    mount(SOURCE, { barra: "fluttuante" });
+    expect(header().querySelector(".svv-split")).toBeNull();
+  });
+
   it("«Adatta» resta premuto finché la camera non cambia d'altro", () => {
     mount(SOURCE, { barra: "fluttuante" });
     const cam = header().querySelector<HTMLElement>(".svv-cam")!;

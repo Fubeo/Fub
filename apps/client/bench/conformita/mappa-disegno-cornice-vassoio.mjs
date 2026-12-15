@@ -65,6 +65,7 @@ export const PEZZI = [
   { id: "camera", vista: "camera", prototipo: `${P} .svv-bar .svv-cam`, app: `${A} .svv-cam`, proprieta: ["display", "align-items", "gap"] },
   { id: "camera.rimpicciolisci", vista: "camera", prototipo: `${P} .svv-cam [data-svv="out"]`, app: `${A} .svv-cam [data-svv="out"]`, proprieta: BOTTONE, stati: LARGHI },
   { id: "camera.livello", vista: "camera", prototipo: `${P} .svv-cam .pdv-zoom`, app: `${A} .svv-cam .pdv-zoom`, proprieta: ["height", "padding", "border-radius", "color", "font-size", "font-weight", "font-variant-numeric"] },
+  { id: "sorgente-accanto", vista: "camera", prototipo: `${P} .svv-bar > button.svv-split`, app: `${A} .draw-header > button.svv-split`, proprieta: ["display", "height", "border-radius", "color"], stati: LARGHI },
   { id: "camera.separatore", vista: "camera", prototipo: `${P} .svv-cam .gsep`, app: `${A} .svv-cam .gsep`, proprieta: ["width", "height", "margin", "background-color"], stati: LARGHI },
   { id: "riquadro", vista: "riquadro", prototipo: ZP, app: ZA, proprieta: RIQUADRO },
   { id: "riquadro.adatta", vista: "riquadro", prototipo: `${ZP} [data-zm="fit"]`, app: `${ZA} [data-zm="fit"]`, proprieta: RIGA },

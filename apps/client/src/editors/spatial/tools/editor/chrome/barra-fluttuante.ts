@@ -384,9 +384,17 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   // Nel DOM dove sta alla vista (fra i due separatori), così le frecce lo percorrono in ordine.
   const dopo = ctx.header.querySelector(":scope > .svb-sep-b");
   ctx.header.insertBefore(cam, dopo);
+  // «Sorgente accanto» (`svg-view.js` 177): il testo del file in un riquadro a destra.
+  // Il simulatore lo segna premuto finché il riquadro c'è; qui è un comando della shell
+  // che apre il riquadro, e chi lo chiude è la shell: niente `aria-pressed`.
+  const accanto = ctx.options.onSourceBeside;
+  const split = accanto === undefined ? null : bottone("split", "barra.svg.split", "code", "", () => accanto());
+  split?.classList.add("svv-split");
+  if (split !== null) ctx.header.insertBefore(split, cam);
   life.add(() => {
     segui.disconnect();
     cam.remove();
+    split?.remove();
   });
 }
 
