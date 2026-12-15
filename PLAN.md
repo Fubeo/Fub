@@ -176,7 +176,7 @@ Dal prototipo: tutti i selettori di `PLAN-ui/src/pdf.css` e `PLAN-ui/src/ink.css
 Casi limite: un pezzo che nel prototipo si vede solo dopo un gesto (passaggio del mouse, `:focus-visible`): `gesto` come in `mappa-editor.mjs`; il telefono, dove il prototipo nasconde la barra: il pezzo ha `stati` senza `*-390`; la pagina del prototipo che non arriva a `ready` entro 20 s: errore chiaro, non un `pdf.json` vuoto; il ramo `piano/cornice-pdf` non ancora su `origin` mentre si lavora: `--rev=HEAD`.
 Fatto quando: `npm run bench:conformita -- --prototipo=pdf` esce verde dicendo «N pezzi attendono piano/cornice-pdf T5 … T23» e nessun confronto rosso; `editor.json` è uguale a prima (`git diff --exit-code bench/conformita/editor.json`); il test di `pdf-fixture.ts` è verde; `npm run bench -- --scena=S_PDF` (o il comando delle scene di `visual-bench.md`) apre il PDF lungo nell'app con la sua prima pagina.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): non ci sono `bench/conformita/mappa-pdf.mjs` né `conformita/pdf/`: il lettore non è mai stato confrontato coi numeri.
 
 ## T2 · Il documento del PDF: una coda sola, le tessere, il testo
 
@@ -193,7 +193,7 @@ Dal prototipo: `PLAN-ui/src/pdf-doc.js` (tutto), `night()` di `PLAN-ui/pdf-motor
 Casi limite: lo stesso PDF in due fogli (una sessione, due chiamanti); il PDF chiuso con una tessera in volo; una tessera più grande di 4096×4096 (si rifiuta: il chiamante la divide); una pagina che pdf.js non disegna (la promessa fallisce con un errore tipato `PdfTileError`, le altre continuano); il motore che fallisce all'apertura (`state: failed`, il motivo); un PDF con password (`state: password`, come `isPdfPasswordError`).
 Fatto quando: `doc.test.ts` con un motore finto prova: priorità, due in volo al massimo, ritiro in coda e in volo, risposta vecchia buttata, due chiamanti una sessione, l'ultimo `release` chiude il motore; un test del caricatore di pdf.js (`pdf-view.test.ts` o nuovo) prova `pageText` e `renderTile` sul PDF di `bench/craft-fixture.ts`; tutta la suite di `editors/media` verde senza cambi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T3 · La pelle del PDF e il vassoio, i testi e le figure
 
@@ -211,7 +211,7 @@ Dal prototipo: `PLAN-ui/src/graph.css` 1–35; `PLAN-ui/src/pdf.css` 1–128, 15
 Casi limite: una regola che `sanitizeThemeCss` rifiuta (un `url()`, un `@import`): si riscrive con la forma permessa più vicina e si scrive nel registro; una figura che c'è già nel tema con un altro nome: si riusa; il tema scuro: le regole `[data-theme="dark"]` del prototipo vengono con le loro.
 Fatto quando: `npm run theme:verify` verde; il test delle figure verde; `npm run typecheck` verde; `git grep -n 'pdv-' apps/client/src/theme/scrittoio/skin/pdf.css` trova le regole; nessun cambio visibile nell'app (la vista non c'è ancora): `npm run bench:verify` uguale a prima.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T4 · La colonna delle pagine e le tessere, come calcolo
 
@@ -250,7 +250,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 11–14, 139–178, 201–275.
 Casi limite: una pagina di 0×0 punti (si salta senza `NaN`/divisione per zero); 240 pagine con misure miste A4/A4-orizzontale/A5 (cime strettamente crescenti con `GAP` esatto); zoom clampato a `PDV.MIN` (0,25) e `PDV.MAX` (6); pagina larghissima (`maxPageWidth > viewportW`: `columnWidth` abilita lo scorrimento orizzontale); dispositivo a `dpr = 2` (tessere calcolate in pixel fisici); cache oltre `PDV.BUDGET` (si liberano prima le più lontane senza toccare le visibili).
 Fatto quando: `npx vitest run src/editors/pdf/layout.test.ts src/editors/pdf/tiles.test.ts` prova sulle 240 pagine del PDF lungo (misure di T1 scritte come numeri) l'uguaglianza delle cime coi valori del prototipo, la stabilità del punto d'ancora `anchorAt -> layoutAround` sotto zoom, `visibleRange` con overscan `OVER`, le tessere a zoom 4 su A4 e il tetto `<= PDV.BUDGET`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `editors/pdf/layout.ts` e `tiles.ts` con i test.
 
 ## T5 · La vista nuova: pagine che scorrono, stati, modalità (dietro l'interruttore)
 
@@ -276,7 +276,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 54–137, 201–275, 525–551; `
 Casi limite: il foglio chiuso mentre il PDF si apre (niente viene montato dopo la chiusura, nessuna tessera resta in coda); lo stesso PDF in due fogli affiancati (un documento, due viste, ognuna col suo scorrimento); il foglio stretto (390 px: la colonna si adatta, `SIDE`); la finestra che cambia misura durante uno zoom; un PDF di una pagina; un PDF con pagine di misure diverse (240 del PDF lungo); il frammento `#page=500` su un PDF di 240 pagine (si va all'ultima); il PDF che cambia sul disco mentre è aperto (si riapre, si torna alla stessa pagina); il moto ridotto.
 Fatto quando: con `?pdf-cornice=1` il PDF lungo si apre nella vista nuova e scorre fino alla pagina 240 senza buchi; senza interruttore si apre il lettore di oggi, identico (le scene e le foto del banco di oggi non cambiano); `view.dom.test.ts` prova montaggio, gli stati (in caricamento, non si apre con «Riprova» e «Apri con un'altra app», protetto senza campo, pronto), «Apri con un'altra app» assente quando l'host non sa aprire fuori, smontaggio senza ascolte rimaste; le annotazioni di un `.fubann` di prova compaiono sulla pagina giusta; la conformità di `pezzi-vista` è verde in tutti gli stati (anche `*-390`); `bootstrap.ts` è più corto di prima.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T6 · Il vassoio: pagina, scorrimento orizzontale, la banda
 
@@ -304,7 +304,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 276–310, 514–524 (`data-pdv-g
 Casi limite: numero fuori intervallo (`0`, `-3`, `999`, `"abc"`: `0`/`-3` → pagina `1`, `999` → ultima pagina, `"abc"` → ripristina pagina corrente senza errori); campo `.pdv-pg input` col fuoco mentre l'utente scorre con rotella (il testo digitato non viene sovrascritto); barretta trascinata oltre i bordi sinistro/destro (clamp `[0, maxScrollLeft]`); `pointercancel` durante drag barretta (rilascio pulito); foglio che si allarga oltre la pagina (barretta nascosta subito); moto ridotto (nessun `behavior: "smooth"`).
 Fatto quando: `npx vitest run src/editors/pdf/bar.dom.test.ts` prova `parsePageInput`, `Enter`/`Escape`/`blur` sul campo pagina, guardia focus durante scroll, soglia 3 schermate + moto ridotto, comparsa/scomparsa e drag clampato della barretta `.pdv-hbar` + teardown `life.close()`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-vassoio` in tutti gli stati; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T7 · Lo zoom e la sua finestrella
 
@@ -321,7 +321,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 139–145, 180–200, 453–513, 
 Casi limite: lo zoom al minimo e al massimo (i pulsanti si spengono); il pizzico velocissimo (`deltaY` limitato a ±240); lo zoom durante il caricamento (non fa niente); la finestrella aperta e il foglio che si chiude (si chiude anche lei, nessuna ascolta resta sulla finestra); la finestrella al bordo destro di un foglio stretto (resta dentro, 8 px dal bordo); la tastiera nel cursore (frecce e Pagina su/giù vanno per i passi di Ctrl + e −).
 Fatto quando: Ctrl e rotella sopra una parola la tengono sotto il puntatore mentre si ingrandisce; la finestrella si apre, i tre adattamenti e il cursore cambiano lo zoom, le tacche fermano il cursore; la conformità di `pezzi-zoom` (stili e animazione d'entrata) è verde; `zoom.dom.test.ts` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T8 · La carta: chiara, scura, di notte
 
@@ -339,7 +339,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 16–52, 466–476, 485–486; `n
 Casi limite: il tema che cambia mentre la carta è `sistema` (le pagine si ritingono una volta, non due); la stessa tessera chiesta con due toni (la chiave del tono la separa); una pagina con foto (le foto restano a colori); l'ora che passa dalle 19:59 alle 20:00 in `orario`; il worker non disponibile (la ritintura nel filo principale, più lenta ma uguale); due fogli dello stesso PDF (la stessa carta).
 Fatto quando: `night.test.ts` prova la ritintura su pixel grigi e colorati con i numeri del prototipo; scegliere «Sempre scura» con l'app chiara dà la carta `PDV_NIGHT` e il testo chiaro, e la scelta resta dopo il riavvio; con `__fub.pdfHour = 21` e `orario` la carta è scura; la conformità di `pezzi-carta` è verde nelle due luci.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T9 · Le miniature
 
@@ -373,7 +373,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 412–452; `PLAN-ui/src/pdf.css` 
 Casi limite: 240 pagine (al più ~20–30 `.pdv-th` vivi nel DOM scorrendo dalla 1 alla 240); pagina molto alta/stretta (altezza clampata a `THUMB * 1.6`); clic sulla miniatura 200 dalla pagina 1 (salto diretto, non animazione lunga); cambio carta `state.tone` con miniature aperte (tutte le miniature visibili rifatte col nuovo tono); foglio stretto `<= 470 px` (miniature nascoste da `@container`); chiusura colonna o smontaggio foglio con rese in coda (tutte le richieste annullate tramite `AbortController`/token, zero scritture post-chiusura).
 Fatto quando: `npx vitest run src/editors/pdf/thumbs.dom.test.ts` prova `computeThumbSlots` con tetto 1,6, finestra virtuale `<= 30` `.pdv-th` su 240 pagine, priorità 2 e ritiro alla chiusura, rinnovo su evento `tone`, `aria-current`/`aria-pressed`, persistenza `pdf.miniature` e salto alla pagina 200; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-miniature`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T10 · La ricerca nel documento
 
@@ -403,7 +403,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 353–410, 532–535; `PLAN-ui/sr
 Casi limite: parola assente («nessuno» con `data-none="true"`, pulsanti prev/next disabilitati); oltre 2000 occorrenze (arresto pulito a 2000 con «2000+»); ricerca avviata mentre il PDF è ancora in `loading` (attende `ready` senza eccezioni); nuova lettera digitata a metà scansione di 240 pagine (token `run` annulla la scansione vecchia); foglio chiuso a metà scansione (`life.closed` impedisce ogni scrittura DOM); maiuscole/accenti (confronto case-insensitive come il prototipo); PDF scansionato senza strato testo («nessuno», zero errori).
 Fatto quando: `npx vitest run src/editors/pdf/find.dom.test.ts` prova ricerca progressiva su 240 pagine, primo salto immediato, spostamento `.on` con `Enter`/`Shift+Enter`, cap `2000+`, annullamento per nuova query/chiusura foglio, 2-step `Escape` e `findFocus`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-ricerca`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T11 · Il testo che si seleziona
 
@@ -420,7 +420,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 311–352; `PLAN-ui/src/pdf.css` 
 Casi limite: una pagina con 3000 pezzi di testo (si crea in un solo passo, senza bloccare più di un fotogramma lungo: misura nel test); testo ruotato di 90°; lo zoom durante la creazione (la creazione si butta se la pagina muore, `r.dead`); la selezione che passa da una pagina all'altra; due viste aperte (un solo gruppo di ascolte); il PDF senza testo.
 Fatto quando: trascinare sopra una riga del PDF lungo seleziona quelle parole e Ctrl C le copia (test con la selezione del DOM); la selezione non salta a fine pagina passando fra due righe; dopo aver chiuso tutti i PDF nessuna ascolta di `pdvSelWatch` resta (test con `check-listeners` o un contatore); la conformità di `pezzi-testo` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T12 · La vista nuova per tutti, col suo menu
 
@@ -447,7 +447,7 @@ Dal prototipo: nessun pezzo nuovo (il menu del tasto destro nella cornice è que
 Casi limite: un foglio salvato con un PDF aperto nel lettore vecchio (si riapre nella vista nuova, alla stessa pagina: il modo `view` è lo stesso id); il menu chiesto senza punto (dalla tastiera, `Menu` o Maiusc F10: la pagina corrente); un PDF senza sommario (niente voce «Sommario»); il vault senza la feature `draw` (niente «Annota», come oggi); il menu aperto mentre la pagina sotto il puntatore non è ancora disegnata (la pagina si sa dal layout, non dal canvas).
 Fatto quando: un PDF si apre nella vista nuova senza parametri nell'indirizzo; `git grep -n PDF_FRAME apps/client` non trova niente; `menu.test.ts` prova l'ordine delle voci con e senza selezione, sommario e «Annota», e la pagina giusta nel link; il caso del PDF di `ui/menu-cases.ts` passa; i test e2e e i banchi toccati sono verdi; S11 gira sulla vista nuova dentro le sue soglie (nella CI, job `webview`; in locale `xvfb-run` con `env -u WAYLAND_DISPLAY`, mai sullo schermo vero); il controllo dei chunk non trova pdf.js né la vista nel pezzo d'avvio. Le foto del banco visivo dei PDF cambiano: le rifà il runner (`baseline.yml`), e chi unisce guarda il foglio delle foto prima.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): la vista nuova è l'unica: `switch.ts` non c'è più.
 
 ## T13 · Via il lettore vecchio
 
@@ -467,7 +467,7 @@ Dal prototipo: nessuno.
 Casi limite: un consumatore che importava un tipo della vista (`PdfAnnotationLayers`): si sposta al tipo nuovo o si toglie col suo uso, mai una copia; la miniatura di un PDF nelle schede (`cards/kinds/pdf.ts`) e il PDF di sfondo della lavagna devono restare uguali (i loro test); una regola di tema `media-pdf` usata anche da un altro pezzo (`media-pdf-page` nel profilo della lavagna?): si controlla con `git grep` prima di togliere, e se serve ancora si rinomina col suo uso.
 Fatto quando: `git grep -n -e mountPdfView -e 'media-pdf-' -e 'media/pdf-view' apps/client/src apps/client/bench` non trova niente (salvo il nome del profilo `media-pdf`); `pdf-engine.test.ts` ha tanti test del motore quanti prima; `npm run typecheck`, `npm run theme:verify` e le suite di `editors/media`, `editors/core/cards`, `editors/grid`, `editors/spatial/pdf`, `export` sono verdi; nessuna chiave del registro della vista resta da aggiungere.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `editors/media/pdf-view.ts` e `pdf-annotations.ts` tolti.
 
 ## T14 · La riga di stato conta le annotazioni
 
@@ -488,7 +488,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` riga 561; `pdfAnnCount` di `PLAN-ui/src
 Casi limite: `.fubann` aggiornato sul disco da un altro riquadro (emette `ann` e il conteggio si aggiorna); `.fubann` illeggibile (`store.count()` torna `0`, nessun errore nella riga di stato); PDF senza annotazioni (`0` non stampa `· 0 annotazioni`); 1000 annotazioni (O(1), nessuna iterazione sulle pagine); doppio evento `ann` con lo stesso totale (nessuna notifica duplicata ai sottoscrittori); cambio lingua live (`formatPdfStatusText` riletto su richiesta).
 Fatto quando: `npx vitest run src/editors/pdf/status.test.ts` prova `0`, `1` e `12` annotazioni, la deduplicazione degli avvisi a `subscribe`, l'aggiornamento su `page` e `ann`, la permanenza con annotazioni nascoste e la pulizia dei listener a `life.close()`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T15 · Il sommario e i riquadri del PDF nel margine
 
@@ -509,7 +509,7 @@ Dal prototipo: `PLAN-ui/src/margin.js` righe 21–23 e 139–151 (le tre caselle
 Casi limite: un sommario di 2000 voci (si mostra fino a `PDF_OUTLINE_LIMIT`, come il menu di T12); una voce del sommario che punta a una pagina che non c'è (si ignora); il margine chiuso (i riquadri non si costruiscono); due fogli dello stesso PDF (ogni foglio i suoi riquadri); il PDF chiuso (i riquadri si tolgono con la `Lifetime`).
 Fatto quando: aprire il PDF lungo mostra i tre riquadri nel margine; il clic su un capitolo dell'indice porta alla sua pagina e la voce si segna; aggiungere un tratto aggiorna «Annotazioni» e «Proprietà del documento»; il menu del tasto destro non ha più «Sommario»; la conformità di `pezzi-margine` è verde; `outline.dom.test.ts` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T16 · Il colore dei foglietti nel file e nel PDF esportato
 
@@ -527,7 +527,7 @@ Dal prototipo: `PLAN-ui/src/pdf.css` righe 196–240 (solo i valori di `--pn` in
 Casi limite: `fub:note-color=""` o `fub:note-color="Giallo"` (giallo: i valori sono minuscoli e inglesi); l'attributo su un `text` che non è una nota (si ignora, come `fub:note`); una nota senza testo disegnato (l'icona prende il colore); una nota con testo disegnato (solo `/C`); il PDF redatto (le note escono col loro colore come nel PDF annotato).
 Fatto quando: il test nuovo di `annotated_export.rs` esporta il file di prova e trova sette note `/Text` con i sette `/C` giusti (sei colori, una gialla) e l'icona del colore giusto nel flusso dell'aspetto; i test di oggi dell'export sono verdi; `annotation-format.md` dice l'attributo.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): il colore dei foglietti passa nel `.fubann` e nell'esportazione (`fub-features/src/draw/annotated/`).
 
 ## T17 · Lo store delle annotazioni, sul `.fubann` di oggi
 
@@ -554,7 +554,7 @@ Dal prototipo: `PLAN-ui/src/pdf-doc.js` righe 106–158 (il modello: `pdfAnn`, `
 Casi limite: lo stesso `.fubann` aperto nella lavagna e nella vista insieme (un gesto nella lavagna arriva come `sync` e la vista lo mostra; l'annulla di ognuno resta suo); un `sync` che arriva a metà di un gesto (il gesto finisce sulla versione nuova; se il suo segno non c'è più, il gesto si perde senza errore); il `.fubann` che cambia sul disco; un file con un `<script>` o un'immagine esterna (resta nel file, si vede come immagine ferma, non gira); un segno con un colore `url(#…)` o `var(--x)` (va nell'immagine, non è un segno vivo); 1000 segni su una pagina; una pagina del file oltre l'ultima del PDF (si tiene, non si mostra); un annulla dopo che un altro foglio ha tolto lo stesso segno (non fa niente e non rompe la pila); il vault di sola lettura (`writable()` falso).
 Fatto quando: `annotations.test.ts` prova aggiungi, togli, cambia, scambia, ritira, annulla e ripeti su tutti gli otto tipi, il conteggio, e che il testo scritto è quello che la lavagna scrive per gli stessi gesti (confronto con l'uscita di `strokeElem`, `shapeElem`, `noteElem`); `backdrop.test.ts` prova che un elemento sconosciuto finisce nell'immagine e che script e immagini esterne restano fermi; `annotation-session.test.ts` prova, con una collezione di sessioni finta, due fogli sullo stesso file (il `sync` dell'uno non entra nell'annulla dell'altro), il file creato al primo gesto e il comando che fallisce; la suite di `editors/spatial` e quella di `editors/media` verdi senza cambi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `editors/pdf/annotations.ts` e `annotation-session.ts` sul `.fubann`.
 
 ## T18 · La pelle dell'astuccio, i suoi testi e le sue figure
 
@@ -571,7 +571,7 @@ Dal prototipo: `PLAN-ui/src/pdf.css` righe 129–158, 178–240; `PLAN-ui/src/in
 Casi limite: `mix-blend-mode` dell'evidenziatore e la sua regola di notte (`.pdv[data-paper="notte"] .ink-live[data-pen="highlighter"]`): vengono uguali; una regola che `sanitizeThemeCss` rifiuta (si scrive nel registro con la forma permessa); i colori `--pn`, `--pn2`, `--pni` dei foglietti in luce scura (riga 204: la carta mischiata all'86% con `#14110a`).
 Fatto quando: `npm run theme:verify`, `npm run typecheck` e il test delle figure verdi; `git grep -n 'pdk-' apps/client/src/theme/scrittoio/skin/astuccio.css` trova le regole; nessun cambio visibile nell'app (`npm run bench:verify` uguale a prima).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T19 · L'astuccio: la barra, le famiglie, le finestrelle, i tasti (dietro l'interruttore)
 
@@ -591,7 +591,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 1–233, 410–455, 609–658 (`
 Casi limite: il foglio stretto (sotto `PDK_FOLD` = 532 px l'astuccio si piega come nel prototipo); due fogli dello stesso PDF (una mano, due astucci; cambiare strumento nell'uno lo cambia nell'altro); il cambio di modalità a metà gesto (il gesto si annulla); l'astuccio spostato a destra e poi il foglio stretto; il moto ridotto; lo stato di vista `pdf.hand` illeggibile; i tasti con il focus nella ricerca (non sono dell'astuccio).
 Fatto quando: con `?pdf-cornice=1&pdf-astuccio=1` la Modifica mostra l'astuccio; la famiglia delle forme si apre tenendo premuto e col tasto destro; la finestrella di una penna si apre al secondo clic; l'astuccio va a sinistra, in basso e a destra con la maniglia e lo ricorda; la mano sposta la pagina; `pen-case.dom.test.ts` e `astuccio.dom.test.ts` provano montaggio, tasti, famiglie, lati e smontaggio senza ascolte rimaste; `saved-pens.test.ts` prova che la chiave è ancora `draw.pens`; la conformità di `pezzi-astuccio` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T20 · La penna, l'evidenziatore e la gomma
 
@@ -611,7 +611,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 458–521 (`pdkLiveSize`, `pdkFr
 Casi limite: lo scorrimento a metà tratto (il riferimento cambia, il tratto resta sulla pagina: `redraw` di `pdkDrag`); il tratto che esce dalla pagina (i punti si tengono, il tratto resta della sua pagina); la penna che si alza fuori dalla finestra; il palmo sullo schermo col tablet; il mouse col tasto destro (niente tratto); lo zoom a 6; la carta di notte (il colore del tratto passa per la tinta di notte, come le pagine); la gomma che passa su un segno dell'immagine di sfondo (non lo tocca: non è un segno vivo); lo store in sola lettura (niente tratto).
 Fatto quando: con l'astuccio acceso un tratto a penna compare sotto la punta e resta sulla pagina dopo l'alzata, il `.fubann` lo contiene e la lavagna lo apre uguale; Maiusc fa una linea dritta; la penna ferma fa la forma; l'evidenziatore fermo fa una linea; la gomma toglie un segno intero con un passo d'annulla; `tools/ink.dom.test.ts`, `tools/eraser.test.ts`, `grain.test.ts` e `ink-shapes.test.ts` verdi; la conformità di `pezzi-penne` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T21 · Le forme e la copertura
 
@@ -629,7 +629,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 382–391, 500–507, 522–537;
 Casi limite: un clic senza trascinare (niente forma); la forma tirata fuori dalla pagina (si ferma al bordo, `clamp` del prototipo); una linea di lunghezza zero; la stella riconosciuta (tratto chiuso); la copertura «Carta» sulla carta di notte; Esc a metà (niente forma).
 Fatto quando: rettangolo, ellisse, linea, freccia e copertura si tirano, si salvano nel `.fubann` con gli elementi della lavagna e si riaprono uguali; Maiusc li tiene regolari; un tratto fermo che somiglia a un rettangolo diventa un rettangolo vero (T20 + questo task); `tools/shapes.test.ts` prova `fromShape` per ogni forma e `toShapes` con un tratto che somiglia e uno no; la conformità di `pezzi-forme` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T22 · La selezione, il lazo e la sua barretta
 
@@ -647,7 +647,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 291–409, 539–557; `PLAN-ui/s
 Casi limite: un lazo che prende segni di due pagine (prende quelli della pagina dove comincia, come il prototipo); un lazo vuoto; spostare i presi fuori dalla pagina (si fermano al bordo, `pdfPlace`); un segno preso che un altro foglio toglie (`sync`: la scelta perde quel segno); Riproduci su una forma (non ha tempi: non si riproduce); i presi con la carta di notte; la barretta sopra il bordo alto della finestra (si nasconde, come nel prototipo).
 Fatto quando: un clic prende un segno e lo si sposta; il lazo prende due tratti e la barretta li ricolora con un passo d'annulla, li trasforma in forme, li riproduce e li toglie; `tools/lasso.dom.test.ts` prova presa, spostamento, Esc a strati e Canc; la conformità di `pezzi-lazo` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T23 · I foglietti
 
@@ -664,7 +664,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 252–260 (`PDK_LEAF`, `pdkNoteA
 Casi limite: un foglietto vuoto chiuso con Esc (si ritira); il riquadro aperto mentre la pagina esce dalla vista; il riquadro aperto e un `sync` che toglie il foglietto (il riquadro si chiude senza scrivere); un testo di 5000 caratteri con a capo; un foglietto di un file vecchio senza `fub:note-color` (giallo); il riquadro col foglio stretto (390 px); la tastiera: Esc chiude, il focus torna alla pagina; un lettore di schermo (il foglietto è un pulsante con la sua etichetta).
 Fatto quando: un clic posa un foglietto rosa, si scrive, si chiude, e il `.fubann` ha la nota col testo e `fub:note-color="pink"`; in Visualizzazione un clic lo apre in lettura; un foglietto vuoto non lascia niente; l'export annotato lo fa diventare una nota rosa (T16); `notes.dom.test.ts` verde; la conformità di `pezzi-foglietti` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T24 · «Annota» porta in Modifica
 
@@ -691,7 +691,7 @@ Dal prototipo: nessun pezzo (il prototipo non ha «Annota»: si entra in Modific
 Casi limite: vault senza feature `draw` (nessuna delle due voci compare, come oggi); PDF in sola lettura o certificato DocMDP livello 1/2 (T44: `canEdit === false`, «Annota» nascosta; «Apri nella lavagna» presente solo se esiste già un `.fubann`); comando `pdf.annotate` invocato dalla palette comandi (invariato); PDF già in modalità `edit` («Annota» non duplica nulla o è disabilitata/spenta).
 Fatto quando: `npx vitest run src/editors/pdf/menu.test.ts` verifica i 4 casi (`canEdit` vero/falso × `hasSidecar` vero/falso), la chiamata a `requestMode(paneId, "edit")` senza aprire la lavagna, «Apri nella lavagna» verso `pdf.annotate` e il caso certificato/sola lettura; `docs/product/pdf-annotations.md` aggiornata e dentro il tetto righe; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T25 · L'astuccio per tutti
 
@@ -708,7 +708,7 @@ Dal prototipo: nessuno.
 Casi limite: foglio persistito con modalità `edit` prima di T25 (si riapre direttamente in `edit` con l'astuccio pronto); vault di sola lettura (modalità `edit` selezionabile, astuccio visibile ma spento col perché); build di produzione `npm run build` (nessun riferimento morto a `PDF_PEN` o `switch.ts`).
 Fatto quando: `git grep -n -e PDF_PEN -e pdf-astuccio apps/client` restituisce 0 righe; `npx vitest run src/editors/pdf/surface.test.ts src/editors/pdf/astuccio.dom.test.ts src/i18n/strings.test.ts` verdi (inclusi test su apertura in `edit` senza flag e su vault sola lettura); nessuna chiave in sospeso nel `Registro` dell'astuccio; `docs/product/pdf-annotations.md` e `docs/map/repo.md` entro i tetti; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
 
 ## T26 · La decisione scritta: una base per i motori Craft
 
@@ -725,7 +725,7 @@ Dal prototipo: nessuno.
 Casi limite: `vendor/craft-libs` già presente perché il piano dei documenti ha corso prima (la pagina `motori-craft.md` descrive lo stato reale del repository, non un'ipotesi); `docs/README.md` deve restare ≤ 150 righe e l'ADR ≤ 180 righe (`check-doc-size.mjs`).
 Fatto quando: l'ADR è nell'indice `docs/decisions/README.md`; `docs/architecture/motori-craft.md` è collegata da `docs/README.md` e da `docs/map/pagine.md`; `check-doc-size.mjs`, `check-doc-links.mjs` e `check-doc-orphans.mjs` sono tutti verdi.
 Prova: scripts/check.sh --rapido && node .github/scripts/check-doc-size.mjs && node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `docs/decisions/0253-una-base-per-i-motori-craft.md`.
 
 ## T27 · La cartella comune `vendor/craft-libs`
 
@@ -743,7 +743,7 @@ Dal prototipo: nessuno.
 Casi limite: `vendor/craft-libs/` già creata dal piano dei documenti (in tal caso verifica che la revisione sia almeno `b2d2a1e9` e aggiungi a `gestiti` i soli crate della famiglia `hayro` senza duplicare la cartella); una copia `Fubeo/craft-libs` più vecchia della revisione (`verify-upstream` rosso: segnala, non aggirare il controllo); una revisione diversa dal lock (`vendor.mjs` la rifiuta).
 Fatto quando: `node tools/vendor-craft/vendor.mjs self-test` e `node tools/vendor-craft/vendor.mjs craft-libs gate` sono verdi; `cargo deny check` è verde; `repo.md` e `dove-sta-x.md` nominano `vendor/craft-libs/`.
 Prova: scripts/check.sh --rapido && node tools/vendor-craft/vendor.mjs self-test && node tools/vendor-craft/vendor.mjs craft-libs gate
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `vendor/craft-libs` c'è (portato per WordCraft), ma senza la famiglia `hayro` 0.7.
 
 ## T28 · Un solo `hayro` nell'esportazione dei PDF
 
@@ -760,7 +760,7 @@ Dal prototipo: nessuno.
 Casi limite: differenze di pochi pixel di antialiasing sui bordi del testo (accettabili se l'occhio non vede regressioni; allega il confronto nel rapporto); un PDF che `hayro` 0.6 apriva e il fork 0.7 non apre più (fermo immediato col file di prova); la feature `draw` spenta deve continuare a compilare senza errori.
 Fatto quando: `cargo tree -p fub-app --all-features` non contiene più `hayro` 0.6; `cargo nextest run -p fub-features --features draw` è verde; `node .github/scripts/check-motori.mjs` è verde con `librerie_doppie` ≤ 55; il confronto prima/dopo sui tre PDF non mostra regressioni visive.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-features --features draw && node .github/scripts/check-motori.mjs
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): `fub-features` usa ancora `hayro` 0.6 (`Cargo.toml` riga 254).
 
 ## T29 · I tetti nuovi sull'albero delle dipendenze (`check-motori.mjs`)
 
@@ -777,7 +777,7 @@ Dal prototipo: nessuno.
 Casi limite: una libreria vietata presente solo in `build-dependencies` o `dev-dependencies` (non deve scattare); una libreria vietata solo su Windows (`--target all` la vede); nomi con trattino vs trattino basso (`aws-lc-sys` / `aws_lc_sys`).
 Fatto quando: `node .github/scripts/check-motori.mjs --self-test` copre i tre casi (`wgpu` senza permesso rosso, `wgpu` con permesso verde, `ring` tirato da un crate Fub rosso con catena) ed è verde; `node .github/scripts/check-motori.mjs` è verde sull'albero attuale.
 Prova: scripts/check.sh --rapido && node .github/scripts/check-motori.mjs --self-test && node .github/scripts/check-motori.mjs
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `check-motori.mjs` controlla l'albero con le liste `vietate`/`permessi` di `budgets.json`.
 
 ## T30 · Conto unico dei buffer condivisi in `fub-motori`
 
@@ -794,7 +794,7 @@ Dal prototipo: nessuno.
 Casi limite: un documento chiuso mentre un lavoro in corso tiene ancora un clone dell'`Arc` (il conto cala solo alla caduta dell'ultimo `Arc`); due buffer della stessa dimensione ma a indirizzi diversi (contano due volte); somma oltre 4 GiB su 64 bit (nessun overflow); concorrenza tra registrazione/caduta del buffer e `Budget::rispetta()`.
 Fatto quando: `cargo nextest run -p fub-motori` passa con i tre test nuovi verdi; `docs/architecture/motori.md` resta ≤ 450 righe (`check-doc-size.mjs`).
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-motori
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `registra_buffer` in `crates/fub-motori/src/memoria.rs`.
 
 ## T31 · Censimento anticipato delle licenze dei motori Craft
 
@@ -811,7 +811,7 @@ Dal prototipo: nessuno.
 Casi limite: licenza composta o non standard (`MIT AND IJG`: scrivi il testo originale e come la interpreta `cargo deny`); file in `assets/` privo di file di licenza o intestazione (segnato rosso: non entra finché non è chiarito); rete assente in ambiente isolato (se non si possono leggere i sorgenti upstream, fermati e segnala invece di inventare).
 Fatto quando: `docs/misure/licenze-motori-craft-2026-11.md` è scritta con tutte le righe e una raccomandazione per ciascuna, collegata in `docs/misure/README.md` e `docs/map/pagine.md`; `check-doc-size.mjs`, `check-doc-links.mjs` e `check-doc-orphans.mjs` sono verdi; ogni riga rossa o gialla che tocca T33 è stata sottoposta all'utente e registrata in `DECISIONS.md`.
 Prova: scripts/check.sh --rapido && node .github/scripts/check-doc-size.mjs && node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): nessun censimento delle licenze dei motori Craft in `docs/misure/`.
 
 ## T32 · La decisione scritta: PdfCraft al posto di pdf.js
 
@@ -828,7 +828,7 @@ Dal prototipo: nessuno.
 Casi limite: numero ADR già occupato (prendi il primo libero e aggiorna i rimandi); lunghezza ADR ≤ 180 righe e `motori-craft.md` ≤ 450 righe (`check-doc-size.mjs`).
 Fatto quando: l'ADR è nell'indice `docs/decisions/README.md`; `motori-craft.md` e `components-and-boundaries.md` descrivono `fub-format-pdf` e `fub-pdf-wasm`; `check-doc-size.mjs`, `check-doc-links.mjs` e `check-doc-orphans.mjs` sono verdi.
 Prova: scripts/check.sh --rapido && node .github/scripts/check-doc-size.mjs && node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `docs/decisions/0254-pdfcraft-al-posto-di-pdfjs.md`.
 
 ## T33 · La copia di PdfCraft, con le parti spente
 
@@ -848,7 +848,7 @@ Dal prototipo: nessuno.
 Casi limite: un test upstream che usa un crate spento (si spegne con la stessa feature, mai cancellato); `crypt` che tira `ring`/`aws-lc-sys` (cerca la via puro Rust, altrimenti fermati); `vendor/craft-libs` che richiede un crate in più (si aggiunge a `gestiti` alla **stessa** revisione di T27, mai a una diversa).
 Fatto quando: `node tools/vendor-craft/vendor.mjs pdfcraft gate` è verde (inclusa la build `cargo build --target wasm32-unknown-unknown -p pdfcraft-engine`, `check-motori.mjs`, `check-engine-boundary.mjs`, `cargo deny check`); `cargo tree -p fub-app --all-features` non contiene `boa_engine`, `ocrs`, `aws-lc-sys`, `ring`, `reqwest`.
 Prova: scripts/check.sh --rapido && node tools/vendor-craft/vendor.mjs pdfcraft gate
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T34 · Il modulo WebAssembly del worker (`fub-pdf-wasm`)
 
@@ -866,7 +866,7 @@ Dal prototipo: `PLAN-ui/src/pdf-doc.js` solo per la forma dei messaggi.
 Casi limite: ciclo infinito nel motore (lo ferma il timeout del client in T35); pagina sopra `MAX_SIDE`/`MAX_PIXELS` (disegnata a scala ridotta segnalandolo nel messaggio); byte non PDF (`failed{reason: "invalid"}`); due `open` di seguito (il secondo chiude e libera il primo); sezione import del `.wasm` vuota verificata nel test del plugin (`WebAssembly.Module.imports(mod).length === 0` o `wasm-objdump -x`).
 Fatto quando: test Rust del protocollo verdi su cinque PDF di prova (testo, scansione, ruotate, con password, rotto); sezione import del `.wasm` vuota; `npx vitest run build/pdf-wasm.test.mjs` verde; `npm run build` emette `assets/fub-pdf-<hash>.wasm` e il rapporto indica dimensione del `.wasm` e tempo di build; guardie doc verdi.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-pdf-wasm && npx vitest run build/pdf-wasm.test.mjs
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T35 · Il client del worker PdfCraft: ritiro, notte, riavvio
 
@@ -883,7 +883,7 @@ Dal prototipo: nessuno (la coda e la sessione del prototipo sono già in `doc.ts
 Casi limite: documento chiuso con una richiesta in volo (risposta chiusa con `bitmap.close()` e scartata); risposta arrivata dopo un `tag` più recente (scartata); worker che non parte o modulo `.wasm` mancante (stato `failed` con motivo tipato); timeout `PDF_TEMPO_MAX_MS` superato con modifica pendente nel registro; smontaggio pulito di ogni `addEventListener` (`check-listeners.mjs`).
 Fatto quando: `npx vitest run src/editors/pdf/engine` prova trasferimento, ritiro, risposta vecchia scartata, ritintura `night`, riavvio dopo timeout con riapplicazione del registro modifiche, passaggio a sola lettura se una modifica non si riapplica, e zero listener rimasti alla chiusura.
 Prova: scripts/check.sh --rapido && npx vitest run src/editors/pdf/engine
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T36 · `PdfEngine` su PdfCraft, dietro l'impostazione `pdf.engine`
 
@@ -900,7 +900,7 @@ Dal prototipo: nessuno.
 Casi limite: `PDF_OUTLINE_LIMIT` (500) rispettato; PDF di 0 pagine (stesso esito di pdf.js); pagine ruotate o con `CropBox` diversa da `MediaBox` (`pageSize` dà ciò che si vede); valore sconosciuto di `pdf.engine` nel file macchina (ricade sul predefinito `pdfjs` con avviso); `NOT_AT_STARTUP` verde in build.
 Fatto quando: `cargo nextest run -p fub-host` prova `pdf.engine` (default `pdfjs`, cambio a `pdfcraft`, valore sconosciuto ignorato, scope macchina); `npx vitest run src/editors/pdf/engine src/editors/media src/editors/spatial/pdf src/editors/core/cards src/export` è verde con entrambi i motori (col worker finto e un test d'integrazione col modulo `.wasm` vero); il controllo dei chunk conferma zero PDF all'avvio; `bootstrap.ts` ≤ 1489 righe e `catalog.rs` ≤ 1627 righe.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-host && npx vitest run src/editors/pdf/engine src/editors/media src/editors/spatial/pdf src/editors/core/cards src/export
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T37 · Il corpus e il banco di confronto fra PdfCraft e pdf.js
 
@@ -917,7 +917,7 @@ Dal prototipo: nessuno.
 Casi limite: `pdf.js` che fallisce dove PdfCraft apre (contato a favore nel rapporto); file lentissimo che blocca un motore (timeout per file e file marcato nel rapporto); differenze dovute a caratteri non incorporati (contate a parte); `FUB_CORPUS_PDF` assente (il banco salta il privato e lo scrive chiaro nel rapporto).
 Fatto quando: `npx vitest run bench/pdf-confronto.test.mjs` (senza download) è verde e prova anche il rilevamento dello spostamento di 1 px; in locale `npm run bench:pdf-confronto` (via coda dei controlli pesanti) produce `bench/.output/pdf-confronto/rapporto.json` e la pagina HTML con le pagine peggiori affiancate; guardie doc verdi.
 Prova: scripts/check.sh --rapido && npx vitest run bench/pdf-confronto.test.mjs
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T38 · Gli elementi di testo come pdf.js e i passi nelle schede vive
 
@@ -938,7 +938,7 @@ Dal prototipo: nessuno.
 Casi limite: testo da destra a sinistra o verticale (`direction`), legature (`fi`, `fl`), pagine ruotate, testo dentro moduli o annotazioni escluso come in `pdf.js`, scansioni senza testo (nessun elemento, nessun errore), scheda smontata mentre `passage()` è in volo (nessuna scrittura sul DOM chiuso), indici di `selection` fuori dai limiti della pagina (`live_card.passage.lost`).
 Fatto quando: sulle fixture generate da `pdf-elementi.mjs`, gli elementi di `elementi.rs` coincidono (stesse stringhe e stesso conteggio) almeno sul 98 % delle pagine del corpus pubblico; `pdf-passage.test.ts` e `live-cards.test.ts` provano lettura riuscita, passo perso e visore spento; `live-cards.ts` ≤ 2069 righe; `cargo nextest run -p fub-pdf-wasm && npx vitest run src/editors/pdf src/editors/core/cards src/editors/text/profiles/markdown` verde.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-pdf-wasm && npx vitest run src/editors/pdf src/editors/core/cards src/editors/text/profiles/markdown
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T39 · L'adattatore nativo nell'host (`fub-format-pdf`) e lo split di `dependency_invariant`
 
@@ -956,7 +956,7 @@ Dal prototipo: nessuno.
 Casi limite: PDF da 2 GB (tetto byte sul testo: niente OOM, il documento resta apribile/elencato solo per nome); panico interno del motore (`catch_unwind` → errore tipato); PDF protetto di cui l'host non ha la password (`ErrorePdf::ChiedePassword`, nessun testo letto); compilazione di `fub-host` con `--no-default-features` senza feature `pdf`.
 Fatto quando: `cargo nextest run -p fub-format-pdf` prova tutte le funzioni e tutte le varianti di `ErrorePdf` su cinque PDF di prova; `cargo test -p fub-abi --test dependency_invariant` e `node .github/scripts/check-engine-boundary.mjs` e `node .github/scripts/check-source-size.mjs` sono verdi; `dependency_invariant.rs` è sotto 1500 righe e rimosso da `source-size-ceilings.txt`.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-format-pdf && cargo test -p fub-abi --test dependency_invariant && node .github/scripts/check-engine-boundary.mjs && node .github/scripts/check-source-size.mjs
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T40 · Il testo dei PDF nell'indice di ricerca del vault
 
@@ -974,7 +974,7 @@ Dal prototipo: nessuno.
 Casi limite: vault con mille PDF (l'indicizzazione gira in coda come lavoro dopo le note, non blocca l'apertura del vault ed è annullabile); PDF scansionato senza testo (entra col solo nome, niente errore); PDF modificato fuori da Fub (si reindicizza all'evento del watcher); PDF sopra il tetto di byte (entra col solo nome); verifica che tutti i test esistenti su risorse PDF, `.fubann` e apertura in `fub-host`/`fub-kernel` restino verdi senza cambi di comportamento indesiderati.
 Fatto quando: il test d'integrazione su un vault con tre PDF (testo, modificato, protetto) trova le parole con il numero di pagina, reindicizza il PDF cambiato, lascia solo il nome al PDF protetto e apre il risultato alla pagina giusta; nessun test esistente di `fub-host` o `fub-kernel` regredisce; guardie doc verdi.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-kernel -p fub-host -p fub-format-pdf
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T41 · Il cancello di qualità e la ricerca del motore: `pdf.engine` passa a `pdfcraft`
 
@@ -991,7 +991,7 @@ Dal prototipo: nessuno.
 Casi limite: corpus privato non disponibile in CI (il rapporto distingue i numeri del pubblico e quelli locali del privato); pagine dove PdfCraft supera `pdf.js` (contate a favore, mai nascoste); una ricerca con diecimila risultati in `cerca.mjs` (tetto e conteggio corretti).
 Fatto quando: il banco `--cancello` è verde sul corpus pubblico e sul privato locale (con rapporto allegato), `cerca.mjs` è verde e il predefinito di `pdf.engine` è `"pdfcraft"` (con i test di `fub-host` aggiornati).
 Prova: scripts/check.sh --rapido && nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:pdf-confronto -- --cancello
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T42 · La password dei PDF protetti
 
@@ -1008,7 +1008,7 @@ Dal prototipo: nessuno (stato non disegnato dal prototipo; scelta D9 approvata i
 Casi limite: password vuota inviata con Invio (nessuna chiamata inutile); dieci tentativi sbagliati di fila (nessun blocco, nessun suggerimento); chiusura del foglio mentre il dialogo è aperto (nessun valore resta in memoria); PDF protetto aperto con `pdf.engine = "pdfjs"` prima di T50 (se il motore non accetta password, mostra la sola azione «Apri con un'altra app» come in T5).
 Fatto quando: `password.dom.test.ts` prova apertura riuscita, `wrong_password`, annulla/«Riprova», owner password, e dimostra che la password sentinella non compare mai in errori, log o `viewState`.
 Prova: scripts/check.sh --rapido && npx vitest run src/editors/pdf/password.dom.test.ts src/editors/pdf/doc.test.ts src/editors/pdf/engine
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T43 · Il salvataggio verificato del PDF (`pdf_save`)
 
@@ -1027,7 +1027,7 @@ Dal prototipo: nessuno.
 Casi limite: revisione cambiata fuori da Fub (conflitto CAS, nessuna sovrascrittura, offerta «Ricarica» / «Salva come copia»); byte corrotti rifiutati da `verifica` (file su disco intatto); disco pieno simulato durante la scrittura (file temporaneo rimosso, file precedente intatto); file in sola lettura («Salva come copia»); due fogli dello stesso PDF (una sessione, una coda); PDF di 500 MB (nessuna copia superflua nel filo principale, tetto coerente col limite binario).
 Fatto quando: test Rust su `pdf_save` provano revisione giusta (con versione precedente salvata), revisione sbagliata, verifica fallita, disco pieno simulato e controllo permessi (`ipc_permissions.rs` verde); `session.test.ts` prova la coda, il conflitto e `mark_saved` col worker finto; `fake.ts` ≤ 2448, `resources.rs` ≤ 1598, `ipc-contract.md` ≤ 550; guardie doc verdi.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-app -p fub-host -p fub-format-pdf && npx vitest run src/editors/pdf/session.test.ts
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T44 · I PDF firmati e certificati
 
@@ -1058,7 +1058,7 @@ Dal prototipo: nessuno (scelta D9 approvata il 2026-12-01 in `DECISIONS.md`).
 Casi limite: PDF con più firme (tutte le regioni `/ByteRange` restano intatte); campo firma vuoto non firmato (`signed == false`, annotabile normalmente); livello DocMDP malformato/ambiguo (vale livello 1); salvataggio incrementale riuscito che appende dopo l'ultimo `%%EOF` lasciando byte-per-byte intatto il prefisso su disco.
 Fatto quando: test Rust in `fub-format-pdf` e `fub-host` sui 5 casi (non firmato, firmato non certificato, certificato livello 1, 2, 3, malformato) dimostrano che i byte firmati restano identici nei salvataggi ammessi e che una riscrittura completa o su livello 1/2 viene rifiutata con `ErrorePdf::Firmato` senza mutare il file; test TS di `status.ts`, `astuccio.ts` e `session.ts` provano etichette, astuccio spento e proposta «Salva come copia».
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-format-pdf -p fub-host && npx vitest run src/editors/pdf/status.test.ts src/editors/pdf/astuccio.dom.test.ts src/editors/pdf/session.test.ts
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T45 · Le annotazioni vere dentro il PDF (`annotations-inside.ts`)
 
@@ -1076,7 +1076,7 @@ Dal prototipo: `PLAN-ui/src/pdf-doc.js` righe 106–158 (solo come verifica di p
 Casi limite: annotazioni create da altre app senza `/NM` (si spostano e cancellano per indice nella sessione senza corrompere le altre); annotazione con `/AP` personalizzato che PdfCraft non sa ridisegnare (si sposta senza rigenerarne l'aspetto); pagine ruotate e con `CropBox` diversa da `MediaBox`; `undo` oltre i 100 passi del motore; `Edit::Batch` per gesti multipli (lazo); copertura (rettangolo pieno che non è oscuramento e lo dice).
 Fatto quando: test Rust in `fub-pdf-wasm` scrivono, rileggono e riaprono dopo `save()` tutte le otto forme (penna, evidenziatore, rettangolo, ellisse, linea, freccia, copertura, foglietto col colore `/C`), provano `/NM` con cancellazioni in mezzo e `Edit::Batch` con annulla; `annotations-inside.test.ts` prova tutta l'interfaccia `AnnotationStore` e verifica assenza di doppioni nella resa; `pdf.author` testata in `fub-host`.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-pdf-wasm -p fub-host && npx vitest run src/editors/pdf/annotations-inside.test.ts src/editors/pdf/engine
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T46 · Dove vanno le annotazioni (`pdf.annotations`) e «Porta dentro il PDF»
 
@@ -1094,7 +1094,7 @@ Dal prototipo: nessuno (scelta D1 approvata in `DECISIONS.md`).
 Casi limite: `.fubann` con elementi complessi dello sfondo (`backdrop`) che non hanno forma PDF nativa (avviso delle differenze prima di confermare; nessun elemento perso di nascosto); salvataggio fallito a metà trasporto (`.fubann` intatto); PDF firmato (usa salvataggio incrementale, o propone copia senza toccare il `.fubann`); `.fubann` orfano senza il suo PDF (resta gestito come oggi).
 Fatto quando: `annotation-place.test.ts` prova `"beside"` di serie, `"inside"`, tutte e quattro le eccezioni automatiche, lo store composto e «Porta dentro il PDF» (riuscito, fallito col `.fubann` intatto, e con forme diverse); `menu.test.ts` prova visibilità e avvio del comando; `pdf.annotations` di vault testata in `fub-host`; `docs/product/pdf-annotations.md` aggiornata.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-host && npx vitest run src/editors/pdf/annotation-place.test.ts src/editors/pdf/menu.test.ts
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T47 · Esportare un PDF con annotazioni (accanto, dentro e miste)
 
@@ -1115,7 +1115,7 @@ Dal prototipo: nessuno.
 Casi limite: PDF firmato con annotazioni nel `.fubann` (l'esportazione produce una copia nuova e non tocca l'originale); PDF con foglietti colorati (T16) sia dentro sia nel `.fubann`; PDF senza `.fubann` che passa dal comando `draw.annotated-pdf`.
 Fatto quando: `surface.test.ts` verifica che `mountPdfSurface` espone `PDF_EXPORTS`; `cargo nextest run -p fub-features --features draw --test annotated_export` prova tutti e quattro i casi (accanto, dentro, misto, nessuna); `docs/product/pdf-export.md` aggiornata.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-features --features draw && npx vitest run src/editors/pdf/surface.test.ts
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T48 · Tempi, memoria, file grandi e limite `MAX_BYTES_APERTI`
 
@@ -1132,7 +1132,7 @@ Dal prototipo: nessuno.
 Casi limite: PDF con scansioni a 600 dpi (tessere sempre sotto `MAX_PIXELS`); tre PDF grandi aperti insieme (il tetto di `fub-motori` T30 scarica le cache); PDF appena sopra `MAX_BYTES_APERTI` (rifiutato subito senza allocare due volte il buffer); schermo a 60 Hz (lo scorrimento non scende sotto la soglia di S11).
 Fatto quando: `bench:webview` su `S11,P1..P6` gira verde con `--native-driver=/usr/bin/WebKitWebDriver` e i numeri sono scritti in `docs/misure/pdf-motore-2026-12.md` e in `budgets.json`; il test di `client.ts` e `fub-pdf-wasm` prova il rifiuto pulito sopra `MAX_BYTES_APERTI`; `run.mjs` è più corto di prima e `check-source-size.mjs` + guardie doc sono verdi.
 Prova: scripts/check.sh --rapido && nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh npm run bench:webview -- --only=S11,P1,P2,P3,P4,P5,P6 --native-driver=/usr/bin/WebKitWebDriver
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T49 · File ostili e mutazioni con seme
 
@@ -1149,7 +1149,7 @@ Dal prototipo: nessuno.
 Casi limite: file che tenta di allocare memoria senza fine (fermato dal tetto prima di OOM); PDF con azioni `/OpenAction` o `/AA` (mai eseguite); file troncato a ogni byte dell'intestazione `%PDF-`; `FUB_FUZZ_SEME` non numerico (errore chiaro come in `fub-format-markdown`).
 Fatto quando: `cargo nextest run -p fub-format-pdf --test ostili` e `cargo nextest run -p fub-pdf-wasm --test ostili` sono verdi sia col numero di casi di serie sia in una corsa lunga locale (`FUB_FUZZ_CASI=20000` o 10 minuti), senza alcun panico non preso; `docs/development/banchi-pdf.md` documenta il test.
 Prova: scripts/check.sh --rapido && cargo nextest run -p fub-format-pdf --test ostili && cargo nextest run -p fub-pdf-wasm --test ostili
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.
 
 ## T50 · `pdf.js` esce dal prodotto
 
@@ -1167,4 +1167,4 @@ Dal prototipo: nessuno.
 Casi limite: file macchina con `"pdf.engine": "pdfjs"` salvato prima di T50 (ignorato senza errori, il file non si corrompe); `.fubann` aperto con «Apri nella lavagna» (si apre uguale con PdfCraft); `npm run bench:pdf-confronto` e `scripts/pdf-elementi.mjs` continuano a trovare `pdfjs-dist` in sviluppo; `NOT_AT_STARTUP` resta verde.
 Fatto quando: `git grep -n "pdfjs-dist" apps/client/src` non trova nessun import in produzione; `apps/client/dist/` dopo `npm run build` non contiene `pdfjs`; il test in `fub-host` prova il vecchio `pdf.engine` ignorato; `docs/product/pdf-lettore.md` esiste ed è collegata da `docs/README.md` e `docs/map/pagine.md`; tutto `scripts/check.sh` (via coda dei controlli pesanti) è verde.
 Prova: nice -n 19 ionice -c 3 ~/.cache/fub-coda/coda.sh scripts/check.sh
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): in `main` non ci sono la copia di PdfCraft, `fub-pdf-wasm` né `fub-format-pdf`; i PDF li legge ancora `pdfjs-dist` 6.3.289.

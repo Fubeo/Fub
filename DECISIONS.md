@@ -3223,3 +3223,5 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+- **2026-12-15 · Inventario dello stato.** Le righe `Stato:` erano rimaste a «da fare» anche dopo l'unione dei gruppi in `main`. Le ho riallineate guardando il codice di `main`, che vince sul piano: `[x]` dove il passo c'è ed è montato, `[~]` dove il codice c'è ma manca il montaggio o il confronto col prototipo, `[ ]` dove non c'è. Da qui in avanti la PR che chiude un passo aggiorna la sua riga.
