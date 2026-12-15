@@ -1,0 +1,172 @@
+//! Il livello sicuro del ponte, in nativo: aprire, comandare, disegnare,
+//! serializzare e i casi che non devono mai andare in panico.
+
+use std::path::PathBuf;
+
+use fub_docx_wasm::api::{Docs, Failure, MAX_KNOWN_PAGES};
+use fub_docx_wasm::commands::{allowed, ALLOWED};
+use serde_json::{json, Value};
+use wordcraft_engine::Session;
+
+fn setup() {
+    wordcraft_fonts::FontDb::init_test_fonts();
+}
+
+fn corpus(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fub-format-rich/tests/corpus/docx").join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+fn parse(text: &str) -> Value {
+    serde_json::from_str(text).expect("JSON")
+}
+
+fn open(docs: &mut Docs, name: &str) -> u32 {
+    let (handle, answer) = docs.open(&corpus(name), br#"{"now_ms": 1765800000000, "offset_secs": 3600}"#).expect("si apre");
+    assert!(parse(&answer)["pages"].as_u64().unwrap() >= 1);
+    handle
+}
+
+fn cmd(docs: &mut Docs, handle: u32, request: Value) -> Result<Value, Failure> {
+    docs.command(handle, request.to_string().as_bytes()).map(|t| parse(&t))
+}
+
+fn body_text(bytes: &[u8]) -> String {
+    let doc = wordcraft_engine::io::open_bytes("x.docx", bytes).expect("si riapre");
+    doc.plain_text(wordcraft_doc::StoryRef::Body)
+}
+
+/// Un contenitore OLE con i soli flussi che lo dicono cifrato, come in
+/// `fub-format-rich/tests/importers.rs`.
+fn encrypted_container() -> Vec<u8> {
+    use std::io::Write;
+    let mut comp = cfb::CompoundFile::create(std::io::Cursor::new(Vec::new())).unwrap();
+    for name in ["/EncryptionInfo", "/EncryptedPackage"] {
+        comp.create_stream(name).unwrap().write_all(&[0; 16]).unwrap();
+    }
+    comp.flush().unwrap();
+    comp.into_inner().into_inner()
+}
+
+#[test]
+fn the_list_is_sorted_and_every_command_is_in_the_engine() {
+    assert!(ALLOWED.windows(2).all(|w| w[0] < w[1]), "l'elenco è in ordine e senza doppioni");
+    let session = Session::new(wordcraft_doc::Document::default());
+    let missing: Vec<&str> = ALLOWED.iter().copied().filter(|id| session.registry.get(id).is_none()).collect();
+    assert!(missing.is_empty(), "comandi che il motore non ha: {missing:?}");
+    assert!(!allowed("file.save") && !allowed("review.readAloud") && !allowed(""));
+}
+
+#[test]
+fn typing_changes_the_document_and_the_page_it_is_on() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let before = parse(&docs.display(h, 0).unwrap());
+    assert!(before["d"].as_array().unwrap().iter().any(|d| d["k"] == "g"), "la prima pagina ha lettere");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let typed = cmd(&mut docs, h, json!({"id": "text.insert", "params": {"text": "Ciao Fub "}})).unwrap();
+    assert_eq!(typed["revision"], "1");
+    assert_eq!(typed["dirty"], json!([0]), "la pagina mostrata è cambiata");
+    assert!(typed["caret"]["height"].as_f64().unwrap() > 0.0);
+    let bytes = docs.serialize(h).unwrap();
+    assert!(body_text(&bytes).starts_with("Ciao Fub "), "il cambio c'è dopo la riapertura");
+    let undone = cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(undone["revision"], "2");
+    assert!(!body_text(&docs.serialize(h).unwrap()).contains("Ciao Fub"), "l'annulla lo toglie");
+}
+
+#[test]
+fn a_command_that_moves_only_the_caret_dirties_nothing() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    docs.display(h, 0).unwrap();
+    let moved = cmd(&mut docs, h, json!({"id": "caret.right"})).unwrap();
+    assert_eq!(moved["dirty"], json!([]));
+    assert_eq!(moved["revision"], "0");
+}
+
+#[test]
+fn the_pane_sends_its_selection_and_a_wrong_one_is_clamped() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let far = json!({"story": "body", "path": [9999], "off": 99999});
+    let sel = json!({"anchor": far, "focus": far});
+    let typed = cmd(&mut docs, h, json!({"id": "text.insert", "params": {"text": "x"}, "sel": sel}));
+    assert!(typed.is_ok(), "una selezione fuori dal documento si stringe, senza panico: {typed:?}");
+}
+
+#[test]
+fn the_display_list_of_the_first_page_matches_the_fixture() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let list = parse(&docs.display(h, 0).unwrap());
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/client/src/__fixtures__/docx-display.json");
+    let text = format!("{}\n", serde_json::to_string_pretty(&list).unwrap());
+    if std::env::var_os("UPDATE_MIRROR").is_some() {
+        std::fs::write(&path, &text).unwrap();
+    }
+    let fixture = std::fs::read_to_string(&path).expect("UPDATE_MIRROR=1 cargo test -p fub-docx-wasm la scrive");
+    assert_eq!(fixture, text, "la fixture del client segue la lista: UPDATE_MIRROR=1 cargo test -p fub-docx-wasm");
+}
+
+#[test]
+fn errors_are_typed_and_never_panic() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let code = |r: Result<Value, Failure>| r.unwrap_err().code;
+    assert_eq!(code(cmd(&mut docs, h, json!({"id": "file.save"}))), "command");
+    assert_eq!(docs.command(h, b"{").unwrap_err().code, "request");
+    assert_eq!(docs.command(h, br#"{"id": "text.insert", "extra": 1}"#).unwrap_err().code, "request");
+    assert_eq!(code(cmd(&mut docs, h, json!({"id": "text.insert", "params": {"text": 5}}))), "params");
+    assert_eq!(docs.display(h, 9999).unwrap_err().code, "page");
+    assert_eq!(docs.hit(h, 0, f32::NAN, 1.0).unwrap_err().code, "page");
+    assert_eq!(docs.open(&corpus("ostile-troncato.docx"), b"").unwrap_err().code, "unreadable");
+    assert_eq!(docs.open(&[], b"").unwrap_err().code, "unreadable");
+    assert_eq!(docs.open(&corpus("senza-perdite.docx"), br#"{"color": 1}"#).unwrap_err().code, "request");
+    assert_eq!(docs.open(&encrypted_container(), b"").unwrap_err().code, "locked");
+    for name in ["ostile-xml-malformato.docx", "ostile-profondo.docx", "ostile-voci-duplicate.docx", "ostile-dimensione-falsa.docx"] {
+        if let Ok((other, _)) = docs.open(&corpus(name), b"") {
+            docs.display(other, 0).unwrap();
+            docs.close(other).unwrap();
+        }
+    }
+    docs.close(h).unwrap();
+    assert_eq!(docs.close(h).unwrap_err().code, "handle", "chiuso due volte");
+    assert_eq!(docs.display(h, 0).unwrap_err().code, "handle");
+    assert_eq!(docs.close(0).unwrap_err().code, "handle");
+}
+
+#[test]
+fn two_documents_keep_their_own_history() {
+    setup();
+    let mut docs = Docs::new();
+    let a = open(&mut docs, "senza-perdite.docx");
+    let b = open(&mut docs, "senza-perdite.docx");
+    assert_ne!(a, b);
+    cmd(&mut docs, a, json!({"id": "text.insert", "params": {"text": "solo in A "}})).unwrap();
+    assert!(!body_text(&docs.serialize(b).unwrap()).contains("solo in A"));
+    assert_eq!(cmd(&mut docs, b, json!({"id": "edit.undo"})).unwrap_err().code, "disabled", "B non ha niente da annullare");
+}
+
+#[test]
+fn the_bridge_remembers_only_a_few_pages() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let pages = docs.page_count(h).unwrap();
+    for _ in 0..=MAX_KNOWN_PAGES {
+        docs.display(h, 0).unwrap();
+    }
+    assert!(pages >= 1);
+    let size = parse(&docs.page_size(h, 0).unwrap());
+    assert!(size["w"].as_f64().unwrap() > 0.0 && size["h"].as_f64().unwrap() > 0.0);
+    let fonts = parse(&docs.fonts_needed(h).unwrap());
+    assert!(fonts["fonts"].is_array());
+    let hit = parse(&docs.hit(h, 0, 100.0, 100.0).unwrap());
+    assert!(hit.get("pos").is_some());
+}

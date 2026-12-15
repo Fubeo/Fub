@@ -1,0 +1,26 @@
+[package]
+name = "fub-docx-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Il ponte WebAssembly del motore dei documenti (WordCraft) per il worker del client: un'interfaccia C scritta a mano, JSON e byte dentro e fuori."
+
+# Solo `rlib`, come `fub-canvas-wasm`: il modulo `.wasm` si fa con
+# `cargo rustc -p fub-docx-wasm --lib --release --target wasm32-unknown-unknown
+# --crate-type cdylib` (check-crate-type.mjs).
+[dependencies]
+wordcraft-engine = { workspace = true }
+wordcraft-layout = { workspace = true }
+wordcraft-fonts = { workspace = true }
+wordcraft-doc = { workspace = true }
+wordcraft-docx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# Il contenitore OLE di un pacchetto cifrato, per l'errore `locked`.
+cfb = { workspace = true }
+# Solo i caratteri della copia nei test: nessuna cartella di sistema, così la
+# lista di disegno della fixture è la stessa su ogni macchina.
+wordcraft-fonts = { workspace = true, features = ["test-support"] }
