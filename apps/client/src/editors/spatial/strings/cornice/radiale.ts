@@ -17,6 +17,8 @@ export const RADIALE_IT = {
   "draw.cornice.radial.unpin_tip": "tasto destro: non fissare più",
   "draw.cornice.radial.color_none": "Nessuno",
   "draw.cornice.radial.color_text": "Colore del testo",
+  "draw.cornice.radial.all_pinned_tool": "Caselle degli strumenti tutte fissate: lo strumento di adesso non entra",
+  "draw.cornice.radial.all_pinned_color": "Caselle dei colori tutte fissate: il colore di adesso non entra",
 } as const;
 
 export const RADIALE_EN: Record<keyof typeof RADIALE_IT, string> = {
@@ -36,4 +38,6 @@ export const RADIALE_EN: Record<keyof typeof RADIALE_IT, string> = {
   "draw.cornice.radial.unpin_tip": "right-click: unpin",
   "draw.cornice.radial.color_none": "None",
   "draw.cornice.radial.color_text": "Text color",
+  "draw.cornice.radial.all_pinned_tool": "All tool slots are pinned: the current tool does not fit",
+  "draw.cornice.radial.all_pinned_color": "All color slots are pinned: the current color does not fit",
 };
