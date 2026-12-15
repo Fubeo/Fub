@@ -352,7 +352,7 @@ Dal prototipo: `svg-tools.js` 257–278 (`svkMove`), `svg-v27.js` 739–762 (`sv
 Casi limite: Alt premuto a metà e lasciato prima del rilascio (conta lo stato al rilascio); spostamento zero o annullato con Esc (niente copia, l'ultima mossa non cambia); copia di un oggetto in un livello bloccato (rifiutata come oggi `duplicateOps`, con il suo avviso); una selezione con un'immagine del vault (si copia come Ctrl D di oggi); Ctrl D dopo un annulla (l'ultima mossa è azzerata: duplica); il motore che risponde tardi all'anteprima (si usa l'ultima anteprima arrivata; senza anteprima, nessuna copia e nessun errore); Ctrl D nel Completo (resta del motore); il foglio delle annotazioni di un PDF (Alt non copia: le annotazioni non hanno Duplica nel Semplice, e il codice lo controlla con `arranges("arrange")`).
 Fatto quando: nel Semplice uno spostamento con Alt al rilascio lascia l'originale e crea la copia spostata in un passo che un solo Ctrl Z toglie; Ctrl D ripete la copia allo stesso passo, e dopo una mossa senza Alt ripete la mossa; la pastiglia segue il puntatore coi valori giusti nell'unità della banda; il banco `disegno-cornice-sposta` è verde nei sei stati. Prove Vitest della regola (`ed/sposta-copia.test.ts`) e dell'editor (con e senza motore finto).
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (ramo `feat/disegno-sposta-copia`, 2026-12-14): Alt lascia una copia, Ctrl D ripete l'ultima mossa, mappa `disegno-cornice-sposta` verde; manca l'unione.
+Stato: [x] fatto in `main` (2026-12-15, «sposta e copia»: Alt lascia una copia, Ctrl D ripete l'ultima mossa).
 
 ## T6 · Il vassoio del disegno
 
@@ -385,7 +385,7 @@ Dal prototipo: `svg.css` 1–29, 16–21, 54–65, 70–79; `svg-view.js` 171–
 Casi limite: il comando «Sorgente accanto» non disponibile (un disegno da solo, senza file: il pulsante è spento col perché del comando); il disegno dentro una scheda di una nota (`cardChrome`: niente vassoio, resta la fila di oggi); il motore in errore (vassoio vivo, tavola spenta); la lingua che cambia (tutti i testi si rifanno); un riquadro stretto con finestra larga (le regole `@container` valgono); lo zoom ai limiti (Ingrandisci e Rimpicciolisci spenti col perché).
 Fatto quando: nel disegno il vassoio ha i pezzi del prototipo nell'ordine giusto, il livello apre il fumetto dello zoom con le sue righe e la sua molla, Sorgente accanto apre il sorgente in un riquadro a destra, nessun comando della barra di oggi è sparito; il banco `disegno-cornice-vassoio` e `bench:animazioni` sono verdi; la barra delle annotazioni di un PDF non cambia (le sue scene del banco visivo restano uguali).
 Prova: scripts/check.sh --rapido
-Stato: [~] a metà in `main` (inventario del 2026-12-14); manca: «Sorgente accanto», `draw-vassoio-what`, riuso `ch/zoom-menu.ts` + «Inquadra la scelta» dal livello, limiti zoom, `data-err` tavola, test casi limite, docs, mappa.
+Stato: [~] in coda (ramo `feat/disegno-vassoio-zoom`, 2026-12-15): la percentuale apre il riquadro dello zoom del prototipo («Adatta» segnato, misure 25–400%), Rimpicciolisci/Ingrandisci spenti ai limiti, «Sorgente accanto» nella barra fluttuante; mappa `disegno-cornice-vassoio` verde con 14 eccezioni (la camera segue la barra fluttuante più nuova). `draw-vassoio-what` resta nascosto con la barra fluttuante, come nel simulatore.
 
 ## T7 · La sovrapposizione: scelta, maniglie, griglia, guide, misure e puntatori
 
@@ -535,7 +535,7 @@ Dal prototipo: `svg-v27.js` 537–703 (`svzOptsKind`, `svzOptsPaint`, `svzOptsPl
 Casi limite: lo strumento cambiato con la scheda aperta (la scheda si chiude); lo zoom che cambia con la scheda aperta (l'onda e «a N %» si rifanno); uno spessore di 0,01 pt e uno di 1000 mm; l'unità cambiata mentre si scrive (il numero si converte); la fila più larga di un riquadro di 390 px (piegata, nessun comando fuori dalla tavola); `[` premuto mentre si disegna un tratto (vale al tratto dopo, come oggi); la sola lettura (niente fila); il disegno in una scheda di una nota (resta la fila di oggi); il motore spento nel Completo (la fila del motore non c'è, nessun errore).
 Fatto quando: con la Penna la fila compare sopra l'astuccio coi 4 colori, lo spessore, la levigatura e la penna; con la stella c'è «Punte» e cambiarle cambia la stella che si disegna dopo; la scheda dello spessore cambia lo spessore col trascinamento, la rotella, le frecce e un numero scritto in pt, px o mm; `[` e `]` con un rettangolo cambiano lo spessore e mostrano l'anello; nella barra di oggi non restano colori né spessori e nessuna opzione di oggi è sparita (galleria, Le mie penne, gomma, opacità, Penna e dita); il banco `disegno-cornice-opzioni` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in lavoro sul ramo `feat/disegno-fila-opzioni` (2026-12-15): tutto il «manca» dell'inventario scritto; mancano il confronto col simulatore sul PC Debian e la PR.
+Stato: [x] fatto in `main` (2026-12-15, «la fila delle opzioni fluttuante»).
 
 ## T12 · Il menu del disegno
 
@@ -557,7 +557,7 @@ Dal prototipo: `svg-v27.js` 426–455 (`svzMenu`); `svg-v27.css` 105–106, 151.
 Casi limite: un gruppo vuoto (non si mostra); un gruppo con una voce sola (si apre lo stesso); la selezione che cambia con il foglio aperto (le voci spente si rifanno alla riapertura, come oggi); il motore che si spegne con il foglio aperto (il foglio si chiude); nomi lunghi (si tagliano coi puntini, il nome intero nel fumetto); la lingua inglese.
 Fatto quando: il ≡ dell'astuccio (Completo) e «Menu del disegno» del cassetto (Semplice) aprono il foglio a due piani con le stesse voci di oggi; ogni voce di oggi si trova e funziona (una prova le conta: nessuna persa); nella barra di oggi non restano ≡, «Pagina e griglia», «Tasti» ed «Esporta»; il banco `disegno-cornice-menu` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] in prova (ramo `feat/disegno-menu-due-piani`, 2026-12-14): modulo nuovo `ed/chrome/menu-disegno.ts` sui fogli del kit, montato nella barra fluttuante e nella testata; la vecchia barra resta per la colonna (registro); mappa `disegno-cornice-menu`.
+Stato: [x] fatto in `main` (2026-12-15, «il menu ≡ a due piani»).
 
 ## T13 · La barretta sopra la scelta
 
@@ -582,7 +582,7 @@ Dal prototipo: `svg-modi.js` 557–603 (`svxBarHide`, `svxSelKind`, `svxBarPaint
 Casi limite: una scelta che riempie la vista (la barretta in fondo alla vista, sopra la scelta); una scelta fuori dalla vista (la barretta sul bordo più vicino); una scelta mista di forme e testi (né Punti né Scrivi); un oggetto bloccato (solo Sblocca e Altro vivi); il trascinamento in corso (la barretta si nasconde e torna al rilascio); lo zoom e lo scorrimento (segue la scelta, al più una volta per fotogramma); il dito (i pulsanti di 34 px restano tali).
 Fatto quando: nel Semplice, scelto un rettangolo, la barretta compare sopra di lui con Punti, Duplica, Ruota di 90°, Blocca, Elimina e Altro, e ognuno funziona; con i punti compaiono Rendi curvo, Togli il punto e Fine; «Altro» contiene ogni azione della barra di oggi che la barretta non mostra; nel Completo la barra di oggi è uguale; il banco `disegno-cornice-barretta` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (ramo `feat/disegno-barretta`, 2026-12-14): entrata di 140 ms, ostacoli col ripiego sotto, i pulsanti nella ricerca; mappa e animazioni `disegno-cornice-barretta` verdi.
+Stato: [x] fatto in `main` (2026-12-15, «la barretta sopra la scelta»).
 
 ## T14 · Il foglio vuoto e i fumetti lunghi
 
@@ -716,7 +716,7 @@ Dal prototipo: `svg-v28.js` 19–30 (`SVR`), 440 (`svrDot`), 448–510 (`svrWs`,
 Casi limite: tutte e tre le caselle fissate (lo strumento nuovo non entra e la pillola lo dice); uno strumento tolto dallo spazio (la casella si svuota, la fissata resta vuota e spenta); `currentColor` e Nessuno nel Semplice (non ci sono); la pressione lunga che inizia un tratto (il tratto si annulla senza lasciare un punto, come oggi); due dita durante la pressione lunga (si annulla); il tasto centrale su un trackpad senza tasto centrale (niente); il radiale aperto nella sola lettura (non si apre, come oggi); le preferenze di un altro spazio (non si mescolano).
 Fatto quando: il clic centrale e la pressione lunga di 450 ms aprono il radiale, coi gesti di oggi che funzionano ancora; scegliere uno strumento lo mette nella casella usata meno e il tasto destro lo fissa, anche dopo una riapertura dell'app; l'arco a destra cambia lo spessore e `[` `]` lo scorrono; nel Completo X scambia riempimento e contorno; i test di oggi del radiale sono verdi; il banco `disegno-cornice-radiale` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in prova (ramo `feat/disegno-radiale-voci`, 2026-12-15): caselle stabili con `svrSync` all'apertura senza contare un uso, pillola «tutte fissate», `readRadial()`/`readWidths()` all'avvio, dettaglio di Annulla/Ripeti, niente colore del testo (il formato non lo ammette, `DECISIONS.md`), Nodi del motore in `selectingTool()`, test dei gesti, `drawing-radial.md`; mancano la prova sul PC Debian, la mappa e la PR.
+Stato: [x] fatto in `main` (2026-12-15, «il radiale a caselle fisse»).
 
 ## T19 · La carta del disegno
 
