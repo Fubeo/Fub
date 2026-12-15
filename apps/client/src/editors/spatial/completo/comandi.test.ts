@@ -8,7 +8,7 @@ import { displayBinding } from "../../../ui/commands";
 import type { MenuItem } from "../../../ui/menu";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { SessioneMotore } from "../motore/sessione";
-import { menuComando, menuNonCaricato, nomeVoce, percorsoPosto, statoComandi, statoVoce, testoPerche, vociRicerca, type StatoComandi } from "./comandi";
+import { menuComando, menuNonCaricato, nomeVoce, percorsoPosto, statoComandi, statoVoce, testoPerche, vociRicerca, vociTuttoPer, type StatoComandi } from "./comandi";
 import { indiceDi, type VoceIndice } from "./indice";
 import { risolviTasti } from "./tasti";
 import { t } from "../strings";
@@ -403,3 +403,48 @@ describe("vociRicerca", () => {
   });
 });
 
+
+describe("vociTuttoPer", () => {
+  const indice = indiceDi({
+    voci: [
+      voce("dup", "menu/modifica"),
+      voce("ruota", "menu/oggetto/trasforma", { finestra: true }),
+      voce("unisci", "menu/oggetto/tracciato"),
+      voce("nuovo", "menu/file"),
+      voce("leggi", "interno"),
+      voce("pennello", "colonna", { chiamata: { strumento: "pennello" } }),
+    ],
+  });
+  // Senza scelta il motore dice spenti per «no_selection» quelli che ne vogliono una.
+  const vuoto = valgono(
+    { id: "disegno.dup", enabled: false, disabled_reason: "no_selection" },
+    { id: "disegno.ruota", enabled: false, disabled_reason: "no_selection" },
+    { id: "disegno.unisci", enabled: false, disabled_reason: "no_selection" },
+    { id: "disegno.nuovo", enabled: true, disabled_reason: null },
+    { id: "disegno.leggi", enabled: false, disabled_reason: "no_selection" },
+  );
+
+  it("solo i comandi che vogliono una scelta, col loro stato sulla scelta di adesso e dove abitano", () => {
+    const stato = valgono(
+      { id: "disegno.dup", enabled: true, disabled_reason: null },
+      { id: "disegno.ruota", enabled: true, disabled_reason: null },
+      { id: "disegno.unisci", enabled: false, disabled_reason: "needs_two" },
+      { id: "disegno.nuovo", enabled: true, disabled_reason: null },
+    );
+    const righe = vociTuttoPer(indice, stato, vuoto, NESSUNO);
+    expect(righe.map((riga) => riga.key)).toEqual(["dup", "ruota", "unisci"]);
+    expect(righe[1]).toMatchObject({ path: "Oggetto › Trasforma", finestra: true, disabled: false });
+    expect(righe[2]).toMatchObject({ disabled: true, description: "Servono due oggetti.", finestra: false });
+  });
+
+  it("senza risposta del motore sulla scelta vuota non ce n'è nessuna", () => {
+    expect(vociTuttoPer(indice, valgono(), { per: null, assente: "spento" }, NESSUNO)).toEqual([]);
+  });
+
+  it("una riga esegue la sua voce", () => {
+    const esegui = vi.fn();
+    const [riga] = vociTuttoPer(indice, valgono({ id: "disegno.dup", enabled: true, disabled_reason: null }), vuoto, esegui);
+    riga?.run();
+    expect(esegui).toHaveBeenCalledWith(expect.objectContaining({ id: "dup" }));
+  });
+});
