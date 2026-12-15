@@ -1865,8 +1865,7 @@ export function createProperties(life: Lifetime, options: PropertiesOptions): Pr
 
   // Le sezioni del Design che le famiglie registrano (`ispettore/design/…`): in
   // coda al pannello, dopo le sue, nell'ordine della mappa (T10).
-  const sezioniDesign = document.createElement("div");
-  sezioniDesign.className = "draw-properties-sezioni";
+  const sezioniDesign = Object.assign(document.createElement("div"), { className: "draw-properties-sezioni" });
   scroller.append(sezioniDesign);
   let registro: Sezioni | null = null;
   let motoreCompleto: MotoreDelDisegno | null = null;
