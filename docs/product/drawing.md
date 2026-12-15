@@ -60,7 +60,12 @@ si apre, e costruito soltanto allora.
 
 ## Disegnare
 
-Gli strumenti stanno nella colonna a sinistra, a gruppi; i più rari nelle
+Sulla scrivania gli strumenti stanno di serie nella **barra fluttuante**, a
+schede e riquadri ([Disegni, spazio di lavoro e barra](drawing-custom.md#la-barra-fluttuante));
+con ≡ › «Barra fluttuante» spento, e sempre in un PDF, in una nota o in un
+documento, stanno nella colonna, descritta qui.
+
+La colonna ha gli strumenti a gruppi; i più rari nelle
 tendine, che si aprono tenendo premuta la casella, col tasto destro o con la
 freccia a destra. Nel Disegno completo la colonna ha sei gruppi (selezione,
 disegno, forme, modifica, colore, vista) e in fondo **Tutti gli strumenti**
@@ -288,8 +293,8 @@ fino a numeri interi. Riscrive `viewBox`, `width` e `height` della radice e la
 carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
-Nel Semplice il pulsante non c'è, la griglia non si vede e non aggancia; le
-scelte restano, e tornano con lo spazio Completo.
+Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
+`#` e l'aggancio con `%`.
 
 ## Testo
 
