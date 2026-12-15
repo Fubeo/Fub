@@ -25652,6 +25652,12 @@ button.svl-b:hover { background: var(--overlay-active); color: var(--text); }
   color: var(--text);
   font-size: 13px;
 }
+/* Nel simulatore `svg.css` viene dopo `pdf.css` e la riga premuta («Adatta») resta del
+   colore del testo; qui `pdf` viene dopo `exv` nell'ordine della pelle, quindi la riga
+   premuta prenderebbe il colore d'accento di `.pdv-zf[aria-pressed]`: lo si rimette. */
+.pdv-zf.svz-r[aria-pressed="true"] {
+  color: var(--text);
+}
 .svz-r > .ico {
   color: var(--muted);
 }
