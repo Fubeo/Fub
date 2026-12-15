@@ -73,7 +73,10 @@ export const S_DISEGNO = [
     // disegno chiedono la colonna (`barra=colonna`): sono state scritte per lei.
     title: "Il disegno appena aperto",
     query: "connectors=6",
-    prepare: openDrawing,
+    prepare: async (page) => {
+      await openDrawing(page);
+      await page.waitForSelector(".draw-editor .svb-rib");
+    },
   },
   // Il chip del motore del disegno (K5 T23, `?drawing=`, vedi `fake-ipc.ts`):
   // acceso con due parti che restano come sono, spento con «Accendi…», fermo
