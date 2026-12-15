@@ -112,6 +112,19 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-15 · T22 seconda parte · I numeri del Design sono il passo `.setting-step` della
+  finestra (meno, numero, unità, più), come `.svd-step` del prototipo; le tre parti si
+  confrontano nella mappa `disegno-cornice-pannelli`. Tre cose del prototipo **non** si
+  portano, ciascuna per un motivo dell'app: (1) la nota «Per cambiarli passa a Modifica
+  Ctrl E» (`svdNote`): nell'app in Visualizzazione il disegno è un'immagine e l'ispettore
+  non ha le schede del disegno (`surface.ts`, `tabsOffered` solo col foglio in vista), quindi
+  la nota non ha dove stare; l'unico caso con le schede e senza scrittura è un documento in
+  sola lettura (eliminazione in corso, finestra non pronta), dove «passa a Modifica»
+  sarebbe falso. (2) I pannelli vuoti «Il disegno non è aperto.»: le schede del disegno ci
+  sono solo con un disegno aperto, quindi non sono mai vuote. (3) Titolo e Descrizione
+  restano nella sezione del documento del Design (B6) invece che nell'Accessibilità: il
+  Design senza scelta è il documento, e lì il prototipo stesso mette il foglio; spostarli
+  toglierebbe il titolo a chi tiene chiusa l'Accessibilità, che nel Semplice non c'è.
 - 2026-12-14 · Disegno SVG nella cornice (`piano/cornice-disegno`) · `T9` (l'astuccio) non si fa: la barra fluttuante (`apps/client/src/editors/spatial/tools/editor/barra-fluttuante.ts`), di serie, ha preso il suo posto, e il simulatore attuale monta la stessa barra sul `.pdk` (`fbAttachSvg`). `T3` è fatto in `main`. In `T13` la barretta tiene tutte le sue azioni anche in «Altro» invece di toglierle: il menu della scelta resta completo per chi lo apre da tastiera · Perché: il codice e il prototipo vincono sul piano, e un'interfaccia doppia (astuccio e barra) avrebbe due posti per gli stessi strumenti.
 
 - 2026-12-05 · Disegno SVG nella cornice (`piano/cornice-disegno`) · Rimossi tutti i 12 rami condizionali `DOMANDE 1..6` da `PLAN.md` (`T6`, `T7`, `T8`, `T22`, regole comuni) sostituendoli con le scelte approvate D1–D6, ed esplicitato in `T6` il raccordo con `piano/cornice-barra-fluttuante` `T14` · Perché: nessun task deve lasciare bivi condizionali dopo l'approvazione delle scelte.
