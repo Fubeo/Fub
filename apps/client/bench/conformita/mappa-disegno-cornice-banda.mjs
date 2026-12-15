@@ -3,8 +3,10 @@
 // dell'app, coi suoi bottoni (`.svz-bb` → `.draw-banda-b`), Aggancia acceso
 // (`.svz-bbon` → `.draw-banda-on`) e, nel Completo, l'angolo e il Navigatore.
 // Nel Semplice e nel Completo, in modifica: in visualizzazione la banda non c'è.
-// Le misure sotto i 640 px (posizione e Navigatore nascosti) le dice
-// `display` dei due pezzi negli stati a 700.
+// Sotto i 640 px di banda la posizione e il Navigatore si nascondono, nel
+// simulatore e nell'app: i due pezzi si leggono solo a 1280 (a 700 il simulatore
+// non ha un elemento da leggere); lo fa la regola `@container pdvw (max-width:
+// 640px)` di `skin/draw-banda.css`, la stessa del simulatore.
 //
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-banda   → disegno-cornice-banda.json
@@ -45,6 +47,8 @@ const prepara = (spazio) => ({
   },
 });
 
+const LARGHI = ["chiaro-1280", "scuro-1280"];
+
 export const VISTE = {
   semplice: { stati: TUTTI, ...prepara("simple") },
   completo: { stati: TUTTI, ...prepara("full") },
@@ -60,7 +64,7 @@ const pezzi = (vista) => [
   { id: `${vista}.spazio`, vista, prototipo: `${P} .svz-band [data-svzb="ws"]`, app: `${A} .draw-banda [data-banda="space"]`, proprieta: BOTTONE },
   { id: `${vista}.spazio.nome`, vista, prototipo: `${P} .svz-band [data-svzb="ws"] b`, app: `${A} .draw-banda [data-banda="space"] b`, proprieta: GRASSETTO },
   { id: `${vista}.zoom`, vista, prototipo: `${P} .svz-band [data-svzb="zoom"]`, app: `${A} .draw-banda [data-banda="zoom"]`, proprieta: BOTTONE },
-  { id: `${vista}.posizione`, vista, prototipo: `${P} .svz-band [data-svzb="xy"]`, app: `${A} .draw-banda [data-banda="xy"]`, proprieta: ["display", "color", "font-size"] },
+  { id: `${vista}.posizione`, vista, prototipo: `${P} .svz-band [data-svzb="xy"]`, app: `${A} .draw-banda [data-banda="xy"]`, proprieta: ["display", "color", "font-size"], stati: LARGHI },
   { id: `${vista}.aggancia`, vista, prototipo: `${P} .svz-band [data-svzb="snap"]`, app: `${A} .draw-banda [data-banda="snap"]`, proprieta: [...BOTTONE.filter((p) => !ACCESO.includes(p)), ...ACCESO] },
   { id: `${vista}.viste`, vista, prototipo: `${P} .svz-band [data-svzb="views"]`, app: `${A} .draw-banda [data-banda="views"]`, proprieta: BOTTONE },
 ];
@@ -69,7 +73,7 @@ export const PEZZI = [
   ...pezzi("semplice"),
   ...pezzi("completo"),
   { id: "completo.angolo", vista: "completo", prototipo: `${P} .svz-band [data-svzb="ang"]`, app: `${A} .draw-banda [data-banda="angle"]`, proprieta: ["display", "height", "padding", "color", "font-size"] },
-  { id: "completo.navigatore", vista: "completo", prototipo: `${P} .svz-band [data-svzb="nav"]`, app: `${A} .draw-banda [data-banda="nav"]`, proprieta: BOTTONE },
+  { id: "completo.navigatore", vista: "completo", prototipo: `${P} .svz-band [data-svzb="nav"]`, app: `${A} .draw-banda [data-banda="nav"]`, proprieta: BOTTONE, stati: LARGHI },
 ];
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
