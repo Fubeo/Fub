@@ -342,9 +342,12 @@ export function animateRadialPulse(target: Element, outer = false): () => void {
     gone = true;
     halo.remove();
   };
+  // Senza Web Animations il bagliore se ne va col suo timer, che la chiusura spegne.
+  let timer: ReturnType<typeof setTimeout> | null = null;
   if (glow?.finished) glow.finished.then(drop, drop);
-  else setTimeout(drop, 300);
+  else timer = setTimeout(drop, 300);
   return () => {
+    if (timer !== null) clearTimeout(timer);
     anim?.cancel();
     glow?.cancel();
     drop();
